@@ -3,7 +3,11 @@
 // over the wire's kind of channel (ADR 0046): a private Supabase Realtime channel per friendship,
 // `visit:<low id>:<high id>`, which only the two friends may join. A guest opens the one to their
 // host; a host at home opens one to each friend, so whoever comes by is seen. What goes over it
-// is whose house, which room, the cell and the seat. Nothing is stored.
+// is whose house, which room, the cell, the seat, who sent it and when you last did something in
+// that tab. Nothing is stored.
+//
+// With several tabs open you're in one place (#1303): a tab that hears another of yours, used
+// more recently, says nothing on that line until that one is gone or you do something here.
 
 import type { RealtimeChannel } from '@supabase/realtime-js';
 import { ownSession } from '../auth/pageAccount.ts';
@@ -214,13 +218,51 @@ export function supabaseLive(client: Db): LiveApi {
       });
       const lines = new Map<string, RealtimeChannel>();
       let live: Awaited<ReturnType<Db['live']>> | null = null;
+      let me: string | undefined;
+      // When you last did something in this tab, and the latest heard from another of yours.
+      let mine = 0;
+      let seen = 0;
+      // Lines another tab of yours speaks on: the house it's in, and since when it's been silent.
+      const quiet = new Map<string, { house: string; since: number }>();
       const say = (friend: string, event: string) => {
         const ch = lines.get(friend);
-        if (!ch || !spot || ch.state !== 'joined') return;
-        void ch.send({ type: 'broadcast', event, payload: said(house, spot) });
+        if (!ch || !spot || quiet.has(friend) || ch.state !== 'joined') return;
+        // `u` says who sent it: your own other tabs are on this line too (#1270).
+        const payload = { ...said(house, spot), u: me, t: mine };
+        void ch.send({ type: 'broadcast', event, payload });
       };
+      const speak = (friend: string) => {
+        quiet.delete(friend);
+        say(friend, 'here');
+      };
+      // Past anything heard, so a slow clock can't stop you; the fraction settles a tie.
+      const touch = () => {
+        mine = Math.max(Date.now(), seen + 1) + Math.random();
+      };
+      // Another tab of yours spoke. An older build's names no time and can't fall quiet, so it
+      // silences nobody.
+      const another = (friend: string, where: string, t: unknown) => {
+        // Nor does a number too big to be a time, which +1 couldn't pass.
+        if (typeof t !== 'number' || !(t < 1e15)) return;
+        seen = Math.max(seen, t);
+        if (t > mine) quiet.set(friend, { house: where, since: now() });
+        // It was used before this one, so it hasn't heard this one: tell it.
+        else if (t < mine) say(friend, 'here');
+      };
+      // Looking at a tab is using it: a tab shut with no goodbye leaves the others quiet.
+      const shown = () => {
+        if (document.visibilityState !== 'visible' || !quiet.size) return;
+        touch();
+        for (const f of [...quiet.keys()]) speak(f);
+      };
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', shown);
       const timer = setInterval(() => {
         gathering.tick(now());
+        for (const [f, q] of quiet) {
+          // The other tab beats only to a friend in its house: only then is silence news.
+          if (q.house !== house || !gathering.has(f)) q.since = now();
+          else if (now() - q.since >= GONE_AFTER_MS) speak(f);
+        }
       }, 1_000);
       // The beat goes only to friends in this house: an empty line costs nothing. Someone coming
       // in says so as they join (and once more, in case both joined at once), and is answered.
@@ -230,7 +272,7 @@ export function supabaseLive(client: Db): LiveApi {
       const again = new Set<ReturnType<typeof setTimeout>>();
 
       void (async () => {
-        const me = (await ownSession(client))?.user.id;
+        me = (await ownSession(client))?.user.id;
         if (closed || !me) return;
         live = await client.live();
         await live.setAuth();
@@ -241,15 +283,24 @@ export function supabaseLive(client: Db): LiveApi {
             config: { private: true, broadcast: { self: false } },
           });
           lines.set(friend, ch);
+          const from = (p: unknown) => (p as { u?: unknown } | null | undefined)?.u;
+          // Only the friend's, or an older tab's, which names no sender.
+          const theirs = (p: unknown) => from(p) === undefined || from(p) === friend;
           const heard = ({ payload }: { payload: unknown }) => {
             const got = heardSpot(payload);
             if (!got || closed) return;
+            if (from(payload) === me) another(friend, got.house, (payload as { t?: unknown }).t);
+            if (!theirs(payload)) return;
             // Answer a newcomer at once, so both see each other without waiting for a beat.
             if (gathering.hear(friend, got.house, got.spot, now())) say(friend, 'here');
           };
           ch.on('broadcast', { event: 'here' }, heard)
             .on('broadcast', { event: 'at' }, heard)
-            .on('broadcast', { event: 'bye' }, () => gathering.left(friend))
+            .on('broadcast', { event: 'bye' }, ({ payload }) => {
+              // Your other tab's goodbye: you're still here, so say so.
+              if (from(payload) === me) speak(friend);
+              else if (theirs(payload)) gathering.left(friend);
+            })
             .subscribe((status) => {
               if (status !== 'SUBSCRIBED') return;
               say(friend, 'here');
@@ -265,17 +316,25 @@ export function supabaseLive(client: Db): LiveApi {
       return {
         move(s) {
           const first = spot === null;
+          // Only a change is you doing something: a room can tell the same place twice.
+          const acted =
+            !spot || JSON.stringify(said(house, s)) !== JSON.stringify(said(house, spot));
           spot = s;
-          // Moves go to friends in this house; the first place you stand to every line.
+          if (acted) touch();
+          // Moves go to friends in this house; the first place you stand, and the first after
+          // being quiet, to every line.
           for (const f of lines.keys()) {
+            const woke = acted && quiet.delete(f);
             if (gathering.has(f)) say(f, 'at');
-            else if (first) say(f, 'here');
+            else if (first || woke) say(f, 'here');
           }
         },
         close() {
           closed = true;
           clearInterval(timer);
           clearInterval(beat);
+          if (typeof document !== 'undefined')
+            document.removeEventListener('visibilitychange', shown);
           for (const t of again) clearTimeout(t);
           for (const [f, ch] of lines) {
             if (ch.state === 'joined' && spot) say(f, 'bye');

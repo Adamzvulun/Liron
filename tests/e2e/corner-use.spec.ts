@@ -13,6 +13,7 @@ import {
   type Placed,
 } from '../../src/core/home/layout.ts';
 import { cellKey, findPath, type Cell } from '../../src/core/home/path.ts';
+import { doubledOnBack } from './doubled-back.ts';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
@@ -259,6 +260,7 @@ test.describe('each piece that opens something', () => {
     test.skip(isMobile, 'no keyboard on the phone');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const layout = room(at('home:bed', 3, 0), ...MUST);
+    await page.clock.install();
     await open(page, layout);
     await walkGroup(page).focus();
     const use = async (name: string, ...keys: string[]) => {
@@ -292,6 +294,7 @@ test.describe('each piece that opens something', () => {
     await page.keyboard.up('Enter');
     await expect(walkGroup(page)).toBeFocused();
     await expect(dialog(page, 'Trophies')).toHaveCount(0);
+    await doubledOnBack(page, walkGroup(page), dialog(page, 'Trophies'));
   });
 
   test('by keyboard: the list opens from its button too', async ({ page, isMobile }) => {
@@ -871,7 +874,7 @@ for (const [width, height, text, layout = STARTER] of [
   [1280, 720, 200],
   // Long names on the gold button, at the door and at the front corner: too wide for one row
   // beside the coziness line.
-  [640, 360, 200, room(at('home:cupboard', 1, 4, 'left'), at('home:desk', 11, 9))],
+  [640, 360, 200, room(at('home:cupboard', 1, 4, 'left'), at('home:desk', COLS - 3, ROWS - 1))],
 ] as const) {
   const where = layout === STARTER ? '' : ', beside long names';
   test(`at ${width}x${height}, text at ${text}%${where}, nothing hides the figure or is cut off`, async ({
@@ -917,10 +920,10 @@ for (const [width, height, text, layout = STARTER] of [
     if (layout !== STARTER) await expect(gold(page)).toHaveText('Cupboard: open the wardrobe');
     // Round the floor: a press into a thing only turns the figure.
     for (const [key, times] of [
-      ['ArrowDown', 9],
-      ['ArrowRight', 13],
-      ['ArrowUp', 9],
-      ['ArrowLeft', 13],
+      ['ArrowDown', ROWS - 1],
+      ['ArrowRight', COLS - 1],
+      ['ArrowUp', ROWS - 1],
+      ['ArrowLeft', COLS - 1],
     ] as const) {
       for (let i = 0; i < times; i++) await walkGroup(page).press(key);
       await inSight();

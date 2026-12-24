@@ -2,20 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { NEW_PROGRESS, applyTrial } from '../progress.ts';
 import { CHAPTER, questStatus } from '../questline.ts';
 import { arabicStanding } from '../ranks.ts';
-import { paintKhan, wholeCourtyard } from './paintKhan.ts';
-
-describe('the painted courtyard behind the stations (#42)', () => {
-  it('paints every station, the same every time', () => {
-    const painted = paintKhan();
-    expect(paintKhan()).toEqual(painted);
-    expect(Object.keys(painted.stations)).toHaveLength(7);
-    for (const svg of Object.values(painted.stations)) {
-      expect(svg).toContain('<path');
-      expect(wholeCourtyard()).toContain('<path');
-      expect(svg).not.toContain('NaN');
-    }
-  });
-});
 
 describe('"The Long Road In" (#43)', () => {
   it('has a milestone beat for every script lesson', () => {

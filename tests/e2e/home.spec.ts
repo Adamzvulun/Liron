@@ -1,9 +1,11 @@
 import type { Page } from '@playwright/test';
 import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
 import { cellFeet } from '../../src/core/home/projection.ts';
+import { doubledOnBack } from './doubled-back.ts';
 import { expect, test } from './fixtures.ts';
 import { wordsAsAdded } from './decorating.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
+import { tapCell } from './room-tap.ts';
 
 // Walking in your room (task 7.5, #440; docs/game/the-home.md §4, R1, R2, R4, R5, R10).
 
@@ -14,29 +16,6 @@ async function openRoom(page: Page, home?: unknown) {
   await signedIn(page, [], [], null, [], home === undefined ? {} : { home });
   await page.goto('/house');
   await expect(at(page)).toHaveAttribute('data-at', '0,4');
-}
-
-/** Taps the middle of a floor cell, panning the room to it first if it is out of view. */
-async function tapCell(page: Page, col: number, row: number) {
-  const [x, y] = cellFeet(col, row);
-  // The room or the roof: whichever is shown, never the placeholder while it loads (after a
-  // reload it matched that, and was gone by the time it was scrolled).
-  const shown = page.locator('.room:not(.room--loading)');
-  await shown.scrollIntoViewIfNeeded();
-  await shown.evaluate(
-    (el, [x]) => {
-      const stage = el.querySelector('.room__stage') as HTMLElement;
-      const scale = stage.getBoundingClientRect().width / 1920;
-      const left = x * scale;
-      if (left < el.scrollLeft + 40 || left > el.scrollLeft + el.clientWidth - 40)
-        el.scrollTo({ left: left - el.clientWidth / 2 });
-    },
-    [x],
-  );
-  const box = await at(page).boundingBox();
-  if (!box) throw new Error('no room');
-  const scale = box.width / 1920;
-  await page.mouse.click(box.x + x * scale, box.y + y * scale);
 }
 
 /** Every cell the avatar stands on while it walks. */
@@ -215,6 +194,7 @@ test.describe('the pieces that open something (#441)', () => {
   test('Enter uses the piece you face', async ({ page }, info) => {
     test.skip(info.project.name === 'phone', 'no keyboard on the phone');
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.clock.install();
     await openRoom(page);
     await room(page).focus();
     for (const k of ['d', 'd', 'd', 'd', 'd', 'd', 'd', 'w', 'w', 'w', 'd', 'w'])
@@ -226,6 +206,7 @@ test.describe('the pieces that open something (#441)', () => {
     await expect(panel).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(room(page)).toBeFocused();
+    await doubledOnBack(page, room(page), panel);
   });
 
   test('/house#fellowship opens the room with the Fellowship open', async ({ page }) => {

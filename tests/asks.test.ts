@@ -101,11 +101,12 @@ exec /bin/sleep 0.02`,
         typeof input === 'string' ? input : JSON.stringify({ session_id: 's1', ...input }),
         extra,
       ),
-    start: (input: object | string = '') =>
+    start: (input: object | string = '', extra: Record<string, string> = {}) =>
       run(
         '.claude/hooks/session-start.sh',
         [],
         typeof input === 'string' ? input : JSON.stringify(input),
+        extra,
       ),
     mark(file: string, text: string) {
       mkdirSync(state, { recursive: true });
@@ -427,6 +428,101 @@ describe('keep-going.sh', () => {
 });
 
 describe('session-start.sh', () => {
+  const mine = '- **Session:** session_me (the front desk)\r\n';
+  const labeled = (n: number, label: string, body: string, extra: Extra = {}) => ({
+    ...issue(n, { ...extra, body }),
+    labels: [{ name: label }],
+  });
+  const facts = (issues: object[], input: object = { source: 'compact', session_id: 's1' }) => {
+    const repo = setup(null);
+    writeFileSync(join(repo.dir, 'file.json'), JSON.stringify(issues));
+    return repo.start(input, { ASKS_JSON: join(repo.dir, 'file.json') });
+  };
+  const head = 'Facts from GitHub';
+  const notes = [
+    labeled(5, 'ask', `ask words\r\n$(echo run) \`id\`\r\n${mine}`),
+    labeled(6, 'part', 'part words\n- **Session:** cse_me\n'),
+    labeled(7, 'front-desk', `desk words\n${mine}`),
+    labeled(8, 'ask', 'other chat\n- **Session:** session_meeting\n'),
+    labeled(9, 'ask', `a stranger\n${mine}`, { login: 'stranger' }),
+    labeled(10, 'bug', `no such label\n${mine}`),
+  ];
+
+  it('prints this chat’s own issues after a compaction and a /clear, as data', () => {
+    for (const source of ['compact', 'clear']) {
+      const out = facts(notes, { source, session_id: 's1' });
+      expect(out.status, source).toBe(0);
+      expect(out.stdout, source).toContain(`${head} now`);
+      expect(out.stdout, source).toContain('before your summary');
+      expect(out.stdout, source).toContain('$(echo run) `id`\n');
+      for (const n of [5, 6, 7]) expect(out.stdout).toContain(`----- issue #${n}: Title ${n}`);
+      for (const n of [5, 6, 7]) expect(out.stdout).toContain(`----- end of issue #${n} -----`);
+      expect(out.stdout).toContain('part words');
+      expect(out.stdout).toContain('desk words');
+      for (const not of ['other chat', 'a stranger', 'no such label'])
+        expect(out.stdout).not.toContain(not);
+    }
+  }, 30_000);
+
+  it('prints no facts on startup or resume, for a helper, or with no issue of its own', () => {
+    for (const input of [
+      { source: 'startup' },
+      { source: 'resume' },
+      { source: 'compact', agent_id: 'a1' },
+      { source: 'clear', agent_id: 'a1' },
+    ]) {
+      const out = facts(notes, { session_id: 's1', ...input });
+      expect(out.stdout, JSON.stringify(input)).toContain('Session setup');
+      expect(out.stdout, JSON.stringify(input)).not.toContain(head);
+    }
+    expect(facts(notes.slice(3)).stdout).not.toContain(head);
+  }, 60_000);
+
+  it('cuts at 9,000 characters and names the issues to read in full', () => {
+    const long = (n: number) => labeled(n, 'ask', `${mine}${'é'.repeat(6000)}`);
+    const out = facts([long(5), long(6), long(7)]).stdout;
+    const printed = out.slice(out.indexOf(head), out.indexOf('Session setup'));
+    expect(printed.length).toBeLessThanOrEqual(9000);
+    expect(printed.length).toBeGreaterThan(8900);
+    expect(printed).toMatch(/cut at 9000 characters.*#6, #7 in full/);
+  });
+
+  it('keeps the whole output under 10,000 characters, with the facts, the rules and the status', () => {
+    const repo = setup(null);
+    const skill = '.claude/skills/ponytail/SKILL.md';
+    mkdirSync(dirname(join(repo.dir, skill)), { recursive: true });
+    copyFileSync(join(root, skill), join(repo.dir, skill));
+    const long = (n: number) => labeled(n, 'ask', `${mine}${'é'.repeat(6000)}`);
+    const list = [long(5), long(6), long(7)];
+    writeFileSync(join(repo.dir, 'list.json'), JSON.stringify(list));
+    const compact = { source: 'compact', session_id: 's1' };
+    repo.start(compact);
+    // The second one adds the line about moving on.
+    const out = repo.start(compact, { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '200000' }).stdout;
+    expect(out.length).toBeLessThanOrEqual(10_000);
+    expect(out).toContain('Compacted 2 times');
+    expect(out).toContain(`${head} now`);
+    expect(out).toContain('#6, #7 in full');
+    expect(out).toContain('PONYTAIL MODE ACTIVE');
+    expect(out).toContain('# Ponytail');
+    expect(out).toContain('Session setup:');
+    expect(out.length).toBeGreaterThan(9000);
+  }, 30_000);
+
+  it('says in one line that GitHub can’t be read, and goes on, on an error or a hang', () => {
+    for (const body of ['exit 1', 'exec /bin/sleep 30']) {
+      const repo = setup(null);
+      repo.fake('gh', body);
+      const began = Date.now();
+      const out = repo.start({ source: 'clear', session_id: 's1' });
+      expect(Date.now() - began, body).toBeLessThan(20_000);
+      expect(out.status, body).toBe(0);
+      const lines = out.stdout.split('\n').filter((line) => line.startsWith(head));
+      expect(lines, body).toEqual([expect.stringContaining('can’t be read')]);
+      expect(out.stdout, body).toContain('Session setup');
+    }
+  }, 60_000);
+
   it('counts compactions per session and says when to move', () => {
     const repo = setup([]);
     const moved = /Compacted (\d+) times/;

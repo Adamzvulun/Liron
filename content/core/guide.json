@@ -10,9 +10,10 @@
       "data": {
         "lines": [
           {
-            "point": "compass",
-            "text": "Welcome to Waymark. I’m Nour; I light the lamps here. This is where you always see what to do next."
+            "point": "nour",
+            "text": "I’m Nour. I light the lamps in Waymark, and I show new travelers around. Whenever you wonder what something is, tap me, here by the compass."
           },
+          { "point": "compass", "text": "This line always says what to do next." },
           {
             "point": "top-bar",
             "text": "Up top: your level, your gold and gems, and your streak, the days in a row you’ve met your daily goal."
@@ -22,6 +23,7 @@
             "text": "Every building is a place you can go into. I’ll show you each one when it’s useful."
           }
         ],
+        "begin": "Show me around",
         "next": "Next",
         "done": "Got it",
         "skip": "Skip"

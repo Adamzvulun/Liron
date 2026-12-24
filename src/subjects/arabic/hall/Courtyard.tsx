@@ -28,6 +28,7 @@ import { ARABIC_ROAD, arabicDone, arabicRoad, FINALE_CHAPTER } from '../road.ts'
 import { useRoadFacts } from '../../../core/road/facts.ts';
 import { FINALE_STORY, finaleOpen } from '../finale/stranger.ts';
 import { HOME, roomOf, type RoomId } from './rooms.ts';
+import { arabicStoryId } from './storyId.ts';
 import './khan.css';
 
 // Inside the Caravanserai (#1008, ADR 0070): two rooms in the halls' shared frame. The courtyard
@@ -92,6 +93,7 @@ export function Courtyard({
   room,
   onRoom,
   onOpen,
+  from,
   firstVisit,
 }: {
   api: SubjectApi;
@@ -99,6 +101,8 @@ export function Courtyard({
   room: RoomId | null;
   onRoom: (room: RoomId) => void;
   onOpen: (door: CourtyardDoor) => void;
+  /** The sign of the station just left. */
+  from?: string;
   /** Comes with the hall, not before it, so it is placed once and never moves. */
   firstVisit?: ReactNode;
 }) {
@@ -272,9 +276,15 @@ export function Courtyard({
   const chapter = atGate
     ? `Chapter ${FINALE_CHAPTER}: ${FINALE_STORY.title}`
     : `Chapter ${road?.regular.number ?? 1}: ${road?.regular.title ?? quest.chapter.title}`;
-  const story = (
+  const story = (heldStart: boolean) => (
     <>
       <p>Main questline · {quest.chapter.questline}</p>
+      {/* Opening late (held back, or its start was never visited), it comes first (#1009). */}
+      {heldStart && (
+        <blockquote className="khan__beat">
+          <ArabicText text={road ? road.regular.intro : quest.chapter.intro} />
+        </blockquote>
+      )}
       <blockquote className="khan__beat">
         <ArabicText
           text={
@@ -333,12 +343,14 @@ export function Courtyard({
           room ?? (tableTrial ? 'common' : quest.trialReady ? 'court' : roomOf(nowDoor)) ?? 'court'
         }
         onRoom={(id) => onRoom(id as RoomId)}
+        from={from}
         rank={{ name: here.rank.name, panel: standing }}
         next={{
           room: roomOf(nowDoor),
           icon: ICONS[HOME[nowDoor] ?? ''] ?? CUP,
           chapter,
           story,
+          storyId: { subject: api.subjectId, id: arabicStoryId(progress) },
           line: <ArabicText text={way.now.kind === 'step' ? way.now.step.invite : way.now.line} />,
           onGo: nowDoor === HALL_DOOR ? undefined : () => onOpen(nowDoor as CourtyardDoor),
         }}

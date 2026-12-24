@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  ROOF,
   FURNITURE_PIECES,
   STARTER,
   STARTER_PIECES,
@@ -124,9 +123,8 @@ describe('the square a sitter is walked to (#1026)', () => {
 });
 
 it('walks a roof sitter to a square that is on the roof (#1027)', () => {
-  // A chair on the roof's last row: the room's floor goes on past it.
-  const layout = room(floor('home-chair', 3, 4));
-  // `?.`: dev’s code has no GRIDS, and CI needs this to fail there on what it walks to.
-  const [, row] = besideSeat(layout, [3, 4], [3, 9], GRIDS?.roof) as Cell;
-  expect(row).toBeLessThan(ROOF.rows);
+  // A chair on the roof's last row: the walk to it from beyond must not leave the floor.
+  const layout = room(floor('home-chair', 3, 12));
+  // The 18 × 13 roof's last row (#1294).
+  expect(besideSeat(layout, [3, 12], [3, 16], GRIDS.roof)).toEqual([3, 11]);
 });

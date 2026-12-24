@@ -26,8 +26,11 @@ describe('the announcement card', () => {
     expect(html).not.toContain('<b ');
     expect(html).toContain('Close');
   });
-  it('draws nothing without a message', () => {
-    expect(renderToStaticMarkup(<AnnouncementCard message={null} onClose={() => {}} />)).toBe('');
+  it('draws no card without a message', () => {
+    expect(renderToStaticMarkup(<AnnouncementCard message={null} onClose={() => {}} />)).toBe(
+      // Only the empty status region, standing ready for the words: no card.
+      '<aside class="visually-hidden" role="none"><p class="announce__text" role="status"></p></aside>',
+    );
   });
   it('loads the newest row; none, an error or a thrown failure give null', async () => {
     expect(await loadAnnouncement(client({ data: [{ id: 2, text: 'Hi' }], error: null }))).toEqual({

@@ -16,6 +16,7 @@ describe("today's quests (ADR 0019)", () => {
     const quests = todaysQuests([tower], 15);
     expect(quests).toEqual([
       {
+        key: 'beacon',
         giver: 'Beacon Hall',
         text: 'Light the beacon',
         script: { text: 'שלום', lang: 'he', dir: 'rtl' },
@@ -24,6 +25,21 @@ describe("today's quests (ADR 0019)", () => {
       },
       expect.objectContaining({ giver: 'Daily goal', reward: 'The daily chest' }),
     ]);
+  });
+
+  it('keys a guild’s row the same before and after its road is read (#1342)', () => {
+    const road = {
+      subject: 'beacon',
+      giver: 'Beacon Hall',
+      color: 'red',
+      href: '/signal-tower',
+      text: 'Light the next lamp.',
+      quiet: false,
+      started: true,
+    };
+    const key = (compass?: (typeof road)[]) => todaysQuests([tower], 15, compass)[0]?.key;
+    expect(key()).toBe('beacon');
+    expect(key([road])).toBe(key());
   });
 
   it('promises no reward for a subject line, and skips subjects with no line or building', () => {
@@ -153,5 +169,23 @@ describe('the rows of the Quests list (#1010)', () => {
     const rows = (full: boolean) => questRows?.([tower], 15, undefined, null, full);
     expect(rows(true)).toMatchObject([{ giver: 'Beacon Hall' }, { giver: 'Daily goal' }]);
     expect(rows(false)).toMatchObject([{ giver: 'Beacon Hall' }]);
+  });
+});
+
+describe('a road that couldn’t be read (#1012)', () => {
+  const road = { ...tower, road: () => Promise.reject(new Error('down')) };
+  const contracts = {
+    day: '2026-11-02',
+    contracts: [
+      { id: 'c', subject: null, text: 'Practice', target: 1, progress: 0, gold: 5, paid: false },
+    ],
+  };
+  it('has no row: its opening step is not the player’s', () => {
+    const rows = questRows([road], 15, [], contracts as never, false);
+    expect(rows.map((q) => q.giver)).toEqual(['Contracts']);
+  });
+  it('keeps its plain line while the roads are still being read', () => {
+    const rows = questRows([road], 15, undefined, null, false);
+    expect(rows.map((q) => q.giver)).toEqual(['Beacon Hall']);
   });
 });

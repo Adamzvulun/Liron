@@ -157,7 +157,12 @@ export interface Profile {
   /** Ids of the items the player owns (ADR 0033). */
   owned: string[];
   /** Only while the keeper's samples are on (sampleGear.ts): what is shown but not theirs. */
-  sample?: { gear: string[]; titles: string[] };
+  sample?: {
+    gear: string[];
+    titles: string[];
+    /** Item ids: furniture, `wallpaper-…` and `floor-…`. */
+    home: string[];
+  };
   /** The title worn under the name (#177); '' for none, when the level's title shows. */
   title: string;
   /** Ids of the guide's lines the player has been shown (the-guide.md §4, #407). */
@@ -176,6 +181,9 @@ export interface CardSummary {
   interval: number;
   reps: number;
 }
+
+/** No answer came from the server: it may or may not have done what was asked. */
+export class Unreachable extends Error {}
 
 /** Where progress is kept. Supabase in the app, memory in tests. Not used by subjects directly. */
 export interface ProgressStore {

@@ -147,6 +147,8 @@ export interface ReviewStatus {
   phase: ReviewPhase;
   reps: number;
   lapses: number;
+  /** A review of it isn't saved yet (on its way, or held), so the item isn't due meanwhile. */
+  waiting?: boolean;
 }
 
 /** The platform's totals for one subject. */
@@ -224,6 +226,7 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
   /**
    * Items due for review now (or at `now`), most overdue first. `only` asks about those items
    * alone (at most 200), so a station's reviews aren't crowded out by the subject's other due cards.
+   * One whose review still waits to be saved is left out, as `reviewStatus` marks it waiting.
    */
   dueItems(options?: {
     limit?: number;

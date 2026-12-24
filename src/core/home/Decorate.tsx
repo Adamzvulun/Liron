@@ -17,6 +17,7 @@ import {
 } from './layout.ts';
 import type { Cell } from './path.ts';
 import { Room, type Decor } from './Room.tsx';
+import { SampleMark, SampleNote } from './sampleMark.tsx';
 import { StylePickers } from './StylePickers.tsx';
 import { the, useDecorating } from './useDecorating.ts';
 
@@ -36,7 +37,13 @@ export function Decorate({
   onCancel,
   where = 'home',
   elsewhere,
+  samples = [],
+  sampleRoof,
 }: {
+  /** The keeper's samples among what is owned, to mark them (#1249). */
+  samples?: readonly string[];
+  /** On the keeper's sample of a roof that isn't open: nothing set out is saved. */
+  sampleRoof?: boolean;
   layout: Layout;
   look: Look;
   /** The item ids the player owns: the furniture among them can be placed. */
@@ -198,8 +205,9 @@ export function Decorate({
             Cancel
           </button>
         </div>
-        <StylePickers styles={styles} draft={draft} onPick={setStyle} />
+        <StylePickers styles={styles} draft={draft} onPick={setStyle} samples={samples} />
         <h2 className="decorate__title">In the tray</h2>
+        {(sampleRoof || samples.length > 0) && <SampleNote roof={sampleRoof} />}
         {tray.length === 0 ? (
           <p className="decorate__empty">{emptyTray}</p>
         ) : (
@@ -215,6 +223,12 @@ export function Decorate({
                   }}
                 >
                   Pick up {the(d)}
+                  {samples.includes(d.id) && (
+                    <>
+                      {' '}
+                      <SampleMark />
+                    </>
+                  )}
                 </button>
               </li>
             ))}

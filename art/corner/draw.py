@@ -6,9 +6,10 @@ from pathlib import Path
 
 ART=Path(__file__).resolve().parents[1]; OUT=ART.parent/'src/assets/corner'
 # what of the stage the pictures cover (x, y, width, height), the grid's numbers being grid.ts's
-BOX=(220,0,1400,1010); K=1.6   # pixels of a picture to a stage unit
+BOX=(54,0,1786,1203); K=1.28   # pixels of a picture to a stage unit
+COLS,ROWS=18,13   # grid.ts's: the floor grows away from the back corner, so what is set out keeps its place
 WALLS=('plaster','sea-wash','rose-stripe','zellige'); FLOORS=('planks','terracotta','flagstone','dark-oak')
-U=.87; h=3.15; W=10*U; D=14*U   # a square; the walls' height; along the left wall (rows), along the right (columns)
+U=.87; h=3.15; W=ROWS*U; D=COLS*U   # a square; the walls' height; along the left wall (rows), along the right (columns)
 FACE,TRIM,RISE=.15,.5,.24   # the top trim: how far behind the floor's edge its middle is, its depth, its height
 # how far the walls reach above the floor (stage units, with their ink line) and behind it (squares):
 # the app keeps the lamp's light inside them
@@ -32,7 +33,7 @@ def build(part,style):
     def quad(x0,x1,y0,y1,z,c,lw=.5): add([(x0,y0,z),(x1,y0,z),(x1,y1,z),(x0,y1,z)],[(0,1,2,3)],c,lw)
     c=Cam(p=30,ortho=21.4*BOX[2]/1920)
     # column 7, row 5 stands at (916, 625) on the stage
-    ox,oy=c.G(916-BOX[0],625-BOX[1]); X=(5-7)*U*.7071; Y=(5+7)*U*.7071
+    ox,oy=c.G(916-BOX[0],625-BOX[1]); X=((ROWS-5)-(COLS-7))*U*.7071; Y=((ROWS-5)+(COLS-7))*U*.7071
     def floor():
         box(W/2,D/2,-.42,W+.3,D+.3,.4,'#6B4024')
         if style in('planks','dark-oak'):
@@ -46,15 +47,15 @@ def build(part,style):
                     y+=L
         elif style=='terracotta':
             quad(0,W,0,D,-.005,'#6E3420',0)
-            for a in range(10):
-                for b in range(14): quad(a*U+.02,(a+1)*U-.02,b*U+.02,(b+1)*U-.02,0,tint('#C0663E',q.choice((1,1,.95,1.06,.9))))
-        else:   # flagstones: courses two squares wide, each stone a length of its own
+            for a in range(ROWS):
+                for b in range(COLS): quad(a*U+.02,(a+1)*U-.02,b*U+.02,(b+1)*U-.02,0,tint('#C0663E',q.choice((1,1,.95,1.06,.9))))
+        else:   # flagstones: courses two squares wide (one, along the window's wall), each stone a length of its own
             quad(0,W,0,D,-.005,'#4E4A42',0)
-            for a in range(5):
+            for a in range((ROWS+1)//2):
                 y=0
                 while y<D-.01:
                     L=q.choice((1,1.5,2,2.5))*U; y1=D if D-y-L<U else y+L
-                    quad(a*2*U+.025,(a+1)*2*U-.025,y+.025,y1-.025,0,tint('#A29C90',q.choice((1,1,.93,1.07,.88)))); y=y1
+                    quad(a*2*U+.025,min(W,(a+1)*2*U)-.025,y+.025,y1-.025,0,tint('#A29C90',q.choice((1,1,.93,1.07,.88)))); y=y1
     def walls():
         pl={'plaster':'#EFCB90','sea-wash':'#A5CBC2','rose-stripe':'#E8BBA6','zellige':'#F3E3C0'}[style]
         def wall(L,holes=()):
@@ -98,13 +99,15 @@ def build(part,style):
                     box((x0+x1)/2,-.04,1.66,x1-x0,.1,.08,DARK,.7)
         # the left wall (rows), with the door on row 4
         with at(W/2,D,0):
-            dx=(5-4.5)*U; paint(W,wall(W),(dx-.82,dx+.82))
+            dx=(ROWS/2-4.5)*U; paint(W,wall(W),(dx-.82,dx+.82))
             with at(dx,0,0):
                 plate(0,-.1,0,arch(0,0,1.7,2.55,.1),[],.24,DARK); plate(0,-.2,0,arch(0,0,1.35,2.3,.1),[],.12,PALE)
                 [box(x,-.27,.03,.035,.02,2.0,tint(WOOD,.7),0) for x in(-.34,0,.34)]; [box(-.12,-.28,z,1.0,.05,.12,'#3B2A20',.6) for z in(.5,1.6)]; ball(.48,-.33,1.1,.08,GOLD,lw=.8)
         # the right wall (columns), with the window between columns 5 and 8, clear of the six wall places
         with at(W,D/2,0,-90):
-            xw=(6.5-7)*U; win=arch(xw,1.05,1.75,1.75,.1); paint(D,wall(D,[win]),(xw-.93,xw+.93),xw)
+            # the hole is a hair larger than the frame's opening: with both edges in one place, chance
+            # decides which is seen, and a wallpaper can paint over the sill's outline
+            xw=(6.5-COLS/2)*U; win=arch(xw,1.03,1.79,1.79,.1); paint(D,wall(D,[win]),(xw-.93,xw+.93),xw)
             plate(xw,.42,.6,rect(0,0,3.2,2.6),[],.02,'#A9DBE0',0,em=.12)
             for x,hh,cc in((-.75,.85,'#C8453A'),(-.15,1.1,'#D0703A'),(.5,.8,'#2A8C96'),(1.0,1.0,'#C8453A')):
                 plate(xw+x,.36+.01*hh,.6,[(-.45,0),(.45,0),(.45,hh*.75),(0,hh*.75+.5),(-.45,hh*.75)],[],.02,cc,.6); box(xw+x,.33,.6,.72,.02,hh*.72,'#F3E3BE',.5); box(xw+x,.31,.6+hh*.42,.17,.02,.26,'#FFC24D',.5,em=.5)

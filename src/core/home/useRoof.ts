@@ -1,6 +1,7 @@
 // The roof as both views of your house hold it (task 8.4, #1027): closed or open, the offer to
 // open it, what was said about it, and which of the two rooms you're in.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { sampleRoofs } from '../fellowship/samples.ts';
 import { parseLayout, type Layout, type RoomId } from './layout.ts';
 
 export const UNREAD_ROOF = 'Couldn’t read your roof. Reload the page to try again.';
@@ -40,12 +41,18 @@ function gone() {
  */
 export function useTold(line: string, off: boolean) {
   const [told, setTold] = useState('');
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
-    const timer = setTimeout(() => setTold(off ? '' : line), off ? 0 : 100);
-    return () => clearTimeout(timer);
+    timer.current = setTimeout(() => setTold(off ? '' : line), off ? 0 : 100);
+    return () => clearTimeout(timer.current);
   }, [line, off]);
+  /** Clears the line for good: the words on their way are dropped too. */
+  const hush = () => {
+    clearTimeout(timer.current);
+    setTold('');
+  };
   // Empty as soon as the line changes: the same words again within the wait are still news.
-  return [told === line ? told : '', setTold] as const;
+  return [told === line ? told : '', hush] as const;
 }
 
 export function useRoof(
@@ -58,6 +65,13 @@ export function useRoof(
   const [said, setSaid] = useState('');
   const [asking, setAsking] = useState(false);
   const [opening, setOpening] = useState(false);
+  // The keeper's sample of a roof that isn't open (#1249): set with the roof, from the read itself.
+  const [sample, setSample] = useState(false);
+  const [reads, setReads] = useState(0);
+  // `#roof` opens the roof once: a later read (the samples switched) moves nobody.
+  const wasRead = useRef(false);
+  // Gone on to something else, however many reads ago.
+  const wentOn = useRef(false);
   useEffect(() => {
     let live = true;
     // A link to the roof: a first read this late mustn't take you out of what you went on to.
@@ -68,24 +82,37 @@ export function useRoof(
     };
     onLoad('roof').then(
       (raw) => {
-        const moved = left();
+        const moved = left() || wentOn.current;
         if (!live) return;
         const l = raw === null ? null : parseLayout(raw);
         if (!l && raw !== null) return untold();
+        // A failed read's line goes with a good one.
+        setSaid((line) => (line === UNREAD_ROOF ? '' : line));
         setRoof(l ?? 'closed');
-        if (l && !moved && window.location.hash === '#roof') setWhere('roof');
+        setSample(sampleRoofs.has(raw as object));
+        if (l && !moved && !wasRead.current && window.location.hash === '#roof') setWhere('roof');
+        wasRead.current = true;
       },
       (error: unknown) => {
         left();
         console.warn('The roof couldn’t be read.', error);
-        if (live) untold();
+        if (!live) return;
+        // A later read that failed leaves the roof that was read.
+        if (!wasRead.current) untold();
+        // Read or not, the link has had its turn: a later good read moves nobody.
+        wasRead.current = true;
       },
     );
     return () => {
-      left();
+      const went = left();
+      wentOn.current ||= went;
       live = false;
     };
-  }, [onLoad]);
+  }, [onLoad, reads]);
+  // A sample roof taken away from under you: back to the room.
+  if (where === 'roof' && roof === 'closed') setWhere('home');
+  // A sample roof that came while the offer was open: a roof you're shown isn't offered.
+  if (asking && sample && !opening) setAsking(false);
 
   const open = async () => {
     if (!onOpenRoof) return;
@@ -115,6 +142,7 @@ export function useRoof(
       return;
     }
     setRoof(l);
+    setSample(false);
     // Only someone still at the offer is taken up: a round of Decorate must not change rooms.
     if (!moved) setWhere('roof');
     setSaid('The roof is yours. Decorate it with anything you own.');
@@ -125,10 +153,25 @@ export function useRoof(
     setSaid('');
   };
 
+  const reread = () => setReads((n) => n + 1);
+
   /** An older line gives way to a round of Decorate; why there is no roof button stays. */
   const hush = () => {
     if (roof !== 'unread') setSaid('');
   };
 
-  return { where, roof, setRoof, said, hush, asking, setAsking, opening, open, climb };
+  return {
+    where,
+    roof,
+    setRoof,
+    sample,
+    reread,
+    said,
+    hush,
+    asking,
+    setAsking,
+    opening,
+    open,
+    climb,
+  };
 }

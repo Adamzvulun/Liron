@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, expectCrash, press, test } from './fixtures.ts';
 import { friendCard, type Extras } from './fake-supabase.ts';
 import { box, player } from './square.ts';
 import { QUESTS_BUTTON } from './quests.ts';
@@ -257,6 +257,52 @@ test('turning upright with the quests list open moves focus to Go, not the page'
   await expect(goIn(page)).toBeFocused();
 });
 
+// #1342: the list can open while the roads still load. Their arrival redrew each row, and the
+// focus fell to the page before any turn. `last`: that guild was practiced, so the rows swap too.
+for (const last of ['morse', 'arabic']) {
+  test(`a row keeps its focus as the roads arrive, then turning moves it to Go (${last} last)`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the sizes are set here; one run is enough');
+    await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: [last] });
+    let arrive = () => {};
+    const held = new Promise<void>((done) => (arrive = done));
+    await page.route('**/rest/v1/subject_progress*', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/');
+    await questsButton(page).click();
+    const row = panel(page).getByRole('link', { name: /Signal Tower/ });
+    await row.focus();
+    arrive();
+    await expect(goIn(page)).toBeVisible();
+    await expect(row).toBeFocused();
+    await expect(
+      panel(page)
+        .getByRole('link')
+        .nth(last === 'arabic' ? 1 : 0),
+    ).toBeFocused();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(goIn(page)).toBeFocused();
+  });
+}
+
+test('turning upright leaves the focus of a player who has left the quests list', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'the sizes are set here; one run is enough');
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] });
+  await page.goto('/');
+  await questsButton(page).click();
+  await panel(page).getByRole('link').first().focus();
+  const gear = page.getByRole('link', { name: 'Settings' });
+  await gear.focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('navigation', { name: 'Places' })).toBeVisible();
+  await expect(gear).toBeFocused();
+});
+
 test('while the roads load there is no dead Go; then the bar arrives', async ({ page }) => {
   await player(page);
   let arrive = () => {};
@@ -282,10 +328,9 @@ test('on a computer, roads that fail to load leave no Go, and the quests stay re
   );
   await page.goto('/');
   await questsButton(page).click();
-  // Each hall's plain line, and the contracts.
-  await expect(panel(page).getByRole('link', { name: /Signal Tower/ })).toBeVisible();
-  await expect(panel(page).getByRole('link', { name: /Caravanserai/ })).toBeVisible();
+  // The contracts stay; no hall's opening step passes for the player's (#1012).
   await expect(panel(page).getByRole('link', { name: /Contracts/ })).toBeVisible();
+  await expect(panel(page).getByRole('link', { name: /Signal Tower|Caravanserai/ })).toHaveCount(0);
   await expect(goIn(page)).toHaveCount(0);
 });
 
@@ -293,6 +338,7 @@ test('Nour rings the bar, and her card leaves it in sight', async ({ page }) => 
   await player(page, { morse: { unlocked: 3, runs: 2 } }, { guideSeen: [] });
   await page.goto('/');
   const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
+  await press(nour.getByRole('button', { name: 'Show me around' }));
   await expect(nour.getByRole('status')).toHaveText(/what to do next/);
   await expect(goIn(page)).toBeVisible();
   await expect(bar(page)).toHaveCSS('outline-style', 'solid');
@@ -313,8 +359,9 @@ test('Nour rings the bar, and her card leaves it in sight', async ({ page }) => 
     card.y < ringed.bottom &&
     card.bottom > ringed.y;
   expect(overlaps, 'Nour’s card covers the bar').toBe(false);
-  await nour.getByRole('button', { name: 'Next' }).click();
-  await expect(bar(page)).toHaveCSS('outline-style', 'none');
+  await press(nour.getByRole('button', { name: 'Next' }));
+  // Upright, the bar gives her card its place here, so it is hidden from roles.
+  await expect(page.locator('.square-next')).toHaveCSS('outline-style', 'none');
 });
 
 /** A long name and big numbers, which make the top bar as tall as it gets. */
@@ -521,10 +568,7 @@ for (const [width, height] of [
         const y = r.top + r.height / 2;
         const on = x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight;
         const top = on ? document.elementFromPoint(x, y) : null;
-        // Over 500 px tall the old top bar may still lie over the Arena's sign (#1012).
-        const hit =
-          !!sign.closest('a')?.contains(top) ||
-          (innerHeight > 500 && sign.textContent === 'The Arena' && !!top?.closest('.hud'));
+        const hit = !!sign.closest('a')?.contains(top);
         return { name: sign.textContent, on, hit };
       }),
     );
@@ -567,8 +611,9 @@ for (const [width, height] of [
     await player(page, { morse: { unlocked: 3, runs: 2 } }, { guideSeen: [] });
     await page.goto('/');
     const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
-    await nour.getByRole('button', { name: 'Next' }).click();
-    await nour.getByRole('button', { name: 'Next' }).click();
+    await press(nour.getByRole('button', { name: 'Show me around' }));
+    await press(nour.getByRole('button', { name: 'Next' }));
+    await press(nour.getByRole('button', { name: 'Next' }));
     await expect(nour.getByRole('status')).toHaveText(/Every building/);
     const card = await box(nour);
     for (const sign of await page.locator('.city__plaque').all()) {
@@ -600,22 +645,23 @@ for (const [width, height] of [
         expect.soft(covered, `the card covers ${await thing.textContent()}`).toBe(false);
       }
     };
+    await press(nour.getByRole('button', { name: 'Show me around' }));
     await expect(nour.getByRole('status')).toHaveText(/what to do next/);
     await clearOf('.square-next');
     const bar = page.locator('.square-next');
     const picture = page.locator('.city__stage');
     const stood = await box(picture);
     // While she rings the places the bar is aside: her card would lie half over its Go.
-    await next.click();
+    await press(next);
     await expect(nour.getByRole('status')).toHaveText(/your level/);
     await expect(bar).toBeHidden();
     await expect(next).toBeFocused();
     await clearOf('.hud__player, .hud__purse');
-    await next.click();
+    await press(next);
     await expect(nour.getByRole('status')).toHaveText(/Every building/);
     await expect(bar).toBeHidden();
     await clearOf('.city__plaque');
-    await nour.getByRole('button', { name: 'Got it' }).click();
+    await press(nour.getByRole('button', { name: 'Got it' }));
     await expect(bar).toBeVisible();
     expect(await box(picture)).toEqual(stood);
   });
@@ -1013,6 +1059,12 @@ test('a short sideways list of quests says it scrolls, and a finger scrolls it',
       .locator('.square-quests__panel')
       .evaluate((el) => getComputedStyle(el, '::after').boxSizing),
   ).toBe('border-box');
+  // Its line isn’t the list’s own edge over again.
+  expect(
+    await page
+      .locator('.square-quests__panel')
+      .evaluate((el) => getComputedStyle(el, '::after').borderBottomStyle),
+  ).toBe('dashed');
   // The list keeps a ground of its own: the square doesn’t show through it.
   expect(
     await page
@@ -1030,13 +1082,19 @@ test('a short sideways list of quests says it scrolls, and a finger scrolls it',
     });
   const last = panel(page).getByRole('link').last();
   await expect(last).not.toBeInViewport({ ratio: 1 });
-  // Swipes until the end; a swipe is longer than what a browser takes for a tap.
+  // Swipes until the list’s own end: the last row is whole some pixels before it, where more
+  // still lies below. A swipe is longer than what a browser takes for a tap.
   await expect(async () => {
     await touch('touchStart', b.bottom - 10);
     for (let y = b.bottom - 10; y > b.y + 10; y -= 20) await touch('touchMove', y);
     await touch('touchEnd');
-    await expect(last).toBeInViewport({ ratio: 1, timeout: 500 });
+    const below = () =>
+      page
+        .locator('.square-quests__panel')
+        .evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop);
+    await expect.poll(below, { timeout: 500 }).toBeLessThan(1);
   }).toPass();
+  await expect(last).toBeInViewport({ ratio: 1 });
   expect(await scrolled(page)).toBeGreaterThan(0);
   // At the end there is nothing more to hint at.
   // Under 3:1: what is left there is the board’s own frame.
@@ -1051,7 +1109,317 @@ test('the keyboard reaches the last quest of a short sideways list', async ({ pa
   const last = links.last();
   await questsButton(page).focus();
   // The panel follows its button.
-  for (let i = await links.count(); i > 0; i--) await page.keyboard.press('Tab');
+  for (let i = await links.count(); i > 0; i--) {
+    await page.keyboard.press('Tab');
+    // A focused row stands clear of the 30 px fade at the foot (#1012).
+    const row = page.locator('.square-quests__panel a:focus');
+    if (i === 1) continue;
+    const [link, list] = [await box(row), await box(page.locator('.square-quests__panel'))];
+    expect
+      .soft(link.bottom, 'a focused row is under the fade')
+      .toBeLessThanOrEqual(list.bottom - 29);
+  }
   await expect(last).toBeFocused();
   await expect(last).toBeInViewport({ ratio: 1 });
 });
+
+/** What lies under the bar: each sign’s badge and board it meets, by the place’s address. */
+const underBar = (page: Page) =>
+  page.evaluate(() => {
+    const at = document.querySelector('.square-next')?.getBoundingClientRect() as DOMRect;
+    return [...document.querySelectorAll('.city__plaque :is(.city__badge, .city__board)')]
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        const shown = getComputedStyle(el).visibility !== 'hidden';
+        const wide = Math.min(r.right, at.right) - Math.max(r.left, at.left) > 1;
+        return shown && wide && Math.min(r.bottom, at.bottom) - Math.max(r.top, at.top) > 1;
+      })
+      .map((el) => `${el.closest('a')?.getAttribute('href')} ${el.classList[0]}`);
+  });
+
+/** What Supabase puts on the address when an emailed link has run out. */
+const EXPIRED = '/#error=access_denied&error_code=otp_expired&error_description=expired';
+const notice = (page: Page) => page.locator('.page-notice');
+
+for (const [width, height] of [
+  [740, 300],
+  [667, 320],
+] as const) {
+  test(`at ${width}x${height} with a notice up, the names stay and no badge is under the bar`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the sizes are set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(page);
+    await page.goto(EXPIRED);
+    await expect(notice(page)).toBeVisible();
+    await expect(goIn(page)).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const name of await page.locator('.city__board').all()) await expect(name).toBeVisible();
+    await expect
+      .poll(async () => (await underBar(page)).filter((s) => s.endsWith('city__badge')))
+      .toEqual([]);
+    // The quests list opens whole, over the notice: its first row can be reached.
+    await questsButton(page).click();
+    const first = panel(page).getByRole('link').first();
+    await first.click({ trial: true });
+    await page.keyboard.press('Escape');
+    await notice(page).getByRole('button', { name: 'Got it' }).click();
+    await expect(notice(page)).toHaveCount(0);
+  });
+}
+
+test('with a notice above the square, the quests list stays inside the square', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'a computer’s quests button');
+  await page.setViewportSize({ width: 900, height: 560 });
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] }, EVERYTHING);
+  await page.goto(EXPIRED);
+  await expect(notice(page)).toBeVisible();
+  await questsButton(page).click();
+  const [list, city] = [
+    await box(page.locator('.square-quests__panel')),
+    await box(page.locator('.city')),
+  ];
+  expect(list.y).toBeGreaterThanOrEqual(city.y);
+});
+
+test('on an upright phone the notice stands above the square, its words whole', async ({
+  page,
+}) => {
+  test.skip(!onPhone(), 'an upright view');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await player(page);
+  await page.goto(EXPIRED);
+  await expect(notice(page)).toBeVisible();
+  const [said, city] = [await box(notice(page)), await box(page.locator('.city'))];
+  expect(said.y).toBeLessThanOrEqual(1);
+  expect(said.bottom).toBeLessThanOrEqual(city.y + 1);
+  expect(
+    await notice(page)
+      .locator('p')
+      .evaluate((p) => p.scrollHeight - p.clientHeight),
+  ).toBeLessThanOrEqual(1);
+});
+
+/** A round whose report never gets through, a later one that does, and then the roads are down. */
+async function unsavedOnTheSquare(page: Page) {
+  // The sound is broken on purpose, below.
+  expectCrash();
+  let first: string | undefined;
+  await page.route('**/rest/v1/rpc/save_session', (r) => {
+    const body = r.request().postData() ?? '';
+    first ??= /"p_session":"([^"]+)"/.exec(body)?.[1];
+    return first && body.includes(first) ? r.abort() : r.fallback();
+  });
+  // With no sound the run ends at once (reload-unsaved.spec.ts).
+  await page.addInitScript(() => {
+    AudioContext.prototype.createOscillator = () => {
+      throw new Error('no sound in this test');
+    };
+  });
+  const go = (to: string) =>
+    page.evaluate((path) => {
+      history.pushState(null, '', path);
+      dispatchEvent(new PopStateEvent('popstate'));
+    }, to);
+  const round = async () => {
+    const sent = page.waitForRequest('**/rest/v1/rpc/save_session');
+    await page.getByRole('button', { name: 'Begin' }).click();
+    await sent;
+    // The save's answer is in before the player moves on.
+    await page.waitForTimeout(1500);
+  };
+  await page.goto('/signal-tower?open=koch&run=short');
+  await round();
+  await go('/');
+  await expect(goIn(page)).toBeVisible();
+  await go('/signal-tower?open=koch&run=short');
+  await page.waitForTimeout(800);
+  await round();
+  await page.route('**/rest/v1/subject_progress*', (r) =>
+    r.fulfill({ status: 500, json: { message: 'down' } }),
+  );
+  await go('/');
+  await page.locator('.square-next').getByRole('button', { name: 'Reload' }).click();
+  await expect(page.locator('.square-next')).toContainText('a reload would lose it');
+}
+
+/** The longest the warning gets: a round unsaved in each hall (reload-unsaved.spec.ts). */
+async function bothHallsUnsaved(page: Page) {
+  await page.locator('.square-next__unsaved').evaluate((el) => {
+    const one = 'a lesson in the Signal Tower';
+    if (!el.textContent.includes(one)) throw new Error(`no hall in: ${el.textContent}`);
+    el.textContent = el.textContent.replace(one, `${one} and one in the Caravanserai`);
+  });
+}
+
+test('at three low sizes the unsaved warning covers no sign', async ({ page }) => {
+  test.skip(onPhone(), 'the sizes are set here; one run is enough');
+  await page.setViewportSize({ width: 740, height: 300 });
+  await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
+  await unsavedOnTheSquare(page);
+  await bothHallsUnsaved(page);
+  for (const [width, height] of [
+    [740, 300],
+    [667, 320],
+    [640, 360],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    // Two frames, so that what is measured is the new window’s painting.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    // The button is as wide as its word: none of it reaches the edge.
+    const over = await page
+      .locator('.square-next')
+      .getByRole('button', { name: 'Reload' })
+      .evaluate((button) => {
+        const word = document.createRange();
+        word.selectNodeContents(button);
+        const [w, b] = [word.getBoundingClientRect(), button.getBoundingClientRect()];
+        return Math.max(b.left + 3 - w.left, w.right - (b.right - 3));
+      });
+    expect(over, 'px of “Reload” on or past the button’s edge').toBeLessThanOrEqual(0);
+    await expect.poll(() => underBar(page)).toEqual([]);
+  }
+});
+
+test('on a computer the unsaved warning stands beside the buttons, clear of your figure (#1296)', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'the size is set here; one run is enough');
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
+  await unsavedOnTheSquare(page);
+  await bothHallsUnsaved(page);
+  // Not small print: it warns of losing work.
+  await expect(page.locator('.square-next__again')).toHaveCSS('font-size', '16px');
+  const top = (await box(page.locator('.square-next'))).y;
+  expect((await box(page.locator('.city__figure'))).bottom).toBeLessThanOrEqual(top);
+});
+
+test('in a low window the unsaved warning leaves Reload its own room, at large text too (#1296)', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'the sizes are set here; one run is enough');
+  await page.setViewportSize({ width: 800, height: 560 });
+  await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
+  await unsavedOnTheSquare(page);
+  await bothHallsUnsaved(page);
+  const cdp = await page.context().newCDPSession(page);
+  const reload = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+  for (const size of [16, 32]) {
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: size } });
+    for (const [width, height] of [
+      [800, 560],
+      [640, 520],
+      [540, 520],
+      [501, 501],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+      const at = `${width}x${height}, ${size}px text`;
+      const over = await page
+        .locator('.square-next__again')
+        .evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect.soft(over, `px spilling out of the warning, ${at}`).toBeLessThanOrEqual(0);
+      const [a, b] = [await box(reload), await box(questsButton(page))];
+      const shared = Math.min(
+        a.x + a.width - b.x,
+        b.x + b.width - a.x,
+        a.y + a.height - b.y,
+        b.y + b.height - a.y,
+      );
+      expect.soft(shared, `px Reload shares with the quests button, ${at}`).toBeLessThanOrEqual(0);
+      const board = await box(page.locator('.square-next'));
+      const past = a.x + a.width - (board.x + board.width);
+      expect.soft(past, `px of Reload past the board’s edge, ${at}`).toBeLessThanOrEqual(0);
+      await reload.click({ trial: true, timeout: 3000 });
+    }
+  }
+});
+
+for (const width of [360, 390, 412]) {
+  test(`at ${width} px wide the bar’s words leave no word alone on a line`, async ({ page }) => {
+    test.skip(!onPhone(), 'a phone');
+    await page.setViewportSize({ width, height: 760 });
+    await player(page);
+    await page.goto('/');
+    await expect(goIn(page)).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // How many words stand on the last line, and how many lines there are.
+    const [last, lines, plain] = await page.locator('.hall-next__line').evaluate((p) => {
+      p.textContent = 'Hear the difference at the echo well: ḥ or h.';
+      const read = () => {
+        const text = p.firstChild as Text;
+        const tops = [...text.data.matchAll(/\S+/g)].map((word) => {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          return Math.round(range.getBoundingClientRect().top);
+        });
+        return [tops.filter((t) => t === tops.at(-1)).length, new Set(tops).size] as const;
+      };
+      const now = read();
+      (p as HTMLElement).style.textWrap = 'wrap';
+      return [...now, read()[1]];
+    });
+    expect(last).toBeGreaterThan(1);
+    expect(lines).toBeLessThanOrEqual(plain);
+  });
+}
+
+test('with the roads unread and no contracts, there is no button for an empty list', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'a phone has the dock’s Quests');
+  await player(page);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route('**/rest/v1/subject_progress*', async (route) => {
+    await held;
+    await route.fulfill({ status: 500, json: { message: 'down' } });
+  });
+  await page.route('**/rest/v1/rpc/todays_contracts', (route) =>
+    route.fulfill({ json: { day: '2026-11-02', contracts: [], paid_now: [] } }),
+  );
+  await page.goto('/');
+  const before = await box(questsButton(page));
+  answer();
+  const again = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+  await expect(again).toBeVisible();
+  await expect(questsButton(page)).toHaveCount(0);
+  // A press meant for the quests as the words came doesn’t reload.
+  const now = await box(again);
+  expect(now.x >= before.right || now.right <= before.x).toBe(true);
+});
+
+// The roads fail while the list made without them is in use (#1012).
+for (const held of ['the open list', 'the button'] as const) {
+  test(`a quests list that empties under ${held} hands focus to Reload`, async ({ page }) => {
+    test.skip(onPhone(), 'a phone has the dock’s Quests');
+    expectCrash();
+    let release = () => {};
+    const wait = new Promise<void>((done) => (release = done));
+    await player(page, {}, { today: { minutes: 20 } });
+    await page.route('**/rest/v1/subject_progress*', async (route) => {
+      await wait;
+      await route.fulfill({ status: 500, json: { message: 'down' } });
+    });
+    await page.route('**/rest/v1/rpc/todays_contracts', (route) =>
+      route.fulfill({ json: { day: '2026-11-02', contracts: [], paid_now: [] } }),
+    );
+    await page.goto('/');
+    const quests = page.getByRole('button', { name: /quests?$/ });
+    await quests.click();
+    if (held === 'the button') await page.keyboard.press('Escape');
+    await expect(quests).toBeFocused();
+    release();
+    await expect(page.getByRole('button', { name: /^Reload/ })).toBeFocused();
+    await expect(page.locator('.square-quests__panel')).toHaveCount(0);
+  });
+}

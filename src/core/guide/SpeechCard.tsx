@@ -1,9 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent as PressEvent } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { Button } from '../ui/Button.tsx';
 import { NOUR, NOUR_LOOK } from './nour.ts';
-import type { Point } from './words.ts';
+import { wayOn, type Point } from './words.ts';
 import './guide.css';
+
+/** How long a double press lasts: as long as the Arabic drills give it (doubleTap.ts). */
+const DOUBLE_PRESS_MS = 500;
+
+/**
+ * The next card is smaller, or gone, so a second press would land on what stood under the first:
+ * pointer presses do nothing for a moment. Keys (`detail` 0) pass. It takes itself off, also
+ * after the card is gone.
+ */
+function holdPresses() {
+  const hold = (e: MouseEvent) => {
+    if (e.detail === 0) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+  };
+  window.addEventListener('click', hold, true);
+  setTimeout(() => window.removeEventListener('click', hold, true), DOUBLE_PRESS_MS);
+}
 
 export interface Line {
   text: string;
@@ -12,24 +30,27 @@ export interface Line {
 }
 
 /**
- * Nour speaking (the-guide.md §3.2, #409): a card at the bottom of the square (under the HUD on a phone), never a dialog, so it traps no
+ * Nour speaking (the-guide.md §3.2, #409): a card under the top (in the bar's place on an upright phone), never a dialog, so it traps no
  * focus and the square stays usable. While a line shows, the thing it names glows: the page's
  * root carries `data-guide-point`, and guide.css rings the matching part of the screen.
  */
 export function SpeechCard({
   lines,
+  begin,
   next,
   done,
   skip,
-  side = 'left',
+  hold,
   onDone,
 }: {
   lines: readonly Line[];
+  /** The button on the meeting, the step that points at Nour. */
+  begin?: string;
   next: string;
   done: string;
   skip?: string;
-  /** Which bottom corner on a wide screen (introductions.ts, cardSide); a phone ignores it. */
-  side?: 'left' | 'right';
+  /** Hold pointer presses for a moment after each press on the card (the welcome). */
+  hold?: boolean;
   /** Called once, when the last line is closed or the player skips. */
   onDone: () => void;
 }) {
@@ -46,25 +67,33 @@ export function SpeechCard({
   }, [point]);
   if (!line) return null;
   const last = at === lines.length - 1;
+  // Meeting Nour (#963): the big portrait and their job under the name.
+  const meet = point === 'nour';
+  const press = (e: PressEvent, then: () => void) => {
+    if (hold && e.detail > 0) holdPresses();
+    then();
+  };
   return (
     <section
-      // Your House and the Notice Board are bottom left: ringing the places, she stands right.
-      className={`guide wood-board${side === 'right' || point === 'places' ? ' guide--right' : ''}`}
+      className={`guide wood-board${meet ? ' guide--meet' : ''}`}
       aria-label={`${NOUR}, the lamplighter`}
     >
       <Avatar look={NOUR_LOOK} view="portrait" className="guide__face" />
       <div className="guide__body">
         <p className="guide__name">{NOUR}</p>
+        {meet && <p className="guide__job">The lamplighter</p>}
         <p className="guide__text" role="status">
           {line.text}
         </p>
         <div className="guide__buttons">
           {skip && !last && (
-            <Button kind="quiet" onClick={onDone}>
+            <Button kind="quiet" onClick={(e) => press(e, onDone)}>
               {skip}
             </Button>
           )}
-          <Button onClick={() => (last ? onDone() : setAt(at + 1))}>{last ? done : next}</Button>
+          <Button onClick={(e) => press(e, last ? onDone : () => setAt(at + 1))}>
+            {wayOn(lines, at, { begin, next, done })}
+          </Button>
         </div>
       </div>
     </section>

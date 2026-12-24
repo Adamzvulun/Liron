@@ -12,7 +12,7 @@ test('an uncaught error is reported, with the route and no query', async ({ page
     return route.fulfill({ json: null });
   });
   await page.goto('/?private=typed');
-  await expect(page.getByText('Lv 3')).toBeVisible();
+  await expect(page.getByText('Level 3')).toBeVisible();
   await page.evaluate(() => {
     setTimeout(() => {
       throw new Error('thrown on purpose');

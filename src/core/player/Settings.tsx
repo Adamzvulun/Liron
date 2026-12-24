@@ -519,8 +519,8 @@ function Credits() {
         read by a made voice.
       </p>
       <p className="panel__note">
-        The fonts are Rakkas, Cinzel, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew, under
-        the SIL Open Font License.
+        The fonts are Rakkas, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew, under the SIL
+        Open Font License.
       </p>
     </>
   );
