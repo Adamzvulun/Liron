@@ -248,6 +248,8 @@ export function Pad({
     x: number;
     y: number;
     held: { x: number; y: number } | null;
+    /** A touch’s: the ink before it, for a pen to bring back. */
+    before: { ink: ImageData; inked: boolean } | null;
   } | null>(null);
   const recolored = useRef(false);
   const [inked, setInked] = useState(false);
@@ -361,12 +363,22 @@ export function Pad({
           // A second finger or a resting palm waits (#1329). Capture, not the ref, says whether
           // the first is still there, so a lift that never arrived can't block the pad.
           const writing = drawing.current;
-          if (writing && e.currentTarget.hasPointerCapture(writing.id)) return;
+          // A pen takes over from a touch: the palm usually lands first, and its ink goes.
+          const palm = e.pointerType === 'pen' ? writing?.before : null;
+          if (writing && !palm && e.currentTarget.hasPointerCapture(writing.id)) return;
+          const g = ink().getContext('2d');
+          if (palm) {
+            g?.putImageData(palm.ink, 0, 0);
+            setInked(palm.inked);
+            paint();
+          }
+          const before =
+            e.pointerType === 'touch' && g ? { ink: g.getImageData(0, 0, PAD, PAD), inked } : null;
           e.currentTarget.setPointerCapture(e.pointerId);
           const p = at(e);
           // A double tap on “Next” lands here: no dot, unless it moves off and is a stroke.
           const held = isSecondTap(e) ? { x: e.clientX, y: e.clientY } : null;
-          drawing.current = { id: e.pointerId, ...p, held };
+          drawing.current = { id: e.pointerId, ...p, held, before };
           if (!held) dot(p);
         }}
         onPointerMove={(e) => {
@@ -389,6 +401,8 @@ export function Pad({
         <Button
           kind="plain"
           onClick={() => {
+            // Ends a stroke still held, so a pen can’t bring back what was cleared.
+            drawing.current = null;
             ink().getContext('2d')?.clearRect(0, 0, PAD, PAD);
             setInked(false);
             onClear();

@@ -356,6 +356,54 @@ test.describe('the slate (#41)', () => {
     await expect.poll(() => solid(pad, 0.5)).toBeGreaterThan(0);
   });
 
+  test('a pen takes over from a resting palm, whose ink goes (#1329)', async ({ page }) => {
+    const pad = await openTracing(page);
+    const box = await pad.boundingBox();
+    if (!box) throw new Error('no pad');
+    const cdp = await page.context().newCDPSession(page);
+    const at = (x: number, y: number) => ({
+      x: box.x + x * box.width,
+      y: box.y + y * box.height,
+    });
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x: number, y: number) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [{ id: 1, ...at(x, y) }] });
+    const pen = (type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', x: number, y: number) =>
+      cdp.send('Input.dispatchMouseEvent', {
+        type,
+        ...at(x, y),
+        pointerType: 'pen',
+        button: 'left',
+        buttons: type === 'mouseReleased' ? 0 : 1,
+        clickCount: 1,
+      });
+    // Ink from before the palm came stays.
+    await touch('touchStart', 0.2, 0.2);
+    await touch('touchMove', 0.2, 0.4);
+    await touch('touchEnd', 0.2, 0.4);
+    await expect.poll(() => solid(pad)).toBeGreaterThan(0);
+    const earlier = await solid(pad);
+    // The palm lands first, then the pen writes while the palm slides.
+    await touch('touchStart', 0.8, 0.3);
+    await touch('touchMove', 0.8, 0.5);
+    await expect.poll(() => solid(pad, 0.6)).toBeGreaterThan(0);
+    await pen('mousePressed', 0.4, 0.2);
+    await pen('mouseMoved', 0.4, 0.5);
+    await touch('touchMove', 0.8, 0.8);
+    await pen('mouseMoved', 0.4, 0.7);
+    await expect.poll(() => solid(pad, 0.6)).toBe(0);
+    expect(await solid(pad)).toBeGreaterThan(earlier);
+    // The pen lifts; the palm, still there, leaves nothing.
+    await pen('mouseReleased', 0.4, 0.7);
+    await touch('touchMove', 0.8, 0.6);
+    expect(await solid(pad, 0.6)).toBe(0);
+    await touch('touchEnd', 0.8, 0.6);
+    // A finger never takes over from a pen.
+    await pen('mousePressed', 0.3, 0.8);
+    await touch('touchStart', 0.8, 0.3);
+    await touch('touchMove', 0.8, 0.5);
+    expect(await solid(pad, 0.6)).toBe(0);
+  });
+
   test('a double-click on Next leaves the new pad clean (#1329)', async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 520 });
     let pad = await openTracing(page);
