@@ -688,3 +688,19 @@ test.describe('accessibility of the two rooms', () => {
     expect(await problems(page), 'not open yet').toEqual([]);
   });
 });
+
+// The bar grows with its words and covers more of the room, so the road's longest step is drawn too.
+test('the longest next step covers no sign', async ({ page }) => {
+  const long = ARABIC_ROAD.reduce((a, s) => (s.invite.length > a.invite.length ? s : a));
+  await page.setViewportSize(
+    test.info().project.name === 'phone'
+      ? { width: 360, height: 640 }
+      : { width: 1366, height: 657 },
+  );
+  await hall(page, atStep(long.id), WORD_ROWS);
+  await expect(page.getByText(long.invite)).toBeVisible();
+  for (const room of [COURT, COMMON] as const) {
+    await tab(page, room).click();
+    await laidOut(page, `${room}: ${long.invite}`);
+  }
+});
