@@ -647,7 +647,6 @@
     .arabic__words,
     .arabic__feedback,
     .arabic__word--meaning,
-    .arabic__choices.is-meanings,
     .arabic__chat-form,
     .arabic__keys
   ) {
@@ -749,7 +748,7 @@
 
 .arabic__choices.is-meanings .arabic__choice {
   min-height: 64px;
-  padding: 20px 8px; /* clear of the ✕ */
+  padding: max(20px, var(--text-md) + 4px) 8px; /* clear of the ✕, which grows with your text */
   hyphens: auto; /* "granddaughter" on a small phone */
   overflow-wrap: anywhere;
   font-family: var(--font-ui);
@@ -1155,11 +1154,6 @@
   }
   .arabic__chat-mode button {
     padding-inline: 2px;
-  }
-
-  /* A wrong answer's ✕ gets a strip of its own above the words, there before you answer. */
-  .arabic__choices.is-meanings .arabic__choice {
-    padding-block: calc(var(--text-md) + 8px);
   }
 }
 

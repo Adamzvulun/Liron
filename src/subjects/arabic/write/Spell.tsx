@@ -3,7 +3,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { ArabicKeys } from '../chat/LineInput.tsx';
-import { showNewest } from '../chat/showNewest.ts';
+import { useShowNewest } from '../chat/useShowNewest.ts';
 import { seeded } from '../lesson/questions.ts';
 import { useAudio } from '../lesson/useAudio.ts';
 import { NoDeck } from '../NoDeck.tsx';
@@ -51,6 +51,7 @@ export function Spell({ api }: { api: SubjectApi }) {
   const [failed, setFailed] = useState(false);
   const [index, setIndex] = useState(0);
   const [typed, setTyped] = useState('');
+  const box = useShowNewest(typed);
   const [shown, setShown] = useState<Shown | null>(null);
   const [tried, setTried] = useState<Tries[]>([]);
   const [started] = useState(() => Date.now());
@@ -188,7 +189,7 @@ export function Spell({ api }: { api: SubjectApi }) {
           }}
         >
           <input
-            ref={(el) => showNewest(el)}
+            ref={box}
             lang="ar"
             dir="rtl"
             aria-label="Your spelling, in Arabic"

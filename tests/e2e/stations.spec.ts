@@ -328,27 +328,34 @@ test('the coffee corner’s long phrases fit at 200% text (#1186)', async ({ pag
     // A meaning to pick is set to hyphenate.
     await fits(page, `answer ${i}: ${meaning}`, /./, '.is-meanings button');
     // Any of them may be the wrong one: the ✕ it then gets stands clear of its words.
-    const crossed = await page
-      .getByRole('group', { name: 'Choices' })
-      .getByRole('button')
-      .evaluateAll((all) =>
-        all.flatMap((button) => {
-          const was = button.classList.contains('is-wrong');
-          button.classList.add('is-wrong');
-          const mark = getComputedStyle(button, '::after');
-          const at = button.getBoundingClientRect();
-          const right = at.right - button.clientLeft - parseFloat(mark.right);
-          const bottom = at.top + button.clientTop + parseFloat(mark.top) + parseFloat(mark.height);
-          const text = document.createRange();
-          text.selectNodeContents(button);
-          const hit = [...text.getClientRects()].some(
-            (r) => r.right > right - parseFloat(mark.width) && r.left < right && r.top < bottom - 1,
-          );
-          button.classList.toggle('is-wrong', was);
-          return hit ? [button.textContent] : [];
-        }),
-      );
-    expect.soft(crossed, `answer ${i}: under the ✕`).toEqual([]);
+    // Past the narrow layout too: 390 and 412 px.
+    for (const width of [320, 390, 412]) {
+      await page.setViewportSize({ width, height: 839 });
+      const crossed = await page
+        .getByRole('group', { name: 'Choices' })
+        .getByRole('button')
+        .evaluateAll((all) =>
+          all.flatMap((button) => {
+            const was = button.classList.contains('is-wrong');
+            button.classList.add('is-wrong');
+            const mark = getComputedStyle(button, '::after');
+            const at = button.getBoundingClientRect();
+            const right = at.right - button.clientLeft - parseFloat(mark.right);
+            const bottom =
+              at.top + button.clientTop + parseFloat(mark.top) + parseFloat(mark.height);
+            const text = document.createRange();
+            text.selectNodeContents(button);
+            const hit = [...text.getClientRects()].some(
+              (r) =>
+                r.right > right - parseFloat(mark.width) && r.left < right && r.top < bottom - 1,
+            );
+            button.classList.toggle('is-wrong', was);
+            return hit ? [button.textContent] : [];
+          }),
+        );
+      expect.soft(crossed, `answer ${i} at ${width}: under the ✕`).toEqual([]);
+    }
+    await page.setViewportSize({ width: 320, height: 839 });
     // The answered box is no wider than the card holds (#1208): `fits` sees only past its padding.
     const over = await page.locator('.arabic__feedback').evaluate((el) => {
       const card = el.closest('.lesson__card') as HTMLElement;
@@ -823,6 +830,8 @@ for (const percent of [100, 150, 175, 200])
         .toBeGreaterThanOrEqual(24);
       const across = boxes.filter((b) => b.top === boxes[0]?.top).length;
       expect.soft(across, `${width} px`).toBeGreaterThanOrEqual(4);
+      // Never five where the narrow layout is, or ⌫ and the space leave a gap.
+      if (percent >= 175 && width <= 375) expect.soft(across, `${width} px`).toBe(4);
       // Four across, ⌫ and the space fill their row.
       const [space, del] = boxes.slice(-2);
       const whole = await keys.first().evaluate((key) => key.parentElement?.clientWidth ?? 0);
@@ -838,6 +847,7 @@ for (const percent of [100, 150, 175, 200])
         line.evaluate((input: HTMLInputElement) => ({
           width: input.offsetWidth,
           row: input.form?.clientWidth ?? 0,
+          over: input.scrollWidth - input.clientWidth,
           unseen: input.scrollWidth - input.clientWidth - Math.abs(input.scrollLeft),
         }));
       for (const width of [320, 375]) {
@@ -847,6 +857,7 @@ for (const percent of [100, 150, 175, 200])
         const typed = await seen();
         // On a small phone at large text it has a row of its own.
         if (percent === 200) expect.soft(typed.width, `${width} px`).toBe(typed.row);
+        expect.soft(typed.over, `${width} px`).toBeGreaterThan(0);
         expect.soft(typed.unseen, `${width} px`).toBeLessThanOrEqual(1);
         await keys.last().click();
         expect.soft((await seen()).unseen, `⌫ at ${width} px`).toBeLessThanOrEqual(1);

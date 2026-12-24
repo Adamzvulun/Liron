@@ -40,10 +40,22 @@ test.describe('Spell it (#519)', () => {
     await page.getByRole('button', { name: 'Spell it' }).click();
     const keys = page.getByRole('group', { name: 'Arabic keyboard' }).getByRole('button');
     for (let i = 0; i < 20; i++) await keys.nth(i).click();
-    const unseen = await page
-      .getByRole('textbox', { name: 'Your spelling, in Arabic' })
-      .evaluate((i) => i.scrollWidth - i.clientWidth - Math.abs(i.scrollLeft));
-    expect(unseen).toBeLessThanOrEqual(1);
+    const box = page.getByRole('textbox', { name: 'Your spelling, in Arabic' });
+    const at = () =>
+      box.evaluate((i) => ({
+        over: i.scrollWidth - i.clientWidth,
+        unseen: i.scrollWidth - i.clientWidth - Math.abs(i.scrollLeft),
+      }));
+    const typed = await at();
+    expect(typed.over).toBeGreaterThan(0);
+    expect(typed.unseen).toBeLessThanOrEqual(1);
+    // Scrolled back by hand, it stays there while the page changes around the same letters.
+    await box.evaluate((i) => {
+      i.scrollLeft = 0;
+    });
+    await page.getByRole('button', { name: 'Check' }).click();
+    await expect(page.getByRole('group', { name: 'The right spelling' })).toBeVisible();
+    expect(await box.evaluate((i) => i.scrollLeft)).toBe(0);
   });
 
   test('a round: marks dropped, a wrong try shows the letters, a second the whole word', async ({
