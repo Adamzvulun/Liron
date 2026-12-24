@@ -144,10 +144,7 @@
   border: 3px solid var(--ink);
   border-radius: var(--radius-card);
   box-shadow: 0 3px 0 var(--ink);
-}
-
-/* A tile: its picture over its name (#976). */
-.guidebook__tiles .guidebook__entry {
+  /* A tile: its picture over its name (#976). */
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -183,6 +180,11 @@
 
 .guidebook__rows svg {
   justify-self: center;
+}
+
+/* A row with no icon still keeps its name out of the icon's column. */
+.guidebook__rows span {
+  grid-column: 2;
 }
 
 .guidebook__lock {

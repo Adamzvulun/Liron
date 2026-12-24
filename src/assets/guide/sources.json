@@ -11,6 +11,10 @@
     "sha256": "2d8d710d33d6c0c840a01d9b68c27402b18ecd5510469b59b51471940421ed3c",
     "source": "places/square-2560.avif"
   },
+  "crop.py": {
+    "sha256": "9082fef74a16086b1639cdee039f6ddccdacdb6d46e18c5f9eda72adaafc5275",
+    "source": "../../art/guidebook/crop.py"
+  },
   "fellowship": {
     "sha256": "381fd7d7a9e42ea7dfbd4d85590fe9b9cb385f024752191d6aae8f463ea7086c",
     "source": "corner/pieces/home-letterbox.left.avif"

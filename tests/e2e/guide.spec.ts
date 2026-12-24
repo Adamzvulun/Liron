@@ -857,6 +857,7 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
     await page.goBack();
     // Where they left it: with its picture the page is taller than a laptop's screen (#976).
     await expect(page).toHaveURL(addressOf('market'));
+    await expect(book(page).title('The Market')).toBeVisible();
     await expect(shown.getByRole('link', { name: 'Take me there' })).toBeInViewport();
     // The book's own way back still knows the contents are behind it.
     if (phone) {

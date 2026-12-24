@@ -4,7 +4,7 @@
     python art/guidebook/crop.py     (needs Pillow >= 11.3; no Blender)
 
 In a folder of its own: art/*.py is hashed into every place (art/draw.py, scripts_hash).
-tests/guide-pictures.test.ts holds the crops to their sources.
+tests/guide-pictures.test.ts holds the crops to their sources and to this script.
 """
 import hashlib
 import json
@@ -68,6 +68,10 @@ def main():
             'source': source,
             'sha256': hashlib.sha256((ASSETS / source).read_bytes()).hexdigest(),
         }
+    sources['crop.py'] = {
+        'source': '../../art/guidebook/crop.py',
+        'sha256': hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+    }
     (OUT / 'sources.json').write_text(json.dumps(sources, indent=2, sort_keys=True) + '\n')
 
 
