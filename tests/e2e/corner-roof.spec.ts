@@ -40,6 +40,7 @@ import {
   holding,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
+import { roundTheRoof, SMALL_PHONES } from './over-figure.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
 // The roof seen from the corner (#1027), at /house?view=corner#roof: what home.spec.ts checks of
@@ -660,46 +661,15 @@ test.describe('screens', () => {
   });
 });
 
-/** What of the buttons and lines lies over the figure. */
-const overFigure = (page: Page) =>
-  figure(page)
-    .locator('path, ellipse, circle, rect, polygon')
-    .evaluateAll((all) => {
-      const boxes = all.map((el) => el.getBoundingClientRect()).filter((r) => r.width);
-      const left = Math.min(...boxes.map((r) => r.left));
-      const top = Math.min(...boxes.map((r) => r.top));
-      const right = Math.max(...boxes.map((r) => r.right));
-      const bottom = Math.max(...boxes.map((r) => r.bottom));
-      return [
-        ...document.querySelectorAll(
-          '.corner__ways > .btn, .corner__things > .btn, .room-cozy__line, .corner__company, .corner .btn--main',
-        ),
-      ].flatMap((el) => {
-        const r = el.getBoundingClientRect();
-        const wide = Math.min(right, r.right) - Math.max(left, r.left);
-        const high = Math.min(bottom, r.bottom) - Math.max(top, r.top);
-        return wide > 0 && high > 0 ? [`${el.textContent}: ${Math.round(wide * high)}px²`] : [];
-      });
-    });
-
-// Above, the view passes the picture’s edge by what the buttons cover, and the sky goes on there.
-test('the back corner comes out from under the stairs on a small phone at 200% text', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openRoof(page);
-  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-  for (const [key, times] of [
-    ['ArrowUp', 4],
-    ['ArrowRight', 1],
-    ['ArrowLeft', 1],
-  ] as const)
-    for (let i = 0; i < times; i++) await roof(page).press(key);
-  await stopped(page);
-  await standsAt(page, [0, 0]);
-  expect(await overFigure(page)).toEqual([]);
-});
+// The view passes down over the taller picture, and up over the sky, by what the buttons cover.
+for (const size of SMALL_PHONES)
+  test(`at ${size[0]}x${size[1]}, text at ${size[2]}%, nothing hides the figure on the roof`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openRoof(page);
+    await roundTheRoof(page, figure(page), roof(page), size);
+  });
 
 test('a friend’s roof is seen from the corner too, when they have one', async ({ page }) => {
   await signedIn(page, [], [], null, [], {

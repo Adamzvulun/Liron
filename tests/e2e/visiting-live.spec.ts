@@ -6,6 +6,7 @@ import { cellFeet, floorPoint as todaysFloorPoint } from '../../src/core/home/pr
 import { expect, test } from './fixtures.ts';
 import { wireRelay } from './fake-realtime.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
+import { roundTheRoof, SMALL_PHONES } from './over-figure.ts';
 
 // Visiting together, live (task 9.1, #482; the-home.md §17). Two pages share one fake Realtime
 // relay: Adam visits Basma's house, and Basma is at home. Who may join a `visit:` line is tested
@@ -803,6 +804,23 @@ test.describe('a friend on the corner view’s roof (#1027)', () => {
     await expect(guest.getByText('Basma is home.')).toBeVisible();
     await expect(host.getByText('Adam is here.')).toBeVisible();
     await expect(friend(host, 'corner', 'Adam')).toHaveCount(1);
+    await guest.context().close();
+    await host.context().close();
+  });
+
+  test('on small phones, with a friend up there, nothing hides your figure', async ({
+    browser,
+  }) => {
+    test.setTimeout(90_000);
+    const { guest, host } = await pair(browser);
+    await host.emulateMedia({ reducedMotion: 'reduce' });
+    await home(host, 'corner');
+    await climb(host, 'Up to the roof', 'roof');
+    await visit(guest, 'corner');
+    await climb(guest, 'Up to their roof', 'roof');
+    await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 10_000 });
+    for (const size of SMALL_PHONES)
+      await roundTheRoof(host, me(host, 'corner'), roofOf(host, 'Your'), size);
     await guest.context().close();
     await host.context().close();
   });
