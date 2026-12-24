@@ -1,8 +1,9 @@
 import type { Page, TestInfo } from '@playwright/test';
+import { within } from './hang.ts';
 
 /**
  * Where a press went (#1335's test lost one on "Next" on GitHub only, run 51641220018): the page
- * notes every press, Next's place each frame, what moved and what changed, and `pressLog` prints
+ * notes every press and Next's place at it, what moved and what changed, and `pressLog` prints
  * the last of it when the test has failed. Call before `goto`.
  */
 export async function watchPresses(page: Page) {
@@ -47,13 +48,6 @@ export async function watchPresses(page: Page) {
         add(`shift ${value.toFixed(3)} from=${e.startTime.toFixed(1)} ${moved.join(' | ')}`);
       }
     }).observe({ type: 'layout-shift', buffered: true });
-    let was = '';
-    const frame = () => {
-      const now = `next=${box(next()?.getBoundingClientRect())} scroll=${scrollY}`;
-      if (now !== was) add(`frame ${(was = now)}`);
-      requestAnimationFrame(frame);
-    };
-    requestAnimationFrame(frame);
     new MutationObserver((records) => {
       for (const r of records) {
         const at = r.target instanceof Element ? r.target : r.target.parentElement;
@@ -73,14 +67,16 @@ export async function watchPresses(page: Page) {
   });
 }
 
-/** Prints and attaches the page's notes. */
+/** Prints and attaches the page's notes. A page that doesn't answer mustn't hide the test's error. */
 export async function pressLog(page: Page, testInfo: TestInfo) {
   try {
-    const body = await page.evaluate(() =>
-      (window as unknown as { pressLog: string[] }).pressLog.join('\n'),
+    const got = await within(
+      3000,
+      page.evaluate(() => (window as unknown as { pressLog: string[] }).pressLog.join('\n')),
     );
-    console.log(`PRESS LOG of "${testInfo.title}"\n${body}`);
-    await testInfo.attach('press-log', { body, contentType: 'text/plain' });
+    if (!got) return console.log('no press log: the page didn’t answer');
+    console.log(`PRESS LOG of "${testInfo.title}"\n${got.value}`);
+    await testInfo.attach('press-log', { body: got.value, contentType: 'text/plain' });
   } catch (error) {
     console.log(`no press log: ${String(error)}`);
   }
