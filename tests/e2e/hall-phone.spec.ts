@@ -1035,6 +1035,27 @@ test('check 5, the small pictures: what the room has laid on a thing is on them'
   }
 });
 
+test('check 5, the small pictures: nothing is laid on them before the picture is in', async ({
+  page,
+}) => {
+  onPhoneOnly();
+  await page.setViewportSize({ width: 320, height: 568 });
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  // The courtyard’s own picture, not its cut-outs (`court-open-…`).
+  await page.route(/\/court-\d+[-.][^/]*avif/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await enter(page, 'Courtyard', PLAYERS.inn().finale, WORD_ROWS);
+  const cut = page.locator('.hall-thing__picture img').first();
+  // Its own file is here, so only the rule can be hiding it.
+  await expect.poll(() => cut.evaluate((e: HTMLImageElement) => e.naturalWidth)).toBeGreaterThan(0);
+  await expect(cut).toHaveCSS('opacity', '0');
+  release();
+  await expect(cut).toHaveCSS('opacity', '1');
+});
+
 test('check 6, larger text: the first-visit card’s words never lie over each other', async ({
   page,
 }) => {
