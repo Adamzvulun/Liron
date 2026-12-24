@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type RefObject } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { SayLine } from './SayLine.tsx';
@@ -90,36 +90,59 @@ export function LineInput({
           </p>
         </>
       ) : (
-        <ArabicKeys
-          onType={(c) => setTyped((t) => t + c)}
-          onDelete={() => setTyped((t) => [...t].slice(0, -1).join(''))}
-        />
+        <ArabicKeys box={box} />
       )}
     </>
   );
 }
 
+/** Our keys edit the box at its caret, as a phone's keyboard does, without focusing it (that would
+ * bring the phone's keyboard up). A letter takes the place of the selection; with no letter, it's
+ * ⌫: the selection, or the one character before the caret. */
+function edit(input: HTMLInputElement | null, letter = '') {
+  if (!input) return;
+  const { value, maxLength } = input;
+  let from = input.selectionStart ?? value.length;
+  const to = input.selectionEnd ?? value.length;
+  if (!letter && from === to) from -= [...value.slice(0, from)].at(-1)?.length ?? 0;
+  if (value.length - (to - from) + letter.length > maxLength) return;
+  input.setRangeText(letter, from, to, 'end');
+  // setRangeText says nothing: this runs the box's onChange and keeps React's record in step.
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  if (input.selectionEnd !== input.value.length) showCaret(input);
+}
+
+/** A box that lost focus to our key shows the start of the line again: bring the caret back to its
+ * middle. A caret at the end is `useShowNewest`'s. */
+function showCaret(input: HTMLInputElement) {
+  const pen = document.createElement('canvas').getContext('2d');
+  if (!pen) return;
+  pen.font = getComputedStyle(input).font;
+  const before = pen.measureText(input.value.slice(0, input.selectionEnd ?? 0)).width;
+  // Right to left: scrolling on from the start is negative, and the browser stops at both ends.
+  input.scrollLeft = input.clientWidth / 2 - before;
+}
+
 /** The on-screen Arabic keyboard, shared with *Spell it* at the slate. */
 export function ArabicKeys({
-  onType,
-  onDelete,
+  box,
   punctuation = true,
 }: {
-  onType: (c: string) => void;
-  onDelete: () => void;
+  /** The text box the keys type into. */
+  box: RefObject<HTMLInputElement | null>;
   /** Space, the question mark and the comma, for a line; a single word has no use for them. */
   punctuation?: boolean;
 }) {
   return (
     <div className="arabic__keys" role="group" aria-label="Arabic keyboard" dir="rtl" data-answers>
       {LETTERS.map((l) => (
-        <button key={l} type="button" onClick={() => onType(l)}>
+        <button key={l} type="button" onClick={() => edit(box.current, l)}>
           {l}
         </button>
       ))}
       {punctuation &&
         ['؟', '،'].map((c) => (
-          <button key={c} type="button" onClick={() => onType(c)}>
+          <button key={c} type="button" onClick={() => edit(box.current, c)}>
             {c}
           </button>
         ))}
@@ -128,12 +151,12 @@ export function ArabicKeys({
           type="button"
           className="arabic__key-wide"
           aria-label="Space"
-          onClick={() => onType(' ')}
+          onClick={() => edit(box.current, ' ')}
         >
           ␣
         </button>
       )}
-      <button type="button" aria-label="Delete" onClick={onDelete}>
+      <button type="button" aria-label="Delete" onClick={() => edit(box.current)}>
         ⌫
       </button>
     </div>

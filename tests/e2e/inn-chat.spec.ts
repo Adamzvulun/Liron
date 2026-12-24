@@ -78,8 +78,50 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await expect(line).toHaveValue('طال');
     await keys.getByRole('button', { name: 'ب', exact: true }).click();
     await expect(line).toHaveValue('طالب');
+    // Our keys edit at the caret, not at the end of the line (#1217).
+    const select = (from: number, to = from) =>
+      line.evaluate(
+        (i: HTMLInputElement, [a, b]) => {
+          i.focus();
+          i.setSelectionRange(a, b);
+        },
+        [from, to] as const,
+      );
+    const key = (name: string) => keys.getByRole('button', { name, exact: true }).click();
+    await select(2);
+    await key('م');
+    await key('ن');
+    await expect(line).toHaveValue('طامنلب');
+    await key('Delete');
+    await expect(line).toHaveValue('طاملب');
+    await select(1, 3); // A selection gives way to the letter.
+    await key('ا');
+    await expect(line).toHaveValue('طالب');
+    await select(0);
+    await key('Delete');
+    await expect(line).toHaveValue('طالب');
+    // The computer's keyboard after ours: back to a value the box has had before.
+    await select(4);
+    await key('ت');
+    await expect(line).toHaveValue('طالبت');
+    await line.press('End');
+    await line.press('Backspace');
+    await expect(line).toHaveValue('طالب');
     await page.getByRole('button', { name: 'Say it' }).click();
     await expect.poll(() => asked.length).toBe(3);
+    await key('ب'); // An emptied box: typing starts over.
+    await expect(line).toHaveValue('ب');
+
+    // A long line, the caret in its middle: the letter stays in view.
+    await line.fill('ابتثجحخدذرزسشصضطظعغفقكلمنهوي '.repeat(3));
+    await select(45);
+    await key('ب');
+    expect(
+      await line.evaluate((i) => [
+        -i.scrollLeft > 0,
+        -i.scrollLeft < i.scrollWidth - i.clientWidth,
+      ]),
+    ).toEqual([true, true]);
     await line.fill('شكرا');
     await page.getByRole('button', { name: 'Say it' }).click();
     await expect.poll(() => asked.length).toBe(4);

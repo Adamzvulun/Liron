@@ -49,6 +49,14 @@ test.describe('Spell it (#519)', () => {
     const typed = await at();
     expect(typed.over).toBeGreaterThan(0);
     expect(typed.unseen).toBeLessThanOrEqual(1);
+    // With the caret in the middle, a letter of ours goes there.
+    const before = await box.inputValue();
+    await box.evaluate((i: HTMLInputElement) => {
+      i.focus();
+      i.setSelectionRange(3, 3);
+    });
+    await keys.nth(0).click();
+    await expect(box).toHaveValue(`${before.slice(0, 3)}ا${before.slice(3)}`);
     // Scrolled back by hand, it stays there while the page changes around the same letters.
     await box.evaluate((i) => {
       i.scrollLeft = 0;
