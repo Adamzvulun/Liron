@@ -461,6 +461,25 @@ test.describe('the way in and back', () => {
     expect(sent).toEqual([]);
   });
 
+  test('after Done you stand at the door: the gold button drops what you went to use', async ({
+    page,
+  }) => {
+    const layout = { ...STARTER, pieces: STARTER.pieces.filter((p) => p.id !== 'home:bed') };
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page, layout);
+    await button(page, 'In this room').click();
+    await page
+      .getByRole('navigation', { name: 'In this room' })
+      .getByRole('button', { name: /lantern/i })
+      .click();
+    const gold = page.locator('.corner .btn--main');
+    await expect(gold).toHaveText(/lantern/i);
+    await enter(page);
+    await button(page, 'Done').click();
+    await expect(button(page, 'Decorate')).toBeFocused();
+    await expect(gold).toHaveCount(0);
+  });
+
   test('Done keeps the changed room on screen until you leave', async ({ page, isMobile }) => {
     const sent = saves(page);
     await decorate(page);

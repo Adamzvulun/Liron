@@ -45,6 +45,8 @@ Titles are in `var(--font-display)`: Rakkas, which has one weight. It is declare
 
 In a lesson station, titles and buttons with long names have a ceiling that follows the screen’s width (`--title-fit` in `src/core/theme.css`, then `--title-2xl`, `--title-xl` and `--title-button`), so a long word stands whole; only large text on a small phone reaches it (#1186).
 
+A long Arabic word shrinks to fit its place: `FitWord` (`src/subjects/arabic/ArabicText.tsx`) measures it, and it gets smaller only where it would not fit (#1208).
+
 ## Colors and the dark wood board
 The look Adam approved ([ADR 0071](../decisions/0071-the-city-in-pictures.md)), as tokens since #1038. New and rebuilt screens use these; the older colors go when their screen changes.
 
@@ -89,7 +91,7 @@ Every new panel is `Panel` in `src/core/ui/Panel.tsx` (#995): the `.wood-board`,
 | `panel__note` | a second line, or a word to the reader |
 | `panel__input` | a field to type in |
 
-`DialogPanel` is the same board opened over the page, with one gold button: a chest, a level, a rank, the daily goal. The focus goes to its button and back again (to the page's title when the button that opened it is gone), and Escape closes it. It opens at its title, and the button stays in sight at the foot while a long text scrolls behind it; a dark edge above the button shows while more lies below, where the browser can tell. `rays` is the turning light behind a celebration.
+`DialogPanel` is the same board opened over the page, with one gold button: a chest, a level, a rank, the daily goal. The focus goes to its button and back again (to the page's title when the button that opened it is gone), and Escape closes it. It opens at its title, and the button stays in sight at the foot while a long text scrolls behind it; a dark edge above the button (a line in high contrast) shows while more lies below, where the browser can tell. `rays` is the turning light behind a celebration.
 
 What is pinned to the Notice Board, or left as a note in a house, stays cream paper with ink words.
 

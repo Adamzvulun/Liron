@@ -254,6 +254,8 @@ function step(stride: Stride, s: number, end: number): Stride {
 export function walkTo(walk: Walk, path: readonly Cell[]): Walk {
   const { route, s } = walk;
   const was = lay(route);
+  // Standing, and no way on: laid again, rounding would make a moment’s walk of it.
+  if (!path.length && !going(s, was.length, walk.up)) return walk;
   const i = turnAt(was.enter, walk);
   // A turn there now begins `round` before its square's middle; a square walked straight over
   // begins at the middle, whatever its `round`.
