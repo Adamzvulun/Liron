@@ -372,6 +372,22 @@ test('presses made while the page is busy closing take nothing', async ({ page }
   await expect(rank).toBeVisible();
 });
 
+// The pause runs from when the swallowed press was handled: the next is made after that wait.
+test('a press after one that was handled late takes nothing', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { up, rank, taken } = await levelUpOverRank(page);
+  await page.addScriptTag({ content: String(busy) });
+  await page.evaluate(() => {
+    let downs = 0;
+    addEventListener('keydown', () => ++downs === 2 && busy(600), true);
+  });
+  for (let i = 0; i < 3; i++) await page.keyboard.press('Enter');
+  await expect(up).toHaveCount(0);
+  await settle(page);
+  expect(taken()).toBe(0);
+  await expect(rank).toBeVisible();
+});
+
 test('a Space held with nothing closed before presses once', async ({ page }) => {
   test.setTimeout(60_000);
   const { up, rank, taken } = await levelUpOverRank(page);

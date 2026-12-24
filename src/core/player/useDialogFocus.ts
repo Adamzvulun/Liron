@@ -55,8 +55,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
         const swallow = again && !!press && dialog.contains(press);
         if (swallow) {
           e.preventDefault();
-          // Never back: a press made before the close and swallowed leaves the pause as long.
-          closedAt = Math.max(closedAt, e.timeStamp);
+          closedAt = now();
         }
         if (e.key === ' ' && !e.repeat) spaceDown = !swallow;
       }
