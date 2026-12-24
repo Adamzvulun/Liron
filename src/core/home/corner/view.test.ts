@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import listing from '../../../assets/corner/roof.json';
 import { VIEW_HEIGHT, viewBoxFor, type Box } from './view.ts';
 
 const ROOM: Box = [220, 0, 1400, 1010];
@@ -36,5 +37,46 @@ describe('the view that follows (#1015)', () => {
       bottom: 300,
     });
     expect(500 - y).toBeCloseTo((100 + 700) / 2);
+  });
+});
+
+describe('a view that never shows past its picture (#1027)', () => {
+  const ROOF = listing.box as unknown as Box;
+  const inside = ([x, y, w, h]: Box) => {
+    expect(x).toBeGreaterThanOrEqual(ROOF[0] - 1e-6);
+    // Above, only as far as the buttons cover (120 px of a screen of `h` stage units).
+    expect(y).toBeGreaterThanOrEqual(ROOF[1] - (120 * h) / 350 - 1e-6);
+    expect(x + w).toBeLessThanOrEqual(ROOF[0] + ROOF[2] + 1e-6);
+    expect(y + h).toBeLessThanOrEqual(ROOF[1] + ROOF[3] + 1e-6);
+  };
+
+  it.each([
+    [915, 350],
+    [2560, 900],
+    [412, 839],
+    [640, 360],
+  ])('at %i × %i, at every edge, with buttons over it', (width, height) => {
+    for (const focus of [
+      [-999, -999],
+      [9999, 9999],
+    ] as const) {
+      const view = viewBoxFor(focus, width, height, ROOF, { top: 120, bottom: 90, fill: true });
+      inside(view);
+      expect(view[2] / view[3]).toBeCloseTo(width / height);
+    }
+  });
+
+  it('passes the top, and only the top, by what the buttons cover', () => {
+    const covered = { top: 120, bottom: 90, fill: true };
+    expect(viewBoxFor([0, -999], 500, 1000, ROOF, covered)[1]).toBe(ROOF[1] - 120);
+    const [, y, , h] = viewBoxFor([0, 9999], 500, 1000, ROOF, covered);
+    expect(y + h).toBe(ROOF[1] + ROOF[3]);
+  });
+
+  it('shows less of the height only where the screen is wider than the picture', () => {
+    expect(viewBoxFor([0, 0], 1280, 800, ROOF, { fill: true })[3]).toBe(VIEW_HEIGHT);
+    expect(viewBoxFor([0, 0], 3000, 1000, ROOF, { fill: true })[3]).toBe(800);
+    // The house's view is as it was: the whole height, however wide.
+    expect(viewBoxFor([0, 0], 3000, 1000, ROOF)[3]).toBe(VIEW_HEIGHT);
   });
 });
