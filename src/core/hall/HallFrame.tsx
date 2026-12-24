@@ -1,4 +1,5 @@
 import {
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -8,8 +9,11 @@ import {
   type ReactNode,
 } from 'react';
 import { nextTab } from '../admin/gate.ts';
+import { Avatar } from '../avatar/Avatar.tsx';
+import { LookContext } from '../avatar/lookContext.ts';
+import { AVATAR_BOX } from '../avatar/paint.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
-import { fetchPicturesAhead, type PlaceId } from '../places/pictures.ts';
+import { fetchPicturesAhead, pictureSources, type PlaceId } from '../places/pictures.ts';
 import { BackLink } from '../ui/BackLink.tsx';
 import { Button } from '../ui/Button.tsx';
 import { NextBar } from '../ui/NextBar.tsx';
@@ -17,8 +21,21 @@ import { DialogPanel } from '../ui/Panel.tsx';
 import { guardPage } from '../player/useDialogFocus.ts';
 import { isLost, moveFocus, screenSpot } from '../ui/screenFocus.ts';
 import { useMedia } from '../useMedia.ts';
-import { FLOW, REACH, SIGN, STACK, clearArea, shapes, spotStyle } from './layout.ts';
-import { StationSign, type HallStation } from './StationSign.tsx';
+import {
+  FLOW,
+  PHONE,
+  REACH,
+  SHELF,
+  SIGN,
+  STACK,
+  clearArea,
+  crop,
+  shapes,
+  spotStyle,
+  thingStyle,
+  youSpot,
+} from './layout.ts';
+import { ShelfStation, StationSign, type HallStation } from './StationSign.tsx';
 import './hall-frame.css';
 
 export interface HallRoom {
@@ -80,9 +97,45 @@ const tied = (note: ReactNode) =>
     ? note.replaceAll(' · ', '\u00a0· ').replace(/Chapter (?=\d)/g, 'Chapter\u00a0')
     : note;
 
+/** Your own figure in a phone's room (#1295). */
+function You({ place }: { place: PlaceId }) {
+  const look = useContext(LookContext);
+  const { x, y, tall } = youSpot(place);
+  // One px of the figure's drawing, in picture widths.
+  const k = tall / AVATAR_BOX.feetY;
+  return (
+    <div
+      className="hall-you"
+      role="img"
+      aria-label="Your character"
+      style={{ '--x': x, '--y': y, '--k': k, '--feet': AVATAR_BOX.feetY } as CSSProperties}
+    >
+      <Avatar
+        look={look}
+        shadow
+        width={`calc(${AVATAR_BOX.width * k} * var(--stage))`}
+        height={`calc(${(AVATAR_BOX.height + 10) * k} * var(--stage))`}
+      />
+    </div>
+  );
+}
+
+/** A station's piece of its room's picture, for the shelf. */
+function thumb(place: PlaceId, station: string): CSSProperties | undefined {
+  const at = crop(place, station);
+  if (!at) return;
+  const side = 'var(--thumb)';
+  return {
+    backgroundImage: `url("${pictureSources(place).tall}")`,
+    backgroundSize: `calc(${at.size} * ${side}) auto`,
+    backgroundPosition: `calc(${-at.x} * ${side}) calc(${-at.y} * ${side})`,
+  };
+}
+
 /**
  * A hall (ADR 0070): the way back, the room switch, the rank, the chosen room's picture with its
- * signs, and the bar with the next step. It fills the window and names no subject.
+ * signs, and the bar with the next step. On an upright phone the things in the picture are the
+ * buttons, or a shelf under it (#1295). It fills the window and names no subject.
  */
 export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: HallFrameProps) {
   const [panel, setPanel] = useState<'rank' | 'story' | HallStation | null>(null);
@@ -90,8 +143,12 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   // The order on screen is the order in the page, for Tab and a screen reader, so these two move
   // the elements themselves; CSS order would not. React keeps the focus on a moved one.
-  const flow = useMedia(FLOW);
-  const stacked = useMedia(STACK) || flow;
+  const phone = useMedia(PHONE);
+  const small = useMedia(SHELF);
+  const shelf = phone && small;
+  const flow = useMedia(FLOW) && !phone;
+  // The shelf has the way back and the rank on one row too, whatever its text size.
+  const stacked = (useMedia(STACK) && !phone) || flow || shelf;
   // The other room's picture too, so the switch doesn't show bare ground.
   const [roomPlaces] = useState(() => rooms.map((r) => r.place));
   useEffect(() => fetchPicturesAhead(roomPlaces), [roomPlaces]);
@@ -100,7 +157,7 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
     if (!from) return;
     guardPage();
     if (isLost(document.activeElement))
-      moveFocus(document.querySelector(`[data-spot="${from}"]`) ?? screenSpot());
+      moveFocus(document.querySelector(`[data-station="${from}"]`) ?? screenSpot());
   }, [from]);
   const at = Math.max(
     0,
@@ -160,40 +217,69 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
           <path d="M5 2h2.4v20H5zM7.4 4l12 4.5-12 5z" />
         </svg>
         <span className="visually-hidden">Your rank: </span>
-        {rank.name}
+        <span className="hall-frame__rank-name">{rank.name}</span>
       </Button>
     </div>
   );
-  const picture = (
+  const tabPanel = {
+    role: 'tabpanel',
+    id: `${id}-room`,
+    'aria-labelledby': `${id}-${here.id}`,
+  } as const;
+  const scene = (
     <div
       key="room"
-      role="tabpanel"
-      id={`${id}-room`}
-      aria-labelledby={`${id}-${here.id}`}
+      {...(shelf ? {} : tabPanel)}
       className="hall-room"
       style={
         {
           '--wide-ratio': wide.width / wide.height,
           '--tall-ratio': tall.width / tall.height,
+          ...(shelf && { '--you-y': youSpot(here.place).y }),
         } as CSSProperties
       }
     >
       <PlacePicture place={here.place} />
       {here.children}
-      {here.stations.map((station) => {
-        const { id: spot, ...sign } = station;
-        return (
-          <StationSign
-            key={spot}
-            spot={spot}
-            {...sign}
-            note={tied(sign.note)}
-            style={spotStyle(here.place, spot)}
-            onLocked={() => setPanel(station)}
-          />
-        );
-      })}
+      {phone && <You place={here.place} />}
+      {!shelf &&
+        here.stations.map((station) => {
+          const { id: spot, ...sign } = station;
+          return (
+            <StationSign
+              key={spot}
+              spot={spot}
+              {...sign}
+              tag={phone}
+              note={tied(sign.note)}
+              style={phone ? thingStyle(here.place, spot) : spotStyle(here.place, spot)}
+              onLocked={() => setPanel(station)}
+            />
+          );
+        })}
     </div>
+  );
+  const picture = shelf ? (
+    <div key="room" {...tabPanel} className="hall-shelved">
+      {scene}
+      <div className="hall-shelf wood-board">
+        {here.stations.map((station) => {
+          const { id: spot, ...sign } = station;
+          return (
+            <ShelfStation
+              key={spot}
+              spot={spot}
+              {...sign}
+              note={tied(sign.note)}
+              picture={thumb(here.place, spot)}
+              onLocked={() => setPanel(station)}
+            />
+          );
+        })}
+      </div>
+    </div>
+  ) : (
+    scene
   );
   const bar = next && (
     <NextBar
@@ -216,7 +302,7 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
 
   return (
     <div
-      className={`place-scene hall-frame${stacked ? ' hall-frame--stack' : ''}${flow ? ' hall-frame--flow' : ''}`}
+      className={`place-scene hall-frame${stacked ? ' hall-frame--stack' : ''}${flow ? ' hall-frame--flow' : ''}${phone ? ' hall-frame--phone' : ''}${shelf ? ' hall-frame--shelf' : ''}`}
       style={{ ...SIGN_VARS, '--hall-color': color } as CSSProperties}
     >
       <div className="hall-frame__top">

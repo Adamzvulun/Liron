@@ -809,6 +809,19 @@ test('check 5: larger text and the smallest windows get the shelf, every station
       for (const [i, a] of seen.bars.entries())
         for (const b of seen.bars.slice(i + 1))
           if (overlap(a.box, b.box)) bad(`${a.name} lies over ${b.name}`);
+      // The top: the rank at the end of the way back's row, the two rooms across the width below.
+      const [back, tabs, flag] = seen.bars.map((b) => b.box) as [Box, Box, Box];
+      if (Math.abs(middle(flag)[1] - middle(back)[1]) > 3 || flag.r < width - 12)
+        bad('the rank is not at the end of the way back’s row');
+      if (tabs.t < back.b - 1 || tabs.r - tabs.l < width - 24)
+        bad('the rooms are not across the width under it');
+      // Your figure is whole in the room's picture, or not drawn.
+      const cut = await page.evaluate(() => {
+        const you = document.querySelector('.hall-you svg')?.getBoundingClientRect();
+        const room = document.querySelector('.hall-room')?.getBoundingClientRect();
+        return !!you && !!room && (you.top < room.top - 1 || you.bottom > room.bottom + 1);
+      });
+      if (cut) bad('your figure is cut');
       // At usual text it is one screen: the room above, the stations in one row under it.
       if (px === 16) {
         if (seen.high > height) bad('it scrolls at usual text size');
@@ -1088,11 +1101,11 @@ const BEFORE: Record<string, Record<string, At>> = {
     'the next step’s bar': [250, 643, 780, 65],
   },
   'Courtyard, 844x390': {
-    'The Stranger at the Gate': [217, 513, 201, 106],
-    'The scribe’s table': [426, 513, 201, 106],
-    'The slate': [635, 513, 201, 106],
-    'The fountain': [8, 627, 201, 106],
-    'The echo well': [217, 627, 201, 106],
+    'The Stranger at the Gate': [8, 497, 201, 106],
+    'The scribe’s table': [217, 497, 201, 106],
+    'The slate': [426, 497, 201, 106],
+    'The fountain': [635, 497, 201, 106],
+    'The echo well': [8, 611, 201, 106],
     Square: [8, 8, 111, 46],
     'the room switch': [8, 62, 828, 54],
     'the rank': [700, 8, 136, 46],
@@ -1171,9 +1184,9 @@ const BEFORE: Record<string, Record<string, At>> = {
     'the next step’s bar': [250, 643, 780, 65],
   },
   'Lamp room, 844x390': {
-    Codebook: [635, 497, 201, 106],
-    Sending: [8, 611, 201, 106],
-    'Radio Room': [217, 611, 201, 106],
+    Codebook: [8, 497, 201, 106],
+    Sending: [217, 497, 201, 106],
+    'Radio Room': [426, 497, 201, 106],
     Square: [8, 8, 111, 46],
     'the room switch': [8, 62, 828, 54],
     'the rank': [711, 8, 125, 46],
