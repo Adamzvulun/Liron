@@ -64,6 +64,7 @@ export const PHONE_SPECS = [
   'square-signs',
   'square-steady',
   'square-top',
+  'square-unread',
   'tower-rooms',
   'stations',
   'switch-account',
