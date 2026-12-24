@@ -319,10 +319,34 @@
     padding-block: 4px;
   }
 
-  /* An open friends list stays short, so the last line is still on a 1600 × 880 screen (#1280). */
+  .market__try {
+    padding-block: 4px;
+  }
+
+  /* An open friends list stays short, so the last line is still on a 1600 × 880 screen (#1280):
+     the price and the first friend share a line, under Cancel’s own. */
+  .market .gift__friends {
+    row-gap: 0;
+  }
+
+  .market .gift__friends::before {
+    content: '';
+    order: -1;
+    flex-basis: 100%;
+  }
+
+  .market .gift__friends > .gift__open {
+    order: -2;
+  }
+
   .market .gift__ask {
     flex-basis: auto;
     align-self: center;
+    font-size: var(--text-md);
+  }
+
+  .market .gift__friends > .btn--plain {
+    padding-inline: var(--space-2);
   }
 
   .market:has(.gift__friends) .market__wares {
