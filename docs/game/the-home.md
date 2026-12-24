@@ -17,22 +17,15 @@ Today Your House is a painted picture with panels stacked over it: the wardrobe,
 
 ## 3. The room
 
-- **The view.** It keeps today's painting: one vanishing point, low and warm, lit by a lantern ([ADR 0006](../decisions/0006-art-direction.md)). The back wall, the window onto the square and the side walls stay fixed. Everything that stands on the floor becomes a separate piece.
-- **The floor grid.** The floor is **12 cells across and 5 deep**. The cells are drawn in perspective from the existing vanishing point (`floorAt` in `paintHouse.ts`), so they shrink toward the back wall.
-  - A cell is walkable, holds a piece, or is the door.
-  - The house and the roof grow to 18 × 13 ([ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md)). Your own house is 18 × 13; a friend’s house is still drawn at 12 × 5 until #1029’s next step, which leaves a piece past that out of the picture.
-  - The door is at the front, at the bottom edge. You come in through it.
-- **The back wall** has **6 wall slots**, three on each side of the window: pictures, the trophy shelf, a clock, a banner.
-  - A wall piece hangs in 1 to 3 neighboring slots on one side (the shelf takes 3).
-  - You use what hangs there from the first free cell below it, walking out from the wall: the lantern hangs over the bed, so you reach it from the foot of the bed.
-- **Depth.**
-  - Pieces and avatars are drawn back to front, by the row they stand on.
-  - An avatar in row 4 is drawn behind a cupboard in row 5.
-  - An avatar is scaled by its row, at 70% at the back wall and 100% at the front.
-- **The starter room.** Every player starts with the pieces the house already has: the bed, the cupboard, the chest, the lantern, the rug, the shelf and the picture over the bed. They are arranged as in today's painting, so the house looks the same the first time it opens. Two new pieces join them, in the same style: a **writing desk** under the shelf (the ledger) and a **letterbox** by the window (the fellowship). See [the concept renders](../design/home-v0/README.md).
-- **How a piece moves.** Each piece is painted once, where it stands in the starter room. Moved, it is scaled toward the vanishing point by its new depth and set down on its new cells (`projection.ts`). It shows its side toward the middle of the room, and turns itself when moved across the middle.
+- **The view.** Your house, and a friend’s, are seen from the corner ([ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md)): two walls, the floor and the lamp’s light, low and warm ([ADR 0006](../decisions/0006-art-direction.md)).
+- **The floor grid.** The house and the roof are **18 squares across and 13 deep**. A square is walkable, holds a piece, or is the door, on the left wall.
+- **The walls** have **6 wall places**, three on each side of the window: pictures, the trophy shelf, a clock, a banner.
+  - A wall piece hangs in 1 to 3 neighboring places on one wall (the shelf takes 3).
+  - You use what hangs there from the first free square straight out from it, in the app and in `save_home`.
+- **The starter room.** Every player starts with the bed, the cupboard (column 14), the chest, the lantern, the rug, the shelf and the picture over the bed, a **writing desk** (the ledger) and a **letterbox** (the fellowship). A room saved earlier is never rewritten.
+- **The old view** (one vanishing point, 12 × 5, `projection.ts`) still draws the Market’s furniture pictures. Its screen files go with #1029’s next step.
 
-### Seen from the corner (not in place yet)
+### What you see
 
 Your House (`/house`) shows your saved room as [ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md) has it: the walls, the floor, the lamp's light, the figure and every piece of furniture, on the floor or on either wall, which the figure walks around (over the rugs). The walk there (#1023) is driven by distance, so a planted foot stays put (a turn, which mirrors the figure, shifts it about 9 stage pixels, or 10 on the broad build): the figure speeds up and slows down at the ends, turns at corners, and takes a new tap or arrow key from where the figure is (a held key stops it just ahead when let go). A new way turns only past both feet, up to a square on. The pet follows a square behind, hopping from square to square (only as far as it moves). Under `prefers-reduced-motion` there is no walk, and no frames run in a hidden tab. It shows 1,000 to 1,250 of the stage’s height, twice the screen’s in px: a step back on a tall screen, while a phone on its side keeps the nearer view; on the roof it steps back less where tall lines below (large text) would cover the front of the floor. The old `?view=corner` link opens the same.
 
@@ -43,12 +36,12 @@ Decorating there (#1025, and on the roof #1027) is §6 on the 18 × 13 floor, th
 - **The two walls.** The left wall runs along the 13 rows of column 0 and holds the door on row 4. The right wall runs along the 18 columns of row 0 and holds the window, between columns 5 and 8.
 - **The six wall places** keep their number and their side of the window:
 
-| Place | Today | Seen from the corner |
+| Place | Before | Now |
 |---|---|---|
 | 0, 1, 2 | back wall, left of the window | left wall, rows 2, 1 and 0 |
 | 3, 4, 5 | back wall, right of the window | right wall, columns 9, 10 and 11 |
 
-So the lantern, the picture and the letterbox stay over the bed, and the shelf stays where it was. **Still to do in #1029:** what hangs on the left wall is then used from the first free square of its *row*, walking out from that wall, in the app and in `save_home`.
+So the lantern, the picture and the letterbox stay over the bed, and the shelf stays where it was.
 
 ## 4. Walking
 
@@ -219,7 +212,7 @@ The last of §9's later items, on the wire's Realtime ([ADR 0056](../decisions/0
 - **What a player sees:** in a friend's house, when the friend is home too, they walk, sit and climb where they really are, instead of standing by the window. A line under the room says "Basma is home.", or "Basma is home, up on the roof." when they're in the other room. At home, a friend who comes by walks in your room, and a line says "Basma is here." (or "Basma is up on your roof."). Tapping a friend makes them wave. A friend who is home blocks nobody's way, and one on your cell stands half a step aside; in the corner view they stand on a whole free square beside yours, on the side your pet leaves free, and two friends on one square do the same between them. There a screen reader hears who comes, who changes floor and who has left, each once: someone gone for under 8 seconds hasn’t left (#1332).
 - **A friend who isn't home** stands by the window, as before, and is in the way there (in the corner view, not of someone already standing on that square).
 - **How:** a private channel per friendship, `visit:<low id>:<high id>`. Only the two friends may join (`may_use_wire` takes the new name, migration `20270123000000_visiting_live.sql`). A guest opens the line to their host. At home, your house opens one to each friend (at most 40), so whoever comes by is seen.
-- **What goes over it:** whose house you're in, which room, the cell, who sent it (#1270), when you last did something in that tab (#1303, ADR 0056) and the seat: a point on today's floor, and since #1026 the seat's own square (`q`) and the way faced (`f`), which the corner view goes by. It walks a sitting friend to a square their seat is used from. You say it once as each line opens (and again 3 seconds later), then every 5 seconds and on every step only to a friend in the same house, and "bye" when you leave; a house nobody visits sends nothing more (but with several tabs, one that starts speaking again says "here" once). Silence for 16 seconds means they've gone. With several tabs open you're in one place for each friend, the tab you last did something in; your other tabs say nothing to that friend until it is gone or you use them, except to ask "who" after a friend they still show and haven't heard for 12 seconds (ADR 0056). Visiting Basma in one tab with your own house open in another, a third friend still sees you at home. Nothing is stored, and nothing is said while you're out of a house.
+- **What goes over it:** whose house you're in, which room, the cell, who sent it (#1270), when you last did something in that tab (#1303, ADR 0056) and the seat: the seat’s own square (`q`) and the way faced (`f`) (ADR 0069). It walks a sitting friend to a square their seat is used from. You say it once as each line opens (and again 3 seconds later), then every 5 seconds and on every step only to a friend in the same house, and "bye" when you leave; a house nobody visits sends nothing more (but with several tabs, one that starts speaking again says "here" once). Silence for 16 seconds means they've gone. With several tabs open you're in one place for each friend, the tab you last did something in; your other tabs say nothing to that friend until it is gone or you use them, except to ask "who" after a friend they still show and haven't heard for 12 seconds (ADR 0056). Visiting Basma in one tab with your own house open in another, a third friend still sees you at home. Nothing is stored, and nothing is said while you're out of a house.
 - **What a friend learns:** that you're home, and where you stand, only while they're in a house too. Their browser also gets the time you last did something in the house, which isn't shown. FRIENDS.md says so.
-- **Known:** two guests in one house see the host but not each other. Decorating hides everyone but the room. Until #1029’s next step, a friend’s house is drawn at 12 × 5: a visitor there doesn’t see a host or guest standing past that floor.
-- **Tests:** `liveLink.test.ts` (what is said and heard, who is in the house, the lines), `fellowship.test.ts` (who may join a `visit:` line), `visiting-live.spec.ts` (two pages over the fake Realtime, on both views: walking, sitting, the roof, leaving, a host who isn't home), `friends.test.ts` and `use.test.ts` (the corner view's seats).
+- **Known:** two guests in one house see the host but not each other. Decorating hides everyone but the room.
+- **Tests:** `liveLink.test.ts` (what is said and heard, who is in the house, the lines), `fellowship.test.ts` (who may join a `visit:` line), `visiting-live.spec.ts` (two pages over the fake Realtime, walking, sitting, the roof, leaving, a host who isn't home), `friends.test.ts` and `use.test.ts` (the seats).

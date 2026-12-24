@@ -188,7 +188,6 @@ export function CornerDecorate({
     owned,
     where,
     elsewhere,
-    room: place.room,
   });
   const { held, draft } = d;
   const [saving, setSaving] = useState(false);

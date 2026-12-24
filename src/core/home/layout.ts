@@ -95,13 +95,7 @@ export const ROOF_PRICE: number = roofData.price;
 
 /** Which of a player's rooms: the house, or the roof above it. */
 export type RoomId = 'home' | 'roof';
-// An alias tests/e2e/samples.spec.ts still reads (#1029, step 2), and the old view draws by: the
-// x of each wall place there. Not enumerable, so the slots stay equal to the content's.
-[530, 640, 710, 1235, 1335, 1435].forEach((x, i) =>
-  Object.defineProperty(ROOM.slots[i] ?? {}, 'x', { value: x }),
-);
-type OldRoom = Omit<Room, 'slots'> & { slots: (Room['slots'][number] & { x: number })[] };
-export const ROOMS = { home: ROOM, roof: ROOF } as { home: OldRoom; roof: Room };
+export const ROOMS: Record<RoomId, Room> = { home: ROOM, roof: ROOF };
 const piecesOf = (type: string): PieceDef[] =>
   home.items
     .filter((i) => i.type === type)

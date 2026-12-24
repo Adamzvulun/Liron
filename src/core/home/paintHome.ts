@@ -9,7 +9,6 @@ import {
   isTurn,
   ROOF,
   ROOM,
-  ROOMS,
   STARTER,
   slotsOf,
   type Facing,
@@ -18,7 +17,7 @@ import {
   type RoomId,
 } from './layout.ts';
 import { roof, roofLight } from './paintRoof.ts';
-import { cellsQuad, floorPoint, moveFloor, moveWall, VP, type Pt } from './projection.ts';
+import { cellsQuad, floorPoint, moveFloor, moveWall, OLD_GRID, VP, type Pt } from './projection.ts';
 import { FURNITURE } from './paintFurniture.ts';
 import { poly } from '../city/paintKit.ts';
 
@@ -42,7 +41,9 @@ const PAINT: Record<string, Painted> = {
 
 /** The floor columns under each wall place on the old view's back wall, by the place's number. */
 export const OLD_COLS = [[0], [1], [2, 3], [9], [10], [11]];
-const oldX = (slot: number) => ROOMS.home.slots[slot]?.x ?? 0;
+/** The x of each of those places on that wall, by the same number. */
+export const OLD_X = [530, 640, 710, 1235, 1335, 1435];
+const oldX = (slot: number) => OLD_X[slot] ?? 0;
 
 /** The x on the back wall where a wall piece hangs: the middle of the slots it covers. */
 function wallX(slot: number, def: PieceDef): number | null {
@@ -103,7 +104,7 @@ function placed(layout: Layout, defs: ReadonlyMap<string, PieceDef>) {
     }
     if (!('origin' in piece) || !piece.origin) continue;
     // A piece past the room's floor is not drawn.
-    if (p.at[0] + def.size[0] > ROOM.cols || p.at[1] + def.size[1] > ROOM.rows) continue;
+    if (p.at[0] + def.size[0] > OLD_GRID.cols || p.at[1] + def.size[1] > OLD_GRID.rows) continue;
     const still = !!home && isFloor(home) && home.at[0] === p.at[0] && home.at[1] === p.at[1];
     const svg = wrap(art, still ? '' : moveFloor(piece.origin, p.at, def.size));
     if (def.place === 'rug') rugs.push(svg);
@@ -200,8 +201,8 @@ export function decorOverlay(marks: NonNullable<HomeView['marks']>): string {
 
 function grid(): string {
   const cells: string[] = [];
-  for (let r = 0; r < ROOM.rows; r++)
-    for (let c = 0; c < ROOM.cols; c++) cells.push(`<path d="${poly(cellsQuad(c, r))}"/>`);
+  for (let r = 0; r < OLD_GRID.rows; r++)
+    for (let c = 0; c < OLD_GRID.cols; c++) cells.push(`<path d="${poly(cellsQuad(c, r))}"/>`);
   const slots = ROOM.slots
     .map(
       (s) =>

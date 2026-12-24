@@ -33,7 +33,7 @@ import {
   type Placed,
   type RoomId,
 } from './layout.ts';
-import { decorOverlay, homeLayers, type HomeView } from './paintHome.ts';
+import { decorOverlay, homeLayers, OLD_X, type HomeView } from './paintHome.ts';
 import type { Standing } from './live.ts';
 import { cellKey, findPath, type Cell } from './path.ts';
 import { avatarScale, cellAt, cellFeet, floorPoint, type Pt } from './projection.ts';
@@ -306,7 +306,8 @@ export function Room({
   /** The wall slot at a stage point, if any. */
   const slotAt = (x: number, y: number): number | null => {
     if (y < 250 || y > 600) return null;
-    return ROOMS.home.slots.find((s) => Math.abs(s.x - x) < 56)?.slot ?? null;
+    const slot = OLD_X.findIndex((at) => Math.abs(at - x) < 56);
+    return slot < 0 ? null : slot;
   };
 
   /** What hangs on the wall at a stage point, if anything. */

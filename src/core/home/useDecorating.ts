@@ -13,7 +13,6 @@ import {
   type Layout,
   type PieceDef,
   type Placed,
-  type Room,
   type RoomId,
 } from './layout.ts';
 import type { Cell } from './path.ts';
@@ -46,7 +45,6 @@ export function useDecorating({
   owned,
   where = 'home',
   elsewhere = NONE,
-  room = ROOMS[where],
 }: {
   layout: Layout;
   /** The item ids the player owns: the furniture among them can be placed. */
@@ -55,9 +53,8 @@ export function useDecorating({
   where?: RoomId;
   /** The pieces standing in the player's other room, which stay out of the tray. */
   elsewhere?: readonly string[];
-  /** The floor's size here, if not the saved room's own (the corner view's is larger). */
-  room?: Room;
 }) {
+  const room = ROOMS[where];
   const mine = useMemo(() => ownedPieces(owned, where), [owned, where]);
   const styles = useMemo(() => ownedStyles(owned, ROOMS[where]), [owned, where]);
   const away = useMemo(() => new Set(elsewhere), [elsewhere]);
