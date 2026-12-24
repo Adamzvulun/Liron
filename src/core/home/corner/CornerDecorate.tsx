@@ -98,6 +98,53 @@ const onTheWall = (def: PieceDef) =>
 const notThere = (def: PieceDef) =>
   `${cap(the(def))} goes on the wall. Tap a marked place, or use the arrow keys and Enter.`;
 
+/** Whether all of `el` is seen: inside the controls’ box and the window. */
+function inSight(el: HTMLElement) {
+  const a = el.getBoundingClientRect();
+  const b = el.closest('section')?.getBoundingClientRect();
+  return !!b && a.top >= Math.max(b.top, 0) && a.bottom <= Math.min(b.bottom, window.innerHeight);
+}
+
+/**
+ * The free place a picked wall piece is shown at, and its number: where it hung, else the first
+ * already whole in view, else the first, which the room is scrolled to. Null with none free.
+ */
+function showPlace(
+  room: HTMLElement,
+  { def, at, check }: { def: PieceDef; at: Placed | null; check: (at: Placed) => boolean },
+) {
+  const seen = () => {
+    const r = room.getBoundingClientRect();
+    return {
+      left: Math.max(r.left, 0),
+      top: Math.max(r.top, 0),
+      right: Math.min(r.right, window.innerWidth),
+      bottom: Math.min(r.bottom, window.innerHeight),
+    };
+  };
+  const panel = (slot: number) =>
+    room.querySelector(`[data-panel="${slot}"]`)?.getBoundingClientRect();
+  const whole = (slot: number) => {
+    const [a, b] = [panel(slot), seen()];
+    return !!a && a.left >= b.left && a.top >= b.top && a.right <= b.right && a.bottom <= b.bottom;
+  };
+  const free = [...new Set(WALL_SHAPES.map((w) => wallSlot(def, w.slot)))].filter((slot) =>
+    check(wallAt(def, slot)),
+  );
+  const own = at && !isFloor(at) ? at.slot : null;
+  const slot = own ?? free.find(whole) ?? free[0] ?? null;
+  const box = slot === null ? undefined : panel(slot);
+  if (slot !== null && box && !whole(slot)) {
+    const b = seen();
+    room.scrollBy({
+      left: (box.left + box.right - b.left - b.right) / 2,
+      top: (box.top + box.bottom - b.top - b.bottom) / 2,
+      behavior: 'instant',
+    });
+  }
+  return slot;
+}
+
 export function CornerDecorate({
   layout,
   owned,
@@ -132,14 +179,63 @@ export function CornerDecorate({
   const diamond = ([c, r]: Cell) =>
     room.current?.querySelector<HTMLElement>(`[data-cell="${c},${r}"]`);
 
-  // Where the focus goes once a control it was on is gone: the diamond, or a piece in the tray.
-  const next = useRef<'cell' | { tray: string } | null>(null);
+  const fits = (at: Placed) => !d.refusal(at);
+  // Said again, the same words are still brought into view.
+  const [told, setTold] = useState(0);
+  const tell = (words: string) => {
+    d.setSay(words);
+    setTold((n) => n + 1);
+  };
+
+  // Where the focus goes once a control it was on is gone: the diamond, a piece in the tray, or
+  // a wall place the held piece can go to.
+  const next = useRef<'cell' | 'place' | { tray: string } | null>(null);
+  const line = useRef<HTMLParagraphElement>(null);
+  const shown = useRef<readonly unknown[]>([d.say, held, told]);
+  const wallShown = useRef<PieceDef | null>(null);
+  /** Scrolls the controls from their top to the line: the buttons above it stay where they fit. */
+  const showLine = () => {
+    const el = line.current;
+    if (!d.say || !el?.parentElement) return;
+    el.parentElement.scrollTop = 0;
+    el.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  };
+  // After every render, and each part acts only on what changed, so setCursor can’t loop.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     const to = next.current;
-    if (!to) return;
     next.current = null;
     if (to === 'cell') diamond(cursor)?.focus();
-    else tray.current?.querySelector<HTMLElement>(`[data-id="${to.tray}"]`)?.focus();
+    const now = [d.say, held, told];
+    if (now.some((v, i) => v !== shown.current[i])) {
+      shown.current = now;
+      showLine();
+    }
+    const picked = wallHeld !== wallShown.current ? wallHeld : null;
+    wallShown.current = wallHeld;
+    if (picked && held && room.current) {
+      const slot = showPlace(room.current, { ...held, check: fits });
+      if (to === 'place') {
+        const button = room.current.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+        const foot = slot === null ? null : footOf(slot);
+        if (foot) setCursor(foot);
+        if (button) {
+          button.focus({ preventScroll: true });
+          // The focus brought the whole button up: the place itself has the last word.
+          showLine();
+          showPlace(room.current, { ...held, check: fits });
+        } else diamond(cursor)?.focus();
+      }
+    }
+    if (to && typeof to === 'object') {
+      const button = tray.current?.querySelector<HTMLElement>(`[data-id="${to.tray}"]`);
+      // Only where it is in sight already: the focus mustn’t pull the line away.
+      if (button && inSight(button)) button.focus({ preventScroll: true });
+      else {
+        diamond(cursor)?.focus();
+        showLine();
+      }
+    }
   });
 
   useEffect(() => {
@@ -183,7 +279,7 @@ export function CornerDecorate({
 
   const lift = (p: Placed, cell: Cell | null) => {
     d.pickUp(p, cell);
-    if (!isFloor(p)) d.setSay(onTheWall(DEFS.get(p.id) as PieceDef));
+    if (!isFloor(p)) tell(onTheWall(DEFS.get(p.id) as PieceDef));
     if (cell) setCursor(cell);
   };
 
@@ -201,7 +297,7 @@ export function CornerDecorate({
     const at = kept ? held.at : placeAt(held.def, cell, facing);
     // Out on the floor there is no wall above.
     if (at) d.setDown(at);
-    else d.setSay(notThere(held.def));
+    else tell(notThere(held.def));
   };
 
   // Whether the last click hung a piece on a wall place.
@@ -238,7 +334,7 @@ export function CornerDecorate({
     if (e.detail === 0) {
       if (wall && !held) {
         lift(wall, isFloor(wall) ? null : footOf(wall.slot));
-        next.current = 'cell';
+        next.current = 'place';
       } else if (named) press(named);
       return;
     }
@@ -261,7 +357,7 @@ export function CornerDecorate({
       }
     }
     if (cell) press(cell);
-    else if (wallHeld) d.setSay(notThere(wallHeld));
+    else if (wallHeld) tell(notThere(wallHeld));
   };
 
   /** A wall piece held: the arrows step along the places it fits, left to right on the screen. */
@@ -272,11 +368,11 @@ export function CornerDecorate({
     // Not on a place yet: the first one.
     const i = now === null ? 0 : fits.indexOf(wallSlot(held.def, Number(now))) + x + y;
     const slot = fits[i];
-    if (slot === undefined) return d.setSay(`${cap(the(held.def))} can’t go any farther that way.`);
+    if (slot === undefined) return tell(`${cap(the(held.def))} can’t go any farther that way.`);
     const foot = footOf(slot);
     if (foot) setCursor(foot);
     d.setHeld({ ...held, at: wallAt(held.def, slot), cell: null });
-    d.setSay(onTheWall(held.def));
+    tell(onTheWall(held.def));
     room.current?.querySelector<HTMLElement>(`[data-slot="${slot}"]`)?.focus();
   };
 
@@ -286,7 +382,7 @@ export function CornerDecorate({
     if (held && (e.key === 'r' || e.key === 'R')) return d.spin();
     if (e.target === e.currentTarget && held && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
-      return wallHeld && !held.at ? d.setSay(notThere(wallHeld)) : d.setDown();
+      return wallHeld && !held.at ? tell(notThere(wallHeld)) : d.setDown();
     }
     const step = e.key.startsWith('Arrow') ? STEPS[e.key] : undefined;
     if (!step) return;
@@ -313,10 +409,9 @@ export function CornerDecorate({
     const at = placeAt(held.def, [front[0] + step[0], front[1] + step[1]], from.facing);
     if (!at || !isFloor(at)) return;
     const moved: Cell = [at.at[0] - from.at[0], at.at[1] - from.at[1]];
-    if (!moved[0] && !moved[1])
-      return d.setSay(`${cap(the(held.def))} can’t go any farther that way.`);
+    if (!moved[0] && !moved[1]) return tell(`${cap(the(held.def))} can’t go any farther that way.`);
     d.setHeld({ ...held, at, cell: go(moved) });
-    d.setSay(holding(held.def));
+    tell(holding(held.def));
   };
 
   const putBack = () => {
@@ -389,7 +484,7 @@ export function CornerDecorate({
               ))}
               {wallHeld &&
                 WALL_SHAPES.map((w) => (
-                  <g key={w.slot}>
+                  <g key={w.slot} data-panel={w.slot}>
                     <polygon className="deco__place-rim" points={w.points} />
                     <polygon
                       className={
@@ -517,7 +612,7 @@ export function CornerDecorate({
               </Button>
             )}
           </div>
-          <p className="deco__say" role="status">
+          <p ref={line} className="deco__say" role="status">
             {d.say}
           </p>
           <p className="deco__preview">This is a preview: changes here aren’t saved yet.</p>
@@ -536,8 +631,8 @@ export function CornerDecorate({
                         onClick={(e) => {
                           if (!first(e)) return;
                           d.fromTray(def);
-                          if (def.place === 'wall') d.setSay(onTheWall(def));
-                          next.current = 'cell';
+                          if (def.place === 'wall') tell(onTheWall(def));
+                          next.current = def.place === 'wall' ? 'place' : 'cell';
                         }}
                       >
                         Pick up {the(def)}
