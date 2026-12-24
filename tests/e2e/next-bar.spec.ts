@@ -257,6 +257,52 @@ test('turning upright with the quests list open moves focus to Go, not the page'
   await expect(goIn(page)).toBeFocused();
 });
 
+// #1342: the list can open while the roads still load. Their arrival redrew each row, and the
+// focus fell to the page before any turn. `last`: that guild was practiced, so the rows swap too.
+for (const last of ['morse', 'arabic']) {
+  test(`a row keeps its focus as the roads arrive, then turning moves it to Go (${last} last)`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the sizes are set here; one run is enough');
+    await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: [last] });
+    let arrive = () => {};
+    const held = new Promise<void>((done) => (arrive = done));
+    await page.route('**/rest/v1/subject_progress*', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/');
+    await questsButton(page).click();
+    const row = panel(page).getByRole('link', { name: /Signal Tower/ });
+    await row.focus();
+    arrive();
+    await expect(goIn(page)).toBeVisible();
+    await expect(row).toBeFocused();
+    await expect(
+      panel(page)
+        .getByRole('link')
+        .nth(last === 'arabic' ? 1 : 0),
+    ).toBeFocused();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(goIn(page)).toBeFocused();
+  });
+}
+
+test('turning upright leaves the focus of a player who has left the quests list', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'the sizes are set here; one run is enough');
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] });
+  await page.goto('/');
+  await questsButton(page).click();
+  await panel(page).getByRole('link').first().focus();
+  const gear = page.getByRole('link', { name: 'Settings' });
+  await gear.focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('navigation', { name: 'Places' })).toBeVisible();
+  await expect(gear).toBeFocused();
+});
+
 test('while the roads load there is no dead Go; then the bar arrives', async ({ page }) => {
   await player(page);
   let arrive = () => {};
