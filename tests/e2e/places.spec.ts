@@ -146,6 +146,7 @@ test.describe('places in the city (#25)', () => {
     await page.goto('/nowhere');
     await expect(page.getByRole('heading', { name: 'Lost?' })).toBeVisible();
     await expect(page).toHaveTitle('Lost? – Waymark');
+    await expect(page.locator('.place-picture img')).toBeAttached();
     const home = page.getByRole('link', { name: 'Back to the square' });
     expect((await home.boundingBox())?.height).toBeGreaterThanOrEqual(44); // #1001
     await home.click();
@@ -255,7 +256,7 @@ test('the error page needs no download: it shows when every later script is miss
   await expect(
     page.getByRole('heading', { name: 'Something went wrong on this screen' }),
   ).toBeVisible();
-  await expect(page.locator('.scene--post')).toBeVisible();
+  await expect(page.locator('.place-picture img')).toBeAttached();
 });
 
 test('the sign-in screens load beside the app when signed out, and not at all signed in (#991)', async ({

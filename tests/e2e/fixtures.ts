@@ -82,6 +82,12 @@ export const test = base.extend<{ noCrashes: undefined; hangWatch: undefined }>(
 export { expect };
 
 /**
+ * Plays out a `?run=short` Recognition round (10 s of the page's own timers) without sitting
+ * through it. `page.clock.install()` comes before the page is opened.
+ */
+export const roundOver = (page: Page) => page.clock.runFor(11_000);
+
+/**
  * A release took these files away while the tab was open (#990): they are 404s until the page is
  * loaded a second time. Says how often the page has loaded and how many files were missed.
  */
