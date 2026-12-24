@@ -90,13 +90,13 @@ const faults = (page: Page) =>
         right: Math.max(...parts.map((r) => r.right)),
         bottom: Math.max(...parts.map((r) => r.bottom)),
       };
-      // Words: the name at 14 px; the Arabic line is drawn 21 to the name's 27 (rule 1).
+      // Words: the name at 14 px, the Arabic line at 12 (rule 1).
       const texts = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
       for (let t = texts.nextNode(); t; t = texts.nextNode()) {
         const el = t.parentElement as HTMLElement;
         if (!t.textContent?.trim() || el.closest('.visually-hidden, .city__new')) continue;
         const size = px(el) * zoom(s);
-        if (size < (el.lang === 'ar' ? 10.8 : 13.9)) {
+        if (size < (el.lang === 'ar' ? 11.99 : 13.9)) {
           out.push(`${what}: “${t.textContent}” is ${size.toFixed(1)} px`);
         }
       }
@@ -559,6 +559,22 @@ test('a keyboard sees where a cut sign is', async ({ page }) => {
   await expect(sign(page, 'market')).toBeVisible();
 });
 
+test('a friend in focus wears the ring Nour wears', async ({ page }) => {
+  await player(page, {}, { fellowship: { friends: FRIENDS.slice(0, 1) } });
+  await page.goto('/');
+  await settled(page);
+  const friend = page.locator('a.city__friend');
+  await expect(friend).toBeVisible();
+  // A key first, so that the browser draws the focus.
+  await page.keyboard.press('Shift');
+  await friend.focus();
+  // Part by part: browsers write the `outline` shorthand in different orders.
+  await expect(friend).toHaveCSS('outline-color', 'rgb(36, 22, 14)');
+  await expect(friend).toHaveCSS('outline-style', 'solid');
+  await expect(friend).toHaveCSS('outline-width', '3px');
+  await expect(friend).toHaveCSS('box-shadow', 'rgb(255, 211, 107) 0px 0px 0px 8px');
+});
+
 /** Who gets the “New” mark on each sign (guide/introductions.ts, in its order). */
 const friend: Extras = { fellowship: { friends: FRIENDS.slice(0, 1) } };
 for (const [id, seen, seed, extras] of [
@@ -585,33 +601,46 @@ for (const [id, seen, seed, extras] of [
     await settled(page);
     const mark = sign(page, id).locator('.city__new');
     await expect(mark).toHaveCount(1);
-    await bringIn(page, id);
-    await expect(mark).toBeVisible();
-    const m = await box(mark);
-    const covered = await page.evaluate(
-      ({ m, id }) =>
-        [...document.querySelectorAll('.city__plaque')]
-          .filter((s) => !s.closest(`.city__place--${id}`))
-          .filter((s) => {
-            const texts = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
-            for (let t = texts.nextNode(); t; t = texts.nextNode()) {
-              if (t.parentElement?.closest('.visually-hidden, .city__new')) continue;
-              const words = document.createRange();
-              words.selectNodeContents(t);
-              const r = words.getBoundingClientRect();
-              if (m.x < r.right && m.right > r.left && m.y < r.bottom && m.bottom > r.top) {
-                return true;
+    // The window as the project has it, then the two sideways phones.
+    const asIs = page.viewportSize() ?? { width: 1280, height: 720 };
+    for (const [width, height] of [
+      [asIs.width, asIs.height],
+      [568, 320],
+      [740, 360],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+      const at = `${width}×${height}`;
+      await bringIn(page, id);
+      await expect(mark).toBeVisible();
+      const m = await box(mark);
+      const covered = await page.evaluate(
+        ({ m, id }) =>
+          [...document.querySelectorAll('.city__plaque')]
+            .filter((s) => !s.closest(`.city__place--${id}`))
+            .filter((s) => {
+              const texts = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+              for (let t = texts.nextNode(); t; t = texts.nextNode()) {
+                if (t.parentElement?.closest('.visually-hidden, .city__new')) continue;
+                const words = document.createRange();
+                words.selectNodeContents(t);
+                const r = words.getBoundingClientRect();
+                if (m.x < r.right && m.right > r.left && m.y < r.bottom && m.bottom > r.top) {
+                  return true;
+                }
               }
-            }
-            return false;
-          })
-          .map((s) => s.textContent),
-      { m, id },
-    );
-    expect(covered, 'the mark is over another sign’s words').toEqual([]);
-    // Over its own board, not past its end, where the next sign may stand.
-    const own = await box(sign(page, id));
-    expect(m.right).toBeLessThanOrEqual(own.right + 1);
-    expect(m.x).toBeGreaterThanOrEqual(own.x - 1);
+              return false;
+            })
+            .map((s) => s.textContent),
+        { m, id },
+      );
+      expect(covered, `${at}: the mark is over another sign’s words`).toEqual([]);
+      // Over its own board, not past its end, where the next sign may stand.
+      const own = await box(sign(page, id));
+      expect(m.right, at).toBeLessThanOrEqual(own.right + 1);
+      expect(m.x, at).toBeGreaterThanOrEqual(own.x - 1);
+    }
   });
 }

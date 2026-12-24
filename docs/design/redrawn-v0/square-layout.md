@@ -18,7 +18,7 @@ The look is [redrawn-v0](README.md), unchanged. This page says only where things
 
 On a computer k is always 1, so the signs simply belong to the picture. On phones it is 1 to 1.75. The full sign (post, badge, board, الخان) fits at every size, so there is **no smaller form**. The smallest is 48 px high and 55 px wide to tap.
 
-**Parts, in stage pixels:** badge 54 across, line 4 `#3A2218`, cream ring 4, icon 27, 9 of it behind the board. Board: `border: 10px` with `board.svg` (`mockup/screens/`, 28-slice), padding 0 7, Rakkas 27/1, ink `#3A2218`. The Arabic line is 21, `#6B4A2E`. Post 10 wide, 32 high, `#7A4A28`. The next step's sign has `board-gold.svg` and all its words in `#3A2218`. Badge colors: tower `#1F7C86`, Caravanserai and Market `#B23A2E`, board `#6D4E90`, house `#D9902A`, Arena `#8A5A3A`.
+**Parts, in stage pixels:** badge 54 across, line 4 `#3A2218`, cream ring 4, icon 27, 9 of it behind the board. Board: `border: 10px` with `board.svg` (`mockup/screens/`, 28-slice), padding 0 7, Rakkas 27/1, ink `#3A2218`. The Arabic line is 23.2, `#6B4A2E`. Post 10 wide, 32 high, `#7A4A28`. The next step's sign has `board-gold.svg` and all its words in `#3A2218`. Badge colors: tower `#1F7C86`, Caravanserai and Market `#B23A2E`, board `#6D4E90`, house `#D9902A`, Arena `#8A5A3A`.
 
 **Place.** The anchor is the point that stays put when the sign grows. "Middle" is the sign's middle from the anchor and "foot" the post's foot from it; both grow with k.
 
@@ -37,7 +37,8 @@ On a computer k is always 1, so the signs simply belong to the picture. On phone
 | Market, small set | 1490, 960 | +52 | +32 |
 
 - The House's sign stands at 924, not 932: a sign is 124 high, and at 118 apart the Notice Board's badge covered the foot of the House's post.
-- At the smallest size, where a name is 14 px, the Arabic line is about 10.9 px. Accepted: the name beside it says the same.
+- Where a name is 14 px on the screen, the Arabic line is 12 (#1013).
+- The “New” mark is at least 12 px on the screen. On the House, Market and Arena signs it sits on the badge’s shoulder; on phones the House’s is on the left (#1013).
 - The Tower and the Caravanserai grow from one point on a computer, and 12 apart upright, so they never touch.
 - Upright, the Tower's and the House's signs stand close enough (558 across) that both are whole at the west stop on tall phones. On windows narrower in shape than 360 × 800 the House's may hide there: the dock names it. Sideways the House stays at −101: further right it meets the bar.
 - In the small set the Notice Board's sign stands behind its board instead of beside it: beside it are the bar, the house's sign and the free plot.
