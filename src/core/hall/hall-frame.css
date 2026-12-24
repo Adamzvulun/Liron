@@ -555,6 +555,24 @@ button.hall-sign:active {
   translate: none;
 }
 
+/* A picture's cut-outs (Cutout.tsx), at the picture's own scale. */
+.hall-cut {
+  display: contents;
+}
+
+.hall-cut img {
+  width: calc(var(--cut) * var(--stage));
+  max-width: none;
+  height: auto;
+  pointer-events: none;
+}
+
+@media (orientation: portrait) {
+  .hall-cut img {
+    width: calc(var(--tcut) * var(--stage));
+  }
+}
+
 /* High contrast keeps drawn borders as they are and paints over backgrounds. */
 @media (forced-colors: active) {
   .hall-sign__board {

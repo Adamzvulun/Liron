@@ -93,9 +93,9 @@ test.describe('an account without the deck (ADR 0050 §3)', () => {
       await page.goto(`/caravanserai?open=${door}`);
       await expect(page.getByText(/come from a deck this account can’t read yet/)).toBeVisible();
       await expect(page.getByText(/haven’t been loaded/)).toHaveCount(0);
-      await expect(page.getByRole('button', { name: '← Courtyard' })).toBeVisible();
+      await expect(page.getByRole('button', { name: '← Caravanserai' })).toBeVisible();
     }
-    await page.getByRole('button', { name: '← Courtyard' }).click();
+    await page.getByRole('button', { name: '← Caravanserai' }).click();
     await expect(page.getByText('This account can’t read the deck yet').first()).toBeVisible();
   });
 

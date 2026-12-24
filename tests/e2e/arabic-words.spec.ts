@@ -230,7 +230,7 @@ test.describe('Arabic word lessons (#160)', () => {
     await signedIn(page, [], [], GUEST, ROWS);
     await leftBeforeTheMiss(page, '**/assets/ownSentences-*.js', {
       open: () => page.goto('/caravanserai?open=words'),
-      leave: () => page.getByRole('button', { name: '← Courtyard' }).click(),
+      leave: () => page.getByRole('button', { name: '← Caravanserai' }).click(),
     });
   });
 

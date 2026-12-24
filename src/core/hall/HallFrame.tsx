@@ -70,8 +70,10 @@ const SIGN_VARS = {
 };
 
 /** A line's dot stays with the word before it, so no line starts with one; a chapter with its number. */
-const tied = (note: string) =>
-  note.replaceAll(' · ', '\u00a0· ').replace(/Chapter (?=\d)/g, 'Chapter\u00a0');
+const tied = (note: ReactNode) =>
+  typeof note === 'string'
+    ? note.replaceAll(' · ', '\u00a0· ').replace(/Chapter (?=\d)/g, 'Chapter\u00a0')
+    : note;
 
 function useMedia(query: string) {
   return useSyncExternalStore(

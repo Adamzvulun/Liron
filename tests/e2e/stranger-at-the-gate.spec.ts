@@ -165,7 +165,7 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     await go.waitFor();
     await leftBeforeTheMiss(page, '**/assets/ownSentences-*.js', {
       open: () => go.click(),
-      leave: () => page.getByRole('button', { name: '← Courtyard' }).click(),
+      leave: () => page.getByRole('button', { name: '← Caravanserai' }).click(),
     });
   });
 

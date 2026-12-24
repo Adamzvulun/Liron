@@ -494,7 +494,9 @@ test.describe('a trial or the finale waits', () => {
     await inRoom(page, COURT);
   });
 
-  test('after the finale: no sign at the gate, the epilogue, the table', async ({ page }) => {
+  test('after the finale: its sign stays at the gate, the epilogue, the table', async ({
+    page,
+  }) => {
     await hall(page, roadWalked());
     await inRoom(page, COMMON);
     await expect(page.getByText('Tonight: the table is never empty.')).toBeVisible();
@@ -502,8 +504,9 @@ test.describe('a trial or the finale waits', () => {
     await expect(sign(page, 'The innkeeper’s table')).toContainText('Words · keep them fresh');
     await expect(signs(page)).toHaveCount(4);
     await tab(page, COURT).click();
-    await expect(signs(page)).toHaveCount(4);
-    await expect(sign(page, FINALE_SIGN)).toHaveCount(0);
+    // The only way to play it again (settled on the issue).
+    await expect(signs(page)).toHaveCount(5);
+    await expect(sign(page, FINALE_SIGN)).toContainText('at the gate');
     await expect(sign(page, 'The scribe’s table')).toContainText('Every letter learned · practice');
     await expect(sign(page, 'The echo well')).toContainText('Hear the difference · every pair');
 
@@ -579,30 +582,41 @@ function requests(page: Page) {
   return (file: RegExp) => asked.filter((u) => file.test(u)).length;
 }
 
+// Asked for on the way in, as the Tower's are: an idle fetch would break the first visit's load
+// limit (load-budget.spec.ts, ADR 0071).
 test.describe('the rooms’ pictures', () => {
-  test('the square asks for both once it is idle', async ({ page }) => {
+  const inn = (page: Page) => page.getByRole('link', { name: /^Caravanserai: / });
+
+  test('none while the square sits idle; both once the inn is picked, each once', async ({
+    page,
+  }) => {
     const asked = requests(page);
     await signedIn(page);
     await page.goto('/');
-    await expect.poll(() => asked(COURT_PICTURE)).toBeGreaterThan(0);
-    await expect.poll(() => asked(COMMON_PICTURE)).toBeGreaterThan(0);
-    await expect(page).toHaveURL(/\/$/);
+    await expect(inn(page)).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    // Nothing happening is the thing tested: an idle fetch would come within 3 s.
+    await page.waitForTimeout(3500);
+    expect(asked(COURT_PICTURE) + asked(COMMON_PICTURE)).toBe(0);
+    await inn(page).focus();
+    await inn(page).hover();
+    await expect.poll(() => asked(COURT_PICTURE)).toBe(1);
+    await expect.poll(() => asked(COMMON_PICTURE)).toBe(1);
   });
 
-  test('with save data on, the square asks for neither', async ({ page }) => {
+  test('with save data on, picking the inn asks for neither', async ({ page }) => {
     await page.addInitScript(() =>
       Object.defineProperty(navigator, 'connection', { get: () => ({ saveData: true }) }),
     );
     const asked = requests(page);
     await signedIn(page);
     await page.goto('/');
-    await expect(page.getByRole('link', { name: /^Caravanserai: / })).toBeVisible();
-    await page.waitForLoadState('networkidle');
-    // Nothing happening is the thing tested: the idle fetch waits 3 s at the most.
-    await page.waitForTimeout(3500);
+    await inn(page).focus();
+    await inn(page).hover();
+    await page.waitForTimeout(500);
     expect(asked(COURT_PICTURE) + asked(COMMON_PICTURE)).toBe(0);
     // The room you go into still gets its own.
-    await page.getByRole('link', { name: /^Caravanserai: / }).click();
+    await inn(page).click();
     await inRoom(page, COURT);
     await expect.poll(() => asked(COURT_PICTURE)).toBeGreaterThan(0);
     expect(asked(COMMON_PICTURE)).toBe(0);
