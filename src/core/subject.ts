@@ -147,7 +147,7 @@ export interface ReviewStatus {
   phase: ReviewPhase;
   reps: number;
   lapses: number;
-  /** A review of it isn't saved yet: it goes with the next save, and the item isn't due meanwhile. */
+  /** A review of it isn't saved yet (on its way, or held), so the item isn't due meanwhile. */
   waiting?: boolean;
 }
 

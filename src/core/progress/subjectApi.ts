@@ -168,6 +168,9 @@ export function subjectApi<State extends object>(
   // - The oldest are kept when there are too many: they hold the rewards that were lost first.
   // - Saves that start together share one resend, and a resend that hangs is given up on.
   let held: { report: Checked; refused: number }[] = [];
+  // The reviews of saves still on their way. `saving` would tell too, but no round may wait for it.
+  const onItsWay = new Set<Checked['reviews']>();
+  const unsavedReviews = () => [...onItsWay, ...held.map((h) => h.report.reviews)].flat();
   // A page left behind can save nothing, so a reload costs it nothing.
   holdReloadWhile(
     () => !leftBehind() && (onTheWay || unsaved !== null || held.length > 0),
@@ -363,7 +366,9 @@ export function subjectApi<State extends object>(
       if (whole > 0) onAward(await store.record(id, 0, whole));
     },
     saveSession(report) {
-      return settle(saveSessionNow(report));
+      const going = [...(report.reviews ?? [])]; // a copy: each save has its own entry
+      onItsWay.add(going);
+      return settle(saveSessionNow(report).finally(() => onItsWay.delete(going)));
     },
     progressSummary: () => store.summary(id),
     // A load waits for any save still on its way, so a door opened right after a run reads that
@@ -408,18 +413,20 @@ export function subjectApi<State extends object>(
     },
     async reviewStatus(itemIds) {
       itemIds.forEach(checkItemId);
-      await saving; // as loadState: a save on its way isn't in the database or in `held` yet
+      // Taken on both sides of the read: a save may land, fail or start while it runs.
+      const before = unsavedReviews();
       const cards = await store.reviewCards(id, itemIds);
       const status = new Map([...cards].map(([item, card]) => [item, statusOf(card)]));
-      // A held review goes with the next save: offering its item again would grade it twice.
-      // Until then it's due at no time (the last date there is).
-      for (const { itemId } of held.flatMap((h) => h.report.reviews))
+      // Offering one of these again would grade it twice: it's due at no time (the last date
+      // there is) until it's saved.
+      for (const { itemId } of [...before, ...unsavedReviews()])
         if (itemIds.includes(itemId))
           status.set(itemId, {
-            due: new Date(8.64e15),
             phase: 'learning',
             reps: 1,
             lapses: 0,
+            ...status.get(itemId),
+            due: new Date(8.64e15),
             waiting: true,
           });
       return status;
