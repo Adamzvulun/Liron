@@ -210,6 +210,9 @@ const readHeld = () => store?.homeHeld() ?? Promise.resolve([]);
 /** What may be placed in a room: what is owned, and the keeper's samples when they are on. */
 const forRooms = ({ owned, sample }: { owned: string[]; sample?: { home: string[] } }) =>
   sample ? [...owned, ...sample.home] : owned;
+/** Which of those are samples, to mark: one a chest has since given is owned. */
+const marksFor = ({ owned, sample }: { owned: string[]; sample?: { home: string[] } }) =>
+  sample?.home.filter((id) => !owned.includes(id));
 const readNotes = fellowship ? () => fellowship.notes() : undefined;
 const saveHome = (layout: Layout, where: RoomId) =>
   mine ? mine.saveHome(layout, where) : Promise.reject(new Error('not signed in'));
@@ -840,6 +843,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   look={state.profile.avatar}
                   panels={housePanels(state.profile)}
                   owned={forRooms(state.profile)}
+                  samples={marksFor(state.profile)}
                   onHeld={readHeld}
                   onNotes={readNotes}
                   onTrophies={player.loadAchievements}
@@ -986,6 +990,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     live={live}
                     company={company}
                     owned={forRooms(state.profile)}
+                    samples={marksFor(state.profile)}
+                    sampleRoof={state.profile.sample?.roof}
                     look={state.profile.avatar}
                     panels={housePanels(state.profile)}
                   />

@@ -85,7 +85,9 @@ export function useDecorating({
   // A style that went is the saved room's again, which may arrive a moment after.
   const style = (part: 'wallpaper' | 'floor') =>
     changed[part] ||
-    (styles[`${part}s`].includes(layout[part]) ? layout[part] : ROOMS[where][`${part}s`][0]!);
+    (styles[`${part}s`].includes(layout[part])
+      ? layout[part]
+      : (ROOMS[where][`${part}s`][0] ?? ''));
   const draft = { ...changed, wallpaper: style('wallpaper'), floor: style('floor') };
 
   const with_ = (at: Placed) => ({ ...draft, pieces: [...draft.pieces, at] });

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Look } from '../avatar/looks.ts';
 import { parseLayout, ROOF_PRICE, STARTER, type Layout, type RoomId } from './layout.ts';
 import { coziness, withHeld } from './cozy.ts';
@@ -30,7 +30,13 @@ export function HouseRoom({
   onOpenRoof,
   live,
   company,
+  samples = [],
+  sampleRoof = false,
 }: {
+  /** The keeper's samples among what is owned: marked, and not counted as cozier (#1249). */
+  samples?: readonly string[];
+  /** The roof shown isn't really open: a sample of it (#1249). */
+  sampleRoof?: boolean;
   /** Reads a room as saved: the house (the starter room if none), or the roof (null if closed). */
   onLoad: (where: RoomId) => Promise<unknown>;
   look: Look;
@@ -79,6 +85,8 @@ export function HouseRoom({
   const [roofSaid, setRoofSaid] = useState('');
   const [asking, setAsking] = useState(false);
   const [opening, setOpening] = useState(false);
+  // `#roof` opens the roof once: a later read (the samples switched) moves nobody.
+  const arrived = useRef(false);
   useEffect(() => {
     let live = true;
     onLoad('roof').then(
@@ -86,7 +94,8 @@ export function HouseRoom({
         if (!live) return;
         const l = raw === null ? null : parseLayout(raw);
         setRoof(l ?? 'closed');
-        if (l && window.location.hash === '#roof') setWhere('roof');
+        if (l && !arrived.current && window.location.hash === '#roof') setWhere('roof');
+        arrived.current = true;
       },
       () => live && setRoof('closed'),
     );
@@ -127,6 +136,11 @@ export function HouseRoom({
     };
   }, [onLoad]);
   const roofOpen = roof !== null && roof !== 'closed';
+  // A sample roof taken away from under you: back to the room, saving nothing as the roof.
+  if (where === 'roof' && roof === 'closed') {
+    setWhere('home');
+    setDecorating(false);
+  }
   // The room shown, and the one below or above it, whose pieces can't stand here too.
   const shown = where === 'roof' && roofOpen ? roof : layout;
   const other = where === 'roof' ? layout : roofOpen ? roof : null;
@@ -168,6 +182,7 @@ export function HouseRoom({
           owned={owned}
           where={where}
           elsewhere={other?.pieces.map((p) => p.id)}
+          samples={samples}
           onSave={(l) => onSave(l, where)}
           onDone={(l) => {
             if (where === 'roof') setRoof(l);
@@ -175,7 +190,7 @@ export function HouseRoom({
             setDecorating(false);
             // Saved: the database added what the room now holds, so count it here too.
             if (held) {
-              const now = withHeld(held, l);
+              const now = withHeld(held, l).filter((h) => !samples.includes(h.replace(':', '-')));
               if (now.length > held.length) {
                 const was = coziness(held.length).tier;
                 const is = coziness(now.length).tier;
@@ -197,7 +212,8 @@ export function HouseRoom({
           look={look}
           where={where}
           guests={guests}
-          onMove={move}
+          // Friends are told nothing of a roof you haven't got.
+          onMove={where === 'roof' && sampleRoof ? undefined : move}
           onUse={(def) => {
             if (!isPanel(def.does) || !panels[def.does]) return def.line;
             openPanel(def.does);
@@ -273,6 +289,11 @@ export function HouseRoom({
           <p className="room-cozy__company" role="status">
             {companyLine(guests, where)}
           </p>
+          {where === 'roof' && sampleRoof && (
+            <p className="room-cozy__said">
+              Sample roof. It isn’t open yet: what you set out here stays on this device.
+            </p>
+          )}
           <p className="room-cozy__said" role="status">
             {roofSaid || cozier}
           </p>

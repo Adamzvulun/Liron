@@ -83,6 +83,7 @@ export function CornerRoom({
   look,
   panels = {},
   owned = [],
+  samples,
   onHeld,
   onNotes,
   onTrophies,
@@ -93,6 +94,8 @@ export function CornerRoom({
   panels?: Partial<Record<Panel, ReactNode>>;
   /** The item ids the player owns, for the furniture they may place. */
   owned?: readonly string[];
+  /** The keeper's samples among them, for Decorate to mark (#1249). */
+  samples?: readonly string[];
   /** What the room has ever held, for its coziness; without it, none is shown. */
   onHeld?: () => Promise<string[]>;
   /** Friends' notes: any one puts mail in the letterbox. */
@@ -500,6 +503,7 @@ export function CornerRoom({
       <CornerDecorate
         layout={layout}
         owned={owned}
+        samples={samples}
         elsewhere={elsewhere}
         pictures={pictures}
         picture={picture}

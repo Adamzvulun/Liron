@@ -537,6 +537,38 @@ test('Decorate left open drops sample furniture taken away in another tab, keepi
   expect(unowned(sent, owned)).toEqual([]);
 });
 
+test('a sample wallpaper is marked, stays at home, counts for nothing and goes', async ({
+  page,
+  context,
+}) => {
+  const owned = ['floor-terracotta'];
+  await keeper(page, true, { owned });
+  const sent = sends(page);
+  await unlock(page);
+  await page.goto('/house');
+  const cozy = page.locator('.room-cozy__line');
+  const before = await cozy.innerText();
+  await decorate(page);
+  const wallpaper = tray(page).getByLabel('Wallpaper');
+  await expect(wallpaper.locator('option[value="zellige"]')).toHaveText(/\(Sample\)$/);
+  await expect(tray(page).getByLabel('Floor').locator('option[value="terracotta"]')).not.toHaveText(
+    /Sample/,
+  );
+  await wallpaper.selectOption('zellige');
+  await done(page);
+  await expect(cozy).toHaveText(before, { useInnerText: true });
+
+  await decorate(page);
+  await expect(wallpaper).toHaveValue('zellige');
+  await takeAwayElsewhere(context);
+  await expect(wallpaper).toHaveCount(0);
+  await expect(page.getByText(/Sample/)).toHaveCount(0);
+  const saving = page.waitForRequest('**/rpc/save_home');
+  await done(page);
+  expect((await saving).postDataJSON()).toMatchObject({ p_layout: { wallpaper: 'plaster' } });
+  expect(sent.filter((s) => s.includes('"zellige"'))).toEqual([]);
+});
+
 test('two quick saves on a slow network end with the last, and name no sample', async ({
   page,
 }) => {
