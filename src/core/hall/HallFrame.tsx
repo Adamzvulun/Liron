@@ -20,7 +20,7 @@ import { isLost, moveFocus, screenSpot } from '../ui/screenFocus.ts';
 import { useMedia } from '../useMedia.ts';
 import { FLOW, REACH, SIGN, STACK, clearArea, shapes, spotStyle } from './layout.ts';
 import { StationSign, type HallStation } from './StationSign.tsx';
-import { dueStory, holdStory, newStory } from './storySeen.ts';
+import { chapterOf, dueStory, holdStory, newStory } from './storySeen.ts';
 import './hall-frame.css';
 
 export interface HallRoom {
@@ -51,7 +51,7 @@ export interface HallFrameProps {
     icon: ReactNode;
     /** The chapter's name: a press opens its panel, with its story if it has one. */
     chapter: string;
-    /** `heldStart`: the chapter's opening was held back, so it goes above today's line. */
+    /** `heldStart`: the chapter's opening comes late, so it goes above today's line. */
     story?: (heldStart: boolean) => ReactNode;
     /**
      * Which story that is, as ids. A chapter's intro or outro (`2:intro`) that this player hasn't
@@ -139,13 +139,15 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
     if (due !== storyId) setHeld(due);
     // Nour’s card, a level up, a rank up: those come first, and the story waits for a next visit.
     if (pressed.current || document.querySelector('[aria-modal="true"], .first-visit')) {
-      holdStory(userId, subject, due);
+      holdStory(userId, subject);
       return;
     }
     if (!newStory(userId, subject, due)) return;
     if (isLost(document.activeElement)) moveFocus(chapterName.current);
     setPanel('story');
   }, [userId, subject, storyId]);
+  // A late start belongs to its chapter: the hall can move on without remounting (the finale).
+  const late = held && storyId && chapterOf(held) === chapterOf(storyId) ? held : undefined;
   const at = Math.max(
     0,
     rooms.findIndex((r) => r.id === room),
@@ -250,7 +252,7 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
           className="hall-next__chapter"
           onClick={() => {
             // Opened by hand, it is seen.
-            if (userId && subject && storyId) newStory(userId, subject, held ?? storyId);
+            if (userId && subject && storyId) newStory(userId, subject, late ?? storyId);
             setPanel('story');
           }}
         >
@@ -292,7 +294,7 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
             rank.panel
           ) : (
             <div id={`${id}-story`} className="dialog__words">
-              {next?.story?.(held !== undefined)}
+              {next?.story?.(late !== undefined)}
             </div>
           )}
         </DialogPanel>

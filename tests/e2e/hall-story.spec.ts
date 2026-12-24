@@ -155,6 +155,25 @@ test('a part in between waits behind the name; a new chapter and the end open', 
   await expect(story(page)).toContainText(CHAPTERS[2]?.intro ?? 'no intro');
 });
 
+test('a chapter whose first lamp the hall never saw still opens with its beginning', async ({
+  page,
+}) => {
+  const state: Record<string, unknown> = { ...KM };
+  await arrive(page, TOWER, state);
+  await opens(page, EMBERS, lamp('M'));
+  await shut(page, 'Close');
+
+  // The trial's result leads straight on to the next station, so two lamps are lit on return.
+  Object.assign(state, { unlocked: 10, met: [...'KMURESNAPT'], trials: [1] });
+  await page.reload();
+  await opens(page, UPPER, CHAPTERS[1]?.intro ?? 'no intro');
+  await expect(story(page)).toContainText(CHAPTERS[1]?.lamps.get('T') ?? 'no lamp for T');
+  await expect(story(page).locator('blockquote')).toHaveCount(2);
+  await shut(page, 'Escape');
+  await page.reload();
+  await staysClear(page);
+});
+
 test('Nour’s card comes first; the story waits for the next visit', async ({ page }) => {
   // Nour has said nothing yet: the hall's own card is due.
   await arrive(page, TOWER, { ...KM }, { guideSeen: [] });
@@ -228,12 +247,11 @@ test('nothing opens in the middle of a chapter, and each player has their own', 
   const state = { lesson: 4, met: [] };
   await arrive(page, '/caravanserai', state);
   await staysClear(page);
-  state.lesson = 1;
-  await page.reload();
-  await opens(page, CHAPTER, intro);
-  await shut(page, 'Escape');
+  // They were there before stories opened: nothing later in this chapter either.
+  state.lesson = 5;
   await page.reload();
   await staysClear(page);
+  state.lesson = 1;
 
   // Another player signs in on the same device.
   const signInAs = async (id: string) => {

@@ -13,6 +13,7 @@ import door from '../../../src/assets/places/lamp-open-1920.avif';
 import light from '../../../src/assets/places/lamp-light-1920.avif';
 import spark from '../../../src/assets/places/lamp-spark-1920.avif';
 import milestone from '../../../src/assets/places/court-milestone-1920.avif';
+import { GuideContext } from '../../../src/core/guide/context.ts';
 import { HallFrame, type HallRoom } from '../../../src/core/hall/HallFrame.tsx';
 import { clearArea, spotStyle } from '../../../src/core/hall/layout.ts';
 import type { HallStation } from '../../../src/core/hall/StationSign.tsx';
@@ -128,7 +129,10 @@ function Page() {
         ? ['ground', 'common']
         : ['court', 'common'],
   );
-  return el(
+  // `?storyid=2:T`: the story opens by itself, and Go moves the hall on to the finale's without
+  // remounting it, as taking a rank does.
+  const [storyId, setStoryId] = useState(query.get('storyid'));
+  const hall = el(
     'div',
     { className: 'place-screen' },
     el(HallFrame, {
@@ -144,13 +148,19 @@ function Page() {
         room: pair[0],
         icon,
         chapter: query.get('chapter') ?? 'Chapter 2: The Upper Stair',
-        story: query.has('nostory') ? undefined : () => el('p', null, STORY.repeat(8)),
+        story: query.has('nostory')
+          ? undefined
+          : (heldStart) => el('p', null, heldStart && 'The opening. ', STORY.repeat(8)),
+        storyId: storyId ? { subject: 'test', id: storyId } : undefined,
         // About 80 characters, what clearArea() holds.
         line: 'Next: lesson 11, where you add W and Y and copy them among the letters you know.',
-        onGo: () => location.assign('#go'),
+        onGo: () => (storyId ? setStoryId('finale:intro') : location.assign('#go')),
       },
     }),
   );
+  if (!storyId) return hall;
+  const memory = { userId: 'tester', seen: new Set<string>(), mark: () => {} };
+  return el(GuideContext.Provider, { value: memory }, hall);
 }
 
 const CUT_OUTS = `.cut-out { width: calc(var(--stage) * var(--w)); }

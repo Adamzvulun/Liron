@@ -18,10 +18,10 @@ describe('the Caravanserai’s story (#1009)', () => {
     const rank = ARABIC_ROAD.find((step) => step.id === 'rank-storyteller')?.chapter ?? 0;
     const chapters = ARABIC_ROAD_CHAPTERS.map((c) => c.number).filter((n) => n <= rank + 1);
     expect(told.filter((id) => id.endsWith(':intro'))).toEqual(
-      [...chapters, FINALE_CHAPTER].map((n) => `${n}:intro`),
+      [...chapters, 'finale'].map((n) => `${n}:intro`),
     );
     // An earlier chapter's last words are the trial's own screen (Trial.tsx, WordLessons.tsx).
-    expect(told.filter((id) => id.endsWith(':outro'))).toEqual([`${FINALE_CHAPTER}:outro`]);
+    expect(told.filter((id) => id.endsWith(':outro'))).toEqual(['finale:outro']);
   });
 
   it('keeps an end where the hall stays on the chapter: the last regular’s', () => {
