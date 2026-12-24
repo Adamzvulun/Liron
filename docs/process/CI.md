@@ -139,7 +139,7 @@ PGlite has one connection, so `supabase/races/` runs calls that overlap on a rea
 
 ## The speed budget (#137, #315; set 2026-11-16)
 
-What a player feels when the site loads, each with a ceiling that CI enforces: the first load’s script in the `check` job (`scripts/first-load.ts`, on every pull request, before a merge and at the checkpoint; `npm run e2e` ends with it too), the rest in the browser tests (`tests/e2e/load-budget.spec.ts`). Times are taken on the production build, in a phone-sized window with the CPU slowed 4×.
+What a player feels when the site loads, each with a ceiling that CI enforces: the first load’s script in the `check` job (`scripts/first-load.ts`, on every pull request, before a merge and at the checkpoint; `npm run e2e` ends with it too, when its browser tests pass), the rest in the browser tests (`tests/e2e/load-budget.spec.ts`). Times are taken on the production build, in a phone-sized window with the CPU slowed 4×.
 
 A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.75–1.0 s, one 0.5–0.7 s startup task, no idle long tasks; see [the note](../research/square-phone-perf-2026-12.md).
 

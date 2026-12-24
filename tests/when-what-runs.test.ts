@@ -211,10 +211,11 @@ describe('the scope steps of ci.yml', () => {
 });
 
 describe('the first page’s script limit (#1380)', () => {
-  it('is measured by `check`, on every run, on the build the browser tests make', () => {
+  it('is measured by `check`, on every run that got to the tests, on the build the browser tests make', () => {
     const job = ci.slice(ci.indexOf('\n  check:\n'), ci.indexOf('\n  planted:\n'));
     expect(job).toContain(
-      '- if: ${{ !cancelled() }}\n        run: npx vite build && node scripts/first-load.ts\n',
+      "- if: ${{ !cancelled() && steps.unit.outcome != 'skipped' }}\n" +
+        '        run: npx vite build && node scripts/first-load.ts\n',
     );
     // The rest of `npm run build`, the browser tests’ command, writes no file.
     expect(read('package.json')).toContain('"build": "tsc -b && vite build"');

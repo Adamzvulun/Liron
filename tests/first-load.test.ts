@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -51,6 +51,15 @@ describe('the first page’s script limit', () => {
     build(10);
     const [status, said] = measure();
     expect(said).toContain('its preloads were not found');
+    expect(status).toBe(1);
+  });
+
+  it('fails when there is no entry script, whatever is preloaded', () => {
+    build(10, 5, 5);
+    const page = join(dist, 'index.html');
+    writeFileSync(page, readFileSync(page, 'utf8').replace(/<script.*?<\/script>/, ''));
+    const [status, said] = measure();
+    expect(said).toContain('were not found (first load 10.0 kB gzipped in 2 scripts)');
     expect(status).toBe(1);
   });
 
