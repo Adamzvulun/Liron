@@ -88,6 +88,20 @@ export { expect };
 export const roundOver = (page: Page) => page.clock.runFor(11_000);
 
 /**
+ * A line of Morse ends `seconds` after it is asked for, however long it is: every tone is still
+ * scheduled, and the app hears the end the way it does a real one. Before the page is opened, and
+ * only where the spec isn’t about the listening. A whole line is sat through in morse-lesson.spec.ts
+ * (a run) and morse-long-copy.spec.ts (“a word behind”).
+ */
+export const lineEndsSoon = (page: Page, seconds: number) =>
+  page.addInitScript((seconds) => {
+    const stop = OscillatorNode.prototype.stop;
+    OscillatorNode.prototype.stop = function () {
+      stop.call(this, this.context.currentTime + seconds);
+    };
+  }, seconds);
+
+/**
  * A release took these files away while the tab was open (#990): they are 404s until the page is
  * loaded a second time. Says how often the page has loaded and how many files were missed.
  */

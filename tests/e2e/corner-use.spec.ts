@@ -283,6 +283,15 @@ test.describe('each piece that opens something', () => {
     // Up to the back wall, under the shelf: facing the wall, what hangs there wins.
     await use('Trophies', 'ArrowUp');
     await expect(scene(page)).toHaveAttribute('data-at', '10,0');
+    // Held on the way back, Enter doesn’t use the piece again (#1194).
+    await page.keyboard.press('Enter');
+    await expect(back(page, 'Trophies')).toBeFocused();
+    await page.waitForTimeout(400); // past the panel’s first moment
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter'); // the key repeats while held
+    await page.keyboard.up('Enter');
+    await expect(walkGroup(page)).toBeFocused();
+    await expect(dialog(page, 'Trophies')).toHaveCount(0);
   });
 
   test('by keyboard: the list opens from its button too', async ({ page, isMobile }) => {
@@ -291,6 +300,7 @@ test.describe('each piece that opens something', () => {
     await listButton(page).press('Enter');
     await list(page).getByRole('button', { name: 'Desk: read your ledger' }).press('Enter');
     await expect(back(page, 'Ledger')).toBeFocused();
+    await page.waitForTimeout(400); // in a dialog’s first moment a key presses nothing (#1194)
     await back(page, 'Ledger').press('Enter');
     await expect(dialog(page, 'Ledger')).toHaveCount(0);
   });

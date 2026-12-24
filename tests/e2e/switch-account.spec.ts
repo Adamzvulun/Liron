@@ -707,7 +707,7 @@ const endsAtService = (page: Page) => {
  */
 const afterTheWait = (tab: Page, movedOn: () => Promise<void>) => {
   let played = 0;
-  // No more than 6 s of it, so a longer wait in the app still fails.
+  // At most 6 s of jumps; a wait much over 13 s still fails.
   return expect(async () => {
     if (played < 6000) await tab.clock.runFor(500);
     played += 500;
