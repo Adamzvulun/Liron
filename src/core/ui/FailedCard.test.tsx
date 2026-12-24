@@ -33,6 +33,7 @@ describe('a card that failed twice, with a round unsaved (#1311)', () => {
   it('names the hall whose lesson saves it', () => {
     const card = FailedCard({ children: 'x', retry: { tries: 1, again: () => {} } });
     const props = find(card, Reload)?.props as Parameters<typeof Reload>[0];
+    expect(props).toBeDefined();
     find(Reload(props), Button)?.props.onClick?.();
     expect(renderToStaticMarkup(Reload(props))).toContain(
       'Try again, then finish a lesson in the Caravanserai to save it.',

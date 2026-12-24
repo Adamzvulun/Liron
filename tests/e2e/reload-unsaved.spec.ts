@@ -119,6 +119,27 @@ async function playShortRound(page: Page) {
   await sent;
 }
 
+/** What a guest of the house has, with one phrase of the Coach's due. */
+async function coachGuest(page: Page) {
+  const tip = { said: 'نعم أريد قهوة', better: 'آه بدّي قهوة', why: 'Formal.' };
+  const id = tipId(tip.better);
+  const chat = { name: 'Adam', told: {}, chats: 1, tips: [{ ...tip, id }] };
+  const state = { ...MORSE, lesson: 8, done: true, guest: true, ranks: ['guest'], chat };
+  await signedIn(page, [], [], state, [pathWord(2, 'قهوة', 'coffee')]);
+  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/review_cards*`, (route) =>
+    route.fulfill({ json: [{ item_id: id, due: '2026-01-01T00:00:00Z' }] }),
+  );
+}
+
+/** A Caravanserai round from the table's chat; returns once its save is on its way. */
+async function coachRound(page: Page) {
+  await page.getByRole('button', { name: 'The Coach’s phrases · 1' }).click();
+  await page.getByRole('button', { name: 'Show' }).click();
+  const sent = page.waitForRequest(rpc('save_session'));
+  await page.getByRole('button', { name: 'I had it' }).click();
+  await sent;
+}
+
 /** A round played (or not), then `where` fails to open. */
 async function arrive(page: Page, where: Where, save: ((route: Route) => unknown) | null) {
   if (where.crash) expectCrash();
@@ -231,14 +252,7 @@ test('on the square at 320 px with 200% text, a warning for two halls leaves the
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  const tip = { said: 'نعم أريد قهوة', better: 'آه بدّي قهوة', why: 'Formal.' };
-  const id = tipId(tip.better);
-  const chat = { name: 'Adam', told: {}, chats: 1, tips: [{ ...tip, id }] };
-  const state = { ...MORSE, lesson: 8, done: true, guest: true, ranks: ['guest'], chat };
-  await signedIn(page, [], [], state, [pathWord(2, 'قهوة', 'coffee')]);
-  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/review_cards*`, (route) =>
-    route.fulfill({ json: [{ item_id: id, due: '2026-01-01T00:00:00Z' }] }),
-  );
+  await coachGuest(page);
   await playRound(page, fail);
   // The Tower's state gets through, its round doesn't: the square can't read it from memory.
   await go(page, '/');
@@ -249,11 +263,7 @@ test('on the square at 320 px with 200% text, a warning for two halls leaves the
   await (await saved).finished();
   // The Caravanserai: a phrase of the Coach's, which saves no state.
   await go(page, '/caravanserai?open=chat');
-  await page.getByRole('button', { name: 'The Coach’s phrases · 1' }).click();
-  await page.getByRole('button', { name: 'Show' }).click();
-  const sent = page.waitForRequest(rpc('save_session'));
-  await page.getByRole('button', { name: 'I had it' }).click();
-  await sent;
+  await coachRound(page);
   await page.route(`${FAKE_SUPABASE_URL}/rest/v1/subject_progress*`, (route) =>
     route.fulfill({ status: 500, json: {} }),
   );
@@ -476,6 +486,47 @@ test('the Signal Tower that couldn’t be read twice warns before a reload, and 
     .getByRole('button', { name: /^Lessons/ })
     .click();
   await playShortRound(page);
+  // The round that was waiting, then the new one: each received once.
+  await expect.poll(() => received.length).toBe(2);
+  expect(received[0]).toBe(tried[0]);
+  expect(received[1]).not.toBe(tried[0]);
+  expect(await stayed(page)).toBe(true);
+});
+
+test('“Try again” opens the innkeeper’s table after its sentences didn’t load, and keeps the round', async ({
+  page,
+}) => {
+  const tried: string[] = [];
+  const received: string[] = [];
+  const session = (body: unknown) => (body as SaveSessionArgs).p_session;
+  page.on('requestfinished', (r) => {
+    if (r.url() === rpc('save_session')) received.push(session(r.postDataJSON()));
+  });
+  await coachGuest(page);
+  let saveDown = true;
+  await page.route(rpc('save_session'), (route) => {
+    tried.push(session(route.request().postDataJSON()));
+    return saveDown ? route.abort() : route.fallback();
+  });
+  await page.goto('/caravanserai?open=chat');
+  await coachRound(page);
+  await page.evaluate(() => Object.assign(window, { stayed: true }));
+
+  const sentences = '**/assets/ownSentences-*.js*';
+  await page.route(sentences, fail);
+  const table = page.getByRole('button', { name: /^The innkeeper’s table/ });
+  await page.getByRole('button', { name: '← Caravanserai' }).click();
+  await table.click();
+  await expectFailedCard(page, 'The innkeeper’s table couldn’t load.');
+
+  await page.unroute(sentences);
+  await tryAgain(page).click();
+  await expect(page.getByRole('button', { name: 'Start a session' })).toBeVisible();
+  expect(await stayed(page)).toBe(true);
+
+  saveDown = false;
+  await page.getByRole('button', { name: 'Sit and talk' }).click();
+  await coachRound(page);
   // The round that was waiting, then the new one: each received once.
   await expect.poll(() => received.length).toBe(2);
   expect(received[0]).toBe(tried[0]);

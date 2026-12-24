@@ -125,6 +125,32 @@ test.describe('the Arena', () => {
     expect(await page.evaluate(() => 'stayed' in window)).toBe(true);
   });
 
+  test('the guild’s rules that didn’t load are asked for again on “Try again”', async ({
+    page,
+  }) => {
+    const extras: Extras = {
+      fellowship: { friends: [friendCard(BASMA, 'Basma')], challenges: [challenge()] },
+    };
+    await signedIn(page, [], [], RUSH_READY, [], extras);
+    // The Tower's road, which says whether a rush is open: found by what is in it.
+    let refused = 0;
+    const roads = '**/assets/road-*.js*';
+    await page.route(roads, async (route) => {
+      const response = await route.fetch();
+      if (!(await response.text()).includes('morseChallenges')) return route.fulfill({ response });
+      refused++;
+      await route.abort();
+    });
+    await page.goto('/arena');
+    await expectFailedCard(page, 'The Arena’s records couldn’t be read.');
+    expect(refused).toBeGreaterThan(0);
+    await page.unroute(roads);
+    await tryAgain(page).click();
+    await expect(page.getByRole('region', { name: 'For you' })).toContainText(
+      'Basma challenges you to a callsign rush: 534',
+    );
+  });
+
   test('with a friend and no challenges yet, one button starts one', async ({ page }) => {
     const extras: Extras = { fellowship: { friends: [friendCard(BASMA, 'Basma')] } };
     await signedIn(page, [], [], RUSH_READY, [], extras);

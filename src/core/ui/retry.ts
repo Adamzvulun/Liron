@@ -3,7 +3,7 @@ import { isLost, moveFocus, screenSpot } from './screenFocus.ts';
 
 // The part of “Try again” (#1311) that isn't drawn; the card and its boundary are in FailedCard.tsx.
 
-/** `key` mounts the screen afresh; `tries` counts the presses since a load last worked. */
+/** `key` mounts the screen afresh; `tries` counts the presses, from 0 again once `worked` is called. */
 export function useTries() {
   const [{ key, tries }, set] = useState({ key: 0, tries: 0 });
   const again = useCallback(() => set((s) => ({ key: s.key + 1, tries: s.tries + 1 })), []);
