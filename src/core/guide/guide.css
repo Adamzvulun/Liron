@@ -1,35 +1,35 @@
-/* Nour speaking (the-guide.md §3.2): a dark board at the bottom of the square; on a phone,
-   just under the HUD. Never a dialog: the square stays usable around it. */
+/* Nour speaking (the-guide.md §3.2): a dark board in one row, where the keeper's message goes;
+   on an upright phone in the next step's place. Never a dialog: the square stays usable around
+   it (docs/design/redrawn-v0/square-layout.md, rule 8). */
 .guide {
   position: fixed;
   z-index: 8;
-  left: 16px;
-  bottom: 16px;
+  top: 82px;
+  left: 50%;
+  translate: -50%;
   box-sizing: border-box;
-  width: min(calc(100% - 32px), 460px);
+  width: min(640px, 100% - 32px);
   display: flex;
   gap: 12px;
-  align-items: flex-start;
+  align-items: center;
   padding: 4px;
 }
 
-/* Away from the sign Nour talks about (introductions.ts, cardSide). */
-.guide--right {
-  left: auto;
-  right: 16px;
+.city--short .guide {
+  top: 4px;
+  width: min(760px, 100% - 16px);
 }
 
-/* A phone puts the card just under the HUD, over the sky. Above the dock it hid the ground,
-   where every place Nour introduces stands: on a 375×667 screen it covered the Notice Board
-   whole while Nour talked about it. The HUD's box (the overlay, relative on a phone) is its
-   anchor, so it follows the HUD's height. */
 .city--pan .guide {
   position: absolute;
-  top: calc(100% + 8px);
-  bottom: auto;
+  top: auto;
+  bottom: 0;
   left: 8px;
   right: 8px;
+  translate: none;
   width: auto;
+  gap: 8px;
+  padding: 0;
 }
 
 .guide__face {
@@ -44,24 +44,40 @@
 .guide__body {
   flex: 1;
   min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 8px;
+  align-items: center;
 }
 
 .guide__name {
+  grid-area: 1 / 1;
   margin: 0;
   font-family: var(--font-display);
   font-size: 18px;
 }
 
 .guide__text {
-  margin: 2px 0 10px;
+  grid-area: 2 / 1;
+  margin: 2px 0 0;
   font-size: 17px;
   line-height: 1.4;
 }
 
 .guide__buttons {
+  grid-area: 1 / 2 / span 2 / auto;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
+}
+
+/* Upright: the name and the buttons on the first line, the words under them. */
+.city--pan .guide__buttons {
+  grid-area: 1 / 2;
+}
+
+.city--pan .guide__text {
+  grid-area: 2 / 1 / auto / -1;
 }
 
 /* What a line points at: a thick lamplit ring with a dark edge, so it reads on any ground and
@@ -92,52 +108,18 @@
   animation: none;
 }
 
-/* A computer's card stands above the next step's bar. */
-.city:not(.city--pan):has(.square-next) .guide {
-  bottom: calc(24px + 6rem);
-}
-
-/* A sideways phone has no room above the bar, so the bar steps aside while she rings the places:
-   talking of the top bar she stands low, and ringing the buildings she stands over the top bar,
-   wide and short so no sign is under her (#1011). */
+/* A sideways phone: while she rings the places or the top bar the next step steps aside, and
+   talking of the top bar she stands low (#1011). */
 :root:is([data-guide-point='top-bar'], [data-guide-point='places']) .city--short .square-next {
   visibility: hidden;
 }
 
-:root[data-guide-point='top-bar'] .city--short:has(.square-next) .guide {
+:root[data-guide-point='top-bar'] .city--short .guide {
+  top: auto;
   bottom: 16px;
 }
 
-:root[data-guide-point='places'] .city--short:has(.square-next) .guide {
-  top: 4px;
-  bottom: auto;
-  width: min(760px, calc(100% - 16px));
-}
-
-/* One row there: the buttons beside the words, not under them. */
-:root[data-guide-point='places'] .city--short .guide__body {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: end;
-  column-gap: 8px;
-}
-
-:root[data-guide-point='places'] .city--short .guide__body > :not(.guide__buttons) {
-  grid-column: 1;
-  margin-block: 0;
-}
-
-:root[data-guide-point='places'] .city--short .guide__buttons {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-}
-
 /* A phone keeps the card short, so the square shows above it. */
-.city--pan .guide {
-  gap: 10px;
-  padding: 0;
-}
-
 .city--pan .guide__face {
   width: 44px;
   height: 44px;
@@ -148,9 +130,42 @@
 }
 
 .city--pan .guide__text {
-  margin-bottom: 6px;
   font-size: 15px;
   line-height: 1.35;
+}
+
+/* A very narrow upright phone (a small one zoomed in): her face and name, then the words and the
+   buttons on rows of their own, and the card scrolls if it is higher than its room. */
+@container (max-width: 309px) {
+  .city--pan .guide {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  .city--pan .guide__body {
+    display: contents;
+  }
+
+  .city--pan .guide__name {
+    grid-area: 1 / 2;
+  }
+
+  .city--pan .guide__face {
+    grid-area: 1 / 1;
+  }
+
+  .city--pan .guide__text {
+    grid-area: 2 / 1 / auto / -1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .city--pan .guide__buttons {
+    grid-area: 3 / 1 / auto / -1;
+    flex-wrap: wrap;
+  }
 }
 
 @keyframes guide-point {

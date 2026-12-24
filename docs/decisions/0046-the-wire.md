@@ -39,6 +39,8 @@ At our size (Adam and a few friends), two keyers use 2 connections and at most a
    - `here`, every 5 seconds, and at once in answer to a newcomer, so each side knows the other is on.
    - `bye` when a player hangs up.
 
+   Each also carries `u`, the sender's user id (#1302). A tab takes a message only from the friend, or one with no `u` (a tab from an older build), so a player's own second tab is never the friend. An older tab of your own can still pass for the friend until it is reloaded.
+
    There is no text, no name and no score. Nothing is stored, by us or by Realtime. There is no chat: the key is the only voice (fellowship-build.md §5).
 5. **The friend's key is played 250 ms behind** (`WIRE_DELAY_MS`), timed by the sender's clock rather than by when each message arrived. Network jitter shorter than that doesn't change the rhythm, so the decoder reads it as it was keyed. The friend's tone is 760 Hz, a little higher than your own sidetone, so the two keys are easy to tell apart.
 6. **The line's state is shown in words:**

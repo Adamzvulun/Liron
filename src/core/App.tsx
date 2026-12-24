@@ -53,7 +53,7 @@ import { SETTINGS_PATH } from './player/path.ts';
 import { KeeperSheet } from './admin/KeeperSheet.tsx';
 import { useAdminListed } from './admin/keeper.ts';
 import { GUIDEBOOK_PATH, GuideContext } from './guide/context.ts';
-import { cardSide, isForRoom, isInside, nextIntroduction } from './guide/introductions.ts';
+import { isForRoom, isInside, nextIntroduction } from './guide/introductions.ts';
 import { GUIDE_IDS, guideSeen } from './guide/seen.ts';
 import { useSpokenThisVisit, whoSpeaks } from './guide/voice.ts';
 import { localDay } from './road/road.ts';
@@ -918,7 +918,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   <QuestTracker
                     today={state.today}
                     subjects={subjects}
-                    compass={compass}
+                    compass={read === null ? undefined : compass}
                     contracts={state.contracts}
                     full
                   />
@@ -1087,6 +1087,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       event={event}
       friends={friends}
       fresh={intro?.spot}
+      speaking={voice === 'guide' && !welcomeDue && asked !== 'welcome' ? intro?.spot : undefined}
       next={nextBuilding(compass, subjects)}
       onNour={
         seen
@@ -1123,8 +1124,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           state={state}
           onGoalChange={player.setDailyGoal}
         />
-        <Announcement client={supabase ?? null} />
       </div>
+      {/* Beside the top, not in it: it lies over the square and moves nothing (#1130). */}
+      <Announcement client={supabase ?? null} />
       {voice === 'guide' && (
         <QuietBoundary>
           <Suspense fallback={null}>
@@ -1140,7 +1142,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
               intro && (
                 <Introduce
                   id={intro.id}
-                  side={cardSide(intro.spot)}
                   onDone={() => {
                     setHushed(true);
                     setAsked(null);
