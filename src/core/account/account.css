@@ -2,6 +2,8 @@
 .delete {
   align-items: flex-start;
   text-align: left;
+  /* It takes the focus on opening (#1209), and is no control. */
+  outline: none;
 }
 
 .delete .dialog__title {
