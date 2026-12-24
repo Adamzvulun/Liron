@@ -20,6 +20,7 @@ import {
 } from './shadow.ts';
 import { usePlayer } from './usePlayer.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { moveFocus } from '../../../core/ui/screenFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 
@@ -158,6 +159,8 @@ function ShadowCard({
   const [shadowing, setShadowing] = useState(false);
   const [broken, setBroken] = useState(false);
   const hear = async (speed: number) => {
+    // Unsaid as a new try starts, so a second failure is a new notice and is read out.
+    setBroken(false);
     const ok = await player.play(line.audio, speed);
     setBroken(!ok);
     return ok;
@@ -206,7 +209,15 @@ function ShadowCard({
         <div className="lesson__warning arabic__sound-note">
           <p role="alert">This recording couldn’t play. Check your connection.</p>
           <div className="lesson__actions">
-            <Button kind="plain" onClick={() => void hear(rate)}>
+            <Button
+              kind="plain"
+              onClick={(e) => {
+                // This button goes: the keyboard goes to the card’s play button.
+                const card = e.currentTarget.closest('.wood-board');
+                moveFocus(card?.querySelector('.arabic__compare button') ?? null);
+                void hear(rate);
+              }}
+            >
               Try again
             </Button>
           </div>

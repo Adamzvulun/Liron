@@ -8,6 +8,7 @@ import { seeded } from '../lesson/questions.ts';
 import { latinToHebrew } from '../phrases/hebrew.ts';
 import type { ArabicProgress } from '../progress.ts';
 import { shuffle } from '../core/coreWords.ts';
+import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { hearCard, hearPool, markPlaced, pickSentences, type HearCard } from './hear.ts';
 import { reportHear } from './report.ts';
@@ -168,8 +169,17 @@ function HearQuestion({
   const bank$ = useRef<HTMLDivElement>(null);
   const refocus = useRef(false);
   // A failed replay after answering keeps the answer; only an unanswered sentence is skipped.
-  const hear = (rate: number) =>
-    void player.play(line.audio, rate).then((ok) => ok || picked !== null || setBroken(true));
+  // Which it is goes by when the play was asked for, so “Try again” says it is unanswered.
+  const hear = (rate: number, answered = picked !== null) =>
+    void player.play(line.audio, rate).then((ok) => ok || answered || setBroken(true));
+  // “Try again” goes with its card: the keyboard goes back to the play button.
+  const again = useRef<HTMLButtonElement>(null);
+  const retried = useRef(false);
+  useEffect(() => {
+    if (broken || !retried.current) return;
+    retried.current = false;
+    if (isLost(document.activeElement)) moveFocus(again.current);
+  }, [broken]);
   useEffect(() => {
     if (played.current) return;
     played.current = true;
@@ -211,7 +221,8 @@ function HearQuestion({
               setPicked(null);
               setPlaced([]);
               setBroken(false);
-              hear(1);
+              retried.current = true;
+              hear(1, false);
             }}
           >
             Try again
@@ -232,7 +243,7 @@ function HearQuestion({
         <span style={{ width: `${(index / count) * 100}%` }} />
       </div>
       <div className="lesson__actions">
-        <button type="button" className="arabic__listen" onClick={() => hear(1)}>
+        <button ref={again} type="button" className="arabic__listen" onClick={() => hear(1)}>
           ▶ Again
         </button>
         <button type="button" className="arabic__listen" onClick={() => hear(SLOW_RATE)}>

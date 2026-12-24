@@ -174,3 +174,38 @@ test('Hear it is locked in chapter 1, with the line that says when it opens', as
   await expect(page.getByText('Hear it opens when you pass the first chapter')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Hear sentences' })).toHaveCount(0);
 });
+
+test('Try again that fails again says so, and nothing picked unheard stands', async ({ page }) => {
+  await signedIn(page, [], [], { words: { chapter: 3 } }, ROWS);
+  // Every recording fails, and only when the test says so.
+  const held: (() => Promise<void>)[] = [];
+  let mended = false;
+  await page.route('**/object/sign/private-media/**', (route) =>
+    mended || route.request().method() !== 'GET'
+      ? route.fallback()
+      : void held.push(() => route.abort()),
+  );
+  const fail = async () => {
+    await expect.poll(() => held.length).toBeGreaterThan(0);
+    await Promise.all(held.splice(0).map((f) => f()));
+  };
+  await page.goto('/caravanserai?open=echo');
+  await page
+    .getByRole('region', { name: 'The echo well' })
+    .getByRole('button', { name: 'Hear sentences' })
+    .click();
+  const meaning = page.getByRole('group', { name: 'Meanings' }).getByRole('button').first();
+  const again = page.getByRole('button', { name: 'Try again' });
+  // Picked before the failure arrived: a guess.
+  await meaning.click();
+  await fail();
+  await expect(page.getByText('This one won’t play.')).toBeVisible();
+  await again.click();
+  await meaning.click();
+  await fail();
+  await expect(page.getByText('This one won’t play.')).toBeVisible();
+  mended = true;
+  await again.click();
+  await expect(page.getByRole('button', { name: '▶ Again' })).toBeFocused();
+  await expect(meaning).toBeEnabled();
+});

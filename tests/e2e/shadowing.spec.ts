@@ -95,3 +95,32 @@ test('asks Groq what it heard only on a press, as a hint (#196)', async ({ page 
   await page.getByRole('group', { name: 'How did it go?' }).getByRole('button').first().click();
   await expect(page.getByText('Shadowing · 2 of 2')).toBeVisible();
 });
+
+test('a recording that fails twice says so twice, and Try again keeps the keyboard', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], { words: { chapter: 3 } }, ROWS);
+  let broken = true;
+  await page.route('**/object/sign/private-media/**', (route) =>
+    broken && route.request().method() === 'GET' ? route.abort() : route.fallback(),
+  );
+  await page.goto('/caravanserai?open=echo');
+  await page
+    .getByRole('region', { name: 'The echo well' })
+    .getByRole('button', { name: 'Shadow sentences' })
+    .click();
+  const hear = page.getByRole('button', { name: /^▶ Hear it/ });
+  await hear.click();
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('This recording couldn’t play.');
+  const first = await alert.elementHandle();
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(hear).toBeFocused();
+  // A new notice, so it is read out again.
+  await expect(alert).toContainText('This recording couldn’t play.');
+  expect(await first?.evaluate((e) => e.isConnected)).toBe(false);
+  broken = false;
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(hear).toBeFocused();
+});
