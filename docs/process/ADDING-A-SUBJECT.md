@@ -30,7 +30,7 @@ Everything a player reads lives in `content/<id>/`, never in code. It is checked
 
 | File | Holds | Read by |
 |---|---|---|
-| `questline.json` | Chapters, milestones, intro and outro lines | the hall's scroll, the road |
+| `questline.json` | Chapters, milestones, intro and outro lines | the hall’s chapter story (a press on the chapter’s name), the road |
 | `ranks.json` | Ranks and what each needs | `ranksFrom(pack)`, the rank-up card |
 | `road.json` | Every step: chapter, kind, door, title, invite, beat | the road |
 | `contracts.json` | Daily contract templates | the database (copied by a migration) |
@@ -95,12 +95,13 @@ Its tests walk from the first step to the last, with one open next step at every
 ```
 
 - **The pictures** are drawn by `art/` ([its README](../../art/README.md)). `places.json` names each station's point in both the wide and the tall picture, under the station's `id`. A sign hangs under that point, so leave room there.
-- **Two layouts, one page** (`FLOW` in `layout.ts`). Most screens get the picture layout: one screen, signs over the picture. A short screen, a small window or large text gets a page that scrolls: the way back and the switch, the next step, the picture as a band, then the signs as a grid. The `stations`’ order is the reading order, and `children` must sit inside the band.
-- **Signs have a fixed box** in the picture layout. `signBox(place, station, width, height)` and `onScreen(place, name, width, height)` in `layout.ts` say where things land; test that nothing overlaps at 360 × 640, 412 × 839, 1280 × 720 and 1366 × 657. On a phone two signs fit side by side.
+- **An upright phone** (`PHONE` and `SHELF` in `layout.ts`, ADR 0070): the things in the tall picture are the buttons. The tall picture in `places.json` needs a `boxes` entry for each station's thing (the scripts in `art/` write them); `BY_HAND` in `layout.ts` has what is set by hand, `you` (where the player's feet stand) and `taps` where the area to tap differs from the box. A station with no box is its tag alone. Where tags don't fit, a shelf takes over.
+- **Elsewhere, two layouts, one page** (`FLOW` in `layout.ts`). Most screens get the picture layout: one screen, signs over the picture. A short screen, a small window or large text gets a page that scrolls: the way back and the switch, the next step, the picture as a band, then the signs as a grid. The `stations`’ order is the reading order, and `children` must sit inside the band.
+- **Signs have a fixed box** in the picture layout. `signBox(place, station, width, height)` and `onScreen(place, name, width, height)` in `layout.ts` say where things land; test that nothing overlaps at 1280 × 720 and 1366 × 657. On an upright phone there are no signs: check the tags (`tests/e2e/hall-phone.spec.ts`).
 - A picture is never cut past its farthest lamp (`REACH` in `layout.ts`): a room’s own lamps must reach no farther. Where it then falls short of the screen, that edge fades into the place’s ground color.
 - A title fits one line and a note two. Both show on every screen. A locked sign wears a padlock, and a press shows its note.
 - The frame's bars cover the top and the bottom of the screen: `clearArea(width)` says how much. Test that every sign box and lamp is between them. The next step’s `line` is never cut, so keep it to about 80 characters; the chapter’s name takes a second line when it is long, and a press shows it with its story.
-- A cut-out in `children` takes its size from `var(--stage)`, the drawn width of the picture: `cutoutSources(place, name)` in `core/places/pictures.ts` gives its files and widths.
+- Cut-outs (`Cutout`, `core/hall/`) go in a room’s `laid`, so that the room and the shelf’s small pictures both show them; `children` holds the rest, which only the room shows.
 - Focus (#1194, `core/ui/screenFocus.ts`): each station is a `section.lesson` with an `aria-label`, and its title, where it has one, is its first `h2`. `RoadGuide` moves the focus there as it opens.
 - The frame has its own way back to the square, and opens the rank's and the story's panels itself (without a `story`, the panel is the chapter's name). `story` is a function, given `true` when the chapter's opening comes late and goes above today's line. With `storyId` (`{ subject, id }`), an `id` such as `2:intro` or `2:outro` opens the story by itself, once per player and device (#1009); the parts in between get another ending, such as `2:3`, which opens `2:intro` if that was never seen (`core/hall/storySeen.ts`). The part before the colon names the chapter and must not change as content is added. For their first 400 ms a click, tap, Enter or Space on Close does nothing, against a double press; Escape works at once.
 - **Code-drawn art** is only what the app still paints, Your House and the home (`core/city/paintHouse.ts`, `core/home/`). It stays SVG ([ADR 0025](../decisions/0025-city-painted-in-the-browser.md)), using `paintKit.ts`, with a test that it’s the same twice and fits its stage.

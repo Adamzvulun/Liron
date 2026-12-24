@@ -51,7 +51,7 @@ export const said = (page: Page, line: string) =>
 const WALL_NAMES = new Set([...DEFS.values()].flatMap((d) => (d.place === 'wall' ? [d.name] : [])));
 export const holding = (name: string) =>
   WALL_NAMES.has(name)
-    ? `Holding the ${name}. Tap a marked place, or use the arrows and Enter.`
+    ? `Holding the ${name}. Tap a marked place, or use the arrow keys and Enter.`
     : `Holding the ${name}. Tap where it goes, or use the arrow keys and Enter.`;
 export const editing = (page: Page, word: 'room' | 'roof' = 'room') =>
   page.getByRole('group', { name: new RegExp(`^Your ${word}.*decorating`) });

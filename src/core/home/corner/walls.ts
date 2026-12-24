@@ -1,18 +1,14 @@
 // Where the six wall places of a saved room are in the corner view (docs/game/the-home.md §3):
 // the three left of the window on the left wall, the three right of it on the right wall, each
 // keeping its number. The window and the door are in the walls' pictures (art/corner/draw.py).
+import { ROOM, type Room } from '../layout.ts';
 import type { Pt } from '../projection.ts';
 import { floorPoint } from './grid.ts';
 
-/** `square` is the row along the left wall, or the column along the right wall. */
-export const WALL_PLACES: Readonly<Record<number, { wall: 'left' | 'right'; square: number }>> = {
-  0: { wall: 'left', square: 2 },
-  1: { wall: 'left', square: 1 },
-  2: { wall: 'left', square: 0 },
-  3: { wall: 'right', square: 9 },
-  4: { wall: 'right', square: 10 },
-  5: { wall: 'right', square: 11 },
-};
+/** Each wall place by its number: the room's own (content/core/home.json). */
+export const WALL_PLACES: Readonly<Record<number, Room['slots'][number]>> = Object.fromEntries(
+  ROOM.slots.map((s) => [s.slot, s]),
+);
 
 /** How high on the wall a place’s middle is: 1.9 of the drawing’s units (1920 px to 21.4), seen 30° down. */
 const HANGS = 1.9 * Math.cos(Math.PI / 6) * (1920 / 21.4);

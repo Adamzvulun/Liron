@@ -227,11 +227,6 @@
   scroll-margin: 4px;
 }
 
-.deco__preview {
-  color: var(--cream-soft);
-  font-size: var(--text-md);
-}
-
 .deco__say {
   font-weight: 800;
 }

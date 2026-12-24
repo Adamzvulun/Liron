@@ -35,6 +35,8 @@ async function opens(page: Page, chapter: string, line: string) {
 
 /** Nothing had opened it, so the focus goes to the chapter's name, where the story is kept. */
 async function shut(page: Page, by: 'Escape' | 'Close') {
+  // The panel is on screen a moment before its focus is: an Escape in between isn’t heard.
+  await expect(close(page)).toBeFocused();
   if (by === 'Escape') await page.keyboard.press('Escape');
   else await close(page).click();
   await expect(dialogs(page)).toHaveCount(0);
@@ -101,6 +103,31 @@ test.describe('on a small phone', () => {
     await shut(page, 'Escape');
   });
 });
+
+// A story that opens on the way back from a station closes onto that station's button (#1295).
+for (const [on, width, height, button] of [
+  ['its tag', 360, 640, '.hall-sign'],
+  ['the shelf', 320, 568, '.hall-thing'],
+] as const) {
+  test.describe(`on a phone with ${on}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test('a story earned at a station gives the focus back to it', async ({ page }) => {
+      const state: Record<string, unknown> = { ...KM };
+      await arrive(page, TOWER, state);
+      await opens(page, EMBERS, lamp('M'));
+      await shut(page, 'Escape');
+
+      await toLessons(page);
+      Object.assign(state, { unlocked: 9, met: [...'KMURESNAP'], trials: [1] });
+      await backToTower(page);
+      await opens(page, UPPER, CHAPTERS[1]?.intro ?? 'no intro');
+      await page.keyboard.press('Escape');
+      await expect(dialogs(page)).toHaveCount(0);
+      await expect(page.locator(`${button}[data-station="lessons"]`)).toBeFocused();
+    });
+  });
+}
 
 test('a part in between waits behind the name; a new chapter and the end open', async ({
   page,
@@ -346,10 +373,12 @@ test('the story never opens over what the player pressed while the hall loaded',
 });
 
 // The second press of a double press on Close lands on whatever the panel covered (#1350).
-for (const { where, size, under, open } of [
+for (const { where, size, high, under, open } of [
   {
     where: 'the Signal Tower',
     size: { width: 1280, height: 800 },
+    // High on Close: its middle is level with the Sending sign’s lower edge.
+    high: 1 / 4,
     under: (page: Page) => page.getByRole('tabpanel').getByRole('button', { name: /^Sending\b/ }),
     // A new player mid-chapter gets the long story, whose Close lies on the Sending sign.
     open: async (page: Page) => {
@@ -362,6 +391,8 @@ for (const { where, size, under, open } of [
   {
     where: 'the Caravanserai',
     size: { width: 360, height: 640 },
+    // Low on Close: higher up, the chapter’s name moves from under the finger and gets no click.
+    high: 3 / 4,
     under: chapterButton,
     open: async (page: Page) => {
       await signedIn(page, [], [], arabicSeed(ARABIC_ROAD.length) as object);
@@ -380,12 +411,9 @@ for (const { where, size, under, open } of [
         await pastTheDoubleTap(page);
         const box = await close(page).boundingBox();
         if (!box) throw new Error('no Close');
-        // High on Close: at 1280x800 its middle is level with the Sending sign's lower edge.
-        const spot = [box.x + box.width / 2, box.y + box.height / 4] as const;
+        const spot = [box.x + box.width / 2, box.y + box.height * high] as const;
         const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
         await press();
-        // The guard ends at 500 ms: a longer wait could pass it on a slow runner.
-        await page.waitForTimeout(150);
         await press();
         // Long enough for what a press would open to show.
         await page.waitForTimeout(600);
