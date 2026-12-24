@@ -660,28 +660,107 @@ test('every step of a Koch lesson fits at 200% text (#997)', async ({ page }) =>
   await fits(page, 'a full score');
 });
 
-test('the hall’s small title reads at 4.5 to 1 over every painting (#997)', async ({ page }) => {
+test('each station’s picture is sharp, screen-wide and dim enough for words (#997, #1043)', async ({
+  page,
+}) => {
   test.setTimeout(90_000);
   await signedIn(page, [], [], {}, []);
-  for (const path of [
-    '/signal-tower?open=koch',
-    '/signal-tower?open=radio',
-    '/signal-tower?open=trial',
-    '/caravanserai?open=write',
-    '/caravanserai?open=chat',
-  ])
+  // No fade, so a picture is never measured half way in.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  /** How `ink` reads on the lightest pixel of a screenshot. */
+  const contrast = (png: Buffer, ink: string) =>
+    page.evaluate(
+      async ([data, color]) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext('2d');
+        if (!context) return 0;
+        context.drawImage(image, 0, 0);
+        const light = (rgb: ArrayLike<number>) =>
+          [0.2126, 0.7152, 0.0722].reduce((sum, share, i) => {
+            const c = (rgb[i] ?? 0) / 255;
+            return sum + share * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+          }, 0);
+        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+        let brightest = 0;
+        for (let i = 0; i < pixels.length; i += 4)
+          brightest = Math.max(brightest, light(pixels.subarray(i, i + 3)));
+        return (light(color.match(/\d+/g)?.map(Number) ?? []) + 0.05) / (brightest + 0.05);
+      },
+      [png.toString('base64'), ink] as const,
+    );
+  for (const [path, hall, place] of [
+    ['/signal-tower?open=koch', 'desk', 'desk'],
+    ['/signal-tower?open=radio', 'radio', 'radio'],
+    ['/signal-tower?open=trial', 'ground', 'ground'],
+    ['/caravanserai?open=write', 'court', 'court'],
+    ['/caravanserai?open=chat', 'inn', 'inn-table'],
+    ['/caravanserai?open=phrases', 'common', 'common'],
+  ] as const) {
+    await page.goto(path);
+    const picture = page.locator(`.hall-backdrop[data-hall="${hall}"] picture img`);
+    const title = page.locator('.place-screen__title');
     for (const [width, height] of [
       [1280, 720],
       [900, 900],
       [1280, 520],
+      [412, 839],
     ] as const) {
+      const at = `${path} at ${width}×${height}`;
       await page.setViewportSize({ width, height });
-      await page.goto(path);
-      const title = page.locator('.place-screen__title');
-      await expect(page.locator('.hall-backdrop img')).toBeVisible();
+      // The tall file on an upright screen (a square one counts), the wide one otherwise.
+      const file = new RegExp(`/${place}-${height >= width ? 780 : 1920}-[\\w-]+\\.avif$`);
+      await expect
+        .poll(() => picture.evaluate((i: HTMLImageElement) => (i.complete ? i.currentSrc : '')), {
+          message: at,
+        })
+        .toMatch(file);
+      await expect(picture).toHaveClass(/place-picture--in/);
       await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode())));
+
+      // Held to the screen however far the page is scrolled, and no blur.
+      const shown = await picture.evaluate((img) => {
+        window.scrollTo(0, document.documentElement.scrollHeight);
+        const r = img.getBoundingClientRect();
+        window.scrollTo(0, 0);
+        const backdrop = img.closest('.hall-backdrop') ?? img;
+        const layer = getComputedStyle(backdrop, '::after');
+        const { clientWidth, clientHeight } = document.documentElement;
+        return {
+          box: [r.x, r.y, r.width, r.height].map(Math.round),
+          screen: [0, 0, clientWidth, clientHeight],
+          blur: [img, img.parentElement ?? img, backdrop].map((e) => getComputedStyle(e).filter),
+          layer: [layer.backgroundImage, layer.backdropFilter],
+        };
+      });
+      expect.soft(shown.box, at).toEqual(shown.screen);
+      expect.soft(shown.blur, at).toEqual(['none', 'none', 'none']);
+      expect.soft(shown.layer, at).toEqual(['none', 'none']);
+
+      // Soft cream words anywhere between the cards (the darker cream, so cream passes too):
+      // the picture alone, on its lightest pixel.
+      const soft = await page.evaluate(() => {
+        const probe = document.body.appendChild(document.createElement('i'));
+        probe.style.color = 'var(--cream-soft)';
+        const { color } = getComputedStyle(probe);
+        probe.remove();
+        return color;
+      });
+      const alone = await page.screenshot({
+        scale: 'css',
+        style: `body * { visibility: hidden !important }
+          body .hall-backdrop, body .hall-backdrop * { visibility: visible !important }`,
+      });
+      expect.soft(await contrast(alone, soft), `soft cream, ${at}`).toBeGreaterThanOrEqual(4.5);
+
+      // The hall's small title, where it shows: a computer's screen.
+      if (width <= 640) continue;
       // Where the words are, and their color; then a picture of what lies under them.
-      const { color, clip } = await title.evaluate((el: HTMLElement) => {
+      const { color, clip } = await title.evaluate((el) => {
         const words = document.createRange();
         words.selectNodeContents(el);
         const text = words.getBoundingClientRect();
@@ -691,38 +770,16 @@ test('the hall’s small title reads at 4.5 to 1 over every painting (#997)', as
         const y = Math.ceil(Math.max(text.y, own.y));
         const width = Math.floor(text.right) - x;
         const height = Math.floor(Math.min(text.bottom, own.bottom)) - y;
-        const color = getComputedStyle(el).color;
-        el.style.color = 'transparent';
-        el.style.textShadow = 'none';
-        return { color, clip: { x, y, width, height } };
+        return { color: getComputedStyle(el).color, clip: { x, y, width, height } };
       });
-      const under = (await page.screenshot({ clip })).toString('base64');
-      const ratio = await page.evaluate(
-        async ([png, ink]) => {
-          const image = new Image();
-          image.src = `data:image/png;base64,${png}`;
-          await image.decode();
-          const canvas = document.createElement('canvas');
-          canvas.width = image.width;
-          canvas.height = image.height;
-          const context = canvas.getContext('2d');
-          if (!context) return 0;
-          context.drawImage(image, 0, 0);
-          const light = (rgb: ArrayLike<number>) =>
-            [0.2126, 0.7152, 0.0722].reduce((sum, share, i) => {
-              const c = (rgb[i] ?? 0) / 255;
-              return sum + share * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-            }, 0);
-          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-          let brightest = 0;
-          for (let i = 0; i < pixels.length; i += 4)
-            brightest = Math.max(brightest, light(pixels.subarray(i, i + 3)));
-          return (light(ink.match(/\d+/g)?.map(Number) ?? []) + 0.05) / (brightest + 0.05);
-        },
-        [under, color] as const,
-      );
-      expect.soft(ratio, `${path} at ${width}×${height}`).toBeGreaterThanOrEqual(4.5);
+      const under = await page.screenshot({
+        clip,
+        style:
+          '.place-screen__title { color: transparent !important; text-shadow: none !important }',
+      });
+      expect.soft(await contrast(under, color), `title, ${at}`).toBeGreaterThanOrEqual(4.5);
     }
+  }
 });
 
 /** Words of a button that no line holds whole. */
