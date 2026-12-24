@@ -31,7 +31,7 @@ type Client = Pick<Db, 'rpc' | 'auth'>;
 
 const PREFIX = 'waymark:samples:';
 const flagKey = (account: string) => `${PREFIX}${account}`;
-/** What the keeper is trying on (sampleGear.ts); it goes when the samples do. */
+/** What the keeper is trying (sampleGear.ts): gear, a title, sample rooms. Goes when the samples do. */
 export const triedKey = (account: string) => `${flagKey(account)}:tried`;
 
 /** The account the samples are on for, and since when (ISO). */
