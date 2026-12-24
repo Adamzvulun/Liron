@@ -6,9 +6,9 @@ import { MORSE_ROAD, morseSeed } from '../../src/subjects/morse/road.ts';
 import { CHAPTERS } from '../../src/subjects/morse/questline.ts';
 import questline from '../../content/arabic/questline.json' with { type: 'json' };
 
-// A hall's story opens by itself, once, when it has something this player hasn't seen on this
-// device (#1009). What counts as new, a second player and blocked storage are unit tests; these
-// are the journeys through the halls. Each runs on one project; the phone's size is set here.
+// A hall's story opens by itself at a chapter's start and end, once each per player and device
+// (#1009). Which part is which, and blocked storage, are unit tests; these are the journeys
+// through the halls. Each runs on one project; the phone's size is set here.
 
 test.beforeEach(() => {
   test.skip(test.info().project.name !== 'desktop', 'run once: the sizes are set in the tests');
@@ -102,7 +102,7 @@ test.describe('on a small phone', () => {
   });
 });
 
-test('a new line opens the story once more, and so does a new chapter and the end', async ({
+test('a part in between waits behind the name; a new chapter and the end open', async ({
   page,
 }) => {
   const state: Record<string, unknown> = { ...KM };
@@ -110,22 +110,23 @@ test('a new line opens the story once more, and so does a new chapter and the en
   await opens(page, EMBERS, lamp('M'));
   await shut(page, 'Close');
 
-  // Earned at a station: it is there on the way back.
+  // A lamp lit at a station is not news by itself: it waits behind the name.
   await toLessons(page);
   Object.assign(state, { unlocked: 3, met: [...'KMU'] });
   await backToTower(page);
-  await opens(page, EMBERS, lamp('U'));
-  await expect(story(page)).not.toContainText(lamp('M'));
-  // Back from a station its sign had the focus (#1194), so that is where closing returns.
-  await close(page).click();
-  await expect(dialogs(page)).toHaveCount(0);
-  await expect(page.locator('[data-spot="lessons"]')).toBeFocused();
+  await staysClear(page);
+  await chapterButton(page).click();
+  await expect(story(page)).toContainText(lamp('U'));
+  await expect(story(page)).not.toContainText(CHAPTERS[0]?.intro ?? 'no intro');
+  await shut(page, 'Escape');
+  // Reading it left the start seen: it doesn't come back.
   await page.reload();
   await staysClear(page);
 
   Object.assign(state, { unlocked: 9, met: [...'KMURESNAP'], trials: [1] });
   await page.reload();
-  await opens(page, UPPER, CHAPTERS[1]?.lamps.get('P') ?? 'no lamp for P');
+  await opens(page, UPPER, CHAPTERS[1]?.intro ?? 'no intro');
+  await expect(story(page)).toContainText(CHAPTERS[1]?.lamps.get('P') ?? 'no lamp for P');
   await shut(page, 'Escape');
   await page.reload();
   await staysClear(page);
@@ -147,11 +148,11 @@ test('a new line opens the story once more, and so does a new chapter and the en
     };
   }, STORY_SEEN_KEY);
   for (const key of Object.keys(state)) Reflect.deleteProperty(state, key);
-  Object.assign(state, { unlocked: 4, met: [...'KMUR'], runs: 1 });
+  Object.assign(state, { unlocked: 17, met: [], trials: [1, 2], runs: 1 });
   await page.reload();
   await staysClear(page);
   await chapterButton(page).click();
-  await expect(story(page)).toContainText(lamp('R'));
+  await expect(story(page)).toContainText(CHAPTERS[2]?.intro ?? 'no intro');
 });
 
 test('Nour’s card comes first; the story waits for the next visit', async ({ page }) => {
@@ -170,22 +171,67 @@ test('Nour’s card comes first; the story waits for the next visit', async ({ p
   await expect(card).toHaveCount(0);
 });
 
-test('a player already on the way sees only today’s line, and each player their own', async ({
+const arabicIntro = () => {
+  const chapter = questline.items.find((i) => i.id === 'road:1')?.data as { intro: string };
+  // Past the Arabic in it, which the page sets apart.
+  return chapter.intro.split(/[\u0600-\u06ff“]/)[0] ?? '';
+};
+
+// A new player: Nour's card is in front on the first visit, and they play on before the next one.
+for (const hall of [
+  {
+    path: TOWER,
+    name: 'Signal Tower',
+    chapter: EMBERS,
+    state: { unlocked: 2, met: ['K', 'M'], runs: 1 },
+    later: { unlocked: 3, met: [...'KMU'] },
+    lines: [CHAPTERS[0]?.intro ?? 'no intro', lamp('U')],
+  },
+  {
+    path: '/caravanserai',
+    name: 'Caravanserai',
+    chapter: 'Chapter 1: The Stranger at the Gate',
+    state: { lesson: 1, met: [] },
+    later: { lesson: 2 },
+    lines: [arabicIntro()],
+  },
+]) {
+  test(`a start held back by Nour’s card opens on the next visit (${hall.name})`, async ({
+    page,
+  }) => {
+    const state: Record<string, unknown> = { ...hall.state };
+    await arrive(page, hall.path, state, { guideSeen: [] });
+    const card = page.getByRole('region', { name: /^About / });
+    await expect(card).toBeVisible();
+    await staysClear(page);
+    await card.getByRole('button', { name: 'Got it' }).click();
+
+    Object.assign(state, hall.later);
+    await page.getByRole('link', { name: '← Square', exact: true }).click();
+    await page.getByRole('heading', { name: hall.name }).click();
+    await opens(page, hall.chapter, hall.lines[0] ?? '');
+    for (const line of hall.lines) await expect(story(page)).toContainText(line);
+    // Today's line under the opening.
+    await expect(story(page).locator('blockquote')).toHaveCount(2);
+    await shut(page, 'Escape');
+    await page.reload();
+    await staysClear(page);
+  });
+}
+
+test('nothing opens in the middle of a chapter, and each player has their own', async ({
   page,
 }) => {
-  const line = (lesson: number) => {
-    const item = questline.items.find((i) => i.id === `road:1:milestone:${lesson}`);
-    // Past the Arabic in it, which the page sets apart.
-    return (item?.data as { text: string }).text.split(/[\u0600-\u06ff“]/)[0] ?? '';
-  };
+  const intro = arabicIntro();
   const CHAPTER = 'Chapter 1: The Stranger at the Gate';
   // Lesson 4: three milestones lit, none of their lines seen.
-  await arrive(page, '/caravanserai', { lesson: 4, met: [] });
-  await opens(page, CHAPTER, line(3));
-  await expect(story(page)).not.toContainText(line(2));
-  await shut(page, 'Close');
-  // No older line queued behind it.
+  const state = { lesson: 4, met: [] };
+  await arrive(page, '/caravanserai', state);
   await staysClear(page);
+  state.lesson = 1;
+  await page.reload();
+  await opens(page, CHAPTER, intro);
+  await shut(page, 'Escape');
   await page.reload();
   await staysClear(page);
 
@@ -201,7 +247,7 @@ test('a player already on the way sees only today’s line, and each player thei
     await page.reload();
   };
   await signInAs('00000000-0000-0000-0000-000000000002');
-  await opens(page, CHAPTER, line(3));
+  await opens(page, CHAPTER, intro);
   await shut(page, 'Escape');
   await page.reload();
   await staysClear(page);

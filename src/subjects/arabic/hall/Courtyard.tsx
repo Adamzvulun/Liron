@@ -28,6 +28,7 @@ import { ARABIC_ROAD, arabicDone, arabicRoad, FINALE_CHAPTER } from '../road.ts'
 import { useRoadFacts } from '../../../core/road/facts.ts';
 import { FINALE_STORY, finaleOpen } from '../finale/stranger.ts';
 import { HOME, roomOf, type RoomId } from './rooms.ts';
+import { arabicStoryId } from './storyId.ts';
 import './khan.css';
 
 // Inside the Caravanserai (#1008, ADR 0070): two rooms in the halls' shared frame. The courtyard
@@ -275,15 +276,15 @@ export function Courtyard({
   const chapter = atGate
     ? `Chapter ${FINALE_CHAPTER}: ${FINALE_STORY.title}`
     : `Chapter ${road?.regular.number ?? 1}: ${road?.regular.title ?? quest.chapter.title}`;
-  /** Which story that is: its chapter and milestone, intro or outro. */
-  const storyId = atGate
-    ? `${FINALE_CHAPTER}:${progress.finale ? 'outro' : 'intro'}`
-    : road
-      ? `${road.regular.number}:${road.passed ? 'outro' : road.lit || 'intro'}`
-      : `${quest.chapter.number}:${quest.guest ? 'outro' : quest.lit || 'intro'}`;
-  const story = (
+  const story = (heldStart: boolean) => (
     <>
       <p>Main questline · {quest.chapter.questline}</p>
+      {/* Held back at the chapter's start, its opening comes first (#1009). */}
+      {heldStart && (
+        <blockquote className="khan__beat">
+          <ArabicText text={road ? road.regular.intro : quest.chapter.intro} />
+        </blockquote>
+      )}
       <blockquote className="khan__beat">
         <ArabicText
           text={
@@ -349,7 +350,7 @@ export function Courtyard({
           icon: ICONS[HOME[nowDoor] ?? ''] ?? CUP,
           chapter,
           story,
-          storyId: { subject: api.subjectId, id: storyId },
+          storyId: { subject: api.subjectId, id: arabicStoryId(progress) },
           line: <ArabicText text={way.now.kind === 'step' ? way.now.step.invite : way.now.line} />,
           onGo: nowDoor === HALL_DOOR ? undefined : () => onOpen(nowDoor as CourtyardDoor),
         }}

@@ -19,7 +19,7 @@ import { isLost, moveFocus, screenSpot } from '../ui/screenFocus.ts';
 import { useMedia } from '../useMedia.ts';
 import { FLOW, REACH, SIGN, STACK, clearArea, shapes, spotStyle } from './layout.ts';
 import { StationSign, type HallStation } from './StationSign.tsx';
-import { newStory } from './storySeen.ts';
+import { dueStory, holdStory, newStory } from './storySeen.ts';
 import './hall-frame.css';
 
 export interface HallRoom {
@@ -50,10 +50,11 @@ export interface HallFrameProps {
     icon: ReactNode;
     /** The chapter's name: a press shows it in full, with its story if it has one. */
     chapter: string;
-    story?: ReactNode;
+    /** `heldStart`: the chapter's opening was held back, so it goes above today's line. */
+    story?: (heldStart: boolean) => ReactNode;
     /**
-     * Which story that is, as ids. One this player hasn't seen on this device opens by itself
-     * (#1009).
+     * Which story that is, as ids. A chapter's intro or outro (`2:intro`) that this player hasn't
+     * seen on this device opens by itself (#1009).
      */
     storyId?: { subject: string; id: string };
     line: ReactNode;
@@ -113,6 +114,7 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
   const chapterName = useRef<HTMLButtonElement>(null);
   const pressed = useRef(false);
   const decided = useRef(false);
+  const [held, setHeld] = useState<string>();
   useEffect(() => {
     const press = () => {
       pressed.current = true;
@@ -127,12 +129,18 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
   useEffect(() => {
     if (!userId || !subject || !storyId || decided.current) return;
     decided.current = true;
-    // Nour’s card, a level up, a rank up: those come first, and the story waits for a next visit.
-    if (pressed.current || document.querySelector('[aria-modal="true"], .first-visit')) return;
-    if (!newStory(userId, subject, storyId)) return;
-    if (isLost(document.activeElement)) moveFocus(chapterName.current);
+    const due = dueStory(userId, subject, storyId);
+    if (!due) return;
     // Only now known, from the device and the page.
     // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (due !== storyId) setHeld(due);
+    // Nour’s card, a level up, a rank up: those come first, and the story waits for a next visit.
+    if (pressed.current || document.querySelector('[aria-modal="true"], .first-visit')) {
+      holdStory(userId, subject, due);
+      return;
+    }
+    if (!newStory(userId, subject, due)) return;
+    if (isLost(document.activeElement)) moveFocus(chapterName.current);
     setPanel('story');
   }, [userId, subject, storyId]);
   const at = Math.max(
@@ -239,7 +247,7 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
           className="hall-next__chapter"
           onClick={() => {
             // Opened by hand, it is seen.
-            if (userId && subject && storyId) newStory(userId, subject, storyId);
+            if (userId && subject && storyId) newStory(userId, subject, held ?? storyId);
             setPanel('story');
           }}
         >
@@ -281,7 +289,7 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
             rank.panel
           ) : (
             <div id={`${id}-story`} className="dialog__words">
-              {next?.story}
+              {next?.story?.(held !== undefined)}
             </div>
           )}
         </DialogPanel>
