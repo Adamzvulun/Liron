@@ -2,8 +2,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { nextTab } from '../admin/gate.ts';
 import { HallFrame, type HallFrameProps } from './HallFrame.tsx';
-import { onScreen, signBox, stageWidth } from './layout.ts';
-import { StationSign } from './StationSign.tsx';
+import { clearArea, crop, onScreen, signBox, stageWidth, thingStyle, youSpot } from './layout.ts';
+import { ShelfStation, StationSign } from './StationSign.tsx';
 
 const station = (id: string, more = {}) => ({
   id,
@@ -105,6 +105,21 @@ describe('the hall’s frame (#1002)', () => {
   });
 });
 
+describe('a station on the shelf (#1295)', () => {
+  const named = (more = {}) =>
+    buttons(
+      renderToStaticMarkup(
+        <ShelfStation {...station('well', more)} spot="well" picture={{}} onLocked={() => {}} />,
+      ),
+    )[0];
+
+  it('says its second line and where the next step is', () => {
+    expect(named()).toBe('The well. About the well');
+    expect(named({ next: true })).toBe('The well. About the well, your next step');
+    expect(named({ locked: true })).toBe('The well. About the well, not open yet');
+  });
+});
+
 describe('where the signs stand (#1002)', () => {
   it('follows the picture as it covers the screen', () => {
     // 1280 × 720 is the wide picture's own shape: two thirds of each number in places.json.
@@ -120,7 +135,7 @@ describe('where the signs stand (#1002)', () => {
     expect(stageWidth(16 / 9, 1024, 768) * 0.4625).toBeLessThanOrEqual(512);
     // A short phone: lamp9, 0.245 of the tall picture above its middle, stays under the switch.
     const height = stageWidth(780 / 1688, 412, 640) / (780 / 1688);
-    expect(320 - 0.245 * height).toBeGreaterThanOrEqual(117 - 0.01);
+    expect(320 - 0.245 * height).toBeGreaterThanOrEqual(clearArea(412).top - 0.01);
   });
 
   it('never cuts a wide picture at top or bottom', () => {
@@ -137,15 +152,14 @@ describe('where the signs stand (#1002)', () => {
   });
 
   it('keeps a sign on the screen', () => {
-    const box = signBox('court', 'scribe', 360, 640);
+    // The narrowest screen with signs; a phone has tags.
+    const box = signBox('court', 'scribe', 600, 900);
     expect(box.x).toBeGreaterThanOrEqual(5);
-    expect(signBox('court', 'well', 360, 640).x + box.width).toBeLessThanOrEqual(355);
+    expect(signBox('court', 'well', 600, 900).x + box.width).toBeLessThanOrEqual(595);
   });
 
   it.each([
-    [320, 640],
-    [360, 640],
-    [412, 839],
+    [600, 900],
     [1280, 720],
   ])('has the courtyard’s signs apart at %i × %i', (w, h) => {
     const boxes = ['scribe', 'slate', 'fountain', 'well'].map((s) => signBox('court', s, w, h));
@@ -161,5 +175,43 @@ describe('where the signs stand (#1002)', () => {
 
   it('says which place lacks a station', () => {
     expect(() => signBox('court', 'kiln', 360, 640)).toThrow('no "kiln" in court');
+  });
+});
+
+describe('the things as buttons on a phone (#1295)', () => {
+  const style = (place: 'court' | 'common', id: string) =>
+    thingStyle(place, id) as Record<string, number>;
+
+  it('takes a station’s sides from its thing in the tall picture', () => {
+    expect(style('court', 'well')).toEqual({
+      '--l': 548 / 780,
+      '--t': 903 / 1688,
+      '--r': 762 / 780,
+      '--b': 1148 / 1688,
+    });
+  });
+
+  it('takes the area to tap where that differs from the drawing', () => {
+    expect(style('court', 'gate')['--l']).toBe(289 / 780);
+    expect(style('court', 'fountain')['--l']).toBe(575 / 780);
+  });
+
+  it('is only its point where nothing is drawn: the table’s trial', () => {
+    const at = style('common', 'trial');
+    expect([at['--l'], at['--t']]).toEqual([at['--r'], at['--b']]);
+    expect(crop('common', 'trial')).toBeNull();
+  });
+
+  it('cuts the shelf’s small picture square around the thing', () => {
+    // The echo well: 214 × 245, so the square is the most allowed, 230, around its middle.
+    expect(crop('court', 'well')).toEqual({
+      size: 780 / 230,
+      x: (655 - 115) / 230,
+      y: (1025.5 - 115) / 230,
+    });
+  });
+
+  it('stands your figure where the picture says', () => {
+    expect(youSpot('court')).toEqual({ x: 398 / 780, y: 1186 / 1688, tall: 196 / 780 });
   });
 });
