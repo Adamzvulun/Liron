@@ -21,11 +21,16 @@ export function useRoof(
   const wasRead = useRef(false);
   useEffect(() => {
     let live = true;
+    const untold = () => {
+      setRoof('unread');
+      setSaid('Couldn’t read your roof. Reload the page to try again.');
+    };
     onLoad('roof').then(
       (raw) => {
         if (!live) return;
         const l = raw === null ? null : parseLayout(raw);
-        setRoof(l ?? (raw === null ? 'closed' : 'unread'));
+        if (!l && raw !== null) return untold();
+        setRoof(l ?? 'closed');
         setSample(sampleRoofs.has(raw as object));
         if (l && !wasRead.current && window.location.hash === '#roof') setWhere('roof');
         wasRead.current = true;
@@ -33,9 +38,7 @@ export function useRoof(
       (error: unknown) => {
         console.warn('The roof couldn’t be read.', error);
         // A later read that failed leaves the roof that was read.
-        if (!live || wasRead.current) return;
-        setRoof('unread');
-        setSaid('Couldn’t read your roof. Reload the page to try again.');
+        if (live && !wasRead.current) untold();
       },
     );
     return () => {
@@ -48,6 +51,8 @@ export function useRoof(
   const open = async () => {
     if (!onOpenRoof) return;
     setOpening(true);
+    // The same refusal twice is still news the second time.
+    setSaid('');
     const why = await onOpenRoof();
     // The offer stays, and stays busy, until the new roof is read: it can't be bought again.
     const raw = why
@@ -80,5 +85,18 @@ export function useRoof(
   };
 
   const reread = () => setReads((n) => n + 1);
-  return { where, roof, setRoof, sample, reread, said, asking, setAsking, opening, open, climb };
+  return {
+    where,
+    roof,
+    setRoof,
+    sample,
+    reread,
+    said,
+    setSaid,
+    asking,
+    setAsking,
+    opening,
+    open,
+    climb,
+  };
 }

@@ -138,6 +138,8 @@ export function HouseRoom({
               if (now.length > held.length) {
                 const was = coziness(held.length).tier;
                 const is = coziness(now.length).tier;
+                // The later word wins over what was said about the roof.
+                climbs.setSaid('');
                 setCozier(
                   is.at > was.at
                     ? `Your room is cozier: ${is.name}.`
