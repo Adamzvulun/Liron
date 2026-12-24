@@ -450,4 +450,7 @@ test('at 320x568, text at 200%, the corner’s “Reload” shows the start of i
       return NaN;
     });
   await expect.poll(off).toBeLessThan(1);
+  // And the button with it, over none of those first words.
+  await expect(reload(page)).toBeInViewport({ ratio: 1 });
+  await reload(page).click({ trial: true });
 });

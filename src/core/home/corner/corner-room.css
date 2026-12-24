@@ -129,6 +129,12 @@
   text-align: center;
 }
 
+/* With the warning's start at the top of a small strip, the button stays at its foot. */
+.corner__failed:has(.corner__unsaved) .reload-first {
+  position: sticky;
+  bottom: 0;
+}
+
 .corner__ways {
   position: absolute;
   z-index: 1;
@@ -407,17 +413,20 @@
   }
 }
 
-/* Smaller still, as a short phone at twice the text: it gives way to the buttons too. */
-@container (max-height: 12em) {
-  .corner__bar .room-cozy__line,
-  /* One thing at a time: the names wait while the gold button shows. */
-  .corner__bar:has(.corner__slot button) .corner__company {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
+/* Smaller still, as a short phone held upright at twice the text: it gives way to the buttons
+   too. Sideways it has its place in the row. */
+@media (max-aspect-ratio: 1/1) {
+  @container (max-height: 12em) {
+    .corner__bar .room-cozy__line,
+    /* One thing at a time: the names wait while the gold button shows. */
+    .corner__bar:has(.corner__slot button) .corner__company {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
   }
 }
 

@@ -80,19 +80,25 @@ function unshown(bar: HTMLElement | null) {
 const lowest = (...all: { current: HTMLElement | null }[]) =>
   Math.max(0, ...all.map((ref) => ref.current?.getBoundingClientRect().bottom ?? 0));
 
-/** Under this the list is no list: it lies over the gold button, which names one of its things. */
+/** Under this the list is no list: better over a button than gone. */
 const LIST_LEAST = 96;
 
 /** The open list starts under the ways out and ends over the gold button (#1332). */
 function fit(list: HTMLElement, ways: HTMLElement | null, gold: Element | null | undefined) {
   list.style.margin = '';
   const box = list.getBoundingClientRect();
-  const under = Math.max(0, (ways?.getBoundingClientRect().bottom ?? 0) + 8 - box.top);
-  list.style.marginTop = `${under}px`;
-  const button = gold?.getBoundingClientRect();
-  if (!button || button.right <= box.left || button.left >= box.right) return;
-  // The list's column ends where its own room does, whatever its length now.
+  // Only what is in its column: on a wide screen the list is beside them.
+  const beside = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return r.right > box.left && r.left < box.right ? r : null;
+  };
+  // Its column ends where its own room does, whatever its length now.
   const end = list.parentElement?.getBoundingClientRect().bottom ?? box.bottom;
+  const lowestWay = Math.max(0, ...[...(ways?.children ?? [])].map((w) => beside(w)?.bottom ?? 0));
+  const under = Math.max(0, Math.min(lowestWay + 8 - box.top, end - box.top - LIST_LEAST));
+  list.style.marginTop = `${under}px`;
+  const button = gold && beside(gold);
+  if (!button) return;
   const over = end + 8 - button.top;
   if (over > 0 && end - over - (box.top + under) >= LIST_LEAST)
     list.style.marginBottom = `${over}px`;
@@ -103,7 +109,11 @@ const startInSight = (el: HTMLElement | null) => {
   // After `Reload`'s own look at its button.
   if (el) requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
 };
-const warning = (lesson: string) => <span ref={startInSight}>{reloadWarning(lesson)} </span>;
+const warning = (lesson: string) => (
+  <span ref={startInSight} className="corner__unsaved">
+    {reloadWarning(lesson)}{' '}
+  </span>
+);
 
 /** What of a pose is drawn by React, not set on the elements frame by frame. */
 const drawnAs = ({ at, side, flip, pet, moving }: Pose) => ({
