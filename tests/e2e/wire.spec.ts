@@ -1,22 +1,31 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
+import { fakeSession, friendCard, signedIn, type Extras } from './fake-supabase.ts';
 import { wireRelay } from './fake-realtime.ts';
 
 // The wire: live Morse between friends (task 3.6, #331; ADR 0046). Two pages share one fake
-// Realtime relay. Both are signed in as the same player keying to "Basma", which is enough to
-// prove the line: what one keys, the other hears and reads. Who may join is tested in the
+// Realtime relay, each signed in as one of two friends: what one keys, the other hears and reads. Who may join is tested in the
 // database (fellowship.test.ts, "the wire").
 
 const BASMA = '00000000-0000-0000-0000-0000000000b2';
 const MORSE = { unlocked: 24, met: [...'KMURESNAPTLWI.JZ=FOY,VG5'], trials: [1, 2] };
+const ADAM = fakeSession().user.id;
 const withFriend: Extras = { fellowship: { friends: [friendCard(BASMA, 'Basma')] } };
+const asBasma: Extras = {
+  me: { id: BASMA, name: 'Basma' },
+  fellowship: { friends: [friendCard(ADAM, 'Adam')] },
+};
 
-async function openLine(page: Page, relay: ReturnType<typeof wireRelay>) {
+async function openLine(
+  page: Page,
+  relay: ReturnType<typeof wireRelay>,
+  who: Extras = withFriend,
+  friend = 'Basma',
+) {
   await relay.connect(page);
-  await signedIn(page, [], [], MORSE, [], withFriend);
+  await signedIn(page, [], [], MORSE, [], who);
   await page.goto('/signal-tower?open=wire');
-  await page.getByRole('button', { name: 'Open a line to Basma' }).click();
+  await page.getByRole('button', { name: `Open a line to ${friend}` }).click();
 }
 
 /** Keys a mark on the space bar for `ms`, then rests `gap` ms. */
@@ -35,9 +44,12 @@ test.describe('the wire', () => {
     const b = await (await browser.newContext()).newPage();
     await openLine(a, relay);
     await expect(a.getByRole('status').filter({ hasText: 'Waiting for Basma' })).toBeVisible();
-    await openLine(b, relay);
-    for (const p of [a, b]) {
-      await expect(p.getByText('Basma is on the line.')).toBeVisible({ timeout: 10_000 });
+    await openLine(b, relay, asBasma, 'Adam');
+    for (const [p, friend] of [
+      [a, 'Basma'],
+      [b, 'Adam'],
+    ] as const) {
+      await expect(p.getByText(`${friend} is on the line.`)).toBeVisible({ timeout: 10_000 });
     }
     // K: dah dit dah, at a slow, clean 12 wpm.
     await key(a, 300, 100);
@@ -45,8 +57,8 @@ test.describe('the wire', () => {
     await key(a, 300, 900);
     await expect(b.getByTestId('wire-heard')).toHaveText('K', { timeout: 5_000 });
     expect(relay.sent.filter((m) => m.event === 'key')).toHaveLength(6);
-    // Only the key's edges and the sender's clock go over the wire.
-    expect(relay.sent.find((m) => m.event === 'key')?.payload).toEqual({ d: 1, t: 0 });
+    // Only the key's edges, the sender's clock and who sent it go over the wire.
+    expect(relay.sent.find((m) => m.event === 'key')?.payload).toEqual({ d: 1, t: 0, u: ADAM });
     await a.context().close();
     await b.context().close();
   });
@@ -57,7 +69,7 @@ test.describe('the wire', () => {
     const a = await (await browser.newContext()).newPage();
     const b = await (await browser.newContext()).newPage();
     await openLine(a, relay);
-    await openLine(b, relay);
+    await openLine(b, relay, asBasma, 'Adam');
     await expect(a.getByText('Basma is on the line.')).toBeVisible({ timeout: 10_000 });
     relay.drop();
     await expect(a.getByText('The line dropped. Reconnecting…')).toBeVisible();
@@ -72,13 +84,16 @@ test.describe('the wire', () => {
     const a = await (await browser.newContext()).newPage();
     const b = await (await browser.newContext()).newPage();
     await openLine(a, relay);
-    await openLine(b, relay);
-    for (const p of [a, b]) {
-      await expect(p.getByText('Basma is on the line.')).toBeVisible({ timeout: 10_000 });
+    await openLine(b, relay, asBasma, 'Adam');
+    for (const [p, friend] of [
+      [a, 'Basma'],
+      [b, 'Adam'],
+    ] as const) {
+      await expect(p.getByText(`${friend} is on the line.`)).toBeVisible({ timeout: 10_000 });
     }
     await a.getByRole('button', { name: 'Hang up' }).click();
     // Well inside the 16 seconds of silence that would tell b otherwise.
-    await expect(b.getByRole('status').filter({ hasText: 'Waiting for Basma' })).toBeVisible({
+    await expect(b.getByRole('status').filter({ hasText: 'Waiting for Adam' })).toBeVisible({
       timeout: 4_000,
     });
     expect(relay.sent.filter((m) => m.event === 'bye')).toHaveLength(1);

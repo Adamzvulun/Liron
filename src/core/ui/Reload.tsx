@@ -61,7 +61,7 @@ export function Reload({
   /** Said only while nothing is known to be unsaved: beside the warning it would contradict it. */
   calm?: string;
   /** Or built from what would save it, so it follows as halls are saved. */
-  warning?: string | ((lesson: string) => string);
+  warning?: string | ((lesson: string) => ReactNode);
   /** After a crash the player may not be able to play on, so they can still reload. */
   anyway?: boolean;
   /** A way to the square, loading the page afresh. */
@@ -79,11 +79,13 @@ export function Reload({
   useLayoutEffect(() => {
     if (warned) button.current?.scrollIntoView({ block: 'nearest' });
   }, [warned]);
+  const said = (lesson: string) => {
+    const words = typeof warning === 'string' ? warning : (warning ?? reloadWarning)(lesson);
+    return typeof words === 'string' ? `${words} ` : words;
+  };
   return (
     <>
-      {unsaved
-        ? `${typeof warning === 'string' ? warning : (warning ?? reloadWarning)(unsaved)} `
-        : calm && `${calm} `}
+      {unsaved ? said(unsaved) : calm && `${calm} `}
       {home && (
         <>
           <a
