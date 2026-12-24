@@ -74,7 +74,7 @@ The release PR for v1.1.0 (#371), which runs every spec on the phone too, took 7
 - **A release PR repeats nothing:** its specs were repeated on their own PRs into `dev`.
 
 ## New tests fail on the old code first (#1088)
-A test that also passes without the change proves nothing. `check` runs `scripts/red-then-green.ts` (locally, with everything committed: `node scripts/red-then-green.ts origin/dev HEAD`). It runs each unit or database test file the PR added or changed twice, on the new code and on the old code with the PR's tests in it.
+A test that also passes without the change proves nothing. `check` runs `scripts/red-then-green.ts` (locally, [`scripts/before-push.sh`](#locally) does it). It runs each unit or database test file the PR added or changed twice, on the new code and on the old code with the PR's tests in it.
 - **Green:** every test passes on the new code, and each file has at least one that fails on an assertion (`expect`) on the old code. A TypeError, a missing import, a timeout or a database error doesn't count. New tests that also pass on the old code are named, roughly, and don't fail the run.
 - **What the old code lacks** is stood in for, so a test of something new reaches its assertion: a new export returns `undefined`, a new shell script does nothing, a new JSON file is `{}`. So a test of a new function or database function asserts on the call, then on its value (`await expect(call()).resolves…`; that it exists proves little), and a crash fix has `expect(() => f()).not.toThrow()`. A new function that returns a promise without `async` or a written `Promise` type returns nothing on the old code, so `.resolves` fails there as a TypeError.
 - **Helpers** go to the old code as they are now: `tests/`, `supabase/tests/`, `__snapshots__/` and `src/**/*.fixture.ts(x)`. A snapshot that doesn't match counts as a failed assertion.
@@ -182,7 +182,7 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 | When | Who | What runs |
 |---|---|---|
 | While building | builder | the test files of the area |
-| Before the pull request | builder, once | lint, types, the unit and database tests that the change can reach, and the browser specs of the area (more for shared UI, below) |
+| Before the pull request | builder, once | `scripts/before-push.sh`, and the browser specs of the area (more for shared UI, below) |
 | Review | reviewer, or the lead when the reviewer can't | only a test that settles a doubt: GitHub runs the rest on that commit |
 | Players see the change | tester | the journeys and the specs near the change |
 | Pull request into `dev` | GitHub | everything but the accessibility checks and the phone half of most specs; no browser tests when [nothing can reach the app](#what-skips-the-browser-1109) |
@@ -192,15 +192,16 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 
 The lead runs no suite again.
 
-**Before a pull request, in order** (read the full output; never hide failures with `tail`). Two workers and one run at a time, because the database tests time out on a busier machine:
-`npx tsc -b; npx eslint .; npx prettier --check .; flock /tmp/waymark-vitest.lock npx vitest run --changed origin/dev --maxWorkers=2`
+**Before a pull request, one command** (with a 10-minute time limit, or in the background: it can take over 4 minutes):
+`bash scripts/before-push.sh`
+It runs types, lint, formatting, the unit and database tests the change can reach plus those that guard files, a build with the [first load’s script limit](#the-speed-budget-137-315-set-2026-11-16), and [the new tests on the old code](#new-tests-fail-on-the-old-code-first-1088); it goes on after a failure and lists what failed. Uncommitted work counts. A [`No behavior change` or `Removed` line](#new-tests-fail-on-the-old-code-first-1088) not yet in a commit goes in as its argument. It doesn't run `npm audit` or the browser tests.
+- **Push once per round.** All of a review’s findings, or all of a play’s, go in one push, docs are in before the review, and `dev` isn’t taken in only to be current (the [premerge run](#when-dev-has-moved-since-the-green-run-1236) tests that); it is still taken in for a conflict, or when another piece touched the same files or interfaces.
 - **The full unit and database run is GitHub's** (Adam, 2026-12-23): the `check` job of the pull request, with lint and types, in one and a half to two and a half minutes (twelve runs, 2026-12-23). Nothing merges without it, and if `dev` has moved by then, [it runs once more on the result](#when-dev-has-moved-since-the-green-run-1236). Review and play start when it is green, so that nobody reads a commit that is about to change.
-- `--changed` follows imports only. Files that tests read from disk (content, styles, pictures, docs, SQL, scripts, workflows) bring none along: name their tests yourself (`grep -rl <file or folder> tests supabase/tests src --include=*.test.ts`).
 - **Code changes** add Playwright on what the change touches: `npx playwright test --only-changed=origin/dev --trace off` (changed spec files) plus the spec files for the area you changed (`npx playwright test tests/e2e/<area>*.spec.ts --trace off`). A change to the shell, routing or shared UI adds what GitHub leaves out on a pull request: `npx playwright test --project=phone --trace off`, then `npx playwright test tests/e2e/accessibility.spec.ts --project=desktop --trace off`. GitHub runs the rest.
 - **A screen restyled** is also looked at at 320 and 375 px, and with larger browser text. Before rewriting a style sheet, list its media queries and `overflow-wrap` rules and keep them. Before changing a shared part's `display`, list the buttons with elements inside and look at each. Grep a new global class name in `welcome/` (the front page). A spec that sets a phone width goes on `PHONE_SPECS`.
 - A full vitest run on the machine is only for finding a failure GitHub showed that the test file alone doesn't: `flock /tmp/waymark-vitest.lock npx vitest run --maxWorkers=2`, in the background, one at a time (some suites are close to their timeout). For before-and-after pictures from a copied tree, compare the copy with the tree first.
 - Playwright has three lanes on a machine, so that testers work side by side: `/tmp/waymark-e2e.lock`, `/tmp/waymark-e2e-2.lock` and `/tmp/waymark-e2e-3.lock`. The brief gives each agent one lane and an `E2E_PORT`; every run is `flock <its lock> npx playwright test …`, with two workers at most. `@timing` tests run only while the other lanes are idle. A test that fails on a busy machine is also run alone, and the report gives both results: one that only fails under load still needs its cause found.
-- **Docs-only changes** run `npx vitest run doc-links` and the tests that name the changed file; CI skips the browser tests for them on a PR into `dev`.
+- **Docs-only changes:** CI skips the browser tests for them on a PR into `dev`.
 - Never run `playwright install`; Chromium is pre-installed.
 - **The browser here is newer than GitHub's** (159 against 153, seen 2026-12-23), so a test can be green here and red there. In a cloud session, `CHROMIUM_HEADLESS_SHELL=playwright` in front of the command runs the version GitHub has. Use it for every browser run.
 - Never call a red result a flake. Reproduce it, find the cause, and fix the cause (with `--trace on` only for the failing test).
