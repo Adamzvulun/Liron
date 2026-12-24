@@ -423,7 +423,8 @@
     background: var(--board);
   }
 
-  /* On a phone the title is for screen readers once the picture is up (above). */
+  /* On a phone the title is for screen readers once the picture is up, the Market's once its
+     board is (above). */
   @media (min-width: 641px) and (min-height: 501px) {
     > .place-screen__title {
       width: fit-content;

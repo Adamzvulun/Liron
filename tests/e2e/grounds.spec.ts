@@ -37,9 +37,9 @@ const SHOTS = process.env.GROUNDS_SHOTS;
  * The Market's picture has a purple stall (#1045), #7A5A9C, and purple is not blue. There alone a
  * blue-led sample isn't counted when its red is well ahead of its green (a plain blue's isn't)
  * and its blue stays near its red (a violet's doesn't). The picture's own purples, edges and
- * shadows too, have red 20 or more ahead and blue at most 49 over red.
+ * shadows too, have red 18 or more ahead and blue at most 49 over red.
  */
-const PURPLE = { overGreen: 12, underBlue: 49 };
+const PURPLE = { overGreen: 17, underBlue: 49 };
 
 async function blueSamples(
   page: Page,

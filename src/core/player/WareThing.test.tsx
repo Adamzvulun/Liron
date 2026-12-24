@@ -17,12 +17,14 @@ describe('a ware on its own', () => {
 
   // Nothing of whoever would wear it: a thing looks the same whatever their skin and hair.
   it.each(PIECES)('draws %s with no skin or hair', (id, piece) => {
-    const worn = (n: number): Look => ({
+    const [first, last] = [0, -1].map((end) => ({
       ...DEFAULT_LOOK,
-      skin: (SKINS[n] ?? SKINS[0]).id,
-      hairColour: (HAIR_COLOURS[n] ?? HAIR_COLOURS[0]).id,
-    });
-    expect(paintThing(worn(5), id, piece)).toBe(paintThing(worn(0), id, piece));
+      skin: SKINS.at(end)?.id,
+      hairColour: HAIR_COLOURS.at(end)?.id,
+    })) as [Look, Look];
+    expect(last.skin).not.toBe(first.skin);
+    expect(last.hairColour).not.toBe(first.hairColour);
+    expect(paintThing(last, id, piece)).toBe(paintThing(first, id, piece));
   });
 
   it.each(PIECES)('draws %s inside finite bounds', (id, piece) => {
