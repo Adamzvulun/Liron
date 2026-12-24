@@ -9,7 +9,7 @@
 | Job | What | PR that [can’t reach the app](#what-skips-the-browser-1109) |
 |---|---|---|
 | `check` | `npm audit` on what ships (a high or critical advisory fails it; [RUNNING](RUNNING.md#updating-dependencies)), lint, typecheck, unit and database tests, then the PR's new tests on the old code ([below](#new-tests-fail-on-the-old-code-first-1088); not on a release PR) | runs |
-| `browser (1 of 3)` to `browser (3 of 3)` | the browser tests except `@timing`, split in three (`--shard`, with `fullyParallel` so each part gets an even share; two parts until 2026-11-22) | skipped |
+| `browser (1 of 4)` to `browser (4 of 4)` | the browser tests except `@timing`, split in four (`--shard`, with `fullyParallel` so each part gets an even share; two parts until 2026-11-22, three until 2026-12-24) | skipped |
 | `browser (timing)` | the `@timing` tests alone on one worker | skipped |
 | `browser (changed specs)` | the spec files the PR added or changed, five times each, on their usual projects ([below](#no-hidden-retries-1087)); nothing to do when none changed, or on a release PR | skipped |
 | `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in every listed rule file | runs |
@@ -57,7 +57,7 @@ Two pull requests that are each fine can break together. So `.github/workflows/c
 
 **The full check’s sweep (#979).** Neither CI nor `npm run e2e` runs it. `SWEEP=1 npx playwright test sweep.spec --project=desktop --workers=1 --trace off` takes a picture and writes the findings for every screen in `tests/e2e/screens.ts` at every size into `reports/sweep/` (delete that folder before a new sweep). The sizes are 320, 390, 412 and `side` (a phone on its side) with touch, 768, 1280, and `zoom` (200% at 1280). Run it in parts with `--shard=1/4`, `SWEEP_SCREENS=<regex>` or `SWEEP_SIZES=320,1280,zoom`; then `SWEEP=report`, with the same `SWEEP_SCREENS` and `SWEEP_SIZES` and without `--shard`, writes `summary.txt` and fails if a picture or line is missing or is of another commit. Findings never fail it; a screen it can’t reach does. (`sweep.spec`, not `sweep`: the word alone also matches any folder named like it.)
 
-**Why this costs about the same:** each job pays its own set-up (about a minute with the caches), but the browser tests are the same work split three ways, and the phone half of a dev PR is about a third smaller. The wait is the longest job's, not the sum.
+**Why this costs about the same:** each job pays its own set-up (about a minute with the caches), but the browser tests are the same work split four ways, and the phone half of a dev PR is about a third smaller. The wait is the longest job's, not the sum.
 
 **Measured (#370, the first run, 2026-11-18, every cache cold):** 6 minutes from start to the last job, against 16 before. `check` 2.2 min; `browser (1 of 2)` 6.0 (its tests 4.7, 160 passed); `browser (2 of 2)` 4.7 (tests 3.4); `browser (timing)` 3.4 (tests 2.0). Nothing retried. Billed: about 16 runner minutes, about $0.08 at $0.005, the same as the one long job. With warm caches each job saves about a minute of `npm ci` and the browser download. The split is uneven (the first half has the slow Morse specs): a third browser job would bring the wait to about 4.5 minutes for about a cent more a run. It was added once the repo went public and runs became free (2026-11-22).
 
@@ -87,8 +87,8 @@ The job `proof` puts one table in the run’s summary (open the run from the pul
 - **Its own limit:** the scripts that make it are in the repo. A pull request that edits them shows that in its list.
 
 ## Cost
-- **Free since 2026-11-22: the repo is public** ([ADR 0054](../decisions/0054-the-repo-goes-public.md)). GitHub's standard hosted runners, the 2-core arm64 Linux one CI uses among them, cost nothing on a public repo.
-- So the browser tests run in three parts instead of two (a shorter wait, no cost), and the old rule to push as rarely as possible is gone. Small PRs are fine.
+- **Free since 2026-11-22: the repo is public** ([ADR 0054](../decisions/0054-the-repo-goes-public.md)). GitHub's standard hosted runners, the arm64 Linux one CI uses among them, cost nothing on a public repo.
+- So the browser tests run in four parts (two until 2026-11-22, three until 2026-12-24; a shorter wait, no cost), and the old rule to push as rarely as possible is gone. Small PRs are fine.
 - Still kept, because they make CI faster: Chromium only, the phone suite in full only on release PRs and checkpoints, PRs that can't reach the app skip the browser, and a newer push to a pull request cancels its older run (a checkpoint on `dev` is never cancelled halfway).
 - *Before (2026-11-02 to 2026-11-22, private):* GitHub Free gave $12 of Actions compute a month, about 2,400 arm64 minutes; a run cost about $0.08. On 2026-11-22 runs were refused ("recent account payments have failed or your spending limit needs to be increased"), which is why the repo went public.
 
