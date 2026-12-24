@@ -4,7 +4,7 @@ import { expect, test } from './fixtures.ts';
 import { signedIn, type Extras } from './fake-supabase.ts';
 import { localDay, opensAt } from '../../src/core/road/road.ts';
 import { MORSE_ROAD, morseRoad, morseSeed } from '../../src/subjects/morse/road.ts';
-import { arabicSeed } from '../../src/subjects/arabic/road.ts';
+import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import places from '../../src/assets/places/places.json' with { type: 'json' };
 import { CHAPTERS } from '../../src/subjects/morse/questline.ts';
 
@@ -970,13 +970,68 @@ const small = (page: Page) =>
       const el = node.parentElement;
       const words = node.textContent?.trim();
       if (!el || !words || !el.checkVisibility({ checkVisibilityCSS: true })) continue;
+      // As drawn: the font's size through every scale on the way (a viewBox, a transform).
+      let scale = 1;
+      let up: Element | null = el;
+      if (el instanceof SVGGraphicsElement) {
+        const m = el.getCTM();
+        if (m) scale = Math.hypot(m.c, m.d);
+        up = el.ownerSVGElement;
+      }
+      for (; up; up = up.parentElement) {
+        const { transform, scale: own } = getComputedStyle(up);
+        if (transform !== 'none') {
+          const m = new DOMMatrix(transform);
+          scale *= Math.hypot(m.c, m.d);
+        }
+        if (own !== 'none') scale *= parseFloat(own.split(' ')[1] ?? own);
+      }
       let clipped = false;
       for (let up: Element | null = el; up; up = up.parentElement)
         if (getComputedStyle(up).clip !== 'auto') clipped = true;
-      const size = parseFloat(getComputedStyle(el).fontSize);
-      if (!clipped && size < 12) found.push(`${words}: ${size}px`);
+      const size = parseFloat(getComputedStyle(el).fontSize) * scale;
+      if (!clipped && size < 11.99) found.push(`${words}: ${size}px`);
     }
     return found;
+  });
+
+// The issue's "no text under 12 px" (#1013). One line a screen: its address, and how far along.
+const READABLE = [
+  ['the Signal Tower', '/signal-tower', morseSeed(MORSE_ROAD.length - 1) as object],
+  ['the Caravanserai', '/caravanserai', arabicSeed(ARABIC_ROAD.length - 1) as object],
+] as const;
+const SIZES = [
+  [320, 568],
+  [360, 640],
+  [390, 844],
+  [412, 839],
+  [768, 1024],
+  [1280, 720],
+  [1920, 1080],
+  [740, 360],
+  [568, 320],
+] as const;
+
+for (const [name, path, state] of READABLE)
+  test(`no text in ${name} is drawn under 12 px at any size (#1013)`, async ({ page }) => {
+    await signedIn(page, [], [], state);
+    await page.goto(path);
+    // Go comes with the road, so the screen's words are all there.
+    const ready = page.getByRole('button', { name: 'Go', exact: true });
+    await expect(ready.or(page.getByRole('link', { name: 'Go', exact: true }))).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // A hall's two rooms; a screen without rooms is read as it is.
+    const rooms = await page.getByRole('tab').all();
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      for (const room of rooms.length ? rooms : [null]) {
+        await room?.click();
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+        );
+        expect.soft(await small(page), `${width}×${height}`).toEqual([]);
+      }
+    }
   });
 
 /** Signs that something else is drawn over, at any of a grid of points. */
