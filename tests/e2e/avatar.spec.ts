@@ -1,3 +1,4 @@
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
@@ -127,4 +128,206 @@ test('a wardrobe name is 15 px, and follows the player’s text size (#1216)', a
   // Twice the usual size (the app's root is 112.5%).
   await page.addStyleTag({ content: ':root { font-size: 225% }' });
   await expect(name).toHaveCSS('font-size', '30px');
+});
+
+// Is the middle of it the topmost thing there? Nothing is, off the screen.
+const onTop = (e: Element) => {
+  const r = e.getBoundingClientRect();
+  return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+};
+
+/** Tab (or Shift+Tab) once round the panel: the tiles and summaries that took the focus under
+    something else, or with the tile or its ring past the window’s edge. */
+async function walk(page: Page, key: string) {
+  const under: string[] = [];
+  const cut: string[] = [];
+  let seen = 0;
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press(key);
+    const at = await page.evaluate(() => {
+      const a = document.activeElement;
+      if (a?.classList.contains('room-panel__close')) return 'round';
+      const tile = a?.closest('.wardrobe__options label, .wardrobe__options summary');
+      if (!tile) return null;
+      const r = tile.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      const look = getComputedStyle(tile);
+      const ring = parseFloat(look.outlineWidth) + parseFloat(look.outlineOffset);
+      const name = tile.textContent ?? '';
+      return {
+        under: tile.contains(top) ? null : name,
+        cut: r.top - ring >= 0 && r.bottom + ring <= innerHeight ? null : name,
+      };
+    });
+    if (at === 'round') return { seen, under, cut };
+    if (!at) continue;
+    seen++;
+    if (at.under !== null) under.push(at.under);
+    if (at.cut !== null) cut.push(at.cut);
+  }
+  throw new Error(`${key} never came round to the way back`);
+}
+
+// A phone pins the mirror, and it once lay over the way back (#1306). A short screen, or large
+// text, pins neither mirror nor buttons: 568×320 and 740×360 are phones held sideways.
+for (const { width, height, text = 16, pinned = false, tabbed = false } of [
+  { width: 320, height: 568, pinned: true, tabbed: true },
+  { width: 390, height: 750, pinned: true },
+  { width: 412, height: 839, pinned: true },
+  { width: 568, height: 320, tabbed: true },
+  { width: 740, height: 360 },
+  { width: 390, height: 750, text: 32 },
+  { width: 1280, height: 800, pinned: true, tabbed: true },
+]) {
+  test(`at ${width}×${height}, ${text} px text, the wardrobe and its way back work (#1306)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    // The text size a player sets in the browser, which `em` in a media query follows.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: text } });
+    await signedIn(page);
+    await page.goto('/house#wardrobe');
+    const panel = page.getByRole('dialog', { name: 'Wardrobe' });
+    const mirror = panel.locator('.wardrobe__mirror');
+    const figure = panel.locator('.wardrobe__figure');
+    const save = panel.getByRole('button', { name: 'Save my look' });
+    // The mirror holds all of you, and at the start covers none of the options.
+    const boxes = await panel.evaluate((e) => {
+      const box = (s: string) => e.querySelector(s)?.getBoundingClientRect() ?? new DOMRect();
+      const m = box('.wardrobe__mirror');
+      const you = box('.wardrobe__figure');
+      return {
+        holds: you.height > 0 && you.top >= m.top && you.bottom <= m.bottom,
+        covers:
+          m.bottom > box('.wardrobe__options').top && m.right > box('.wardrobe__options').left,
+      };
+    });
+    expect(boxes).toEqual({ holds: true, covers: false });
+    const back = panel.getByRole('button', { name: '← Back to the room' });
+    // Polled, and the way back first: a panel just opened takes no press, so nothing is on top yet.
+    await expect.poll(() => back.evaluate(onTop)).toBe(true);
+    // Before any scroll, the buttons are in sight only where they are pinned.
+    await expect.poll(() => save.evaluate(onTop)).toBe(pinned);
+    if (pinned) {
+      // The way back keeps its own width in the column.
+      const [way, column] = await back.evaluate((e) => [
+        e.getBoundingClientRect().width,
+        e.parentElement?.getBoundingClientRect().width ?? 0,
+      ]);
+      expect(way).toBeLessThan(column);
+    }
+    const curls = panel.locator('label', { hasText: 'Curls' });
+    await curls.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    // Polled: a panel just opened takes no press.
+    await expect.poll(() => curls.evaluate(onTop)).toBe(true);
+    await curls.click();
+    await expect(panel.getByRole('radio', { name: 'Curls' })).toBeChecked();
+    // The ring of each button, 6 px outside it, is inside every box that clips.
+    await page.keyboard.press('Shift');
+    for (const button of [save, panel.getByRole('button', { name: 'Undo changes' })]) {
+      await button.focus();
+      const cut = await button.evaluate((e) => {
+        const look = getComputedStyle(e);
+        const ring = parseFloat(look.outlineWidth) + parseFloat(look.outlineOffset);
+        const r = e.getBoundingClientRect();
+        let worst = ring === 6 ? 0 : NaN;
+        for (let box = e.parentElement; box; box = box.parentElement) {
+          if (getComputedStyle(box).overflowX === 'visible') continue;
+          const b = box.getBoundingClientRect();
+          worst = Math.max(worst, b.left - (r.left - ring), r.right + ring - b.right);
+        }
+        return worst;
+      });
+      expect(cut).toBeLessThanOrEqual(0);
+    }
+    if (tabbed) {
+      for (const key of ['Tab', 'Shift+Tab']) {
+        await back.focus();
+        const { seen, under, cut } = await walk(page, key);
+        expect(under).toEqual([]);
+        expect(cut).toEqual([]);
+        expect(seen).toBeGreaterThan(15);
+      }
+    }
+    // Whatever scrolls, the panel or the wardrobe in it, goes to its end.
+    await panel.locator('.wardrobe').evaluate((e) => {
+      for (const box of [e, e.closest('.room-panel')]) box?.scrollTo(0, box.scrollHeight);
+    });
+    await expect.poll(() => back.evaluate(onTop)).toBe(true);
+    if (pinned) {
+      // You and the buttons stay, under the way back.
+      expect(await figure.evaluate(onTop)).toBe(true);
+      expect(await save.evaluate(onTop)).toBe(true);
+    } else {
+      expect(await mirror.evaluate((e) => e.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
+    }
+    // Clear of one another: the figure starts below the button, or beside it, or has scrolled by.
+    const overlap = await panel.evaluate((e) => {
+      const box = (s: string) => e.querySelector(s)?.getBoundingClientRect() ?? new DOMRect();
+      const way = box('.room-panel__close');
+      const you = box('.wardrobe__figure');
+      return (
+        way.bottom > you.top && way.top < you.bottom && way.right > you.left && way.left < you.right
+      );
+    });
+    expect(overlap).toBe(false);
+    await back.click();
+    await expect(panel).toBeHidden();
+  });
+}
+
+// Words said only to screen readers once stretched the panel behind the wardrobe by screens.
+test('with every list open, only the wardrobe scrolls, not the panel behind it (#1306)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedIn(page);
+  await page.goto('/house#wardrobe');
+  const panel = page.getByRole('dialog', { name: 'Wardrobe' });
+  const lists = panel.locator('.wardrobe__tofind');
+  await expect(lists.first()).toBeAttached();
+  await lists.evaluateAll((all) => all.forEach((d) => d.setAttribute('open', '')));
+  await expect(panel.getByText('Signaler’s headset (locked)')).toBeAttached();
+  expect(await panel.evaluate((e) => e.scrollHeight - e.clientHeight)).toBe(0);
+});
+
+// Upright the wardrobe scrolls and sideways the panel does, so turning the phone lost your place.
+const turnAndBack = async (page: Page, tile: Locator) => {
+  for (const [width, height] of [
+    [844, 390],
+    [390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => tile.evaluate(onTop)).toBe(true);
+  }
+};
+
+test('turning the phone and back keeps the piece you chose in sight (#1306)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedIn(page);
+  await page.goto('/house#wardrobe');
+  const staff = page.locator('label', { hasText: 'Walking staff' });
+  await staff.click();
+  await expect(page.getByRole('radio', { name: 'Walking staff' })).toBeChecked();
+  // Saving takes the focus off the options; then a tap on bare board, far up, chooses no other
+  // place to come back to.
+  await page.getByRole('button', { name: 'Save my look' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+  await page.getByRole('dialog').getByText('Build', { exact: true }).click();
+  await turnAndBack(page, staff);
+});
+
+test('turning the phone keeps the piece reached by Tab in sight (#1306)', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedIn(page);
+  await page.goto('/house#wardrobe');
+  await expect(page.getByRole('button', { name: '← Back to the room' })).toBeFocused();
+  const radio = page.getByRole('radio', { name: 'Courier satchel' });
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab');
+    if (await radio.evaluate((e) => e === document.activeElement)) break;
+  }
+  await expect(radio).toBeFocused();
+  await turnAndBack(page, page.locator('label', { hasText: 'Courier satchel' }));
 });
