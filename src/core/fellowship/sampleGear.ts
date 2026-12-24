@@ -1,7 +1,7 @@
 // The keeper's sample gear, achievements and titles (#1216), furniture and roof (#1249): with the
 // samples on, everything can be tried and every title picked. What is tried stays in this browser;
-// only what the account really has is ever saved. The player's store is wrapped here (samples.ts
-// says when).
+// only what the account really has is ever saved. The player's store is wrapped here;
+// samples.ts loads this file and says when.
 
 import { ACHIEVEMENTS } from '../achievements/achievements.ts';
 import { DYES, GEAR, type DyeId, type Look, type SlotId } from '../avatar/looks.ts';
