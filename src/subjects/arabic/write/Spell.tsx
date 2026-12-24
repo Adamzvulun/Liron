@@ -232,13 +232,7 @@ export function Spell({ api }: { api: SubjectApi }) {
             </>
           )}
         </div>
-        {shown?.kind !== 'done' && (
-          <ArabicKeys
-            punctuation={false}
-            onType={(c) => setTyped((t) => t + c)}
-            onDelete={() => setTyped((t) => [...t].slice(0, -1).join(''))}
-          />
-        )}
+        {shown?.kind !== 'done' && <ArabicKeys punctuation={false} box={box} />}
       </div>
     </section>
   );

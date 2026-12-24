@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { MfaClient } from './mfa.ts';
 import type { ServicesSource } from '../services.ts';
+import { useDoublePress } from '../player/useDialogFocus.ts';
 import './keeper.css';
 
 const Admin = lazy(() => import('./Admin.tsx').then((m) => ({ default: m.Admin })));
@@ -12,7 +13,7 @@ const FOCUSABLE =
  * The keeper's room (ADR 0067): a full-screen sheet over the city that hosts the admin steps.
  * Focus starts on the close button and stays inside; Escape and the button call onClose, and the
  * purse puts focus back on its button. Not useDialogFocus: the admin tabs' roving tabindex=-1
- * would count as its first or last stop.
+ * would count as its first or last stop. Its guard against a doubled press it shares.
  */
 export function KeeperSheet({
   client,
@@ -26,10 +27,12 @@ export function KeeperSheet({
   onClose: () => void;
 }) {
   const sheet = useRef<HTMLDivElement>(null);
+  const guard = useDoublePress();
   useEffect(() => {
     sheet.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
   }, []);
   const onKey = (e: KeyboardEvent) => {
+    guard.onKeyDown(e);
     if (e.key === 'Escape') {
       e.stopPropagation();
       onClose();
@@ -43,10 +46,12 @@ export function KeeperSheet({
     const last = all[all.length - 1];
     if (!first || !last) return;
     const at = document.activeElement;
-    if (e.shiftKey && (at === first || !sheet.current?.contains(at))) {
+    // The sheet itself, focused by a click on its words, is no place in the order.
+    const outside = at === sheet.current || !sheet.current?.contains(at);
+    if (e.shiftKey && (at === first || outside)) {
       e.preventDefault();
       last.focus();
-    } else if (!e.shiftKey && (at === last || !sheet.current?.contains(at))) {
+    } else if (!e.shiftKey && (at === last || outside)) {
       e.preventDefault();
       first.focus();
     }
@@ -58,7 +63,10 @@ export function KeeperSheet({
       role="dialog"
       aria-modal="true"
       aria-labelledby="keeper-title"
+      // So a click on its words keeps focus in here, where Escape is heard.
+      tabIndex={-1}
       onKeyDown={onKey}
+      onPointerDown={guard.onPointerDown}
     >
       <div className="keeper__head">
         <h2 id="keeper-title" className="keeper__title">

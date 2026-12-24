@@ -13,6 +13,7 @@ import {
 import { HALL_DOOR } from './road.ts';
 import { RoadHereContext, type RoadHere, type RoadReading } from './roadHere.ts';
 import { Button } from '../ui/Button.tsx';
+import { focusStation } from '../ui/screenFocus.ts';
 import './road.css';
 
 /** The hall's side: remembers what was done when a door was opened. */
@@ -42,6 +43,16 @@ export function RoadGuide({
       live = false;
     };
   }, [view, loadState]);
+  // A door opened from a result screen is a new opening, even onto the same view.
+  const [opened, setOpened] = useState(0);
+  const onward = useCallback(
+    (door: string) => {
+      setOpened((n) => n + 1);
+      go(door);
+    },
+    [go],
+  );
+  useEffect(focusStation, [view, opened]);
   const seen = useCallback(
     (ids: ReadonlySet<string>) =>
       setBefore((b) => (b?.view === view ? { view, ids: new Set([...b.ids, ...ids]) } : b)),
@@ -53,11 +64,11 @@ export function RoadGuide({
       before: before?.view === view ? before.ids : null,
       loadState,
       read,
-      go,
+      go: onward,
       seen,
       text,
     }),
-    [view, before, loadState, read, go, seen, text],
+    [view, before, loadState, read, onward, seen, text],
   );
   return <RoadHereContext value={here}>{children}</RoadHereContext>;
 }

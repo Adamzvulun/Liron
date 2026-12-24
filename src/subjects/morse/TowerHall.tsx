@@ -6,7 +6,7 @@ import { HallBackdrop } from '../../core/city/HallBackdrop.tsx';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { paintRadioRoom, RADIO_STAGE } from '../../core/city/paintRadioRoom.ts';
 import { Hall, type HallDoor } from './hall/Hall.tsx';
-import { roomOf, type RoomId } from './hall/rooms.ts';
+import { HOME, roomOf, type RoomId } from './hall/rooms.ts';
 import { TOWER_STAGE, wholeTower } from './hall/paintTower.ts';
 import { LISTENING_DESK_STAGE, paintListeningDesk } from './hall/paintListeningDesk.ts';
 import { KochLesson } from './lesson/Lesson.tsx';
@@ -93,10 +93,22 @@ export function TowerHall({ api }: { api: SubjectApi }) {
     [show],
   );
   const toHall = useCallback(() => setView('hall'), []);
+  // The station last open: its sign takes the focus on the way back.
+  const [left, setLeft] = useState(view);
+  if (view !== 'hall' && view !== left) setLeft(view);
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
-    return <Hall api={api} room={room} onRoom={setRoom} onOpen={show} firstVisit={firstVisit} />;
+    return (
+      <Hall
+        api={api}
+        room={room}
+        onRoom={setRoom}
+        onOpen={show}
+        from={HOME[left]}
+        firstVisit={firstVisit}
+      />
+    );
   return (
     <RoadGuide view={view} loadState={loadState} read={readRoad} go={go}>
       {firstVisit}
