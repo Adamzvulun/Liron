@@ -3,6 +3,26 @@
 import { useEffect, useState } from 'react';
 import { parseLayout, type Layout, type RoomId } from './layout.ts';
 
+/**
+ * Watches, until called, for the player going on to something else than the offer: any press or
+ * key but Tab, except on the offer's own words (Not now is a button, so it counts).
+ */
+function gone() {
+  let went = false;
+  const look = (e: Event) => {
+    const on = e.target as Element;
+    if (on === document.body || (e as KeyboardEvent).key === 'Tab') return;
+    if (!on.closest('.room-cozy__ask') || on.closest('button')) went = true;
+  };
+  document.addEventListener('click', look, true);
+  document.addEventListener('keydown', look, true);
+  return () => {
+    document.removeEventListener('click', look, true);
+    document.removeEventListener('keydown', look, true);
+    return went;
+  };
+}
+
 export function useRoof(
   onLoad: (where: RoomId) => Promise<unknown>,
   onOpenRoof?: () => Promise<string | null>,
@@ -44,6 +64,7 @@ export function useRoof(
     setOpening(true);
     // The same refusal twice is still news the second time.
     setSaid('');
+    const left = gone();
     const why = await onOpenRoof();
     // The offer stays, and stays busy, until the new roof is read: it can't be bought again.
     const raw = why
@@ -52,6 +73,7 @@ export function useRoof(
           console.warn('The new roof couldn’t be read.', error);
           return null;
         });
+    const moved = left();
     setOpening(false);
     setAsking(false);
     if (why) {
@@ -65,7 +87,8 @@ export function useRoof(
       return;
     }
     setRoof(l);
-    setWhere('roof');
+    // Only someone still at the offer is taken up: a round of Decorate must not change rooms.
+    if (!moved) setWhere('roof');
     setSaid(yours);
   };
 

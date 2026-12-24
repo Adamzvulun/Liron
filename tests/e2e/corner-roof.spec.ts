@@ -333,6 +333,50 @@ test.describe('opening the roof', () => {
       await expect(button(page, 'Up to the roof')).toHaveCount(0);
     });
 
+  /** Asks to open the roof; the database answers when the test says, and the roof is then read. */
+  async function askSlowly(page: Page) {
+    await open(page, { gems: 20 });
+    await arrivedIn(page, 'home');
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/open_roof', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await button(page, 'The roof…').click();
+    await button(page, 'Open the roof for 15 gems').click();
+    await expect(button(page, 'Opening…')).toBeDisabled();
+    return async () => {
+      const read = page.waitForResponse('**/rest/v1/rpc/my_home');
+      answer();
+      await (await read).finished();
+    };
+  }
+
+  test('a roof that opens while you decorate leaves your round alone', async ({ page }) => {
+    const answer = await askSlowly(page);
+    await button(page, 'Decorate').click();
+    await page.locator('[data-cell="9,3"]').press('Enter');
+    await button(page, 'Store the travel chest').click();
+    await answer();
+    await button(page, 'Done').click();
+    await expect(button(page, 'Up to the roof')).toBeVisible();
+    await expect(said(page, 'The roof is yours.')).toBeVisible();
+    await expect(button(page, 'Decorate')).toBeFocused();
+    await expect(scene(page)).toHaveAttribute('data-room', 'home');
+    await expect(piece(page, 'home:chest')).toHaveCount(0);
+  });
+
+  test('after Not now, a roof that opens doesn’t carry you up', async ({ page }) => {
+    const answer = await askSlowly(page);
+    await button(page, 'Not now').click();
+    await expect(ask(page)).toHaveCount(0);
+    await answer();
+    await expect(said(page, 'The roof is yours.')).toBeVisible();
+    await expect(button(page, 'Up to the roof')).toBeFocused();
+    await expect(scene(page)).toHaveAttribute('data-room', 'home');
+  });
+
   test('stays busy until the new roof is in, then is said in a line already there', async ({
     page,
   }) => {

@@ -56,8 +56,9 @@ export function CornerHouse({
   const asked = useRef(false);
   useEffect(() => {
     if (asking) title.current?.focus();
-    // Bought but unread, there is no button to go back to: the heading takes it.
-    else if (asked.current)
+    // Bought but unread, there is no button to go back to: the heading takes it. Focus that the
+    // player has put elsewhere stays there.
+    else if (asked.current && document.activeElement === document.body)
       (offer.current ?? document.querySelector<HTMLElement>('.corner__title'))?.focus();
     asked.current = asking;
   }, [asking]);
