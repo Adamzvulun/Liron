@@ -67,7 +67,6 @@ export function KeeperSheet({
       tabIndex={-1}
       onKeyDown={onKey}
       onKeyUp={guard.onKeyUp}
-      onPointerDown={guard.onPointerDown}
     >
       <div className="keeper__head">
         <h2 id="keeper-title" className="keeper__title">

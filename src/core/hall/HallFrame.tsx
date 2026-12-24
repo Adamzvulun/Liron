@@ -14,6 +14,7 @@ import { BackLink } from '../ui/BackLink.tsx';
 import { Button } from '../ui/Button.tsx';
 import { NextBar } from '../ui/NextBar.tsx';
 import { DialogPanel } from '../ui/Panel.tsx';
+import { guardPage } from '../player/useDialogFocus.ts';
 import { isLost, moveFocus, screenSpot } from '../ui/screenFocus.ts';
 import { useMedia } from '../useMedia.ts';
 import { FLOW, REACH, SIGN, STACK, clearArea, shapes, spotStyle } from './layout.ts';
@@ -96,7 +97,9 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
   useEffect(() => fetchPicturesAhead(roomPlaces), [roomPlaces]);
   // The sign may be gone (a trial passed): then the room's tab.
   useEffect(() => {
-    if (from && isLost(document.activeElement))
+    if (!from) return;
+    guardPage();
+    if (isLost(document.activeElement))
       moveFocus(document.querySelector(`[data-spot="${from}"]`) ?? screenSpot());
   }, [from]);
   const at = Math.max(

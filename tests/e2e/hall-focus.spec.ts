@@ -20,6 +20,8 @@ const wayBack = (page: Page) => page.getByRole('button', { name: /^← (Tower ha
 
 async function press(page: Page, on: Locator) {
   await on.focus();
+  // A player gets there by a key (Tab), which ends the guard against a doubled press.
+  await page.keyboard.press('Shift');
   await page.keyboard.press('Enter');
 }
 
@@ -69,6 +71,8 @@ test('the tower by key: a station’s title on the way in, its sign on the way b
   });
   await press(page, wayBack(page));
   await expect(page.getByText('Lighting the lamps…')).toBeVisible();
+  // Tabbed to meanwhile: it goes as the hall comes.
+  await page.getByRole('link', { name: '← Back to the square' }).focus();
   answer();
   await focusedInSight(sign(page, 'Instant Recognition'));
   await page.unroute(progress);
@@ -289,6 +293,8 @@ test('a station with nothing to do yet takes the focus on the card that says why
     await tab(page, 'Courtyard').click();
     await press(page, sign(page, name));
     await focusedInSight(page.locator('p.lesson__card', { hasText: why }));
+    // Read as words, not announced as an unnamed status on top.
+    await expect(page.locator('p.lesson__card', { hasText: why })).not.toHaveAttribute('role');
     await press(page, wayBack(page));
     await focusedInSight(sign(page, name));
   }
@@ -387,4 +393,132 @@ test('a title that takes the focus keeps its words where they were', async ({ pa
   await own.focus();
   await expect(own).toHaveCSS('outline-style', 'solid');
   expect(await words()).toEqual(before);
+});
+
+for (const hall of [
+  { url: '/signal-tower', state: TOWER, station: 'Instant Recognition', other: 'Lessons' },
+  { url: '/caravanserai', state: INN, station: 'The echo well', other: 'The fountain' },
+]) {
+  test(`${hall.url}: a press doubled or held on the way back stays in the hall`, async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], hall.state, GREETINGS);
+    await page.clock.install();
+    await page.goto(hall.url);
+    if (hall.url === '/caravanserai') await tab(page, 'Courtyard').click();
+    const station = sign(page, hall.station);
+    const enter = async () => {
+      await press(page, station);
+      await expect(wayBack(page)).toBeVisible();
+    };
+    await enter();
+    // Stopped, so a slow runner can’t part the two presses; `runFor` is the pause between them.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+
+    for (const [key, apart] of [
+      ['Enter', 60],
+      ['Enter', 250],
+      ['Space', 250],
+    ] as const) {
+      await page.clock.runFor(400);
+      await wayBack(page).focus();
+      await page.keyboard.press(key);
+      await expect(station).toBeFocused();
+      await page.clock.runFor(apart);
+      await page.keyboard.press(key);
+      await expect(wayBack(page)).toHaveCount(0);
+      // A fresh press works at once.
+      await page.clock.runFor(400);
+      await enter();
+    }
+
+    // Held: it repeats on the sign, however long.
+    await page.clock.runFor(400);
+    await wayBack(page).focus();
+    await page.keyboard.down('Enter');
+    await expect(station).toBeFocused();
+    await page.clock.runFor(600);
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(wayBack(page)).toHaveCount(0);
+    await page.clock.runFor(400);
+    await enter();
+
+    // Another control, reached at once, isn’t swallowed.
+    await page.clock.runFor(400);
+    await press(page, wayBack(page));
+    await expect(station).toBeFocused();
+    await press(page, sign(page, hall.other));
+    await expect(wayBack(page)).toBeVisible();
+  });
+}
+
+test('the coffee corner’s “Next:” back onto itself: the focus is on its title again', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const at = ARABIC_ROAD.findIndex((s) => s.door === 'phrases');
+  await signedIn(page, [], [], arabicSeed(at) as object, GREETINGS);
+  await page.goto('/caravanserai?open=phrases');
+  const next = page.getByRole('button', { name: /^Next: Learn the greetings/ });
+  const done = page.getByRole('button', { name: 'Another round' });
+  const steps = [
+    page.getByRole('button', { name: /^(Meet the phrases|Next|Start practice|Close enough)$/ }),
+    page.getByRole('group', { name: 'Choices' }).getByRole('button').first(),
+  ] as const;
+  const step = steps[0].or(steps[1]);
+  for (;;) {
+    await expect(done.or(step).first()).toBeVisible();
+    if (await done.isVisible()) break;
+    await ((await steps[0].isVisible()) ? steps[0] : steps[1]).click();
+  }
+  await expect(next).toBeVisible();
+  await press(page, next);
+  await expect(next).toHaveCount(0);
+  await focusedInSight(page.locator('.lesson h2'));
+});
+
+test('the Koch lesson’s “Next:” back onto itself: the focus is on the lesson again', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await signedIn(page, [], [], TOWER);
+  await page.goto('/signal-tower?open=koch&run=short');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  const next = page.getByRole('button', { name: 'Next: Light the next lamp' });
+  await expect(next).toBeVisible({ timeout: 20_000 });
+  await press(page, next);
+  await expect(next).toHaveCount(0);
+  await expect(page.getByRole('region', { name: /^Koch lesson/ })).toBeFocused();
+});
+
+test('the scribe’s table mid-lesson: the focus is named as its sign, its ring on the card', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], null, LESSON_WORDS);
+  await page.goto('/caravanserai');
+  await press(page, sign(page, 'The scribe’s table'));
+  const station = page.getByRole('region', { name: 'The scribe’s table' });
+  await expect(station).toBeFocused();
+  await expect(station).toHaveCSS('outline-style', 'none');
+  await expect(station.locator('.lesson__card')).toHaveCSS('outline-style', 'solid');
+});
+
+test('a title brought into sight from below brings its ring too', async ({ page }) => {
+  await signedIn(page, [], [], TOWER);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/signal-tower');
+  await press(page, sign(page, 'Lessons'));
+  const own = title(page, 'Add U');
+  await expect(own).toBeFocused();
+  const bottom = await own.evaluate((h) => h.getBoundingClientRect().bottom + scrollY);
+  await press(page, wayBack(page));
+  // A window that ends a little above the title, so it has to be scrolled to.
+  await page.setViewportSize({ width: 320, height: Math.round(bottom) - 20 });
+  await press(page, sign(page, 'Lessons'));
+  await focusedInSight(own);
+  // The ring reaches 7 px past the title.
+  expect(
+    await own.evaluate((h) => innerHeight - h.getBoundingClientRect().bottom),
+  ).toBeGreaterThanOrEqual(7);
 });

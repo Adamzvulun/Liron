@@ -27,13 +27,20 @@ const TYPED =
  * there either (a held Enter on Close opened the panel again). The first fresh press takes this off.
  */
 let spaceHeldBack = false;
-/** The last key a dialog heard, forgotten at a click: after that or Escape, nothing is doubled. */
+/** The last key pressed, forgotten at a click. */
+let lastKey = '';
+if (typeof document !== 'undefined') {
+  document.addEventListener('keydown', (e) => (lastKey = e.key), true);
+  document.addEventListener('pointerdown', () => (lastKey = ''), true);
+}
+/** The key that changed the page: after a click or Escape, nothing is doubled. */
 let heard = '';
 const doubled = (e: KeyboardEvent) => e.repeat || (e.key === heard && again(e));
 function pageDown(e: KeyboardEvent) {
   // With a dialog open, its own guard has the key.
-  if (topDialog() || (e.key !== 'Enter' && e.key !== ' ')) return;
-  if (!doubled(e)) {
+  if (topDialog()) return;
+  // Another key (Tab to another control) or a fresh press: nothing is doubled any more.
+  if ((e.key !== 'Enter' && e.key !== ' ') || !doubled(e)) {
     document.removeEventListener('keydown', pageDown);
     document.removeEventListener('keyup', pageUp);
     return;
@@ -59,8 +66,12 @@ function pageUp(e: KeyboardEvent) {
   spaceHeldBack = false;
 }
 
-/** After a dialog closed: the press that closed it, doubled, takes nothing on the page. */
-function guardPage() {
+/**
+ * After a dialog closed, or a key changed the screen: that press, held or doubled, takes nothing
+ * on the page.
+ */
+export function guardPage() {
+  heard = lastKey;
   changedAt = now();
   // Added once however many close: the same functions.
   document.addEventListener('keydown', pageDown);
@@ -107,14 +118,10 @@ export function useDoublePress() {
   }, []);
   return {
     onKeyDown(e: PressEvent) {
-      heard = e.key;
       guard.down(e.nativeEvent, e.currentTarget);
     },
     onKeyUp(e: PressEvent) {
       guard.up(e.nativeEvent, e.currentTarget);
-    },
-    onPointerDown() {
-      heard = '';
     },
   };
 }
@@ -173,11 +180,6 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       }
     };
     const spaceUp = (e: KeyboardEvent) => guard.up(e, onTop() ?? null);
-    // In the capture phase: an Escape closes the dialog in its own handler, before the document
-    // would hear it on the way up (and the road book stops it there).
-    const hear = (e: KeyboardEvent) => {
-      heard = e.key;
-    };
     /** Where the focus last was in this dialog. */
     let held: HTMLElement | null = null;
     let pointerDown = false;
@@ -226,7 +228,6 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     const press = (e: PointerEvent) => {
       pointerDown = true;
       touch = e.pointerType !== 'mouse';
-      heard = '';
     };
     const release = () => {
       pointerDown = false;
@@ -245,12 +246,10 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
     document.addEventListener('pointerdown', press, true);
     document.addEventListener('pointerup', release, true);
     document.addEventListener('pointercancel', release, true);
-    document.addEventListener('keydown', hear, true);
     document.addEventListener('keydown', keepInside);
     document.addEventListener('keyup', spaceUp);
     document.addEventListener('focusin', takeBack);
     return () => {
-      document.removeEventListener('keydown', hear, true);
       document.removeEventListener('keydown', keepInside);
       document.removeEventListener('keyup', spaceUp);
       document.removeEventListener('focusin', takeBack);
