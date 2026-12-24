@@ -99,6 +99,7 @@ test('no screen stands on a blue background', async ({ page, context }) => {
       await expect(page.locator('main, .city').first()).toBeVisible();
       await page.waitForLoadState('networkidle');
       // The square and the two halls can be all painting: no ground need be on top there.
+      // '/nowhere' is the gate's picture: the sign-in test below samples it for blue.
       const painted = ['/', '/nowhere', '/signal-tower', '/caravanserai'].includes(route);
       await check(page, reader, `${project}-${width}-${ROUTES.indexOf(route)}`, painted ? 0 : 20);
     }
