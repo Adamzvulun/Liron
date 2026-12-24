@@ -341,6 +341,19 @@ test.describe('opening the roof', () => {
       await expect(ask(page)).toHaveCount(0);
       // Refused again in the same words: said again, though a step had cleared the line.
       if (fail.endsWith('open_roof')) {
+        // Again at once, no step between: the line empties and gets the words again.
+        const words = await page.locator('.corner__said').evaluateHandle((el) => {
+          const seen: string[] = [];
+          new MutationObserver(() => seen.push(el.textContent ?? '')).observe(el, {
+            subtree: true,
+            childList: true,
+            characterData: true,
+          });
+          return seen;
+        });
+        await button(page, 'The roof…').click();
+        await button(page, 'Open the roof for 15 gems').click();
+        await expect.poll(() => words.jsonValue()).toEqual(['', line]);
         await room(page).press('ArrowRight');
         await expect(said(page, line)).toHaveCount(0);
         await button(page, 'The roof…').click();
@@ -485,23 +498,11 @@ test.describe('opening the roof', () => {
     await button(page, 'The roof…').click();
     await button(page, 'Open the roof for 15 gems').click();
     await expect(button(page, 'Opening…')).toBeDisabled();
-    // The first words of each status line that appears from here on.
-    await page.evaluate(() => {
-      const first: string[] = [];
-      Object.assign(window, { first });
-      new MutationObserver((all) => {
-        for (const node of all.flatMap((m) => [...m.addedNodes]))
-          if (node instanceof Element)
-            for (const el of [node, ...node.querySelectorAll('*')])
-              if (el.matches('.corner__said')) first.push(el.textContent ?? '');
-      }).observe(document.body, { childList: true, subtree: true });
-    });
+    const added = await wordsAsAdded(page, '.corner__said');
     answer();
     await arrivedIn(page, 'roof');
     await expect(said(page, 'The roof is yours. Decorate it with anything you own.')).toBeVisible();
-    expect(await page.evaluate(() => (window as unknown as { first: string[] }).first)).toEqual([
-      '',
-    ]);
+    expect(await added()).toEqual(['']);
     // Nothing from the address opens over it.
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await roof(page).press('ArrowRight');

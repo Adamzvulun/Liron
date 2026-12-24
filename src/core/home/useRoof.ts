@@ -44,7 +44,8 @@ export function useTold(line: string, off: boolean) {
     const timer = setTimeout(() => setTold(off ? '' : line), off ? 0 : 100);
     return () => clearTimeout(timer);
   }, [line, off]);
-  return [told, setTold] as const;
+  // Empty as soon as the line changes: the same words again within the wait are still news.
+  return [told === line ? told : '', setTold] as const;
 }
 
 export function useRoof(
