@@ -628,8 +628,6 @@ for (const scheme of ['light', 'dark'] as const) {
 for (const checked of [false, true]) {
   const when = checked ? 'after Check' : 'while tracing';
   test(`high contrast switched ${when}: the slate redraws at once`, async ({ page }) => {
-    // Three screenshots of the pad: on a busy phone run they pass the usual limit.
-    test.slow();
     await page.emulateMedia({ forcedColors: 'none', colorScheme: 'light' });
     const pad = await slate(page);
     await stroke(page, pad, 0.85);
@@ -644,7 +642,8 @@ for (const checked of [false, true]) {
       const text = colorScheme === 'dark' ? 255 : 0;
       await expect.poll(() => inkAt(pad, 0.85)).toEqual([text, text, text, 255]);
       await expect.poll(async () => (await painted(pad, letter)).count).toBeGreaterThan(200);
-      const board = await ground(pad);
+      // The forced ground, as CSS resolved it: reading a screenshot of the pad takes seconds on a phone.
+      const board = (await background(pad)).match(/\d+/g)?.map(Number) ?? [];
       stands(`${when} ${colorScheme} letter`, (await painted(pad, letter)).color, board);
     }
     await page.emulateMedia({ forcedColors: 'none', colorScheme: 'dark' });
