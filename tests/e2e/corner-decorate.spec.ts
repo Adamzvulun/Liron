@@ -62,17 +62,19 @@ const diamond = (page: Page, [col, row]: Cell) => page.locator(`[data-cell="${co
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const region = (page: Page) => page.getByRole('region', { name: 'Decorate' });
 const said = (page: Page, line: string) => page.getByRole('status').filter({ hasText: line });
+const WALL_NAMES = new Set([...DEFS.values()].flatMap((d) => (d.place === 'wall' ? [d.name] : [])));
 const holding = (name: string) =>
-  `Holding the ${name}. Tap where it goes, or use the arrow keys and Enter.`;
+  WALL_NAMES.has(name)
+    ? `Holding the ${name}. It goes on the wall: tap a marked place, or use the arrow keys and Enter.`
+    : `Holding the ${name}. Tap where it goes, or use the arrow keys and Enter.`;
 const editing = (page: Page) => page.getByRole('group', { name: /^Your room.*decorating/ });
 /** A piece on the wall is a button of its own, named for it: not a diamond, nor the tray’s. */
 const onWall = (page: Page, name: string) =>
   page
     .getByRole('button', { name: new RegExp(`^(?!Pick up|Store|Turn).*\\b${name}\\b`, 'i') })
     .and(page.locator(':not([data-cell])'));
-const ON_WALL = 'It goes on the wall, in one of the marked places; Tab reaches them too.';
 const ELSEWHERE =
-  'The clock goes on the wall. Tap a marked place there, or press Tab to reach one, then Enter.';
+  'The clock goes on the wall. Tap a marked place, or use the arrow keys and Enter.';
 const PREVIEW = /preview|nothing[^.]*saved|(\bnot\b|n[’']t)[^.]{0,20}\bsaved?\b/i;
 
 /** The room is all in: every piece this build knows. */
@@ -795,7 +797,8 @@ test.describe('by keyboard alone', () => {
     await tabTo(page, button(page, 'Pick up the clock'));
     await page.keyboard.press('Enter');
     await expect(said(page, holding('clock'))).toBeVisible();
-    await keyTo(page, [0, 2]);
+    await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(said(page, 'Set down the clock.')).toBeVisible();
     await hangs(page, 'home-clock', 0);
@@ -811,8 +814,9 @@ test.describe('by keyboard alone', () => {
     await page.keyboard.press('Enter');
     await expect(said(page, holding('clock'))).toBeVisible();
     await focusSensible(page);
-    // The diamond at the foot of the second wall place.
-    await keyTo(page, [0, 1]);
+    // One step along, to the second wall place.
+    await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Left wall, place 2')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(said(page, 'Set down the clock.')).toBeVisible();
     await focusSensible(page);
@@ -845,7 +849,9 @@ test.describe('by keyboard alone', () => {
     await tabTo(page, button(page, 'Pick up the clock'));
     await page.keyboard.press('Enter');
     await expect(said(page, holding('clock'))).toBeVisible();
-    await keyTo(page, [0, 1]);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Left wall, place 2')).toBeFocused();
     await page.keyboard.press('Enter');
     await expect(said(page, 'Set down the clock.')).toBeVisible();
     await focusSensible(page);
@@ -1112,7 +1118,7 @@ test.describe('what the review found', () => {
   }) => {
     await decorate(page, BARE);
     await button(page, 'Pick up the clock').click();
-    await expect(said(page, ON_WALL)).toBeVisible();
+    await expect(said(page, holding('clock'))).toBeVisible();
     // The window, between the two walls’ places: a part of the wall that takes nothing.
     // (The window starts left of the fourth place.)
     const [x, y] = wallPoint(3) as [number, number];
@@ -1149,7 +1155,7 @@ test.describe('what the review found', () => {
     await decorate(page, BARE);
     await tabTo(page, button(page, 'Pick up the clock'));
     await page.keyboard.press('Enter');
-    await expect(said(page, ON_WALL)).toBeVisible();
+    await expect(said(page, holding('clock'))).toBeVisible();
     await page.keyboard.press('Tab');
     await expect(button(page, 'Left wall, place 1')).toBeFocused();
     await axe(page);
@@ -1227,5 +1233,34 @@ test.describe('what the review found', () => {
     await focusKept(page);
     await page.keyboard.press('Escape');
     await expect(said(page, 'Put the cupboard back.')).toBeVisible();
+  });
+
+  test('the arrows step a held wall piece along the places, a wide one to where it fits', async ({
+    page,
+  }) => {
+    await decorate(page, BARE);
+    await tabTo(page, button(page, 'Pick up the clock'));
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
+    await expect(said(page, 'The clock can’t go any farther that way.')).toBeVisible();
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
+    for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Right wall, place 1: the shelf hangs here')).toBeFocused();
+    await expect(said(page, holding('clock'))).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(said(page, 'The clock is back in the tray.')).toBeVisible();
+    // Three places wide, the shelf has one spot on each side of the window.
+    await tabTo(page, onWall(page, 'shelf'));
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowLeft');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Right wall, place 1')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(said(page, 'The shelf can’t go any farther that way.')).toBeVisible();
+    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'The lantern already hangs there.')).toBeVisible();
   });
 });

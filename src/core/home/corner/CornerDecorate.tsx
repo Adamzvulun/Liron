@@ -16,8 +16,9 @@ import { Button } from '../../ui/Button.tsx';
 import { Panel } from '../../ui/Panel.tsx';
 import { Reload } from '../../ui/Reload.tsx';
 import { clamp, pieceAt as pieceOn, wallAt } from '../decorate.ts';
-import { isFloor, type Layout, type PieceDef, type Placed } from '../layout.ts';
+import { isFloor, ROOM, slotsOf, type Layout, type PieceDef, type Placed } from '../layout.ts';
 import type { Cell } from '../path.ts';
+import type { Pt } from '../projection.ts';
 import { StylePickers } from '../StylePickers.tsx';
 import { cap, holding, the, useDecorating } from '../useDecorating.ts';
 import { DEFS, STEPS } from '../uses.ts';
@@ -39,6 +40,8 @@ import './decorate.css';
 const [BOX_X, BOX_Y, BOX_W, BOX_H] = ROOM_BOX;
 const across = (x: number) => `${((x - BOX_X) / BOX_W) * 100}%`;
 const down = (y: number) => `${((y - BOX_Y) / BOX_H) * 100}%`;
+/** A wall place’s panel, from and to, above the floor: over the wainscot, under the top. */
+const [PANEL_LOW, PANEL_HIGH] = [88, 224];
 /** How tall a hanging piece’s button is, on the stage. */
 const HUNG_HIGH = 90;
 const ALL_CELLS: Cell[] = Array.from({ length: COLS * ROWS }, (_, i) => [
@@ -50,37 +53,50 @@ const diamondPoints = ([c, r]: Cell) =>
     ' ',
   );
 
-// The wall above each wall place's square, from the floor to the top: its shape on the stage, and
-// the button over it.
+// Each wall place twice: the panel drawn on the wall behind what hangs, about where a piece
+// hangs, with a gap to its neighbor; and the button over its square, from the floor to the top.
 const WALL_SHAPES = Object.entries(WALL_PLACES).map(([slot, { wall, square }]) => {
   const end = (n: number) => (wall === 'left' ? floorPoint(0, n) : floorPoint(n, 0));
-  const [[ax, ay], [bx, by]] = [end(square), end(square + 1)];
-  const [x, y] = [Math.min(ax, bx), Math.min(ay, by) - TOP];
+  const quad = (from: number, to: number, low: number, high: number): Pt[] => {
+    const [[ax, ay], [bx, by]] = [end(square + from), end(square + to)];
+    return [
+      [ax, ay - low],
+      [bx, by - low],
+      [bx, by - high],
+      [ax, ay - high],
+    ];
+  };
+  const tap = quad(0, 1, 0, TOP);
+  const panel = quad(0.12, 0.88, PANEL_LOW, PANEL_HIGH);
+  const x = Math.min(...tap.map(([px]) => px));
+  const y = Math.min(...tap.map(([, py]) => py));
   const high = TOP + HALF_H;
-  const corners = [
-    [ax, ay],
-    [bx, by],
-    [bx, by - TOP],
-    [ax, ay - TOP],
-  ] as const;
+  const clip = (points: Pt[]) =>
+    `polygon(${points
+      .map(([px, py]) => `${((px - x) / HALF_W) * 100}% ${((py - y) / high) * 100}%`)
+      .join(', ')})`;
   return {
     slot: Number(slot),
-    points: corners.join(' '),
+    points: panel.join(' '),
+    shape: clip(panel),
     style: {
       left: across(x),
       top: down(y),
       width: `${(HALF_W / BOX_W) * 100}%`,
       height: `${(high / BOX_H) * 100}%`,
-      clipPath: `polygon(${corners
-        .map(([px, py]) => `${((px - x) / HALF_W) * 100}% ${((py - y) / high) * 100}%`)
-        .join(', ')})`,
+      clipPath: clip(tap),
     },
   };
 });
+/** The place a wall piece would hang from for a press on `slot`: a wide one is moved along. */
+const wallSlot = (def: PieceDef, slot: number) => {
+  const at = wallAt(def, slot);
+  return isFloor(at) ? slot : at.slot;
+};
 const onTheWall = (def: PieceDef) =>
-  `${holding(def)} It goes on the wall, in one of the marked places; Tab reaches them too.`;
+  `Holding ${the(def)}. It goes on the wall: tap a marked place, or use the arrow keys and Enter.`;
 const notThere = (def: PieceDef) =>
-  `${cap(the(def))} goes on the wall. Tap a marked place there, or press Tab to reach one, then Enter.`;
+  `${cap(the(def))} goes on the wall. Tap a marked place, or use the arrow keys and Enter.`;
 
 export function CornerDecorate({
   layout,
@@ -248,6 +264,22 @@ export function CornerDecorate({
     else if (wallHeld) d.setSay(notThere(wallHeld));
   };
 
+  /** A wall piece held: the arrows step along the places it fits, left to right on the screen. */
+  const stepAlong = (focused: string | null, [x, y]: Cell) => {
+    if (!held) return;
+    const fits = [...new Set(WALL_SHAPES.map((w) => wallSlot(held.def, w.slot)))];
+    const now = focused ?? (held.at && !isFloor(held.at) ? held.at.slot : null);
+    // Not on a place yet: the first one.
+    const i = now === null ? 0 : fits.indexOf(wallSlot(held.def, Number(now))) + x + y;
+    const slot = fits[i];
+    if (slot === undefined) return d.setSay(`${cap(the(held.def))} can’t go any farther that way.`);
+    const foot = footOf(slot);
+    if (foot) setCursor(foot);
+    d.setHeld({ ...held, at: wallAt(held.def, slot), cell: null });
+    d.setSay(onTheWall(held.def));
+    room.current?.querySelector<HTMLElement>(`[data-slot="${slot}"]`)?.focus();
+  };
+
   const key = (e: KeyboardEvent) => {
     pressing.current = false;
     if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -266,6 +298,7 @@ export function CornerDecorate({
       return to;
     };
     if (!held) return void go(step);
+    if (wallHeld) return stepAlong((e.target as Element).getAttribute('data-slot'), step);
     const from = held.at && isFloor(held.at) ? held.at : null;
     if (!from) {
       const to = go(step);
@@ -300,6 +333,11 @@ export function CornerDecorate({
   const first = (e: MouseEvent) => e.detail < 2;
 
   const marked = held?.at ? cellsUnder(held.at, held.def) : [];
+  // The wall places under a held wall piece, drawn stronger.
+  const under =
+    wallHeld && held?.at && !isFloor(held.at)
+      ? (slotsOf(held.at, wallHeld, ROOM) ?? []).map((s) => s.slot)
+      : [];
   const tone = held?.at && d.refusal(held.at) ? 'no' : 'ok';
 
   const picture = ({ id, href, box: [x, y, width, height] }: Drawn) => (
@@ -349,12 +387,22 @@ export function CornerDecorate({
               {ALL_CELLS.map((c) => (
                 <polygon key={c.join()} className="deco__line" points={diamondPoints(c)} />
               ))}
-              {scene.hung.map(picture)}
-              {scene.standing.filter((p) => p.flat).map(picture)}
               {wallHeld &&
                 WALL_SHAPES.map((w) => (
-                  <polygon key={w.slot} className="deco__place-line" points={w.points} />
+                  <g key={w.slot}>
+                    <polygon className="deco__place-rim" points={w.points} />
+                    <polygon
+                      className={
+                        under.includes(w.slot)
+                          ? `deco__mark deco__mark--${tone}`
+                          : 'deco__place-mark'
+                      }
+                      points={w.points}
+                    />
+                  </g>
                 ))}
+              {scene.hung.map(picture)}
+              {scene.standing.filter((p) => p.flat).map(picture)}
               {marked.map((c) => (
                 <polygon
                   key={c.join()}
@@ -426,7 +474,9 @@ export function CornerDecorate({
                   data-slot={w.slot}
                   aria-label={wallName(draft, w.slot)}
                   style={w.style}
-                />
+                >
+                  <span style={{ clipPath: w.shape }} />
+                </button>
               ))}
           </div>
         </div>
