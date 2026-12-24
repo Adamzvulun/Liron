@@ -9,7 +9,7 @@ import type { RealtimeChannel } from '@supabase/realtime-js';
 import { ownSession } from '../auth/pageAccount.ts';
 import type { Db } from '../auth/db.ts';
 import { GONE_AFTER_MS, HERE_EVERY_MS } from '../fellowship/wire.ts';
-import { COLS, ROWS } from './corner/grid.ts';
+import { GRIDS, type Grid } from './corner/grid.ts';
 // Kept free of the house's content and React: fellowship/liveLinks.ts loads this when a house is
 // first opened to friends (#991).
 import type { RoomId } from './layout.ts';
@@ -92,8 +92,8 @@ const fine = (n: unknown): n is number =>
 const pair = (p: unknown): p is [unknown, unknown] => Array.isArray(p) && p.length === 2;
 
 /** A seat's square and the way faced, or neither: a bad one leaves the point to go by. */
-function heardOn(q: unknown, f: unknown): Pick<Seat, 'square' | 'facing'> {
-  if (!pair(q) || !whole(q[0], COLS) || !whole(q[1], ROWS) || !pair(f)) return {};
+function heardOn(q: unknown, f: unknown, { cols, rows }: Grid): Pick<Seat, 'square' | 'facing'> {
+  if (!pair(q) || !whole(q[0], cols) || !whole(q[1], rows) || !pair(f)) return {};
   const [x, y] = f;
   // One step along the grid, one way.
   if (!(x === 0 ? y === 1 || y === -1 : y === 0 && (x === 1 || x === -1))) return {};
@@ -118,7 +118,7 @@ export function heardSpot(p: unknown): { house: string; spot: Standing } | null 
       !whole(s[2], MOST_CELLS)
     )
       return null;
-    seat = { point: [s[0], s[1]], row: s[2], ...heardOn(q, f) };
+    seat = { point: [s[0], s[1]], row: s[2], ...heardOn(q, f, GRIDS[r]) };
   }
   return { house: h, spot: { room: r, at: [c[0], c[1]], seat } };
 }

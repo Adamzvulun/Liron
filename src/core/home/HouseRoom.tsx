@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { sampleRoofs } from '../fellowship/samples.ts';
 import type { Look } from '../avatar/looks.ts';
-import { parseLayout, ROOF_PRICE, STARTER, type Layout, type RoomId } from './layout.ts';
+import { parseLayout, STARTER, type Layout, type RoomId } from './layout.ts';
 import { coziness, withHeld } from './cozy.ts';
 import { Decorate } from './Decorate.tsx';
 import { companyLine, useCompany, type Company, type LiveApi } from './live.ts';
 import { Cozy, PanelDialog } from './panels.tsx';
+import { RoofOffer } from './RoofOffer.tsx';
 import { Room } from './Room.tsx';
 import { isPanel, TITLES, usePanels, type Panel } from './usePanels.ts';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
+import { useRoof } from './useRoof.ts';
 
 /**
  * Your House's room (tasks 7.5 and 7.6): the layout saved with `save_home`, or the starter room
@@ -55,35 +56,10 @@ export function HouseRoom({
   company?: Company;
 }) {
   const [guests, move] = useCompany(live, company);
-  const [where, setWhere] = useState<RoomId>('home');
-  const [roof, setRoof] = useState<Layout | 'closed' | null>(null);
-  // Set with the roof, from the read itself: the two never disagree.
-  const [sampleRoof, setSampleRoof] = useState(false);
+  const climbs = useRoof(onLoad, onOpenRoof);
+  const { where, roof, setRoof, asking, setAsking, opening } = climbs;
   // Counts saves of rooms with samples, to read them back.
   const [saves, setSaves] = useState(0);
-  const [roofSaid, setRoofSaid] = useState('');
-  const [asking, setAsking] = useState(false);
-  const [opening, setOpening] = useState(false);
-  // `#roof` opens the roof once: a later read (the samples switched) moves nobody.
-  const arrived = useRef(false);
-  useEffect(() => {
-    let live = true;
-    onLoad('roof').then(
-      (raw) => {
-        if (!live) return;
-        const l = raw === null ? null : parseLayout(raw);
-        setRoof(l ?? 'closed');
-        setSampleRoof(sampleRoofs.has(raw as object));
-        if (l && !arrived.current && window.location.hash === '#roof') setWhere('roof');
-        arrived.current = true;
-      },
-      // A read that failed leaves what is on screen.
-      () => live && setRoof((old) => old ?? 'closed'),
-    );
-    return () => {
-      live = false;
-    };
-  }, [onLoad, saves]);
   const [held, setHeld] = useState<string[] | null>(null);
   const [cozier, setCozier] = useState('');
   useEffect(() => {
@@ -123,41 +99,15 @@ export function HouseRoom({
       live = false;
     };
   }, [onLoad, saves]);
-  const roofOpen = roof !== null && roof !== 'closed';
-  // A sample roof taken away from under you: back to the room, saving nothing as the roof.
-  if (where === 'roof' && roof === 'closed') {
-    setWhere('home');
-    setDecorating(false);
-  }
+  const roofOpen = typeof roof === 'object' && roof !== null;
+  // A sample roof taken away from under you (useRoof takes you down): nothing is saved as it.
+  if (where === 'roof' && roof === 'closed') setDecorating(false);
   // The room shown, and the one below or above it, whose pieces can't stand here too.
   const shown = where === 'roof' && roofOpen ? roof : layout;
   const other = where === 'roof' ? layout : roofOpen ? roof : null;
 
-  const openRoof = async () => {
-    if (!onOpenRoof) return;
-    setOpening(true);
-    const why = await onOpenRoof();
-    setOpening(false);
-    setAsking(false);
-    if (why) {
-      setRoofSaid(why);
-      return;
-    }
-    const raw = await onLoad('roof').catch(() => null);
-    const l = raw === null ? null : parseLayout(raw);
-    if (!l) {
-      setRoofSaid('Couldn’t open the roof. Try again in a moment.');
-      return;
-    }
-    setRoof(l);
-    setSampleRoof(false);
-    setWhere('roof');
-    setRoofSaid('The roof is yours. Decorate it with anything you own.');
-  };
-
   const climb = (to: RoomId) => {
-    setWhere(to);
-    setRoofSaid('');
+    climbs.climb(to);
     setCozier('');
   };
 
@@ -178,7 +128,10 @@ export function HouseRoom({
             else setLayout(l);
             setDecorating(false);
             // Samples taken away while it saved are not put back by it: read the room again.
-            if (samples.length > 0 || (where === 'roof' && sampleRoof)) setSaves((n) => n + 1);
+            if (samples.length > 0 || (where === 'roof' && climbs.sample)) {
+              setSaves((n) => n + 1);
+              climbs.reread();
+            }
             // Saved: the database added what the room now holds, so count it here too.
             if (held) {
               const now = withHeld(held, l).filter((h) => !samples.includes(h.replace(':', '-')));
@@ -205,7 +158,7 @@ export function HouseRoom({
           guests={guests}
           samples={samples}
           // Friends are told nothing of a roof you haven't got.
-          onMove={where === 'roof' && sampleRoof ? undefined : move}
+          onMove={where === 'roof' && climbs.sample ? undefined : move}
           onUse={(def) => {
             if (!isPanel(def.does) || !panels[def.does]) return def.line;
             openPanel(def.does);
@@ -252,42 +205,25 @@ export function HouseRoom({
             )}
           </div>
           {asking && (
-            <div className="room-cozy__ask" role="group" aria-label="Open the roof">
-              <p>
-                Stairs lead up to a flat roof over the city, a second room to set out what you own.
-                It opens for {ROOF_PRICE} gems, once
-                {gems === null ? '' : `; you have ${gems}`}.
-              </p>
-              <button
-                type="button"
-                className="decorate__start"
-                onClick={() => void openRoof()}
-                disabled={opening || (gems !== null && gems < ROOF_PRICE)}
-              >
-                {opening ? 'Opening…' : `Open the roof for ${ROOF_PRICE} gems`}
-              </button>
-              <button type="button" className="decorate__start" onClick={() => setAsking(false)}>
-                Not now
-              </button>
-              {gems !== null && gems < ROOF_PRICE && (
-                <p className="room-cozy__more">
-                  {ROOF_PRICE - gems} more {ROOF_PRICE - gems === 1 ? 'gem' : 'gems'} to go.
-                  Achievements and chests give gems.
-                </p>
-              )}
-            </div>
+            <RoofOffer
+              gems={gems}
+              opening={opening}
+              onOpen={() => void climbs.open()}
+              onLater={() => setAsking(false)}
+              press={(props) => <button type="button" className="decorate__start" {...props} />}
+            />
           )}
           {held && <Cozy n={held.length} />}
           <p className="room-cozy__company" role="status">
             {companyLine(guests, where)}
           </p>
-          {where === 'roof' && sampleRoof && (
+          {where === 'roof' && climbs.sample && (
             <p className="room-cozy__said">
               Sample roof. It isn’t open yet: what you set out here stays on this device.
             </p>
           )}
           <p className="room-cozy__said" role="status">
-            {roofSaid || cozier}
+            {climbs.said || cozier}
           </p>
         </div>
       )}
