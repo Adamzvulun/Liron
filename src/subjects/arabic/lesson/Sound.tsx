@@ -6,7 +6,7 @@ import type { useSound } from './useSound.ts';
 
 /** After “Try again” works, its button is gone: the keyboard goes back to the card’s play button. */
 function retryFrom(e: MouseEvent<HTMLButtonElement>, sound: ReturnType<typeof useSound>) {
-  const card = e.currentTarget.closest('.lesson__card');
+  const card = e.currentTarget.closest('.wood-board');
   void sound.retry()?.then((result) => {
     if (result !== 'played') return;
     requestAnimationFrame(() => {
