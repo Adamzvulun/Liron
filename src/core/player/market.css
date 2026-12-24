@@ -473,9 +473,11 @@
 }
 
 .tryon__room {
+  /* The picture and its waiting line share one cell. */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
   aspect-ratio: 4 / 3;
-  position: relative;
   overflow: hidden;
   border: 2px solid var(--plank-edge);
   background: var(--ground);
@@ -483,15 +485,21 @@
 }
 
 .tryon__room > svg {
+  grid-area: 1 / 1;
+  min-height: 0;
   display: block;
   width: 100%;
   height: 100%;
 }
 
-/* Over the room's picture until it is whole. */
+/* Over the room's picture until it is whole. With large text the box grows rather than cutting its
+   late “Try again” off. */
+.tryon__room:has(> .place-wait) {
+  overflow: visible;
+}
+
 .tryon__room > .place-wait {
-  position: absolute;
-  inset: 0;
+  grid-area: 1 / 1;
   display: flex;
   flex-direction: column;
   align-items: center;

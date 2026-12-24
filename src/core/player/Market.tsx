@@ -7,7 +7,7 @@ import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
 import { CoinIcon, ShieldIcon } from './icons.tsx';
-import { UNREAD_HOME, wareName, wareNote } from './market.ts';
+import { READING_HOME, UNREAD_HOME, wareName, wareNote } from './market.ts';
 import { TryOn, type Home } from './TryOn.tsx';
 import { parseLayout, STARTER, type RoomId } from '../home/layout.ts';
 import { GiftOffer, type Giving } from '../fellowship/GiftOffer.tsx';
@@ -93,6 +93,8 @@ export function Market({
   // Your walls and floor, read once a stall with something for the house is out.
   const [home, setHome] = useState<Home>();
   const [reads, setReads] = useState(0);
+  // Another go at a room that couldn't be read is on its way.
+  const [reading, setReading] = useState(false);
   const needsHome = !!stall?.wares.some(forHome);
   useEffect(() => {
     if (!needsHome) return;
@@ -100,25 +102,50 @@ export function Market({
     onRoom('home').then(
       (raw) => {
         // Never decorated: the room everyone starts with.
-        if (here) setHome(raw === null ? STARTER : parseLayout(raw));
+        if (!here) return;
+        setHome(raw === null ? STARTER : parseLayout(raw));
+        setReading(false);
       },
       (error: unknown) => {
         console.warn('Your room couldn’t be read.', error);
-        if (here) setHome(null);
+        if (!here) return;
+        setHome(null);
+        setReading(false);
       },
     );
     return () => {
       here = false;
     };
   }, [onRoom, needsHome, reads]);
-  const reread = useCallback(() => setReads((n) => n + 1), []);
+  // Only a room that wasn't read: offline, another read would lose the walls already shown.
+  const reread = () => {
+    if (home !== null) return;
+    setReading(true);
+    setReads((n) => n + 1);
+  };
   // A picture on the board that couldn't load; each go draws them all anew.
   const [lost, setLost] = useState(false);
   const [drawn, setDrawn] = useState(0);
+  const troubled = needsHome && (lost || home === null);
+  const wasTroubled = useRef(false);
+  const pressedAgain = useRef(false);
+  const firstHome = stall?.wares.find(forHome)?.id;
+  // As the line goes, at the press or once the room is read, the wares move up.
+  useLayoutEffect(() => {
+    const went = wasTroubled.current && !troubled;
+    wasTroubled.current = troubled;
+    if (!went) return;
+    // A second tap right after isn't a buy (#1305).
+    moved.current = performance.now();
+    // The keyboard was on the line's button: it goes to the first ware for the house.
+    if (pressedAgain.current && document.activeElement === document.body)
+      wares.current
+        ?.querySelector<HTMLElement>(`[data-price="${firstHome}"]`)
+        ?.focus({ preventScroll: true });
+    pressedAgain.current = false;
+  }, [troubled, firstHome]);
   const redraw = () => {
-    // The line goes with its button: the keyboard goes to the first ware for the house.
-    const id = stall?.wares.find(forHome)?.id;
-    wares.current?.querySelector<HTMLElement>(`[data-price="${id}"]`)?.focus();
+    pressedAgain.current = true;
     setLost(false);
     setDrawn((n) => n + 1);
     reread();
@@ -167,12 +194,14 @@ export function Market({
         }
       >
         <p className="panel__note">Five wares a day. Gold only, earned by learning.</p>
-        {needsHome && (lost || home === null) && (
+        {troubled && (
           <p className="market__lost" role="status">
             {lost
               ? 'The pictures for your house couldn’t be loaded. Check your connection.'
-              : UNREAD_HOME}{' '}
-            <Button kind="plain" onClick={redraw}>
+              : reading
+                ? READING_HOME
+                : UNREAD_HOME}{' '}
+            <Button kind="plain" busy={reading} onClick={redraw}>
               Try again
             </Button>
           </p>
@@ -281,6 +310,7 @@ export function Market({
           ware={trying}
           look={look}
           home={home}
+          reading={reading}
           onReread={reread}
           onClose={() => setTrying(null)}
         />
