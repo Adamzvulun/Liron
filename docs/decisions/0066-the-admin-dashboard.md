@@ -1,6 +1,6 @@
 # 0066 — The admin dashboard: a second account, two-factor, and every admin act checked and logged by the server
 
-- **Status:** Accepted (2026-12-13: Adam gave the go; built on dev, #836–#860). Amended by [0067](0067-the-keepers-room.md) (accepted): inside the game, a separate account on both sites.
+- **Status:** Accepted (2026-12-13: Adam gave the go; built, #836–#860; goes live in v2.0.0). Amended by [0067](0067-the-keepers-room.md) (accepted): inside the game, a separate account on both sites.
 - **Date:** 2026-12-13
 - **Research:** [admin-dashboard-2026-12-13.md](../research/admin-dashboard-2026-12-13.md) (Adam's answers, what the code has, the outside facts).
 - **Builds on:** [0016](0016-invite-only-password-login.md) (sign-ups off), [0052](0052-invite-links.md) (invite links), [0058](0058-our-own-error-log.md) (the error log), [0060](0060-a-landing-page.md) (the request form), [0062](0062-backups-and-mail.md) (Resend as Supabase's mail). **Amends 0062:** "invites stay links" becomes "links from friends, and an email when the keeper accepts a request" (Adam, 2026-12-13).

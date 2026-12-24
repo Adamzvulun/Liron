@@ -177,14 +177,7 @@ Tarab's 34,240 songs correct songs heard by ear. They sit in one gzipped file, `
 
 ## Releasing
 
-[DEPLOY](DEPLOY.md#releasing):
-
-1. Check the dev site.
-2. Open a PR from `dev` into `main`.
-3. Merge it with a merge commit when CI is green.
-4. Tag it in GitHub Releases.
-
-The first release has its own steps and a checklist ([release-checklist.md](release-checklist.md)). *Untested until v1.0.0.*
+The steps are in [DEPLOY](DEPLOY.md#releasing), and what Adam looks at first, for an X.0, is in [the checklist](release-checklist.md).
 
 ## Claude's session tools (graphify)
 

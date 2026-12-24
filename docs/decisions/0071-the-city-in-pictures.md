@@ -1,6 +1,6 @@
 # 0071 — The city as pictures, its people still painted by the app
 
-- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Being built (#1033): the scripts and their command (#1036) and the component that shows a picture (#1037) are done; the Arena, the Notice Board (#1046) and the square (#1041) show theirs, and the gate’s screens (#1047); the halls don't yet.
+- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Being built (#1033): the scripts and their command (#1036) and the component that shows a picture (#1037) are done; the Arena and the Notice Board (#1046), the square (#1041), the gate’s screens (#1047), both halls (#1005, #1008), the lesson stations (#1043, #1044) and the Market (#1045) show theirs; Your House changes with #1029.
 - **Date:** 2026-12-22
 - **Look:** [redrawn-v0, B2](../design/redrawn-v0/README.md), Adam approved the redrawn city and its people ([A3](../design/redrawn-v0/README.md#a3-the-approved-look-with-new-signs-paths-and-people-2026-12-22)) on 2026-12-22. B2 puts every screen in the dark wood he asked for, and he said yes to it as drawn the same day.
 - **Replaces:** the main choice of [0025](0025-city-painted-in-the-browser.md), that the app paints the city itself, for places. People stay as 0025 has them. In [0069](0069-your-house-seen-from-the-corner.md) it replaces the painted SVG room and the line that cards and the mirror keep today's front view. In [0070](0070-two-rooms-in-each-hall.md) it replaces painting in the browser. The rest of both stands.
