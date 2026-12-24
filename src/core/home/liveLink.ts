@@ -9,6 +9,7 @@ import type { RealtimeChannel } from '@supabase/realtime-js';
 import { ownSession } from '../auth/pageAccount.ts';
 import type { Db } from '../auth/db.ts';
 import { GONE_AFTER_MS, HERE_EVERY_MS } from '../fellowship/wire.ts';
+import { COLS, ROWS } from './corner/grid.ts';
 // Kept free of the house's content and React: fellowship/liveLinks.ts loads this when a house is
 // first opened to friends (#991).
 import type { RoomId } from './layout.ts';
@@ -17,10 +18,15 @@ import type { Pt } from './projection.ts';
 
 export { GONE_AFTER_MS, HERE_EVERY_MS };
 
-/** Sitting: the point on the floor and the row it's drawn at (Room's `seated`). */
+/**
+ * Sitting: the point on the floor and the row it's drawn at (Room's `seated`). The point is one
+ * of today's picture, so the corner view goes by the seat's own square and the way faced (#1026).
+ */
 export interface Seat {
   point: Pt;
   row: number;
+  square?: Cell;
+  facing?: Cell;
 }
 
 /** Where you are in a house: which room, the cell, and the seat if you're sitting. */
@@ -53,6 +59,8 @@ interface Said {
   r: RoomId;
   c: [number, number];
   s?: [number, number, number];
+  q?: [number, number];
+  f?: [number, number];
 }
 
 export const said = (house: string, spot: Standing): Said => ({
@@ -68,6 +76,12 @@ export const said = (house: string, spot: Standing): Said => ({
         ],
       }
     : {}),
+  ...(spot.seat?.square && spot.seat.facing
+    ? {
+        q: [spot.seat.square[0], spot.seat.square[1]] as [number, number],
+        f: [spot.seat.facing[0], spot.seat.facing[1]] as [number, number],
+      }
+    : {}),
 });
 
 const whole = (n: unknown, below: number): n is number =>
@@ -75,10 +89,21 @@ const whole = (n: unknown, below: number): n is number =>
 const fine = (n: unknown): n is number =>
   typeof n === 'number' && Number.isFinite(n) && Math.abs(n) < 10_000;
 
+const pair = (p: unknown): p is [unknown, unknown] => Array.isArray(p) && p.length === 2;
+
+/** A seat's square and the way faced, or neither: a bad one leaves the point to go by. */
+function heardOn(q: unknown, f: unknown): Pick<Seat, 'square' | 'facing'> {
+  if (!pair(q) || !whole(q[0], COLS) || !whole(q[1], ROWS) || !pair(f)) return {};
+  const [x, y] = f;
+  // One step along the grid, one way.
+  if (!(x === 0 ? y === 1 || y === -1 : y === 0 && (x === 1 || x === -1))) return {};
+  return { square: [q[0], q[1]], facing: [x as number, y as number] };
+}
+
 /** Reads what a friend said: whose house and where in it, or null for anything else. */
 export function heardSpot(p: unknown): { house: string; spot: Standing } | null {
   if (!p || typeof p !== 'object') return null;
-  const { h, r, c, s } = p as Record<string, unknown>;
+  const { h, r, c, s, q, f } = p as Record<string, unknown>;
   if (typeof h !== 'string' || h.length > 64) return null;
   if (r !== 'home' && r !== 'roof') return null;
   if (!Array.isArray(c) || c.length !== 2 || !whole(c[0], MOST_CELLS) || !whole(c[1], MOST_CELLS))
@@ -93,7 +118,7 @@ export function heardSpot(p: unknown): { house: string; spot: Standing } | null 
       !whole(s[2], MOST_CELLS)
     )
       return null;
-    seat = { point: [s[0], s[1]], row: s[2] };
+    seat = { point: [s[0], s[1]], row: s[2], ...heardOn(q, f) };
   }
   return { house: h, spot: { room: r, at: [c[0], c[1]], seat } };
 }

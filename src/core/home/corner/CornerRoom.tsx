@@ -13,7 +13,6 @@ import {
   type MouseEvent,
   type ReactNode,
 } from 'react';
-import { Avatar } from '../../avatar/Avatar.tsx';
 import { paintPet, petSide } from '../../avatar/figure.ts';
 import type { Look } from '../../avatar/looks.ts';
 import { AVATAR_BOX } from '../../avatar/paint.ts';
@@ -26,8 +25,12 @@ import { blockedCells, parseLayout, ROOM, STARTER, type Layout, type RoomId } fr
 import { Cozy, PanelDialog } from '../panels.tsx';
 import { coziness, toSetOut } from '../cozy.ts';
 import { isPanel, TITLES, usePanels, type Panel } from '../usePanels.ts';
-import { cellKey, findPath, type Cell } from '../path.ts';
-import { DEFS, OPEN_AFTER_MS, STEPS, thingName } from '../uses.ts';
+import { cellKey, findPath, type Cell, type Open } from '../path.ts';
+import { DEFS, OPEN_AFTER_MS, STEPS, thingName, USES, VISITING } from '../uses.ts';
+import type { Standing } from '../liveLink.ts';
+import { Figure } from './Figure.tsx';
+import { cornerStanding, onSeat, todaySeat } from './friends.ts';
+import { useFriends, type Friend } from './useFriends.ts';
 import { cellAt, floorPoint } from './grid.ts';
 import {
   FLOOR_OUTLINE,
@@ -55,7 +58,7 @@ import {
   type Pose,
   type Walk,
 } from './walk.ts';
-import { besideIn, seatOn, SIT_DROP, standsFor } from './use.ts';
+import { besideIn, seatOn, standsFor } from './use.ts';
 import { artOf, pieceAt } from './hit.ts';
 import { CornerDecorate } from './CornerDecorate.tsx';
 import { useCornerDecorate } from './useCornerDecorate.ts';
@@ -63,6 +66,7 @@ import './corner-room.css';
 
 /** Puts the middle of the avatar box's ground at the group's own 0,0. */
 const STOOD = `translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE}) scale(${FIGURE})`;
+const NOBODY: readonly Friend[] = [];
 /** The lamp's light, across. */
 const POOL = 520;
 
@@ -88,6 +92,11 @@ export function CornerRoom({
   onNotes,
   onTrophies,
   trophies = false,
+  friends = NOBODY,
+  onMove,
+  whoIsHome,
+  visit: visiting,
+  more,
 }: {
   onLoad: (where: RoomId) => Promise<unknown>;
   look: Look;
@@ -101,7 +110,19 @@ export function CornerRoom({
   /** Reads the achievements, so `trophies` can say whether any is earned. */
   onTrophies?: () => Promise<unknown>;
   trophies?: boolean;
+  /** Friends in this room, live (§17, #1026): walking through them is fine. */
+  friends?: readonly Friend[];
+  /** Hears where you are, whenever it changes, for the friends in the house. */
+  onMove?: (spot: Standing) => void;
+  /** Who else is home, said under the room. */
+  whoIsHome?: string;
+  /** A friend's house: named theirs, only `panels` open, and nothing to decorate. */
+  visit?: { name: string; titles: Partial<Record<Panel, string>> };
+  /** More buttons beside "In this room". */
+  more?: ReactNode;
 }) {
+  const heading = visiting ? `${visiting.name}’s house` : 'Your House';
+  const uses = visiting ? VISITING : USES;
   // A room that can't be read shows the starter's, and says so: it isn't the player's own.
   const [layout, setLayout] = useState<Layout | null>(null);
   const [unread, setUnread] = useState(false);
@@ -141,11 +162,13 @@ export function CornerRoom({
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     title.current?.focus();
-    document.title = 'Your House – Waymark';
+  }, []);
+  useEffect(() => {
+    document.title = `${heading} – Waymark`;
     return () => {
       document.title = 'Waymark';
     };
-  }, []);
+  }, [heading]);
 
   const svg = useRef<SVGSVGElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -283,10 +306,20 @@ export function CornerRoom({
     hush.current = setTimeout(() => setSay(''), 2500);
   };
 
+  /** Where you can walk: a friend who isn't home stands in the way, as in today's room. */
+  const floorOf = (room: Layout): Open => {
+    const open = walkable(room);
+    const host = friends.find((f) => f.still)?.at;
+    // You may have stood there while they were home: then you can walk off it.
+    const from = ahead(walk.current);
+    const blocks = host && !(host[0] === from[0] && host[1] === from[1]) ? host : null;
+    return (x, y) => open(x, y) && !(blocks && blocks[0] === x && blocks[1] === y);
+  };
+
   /** Walks to `cell`; false when there is no way. `end` is what to do there. */
   const go = (cell: Cell, end: (() => void) | null = null): boolean => {
     if (!layout) return false;
-    const path = findPath(walkable(layout), ahead(walk.current), cell);
+    const path = findPath(floorOf(layout), ahead(walk.current), cell);
     if (!path) return false;
     then.current = end;
     // Any walk, even none at all, gets you up.
@@ -312,7 +345,7 @@ export function CornerRoom({
     const p = layout?.pieces.find((q) => q.id === id);
     const def = p && DEFS.get(p.id);
     if (!layout || !p || !def) return;
-    const open = walkable(layout);
+    const open = floorOf(layout);
     const from = ahead(walk.current);
     const best = standsFor(p, def, blockedCells(layout, DEFS))
       .map((s) => ({ ...s, path: findPath(open, from, s.cell) }))
@@ -328,7 +361,7 @@ export function CornerRoom({
         show();
       } else if (def.does === 'light') setLit((was) => !was);
       else if (isPanel(def.does) && panels[def.does]) openPanel(def.does);
-      else tell(def.line);
+      else tell((visiting && def.visit) || def.line);
     };
     let early = false;
     go(best.cell, () => {
@@ -361,6 +394,22 @@ export function CornerRoom({
     // `show` reads refs alone, so this render's will do.
     // `petId`: a pet just chosen has a new element, with no place yet.
   }, [petTo, petId]);
+
+  const {
+    drawn: inRoom,
+    ref: friendRef,
+    squareOf,
+  } = useFriends(layout, friends, seen.moving || seated ? null : seen.on, petTo);
+  const [col, row] = seen.on;
+  const onSeatId = seen.moving ? undefined : seated?.id;
+  useEffect(() => {
+    // While decorating you aren't walking in the room, as in today's.
+    if (!onMove || decorating) return;
+    const p = layout?.pieces.find((q) => q.id === onSeatId);
+    const def = p && DEFS.get(p.id);
+    onMove(cornerStanding([col, row], p && def ? todaySeat(p, def) : null));
+  }, [onMove, layout, col, row, onSeatId, decorating]);
+  const host = friends.find((f) => f.host);
 
   // Without its body or head the figure paints nothing, and says nothing: the room says it, until
   // a later try brings them.
@@ -400,7 +449,18 @@ export function CornerRoom({
     const id =
       (layout && scene && pieceAt([...scene.hung, ...scene.standing], ...at)) ??
       (cell && layout && blockedCells(layout, DEFS).get(cellKey(cell)));
-    if (id) visit(id);
+    // A friend's painted body, or their square where no piece is painted: they wave.
+    const over = (el: Element) => el.closest('[data-friend]')?.getAttribute('data-friend');
+    const friend =
+      over(e.target as Element) ??
+      (id && pieceAt(scene?.standing ?? [], ...at)
+        ? undefined
+        : (document.elementsFromPoint(e.clientX, e.clientY).map(over).find(Boolean) ??
+          friends.find((f) => cell && squareOf(f.id)?.join() === cell.join())?.name));
+    if (friend) {
+      const away = friends.some((f) => f.name === friend && f.still);
+      tell(away ? `${friend} is glad you came by.` : `${friend} waves.`);
+    } else if (id) visit(id);
     else if (cell) {
       setUsed(null);
       if (!go(cell)) tell('Can’t get there.');
@@ -411,7 +471,8 @@ export function CornerRoom({
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
-      if (!seen.moving && beside) visit(beside);
+      // A key held on a panel’s way back comes on repeating here: it uses nothing.
+      if (!e.repeat && !seen.moving && beside) visit(beside);
       return;
     }
     const d = STEPS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
@@ -485,15 +546,38 @@ export function CornerRoom({
     />
   );
   const order = scene
-    ? withFigure(scene.standing, seen.on, petId ? seen.petOn : undefined, seen.petBehind)
+    ? withFigure(
+        scene.standing,
+        seen.on,
+        petId ? seen.petOn : undefined,
+        seen.petBehind,
+        inRoom.map((c) => c.on),
+      )
     : [];
+  inRoom.forEach((c, i) => c.sat && onSeat(order, i, c.sat.id, c.sat.front));
   // A sitter is drawn over a seat seen from the front, and behind one that faces away.
-  if (seated) {
-    order.splice(order.indexOf(null), 1);
-    const at = order.findIndex((p) => p && p !== 'pet' && p.id === seated.id);
-    order.splice(seated.dir[0] + seated.dir[1] > 0 ? at + 1 : at, 0, null);
-  }
+  if (seated) onSeat(order, null, seated.id, seated.dir[0] + seated.dir[1] > 0);
   const fromBehind = !!seated && seen.facing.side === 'back';
+  const friendAt = (i: number) => {
+    const c = inRoom[i];
+    const f = friends.find((f) => f.id === c?.id);
+    return (
+      c &&
+      f && (
+        <g
+          key={f.id}
+          ref={friendRef(f.id)}
+          data-friend={f.name}
+          data-facing={`${c.side} ${c.flip}`}
+          data-behind={(c.sat && c.side === 'back') || undefined}
+          visibility={ready ? undefined : 'hidden'}
+        >
+          {!c.sat && <ellipse cx={3} cy={3} rx={50} ry={11} fill="#2a1810" fillOpacity={0.3} />}
+          <Figure look={f.look} facing={c} sit={!!c.sat} />
+        </g>
+      )
+    );
+  };
   // One path, so shadows that cross are no darker; none for a picture that isn't there.
   const shadows = scene?.standing
     .flatMap((p) => (p.shadow && pictures[p.href] ? [p.shadow] : []))
@@ -524,7 +608,7 @@ export function CornerRoom({
         }}
       >
         <h1 className="corner__title" tabIndex={-1} ref={title}>
-          Your House
+          {heading}
         </h1>
         <BackLink ref={back} className="corner__back" href="/house">
           ← Back to your house
@@ -532,7 +616,7 @@ export function CornerRoom({
         <div
           className="corner__room"
           role="group"
-          aria-label="Your room, seen from the corner. Tap the floor, or use the arrow keys, to walk."
+          aria-label={`${visiting ? `${visiting.name}’s` : 'Your'} room, seen from the corner. Tap the floor, or use the arrow keys, to walk.`}
           aria-busy={!layout}
           tabIndex={0}
           onKeyDown={key}
@@ -543,6 +627,13 @@ export function CornerRoom({
               className="corner__scene"
               data-at={to.join(',')}
               data-seated={seated && !seen.moving ? 'true' : undefined}
+              data-host={host && `${host.still ? 'still' : 'live'}:${cellKey(host.at)}`}
+              data-guests={
+                friends
+                  .filter((f) => !f.host)
+                  .map((f) => `${f.name}:${cellKey(f.at)}`)
+                  .join(' ') || undefined
+              }
               onClick={tap}
               aria-hidden="true"
             >
@@ -563,7 +654,7 @@ export function CornerRoom({
                 opacity={scene.light ? 1 : 0}
               />
               {scene.hung.map(piece)}
-              {order.flatMap((p) => (p && p !== 'pet' && p.flat ? [piece(p)] : []))}
+              {order.flatMap((p) => (p && typeof p === 'object' && p.flat ? [piece(p)] : []))}
               <clipPath id="corner-floor">
                 <polygon points={FLOOR_OUTLINE} />
               </clipPath>
@@ -603,6 +694,7 @@ export function CornerRoom({
                       <g transform={STOOD} dangerouslySetInnerHTML={{ __html: petArt }} />
                     </g>
                   );
+                if (typeof p === 'number') return friendAt(p);
                 if (p) return !p.flat && piece(p);
                 return (
                   <g
@@ -612,21 +704,7 @@ export function CornerRoom({
                     data-behind={fromBehind || undefined}
                     visibility={ready ? undefined : 'hidden'}
                   >
-                    <g
-                      // No sitting pose from behind (avatar/figure.ts): the body comes down as far,
-                      // and the legs, which the seat hides, aren't drawn.
-                      transform={`translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE + (fromBehind ? SIT_DROP : 0)})`}
-                    >
-                      <Avatar
-                        look={look}
-                        {...seen.facing}
-                        shadow={false}
-                        pet={false}
-                        sit={!!seated}
-                        width={AVATAR_BOX.width * FIGURE}
-                        height={(AVATAR_BOX.height + 10) * FIGURE}
-                      />
-                    </g>
+                    <Figure look={look} facing={seen.facing} sit={!!seated} />
                   </g>
                 );
               })}
@@ -657,7 +735,7 @@ export function CornerRoom({
             }}
           >
             {/* Not over a room that isn’t yours, or isn’t all there. */}
-            {layout && elsewhere && !unread && !lost && (
+            {!visiting && layout && elsewhere && !unread && !lost && (
               <Button
                 ref={decorateButton}
                 kind="plain"
@@ -668,6 +746,7 @@ export function CornerRoom({
                 Decorate
               </Button>
             )}
+            {more}
             <Button
               ref={listButton}
               kind="plain"
@@ -688,7 +767,7 @@ export function CornerRoom({
                           visit(def.id);
                         }}
                       >
-                        {thingName(def)}
+                        {thingName(def, uses)}
                       </Button>
                     </li>
                   ))}
@@ -702,6 +781,11 @@ export function CornerRoom({
               {say}
             </p>
             {held !== null && <Cozy n={held} />}
+            {whoIsHome !== undefined && (
+              <p className="corner__company" role="status">
+                {whoIsHome}
+              </p>
+            )}
             {/* Keeps the button’s room while there is none, so the view doesn’t jump. */}
             <div className="corner__slot">
               {shown && near && !seen.moving && (
@@ -711,7 +795,7 @@ export function CornerRoom({
                     visit(near.id);
                   }}
                 >
-                  {thingName(near)}
+                  {thingName(near, uses)}
                 </Button>
               )}
             </div>
@@ -719,7 +803,7 @@ export function CornerRoom({
         </div>
       </main>
       {open && (
-        <PanelDialog title={TITLES[open]} onClose={closePanel}>
+        <PanelDialog title={visiting?.titles[open] ?? TITLES[open]} onClose={closePanel}>
           <Suspense fallback={null}>{panels[open]}</Suspense>
         </PanelDialog>
       )}
