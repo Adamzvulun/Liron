@@ -7,6 +7,11 @@ import { FAKE_SUPABASE_URL, signedIn, TODAY, WALLET } from './fake-supabase.ts';
 /** A level-up over the Caravanserai's due Guest rank, as when a round's save answers late. */
 async function levelUpOverRank(page: Page) {
   let saves = 0;
+  // Kept from before the clock, which makes an event's `timeStamp` the time it is first read.
+  await page.addInitScript(() => {
+    const stamp = Object.getOwnPropertyDescriptor(Event.prototype, 'timeStamp');
+    Object.assign(window, { stamp });
+  });
   await page.clock.install();
   await signedIn(page, [], [], { lesson: 8, done: true, guest: true });
   await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session`, (route) => {
@@ -48,6 +53,14 @@ async function levelUpOverRank(page: Page) {
   const rank = page.getByRole('dialog', { name: 'Guest' });
   await expect(rank).toBeVisible();
   await expect(up.getByRole('button', { name: 'Continue' })).toBeFocused();
+  // Real again: a press says when it was made.
+  await page.evaluate(() =>
+    Object.defineProperty(
+      Event.prototype,
+      'timeStamp',
+      (window as unknown as { stamp: PropertyDescriptor }).stamp,
+    ),
+  );
   const before = saves;
   return { up, rank, taken: () => saves - before };
 }
@@ -309,6 +322,54 @@ test('Enter mashed on a level-up never takes the rank; one after a pause does', 
   await page.keyboard.press('Enter');
   await expect(rank).toHaveCount(0);
   expect(taken()).toBe(1);
+});
+
+/** Keeps the page's one thread busy, as a slow phone drawing a screen. */
+function busy(ms: number) {
+  const from = new Event('t').timeStamp;
+  while (new Event('t').timeStamp - from < ms);
+}
+
+/** Down and up, without waiting for the page to handle either. */
+const tap = (page: Page, key: string) =>
+  Promise.all([page.keyboard.down(key), page.keyboard.up(key)]);
+
+for (const key of ['Enter', 'Space']) {
+  test(`a second ${key} handled late, while the next screen draws, takes nothing`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const { up, rank, taken } = await levelUpOverRank(page);
+    await page.addScriptTag({ content: String(busy) });
+    await up.evaluate((dialog) => {
+      const gone = new MutationObserver(() => {
+        if (dialog.isConnected) return;
+        gone.disconnect();
+        busy(600);
+      });
+      gone.observe(document, { subtree: true, childList: true });
+    });
+    await Promise.all([tap(page, key), tap(page, key)]);
+    await expect(up).toHaveCount(0);
+    await settle(page);
+    expect(taken()).toBe(0);
+    await expect(rank).toBeVisible();
+  });
+}
+
+test('presses made while the page is busy closing take nothing', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { up, rank, taken } = await levelUpOverRank(page);
+  await page.addScriptTag({ content: String(busy) });
+  // Busy before the first press closes the dialog: the others were all made before it went.
+  await page.evaluate(() => addEventListener('keydown', () => busy(1500), { once: true }));
+  const first = Promise.all([tap(page, 'Enter'), tap(page, 'Enter')]);
+  await page.waitForTimeout(700);
+  await Promise.all([first, tap(page, 'Enter')]);
+  await expect(up).toHaveCount(0);
+  await settle(page);
+  expect(taken()).toBe(0);
+  await expect(rank).toBeVisible();
 });
 
 test('a Space held with nothing closed before presses once', async ({ page }) => {

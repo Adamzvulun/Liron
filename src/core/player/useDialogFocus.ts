@@ -11,6 +11,8 @@ const MODAL = '[aria-modal="true"]';
  */
 const DOUBLE_PRESS_MS = 400;
 let closedAt = -Infinity;
+/** The clock an event’s `timeStamp` is on. */
+const now = () => new Event('now').timeStamp;
 
 /**
  * The dialog on top: the last in the page, where celebrations come (App.tsx). One painted over a
@@ -46,12 +48,15 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       const dialog = onTop();
       if (!dialog) return;
       if (e.key === 'Enter' || e.key === ' ') {
-        const again = e.repeat || performance.now() - closedAt < DOUBLE_PRESS_MS;
+        // When it was pressed, not handled: a phone busy drawing the next screen handles it late.
+        // One pressed before that dialog closed is too soon too.
+        const again = e.repeat || e.timeStamp - closedAt < DOUBLE_PRESS_MS;
         const press = e.target instanceof Element ? e.target.closest('button, a') : null;
         const swallow = again && !!press && dialog.contains(press);
         if (swallow) {
           e.preventDefault();
-          closedAt = performance.now();
+          // Never back: a press made before the close and swallowed leaves the pause as long.
+          closedAt = Math.max(closedAt, e.timeStamp);
         }
         if (e.key === ' ' && !e.repeat) spaceDown = !swallow;
       }
@@ -152,7 +157,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       document.removeEventListener('pointerup', release, true);
       document.removeEventListener('pointercancel', release, true);
       changed.disconnect();
-      closedAt = performance.now();
+      closedAt = now();
       // The button that opened it may be gone with what it did (a chest opened, a round over):
       // then the page's title, where a new page's focus starts too.
       if (before?.isConnected && before !== document.body) before.focus();
