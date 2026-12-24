@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, leftBeforeTheMiss, removedByRelease, test } from './fixtures.ts';
 import { openStation } from './inn.ts';
 import { deckWord, listenForAudio, played, signedIn, type SubjectCall } from './fake-supabase.ts';
+import { pressLog, watchPresses } from './press-log.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import mak from '../../content/arabic/maknuune-words.json' with { type: 'json' };
 import grammar from '../../content/arabic/grammar.json' with { type: 'json' };
@@ -445,7 +446,10 @@ test.describe('Arabic word lessons (#160)', () => {
     await expect(page.getByRole('button', { name: 'Start a session' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Roots/ })).toHaveCount(0);
   });
-  test('words whose review waits to be saved are not due until it is (#1335)', async ({ page }) => {
+  test('words whose review waits to be saved are not due until it is (#1335)', async ({
+    page,
+  }, testInfo) => {
+    await watchPresses(page);
     const calls: SubjectCall[] = [];
     const [due, fresh] = [FIRST.slice(0, 3), FIRST.slice(3, 6)];
     const state = {
@@ -472,10 +476,15 @@ test.describe('Arabic word lessons (#160)', () => {
         dispatchEvent(new PopStateEvent('popstate'));
       }, to);
     const answerThree = async () => {
-      for (let i = 0; i < 3; i++) {
-        await expect(page.getByText(new RegExp(` · ${i + 1} of 3$`))).toBeVisible();
-        await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
-        await page.getByRole('button', { name: 'Next', exact: true }).click();
+      try {
+        for (let i = 0; i < 3; i++) {
+          await expect(page.getByText(new RegExp(` · ${i + 1} of 3$`))).toBeVisible();
+          await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
+          await page.getByRole('button', { name: 'Next', exact: true }).click();
+        }
+      } catch (error) {
+        await pressLog(page, testInfo);
+        throw error;
       }
     };
 
