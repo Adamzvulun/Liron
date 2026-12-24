@@ -1,5 +1,8 @@
 import { writeFileSync } from 'node:fs';
+import type { Page } from '@playwright/test';
+import corner from '../../src/assets/corner/corner.json' with { type: 'json' };
 import { GUIDE_IDS } from '../../src/core/guide/seen.ts';
+import { STARTER, type Layout } from '../../src/core/home/layout.ts';
 import { NEW_PROGRESS } from '../../src/subjects/arabic/progress.ts';
 import { expect, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, friendCard, GUIDE_SAID, signedIn } from './fake-supabase.ts';
@@ -27,6 +30,35 @@ const PICTURES = [
   ['caravanserai', '/caravanserai'],
   ['signal-tower', '/signal-tower'],
 ] as const;
+
+// The window as it is, written to welcome/img/.
+async function take(page: Page, name: string) {
+  const shot = (await page.screenshot()).toString('base64');
+  const webp = await page.evaluate(async (png) => {
+    const img = new Image();
+    img.src = `data:image/png;base64,${png}`;
+    await img.decode();
+    const canvas = document.createElement('canvas');
+    // About 1.6 times the frame at a 1280 px window; the page’s 400 kB limit holds it there.
+    [canvas.width, canvas.height] = [1024, 576];
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('No canvas to draw on');
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL('image/webp', 0.62).split(',')[1] ?? '';
+  }, shot);
+  writeFileSync(
+    new URL(`../../welcome/img/${name}.webp`, import.meta.url),
+    Buffer.from(webp, 'base64'),
+  );
+}
+
+// The starting room on the bigger floor: today's, with the cupboard clear of the shelf and desk.
+// shortcut: moved here by hand, until content/core/home.json holds these places (#1029).
+const HOUSE: Layout = {
+  ...STARTER,
+  pieces: STARTER.pieces.map((p) => (p.id === 'home:cupboard' ? { ...p, at: [13, 0] } : p)),
+};
 
 for (const [name, path] of PICTURES) {
   test(`the front page’s picture: ${name}`, async ({ page, hasTouch }) => {
@@ -59,23 +91,28 @@ for (const [name, path] of PICTURES) {
       for (const sign of document.querySelectorAll('.city__plaque--next, .hall-sign.is-next'))
         sign.classList.remove('city__plaque--next', 'is-next');
     });
-    const shot = (await page.screenshot()).toString('base64');
-    const webp = await page.evaluate(async (png) => {
-      const img = new Image();
-      img.src = `data:image/png;base64,${png}`;
-      await img.decode();
-      const canvas = document.createElement('canvas');
-      // About 1.6 times the frame at a 1280 px window; the page’s 400 kB limit holds it there.
-      [canvas.width, canvas.height] = [1024, 576];
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('No canvas to draw on');
-      context.imageSmoothingQuality = 'high';
-      context.drawImage(img, 0, 0, canvas.width, canvas.height);
-      return canvas.toDataURL('image/webp', 0.62).split(',')[1] ?? '';
-    }, shot);
-    writeFileSync(
-      new URL(`../../welcome/img/${name}.webp`, import.meta.url),
-      Buffer.from(webp, 'base64'),
-    );
+    await take(page, name);
   });
 }
+
+test('the front page’s picture: house', async ({ page, hasTouch }) => {
+  test.skip(process.env.FRONT_PICTURES !== 'write' || hasTouch);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signedIn(page, [], [], null, [], {
+    guideSeen: [...GUIDE_SAID, ...Object.values(GUIDE_IDS)],
+    home: HOUSE,
+  });
+  await page.goto('/house?view=corner');
+  await expect(page.locator('.corner__scene [data-part="head"]').first()).toBeAttached();
+  await expect(page.locator('.corner__loading')).toHaveCount(0);
+  await page.waitForLoadState('networkidle');
+  await page.addStyleTag({
+    content: '.corner__ways, .corner__title, .corner__things, .corner__bar { visibility: hidden }',
+  });
+  // The screen's view follows the figure; the picture is the whole room, in the middle.
+  await page.locator('.corner__scene').evaluate((svg, [x = 0, y = 0, w = 0, h = 0]) => {
+    const width = (h * 16) / 9;
+    svg.setAttribute('viewBox', `${x - (width - w) / 2} ${y} ${width} ${h}`);
+  }, corner.box);
+  await take(page, 'house');
+});
