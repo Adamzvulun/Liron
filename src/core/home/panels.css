@@ -26,11 +26,9 @@
   pointer-events: none;
 }
 
-/* High contrast gives the stuck way back no face: the list would run through its words. It also
-   stays over the wardrobe's pinned mirror, which now has a ground there (#1217). */
+/* High contrast gives the stuck way back no face: the list would run through its words. */
 @media (forced-colors: active) {
   .room-panel__close {
-    z-index: 2;
     background: Canvas;
   }
 }
