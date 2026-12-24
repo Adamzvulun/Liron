@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Chest, TodaysContracts } from '../progress/store.ts';
 import type { SubjectInfo } from '../subject.ts';
-import { chestName, chestShelf, lootOf } from './chests.ts';
+import { chestName, chestShelf } from './chests.ts';
+import { lootOf } from './loot.ts';
 
 const tower: SubjectInfo = {
   id: 'morse',
@@ -66,6 +67,11 @@ describe('reward chests (ADR 0033)', () => {
       inn,
     ]).map((c) => c.reason);
     expect(reasons).toEqual(['The Inn: chapter 2 trial passed', 'For your first milestone check']);
+  });
+
+  it('still reads well for a trial chest from a hall that isn’t listed', () => {
+    const [shown] = chestShelf([chest('trial', 'gone:1')], null, [tower]);
+    expect(shown?.reason).toBe('A: chapter 1 trial passed');
   });
 
   it('shows no locked chest for a board of one, picked before any subject (review, 2026-11-19)', () => {
