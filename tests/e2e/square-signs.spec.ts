@@ -568,7 +568,10 @@ test('a friend in focus wears the ring Nour wears', async ({ page }) => {
   // A key first, so that the browser draws the focus.
   await page.keyboard.press('Shift');
   await friend.focus();
-  await expect(friend).toHaveCSS('outline', 'rgb(36, 22, 14) solid 3px');
+  // Part by part: browsers write the `outline` shorthand in different orders.
+  await expect(friend).toHaveCSS('outline-color', 'rgb(36, 22, 14)');
+  await expect(friend).toHaveCSS('outline-style', 'solid');
+  await expect(friend).toHaveCSS('outline-width', '3px');
   await expect(friend).toHaveCSS('box-shadow', 'rgb(255, 211, 107) 0px 0px 0px 8px');
 });
 
