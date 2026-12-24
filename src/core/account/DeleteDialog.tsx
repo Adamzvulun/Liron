@@ -19,8 +19,8 @@ const inView = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest'
 
 /** Deleting the account (#500): what goes, your data first, then the password and a word. */
 export function DeleteDialog({ source, onClose }: { source: AccountSource; onClose: () => void }) {
-  // The title, not a button: long words would open scrolled past it (#1209).
-  const title = useDialogFocus<HTMLHeadingElement>();
+  // The dialog itself, not a button: long words would open scrolled past its title (#1209).
+  const board = useDialogFocus<HTMLDivElement>();
   const titleId = useId();
   const [password, setPassword] = useState('');
   const [typed, setTyped] = useState('');
@@ -57,12 +57,14 @@ export function DeleteDialog({ source, onClose }: { source: AccountSource; onClo
       onKeyDown={(e) => e.key === 'Escape' && !busy && onClose()}
     >
       <div
+        ref={board}
+        tabIndex={-1}
         className="dialog__board wood-board delete"
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
       >
-        <h2 ref={title} id={titleId} className="dialog__title" tabIndex={-1}>
+        <h2 id={titleId} className="dialog__title">
           Delete your account?
         </h2>
         <p>
@@ -80,9 +82,12 @@ export function DeleteDialog({ source, onClose }: { source: AccountSource; onClo
         <p className="panel__note" role="status">
           {saved && <span ref={inView}>Saved to your downloads.</span>}
         </p>
-        <p className="panel__note" role="alert">
-          {unsaved && <span ref={inView}>Couldn’t save your data. Try again.</span>}
-        </p>
+        {/* Only while there is one, so the form's alert is otherwise the only one. */}
+        {unsaved && (
+          <p ref={inView} className="panel__note" role="alert">
+            Couldn’t save your data. Try again.
+          </p>
+        )}
         <form
           className="delete__form"
           onSubmit={(e) => {

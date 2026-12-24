@@ -224,14 +224,14 @@ for (const [width, height, text] of SIZES) {
   test(`the delete window opens on its title: ${at}`, async ({ page }) => {
     const dialog = await deleteWindow(page, width, height, text);
     const title = dialog.getByRole('heading', { name: 'Delete your account?' });
-    await expect(title).toBeFocused();
+    await expect(dialog).toBeFocused();
     await expect(title).toBeInViewport({ ratio: 1 });
     await expect(dialog.getByText('This removes your progress')).toBeInViewport();
     expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0);
-    // Tab goes on to the first button, and Shift+Tab from the title round to the last.
+    // Tab goes on to the first button, and Shift+Tab from the window round to the last.
     await page.keyboard.press('Tab');
     await expect(dialog.getByRole('button', { name: 'Download my data first' })).toBeFocused();
-    await title.focus();
+    await dialog.focus();
     await page.keyboard.press('Shift+Tab');
     await expect(dialog.getByRole('button', { name: 'Keep my account' })).toBeFocused();
   });
