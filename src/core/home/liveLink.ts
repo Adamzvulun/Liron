@@ -6,6 +6,7 @@
 // is whose house, which room, the cell and the seat. Nothing is stored.
 
 import type { RealtimeChannel } from '@supabase/realtime-js';
+import { ownSession } from '../auth/pageAccount.ts';
 import type { Db } from '../auth/db.ts';
 import { GONE_AFTER_MS, HERE_EVERY_MS } from '../fellowship/wire.ts';
 import { COLS, ROWS } from './corner/grid.ts';
@@ -229,8 +230,7 @@ export function supabaseLive(client: Db): LiveApi {
       const again = new Set<ReturnType<typeof setTimeout>>();
 
       void (async () => {
-        const { data } = await client.auth.getSession();
-        const me = data.session?.user.id;
+        const me = (await ownSession(client))?.user.id;
         if (closed || !me) return;
         live = await client.live();
         await live.setAuth();

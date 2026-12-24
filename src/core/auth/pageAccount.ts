@@ -1,9 +1,26 @@
-import { isDropped, isSwitching } from './accounts.ts';
+import type { Session } from '@supabase/auth-js';
+import { isDropped, isSwitching, type AccountClient } from './accounts.ts';
 
 // A page is for one account for as long as it lives (#1142). What it has read, and what waits to
 // be saved, is that account's, so under another one it sends nothing and starts afresh.
 
 let owner = '';
+/** True once the device has another account than this page's: the page can save nothing more. */
+let behind = false;
+export const leftBehind = () => behind;
+
+/** The subject whose round this page couldn't save for that reason; '' for none. */
+let lost = '';
+const watchers = new Set<() => void>();
+export const lostRound = () => lost;
+export function tellLost(subject: string): void {
+  lost = subject;
+  watchers.forEach((tell) => tell());
+}
+export function watchLost(tell: () => void): () => void {
+  watchers.add(tell);
+  return () => void watchers.delete(tell);
+}
 
 /**
  * Whether `userId` is the account of this page: the first one it is asked about. For any other
@@ -12,8 +29,23 @@ let owner = '';
 export function isPageAccount(userId: string): boolean {
   owner ||= userId;
   if (userId === owner) return true;
-  if (!isSwitching()) window.location.assign('/');
+  if (!isSwitching()) {
+    behind = true;
+    window.location.assign('/');
+  }
   return false;
+}
+
+/** Whether `userId` is this page's account, or the page has none yet. Claims and reloads nothing. */
+export const isOwn = (userId: string) => !owner || userId === owner;
+
+/**
+ * The stored sign-in, for what doesn't go through `pageFetch` (our own functions, live lines):
+ * null when it is another account's. Unlike `isPageAccount`, asking claims and reloads nothing.
+ */
+export async function ownSession(client: AccountClient): Promise<Session | null> {
+  const { session } = (await client.auth.getSession()).data;
+  return session && isOwn(session.user.id) ? session : null;
 }
 
 /** The account a request is signed for; '' for a key that names none. */

@@ -62,7 +62,7 @@ Its tests walk from the first step to the last, with one open next step at every
 ## 7. The hall
 
 - `Hall` is the subject's screen inside its building, given its own `SubjectApi`. `?open=<door>` in the address opens a door directly (for tests). Every result screen ends with `NextStep`, so the player is never lost.
-- **A new hall is drawn with the frame** (`src/core/hall/`, [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md)). The two halls move to it in #1005 and #1008.
+- **A new hall is drawn with the frame** (`src/core/hall/`, [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md)). The Signal Tower is one (`morse/hall/Hall.tsx`); the Caravanserai moves to it in #1008. List the rooms’ places in `SubjectInfo`’s `hallPlaces`, so their pictures are fetched as the player heads there.
 
 ```tsx
 <HallFrame
@@ -97,9 +97,9 @@ Its tests walk from the first step to the last, with one open next step at every
 - **Two layouts, one page** (`FLOW` in `layout.ts`). Most screens get the picture layout: one screen, signs over the picture. A short screen, a small window or large text gets a page that scrolls: the way back and the switch, the next step, the picture as a band, then the signs as a grid. The `stations`’ order is the reading order, and `children` must sit inside the band.
 - **Signs have a fixed box** in the picture layout. `signBox(place, station, width, height)` and `onScreen(place, name, width, height)` in `layout.ts` say where things land; test that nothing overlaps at 360 × 640, 412 × 839, 1280 × 720 and 1366 × 657. On a phone two signs fit side by side.
 - A picture is never cut past its farthest lamp (`REACH` in `layout.ts`): a room’s own lamps must reach no farther. Where it then falls short of the screen, that edge fades into the place’s ground color.
-- A title fits one line and a note two. Below 720 px of height only the title shows (the page that scrolls shows both). A locked sign wears a padlock, and a press shows its note.
+- A title fits one line and a note two. Both show on every screen. A locked sign wears a padlock, and a press shows its note.
 - The frame's bars cover the top and the bottom of the screen: `clearArea(width)` says how much. Test that every sign box and lamp is between them. The next step’s `line` is never cut, so keep it to about 80 characters; the chapter’s name is cut to one line, and a press shows it in full.
-- A cut-out in `children` takes its size from `var(--stage)`, the drawn width of the picture.
+- A cut-out in `children` takes its size from `var(--stage)`, the drawn width of the picture: `cutoutSources(place, name)` in `core/places/pictures.ts` gives its files and widths.
 - The frame has its own way back to the square, and opens the rank's and the story's panels itself (without a `story`, the panel is the chapter's name). For their first 400 ms a click or tap on Close does nothing, against a double tap.
 - **Code-drawn art**, such as a finale's picture, stays SVG ([ADR 0025](../decisions/0025-city-painted-in-the-browser.md)), using `paintKit.ts`, with a test that it's the same twice and fits its stage. Screenshot every screen at 320 pixels and on desktop, and look at it.
 - The finale's screen uses `pictureUrl` and `core/city/finale.css`, and it ends on a door into the daily loop.
@@ -113,7 +113,7 @@ Its tests walk from the first step to the last, with one open next step at every
 
 ## 9. Before the PR
 
-The usual checks ([CI](CI.md#locally)), and `tests/e2e/accessibility.spec.ts` with the new screens added to it: GitHub leaves that one out on a pull request into `dev`. Each hall gets an e2e spec for its first chapter, using `signedIn(page, …, state)` from `tests/e2e/fake-supabase.ts`.
+The usual checks ([CI](CI.md#locally)), and `tests/e2e/accessibility.spec.ts` with the new screens added to its list (`SCREENS` and `VIEWS` in `tests/e2e/screens.ts`), and each new screen given its line in the table at the bottom of that file, which the full check’s sweep reads. GitHub leaves `tests/e2e/accessibility.spec.ts` out on a pull request into `dev`, so run it yourself. Each hall gets an e2e spec for its first chapter, using `signedIn(page, …, state)` from `tests/e2e/fake-supabase.ts`.
 
 ## Known gaps: where `src/core/` still names the two halls
 

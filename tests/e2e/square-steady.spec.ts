@@ -184,7 +184,7 @@ test.describe('the square with the other lines opened by “1”', () => {
 test('coming back from the Signal Tower, the square holds still', async ({ page }) => {
   await setUp(page, '375x548');
   await page.goto('/signal-tower');
-  await page.getByRole('link', { name: 'Back to the square' }).click();
+  await page.getByRole('link', { name: '← Square', exact: true }).click();
   await loaded(page);
   await holdsStill(page);
 });
@@ -220,7 +220,7 @@ test('ten taps on the Signal Tower’s sign open the Signal Tower ten times', as
     await page.waitForURL((url) => url.pathname !== '/', { timeout: 3000 }).catch(() => {});
     landed.push(new URL(page.url()).pathname);
     if (landed.at(-1) !== '/') {
-      await page.getByRole('link', { name: 'Back to the square' }).click();
+      await page.getByRole('link', { name: '← Square', exact: true }).click();
     }
   }
   expect(landed).toEqual(Array<string>(10).fill('/signal-tower'));
@@ -228,64 +228,63 @@ test('ten taps on the Signal Tower’s sign open the Signal Tower ten times', as
 
 /**
  * The sizes that held still, and the layout each place had there, measured before the fix
- * (a182039). Four letters: the square, the Signal Tower, the courtyard, your room.
+ * (a182039). Three letters: the square, the courtyard, your room.
  * p = pans sideways, w = holds wide, - = the square flickered there, so it had none to keep.
  */
 const HELD: Record<string, string> = {
   // Phones upright.
-  '320x640': 'pppp',
-  '360x640': 'pppp',
-  '360x780': 'pppp',
-  '375x667': 'pppp',
-  '390x844': 'pppp',
-  '412x839': 'pppp',
-  '412x915': 'pppp',
-  '430x932': 'pppp',
+  '320x640': 'ppp',
+  '360x640': 'ppp',
+  '360x780': 'ppp',
+  '375x667': 'ppp',
+  '390x844': 'ppp',
+  '412x839': 'ppp',
+  '412x915': 'ppp',
+  '430x932': 'ppp',
   // Phones on their side.
-  '640x360': 'wwww',
-  '667x375': 'wwww',
-  '844x390': 'wwww',
-  '915x412': 'wwww',
+  '640x360': 'www',
+  '667x375': 'www',
+  '844x390': 'www',
+  '915x412': 'www',
   // Tablets.
-  '768x1024': 'pwww',
-  '810x1080': 'pwww',
-  '800x1280': 'pwww',
-  '820x1180': 'pwww',
-  '834x1194': 'pwww',
-  '1024x768': 'wwww',
-  '1024x1366': 'wwww',
+  '768x1024': 'pww',
+  '810x1080': 'pww',
+  '800x1280': 'pww',
+  '820x1180': 'pww',
+  '834x1194': 'pww',
+  '1024x768': 'www',
+  '1024x1366': 'www',
   // Computers.
-  '1280x720': 'wwww',
-  '1366x768': 'wwww',
-  '1440x900': 'wwww',
-  '1920x1080': 'wwww',
+  '1280x720': 'www',
+  '1366x768': 'www',
+  '1440x900': 'www',
+  '1920x1080': 'www',
   // Next to the sizes where the square flickered.
-  '320x548': 'pppp',
-  '360x628': 'pppp',
-  '375x603': 'pwwp',
-  '390x618': 'pwwp',
-  '412x640': 'pwwp',
-  '700x928': 'pwww',
-  '884x1112': 'pwww',
-  '899x1127': 'pwww',
-  '900x1000': 'wwww',
-  '900x1200': 'wwww',
-  '412x412': 'wwww',
-  '600x600': 'wwww',
-  '700x700': 'wwww',
+  '320x548': 'ppp',
+  '360x628': 'ppp',
+  '375x603': 'pwp',
+  '390x618': 'pwp',
+  '412x640': 'pwp',
+  '700x928': 'pww',
+  '884x1112': 'pww',
+  '899x1127': 'pww',
+  '900x1000': 'www',
+  '900x1200': 'www',
+  '412x412': 'www',
+  '600x600': 'www',
+  '700x700': 'www',
   // Where a place changes its own layout.
-  '390x620': 'pwwp',
-  '390x640': 'pppp',
-  '412x660': 'pwwp',
-  '412x680': 'pppp',
-  '600x800': '-www',
-  '768x1000': 'pwww',
-  '899x1000': '-www',
+  '390x620': 'pwp',
+  '390x640': 'ppp',
+  '412x660': 'pwp',
+  '412x680': 'ppp',
+  '600x800': '-ww',
+  '768x1000': 'pww',
+  '899x1000': '-ww',
 };
 
 const PLACES = [
   { name: 'the square', url: '/', view: '.city__view' },
-  { name: 'the Signal Tower', url: '/signal-tower', view: '.tower__view' },
   { name: 'the courtyard', url: '/caravanserai', view: '.khan__view' },
   { name: 'your room', url: '/house', view: '.room' },
 ];
@@ -325,3 +324,78 @@ for (const [column, place] of PLACES.entries()) {
     expect(has).toEqual(had);
   });
 }
+
+// The Signal Tower is two rooms in the halls' frame (#1005): it never pans, so what it has to hold
+// is that nothing runs off a side, nothing flickers, and a size looks the same however you got there.
+test('the Signal Tower holds still at every size, and nothing runs off a side', async ({
+  page,
+}) => {
+  test.slow();
+  await signedIn(page);
+  await page.goto('/signal-tower');
+  await expect(page.locator('[role="tabpanel"]')).toBeVisible();
+
+  const settle = () =>
+    page.evaluate(
+      () =>
+        new Promise((done) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 100))),
+        ),
+    );
+  // Where everything stands, on every frame for `ms`: each different arrangement once.
+  const looks = (ms: number) =>
+    page.evaluate(
+      (ms) =>
+        new Promise<string[]>((done) => {
+          const seen = new Set<string>();
+          const until = performance.now() + ms;
+          const frame = () => {
+            const all = document.querySelectorAll(
+              '.hall-frame, .hall-switch, .hall-sign, .hall-next',
+            );
+            seen.add(
+              [...all]
+                .map((e) => {
+                  const r = e.getBoundingClientRect();
+                  return `${e.className}: ${[r.x, r.y, r.width, r.height].map(Math.round).join(' ')}`;
+                })
+                .join('; '),
+            );
+            if (performance.now() < until) requestAnimationFrame(frame);
+            else done([...seen]);
+          };
+          requestAnimationFrame(frame);
+        }),
+      ms,
+    );
+  const off = () =>
+    page.evaluate(() => [
+      ...(document.documentElement.scrollWidth > document.documentElement.clientWidth
+        ? ['the page scrolls sideways']
+        : []),
+      ...[...document.querySelectorAll('.hall-sign, .hall-switch, .hall-next')]
+        .filter((e) => {
+          const r = e.getBoundingClientRect();
+          return r.left < -0.5 || r.right > document.documentElement.clientWidth + 0.5;
+        })
+        .map((e) => `off a side: ${e.textContent}`),
+    ]);
+
+  const wrong: Record<string, unknown> = {};
+  for (const size of Object.keys(HELD)) {
+    await resize(page, size);
+    await settle();
+    const first = await looks(300);
+    const sides = await off();
+    // Away to a size laid out the other way, and back.
+    await resize(page, size === '640x360' ? '360x640' : '640x360');
+    await settle();
+    await resize(page, size);
+    await settle();
+    const again = await looks(0);
+    if (first.length > 1) wrong[`${size} flickers`] = first;
+    if (sides.length) wrong[`${size} sides`] = sides;
+    if (again[0] !== first[0]) wrong[`${size} came back different`] = { first, again };
+  }
+  expect(wrong).toEqual({});
+});

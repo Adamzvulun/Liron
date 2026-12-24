@@ -57,6 +57,7 @@ test.describe('The Night Watch (#179)', () => {
     const sent = saves(page);
     await signedIn(page, [], [], keyer);
     await page.goto('/signal-tower?run=short');
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await page
       .getByRole('button', { name: /Trial · The Night Watch/ })
       .first()
