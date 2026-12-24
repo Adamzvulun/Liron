@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { safari } from './tests/e2e/engine.ts';
 
 // Two checkouts at work at once each take a port of their own.
 const PORT = Number(process.env.E2E_PORT ?? 4173);
@@ -107,14 +108,20 @@ export default defineConfig({
   },
   // Phone and desktop count equally (ADR 0005). Both run on Chromium: the cloud session has a
   // pre-installed Chromium only, so never run `playwright install` there.
-  projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    {
-      name: 'phone',
-      use: { ...devices['Pixel 7'] },
-      ...(!phoneAll && { testMatch: PHONE_SPECS.map((name) => `${name}.spec.ts`) }),
-    },
-  ],
+  projects: safari
+    ? [
+        // WebKit, and every spec. Named `phone` because the specs ask for that name. The empty
+        // launchOptions replace the ones above: WebKit can't start with Chromium's switch.
+        { name: 'phone', use: { ...devices['iPhone 15'], launchOptions: {} } },
+      ]
+    : [
+        { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+        {
+          name: 'phone',
+          use: { ...devices['Pixel 7'] },
+          ...(!phoneAll && { testMatch: PHONE_SPECS.map((name) => `${name}.spec.ts`) }),
+        },
+      ],
   // Tests run against the production build, like the deployed site.
   webServer: {
     command: `npm run build && npx vite preview --port ${PORT} --strictPort`,

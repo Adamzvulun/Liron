@@ -90,10 +90,16 @@ The job `proof` puts one table in the run’s summary (open the run from the pul
 - **What can’t be checked there says so:** a release PR runs no old code and repeats no spec; a checkpoint also lists no changes.
 - **Its own limit:** the scripts that make it are in the repo. A pull request that edits them shows that in its list.
 
+## Safari’s engine (#981)
+`.github/workflows/safari.yml` runs the browser tests on WebKit as an iPhone (`SAFARI=1`: every spec, the accessibility checks too, all but `@timing`; the only project is `phone`, so tests written for a computer skip there). It reports, it doesn’t judge: a failed test leaves its job green. It is red when there is no report or no test passed. Each of its six jobs writes its counts and the failed tests to its log and summary, and keeps the JSON report. Read them for the full check (#978).
+- **To start it from a session,** push a change to that file on a branch named `claude/safari-<anything>`. No other branch starts it, and nor does a merge. That commit’s checks then include it until it ends.
+- Tests that drive Chromium’s DevTools fail there, each saying “CDP session is only available in Chromium”: that is the test, not the app. So is “Unknown permission” from `invite.spec.ts`: WebKit refuses its `clipboard-write`.
+- It is WebKit on Linux, **not a real iPhone**: it can’t show the phone’s memory limit, and its sound, microphone and keyboard are not the phone’s.
+
 ## Cost
 - **Free since 2026-11-22: the repo is public** ([ADR 0054](../decisions/0054-the-repo-goes-public.md)). GitHub's standard hosted runners, the arm64 Linux one CI uses among them, cost nothing on a public repo.
 - So the browser tests run in four parts (two until 2026-11-22, three until 2026-12-24; a shorter wait, no cost), and the old rule to push as rarely as possible is gone. Small PRs are fine.
-- Still kept, because they make CI faster: Chromium only, the phone suite in full only on release PRs and checkpoints, PRs that can't reach the app skip the browser, and a newer push to a pull request cancels its older run (a checkpoint on `dev` is never cancelled halfway).
+- Still kept, because they make CI faster: Chromium only (but for [Safari’s engine](#safaris-engine-981)), the phone suite in full only on release PRs and checkpoints, PRs that can't reach the app skip the browser, and a newer push to a pull request cancels its older run (a checkpoint on `dev` is never cancelled halfway).
 - *Before (2026-11-02 to 2026-11-22, private):* GitHub Free gave $12 of Actions compute a month, about 2,400 arm64 minutes; a run cost about $0.08. On 2026-11-22 runs were refused ("recent account payments have failed or your spending limit needs to be increased"), which is why the repo went public.
 
 ## "A red check blocks merging"
