@@ -547,6 +547,26 @@ test('a held or doubled press on a panel’s Close doesn’t open it again', asy
   await expect(remove).toBeFocused();
 });
 
+test('a held Enter on a room panel’s way back doesn’t use the piece again', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name === 'phone', 'no keyboard on the phone');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signedIn(page);
+  await page.goto('/house');
+  await expect(page.locator('.room__stage')).toHaveAttribute('data-at', '0,4');
+  const room = page.getByRole('group', { name: /^Your room/ });
+  await room.focus();
+  for (const k of 'dddddddwwwdw') await page.keyboard.press(k);
+  await page.keyboard.press('Enter');
+  const panel = page.getByRole('dialog', { name: 'Ledger' });
+  await expect(panel.getByRole('button', { name: '← Back to the room' })).toBeFocused();
+  await settle(page);
+  await holdEnter(page);
+  await expect(room).toBeFocused();
+  await expect(panel).toHaveCount(0);
+});
+
 test('after a tap, a title chosen by key keeps the focus and its ring', async ({
   page,
   hasTouch,
