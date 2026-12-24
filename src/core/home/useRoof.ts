@@ -64,6 +64,8 @@ export function useRoof(
   const [reads, setReads] = useState(0);
   // `#roof` opens the roof once: a later read (the samples switched) moves nobody.
   const wasRead = useRef(false);
+  // Gone on to something else, however many reads ago.
+  const wentOn = useRef(false);
   useEffect(() => {
     let live = true;
     // A link to the roof: a first read this late mustn't take you out of what you went on to.
@@ -74,10 +76,12 @@ export function useRoof(
     };
     onLoad('roof').then(
       (raw) => {
-        const moved = left();
+        const moved = left() || wentOn.current;
         if (!live) return;
         const l = raw === null ? null : parseLayout(raw);
         if (!l && raw !== null) return untold();
+        // A failed read's line goes with a good one.
+        setSaid((line) => (line === UNREAD_ROOF ? '' : line));
         setRoof(l ?? 'closed');
         setSample(sampleRoofs.has(raw as object));
         if (l && !moved && !wasRead.current && window.location.hash === '#roof') setWhere('roof');
@@ -91,7 +95,8 @@ export function useRoof(
       },
     );
     return () => {
-      left();
+      const went = left();
+      wentOn.current ||= went;
       live = false;
     };
   }, [onLoad, reads]);

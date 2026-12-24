@@ -135,8 +135,12 @@ export function HouseRoom({
               climbs.reread();
             }
             // Saved: the database added what the room now holds, so count it here too.
-            if (held) {
-              const now = withHeld(held, l).filter((h) => !samples.includes(h.replace(':', '-')));
+            // Nothing set out on a sample roof is saved, so none of it counts.
+            if (held && !(where === 'roof' && climbs.sample)) {
+              // What the database holds already stays, sample or not.
+              const now = withHeld(held, l).filter(
+                (h) => held.includes(h) || !samples.includes(h.replace(':', '-')),
+              );
               if (now.length > held.length) {
                 const was = coziness(held.length).tier;
                 const is = coziness(now.length).tier;

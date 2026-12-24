@@ -68,6 +68,23 @@ const sentIds = (saveHome: { mock: { calls: unknown[][] } }) =>
   saveHome.mock.calls.flatMap((c) => (c[0] as Layout).pieces.map((p) => p.id));
 
 describe('the keeper’s sample furniture (#1249)', () => {
+  it('keeps the bought wallpaper and floor on the server under sample ones', async () => {
+    const { real, store, saveHome } = await setup();
+    const profile = await real.profile();
+    vi.spyOn(real, 'profile').mockResolvedValue({
+      ...profile,
+      owned: [...OWNED, 'wallpaper-sea-wash'],
+    });
+    await store.saveHome({ ...STARTER, wallpaper: 'sea-wash', floor: 'terracotta' }, 'home');
+
+    await store.saveHome({ ...STARTER, wallpaper: 'zellige', floor: 'flagstone' }, 'home');
+
+    expect(saveHome).toHaveBeenLastCalledWith(
+      expect.objectContaining({ wallpaper: 'sea-wash', floor: 'terracotta' }),
+      'home',
+    );
+  });
+
   it('offers every unowned piece, wallpaper and floor, and the roof, leaving what is owned alone', async () => {
     const { store } = await setup();
 

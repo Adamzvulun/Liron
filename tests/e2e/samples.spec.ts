@@ -1190,6 +1190,10 @@ test('in the corner view a keeper tries the sample roof, and friends hear nothin
   await button(page, 'In this room').click();
   await button(page, 'Bench: sit down').click();
   await expect(page.locator('[data-seated="true"]')).toHaveCount(1);
+  // Still said after a walk.
+  await roofRoom(page).press('ArrowRight');
+  await roofRoom(page).press('ArrowDown');
+  await expect(page.getByText(/^Sample roof/)).toBeVisible();
   const before = told().length;
   await button(page, 'Down to your room').click();
   await page.getByRole('group', { name: /^Your room/ }).press('ArrowRight');
@@ -1271,4 +1275,118 @@ test('a sample roof that comes while its offer is open takes the offer away', as
 
   await expect(button(page, 'Up to the roof')).toBeVisible();
   await expect(offer).toHaveCount(0);
+});
+
+/** Sets the samples on from a second tab. */
+const unlockElsewhere = async (context: BrowserContext) => {
+  const other = await context.newPage();
+  await keeper(other, true);
+  await unlock(other);
+  await other.close();
+};
+
+test('samples taken away mid-round never send a wallpaper you didn’t choose', async ({
+  page,
+  context,
+}) => {
+  await keeper(page, true, {
+    home: { ...STARTER, wallpaper: 'sea-wash' },
+    owned: ['wallpaper-sea-wash', 'home-bench'],
+  });
+  await switchOn(page);
+  await page.goto('/house');
+  await decorate(page);
+  await page.getByLabel('Wallpaper').selectOption('zellige');
+  await done(page);
+  await decorate(page);
+  // The room is read again, slowly.
+  let answer = () => {};
+  const slow = new Promise<void>((go) => (answer = go));
+  await page.route('**/rest/v1/rpc/my_home', async (route) => {
+    await slow;
+    await route.fallback();
+  });
+  await takeAwayElsewhere(context);
+  await expect(page.getByLabel('Wallpaper').locator('option', { hasText: 'Sample' })).toHaveCount(
+    0,
+  );
+  await place(page, 'bench', 4, 2);
+  const sent = sends(page);
+  await button(page, 'Done').click();
+  await expect(said(page)).toHaveText(/isn’t read again yet/);
+  expect(sent.filter((s) => s.includes('save_home'))).toEqual([]);
+
+  const read = page.waitForResponse('**/rest/v1/rpc/my_home');
+  answer();
+  await (await read).finished();
+  await expect(page.getByLabel('Wallpaper')).toHaveValue('sea-wash');
+  const req = page.waitForRequest('**/rpc/save_home');
+  await done(page);
+  expect(((await req).postDataJSON() as { p_layout: unknown }).p_layout).toMatchObject({
+    wallpaper: 'sea-wash',
+  });
+});
+
+test('samples switched on while a #roof link is still reading don’t take you up', async ({
+  page,
+  context,
+}) => {
+  await keeper(page, true, { roof: ROOF_STARTER });
+  let answer = () => {};
+  const slow = new Promise<void>((go) => (answer = go));
+  let asked = 0;
+  await page.route('**/rest/v1/rpc/my_home', async (route) => {
+    if (route.request().postData()?.includes('roof')) {
+      asked++;
+      await slow;
+    }
+    await route.fallback();
+  });
+  await page.goto('/house#roof');
+  await decorate(page);
+  await unlockElsewhere(context);
+  await expect.poll(() => asked).toBe(2);
+  answer();
+  await expect(tray(page)).toBeVisible();
+  await button(page, 'Cancel').click();
+  await expect(button(page, 'Up to the roof')).toBeVisible();
+});
+
+test('a good read of the roof clears a failed one’s line', async ({ page, context }) => {
+  await keeper(page, true, { roof: ROOF_STARTER });
+  let fail = true;
+  await page.route('**/rest/v1/rpc/my_home', (route) =>
+    fail && route.request().postData()?.includes('roof')
+      ? route.fulfill({ status: 500, json: { message: 'boom' } })
+      : route.fallback(),
+  );
+  await page.goto('/house');
+  const line = page.getByText(/^Couldn’t read your roof/);
+  await expect(line).toBeVisible();
+  fail = false;
+  await unlockElsewhere(context);
+  await expect(button(page, 'Up to the roof')).toBeVisible();
+  await expect(line).toHaveCount(0);
+});
+
+test('coziness keeps what the server counts, and counts nothing on a sample roof', async ({
+  page,
+}) => {
+  await keeper(page, true, {
+    owned: ['home-bench'],
+    held: ['home:plant', 'home:table', 'wallpaper:zellige'],
+  });
+  await switchOn(page);
+  await page.goto('/house');
+  const line = page.locator('.room-cozy__line');
+  await expect(line).toBeVisible();
+  const before = (await line.textContent()) ?? '';
+  await decorate(page);
+  await done(page);
+  await expect(line).toHaveText(before);
+  await button(page, 'Up to the roof').click();
+  await decorate(page);
+  await place(page, 'bench', 4, 2);
+  await done(page);
+  await expect(line).toHaveText(before);
 });

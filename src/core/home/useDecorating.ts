@@ -134,7 +134,8 @@ export function useDecorating({
       setSay(refusalText(no, ALL, where));
       return;
     }
-    setDraft(with_(at));
+    // The pieces alone: a style shown while the room is read again is not the keeper's choice.
+    setDraft((l) => ({ ...l, pieces: [...l.pieces, at] }));
     setHeld(null);
     setSay(`Set down ${the(held.def)}.`);
   };
@@ -159,6 +160,15 @@ export function useDecorating({
 
   /** The room to keep on Done, a held piece back where it was; null, with why, if refused. */
   const finish = (): Layout | null => {
+    // A style went with the samples and the saved room's isn't read yet: there is none to send.
+    if (
+      (['wallpaper', 'floor'] as const).some(
+        (p) => !changed[p] && !styles[`${p}s`].includes(layout[p]),
+      )
+    ) {
+      setSay('Your room isn’t read again yet. Try Done in a moment, or Cancel.');
+      return null;
+    }
     const done = held?.was ? with_(held.was) : draft;
     const no = check(done);
     if (!no) return done;

@@ -138,7 +138,8 @@ export function CornerHouse({
       // Friends are told nothing of a roof you haven't got.
       onMove={where === 'roof' && roofs.sample ? undefined : move}
       whoIsHome={companyLine(guests, where)}
-      note={roofs.said || (where === 'roof' && roofs.sample ? SAMPLE : '')}
+      note={roofs.said}
+      lasting={where === 'roof' && roofs.sample ? SAMPLE : ''}
       onDecorate={roofs.hush}
       more={
         where === 'roof' ? (
