@@ -1,0 +1,8 @@
+/* One plain layer over a station's picture, no blur: 70%, so the soft cream words that stand on it
+   keep 4.5 to 1 on its lightest pixel (art/README.md). The rest is .hall-backdrop (core/App.css). */
+.station-picture::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(31 17 10 / 70%);
+}

@@ -20,7 +20,7 @@ test('Settings credit Maknuune and its license', async ({ page }) => {
     'The Arabic word path after chapter 113 uses Maknuune, an open dictionary of Palestinian Arabic by Dibas, Khairallah, Habash, Sadi, Sairafy, Sarabta and Ardah (WANLP 2022), under CC BY-SA 4.0: filtered, ranked and reformatted (the ranking counts words in the Levanti dataset), and read by a made voice.',
   );
   await expect(credits).toContainText(
-    'The fonts are Rakkas, Cinzel, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew, under the SIL Open Font License.',
+    'The fonts are Rakkas, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew, under the SIL Open Font License.',
   );
   await expect(page).toHaveTitle('Settings – Waymark');
   // #1001: WCAG 2.5.8 asks for 24 px to tap.

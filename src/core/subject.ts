@@ -38,7 +38,10 @@ export interface SubjectQuest {
 export interface SubjectInfo {
   /** Stable id, used in URLs and storage keys. Never change it once used. */
   id: string;
-  /** The subject's place in the city, shown as a sign (always capitals). */
+  /**
+   * The subject's place in the city, shown as a sign (always capitals). The unsaved-progress
+   * warning says “finish a lesson in the <place>”, so a finished lesson there must save its state.
+   */
   place: string;
   /** What you learn there, in plain words. */
   tagline: string;

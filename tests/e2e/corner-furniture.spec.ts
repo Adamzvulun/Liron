@@ -568,8 +568,8 @@ const FAILURES = [
   {
     what: 'a room that can’t be read',
     says: 'couldn’t be read',
-    // Its read fails with the room’s: a line under the room, which moves all above it.
-    last: (page: Page) => page.getByText('Couldn’t read your roof.'),
+    // Its read fails with the room’s, and says nothing under this line: no more is to come.
+    last: (page: Page) => page.getByRole('alert'),
     fail: (page: Page) =>
       page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} })),
   },
