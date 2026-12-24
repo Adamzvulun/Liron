@@ -62,6 +62,7 @@ export function HouseRoom({
   const { where, roof, setRoof, asking, setAsking, opening } = climbs;
   // The roof’s offer takes the place of its button, and the focus goes with it and back.
   const asked = useRef(asking);
+  const bought = useRef(false);
   useEffect(() => {
     if (asked.current === asking) return;
     asked.current = asking;
@@ -69,8 +70,7 @@ export function HouseRoom({
     else if (document.activeElement === document.body) {
       const button = document.querySelector('[data-roof]');
       if (button) moveFocus(button);
-      // Bought: the button is gone. The room is in the Tab order as it is.
-      else document.querySelector<HTMLElement>('.room')?.focus();
+      else bought.current = true;
       // “Not now” held or doubled doesn’t ask again.
       guardPage();
     }
@@ -124,6 +124,17 @@ export function HouseRoom({
   const other = where === 'roof' ? layout : roofOpen ? roof : null;
 
   const [told] = useTold([cozier, climbs.said].filter(Boolean).join(' '), decorating || !shown);
+  // Bought, the offer’s button is gone: the focus goes to the new room. Only once the line about it
+  // is in: a focused room would hold the page where it is while the line pushes in under it.
+  useEffect(() => {
+    if (!bought.current || !told) return;
+    bought.current = false;
+    const room = document.querySelector<HTMLElement>('.room');
+    if (document.activeElement !== document.body || !room) return;
+    room.focus({ preventScroll: true });
+    // Only a keyboard player is taken to it: a finger’s or a mouse’s screen stays still.
+    if (room.matches(':focus-visible')) room.scrollIntoView({ block: 'nearest' });
+  }, [told]);
 
   const climb = (to: RoomId) => {
     climbs.climb(to);

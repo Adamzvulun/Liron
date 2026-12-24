@@ -932,6 +932,7 @@ for (const [url, step] of [
 }
 
 test('the roof bought by keyboard leaves the focus in it', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
   await signedIn(page, [], [], null, [], { gems: 20 });
   await page.goto('/house');
   await page.getByRole('button', { name: 'The roof…' }).focus();
@@ -940,6 +941,22 @@ test('the roof bought by keyboard leaves the focus in it', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(page.getByText('The roof is yours.')).toBeVisible();
   await expect(page.locator('.room')).toBeFocused();
+  await expect(page.locator('.room')).toBeInViewport({ ratio: 0.5 });
+});
+
+// A phone on its side (#1367 play): the focus on the new room scrolled its line off the screen.
+test('the roof bought by touch leaves its line on the screen', async ({ page, hasTouch }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await signedIn(page, [], [], null, [], { gems: 20 });
+  await page.goto('/house');
+  const press = async (name: string) => {
+    const button = page.getByRole('button', { name });
+    await (hasTouch ? button.tap() : button.click());
+  };
+  await press('The roof…');
+  await press('Open the roof for 15 gems');
+  await expect(page.locator('.room')).toBeFocused();
+  await expect(page.getByText('The roof is yours.')).toBeInViewport();
 });
 
 test('a tap elsewhere ends a double tap: the next on the first spot arrives', async ({
