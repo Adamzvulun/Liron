@@ -480,12 +480,15 @@ for (const [width, height] of [
       await viewSet(page);
       const all = Object.entries(parts).map(async ([name, part]) => {
         await expect(part).toBeVisible();
-        return [name, (await part.boundingBox())!] as const;
+        const box = await part.boundingBox();
+        if (!box) throw new Error(`${name} has no box`);
+        return [name, box] as const;
       });
       return Object.fromEntries(await Promise.all(all));
     };
     const before = await boxes();
-    const over = (await card.boundingBox())!;
+    const over = await card.boundingBox();
+    if (!over) throw new Error('the card has no box');
     for (const [name, b] of Object.entries(before))
       if (name !== 'room')
         expect(

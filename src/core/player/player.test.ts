@@ -553,7 +553,11 @@ describe('the Market (#49)', () => {
 describe('opening the roof with no connection (#1283)', () => {
   it('says what to do, never the browser’s error, and takes nothing', async () => {
     const offline = supabaseStore({
-      rpc: async () => ({ data: null, error: { message: 'TypeError: Failed to fetch' }, status: 0 }),
+      rpc: async () => ({
+        data: null,
+        error: { message: 'TypeError: Failed to fetch' },
+        status: 0,
+      }),
     } as unknown as Parameters<typeof supabaseStore>[0]);
     const store = { ...memoryStore(), openRoof: offline.openRoof };
     const player = createPlayer(store, () => 'UTC');
