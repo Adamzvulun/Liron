@@ -302,11 +302,17 @@
   overflow-y: auto;
 }
 
+/* No board yet: high contrast would paint a solid slab over the square, frame and ground (#1217).
+   A clear picture, because a clear border color turns solid. */
 @media (forced-colors: active) {
-  .square-next {
-    border: 2px solid CanvasText;
-    border-image-source: none;
-    background: var(--board);
+  .city .square-next:not(.is-in) {
+    border-image-source: linear-gradient(#0000 0 0);
+    background: none;
+  }
+
+  /* So its quests button lies on the square itself, and needs a ground. */
+  .city .square-next:not(.is-in) .btn {
+    background: Canvas;
   }
 }
 
