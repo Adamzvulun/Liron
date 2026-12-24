@@ -1317,8 +1317,9 @@ test.describe('the lines', () => {
     // The arrows still step, and nothing hangs.
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowRight');
+    // A press on a taken place still answers.
     await page.keyboard.press('Enter');
-    await expect(said(page, TAKEN)).toBeVisible();
+    await expect(said(page, 'The lantern already hangs there.')).toBeVisible();
     await expect(piece(page, 'home:picture')).toHaveCount(1);
     await tabTo(page, button(page, 'Put it back'));
     await page.keyboard.press('Enter');
@@ -1404,6 +1405,25 @@ test.describe('refused behind a bigger piece', () => {
     await expect(said(page, 'Set down the travel chest.')).toBeVisible();
     await expect(mark).toHaveCount(0);
   });
+
+  test('a wall piece refused is crossed out on the wall, on its place', async ({ page }) => {
+    await decorate(page, BARE);
+    await tabTo(page, button(page, 'Pick up the clock'));
+    await page.keyboard.press('Enter');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'The lantern already hangs there.')).toBeVisible();
+    // Both at one moment: the view may still move.
+    const [crossed, panel] = await scene(page).evaluate((svg) =>
+      ['[data-refused] path', '[data-panel="1"]'].map((mark) => {
+        const b = svg.querySelector(mark)?.getBoundingClientRect();
+        return b ? [b.x, b.y, b.width, b.height] : [];
+      }),
+    );
+    expect(crossed).toHaveLength(4);
+    crossed?.forEach((side, i) => expect(side).toBeCloseTo(panel?.[i] ?? NaN, 0));
+  });
 });
 
 test.describe('the tray keeps its place', () => {
@@ -1419,6 +1439,26 @@ test.describe('the tray keeps its place', () => {
     await button(page, picked).click();
     await expect(button(page, 'Put it back')).toBeInViewport({ ratio: 1 });
     await expect(button(page, above)).toBeInViewport();
+  });
+
+  // On a phone the tray scrolls by itself, inside the controls.
+  test('after a pick from low in it, 390 × 844', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a phone’s screen');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await decorate(page, BARE);
+    const picks = region(page).getByRole('button', { name: /^Pick up/ });
+    // Not the last: with rows below, a shorter list has nothing to pull the view up for.
+    const picked = (await picks.allInnerTexts()).at(-4) ?? '';
+    await button(page, picked).scrollIntoViewIfNeeded();
+    const scrolled = () =>
+      region(page)
+        .locator('.deco__more')
+        .evaluate((el) => el.scrollTop);
+    const was = await scrolled();
+    expect(was).toBeGreaterThan(0);
+    await button(page, picked).tap();
+    await expect(button(page, 'Put it back')).toBeInViewport({ ratio: 1 });
+    expect(await scrolled()).toBe(was);
   });
 
   test('a piece stored with its tray button out of sight keeps the focus in sight', async ({

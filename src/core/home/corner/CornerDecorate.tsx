@@ -687,7 +687,10 @@ export function CornerDecorate({
             )}
           </div>
           <p ref={line} className="deco__say" role="status">
-            {full ? TAKEN : d.say || (!held && 'Tap a piece to pick it up.')}
+            {/* Only in place of the holding line: a refusal or another answer is still heard. */}
+            {full && d.say === onTheWall(wallHeld)
+              ? TAKEN
+              : d.say || (!held && 'Tap a piece to pick it up.')}
           </p>
           <p className="deco__preview">This is a preview: changes here aren’t saved yet.</p>
           {/* Scrolls by itself, so the tray keeps its place while the line above is shown. */}
