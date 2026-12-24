@@ -160,6 +160,10 @@
   display: none;
 }
 
+.square-quests--none {
+  visibility: hidden;
+}
+
 /* A sideways phone (SHORT in city/layout.ts): the bar stays under the friends’ names with every road’s longest line. The
    step has the room; the chapter and the word “quests” are still read out. */
 .city.city--short .square-next {
@@ -196,7 +200,7 @@
    them, and in place of the line over it: the signs stay in sight (#1012). */
 .city.city--short
   .square-next:has(.square-next__unsaved)
-  :is(.hall-next__words, .square-next__room) {
+  :is(.hall-next__words, .square-next__room, .square-quests--none) {
   display: none;
 }
 
@@ -208,6 +212,11 @@
   min-width: 0;
   font-size: var(--text-sm);
   line-height: 1.2;
+}
+
+/* The words give way, never the button under its own word. */
+.city.city--short .square-next__again:has(.square-next__unsaved) .btn {
+  flex: none;
 }
 
 /* The lowest sideways windows: a slimmer frame and foot, so that only the soles of your boots are

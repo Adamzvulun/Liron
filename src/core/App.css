@@ -45,7 +45,6 @@
 .city--pan .lobby__top .hud__purse {
   grid-area: purse;
   justify-content: space-between;
-  height: 40px;
   margin: 0;
   font-size: 14px;
 }
@@ -325,7 +324,7 @@
 }
 
 .city--pan .announce {
-  top: 94px;
+  top: 98px;
   left: 8px;
   right: 8px;
   translate: none;
@@ -341,19 +340,20 @@
   width: 30vw;
 }
 
-/* Opened in full, it stops above the next step's bar and scrolls. */
+/* Opened in full, it stops above the next step's bar and scrolls. On a very low window (a phone at
+   200% zoom) it keeps room for some lines and lies over the bar. */
 .city .announce--open {
   align-items: flex-start;
-  max-height: calc(100% - 82px - 11rem);
+  max-height: max(calc(100% - 82px - 11rem), min(10rem, 100dvh - 82px - 4px));
   overflow-y: auto;
 }
 
 .city--pan .announce--open {
-  max-height: calc(100% - 98px);
+  max-height: max(calc(100% - 98px), min(10rem, 100dvh - 98px - 4px));
 }
 
 .city--short .announce--open {
-  max-height: calc(100% - 52px - 7rem);
+  max-height: max(calc(100% - 52px - 7rem), min(10rem, 100dvh - 52px - 4px));
 }
 
 /* It waits while Nour speaks. */

@@ -1,5 +1,5 @@
 import { MORSE_CHARS } from '../../src/subjects/morse/code.ts';
-import { expect, leftBeforeTheMiss, removedByRelease, test } from './fixtures.ts';
+import { expect, leftBeforeTheMiss, removedByRelease, lineEndsSoon, test } from './fixtures.ts';
 import { signedIn, type SubjectCall } from './fake-supabase.ts';
 import { openQuests } from './quests.ts';
 
@@ -51,6 +51,8 @@ test.describe('the milestone check (#517)', () => {
     await signedIn(page, [], calls, morse, [], {
       milestone: { checks: [], saved },
     });
+    // The Long Copy probe is asked about here, not listened to.
+    await lineEndsSoon(page, 1);
     await page.goto('/house#ledger');
     const check = page.getByRole('region', { name: 'The milestone check' });
     await check.getByRole('button', { name: 'Take the check' }).click();

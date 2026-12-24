@@ -15,7 +15,7 @@ const panning = (el: Element) => el.clientWidth < 900 && el.clientHeight > el.cl
  */
 export function useStage(startX: number, fit: typeof stageFit = stageFit, frame?: Element) {
   const ref = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState({ scale: 1, x: 0, y: 0, pan: false });
+  const [view, setView] = useState({ scale: 1, x: 0, y: 0, pan: false, size: '' });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -28,11 +28,19 @@ export function useStage(startX: number, fit: typeof stageFit = stageFit, frame?
             x: 0,
             y: 0,
             pan,
+            // A new size re-places the view, and listens for scrolls at that size.
+            size: `${el.clientWidth}x${el.clientHeight}`,
           }
-        : { ...fit(el.clientWidth, el.clientHeight), pan };
+        : { ...fit(el.clientWidth, el.clientHeight), pan, size: '' };
       // The same view again draws nothing new: a fresh object would redraw the whole stage on every resize note.
       setView((v) =>
-        v.scale === next.scale && v.x === next.x && v.y === next.y && v.pan === next.pan ? v : next,
+        v.scale === next.scale &&
+        v.x === next.x &&
+        v.y === next.y &&
+        v.pan === next.pan &&
+        v.size === next.size
+          ? v
+          : next,
       );
     };
     resize();
@@ -55,6 +63,6 @@ export function useStage(startX: number, fit: typeof stageFit = stageFit, frame?
     };
     el.addEventListener('scroll', remember, { passive: true });
     return () => el.removeEventListener('scroll', remember);
-  }, [view.pan, view.scale]);
+  }, [view.pan, view.scale, view.size]);
   return [ref, view, center] as const;
 }

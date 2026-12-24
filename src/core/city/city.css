@@ -211,7 +211,7 @@
   pointer-events: auto;
 }
 
-.city--tiny .city__badge::after {
+.city--tiny .city__plaque .city__badge::after {
   content: '';
   position: absolute;
   inset: -20px;

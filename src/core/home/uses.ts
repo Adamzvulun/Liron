@@ -23,6 +23,15 @@ export const USES: Record<Does, string> = {
   look: 'look',
 };
 
+/** The same in a friend's room, where only their shelf and letterbox open (§8). */
+export const VISITING: Record<Does, string> = {
+  ...USES,
+  wardrobe: 'look',
+  trophies: 'see their trophies',
+  ledger: 'look',
+  fellowship: 'leave a note',
+};
+
 export const thingName = (def: PieceDef, uses: Record<Does, string> = USES): string =>
   `${def.name.charAt(0).toUpperCase()}${def.name.slice(1)}: ${uses[def.does]}`;
 

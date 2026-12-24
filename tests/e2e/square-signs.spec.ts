@@ -539,15 +539,23 @@ test('a keyboard sees where a cut sign is', async ({ page }) => {
   await player(page);
   await page.goto('/');
   await settled(page);
-  const [s, v] = [await box(sign(page, 'market')), await box(page.locator('.city__view'))];
-  await page
-    .locator('.city__view')
-    .evaluate((el, by) => (el.scrollLeft += by), s.x + s.width / 2 - v.right);
+  /** Drags the view until half the Market's sign is past its right edge. */
+  const cut = async () => {
+    const [s, v] = [await box(sign(page, 'market')), await box(page.locator('.city__view'))];
+    await page
+      .locator('.city__view')
+      .evaluate((el, by) => (el.scrollLeft += by), s.x + s.width / 2 - v.right);
+    await expect(sign(page, 'market')).toHaveAttribute('data-cut', '');
+  };
+  await cut();
   await expect(sign(page, 'market')).toBeHidden();
-  // A key first, so that the browser draws the focus; no scroll, so that the sign stays cut.
+  // A key first, so that the browser draws the focus. Focus brings the sign into the view.
   await page.keyboard.press('Shift');
   await link(page, 'market').evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
-  await expect(sign(page, 'market')).toHaveAttribute('data-cut', '');
+  await expect(sign(page, 'market')).not.toHaveAttribute('data-cut');
+  await expect(sign(page, 'market')).toBeInViewport({ ratio: 1 });
+  // Dragged off again, with the focus still on it: it shows, cut as it is.
+  await cut();
   await expect(sign(page, 'market')).toBeVisible();
 });
 

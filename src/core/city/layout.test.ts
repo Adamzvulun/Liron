@@ -157,10 +157,12 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
       board: [558, 806, 0, 0],
       market: [1490, 960, 52, 32],
     });
-    expect([UPRIGHT_SIGN_SPOTS.tower, UPRIGHT_SIGN_SPOTS.house].map((s) => [s.x, s.mid])).toEqual([
-      [796, 0],
-      [478, -73],
-    ]);
+    // Defined first: on code without the table this fails as an assertion, not a TypeError.
+    expect(UPRIGHT_SIGN_SPOTS).toBeDefined();
+    expect(UPRIGHT_SIGN_SPOTS).toMatchObject({
+      tower: { x: 796, mid: 0 },
+      house: { x: 478, mid: -73 },
+    });
   });
 
   it('stands the upright friends in two rows, the first four where a sideways phone seats them', () => {

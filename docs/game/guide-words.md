@@ -43,7 +43,7 @@ Here you learn Morse code by ear, one letter at a time. Each lamp on the tower i
 
 ## First-visit cards and Guidebook chapter: The Caravanserai
 
-Spoken Palestinian Arabic is learned here, the letters first and then the words. Each corner of the courtyard teaches one thing.
+Spoken Palestinian Arabic is learned here, the letters first and then the words. Each corner of the inn teaches one thing.
 
 - **The scribe’s table:** Each lesson brings a few new letters, their shapes and their sounds. Pass a lesson a few times in a row to move on.
 - **The slate:** Write the letters you’ve learned. Writing them yourself helps them stick.

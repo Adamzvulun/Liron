@@ -9,6 +9,14 @@ const onPhone = () => test.info().project.name === 'phone';
 const goal = (page: Page, done: number, of: number) =>
   page.getByLabel(`Daily goal: ${done} of ${of} min`);
 
+test('a screen reader is given each amount: a plain span’s label is not read', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/');
+  for (const name of [/^Gold: \d/, /^Gems: \d/, /^Streak: \d/]) {
+    await expect(page.getByRole('img', { name })).toBeVisible();
+  }
+});
+
 test('the lobby shows your level, XP bar, gold and gems', async ({ page }) => {
   await signedIn(page);
   await page.goto('/');
@@ -72,7 +80,12 @@ test('reaching the daily goal opens the chest and grows the streak', async ({ pa
   await dialog.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.getByLabel('Streak: 3 days')).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Daily goal done/ })).toContainText(/done/i);
+  await expect(page.getByRole('button', { name: /^Daily goal done/ })).toHaveText(
+    /^(Goal )?done$/i,
+    {
+      useInnerText: true, // as seen: hidden words are not the chip's
+    },
+  );
   // The board says it in words, with the minutes.
   // Gone there inside the app, which keeps what was just saved.
   await openQuests(page);

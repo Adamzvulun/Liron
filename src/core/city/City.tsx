@@ -60,9 +60,6 @@ const DOCK_NAMES: Record<PlaceId, readonly [word: string, rest: string]> = {
   market: ['Market', ''],
 };
 
-/** Where the player left the upright view, for coming back from a place (this visit only). */
-let leftAt: number = STOPS.middle;
-
 /** The new mark: a small lit lamp with "New", on the place Nour is introducing. */
 function NewMark() {
   return (
@@ -76,8 +73,8 @@ type Point = readonly number[];
 const points = (ring: readonly Point[]) => ring.map((p) => p.join(',')).join(' ');
 
 /**
- * The upright view's three stops: it opens where the player left it, or at the place Nour is
- * introducing unless the player has already dragged. CSS snaps a drag; with reduced motion a
+ * The upright view's three stops: it opens in the middle, or at the place Nour is introducing
+ * unless the player has already dragged. CSS snaps a drag; with reduced motion a
  * script jumps there instead, since a snap glides.
  */
 function useStops(
@@ -89,12 +86,6 @@ function useStops(
 ) {
   const dragged = useRef(false);
   const jumps = useMedia('(prefers-reduced-motion: reduce)');
-  useEffect(
-    () => () => {
-      leftAt = centerRef.current;
-    },
-    [centerRef],
-  );
   useLayoutEffect(() => {
     const view = ref.current;
     if (!view || !pan || !fresh || dragged.current) return;
@@ -283,7 +274,11 @@ export function City({
   useEffect(() => () => clearTimeout(walking.current), []);
   // The window picks the layout: the phone's bar and dock change the view's own height. The root
   // element's box, unlike innerHeight, holds while a phone's address bar or keyboard comes and goes.
-  const [ref, { scale, x, y, pan }, center] = useStage(leftAt, stageFit, document.documentElement);
+  const [ref, { scale, x, y, pan }, center] = useStage(
+    STOPS.middle,
+    stageFit,
+    document.documentElement,
+  );
   const short = useMedia(SHORT) && !pan;
   const narrow = useMedia('(max-width: 899px)');
   useStops(ref, center, pan, scale, speaking);
