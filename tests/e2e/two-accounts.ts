@@ -98,14 +98,18 @@ export const startMorse = async (page: Page) => {
   await expect(page.getByText('This is K.')).toBeVisible();
 };
 
-/** Meets K and M and copies a short run, from the first letter's card. */
-export const playMorse = async (page: Page) => {
+/**
+ * Meets K and M and copies a short run, from the first letter's card. `answered` runs after each
+ * answer while meeting a letter: where a spec plays the pause there on the page’s clock.
+ */
+export const playMorse = async (page: Page, answered = async () => {}) => {
   for (const letter of ['K', 'M']) {
     await expect(page.getByText(`This is ${letter}.`)).toBeVisible();
     await page.getByRole('button', { name: 'I’ve got it' }).click();
     for (let i = 1; i <= 10; i++) {
       await expect(page.getByText(`Which one was it? ${i} / 10`)).toBeVisible();
       await page.getByRole('button', { name: 'K', exact: true }).click();
+      await answered();
     }
   }
   for (const c of 'KMKMKK')

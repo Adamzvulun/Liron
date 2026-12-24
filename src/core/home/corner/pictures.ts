@@ -158,16 +158,34 @@ export function withFigure(
   standing: readonly Drawn[],
   on: Cell,
   petOn?: Cell,
+  petBehind?: boolean,
+): (Drawn | 'pet' | null)[];
+export function withFigure(
+  standing: readonly Drawn[],
+  on: Cell,
+  petOn: Cell | undefined,
+  petBehind: boolean,
+  others: readonly Cell[],
+): (Drawn | 'pet' | number | null)[];
+export function withFigure(
+  standing: readonly Drawn[],
+  on: Cell,
+  petOn?: Cell,
   petBehind = false,
-): (Drawn | 'pet' | null)[] {
+  /** Friends' squares, each given back as its number here; behind you on a shared square. */
+  others: readonly Cell[] = [],
+): (Drawn | 'pet' | number | null)[] {
   const one = (at: Cell) => ({ at, size: [1, 1] as const, flat: false });
   const figure = one(on);
   const pet = petOn && one(petOn);
   // `drawOrder` leaves two on one square as they are given.
   const both = !pet ? [figure] : petBehind ? [pet, figure] : [figure, pet];
-  return drawOrder<Footprint>([...standing, ...both]).map((p) =>
-    p === figure ? null : p === pet ? 'pet' : (p as Drawn),
-  );
+  const friends = others.map(one);
+  return drawOrder<Footprint>([...standing, ...friends, ...both]).map((p) => {
+    const friend = friends.indexOf(p as (typeof friends)[number]);
+    if (friend >= 0) return friend;
+    return p === figure ? null : p === pet ? 'pet' : (p as Drawn);
+  });
 }
 
 /** The squares the figure can walk on: the floor, less what stands on it (rugs lie flat). */
