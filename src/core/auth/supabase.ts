@@ -1,5 +1,6 @@
 import { AuthClient } from '@supabase/auth-js';
 import { PostgrestClient } from '@supabase/postgrest-js';
+import { loadAgain } from '../loadAgain.ts';
 import { reloadIfStale } from '../staleTab.ts';
 import { deviceStorage } from './accounts.ts';
 import { readSupabaseConfig, type SupabaseConfig } from './config.ts';
@@ -20,20 +21,7 @@ function later<T>(load: () => Promise<T>, failed?: (e: unknown) => void): () => 
     }));
 }
 
-// Some browsers (Chrome before about 159) keep a failed import() for the life of the page, so the
-// next try asks for the same built file under a new address, taken from their error.
-// shortcut: Safari's error names no file, so there it waits for the next page load.
-let lostStorage = '';
-let storageTries = 0;
-async function storagePart(): Promise<typeof import('@supabase/storage-js')> {
-  try {
-    if (!lostStorage) return await import('@supabase/storage-js');
-    return await import(/* @vite-ignore */ `${lostStorage}?again=${++storageTries}`);
-  } catch (e) {
-    lostStorage = /https?:\/\/[^\s?]+\.js/.exec(String(e))?.[0] ?? lostStorage;
-    throw e;
-  }
-}
+const storagePart = loadAgain(() => import('@supabase/storage-js'));
 
 // What `createClient` of @supabase/supabase-js does with its parts (ADR 0072). Read its
 // SupabaseClient.ts again when the four packages are updated.
