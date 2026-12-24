@@ -62,7 +62,7 @@ export const PHONE_SPECS = [
   'welcome',
   'wire',
 ];
-const phoneAll = !process.env.CI || process.env.PHONE_ALL === '1';
+const phoneAll = Boolean(1);
 
 export default defineConfig({
   testDir: './tests/e2e',
