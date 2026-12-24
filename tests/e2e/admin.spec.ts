@@ -2,18 +2,9 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test, fadesDone } from './fixtures.ts';
 import { fakeSession, signedIn, type SubjectCall } from './fake-supabase.ts';
+import { asking, listed, markLive } from './keeper.ts';
 
 // The admin page (#840): the database's is_admin() decides (#839); the page asks nothing else.
-const asking = async (page: import('@playwright/test').Page, answer: boolean | 'error') => {
-  await signedIn(page);
-  // Registered after the fake database's, so it answers first.
-  await page.route('**/rest/v1/rpc/is_admin', (route) =>
-    answer === 'error'
-      ? route.fulfill({ status: 500, json: { message: 'boom' } })
-      : route.fulfill({ json: answer }),
-  );
-};
-
 test('a player who is not an admin sees the lost page', async ({ page }) => {
   await asking(page, false);
   await page.goto('/admin');
@@ -830,15 +821,6 @@ test('a first page that comes due under the keeper’s room waits for it to clos
 });
 
 // The keeper's room (#911, ADR 0067): a sheet over the city, opened from the purse.
-const listed = async (page: import('@playwright/test').Page, answer: boolean | 'error') => {
-  await asking(page, true);
-  await page.route('**/rest/v1/rpc/admin_listed', (route) =>
-    answer === 'error'
-      ? route.fulfill({ status: 500, json: { message: 'boom' } })
-      : route.fulfill({ json: answer }),
-  );
-};
-
 test('the lost page in the keeper’s room leaves its close button free (#1047)', async ({
   page,
 }) => {
@@ -1215,12 +1197,6 @@ const besideGive = async (message: Locator, give: Locator) => {
   expect(gap, 'pixels between Give and its message').toBeLessThanOrEqual(96);
 };
 
-// A screen reader reads an alert as it appears, but a status only if it was on the page before
-// its words were: mark those there now.
-const markLive = (page: Page) =>
-  page
-    .locator('[role="status"], [aria-live="polite"], [aria-live="assertive"]')
-    .evaluateAll((els) => els.forEach((el) => el.setAttribute('data-was-there', '')));
 const readOut = (message: Locator) =>
   message.evaluate((el) => !!el.closest('[role="alert"], [data-was-there]'));
 
