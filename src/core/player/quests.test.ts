@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SubjectInfo } from '../subject.ts';
-import { contractQuests, shieldNote, todaysQuests } from './quests.ts';
+import { contractQuests, questRows, shieldNote, todaysQuests } from './quests.ts';
 
 const tower: SubjectInfo = {
   id: 'beacon',
@@ -145,5 +145,13 @@ describe("today's quests (ADR 0019)", () => {
     expect(shieldNote({ streak: 5, shieldedDays: 2 })).toBe(
       '2 streak shields saved your 5-day streak',
     );
+  });
+});
+
+describe('the rows of the Quests list (#1010)', () => {
+  it('lists the daily goal on the Notice Board only', () => {
+    const rows = (full: boolean) => questRows?.([tower], 15, undefined, null, full);
+    expect(rows(true)).toMatchObject([{ giver: 'Beacon Hall' }, { giver: 'Daily goal' }]);
+    expect(rows(false)).toMatchObject([{ giver: 'Beacon Hall' }]);
   });
 });

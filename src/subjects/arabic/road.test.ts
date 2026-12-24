@@ -196,6 +196,17 @@ describe('The Long Road In as a road', () => {
     });
   });
 
+  // The whole of a long description makes a line too tall for a sideways phone’s bar (#1010).
+  it('calls a regular by name alone, without what the story says of them', () => {
+    const marwan = REGULARS.find((r) => r.who.startsWith('Marwan,'));
+    const p0 = upTo(`pass:${marwan?.number}`);
+    const p = { ...p0, words: { ...p0.words, streak: 1, passDay: TODAY } };
+    expect(arabicRoad(p, ctx).now).toMatchObject({
+      why: 'regular',
+      line: 'Tonight: sit with Marwan while the words settle.',
+    });
+  });
+
   it('on a word chapter’s waiting day, sends you to sit with its regular', () => {
     const p0 = upTo('pass:13');
     const p = { ...p0, words: { ...p0.words, streak: 1, passDay: TODAY } };

@@ -327,6 +327,35 @@ test('the coffee corner’s long phrases fit at 200% text (#1186)', async ({ pag
     seen.push(meaning);
     // A meaning to pick is set to hyphenate.
     await fits(page, `answer ${i}: ${meaning}`, /./, '.is-meanings button');
+    // Any of them may be the wrong one: the ✕ it then gets stands clear of its words.
+    // Past the narrow layout too: 390 and 412 px.
+    for (const width of [320, 390, 412]) {
+      await page.setViewportSize({ width, height: 839 });
+      const crossed = await page
+        .getByRole('group', { name: 'Choices' })
+        .getByRole('button')
+        .evaluateAll((all) =>
+          all.flatMap((button) => {
+            const was = button.classList.contains('is-wrong');
+            button.classList.add('is-wrong');
+            const mark = getComputedStyle(button, '::after');
+            const at = button.getBoundingClientRect();
+            const right = at.right - button.clientLeft - parseFloat(mark.right);
+            const bottom =
+              at.top + button.clientTop + parseFloat(mark.top) + parseFloat(mark.height);
+            const text = document.createRange();
+            text.selectNodeContents(button);
+            const hit = [...text.getClientRects()].some(
+              (r) =>
+                r.right > right - parseFloat(mark.width) && r.left < right && r.top < bottom - 1,
+            );
+            button.classList.toggle('is-wrong', was);
+            return hit ? [button.textContent] : [];
+          }),
+        );
+      expect.soft(crossed, `answer ${i} at ${width}: under the ✕`).toEqual([]);
+    }
+    await page.setViewportSize({ width: 320, height: 839 });
     // The answered box is no wider than the card holds (#1208): `fits` sees only past its padding.
     const over = await page.locator('.arabic__feedback').evaluate((el) => {
       const card = el.closest('.lesson__card') as HTMLElement;
@@ -517,10 +546,19 @@ for (const [hall, state, rows, stations] of [
   test(`no station’s title in the ${hall} is cut at 200% text (#1186)`, async ({ page }) => {
     test.setTimeout(90_000);
     await signedIn(page, [], [], state, [...rows]);
-    for (const [open, title] of stations) {
-      await page.goto(`/${hall}?open=${open}`);
+    // One load, then out to Settings and on to the next station inside the app.
+    await page.goto(`/${hall}?open=${stations[0][0]}`);
+    await doubled(page);
+    for (const [i, [open, title]] of stations.entries()) {
+      for (const path of i ? ['/settings', `/${hall}?open=${open}`] : []) {
+        await page.evaluate((to) => {
+          history.pushState(null, '', to);
+          dispatchEvent(new PopStateEvent('popstate'));
+        }, path);
+        if (path === '/settings')
+          await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeVisible();
+      }
       await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
-      await doubled(page);
       await fits(page, open, /^(broken word|spills)/);
     }
   });
@@ -564,6 +602,7 @@ for (const width of [412, 1280])
 test('the Koch keys stand in the middle of a computer’s screen (#997)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await signedIn(page, []);
+  await page.clock.install();
   await page.goto('/signal-tower?open=koch&run=short');
   await page.getByRole('button', { name: 'Begin' }).click();
   for (const letter of ['K', 'M']) {
@@ -572,6 +611,8 @@ test('the Koch keys stand in the middle of a computer’s screen (#997)', async 
     for (let i = 1; i <= 10; i++) {
       await expect(page.getByText(`Which one was it? ${i} / 10`)).toBeVisible();
       await page.getByRole('button', { name: 'K', exact: true }).click();
+      // The pause after each answer, on the page’s clock: past the longer one, after a wrong answer.
+      await page.clock.runFor(1200);
     }
   }
   const card = await page.locator('.lesson__copy').boundingBox();
@@ -589,6 +630,7 @@ test('the Koch keys stand in the middle of a computer’s screen (#997)', async 
 test('every step of a Koch lesson fits at 200% text (#997)', async ({ page }) => {
   test.setTimeout(90_000);
   await signedIn(page, []);
+  await page.clock.install();
   await page.goto('/signal-tower?open=koch&run=short');
   await expect(page.getByRole('button', { name: 'Begin' })).toBeVisible();
   await doubled(page);
@@ -602,6 +644,8 @@ test('every step of a Koch lesson fits at 200% text (#997)', async ({ page }) =>
     for (let i = 1; i <= 10; i++) {
       await expect(page.getByText(`Which one was it? ${i} / 10`)).toBeVisible();
       await page.getByRole('button', { name: 'K', exact: true }).click();
+      // The pause after each answer, on the page’s clock: past the longer one, after a wrong answer.
+      await page.clock.runFor(1200);
     }
   }
   for (const c of 'KMKMKK')
@@ -748,6 +792,8 @@ const spills = (page: Page) =>
       if (scrolls && !el.matches('input, textarea') && el.scrollWidth > el.clientWidth)
         out.push(`${el.className || el.tagName} scrolls ${el.scrollWidth - el.clientWidth}px`);
     }
+    for (const row of document.querySelectorAll('.arabic__chat-mode'))
+      if (row.scrollWidth > row.clientWidth) out.push(`${row.className} sticks out`);
     for (const fit of document.querySelectorAll('.arabic__fit')) {
       for (let el: Element = fit; el.parentElement; el = el.parentElement) {
         const box = el.parentElement.closest('.arabic__bubble, .lesson__card');
@@ -760,7 +806,7 @@ const spills = (page: Page) =>
     return out;
   });
 
-for (const percent of [150, 200])
+for (const percent of [100, 150, 175, 200])
   test(`each letter stays inside its key at ${percent}% text (#1217)`, async ({ page }) => {
     await page.route('**/api/partner', (route) =>
       route.fulfill({ json: { text: 'أهلا', left: 40 } }),
@@ -774,7 +820,8 @@ for (const percent of [150, 200])
     const keys = page.getByRole('group', { name: 'Arabic keyboard' }).getByRole('button');
     await expect(keys.first()).toBeVisible();
     await textAt(page, percent);
-    for (const width of [320, 412, 800, 1280]) {
+    // 340 and 375: where the card was just too wide for one rule and too narrow for the other.
+    for (const width of [320, 340, 375, 412, 800, 1280]) {
       await page.setViewportSize({ width, height: 839 });
       // Each letter's ink against its key's room inside the border.
       const out = await keys.evaluateAll((all) => {
@@ -791,6 +838,45 @@ for (const percent of [150, 200])
       });
       expect.soft(out, `${width} px`).toEqual([]);
       expect.soft(await spills(page), `${width} px`).toEqual([]);
+      // Four across on every phone, so your line stays nearer, and no key too small to tap.
+      const boxes = await keys.evaluateAll((all) => all.map((key) => key.getBoundingClientRect()));
+      expect
+        .soft(Math.min(...boxes.flatMap((b) => [b.width, b.height])))
+        .toBeGreaterThanOrEqual(24);
+      const across = boxes.filter((b) => b.top === boxes[0]?.top).length;
+      expect.soft(across, `${width} px`).toBeGreaterThanOrEqual(4);
+      // Never five where the narrow layout is, or ⌫ and the space leave a gap.
+      if (percent >= 175 && width <= 375) expect.soft(across, `${width} px`).toBe(4);
+      // Four across, ⌫ and the space fill their row.
+      const [space, del] = boxes.slice(-2);
+      const whole = await keys.first().evaluate((key) => key.parentElement?.clientWidth ?? 0);
+      if (across === 4 && space && del) {
+        expect.soft(del.top, `${width} px`).toBe(space.top);
+        expect.soft(space.right - del.left, `${width} px`).toBeGreaterThanOrEqual(whole - 1);
+      }
+    }
+    if (percent === 100 || percent === 200) {
+      // The line shows the letters you just typed, or what is left after ⌫.
+      const line = page.getByRole('textbox', { name: 'Your line, in Arabic' });
+      const seen = () =>
+        line.evaluate((input: HTMLInputElement) => ({
+          width: input.offsetWidth,
+          row: input.form?.clientWidth ?? 0,
+          over: input.scrollWidth - input.clientWidth,
+          unseen: input.scrollWidth - input.clientWidth - Math.abs(input.scrollLeft),
+        }));
+      for (const width of [320, 375]) {
+        await page.setViewportSize({ width, height: 839 });
+        await line.fill('');
+        for (let i = 0; i < 20; i++) await keys.nth(i).click();
+        const typed = await seen();
+        // On a small phone at large text it has a row of its own.
+        if (percent === 200) expect.soft(typed.width, `${width} px`).toBe(typed.row);
+        expect.soft(typed.over, `${width} px`).toBeGreaterThan(0);
+        expect.soft(typed.unseen, `${width} px`).toBeLessThanOrEqual(1);
+        await keys.last().click();
+        expect.soft((await seen()).unseen, `⌫ at ${width} px`).toBeLessThanOrEqual(1);
+      }
     }
   });
 
@@ -992,6 +1078,109 @@ test('a long word in a chat line and in the Coach’s phrase fits at 200% text (
   await page.getByRole('button', { name: /Salim the carter/ }).click();
   await expect(page.locator('.arabic__bubble')).toBeVisible();
   expect.soft(await spills(page), 'chat line').toEqual([]);
+});
+
+test('“Congratulations!” stays in its box, cut only at a hyphen, at 200% text (#1217)', async ({
+  page,
+}) => {
+  // Two words that mean it, so one is asked as “What does it mean?” and one as “Which one is it?”.
+  const congrats = [pack.items[91]?.data.words?.[18], pack.items[108]?.data.words?.[29]];
+  const others = (pack.items[91]?.data.words ?? []).slice(19, 21);
+  const rows = [...congrats, ...others].flatMap((w, i) =>
+    w
+      ? [{ ...deckWord(i + 1, ['مبروك', 'بركة', 'نعم', 'لا'][i] ?? '', w.gloss), item_id: w.deck }]
+      : [],
+  );
+  const words = { chapter: 109, met: others.map((w) => w.deck), trials: [], cards: [] };
+  const state = { ...guestState, words };
+  // The questions are shuffled by the clock: this time gives both kinds.
+  await page.clock.setFixedTime('2026-01-01T13:00:00Z');
+  await page.setViewportSize({ width: 320, height: 839 });
+  await signedIn(page, [], [], state, rows);
+  await page.goto('/caravanserai?open=words&run=short');
+  await page.getByRole('button', { name: 'Start a session' }).click();
+  await textAt(page, 200);
+  const next = page.getByRole('button', { name: /^(Got it|Next word|Practice|Next)$/ });
+  const choices = page.getByRole('group', { name: 'Choices' }).getByRole('button');
+  const done = page.getByRole('button', { name: 'Another session' });
+  const seen = new Set<string>();
+  for (let i = 1; i <= 30; i++) {
+    await expect(next.or(choices.first()).or(done).first()).toBeVisible();
+    for (const width of [375, 320]) {
+      await page.setViewportSize({ width, height: 839 });
+      // The Arabic and the English of a word card stay in its dark box.
+      const past = await page.locator('.arabic__phrase').evaluateAll((all) =>
+        all.flatMap((phrase) => {
+          const { left, right } = phrase.getBoundingClientRect();
+          return [...phrase.children].flatMap((el) => {
+            const text = document.createRange();
+            text.selectNodeContents(el);
+            const out = [...text.getClientRects()].some(
+              (r) => r.left < left - 1 || r.right > right + 1,
+            );
+            return out ? [el.className] : [];
+          });
+        }),
+      );
+      expect.soft(past, `word card at ${width}`).toEqual([]);
+      const found = await page.evaluate(() =>
+        [
+          ...document.querySelectorAll(
+            '.arabic__phrase-meaning, .arabic__words li, .arabic__bad, .arabic__choice, ' +
+              '.arabic__word--meaning, .arabic__sentence-en',
+          ),
+        ].flatMap((box) => {
+          const texts = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+          for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+            const word = /Congratu\u00ad?lations!?/.exec(node.textContent ?? '');
+            if (!word) continue;
+            const range = document.createRange();
+            range.setStart(node, word.index);
+            range.setEnd(node, word.index + word[0].length);
+            const rects = [...range.getClientRects()];
+            const lines = new Set(rects.map((r) => Math.round(r.top))).size;
+            // Its own box, and inside the card's padding: a box may grow with a long word.
+            const card = box.closest('.lesson__card') as Element;
+            const inner =
+              card.getBoundingClientRect().left +
+              card.clientLeft +
+              card.clientWidth -
+              parseFloat(getComputedStyle(card).paddingRight);
+            const right = Math.min(box.getBoundingClientRect().right, inner);
+            return [
+              {
+                box: box.className,
+                out: rects.some((r) => r.right > right + 1),
+                // A hyphen the browser draws has a box of its own: one box a line is a bare cut.
+                bare: lines > 1 && rects.length === lines,
+              },
+            ];
+          }
+          return [];
+        }),
+      );
+      for (const { box, out, bare } of found) {
+        seen.add(box);
+        expect.soft({ out, bare }, `${box} at ${width}`).toEqual({ out: false, bare: false });
+      }
+    }
+    if (await done.isVisible()) break;
+    if (await next.isVisible()) await next.click();
+    else
+      await choices
+        .filter({ hasNotText: /Congratu\u00ad?lations|مبروك/ })
+        .first()
+        .click();
+  }
+  // The word card and its sentence, both questions, the answer, the verdict and the done list.
+  expect([...new Set([...seen].map((c) => c.split(' ')[0]))].sort()).toEqual([
+    'arabic__bad',
+    'arabic__choice',
+    'arabic__phrase-meaning',
+    'arabic__sentence-en',
+    'arabic__word',
+    'is-wrong',
+  ]);
 });
 
 /** A line of ordinary words, none of them long. */

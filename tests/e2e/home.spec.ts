@@ -181,10 +181,13 @@ test.describe('the pieces that open something (#441)', () => {
   ] as const;
 
   test('the list "In this room" opens each, and closing gives focus back', async ({ page }) => {
+    // The walk to each piece is played on the page’s clock; “tapping the cupboard” sits through one.
+    await page.clock.install();
     await openRoom(page);
     const list = page.getByRole('navigation', { name: 'In this room' });
     for (const [button, dialog, inside] of PANELS) {
       await list.getByRole('button', { name: button }).click();
+      await page.clock.runFor(5000);
       const panel = page.getByRole('dialog', { name: dialog });
       await expect(panel.getByText(inside, { exact: true }).first()).toBeVisible();
       await expect(panel.getByRole('button', { name: 'Back to the room' })).toBeFocused();

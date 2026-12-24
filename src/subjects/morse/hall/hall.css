@@ -1,22 +1,5 @@
-/* What the Signal Tower adds to the halls' frame (hall-frame.css): the cut-outs laid on its two
-   pictures, and what its story and rank panels hold. */
-
-.tower__cut {
-  display: contents;
-}
-
-.tower__cut img {
-  width: calc(var(--cut) * var(--stage));
-  max-width: none;
-  height: auto;
-  pointer-events: none;
-}
-
-@media (orientation: portrait) {
-  .tower__cut img {
-    width: calc(var(--tcut) * var(--stage));
-  }
-}
+/* What the Signal Tower adds to the halls' frame (hall-frame.css): its lamps, and what its story
+   and rank panels hold. */
 
 .tower__lamps {
   position: absolute;
