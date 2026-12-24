@@ -149,6 +149,7 @@ export function CornerDecorate({
   layout,
   owned,
   elsewhere,
+  roofUnread,
   pictures,
   picture: load,
   onSave,
@@ -165,6 +166,7 @@ export function CornerDecorate({
   layout: Layout;
   owned: readonly string[];
   elsewhere: readonly string[];
+  roofUnread?: boolean;
   /** The walking room's: each picture's address, in or failed, and what to set on its image. */
   pictures: Readonly<Record<string, boolean>>;
   picture: (href: string) => SVGProps<SVGImageElement>;
@@ -188,6 +190,7 @@ export function CornerDecorate({
     owned,
     where,
     elsewhere,
+    roofUnread,
   });
   const { held, draft } = d;
   const [saving, setSaving] = useState(false);

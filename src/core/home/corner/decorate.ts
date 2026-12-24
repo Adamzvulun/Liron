@@ -16,8 +16,6 @@ import type { Cell } from '../path.ts';
 import { DEFS } from '../uses.ts';
 import { WALL_PLACES } from './walls.ts';
 
-/** An alias FriendHouse still imports (#1029, step 2). */
-
 const same = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
 
 /** The diamond under a wall place, or null for a number the room hasn't got. */

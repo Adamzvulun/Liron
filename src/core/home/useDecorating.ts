@@ -45,6 +45,7 @@ export function useDecorating({
   owned,
   where = 'home',
   elsewhere = NONE,
+  roofUnread,
 }: {
   layout: Layout;
   /** The item ids the player owns: the furniture among them can be placed. */
@@ -53,6 +54,8 @@ export function useDecorating({
   where?: RoomId;
   /** The pieces standing in the player's other room, which stay out of the tray. */
   elsewhere?: readonly string[];
+  /** The roof couldn’t be read: `elsewhere` is only what may be up there. */
+  roofUnread?: boolean;
 }) {
   const room = ROOMS[where];
   const mine = useMemo(() => ownedPieces(owned, where), [owned, where]);
@@ -195,9 +198,11 @@ export function useDecorating({
   const emptyTray =
     mine.size === 0
       ? 'No furniture yet. The Market sells it, and chests hold some.'
-      : away.size > 0
-        ? `Everything else you own is ${where === 'roof' ? 'downstairs' : 'up on the roof'}.`
-        : `Everything you own is ${where === 'roof' ? 'on the roof' : 'in the room'}.`;
+      : away.size > 0 && roofUnread
+        ? 'Your roof couldn’t be read, so what may be up there isn’t offered.'
+        : away.size > 0
+          ? `Everything else you own is ${where === 'roof' ? 'downstairs' : 'up on the roof'}.`
+          : `Everything you own is ${where === 'roof' ? 'on the roof' : 'in the room'}.`;
 
   return {
     styles,

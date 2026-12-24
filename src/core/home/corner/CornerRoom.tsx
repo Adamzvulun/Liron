@@ -71,11 +71,11 @@ import { UNREAD_ROOF, useTold } from '../useRoof.ts';
 import { useCornerDecorate } from './useCornerDecorate.ts';
 import './corner-room.css';
 
-/** Puts the middle of the avatar box's ground at the group's own 0,0. */
 /** The most the view moves in a frame, on the stage: what following a walk takes. */
 const GLIDE = 8;
 const reducedMotion = () => !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
+/** Puts the middle of the avatar box's ground at the group's own 0,0. */
 const STOOD = `translate(${(-AVATAR_BOX.width / 2) * FIGURE} ${-AVATAR_BOX.feetY * FIGURE}) scale(${FIGURE})`;
 const NOBODY: readonly Friend[] = [];
 type Sat = (NonNullable<ReturnType<typeof seatOn>> & { unsaid?: boolean }) | null;
@@ -149,6 +149,7 @@ const drawnAs = ({ at, side, flip, pet, moving }: Pose) => ({
 export function CornerRoom({
   where = 'home',
   elsewhere = null,
+  roofUnread,
   onSave,
   onReread,
   notice,
@@ -178,6 +179,8 @@ export function CornerRoom({
   /** What is in the player's other room. Without it there is no Decorate: null while it is being
    * read, 'unread' when it can't be, which is said here. */
   elsewhere?: readonly string[] | 'unread' | null;
+  /** The roof couldn’t be read, so `elsewhere` is only what may be up there. */
+  roofUnread?: boolean;
   /** Saves a decorated room (§6). */
   onSave?: (room: Layout, where: RoomId) => Promise<void>;
   /** A round with samples was saved: read the rooms again (#1249). */
@@ -789,6 +792,7 @@ export function CornerRoom({
         samples={samples}
         sampleRoof={sampleRoof}
         elsewhere={elsewhere}
+        roofUnread={roofUnread}
         onSave={async (room) => onSave?.(room, where)}
         pictures={pictures}
         picture={picture}

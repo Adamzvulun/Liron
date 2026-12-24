@@ -146,6 +146,7 @@ export function CornerHouse({
               ? 'unread'
               : null
       }
+      roofUnread={where === 'home' && roof === 'unread'}
       onDecorated={where === 'roof' ? roofs.setRoof : keepHome}
       onReread={() => {
         setSaves((n) => n + 1);

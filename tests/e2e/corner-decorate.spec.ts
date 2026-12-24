@@ -774,6 +774,21 @@ test.describe('the tray with nothing in it', () => {
     ).toBeVisible();
     await expect(button(page, 'Pick up the chair')).toHaveCount(0);
   });
+
+  test('with the roof unread, doesn’t say where the rest is', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { owned: ['home-chair'], home: STARTER });
+    await page.route('**/rest/v1/rpc/my_home', (route) =>
+      (route.request().postDataJSON() as { p_room?: string }).p_room === 'roof'
+        ? route.fulfill({ status: 500, json: {} })
+        : route.fallback(),
+    );
+    await page.goto('/house');
+    await button(page, 'Decorate').click();
+    await expect(
+      region(page).getByText('Your roof couldn’t be read, so what may be up there isn’t offered.'),
+    ).toBeVisible();
+    await expect(button(page, 'Pick up the chair')).toHaveCount(0);
+  });
 });
 
 test.describe('the diamonds', () => {
