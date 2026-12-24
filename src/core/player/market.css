@@ -283,15 +283,61 @@
 
 /* The stalls show over the board (#1045): it starts where the approved picture has it, or higher
    on a low window so the first ware and its price are on the first screen. What is taken off is
-   what already stands above it, the way back. Only right after the picture: under the guide's card
-   it stays where the card ends. lvh and svh don't change as a phone's address bar slides. */
-.place-screen__title + .hall-backdrop[data-hall='market'] + .market {
+   what already stands above it, the way back. The guide's first-visit card floats at the foot of
+   the screen, so it has no say: the board stands in one place with the card up and after it closes.
+   lvh and svh don't change as a phone's address bar slides. */
+.hall-backdrop[data-hall='market'] + .market {
   --above: 68px;
   margin-top: max(0px, min(31lvh - var(--above), 100svh - 400px - var(--above)));
 }
 
 @media (orientation: portrait) {
-  .place-screen__title + .hall-backdrop[data-hall='market'] + .market {
+  .hall-backdrop[data-hall='market'] + .market {
     margin-top: max(0px, min(40lvh - var(--above), 100svh - 400px - var(--above)));
+  }
+}
+
+/* On a big screen the board takes the approved picture's share of it: 1564 of 1920 pixels, with
+   the scale's larger steps. */
+@media (min-width: 1600px) and (min-height: 940px) {
+  .market {
+    width: min(1564px, 81.5vw);
+    margin-inline: calc(50% - min(1564px, 81.5vw) / 2);
+    padding: var(--space-5) var(--space-6);
+  }
+
+  .market .panel__title {
+    font-size: var(--text-3xl);
+  }
+
+  .market__name {
+    font-size: var(--text-2xl);
+  }
+
+  .market :is(.panel__note, .market__purse, .market__more, .market__buy, .gift__open) {
+    font-size: var(--text-xl);
+  }
+
+  .market__short {
+    font-size: var(--text-lg);
+  }
+
+  .market__ware {
+    grid-template-rows: 192px auto auto 1fr;
+  }
+
+  .market__thing,
+  .market__shield {
+    width: 176px;
+    height: 176px;
+  }
+
+  .market__room {
+    width: 224px;
+    height: 168px;
+  }
+
+  .market__buy {
+    min-height: 56px;
   }
 }

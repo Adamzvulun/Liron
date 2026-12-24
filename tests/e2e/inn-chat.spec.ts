@@ -2,7 +2,7 @@ import { expect, test } from './fixtures.ts';
 import { deckWord, pathWord, signedIn, type SubjectCall } from './fake-supabase.ts';
 import { ECHO_POOL } from '../../src/subjects/arabic/words.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
-import { tipId } from '../../src/subjects/arabic/chat/innChat.ts';
+import { MAX_TYPED, tipId } from '../../src/subjects/arabic/chat/innChat.ts';
 
 // Sit and talk at the innkeeper's table (E17, ADR 0038). The partner function is mocked: the
 // regular's lines here are ours, not a model's.
@@ -78,8 +78,92 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await expect(line).toHaveValue('طال');
     await keys.getByRole('button', { name: 'ب', exact: true }).click();
     await expect(line).toHaveValue('طالب');
+    // Our keys edit at the caret, not at the end of the line (#1217).
+    const select = (from: number, to = from) =>
+      line.evaluate(
+        (i: HTMLInputElement, [a, b]) => {
+          i.focus();
+          i.setSelectionRange(a, b);
+        },
+        [from, to] as const,
+      );
+    const key = (name: string) => keys.getByRole('button', { name, exact: true }).click();
+    // Safari can focus a box whose text is set from code, which would bring its keyboard up.
+    await line.evaluate((i: HTMLInputElement) => {
+      const real = i.setRangeText;
+      i.setRangeText = function (this: HTMLInputElement, ...args: unknown[]) {
+        this.focus();
+        real.apply(this, args as Parameters<typeof real>);
+      };
+    });
+    await select(2);
+    await key('م');
+    await expect(line).not.toBeFocused();
+    await key('ن');
+    await expect(line).toHaveValue('طامنلب');
+    await key('Delete');
+    await expect(line).toHaveValue('طاملب');
+    await select(1, 3); // A selection gives way to the letter.
+    await key('ا');
+    await expect(line).toHaveValue('طالب');
+    await select(0);
+    await key('Delete');
+    await expect(line).toHaveValue('طالب');
+    // The computer's keyboard after ours: back to a value the box has had before.
+    await select(4);
+    await key('ت');
+    await expect(line).toHaveValue('طالبت');
+    await line.press('End');
+    await line.press('Backspace');
+    await expect(line).toHaveValue('طالب');
+    // Tabbing through the box selects nothing of yours: our letter still goes on at the end.
+    // Some browsers select the line after the focus listeners have run, so this does too.
+    await line.evaluate((i: HTMLInputElement) =>
+      i.addEventListener('focus', () => i.select(), { once: true }),
+    );
+    const ours = keys.getByRole('button', { name: 'ة', exact: true });
+    const before = page.getByRole('button', { name: 'Hebrew letters' });
+    await before.focus();
+    await page.keyboard.press('Tab');
+    await expect(line).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(line).not.toBeFocused();
+    await ours.focus();
+    await page.keyboard.press('Enter');
+    await expect(line).toHaveValue('طالبة');
+    // Tab in and type, and the line gives way, as in any box.
+    await before.focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.type('ن');
+    await expect(line).toHaveValue('ن');
+    // A selection you make is replaced, the whole line too.
+    await line.press('Control+a');
+    await key('ط');
+    await expect(line).toHaveValue('ط');
+    await line.fill('طالب');
     await page.getByRole('button', { name: 'Say it' }).click();
     await expect.poll(() => asked.length).toBe(3);
+    await key('ب'); // An emptied box: typing starts over.
+    await expect(line).toHaveValue('ب');
+
+    // A long line, the caret in its middle: the letter stays in view.
+    await line.fill('ابتثجحخدذرزسشصضطظعغفقكلمنهوي '.repeat(3));
+    await select(45);
+    await key('ب');
+    expect(
+      await line.evaluate((i) => [
+        -i.scrollLeft > 0,
+        -i.scrollLeft < i.scrollWidth - i.clientWidth,
+      ]),
+    ).toEqual([true, true]);
+
+    // A full box takes no more, and still shows where you are.
+    const full = 'ا'.repeat(MAX_TYPED);
+    await line.fill(full);
+    await select(60);
+    await key('ب');
+    await expect(line).toHaveValue(full);
+    expect(await line.evaluate((i) => i.scrollLeft)).toBeLessThan(0);
     await line.fill('شكرا');
     await page.getByRole('button', { name: 'Say it' }).click();
     await expect.poll(() => asked.length).toBe(4);
