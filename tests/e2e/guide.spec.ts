@@ -1301,6 +1301,8 @@ test.describe('Nour’s card leaves the place in view', () => {
     const card = nour(page);
     await expect(card.getByRole('status')).toHaveText(/The Notice Board has today’s quests/);
     const sign = page.locator('.city__plaque', { hasText: 'Notice Board' });
+    // An upright view shows a sign once it is wholly in it (#1011).
+    await sign.evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' }));
     await expect(sign).toBeVisible();
     const [a, b] = [await card.boundingBox(), await sign.boundingBox()];
     expect(a && b && !overlap(a, b)).toBe(true);

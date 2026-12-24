@@ -26,9 +26,7 @@
   .lobby__top .hud {
     flex: 1;
     grid-template-columns: minmax(0, auto) 1fr auto;
-    grid-template-areas:
-      'player banner purse'
-      '. . quests';
+    grid-template-areas: 'player banner purse';
   }
 
   .lobby__top .hud__player {
@@ -44,20 +42,6 @@
     grid-area: purse;
     flex-wrap: nowrap;
   }
-
-  .lobby__top .hud__quests {
-    grid-area: quests;
-    justify-self: end;
-    width: 360px;
-  }
-}
-
-/* A short screen (a phone held sideways): today's quests stay on the Notice Board, so the
-   square isn't hidden behind them. */
-@media (max-height: 500px) {
-  .lobby__top .hud__quests {
-    display: none;
-  }
 }
 
 @media (min-width: 1400px) {
@@ -66,53 +50,30 @@
   }
 }
 
-/* Phones held upright (#27): a slim HUD, so the square gets the screen. One row for who you
-   are, one for the purse and today's goal; the quests are behind the dock's Quests button. */
+/* Phones (#27): a slim HUD, so the square gets the screen. Held upright, one row for who you
+   are, one for the purse and today's goal; sideways, one row for both (#1011, so it clears the
+   signs). The next step is in the bar over the dock, and the quests
+   are behind the dock's Quests button. */
 .city--pan .lobby__top {
   position: static;
   padding: 6px 8px;
 }
 
-.city--pan .hud {
+:is(.city--pan, .city--short) .hud {
   flex: 1;
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
-.city--pan .hud__quests,
-.city--pan .hud__banner {
+:is(.city--pan, .city--short) .hud__banner {
   display: none;
 }
 
-/* min-width: the line never widens the bar. It may take two lines, so the next step is read
-   whole (a third of the road's invites don't fit on one line of a 412-pixel phone); only a
-   longer one is cut short. */
-.city--pan .hud__compass {
-  display: block;
-  min-width: 0;
-  /* The line's height, held before it arrives, one line or two (#1127). */
-  min-height: 44px;
-}
-
-.city--pan .hud__compassline {
-  display: -webkit-box;
-  /* Two lines fit inside the 44-pixel button, and one sits in its middle. 18.5 rather than 19
-     keeps a single line on the same pixels as before. */
-  padding: 0 10px;
-  line-height: 18.5px;
-  white-space: normal;
-  -webkit-box-orient: vertical;
-  -webkit-box-pack: center; /* Safari */
-  align-content: center; /* Chromium, which lays a clamped box out as a block */
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
-}
-
-.city--pan .hud__player {
+:is(.city--pan, .city--short) .hud__player {
   gap: 8px;
 }
 
-.city--pan .hud__portrait {
+:is(.city--pan, .city--short) .hud__portrait {
   width: 40px;
   height: 40px;
   border-width: 3px;
@@ -121,7 +82,7 @@
     0 3px 0 var(--ink);
 }
 
-.city--pan .hud__plate {
+:is(.city--pan, .city--short) .hud__plate {
   flex: 1;
   flex-direction: row;
   align-items: center;
@@ -130,73 +91,79 @@
   border-radius: 10px;
 }
 
-.city--pan .hud__who {
+:is(.city--pan, .city--short) .hud__who {
   flex-wrap: nowrap;
   font-size: 15px;
   white-space: nowrap;
 }
 
-.city--pan .hud__name {
+:is(.city--pan, .city--short) .hud__name {
   overflow: hidden;
   max-width: 8em;
   text-overflow: ellipsis;
 }
 
-.city--pan .hud__xp {
+:is(.city--pan, .city--short) .hud__xp {
   flex: 1;
   gap: 6px;
 }
 
-.city--pan .hud__bar {
+:is(.city--pan, .city--short) .hud__bar {
   min-width: 40px;
   height: 10px;
   border-width: 2px;
 }
 
-.city--pan .hud__xptext {
+:is(.city--pan, .city--short) .hud__xptext {
   font-size: 13px;
 }
 
 /* One row while it fits; a long-time player's chips (five-figure gold, shields) wrap rather
    than push the settings button off the screen: the buttons end the row, wrapping with the
    last chip (the keeper's key, when shown, comes first; #911). */
-.city--pan .hud__purse {
+:is(.city--pan, .city--short) .hud__purse {
   flex-wrap: wrap;
   gap: 6px;
 }
 
 /* A plate too narrow for one line (Hud.tsx says when): the name, level and XP, and the title on a
    line of its own under them. */
-.city--pan .hud__plate--stacked {
+:is(.city--pan, .city--short) .hud__plate--stacked {
   display: grid;
   grid-template-columns: minmax(0, max-content) max-content minmax(min-content, 1fr);
   align-items: baseline;
   gap: 0;
 }
 
-.city--pan .hud__plate--stacked .hud__who {
+:is(.city--pan, .city--short) .hud__plate--stacked .hud__who {
   display: contents;
 }
 
-.city--pan .hud__plate--stacked .hud__title {
+:is(.city--pan, .city--short) .hud__plate--stacked .hud__title {
   grid-row: 2;
   grid-column: 1 / -1;
   overflow-wrap: anywhere;
 }
 
 /* No dot at the start of a line. */
-.city--pan .hud__plate--stacked .hud__title::before,
-.city--pan .hud__plate--stacked .hud__title:first-child + .hud__level::before {
+:is(.city--pan, .city--short) .hud__plate--stacked .hud__title::before,
+:is(.city--pan, .city--short) .hud__plate--stacked .hud__title:first-child + .hud__level::before {
   content: none;
 }
 
-.city--pan .hud__plate--stacked .hud__xp {
+:is(.city--pan, .city--short) .hud__plate--stacked .hud__xp {
   grid-column: 3;
   align-self: center;
   margin-left: 10px;
 }
 
-.city--pan .hud__chip {
+/* Sideways the title is hidden, so the XP takes the second line. */
+.city--short .hud__plate--stacked .hud__xp {
+  grid-area: 2 / 1 / auto / -1;
+  margin-left: 0;
+}
+
+:is(.city--pan, .city--short) .hud__chip {
   min-height: 34px;
   white-space: nowrap;
   gap: 5px;
@@ -207,17 +174,17 @@
     0 3px 0 var(--ink);
 }
 
-.city--pan .hud__chip svg {
+:is(.city--pan, .city--short) .hud__chip svg {
   width: 18px;
   height: 18px;
 }
 
-.city--pan .hud__chip--goal {
+:is(.city--pan, .city--short) .hud__chip--goal {
   display: inline-flex;
 }
 
 /* The settings button keeps a whole thumb's 44px (WCAG 2.5.5), slim bar or not. */
-.city--pan .hud__gear {
+:is(.city--pan, .city--short) .hud__gear {
   width: 44px;
   height: 44px;
   border-radius: 10px;
@@ -226,10 +193,34 @@
 /* The narrowest phones (320px): the chips drop their units ("2", not "2 days"; their labels
    still say it) and the plate its rank title ("Adam · Lv 3"), so the bar fits the screen. */
 @media (max-width: 359px) {
-  .city--pan .hud__unit,
-  .city--pan .hud__title {
+  :is(.city--pan, .city--short) .hud__unit,
+  :is(.city--pan, .city--short) .hud__title {
     display: none;
   }
+}
+
+.city--short .lobby__top {
+  top: 4px;
+  left: 8px;
+  right: 8px;
+}
+
+.city--short .hud {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: none;
+  align-items: center;
+}
+
+.city--short .lobby__top .hud > :is(.hud__player, .hud__purse) {
+  grid-area: auto;
+}
+
+.city--short .hud__purse {
+  flex-wrap: nowrap;
+}
+
+.city--short :is(.hud__unit, .hud__title) {
+  display: none;
 }
 
 /* A place's screen (#25), until halls and houses get their own content. */

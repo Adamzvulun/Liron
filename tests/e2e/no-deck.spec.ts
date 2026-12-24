@@ -3,6 +3,7 @@ import { expect, test } from './fixtures.ts';
 import { openStation } from './inn.ts';
 import { lessonWord, signedIn } from './fake-supabase.ts';
 import questline from '../../content/arabic/questline.json' with { type: 'json' };
+import { openQuests } from './quests.ts';
 
 // Every account reads the deck (ADR 0050). This is the safety net for one that doesn't, say
 // because its licence row was deleted by hand: task 2.1's "Done when". The deck's rows are
@@ -55,20 +56,15 @@ const AT_SALIM = {
   words: { chapter: 1, sessions: 1 },
   echo: { heard: ['hah-heh', 'ain-hamza', 'khah-hah', 'ghain-khah'] },
 };
-const onPhone = () => test.info().project.name === 'phone';
 
-/** The Caravanserai's compass line in the square, on either size. */
+/** The Caravanserai's line in the full list: a guild that can offer a step has the bar. */
 async function caravanseraiLine(page: Page) {
-  if (onPhone()) {
-    const compass = page.getByRole('navigation', { name: 'Next on your road' });
-    // A guild that can offer a step leads; the Caravanserai waits behind the count.
-    await expect(compass.getByRole('link').first()).toContainText('Signal Tower');
-    await compass.getByRole('button', { name: /^Show the other (1 line|\d+ lines)$/ }).click();
-    return compass.getByRole('link', { name: /Caravanserai/ });
-  }
+  const next = page.getByRole('navigation', { name: 'Next on your road' });
+  await expect(next).toContainText('Signal Tower');
+  await openQuests(page);
   const quests = page.getByRole('region', { name: 'Quests' });
   await expect(quests.getByRole('link').first()).toContainText('Signal Tower');
-  return quests.getByRole('link', { name: /Caravanserai/ });
+  return quests.getByRole('link', { name: /Caravanserai(?! contract)/ });
 }
 
 test.describe('an account without the deck (ADR 0050 §3)', () => {

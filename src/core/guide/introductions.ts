@@ -2,7 +2,7 @@
 // Nour introduces the first place in this list whose moment has come and which hasn't been
 // introduced, and that place wears the "new" mark until the player goes in. Every place stays
 // open the whole time: this only decides what Nour points at next.
-import { PLACE_PATHS, SQUARE, STAGE, type PlaceId } from '../city/layout.ts';
+import { PLACE_PATHS, SIGN_SPOTS, STAGE, type PlaceId } from '../city/layout.ts';
 import { visitPath } from '../fellowship/fellowship.ts';
 import { CHEAPEST_WARE } from '../player/compass.ts';
 import { GUIDE_IDS } from './seen.ts';
@@ -94,7 +94,6 @@ export const isInside = (intro: Introduction, path: string) =>
  * phone always puts the card under the HUD (guide.css), so this only matters on a wide screen.
  */
 export function cardSide(spot: Spot): 'left' | 'right' {
-  if (spot === 'arena') return 'left';
-  const { x, y } = SQUARE.places[spot].sign;
-  return x < STAGE.width / 2 && y > STAGE.height * 0.78 ? 'right' : 'left';
+  const { x, y, mid } = SIGN_SPOTS.wide[spot];
+  return x + mid < STAGE.width / 2 && y > STAGE.height * 0.78 ? 'right' : 'left';
 }

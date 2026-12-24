@@ -7,7 +7,7 @@ import type { SubjectInfo } from '../subject.ts';
 /** The buildings on the square that are places to go. */
 export type PlaceId = 'tower' | 'caravanserai' | 'board' | 'house' | 'market';
 
-/** What art/draw.py measured on the square's picture (#1040): outlines, signs, paths, spots. */
+/** What art/draw.py measured on the square's picture (#1040): outlines, paths, spots. */
 export const SQUARE = places.square.stage;
 
 export const STAGE = { width: 1920, height: 1080 } as const;
@@ -34,6 +34,43 @@ export function stageFit(width: number, height: number) {
     y: overY > 0 ? -overY * CROP_FROM_TOP : -overY / 2,
   };
 }
+
+/**
+ * Where a place's sign stands (docs/design/redrawn-v0/square-layout.md). `x, y` is the anchor,
+ * which stays put when the sign grows; `mid` is from it to the sign's middle and `foot` to the
+ * post's foot, and both grow with the sign. Without `foot` the sign hangs: its top is the anchor.
+ */
+export interface SignSpot {
+  x: number;
+  y: number;
+  mid: number;
+  foot?: number;
+}
+const shared = {
+  arena: { x: 608, y: 405, mid: -63 },
+  tower: { x: 808, y: 648, mid: 0, foot: 0 },
+  caravanserai: { x: 808, y: 650, mid: 182, foot: 0 },
+};
+/** `wide` for a computer; `small` for a phone, held upright or sideways. */
+export const SIGN_SPOTS: Record<'wide' | 'small', Record<PlaceId | 'arena', SignSpot>> = {
+  wide: {
+    ...shared,
+    house: { x: 398, y: 924, mid: 0, foot: 0 },
+    board: { x: 398, y: 1050, mid: 0, foot: 0 },
+    market: { x: 1502, y: 1038, mid: 0, foot: 0 },
+  },
+  small: {
+    ...shared,
+    house: { x: 478, y: 897, mid: -101, foot: 0 },
+    board: { x: 558, y: 806, mid: 0, foot: 0 },
+    market: { x: 1490, y: 960, mid: 52, foot: 32 },
+  },
+};
+
+/** A sign is drawn at the approved size (name 27) and grows only to keep its name at 14 px. */
+export const signScale = (scale: number) => Math.max(1, 14 / (27 * scale));
+/** A friend's name (18) stays at least 11 px. */
+export const nameScale = (scale: number) => Math.max(1, 11 / (18 * scale));
 
 /** Name shown on a place's sign when no subject lives there. */
 export const PLAQUES: Record<PlaceId, { title: string }> = {
@@ -69,10 +106,26 @@ const stands = ([x = 0, feetY = 0]: readonly number[]) => ({ x, feetY });
 export const AVATAR_SPOT = { ...stands(SQUARE.you), scale: 0.62 };
 
 /**
- * Where friends stand in the square (task 3.3), nearest first, a little smaller than you. At
- * most eight, so the square stays inside the speed budget (fellowship-build.md §5).
+ * Where friends stand on an upright phone (task 3.3), nearest first, a little smaller than you:
+ * two rows of four, far enough apart for their names, the first four the sideways seats, so they
+ * stay put when the phone turns. At most eight, so the square stays inside the speed budget (fellowship-build.md §5).
  */
 export const FRIEND_SPOTS = SQUARE.friends.map(stands);
+/**
+ * The same eight on a computer, where the Next bar lies over the square's foot (#1010): two
+ * staggered rows each side, nobody's name low enough to meet the bar. The front row comes first,
+ * so the back row is painted after it and no name is hidden. The picture has nobody in it.
+ */
+export const WIDE_FRIEND_SPOTS = [
+  ...[830, 1337, 680, 1487].map((x) => ({ x, feetY: 808 })),
+  ...[905, 1262, 755, 1412].map((x) => ({ x, feetY: 770 })),
+];
+/**
+ * A computer's layout this short is a phone held sideways (or a window like it): there the bar
+ * reaches the front row, so only the back one is seated. City marks it `city--short` for the CSS.
+ */
+export const SHORT = '(max-height: 500px)';
+export const SHORT_FRIEND_SPOTS = WIDE_FRIEND_SPOTS.slice(4);
 export const FRIEND_SCALE = 0.54;
 
 /** Where Nour, the lamplighter, stands (the-guide.md §2, #406): beside the player. */
