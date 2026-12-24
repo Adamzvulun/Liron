@@ -45,7 +45,7 @@ export interface SettingsActions {
 /** The ways out of this account, which load the page afresh. */
 type Way = 'out' | 'switch' | 'add';
 const wouldLose = (doing: string) =>
-  `Your progress isn’t all saved yet, and ${doing} now would lose it.`;
+  `Your progress isn’t all saved yet, and ${doing} now would lose it. Finish another round where you last played to save it.`;
 
 /**
  * With something unsaved a way out leaves nothing yet (#1244): `warned` is the one pressed last,
@@ -57,8 +57,10 @@ function useWayOut(held: boolean) {
   return {
     warned: unsaved && !held ? asked : null,
     leave: (way: Way, go: () => void) => {
-      setAsked(way);
-      if (mayLeave()) go();
+      // Asked only when something would be lost: `unsaved` stays on up to 1 s after a save lands.
+      const may = mayLeave();
+      setAsked(may ? null : way);
+      if (may) go();
     },
     /** Takes the warning away: before going on anyway, which may fail and warn again. */
     drop: () => setAsked(null),
@@ -439,7 +441,7 @@ function SwitchRows({ switching, held, out }: { switching: Switcher; held: boole
             {out.warned === 'add' && wouldLose('switching')}
           </p>
           {out.warned === 'add' && (
-            <div ref={intoSight}>
+            <div className="settings__anyway" ref={intoSight}>
               <Anyway
                 back={addButton}
                 onPress={() => {

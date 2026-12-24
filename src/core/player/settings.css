@@ -241,6 +241,11 @@
   width: 100%;
 }
 
+/* Scrolled into sight with room for its focus ring, not flush with the edge (as Reload's). */
+.settings__anyway {
+  scroll-margin-block: var(--space-2);
+}
+
 /* Takes no room, but stays a live region: what lands in it later is still read out. */
 .settings__part > .panel__note:empty,
 .settings__form .panel__note:empty {

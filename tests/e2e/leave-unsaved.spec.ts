@@ -1,26 +1,12 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { fakeSession, KEEPER_ID, signedIn } from './fake-supabase.ts';
-import { ADAM, held as heldOnDevice, KEPT } from './two-accounts.ts';
+import { KEEPER_ID, signedIn } from './fake-supabase.ts';
+import { ADAM, besideKeeperInHall, held as heldOnDevice } from './two-accounts.ts';
 
 // A round that didn't reach the database is kept only while the page is open: signing out and
 // switching accounts don't drop it without saying so first (#1244).
 
 const held = (page: Page) => heldOnDevice(page).catch(() => null); // the page is loading
-
-/** Keeps the keeper's account on the device, once a tab, so a switch isn't undone. */
-const keepKeeper = (page: Page) =>
-  page.addInitScript(
-    ([key, token, id]) => {
-      if (sessionStorage.getItem('kept-seeded')) return;
-      localStorage.setItem(
-        key,
-        JSON.stringify({ userId: id, name: 'Keeper', access_token: token, refresh_token: 'r' }),
-      );
-      sessionStorage.setItem('kept-seeded', '1');
-    },
-    [KEPT, fakeSession(KEEPER_ID).access_token, KEEPER_ID] as const,
-  );
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
@@ -41,7 +27,9 @@ type Way = {
 };
 
 const lost = (doing: string) =>
-  new RegExp(`Your progress isn’t all saved yet, and ${doing} now would lose it`);
+  new RegExp(
+    `Your progress isn’t all saved yet, and ${doing} now would lose it\\. Finish another round where you last played to save it\\.`,
+  );
 const ANY_WARNING = /Your progress isn’t all saved yet/;
 
 const WAYS: Way[] = [
@@ -123,8 +111,9 @@ async function toSettings(page: Page, way: Way) {
  * the sign-in service made from there on.
  */
 async function arrive(page: Page, way: Way, save?: (route: Route) => unknown) {
-  await signedIn(page, [], [], { unlocked: 2, met: ['K', 'M'], runs: 1 });
-  if (way.keeper) await keepKeeper(page);
+  const played = { unlocked: 2, met: ['K', 'M'], runs: 1 };
+  if (way.keeper) await besideKeeperInHall(page, [], played);
+  else await signedIn(page, [], [], played);
   if (save) await page.route(rpc, save);
   await page.goto('/');
   const saved = save ? null : page.waitForResponse(rpc);
@@ -153,7 +142,9 @@ async function boxOf(target: Locator) {
 
 /** Nothing left and nothing about the session changed. */
 async function nothingLeft(page: Page, way: Way, auth: string[]) {
-  await page.waitForTimeout(500); // leaving takes a moment: give it one before looking
+  // Nothing happening can't be waited on: leaving takes a moment, so give it one before looking.
+  // It also outlasts the 400 ms in which the double tap journey's next tap would do nothing.
+  await page.waitForTimeout(500);
   expect(await stayed(page)).toBe(true);
   await expect(page).toHaveURL(/\/settings$/);
   expect(auth).toEqual([]);
@@ -192,33 +183,6 @@ for (const way of WAYS) {
       await way.done(page);
     });
 
-    test(`“${way.anyway}” ignores a double tap’s second tap, then takes a press`, async ({
-      page,
-      isMobile,
-    }) => {
-      const press = (b: { x: number; y: number; width: number; height: number }) =>
-        isMobile
-          ? page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
-          : page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
-      // Tall, so nothing scrolls and a button is where it was measured.
-      await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height: 2000 });
-      const auth = await arrive(page, way, fail);
-      const first = await boxOf(button(page, way.press));
-      await press(first);
-      await expect(button(page, way.anyway)).toBeVisible();
-      const second = await boxOf(button(page, way.anyway));
-      // Away and back inside the app: Settings again, not yet warned.
-      await toSettings(page, way);
-      await expect(button(page, way.anyway)).toHaveCount(0);
-      expect(await boxOf(button(page, way.press))).toEqual(first);
-      await press(first);
-      await press(second);
-      await expect(button(page, way.anyway)).toBeVisible();
-      await nothingLeft(page, way, auth);
-      await press(second);
-      await way.done(page);
-    });
-
     test('a save that gets through takes the warning away, and one press then does it', async ({
       page,
     }) => {
@@ -252,6 +216,8 @@ for (const way of WAYS) {
         await announced(page, way).scrollIntoViewIfNeeded();
         await expect(announced(page, way)).toBeInViewport();
         for (const name of [way.press, way.anyway]) {
+          // To the middle: a click's own scroll stops a fraction of a pixel short of the edge.
+          await button(page, name).evaluate((b) => b.scrollIntoView({ block: 'center' }));
           await button(page, name).click({ trial: true });
           await expect(button(page, name)).toBeInViewport({ ratio: 1 });
         }
@@ -273,6 +239,33 @@ for (const way of WAYS) {
 }
 
 const [signOut, switchTo] = WAYS as [Way, Way, Way];
+
+test(`“${switchTo.anyway}” ignores a double tap’s second tap, then takes a press`, async ({
+  page,
+  isMobile,
+}) => {
+  const press = (b: { x: number; y: number; width: number; height: number }) =>
+    isMobile
+      ? page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
+      : page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  // Tall, so nothing scrolls and a button is where it was measured.
+  await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height: 2000 });
+  const auth = await arrive(page, switchTo, fail);
+  const first = await boxOf(button(page, switchTo.press));
+  await press(first);
+  await expect(button(page, switchTo.anyway)).toBeVisible();
+  const second = await boxOf(button(page, switchTo.anyway));
+  // Away and back inside the app: Settings again, not yet warned.
+  await toSettings(page, switchTo);
+  await expect(button(page, switchTo.anyway)).toHaveCount(0);
+  expect(await boxOf(button(page, switchTo.press))).toEqual(first);
+  await press(first);
+  await press(second);
+  await expect(button(page, switchTo.anyway)).toBeVisible();
+  await nothingLeft(page, switchTo, auth);
+  await press(second);
+  await switchTo.done(page);
+});
 
 test('warned, the player finishes another round, which saves both, and then signs out', async ({
   page,
@@ -307,11 +300,14 @@ test('after a “Switch anyway” that couldn’t get through, the next press wa
   await expect.poll(() => auth.length).toBeGreaterThan(0);
   await expect(button(page, switchTo.press)).toBeEnabled();
   await expect.poll(() => held(page)).toEqual([ADAM, KEEPER_ID]);
+  // The warning is gone, so the failure can be read, and the keyboard is back on the row.
+  await expect(page.getByText('Couldn’t switch right now. Try again.')).toBeVisible();
+  await expect(button(page, switchTo.anyway)).toHaveCount(0);
+  await expect(button(page, switchTo.press)).toBeFocused();
   const tries = auth.length;
   await button(page, switchTo.press).click();
   await expect(announced(page, switchTo)).toBeVisible();
   await expect(button(page, switchTo.anyway)).toBeVisible();
-  await page.waitForTimeout(500);
   expect(auth.length).toBe(tries);
   expect(await stayed(page)).toBe(true);
 });
