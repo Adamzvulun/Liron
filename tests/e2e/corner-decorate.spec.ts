@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { COLS, floorPoint, ROWS, HALF_H } from '../../src/core/home/corner/grid.ts';
 import { wallPoint } from '../../src/core/home/corner/walls.ts';
 import {
@@ -1413,4 +1413,87 @@ test.describe('the tray keeps its place', () => {
     await expect(said(page, 'Stored the chair in the tray.')).toBeVisible();
     await focusSensible(page);
   });
+});
+
+/** How much of what is seen of the room is floor, with the view dragged to each corner. */
+const floorAtCorners = (page: Page, word: 'room' | 'roof') =>
+  editing(page, word).evaluate(async (room) => {
+    const shares: number[] = [];
+    for (const [left = 0, top = 0] of [
+      [0, 0],
+      [1e6, 0],
+      [0, 1e6],
+      [1e6, 1e6],
+    ]) {
+      room.scrollTo(left, top);
+      // What a scroll sets off has run by the second frame.
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const b = room.getBoundingClientRect();
+      let [all, floor] = [0, 0];
+      for (let y = b.top + 4; y < Math.min(b.bottom, innerHeight); y += 8)
+        for (let x = b.left + 4; x < Math.min(b.right, innerWidth); x += 8, all++)
+          if (document.elementFromPoint(x, y)?.closest('[data-cell]')) floor++;
+      shares.push(floor / all);
+    }
+    return shares;
+  });
+
+test.describe('the view keeps the floor in sight', () => {
+  for (const where of ['room', 'roof'] as const)
+    for (const [width, height, text] of [
+      [320, 568, 100],
+      [390, 844, 100],
+      [320, 568, 200],
+    ] as const)
+      test(`${where}, ${width} × ${height}, text at ${text}%: floor in every corner of the view, every corner of the floor in reach`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height });
+        await signedIn(page, [], [], null, [], { home: BARE, roof: ROOF_STARTER });
+        await page.goto(`/house?view=corner${where === 'roof' ? '#roof' : ''}`);
+        await button(page, 'Decorate').click();
+        await expect(diamonds(page)).toHaveCount(COLS * ROWS);
+        if (text > 100)
+          await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
+        for (const share of await floorAtCorners(page, where)) expect(share).toBeGreaterThan(0.05);
+        for (const corner of [
+          [0, 0],
+          [COLS - 1, 0],
+          [0, ROWS - 1],
+          [COLS - 1, ROWS - 1],
+        ] as const) {
+          await diamond(page, [...corner]).focus();
+          await expect(diamond(page, [...corner])).toBeInViewport({ ratio: 0.99 });
+          await diamond(page, [...corner]).click({ trial: true });
+        }
+      });
+});
+
+/** The share of `el` that no box that scrolls it, nor the window, cuts off. */
+const shown = (el: Locator) =>
+  el.evaluate((el) => {
+    const a = el.getBoundingClientRect();
+    let [top, bottom] = [Math.max(a.top, 0), Math.min(a.bottom, innerHeight)];
+    for (let box = el.parentElement; box; box = box.parentElement) {
+      if (getComputedStyle(box).overflowY === 'visible') continue;
+      const b = box.getBoundingClientRect();
+      [top, bottom] = [Math.max(top, b.top), Math.min(bottom, b.bottom)];
+    }
+    return Math.max(0, bottom - top) / a.height;
+  });
+
+test.describe('the line that says it is a preview', () => {
+  for (const [width, height] of [
+    [320, 568],
+    [390, 844],
+  ] as const)
+    test(`is never cut in half, every wall place taken, ${width} × ${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await decorate(page, FULL);
+      // The click scrolls the tray to the piece, and the line above it with it.
+      await button(page, 'Pick up the picture').click();
+      await lineInSight(page, TAKEN);
+      const share = await shown(page.getByText('This is a preview'));
+      expect(share < 0.01 || share > 0.99, `${share} of it is seen`).toBe(true);
+    });
 });

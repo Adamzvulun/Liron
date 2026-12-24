@@ -52,15 +52,27 @@
   content: none;
 }
 
-/* The place’s span (--fw by --fh of the picture) whole where it fits: the room’s whole picture;
-   on the roof the floor and its margin, the sky and city past the edges; never so small that a diamond is under 24 px high (55 of the stage's
-   units, so half a pixel to a unit). */
-.deco__plane {
+/* The span (--fw by --fh of the picture) whole where it fits, the sky and city round a roof past
+   the edges; never so small that a diamond is under 24 px high (55 of the stage's units, so half a
+   pixel to a unit). A drag stops at the span's edges (--cx, --cy its middle in the picture), so
+   floor stays in sight; where the span is smaller than the room, the picture fills it around. */
+.deco__reach {
+  --s: max(0.5px, min(100cqw / var(--fw), 100cqh / var(--fh)));
+
   position: relative;
   flex: none;
-  width: max(var(--w) * 0.5px, var(--w) * min(100cqw / var(--fw), 100cqh / var(--fh)));
-  aspect-ratio: var(--w) / var(--h);
+  width: max(var(--fw) * var(--s), 100cqw);
+  height: max(var(--fh) * var(--s), 100cqh);
   margin: auto;
+  overflow: clip;
+}
+
+.deco__plane {
+  position: absolute;
+  top: calc(50% - var(--cy) * var(--s));
+  left: calc(50% - var(--cx) * var(--s));
+  width: calc(var(--w) * var(--s));
+  aspect-ratio: var(--w) / var(--h);
   touch-action: manipulation;
   user-select: none;
 }

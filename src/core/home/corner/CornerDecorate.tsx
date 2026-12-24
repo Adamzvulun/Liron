@@ -10,6 +10,7 @@ import {
   type MouseEvent,
   type PointerEvent,
   type SVGProps,
+  type UIEvent,
 } from 'react';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
@@ -193,6 +194,22 @@ export function CornerDecorate({
   const tray = useRef<HTMLDivElement>(null);
   // The one diamond in the Tab order; the arrows move it.
   const [cursor, setCursor] = useState<Cell>([Math.floor(cols / 2), Math.floor(rows / 2)]);
+  // The floor is a diamond: at a drag’s top corners only what is past the walls would show. The
+  // view stops while the floor still fills the bottom third of its height there.
+  const keepFloor = ({ currentTarget: el }: UIEvent<HTMLDivElement>) => {
+    const plane = el.querySelector('.deco__plane')?.getBoundingClientRect();
+    if (!plane) return;
+    const view = el.getBoundingClientRect();
+    const s = plane.width / boxW;
+    const left = boxX + (view.left - plane.left) / s;
+    const bottom = boxY + (view.top + el.clientHeight - plane.top) / s;
+    // The highest the floor comes in what is seen: nearest the back corner.
+    const [backX, backY] = floorPoint(0, 0);
+    const x = clamp(backX, left, left + el.clientWidth / s);
+    const edge = backY + (Math.abs(x - backX) * HALF_H) / HALF_W;
+    const short = (edge - bottom) * s + el.clientHeight / 3;
+    if (short > 0) el.scrollTop += Math.ceil(short);
+  };
   const diamond = ([c, r]: Cell) =>
     room.current?.querySelector<HTMLElement>(`[data-cell="${c},${r}"]`);
 
@@ -255,13 +272,9 @@ export function CornerDecorate({
     const el = room.current;
     if (!el) return;
     // Opens on the middle of the place’s span: on the roof, not of the whole picture.
-    const middle = (start: number, size: number, from: number, all: number) =>
-      (start + size / 2 - from) / all;
-    el.scrollLeft = middle(spanX, spanW, boxX, boxW) * el.scrollWidth - el.clientWidth / 2;
-    el.scrollTop = middle(spanY, spanH, boxY, boxH) * el.scrollHeight - el.clientHeight / 2;
+    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+    el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
     el.focus({ preventScroll: true });
-    // Once, as the room opens: the place doesn’t change while decorating.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // A press by finger or mouse: its focus must not move the view from under it.
@@ -353,7 +366,7 @@ export function CornerDecorate({
       } else if (named) press(named);
       return;
     }
-    const box = e.currentTarget.firstElementChild?.getBoundingClientRect();
+    const box = e.currentTarget.querySelector('.deco__plane')?.getBoundingClientRect();
     if (!box) return;
     const x = boxX + ((e.clientX - box.left) / box.width) * boxW;
     const y = boxY + ((e.clientY - box.top) / box.height) * boxH;
@@ -490,6 +503,7 @@ export function CornerDecorate({
           tabIndex={-1}
           onKeyDown={key}
           onClick={click}
+          onScroll={keepFloor}
           onPointerDown={pointerDown}
           onPointerMove={pointerMove}
           onPointerCancel={() => {
@@ -500,123 +514,135 @@ export function CornerDecorate({
               e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
           }}
         >
+          {/* What a drag reaches: the span. The picture goes on past it. */}
           <div
-            className="deco__plane"
-            style={{ '--w': boxW, '--h': boxH, '--fw': spanW, '--fh': spanH } as CSSProperties}
+            className="deco__reach"
+            style={
+              {
+                '--w': boxW,
+                '--h': boxH,
+                '--fw': spanW,
+                '--fh': spanH,
+                '--cx': spanX + spanW / 2 - boxX,
+                '--cy': spanY + spanH / 2 - boxY,
+              } as CSSProperties
+            }
           >
-            <svg className="corner__scene" viewBox={place.box.join(' ')} aria-hidden="true">
-              {place.backs(scene).map((href) => (
-                <image key={href} {...load(href)} x={boxX} y={boxY} width={boxW} height={boxH} />
-              ))}
-              <clipPath id="deco-floor">
-                <polygon points={place.floor} />
-              </clipPath>
-              {cells.map((c) => (
-                <polygon key={c.join()} className="deco__line" points={diamondPoints(c)} />
-              ))}
-              {wallHeld &&
-                WALL_SHAPES.map((w) => (
-                  <g key={w.slot} data-panel={w.slot}>
-                    <polygon className="deco__place-rim" points={w.points} />
-                    <polygon
-                      className={
-                        under.includes(w.slot)
-                          ? `deco__mark deco__mark--${tone}`
-                          : 'deco__place-mark'
-                      }
-                      points={w.points}
-                    />
-                  </g>
+            <div className="deco__plane">
+              <svg className="corner__scene" viewBox={place.box.join(' ')} aria-hidden="true">
+                {place.backs(scene).map((href) => (
+                  <image key={href} {...load(href)} x={boxX} y={boxY} width={boxW} height={boxH} />
                 ))}
-              {scene.hung.map(picture)}
-              {scene.standing.filter((p) => p.flat).map(picture)}
-              {marked.map((c) => (
-                <polygon
-                  key={c.join()}
-                  className={`deco__mark deco__mark--${tone}`}
-                  points={diamondPoints(c)}
+                <clipPath id="deco-floor">
+                  <polygon points={place.floor} />
+                </clipPath>
+                {cells.map((c) => (
+                  <polygon key={c.join()} className="deco__line" points={diamondPoints(c)} />
+                ))}
+                {wallHeld &&
+                  WALL_SHAPES.map((w) => (
+                    <g key={w.slot} data-panel={w.slot}>
+                      <polygon className="deco__place-rim" points={w.points} />
+                      <polygon
+                        className={
+                          under.includes(w.slot)
+                            ? `deco__mark deco__mark--${tone}`
+                            : 'deco__place-mark'
+                        }
+                        points={w.points}
+                      />
+                    </g>
+                  ))}
+                {scene.hung.map(picture)}
+                {scene.standing.filter((p) => p.flat).map(picture)}
+                {marked.map((c) => (
+                  <polygon
+                    key={c.join()}
+                    className={`deco__mark deco__mark--${tone}`}
+                    points={diamondPoints(c)}
+                  />
+                ))}
+                <path
+                  d={scene.standing
+                    .map((p) => (pictures[p.href] === false ? '' : (p.shadow ?? '')))
+                    .join('')}
+                  clipPath="url(#deco-floor)"
+                  fill="#2a1810"
+                  fillOpacity={0.22}
                 />
-              ))}
-              <path
-                d={scene.standing
-                  .map((p) => (pictures[p.href] === false ? '' : (p.shadow ?? '')))
-                  .join('')}
-                clipPath="url(#deco-floor)"
-                fill="#2a1810"
-                fillOpacity={0.22}
-              />
-              {scene.standing.filter((p) => !p.flat).map(picture)}
-              {cross && (
-                <g data-refused="">
-                  <path className="deco__cross-rim" d={cross} />
-                  <path className="deco__cross" d={cross} />
-                </g>
-              )}
-            </svg>
-            {/* What hangs, each a button, so a keyboard can take it down (WCAG 2.1.1). */}
-            {!held &&
-              draft.pieces.map((p) => {
-                const def = DEFS.get(p.id);
-                const art = scene.hung.find((q) => q.id === p.id);
-                if (!def || !art || isFloor(p)) return null;
-                const [x, y, w, h] = art.box;
-                // As wide as its wall places, around the middle of its picture.
-                const wide = def.size[0] * HALF_W;
+                {scene.standing.filter((p) => !p.flat).map(picture)}
+                {cross && (
+                  <g data-refused="">
+                    <path className="deco__cross-rim" d={cross} />
+                    <path className="deco__cross" d={cross} />
+                  </g>
+                )}
+              </svg>
+              {/* What hangs, each a button, so a keyboard can take it down (WCAG 2.1.1). */}
+              {!held &&
+                draft.pieces.map((p) => {
+                  const def = DEFS.get(p.id);
+                  const art = scene.hung.find((q) => q.id === p.id);
+                  if (!def || !art || isFloor(p)) return null;
+                  const [x, y, w, h] = art.box;
+                  // As wide as its wall places, around the middle of its picture.
+                  const wide = def.size[0] * HALF_W;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className="deco__hung"
+                      data-wall={p.id}
+                      aria-label={`The ${def.name}, on the wall`}
+                      style={{
+                        left: across(x + w / 2 - wide / 2),
+                        top: down(y + h / 2 - HUNG_HIGH / 2),
+                        width: `${(wide / boxW) * 100}%`,
+                        height: `${(HUNG_HIGH / boxH) * 100}%`,
+                      }}
+                    />
+                  );
+                })}
+              {cells.map((c) => {
+                const [x, y] = floorPoint(c[0] + 0.5, c[1] + 0.5);
                 return (
                   <button
-                    key={p.id}
+                    key={c.join()}
                     type="button"
-                    className="deco__hung"
-                    data-wall={p.id}
-                    aria-label={`The ${def.name}, on the wall`}
+                    className="deco__cell"
+                    data-cell={c.join()}
+                    aria-label={cellName(draft, c, place.room.door)}
+                    tabIndex={c[0] === cursor[0] && c[1] === cursor[1] ? 0 : -1}
                     style={{
-                      left: across(x + w / 2 - wide / 2),
-                      top: down(y + h / 2 - HUNG_HIGH / 2),
-                      width: `${(wide / boxW) * 100}%`,
-                      height: `${(HUNG_HIGH / boxH) * 100}%`,
+                      left: across(x - HALF_W),
+                      top: down(y - HALF_H),
+                      width: `${((2 * HALF_W) / boxW) * 100}%`,
+                      height: `${(HALF_W / boxH) * 100}%`,
                     }}
                   />
                 );
               })}
-            {cells.map((c) => {
-              const [x, y] = floorPoint(c[0] + 0.5, c[1] + 0.5);
-              return (
-                <button
-                  key={c.join()}
-                  type="button"
-                  className="deco__cell"
-                  data-cell={c.join()}
-                  aria-label={cellName(draft, c, place.room.door)}
-                  tabIndex={c[0] === cursor[0] && c[1] === cursor[1] ? 0 : -1}
-                  style={{
-                    left: across(x - HALF_W),
-                    top: down(y - HALF_H),
-                    width: `${((2 * HALF_W) / boxW) * 100}%`,
-                    height: `${(HALF_W / boxH) * 100}%`,
-                  }}
-                />
-              );
-            })}
-            {/* After the diamonds, so a Tab from the floor reaches them. */}
-            {wallHeld &&
-              WALL_SHAPES.map((w) => (
-                <button
-                  key={w.slot}
-                  type="button"
-                  className="deco__place"
-                  data-slot={w.slot}
-                  aria-label={wallName(draft, w.slot)}
-                  style={{
-                    left: across(w.x),
-                    top: down(w.y),
-                    width: `${(HALF_W / boxW) * 100}%`,
-                    height: `${(w.high / boxH) * 100}%`,
-                    clipPath: w.tap,
-                  }}
-                >
-                  <span style={{ clipPath: w.shape }} />
-                </button>
-              ))}
+              {/* After the diamonds, so a Tab from the floor reaches them. */}
+              {wallHeld &&
+                WALL_SHAPES.map((w) => (
+                  <button
+                    key={w.slot}
+                    type="button"
+                    className="deco__place"
+                    data-slot={w.slot}
+                    aria-label={wallName(draft, w.slot)}
+                    style={{
+                      left: across(w.x),
+                      top: down(w.y),
+                      width: `${(HALF_W / boxW) * 100}%`,
+                      height: `${(w.high / boxH) * 100}%`,
+                      clipPath: w.tap,
+                    }}
+                  >
+                    <span style={{ clipPath: w.shape }} />
+                  </button>
+                ))}
+            </div>
           </div>
         </div>
         <section className="deco__side" aria-label="Decorate">
@@ -659,9 +685,9 @@ export function CornerDecorate({
           <p ref={line} className="deco__say" role="status">
             {full ? TAKEN : d.say || (!held && 'Tap a piece to pick it up.')}
           </p>
+          <p className="deco__preview">This is a preview: changes here aren’t saved yet.</p>
           {/* Scrolls by itself, so the tray keeps its place while the line above is shown. */}
           <div className="deco__more">
-            <p className="deco__preview">This is a preview: changes here aren’t saved yet.</p>
             <StylePickers styles={d.styles} draft={draft} onPick={d.setStyle} samples={samples} />
             <Panel title="In the tray">
               <div ref={tray}>
