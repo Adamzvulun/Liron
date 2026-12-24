@@ -569,7 +569,7 @@ export function WordLessons({
                 <bdi lang="ar" dir="rtl">
                   <FitWord>{a.question.word.arabic}</FitWord>
                 </bdi>{' '}
-                {a.question.word.meaning}
+                {softHyphens(a.question.word.meaning)}
               </li>
             ))}
           </ul>
@@ -580,6 +580,10 @@ export function WordLessons({
     </section>
   );
 }
+
+/** “Congratulations” is wider than its box at large text on a small phone (#1217). Its own soft
+ * hyphen, because not every browser can hyphenate by itself. */
+const softHyphens = (text: string) => text.replace('Congratulations', 'Congratu\u00adlations');
 
 /** A grammar card (#162): the rule in a few lines, then deck sentences that show it. */
 function GrammarCardView({
@@ -670,7 +674,7 @@ function WordCard({
         {word.hebrew}
       </bdi>
       <span className="arabic__phrase-latin">{word.latin}</span>
-      <span className="arabic__phrase-meaning">{word.meaning}</span>
+      <span className="arabic__phrase-meaning">{softHyphens(word.meaning)}</span>
       {word.kin && (
         <span className="arabic__kin" title="This word shares its root with a Hebrew word">
           Same root as{' '}
@@ -921,7 +925,7 @@ function Ask({
             disabled={picked !== null}
             onClick={() => pick(c)}
           >
-            {kind === 'recall' ? <FitWord>{c}</FitWord> : c}
+            {kind === 'recall' ? <FitWord>{c}</FitWord> : softHyphens(c)}
           </button>
         ))}
       </div>
@@ -935,11 +939,18 @@ function Ask({
                 Not quite: it was{' '}
                 {endsSentence(question.answer) ? (
                   <>
-                    “<bdi lang={kind === 'recall' ? 'ar' : undefined}>{question.answer}</bdi>”
+                    “
+                    <bdi lang={kind === 'recall' ? 'ar' : undefined}>
+                      {softHyphens(question.answer)}
+                    </bdi>
+                    ”
                   </>
                 ) : (
                   <>
-                    <bdi lang={kind === 'recall' ? 'ar' : undefined}>{question.answer}</bdi>.
+                    <bdi lang={kind === 'recall' ? 'ar' : undefined}>
+                      {softHyphens(question.answer)}
+                    </bdi>
+                    .
                   </>
                 )}
               </>

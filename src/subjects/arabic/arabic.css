@@ -627,14 +627,29 @@
   font-size: var(--text-lg);
 }
 
+/* A soft hyphen breaks its word only where the card is too narrow for it (below). */
+.arabic__phrase-meaning,
+.arabic__words li,
+.arabic__bad {
+  hyphens: none;
+}
+
 /* No room for a whole word beside the play button (large text on a small phone): the button goes
    above the words (#1186), in a sentence too (#1217). The card is measured: the phrase itself can
-   be as narrow as its words. */
-.arabic .lesson__card:has(.arabic__phrase, .arabic__sentence) {
+   be as narrow as its words. 9.5rem is what “Congratulations!” needs beside the button at large
+   text: cards of phones up to 425 px wide at 200%. */
+.arabic
+  .lesson__card:has(
+    .arabic__phrase,
+    .arabic__sentence,
+    .arabic__words,
+    .arabic__feedback,
+    .arabic__keys
+  ) {
   container-type: inline-size;
 }
 
-@container (width < 8rem) {
+@container (width < 9.5rem) {
   .arabic__phrase > *,
   .arabic__sentence > * {
     grid-column: 1 / -1;
@@ -644,6 +659,13 @@
   .arabic__sentence > .arabic__play {
     grid-row: auto;
     justify-self: start;
+  }
+
+  /* “Congratulations!” is wider than its box here: it may break at its soft hyphen. */
+  .arabic__phrase-meaning,
+  .arabic__words li,
+  .arabic__bad {
+    hyphens: manual;
   }
 }
 
@@ -1084,6 +1106,22 @@
 
 .arabic__keys .arabic__key-wide {
   grid-column: span 3;
+}
+
+/* Large text on a small phone: the card is measured, as for the phrases, but narrower. */
+@container (width < 8rem) {
+  /* Four keys across instead of three, so your line stays nearer (#1217). A key is still wider
+     than its letter: the widest is about 1.22 times the text size. */
+  .arabic__keys {
+    grid-template-columns: repeat(auto-fill, minmax(max(40px, var(--arabic-text) * 1.27), 1fr));
+    gap: 2px;
+  }
+
+  .arabic__keys button {
+    padding: 0;
+    border-width: 1px;
+    min-height: 1.3em; /* as tall as before the thinner border */
+  }
 }
 
 .arabic__chat-mode {
