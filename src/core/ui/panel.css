@@ -120,6 +120,20 @@ h1.panel__title {
   flex-shrink: 0;
 }
 
+/* High contrast leaves a drawn board brown, under the system's dark ring and edges (#1209). Its
+   cream drawings take the system's words color, or they would vanish on the white. */
+@media (forced-colors: active) {
+  .dialog > .dialog__board {
+    border: 2px solid CanvasText;
+    border-image: none;
+    background: Canvas;
+  }
+
+  .dialog__board .gear-icon {
+    stroke: CanvasText;
+  }
+}
+
 .dialog__board p {
   margin: 0;
 }
