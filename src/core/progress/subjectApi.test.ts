@@ -237,6 +237,50 @@ describe('a save that failed goes again (review, 2026-11-19)', () => {
     expect(sent.map((s) => s.xp)).toEqual([1, 1, 1, 1, 13, 2]);
   });
 
+  it('an item whose review waits is not due, until the review is saved (#1318)', async () => {
+    const { line, api } = flaky();
+    const reviews = [{ itemId: 'a', grade: 'again' as const }];
+    await expect(api.saveSession({ xp: 1, reviews })).rejects.toThrow('offline');
+    // Reading works again; the save hasn't been sent yet.
+    line.online = true;
+    const later = new Date(Date.now() + 365 * 86_400_000);
+    const waits = await api.reviewStatus(['a', 'b']);
+    expect([...waits.keys()]).toEqual(['a']);
+    expect(waits.get('a')).toMatchObject({ waiting: true });
+    expect(waits.get('a')?.due.getTime()).toBeGreaterThan(later.getTime());
+    expect(await api.reviewStatus(['b'])).toEqual(new Map());
+    await api.saveSession({ xp: 2 });
+    const saved = (await api.reviewStatus(['a'])).get('a');
+    expect(saved).toMatchObject({ reps: 1 });
+    expect(saved?.waiting).toBeUndefined();
+    expect(saved?.due.getTime()).toBeLessThan(later.getTime());
+  });
+
+  it('an item is offered again once a newer save drops its review (#1318)', async () => {
+    const { line, api } = flaky();
+    line.online = true;
+    line.broken = true;
+    const refused = (itemId: string) =>
+      api.saveSession({ xp: 13, reviews: [{ itemId, grade: 'good' }] });
+    // A newer save gets through, so the held XP goes without its review.
+    await expect(refused('a')).rejects.toThrow('refused');
+    expect((await api.reviewStatus(['a'])).get('a')).toMatchObject({ waiting: true });
+    await api.saveSession({ xp: 1 });
+    expect(await api.reviewStatus(['a'])).toEqual(new Map());
+  });
+
+  it('answers only after a save still on its way (#1318)', async () => {
+    const base = memoryStore();
+    let fail = () => {};
+    const slow = new Promise<never>((_, no) => (fail = () => no(new Error('offline'))));
+    const api = subjectApi({ id: 'morse' }, { ...base, saveSession: () => slow });
+    const save = api.saveSession({ reviews: [{ itemId: 'a', grade: 'good' }] });
+    const status = api.reviewStatus(['a']);
+    fail();
+    await expect(save).rejects.toThrow('offline');
+    expect((await status).get('a')).toMatchObject({ waiting: true });
+  });
+
   it('lets go of one the database keeps refusing, and never blocks a new save', async () => {
     const { line, sent, api } = flaky();
     line.online = true;

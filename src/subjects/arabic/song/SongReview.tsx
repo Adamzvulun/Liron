@@ -37,8 +37,11 @@ interface Card {
 
 type Row = Record<string, unknown>;
 
-/** The kept lines that are due, with their songs read now: a song that's gone is skipped. */
-async function loadCards(db: Db, api: SubjectApi): Promise<Card[]> {
+/**
+ * The kept lines that are due, with their songs read now: a song that's gone is skipped.
+ * `waiting`: a kept line's review isn't saved yet.
+ */
+async function loadCards(db: Db, api: SubjectApi): Promise<{ cards: Card[]; waiting: boolean }> {
   const kept = await db.from('songbook_lines').select('video_id,line').limit(200);
   if (kept.error) throw kept.error;
   const ids = (kept.data as { video_id: string; line: number }[]).map((k) =>
@@ -46,8 +49,9 @@ async function loadCards(db: Db, api: SubjectApi): Promise<Card[]> {
   );
   const status = await api.reviewStatus(ids);
   const due = pickDue(ids, status, new Date());
+  const waiting = ids.some((id) => status.get(id)?.waiting);
   const videos = [...new Set(due.map((d) => parseSongItem(d)?.video ?? ''))];
-  if (!videos.length) return [];
+  if (!videos.length) return { cards: [], waiting };
   const [songs, book] = await Promise.all([
     db.from('songs').select('video_id,title,state,lines').in('video_id', videos),
     db.from('songbook').select('video_id,nudge').in('video_id', videos),
@@ -58,7 +62,7 @@ async function loadCards(db: Db, api: SubjectApi): Promise<Card[]> {
     ((book.data ?? []) as Row[]).map((b) => [b.video_id, Number(b.nudge) || 0]),
   );
   const rand = seeded(Date.now());
-  return due.flatMap((item) => {
+  const cards = due.flatMap((item) => {
     const p = parseSongItem(item);
     const s = p && by.get(p.video);
     const lines = (s?.lines ?? []) as SongLine[];
@@ -87,6 +91,7 @@ async function loadCards(db: Db, api: SubjectApi): Promise<Card[]> {
       },
     ];
   });
+  return { cards, waiting };
 }
 
 const SING_PROBLEM: Record<string, string> = {
@@ -380,6 +385,7 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
   const [cards, setCards] = useState<Card[] | 'failed' | null>(null);
   const [all, setAll] = useState<Tries[][]>([]);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [started] = useState(() => Date.now());
   const heading = useRef<HTMLParagraphElement>(null);
   // Each new card starts at its heading, for a screen reader and the keyboard.
@@ -391,7 +397,11 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
   useEffect(() => {
     let live = true;
     loadCards(db, api).then(
-      (c) => live && setCards(c),
+      (got) => {
+        if (!live) return;
+        setCards(got.cards);
+        setWaiting(got.waiting);
+      },
       () => live && setCards('failed'),
     );
     return () => {
@@ -437,6 +447,12 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
 
   const card = Array.isArray(cards) ? cards[all.length] : undefined;
   const right = all.filter((t) => t.every((x) => x !== null)).length;
+  const notSaved = (
+    <p className="lesson__warning" role="alert">
+      Your review isn’t saved yet. Check your connection, then finish a lesson in the Caravanserai
+      to save it. Don’t close or reload this page first.
+    </p>
+  );
   return (
     <section className="lesson arabic song" aria-label="Sing it back">
       <div className="lesson__card wood-board">
@@ -450,7 +466,9 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
             Your kept lines couldn’t be loaded. Check your connection and try again.
           </p>
         )}
-        {Array.isArray(cards) && !cards.length && <p>No kept lines are due. Come back later.</p>}
+        {Array.isArray(cards) &&
+          !cards.length &&
+          (waiting ? notSaved : <p>No kept lines are due. Come back later.</p>)}
         {card && (
           <CardView
             key={card.item}
@@ -462,12 +480,7 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
         )}
         {Array.isArray(cards) && cards.length > 0 && !card && (
           <>
-            {saveFailed && (
-              <p className="lesson__warning" role="alert">
-                Your review isn’t saved yet. Check your connection, then finish a lesson in the
-                Caravanserai to save it. Don’t close or reload this page first.
-              </p>
-            )}
+            {saveFailed && notSaved}
             <p className="arabic__pct">
               {right} / {cards.length}
             </p>

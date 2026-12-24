@@ -408,8 +408,21 @@ export function subjectApi<State extends object>(
     },
     async reviewStatus(itemIds) {
       itemIds.forEach(checkItemId);
+      await saving; // as loadState: a save on its way isn't in the database or in `held` yet
       const cards = await store.reviewCards(id, itemIds);
-      return new Map([...cards].map(([item, card]) => [item, statusOf(card)]));
+      const status = new Map([...cards].map(([item, card]) => [item, statusOf(card)]));
+      // A held review goes with the next save: offering its item again would grade it twice.
+      // Until then it's due at no time (the last date there is).
+      for (const { itemId } of held.flatMap((h) => h.report.reviews))
+        if (itemIds.includes(itemId))
+          status.set(itemId, {
+            due: new Date(8.64e15),
+            phase: 'learning',
+            reps: 1,
+            lapses: 0,
+            waiting: true,
+          });
+      return status;
     },
     async recordResult(skill, itemId, score, { at = new Date(), itemSeed } = {}) {
       checkSkill(skill);
