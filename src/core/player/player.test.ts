@@ -570,6 +570,23 @@ describe('opening the roof with no connection (#1283)', () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it('already open: shows the purse as it is now, after a reread that failed', async () => {
+    const base = memoryStore();
+    let gems = 20;
+    const store = {
+      ...base,
+      wallet: async () => ({ xp: 0, gold: 0, gems }),
+      openRoof: async () => {
+        throw new Error('Couldn’t open your roof: already open');
+      },
+    };
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    gems = 5;
+    expect(await player.openRoof()).toBeNull();
+    expect(player.getSnapshot().wallet?.gems).toBe(5);
+  });
+
   it('a refusal it can’t name is said plainly, and the report keeps the raw text', async () => {
     const fail = new Error('Couldn’t open your roof: permission denied');
     const store = {

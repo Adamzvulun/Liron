@@ -12,9 +12,14 @@ function hung() {
 }
 
 describe('reading a room after the saves on their way (#1283)', () => {
+  it('with nothing on its way, reads at once', async () => {
+    // In a function of its own, so code without it fails here, on the assertion.
+    await expect((async () => savesFirst().read(() => 'room'))()).resolves.toBe('room');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('gives up after a while and never reads what may be older', async () => {
     const room = savesFirst();
-    expect(room).toBeDefined();
     const save = hung();
     void room.save(save.sent);
     const read = vi.fn(() => 'room');
@@ -26,7 +31,6 @@ describe('reading a room after the saves on their way (#1283)', () => {
 
   it('reads the newest once the slow save lands, late or not', async () => {
     const room = savesFirst();
-    expect(room).toBeDefined();
     const save = hung();
     let kept = 'old';
     void room.save(save.sent.then(() => (kept = 'new')));
@@ -42,7 +46,6 @@ describe('reading a room after the saves on their way (#1283)', () => {
 
   it('waits for a later save too, and a failed one holds nothing up', async () => {
     const room = savesFirst();
-    expect(room).toBeDefined();
     const save = hung();
     void room.save(save.sent);
     room.save(Promise.reject(new Error('offline'))).catch(() => {});

@@ -556,6 +556,7 @@
 @media (orientation: landscape) and (max-width: 899px) and (min-height: 501px) {
   .corner:not(:has(.corner__failed)) .corner__foot:not(.corner__foot--upright) > .first-visit {
     bottom: calc(var(--foot) + 4rem);
+    max-height: calc(100% - var(--foot) - 4rem - 8px);
   }
 }
 

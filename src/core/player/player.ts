@@ -286,7 +286,11 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       } catch (e) {
         const m = (e as Error).message;
         if (/too few gems/.test(m)) return 'Not enough gems yet.';
-        if (/already open/.test(m)) return null;
+        if (/already open/.test(m)) {
+          // A reread that failed earlier may have left the gems unspent here.
+          await reread();
+          return null;
+        }
         console.warn('openRoof', e);
         if (e instanceof Unreachable) {
           // It may have been done: show the purse as it is now before another try.

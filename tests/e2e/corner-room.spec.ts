@@ -503,3 +503,22 @@ for (const [width, height] of [
     await expect(card).toHaveCount(0);
     expect(await boxes()).toEqual(before);
   });
+
+// The card is raised over a stacked bar here: large text must not take its top off the screen.
+for (const [width, height] of [
+  [560, 501],
+  [880, 520],
+] as const)
+  test(`at ${width}x${height} and 200% text the guide’s card stays on the screen (#1283)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await signedIn(page, [], [], null, [], { guideSeen: [] });
+    await page.goto('/house');
+    const card = page.getByRole('region', { name: 'About Your House' });
+    await expect(card).toBeVisible();
+    await page.addStyleTag({ content: ':root { font-size: 200% !important; }' });
+    await expect.poll(async () => (await card.boundingBox())?.y).toBeGreaterThanOrEqual(0);
+    await page.getByRole('button', { name: 'Got it' }).click();
+    await expect(card).toHaveCount(0);
+  });
