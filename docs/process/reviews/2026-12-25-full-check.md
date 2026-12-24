@@ -2,7 +2,7 @@
 
 **Status:** half done. The [plan](2026-12-21-full-check-plan.md) says how it works and what the numbers mean. The first half looked at the places no open pull request touched, on `dev` 489f0545; the rest follows as it lands. The numbers are the walkers' own: the second rating, the counts and the page for Adam come last.
 
-**Still to look at:** `waymarrk.com` signed out.
+**Still to look at:** `waymarrk.com` again after release 2.0.
 
 **Never looked at here:** a real phone, a real screen reader, real high contrast on Windows.
 
@@ -251,6 +251,10 @@ On `dev` e5c1858e, mostly at 390x844, then 320x568, 844x390, 1280x800, 1600x880,
 **Not looked at:** real phones, Safari, a screen reader, the real database; receiving a gift; "See it at home" when the room fails; the keeper's samples; saving a title.
 
 ![The Market and the Wardrobe: a mirror that stopped, the look the square then shows, large text, a buy without an answer, the house after a lost save, a gift whose answer was lost](2026-12-25-full-check/market-wardrobe.webp)
+
+## `waymarrk.com`, signed out
+
+On 2026-12-24, still the site from before 2.0, at 390x844, 320x568 and 1280x800. The front page, the sign-in page and its security headers: nothing found; a wrong address also shows the sign-in page. In one run, four of the site's own files were answered with 403, though the page still showed. Four more loads (91 files) and twelve direct requests all came through, so the cause isn't known: the site's protection against robots or this machine's own connection are both possible.
 
 ## Safari's engine
 
