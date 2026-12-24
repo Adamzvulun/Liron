@@ -180,7 +180,7 @@ test.describe('up there and back', () => {
 
   // Opened on the roof, the room is asked for twice: the answer that comes last mustn’t win.
   test('a slow first read of the room doesn’t undo what Decorate left there', async ({ page }) => {
-    await open(page, { roof: ROOF_STARTER });
+    await signedIn(page, [], [], null, [], { owned: OWNED, roof: ROOF_STARTER });
     let answer = () => {};
     const slow = new Promise<void>((done) => (answer = done));
     let held = false;
@@ -193,7 +193,6 @@ test.describe('up there and back', () => {
       await route.fallback();
     });
     await page.goto('/house?view=corner#roof');
-    await page.reload();
     await arrivedIn(page, 'roof');
     await climbDown(page);
     await button(page, 'Decorate').click();
