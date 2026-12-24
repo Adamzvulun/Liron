@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { signedIn, type Extras } from './fake-supabase.ts';
+import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
+import { player } from './square.ts';
 import { localDay, opensAt } from '../../src/core/road/road.ts';
 import { MORSE_ROAD, morseRoad, morseSeed } from '../../src/subjects/morse/road.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
@@ -979,9 +980,10 @@ test.describe('the pictures, asked for on the way in (#1005)', () => {
   });
 });
 
-/** Text drawn smaller than 12 px; words only for screen readers don't count. */
-const small = (page: Page) =>
-  page.evaluate(() => {
+/** Text drawn smaller than 12 px (or its own floor in `floors`: selector, px); words only for
+ * screen readers don't count. */
+const small = (page: Page, floors: (readonly [string, number])[] = []) =>
+  page.evaluate((floors) => {
     const found: string[] = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -1008,10 +1010,11 @@ const small = (page: Page) =>
       for (let up: Element | null = el; up; up = up.parentElement)
         if (getComputedStyle(up).clip !== 'auto') clipped = true;
       const size = parseFloat(getComputedStyle(el).fontSize) * scale;
-      if (!clipped && size < 11.99) found.push(`${words}: ${size}px`);
+      const floor = floors.find(([selector]) => el.matches(selector))?.[1] ?? 12;
+      if (!clipped && size < floor - 0.01) found.push(`${words}: ${size}px`);
     }
     return found;
-  });
+  }, floors);
 
 // The issue's "no text under 12 px" (#1013). One line a screen: its address, and how far along.
 const READABLE = [
@@ -1051,6 +1054,78 @@ for (const [name, path, state] of READABLE)
       }
     }
   });
+
+/** Friends' names may be 11 px: the minimum of rule 2 in docs/design/redrawn-v0/square-layout.md,
+ * and what a small phone draws. */
+const SQUARE_FLOORS = [['.city__friend-name', 11]] as const;
+/** As useStage.ts has it: there the dock stands in for the Quests button. */
+const upright = (width: number, height: number) => width < 900 && height > width;
+const frames = (page: Page) =>
+  page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+
+// Far along both roads, with every spot on the square taken by a friend.
+test('no text on the square is drawn under 12 px at any size (#1013)', async ({ page }) => {
+  const friends = Array.from({ length: 8 }, (_, i) =>
+    friendCard(`00000000-0000-0000-0000-0000000000f${i}`, `Friend number ${i + 1}`),
+  );
+  await player(
+    page,
+    {
+      morse: morseSeed(MORSE_ROAD.length - 1) as object,
+      arabic: arabicSeed(ARABIC_ROAD.length - 1) as object,
+    },
+    { fellowship: { friends } },
+  );
+  await page.goto('/');
+  // Go comes with the roads, the names with the Fellowship, the picture last.
+  await expect(page.getByRole('link', { name: 'Go', exact: true })).toBeVisible();
+  await expect(page.locator('.city__friend-name').first()).toBeVisible();
+  await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await frames(page);
+    // A phone held sideways seats only the back four.
+    await expect(page.locator('.city__friend-name')).toHaveCount(height <= 500 ? 4 : 8);
+    expect.soft(await small(page, [...SQUARE_FLOORS]), `${width}×${height}`).toEqual([]);
+    // The Quests list, behind its button on a computer.
+    const quests = page.getByRole('button', { name: /\d quests?$/ });
+    await expect(quests).toBeVisible({ visible: !upright(width, height) });
+    if (!upright(width, height)) {
+      await quests.click();
+      await expect(page.getByRole('heading', { name: 'Quests' })).toBeVisible();
+      expect.soft(await small(page, [...SQUARE_FLOORS]), `${width}×${height}, quests`).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(quests).toHaveAttribute('aria-expanded', 'false');
+    }
+  }
+});
+
+// A new player, whom Nour is still showing around: the “New” mark is on a sign and on the dock.
+test('the New mark on the square is drawn at 12 px at least at any size (#1013)', async ({
+  page,
+}) => {
+  await player(page, {}, { guideSeen: ['welcome'] });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Got it' }).click();
+  const sign = page.locator('.city__plaque:has(.city__new)');
+  await expect(sign).toHaveCount(1);
+  await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of SIZES) {
+    await page.setViewportSize({ width, height });
+    await frames(page);
+    // Upright, a sign out of the view hides.
+    await sign.evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' }));
+    await expect(sign.locator('.city__new')).toBeVisible();
+    await expect(page.locator('.city__dockitem .city__new')).toBeVisible({
+      visible: upright(width, height),
+    });
+    expect.soft(await small(page, [...SQUARE_FLOORS]), `${width}×${height}`).toEqual([]);
+  }
+});
 
 // The ring reaches past the chapter's name, over the next step's line under it (#1013).
 for (const [name, path, state] of READABLE)
