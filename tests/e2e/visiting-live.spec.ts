@@ -1055,6 +1055,28 @@ test.describe('the corner room before the switch (#1332)', () => {
     await host.context().close();
   });
 
+  test('a room of your own that can’t be read is still said when a friend’s shapes fail too', async ({
+    browser,
+  }) => {
+    const { guest, host } = await pair(browser);
+    await signedIn(host, [], [], null, [], {
+      me: { id: BASMA, name: 'Basma' },
+      fellowship: { friends: [friendCard(ADAM, 'Adam', { look: { build: 'broad' } })] },
+    });
+    await host.route('**/rest/v1/rpc/my_home', (route) =>
+      route.fulfill({ status: 500, json: {} }),
+    );
+    await host.route(/\/assets\/broad-[\w-]{8}\.json$/, (route) => route.abort());
+    await home(host);
+    const failed = host.waitForEvent('requestfailed', (r) => r.url().includes('/assets/broad-'));
+    await visit(guest);
+    await failed;
+    await viewSet(host);
+    await expect(host.getByRole('alert')).toContainText('Your room couldn’t be loaded');
+    await guest.context().close();
+    await host.context().close();
+  });
+
   for (const [width, height] of [
     [320, 568],
     [320, 400],

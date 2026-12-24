@@ -722,7 +722,7 @@ export function CornerRoom({
   const strip = lost || unread || cramped;
   const failed = (className: string, ref?: typeof fitLine) => (
     <p ref={ref} className={className} role="alert">
-      {lost || lostNow
+      {lost || !unread
         ? `The ${place.word}’s pictures couldn’t be loaded. Check your connection.`
         : unreadHere
           ? 'Your room couldn’t be loaded, so it can’t be decorated now. Try again later.'
