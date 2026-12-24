@@ -8,7 +8,7 @@ import { cellKey, findPath, type Cell, type Open } from '../path.ts';
 import { DEFS } from '../uses.ts';
 import { floorPoint, type Grid } from './grid.ts';
 import { walkable } from './pictures.ts';
-import { seatOn } from './use.ts';
+import { besideSeat, seatOn } from './use.ts';
 import { advance, ahead, arrive, faceTo, pose, standing, walkTo, type Walk } from './walk.ts';
 
 export interface Friend {
@@ -135,17 +135,20 @@ export function useFriends(
   };
 
   /** Sends each friend toward what they last said; one who is new, or was not home, is there. */
-  const follow = (open: Open) => {
+  const follow = (layout: Layout) => {
+    const open = walkable(layout, grid);
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const here = new Map<string, { walk: Walk; still: boolean }>();
     for (const f of latest.current.friends) {
       const was = walks.current.get(f.id);
-      let walk = was && was.still === !!f.still ? was.walk : standing(f.at);
-      const end = walk.route.cells.at(-1) as Cell;
-      if (end[0] !== f.at[0] || end[1] !== f.at[1]) {
-        const path = findPath(open, ahead(walk), f.at);
+      const kept = was && was.still === !!f.still ? was.walk : null;
+      const end = (kept?.route.cells.at(-1) ?? f.at) as Cell;
+      const to = (f.seat?.square && besideSeat(layout, f.seat.square, end, grid)) || f.at;
+      let walk = kept ?? standing(to);
+      if (kept && (end[0] !== to[0] || end[1] !== to[1])) {
+        const path = findPath(open, ahead(walk), to);
         // No way there (their room has changed since yours was read): there at once.
-        walk = path ? walkTo(walk, path) : standing(f.at);
+        walk = path ? walkTo(walk, path) : standing(to);
         if (still) walk = arrive(walk);
       }
       here.set(f.id, { walk, still: !!f.still });
@@ -156,7 +159,7 @@ export function useFriends(
   useLayoutEffect(() => {
     latest.current = { layout, friends, mine, petSide };
     if (!layout) return;
-    follow(walkable(layout, grid));
+    follow(layout);
     if (show()) run();
   });
   useEffect(() => {
@@ -174,5 +177,7 @@ export function useFriends(
     if (el) els.current.set(id, el);
     else els.current.delete(id);
   };
-  return { drawn, ref };
+  /** The square a friend is walked to, which is where a tap finds them. */
+  const squareOf = (id: string) => walks.current.get(id)?.walk.route.cells.at(-1);
+  return { drawn, ref, squareOf };
 }

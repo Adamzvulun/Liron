@@ -6,7 +6,7 @@
 
 ## Context
 
-The home's later list ([the-home.md](../game/the-home.md) §9) asks for friends to walk in one room together, live. It waited on the Realtime setting that the wire needs, "Allow public access" switched off. Adam did that on 2026-11-18 (HANDOFF 112). Realtime's free plan (200 connections, 100 messages a second, 2 million a month; ADR 0046) is far above a few friends walking at about four steps a second.
+The home's later list ([the-home.md](../game/the-home.md) §9) asks for friends to walk in one room together, live. It waited on the Realtime setting that the wire needs, "Allow public access" switched off. Adam did that on 2026-11-18 (HANDOFF 112). Realtime's free plan (200 connections, 100 messages a second, 2 million a month; ADR 0046) is far above a few friends walking: about four steps a second in today's room, and 5.5 in the corner room (#1026; measured 2026-12-24 on the fake relay, a message every 182 ms, on each line with a friend in the same house). At that pace 100 a second is about 18 friends walking at once with one line each, or 9 if a delivery counts as a second message (not checked), and 2 million a month is about 100 hours of walking.
 
 ## Decision
 
