@@ -1,13 +1,16 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, expectCrash, test } from './fixtures.ts';
-import { FAKE_SUPABASE_URL, signedIn, type SaveSessionArgs } from './fake-supabase.ts';
+import { FAKE_SUPABASE_URL, pathWord, signedIn, type SaveSessionArgs } from './fake-supabase.ts';
+import { tipId } from '../../src/subjects/arabic/chat/innChat.ts';
 
 // A round that didn't reach the database is kept only while the page is open: none of the
 // "Reload" buttons drops it without saying so first (#1224).
 
 const rpc = (name: string) => `${FAKE_SUPABASE_URL}/rest/v1/rpc/${name}`;
 const MORSE = { unlocked: 2, met: ['K', 'M'], runs: 1 };
-const UNSAVED = /Your progress isn’t all saved yet, and reloading now would lose it/;
+const ANY_WARNING = /Your progress isn’t all saved yet/;
+const UNSAVED =
+  /Your progress isn’t all saved yet, and reloading now would lose it\. Go back to the square and finish a lesson in the Signal Tower to save it\./;
 const SAFE = 'Your saved progress is safe.';
 
 const reload = (page: Page) => page.getByRole('button', { name: 'Reload', exact: true });
@@ -64,6 +67,28 @@ const WHERE: Where[] = [
   },
 ];
 
+/** How far a focused button’s ring stays inside the square’s board, on its tightest side. */
+const ringRoom = (button: Locator) =>
+  button.evaluate((el) => {
+    const ring = getComputedStyle(el);
+    const reach = parseFloat(ring.outlineWidth) + parseFloat(ring.outlineOffset);
+    const board = el.closest('.square-next') as HTMLElement;
+    const edge = getComputedStyle(board);
+    const b = el.getBoundingClientRect();
+    const o = board.getBoundingClientRect();
+    return (
+      Math.min(
+        b.left - o.left - parseFloat(edge.borderLeftWidth),
+        o.right - parseFloat(edge.borderRightWidth) - b.right,
+        b.top - o.top - parseFloat(edge.borderTopWidth),
+        o.bottom - parseFloat(edge.borderBottomWidth) - b.bottom,
+      ) -
+      reach +
+      // Half a pixel of rounding.
+      0.5
+    );
+  });
+
 /** Changes screen as the app does, without loading the page again. */
 const go = (page: Page, path: string) =>
   page.evaluate((to) => {
@@ -112,7 +137,7 @@ for (const where of WHERE) {
   test.describe(where.name, () => {
     test('with a round unsaved, “Reload” says so and keeps the page', async ({ page }) => {
       await arrive(page, where, fail);
-      await expect(page.getByText(where.warning)).toHaveCount(0);
+      await expect(page.getByText(ANY_WARNING)).toHaveCount(0);
       if (where.crash) await expect(page.getByRole('alert')).toContainText(SAFE);
       await reload(page).click();
       await expect(page.getByRole('alert').filter({ hasText: where.warning })).toBeVisible();
@@ -177,7 +202,7 @@ test('a save that gets through takes the warning away, and the keyboard goes to 
   await anyway(page).focus();
   await held[0]?.fallback();
   await expect(anyway(page)).toHaveCount(0);
-  await expect(page.getByText(UNSAVED)).toHaveCount(0);
+  await expect(page.getByText(ANY_WARNING)).toHaveCount(0);
   await expect(reload(page)).toBeFocused();
 });
 
@@ -198,6 +223,70 @@ test('at 320 px with 200% text, the warning and both buttons are reachable', asy
       await page.screenshot({ path: `${process.env.SHOT}-${where.path.slice(1, 4)}.png` });
     await page.unrouteAll();
   }
+});
+
+test('on the square at 320 px with 200% text, a warning for two halls leaves the dock and Reload in reach', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const tip = { said: 'نعم أريد قهوة', better: 'آه بدّي قهوة', why: 'Formal.' };
+  const id = tipId(tip.better);
+  const chat = { name: 'Adam', told: {}, chats: 1, tips: [{ ...tip, id }] };
+  const state = { ...MORSE, lesson: 8, done: true, guest: true, ranks: ['guest'], chat };
+  await signedIn(page, [], [], state, [pathWord(2, 'قهوة', 'coffee')]);
+  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/review_cards*`, (route) =>
+    route.fulfill({ json: [{ item_id: id, due: '2026-01-01T00:00:00Z' }] }),
+  );
+  await playRound(page, fail);
+  // The Tower's state gets through, its round doesn't: the square can't read it from memory.
+  await go(page, '/');
+  await go(page, '/signal-tower');
+  await page.getByRole('button', { name: /^Your rank:/ }).click();
+  const saved = page.waitForResponse(rpc('save_subject_state'));
+  await page.getByRole('button', { name: '18', exact: true }).click();
+  await (await saved).finished();
+  // The Caravanserai: a phrase of the Coach's, which saves no state.
+  await go(page, '/caravanserai?open=chat');
+  await page.getByRole('button', { name: 'The Coach’s phrases · 1' }).click();
+  await page.getByRole('button', { name: 'Show' }).click();
+  const sent = page.waitForRequest(rpc('save_session'));
+  await page.getByRole('button', { name: 'I had it' }).click();
+  await sent;
+  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/subject_progress*`, (route) =>
+    route.fulfill({ status: 500, json: {} }),
+  );
+  await go(page, '/');
+  const unread = page.getByText('Your records couldn’t be read. Check your connection.');
+  await expect(unread).toBeVisible();
+  // Twice the city's own 112.5%.
+  await page.addStyleTag({ content: ':root { font-size: 225% !important; }' });
+  await reload(page).click();
+  await expect(page.getByText(/in the Signal Tower and one in the Caravanserai/)).toBeVisible();
+  const dock = page.locator('.city__dockitem');
+  for (const button of [
+    reload(page),
+    dock.filter({ hasText: 'Tower' }),
+    dock.filter({ hasText: 'Khan' }),
+  ]) {
+    // Looked at first: a trial click would scroll a hidden box to reach it.
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await button.click({ trial: true });
+  }
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-square.png` });
+  // The focus ring stays inside what the board shows.
+  expect(await ringRoom(reload(page))).toBeGreaterThanOrEqual(0);
+  // The words scrolled off above come back from the keyboard.
+  await expect(unread).not.toBeInViewport({ ratio: 1 });
+  await reload(page).press('Home');
+  await expect(unread).toBeInViewport({ ratio: 1 });
+  // The key scrolls smoothly: let it finish before moving on.
+  const board = page.locator('.square-next');
+  await expect.poll(() => board.evaluate((el) => el.scrollTop)).toBe(0);
+  // And back to Reload from up there: scrolled to it, ring and all.
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Tab');
+  await expect(reload(page)).toBeFocused();
+  await expect.poll(() => ringRoom(reload(page))).toBeGreaterThanOrEqual(0);
 });
 
 test('“Reload anyway” works from the keyboard at once', async ({ page }) => {

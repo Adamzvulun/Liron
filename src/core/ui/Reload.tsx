@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, type ReactNode, type RefObject } 
 import { navigate } from '../router.ts';
 import { unsentWork } from '../staleTab.ts';
 import { Button } from './Button.tsx';
-import { UNSAVED, useSaveFirst } from './useSaveFirst.ts';
+import { reloadWarning, useSaveFirst } from './useSaveFirst.ts';
 import './reload.css';
 
 const reload = () => window.location.reload();
@@ -53,14 +53,15 @@ export function Anyway({
  */
 export function Reload({
   calm,
-  warning = UNSAVED,
+  warning,
   anyway = false,
   home = false,
   inApp = false,
 }: {
   /** Said only while nothing is known to be unsaved: beside the warning it would contradict it. */
   calm?: string;
-  warning?: string;
+  /** Or built from what would save it, so it follows as halls are saved. */
+  warning?: string | ((lesson: string) => ReactNode);
   /** After a crash the player may not be able to play on, so they can still reload. */
   anyway?: boolean;
   /** A way to the square, loading the page afresh. */
@@ -74,12 +75,17 @@ export function Reload({
   const { unsaved, mayLeave } = useSaveFirst();
   const button = useRef<HTMLButtonElement>(null);
   // A small box may scroll: the button stays in sight under the new sentence.
+  const warned = !!unsaved;
   useLayoutEffect(() => {
-    if (unsaved) button.current?.scrollIntoView({ block: 'nearest' });
-  }, [unsaved]);
+    if (warned) button.current?.scrollIntoView({ block: 'nearest' });
+  }, [warned]);
+  const said = (lesson: string) => {
+    const words = typeof warning === 'string' ? warning : (warning ?? reloadWarning)(lesson);
+    return typeof words === 'string' ? `${words} ` : words;
+  };
   return (
     <>
-      {unsaved ? `${warning} ` : calm && `${calm} `}
+      {unsaved ? said(unsaved) : calm && `${calm} `}
       {home && (
         <>
           <a
@@ -104,7 +110,7 @@ export function Reload({
       >
         Reload
       </Button>
-      {unsaved && anyway && (
+      {!!unsaved && anyway && (
         // On a line of its own, so it never comes up under a pointer resting on "Reload".
         <span className="reload-anyway">
           <Anyway back={button} onPress={reload}>

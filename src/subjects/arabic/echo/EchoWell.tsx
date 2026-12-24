@@ -147,7 +147,7 @@ export function EchoWell({ api }: { api: SubjectApi }) {
           onLeave={() => setStage({ kind: 'start' })}
         />
       )}
-      {stage.kind === 'round' && stage.questions.length === 0 && <NoDeck what="words" />}
+      {stage.kind === 'round' && stage.questions.length === 0 && <NoDeck what="words" says />}
       {stage.kind === 'round' && current && (
         <Ask
           key={stage.index}

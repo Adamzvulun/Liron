@@ -238,10 +238,9 @@ test.describe('Arabic word lessons (#160)', () => {
     const state = { ...GUEST, words: { chapter: 1, cards: ['grammar:no-is'] } };
     await signedIn(page, [], [], state, ROWS);
     await page.goto('/caravanserai?open=words');
-    // The word lessons sit at the innkeeper's table, painted up close (roadmap A6).
-    await expect(page.locator('.hall-backdrop[data-hall="inn"] img')).toHaveJSProperty(
-      'complete',
-      true,
+    // The word lessons sit at the innkeeper's table, seen up close (#1043).
+    await expect(page.locator('.hall-backdrop[data-hall="inn"] picture img')).toHaveClass(
+      /place-picture--in/,
     );
     await page.getByRole('button', { name: 'Grammar book · 1' }).click();
     // Focus follows the view (#803): its heading on open, its button on the way back.

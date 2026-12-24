@@ -282,22 +282,34 @@ test.describe('a place that keeps you waiting (#1204)', () => {
   test('the corner view at 320 px with 200% text: the button and the way back are reachable', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 320, height: 640 });
+    await page.setViewportSize({ width: 320, height: 568 });
     const hold = await visit(page, '/house?view=corner', rpc('my_home'));
     await expect(page.getByText('Opening the doors…')).toBeVisible();
-    await page.addStyleTag({ content: ':root { font-size: 225% !important; }' });
+    // What the room has held is another answer, and it is in: the strip under the room says so.
+    const coziness = page.getByText(/^Coziness:/);
+    await expect(coziness).toBeVisible();
     await turnsLate(page);
     // The longest it gets: the line with the sentence about unsaved progress, as after a press.
     await lateStatus(page).evaluate((el) =>
       el.append(
-        ' Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish another round where you last played to save it.',
+        ' Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish a lesson in the Signal Tower and one in the Caravanserai to save it.',
       ),
     );
+    // At the common text size that sentence put the button under the strip, which lets presses
+    // through, so a press wouldn't tell.
+    await expect(again(page)).toBeInViewport({ ratio: 1 });
+    // Unseen rather than hidden, so its lines are still read out.
+    const strip = page.locator('.corner__bar');
+    await expect(strip).toHaveCSS('opacity', '0');
+    await again(page).click({ trial: true });
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.addStyleTag({ content: ':root { font-size: 225% !important; }' });
     await page.getByRole('link', { name: 'Back to your house' }).click({ trial: true });
     await page.evaluate(() => Object.assign(window, { stayed: true }));
     hold.open();
     await again(page).click({ timeout: 5_000 });
     await expect(page.locator('.corner__scene')).toBeVisible();
+    await expect(strip).toHaveCSS('opacity', '1');
     expect(await page.evaluate(() => 'stayed' in window)).toBe(false);
   });
 

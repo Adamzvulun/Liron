@@ -98,6 +98,9 @@ test.describe('Forty Winters, the Silent Beacon’s finale', () => {
     await page.goto('/signal-tower?open=beacon');
     await expect(page.getByRole('heading', { name: 'Forty Winters' })).toBeVisible();
     await expect(page.getByText('Opens once you are a Ghost of the Ether.')).toBeVisible();
+    await expect(page.locator('.hall-backdrop[data-hall="radio"] picture img')).toHaveClass(
+      /place-picture--in/,
+    );
     await expect(page.getByRole('button', { name: 'Listen' })).toHaveCount(0);
   });
 
@@ -130,12 +133,18 @@ test.describe('Forty Winters, the Silent Beacon’s finale', () => {
       await expect(page.getByRole('img', { name: /The lantern room at night/ })).toBeVisible({
         timeout: 10_000,
       });
+      // The lamp's light comes on over the dark lamp room (#1044); how it looks and fails is
+      // finale-picture.spec.ts's.
+      await expect(page.locator('.finale__light')).toHaveClass(/finale__light--on/);
       await expect(page.getByText('You are Keeper of the Hour.', { exact: false })).toBeVisible();
       await expect.poll(() => sent.length).toBe(1);
       expect(sent[0]?.p_events).toEqual([{ kind: 'trial-forty-winters', count: 1 }]);
       expect((sent[0]?.p_state as { rankTrials: string[] }).rankTrials).toContain('forty-winters');
       await page.getByRole('button', { name: 'Somebody is calling: the Radio Room' }).click();
       await expect(page.getByRole('heading', { name: 'Forty Winters' })).toHaveCount(0);
+      await expect(page.locator('.hall-backdrop[data-hall="radio"] picture img')).toHaveClass(
+        /place-picture--in/,
+      );
     },
   );
 

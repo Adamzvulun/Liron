@@ -29,5 +29,9 @@
     "../tests",
     "."
   ],
-  "exclude": ["../tests/e2e/place-picture", "../tests/e2e/hall-frame"]
+  "exclude": [
+    "../tests/e2e/place-picture",
+    "../tests/e2e/hall-frame",
+    "../tests/e2e/finale-picture"
+  ]
 }

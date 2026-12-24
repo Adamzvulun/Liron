@@ -64,3 +64,11 @@ describe('the `all checks` job', () => {
     expect(required).toEqual(['all checks']);
   });
 });
+
+describe('the browser tests’ parts', () => {
+  it('are shards 1/M to M/M, each once', () => {
+    const shards = [...yml.matchAll(/--shard (\d+\/\d+)/g)].map((m) => m[1]);
+    expect(shards.length).toBeGreaterThan(0);
+    expect(shards).toEqual(shards.map((_, i) => `${i + 1}/${shards.length}`));
+  });
+});

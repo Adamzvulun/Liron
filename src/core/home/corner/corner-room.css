@@ -81,7 +81,7 @@
   min-height: 33.4%;
 }
 
-.corner:has(.corner__failed) .corner__back {
+.corner:has(.corner__failed) .corner__ways {
   position: static;
   flex-shrink: 0;
   align-self: flex-start;
@@ -121,10 +121,21 @@
   text-align: center;
 }
 
-.corner__back {
+.corner__ways {
   position: absolute;
+  z-index: 1;
   top: max(12px, env(safe-area-inset-top));
   left: max(12px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: calc(50% - 16px);
+  pointer-events: none;
+}
+
+.corner__ways > * {
+  pointer-events: auto;
 }
 
 .corner__title {
@@ -239,6 +250,16 @@
     text-align: center;
   }
 
+  /* The late box takes this strip's place, and a long sentence puts its button there. Unseen, not
+     gone: nothing moves when the room comes, and a screen reader still hears its lines. */
+  .corner:has(> .place-wait button) .corner__bar {
+    opacity: 0;
+  }
+
+  .corner:has(> .place-wait button) .corner__bar * {
+    pointer-events: none;
+  }
+
   /* Two lines of the button, kept while there is none: the view is set above the bar. */
   .corner__slot,
   .corner__slot:empty {
@@ -263,8 +284,7 @@
   }
 }
 
-/* The way back and "In this room" each keep to their half: large text wraps inside them. */
-.corner__back,
+/* The ways and "In this room" each keep to their half: large text wraps inside them. */
 .corner__things > .btn {
   max-width: calc(50% - 16px);
 }
@@ -291,10 +311,18 @@
     gap: 4px;
   }
 
+  .corner__ways > .btn,
   .corner__things > .btn {
     min-height: 44px;
     font-size: var(--text-md);
     line-height: 1.1;
+    padding: 4px var(--space-1);
+  }
+
+  /* Wider than the list’s side, whose words are shorter: the stairs keep to one line. */
+  .corner__ways {
+    gap: 4px;
+    max-width: calc(55% - 16px);
   }
 
   .corner__bar .room-cozy__next {
@@ -311,7 +339,19 @@
   }
 }
 
-.corner:has(.corner__failed) :is(.corner__back, .corner__things > .btn) {
+/* Very little height for the text’s size: no room to keep the gold button’s place, so the lines
+   sit at the bottom, and move up when it comes, by no more than its own height. */
+@container (max-height: 18em) {
+  .corner__slot {
+    min-height: 0;
+  }
+
+  .corner__slot:empty {
+    display: none;
+  }
+}
+
+.corner:has(.corner__failed) :is(.corner__ways, .corner__things > .btn) {
   max-width: calc(100% - 24px);
 }
 
@@ -341,4 +381,31 @@
     justify-content: center;
     align-items: flex-end;
   }
+}
+
+/* The roof's offer (#1027), over the middle of the room; it scrolls where it doesn't fit. */
+.corner__offer {
+  position: absolute;
+  z-index: 2;
+  inset: 4rem 12px 12px;
+  display: flex;
+  justify-content: center;
+  align-items: safe center;
+  overflow-y: auto;
+  pointer-events: none;
+}
+
+.corner__offer .panel {
+  max-width: 26rem;
+  pointer-events: auto;
+}
+
+.corner__offer .room-cozy__ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
 }

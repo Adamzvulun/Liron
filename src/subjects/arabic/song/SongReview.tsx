@@ -464,7 +464,8 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
           <>
             {saveFailed && (
               <p className="lesson__warning" role="alert">
-                Your review couldn’t be saved yet. It will be saved when you’re back online.
+                Your review isn’t saved yet. Check your connection, then finish a lesson in the
+                Caravanserai to save it. Don’t close or reload this page first.
               </p>
             )}
             <p className="arabic__pct">

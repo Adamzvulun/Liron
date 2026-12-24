@@ -43,7 +43,7 @@ Inside a hall's station the hall's name is one small line (`--text-lg`) on a com
 
 Titles are in `var(--font-display)`: Rakkas, which has one weight. It is declared for every weight, so a browser never fakes a bold. Its digits and curly quotes come from Alegreya Sans, because Rakkas' own 11 reads as "ll" and its 0 as an O. An Arabic title stays in Noto Naskh Arabic (`lang="ar"`).
 
-In a lesson station, titles, and every button on an Arabic start or result card, have a ceiling that follows the screen’s width (`--title-fit` in `src/core/theme.css`, then `--title-2xl`, `--title-xl` and `--title-button`), so a long word stands whole; only large text on a small phone reaches it (#1186).
+In a lesson station, titles, and every button on an Arabic start or result card, have a ceiling that follows the screen’s width (`--title-fit` in `src/core/theme.css`, then `--title-3xl`, `--title-2xl`, `--title-xl` and `--title-button`), so a long word stands whole; only large text on a small phone reaches it (#1186). A `DialogPanel`’s title takes the same ceiling (#1217).
 
 A long Arabic word shrinks to fit its place: `FitWord` (`src/subjects/arabic/ArabicText.tsx`) measures it, and it gets smaller only where it would not fit (#1208).
 

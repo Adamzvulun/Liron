@@ -28,6 +28,6 @@ Free tiers only. The exception is paid Gemini and the Claude API for the songs (
 - **Keys** are set in the environment, never asked for in chat: `GEMINI_API_KEY` (free), `GROQ_KEY` (that is its name here, not `GROQ_API_KEY`), and two for the songs test. The proxy adds Supabase's and Vercel's own tokens: send `Authorization: Bearer proxy-injected`. A new key loads only in a new session.
 - **npm:** Node 22's npm crashes when it resolves vitest's optional peers. Installing from the lockfile works; to change a dependency run `npx -y npm@12.2.1 install …`. Versions are exact, and at least two weeks old.
 - **Playwright** stays at the pre-installed version (1.63.0); never run `playwright install`.
-- **Worktrees:** link `node_modules` from the main checkout, and give each its own `E2E_PORT`.
+- **Worktrees:** link `node_modules` from the main checkout, and give each its own `E2E_PORT`. When the lockfile differs, `rm node_modules` (the link) before `npm ci`: through the link it empties the main checkout's, for every worktree.
 - **Free limits:** Gemini counts per project, not per key; `gemini-3.6-flash` gives 20 requests a day and answers 503 when busy. Its paid prices double on 2027-01-01. Groq gives 2,000 requests a day and 7,200 seconds of audio an hour.
 - **The deck's format** (`.apkg`, zstd inside): `sources/research/gemini-speech/prep.py`, where the sources are present.

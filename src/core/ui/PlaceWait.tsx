@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from './Button.tsx';
-import { UNSAVED, useSaveFirst } from './useSaveFirst.ts';
+import { reloadWarning, useSaveFirst } from './useSaveFirst.ts';
 import './place-wait.css';
 
 const LATE_AFTER_MS = 10_000;
@@ -50,7 +50,7 @@ export function PlaceWait({
       >
         {children}
         {late && ' This is taking longer than it should.'}
-        {unsaved && ` ${UNSAVED}`}
+        {unsaved && ` ${reloadWarning(unsaved)}`}
       </p>
       {late && (
         <Button kind="plain" onClick={again}>

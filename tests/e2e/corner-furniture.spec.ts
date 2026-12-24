@@ -561,11 +561,15 @@ const FAILURES = [
   {
     what: 'a failed picture',
     says: 'couldn’t be loaded',
+    // What the roof’s read, the last to answer, puts on the finished screen.
+    last: (page: Page) => page.getByRole('button', { name: 'The roof…' }),
     fail: (page: Page) => page.route('**/assets/walls-*.avif', (route) => route.abort()),
   },
   {
     what: 'a room that can’t be read',
     says: 'couldn’t be read',
+    // Its read fails with the room’s, and says nothing under this line: no more is to come.
+    last: (page: Page) => page.getByRole('alert'),
     fail: (page: Page) =>
       page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} })),
   },
@@ -579,45 +583,62 @@ async function taken(page: Page) {
     const [col, row] = [i % 14, Math.floor(i / 14)];
     return { square: `${col},${row}`, point: floorPoint(col + 0.5, row + 0.5) };
   });
-  const free = [
-    await box(page.getByRole('link', { name: '← Back to your house' })),
-    await box(page.getByRole('button', { name: 'Reload' })),
-  ];
-  return scene(page).evaluate(
-    (svg: SVGSVGElement, [spots, free]) =>
-      spots.flatMap(({ square, point }) => {
-        const p = new DOMPoint(...point).matrixTransform(svg.getScreenCTM() as DOMMatrix);
-        // Past the scene's edge there is no floor to see, so none to take.
-        const seen = svg.getBoundingClientRect();
-        if (p.x < seen.left || p.x >= seen.right || p.y < seen.top || p.y >= seen.bottom) return [];
-        const under = document.elementFromPoint(p.x, p.y);
-        if (!under || under.closest('.corner__scene')) return [];
-        // The way back and the button are there to be pressed.
-        const meant = free.some(
-          (b) => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height,
-        );
-        return meant ? [] : [square];
-      }),
-    [spots, free] as const,
-  );
+  return scene(page).evaluate((svg: SVGSVGElement, spots) => {
+    const free = [...document.querySelectorAll('.corner__back, .corner__failed button')].map((el) =>
+      el.getBoundingClientRect(),
+    );
+    return spots.flatMap(({ square, point }) => {
+      const p = new DOMPoint(...point).matrixTransform(svg.getScreenCTM() as DOMMatrix);
+      // Past the scene's edge there is no floor to see, so none to take.
+      const seen = svg.getBoundingClientRect();
+      if (p.x < seen.left || p.x >= seen.right || p.y < seen.top || p.y >= seen.bottom) return [];
+      const under = document.elementFromPoint(p.x, p.y);
+      if (!under || under.closest('.corner__scene')) return [];
+      // The way back and the button are there to be pressed.
+      const meant = free.some(
+        (b) => p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height,
+      );
+      return meant ? [] : [square];
+    });
+  }, spots);
 }
 
 /** The line and the way back are outside the scene, and the figure is all in it. */
 async function uncovered(page: Page, height: number) {
   await expect(figure(page).locator('path').first()).toBeAttached();
-  const body = await figure(page)
-    .locator('path, ellipse, circle, rect, polygon')
-    .evaluateAll((all) => {
-      const boxes = all.map((el) => el.getBoundingClientRect()).filter((r) => r.width);
-      return {
+  // All in one go in the page, so nothing can move between two reads.
+  const { body, said, seen, back, under } = await figure(page).evaluate((drawn) => {
+    const rect = (css: string) => {
+      const r = document.querySelector(css)?.getBoundingClientRect();
+      return { x: r?.x ?? 0, y: r?.y ?? 0, width: r?.width ?? 0, height: r?.height ?? 0 };
+    };
+    const boxes = [...drawn.querySelectorAll('path, ellipse, circle, rect, polygon')]
+      .map((el) => el.getBoundingClientRect())
+      .filter((r) => r.width);
+    // What is under the room (#1024): the list's button, coziness and the gold button. As much of
+    // each as is on screen, the strip scrolling, is clear of the figure and of the line.
+    const under = [
+      ...document.querySelectorAll('.corner__things > .btn, .room-cozy__line, .corner .btn--main'),
+    ].map((el) => {
+      const r = el.getBoundingClientRect();
+      const strip = el.closest('.corner__foot')?.getBoundingClientRect();
+      const top = Math.max(r.top, strip?.height ? strip.top : r.top);
+      const bottom = Math.min(r.bottom, strip?.height ? strip.bottom : r.bottom);
+      return { what: el.textContent, left: r.left, right: r.right, top, bottom };
+    });
+    return {
+      body: {
         left: Math.min(...boxes.map((r) => r.left)),
         top: Math.min(...boxes.map((r) => r.top)),
         right: Math.max(...boxes.map((r) => r.right)),
         bottom: Math.max(...boxes.map((r) => r.bottom)),
-      };
-    });
-  const said = await box(page.getByRole('alert'));
-  const seen = await box(scene(page));
+      },
+      said: rect('[role="alert"]'),
+      seen: rect('.corner__scene'),
+      back: rect('.corner__back'),
+      under,
+    };
+  });
   const covered =
     Math.max(0, Math.min(body.right, said.x + said.width) - Math.max(body.left, said.x)) *
     Math.max(0, Math.min(body.bottom, said.y + said.height) - Math.max(body.top, said.y));
@@ -625,7 +646,7 @@ async function uncovered(page: Page, height: number) {
   expect(said.y, 'the line starts under the scene').toBeGreaterThanOrEqual(
     seen.y + seen.height - 1,
   );
-  const back = await box(page.getByRole('link', { name: '← Back to your house' }));
+  expect(back.height, 'the way back is there').toBeGreaterThan(0);
   expect(back.y + back.height, 'the way back ends over the scene').toBeLessThanOrEqual(seen.y + 1);
   expect(said.y + said.height, 'the line is on screen').toBeLessThanOrEqual(height + 1);
   expect(seen.height, 'the scene’s height').toBeGreaterThanOrEqual(height / 3);
@@ -634,19 +655,6 @@ async function uncovered(page: Page, height: number) {
   expect(body.right).toBeLessThanOrEqual(seen.x + seen.width);
   expect(body.bottom).toBeLessThanOrEqual(seen.y + seen.height);
   expect(await taken(page), 'squares the line covers').toEqual([]);
-  // What is under the room (#1024): the list's button, coziness and the gold button. As much of
-  // each as is on screen, the strip scrolling, is clear of the figure and of the line.
-  const under = await page
-    .locator('.corner__things > .btn, .room-cozy__line, .corner .btn--main')
-    .evaluateAll((all) =>
-      all.map((el) => {
-        const r = el.getBoundingClientRect();
-        const strip = el.closest('.corner__foot')?.getBoundingClientRect();
-        const top = Math.max(r.top, strip?.height ? strip.top : r.top);
-        const bottom = Math.min(r.bottom, strip?.height ? strip.bottom : r.bottom);
-        return { what: el.textContent, left: r.left, right: r.right, top, bottom };
-      }),
-    );
   expect(under.length, 'the list’s button and coziness, at least').toBeGreaterThan(1);
   const overlap = (a: typeof body, b: typeof body) =>
     Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
@@ -713,7 +721,7 @@ async function tapAboveStrip(page: Page) {
   await expect(scene(page)).toHaveAttribute('data-at', square);
 }
 
-for (const { what, says, fail } of FAILURES)
+for (const { what, says, last, fail } of FAILURES)
   for (const { name, width, height, text } of SCREENS) {
     test(`on ${name}, text at ${text}%, the line about ${what} covers nothing`, async ({
       page,
@@ -724,6 +732,7 @@ for (const { what, says, fail } of FAILURES)
       await fail(page);
       await page.goto('/house?view=corner');
       await expect(page.getByRole('alert')).toContainText(says);
+      await expect(last(page)).toBeAttached();
       if (text > 100)
         await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
       await expect(scene(page)).toHaveAttribute('data-at', DOOR);

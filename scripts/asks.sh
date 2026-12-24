@@ -7,7 +7,9 @@
 # A further work chat has a `part` instead: an open issue labeled `part`, with the same Next and
 # Session lines; `claim` takes one too (scripts/parts.sh, which sources this file, reads them).
 #
-# Usage: asks.sh list | front | part | line | check | claim <n>
+# `facts` prints what GitHub says of this chat's own work (session-start.sh, after a compaction).
+#
+# Usage: asks.sh list | front | part | line | check | claim <n> | facts
 # ASKS_JSON: read the issues from this file instead of GitHub (tests).
 repo=adamzvulun/liron
 owner=adamzvulun
@@ -35,7 +37,7 @@ asks() {
                   elif $l | index("ask:waiting") then "waiting"
                   elif $l | index("ask:working") then "working" else "open" end),
           first: ($l | index("ask:first") != null),
-          next: line("Next"), waits: line("Waits for"), pieces: line("Pieces"),
+          body: (.body // ""), next: line("Next"), waits: line("Waits for"), pieces: line("Pieces"),
           session: (line("Session") | if . == "none" then "" else . end) }]
     | sort_by(.number)' <<<"$json"
 }
@@ -63,6 +65,27 @@ part) # the part this session has, if any (keep-going.sh)
   jq -c --arg me "session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}" '
     [.[] | select((.session | split(" ")[0] // "" | sub("^cse_"; "session_")) == $me)][0]
     | select(. != null) | {number, title, next, session}' <<<"$all"
+  ;;
+facts) # the bodies of this chat's own ask, part or front-desk notes, $2 characters at most (9,000)
+  [ -n "${CLAUDE_CODE_REMOTE_SESSION_ID:-}" ] || exit 0 # no id, so no issue can name this chat
+  all=''
+  for label in ask part front-desk; do
+    one=$(asks "$label") || die "can't read the issues labeled $label"
+    all+=$one$'\n'
+  done
+  jq -rs --argjson max "${2:-9000}" --arg me "session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}" '
+    [add[] | select((.session | split(" ")[0] // "" | sub("^cse_"; "session_")) == $me)]
+    | unique_by(.number) | select(. != [])
+    | [.[] | {number, text: ("----- issue #\(.number): \(.title) (from GitHub) -----\n"
+        + (.body | gsub("\r"; "") | rtrimstr("\n")) + "\n----- end of issue #\(.number) -----\n")}] as $b
+    | ("Facts from GitHub now, on this chat’s own work. They go before your summary: where the two differ, these are right.\n") as $head
+    | ($head + ($b | map(.text) | add)) as $full
+    # jq -r adds the last newline.
+    | if ($full | length) <= $max then $full | rtrimstr("\n")
+      else def note($n): "\n----- cut at \($max) characters: read \($n | map("#\(.)") | join(", ")) in full on GitHub -----";
+        ($max - 1 - (note([$b[].number]) | length)) as $room
+        | [foreach $b[] as $x (($head | length); . + ($x.text | length); select(. > $room) | $x.number)] as $lost
+        | $full[0:$room] + note($lost) end' <<<"$all" || die "can't print the facts"
   ;;
 line) # the session-start summary, from one read
   all=$(asks) || die "can't read the issues"
@@ -115,5 +138,5 @@ claim)
     die "claimed #$n, but couldn't write the role marker"
   echo "claimed #$n for $me"
   ;;
-*) die "usage: asks.sh list | front | part | line | check | claim <n>" ;;
+*) die "usage: asks.sh list | front | part | line | check | claim <n> | facts [characters]" ;;
 esac

@@ -34,7 +34,7 @@
 }
 
 .arabic .lesson__card,
-:is([data-hall='khan'], [data-hall='inn']) ~ .lesson__card {
+:is([data-hall='court'], [data-hall='common'], [data-hall='inn']) ~ .lesson__card {
   width: min(100%, 760px);
   padding: var(--space-2) var(--space-3);
 }
@@ -45,7 +45,7 @@
 }
 
 /* A station's early word (locked, unreadable, no deck) stands outside its section: a card too. */
-:is([data-hall='khan'], [data-hall='inn']) ~ p.lesson__card {
+:is([data-hall='court'], [data-hall='common'], [data-hall='inn']) ~ p.lesson__card {
   margin: 0 auto;
   font-size: var(--text-lg);
 }

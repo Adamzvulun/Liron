@@ -23,7 +23,11 @@ vi.mock('react', async (real) => ({
 
 const reload = vi.fn();
 let busy = false;
-holdReloadWhile(() => busy);
+let other = false;
+let third = false;
+holdReloadWhile(() => busy, 'Signal Tower');
+holdReloadWhile(() => other, 'Caravanserai');
+holdReloadWhile(() => third, 'Example Yard');
 
 let quiet = false;
 const draw = () => {
@@ -49,6 +53,8 @@ beforeEach(() => {
   hooks.values = [];
   hooks.effects = [];
   busy = false;
+  other = false;
+  third = false;
   quiet = false;
   reload.mockClear();
 });
@@ -89,7 +95,7 @@ describe('a place’s waiting line', () => {
     press();
     expect(reload).not.toHaveBeenCalled();
     expect(html()).toContain(
-      'Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish another round where you last played to save it.</p>',
+      'Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish a lesson in the Signal Tower to save it.</p>',
     );
     busy = false;
     press();
@@ -108,6 +114,32 @@ describe('a place’s waiting line', () => {
     vi.advanceTimersByTime(1000);
     expect(html()).not.toContain('isn’t all saved');
     expect(html()).toContain('>Try again</button>');
+  });
+
+  it('names every hall with something unsent, then only what is left', () => {
+    after(10_000);
+    busy = other = true;
+    press();
+    expect(html()).toContain(
+      'finish a lesson in the Signal Tower and one in the Caravanserai to save it.</p>',
+    );
+    draw();
+    hooks.effects[1]?.();
+    busy = false;
+    vi.advanceTimersByTime(1000);
+    expect(html()).toContain('finish a lesson in the Caravanserai to save it.</p>');
+    other = false;
+    vi.advanceTimersByTime(1000);
+    expect(html()).not.toContain('isn’t all saved');
+  });
+
+  it('reads as a list with a third hall', () => {
+    after(10_000);
+    busy = other = third = true;
+    press();
+    expect(html()).toContain(
+      'finish a lesson in the Signal Tower, one in the Caravanserai and one in the Example Yard to save it.',
+    );
   });
 
   it('can keep its words from the eye until it is late, where nothing showed before', () => {

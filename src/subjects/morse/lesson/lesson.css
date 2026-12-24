@@ -89,7 +89,7 @@
 }
 
 /* A station is one column in the middle of the hall's wide page, as the Arabic ones are (#997). */
-:is([data-hall='desk'], [data-hall='radio'], [data-hall='tower'])
+:is([data-hall='desk'], [data-hall='radio'], [data-hall='ground'])
   ~ :is(.lesson, .lesson__card, .lesson__loading, .lesson__warning) {
   width: min(100%, 760px);
   margin-inline: auto;

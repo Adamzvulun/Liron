@@ -16,6 +16,21 @@
   translate: -50% calc(var(--sign-gap) + var(--sign-board) + 8px);
 }
 
+/* The board's padding (hall-frame.css) makes it taller from 360 px; the finale's bigger title,
+   from 600 px, taller still. Narrower, more room would only push the count under the fountain's
+   sign. */
+@media (min-width: 360px) {
+  .khan__count.is-under {
+    translate: -50% calc(var(--sign-gap) + var(--sign-board) + 12px);
+  }
+}
+
+@media (min-width: 600px) {
+  .khan__count.is-under {
+    translate: -50% calc(var(--sign-gap) + var(--sign-board) + 16px);
+  }
+}
+
 /* The scrolling layout keeps the gate's sign under the picture, so the gate is free. */
 .hall-frame--flow .khan__count.is-under {
   translate: -50% -50%;

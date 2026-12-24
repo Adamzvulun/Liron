@@ -158,7 +158,7 @@ describe('which changes can reach the app', () => {
 });
 
 describe('the scope steps of ci.yml', () => {
-  const step = (job: string, event: string, base: string, part = '1 of 3') => {
+  const step = (job: string, event: string, base: string, part = '1 of 4') => {
     const out = join(dir, '.git', 'out');
     writeFileSync(out, '');
     const r = spawnSync('bash', ['-e', '-c', scopeStep(job)], {

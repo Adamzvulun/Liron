@@ -1,6 +1,8 @@
 // Which sign of the inn's two rooms each door is behind (#1008), for the gold board, the dot and
 // the room a player comes back to.
 
+import type { PlaceId } from '../../../core/places/pictures.ts';
+
 export type RoomId = 'court' | 'common';
 
 /** Door to the station's point in places.json. `gate` is in the courtyard, `trial` at the table. */
@@ -24,3 +26,10 @@ export const roomOf = (door: string): RoomId | undefined => {
   if (!at) return undefined;
   return ['scribe', 'slate', 'fountain', 'well', 'gate'].includes(at) ? 'court' : 'common';
 };
+
+/** At the innkeeper's table, seen up close. */
+const AT_THE_TABLE = ['words', 'regular', 'chat', 'song', 'gate'];
+
+/** The picture behind a station's screen (#1043): the table, or else the station's own room. */
+export const pictureOf = (door: string): PlaceId =>
+  AT_THE_TABLE.includes(door) ? 'inn-table' : (roomOf(door) ?? 'court');

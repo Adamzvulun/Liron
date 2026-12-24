@@ -159,7 +159,7 @@ for (const [width, height] of [
     // The longest it gets: the sentence about unsaved progress, as after a press (PlaceWait).
     await line.evaluate((el) =>
       el.append(
-        ' Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish another round where you last played to save it.',
+        ' Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish a lesson in the Signal Tower and one in the Caravanserai to save it.',
       ),
     );
     const room = await page.locator('.room--loading').boundingBox();

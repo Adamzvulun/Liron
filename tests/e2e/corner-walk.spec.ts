@@ -198,12 +198,122 @@ for (const [hand, side] of [
     await open(page, { pet: 'sand-cat', hand });
     await expect(pet(page).locator('path').first()).toBeAttached();
     const [you, its] = [await feet(figure(page)), await feet(pet(page))];
-    await expect.poll(async () => Math.sign((await feet(pet(page))).x - you.x)).toBe(side);
+    // A failure says which it was: the held thing not drawn, or the pet on its side of you.
+    await expect(figure(page).locator(`[data-wear="${hand}"]`).first()).toBeAttached();
+    await expect
+      .poll(async () => {
+        const [me, cat] = [await feet(figure(page)), await feet(pet(page))];
+        return { side: Math.sign(cat.x - me.x), me, cat };
+      })
+      .toMatchObject({ side });
     expect(Math.abs(its.x - you.x)).toBeGreaterThan(40);
     expect((await feet(scene(page).locator('[data-pet-shadow]'))).x).toBe(
       (await feet(pet(page))).x,
     );
   });
+
+/** Holds the lamp’s file until `answer` says what to do with each ask. */
+const lampFile = (page: Page, answer: Parameters<Page['route']>[1]) =>
+  page.route(/\/assets\/lamp-[\w-]{8}\.json$/, answer);
+
+const withLamp = {
+  // What isn’t owned is taken off the look, and never asked for.
+  owned: ['sand-cat', 'lamp', 'boots'],
+  avatar: {
+    gear: { legs: 'breeches', feet: 'boots', torso: 'tunic', pet: 'sand-cat', hand: 'lamp' },
+  },
+};
+
+/**
+ * Read inside the page at every change, so no frame slips between two looks: the pet’s side the
+ * first time it is painted, and the first time the lamp is.
+ */
+const watchSides = (page: Page) =>
+  page.addInitScript(() => {
+    const first: Record<string, number> = {};
+    Object.assign(window, { first });
+    const x = (el: Element) => Number(/-?[\d.]+/.exec(el.getAttribute('transform') ?? '')?.[0]);
+    new MutationObserver(() => {
+      const you = document.querySelector('.corner__scene g[data-facing]');
+      const its = document.querySelector('.corner__scene g[data-pet]');
+      // Neither is seen until the room’s pictures are in.
+      if (!you || !its || you.getAttribute('visibility') === 'hidden') return;
+      if (its.querySelector('path')) first.pet ??= Math.sign(x(its) - x(you));
+      if (you.querySelector('[data-wear="lamp"]')) first.lamp ??= Math.sign(x(its) - x(you));
+    }).observe(document, { subtree: true, childList: true, attributeFilter: ['visibility'] });
+  });
+const firstSides = (page: Page) =>
+  page.evaluate(() => (window as unknown as { first: object }).first);
+
+test('the pet is never painted on the side of a lamp that is slow to come', async ({ page }) => {
+  let come = () => {};
+  const held = new Promise<void>((done) => (come = done));
+  await lampFile(page, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await watchSides(page);
+  await signedIn(page, [], [], null, [], withLamp);
+  const cat = page.waitForResponse(/\/assets\/sand-cat-[\w-]{8}\.json$/);
+  await page.goto('/house?view=corner');
+  await (await cat).finished();
+  await expect(scene(page)).toHaveAttribute('data-at', '0,4');
+  come();
+  await expect(figure(page).locator('[data-wear="lamp"]').first()).toBeAttached();
+  await expect(pet(page).locator('path').first()).toBeAttached();
+  expect(await firstSides(page)).toEqual({ pet: -1, lamp: -1 });
+});
+
+// The boots that never come keep the look from ever being all in: the lamp alone moves the pet.
+for (const [name, lost] of [
+  ['a lamp that fails', false],
+  ['a lamp that fails, with boots that keep failing,', true],
+] as const)
+  test(`${name} doesn’t keep the pet away, which is off it as it comes`, async ({ page }) => {
+    if (lost)
+      await page.route(/\/assets\/boots-[\w-]{8}\.json$/, (route) =>
+        route.fulfill({ status: 404, body: 'Not found' }),
+      );
+    let asks = 0;
+    let come = () => {};
+    const held = new Promise<void>((done) => (come = done));
+    await lampFile(page, async (route) => {
+      if (++asks === 1) return route.fulfill({ status: 404, body: 'Not found' });
+      await held;
+      await route.continue();
+    });
+    await watchSides(page);
+    await signedIn(page, [], [], null, [], withLamp);
+    // The room is read once the lamp has failed: the figure then asks again by itself, ahead of
+    // the room’s own next try.
+    const failed = page.waitForResponse(/\/assets\/lamp-[\w-]{8}\.json$/);
+    await page.route('**/rest/v1/rpc/my_home', async (route) => {
+      await (await failed).finished();
+      await route.fallback();
+    });
+    await page.goto('/house?view=corner');
+    await expect(pet(page).locator('path').first()).toBeVisible();
+    come();
+    await expect(figure(page).locator('[data-wear="lamp"]').first()).toBeAttached();
+    expect(await firstSides(page)).toEqual({ pet: 1, lamp: -1 });
+  });
+
+test('a staff that fails leaves the pet off the lamp the figure still holds', async ({ page }) => {
+  await page.route(/\/assets\/staff-[\w-]{8}\.json$/, (route) =>
+    route.fulfill({ status: 404, body: 'Not found' }),
+  );
+  await signedIn(page, [], [], null, [], withLamp);
+  await page.goto('/house?view=corner#wardrobe');
+  const lamp = figure(page).locator('[data-wear="lamp"]').first();
+  await expect(lamp).toBeAttached();
+  await page.locator('label', { hasText: 'Walking staff' }).click();
+  await page.getByRole('button', { name: 'Save my look' }).click();
+  await expect(page.getByRole('button', { name: 'Save my look' })).toBeDisabled();
+  await page.getByRole('button', { name: '← Back to the room' }).click();
+  await expect(pet(page).locator('path').first()).toBeVisible();
+  await expect(lamp).toBeAttached();
+  expect(Math.sign((await feet(pet(page))).x - (await feet(figure(page))).x)).toBe(-1);
+});
 
 test('the figure is drawn differently in each of the four ways it faces', async ({ page }) => {
   await open(page);

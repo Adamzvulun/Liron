@@ -13,6 +13,7 @@ import {
   type Placed,
 } from '../../src/core/home/layout.ts';
 import { cellKey, findPath, type Cell } from '../../src/core/home/path.ts';
+import { doubledOnBack } from './doubled-back.ts';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
@@ -259,6 +260,7 @@ test.describe('each piece that opens something', () => {
     test.skip(isMobile, 'no keyboard on the phone');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     const layout = room(at('home:bed', 3, 0), ...MUST);
+    await page.clock.install();
     await open(page, layout);
     await walkGroup(page).focus();
     const use = async (name: string, ...keys: string[]) => {
@@ -292,6 +294,7 @@ test.describe('each piece that opens something', () => {
     await page.keyboard.up('Enter');
     await expect(walkGroup(page)).toBeFocused();
     await expect(dialog(page, 'Trophies')).toHaveCount(0);
+    await doubledOnBack(page, walkGroup(page), dialog(page, 'Trophies'));
   });
 
   test('by keyboard: the list opens from its button too', async ({ page, isMobile }) => {
@@ -882,7 +885,7 @@ for (const [width, height, text, layout = STARTER] of [
     await open(page, layout);
     await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
     const parts = page.locator(
-      '.corner__back, .corner__things > .btn, .room-cozy__line, .corner .btn--main',
+      '.corner__ways > .btn, .corner__things > .btn, .room-cozy__line, .corner .btn--main',
     );
     const inSight = async () => {
       await stopped(page);
@@ -898,7 +901,7 @@ for (const [width, height, text, layout = STARTER] of [
           const bottom = Math.max(...boxes.map((r) => r.bottom));
           return [
             ...document.querySelectorAll(
-              '.corner__back, .corner__things > .btn, .room-cozy__line, .corner .btn--main',
+              '.corner__ways > .btn, .corner__things > .btn, .room-cozy__line, .corner .btn--main',
             ),
           ].flatMap((el) => {
             const r = el.getBoundingClientRect();

@@ -1,6 +1,7 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { KEEPER_ID, signedIn } from './fake-supabase.ts';
+import { go, playLesson } from './play-lesson.ts';
 import { ADAM, besideKeeperInHall, held as heldOnDevice } from './two-accounts.ts';
 
 // A round that didn't reach the database is kept only while the page is open: signing out and
@@ -28,7 +29,7 @@ type Way = {
 
 const lost = (doing: string) =>
   new RegExp(
-    `Your progress isn’t all saved yet, and ${doing} now would lose it\\. Finish another round where you last played to save it\\.`,
+    `Your progress isn’t all saved yet, and ${doing} now would lose it\\. Finish a lesson in the Signal Tower to save it\\.`,
   );
 const ANY_WARNING = /Your progress isn’t all saved yet/;
 
@@ -78,13 +79,6 @@ const WAYS: Way[] = [
 
 const rpc = '**/rest/v1/rpc/save_session';
 
-/** Changes screen as the app does, without loading the page again. */
-const go = (page: Page, path: string) =>
-  page.evaluate((to) => {
-    history.pushState(null, '', to);
-    dispatchEvent(new PopStateEvent('popstate'));
-  }, path);
-
 /** Whether this is still the page that was marked: a reload makes a new one. */
 const stayed = (page: Page) => page.evaluate(() => 'stayed' in window).catch(() => null);
 
@@ -96,6 +90,18 @@ async function playShortRound(page: Page) {
   for (const c of 'KMKMKK')
     await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
   await sent;
+}
+
+/**
+ * Counts the saves that get through from here on. A round after a failed one sends two, the one
+ * that failed and then its own: wait for both, or the second may still be on its way.
+ */
+function savesThrough(page: Page) {
+  let saved = 0;
+  page.on('requestfinished', (r) => {
+    if (r.url().endsWith('/rpc/save_session')) saved++;
+  });
+  return () => saved;
 }
 
 /** From the square's gear to the button, as the player goes. */
@@ -271,21 +277,42 @@ test(`“${switchTo.anyway}” ignores a double tap’s second tap, then takes a
   await switchTo.done(page);
 });
 
-test('warned, the player finishes another round, which saves both, and then signs out', async ({
+test('with both halls unsaved, the warning names both, then only what is left', async ({
   page,
 }) => {
   let down = true;
-  let saved = 0;
+  await arrive(page, signOut, (route) => (down ? route.abort() : route.fallback()));
+  await playLesson(page);
+  const names = async (halls: string) => {
+    await toSettings(page, signOut);
+    await button(page, signOut.press).click();
+    await expect(page.getByText(ANY_WARNING)).toContainText(`Finish ${halls} to save it.`);
+  };
+  await names('a lesson in the Signal Tower and one in the Caravanserai');
+  down = false;
+  const saved = page.waitForResponse(rpc);
+  await playShortRound(page);
+  await (await saved).finished();
+  await names('a lesson in the Caravanserai');
+  const through = savesThrough(page);
+  await playLesson(page);
+  await expect.poll(through).toBe(2);
+  await toSettings(page, signOut);
+  await button(page, signOut.press).click();
+  await signOut.done(page);
+});
+
+test('warned, the player finishes another lesson, which saves both, and then signs out', async ({
+  page,
+}) => {
+  let down = true;
   await arrive(page, signOut, (route) => (down ? route.abort() : route.fallback()));
   await button(page, signOut.press).click();
   await expect(announced(page, signOut)).toBeVisible();
   down = false;
-  page.on('requestfinished', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) saved++;
-  });
+  const through = savesThrough(page);
   await playShortRound(page);
-  // The one that failed, and this one.
-  await expect.poll(() => saved).toBe(2);
+  await expect.poll(through).toBe(2);
   await toSettings(page, signOut);
   await expect(page.getByText(ANY_WARNING)).toHaveCount(0);
   expect(await stayed(page)).toBe(true);

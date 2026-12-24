@@ -6,7 +6,7 @@ import { blockedCells, type Layout } from '../layout.ts';
 import type { Seat } from '../liveLink.ts';
 import { cellKey, findPath, type Cell, type Open } from '../path.ts';
 import { DEFS } from '../uses.ts';
-import { floorPoint } from './grid.ts';
+import { floorPoint, type Grid } from './grid.ts';
 import { walkable } from './pictures.ts';
 import { besideSeat, seatOn } from './use.ts';
 import { advance, ahead, arrive, faceTo, pose, standing, walkTo, type Walk } from './walk.ts';
@@ -59,6 +59,7 @@ export function useFriends(
   /** The square you stand still on, and the side your pet leaves free. */
   mine: Cell | null,
   petSide: 1 | -1,
+  grid: Grid,
 ) {
   const walks = useRef(new Map<string, { walk: Walk; still: boolean }>());
   const els = useRef(new Map<string, SVGGElement>());
@@ -87,7 +88,7 @@ export function useFriends(
       // At rest, on the square itself: a walk's end may be a hair off it.
       const end = walk.route.cells.at(-1) as Cell;
       const shared = mine && end[0] === mine[0] && end[1] === mine[1];
-      const at = p.moving ? p.at : shared ? aside(end, petSide, walkable(layout)) : end;
+      const at = p.moving ? p.at : shared ? aside(end, petSide, walkable(layout, grid)) : end;
       const on: Cell = [Math.round(at[0]), Math.round(at[1])];
       const [x, y] = floorPoint(at[0] + 0.5, at[1] + 0.5);
       const el = els.current.get(f.id);
@@ -135,14 +136,14 @@ export function useFriends(
 
   /** Sends each friend toward what they last said; one who is new, or was not home, is there. */
   const follow = (layout: Layout) => {
-    const open = walkable(layout);
+    const open = walkable(layout, grid);
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const here = new Map<string, { walk: Walk; still: boolean }>();
     for (const f of latest.current.friends) {
       const was = walks.current.get(f.id);
       const kept = was && was.still === !!f.still ? was.walk : null;
       const end = (kept?.route.cells.at(-1) ?? f.at) as Cell;
-      const to = (f.seat?.square && besideSeat(layout, f.seat.square, end)) || f.at;
+      const to = (f.seat?.square && besideSeat(layout, f.seat.square, end, grid)) || f.at;
       let walk = kept ?? standing(to);
       if (kept && (end[0] !== to[0] || end[1] !== to[1])) {
         const path = findPath(open, ahead(walk), to);

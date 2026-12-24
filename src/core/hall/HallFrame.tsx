@@ -15,6 +15,7 @@ import { BackLink } from '../ui/BackLink.tsx';
 import { Button } from '../ui/Button.tsx';
 import { NextBar } from '../ui/NextBar.tsx';
 import { DialogPanel } from '../ui/Panel.tsx';
+import { guardPage } from '../player/useDialogFocus.ts';
 import { isLost, moveFocus, screenSpot } from '../ui/screenFocus.ts';
 import { useMedia } from '../useMedia.ts';
 import { FLOW, REACH, SIGN, STACK, clearArea, shapes, spotStyle } from './layout.ts';
@@ -48,7 +49,7 @@ export interface HallFrameProps {
     /** The room the step is in: the other room's tab gets the dot. */
     room?: string;
     icon: ReactNode;
-    /** The chapter's name: a press shows it in full, with its story if it has one. */
+    /** The chapter's name: a press opens its panel, with its story if it has one. */
     chapter: string;
     /** `heldStart`: the chapter's opening was held back, so it goes above today's line. */
     story?: (heldStart: boolean) => ReactNode;
@@ -104,7 +105,9 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
   useEffect(() => fetchPicturesAhead(roomPlaces), [roomPlaces]);
   // The sign may be gone (a trial passed): then the room's tab.
   useEffect(() => {
-    if (from && isLost(document.activeElement))
+    if (!from) return;
+    guardPage();
+    if (isLost(document.activeElement))
       moveFocus(document.querySelector(`[data-spot="${from}"]`) ?? screenSpot());
   }, [from]);
   // The story opens by itself (#1009): decided once per visit, when the profile says whether

@@ -5,9 +5,11 @@ import hashlib, json, math, os, random, subprocess, sys, tempfile
 from pathlib import Path
 
 ART=Path(__file__).resolve().parents[1]; ROOT=ART.parent; OUT=ROOT/'src/assets/corner'
-# what of the stage the picture covers (x, y, width, height): a little taller than
-# the view (view.ts), and wide enough for screens up to 2.4 times as wide as high
-BOX=(-200,-130,2400,1080); K=1.6   # pixels of the picture to a stage unit
+# what of the stage the picture covers (x, y, width, height): wide enough for screens up to 2.4
+# times as wide as high, and down to where the view (view.ts) goes on a small phone with large
+# text, to keep whoever stands at the front above the buttons
+BOX=(-200,-130,2400,1440); K=1.6   # pixels of the picture to a stage unit
+FIRST=1080   # the height it was approved at: all of that stays as it was, the rest goes on below
 U=.87; SUN=(-.30,-.52,.80)   # a square; the light, as indoors
 PPU=1920/21.4   # stage units to a unit of the model
 CORNER=(916-2*U*math.sqrt(.5)*PPU, 625-12*U*math.sqrt(.5)*PPU/2)   # grid.ts's back corner
@@ -206,6 +208,7 @@ def build(part):
                     if front and any((e:=under(sx+dx)) is not None and sy-235<e+12 for dx in(-105,0,105)): continue
                     townhouse(x,y,far)
             row+=1; py+=172 if row>1 else 100
+        if front: townhouse(*G(1052,1290,GROUND),0)   # on the bare ground below our front corner; last, so no other changes
 
     if part=='house':
         tower(1150,580)
@@ -243,13 +246,22 @@ def sky(size,s):
         r=q.uniform(7,11); d.polygon([P(x,y-r),P(x+r*.28,y-r*.28),P(x+r,y),P(x+r*.28,y+r*.28),P(x,y+r),P(x-r*.28,y+r*.28),P(x-r,y),P(x-r*.28,y-r*.28)],fill='#FFEFC0')
     return img.resize(size,Image.LANCZOS).convert('RGBA')
 
+def same_grain(noise):
+    """ink.py's grain on what lies flat, its first rows as they were in the picture `FIRST` high:
+    a taller one draws other numbers. Below, the difference at the seam fades out"""
+    def grain(h,w,*a):
+        n=round(FIRST*2*K); was,g=noise(n,w,*a),noise(h,w,*a); fade=n//4
+        for y in range(n,min(h,n+fade)): g[y]+=(was[-1]-g[n-1])*(1-(y-n+1)/fade)
+        g[:n]=was; return g
+    return grain
+
 def main():
     sys.path.insert(0,str(ART))
     import ink
     from PIL import Image
     stamp=scripts_hash()   # before the render: an edit made during it must show
     OUT.mkdir(parents=True,exist_ok=True); size=(round(BOX[2]*K),round(BOX[3]*K))
-    out=sky(size,K); dark=ink.h2
+    out=sky(size,K); dark=ink.h2; ink.noise=same_grain(ink.noise)
     with tempfile.TemporaryDirectory() as tmp:
         for part in('behind','house','front'):
             subprocess.run([sys.executable,__file__,part],cwd=tmp,check=True)

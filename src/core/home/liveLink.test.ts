@@ -10,6 +10,7 @@ import {
   SAY_AGAIN_MS,
   supabaseLive,
   visitTopic,
+  type LiveLink,
   type Mate,
   type Standing,
 } from './liveLink.ts';
@@ -149,7 +150,9 @@ describe('who is in the house', () => {
 });
 
 describe('the lines of a house', () => {
-  function fakeClient() {
+  type Handlers = Map<string, (m: { payload: unknown }) => void>;
+  /** `line` joins several tabs: what one sends, the others on its topic hear, but not itself. */
+  function fakeClient(user = 'a', line = new Map<string, Set<Handlers>>()) {
     const channels = new Map<
       string,
       {
@@ -161,7 +164,7 @@ describe('the lines of a house', () => {
       }
     >();
     const client = {
-      auth: { getSession: async () => ({ data: { session: { user: { id: 'a' } } } }) },
+      auth: { getSession: async () => ({ data: { session: { user: { id: user } } } }) },
       live: async () => ({
         setAuth: async () => {},
         channel: (topic: string) => {
@@ -173,6 +176,8 @@ describe('the lines of a house', () => {
             removed: false,
           };
           channels.set(topic, c);
+          const tabs = line.get(topic) ?? new Set<Handlers>();
+          line.set(topic, tabs.add(c.handlers));
           const ch = {
             get state() {
               return c.state;
@@ -194,6 +199,7 @@ describe('the lines of a house', () => {
             },
             send: async ({ event, payload }: { event: string; payload: unknown }) => {
               c.sent.push({ event, payload });
+              for (const tab of tabs) if (tab !== c.handlers) tab.get(event)?.({ payload });
               return 'ok';
             },
             topic,
@@ -202,7 +208,9 @@ describe('the lines of a house', () => {
         },
         removeChannel: async (ch: { topic: string }) => {
           const c = channels.get(ch.topic);
-          if (c) c.removed = true;
+          if (!c) return;
+          c.removed = true;
+          line.get(ch.topic)?.delete(c.handlers);
         },
       }),
     };
@@ -221,7 +229,7 @@ describe('the lines of a house', () => {
     c.onStatus('SUBSCRIBED');
     link.move(AT);
     // The first place you stand goes to every line.
-    expect(b.sent).toEqual([{ event: 'here', payload: said('a', AT) }]);
+    expect(b.sent).toEqual([{ event: 'here', payload: { ...said('a', AT), u: 'a' } }]);
     expect(c.sent).toHaveLength(1);
     // b comes in: they're answered at once, and see each move; c, elsewhere, doesn't.
     b.handlers.get('here')?.({ payload: said('a', { ...AT, at: [0, 4] }) });
@@ -229,7 +237,10 @@ describe('the lines of a house', () => {
     expect(b.sent).toHaveLength(2);
     c.handlers.get('here')?.({ payload: said('c', AT) });
     link.move({ ...AT, at: [3, 3] });
-    expect(b.sent.at(-1)).toEqual({ event: 'at', payload: said('a', { ...AT, at: [3, 3] }) });
+    expect(b.sent.at(-1)).toEqual({
+      event: 'at',
+      payload: { ...said('a', { ...AT, at: [3, 3] }), u: 'a' },
+    });
     expect(c.sent).toHaveLength(1);
     link.close();
     expect(b.sent.at(-1)?.event).toBe('bye');
@@ -272,6 +283,78 @@ describe('the lines of a house', () => {
     }
   });
 
+  /** Tabs on one line, joined and standing in `house`, each with who it last saw there. */
+  async function tabs(house: string, ...users: string[]) {
+    const line = new Map<string, Set<Handlers>>();
+    const open: { link: LiveLink; here: () => string[]; sent: () => { event: string }[] }[] = [];
+    for (const user of users) {
+      const { client, channels } = fakeClient(user, line);
+      let mates: Mate[] = [];
+      const link = supabaseLive(client).join(house, [user === 'a' ? 'b' : 'a'], (m) => (mates = m));
+      await vi.waitFor(() => expect(channels.size).toBe(1));
+      const ch = channels.get('visit:a:b');
+      if (!ch) throw new Error('no line');
+      ch.onStatus('SUBSCRIBED');
+      link.move(AT);
+      open.push({ link, here: () => mates.map((m) => m.id), sent: () => ch.sent });
+    }
+    return open as [(typeof open)[0], (typeof open)[0], (typeof open)[0]];
+  }
+
+  // #1270: a second tab's "here" was taken for the friend, and the two kept the ghost alive.
+  it.each([
+    ['their own house', 'a'],
+    ['a friend’s house', 'b'],
+  ])('two tabs of one player see nobody in %s, and don’t answer each other', async (_, house) => {
+    vi.useFakeTimers();
+    try {
+      const [one, two] = await tabs(house, 'a', 'a');
+      vi.advanceTimersByTime(HERE_EVERY_MS * 3);
+      expect(one.here()).toEqual([]);
+      expect(two.here()).toEqual([]);
+      // Each says it on standing and once 3 s later: no answers, no beats.
+      expect(one.sent().length + two.sent().length).toBe(4);
+      one.link.close();
+      two.link.close();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['their own house', 'a'],
+    ['a friend’s house', 'b'],
+  ])('a friend in %s shows in both tabs at once, and goes when they leave', async (_, house) => {
+    const [one, two, friend] = await tabs(house, 'a', 'a', 'b');
+    expect([one.here(), two.here()]).toEqual([['b'], ['b']]);
+    // Closing one of your own tabs says goodbye for you, not for your friend.
+    one.link.close();
+    expect(two.here()).toEqual(['b']);
+    friend.link.close();
+    expect(two.here()).toEqual([]);
+    two.link.close();
+  });
+
+  it('takes a message with no sender, from an older tab, and none from a third one', async () => {
+    const { client, channels } = fakeClient();
+    let mates: Mate[] = [];
+    const link = supabaseLive(client).join('a', ['b'], (m) => (mates = m));
+    await vi.waitFor(() => expect(channels.size).toBe(1));
+    const b = channels.get('visit:a:b');
+    if (!b) throw new Error('no line');
+    for (const u of ['a', 'c', null, 7, ['b']]) {
+      b.handlers.get('here')?.({ payload: { ...said('a', AT), u } });
+      expect(mates, JSON.stringify(u)).toEqual([]);
+    }
+    b.handlers.get('here')?.({ payload: said('a', AT) });
+    expect(mates.map((m) => m.id)).toEqual(['b']);
+    b.handlers.get('bye')?.({ payload: { ...said('a', AT), u: 'c' } });
+    expect(mates).toHaveLength(1);
+    b.handlers.get('bye')?.({ payload: said('a', AT) });
+    expect(mates).toEqual([]);
+    link.close();
+  });
+
   it('listens for at most MOST_LINES friends', async () => {
     const { client, channels } = fakeClient();
     const many = Array.from({ length: MOST_LINES + 5 }, (_, i) => `f${String(i).padStart(3, '0')}`);
@@ -295,6 +378,24 @@ it('makes no channel for a house left while the live part was loading (#1063)', 
   arrive({ setAuth: async () => {}, channel });
   await new Promise((done) => setTimeout(done));
   expect(channel).not.toHaveBeenCalled();
+});
+
+describe('a seat’s square on the roof (#1027)', () => {
+  const on = (room: 'home' | 'roof', square: [number, number]) =>
+    heardSpot(
+      said('h', { room, at: [1, 1], seat: { point: [1, 1], row: 1, square, facing: [0, 1] } }),
+    )?.spot.seat;
+
+  it('is checked against the roof’s own 12 × 5: past it, only the square and facing go', () => {
+    expect(on('roof', [11, 4])?.square).toEqual([11, 4]);
+    for (const past of [
+      [12, 2],
+      [3, 5],
+    ] as [number, number][]) {
+      expect(on('roof', past)).toEqual({ point: [1, 1], row: 1 });
+      expect(on('home', past)?.square).toEqual(past);
+    }
+  });
 });
 
 it('joins no visit as another account than the page’s (#1146)', async () => {

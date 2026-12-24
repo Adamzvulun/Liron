@@ -43,6 +43,27 @@
   color: var(--cream);
 }
 
+/* On a phone the second line's room comes from the leading, so the bar reaches no sign at
+   360 × 640 (inn-rooms.spec.ts). */
+@media (max-width: 599px) {
+  .hall-frame .btn.hall-next__chapter {
+    margin-bottom: var(--space-1);
+    line-height: 1.1;
+  }
+
+  /* That margin is shorter than button.css's focus ring, so the ring is drawn closer, off the next
+     step's line: cream alone, the part of it that shows on the bar's dark wood. */
+  .hall-frame .btn.hall-next__chapter:focus-visible {
+    outline: 3px solid var(--cream-pale);
+    outline-offset: 1px;
+    box-shadow: none;
+  }
+
+  .hall-frame .hall-next__line {
+    line-height: 1.12;
+  }
+}
+
 /* The frame has its own way back (BackLink), so the place's screen hides its one. */
 .place-screen:has(> .hall-frame) > .back {
   display: none;
@@ -186,6 +207,14 @@
   border: 0 solid transparent;
   border-width: 0 8px;
   border-image: url('../art/button-plain.svg') 28 fill / 8px;
+}
+
+/* Four lines of words stay off the board's edges. Not on the narrowest phones, where the taller
+   board would reach the sign below. */
+@media (min-width: 360px) {
+  .hall-sign__board {
+    padding-block: 3px;
+  }
 }
 
 .hall-sign__title {
@@ -396,10 +425,6 @@ button.hall-sign:active {
   translate: none;
 }
 
-.hall-frame--flow .hall-next__chapter .hall-next__name {
-  -webkit-line-clamp: none;
-}
-
 .hall-frame--flow .hall-room {
   /* The band is the middle of the picture: all of its width, and the height with things in it. */
   --band: 0.8;
@@ -450,6 +475,11 @@ button.hall-sign:active {
   display: contents;
 }
 
+/* Out of the picture's box, a source would take a cell of the scrolling layout's grid. */
+.hall-cut source {
+  display: none;
+}
+
 .hall-cut img {
   width: calc(var(--cut) * var(--stage));
   max-width: none;
@@ -465,6 +495,11 @@ button.hall-sign:active {
 
 /* High contrast keeps drawn borders as they are and paints over backgrounds. */
 @media (forced-colors: active) {
+  /* A tab's 6px sides would be two black bars: a thin edge all around instead, in the same room. */
+  .btn.hall-switch__tab {
+    border-image: linear-gradient(ButtonBorder 0 0) 1 / 2px;
+  }
+
   .hall-sign__board {
     border: 2px solid CanvasText;
     border-image: none;

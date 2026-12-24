@@ -155,3 +155,21 @@ describe('the rows of the Quests list (#1010)', () => {
     expect(rows(false)).toMatchObject([{ giver: 'Beacon Hall' }]);
   });
 });
+
+describe('a road that couldn’t be read (#1012)', () => {
+  const road = { ...tower, road: () => Promise.reject(new Error('down')) };
+  const contracts = {
+    day: '2026-11-02',
+    contracts: [
+      { id: 'c', subject: null, text: 'Practice', target: 1, progress: 0, gold: 5, paid: false },
+    ],
+  };
+  it('has no row: its opening step is not the player’s', () => {
+    const rows = questRows([road], 15, [], contracts as never, false);
+    expect(rows.map((q) => q.giver)).toEqual(['Contracts']);
+  });
+  it('keeps its plain line while the roads are still being read', () => {
+    const rows = questRows([road], 15, undefined, null, false);
+    expect(rows.map((q) => q.giver)).toEqual(['Beacon Hall']);
+  });
+});

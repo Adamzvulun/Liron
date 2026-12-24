@@ -1,6 +1,8 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
-import { GREETINGS, signedIn } from './fake-supabase.ts';
+import { expect, roundOver, test } from './fixtures.ts';
+import { GREETINGS, lessonWord, signedIn } from './fake-supabase.ts';
+import { ARABIC_RANKS } from '../../src/subjects/arabic/ranks.ts';
+import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 
 // Where the focus goes in the halls (#1194 B): a keyboard or screen-reader player keeps their
 // place. A screen's title is its card's heading: the hall's own h1 is hidden on a phone.
@@ -18,6 +20,8 @@ const wayBack = (page: Page) => page.getByRole('button', { name: /^← (Tower ha
 
 async function press(page: Page, on: Locator) {
   await on.focus();
+  // A player gets there by a key (Tab), which ends the guard against a doubled press.
+  await page.keyboard.press('Shift');
   await page.keyboard.press('Enter');
 }
 
@@ -37,6 +41,10 @@ async function focusedInSight(target: Locator) {
     .toBe(true);
 }
 
+/** Words of lesson 1’s letters, for a trial that reads them. */
+const LESSON_WORDS = ['بيت', 'تين', 'أنا', 'بنت', 'نبي', 'يابا', 'تبن', 'باب', 'بابا', 'بنّ'].map(
+  (word, i) => lessonWord(i + 1, word, `word ${i + 1}`),
+);
 const TOWER = { unlocked: 3, met: ['K', 'M', 'U'] };
 /** Lesson 1's letters met: Go opens the coffee corner, in the Common room. */
 const INN = {
@@ -63,6 +71,8 @@ test('the tower by key: a station’s title on the way in, its sign on the way b
   });
   await press(page, wayBack(page));
   await expect(page.getByText('Lighting the lamps…')).toBeVisible();
+  // Tabbed to meanwhile: it goes as the hall comes.
+  await page.getByRole('link', { name: '← Back to the square' }).focus();
   answer();
   await focusedInSight(sign(page, 'Instant Recognition'));
   await page.unroute(progress);
@@ -270,18 +280,245 @@ test('what stays: the hall’s title on arrival, a first press’s own focus, no
   expect(await quiet()).toEqual({ ring: false, scrolled: [] });
 });
 
-test('a station with nothing to do yet takes the focus on its named card', async ({ page }) => {
+test('a station with nothing to do yet takes the focus on the card that says why', async ({
+  page,
+}) => {
   await signedIn(page, [], [], { lesson: 1 }, GREETINGS);
   await page.goto('/caravanserai');
-  for (const [name, role] of [
-    ['The slate', 'region'],
-    // With no deck for this account, the card is the status line that says so.
-    ['The fountain', 'status'],
+  for (const [name, why] of [
+    ['The slate', 'come back to the slate'],
+    // With no deck for this account.
+    ['The fountain', 'haven’t been loaded'],
   ] as const) {
     await tab(page, 'Courtyard').click();
     await press(page, sign(page, name));
-    await focusedInSight(page.getByRole(role, { name }));
+    await focusedInSight(page.locator('p.lesson__card', { hasText: why }));
+    // Read as words, not announced as an unnamed status on top.
+    await expect(page.locator('p.lesson__card', { hasText: why })).not.toHaveAttribute('role');
     await press(page, wayBack(page));
     await focusedInSight(sign(page, name));
   }
+});
+
+test('the singer’s corner by key: the focus is on its own title, not the songbook’s', async ({
+  page,
+}) => {
+  // The fifth word chapter passed, so the corner is open, and both ranks already taken.
+  const open = {
+    lesson: 8,
+    done: true,
+    guest: true,
+    words: { chapter: 6, trials: [1, 2, 3, 4, 5] },
+  };
+  await signedIn(page, [], [], { ...open, ranks: ARABIC_RANKS.map((r) => r.id) }, GREETINGS);
+  await page.goto('/caravanserai');
+  await tab(page, 'Common room').click();
+  await press(page, sign(page, 'The singer’s corner'));
+  // A kicker’s small line, so not focusedInSight’s 20 px.
+  const own = title(page, 'The singer’s corner');
+  await expect(own).toBeFocused();
+  await expect(own).toBeInViewport({ ratio: 1 });
+});
+
+test('a tower “Next:” by key, to another station: the focus is on its title', async ({ page }) => {
+  test.setTimeout(60_000);
+  await signedIn(page);
+  await page.clock.install();
+  await page.goto('/signal-tower?run=short');
+  await press(page, sign(page, 'Instant Recognition'));
+  await press(page, page.getByRole('button', { name: 'Start round' }));
+  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+  await page.getByLabel('Letter keys').getByRole('button', { name: 'K', exact: true }).click();
+  await roundOver(page);
+  await press(page, page.getByRole('button', { name: /^Next: Hear your first/ }));
+  await focusedInSight(title(page, 'Hear K and M'));
+});
+
+test('a trial failed, “Next:” by key back onto the trial: the focus is on its title again', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const step = ARABIC_ROAD.findIndex((s) => s.door === 'trial');
+  await signedIn(page, [], [], arabicSeed(step) as object, LESSON_WORDS);
+  await page.goto('/caravanserai');
+  await press(page, goButton(page));
+  await press(page, page.getByRole('button', { name: 'Read the sign' }));
+  // The first choice every time: a fail.
+  const next = page.getByRole('button', { name: /^Next: / });
+  const choice = page.locator('.arabic__question').getByRole('group').getByRole('button').first();
+  const thisOne = page.getByRole('button', { name: /^This one/ });
+  for (;;) {
+    await expect(next.or(choice)).toBeVisible();
+    if (await next.isVisible()) break;
+    await choice.click();
+    // A recording is played first, then confirmed.
+    if (await thisOne.isVisible()) await thisOne.click();
+    await page.getByRole('button', { name: 'Next', exact: true }).click();
+  }
+  await press(page, next);
+  await expect(page.getByRole('button', { name: 'Read the sign' })).toBeVisible();
+  await focusedInSight(page.getByRole('heading', { level: 2 }));
+});
+
+test('a title that takes the focus keeps its words where they were', async ({ page }) => {
+  const open = { lesson: 8, done: true, guest: true, ranks: ARABIC_RANKS.map((r) => r.id) };
+  await signedIn(page, [], [], open, GREETINGS);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/caravanserai?open=chat');
+  const own = title(page, 'Who will you sit with?');
+  // The app gives it the focus on the way in: wait, or that arrives after ours has left.
+  await expect(own).toBeFocused();
+  await wayBack(page).focus();
+  const words = () =>
+    own.evaluate((h) => {
+      const range = document.createRange();
+      range.selectNodeContents(h);
+      return [...range.getClientRects()].map((r) => [r.x, r.y, r.width, r.height].map(Math.round));
+    });
+  // As narrow as leaves the words 6 px to spare in their card, on one line, whatever the font.
+  await page.evaluate(() => document.fonts.ready);
+  await page.setViewportSize({ width: 600, height: 800 });
+  const [[, , wide]] = await words();
+  await page.setViewportSize({ width: 320, height: 800 });
+  // The card’s room for words at 320 px; the rest of the window is frame.
+  const room = await own.evaluate((h) => {
+    const card = h.parentElement as HTMLElement;
+    const s = getComputedStyle(card);
+    return card.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+  });
+  await page.setViewportSize({ width: 320 - room + wide + 6, height: 800 });
+  const before = await words();
+  expect(before).toHaveLength(1);
+
+  await own.focus();
+  await expect(own).toHaveCSS('outline-style', 'solid');
+  expect(await words()).toEqual(before);
+});
+
+for (const hall of [
+  { url: '/signal-tower', state: TOWER, station: 'Instant Recognition', other: 'Lessons' },
+  { url: '/caravanserai', state: INN, station: 'The echo well', other: 'The fountain' },
+]) {
+  test(`${hall.url}: a press doubled or held on the way back stays in the hall`, async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], hall.state, GREETINGS);
+    await page.clock.install();
+    await page.goto(hall.url);
+    if (hall.url === '/caravanserai') await tab(page, 'Courtyard').click();
+    const station = sign(page, hall.station);
+    const enter = async () => {
+      await press(page, station);
+      await expect(wayBack(page)).toBeVisible();
+    };
+    await enter();
+    // Stopped, so a slow runner can’t part the two presses; `runFor` is the pause between them.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+
+    for (const [key, apart] of [
+      ['Enter', 60],
+      ['Enter', 250],
+      ['Space', 250],
+    ] as const) {
+      await page.clock.runFor(400);
+      await wayBack(page).focus();
+      await page.keyboard.press(key);
+      await expect(station).toBeFocused();
+      await page.clock.runFor(apart);
+      await page.keyboard.press(key);
+      await expect(wayBack(page)).toHaveCount(0);
+      // A fresh press works at once.
+      await page.clock.runFor(400);
+      await enter();
+    }
+
+    // Held: it repeats on the sign, however long.
+    await page.clock.runFor(400);
+    await wayBack(page).focus();
+    await page.keyboard.down('Enter');
+    await expect(station).toBeFocused();
+    await page.clock.runFor(600);
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(wayBack(page)).toHaveCount(0);
+    await page.clock.runFor(400);
+    await enter();
+
+    // Another control, reached at once, isn’t swallowed.
+    await page.clock.runFor(400);
+    await press(page, wayBack(page));
+    await expect(station).toBeFocused();
+    await press(page, sign(page, hall.other));
+    await expect(wayBack(page)).toBeVisible();
+  });
+}
+
+test('the coffee corner’s “Next:” back onto itself: the focus is on its title again', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const at = ARABIC_ROAD.findIndex((s) => s.door === 'phrases');
+  await signedIn(page, [], [], arabicSeed(at) as object, GREETINGS);
+  await page.goto('/caravanserai?open=phrases');
+  const next = page.getByRole('button', { name: /^Next: Learn the greetings/ });
+  const done = page.getByRole('button', { name: 'Another round' });
+  const steps = [
+    page.getByRole('button', { name: /^(Meet the phrases|Next|Start practice|Close enough)$/ }),
+    page.getByRole('group', { name: 'Choices' }).getByRole('button').first(),
+  ] as const;
+  const step = steps[0].or(steps[1]);
+  for (;;) {
+    await expect(done.or(step).first()).toBeVisible();
+    if (await done.isVisible()) break;
+    await ((await steps[0].isVisible()) ? steps[0] : steps[1]).click();
+  }
+  await expect(next).toBeVisible();
+  await press(page, next);
+  await expect(next).toHaveCount(0);
+  await focusedInSight(page.locator('.lesson h2'));
+});
+
+test('the Koch lesson’s “Next:” back onto itself: the focus is on the lesson again', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await signedIn(page, [], [], TOWER);
+  await page.goto('/signal-tower?open=koch&run=short');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  const next = page.getByRole('button', { name: 'Next: Light the next lamp' });
+  await expect(next).toBeVisible({ timeout: 20_000 });
+  await press(page, next);
+  await expect(next).toHaveCount(0);
+  await expect(page.getByRole('region', { name: /^Koch lesson/ })).toBeFocused();
+});
+
+test('the scribe’s table mid-lesson: the focus is named as its sign, its ring on the card', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], null, LESSON_WORDS);
+  await page.goto('/caravanserai');
+  await press(page, sign(page, 'The scribe’s table'));
+  const station = page.getByRole('region', { name: 'The scribe’s table' });
+  await expect(station).toBeFocused();
+  await expect(station).toHaveCSS('outline-style', 'none');
+  await expect(station.locator('.lesson__card')).toHaveCSS('outline-style', 'solid');
+});
+
+test('a title brought into sight from below brings its ring too', async ({ page }) => {
+  await signedIn(page, [], [], TOWER);
+  await page.setViewportSize({ width: 320, height: 800 });
+  await page.goto('/signal-tower');
+  await press(page, sign(page, 'Lessons'));
+  const own = title(page, 'Add U');
+  await expect(own).toBeFocused();
+  const bottom = await own.evaluate((h) => h.getBoundingClientRect().bottom + scrollY);
+  await press(page, wayBack(page));
+  // A window that ends a little above the title, so it has to be scrolled to.
+  await page.setViewportSize({ width: 320, height: Math.round(bottom) - 20 });
+  await press(page, sign(page, 'Lessons'));
+  await focusedInSight(own);
+  // The ring reaches 7 px past the title.
+  expect(
+    await own.evaluate((h) => innerHeight - h.getBoundingClientRect().bottom),
+  ).toBeGreaterThanOrEqual(7);
 });

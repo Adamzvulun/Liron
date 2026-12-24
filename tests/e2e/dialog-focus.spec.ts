@@ -623,11 +623,14 @@ for (const key of ['Enter', 'Space']) {
       await page.keyboard.press(key);
       await settle(page);
     };
+    await spaceReleases(page);
     await button.focus();
     await twice();
     await expect(sheet).toBeVisible();
     await twice(); // on Close
     await expect(sheet).toHaveCount(0);
     await expect(button).toBeFocused();
+    // Each doubled Space’s release is cancelled: Firefox would press on it.
+    if (key === 'Space') expect(await released(page)).toEqual([false, true, false, true]);
   });
 }

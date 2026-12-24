@@ -2,8 +2,7 @@
 // square (#137). App.tsx loads this file lazily.
 import { HallBackdrop } from './city/HallBackdrop.tsx';
 import { HOUSE_STAGE, paintHouse } from './city/paintHouse.ts';
-import { MARKET_STAGE, paintMarket } from './city/paintMarket.ts';
-import { PlacePicture } from './places/PlacePicture.tsx';
+import { StationPicture } from './places/StationPicture.tsx';
 
 export { AchievementWall } from './achievements/AchievementWall.tsx';
 export { Wardrobe } from './avatar/Wardrobe.tsx';
@@ -24,23 +23,14 @@ export function HouseBackdrop() {
   return <HallBackdrop id="house" {...HOUSE_STAGE} paint={paintHouse} />;
 }
 
-export function MarketBackdrop() {
-  return <HallBackdrop id="market" {...MARKET_STAGE} paint={paintMarket} />;
-}
-
-// A place's picture, held to the screen while the page scrolls (#1046).
-function FixedPicture({ id, place }: { id: string; place: 'arena' | 'notices' }) {
-  return (
-    <div className="hall-backdrop" aria-hidden="true" data-hall={id}>
-      <PlacePicture place={place} />
-    </div>
-  );
-}
-
 export function BoardBackdrop() {
-  return <FixedPicture id="board" place="notices" />;
+  return <StationPicture place="notices" plain />;
+}
+
+export function MarketBackdrop() {
+  return <StationPicture place="market" plain />;
 }
 
 export function ArenaBackdrop() {
-  return <FixedPicture id="arena" place="arena" />;
+  return <StationPicture place="arena" plain />;
 }

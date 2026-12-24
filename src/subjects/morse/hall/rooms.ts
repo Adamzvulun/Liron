@@ -1,6 +1,8 @@
 // Which sign of the tower's two rooms each door is behind (#1005), for the gold board and for the
 // room a player comes back to.
 
+import type { PlaceId } from '../../../core/places/pictures.ts';
+
 export type RoomId = 'ground' | 'lamp';
 
 /** Door to the station's point in places.json. */
@@ -22,4 +24,10 @@ export const roomOf = (door: string): RoomId | undefined => {
   const at = HOME[door];
   if (!at) return undefined;
   return at === 'lessons' || at === 'instant' || at === 'gate' ? 'ground' : 'lamp';
+};
+
+/** The picture behind a station's screen (#1043, #1044). */
+export const pictureOf = (door: string): PlaceId => {
+  if (HOME[door] === 'radio') return 'radio';
+  return door === 'trial' ? 'ground' : 'desk';
 };

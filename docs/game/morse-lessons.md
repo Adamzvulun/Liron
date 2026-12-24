@@ -87,7 +87,7 @@ Adam approved the hall, the story text and the trial rewards on 2026-11-03.
   - **The lamp room:** the Codebook, sending and the Radio Room, whose door stays padlocked until the Far Station opens. The great lamp shines at full strength once the beacon is relit.
   - **The bar at the bottom** has the next step and Go; the chapter’s name opens its story and the road so far. In both halls the story also opens by itself at a chapter’s start, and at its end where the hall stays on that chapter (a finished road, the Caravanserai’s finale), once each per device (#1009); the parts in between wait behind the name. Nour’s card, a level up or a rank up come first: a start held back opens on a later visit while you are still in that chapter, with its opening above today’s line. A chapter’s last words show on its trial’s own screen. The rank button opens your rank, receive and send ratings and speed.
   - **It opens** on the room of the next step (a waiting trial: the ground floor), and the way back from a station returns to that station’s room.
-  - `paintTower.ts` still paints the tower that stands, blurred, behind a trial.
+  - Behind a station stands a picture: the listening desk, the Radio Room, or the ground floor behind a trial (`pictureOf` in `hall/rooms.ts`).
 - **The story** lives in `content/morse/questline.json`, a content pack: each chapter is an item (letters, intro, trial, outro), each lamp's line is an item, and each chapter is a lesson. Five chapters cover the whole Koch order:
 
   | Chapter | Characters | Trial | XP |

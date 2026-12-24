@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ROOF,
   FURNITURE_PIECES,
   STARTER,
   STARTER_PIECES,
@@ -10,7 +11,7 @@ import {
 } from '../layout.ts';
 import type { Cell } from '../path.ts';
 import { thingName } from '../uses.ts';
-import { floorPoint } from './grid.ts';
+import { floorPoint, GRIDS } from './grid.ts';
 import { besideIn, besideSeat, seatOn } from './use.ts';
 
 const def = (id: string) => DEFS.get(id) as PieceDef;
@@ -120,4 +121,12 @@ describe('the square a sitter is walked to (#1026)', () => {
     expect(besideSeat(layout, [9, 9], [2, 4])).toBeNull();
     expect(besideSeat(room(floor('home:desk', 3, 8)), [3, 8], [2, 8])).toBeNull();
   });
+});
+
+it('walks a roof sitter to a square that is on the roof (#1027)', () => {
+  // A chair on the roof's last row: the room's floor goes on past it.
+  const layout = room(floor('home-chair', 3, 4));
+  // `?.`: dev’s code has no GRIDS, and CI needs this to fail there on what it walks to.
+  const [, row] = besideSeat(layout, [3, 4], [3, 9], GRIDS?.roof) as Cell;
+  expect(row).toBeLessThan(ROOF.rows);
 });

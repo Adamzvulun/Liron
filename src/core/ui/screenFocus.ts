@@ -6,12 +6,12 @@ const shown = (e: Element) => {
   return width > 1 && height > 1;
 };
 
-/** Nowhere: the page itself, or a place's title that the screen hides. */
+/** Nowhere: the page itself, or a place's title or way back that the screen hides. */
 export const isLost = (e: Element | null) =>
-  !e || e === document.body || (e.matches('h1[tabindex]') && !shown(e));
+  !e || e === document.body || (e.matches('h1[tabindex], .back') && !shown(e));
 
 /** A station's named region, or the one card it shows when there is nothing to do there. */
-const STATION = 'main :is(section[aria-label]:not(.first-visit), p.lesson__card)';
+const STATION = 'main :is(section.lesson[aria-label], p.lesson__card)';
 
 /** Its visible title; with no heading, the region, so a screen reader says where you are. */
 const stationSpot = () =>
@@ -34,10 +34,12 @@ export function moveFocus(to: Element | null) {
  * station) has put it somewhere by then. Once per call. Returns what stops the wait.
  */
 export function focusStation() {
+  // Still on the button that asked for the next round, while that loads: wait for it to go.
+  const pressed = document.activeElement;
   const watch = new MutationObserver(() => settle());
   const settle = () => {
     const to = stationSpot();
-    if (!to) return;
+    if (!to || (document.activeElement === pressed && !isLost(pressed))) return;
     watch.disconnect();
     if (isLost(document.activeElement)) moveFocus(to);
   };

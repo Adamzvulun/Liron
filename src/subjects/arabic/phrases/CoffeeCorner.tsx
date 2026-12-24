@@ -105,7 +105,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
       </p>
     );
   if (!progress || !all || !set) return <p className="arabic__loading">Brewing the coffee…</p>;
-  if (!phrases.length) return <NoDeck what="phrases" label="Coffee corner" />;
+  if (!phrases.length) return <NoDeck what="phrases" />;
 
   const pool = all.flat();
   const begin = (now: number) => {
@@ -216,7 +216,9 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
           }
         />
       )}
-      {stage.kind === 'understand' && stage.questions.length === 0 && <NoDeck what="phrases" />}
+      {stage.kind === 'understand' && stage.questions.length === 0 && (
+        <NoDeck what="phrases" says />
+      )}
       {stage.kind === 'understand' && current && (
         <Understand
           key={stage.index}

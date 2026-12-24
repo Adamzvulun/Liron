@@ -551,7 +551,8 @@ export async function fakeSupabase(
       return route.fulfill({
         json: {
           title,
-          gems: WALLET.gems,
+          // The wallet's own, as the database answers: a room that reads them sets it (#1027).
+          gems: extras.gems ?? WALLET.gems,
           achievements: ACHIEVEMENTS.map((a) => ({
             id: a.id,
             progress: extras.earned?.includes(a.id)

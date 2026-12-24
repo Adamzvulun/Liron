@@ -13,6 +13,7 @@ import {
 import { HALL_DOOR } from './road.ts';
 import { RoadHereContext, type RoadHere, type RoadReading } from './roadHere.ts';
 import { Button } from '../ui/Button.tsx';
+import { guardPage } from '../player/useDialogFocus.ts';
 import { focusStation } from '../ui/screenFocus.ts';
 import './road.css';
 
@@ -24,7 +25,7 @@ export function RoadGuide({
   go,
   text,
   children,
-}: Omit<RoadHere, 'before'> & { children: ReactNode }) {
+}: Omit<RoadHere, 'before' | 'again'> & { children: ReactNode }) {
   const [before, setBefore] = useState<{ view: string; ids: ReadonlySet<string> } | null>(null);
   // Read once per door, not again when `read` changes: the road's facts can arrive mid-session,
   // and a step finished by then would never be announced (review, 2026-11-19).
@@ -45,14 +46,19 @@ export function RoadGuide({
   }, [view, loadState]);
   // A door opened from a result screen is a new opening, even onto the same view.
   const [opened, setOpened] = useState(0);
+  const again = useCallback(() => setOpened((n) => n + 1), []);
   const onward = useCallback(
     (door: string) => {
-      setOpened((n) => n + 1);
+      again();
       go(door);
     },
-    [go],
+    [again, go],
   );
-  useEffect(focusStation, [view, opened]);
+  useEffect(() => {
+    // A key that opened this round, held or doubled, takes nothing in it.
+    guardPage();
+    return focusStation();
+  }, [view, opened]);
   const seen = useCallback(
     (ids: ReadonlySet<string>) =>
       setBefore((b) => (b?.view === view ? { view, ids: new Set([...b.ids, ...ids]) } : b)),
@@ -65,10 +71,11 @@ export function RoadGuide({
       loadState,
       read,
       go: onward,
+      again,
       seen,
       text,
     }),
-    [view, before, loadState, read, onward, seen, text],
+    [view, before, loadState, read, onward, again, seen, text],
   );
   return <RoadHereContext value={here}>{children}</RoadHereContext>;
 }
@@ -134,7 +141,11 @@ export function NextStep({ onHere }: { onHere?: () => void }) {
       ))}
       <Button
         className="road-next__go"
-        onClick={() => (door === here.view && onHere ? onHere() : here.go(door))}
+        onClick={() => {
+          if (door !== here.view || !onHere) return here.go(door);
+          onHere();
+          here.again();
+        }}
       >
         Next: {door === HALL_DOOR ? words : words.replace(/\.$/, '')}
       </Button>

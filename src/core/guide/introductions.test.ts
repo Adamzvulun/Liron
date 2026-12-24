@@ -4,13 +4,7 @@ import { visitPath } from '../fellowship/fellowship.ts';
 import { CHEAPEST_WARE } from '../player/compass.ts';
 import home from '../../../content/core/home.json' with { type: 'json' };
 import items from '../../../content/core/items.json' with { type: 'json' };
-import {
-  cardSide,
-  isForRoom,
-  isInside,
-  nextIntroduction,
-  type IntroFacts,
-} from './introductions.ts';
+import { isForRoom, isInside, nextIntroduction, type IntroFacts } from './introductions.ts';
 import { GUIDE_IDS } from './seen.ts';
 import { INTRODUCTIONS, PLACE_CARDS } from './words.ts';
 
@@ -185,15 +179,5 @@ describe('the platform’s first-visit cards (#411)', () => {
     for (const { text } of Object.values(PLACE_CARDS)) {
       expect(text.split(/(?<=[.!?])\s+/).length).toBeLessThanOrEqual(2);
     }
-  });
-});
-
-describe('where Nour’s card goes on a wide screen', () => {
-  it('moves right for the two signs at the bottom left, which the card would cover', () => {
-    expect(cardSide('house')).toBe('right');
-    // The Notice Board stands beside the House on the square's picture (#1041).
-    expect(cardSide('board')).toBe('right');
-    for (const spot of ['tower', 'caravanserai', 'market', 'arena'] as const)
-      expect(cardSide(spot)).toBe('left');
   });
 });

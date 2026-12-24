@@ -23,6 +23,11 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  // The test pages of place-picture.spec.ts and hall-frame.spec.ts are browser code too.
-  "include": [".", "../tests/e2e/place-picture", "../tests/e2e/hall-frame"]
+  // The test pages of place-picture, hall-frame and finale-picture.spec.ts are browser code too.
+  "include": [
+    ".",
+    "../tests/e2e/place-picture",
+    "../tests/e2e/hall-frame",
+    "../tests/e2e/finale-picture"
+  ]
 }
