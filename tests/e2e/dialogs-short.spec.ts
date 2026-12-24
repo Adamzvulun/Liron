@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, roundOver, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, signedIn, TODAY, WALLET } from './fake-supabase.ts';
 
 // A panel opens at its top, with its button stuck over the bottom (#1005). On a short screen (640 ×
@@ -162,6 +162,7 @@ test('the button’s strip has an edge only while more lies below', async ({ pag
 
 /** One Tower round whose save crosses into level 5, as levelup.spec.ts plays it. */
 async function levelUp(page: Page) {
+  await page.clock.install();
   await signedIn(page);
   await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session`, (route) =>
     route.fulfill({
@@ -188,6 +189,7 @@ async function levelUp(page: Page) {
   const keys = page.getByRole('group', { name: 'Letter keys' }).or(page.getByLabel('Letter keys'));
   await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
   await keys.getByRole('button', { name: 'K', exact: true }).click();
+  await roundOver(page);
   const dialog = page.getByRole('dialog', { name: 'Level 5' });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
   return dialog;
@@ -198,3 +200,104 @@ test('a level-up opens on what it paid', async ({ page }) => {
   const dialog = await levelUp(page);
   await inSight(dialog, dialog.getByRole('list', { name: 'Rewards' }).getByRole('listitem'));
 });
+
+// "Delete your account?" (#1209): its title, its messages and its buttons' words, on short screens
+// and large text.
+
+/** The window, with the browser's text size set as a player would (16 px is normal). */
+async function deleteWindow(page: Page, width: number, height: number, text: number) {
+  await page.setViewportSize({ width, height });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: (16 * text) / 100 } });
+  await signedIn(page);
+  // What the shared stub doesn't know, or the download fails (delete-account.spec.ts).
+  await page.route(
+    new RegExp(
+      `${FAKE_SUPABASE_URL}/rest/v1/(rating_log|subject_events|daily_chests|daily_contracts|player_achievements|friend_codes|homes)`,
+    ),
+    (route) => route.fulfill({ json: [] }),
+  );
+  await page.goto('/settings');
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
+  await dialog.evaluate((d) => Promise.all(d.getAnimations().map((x) => x.finished)));
+  return dialog;
+}
+
+const SIZES = [
+  [360, 640, 150],
+  [360, 640, 200],
+  [667, 375, 125],
+  [844, 390, 125],
+  [320, 568, 100],
+] as const;
+
+for (const [width, height, text] of SIZES) {
+  const at = `${width} × ${height}, text ${text}%`;
+
+  test(`the delete window on a short screen: ${at}`, async ({ page }) => {
+    const dialog = await deleteWindow(page, width, height, text);
+    const title = dialog.getByRole('heading', { name: 'Delete your account?' });
+    await expect(dialog).toBeFocused();
+    await expect(title).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByText('This removes your progress')).toBeInViewport();
+    expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0);
+    // Shift+Tab from the window goes round to the last button, and Tab on to the first.
+    await page.keyboard.press('Shift+Tab');
+    await expect(dialog.getByRole('button', { name: 'Keep my account' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(dialog.getByRole('button', { name: 'Download my data first' })).toBeFocused();
+
+    // Each button holds its words.
+    for (const name of [
+      'Download my data first',
+      'Delete my account for good',
+      'Keep my account',
+    ]) {
+      const spill = await dialog
+        .getByRole('button', { name })
+        .evaluate((b) => b.scrollHeight - b.clientHeight);
+      expect(spill, name).toBeLessThanOrEqual(0);
+    }
+
+    // What became of a download or a delete comes into sight.
+    const keep = dialog.getByRole('button', { name: 'Download my data first' });
+    const go = dialog.getByRole('button', { name: 'Delete my account for good' });
+    /** The space between a button and its message. */
+    const gap = async (a: Locator, b: Locator) => {
+      const [x, y] = [await a.boundingBox(), await b.boundingBox()];
+      if (!x || !y) throw new Error('not there');
+      return Math.max(y.y - (x.y + x.height), x.y - (y.y + y.height));
+    };
+    /** Presses, then presses again with the answer scrolled away: it comes back each time. */
+    const twice = async (button: Locator, message: Locator) => {
+      await button.click();
+      await expect(message).toBeInViewport({ ratio: 1 });
+      expect(await gap(button, message)).toBeLessThan(24);
+      await button.focus();
+      // Scrolled just past the answer, below it or above. A small window at normal text may have
+      // no such place: the answer is then never out of sight.
+      const hidden = await message.evaluate((m: HTMLElement) => {
+        const d = m.closest('[role="dialog"]') as HTMLElement;
+        const from = m.getBoundingClientRect().top - d.getBoundingClientRect().top - d.clientTop;
+        const top = from + d.scrollTop;
+        const below = top - d.clientHeight;
+        const to = below >= 0 ? below : top + m.offsetHeight;
+        d.scrollTop = to;
+        return Math.abs(d.scrollTop - to) < 1;
+      });
+      if (hidden) await expect(message).not.toBeInViewport({ ratio: 1 });
+      await page.keyboard.press('Enter');
+      await expect(message).toBeInViewport({ ratio: 1 });
+    };
+    await twice(keep, dialog.getByText('Saved to your downloads.'));
+    await page.route(`${FAKE_SUPABASE_URL}/rest/v1/wallets*`, (route) =>
+      route.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await dialog.evaluate((d) => (d.scrollTop = 0));
+    await twice(keep, dialog.getByText('Couldn’t save your data. Try again.'));
+    await dialog.getByLabel('Your password', { exact: true }).fill('not the one');
+    await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
+    await twice(go, dialog.getByText('That password isn’t right.'));
+  });
+}

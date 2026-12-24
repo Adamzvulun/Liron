@@ -48,6 +48,27 @@ test('the right password opens the lobby, and the session survives a reload', as
   await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
 });
 
+for (const [name, picture] of [
+  ['blocked', 'abort'],
+  ['still on its way', 'hang'],
+] as const) {
+  test(`with the gate's picture ${name}, signing in works (#1047)`, async ({ page }) => {
+    await fakeSupabase(page);
+    const asked: string[] = [];
+    await page.route(/gate[\w-]*\.avif/, (route) => {
+      asked.push(route.request().url());
+      if (picture === 'abort') return route.abort();
+    });
+    // `load` waits for pictures, so it would never come for one that hangs.
+    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    await page.getByLabel('Email').fill('adam@example.com');
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+    await expect.poll(() => asked.length).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
+  });
+}
+
 test('"forgot your password?" opens its own step, which confirms without saying whether the account exists', async ({
   page,
 }) => {
