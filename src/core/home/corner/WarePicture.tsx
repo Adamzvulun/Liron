@@ -82,12 +82,12 @@ export function WarePicture({
     pieces: at ? [at] : [],
   });
   const piece = scene.hung[0] ?? scene.standing[0];
-  // Clear of the piece, to its right on the screen: beside it on the floor, or under its wall.
+  // Clear of the piece, to its right on the screen: beside it, on the floor under its wall too.
   const [col, row] = def?.place === 'rug' ? LIES : STANDS;
   const beside: Cell = !def
     ? [8, 4]
     : def.place === 'wall'
-      ? [(WALL_PLACES[HANGS]?.square ?? 0) + def.size[0] + 2, 1]
+      ? [(WALL_PLACES[HANGS]?.square ?? 0) + def.size[0] + 3, 1]
       : [col + def.size[0] + 1, row - 1];
   const [fx, fy] = floorPoint(beside[0] + 0.5, beside[1] + 0.5);
   const [cx, cy] = floorPoint(0, 0);
@@ -107,6 +107,7 @@ export function WarePicture({
   const picture = (href: string, x: number, y: number, width: number, height: number) => (
     <image
       key={href}
+      data-piece={href === piece?.href ? id : undefined}
       {...{ href, x, y, width, height }}
       onLoad={() => {
         got.current.add(href);

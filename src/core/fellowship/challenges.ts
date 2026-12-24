@@ -3,6 +3,7 @@
 // names that session. The database checks both (migration 20270101000000_challenges.sql).
 
 import type { Db } from '../auth/db.ts';
+import { pageOwner } from '../auth/pageAccount.ts';
 
 /** The rounds friends can challenge each other on. */
 export type RoundKind = 'rush' | 'words';
@@ -37,8 +38,7 @@ export interface Challenge {
   sent: string;
 }
 
-export type ChallengeProblem =
-  'not-friends' | 'open' | 'daily-limit' | 'closed' | 'sample' | 'failed';
+export type ChallengeProblem = 'not-friends' | 'open' | 'daily-limit' | 'sample' | 'failed';
 
 export class ChallengeError extends Error {
   constructor(readonly problem: ChallengeProblem) {
@@ -50,6 +50,16 @@ export class ChallengeError extends Error {
 /** What recording a round did: and if it answered a challenge taken on in the Arena, whose. */
 export interface Recorded {
   answered: { name: string; theirs: number } | null;
+  /** This round was for a challenge and its answer isn't through (#1377). */
+  unsent?: {
+    name: string;
+    /** 'old': the database takes a round's score for 15 minutes only. */
+    why: 'missed' | 'closed' | 'old';
+    /** Sends the same round and score again; of use only while 'missed'. */
+    again(): Promise<Recorded>;
+  };
+  /** False while the score isn't known to be stored, so it can't go to a friend yet. */
+  scored?: false;
 }
 
 /** A round that was saved and scored, as the subject hands it to the offer. */
@@ -64,7 +74,8 @@ export interface ScoredRound {
 export interface RoundsApi {
   /**
    * Records a finished round's score against its saved session, and answers the challenge the
-   * player took on in the Arena if it's the same kind. Resolves null if it couldn't record.
+   * player took on in the Arena if it's the same kind. Never rejects; resolves null if it
+   * couldn't record a round that was for no challenge.
    */
   record(sessionId: string, kind: RoundKind, score: number): Promise<Recorded | null>;
   /** Friends who could be challenged (none for a player alone). */
@@ -81,11 +92,16 @@ export interface TakenOn {
 }
 
 const TAKEN_ON = 'waymark:taken-on';
+/** How long after its save the database takes a round's score (record_round_score). */
+const SCORE_WINDOW_MS = 15 * 60_000;
 
-/** Remembers the challenge taken on, for this tab only (it survives the walk to the tower). */
+/**
+ * Remembers the challenge taken on, for this tab only (it survives the walk to the tower) and for
+ * this account only: the tab outlives a sign-out.
+ */
 export function takeOn(c: TakenOn | null): void {
   try {
-    if (c) sessionStorage.setItem(TAKEN_ON, JSON.stringify(c));
+    if (c) sessionStorage.setItem(TAKEN_ON, JSON.stringify({ ...c, account: pageOwner() }));
     else sessionStorage.removeItem(TAKEN_ON);
   } catch {
     // Without storage the answer is simply not sent; the challenge stays open.
@@ -97,6 +113,7 @@ export function takenOn(): TakenOn | null {
     const raw: unknown = JSON.parse(sessionStorage.getItem(TAKEN_ON) ?? 'null');
     if (!raw || typeof raw !== 'object') return null;
     const r = raw as Record<string, unknown>;
+    if (r.account !== pageOwner()) return null;
     const kind = KINDS.find((k) => k === r.kind);
     if (typeof r.id !== 'string' || !kind || typeof r.name !== 'string') return null;
     return { id: r.id, kind, name: r.name, theirs: num(r.theirs) ?? 0 };
@@ -151,44 +168,99 @@ export function supabaseChallenges(
     if (error) {
       const hint = (error as { hint?: string }).hint;
       throw new ChallengeError(
-        hint === 'not-friends' || hint === 'open' || hint === 'daily-limit' || hint === 'closed'
-          ? hint
-          : 'failed',
+        hint === 'not-friends' || hint === 'open' || hint === 'daily-limit' ? hint : 'failed',
       );
     }
     return data as unknown;
   };
+  const list = async () => {
+    const raw = await call('my_challenges');
+    return Array.isArray(raw)
+      ? raw.map(readChallenge).filter((c): c is Challenge => c !== null)
+      : [];
+  };
   return {
     record: async (sessionId, kind, score) => {
-      try {
-        await call('record_round_score', { p_session: sessionId, p_kind: kind, p_score: score });
-      } catch {
-        return null;
-      }
+      const since = Date.now();
+      // 'lost': no answer from the database, which puts a code on everything it refuses.
+      const sendScore = async () => {
+        try {
+          const { error } = await client.rpc('record_round_score', {
+            p_session: sessionId,
+            p_kind: kind,
+            p_score: score,
+          });
+          if (!error) return 'stored';
+          console.warn('challenges: the score wasn’t taken', error);
+          // Sent before, and only its reply was lost.
+          if (/already has a score/.test(error.message)) return 'stored';
+          return error.code ? 'refused' : 'lost';
+        } catch (e) {
+          console.warn('challenges: the score wasn’t sent', e);
+          return 'lost';
+        }
+      };
+      const first = await sendScore();
       const taken = takenOn();
-      if (!taken || taken.kind !== kind) return { answered: null };
-      try {
-        await call('answer_challenge', { p_challenge: taken.id, p_session: sessionId });
-        takeOn(null);
-        return { answered: { name: taken.name, theirs: taken.theirs } };
-      } catch (e) {
-        // A closed challenge (expired, let go, no longer friends) is forgotten; a failed call
-        // keeps it for the next round.
-        if (e instanceof ChallengeError && e.problem === 'closed') takeOn(null);
-        return { answered: null };
-      }
+      if (!taken || taken.kind !== kind) return first === 'stored' ? { answered: null } : null;
+
+      let scored = false;
+      const sendAnswer = async () => {
+        try {
+          const { error } = await client.rpc('answer_challenge', {
+            p_challenge: taken.id,
+            p_session: sessionId,
+          });
+          if (!error) return 'answered';
+          console.warn('challenges: the answer wasn’t taken', error);
+          const { hint } = error as { hint?: string };
+          return hint === 'closed' || hint === 'no-round' ? hint : 'lost';
+        } catch (e) {
+          console.warn('challenges: the answer wasn’t sent', e);
+          return 'lost';
+        }
+      };
+      /** A closed challenge may be one that this round answered, with the reply lost. */
+      const whyClosed = async () => {
+        try {
+          const c = (await list()).find((x) => x.id === taken.id);
+          return c?.state === 'answered' && c.to.score === score ? 'answered' : 'closed';
+        } catch (e) {
+          console.warn('challenges: the list couldn’t be read', e);
+          return 'lost';
+        }
+      };
+      const answer = async (sent: string, retry: boolean): Promise<Recorded> => {
+        scored ||= sent === 'stored';
+        let reply = 'lost';
+        // A second try goes on after a refused score: the answer decides.
+        if (sent !== 'lost' && (retry || scored)) {
+          reply = await sendAnswer();
+          if (reply === 'closed' && retry) reply = await whyClosed();
+        }
+        // Answered or closed, it's done with; one taken on since then stays.
+        if ((reply === 'answered' || reply === 'closed') && takenOn()?.id === taken.id)
+          takeOn(null);
+        if (reply === 'answered') return { answered: { name: taken.name, theirs: taken.theirs } };
+        const old = reply === 'no-round' && Date.now() - since >= SCORE_WINDOW_MS;
+        return {
+          answered: null,
+          unsent: {
+            name: taken.name,
+            why: reply === 'closed' ? 'closed' : old ? 'old' : 'missed',
+            again: async () => answer(await sendScore(), true),
+          },
+          ...(!scored && { scored: false }),
+        };
+      };
+      return answer(first, false);
     },
     friends,
     send: async (friendId, sessionId) =>
       void (await call('send_challenge', { p_friend: friendId, p_session: sessionId })),
     decline: async (challengeId) =>
       void (await call('decline_challenge', { p_challenge: challengeId })),
-    list: async () => {
-      const raw = await call('my_challenges');
-      return Array.isArray(raw)
-        ? raw.map(readChallenge).filter((c): c is Challenge => c !== null)
-        : [];
-    },
+    list,
   };
 }
 

@@ -15,6 +15,21 @@ const release = !process.env.CI || process.env.PHONE_ALL === '1';
 async function problems(page: Page): Promise<string[]> {
   // Let the screen settle: paintings fade in, and a door opens after its data arrives.
   await page.waitForLoadState('networkidle');
+  // A window still fading in is read half see-through. Endless and scroll-driven ones never end.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (a) =>
+            a.playState === 'running' &&
+            a.timeline === document.timeline &&
+            a.effect?.getComputedTiming().endTime !== Infinity,
+        )
+        // Cancelled, as by its element leaving, is ended too.
+        .map((a) => a.finished.catch(() => null)),
+    ),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -92,12 +107,6 @@ test.describe('accessibility (ADR 0051)', () => {
       await page.getByRole('button', { name: opens, exact: true }).click();
       const dialog = page.getByRole('dialog', { name });
       await expect(dialog.getByRole('img')).toBeVisible();
-      // Read once the dialog has faded in: half-way, its button's colors are not its own.
-      await dialog.evaluate((el) =>
-        Promise.all(
-          [el, el.parentElement].flatMap((e) => e?.getAnimations() ?? []).map((a) => a.finished),
-        ),
-      );
       expect(await problems(page)).toEqual([]);
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);

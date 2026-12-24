@@ -8,7 +8,7 @@ import type { Ware } from '../progress/store.ts';
 import { Button } from '../ui/Button.tsx';
 import { DialogPanel } from '../ui/Panel.tsx';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
-import { UNREAD_HOME, wareName } from './market.ts';
+import { READING_HOME, UNREAD_HOME, wareName } from './market.ts';
 import '../avatar/wardrobe.css';
 
 const Wait = ({ className }: { className: string }) => (
@@ -95,11 +95,13 @@ function AtHome({
   ware,
   look,
   home,
+  reading,
   onReread,
 }: {
   ware: Ware;
   look: Look;
   home: Home;
+  reading: boolean;
   onReread: () => void;
 }) {
   const [picture, setPicture] = useState<{ go: number; is?: 'in' | 'lost' }>({ go: 0 });
@@ -140,7 +142,13 @@ function AtHome({
           </PlaceWait>
         )}
       </div>
-      {home === null && <Lost says={UNREAD_HOME} onAgain={onReread} className="tryon__unread" />}
+      {home === null && (
+        <Lost
+          says={reading ? READING_HOME : UNREAD_HOME}
+          onAgain={onReread}
+          className="tryon__unread"
+        />
+      )}
     </>
   );
 }
@@ -150,12 +158,14 @@ export function TryOn({
   ware,
   look,
   home,
+  reading,
   onReread,
   onClose,
 }: {
   ware: Ware;
   look: Look;
   home: Home;
+  reading: boolean;
   /** Reads your room again, after it couldn’t be. */
   onReread: () => void;
   onClose: () => void;
@@ -174,7 +184,15 @@ export function TryOn({
       describedBy={promise}
     >
       {atHome ? (
-        <AtHome ware={ware} look={look} home={home} onReread={onReread} />
+        <AtHome
+          // Your walls arriving start the picture afresh, so it is waited for again.
+          key={home ? 'yours' : 'plain'}
+          ware={ware}
+          look={look}
+          home={home}
+          reading={reading}
+          onReread={onReread}
+        />
       ) : ware.kind === 'color' ? (
         // A dye colors only the tunic, so the picture puts it on.
         <Traveler
