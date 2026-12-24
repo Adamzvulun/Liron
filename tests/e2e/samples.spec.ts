@@ -1160,3 +1160,97 @@ for (const [view, path, open] of [
     await expect(notRead).toHaveCount(0);
     await expect(button(page, 'Decorate')).toBeVisible();
   });
+
+// ---- The corner view’s roof (#1027) ----
+
+const up = async (page: Page) => {
+  await button(page, 'Up to the roof').click();
+  await expect(page.getByRole('group', { name: /^Your roof/ })).toBeVisible();
+};
+
+test('in the corner view a keeper tries the sample roof, and friends hear nothing of it', async ({
+  page,
+  browser,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { told } = await watched(browser, page, undefined, STARTER);
+  const sent = sends(page);
+  await page.goto('/house?view=corner');
+  await up(page);
+  await expect(button(page, 'The roof…')).toHaveCount(0);
+  await expect(page.getByText(/^Sample roof/)).toBeVisible();
+  await decorate(page);
+  await expect(tray(page).getByRole('button', { name: sampled('bench') })).toBeVisible();
+  await cornerPlace(page, 'bench', 6, 3);
+  await pickUp(page, 'clock');
+  await page.locator('[data-slot]').first().click();
+  await isDown(page, 'clock');
+  await done(page);
+  await expect(inScene(page, 'home-clock')).toBeVisible();
+  await button(page, 'In this room').click();
+  await button(page, 'Bench: sit down').click();
+  await expect(page.locator('[data-seated="true"]')).toHaveCount(1);
+  const before = told().length;
+  await button(page, 'Down to your room').click();
+  await page.getByRole('group', { name: /^Your room/ }).press('ArrowRight');
+  await expect.poll(() => told().length).toBeGreaterThan(before);
+  expect(told()).not.toContain('roof');
+  expect(sent.filter((s) => s.includes('save_home'))).toEqual([]);
+  expect(unowned(sent, [])).toEqual([]);
+});
+
+test('the sample roof taken away, up there or decorating there, leaves you in your room', async ({
+  page,
+  context,
+}) => {
+  await keeper(page, true, { gems: 2 });
+  await switchOn(page);
+  await page.goto('/house?view=corner');
+  const room = page.getByRole('group', { name: /^Your room/ });
+  await up(page);
+  await takeAwayElsewhere(context);
+  await expect(room).toBeVisible();
+  await expect(button(page, 'The roof…')).toBeVisible();
+
+  await switchAgain(page);
+  await page.goto('/house?view=corner');
+  await up(page);
+  await decorate(page);
+  await takeAwayElsewhere(context);
+  await expect(room).toBeVisible();
+  await expect(tray(page)).toHaveCount(0);
+  await expect(button(page, 'The roof…')).toBeVisible();
+});
+
+test('on the corner view’s roof, a good read of your room clears a failed one', async ({
+  page,
+  context,
+}) => {
+  await keeper(page, true, { home: STARTER, roof: ROOF_STARTER });
+  await switchOn(page);
+  let failing = true;
+  await page.route('**/rest/v1/rpc/my_home', (route) =>
+    failing && !route.request().postData()?.includes('roof')
+      ? route.fulfill({ status: 500, json: { message: 'boom' } })
+      : route.fallback(),
+  );
+  const notRead = page.getByText('Your room couldn’t be read, so the roof can’t be decorated.');
+  await page.goto('/house?view=corner#roof');
+  await expect(notRead).toBeVisible();
+  failing = false;
+  await takeAwayElsewhere(context);
+  await expect(button(page, 'Decorate')).toBeVisible();
+  await expect(page.getByText(/couldn’t be read/)).toHaveCount(0);
+  // And a later read that fails leaves it so.
+  failing = true;
+  const failed = page.waitForResponse((r) => r.url().endsWith('/rpc/my_home') && !r.ok());
+  const other = await context.newPage();
+  await keeper(other, true);
+  await other.goto('/privacy');
+  await switchAgain(other);
+  await failed;
+  // Down the stairs: the room that was read, not the starter’s.
+  await button(page, 'Down to your room').click();
+  await expect(button(page, 'Decorate')).toBeVisible();
+  await expect(page.getByText(/couldn’t be read/)).toHaveCount(0);
+});
