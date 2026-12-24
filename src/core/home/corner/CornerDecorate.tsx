@@ -12,6 +12,7 @@ import {
   type SVGProps,
   type UIEvent,
 } from 'react';
+import { guardPress } from '../../player/useDialogFocus.ts';
 import { navigate } from '../../router.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
@@ -505,8 +506,7 @@ export function CornerDecorate({
     // Another tab or window leaves this one as it is.
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    // A double click is one press.
-    if (e.detail > 1 || stays()) return;
+    if (stays()) return guardPress();
     dropBackStep(() => navigate('/'));
   };
   // Which press of Done is the latest.

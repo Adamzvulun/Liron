@@ -117,6 +117,16 @@ export function guardPage() {
 }
 
 /**
+ * For a press that changed only what the next one does, where the control stays put (Decorate’s
+ * way to the square): the second of a double tap or a held or doubled key takes nothing. By time
+ * and place, as for a closed dialog: WebKit counts a double tap’s clicks as 1 each (#981).
+ */
+export function guardPress() {
+  guardPage();
+  closedBy = lastTap;
+}
+
+/**
  * The rules inside an open dialog: a held or doubled Enter or Space on a button or link of it
  * presses nothing. Firefox has clicked on a Space’s keyup even when its keydown was cancelled, so
  * that release is cancelled too.

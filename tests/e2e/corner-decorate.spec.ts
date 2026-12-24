@@ -1815,6 +1815,8 @@ test.describe('Back from Decorate', () => {
     });
 
   const toSquare = (page: Page) => page.getByRole('link', { name: '← Back to the square' });
+  /** The second press by key: a click on the same spot this soon is a double tap’s. */
+  const again = (page: Page) => toSquare(page).press('Enter');
 
   test('the way to the square asks once, like Back, and a double click is one press', async ({
     page,
@@ -1822,11 +1824,16 @@ test.describe('Back from Decorate', () => {
     const sent = saves(page);
     await fromSquare(page);
     await moveChest(page);
-    await toSquare(page).dblclick();
+    // Two clicks that each count as one, as WebKit sends a touch double tap (#981).
+    const box = await toSquare(page).boundingBox();
+    if (!box) throw new Error('no link');
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.click(x, y);
+    await page.mouse.click(x, y);
     await expect(page.locator('.deco__say')).toHaveText(UNSAVED);
     await expect(diamonds(page)).toHaveCount(COLS * ROWS);
     await expect(page).toHaveURL(HOUSE);
-    await toSquare(page).click();
+    await again(page);
     await expect(page).toHaveURL(SQUARE);
     expect(sent).toEqual([]);
   });
@@ -1854,7 +1861,7 @@ test.describe('Back from Decorate', () => {
     await expect(page.locator('.deco__say')).toHaveText(
       'Your room is still being saved. Go back again to leave.',
     );
-    await toSquare(page).click();
+    await again(page);
     await expect(page).toHaveURL(SQUARE);
     await answer(true);
   });
@@ -1947,7 +1954,8 @@ test.describe('Back from Decorate', () => {
       const leaveSaving = async () => {
         await toSquare(page).click();
         await expect(page.locator('.deco__say')).toContainText('is still being saved');
-        await leaveHouse();
+        await again(page);
+        await expect(page).toHaveURL(SQUARE);
       };
       const goIn = async () => {
         await show();
