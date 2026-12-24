@@ -640,7 +640,7 @@ for (const key of ['Enter', 'Space']) {
 
 // Places with no room or station to name: the focus goes to what can be seen (#1194).
 for (const path of ['/market', '/house', '/arena']) {
-  test(`“Got it” by key on the card at ${path} leaves the focus on the way back`, async ({
+  test(`“Got it” by key on the card at ${path} leaves the focus on the way back, or the house’s title`, async ({
     page,
     isMobile,
   }) => {

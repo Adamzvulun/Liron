@@ -53,10 +53,26 @@ async function blueSamples(
   const { width, height } = page.viewportSize() ?? { width: 0, height: 0 };
   const points = await page.evaluate(
     ([w, h, ground]) => {
+      // Words the pointer goes through (the room's title and lines) lie on the ground unseen by
+      // the hit test below. Their pixels are letters, not ground: smoothed for a screen's three
+      // colored stripes, as some machines do, a cream letter has blue edges.
+      const words: DOMRect[] = [];
+      const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let text = texts.nextNode(); text; text = texts.nextNode()) {
+        const line = text.parentElement;
+        if (!line || getComputedStyle(line).pointerEvents !== 'none') continue;
+        range.selectNodeContents(text);
+        words.push(...range.getClientRects());
+      }
+      const onWords = (x: number, y: number) =>
+        words.some(
+          (r) => x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 1 && y <= r.bottom + 1,
+        );
       const out: [number, number][] = [];
       for (let y = 6; y < h; y += 14) {
         for (let x = 6; x < w; x += 14) {
-          if (document.elementFromPoint(x, y)?.matches(ground)) out.push([x, y]);
+          if (document.elementFromPoint(x, y)?.matches(ground) && !onWords(x, y)) out.push([x, y]);
         }
       }
       return out;
