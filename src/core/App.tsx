@@ -217,7 +217,9 @@ const readGifts = together ? () => together.gifts() : undefined;
  * Your House's saved rooms; null, as for a player who never decorated (and a roof never opened),
  * without a store.
  */
-const readHome = (where: RoomId) => mine?.home(where) ?? Promise.resolve(null);
+const readHome = (where: RoomId) => saving.then(() => mine?.home(where) ?? null);
+/** Saves still on their way: a room is read after them, or one you left and came back to is old. */
+let saving: Promise<unknown> = Promise.resolve();
 const readHeld = () => store?.homeHeld() ?? Promise.resolve([]);
 /** What may be placed in a room: what is owned, and the keeper's samples when they are on. */
 const forRooms = ({ owned, sample }: { owned: string[]; sample?: { home: string[] } }) =>
@@ -226,8 +228,11 @@ const forRooms = ({ owned, sample }: { owned: string[]; sample?: { home: string[
 const marksFor = ({ owned, sample }: { owned: string[]; sample?: { home: string[] } }) =>
   sample?.home.filter((id) => !owned.includes(id));
 const readNotes = fellowship ? () => fellowship.notes() : undefined;
-const saveHome = (layout: Layout, where: RoomId) =>
-  mine ? mine.saveHome(layout, where) : Promise.reject(new Error('not signed in'));
+const saveHome = (layout: Layout, where: RoomId) => {
+  const sent = mine ? mine.saveHome(layout, where) : Promise.reject(new Error('not signed in'));
+  saving = Promise.allSettled([saving, sent]);
+  return sent;
+};
 
 const sharing = fellowship
   ? {

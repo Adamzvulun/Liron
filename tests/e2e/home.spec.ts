@@ -440,8 +440,30 @@ test.describe('Decorate saves (#442, #1029)', () => {
     await stands(page, 'home-plant', [6, 2]);
   });
 
+  test('leaving while a save is on its way and coming back at once shows the saved room', async ({
+    page,
+    isMobile,
+  }) => {
+    await openRoom(page);
+    await enter(page);
+    await moveChest(page, isMobile);
+    const answer = await holdSave(page);
+    await button(page, 'Done').click();
+    await expect(button(page, 'Saving…')).toBeVisible();
+    await backToSquare(page).click();
+    await expect(page).toHaveURL(/\/$/);
+    // Answered beside the room’s own read, which by then has gone out, if it doesn’t wait.
+    const beside = page.waitForResponse('**/rpc/my_home_held');
+    await page.goBack();
+    await beside;
+    answer();
+    await arrived(page);
+    await stands(page, 'home:chest', [6, 6]);
+  });
+
   test('a room saved before, that the new rule wouldn’t take, opens and says what to move', async ({
     page,
+    isMobile,
   }) => {
     // The chair, cushion and plant close in the one square the lantern is now used from: the
     // first free one of its row, out from the left wall (the-home.md §3).
@@ -460,15 +482,23 @@ test.describe('Decorate saves (#442, #1029)', () => {
     await stands(page, 'home-cushion', [4, 1]);
     await hangs(page, 'home:lantern', 1);
     await enter(page);
+    const noWay = 'There’s no way to the lantern now. Move it, or what stands in front of it.';
+    await expect(said(page, noWay)).toBeVisible();
     await button(page, 'Done').click();
     await expect(said(page, 'That would block the way to the lantern.')).toBeVisible();
     await expect(editing(page)).toBeVisible();
     expect(sent).toEqual([]);
+    // Another piece still moves meanwhile, or two blocked spots would hold each other shut.
+    await lift(page, isMobile, walled, 'home:cupboard');
+    await tapCell(page, isMobile, [15, 11]);
+    await expect(said(page, `Set down the cupboard. ${noWay}`)).toBeVisible();
+    await lift(page, isMobile, walled, 'home-plant');
+    await button(page, 'Put it back').click();
     await diamond(page, [4, 1]).press('Enter');
     await button(page, 'Store the cushion').click();
     const { pieces } = (await done(page)).p_layout;
     expect(pieces).not.toContainEqual(expect.objectContaining({ id: 'home-cushion' }));
-    expect(pieces).toContainEqual({ id: 'home:cupboard', at: [11, 0], facing: 'left' });
+    expect(pieces).toContainEqual(expect.objectContaining({ id: 'home:cupboard', facing: 'left' }));
   });
 
   test('Decorate waits for the roof to be read, then saves the room', async ({ page }) => {
