@@ -151,7 +151,8 @@ test.describe('the square on a computer (#1042)', () => {
     await expect.poll(() => glowing(page)).toEqual(LIT);
     const before = (await running(page)).length;
     await page.getByRole('link', { name: TOWER }).click();
-    await page.getByRole('link', { name: 'Back to the square' }).click();
+    // The loaded hall's way back; the loading screen's says other words.
+    await page.getByRole('link', { name: '← Square', exact: true }).click();
     await expect.poll(async () => (await running(page)).length).toBe(before);
   });
 
@@ -205,7 +206,8 @@ test('a road step still flares the tower’s windows, once', async ({ page }, in
   await page.getByRole('link', { name: TOWER }).focus();
   await page.clock.install();
   await page.keyboard.press('Enter');
-  const back = page.getByRole('link', { name: 'Back to the square' });
+  // The loaded hall's way back; the loading screen's says other words.
+  const back = page.getByRole('link', { name: '← Square', exact: true });
   await expect(async () => {
     await page.clock.runFor(100);
     await expect(back).toBeVisible({ timeout: 500 });

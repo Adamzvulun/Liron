@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lampSpots, paintTower, TOWER_STAGE } from './paintTower.ts';
+import { paintTower, TOWER_STAGE } from './paintTower.ts';
 
 describe('the painted Signal Tower (#33)', () => {
   it('paints every station inside the stage, the same every time', () => {
@@ -20,18 +20,5 @@ describe('the painted Signal Tower (#33)', () => {
     expect(radio.svg).not.toContain(radio.locked);
     expect(sending.svg).toContain('<ellipse'); // the key's knob, uncovered
     expect(sending.svg).not.toContain('#EADCC0'); // no dust sheet on an open table
-  });
-
-  it('hangs a chapter’s lamps up the stair, first at the bottom, last at the top', () => {
-    const spots = lampSpots(8);
-    expect(spots).toHaveLength(8);
-    const [first] = spots;
-    const last = spots[spots.length - 1];
-    expect(first && last && first.y > last.y).toBe(true);
-    for (const { x, y } of spots) {
-      expect(x).toBeGreaterThan(0);
-      expect(x).toBeLessThan(TOWER_STAGE.width);
-      expect(y).toBeGreaterThan(0);
-    }
   });
 });

@@ -70,7 +70,13 @@ function RoadSoFar({
     <div
       className="road__veil"
       role="presentation"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+      // So a click on the book's words keeps focus in here, where Escape is heard.
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation(); // a dialog this one was opened from stays open
+        onClose();
+      }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
@@ -80,13 +86,13 @@ function RoadSoFar({
         aria-labelledby={titleId}
       >
         <div className="road__head">
-          <h2 id={titleId} className="road__title">
-            {answer.questline}: the road so far
-          </h2>
-          <Button ref={close} kind="plain" className="road__close" onClick={onClose}>
+          <Button ref={close} kind="plain" onClick={onClose}>
             Close
           </Button>
         </div>
+        <h2 id={titleId} className="road__title">
+          {answer.questline}: the road so far
+        </h2>
         <p className="road__tally">
           {walked.length} of {steps.length} steps walked
           {answer.position && (
