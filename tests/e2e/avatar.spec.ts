@@ -129,49 +129,56 @@ test('a wardrobe name is 15 px, and follows the player’s text size (#1216)', a
   await expect(name).toHaveCSS('font-size', '30px');
 });
 
-// A phone pins the mirror, and it once lay over the way back (#1306). 648 and 740 wide are phones held sideways.
-for (const [width, height] of [
-  [320, 640],
-  [390, 750],
-  [412, 839],
-  [648, 360],
-  [740, 360],
+// A phone pins the mirror, and it once lay over the way back (#1306). A short screen, or large
+// text, pins neither mirror nor buttons: 568×320 and 740×360 are phones held sideways.
+for (const [width, height, text] of [
+  [320, 640, 16],
+  [390, 750, 16],
+  [412, 839, 16],
+  [568, 320, 16],
+  [740, 360, 16],
+  [390, 750, 32],
 ] as const) {
-  test(`scrolled to the end at ${width}×${height}, the way back is on top and clear of you (#1306)`, async ({
+  test(`at ${width}×${height}, ${text} px text, an option and the way back can be pressed (#1306)`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height });
+    // The text size a player sets in the browser, which `em` in a media query follows.
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: text } });
     await signedIn(page);
     await page.goto('/house#wardrobe');
     const panel = page.getByRole('dialog', { name: 'Wardrobe' });
+    const onTop = (e: Element) => {
+      const r = e.getBoundingClientRect();
+      return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    };
     // At the start the mirror covers none of the options.
     const covered = await panel.evaluate((e) => {
       const box = (s: string) => e.querySelector(s)?.getBoundingClientRect() ?? new DOMRect();
       return box('.wardrobe__mirror').bottom > box('.wardrobe__options').top;
     });
     expect(covered).toBe(false);
-    // The longest of names, which must not push you sideways under the button.
-    await panel.locator('.wardrobe__name').evaluate((e) => (e.textContent = 'W'.repeat(30)));
+    const curls = panel.locator('label', { hasText: 'Curls' });
+    await curls.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    // Polled: a panel just opened takes no press.
+    await expect.poll(() => curls.evaluate(onTop)).toBe(true);
+    await curls.click();
+    await expect(panel.getByRole('radio', { name: 'Curls' })).toBeChecked();
     // Whatever scrolls, the panel or the wardrobe in it, goes to its end.
     await panel.locator('.wardrobe').evaluate((e) => {
       for (const box of [e, e.closest('.room-panel')]) box?.scrollTo(0, box.scrollHeight);
     });
     const back = panel.getByRole('button', { name: '← Back to the room' });
-    // Polled: a panel just opened takes no press.
-    await expect
-      .poll(() =>
-        back.evaluate((e) => {
-          const r = e.getBoundingClientRect();
-          return e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
-        }),
-      )
-      .toBe(true);
-    // Clear of one another: the figure starts below the button, or beside it.
+    await expect.poll(() => back.evaluate(onTop)).toBe(true);
+    // Clear of one another: the figure starts below the button, or beside it, or has scrolled by.
     const overlap = await panel.evaluate((e) => {
       const box = (s: string) => e.querySelector(s)?.getBoundingClientRect() ?? new DOMRect();
       const way = box('.room-panel__close');
       const you = box('.wardrobe__figure');
-      return way.bottom > you.top && way.right > you.left && way.left < you.right;
+      return (
+        way.bottom > you.top && way.top < you.bottom && way.right > you.left && way.left < you.right
+      );
     });
     expect(overlap).toBe(false);
     await back.click();

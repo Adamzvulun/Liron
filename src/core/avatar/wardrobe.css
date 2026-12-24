@@ -1,5 +1,6 @@
 /* The customiser in Your House (#29): a mirror on the left, options on the right. On a phone
-   the mirror sits on top and stays in view while the options scroll beneath it. */
+   the mirror sits on top and, where the screen is tall enough, stays in view while the options
+   scroll beneath it. */
 
 .wardrobe {
   display: grid;
@@ -121,6 +122,11 @@
 
 .wardrobe__option input {
   position: absolute;
+  /* Over the whole tile, so keyboard focus scrolls all of it into view. */
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   opacity: 0;
   pointer-events: none;
 }
@@ -172,7 +178,7 @@
 }
 
 /* A swatch keeps its own color in high contrast, which is all it says, and the mirror, which a
-   phone pins over the options, gets a ground (#1217). Below the rules they override: they weigh the
+   tall phone pins over the options, gets a ground (#1217). Below the rules they override: they weigh the
    same. */
 @media (forced-colors: active) {
   .wardrobe__mirror {
@@ -302,22 +308,18 @@
   font-weight: 700;
 }
 
-/* Phone: mirror on top, kept in view as the options scroll; save bar at the bottom. */
+/* Phone: mirror on top, options under it, buttons last. */
 @media (max-width: 760px) {
   .wardrobe {
     grid-template-columns: 1fr;
     gap: 14px;
   }
 
-  /* The mirror sticks to the top, the buttons to the bottom, the options scroll between. */
   .wardrobe__side {
     display: contents;
   }
 
   .wardrobe__mirror {
-    position: sticky;
-    top: 0;
-    z-index: 1;
     flex-direction: row;
     justify-content: center;
     gap: 12px;
@@ -335,27 +337,24 @@
     margin-bottom: 6px;
   }
 
-  /* A focused option scrolls clear of the pinned mirror and buttons, where there is room. */
-  .wardrobe__option input,
-  .wardrobe__tofind summary {
-    scroll-margin: calc(24vh + 60px) 0 130px;
-  }
-
   .wardrobe__actions {
     order: 1;
-    position: sticky;
-    bottom: 0;
-    z-index: 1;
     padding: 10px 0 12px;
     background: var(--ground);
     border-top: 3px solid var(--board-edge);
   }
+
+  /* A focused option scrolls clear of the way back. */
+  .wardrobe__option input,
+  .wardrobe__tofind summary {
+    scroll-margin-top: 4.5rem;
+  }
 }
 
-/* A phone has no corner of the mirror free of you: the wardrobe scrolls under the way back, so the
-   mirror pins below it, however tall it is (#1306). One held sideways has the corner, and little
-   height, so there the button lies over it. In em, so larger text counts as narrower. */
-@media (max-width: 760px) and (max-width: 35.99em), (max-width: 760px) and (min-height: 501px) {
+/* A phone tall enough to leave the options room: the way back stays put, the wardrobe scrolls
+   under it, and in there the mirror sticks to the top and the buttons to the bottom (#1306). A
+   shorter one, or larger text (em follows it), is an ordinary page, as the halls are (#1167). */
+@media (max-width: 760px) and (min-height: 36em) {
   .room-panel:has(.wardrobe) .room-panel__sheet {
     display: flex;
     flex-direction: column;
@@ -375,12 +374,21 @@
     grid-auto-rows: max-content; /* or the mirror, which clips itself, shrinks to nothing */
     align-content: start;
   }
-}
 
-/* Sideways, a long name wraps rather than push you under the button. */
-@media (min-width: 36em) and (max-width: 760px) and (max-height: 500px) {
-  .wardrobe__name {
-    max-width: 30%;
-    overflow-wrap: anywhere;
+  .wardrobe__mirror {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+
+  .wardrobe__actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+  }
+
+  .wardrobe__option input,
+  .wardrobe__tofind summary {
+    scroll-margin: calc(24vh + 60px) 0 10rem; /* 10rem: the buttons, stacked on the narrowest */
   }
 }
