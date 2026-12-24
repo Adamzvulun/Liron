@@ -49,6 +49,13 @@ test.describe('Spell it (#519)', () => {
     const typed = await at();
     expect(typed.over).toBeGreaterThan(0);
     expect(typed.unseen).toBeLessThanOrEqual(1);
+    // Scrolled back by hand, it stays there while the page changes around the same letters.
+    await box.evaluate((i) => {
+      i.scrollLeft = 0;
+    });
+    await page.getByRole('button', { name: 'Check' }).click();
+    await expect(page.getByRole('group', { name: 'The right spelling' })).toBeVisible();
+    expect(await box.evaluate((i) => i.scrollLeft)).toBe(0);
     // With the caret in the middle, a letter of ours goes there.
     const before = await box.inputValue();
     await box.evaluate((i: HTMLInputElement) => {
@@ -57,13 +64,6 @@ test.describe('Spell it (#519)', () => {
     });
     await keys.nth(0).click();
     await expect(box).toHaveValue(`${before.slice(0, 3)}ا${before.slice(3)}`);
-    // Scrolled back by hand, it stays there while the page changes around the same letters.
-    await box.evaluate((i) => {
-      i.scrollLeft = 0;
-    });
-    await page.getByRole('button', { name: 'Check' }).click();
-    await expect(page.getByRole('group', { name: 'The right spelling' })).toBeVisible();
-    expect(await box.evaluate((i) => i.scrollLeft)).toBe(0);
   });
 
   test('a round: marks dropped, a wrong try shows the letters, a second the whole word', async ({

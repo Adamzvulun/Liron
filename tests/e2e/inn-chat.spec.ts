@@ -2,7 +2,7 @@ import { expect, test } from './fixtures.ts';
 import { deckWord, pathWord, signedIn, type SubjectCall } from './fake-supabase.ts';
 import { ECHO_POOL } from '../../src/subjects/arabic/words.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
-import { tipId } from '../../src/subjects/arabic/chat/innChat.ts';
+import { MAX_TYPED, tipId } from '../../src/subjects/arabic/chat/innChat.ts';
 
 // Sit and talk at the innkeeper's table (E17, ADR 0038). The partner function is mocked: the
 // regular's lines here are ours, not a model's.
@@ -88,8 +88,17 @@ test.describe('Sit and talk at the inn (E17)', () => {
         [from, to] as const,
       );
     const key = (name: string) => keys.getByRole('button', { name, exact: true }).click();
+    // Safari can focus a box whose text is set from code, which would bring its keyboard up.
+    await line.evaluate((i: HTMLInputElement) => {
+      const real = i.setRangeText;
+      i.setRangeText = function (this: HTMLInputElement, ...args: unknown[]) {
+        this.focus();
+        real.apply(this, args as Parameters<typeof real>);
+      };
+    });
     await select(2);
     await key('م');
+    await expect(line).not.toBeFocused();
     await key('ن');
     await expect(line).toHaveValue('طامنلب');
     await key('Delete');
@@ -122,6 +131,14 @@ test.describe('Sit and talk at the inn (E17)', () => {
         -i.scrollLeft < i.scrollWidth - i.clientWidth,
       ]),
     ).toEqual([true, true]);
+
+    // A full box takes no more, and still shows where you are.
+    const full = 'ا'.repeat(MAX_TYPED);
+    await line.fill(full);
+    await select(60);
+    await key('ب');
+    await expect(line).toHaveValue(full);
+    expect(await line.evaluate((i) => i.scrollLeft)).toBeLessThan(0);
     await line.fill('شكرا');
     await page.getByRole('button', { name: 'Say it' }).click();
     await expect.poll(() => asked.length).toBe(4);

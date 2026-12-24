@@ -105,16 +105,24 @@ function edit(input: HTMLInputElement | null, letter = '') {
   let from = input.selectionStart ?? value.length;
   const to = input.selectionEnd ?? value.length;
   if (!letter && from === to) from -= [...value.slice(0, from)].at(-1)?.length ?? 0;
-  if (value.length - (to - from) + letter.length > maxLength) return;
-  input.setRangeText(letter, from, to, 'end');
-  // setRangeText says nothing: this runs the box's onChange and keeps React's record in step.
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-  if (input.selectionEnd !== input.value.length) showCaret(input);
+  if (value.length - (to - from) + letter.length <= maxLength) {
+    const focused = document.activeElement === input;
+    input.setRangeText(letter, from, to, 'end');
+    // setRangeText says nothing: this runs the box's onChange and keeps React's record in step.
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    // Safari can focus a box whose text is set from code, bringing its keyboard up over ours.
+    if (!focused) input.blur();
+  }
+  showCaret(input);
 }
 
 /** A box that lost focus to our key shows the start of the line again: bring the caret back to its
- * middle. A caret at the end is `useShowNewest`'s. */
+ * middle, or show the end. */
 function showCaret(input: HTMLInputElement) {
+  if (input.selectionEnd === input.value.length) {
+    input.scrollLeft = -input.scrollWidth;
+    return;
+  }
   const pen = document.createElement('canvas').getContext('2d');
   if (!pen) return;
   pen.font = getComputedStyle(input).font;
