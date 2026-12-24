@@ -520,7 +520,6 @@
   .lesson__pad:has(> :nth-child(17)) .lesson__key {
     min-height: max(40px, 5.6vh);
     padding: 0;
-    font-size: 26px;
     line-height: 1;
   }
 }
@@ -538,7 +537,6 @@
     .lesson__copied {
       min-height: 52px;
       padding: 6px 10px;
-      font-size: 26px;
     }
 
     .lesson__aux .lesson__key {

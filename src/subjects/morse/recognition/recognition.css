@@ -103,10 +103,9 @@
 
     .ir__lamp {
       grid-row: span 2;
-      width: 72px;
-      height: 72px;
-      margin: 8px;
-      font-size: 42px;
+      width: 84px;
+      height: 84px;
+      margin: 4px 8px;
     }
 
     .ir__feedback {
