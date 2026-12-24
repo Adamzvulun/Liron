@@ -384,6 +384,8 @@ test.describe('Decorate saves (#442, #1029)', () => {
     await expect(button(page, 'Cancel')).toBeDisabled();
     fail();
     await expect(said(page, 'Couldn’t save your room. Try again in a moment.')).toBeVisible();
+    // Done was off while it saved: the keyboard is back on it.
+    await expect(button(page, 'Done')).toBeFocused();
     await expect(editing(page)).toBeVisible();
     await stands(page, 'home:chest', [6, 6]);
     expect((await done(page)).p_layout.pieces).toContainEqual(MOVED);
