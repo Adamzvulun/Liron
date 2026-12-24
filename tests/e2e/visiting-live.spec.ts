@@ -663,6 +663,10 @@ test.describe('in the front half of the corner room (#1026)', () => {
     await tapSquare(guest, 'corner', [2, 4]);
     await expect.soft(scene(guest, 'corner')).toHaveAttribute('data-at', '2,4');
     await expect.soft(guest.getByText('Basma waves.')).toHaveCount(0);
+    // Where she walked to is empty floor while she sits (the walk to it, not her square).
+    await tapSquare(guest, 'corner', [2, 8]);
+    await expect.soft(scene(guest, 'corner')).toHaveAttribute('data-at', '2,8');
+    await expect.soft(guest.getByText('Basma waves.')).toHaveCount(0);
 
     await press(myRoom(host), 'ArrowLeft');
     await expect.poll(() => numbers(basma), { timeout: 10_000 }).toEqual([...middle([1, 8])]);
