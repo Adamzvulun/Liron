@@ -7,7 +7,8 @@
 // that tab. Nothing is stored.
 //
 // With several tabs open you're in one place (#1303): a tab that hears another of yours, used
-// more recently, says nothing on that line until that one is gone or you do something here.
+// more recently, says nothing on that line until that one is gone or you do something here. It
+// only asks, showing nothing, after a friend it shows who has no reason to beat to it (#1324).
 
 import type { RealtimeChannel } from '@supabase/realtime-js';
 import { ownSession } from '../auth/pageAccount.ts';
@@ -56,6 +57,12 @@ export const SAY_AGAIN_MS = 3_000;
 
 /** The most friends a house listens for: Realtime allows 100 channels a connection. */
 export const MOST_LINES = 40;
+
+/**
+ * Two beats missed, with time to spare before GONE_AFTER_MS: a quiet tab takes over then, before
+ * the friend gives up on the old one, or asks after a friend it still shows (#1324).
+ */
+export const MISSED_MS = 2 * HERE_EVERY_MS + 2_000;
 
 /** What goes over the channel. */
 interface Said {
@@ -170,6 +177,11 @@ export class Gathering {
     if (gone) this.tell();
   }
 
+  /** When a friend in this house was last heard. */
+  heardAt(friend: string) {
+    return this.heard.get(friend)?.at;
+  }
+
   /** Whether a friend is in this house. */
   has(friend: string) {
     return this.heard.has(friend);
@@ -222,8 +234,9 @@ export function supabaseLive(client: Db): LiveApi {
       // When you last did something in this tab, and the latest heard from another of yours.
       let mine = 0;
       let seen = 0;
-      // Lines another tab of yours speaks on: the house it's in, and since when it's been silent.
-      const quiet = new Map<string, { house: string; since: number }>();
+      // Lines another tab of yours speaks on: the house it's in, since when it's been silent, and
+      // the friend's last message already asked after.
+      const quiet = new Map<string, { house: string; since: number; asked?: number }>();
       const say = (friend: string, event: string) => {
         const ch = lines.get(friend);
         if (!ch || !spot || quiet.has(friend) || ch.state !== 'joined') return;
@@ -260,8 +273,18 @@ export function supabaseLive(client: Db): LiveApi {
         gathering.tick(now());
         for (const [f, q] of quiet) {
           // The other tab beats only to a friend in its house: only then is silence news.
-          if (q.house !== house || !gathering.has(f)) q.since = now();
-          else if (now() - q.since >= GONE_AFTER_MS) speak(f);
+          const at = gathering.heardAt(f);
+          if (q.house === house && at !== undefined) {
+            if (now() - q.since >= MISSED_MS) speak(f);
+            continue;
+          }
+          q.since = now();
+          // The other tab is elsewhere, so your friend doesn't see you and won't beat: ask, once.
+          if (at === undefined || now() - at < MISSED_MS || q.asked === at) continue;
+          q.asked = at;
+          const ch = lines.get(f);
+          if (ch?.state === 'joined')
+            void ch.send({ type: 'broadcast', event: 'who', payload: { u: me } });
         }
       }, 1_000);
       // The beat goes only to friends in this house: an empty line costs nothing. Someone coming
@@ -296,6 +319,9 @@ export function supabaseLive(client: Db): LiveApi {
           };
           ch.on('broadcast', { event: 'here' }, heard)
             .on('broadcast', { event: 'at' }, heard)
+            .on('broadcast', { event: 'who' }, ({ payload }) => {
+              if (theirs(payload)) say(friend, 'here');
+            })
             .on('broadcast', { event: 'bye' }, ({ payload }) => {
               // Your other tab's goodbye: you're still here, so say so.
               if (from(payload) === me) speak(friend);
