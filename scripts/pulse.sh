@@ -119,6 +119,9 @@ send() {
     [.[].name | split("#")[-1] | tonumber] as $never
     | [.[] | select(.session == $me or (.name | split("#")[-1]) == $name) | .pieces[]] | units($r; $never) | .[]' <<<"$o") ||
     die "can't read the pieces"
+  # A new cloud session’s clone is shallow: without the history, origin/dev..branch lists dev’s own commits.
+  [ "$(git -C "$root" rev-parse --is-shallow-repository)" != true ] ||
+    git -C "$root" fetch -q --unshallow origin || echo "pulse: couldn't get the whole history; pieces may be wrong" >&2
   git -C "$root" fetch -q origin || echo "pulse: couldn't fetch; verdicts may be unknown" >&2
   common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir) || die "not a git checkout"
 
@@ -173,7 +176,8 @@ send() {
       done
     done
     # For the worktrees: whose commits are whose.
-    trees=$(jq -c --argjson u "$unit" --arg commits "$commits" \
+    # Lists of commit ids outgrow an argument: jq reads them as files.
+    trees=$(jq -c --argjson u "$unit" --rawfile commits <(echo "$commits") \
       '. + [$u + {commits: ($commits | split("\n") | map(select(. != "")))}]' <<<"$trees")
   done <<<"$units"
 
@@ -182,14 +186,14 @@ send() {
   out='[]'
   while read -r dir head branch; do
     [ -n "$main" ] || { main=$dir; continue; }
-    out=$(jq -c --arg path "$dir" --arg head "$head" --arg branch "${branch#refs/heads/}" --argjson u "$trees" \
-      '. + [{$path, piece: ([$u[] | select(.branch == $branch)][0].id
-          // ([$u[] | select(.commits | index($head))] | min_by(.commits | length).id))}]' <<<"$out")
+    out=$(jq -c --arg path "$dir" --arg head "$head" --arg branch "${branch#refs/heads/}" --slurpfile u <(echo "$trees") \
+      '. + [{$path, piece: ([$u[0][] | select(.branch == $branch)][0].id
+          // ([$u[0][] | select(.commits | index($head))] | min_by(.commits | length).id))}]' <<<"$out")
   done < <(awk '/^worktree /{d=$2} /^HEAD /{h=$2} /^branch /{b=$2} /^$/{print d, h, b; b=""}' <<<"$list"$'\n')
 
-  out=$(agents "$out" | jq -cs --argjson u "$trees" --argjson changed "$changed" --argjson pieces "$pieces" \
+  out=$(agents "$out" | jq -cs --slurpfile trees <(echo "$trees") --argjson changed "$changed" --argjson pieces "$pieces" \
     --argjson verdicts "$verdicts" '
-    { v: 1, at: (now | floor), $pieces, $verdicts,
+    $trees[0] as $u | { v: 1, at: (now | floor), $pieces, $verdicts,
       agents: (if any(.[]; . == null) then null else [.[]
         | . as $a
         | ([(.about // "") | scan("#([0-9]+)")[0] | tonumber] as $said
