@@ -166,7 +166,7 @@ export function useDecorating({
         (p) => !changed[p] && !styles[`${p}s`].includes(layout[p]),
       )
     ) {
-      setSay('Your room isn’t read again yet. Try Done in a moment, or Cancel.');
+      setSay('Your room is still loading. Try Done again in a moment, or press Cancel.');
       return null;
     }
     const done = held?.was ? with_(held.was) : draft;

@@ -1313,7 +1313,7 @@ test('samples taken away mid-round never send a wallpaper you didn’t choose', 
   await place(page, 'bench', 4, 2);
   const sent = sends(page);
   await button(page, 'Done').click();
-  await expect(said(page)).toHaveText(/isn’t read again yet/);
+  await expect(said(page)).toHaveText(/is still loading\. Try Done again/);
   expect(sent.filter((s) => s.includes('save_home'))).toEqual([]);
 
   const read = page.waitForResponse('**/rest/v1/rpc/my_home');
