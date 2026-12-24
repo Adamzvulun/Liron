@@ -4,9 +4,17 @@ import { floorPoint } from './grid.ts';
 import { WALL_PLACES, wallPoint } from './walls.ts';
 
 describe('the six wall places on two walls (#1015)', () => {
-  it('keeps each one’s number and side', () => {
-    expect(Object.keys(WALL_PLACES).map(Number)).toEqual(ROOM.slots.map((s) => s.slot));
-    for (const { slot, zone } of ROOM.slots) expect(WALL_PLACES[slot]?.wall).toBe(zone);
+  it('keeps each one’s number, wall and square', () => {
+    expect(
+      Object.entries(WALL_PLACES).map(([slot, p]) => [Number(slot), p.wall, p.square]),
+    ).toEqual([
+      [0, 'left', 2],
+      [1, 'left', 1],
+      [2, 'left', 0],
+      [3, 'right', 9],
+      [4, 'right', 10],
+      [5, 'right', 11],
+    ]);
   });
 
   it('keeps the order along the screen, and neighbors stay neighbors', () => {

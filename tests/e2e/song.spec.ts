@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import { onChromium } from './engine.ts';
 import { ground, ratio } from './contrast.ts';
 import { expect, test } from './fixtures.ts';
 import { lessonWord, signedIn, type Extras, type SaveSessionArgs } from './fake-supabase.ts';
@@ -20,13 +21,13 @@ const ROAD = {
 // Chromium's fake microphone (a beep), allowed without a prompt, for "Sing it" on a kept line.
 test.use({
   permissions: ['microphone'],
-  launchOptions: {
+  launchOptions: onChromium({
     args: [
       '--use-fake-device-for-media-stream',
       '--use-fake-ui-for-media-stream',
       '--disable-best-effort-tasks', // as in playwright.config.ts, which this replaces
     ],
-  },
+  }),
 });
 const LINES = [
   { start: 0, end: 4, ar: 'بيت كبير جدا' },

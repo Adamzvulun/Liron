@@ -46,7 +46,7 @@ const RIGHT: readonly Cell[] = [
   [0, -1],
 ];
 
-/** Where a friend who stopped on your square is drawn: the first free square beside it. */
+/** Where a friend who stopped on a taken square is drawn: the first free square beside it. */
 function aside([col, row]: Cell, petSide: 1 | -1, open: Open): Cell {
   const beside = petSide > 0 ? [...LEFT, ...RIGHT] : [...RIGHT, ...LEFT];
   const free = beside.map(([x, y]): Cell => [col + x, row + y]).find(([x, y]) => open(x, y));
@@ -73,6 +73,27 @@ export function useFriends(
     const { layout, friends, mine, petSide } = latest.current;
     if (!layout) return false;
     let moving = false;
+    // Who stands where (#1332): yours first, then each friend who has a square to themself; the
+    // others step aside from it, as from yours.
+    const taken = new Set(mine ? [cellKey(mine)] : []);
+    const spot = new Map<string, Cell>();
+    const resting = friends.flatMap((f) => {
+      const walk = walks.current.get(f.id)?.walk;
+      // At rest, on the square itself: a walk's end may be a hair off it.
+      return walk && !pose(walk).moving ? [{ id: f.id, end: walk.route.cells.at(-1) as Cell }] : [];
+    });
+    const shared = resting.filter(({ id, end }) => {
+      if (taken.has(cellKey(end))) return true;
+      taken.add(cellKey(end));
+      spot.set(id, end);
+      return false;
+    });
+    const floor = walkable(layout, grid);
+    for (const { id, end } of shared) {
+      const at = aside(end, petSide, (x, y) => floor(x, y) && !taken.has(cellKey([x, y])));
+      taken.add(cellKey(at));
+      spot.set(id, at);
+    }
     const next = friends.flatMap((f): FriendPose[] => {
       const walk = walks.current.get(f.id)?.walk;
       if (!walk) return [];
@@ -85,10 +106,7 @@ export function useFriends(
           : undefined;
       const def = piece && DEFS.get(piece.id);
       const sat = piece && def ? seatOn(piece, def) : null;
-      // At rest, on the square itself: a walk's end may be a hair off it.
-      const end = walk.route.cells.at(-1) as Cell;
-      const shared = mine && end[0] === mine[0] && end[1] === mine[1];
-      const at = p.moving ? p.at : shared ? aside(end, petSide, walkable(layout, grid)) : end;
+      const at = spot.get(f.id) ?? p.at;
       const on: Cell = [Math.round(at[0]), Math.round(at[1])];
       const [x, y] = floorPoint(at[0] + 0.5, at[1] + 0.5);
       const el = els.current.get(f.id);

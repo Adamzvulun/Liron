@@ -6,22 +6,20 @@ What Adam looks at on the **dev site** (https://dev.waymarrk.com) before 2.0.0 g
 
 ## 1. The city (10 minutes)
 
-- [ ] **The front page,** signed out. Good: the redrawn city, and nothing from the old look. **OPEN (#1344):** Your House's picture is the new one.
+- [ ] **The front page,** signed out. Good: the redrawn city, and nothing from the old look. Your House's picture is the new one.
 - [ ] **Sign in.** Good: the redrawn gate, then the square.
 - [ ] **The square.** Good: the bar at the bottom says your next step, and *Go* takes you there.
 - [ ] **Every place on it:** the Signal Tower, the Caravanserai, the Market, the Arena, the Notice Board. Good: all in the new look, no large empty stretch, no words cut off.
-- [ ] **OPEN (#1295):** both halls on a phone. Good: you see the room, and the small tags are easy to tap.
+- [ ] **Both halls on a phone.** Good: you see the room, and the small tags are easy to tap.
 - [ ] **One lesson in each hall.** Good: the room's picture behind it, everything easy to read, and Back returns you to the hall.
 
 ## 2. Your House (8 minutes)
-
-**OPEN (#1029):** the whole part.
 
 - [ ] **The room.** Good: larger, seen from the corner, with every piece you had.
 - [ ] **Walk, sit, open the cupboard.** Good: the figure goes where you tapped, and the wardrobe opens.
 - [ ] **Decorate:** move a piece, tap Done, leave and come back. Good: it stands where you put it.
 - [ ] **The roof.** Good: as large as the room, and it can be decorated too.
-- [ ] **OPEN (#1280): the Market.** Try a ware on, then leave without buying. Good: your gold and your look are as before.
+- [ ] **The Market.** Try a ware on, and see a piece of furniture at home, then leave without buying. Good: your gold and your look are as before. **OPEN (#1365):** the room there is the new one.
 
 ## 3. Finding your way (5 minutes)
 

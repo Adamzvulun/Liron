@@ -8,8 +8,8 @@
 
 | Job | What | PR that [can’t reach the app](#what-skips-the-browser-1109) |
 |---|---|---|
-| `check` | `npm audit` on what ships (a high or critical advisory fails it; [RUNNING](RUNNING.md#updating-dependencies)), lint, typecheck, unit and database tests, then the PR's new tests on the old code ([below](#new-tests-fail-on-the-old-code-first-1088); not on a release PR) | runs |
-| `browser (1 of 4)` to `browser (4 of 4)` | the browser tests except `@timing`, split in four (`--shard`, with `fullyParallel` so each part gets an even share; two parts until 2026-11-22, three until 2026-12-24) | skipped |
+| `check` | `npm audit` on what ships (a high or critical advisory fails it; [RUNNING](RUNNING.md#updating-dependencies)), lint, typecheck, unit and database tests, then the PR's new tests on the old code ([below](#new-tests-fail-on-the-old-code-first-1088); not on a release PR), then a build and the [first load's script limit](#the-speed-budget-137-315-set-2026-11-16) | runs |
+| `browser (1 of 4)` to `browser (4 of 4)` | the browser tests except `@timing`, split in four (`--shard`, with `fullyParallel` so each part gets an even share; two parts until 2026-11-22, three until 2026-12-24); a failed test gets [one more try](#no-hidden-retries-1087) | skipped |
 | `browser (timing)` | the `@timing` tests alone on one worker | skipped |
 | `browser (changed specs)` | the spec files the PR added or changed, five times each, on their usual projects ([below](#no-hidden-retries-1087)); nothing to do when none changed, or on a release PR | skipped |
 | `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in every listed rule file | runs |
@@ -25,11 +25,11 @@ On a PR into `dev`, `scripts/browser-scope.sh` lists the files the PR changes (m
 - unit and database tests (`src/**/*.test.ts(x)`, `tests/*.test.ts`) and everything in `supabase/`,
 - shell scripts in `scripts/`.
 
-Anything else runs everything, and so does a Markdown file in `src/`, `public/` or `welcome/`, and a change to the two scripts the browser jobs run (`browser-scope.sh`, `changed-specs.sh`). A list that can’t be made fails the job. A release PR and the checkpoint skip nothing. Before adding to the list, check that neither the build, `playwright.config.ts` nor a spec reads it (`tests/when-what-runs.test.ts` checks their imports, not the files they open).
+Anything else runs everything, and so does a Markdown file in `src/`, `public/` or `welcome/`, and a change to the scripts the browser jobs run (`browser-scope.sh`, `changed-specs.sh`, `second-tries.ts`). A list that can’t be made fails the job. A release PR and the checkpoint skip nothing. Before adding to the list, check that neither the build, `playwright.config.ts` nor a spec reads it (`tests/when-what-runs.test.ts` checks their imports, not the files they open).
 
 ## When `dev` has moved since the green run (#1236)
 A pull request’s run tests it merged into `dev` as `dev` was when the run started. Two pieces can each pass and break together with no conflict in Git. So when `dev` has moved since, `scripts/merge-when-green.sh` has the result tested before it merges. This is the one place that says how.
-- **What it does:** it makes the merge of today’s `dev` and the reviewed commit (no worktree is touched and nothing is added to the branch, so the verdicts stand), pushes it to `claude/premerge-<pr>` and waits for `.github/workflows/premerge.yml`. That calls `ci.yml` with `unit-only`: the `check` job (audit, lint, types, unit and database tests) and `races`.
+- **What it does:** it makes the merge of today’s `dev` and the reviewed commit (no worktree is touched and nothing is added to the branch, so the verdicts stand), pushes it to `claude/premerge-<pr>` and waits for `.github/workflows/premerge.yml`. That calls `ci.yml` with `unit-only`: the `check` job (audit, lint, types, unit and database tests, the build and the first load’s script limit) and `races`.
 - **Time:** mostly the `check` job ([how long](#locally)) and the wait for a runner: measured on 2026-12-23 from the push, 3 min 8 s green, and 5 min 48 s red with 3 min of it in the queue.
 - **The branch is left over** in a cloud session, whose proxy refuses to delete it: it deploys nothing ([ADR 0057](../decisions/0057-fewer-deploys.md)), and the next time pushes over it.
 - **Red:** no merge. It says that `dev` and the pull request disagree, names the failing tests, and links the run. `Fixes dev:` changes nothing here: the result must be green.
@@ -42,7 +42,9 @@ A pull request’s run tests it merged into `dev` as `dev` was when the run star
 Two pull requests that are each fine can break together. So `.github/workflows/checkpoint.yml` runs on each push to `dev` and calls `ci.yml`: everything a release runs, on the phone and the computer (`PHONE_ALL=1`), and the unit tests a second time with `TZ=Pacific/Kiritimati` (14 hours ahead of UTC). Not the new tests on the old code, and no spec is repeated: those belong to pull requests.
 - **One runs, the newest waits.** A running checkpoint is never cancelled. A waiting one is cancelled when a newer merge arrives, and the newer one tests both.
 - **The result** is the job `checkpoint`. `scripts/merge-when-green.sh` reads the last finished one, after waiting for the PR’s own checks, and refuses every merge while it is red, and while any re-run is still going, whatever the first try said (one older than the last green result aside). A cancelled run with no failed job is no result, none yet doesn’t block, and an answer it can’t read does.
-- **The way out:** the PR that repairs `dev` has a line in its text that starts `Fixes dev:`.
+- **The way out, within 30 minutes of the red result (#1370):** one session repairs, and its PR has a line in its text that starts `Fixes dev:`. No repair in a PR by then:
+  - **One merge clearly brought it** (it fails again on that merge, not before it): a normal PR, `Fixes dev:` too, reviewed and checked, takes that merge out (a migration it brought stays: they only go forward). It is repaired on its own branch while the others go on.
+  - **No merge can be shown to be the cause:** the session tells the front desk what is known, and the front desk brings Adam one decision. Nobody goes on hunting while everyone waits.
 - **GitHub failed and no test did** (a runner or a download, not an assertion): Adam opens the link the script prints and clicks **Re-run failed jobs** (sessions get a 403 on a re-run). Or the next reviewed PR says `Fixes dev: GitHub failed, <run link>`, and its own checkpoint decides. A release PR from the red commit itself shows its failed checks, so it needs the re-run or a newer `dev`.
 
 `node_modules` and Playwright's Chromium are cached by the lockfile's hash, so a job doesn't spend 40 s on `npm ci` or download the browser again.
@@ -64,13 +66,15 @@ Two pull requests that are each fine can break together. So `.github/workflows/c
 The release PR for v1.1.0 (#371), which runs every spec on the phone too, took 7.7 minutes, all green.
 
 ## No hidden retries (#1087)
-- **A failed browser test is a failed run.** `playwright.config.ts` has `retries: 0`: until 2026-12-22 CI ran a failure once more and counted a pass, so a flaky test went unseen.
+- **In the four parts of the browser tests, a failed test gets one more try on the same code** (#1370). Failed twice is red. Failed once, then passed, is green and named: a warning on the run titled `Passed only on a second try` and a list in the job's summary, with project, file and line, title and first error line, the count in [the proof](#the-proof-written-by-ci-1092), and the traces of the second try uploaded. Playwright's own `github` reporter also marks the failed try with a red annotation. The price: a fault a player would meet now and then can get onto `dev` with a warning only, which is why each is recorded.
+- **Recording them.** Once the pull request has passed the first refusals (a conflict, a missing verdict), then on the way out, merged or not, `scripts/merge-when-green.sh` runs `scripts/second-tries.ts record`: it reads the warnings on the runs of the pull request’s last 20 commits and of the last 20 finished checkpoints on `dev`, and adds one comment for each new test and run to the open issue “Browser tests that passed only on a second try”, which it makes if there is none. What a closed one already holds is not written again. It gives up after 2 minutes, and says so. A failure to record is printed and changes nothing about the merge. A checkpoint is recorded at a later merge, so the last one waits for the next. To read one by hand: `gh api repos/Adamzvulun/Liron/check-runs/<job>/annotations`.
+- **No second try anywhere else:** `playwright.config.ts` has `retries: 0`, so none locally, in `browser (timing)`, in `browser (changed specs)`, or in the unit, race and planted-bug checks. Until 2026-12-22 CI ran a failure once more and counted a pass without naming it, so a flaky test went unseen.
 - **A changed spec runs 5 times** (`--repeat-each 5`), its `@timing` tests apart on one worker, so a new or edited test that only passes sometimes fails on its own PR. A change to a helper (`fixtures.ts`, the fakes) repeats nothing.
 - **The cap is 6 spec files** (`scripts/changed-specs.sh`), the most changed (lines added plus deleted) first, counted against the base in GitHub's merge commit. Past it, the run stays green for the rest, which run once as usual, and says so: a warning on the PR's checks and in the job's summary names each file not repeated. The job stops at 60 minutes: six big specs (home, admin, hud, welcome, guide, inn-chat) on two projects, five times each, are estimated at 35 to 40 minutes, not yet measured on CI, and runs are free.
 - **A release PR repeats nothing:** its specs were repeated on their own PRs into `dev`.
 
 ## New tests fail on the old code first (#1088)
-A test that also passes without the change proves nothing. `check` runs `scripts/red-then-green.ts` (locally, with everything committed: `node scripts/red-then-green.ts origin/dev HEAD`). It runs each unit or database test file the PR added or changed twice, on the new code and on the old code with the PR's tests in it.
+A test that also passes without the change proves nothing. `check` runs `scripts/red-then-green.ts` (locally, [`scripts/before-push.sh`](#locally) does it). It runs each unit or database test file the PR added or changed twice, on the new code and on the old code with the PR's tests in it.
 - **Green:** every test passes on the new code, and each file has at least one that fails on an assertion (`expect`) on the old code. A TypeError, a missing import, a timeout or a database error doesn't count. New tests that also pass on the old code are named, roughly, and don't fail the run.
 - **What the old code lacks** is stood in for, so a test of something new reaches its assertion: a new export returns `undefined`, a new shell script does nothing, a new JSON file is `{}`. So a test of a new function or database function asserts on the call, then on its value (`await expect(call()).resolves…`; that it exists proves little), and a crash fix has `expect(() => f()).not.toThrow()`. A new function that returns a promise without `async` or a written `Promise` type returns nothing on the old code, so `.resolves` fails there as a TypeError.
 - **Helpers** go to the old code as they are now: `tests/`, `supabase/tests/`, `__snapshots__/` and `src/**/*.fixture.ts(x)`. A snapshot that doesn't match counts as a failed assertion.
@@ -80,16 +84,22 @@ A test that also passes without the change proves nothing. `check` runs `scripts
 
 ## The proof, written by CI (#1092)
 The job `proof` puts one table in the run’s summary (open the run from the pull request’s checks, then **Summary**), made by `scripts/proof-summary.ts` from the other jobs’ outputs: new tests on the old code, unit tests, random cases, planted bugs, races, browser tests and which changed specs ran 5 times, and every changed test, CI file, hook, script or check setting (`vercel.json`’s security headers and `.npmrc` too), deletions first.
-- **“Second tries”** reads the unit tests’ report: the test in `tests/no-hidden-retries.test.ts` must have run and passed. A change to it or to `playwright.config.ts` is said instead.
+- **“Second tries”** adds up what the four parts of the browser tests counted in their reports: how many tests passed only on a second try, or none. A part with no count reads `no result`, never none.
 - **A job that failed, was cancelled or gave no output** reads so (`FAILED`, `no result`), never as a pass.
 - **It judges nothing:** `all checks` still reads each job itself. A crash of the script is a red `proof`.
 - **What can’t be checked there says so:** a release PR runs no old code and repeats no spec; a checkpoint also lists no changes.
 - **Its own limit:** the scripts that make it are in the repo. A pull request that edits them shows that in its list.
 
+## Safari’s engine (#981)
+`.github/workflows/safari.yml` runs the browser tests on WebKit as an iPhone (`SAFARI=1`: every spec, the accessibility checks too, all but `@timing`; the only project is `phone`, so tests written for a computer skip there). It reports, it doesn’t judge: a failed test leaves its job green. It is red when there is no report or no test passed. Each of its six jobs writes its counts and the failed tests to its log and summary, and keeps the JSON report. Read them for the full check (#978).
+- **To start it from a session,** push a change to that file on a branch named `claude/safari-<anything>`. No other branch starts it, and nor does a merge. That commit’s checks then include it until it ends.
+- Tests that drive Chromium’s DevTools fail there, each saying “CDP session is only available in Chromium”: that is the test, not the app. So is “Unknown permission” from `invite.spec.ts`: WebKit refuses its `clipboard-write`.
+- It is WebKit on Linux, **not a real iPhone**: it can’t show the phone’s memory limit, and its sound, microphone and keyboard are not the phone’s.
+
 ## Cost
 - **Free since 2026-11-22: the repo is public** ([ADR 0054](../decisions/0054-the-repo-goes-public.md)). GitHub's standard hosted runners, the arm64 Linux one CI uses among them, cost nothing on a public repo.
 - So the browser tests run in four parts (two until 2026-11-22, three until 2026-12-24; a shorter wait, no cost), and the old rule to push as rarely as possible is gone. Small PRs are fine.
-- Still kept, because they make CI faster: Chromium only, the phone suite in full only on release PRs and checkpoints, PRs that can't reach the app skip the browser, and a newer push to a pull request cancels its older run (a checkpoint on `dev` is never cancelled halfway).
+- Still kept, because they make CI faster: Chromium only (but for [Safari’s engine](#safaris-engine-981)), the phone suite in full only on release PRs and checkpoints, PRs that can't reach the app skip the browser, and a newer push to a pull request cancels its older run (a checkpoint on `dev` is never cancelled halfway).
 - *Before (2026-11-02 to 2026-11-22, private):* GitHub Free gave $12 of Actions compute a month, about 2,400 arm64 minutes; a run cost about $0.08. On 2026-11-22 runs were refused ("recent account payments have failed or your spending limit needs to be increased"), which is why the repo went public.
 
 ## "A red check blocks merging"
@@ -135,7 +145,7 @@ PGlite has one connection, so `supabase/races/` runs calls that overlap on a rea
 
 ## The speed budget (#137, #315; set 2026-11-16)
 
-What a player feels when the site loads, each with a ceiling that CI enforces in `tests/e2e/load-budget.spec.ts`. Times are taken on the production build, in a phone-sized window with the CPU slowed 4×.
+What a player feels when the site loads, each with a ceiling that CI enforces: the first load’s script in the `check` job (`scripts/first-load.ts`, on every pull request, before a merge and at the checkpoint; `npm run e2e` ends with it too, when its browser tests pass), the rest in the browser tests (`tests/e2e/load-budget.spec.ts`). Times are taken on the production build, in a phone-sized window with the CPU slowed 4×.
 
 A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.75–1.0 s, one 0.5–0.7 s startup task, no idle long tasks; see [the note](../research/square-phone-perf-2026-12.md).
 
@@ -148,6 +158,7 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 | The same on a later visit (the code is cached) | about 0.7–0.8 s | 3× the yardstick |
 | Back to the square from a hall | about 0.6 s | 2.6× the yardstick |
 
+- **If the first load is over:** `check` says by how much. Here: `npx vite build && node scripts/first-load.ts`. CI builds with the two `VITE_` values in `playwright.config.ts`.
 - **What the whole visit counts:** every file the page asks our own site for until it goes quiet: text gzipped, pictures and fonts as they are. Left out: the database and its service, the headers, the tab icons (the browser asks for them itself) and anything asked for after the page is quiet. The log line `first visit …` lists each file with its size.
 - **The yardstick** is a fixed piece of work (sorting 200,000 numbers) timed on the same page in the same minutes: about 350 ms here at its best. A shared runner can be slow for a whole test, so times are compared with it, not with a stopwatch. Each figure is the best of four rounds. Over four runs on 2026-11-17 the square read 1.9–2.2× and the way back 1.6–1.9×.
 - **On the arm64 runner (from 2026-11-18)** the yardstick is quicker against the page than on x64: 321–348 ms, and the first run read drawn 2.5× and back 1.9× (x64 CI read 1.6× and 1.2× that morning). That is closer to the ceilings than on x64. If this test starts failing at random, look here first: compare against an x64 run before blaming the PR, and don't raise a ceiling without writing the reason here.
@@ -171,25 +182,26 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 | When | Who | What runs |
 |---|---|---|
 | While building | builder | the test files of the area |
-| Before the pull request | builder, once | lint, types, the unit and database tests that the change can reach, and the browser specs of the area (more for shared UI, below) |
+| Before the pull request | builder, once | `scripts/before-push.sh`, and the browser specs of the area (more for shared UI, below) |
 | Review | reviewer, or the lead when the reviewer can't | only a test that settles a doubt: GitHub runs the rest on that commit |
 | Players see the change | tester | the journeys and the specs near the change |
 | Pull request into `dev` | GitHub | everything but the accessibility checks and the phone half of most specs; no browser tests when [nothing can reach the app](#what-skips-the-browser-1109) |
-| Merge, when `dev` has moved | GitHub | [lint, types, the unit, database and race tests on the result](#when-dev-has-moved-since-the-green-run-1236) |
+| Merge, when `dev` has moved | GitHub | [lint, types, the unit, database and race tests, and the first page’s script limit, on the result](#when-dev-has-moved-since-the-green-run-1236) |
 | After merges into `dev` | GitHub | [the checkpoint](#the-checkpoint-on-dev-1109): all of it, phone and computer, and the unit tests in a far time zone |
 | Release into `main` | GitHub | everything, phone and computer |
 
 The lead runs no suite again.
 
-**Before a pull request, in order** (read the full output; never hide failures with `tail`). Two workers and one run at a time, because the database tests time out on a busier machine:
-`npx tsc -b; npx eslint .; npx prettier --check .; flock /tmp/waymark-vitest.lock npx vitest run --changed origin/dev --maxWorkers=2`
+**Before a pull request, one command** (with a 10-minute time limit, or in the background: it can take over 4 minutes):
+`bash scripts/before-push.sh`
+It runs types, lint, formatting, the unit and database tests the change can reach plus those that guard files, a build with the [first load’s script limit](#the-speed-budget-137-315-set-2026-11-16), and [the new tests on the old code](#new-tests-fail-on-the-old-code-first-1088); it goes on after a failure and lists what failed. Uncommitted work counts. A [`No behavior change` or `Removed` line](#new-tests-fail-on-the-old-code-first-1088) not yet in a commit goes in as its argument. It doesn't run `npm audit` or the browser tests.
+- **Push once per round.** All of a review’s findings, or all of a play’s, go in one push, docs are in before the review, and `dev` isn’t taken in only to be current (the [premerge run](#when-dev-has-moved-since-the-green-run-1236) tests that); it is still taken in for a conflict, or when another piece touched the same files or interfaces.
 - **The full unit and database run is GitHub's** (Adam, 2026-12-23): the `check` job of the pull request, with lint and types, in one and a half to two and a half minutes (twelve runs, 2026-12-23). Nothing merges without it, and if `dev` has moved by then, [it runs once more on the result](#when-dev-has-moved-since-the-green-run-1236). Review and play start when it is green, so that nobody reads a commit that is about to change.
-- `--changed` follows imports only. Files that tests read from disk (content, styles, pictures, docs, SQL, scripts, workflows) bring none along: name their tests yourself (`grep -rl <file or folder> tests supabase/tests src --include=*.test.ts`).
 - **Code changes** add Playwright on what the change touches: `npx playwright test --only-changed=origin/dev --trace off` (changed spec files) plus the spec files for the area you changed (`npx playwright test tests/e2e/<area>*.spec.ts --trace off`). A change to the shell, routing or shared UI adds what GitHub leaves out on a pull request: `npx playwright test --project=phone --trace off`, then `npx playwright test tests/e2e/accessibility.spec.ts --project=desktop --trace off`. GitHub runs the rest.
 - **A screen restyled** is also looked at at 320 and 375 px, and with larger browser text. Before rewriting a style sheet, list its media queries and `overflow-wrap` rules and keep them. Before changing a shared part's `display`, list the buttons with elements inside and look at each. Grep a new global class name in `welcome/` (the front page). A spec that sets a phone width goes on `PHONE_SPECS`.
 - A full vitest run on the machine is only for finding a failure GitHub showed that the test file alone doesn't: `flock /tmp/waymark-vitest.lock npx vitest run --maxWorkers=2`, in the background, one at a time (some suites are close to their timeout). For before-and-after pictures from a copied tree, compare the copy with the tree first.
 - Playwright has three lanes on a machine, so that testers work side by side: `/tmp/waymark-e2e.lock`, `/tmp/waymark-e2e-2.lock` and `/tmp/waymark-e2e-3.lock`. The brief gives each agent one lane and an `E2E_PORT`; every run is `flock <its lock> npx playwright test …`, with two workers at most. `@timing` tests run only while the other lanes are idle. A test that fails on a busy machine is also run alone, and the report gives both results: one that only fails under load still needs its cause found.
-- **Docs-only changes** run `npx vitest run doc-links` and the tests that name the changed file; CI skips the browser tests for them on a PR into `dev`.
+- **Docs-only changes:** CI skips the browser tests for them on a PR into `dev`.
 - Never run `playwright install`; Chromium is pre-installed.
 - **The browser here is newer than GitHub's** (159 against 153, seen 2026-12-23), so a test can be green here and red there. In a cloud session, `CHROMIUM_HEADLESS_SHELL=playwright` in front of the command runs the version GitHub has. Use it for every browser run.
 - Never call a red result a flake. Reproduce it, find the cause, and fix the cause (with `--trace on` only for the failing test).

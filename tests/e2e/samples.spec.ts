@@ -1,10 +1,10 @@
 import type { Browser, BrowserContext, Locator, Page, Route } from '@playwright/test';
-import { FURNITURE_PIECES, ROOF_STARTER, ROOMS, STARTER } from '../../src/core/home/layout.ts';
+import { FURNITURE_PIECES, ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
+import { hangs, lift, pointOn } from './decorating.ts';
 import { wireRelay } from './fake-realtime.ts';
 import { expect, test } from './fixtures.ts';
 import { fakeSession, friendCard, signedIn, type Extras } from './fake-supabase.ts';
-import { roundTheRoof, SMALL_PHONES } from './over-figure.ts';
-import { tapCell, tapStage } from './room-tap.ts';
+import { overFigure, roundTheRoof, SMALL_PHONES } from './over-figure.ts';
 
 // "Unlock everything" shows the keeper sample friends and challenges (#1216), and every piece of
 // furniture and the roof (#1249).
@@ -73,7 +73,8 @@ test('a keeper with no friends unlocks everything, finds the Arena full, and emp
   await page.goto('/house#fellowship');
   await page.getByRole('link', { name: 'Visit Sample Basma’s house' }).click();
   await expect(page.getByRole('heading', { name: 'Sample Basma’s house' })).toBeVisible();
-  await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
+  await button(page, 'In this room').click();
+  await button(page, 'Letterbox: leave a note').click();
   const letterbox = page.getByRole('dialog', { name: 'Sample Basma’s letterbox' });
   await expect(letterbox).toContainText(
     'Sample Basma is only a sample, so nothing you leave here is sent.',
@@ -83,7 +84,7 @@ test('a keeper with no friends unlocks everything, finds the Arena full, and emp
     'Sample Basma is only a sample, so nothing was sent.',
   );
   await letterbox.getByRole('button', { name: 'Back to the room' }).click();
-  await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
+  await button(page, 'Letterbox: leave a note').click();
   await expect(letterbox.getByRole('status')).toHaveText(
     'Sample Basma is only a sample, so nothing was sent.',
   );
@@ -308,7 +309,13 @@ const isDown = (page: Page, name: string) =>
 const isHeld = (page: Page, name: string) =>
   expect(said(page)).toHaveText(new RegExp(`^Holding the ${name}\\b`));
 
-/** From the tray to a cell of today’s room. */
+const inScene = (page: Page, id: string) =>
+  page.locator(`.corner__scene image[data-piece="${id}"]`);
+const diamond = (page: Page, col: number, row: number) =>
+  page.locator(`[data-cell="${col},${row}"]`);
+const tapCell = (page: Page, col: number, row: number) => diamond(page, col, row).click();
+const wallPlace = (page: Page, slot: number) => page.locator(`[data-slot="${slot}"]`);
+/** From the tray to a square of the floor. */
 const place = async (page: Page, name: string, col: number, row: number) => {
   await pickUp(page, name);
   await tapCell(page, col, row);
@@ -332,6 +339,7 @@ const takeAwayElsewhere = async (context: BrowserContext) => {
 
 test('a keeper places, turns and stores sample furniture; the room keeps it, the server never gets it', async ({
   page,
+  isMobile,
 }) => {
   const owned = ['home-plant'];
   const extras: Extras = { owned };
@@ -389,12 +397,12 @@ test('a keeper places, turns and stores sample furniture; the room keeps it, the
   await place(page, 'plant', 5, 1);
   await place(page, 'cushion', 4, 4);
   await test.step('a sample turns', async () => {
-    await place(page, 'window seat', 4, 0);
-    await tapCell(page, 4, 0);
+    await place(page, 'window seat', 5, 8);
+    await tapCell(page, 5, 8);
     await isHeld(page, 'window seat');
     await page.getByRole('button', { name: /^Turn the window seat\b/ }).click();
     await expect(said(page)).toContainText('facing the wall');
-    await tapCell(page, 4, 0);
+    await tapCell(page, 5, 8);
     await isDown(page, 'window seat');
   });
   await test.step('a sample is put away, and is a sample still', async () => {
@@ -404,12 +412,10 @@ test('a keeper places, turns and stores sample furniture; the room keeps it, the
     await expect(tray(page).getByRole('button', { name: sampled('bench') })).toBeVisible();
   });
   await test.step('a sample hangs where a real picture did', async () => {
-    const [first] = ROOMS.home.slots;
-    if (!first) throw new Error('no wall place');
-    await tapStage(page, first.x, 420);
+    await lift(page, isMobile, STARTER, 'home:picture');
     await page.getByRole('button', { name: /^Store the picture\b/ }).click();
     await pickUp(page, 'clock');
-    await tapStage(page, first.x, 420);
+    await wallPlace(page, 0).click();
     await isDown(page, 'clock');
   });
 
@@ -426,15 +432,17 @@ test('a keeper places, turns and stores sample furniture; the room keeps it, the
   const { p_layout } = (await saving).postDataJSON() as {
     p_layout: { pieces: { id: string }[] };
   };
-  expect(p_layout.pieces).toContainEqual({ id: 'home:chest', at: [8, 3], facing: 'left' });
+  expect(p_layout.pieces).toContainEqual({ id: 'home:chest', at: [8, 3], facing: 'right' });
   expect(p_layout.pieces).toContainEqual(expect.objectContaining({ id: 'home-plant', at: [5, 1] }));
   expect(p_layout.pieces.map((p) => p.id)).not.toContain('home:picture');
 
   const shows = async () => {
-    await expect(thing(page, 'Cushion')).toBeVisible();
-    await expect(thing(page, 'Window seat')).toBeVisible();
-    await expect(thing(page, 'Bench')).toHaveCount(0);
-    await tapStage(page, ROOMS.home.slots[0]?.x ?? 0, 420);
+    await expect(inScene(page, 'home-cushion')).toBeVisible();
+    await expect(inScene(page, 'home-window-seat')).toBeVisible();
+    await expect(inScene(page, 'home-bench')).toHaveCount(0);
+    await hangs(page, 'home-clock', 0);
+    const hung = { ...STARTER, pieces: [{ id: 'home-clock', slot: 0 }] };
+    await page.mouse.click(...(await pointOn(page, isMobile, hung, 'home-clock')));
     await expect(
       page.getByRole('status').filter({ hasText: 'It ticks a little slow.' }),
     ).toBeVisible();
@@ -465,7 +473,7 @@ test('sample furniture is the keeper’s own to see, and goes with the samples, 
   await place(page, 'chair', 4, 4);
   await place(page, 'cushion', 7, 4);
   await done(page);
-  await expect(thing(page, 'Chair')).toBeVisible();
+  await expect(inScene(page, 'home-chair')).toBeVisible();
 
   await test.step('a friend sees the real room: what the server got', async () => {
     const elsewhere = await browser.newContext();
@@ -476,6 +484,7 @@ test('sample furniture is the keeper’s own to see, and goes with the samples, 
       fellowship: { friends: [friendCard(adam, 'Adam')], homes: { [adam]: extras.home } },
     });
     await friend.goto(`/house/visit/${adam}`);
+    await button(friend, 'In this room').click();
     await expect(thing(friend, 'Bench')).toBeVisible();
     await expect(thing(friend, 'Chair')).toHaveCount(0);
     await expect(thing(friend, 'Cushion')).toHaveCount(0);
@@ -488,7 +497,7 @@ test('sample furniture is the keeper’s own to see, and goes with the samples, 
     await expect(wares.getByRole('button', { name: /Buy Scholar.s robe for 180/ })).toBeVisible();
     await expect(wares.getByText(/Sample/)).toHaveCount(0);
   });
-  await test.step('the new room shows the same room', async () => {
+  await test.step('the corner view’s old address shows the same room', async () => {
     await page.goto('/house?view=corner');
     await expect(page.locator('.corner__scene image[data-piece="home-chair"]')).toBeVisible();
   });
@@ -498,8 +507,8 @@ test('sample furniture is the keeper’s own to see, and goes with the samples, 
     const answered = page.waitForResponse('**/rest/v1/rpc/admin_listed');
     await page.goto('/house');
     await answered;
-    await expect(thing(page, 'Bench')).toBeVisible();
-    await expect(thing(page, 'Chair')).toHaveCount(0);
+    await expect(inScene(page, 'home-bench')).toBeVisible();
+    await expect(inScene(page, 'home-chair')).toHaveCount(0);
     await decorate(page);
     await expect(tray(page)).toContainText('Everything you own is in the room.');
     await expect(page.getByText(/Sample/)).toHaveCount(0);
@@ -507,12 +516,12 @@ test('sample furniture is the keeper’s own to see, and goes with the samples, 
   });
 
   await page.goto('/house');
-  await expect(thing(page, 'Chair')).toBeVisible();
+  await expect(inScene(page, 'home-chair')).toBeVisible();
   await takeAwayElsewhere(context);
   // The tab left open, without a reload.
-  await expect(thing(page, 'Chair')).toHaveCount(0);
-  await expect(thing(page, 'Cushion')).toHaveCount(0);
-  await expect(thing(page, 'Bench')).toBeVisible();
+  await expect(inScene(page, 'home-chair')).toHaveCount(0);
+  await expect(inScene(page, 'home-cushion')).toHaveCount(0);
+  await expect(inScene(page, 'home-bench')).toBeVisible();
   await decorate(page);
   await expect(tray(page)).toContainText('Everything you own is in the room.');
   await expect(page.getByText(/Sample/)).toHaveCount(0);
@@ -557,9 +566,9 @@ test('Decorate left open drops sample furniture taken away in another tab, keepi
     p_layout: { pieces: { id: string }[] };
   };
   expect(p_layout.pieces).toContainEqual(expect.objectContaining({ id: 'home-bench', at: [4, 1] }));
-  await expect(thing(page, 'Bench')).toBeVisible();
-  await expect(thing(page, 'Chair')).toHaveCount(0);
-  await expect(thing(page, 'Cushion')).toHaveCount(0);
+  await expect(inScene(page, 'home-bench')).toBeVisible();
+  await expect(inScene(page, 'home-chair')).toHaveCount(0);
+  await expect(inScene(page, 'home-cushion')).toHaveCount(0);
   expect(unowned(sent, owned)).toEqual([]);
 });
 
@@ -623,10 +632,13 @@ test('two quick saves on a slow network end with the last, and name no sample', 
   await button(page, 'Done').click();
   await expect.poll(() => saves.length).toBe(1);
 
-  // Out and back while it is still on its way, and another change.
+  // Out and back while it is still on its way: the room waits for it, then another change.
   await page.getByRole('link', { name: /Back to the square/ }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.goBack();
+  await expect(page.getByText('Opening the doors…')).toBeVisible();
+  await expect(button(page, 'Decorate')).toHaveCount(0);
+  answer();
   await decorate(page);
   await tapCell(page, 4, 4);
   await isHeld(page, 'cushion');
@@ -636,11 +648,7 @@ test('two quick saves on a slow network end with the last, and name no sample', 
   await isHeld(page, 'bench');
   await tapCell(page, 5, 4);
   await isDown(page, 'bench');
-  await button(page, 'Done').click();
-  // Asked for while the first is still unanswered.
-  await expect(button(page, 'Saving…')).toBeVisible();
-  answer();
-  await expect(button(page, 'Decorate')).toBeVisible();
+  await done(page);
   await expect.poll(() => saves.length).toBe(2);
 
   await page.reload();
@@ -687,7 +695,7 @@ test('a keeper climbs to a sample roof without paying, and it goes with the samp
   await page.goto('/house#roof');
   await page.reload();
   await expect(roofRoom(page)).toBeVisible();
-  await expect(thing(page, 'Bench')).toBeVisible();
+  await expect(inScene(page, 'home-bench')).toBeVisible();
   // A piece stands in one room at a time, a sample too.
   await page.getByRole('button', { name: 'Down to your room' }).click();
   await decorate(page);
@@ -743,22 +751,11 @@ test('on a roof the keeper really has, only the real pieces are saved', async ({
   expect(body.p_room).toBe('roof');
   expect(body.p_layout.pieces.map((p) => p.id)).toEqual(['home-plant']);
   await page.reload();
-  await expect(thing(page, 'Bench')).toBeVisible();
+  await expect(inScene(page, 'home-bench')).toBeVisible();
   expect(unowned(sent, owned)).toEqual([]);
 });
 
-// The new room (#1025). Its roof comes with #1027, so no sample roof here.
-const inScene = (page: Page, id: string) =>
-  page.locator(`.corner__scene image[data-piece="${id}"]`);
-const diamond = (page: Page, col: number, row: number) =>
-  page.locator(`[data-cell="${col},${row}"]`);
-const cornerPlace = async (page: Page, name: string, col: number, row: number) => {
-  await pickUp(page, name);
-  await diamond(page, col, row).click();
-  await isDown(page, name);
-};
-
-test('in the new room sample furniture is tried the same way, saves nothing, and goes too', async ({
+test('sample furniture is tried out and goes, and Done saves only the real piece', async ({
   page,
   context,
 }) => {
@@ -771,20 +768,24 @@ test('in the new room sample furniture is tried the same way, saves nothing, and
   await expect(button(page, offered('chair'))).toBeVisible();
   for (const name of ['plant', 'bench', 'clock', 'kilim'])
     await expect(tray(page).getByRole('button', { name: sampled(name) })).toBeVisible();
-  await cornerPlace(page, 'plant', 5, 7);
-  await cornerPlace(page, 'window seat', 5, 8);
+  await place(page, 'plant', 5, 7);
+  await place(page, 'window seat', 5, 8);
   await diamond(page, 5, 8).click();
   await page.getByRole('button', { name: /^Turn the window seat\b/ }).click();
   await expect(said(page)).toContainText('facing the wall');
   await diamond(page, 5, 8).click();
   await isDown(page, 'window seat');
-  await cornerPlace(page, 'bench', 9, 7);
+  await place(page, 'bench', 9, 7);
   await diamond(page, 9, 7).click();
   await page.getByRole('button', { name: /^Store the bench\b/ }).click();
   await expect(tray(page).getByRole('button', { name: sampled('bench') })).toBeVisible();
-  await cornerPlace(page, 'chair', 8, 6);
+  await place(page, 'chair', 8, 6);
+  const reads = () => sent.filter((s) => s.includes('my_home')).length;
+  const before = reads();
   await done(page);
   await expect(inScene(page, 'home-plant')).toBeVisible();
+  // Read again after a round with samples, so one taken away meanwhile isn't put back.
+  await expect.poll(reads).toBeGreaterThan(before);
 
   // The room kept on screen, in a tab left open.
   await takeAwayElsewhere(context);
@@ -795,8 +796,12 @@ test('in the new room sample furniture is tried the same way, saves nothing, and
   await switchAgain(page);
   await page.goto('/house?view=corner');
   await decorate(page);
-  await cornerPlace(page, 'plant', 5, 7);
-  await cornerPlace(page, 'chair', 8, 6); // real
+  await place(page, 'plant', 5, 7);
+  // The real chair, down since the first Done, moves.
+  await tapCell(page, 8, 6);
+  await isHeld(page, 'chair');
+  await tapCell(page, 9, 6);
+  await isDown(page, 'chair');
   await pickUp(page, 'cushion');
   await isHeld(page, 'cushion');
   await takeAwayElsewhere(context);
@@ -810,7 +815,16 @@ test('in the new room sample furniture is tried the same way, saves nothing, and
   await done(page);
   await expect(inScene(page, 'home-chair')).toBeVisible();
   await expect(inScene(page, 'home-cushion')).toHaveCount(0);
-  expect(sent.filter((s) => s.includes('save_home'))).toEqual([]);
+  const saves = sent.filter((s) => s.includes('save_home'));
+  // One for each Done, the furniture in each the real chair alone.
+  expect(
+    saves.map((body) => {
+      const { p_layout } = JSON.parse(body.slice(body.indexOf(' ') + 1)) as {
+        p_layout: { pieces: { id: string; at?: number[] }[] };
+      };
+      return p_layout.pieces.filter((p) => p.id.startsWith('home-')).map((p) => [p.id, p.at]);
+    }),
+  ).toEqual([[['home-chair', [8, 6]]], [['home-chair', [9, 6]]]]);
   expect(unowned(sent, owned)).toEqual([]);
 });
 
@@ -879,11 +893,12 @@ for (const where of ['house', 'roof'] as const)
     await save.arrived;
     const reread = roomRead(page, 'home');
     await takeAwayElsewhere(context);
-    await reread;
+    // The tab has heard; the room’s fresh read waits for the save.
     await expect(tray(page).getByRole('button', { name: /Sample/ })).toHaveCount(0);
     save.go();
+    await reread;
     await expect(button(page, 'Decorate')).toBeVisible();
-    await expect(thing(page, 'Chair')).toHaveCount(0);
+    await expect(inScene(page, 'home-chair')).toHaveCount(0);
     // And the next Done is taken.
     await decorate(page);
     if (where === 'house') await expect(tray(page).getByLabel('Wallpaper')).toHaveCount(0);
@@ -909,9 +924,9 @@ const watched = async (browser: Browser, page: Page, roof?: unknown, home?: unkn
   });
   await friend.goto(`/house/visit/${adam}`);
   return {
-    sees: friend.locator('.room__stage'),
+    sees: friend.locator('.corner__scene'),
     told: () => relay.sent.map((m) => (m.payload as { r?: string }).r),
-    said: () => relay.sent.map((m) => m.payload as { c?: number[]; s?: unknown }),
+    said: () => relay.sent.map((m) => m.payload as { c?: number[]; q?: unknown }),
   };
 };
 /** Down the stairs and a step: what she sees next was said after anything from the roof. */
@@ -1006,48 +1021,38 @@ test('a save whose room can’t be read back leaves the screen as it is', async 
   const failed = page.waitForResponse((r) => r.url().endsWith('/rpc/my_home') && !r.ok());
   await done(page);
   await failed;
-  await expect(thing(page, 'Chair')).toHaveCount(1);
+  await expect(inScene(page, 'home-chair')).toHaveCount(1);
   await expect(button(page, 'Decorate')).toBeVisible();
   await expect(page.getByText(/couldn’t be loaded/)).toHaveCount(0);
   // A later read is right: the samples go, and the sample chair with them.
   saved = false;
   await takeAwayElsewhere(context);
-  await expect(thing(page, 'Chair')).toHaveCount(0);
+  await expect(inScene(page, 'home-chair')).toHaveCount(0);
 });
 
-for (const [view, path, choose] of [
-  ['today’s room', '/house', async (page: Page) => thing(page, 'Bench').click()],
-  [
-    'the corner',
-    '/house?view=corner',
-    async (page: Page) => {
-      await button(page, 'In this room').click();
-      await button(page, 'Bench: sit down').click();
-    },
-  ],
-] as const)
-  test(`sitting on a sample taken away, you stand up, in ${view}`, async ({ page, context }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    await keeper(page, true, { home: STARTER });
-    await switchOn(page);
-    // A sample bench, as an earlier Done left it.
-    await page.addInitScript((id) => {
-      if (sessionStorage.getItem('bench')) return;
-      sessionStorage.setItem('bench', '1');
-      const bench = { id: 'home-bench', at: [4, 2], facing: 'right' };
-      localStorage.setItem(
-        `waymark:samples:${id}:tried`,
-        JSON.stringify({ gear: {}, rooms: { home: { pieces: [bench] } } }),
-      );
-    }, fakeSession().user.id);
-    await page.goto(path);
-    await choose(page);
-    const seated = page.locator('[data-seated="true"]');
-    await expect(seated).toHaveCount(1);
-    await takeAwayElsewhere(context);
-    await expect(seated).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /bench/i })).toHaveCount(0);
-  });
+test('sitting on a sample taken away, you stand up', async ({ page, context }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await keeper(page, true, { home: STARTER });
+  await switchOn(page);
+  // A sample bench, as an earlier Done left it.
+  await page.addInitScript((id) => {
+    if (sessionStorage.getItem('bench')) return;
+    sessionStorage.setItem('bench', '1');
+    const bench = { id: 'home-bench', at: [4, 2], facing: 'right' };
+    localStorage.setItem(
+      `waymark:samples:${id}:tried`,
+      JSON.stringify({ gear: {}, rooms: { home: { pieces: [bench] } } }),
+    );
+  }, fakeSession().user.id);
+  await page.goto('/house');
+  await button(page, 'In this room').click();
+  await button(page, 'Bench: sit down').click();
+  const seated = page.locator('[data-seated="true"]');
+  await expect(seated).toHaveCount(1);
+  await takeAwayElsewhere(context);
+  await expect(seated).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /bench/i })).toHaveCount(0);
+});
 
 test('in a friend’s house on the corner view, nothing of your samples shows', async ({ page }) => {
   const basma = '00000000-0000-0000-0000-0000000000b2';
@@ -1080,100 +1085,89 @@ test('in a friend’s house on the corner view, nothing of your samples shows', 
   await expect(button(page, 'Decorate')).toHaveCount(0);
 });
 
-for (const [view, path, sit] of [
-  ['today’s room', '/house', async (page: Page, name: string) => thing(page, name).click()],
-  [
-    'the corner',
-    '/house?view=corner',
-    async (page: Page, name: string) => {
-      await button(page, 'In this room').click();
-      await button(page, `${name}: sit down`).click();
-    },
-  ],
-] as const)
-  test(`friends are told where you stand, not that you sit on a sample, in ${view}`, async ({
-    page,
-    context,
-    browser,
-  }) => {
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    const { sees, said } = await watched(browser, page, undefined, STARTER);
-    await page.addInitScript((id) => {
-      const bench = { id: 'home-bench', at: [4, 2], facing: 'right' };
-      localStorage.setItem(
-        `waymark:samples:${id}:tried`,
-        JSON.stringify({ gear: {}, rooms: { home: { pieces: [bench] } } }),
-      );
-    }, fakeSession().user.id);
-    await page.goto(path);
-    await expect(sees).toHaveAttribute('data-host', /^live:/);
-    // Away from the door, where your friend stands.
-    const moved = () => said().filter((m) => m.c?.join() !== '0,4');
-    await sit(page, 'Bench');
-    await expect(page.locator('[data-seated="true"]')).toHaveCount(1);
-    await expect.poll(() => moved().length).toBeGreaterThan(0);
-    expect(moved().filter((m) => m.s)).toEqual([]);
-    // Taken away while you sit, the room’s new answer slow to come: still no seat.
-    let answer = () => {};
-    const held = new Promise<void>((done) => (answer = done));
-    await page.route('**/rest/v1/rpc/my_home', async (route) => {
-      await held;
-      await route.fallback();
-    });
-    const asked = page.waitForRequest((r) => r.url().endsWith('/rpc/my_home'));
-    await takeAwayElsewhere(context);
-    await asked;
-    answer();
-    await expect(page.locator('[data-seated="true"]')).toHaveCount(0);
-    expect(moved().filter((m) => m.s)).toEqual([]);
-    // Your own bed: the seat is said.
-    await sit(page, 'Bed');
-    await expect.poll(() => moved().some((m) => m.s)).toBe(true);
-  });
-
-for (const [view, path, open] of [
-  ['today’s room', '/house', async () => {}],
-  ['the corner', '/house?view=corner', (page: Page) => button(page, 'In this room').click()],
-] as const)
-  test(`a failed read of the room is forgotten by a good one, and keeps it, in ${view}`, async ({
-    page,
-    context,
-  }) => {
-    await keeper(page, true, {
-      owned: ['home-chair'],
-      home: {
-        ...STARTER,
-        pieces: [...STARTER.pieces, { id: 'home-chair', at: [3, 4], facing: 'right' }],
-      },
-    });
-    await switchOn(page);
-    let failing = true;
-    await page.route('**/rest/v1/rpc/my_home', (route) =>
-      failing && !route.request().postData()?.includes('roof')
-        ? route.fulfill({ status: 500, json: { message: 'boom' } })
-        : route.fallback(),
+test('friends are told where you stand, not that you sit on a sample', async ({
+  page,
+  context,
+  browser,
+}) => {
+  const sit = async (name: string) => {
+    await button(page, 'In this room').click();
+    await button(page, `${name}: sit down`).click();
+  };
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const { sees, said } = await watched(browser, page, undefined, STARTER);
+  await page.addInitScript((id) => {
+    const bench = { id: 'home-bench', at: [4, 2], facing: 'right' };
+    localStorage.setItem(
+      `waymark:samples:${id}:tried`,
+      JSON.stringify({ gear: {}, rooms: { home: { pieces: [bench] } } }),
     );
-    const notRead = page.getByText(/couldn’t be (loaded|read)/);
-    await page.goto(path);
-    await expect(notRead).toBeVisible();
-    failing = false;
-    await takeAwayElsewhere(context);
-    await open(page);
-    await expect(thing(page, 'Chair')).toBeVisible();
-    await expect(notRead).toHaveCount(0);
-    await expect(button(page, 'Decorate')).toBeVisible();
-    // And a later read that fails leaves the room that was read.
-    failing = true;
-    const failed = page.waitForResponse((r) => r.url().endsWith('/rpc/my_home') && !r.ok());
-    const other = await context.newPage();
-    await keeper(other, true);
-    await other.goto('/privacy');
-    await switchAgain(other);
-    await failed;
-    await expect(thing(page, 'Chair')).toBeVisible();
-    await expect(notRead).toHaveCount(0);
-    await expect(button(page, 'Decorate')).toBeVisible();
+  }, fakeSession().user.id);
+  await page.goto('/house');
+  await expect(sees).toHaveAttribute('data-host', /^live:/);
+  // Away from the door, where your friend stands.
+  const moved = () => said().filter((m) => m.c?.join() !== '0,4');
+  await sit('Bench');
+  await expect(page.locator('[data-seated="true"]')).toHaveCount(1);
+  await expect.poll(() => moved().length).toBeGreaterThan(0);
+  expect(moved().filter((m) => m.q)).toEqual([]);
+  // Taken away while you sit, the room’s new answer slow to come: still no seat.
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route('**/rest/v1/rpc/my_home', async (route) => {
+    await held;
+    await route.fallback();
   });
+  const asked = page.waitForRequest((r) => r.url().endsWith('/rpc/my_home'));
+  await takeAwayElsewhere(context);
+  await asked;
+  answer();
+  await expect(page.locator('[data-seated="true"]')).toHaveCount(0);
+  expect(moved().filter((m) => m.q)).toEqual([]);
+  // Your own bed: the seat is said.
+  await sit('Bed');
+  await expect.poll(() => moved().some((m) => m.q)).toBe(true);
+});
+
+test('a failed read of the room is forgotten by a good one, and keeps it', async ({
+  page,
+  context,
+}) => {
+  await keeper(page, true, {
+    owned: ['home-chair'],
+    home: {
+      ...STARTER,
+      pieces: [...STARTER.pieces, { id: 'home-chair', at: [3, 4], facing: 'right' }],
+    },
+  });
+  await switchOn(page);
+  let failing = true;
+  await page.route('**/rest/v1/rpc/my_home', (route) =>
+    failing && !route.request().postData()?.includes('roof')
+      ? route.fulfill({ status: 500, json: { message: 'boom' } })
+      : route.fallback(),
+  );
+  const notRead = page.getByText(/couldn’t be (loaded|read)/);
+  await page.goto('/house');
+  await expect(notRead).toBeVisible();
+  failing = false;
+  await takeAwayElsewhere(context);
+  await button(page, 'In this room').click();
+  await expect(thing(page, 'Chair')).toBeVisible();
+  await expect(notRead).toHaveCount(0);
+  await expect(button(page, 'Decorate')).toBeVisible();
+  // And a later read that fails leaves the room that was read.
+  failing = true;
+  const failed = page.waitForResponse((r) => r.url().endsWith('/rpc/my_home') && !r.ok());
+  const other = await context.newPage();
+  await keeper(other, true);
+  await other.goto('/privacy');
+  await switchAgain(other);
+  await failed;
+  await expect(thing(page, 'Chair')).toBeVisible();
+  await expect(notRead).toHaveCount(0);
+  await expect(button(page, 'Decorate')).toBeVisible();
+});
 
 // ---- The corner view’s roof (#1027) ----
 
@@ -1192,11 +1186,13 @@ test('in the corner view a keeper tries the sample roof, and friends hear nothin
   await page.goto('/house?view=corner');
   await up(page);
   await expect(button(page, 'The roof…')).toHaveCount(0);
-  await expect(cozyLine(page)).toHaveText('Sample roof. It isn’t open yet.');
+  await expect(cozyLine(page)).toHaveText(
+    'Sample roof. It isn’t open yet: what you set out here stays on this device.',
+  );
   await decorate(page);
   await expect(roofNote(page)).toBeVisible();
   await expect(tray(page).getByRole('button', { name: sampled('bench') })).toBeVisible();
-  await cornerPlace(page, 'bench', 6, 3);
+  await place(page, 'bench', 6, 3);
   await pickUp(page, 'clock');
   await page.locator('[data-slot]').first().click();
   await isDown(page, 'clock');
@@ -1233,6 +1229,27 @@ for (const size of [...SMALL_PHONES, [568, 320, 200] as const])
     const figure = page.locator('.corner__scene g[data-facing]:not([data-friend])');
     await roundTheRoof(page, figure, roofRoom(page), size);
   });
+
+// Nothing else says it, so it is never heard only (#1332).
+test('at 320x400, text at 200%, the sample roof’s line is still written', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'a phone’s screens');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await keeper(page, true, { home: STARTER });
+  await switchOn(page);
+  await page.goto('/house?view=corner');
+  await up(page);
+  await page.setViewportSize({ width: 320, height: 400 });
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await expect
+    .poll(async () => (await page.getByText(/^Sample roof/).boundingBox())?.width)
+    .toBeGreaterThan(100);
+  await expect
+    .poll(() => overFigure(page.locator('.corner__scene g[data-facing]:not([data-friend])')))
+    .toEqual([]);
+});
 
 test('the sample roof taken away, up there or decorating there, leaves you in your room', async ({
   page,
@@ -1360,7 +1377,7 @@ test('samples taken away mid-round never send a wallpaper you didn’t choose', 
   });
 });
 
-test('samples switched on while a #roof link is still reading don’t take you up', async ({
+test('samples switched on while a #roof link is still reading wait at the doors, then take you up', async ({
   page,
   context,
 }) => {
@@ -1376,13 +1393,13 @@ test('samples switched on while a #roof link is still reading don’t take you u
     await route.fallback();
   });
   await page.goto('/house#roof');
-  await decorate(page);
+  await expect(page.getByText('Opening the doors…')).toBeVisible();
   await unlockElsewhere(context);
   await expect.poll(() => asked).toBe(2);
+  // No room to decorate, and so none to be taken out of, until the roof is read.
+  await expect(button(page, 'Decorate')).toHaveCount(0);
   answer();
-  await expect(tray(page)).toBeVisible();
-  await button(page, 'Cancel').click();
-  await expect(button(page, 'Up to the roof')).toBeVisible();
+  await expect(roofRoom(page)).toBeVisible();
 });
 
 test('a good read of the roof clears a failed one’s line', async ({ page, context }) => {

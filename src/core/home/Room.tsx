@@ -33,11 +33,10 @@ import {
   type Placed,
   type RoomId,
 } from './layout.ts';
-import { todaySeat } from './corner/friends.ts';
-import { decorOverlay, homeLayers, type HomeView } from './paintHome.ts';
-import type { Seat, Standing } from './live.ts';
+import { decorOverlay, homeLayers, OLD_X, type HomeView } from './paintHome.ts';
+import type { Standing } from './live.ts';
 import { cellKey, findPath, type Cell } from './path.ts';
-import { avatarScale, cellAt, cellFeet, type Pt } from './projection.ts';
+import { avatarScale, cellAt, cellFeet, floorPoint, type Pt } from './projection.ts';
 import { DEFS, faced, OPEN_AFTER_MS, STEPS, thingName, USES, VISITING } from './uses.ts';
 import './room.css';
 
@@ -88,11 +87,11 @@ export interface Guest extends Standing {
   look: Look;
 }
 
-/** Where a friend is drawn: standing on a cell (half a step aside on yours), or sitting. */
-const figureAt = (at: Cell, seat: Seat | null, mine: Cell) =>
-  seat
-    ? { transform: placeOn(seat.point, seat.row), zIndex: standingZ(seat.row) }
-    : { transform: placeAt(at, same(at, mine) ? 70 : 0), zIndex: standingZ(at[1]) };
+/** Where a friend is drawn: standing on a cell (half a step aside on yours). */
+const figureAt = (at: Cell, mine: Cell) => ({
+  transform: placeAt(at, same(at, mine) ? 70 : 0),
+  zIndex: standingZ(at[1]),
+});
 
 /** The longest walk before a piece opens: farther than this, it opens as you set off (§12). */
 const OPEN_AFTER_STEPS = Math.floor(OPEN_AFTER_MS / STEP_MS);
@@ -122,7 +121,6 @@ export function Room({
   guests = [],
   onMove,
   where = 'home',
-  samples,
 }: {
   /** The keeper's samples (#1249): friends aren't told you sit on one. */
   samples?: readonly string[];
@@ -171,7 +169,6 @@ export function Room({
     [host, free],
   );
   const hostAt: Cell | null = hostLive && hostLive.room === where ? hostLive.at : hostStill;
-  const hostSeat = hostLive && hostLive.room === where ? hostLive.seat : null;
   const open = useMemo(
     () => (x: number, y: number) => free(x, y) && !(hostStill && same(hostStill, [x, y])),
     [free, hostStill],
@@ -185,7 +182,7 @@ export function Room({
   const [walking, setWalking] = useState(false);
   const [say, setSay] = useState('');
   const [lit, setLit] = useState(true);
-  const [sat, setSeated] = useState<(Seat & { id: string; unsaid?: boolean }) | null>(null);
+  const [sat, setSeated] = useState<{ id: string; point: Pt; row: number } | null>(null);
   // A piece taken away from under you (a sample, #1249) stands you up.
   const seated = sat && layout.pieces.some((p) => p.id === sat.id) ? sat : null;
   const route = useRef<Cell[]>([]);
@@ -216,8 +213,9 @@ export function Room({
     pending.current = null;
     // A seat: sit on its front edge, in front of it (§5). Any step stands you up.
     if (def.does === 'sit' && isFloor(p)) {
-      // Said or not as it was when you sat: marks go before the piece does.
-      setSeated({ id: p.id, unsaid: samples?.includes(p.id), ...todaySeat(p, def) });
+      const [w, d] = def.size;
+      const [col, row] = p.at;
+      setSeated({ id: p.id, point: floorPoint(col + w / 2, row + d - 0.3), row: row + d - 1 });
       return;
     }
     // A lantern turns its glow on and off, for you only (§5).
@@ -308,7 +306,8 @@ export function Room({
   /** The wall slot at a stage point, if any. */
   const slotAt = (x: number, y: number): number | null => {
     if (y < 250 || y > 600) return null;
-    return ROOM.slots.find((s) => Math.abs(s.x - x) < 56)?.slot ?? null;
+    const slot = OLD_X.findIndex((at) => Math.abs(at - x) < 56);
+    return slot < 0 ? null : slot;
   };
 
   /** What hangs on the wall at a stage point, if anything. */
@@ -413,9 +412,9 @@ export function Room({
 
   // Where you are, for the friends in the house (§17).
   useEffect(() => {
-    // A friend has no sample: told of a seat on one, they'd see you sit in the air.
-    if (!decor) onMove?.({ room: where, at, seat: seated?.unsaid ? null : seated });
-  }, [onMove, where, at, seated, decor]);
+    // No seat is said from here: this view goes with step 3 of #1029.
+    if (!decor) onMove?.({ room: where, at, seat: null });
+  }, [onMove, where, at, decor]);
 
   // A piece set down where you stood (Decorate) sends you back to the door.
   useEffect(() => {
@@ -529,8 +528,7 @@ export function Room({
               className={`room__figure room__host${hostLive && moving ? ' room__figure--moving' : ''}`}
               width={AVATAR_BOX.width}
               height={AVATAR_BOX.height + 10}
-              sit={!!hostSeat}
-              style={figureAt(hostAt, hostSeat, seated ? [-1, -1] : at)}
+              style={figureAt(hostAt, seated ? [-1, -1] : at)}
             />
           )}
           {!decor &&
@@ -544,8 +542,7 @@ export function Room({
                   className={`room__figure room__guest${moving ? ' room__figure--moving' : ''}`}
                   width={AVATAR_BOX.width}
                   height={AVATAR_BOX.height + 10}
-                  sit={!!g.seat}
-                  style={figureAt(g.at, g.seat, seated ? [-1, -1] : at)}
+                  style={figureAt(g.at, seated ? [-1, -1] : at)}
                 />
               ))}
           {!decor && (

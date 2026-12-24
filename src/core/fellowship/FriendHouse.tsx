@@ -1,16 +1,21 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Look } from '../avatar/looks.ts';
 import { PlaceScreen } from '../city/PlaceScreen.tsx';
 import { Button } from '../ui/Button.tsx';
 import { coziness } from '../home/cozy.ts';
-import { PanelDialog } from '../home/panels.tsx';
-import { byTheWindow, parseLayout, STARTER, type Layout, type RoomId } from '../home/layout.ts';
+import {
+  byTheWindow,
+  parseLayout,
+  ROOM,
+  STARTER,
+  type Layout,
+  type RoomId,
+} from '../home/layout.ts';
 import { CornerRoom } from '../home/corner/CornerRoom.tsx';
-import { CORNER_ROOM } from '../home/corner/decorate.ts';
 import { walkable } from '../home/corner/pictures.ts';
+import { useNews } from '../home/corner/useNews.ts';
 import type { Friend } from '../home/corner/useFriends.ts';
 import { useGathering, type LiveApi } from '../home/live.ts';
-import { Room } from '../home/Room.tsx';
 import { LeaveNote } from './Notes.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
@@ -37,7 +42,6 @@ export function FriendHouse({
   id,
   source,
   look,
-  backdrop,
   live,
 }: {
   id: string;
@@ -46,11 +50,8 @@ export function FriendHouse({
   live?: LiveApi;
   /** Your own look, to walk in as; the room waits for it. */
   look?: Look;
-  /** The house's painted room, behind everything. */
-  backdrop?: ReactNode;
 }) {
   const [visit, setVisit] = useState<Visit | null | 'loading' | 'failed'>('loading');
-  const [panel, setPanel] = useState<'shelf' | 'letterbox' | null>(null);
   const [where, setWhere] = useState<RoomId>('home');
   useEffect(() => {
     let live = true;
@@ -85,22 +86,19 @@ export function FriendHouse({
 
   const card = typeof visit === 'object' && visit ? visit.card : null;
   const friend = card?.id ?? null;
-  // The corner view (#1026), their roof too (#1027).
-  const corner = new URLSearchParams(window.location.search).get('view') === 'corner';
-  const [mates, move] = useGathering(live, friend, friend ? [friend] : null, corner);
+  const [mates, move] = useGathering(live, friend, friend ? [friend] : null);
   const host = mates.find((m) => m.id === friend);
   const elsewhere = host && host.room !== where;
-  const title = card ? `${card.name}’s house` : 'A friend’s house';
   const theirs = typeof visit === 'object' && visit ? visit.layout : null;
   const theirRoof = typeof visit === 'object' && visit ? visit.roof : null;
   const load = useMemo(
     () => (of: RoomId) => Promise.resolve(of === 'roof' ? theirRoof : theirs),
     [theirs, theirRoof],
   );
-  // Where they stand in the corner room while they aren't home.
+  // Where they stand while they aren't home.
   // The window didn’t move when the house grew (#1294): it is the middle of the first 14 columns.
   const byWindow = useMemo(
-    () => theirs && byTheWindow(walkable(theirs), { ...CORNER_ROOM, cols: 14 }),
+    () => theirs && byTheWindow(walkable(theirs), { ...ROOM, cols: 14 }),
     [theirs],
   );
   const company = !card
@@ -112,9 +110,14 @@ export function FriendHouse({
           : `${card.name} is home, down in their room.`
         : `${card.name} is home.`
       : '';
+  const news = useNews(
+    card && host
+      ? [{ id: card.id, name: card.name, room: host.room, words: company.replace(/\.$/, ' now.') }]
+      : [],
+  );
   const stairs = where === 'roof' ? 'Down to their room' : 'Up to their roof';
   const climb = () => setWhere(where === 'roof' ? 'home' : 'roof');
-  if (corner && card && look && byWindow) {
+  if (card && look && byWindow) {
     const them = { id: card.id, name: card.name, look: card.look, host: true };
     // Not home, they stand by their window: never up on the roof.
     const friends: Friend[] = !host
@@ -144,6 +147,7 @@ export function FriendHouse({
         friends={friends}
         onMove={move}
         whoIsHome={company}
+        news={news}
         more={
           theirRoof && (
             // The second tap of a double tap would take you straight back.
@@ -159,10 +163,9 @@ export function FriendHouse({
     <PlaceScreen
       place="house"
       wide
-      title={title}
+      title={card ? `${card.name}’s house` : 'A friend’s house'}
       back={{ href: '/house', to: 'Back to your house' }}
     >
-      {backdrop}
       {(visit === 'loading' || (card && !look)) && (
         <PlaceWait of="answer" className="place__loading">
           Knocking at the door…
@@ -177,43 +180,6 @@ export function FriendHouse({
         <p className="friend-house__note" role="status">
           This door is closed. Only friends in each other’s Fellowship can visit.
         </p>
-      )}
-      {typeof visit === 'object' && visit && look && (
-        <Room
-          key={where}
-          where={where}
-          layout={where === 'roof' && visit.roof ? visit.roof : visit.layout}
-          look={look}
-          host={{ name: visit.card.name, look: visit.card.look, live: host }}
-          onMove={move}
-          onUse={(def) => {
-            // The shelf shows their card; the letterbox takes a note (task 8.1).
-            if (def.does === 'trophies') setPanel('shelf');
-            else if (def.does === 'fellowship') setPanel('letterbox');
-            else return def.visit ?? def.line;
-            return undefined;
-          }}
-        />
-      )}
-      {theirRoof && look && (
-        <button type="button" className="decorate__start" onClick={climb}>
-          {stairs}
-        </button>
-      )}
-      {card && look && (
-        <p className="friend-house__company" role="status">
-          {company}
-        </p>
-      )}
-      {panel === 'shelf' && card && (
-        <PanelDialog title={`${card.name}’s trophies`} onClose={() => setPanel(null)}>
-          <Shelf card={card} />
-        </PanelDialog>
-      )}
-      {panel === 'letterbox' && card && (
-        <PanelDialog title={`${card.name}’s letterbox`} onClose={() => setPanel(null)}>
-          <LeaveNote friend={card.id} name={card.name} source={source} />
-        </PanelDialog>
       )}
     </PlaceScreen>
   );

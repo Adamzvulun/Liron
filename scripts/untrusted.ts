@@ -1,5 +1,5 @@
-// File names, test names, failure and commit messages in a pull request are untrusted. CI's two
-// reports on it (red-then-green.ts, proof-summary.ts) print them through these.
+// File names, test names, failure and commit messages in a pull request are untrusted. CI's reports
+// (red-then-green.ts, proof-summary.ts, safari-summary.ts) print them through these.
 
 /** Kept to one line, so it can't start a workflow command of its own. */
 export const oneLine = (s: string) =>

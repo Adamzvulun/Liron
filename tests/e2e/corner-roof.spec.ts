@@ -40,17 +40,19 @@ import {
   wordsAsAdded,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
-import { overFigure, roundTheRoof, SMALL_PHONES } from './over-figure.ts';
+import { overFigure, roundTheRoof, SMALL_PHONES, viewSet } from './over-figure.ts';
+import { wireRelay } from './fake-realtime.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
 // The roof seen from the corner (#1027), at /house?view=corner#roof: what home.spec.ts checks of
 // today's roof (#472), walking and sitting on its own squares, and decorating up there. The
 // walk, the pet, the panels and the seats themselves are corner-walk's and corner-use's; friends
 // live on the roof are visiting-live's; what Decorate does in either place is corner-decorate's.
-// Decorating is a preview and saves nothing until #1029.
+// Done in Decorate saves; Cancel and leaving send nothing.
 
 const BASMA = '00000000-0000-0000-0000-0000000000b2';
 const CARIM = '00000000-0000-0000-0000-0000000000c3';
+const ADAM = '00000000-0000-0000-0000-000000000001';
 const OWNED = FURNITURE_PIECES.map((d) => d.id);
 const { cols: COLS, rows: ROWS } = GRIDS.roof;
 
@@ -77,6 +79,9 @@ const heading = (page: Page, name: string) => page.getByRole('heading', { name, 
 const list = (page: Page) => page.getByRole('navigation', { name: 'In this room' });
 const ask = (page: Page) => page.getByRole('group', { name: 'Open the roof' });
 const cozy = (page: Page) => page.locator('p', { hasText: /^Coziness:/ });
+
+/** What each Done sent the server. */
+const roomsSent = (sent: string[]) => sent.map((body) => JSON.parse(body) as unknown);
 
 /** A place is all in: its own group, its pictures, and the figure. */
 async function arrivedIn(
@@ -478,7 +483,7 @@ test.describe('opening the roof', () => {
     const roofRead = page.waitForResponse((r) => !!r.request().postData()?.includes('roof'));
     await page.goto('/house?view=corner');
     await (await roofRead).finished();
-    await expect(page.getByRole('alert')).toContainText('Your room couldn’t be read');
+    await expect(page.getByRole('alert')).toContainText('Your room couldn’t be loaded');
     // Past the moment a line takes to be put on the page.
     await page.clock.runFor(1_000);
     expect(await said(page, 'Couldn’t read your roof.').count()).toBe(0);
@@ -781,7 +786,7 @@ test.describe('screens', () => {
         await reach(name);
         await clearOfFigure(name);
       }
-      await expect(page.getByRole('link', { name: '← Back to your house' })).toBeInViewport({
+      await expect(page.getByRole('link', { name: '← Back to the square' })).toBeInViewport({
         ratio: 1,
       });
     }
@@ -836,6 +841,79 @@ test('at 320x568, text at 200%, the gold button comes and nothing hides the figu
   expect(await overFigure(figure(page))).toEqual([]);
 });
 
+// With a friend home, one line too many stands over the figure: the coziness line gives way.
+for (const text of [175, 200])
+  test(`at 320x568, text at ${text}%, a friend in the house and the gold button, nothing hides the figure`, async ({
+    page,
+    browser,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'a phone’s screen');
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const relay = wireRelay();
+    const guest = await (await browser.newContext()).newPage();
+    await relay.connect(page);
+    await relay.connect(guest);
+    const layout = roofWith(at('home-chair', 3, 4));
+    await openRoof(page, layout, {
+      me: { id: BASMA, name: 'Basma' },
+      fellowship: { friends: [friendCard(ADAM, 'Adam')] },
+    });
+    await signedIn(guest, [], [], null, [], {
+      fellowship: { friends: [friendCard(BASMA, 'Basma')] },
+    });
+    await guest.goto(`/house/visit/${BASMA}?view=corner`);
+    await expect(page.locator('.corner__company')).toContainText('Adam');
+    await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
+    for (let i = 0; i < 2; i++) await roof(page).press('ArrowRight');
+    await expect(button(page, 'Chair: sit down')).toBeInViewport({ ratio: 1 });
+    await stopped(page);
+    await viewSet(page);
+    expect(await overFigure(figure(page))).toEqual([]);
+    await guest.context().close();
+  });
+
+// The lowest way out and the lines at the foot keep apart, sat down at very large text (#1332).
+test('at 320x400, text at 200%, “Down to your room” lies over no line while you sit', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openRoof(page, roofWith(at('home-chair', 2, 2)));
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await viewSet(page);
+  await tapSquare(page, [2, 2]);
+  await expect(scene(page)).toHaveAttribute('data-seated', 'true');
+  const under = await button(page, 'Down to your room').evaluate((down) => {
+    const a = down.getBoundingClientRect();
+    return [...document.querySelectorAll('.corner__bar p, .corner .btn--main')].flatMap((el) => {
+      const b = el.getBoundingClientRect();
+      return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+        Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+        ? [el.textContent]
+        : [];
+    });
+  });
+  expect(under).toEqual([]);
+});
+
+// With nothing to use there is no “In this room” to read it in (#1332).
+test('at 320x400, text at 200%, a roof with nothing to use still shows its coziness', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  await openRoof(page);
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await expect(button(page, 'In this room')).toHaveCount(0);
+  await expect
+    .poll(async () => (await page.locator('.room-cozy__line').boundingBox())?.width)
+    .toBeGreaterThan(100);
+  await expect
+    .poll(() => overFigure(page.locator('.corner__scene g[data-facing]:not([data-friend])')))
+    .toEqual([]);
+});
+
 test('a friend’s roof is seen from the corner too, when they have one', async ({ page }) => {
   await signedIn(page, [], [], null, [], {
     fellowship: {
@@ -878,7 +956,6 @@ const FEET = [
   [10, 0],
   [11, 0],
 ] as const;
-const PREVIEW_LINE = 'This is a preview: changes here aren’t saved yet.';
 
 async function enterRoof(page: Page) {
   const start = button(page, 'Decorate');
@@ -937,7 +1014,6 @@ test.describe('Decorate up there', () => {
       await enterRoof(page);
       await focusKept(page);
       await expect(heading(page, 'Your roof')).toBeAttached();
-      await expect(page.getByText(PREVIEW_LINE, { exact: true })).toBeVisible();
       await expect(region(page).getByRole('heading', { name: 'In the tray' })).toBeVisible();
       await expect(scene(page).locator('image[href*="/roof-"]')).toBeVisible();
       await expect(scene(page).locator('image[href*="walls-"]')).toHaveCount(0);
@@ -947,7 +1023,11 @@ test.describe('Decorate up there', () => {
       await expect(button(page, 'Down to your room')).toBeVisible();
       await stands(page, 'home-chair', [2, 2]);
     }
-    expect(sent).toEqual([]);
+    // Each Done sent the roof as it was; Cancel sent nothing.
+    expect(roomsSent(sent)).toEqual([
+      { p_room: 'roof', p_layout: CHAIR_UP },
+      { p_room: 'roof', p_layout: CHAIR_UP },
+    ]);
   });
 
   test('a roof just opened is ready, empty-handed too, and a double tap opens it once', async ({
@@ -1014,7 +1094,10 @@ test.describe('Decorate up there', () => {
     );
   });
 
-  test('what one preview takes up or brings down, the other knows', async ({ page, isMobile }) => {
+  test('what Decorate takes up or brings down in one place, the other knows', async ({
+    page,
+    isMobile,
+  }) => {
     const sent = saves(page);
     await open(page, {
       home: ROOM_CHAIR,
@@ -1064,10 +1147,14 @@ test.describe('Decorate up there', () => {
     await button(page, 'Decorate').click();
     await expect(plant).toBeVisible();
     await expect(chair).toHaveCount(0);
-    expect(sent).toEqual([]);
+    // The two Dones, in order; no Cancel sent anything.
+    expect(roomsSent(sent)).toEqual([
+      { p_room: 'home', p_layout: BARE },
+      { p_room: 'roof', p_layout: roofWith(at('home-chair', 3, 1)) },
+    ]);
   });
 
-  test('Done keeps the changed roof through a climb, Cancel puts it back, leaving forgets', async ({
+  test('Done saves the changed roof, Cancel puts it back, leaving forgets what wasn’t saved', async ({
     page,
     isMobile,
   }) => {
@@ -1095,20 +1182,25 @@ test.describe('Decorate up there', () => {
     await leaveBy(page, 'Cancel');
     await stands(page, 'home-chair', [8, 3]);
 
-    await page.getByRole('link', { name: '← Back to your house' }).click();
-    await expect(page.locator('.room__stage')).toBeVisible();
+    await page.getByRole('link', { name: '← Back to the square' }).click();
+    await expect(page).toHaveURL(/\/$/);
     await page.goBack();
     await arrivedIn(page, 'home');
     await climbUp(page);
-    await stands(page, 'home-chair', [2, 2]);
+    await stands(page, 'home-chair', [8, 3]);
     await enterRoof(page);
-    await move();
+    await lift(page, isMobile, roofWith(at('home-chair', 8, 3)), 'home-chair');
+    await tapCell(page, isMobile, [4, 1]);
+    await setDown(page, 'chair');
+    await stands(page, 'home-chair', [4, 1]);
     await page.reload();
     await arrivedIn(page, 'home');
     await climbUp(page);
     await expect(editing(page, 'roof')).toHaveCount(0);
-    await stands(page, 'home-chair', [2, 2]);
-    expect(sent).toEqual([]);
+    await stands(page, 'home-chair', [8, 3]);
+    expect(roomsSent(sent)).toEqual([
+      { p_room: 'roof', p_layout: roofWith(at('home-chair', 8, 3)) },
+    ]);
   });
 
   test('by tap: place, turn, move and put away, as far as the roof’s own edges', async ({
@@ -1296,7 +1388,15 @@ test.describe('Decorate up there', () => {
     await through('Done');
     await expect(button(page, 'Decorate')).toBeFocused();
     await hangs(page, 'home-clock', 5);
-    expect(sent).toEqual([]);
+    expect(roomsSent(sent)).toEqual([
+      {
+        p_room: 'roof',
+        p_layout: roofWith(at('home-chair', COLS - 1, ROWS - 1, 'left'), {
+          id: 'home-clock',
+          slot: 5,
+        }),
+      },
+    ]);
   });
 
   test(`${COLS * ROWS} named diamonds, each 24 px or more at 360 px wide, on their squares, in reach`, async ({
