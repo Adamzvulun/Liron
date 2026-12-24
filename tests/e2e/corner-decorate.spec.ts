@@ -32,6 +32,7 @@ import {
   hangs,
   show,
   press,
+  onScreen,
   tapCell,
   pointOn,
   lift,
@@ -66,8 +67,7 @@ const HUNG: Layout = {
 
 // ---- What is on the screen ----
 
-const ELSEWHERE =
-  'The clock goes on the wall. Tap a marked place, or use the arrow keys and Enter.';
+const ELSEWHERE = 'The clock goes on the wall. Tap a marked place, or use the arrows and Enter.';
 
 /** The room is all in: every piece this build knows. */
 async function furnished(page: Page, layout: Layout) {
@@ -1192,5 +1192,214 @@ test.describe('what the line says is in view', () => {
     await button(page, 'Done').press('Enter');
     await expect(button(page, 'Reload')).toBeFocused();
     await expect(button(page, 'Decorate')).toHaveCount(0);
+  });
+});
+
+// Ready to save (#1331).
+
+/** Two presses on one spot, as fast as a player's double tap. */
+async function twice(page: Page, mobile: boolean, [x, y]: readonly [number, number]) {
+  if (mobile) {
+    await page.touchscreen.tap(x, y);
+    await page.touchscreen.tap(x, y);
+  } else await page.mouse.dblclick(x, y);
+}
+
+/** Scrolls the room until the middle of `name`'s button on the wall is in its top right corner. */
+async function toCorner(page: Page, name: string) {
+  await onWall(page, name).evaluate((el) => {
+    const room = el.closest('.corner__room') as HTMLElement;
+    const [a, b] = [el.getBoundingClientRect(), room.getBoundingClientRect()];
+    room.scrollBy(a.x + a.width / 2 - (b.right - 8), a.y + a.height / 2 - (b.top + 8));
+  });
+  const box = await onWall(page, name).boundingBox();
+  if (!box) throw new Error('no button');
+  return [box.x + box.width / 2, box.y + box.height / 2] as const;
+}
+
+const viewAt = (page: Page) => editing(page).evaluate((el) => [el.scrollLeft, el.scrollTop]);
+
+/** The lantern on the first wall place, the second one free. */
+const LANTERN: Layout = {
+  ...BARE,
+  pieces: [...BARE.pieces.filter((p) => p.id !== 'home:lantern'), hung('home:lantern', 0)],
+};
+/** Every wall place taken: the clock on the first, beside BARE's lantern, letterbox and shelf. */
+const FULL: Layout = { ...BARE, pieces: [...BARE.pieces, hung('home-clock', 0)] };
+const TAKEN = 'Every wall place is taken. Put it back, then store one from the wall.';
+
+test.describe('a tap takes or places one piece, and no more', () => {
+  test('a finger takes a piece off the wall, and the view stays where it is', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.setViewportSize({ width: 412, height: 839 });
+    await decorate(page, LANTERN);
+    const xy = await toCorner(page, 'lantern');
+    const was = await viewAt(page);
+    await press(page, isMobile, xy);
+    await expect(said(page, holding('lantern'))).toBeVisible();
+    expect(await viewAt(page)).toEqual(was);
+  });
+
+  test('a double tap on a hung piece at the edge of the view leaves it on its place', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.setViewportSize({ width: 412, height: 839 });
+    await decorate(page, LANTERN);
+    await twice(page, isMobile, await toCorner(page, 'lantern'));
+    await expect(said(page, holding('lantern'))).toBeVisible();
+    await button(page, 'Put it back').click();
+    await hangs(page, 'home:lantern', 0);
+  });
+
+  // A tablet upright: the room is centered and shrinks as the piece’s buttons come, so it moves.
+  test('a double tap on a piece, where the room moves under it, leaves it where it stood', async ({
+    page,
+    isMobile,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    // A short tray, so the controls grow when a piece is held.
+    await decorate(page, CHAIR, { owned: ['home-chair'] });
+    const cell = await onScreen(page, floorPoint(2.5, 6.9));
+    await twice(page, isMobile, cell);
+    await stands(page, 'home-chair', [2, 6]);
+    await expect(said(page, holding('chair'))).toBeVisible();
+  });
+
+  test('a double tap that sets a piece down doesn’t pick it up again', async ({
+    page,
+    isMobile,
+  }) => {
+    await decorate(page, BARE);
+    await button(page, 'Pick up the plant').click();
+    await twice(page, isMobile, await show(page, isMobile, floorPoint(6.5, 7.5)));
+    await expect(said(page, 'Set down the plant.')).toBeVisible();
+    await expect(button(page, 'Put it back')).toHaveCount(0);
+  });
+});
+
+test.describe('the lines', () => {
+  test('before a piece is held, a line says to tap one', async ({ page }) => {
+    await decorate(page, BARE);
+    await expect(region(page).getByText('Tap a piece to pick it up.')).toBeVisible();
+  });
+
+  test('a wall piece with every place taken says so, and can be put back', async ({ page }) => {
+    await decorate(page, FULL);
+    await tabTo(page, button(page, 'Pick up the picture'));
+    await page.keyboard.press('Enter');
+    await lineInSight(page, TAKEN);
+    await focusSensible(page);
+    // The arrows still step, and nothing hangs.
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(said(page, TAKEN)).toBeVisible();
+    await expect(piece(page, 'home:picture')).toHaveCount(1);
+    await tabTo(page, button(page, 'Put it back'));
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'The picture is back in the tray.')).toBeVisible();
+    await expect(piece(page, 'home:picture')).toHaveCount(0);
+  });
+
+  test('a wall piece held, the arrows from a floor square go to the wall places', async ({
+    page,
+  }) => {
+    await decorate(page, BARE);
+    await tabTo(page, button(page, 'Pick up the clock'));
+    await page.keyboard.press('Enter');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
+    // Back to the floor: Shift+Tab from the places reaches the one square in the Tab order.
+    const toFloor = () =>
+      expect(async () => {
+        await page.keyboard.press('Shift+Tab');
+        await expect(page.locator('[data-cell]:focus')).toHaveCount(1, { timeout: 100 });
+      }).toPass();
+    // Not on a place yet: the first one, whichever the arrow.
+    await toFloor();
+    await page.keyboard.press('ArrowDown');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
+    await page.keyboard.press('ArrowRight');
+    await expect(button(page, 'Left wall, place 2: the lantern hangs here')).toBeFocused();
+    // From a square again: a step on from where the piece is.
+    await toFloor();
+    await page.keyboard.press('ArrowLeft');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'Set down the clock.')).toBeVisible();
+    await hangs(page, 'home-clock', 0);
+  });
+
+  test('at 320 × 568 and 200% text, a held wall piece’s line is seen whole', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await decorate(page, BARE);
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await button(page, 'Pick up the Crossing banner').click();
+    await lineInSight(page, 'Holding the Crossing banner.');
+    for (const name of ['Done', 'Cancel', 'Store the Crossing banner', 'Put it back']) {
+      await button(page, name).scrollIntoViewIfNeeded();
+      await expect(button(page, name)).toBeInViewport({ ratio: 1 });
+      await button(page, name).click({ trial: true });
+    }
+    // The room keeps its share of the screen.
+    expect((await editing(page).boundingBox())?.height).toBeGreaterThan(568 * 0.3);
+  });
+});
+
+test.describe('refused behind a bigger piece', () => {
+  test('the refusal is drawn over every piece, and goes with it', async ({ page, isMobile }) => {
+    await decorate(page);
+    await lift(page, isMobile, STARTER, 'home:chest');
+    const mark = scene(page).locator('[data-refused]');
+    await expect(mark).toHaveCount(0);
+    await tapCell(page, isMobile, [1, 1]);
+    await expect(said(page, 'The travel chest would stand on the bed.')).toBeVisible();
+    await expect(mark).toBeVisible();
+    expect(
+      await mark.evaluate((el) =>
+        [...(el.closest('svg') as SVGSVGElement).querySelectorAll('image[data-piece]')].every(
+          (image) => image.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ),
+      ),
+    ).toBe(true);
+    await tapCell(page, isMobile, [6, 7]);
+    await expect(said(page, 'Set down the travel chest.')).toBeVisible();
+    await expect(mark).toHaveCount(0);
+  });
+});
+
+test.describe('the tray keeps its place', () => {
+  test('after a pick from low in it', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'a column the whole height of a computer’s screen');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await decorate(page, BARE);
+    const picks = region(page).getByRole('button', { name: /^Pick up/ });
+    const names = await picks.allInnerTexts();
+    const [above = '', picked = ''] = [names.at(-4), names.at(-1)];
+    await button(page, picked).scrollIntoViewIfNeeded();
+    await expect(button(page, above)).toBeInViewport();
+    await button(page, picked).click();
+    await expect(button(page, 'Put it back')).toBeInViewport({ ratio: 1 });
+    await expect(button(page, above)).toBeInViewport();
+  });
+
+  test('a piece stored with its tray button out of sight keeps the focus in sight', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'a column the whole height of a computer’s screen');
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await decorate(page, CHAIR);
+    // To the tray's end: the chair, listed first, comes back above what is seen.
+    await button(page, 'Pick up the Crossing banner').scrollIntoViewIfNeeded();
+    await lift(page, false, CHAIR, 'home-chair');
+    await region(page).evaluate((side) =>
+      [side, ...side.querySelectorAll('*')].forEach((el) => (el.scrollTop = el.scrollHeight)),
+    );
+    await button(page, 'Store the chair').evaluate((el: HTMLButtonElement) => el.click());
+    await expect(said(page, 'Stored the chair in the tray.')).toBeVisible();
+    await focusSensible(page);
   });
 });

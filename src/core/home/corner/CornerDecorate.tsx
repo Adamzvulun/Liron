@@ -72,6 +72,7 @@ const WALL_SHAPES = Object.entries(WALL_PLACES).map(([slot, { wall, square }]) =
       .join(', ')})`;
   return {
     slot: Number(slot),
+    quad: panel,
     points: panel.join(' '),
     shape: clip(panel),
     // The button’s corner and size on the stage, and what of it takes the press.
@@ -87,15 +88,19 @@ const wallSlot = (def: PieceDef, slot: number) => {
   return isFloor(at) ? slot : at.slot;
 };
 const onTheWall = (def: PieceDef) =>
-  `Holding ${the(def)}. It goes on the wall: tap a marked place, or use the arrow keys and Enter.`;
+  `Holding ${the(def)}. Tap a marked place, or use the arrows and Enter.`;
 const notThere = (def: PieceDef) =>
-  `${cap(the(def))} goes on the wall. Tap a marked place, or use the arrow keys and Enter.`;
+  `${cap(the(def))} goes on the wall. Tap a marked place, or use the arrows and Enter.`;
 
-/** Whether all of `el` is seen: inside the controls’ box and the window. */
+const TAKEN = 'Every wall place is taken. Put it back, then store one from the wall.';
+
+/** Whether all of `el` is seen: inside the window and each box that scrolls it. */
 function inSight(el: HTMLElement) {
   const a = el.getBoundingClientRect();
-  const b = el.closest('section')?.getBoundingClientRect();
-  return !!b && a.top >= Math.max(b.top, 0) && a.bottom <= Math.min(b.bottom, window.innerHeight);
+  return ['.deco__more', '.deco__side'].every((box) => {
+    const b = el.closest(box)?.getBoundingClientRect();
+    return !!b && a.top >= Math.max(b.top, 0) && a.bottom <= Math.min(b.bottom, window.innerHeight);
+  });
 }
 
 /**
@@ -204,7 +209,6 @@ export function CornerDecorate({
   const next = useRef<'cell' | 'place' | { tray: string } | null>(null);
   const line = useRef<HTMLParagraphElement>(null);
   const shown = useRef<readonly unknown[]>([d.say, held, told]);
-  const wallShown = useRef<PieceDef | null>(null);
   /** Scrolls the controls from their top to the line: the buttons above it stay where they fit. */
   const showLine = () => {
     const el = line.current;
@@ -223,21 +227,18 @@ export function CornerDecorate({
       shown.current = now;
       showLine();
     }
-    const picked = wallHeld !== wallShown.current ? wallHeld : null;
-    wallShown.current = wallHeld;
-    if (picked && held && room.current) {
+    // Only a pick from the tray or by keyboard moves the view (the-home.md): never one by finger.
+    if (to === 'place' && held && room.current) {
       const slot = showPlace(room.current, { ...held, check: fits });
-      if (to === 'place') {
-        const button = room.current.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
-        const foot = slot === null ? null : footOf(slot);
-        if (foot) setCursor(foot);
-        if (button) {
-          button.focus({ preventScroll: true });
-          // The focus brought the whole button up: the place itself has the last word.
-          showLine();
-          showPlace(room.current, { ...held, check: fits });
-        } else diamond(cursor)?.focus();
-      }
+      const button = room.current.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+      const foot = slot === null ? null : footOf(slot);
+      if (foot) setCursor(foot);
+      if (button) {
+        button.focus({ preventScroll: true });
+        // The focus brought the whole button up: the place itself has the last word.
+        showLine();
+        showPlace(room.current, { ...held, check: fits });
+      } else diamond(cursor)?.focus();
     }
     if (to && typeof to === 'object') {
       const button = tray.current?.querySelector<HTMLElement>(`[data-id="${to.tray}"]`);
@@ -316,8 +317,9 @@ export function CornerDecorate({
     else tell(notThere(held.def));
   };
 
-  // Whether the last click hung a piece on a wall place.
-  const justHung = useRef(false);
+  // The second press of a double tap lands on whatever moved under it: it does nothing.
+  const first = (e: MouseEvent) => e.detail < 2;
+
   /** A press on a wall place: hangs the held piece there, or says why not. */
   const hang = (slot: number, pressed: HTMLElement | null) => {
     if (!held) return;
@@ -328,16 +330,13 @@ export function CornerDecorate({
     if (no || isFloor(at)) return;
     const foot = footOf(at.slot);
     if (foot) setCursor(foot);
-    justHung.current = true;
     if (pressed) pressed.focus({ preventScroll: true });
     else next.current = 'cell';
   };
 
   const click = (e: MouseEvent<HTMLDivElement>) => {
     pressing.current = false;
-    if (e.detail > 0 && drag.current?.moved) return;
-    const second = justHung.current && e.detail > 1;
-    justHung.current = false;
+    if ((e.detail > 0 && drag.current?.moved) || !first(e)) return;
     const target = e.target as Element;
     const wall = draft.pieces.find(
       (p) => p.id === target.closest('[data-wall]')?.getAttribute('data-wall'),
@@ -360,8 +359,6 @@ export function CornerDecorate({
     const y = boxY + ((e.clientY - box.top) / box.height) * boxH;
     const cell = cellAt(x, y, place.grid);
     if (!held) {
-      // The second press of a double tap on a wall place, over what the first hung: nothing.
-      if (second) return;
       // The piece painted there, front one first; else what its square or button holds.
       const painted = pieceAt(drawn, x, y);
       const p = draft.pieces.find((q) => q.id === painted) ?? wall;
@@ -441,9 +438,6 @@ export function CornerDecorate({
     next.current = { tray: held.def.id };
     d.store();
   };
-  // The second press of a double tap lands on whatever moved under it: it does nothing.
-  const first = (e: MouseEvent) => e.detail < 2;
-
   const marked = held?.at ? cellsUnder(held.at, held.def) : [];
   // The wall places under a held wall piece, drawn stronger.
   const under =
@@ -451,6 +445,23 @@ export function CornerDecorate({
       ? (slotsOf(held.at, wallHeld, ROOM) ?? []).map((s) => s.slot)
       : [];
   const tone = held?.at && d.refusal(held.at) ? 'no' : 'ok';
+  const full = !!wallHeld && WALL_SHAPES.every((w) => d.refusal(wallAt(wallHeld, w.slot)));
+  // What is refused, outlined and crossed out over every piece: a bigger one can hide its mark.
+  const crossed: Pt[][] = [];
+  if (tone === 'no' && wallHeld)
+    for (const w of WALL_SHAPES) {
+      if (under.includes(w.slot)) crossed.push(w.quad);
+    }
+  else if (tone === 'no' && marked.length) {
+    const cs = marked.map(([c]) => c);
+    const rs = marked.map(([, r]) => r);
+    const [c0, r0] = [Math.min(...cs), Math.min(...rs)];
+    const [c1, r1] = [Math.max(...cs) + 1, Math.max(...rs) + 1];
+    crossed.push([floorPoint(c0, r0), floorPoint(c1, r0), floorPoint(c1, r1), floorPoint(c0, r1)]);
+  }
+  const cross = crossed
+    .map(([a, b, c, e]) => `M${a} L${b} L${c} L${e}Z M${a} L${c} M${b} L${e}`)
+    .join(' ');
 
   const picture = ({ id, href, box: [x, y, width, height] }: Drawn) => (
     <image key={id} data-piece={id} {...load(href)} x={x} y={y} width={width} height={height} />
@@ -535,6 +546,12 @@ export function CornerDecorate({
                 fillOpacity={0.22}
               />
               {scene.standing.filter((p) => !p.flat).map(picture)}
+              {cross && (
+                <g data-refused="">
+                  <path className="deco__cross-rim" d={cross} />
+                  <path className="deco__cross" d={cross} />
+                </g>
+              )}
             </svg>
             {/* What hangs, each a button, so a keyboard can take it down (WCAG 2.1.1). */}
             {!held &&
@@ -640,43 +657,46 @@ export function CornerDecorate({
             )}
           </div>
           <p ref={line} className="deco__say" role="status">
-            {d.say}
+            {full ? TAKEN : d.say || (!held && 'Tap a piece to pick it up.')}
           </p>
-          <p className="deco__preview">This is a preview: changes here aren’t saved yet.</p>
-          <StylePickers styles={d.styles} draft={draft} onPick={d.setStyle} samples={samples} />
-          <Panel title="In the tray">
-            <div ref={tray}>
-              {(sampleRoof || samples.length > 0) && <SampleNote roof={sampleRoof} />}
-              {d.tray.length === 0 ? (
-                <p className="deco__empty">{d.emptyTray}</p>
-              ) : (
-                <ul className="deco__tray">
-                  {d.tray.map((def) => (
-                    <li key={def.id}>
-                      <Button
-                        kind="plain"
-                        data-id={def.id}
-                        onClick={(e) => {
-                          if (!first(e)) return;
-                          d.fromTray(def);
-                          if (def.place === 'wall') tell(onTheWall(def));
-                          next.current = def.place === 'wall' ? 'place' : 'cell';
-                        }}
-                      >
-                        Pick up {the(def)}
-                        {samples.includes(def.id) && (
-                          <>
-                            {' '}
-                            <SampleMark />
-                          </>
-                        )}
-                      </Button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          </Panel>
+          {/* Scrolls by itself, so the tray keeps its place while the line above is shown. */}
+          <div className="deco__more">
+            <p className="deco__preview">This is a preview: changes here aren’t saved yet.</p>
+            <StylePickers styles={d.styles} draft={draft} onPick={d.setStyle} samples={samples} />
+            <Panel title="In the tray">
+              <div ref={tray}>
+                {(sampleRoof || samples.length > 0) && <SampleNote roof={sampleRoof} />}
+                {d.tray.length === 0 ? (
+                  <p className="deco__empty">{d.emptyTray}</p>
+                ) : (
+                  <ul className="deco__tray">
+                    {d.tray.map((def) => (
+                      <li key={def.id}>
+                        <Button
+                          kind="plain"
+                          data-id={def.id}
+                          onClick={(e) => {
+                            if (!first(e)) return;
+                            d.fromTray(def);
+                            if (def.place === 'wall') tell(onTheWall(def));
+                            next.current = def.place === 'wall' ? 'place' : 'cell';
+                          }}
+                        >
+                          Pick up {the(def)}
+                          {samples.includes(def.id) && (
+                            <>
+                              {' '}
+                              <SampleMark />
+                            </>
+                          )}
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </Panel>
+          </div>
         </section>
       </div>
     </main>

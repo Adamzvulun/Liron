@@ -93,6 +93,20 @@
   stroke-dasharray: 16 10;
 }
 
+.deco__cross,
+.deco__cross-rim {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 6;
+  stroke-dasharray: 16 10;
+}
+
+.deco__cross-rim {
+  stroke: #2a1810;
+  stroke-width: 12;
+  stroke-dasharray: none;
+}
+
 /* A wall place, in the diamonds’ own gold and ink; the one under the held piece is .deco__mark. */
 .deco__place-rim {
   fill: none;
@@ -163,6 +177,8 @@
   flex-direction: column;
   gap: var(--space-2);
   max-height: 50%;
+  /* With large text on a small screen, up to 60%, so a line is seen whole; the room keeps 40%. */
+  max-height: max(50%, min(60%, 8lh));
   overflow-y: auto;
   padding: var(--space-2) max(12px, env(safe-area-inset-right))
     max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
@@ -174,6 +190,29 @@
 
 .deco__side p {
   margin: 0;
+}
+
+/* Its own scroll, so the tray keeps its place while the controls go back to their line. Where
+   there is too little height for both, the controls scroll as well. The padding keeps a focus
+   ring from being cut. */
+.deco__side > .deco__more {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-height: min(7rem, 30dvh);
+  margin: -4px;
+  padding: 4px;
+  overflow-y: auto;
+}
+
+.deco__more > * {
+  flex: none;
+}
+
+/* Scrolled to, a piece keeps clear of the edge, its focus ring whole. */
+.deco__tray .btn {
+  scroll-margin: 4px;
 }
 
 .deco__preview {
