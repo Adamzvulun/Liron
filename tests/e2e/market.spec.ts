@@ -245,10 +245,14 @@ test.describe('the Market (#49)', () => {
     await signedIn(page, [], [], null, [], { gold: 130 });
     await page.goto('/market');
     await expect(page.locator('.market__ware')).toHaveCount(5);
-    const board = await page.getByRole('region', { name: 'Today’s wares' }).boundingBox();
-    expect(board?.width).toBeGreaterThan(1520);
-    expect(board?.width).toBeLessThan(1610);
-    await expect(page.getByText('New wares at dawn tomorrow.')).toBeInViewport({ ratio: 1 });
+    // The lowest window that gets the big board, and the picture's own size.
+    for (const height of [880, 1080]) {
+      await page.setViewportSize({ width: 1920, height });
+      const board = await page.getByRole('region', { name: 'Today’s wares' }).boundingBox();
+      expect(board?.width).toBeGreaterThan(1520);
+      expect(board?.width).toBeLessThan(1610);
+      await expect(page.getByText('New wares at dawn tomorrow.')).toBeInViewport({ ratio: 1 });
+    }
   });
 
   test('what you own says so instead of a price', async ({ page }) => {
