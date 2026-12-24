@@ -901,10 +901,8 @@ test('a long word in a sentence and in the done list fits at 200% text (#1217)',
   let sentences = 0;
   for (let i = 1; i <= 40; i++) {
     await expect(next.or(choices.first()).or(done).first()).toBeVisible();
-    if (await page.locator('.arabic__sentence-ar').count()) {
-      sentences++;
-      expect.soft(await spills(page), `sentence, step ${i}`).toEqual([]);
-    }
+    if (await page.locator('.arabic__sentence-ar').count()) sentences++;
+    expect.soft(await spills(page), `step ${i}`).toEqual([]);
     if (await done.isVisible()) break;
     if (await next.isVisible()) await next.click();
     else await choices.first().click();
@@ -912,6 +910,44 @@ test('a long word in a sentence and in the done list fits at 200% text (#1217)',
   expect(sentences).toBeGreaterThan(0);
   await expect(page.locator('.arabic__words')).toContainText(ENDLESS);
   expect(await spills(page), 'the done list').toEqual([]);
+});
+
+test('a long word named as the right answer stays in the card at 200% text (#1217)', async ({
+  page,
+}) => {
+  // Every word is too long, and every “which one is it?” is answered wrong: the card names one.
+  const rows = wordRows.map((row, i) => ({
+    ...row,
+    data: { ...row.data, arabic: `${ENDLESS}${'بتجحخدذر'[i]}` },
+  }));
+  await page.setViewportSize({ width: 320, height: 839 });
+  await signedIn(page, [], [], table, rows);
+  await page.goto('/caravanserai?open=words');
+  await page.getByRole('button', { name: 'Start a session' }).click();
+  await textAt(page, 200);
+  const next = page.getByRole('button', { name: /^(Next word|Practice|Next)$/ });
+  const choices = page.getByRole('group', { name: 'Choices' }).getByRole('button');
+  const meaning = page.locator('.arabic__word--meaning');
+  const glosses = (pack.items[0]?.data.words ?? []).map((w) => w.gloss);
+  for (let i = 1; i <= 40; i++) {
+    await expect(next.or(choices.first()).first()).toBeVisible();
+    if (await next.isVisible()) {
+      await next.click();
+      continue;
+    }
+    if (!(await meaning.count())) {
+      await choices.first().click();
+      continue;
+    }
+    const asked = await meaning.innerText();
+    const right = rows[glosses.indexOf(asked)]?.data.arabic ?? '';
+    expect(right, asked).not.toBe('');
+    await choices.filter({ hasNotText: right }).first().click();
+    await expect(page.locator('.arabic__bad')).toContainText(right);
+    expect(await spills(page)).toEqual([]);
+    return;
+  }
+  throw new Error('no “which one is it?” came up');
 });
 
 test('a tale fits at 200% text (#1217)', async ({ page }) => {

@@ -1345,3 +1345,10 @@
 .arabic__choices[lang='ar'] .arabic__choice {
   line-height: 1.5;
 }
+
+/* A verdict names the answer: a word too long for the card breaks rather than widening the page,
+   which on a phone also leaves taps landing beside their buttons (#1217). */
+.arabic__good,
+.arabic__bad {
+  overflow-wrap: anywhere;
+}
