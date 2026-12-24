@@ -1,6 +1,6 @@
 // Friends in the room seen from the corner (#1026): what of a seat and a square goes over the
 // line, and where a sitter is drawn among the furniture. Pure.
-import { isFloor, ROOM, type PieceDef, type Placed } from '../layout.ts';
+import { isFloor, ROOM, ROOMS, type PieceDef, type Placed, type RoomId } from '../layout.ts';
 import type { Seat, Standing } from '../liveLink.ts';
 import type { Cell } from '../path.ts';
 import { floorPoint } from '../projection.ts';
@@ -26,11 +26,15 @@ export function todaySeat(p: Placed, def: PieceDef): Seat {
 
 /**
  * Where you say you are from the corner view. A sitter's cell is kept on today's floor, or an
- * older tab would not draw them at all; they are drawn by the seat.
+ * older tab would not draw them at all; they are drawn by the seat. The roof is one grid in both.
  */
-export const cornerStanding = ([col, row]: Cell, seat: Seat | null): Standing => ({
-  room: 'home',
-  at: seat ? [within(col, ROOM.cols - 1), within(row, ROOM.rows - 1)] : [col, row],
+export const cornerStanding = (
+  [col, row]: Cell,
+  seat: Seat | null,
+  room: RoomId = 'home',
+): Standing => ({
+  room,
+  at: seat ? [within(col, ROOMS[room].cols - 1), within(row, ROOMS[room].rows - 1)] : [col, row],
   seat,
 });
 
