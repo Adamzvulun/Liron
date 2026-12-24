@@ -53,7 +53,10 @@ function checkout() {
       fake,
       `#!/bin/sh
 echo "${name} $*" >>"${dir}/calls"
-case "$*" in "vitest list"*) echo "$PWD/src/reached.test.ts" ;; esac
+case "$*" in
+  "vitest list"*) echo "$PWD/src/reached.test.ts" ;;
+  eslint*) echo "/made/up/file.ts: what eslint found" ;;
+esac
 if [ -n "$FAIL" ] && echo "$*" | grep -qE "$FAIL"; then echo "boom in $1"; exit 1; fi
 `,
     );
@@ -75,7 +78,8 @@ if [ -n "$FAIL" ] && echo "$*" | grep -qE "$FAIL"; then echo "boom in $1"; exit 
     const judged = calls.find((c) => c.startsWith('node ')) ?? '';
     return { out: result.stdout, code: result.status, calls, head: judged.split(' ').at(-1) ?? '' };
   };
-  return { git, put, run };
+  const drop = (path: string) => rmSync(join(repo, path), { recursive: true });
+  return { git, put, drop, run };
 }
 
 describe('before-push.sh', () => {
@@ -92,6 +96,33 @@ describe('before-push.sh', () => {
     ]);
     expect(out).toContain('boom in run');
     expect(out).toContain('Failed: types, format\n');
+    expect(code).toBe(1);
+  });
+
+  it('shows what lint found, though its lines start with a slash', () => {
+    const { run } = checkout();
+    const { out } = run('^eslint');
+    expect(out).toContain('/made/up/file.ts: what eslint found');
+  });
+
+  it.each([
+    ['red-then-green', 'new tests on old code'],
+    ['^vitest list', 'unit tests'],
+    ['^vitest run', 'unit tests'],
+  ])('fails when %s fails', (fail, name) => {
+    const { run } = checkout();
+    const { out, code } = run(fail);
+    expect(out).toContain(`Failed: ${name}\n`);
+    expect(code).toBe(1);
+  });
+
+  it('fails when the test files can’t be listed, not when none reads the disk', () => {
+    const { drop, run } = checkout();
+    drop('src/reads.test.ts');
+    expect(run().code).toBe(0);
+    drop('tests');
+    const { out, code } = run();
+    expect(out).toContain('Failed: unit tests\n');
     expect(code).toBe(1);
   });
 

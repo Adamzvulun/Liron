@@ -24,7 +24,7 @@ step() {
     return
   fi
   echo "FAILED  $name ($((SECONDS - t))s), all of it in $log"
-  if grep -qE "$from" "$log"; then sed -nE "/$from/,\$p" "$log" | head -n 80; else tail -n 40 "$log"; fi
+  if grep -qE "$from" "$log"; then sed -nE "\\#$from#,\$p" "$log" | head -n 80; else tail -n 40 "$log"; fi
   failed+=("$name")
 }
 
@@ -32,15 +32,14 @@ step() {
 # files: everything in tests/, and any test elsewhere that reads the disk. Picked by what they
 # are, so a new one needs no list.
 unit() {
-  local reached guards
+  local reached found readers
   reached=$(npx vitest list --filesOnly --changed origin/dev) || return 1
-  guards=$({
-    find tests -name '*.test.ts' -not -path 'tests/e2e/*'
-    grep -rlE "from '(node:)?(fs|fs/promises|child_process)'|import\.meta\.glob|\?raw['\"]" \
-      src supabase/tests --include='*.test.ts' --include='*.test.tsx'
-  }) || return 1
+  found=$(find tests -name '*.test.ts' -not -path 'tests/e2e/*') || return 1
+  # grep exits 1 when it finds nothing, which is no failure.
+  readers=$(grep -rlE "from '(node:)?(fs|fs/promises|child_process)'|import\.meta\.glob|\?raw['\"]" \
+    src supabase/tests --include='*.test.ts' --include='*.test.tsx') || [ $? = 1 ] || return 1
   # shellcheck disable=SC2046 # test paths have no spaces
-  flock "$lock" npx vitest run $(printf '%s\n' "$guards" "$reached" | sed "s|^$PWD/||" | sort -u) --maxWorkers=2
+  flock "$lock" npx vitest run $(printf '%s\n' "$found" "$readers" "$reached" | sed "s|^$PWD/||" | sort -u) --maxWorkers=2
 }
 
 # red-then-green reads commits, so uncommitted work becomes one, through a copy of the index.
