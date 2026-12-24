@@ -81,21 +81,21 @@ describe('useAudio says how a play ended (#1373)', () => {
 
   it('stops a play still waiting when its card goes, and only that card’s', async () => {
     const { play } = useHook();
-    let abort = () => {};
-    let sound = () => {};
-    next = () =>
-      new Promise<void>((done, fail) => {
-        sound = done;
-        abort = () => fail(new DOMException('paused', 'AbortError'));
-      });
+    let sound: (() => void) | undefined;
+    next = () => new Promise<void>((done) => (sound = done));
     const card = {};
     const result = play('a.mp3', undefined, card);
-    await vi.waitFor(() => expect(sound).not.toBe(undefined));
-    await Promise.resolve();
-    play.drop?.({});
+    await vi.waitFor(() => expect(sound).toBeDefined());
     play.drop?.(card);
-    abort();
+    // Even one that would still have sounded counts for nothing.
+    sound?.();
     expect(await result).toBe('overtaken');
+    // Another card’s going leaves this one’s play alone.
+    const other = play('a.mp3', undefined, card);
+    await vi.waitFor(() => expect(sound).toBeDefined());
+    play.drop?.({});
+    sound?.();
+    expect(await other).toBe('played');
   });
 
   it('says a recording has stalled after ten seconds, and still says if it then plays', async () => {

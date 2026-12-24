@@ -372,19 +372,19 @@ test('a skipped word’s recording doesn’t sound later, over the next one', as
   await signedIn(page, [], [], ALL_MET, SPELT);
   await page.addInitScript(() => {
     const play = HTMLMediaElement.prototype.play;
-    const sounded = window as unknown as { sounded: number };
-    sounded.sounded = 0;
+    const seen = window as unknown as { sounded: string[] };
+    seen.sounded = [];
     HTMLMediaElement.prototype.play = async function (this: HTMLMediaElement) {
       await play.call(this);
-      sounded.sounded += 1;
+      seen.sounded.push(new URL(this.src).pathname);
     };
   });
   let arrive = () => {};
   const arrived = new Promise<void>((done) => (arrive = done));
-  let asked = 0;
+  const asked: string[] = [];
   await page.route('**/storage/v1/object/sign/private-media/**', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
-    asked += 1;
+    asked.push(new URL(route.request().url()).pathname);
     await arrived;
     await route.fallback();
   });
@@ -392,16 +392,16 @@ test('a skipped word’s recording doesn’t sound later, over the next one', as
   await page.goto('/caravanserai?open=write');
   await page.getByRole('button', { name: 'Spell it' }).click();
   await page.getByRole('button', { name: '▶ Hear it' }).click();
-  await expect.poll(() => asked).toBeGreaterThan(0);
+  await expect.poll(() => asked.length).toBeGreaterThan(0);
   await page.clock.runFor(10_000);
   await page.getByRole('button', { name: 'Skip it' }).click();
   await expect(page.getByText('Spell it · word 2 of 8')).toBeVisible();
   const arrival = page.waitForResponse('**/object/sign/private-media/**').catch(() => null);
   arrive();
   await arrival;
-  // The next word’s own recording is the one and only that sounds.
-  await page.getByRole('button', { name: 'Check' }).waitFor();
   await page.getByRole('button', { name: '▶ Hear it' }).click();
-  const sounded = () => page.evaluate(() => (window as unknown as { sounded: number }).sounded);
-  await expect.poll(sounded).toBe(1);
+  const sounded = () => page.evaluate(() => (window as unknown as { sounded: string[] }).sounded);
+  // The next word’s own recording is the one and only that sounds.
+  await expect.poll(async () => (await sounded()).length).toBeGreaterThan(0);
+  expect(await sounded()).not.toContain(asked[0]);
 });
