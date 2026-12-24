@@ -9,7 +9,15 @@ import { companyLine, useCompany, type Company, type LiveApi } from '../live.ts'
 import { RoofOffer } from '../RoofOffer.tsx';
 import { useRoof } from '../useRoof.ts';
 import { CornerRoom } from './CornerRoom.tsx';
+import { useExtras } from './useExtras.ts';
 import '../room.css';
+
+const dropHash = () =>
+  window.history.replaceState(
+    window.history.state,
+    '',
+    window.location.pathname + window.location.search,
+  );
 
 export function CornerHouse({
   live,
@@ -27,9 +35,12 @@ export function CornerHouse({
   onOpenRoof?: () => Promise<string | null>;
 }) {
   const [guests, move] = useCompany(live, company, true);
-  const roofs = useRoof(onLoad, onOpenRoof);
+  // No Decorate up there yet in this view.
+  const roofs = useRoof(onLoad, onOpenRoof, 'The roof is yours.');
+  // Read once: a climb starts the room afresh.
+  const extras = useExtras(room.onHeld, room.onNotes, room.onTrophies);
   const { where, roof, asking, setAsking, climb } = roofs;
-  const open = roof !== null && roof !== 'closed' ? roof : null;
+  const open = typeof roof === 'object' ? roof : null;
 
   // Each room as first read, or as Decorate left it: a climb shows it again, from no new read.
   const home = useRef<{ raw: unknown } | null>(null);
@@ -45,7 +56,9 @@ export function CornerHouse({
   const asked = useRef(false);
   useEffect(() => {
     if (asking) title.current?.focus();
-    else if (asked.current) offer.current?.focus();
+    // Bought but unread, there is no button to go back to: the heading takes it.
+    else if (asked.current)
+      (offer.current ?? document.querySelector<HTMLElement>('.corner__title'))?.focus();
     asked.current = asking;
   }, [asking]);
 
@@ -59,11 +72,7 @@ export function CornerHouse({
 
   /** A climb drops the address's `#roof` or panel, so nothing reopens on the other floor. */
   const go = (to: RoomId) => {
-    window.history.replaceState(
-      window.history.state,
-      '',
-      window.location.pathname + window.location.search,
-    );
+    dropHash();
     climb(to);
   };
   const stairs = (to: RoomId, words: string) => (
@@ -76,6 +85,7 @@ export function CornerHouse({
   return (
     <CornerRoom
       {...room}
+      extras={extras}
       key={where}
       where={where}
       onLoad={where === 'roof' ? loadRoof : loadHome}
@@ -103,7 +113,11 @@ export function CornerHouse({
               <RoofOffer
                 gems={gems}
                 opening={roofs.opening}
-                onOpen={() => void roofs.open()}
+                onOpen={() => {
+                  // A panel named in the address would open again over the new roof.
+                  dropHash();
+                  void roofs.open();
+                }}
                 onLater={() => setAsking(false)}
                 press={(props, main) => <Button kind={main ? 'main' : 'plain'} {...props} />}
               />
