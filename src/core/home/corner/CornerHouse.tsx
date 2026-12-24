@@ -10,6 +10,7 @@ import { RoofOffer } from '../RoofOffer.tsx';
 import { useRoof } from '../useRoof.ts';
 import { CornerRoom } from './CornerRoom.tsx';
 import { useExtras } from './useExtras.ts';
+import { useNews } from './useNews.ts';
 import '../room.css';
 
 const dropHash = () =>
@@ -40,6 +41,14 @@ export function CornerHouse({
   const extras = useExtras(room.onHeld, room.onNotes, room.onTrophies);
   const { where, roof, asking, setAsking, climb } = roofs;
   const open = typeof roof === 'object' ? roof : null;
+  const news = useNews(
+    guests.map((g) => ({
+      id: g.id,
+      name: g.name,
+      room: g.room,
+      words: companyLine([g], where).replace(/\.$/, ' now.'),
+    })),
+  );
 
   // Each room as first read, or as Decorate left it: a climb shows it again, from no new read.
   // The room is held twice: the ref keeps `loadHome` the same, the state tells the roof.
@@ -135,6 +144,7 @@ export function CornerHouse({
       // Friends are told nothing of a roof you haven't got.
       onMove={where === 'roof' && roofs.sample ? undefined : move}
       whoIsHome={companyLine(guests, where)}
+      news={news}
       note={roofs.said}
       sampleRoof={where === 'roof' && roofs.sample}
       onDecorate={roofs.hush}

@@ -26,19 +26,19 @@ Button: Got it
 
 ## First-visit cards: places (§3.4)
 
-- **The Notice Board:** Today’s quests and daily goal are posted here, with the contracts that pay gold. Chests you’ve earned wait on the shelf.
+- **The Notice Board:** Today’s quests and daily goal are posted here, with the contracts that pay gold. Chests you’ve earned wait here until you open them.
 - **The Market:** Five wares are set out each day, the same for everyone. Gold buys gear for your traveler, furniture for your room, or a gift for a friend.
 - **Your House:** This room is yours: tap the floor to walk. The cupboard holds your wardrobe, the shelf your trophies, the desk your ledger, and the letterbox the Fellowship.
 - **The Arena:** Challenge a friend to beat your score, or take on one they’ve sent you. A challenge waits a week for its answer.
 
 ## First-visit cards and Guidebook chapter: The Signal Tower
 
-Here you learn Morse code by ear, one letter at a time. Each lamp on the tower is a letter: light them all.
+Here you learn Morse code by ear, one letter at a time. Each lamp up the stair is a letter: light them all.
 
 - **Lessons:** Letters play at full speed, with time between them; tap what you hear on the pad. Two runs in a row at 90% bring in the next letter.
 - **Instant Recognition:** Name each letter before its lamp fades. The quicker you know a sound, the less you count dots and dashes.
 - **Sending:** Key letters with the straight key: a short press is a dot, a long one a dash. The tower times your keying and shows your speed.
-- **The Codebook:** Copy whole words as they’re sent, ten at a time. Your best score stays on the door.
+- **The Codebook:** Copy whole words as they’re sent, ten at a time. Your best score shows on its sign.
 - **The Radio Room:** Stations come on the air here every day. Answer one and hold a short contact, the way operators do.
 
 ## First-visit cards and Guidebook chapter: The Caravanserai
@@ -76,7 +76,7 @@ The square always says what to do next: in the bar at the bottom, with Go to tak
 Today’s quests and your daily goal are posted here.
 
 - **Contracts:** Once you’ve practiced in a guild, each day brings three contracts, small tasks that pay gold. Finish all three for a chest.
-- **Chests:** Chests wait on the shelf until you open them.
+- **Chests:** Chests wait on the Notice Board until you open them.
 
 ### The Market
 
@@ -149,7 +149,7 @@ Choose how many minutes to practice each day, from 5 to 60.
 
 ### Songs
 
-In the singer’s corner at the caravanserai, paste a YouTube link to a song in Arabic. Waymark tries to write it down, time it and explain it.
+In the singer’s corner at the Caravanserai, paste a YouTube link to a song in Arabic. Waymark tries to write it down, time it and explain it.
 
 - **YouTube:** Gets the video’s link and gives Waymark its title. The video plays in YouTube’s own player, so YouTube sees it play.
 - **LRCLIB:** Gets the song’s title, to look for its lyrics.

@@ -9,7 +9,7 @@
       "type": "guide-card",
       "data": {
         "title": "The Signal Tower",
-        "text": "Here you learn Morse code by ear, one letter at a time. Each lamp on the tower is a letter: light them all."
+        "text": "Here you learn Morse code by ear, one letter at a time. Each lamp up the stair is a letter: light them all."
       }
     },
     {
@@ -45,7 +45,7 @@
       "type": "guide-card",
       "data": {
         "title": "The Codebook",
-        "text": "Copy whole words as they’re sent, ten at a time. Your best score stays on the door."
+        "text": "Copy whole words as they’re sent, ten at a time. Your best score shows on its sign."
       }
     },
     {

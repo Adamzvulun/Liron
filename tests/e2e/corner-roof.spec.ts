@@ -40,7 +40,7 @@ import {
   wordsAsAdded,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
-import { overFigure, roundTheRoof, SMALL_PHONES } from './over-figure.ts';
+import { overFigure, roundTheRoof, SMALL_PHONES, viewSet } from './over-figure.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
 // The roof seen from the corner (#1027), at /house?view=corner#roof: what home.spec.ts checks of
@@ -834,6 +834,46 @@ test('at 320x568, text at 200%, the gold button comes and nothing hides the figu
   await expect(gold).toBeInViewport({ ratio: 1 });
   await gold.click({ trial: true });
   expect(await overFigure(figure(page))).toEqual([]);
+});
+
+// The lowest way out and the lines at the foot keep apart, sat down at very large text (#1332).
+test('at 320x400, text at 200%, “Down to your room” lies over no line while you sit', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openRoof(page, roofWith(at('home-chair', 2, 2)));
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await viewSet(page);
+  await tapSquare(page, [2, 2]);
+  await expect(scene(page)).toHaveAttribute('data-seated', 'true');
+  const under = await button(page, 'Down to your room').evaluate((down) => {
+    const a = down.getBoundingClientRect();
+    return [...document.querySelectorAll('.corner__bar p, .corner .btn--main')].flatMap((el) => {
+      const b = el.getBoundingClientRect();
+      return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+        Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+        ? [el.textContent]
+        : [];
+    });
+  });
+  expect(under).toEqual([]);
+});
+
+// With nothing to use there is no “In this room” to read it in (#1332).
+test('at 320x400, text at 200%, a roof with nothing to use still shows its coziness', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  await openRoof(page);
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await expect(button(page, 'In this room')).toHaveCount(0);
+  await expect
+    .poll(async () => (await page.locator('.room-cozy__line').boundingBox())?.width)
+    .toBeGreaterThan(100);
+  await expect
+    .poll(() => overFigure(page.locator('.corner__scene g[data-facing]:not([data-friend])')))
+    .toEqual([]);
 });
 
 test('a friend’s roof is seen from the corner too, when they have one', async ({ page }) => {
