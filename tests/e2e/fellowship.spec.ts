@@ -1,7 +1,7 @@
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 import { STARTER } from '../../src/core/home/layout.ts';
-import { cellFeet } from '../../src/core/home/projection.ts';
+import { floorPoint } from '../../src/core/home/corner/grid.ts';
 
 // The Fellowship in Your House (task 3.1, #326) and a friend's house (tasks 3.2 and 7.9, #327, #444).
 // docs/game/fellowship.md, docs/game/fellowship-build.md §5–6.
@@ -208,23 +208,31 @@ test.describe('a friend’s house (task 3.2)', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Basma’s house');
     // Her room as she arranged it (task 7.9): her chair is there, and she stands by the window.
     const room = page.getByRole('group', { name: /^Basma’s room/ });
-    const stage = page.locator('.room__stage');
+    const stage = page.locator('.corner__scene');
     await expect(room).toBeVisible();
     await expect(stage).toHaveAttribute('data-at', '0,4');
-    await expect(page.locator('.room__host')).toBeVisible();
+    await expect(stage).toHaveAttribute('data-host', 'still:6,0');
+    await expect(stage.locator('g[data-friend="Basma"]')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Decorate' })).toHaveCount(0);
-    const say = page.locator('.room__say');
+    const say = page.locator('.corner__said');
+    const use = async (name: string) => {
+      await page.getByRole('button', { name: 'In this room', exact: true }).click();
+      await page
+        .getByRole('navigation', { name: 'In this room' })
+        .getByRole('button', { name })
+        .click();
+    };
     // Her cupboard and desk say a line and open nothing.
     for (const [piece, line] of [
       ['Cupboard', 'Their clothes, and the mirror. Not yours to open.'],
       ['Desk', 'Their ledger lies open. It’s theirs to read.'],
     ]) {
-      await page.getByRole('button', { name: `${piece}: look` }).click();
+      await use(`${piece}: look`);
       await expect(say).toHaveText(line);
       await expect(page.getByRole('dialog')).toHaveCount(0);
     }
     // Her shelf shows her card.
-    await page.getByRole('button', { name: 'Shelf: see their trophies' }).click();
+    await use('Shelf: see their trophies');
     const shelf = page.getByRole('dialog', { name: 'Basma’s trophies' });
     await expect(shelf).toContainText('Level 5 · Keyer');
     await expect(shelf).toContainText('Their room: Snug');
@@ -234,7 +242,7 @@ test.describe('a friend’s house (task 3.2)', () => {
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
     await shelf.getByRole('button', { name: 'Back to the room' }).click();
     // Her letterbox takes a note from the set (task 8.1): one a day, and a new one replaces it.
-    await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
+    await use('Letterbox: leave a note');
     const letterbox = page.getByRole('dialog', { name: 'Basma’s letterbox' });
     await letterbox.getByRole('button', { name: /The tea is very hot/ }).click();
     await expect(letterbox.getByRole('status')).toHaveText('Your note is in Basma’s letterbox.');
@@ -249,26 +257,50 @@ test.describe('a friend’s house (task 3.2)', () => {
     );
     await letterbox.getByRole('button', { name: 'Back to the room' }).click();
     // Sit in her chair, put her lantern out (for you only), and greet her.
-    await page.getByRole('button', { name: 'Chair: sit down' }).click();
-    await expect(stage).toHaveAttribute('data-seated', 'true');
-    await page.getByRole('button', { name: 'Lantern: light or put out' }).click();
-    await expect(page.locator('img[data-glow]')).toHaveAttribute('data-glow', 'off');
-    await expect(stage).not.toHaveAttribute('data-walking');
-    // Tap where she stands: the cell under the window (the room pans on a phone).
-    const [x, y] = cellFeet(5, 0);
-    await room.evaluate((el, x) => {
-      const scale = (el.querySelector('.room__stage') as HTMLElement).getBoundingClientRect().width;
-      el.scrollTo({ left: (x * scale) / 1920 - el.clientWidth / 2 });
-    }, x);
-    const box = await stage.boundingBox();
-    if (!box) throw new Error('no room');
-    await page.mouse.click(box.x + (x * box.width) / 1920, box.y + (y * box.width) / 1920);
+    await use('Lantern: light or put out');
+    await expect(stage.locator('[data-piece="home-lantern"]')).toHaveAttribute('data-state', 'off');
+    await use('Chair: sit down');
+    await expect(stage).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
+    // Her chair is on its saved square, [6, 1]: you got there from a square beside it.
+    const [col = 0, row = 0] = ((await stage.getAttribute('data-at')) ?? '').split(',').map(Number);
+    expect(Math.abs(col - 6) + Math.abs(row - 1)).toBeLessThanOrEqual(1);
+    // Tap where she stands: the square under the window.
+    const [x, y] = floorPoint(6.5, 0.5);
+    const [sx, sy] = await stage.evaluate(
+      (el, [px, py]) => {
+        const to = (el as SVGSVGElement).getScreenCTM() as DOMMatrix;
+        const p = new DOMPoint(px, py).matrixTransform(to);
+        return [p.x, p.y] as const;
+      },
+      // At the chest, where her figure is painted.
+      [x, y - 60] as const,
+    );
+    await page.mouse.click(sx, sy);
     await expect(say).toHaveText('Basma is glad you came by.');
     // Nothing of hers was saved; only the notes were sent, to her letterbox.
     expect(rpcs.filter((r) => r === 'save_home')).toEqual([]);
     expect(rpcs.filter((r) => r === 'leave_note')).toEqual(['leave_note', 'leave_note']);
     await page.getByRole('link', { name: '← Back to your house' }).click();
     await expect(page).toHaveURL(/\/house$/);
+    await expect(page.getByRole('group', { name: /^Your room/ })).toBeVisible();
+  });
+
+  test('a house that can’t be reached says so, with the way back', async ({ page }) => {
+    await signedIn(
+      page,
+      [],
+      [],
+      undefined,
+      [],
+      withFellowship({ friends: [friendCard(BASMA, 'Basma')] }),
+    );
+    await page.route('**/rest/v1/rpc/home_of', (route) => route.fulfill({ status: 500, json: {} }));
+    await page.goto(`/house/visit/${BASMA}`);
+    await expect(page.getByRole('status').filter({ hasText: 'house' })).toHaveText(
+      'Couldn’t reach this house just now. Try again in a moment.',
+    );
+    await expect(page.locator('.corner__scene')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Back to your house' }).click();
     await expect(page.getByRole('group', { name: /^Your room/ })).toBeVisible();
   });
 
@@ -281,7 +313,9 @@ test.describe('a friend’s house (task 3.2)', () => {
       [],
       withFellowship({ friends: [friendCard(BASMA, 'Basma')], left: { [BASMA]: 'cul' } }),
     );
-    await page.goto(`/house/visit/${BASMA}`);
+    // An old link to the corner view opens the same house.
+    await page.goto(`/house/visit/${BASMA}?view=corner`);
+    await page.getByRole('button', { name: 'In this room', exact: true }).click();
     await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
     const letterbox = page.getByRole('dialog', { name: 'Basma’s letterbox' });
     await expect(letterbox.getByRole('status')).toHaveText(

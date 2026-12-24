@@ -17,7 +17,6 @@ import { DEFS } from '../uses.ts';
 import { WALL_PLACES } from './walls.ts';
 
 /** An alias FriendHouse still imports (#1029, step 2). */
-export const CORNER_ROOM: Room = ROOM;
 
 const same = (a: Cell, b: Cell) => a[0] === b[0] && a[1] === b[1];
 

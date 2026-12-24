@@ -40,7 +40,7 @@ export function standsFor(
 }
 
 /**
- * A sitter's `c` is held on today's floor (`cornerStanding`), so a friend on the seat at `square`
+ * A tab from before #1029 held a sitter's `c` on the old 12 × 5 floor, so a friend on the seat at `square`
  * is walked to a square it is used from: `end` if it is one, else the nearest. null: no seat
  * there, or no way onto it, so their `c` serves.
  */

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { blockedCells, ROOF, ROOF_STARTER, type Layout } from '../layout.ts';
 import { DEFS } from '../uses.ts';
-import { cornerStanding } from './friends.ts';
 import { cellAt, floorPoint, GRIDS } from './grid.ts';
 import { walkable } from './pictures.ts';
 import { PLACES } from './places.ts';
@@ -42,13 +41,5 @@ describe('the roof’s squares (#1027)', () => {
       [cols - 1, rows - 2],
     ]);
     expect(besideIn(layout, [cols - 2, rows - 1], [1, 0], grid)).toBe(chair.id);
-  });
-
-  it('say a sitter is on the roof, on their own square', () => {
-    expect(cornerStanding([11, 3], null, 'roof')).toEqual({
-      room: 'roof',
-      at: [11, 3],
-      seat: null,
-    });
   });
 });

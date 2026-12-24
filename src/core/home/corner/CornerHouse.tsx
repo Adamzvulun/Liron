@@ -36,7 +36,7 @@ export function CornerHouse({
   /** Opens the roof for its gems: null, or why not. Without it the roof isn't offered. */
   onOpenRoof?: () => Promise<string | null>;
 }) {
-  const [guests, move] = useCompany(live, company, true);
+  const [guests, move] = useCompany(live, company);
   const roofs = useRoof(onLoad, onOpenRoof);
   // Read once: a climb starts the room afresh.
   const extras = useExtras(room.onHeld, room.onNotes, room.onTrophies);

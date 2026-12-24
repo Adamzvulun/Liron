@@ -23,7 +23,14 @@ import { Button } from '../../ui/Button.tsx';
 import { Reload } from '../../ui/Reload.tsx';
 import { reloadWarning } from '../../ui/useSaveFirst.ts';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
-import { blockedCells, parseLayout, STARTER, type Layout, type RoomId } from '../layout.ts';
+import {
+  isFloor,
+  blockedCells,
+  parseLayout,
+  STARTER,
+  type Layout,
+  type RoomId,
+} from '../layout.ts';
 import { Cozy, PanelDialog } from '../panels.tsx';
 import { coziness, toSetOut } from '../cozy.ts';
 import { isPanel, TITLES, usePanels, type Panel } from '../usePanels.ts';
@@ -32,7 +39,7 @@ import { DEFS, OPEN_AFTER_MS, STEPS, thingName, USES, VISITING } from '../uses.t
 import type { Standing } from '../liveLink.ts';
 import { meantForDialog } from '../../player/useDialogFocus.ts';
 import { Figure } from './Figure.tsx';
-import { cornerStanding, onSeat, todaySeat } from './friends.ts';
+import { onSeat } from './friends.ts';
 import { useFriends, type Friend } from './useFriends.ts';
 import { cellAt, floorPoint } from './grid.ts';
 import { GLOW, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
@@ -526,7 +533,10 @@ export function CornerRoom({
     if (!onMove || decorating) return;
     const p = layout?.pieces.find((q) => q.id === onSeatId);
     const def = p && DEFS.get(p.id);
-    onMove(cornerStanding([col, row], p && def ? todaySeat(p, def) : null, where));
+    // Only a piece on the floor is sat on.
+    const facing = p && def && isFloor(p) ? seatOn(p, def)?.dir : undefined;
+    const seat = p && isFloor(p) && facing ? { square: p.at, facing } : null;
+    onMove({ room: where, at: [col, row], seat });
   }, [onMove, layout, col, row, onSeatId, decorating, where]);
   const host = friends.find((f) => f.host);
 

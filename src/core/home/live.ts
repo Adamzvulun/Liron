@@ -10,7 +10,7 @@ export type { LiveApi, Mate, Seat, Standing } from './liveLink.ts';
 /** Inside its room's grid: anything else isn't drawn. */
 export const inRoom = (m: Mate) => {
   const { cols, rows } = ROOMS[m.room];
-  return m.at[0] < cols && m.at[1] < rows && (!m.seat || m.seat.row < rows);
+  return m.at[0] < cols && m.at[1] < rows;
 };
 
 /**
@@ -21,10 +21,7 @@ export function useGathering(
   api: LiveApi | undefined,
   house: string | null,
   friends: readonly string[] | null,
-  /** Unused: FriendHouse still passes it (#1029, step 2). */
-  corner?: boolean,
 ): [Mate[], (spot: Standing) => void] {
-  void corner;
   const [mates, setMates] = useState<Mate[]>([]);
   const link = useRef<LiveLink | null>(null);
   const last = useRef<Standing | null>(null);
@@ -51,13 +48,7 @@ export function useGathering(
 export type Company = () => Promise<{ id: string; name: string; look: Look; me?: boolean }[]>;
 
 /** Your own house's lines: the friends who have come by, and where to tell them you are. */
-export function useCompany(
-  api: LiveApi | undefined,
-  company?: Company,
-  /** Unused: CornerHouse still passes it (#1029, step 2). */
-  corner?: boolean,
-) {
-  void corner;
+export function useCompany(api: LiveApi | undefined, company?: Company) {
   const [people, setPeople] = useState<{
     me: string;
     friends: { id: string; name: string; look: Look }[];
