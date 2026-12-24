@@ -432,6 +432,27 @@ test('a friend up on the roof is said, whichever of you climbed (#1026)', async 
   for (const p of [second.guest, second.host]) await p.context().close();
 });
 
+// A visit reads the roof as it starts: one opened since, or unread, has no stairs.
+test('a visitor with no way up reads only that their host is home (#1283)', async ({ browser }) => {
+  const { guest, host } = await pair(browser);
+  await guest.route('**/rest/v1/rpc/home_of', (route) =>
+    (route.request().postDataJSON() as { p_room?: string }).p_room === 'roof'
+      ? route.fulfill({ json: null })
+      : route.fallback(),
+  );
+  await home(host);
+  await visit(guest);
+  await expect(guest.getByText('Basma is home.')).toBeVisible({ timeout: 10_000 });
+  await climb(host, 'Up to the roof', 'roof');
+  // Gone from the room: the news of it has come.
+  await expect(friend(guest, 'Basma')).toHaveCount(0);
+  await expect(guest.getByText('Basma is home.')).toBeVisible();
+  await expect(guest.getByText(/up on the roof/)).toHaveCount(0);
+  await expect(guest.getByRole('button', { name: 'Up to their roof' })).toHaveCount(0);
+  await guest.context().close();
+  await host.context().close();
+});
+
 test.describe('a friend in the corner room (#1026)', () => {
   test('walks along the squares, to the new room’s own: no slide, no jump', async ({ browser }) => {
     test.setTimeout(60_000);

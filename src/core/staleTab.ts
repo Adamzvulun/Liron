@@ -1,4 +1,6 @@
 /// <reference types="vite/client" />
+import { pageOwner } from './auth/pageAccount.ts';
+
 // A tab left open across a release asks for script files the new release no longer has (#990).
 // The screen that needed one reloads the page once, which brings the new release. Only screens
 // that can't open without the file ask for this: a file that loads in the middle of a lesson
@@ -15,8 +17,69 @@ const unsent = new Map<() => boolean, string>();
 
 // shortcut: only subjects' saves hold it; the room, the look, the milestone row and a song's timing
 // don't. Register those too if one is ever lost to a reload.
-export function holdReloadWhile(busy: () => boolean, place: string): void {
+export function holdReloadWhile(busy: () => boolean, place: string): () => void {
   unsent.set(busy, place);
+  return tellOtherTabs(busy, place);
+}
+
+// Signing out in one tab loses what the others hold (#1376). A tab holds a Web Lock while it has
+// something unsaved: the browser answers for it, also when it is asleep, and frees it when the tab
+// closes. A question over BroadcastChannel would get no answer from a sleeping tab.
+// shortcut: a browser without Web Locks asks about its own tab only.
+const LOCKS = 'waymark:unsaved:';
+const thisTab = Math.random().toString(36).slice(2);
+
+/** Takes or drops this tab's lock for one subject; to be called whenever `busy` may have changed. */
+function tellOtherTabs(busy: () => boolean, place: string): () => void {
+  let drop: (() => void) | null = null;
+  const tell = (hold = busy()) => {
+    if (!('locks' in navigator) || hold === (drop !== null)) return;
+    if (!hold) {
+      drop?.();
+      drop = null;
+      return;
+    }
+    const until = new Promise<void>((done) => (drop = done));
+    const name = `${LOCKS}${pageOwner()}:${thisTab}:${place}`;
+    // Async, so a browser that throws on asking rejects like one that refuses: the save goes on.
+    const ask = async () => navigator.locks.request(name, { mode: 'shared' }, () => until);
+    ask().catch((e: unknown) =>
+      console.error('Waymark: other tabs weren’t told of unsaved work', e),
+    );
+  };
+  // A page kept for the Back button isn't an open tab, and a held lock would stop it being kept.
+  globalThis.window?.addEventListener?.('pagehide', () => tell(false));
+  globalThis.window?.addEventListener?.('pageshow', () => tell());
+  return () => tell();
+}
+
+/** How long a way out waits to hear about other tabs: it may never be answered. */
+const ASK_MS = 1000;
+
+/** The places where other open tabs of this account hold something unsaved. */
+export async function unsentElsewhere(): Promise<string[]> {
+  if (!('locks' in navigator)) return [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const late = new Promise<LockManagerSnapshot>((done) => {
+      timer = setTimeout(() => {
+        console.error('Waymark: no answer about other tabs');
+        done({});
+      }, ASK_MS);
+    });
+    const { held = [] } = await Promise.race([navigator.locks.query(), late]);
+    const ours = `${LOCKS}${pageOwner()}:`;
+    const places = held.flatMap(({ name = '' }) => {
+      const [tab, place] = name.startsWith(ours) ? name.slice(ours.length).split(':') : [];
+      return place && tab !== thisTab ? [place] : [];
+    });
+    return [...new Set(places)];
+  } catch (e) {
+    console.error('Waymark: couldn’t ask about other tabs', e);
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** The places where a reload now would lose something. */

@@ -3,7 +3,8 @@ import { Button } from './Button.tsx';
 import { reloadWarning, useSaveFirst } from './useSaveFirst.ts';
 import './place-wait.css';
 
-const LATE_AFTER_MS = 10_000;
+/** How long a wait is, before it is too long. */
+export const LATE_AFTER_MS = 10_000;
 
 /**
  * A place's waiting line, while its code loads or its first answer is awaited (#1204). Neither is

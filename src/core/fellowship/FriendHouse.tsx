@@ -104,7 +104,8 @@ export function FriendHouse({
   const company = !card
     ? ''
     : host
-      ? elsewhere
+      ? // Without their roof here there are no stairs, so none is named.
+        elsewhere && (where === 'roof' || theirRoof)
         ? host.room === 'roof'
           ? `${card.name} is home, up on the roof.`
           : `${card.name} is home, down in their room.`

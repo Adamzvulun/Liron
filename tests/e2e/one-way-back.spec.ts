@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures.ts';
+import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
 // One way back at a time, one step up (#996).
@@ -17,6 +17,8 @@ for (const [hall, station, name, inside, out] of [
     await page.getByRole('button', { name }).click();
 
     await expect(ways).toHaveText([out]);
+    // It lies where the step back was.
+    await pastDoubleTap(page);
     await page.getByRole('link', { name: out }).click();
     await expect(page).toHaveURL('/');
   });

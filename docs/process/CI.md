@@ -45,6 +45,7 @@ Two pull requests that are each fine can break together. So `.github/workflows/c
 - **The way out, within 30 minutes of the red result (#1370):** one session repairs, and its PR has a line in its text that starts `Fixes dev:`. No repair in a PR by then:
   - **One merge clearly brought it** (it fails again on that merge, not before it): a normal PR, `Fixes dev:` too, reviewed and checked, takes that merge out (a migration it brought stays: they only go forward). It is repaired on its own branch while the others go on.
   - **No merge can be shown to be the cause:** the session tells the front desk what is known, and the front desk brings Adam one decision. Nobody goes on hunting while everyone waits.
+- **A test that fails in a piece which didn’t touch what it tests** is told to the front desk at once, with the test’s name and the run, and mended in a small pull request of its own. On 2026-12-24 two pieces met such a failure and mended it only on their own branches; then it turned `dev` red.
 - **GitHub failed and no test did** (a runner or a download, not an assertion): Adam opens the link the script prints and clicks **Re-run failed jobs** (sessions get a 403 on a re-run). Or the next reviewed PR says `Fixes dev: GitHub failed, <run link>`, and its own checkpoint decides. A release PR from the red commit itself shows its failed checks, so it needs the re-run or a newer `dev`.
 
 `node_modules` and Playwright's Chromium are cached by the lockfile's hash, so a job doesn't spend 40 s on `npm ci` or download the browser again.

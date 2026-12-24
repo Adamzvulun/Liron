@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { ground, ratio } from './contrast.ts';
 import { emailLinkFragment, fakeSupabase, friendCard, signedIn } from './fake-supabase.ts';
 import { BASMA, MORSE, SCREENS, VIEWS } from './screens.ts';
 import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
@@ -15,6 +16,21 @@ const release = !process.env.CI || process.env.PHONE_ALL === '1';
 async function problems(page: Page): Promise<string[]> {
   // Let the screen settle: paintings fade in, and a door opens after its data arrives.
   await page.waitForLoadState('networkidle');
+  // A window still fading in is read half see-through. Endless and scroll-driven ones never end.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (a) =>
+            a.playState === 'running' &&
+            a.timeline === document.timeline &&
+            a.effect?.getComputedTiming().endTime !== Infinity,
+        )
+        // Cancelled, as by its element leaving, is ended too.
+        .map((a) => a.finished.catch(() => null)),
+    ),
+  );
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -79,6 +95,24 @@ test.describe('accessibility (ADR 0051)', () => {
     expect(await problems(page)).toEqual([]);
     await page.goto('/market');
     await expect(page.getByRole('region', { name: 'About The Market' })).toBeVisible();
+    expect(await problems(page)).toEqual([]);
+  });
+
+  test('the first visit to Your House, with the card up and closed (#1283)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { guideSeen: [] });
+    await page.goto('/house');
+    const got = page.getByRole('button', { name: 'Got it' });
+    await expect(got).toBeVisible();
+    await expect(page.locator('.corner__loading')).toHaveCount(0);
+    // Upright, the gold button stands on the plain ground below the room. Its face is a border
+    // image, which axe can't see, so it measures the words against that ground: read the screen.
+    const gold = page.locator('.corner__slot .btn--main');
+    const words = await gold.evaluate((b) => getComputedStyle(b).color.match(/\d+/g)?.map(Number));
+    expect(ratio(words ?? [], await ground(gold))).toBeGreaterThanOrEqual(4.5);
+    const unseen = 'color-contrast (serious): .btn--main';
+    expect((await problems(page)).filter((line) => line !== unseen)).toEqual([]);
+    await got.click();
+    await expect(got).toHaveCount(0);
     expect(await problems(page)).toEqual([]);
   });
 
