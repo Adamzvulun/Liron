@@ -78,8 +78,8 @@ export function sampleStore(
   async function withExtras(real_: Layout, extras: Extras, where: RoomId, away: Set<string>) {
     const home = await rules();
     const defs = new Map([...home.STARTER_PIECES, ...home.FURNITURE_PIECES].map((d) => [d.id, d]));
-    // The house's floor as the server has it (ADR 0069), the biggest either view places on.
-    const room = where === 'roof' ? home.ROOF : { ...home.ROOM, cols: COLS, rows: ROWS };
+    // The floor as the server has it, house or roof (ADR 0069): the biggest either view places on.
+    const room = { ...(where === 'roof' ? home.ROOF : home.ROOM), cols: COLS, rows: ROWS };
     let out = real_;
     for (const part of ['wallpaper', 'floor'] as const) {
       const style = extras[part];

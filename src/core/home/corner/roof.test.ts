@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import listing from '../../../assets/corner/roof.json';
 import { isFloor, ROOF } from '../layout.ts';
 import { ROOF_GOOD } from '../layouts.fixture.ts';
-import { floorPoint } from './grid.ts';
+import { floorPoint, GRIDS } from './grid.ts';
 import { roomScene } from './pictures.ts';
 import { ROOF_BOX, ROOF_FLOOR_OUTLINE, ROOF_PICTURE } from './roof.ts';
 import { wallPoint } from './walls.ts';
@@ -16,11 +16,12 @@ const near = (seen: readonly number[] | undefined, want: readonly number[] | nul
 
 describe('the roof from the corner (#1027)', () => {
   it('draws its floor, hatch and wall places where the grid has them', () => {
+    expect(GRIDS.roof).toEqual({ cols: 18, rows: 13 });
     const corners = [
       floorPoint(0, 0),
-      floorPoint(ROOF.cols, 0),
-      floorPoint(ROOF.cols, ROOF.rows),
-      floorPoint(0, ROOF.rows),
+      floorPoint(GRIDS.roof.cols, 0),
+      floorPoint(GRIDS.roof.cols, GRIDS.roof.rows),
+      floorPoint(0, GRIDS.roof.rows),
     ];
     expect(listing.floor).toHaveLength(corners.length);
     corners.forEach((want, i) => near(listing.floor[i], want));
