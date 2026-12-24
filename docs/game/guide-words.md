@@ -64,7 +64,7 @@ Over a page’s facts: Good to know
 
 ### Finding your way
 
-The square always says what to do next: under the top bar on a phone, and in Quests on a wide screen.
+The square always says what to do next: in the bar at the bottom, with Go to take you there.
 
 - Each guild has a road, a story walked one step at a time.
 - The first step shown is from the guild you practiced last, unless that guild has no new step for you.
@@ -108,7 +108,7 @@ Your friends are here, with what they’ve been up to.
 
 - **Friend code:** Add a friend by typing their friend code, and you’re friends once they accept.
 - **Invite a friend:** If Settings shows Invite a friend, its link lets someone make their own account and be your friend at once.
-- **Visits:** Up to 8 friends stand in the square, and tapping one visits their house: their room as they arranged it.
+- **Visits:** Up to 8 friends stand in the square (4 on a phone held sideways), and tapping one visits their house: their room as they arranged it. The letterbox in Your House lists all your friends.
 
 ### The Arena
 

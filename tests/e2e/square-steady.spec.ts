@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
+import { openQuests } from './quests.ts';
 
 /**
  * The square picks one layout for a window and keeps it (#1132): the phone's, which pans
@@ -50,7 +51,7 @@ async function holdsStill(page: Page) {
   expect(await changesOver(page), 'layout changes after loading').toBe(0);
 }
 
-// In the page on either layout, shown only on the phone's.
+// The bar's landmark, there on either layout once it has a step.
 const nextStep = (page: Page) =>
   page.getByRole('navigation', { name: 'Next on your road', includeHidden: true });
 const loaded = (page: Page) => expect(nextStep(page)).toBeAttached();
@@ -151,16 +152,18 @@ test.describe('the square while the next step is missing', () => {
   });
 });
 
-test.describe('the square with the other lines opened by “1”', () => {
+test.describe('the square after a look at the quests', () => {
   const opened = async (page: Page) => {
     await loaded(page);
     await holdsStill(page);
+    await openQuests(page);
+    const quests = page.getByRole('region', { name: 'Quests' });
+    await expect(quests.getByRole('link', { name: /Caravanserai/ }).first()).toBeVisible();
+    await page.goBack();
+    await loaded(page);
     const before = await changes(page);
-    await page.getByRole('button', { name: 'Show the other 1 line' }).tap();
     await page.waitForTimeout(1500);
-    expect((await changes(page)) - before, 'layout changes after “1”').toBe(0);
-    await expect(nextStep(page).getByRole('link')).toHaveCount(2);
-    await expect(nextStep(page).getByRole('link').nth(1)).toBeVisible();
+    expect((await changes(page)) - before, 'layout changes back from the quests').toBe(0);
   };
 
   for (const size of ['390x664', '360x640', '320x568']) {
@@ -174,7 +177,7 @@ test.describe('the square with the other lines opened by “1”', () => {
   // one and a half times as many dots.
   test.describe('at 150% zoom on a 412x839 phone', () => {
     test.use({ deviceScaleFactor: 2.625 * 1.5 });
-    test('holds still just opened, and after “1”', async ({ page }) => {
+    test('holds still just opened, and after the quests', async ({ page }) => {
       await openSquare(page, '275x559');
       await opened(page);
     });
