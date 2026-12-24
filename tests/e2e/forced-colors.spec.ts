@@ -177,7 +177,7 @@ for (const scheme of ['light', 'dark'] as const) {
       }
     });
 
-    test(`the Fellowship’s rope and the guild’s meter stand out (${scheme})`, async ({ page }) => {
+    test(`the Fellowship’s rope stands out (${scheme})`, async ({ page }) => {
       const quest = {
         id: 'inn-talk',
         metric: 'event',
@@ -197,13 +197,19 @@ for (const scheme of ['light', 'dark'] as const) {
         .getByRole('region', { name: 'Together this week' })
         .getByRole('progressbar');
       stands(`${scheme} rope`, await at(rope, 0.2), await at(rope, 0.9));
-      // The meter is on the cards under the room, which a phone shows.
-      await page.setViewportSize({ width: 390, height: 844 });
+    });
+
+    test(`the Tower’s chosen speed stands out (${scheme})`, async ({ page }) => {
+      await signedIn(page, [], [], { unlocked: 5, met: [...'KMUR'] });
       await page.goto('/signal-tower');
-      const meter = page.locator('.hall__meter').filter({ visible: true });
-      await expect(meter).toBeVisible();
-      await meter.locator('span').evaluate((e) => (e.style.width = '50%'));
-      stands(`${scheme} guild meter`, await at(meter, 0.1), await at(meter, 0.9));
+      await page.getByRole('button', { name: /^Your rank:/ }).click();
+      const dial = page.getByRole('group', { name: 'Letter speed in words per minute' });
+      const chosen = dial.locator('button[aria-pressed="true"]');
+      await expect(chosen).toHaveText('Auto');
+      expect(await background(chosen)).toBe(await highlight(page));
+      expect(await background(dial.locator('button[aria-pressed="false"]').first())).not.toBe(
+        await highlight(page),
+      );
     });
 
     test(`the sending gauges’ range, ideal and dot stand out (${scheme})`, async ({ page }) => {

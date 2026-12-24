@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from './fixtures.ts';
+import type { Page } from '@playwright/test';
+import { expect, expectCrash, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, fakeSupabase, signedIn } from './fake-supabase.ts';
 
 // The landing page (ADR 0060): plain HTML at /welcome/, the front door for signed-out visitors.
@@ -150,7 +151,7 @@ test('with text at 200%, nothing scrolls sideways at 320, 375 or 861 px and the 
   page,
 }) => {
   test.skip(test.info().project.name !== 'phone', 'sets its own narrow sizes; one run is enough');
-  // The browser's own text size setting, at twice its usual 16 px.
+  // Text at twice its usual 16 px, by the test protocol: close to the browser's setting, not the same.
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Page.enable');
   await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
@@ -362,6 +363,79 @@ test.describe('without JavaScript', () => {
     await page.getByText('Is it free?').click();
     await expect(page.getByText('There’s nothing to pay for')).toBeVisible();
   });
+});
+
+const NO_SCRIPT_LINE = 'The form needs JavaScript. Turn it on, or reload the page.';
+
+/** No form that can't work, one plain line in its place, and the way to it still lands there. */
+async function saysInsteadOfTheForm(page: Page) {
+  await page.goto('/welcome/');
+  await page.getByRole('link', { name: 'Join the private testing' }).click();
+  await expect(page).toHaveURL(/#join$/);
+  const line = page.getByText(NO_SCRIPT_LINE);
+  await expect(line).toBeInViewport({ ratio: 0.99 }); // the paper is tilted
+  await expect(page.locator('#join')).toMatchAriaSnapshot(`- paragraph: ${NO_SCRIPT_LINE}`);
+  await expect(page.locator('#join-form')).toBeHidden();
+  await expect(page.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Request an invitation' })).toHaveCount(0);
+}
+
+async function axeFinds(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'])
+    .analyze();
+  return violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
+}
+
+test.describe('the invitation form without JavaScript (#1231)', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('a line says so where the form would be', async ({ page }) => {
+    await saysInsteadOfTheForm(page);
+  });
+});
+
+// Axe is a script itself, so the page without one is checked with the form's script blocked.
+test('the form’s script blocked: a line says so where the form would be, and axe finds nothing (#1231)', async ({
+  page,
+}) => {
+  await page.route('**/welcome-form.js', (route) => route.abort());
+  await saysInsteadOfTheForm(page);
+  expect(await axeFinds(page)).toEqual([]);
+});
+
+test('the form’s script failing on its way leaves no half a form (#1231)', async ({ page }) => {
+  expectCrash();
+  await page.addInitScript(() => {
+    Element.prototype.after = () => {
+      throw new Error('an old browser');
+    };
+  });
+  await saysInsteadOfTheForm(page);
+});
+
+test('with a slow script, the line is never seen, and #join lands right (#1231)', async ({
+  page,
+}) => {
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route('**/welcome-form.js', async (route) => {
+    await held;
+    await route.continue();
+  });
+  const asked = page.waitForRequest('**/welcome-form.js');
+  await page.goto('/welcome/#join', { waitUntil: 'commit' });
+  await asked;
+  // The page is painted as far as the form’s heading, and nothing of the line is there yet: so the
+  // form can’t come in late and push things. A deferred or later script shows the line here.
+  await expect(page.getByRole('heading', { name: 'Request an invitation' })).toBeVisible();
+  await expect(page.getByText(NO_SCRIPT_LINE)).toHaveCount(0);
+  release();
+  await expect(page.locator('#join-form')).toBeVisible();
+  await expect(page.getByText(NO_SCRIPT_LINE)).toBeHidden();
+  await expect
+    .poll(() => page.locator('#join').evaluate((el) => Math.round(el.getBoundingClientRect().top)))
+    .toBeLessThan(40);
 });
 
 test('axe finds nothing at all, of any severity', async ({ page }) => {
@@ -601,6 +675,60 @@ test('a double click begun on the button does not untick the consent it lands on
   await words.click();
   await expect(box).not.toBeChecked();
 });
+
+// The second tap, wherever the refusal has moved the page to. As a phone may report it (both taps
+// single, `mouse.click`) and as a computer does (`mouse.dblclick`, the second one counted).
+for (const [wrong, label] of [
+  ['   ', 'refused by the page'],
+  ['', 'refused by the browser'],
+] as const) {
+  for (const twice of ['two single taps', 'a double click']) {
+    test(`${twice} on the button, the name ${label}: focus stays on the name (#1254)`, async ({
+      page,
+    }) => {
+      let asked = 0;
+      await page.route('**/api/testing', async (route) => {
+        asked++;
+        await route.fulfill({ status: 200, json: { ok: true } });
+      });
+      await page.setViewportSize({ width: 320, height: 360 }); // the name is far above the button
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto('/welcome/');
+      await page.evaluate(() => document.fonts.ready);
+      const form = page.locator('form#join-form');
+      const name = form.getByLabel('Name', { exact: true });
+      await name.fill(wrong);
+      await form.getByLabel('Email', { exact: true }).fill('dana@example.com');
+      await form.getByLabel(/I agree that Waymark may store the details/).check();
+      const button = form.getByRole('button');
+      await button.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await button.hover();
+      const box = await button.boundingBox();
+      if (!box) throw new Error('no button');
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      if (twice === 'a double click') await page.mouse.dblclick(x, y);
+      else {
+        // A finger on the phone, which has a touch screen; each tap counts as the first.
+        const touch = test.info().project.name === 'phone';
+        const press = () => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+        await press();
+        await press();
+      }
+      await expect(name).toBeFocused();
+      if (wrong) {
+        await expect(name).toHaveAccessibleDescription('Type your name. Spaces alone don’t count.');
+      }
+      await expect(form.getByLabel(/I agree that Waymark/), 'consent').toBeChecked();
+      expect(asked, 'requests sent').toBe(0);
+      // A later tap is the visitor's own, at the very same spot too: it takes the focus off the name.
+      await page.waitForTimeout(450);
+      await page.mouse.click(x, y);
+      await expect(name).not.toBeFocused();
+      await form.getByLabel('Email', { exact: true }).click();
+      await expect(form.getByLabel('Email', { exact: true })).toBeFocused();
+    });
+  }
+}
 
 test('two fast clicks on the consent box itself both count (#1213)', async ({ page }) => {
   await page.goto('/welcome/');

@@ -5,6 +5,7 @@
 // the line. Nothing is stored.
 
 import type { RealtimeChannel } from '@supabase/realtime-js';
+import { ownSession } from '../auth/pageAccount.ts';
 import type { Db } from '../auth/db.ts';
 
 /** One edge of the friend's key: down or up, at `t` ms on their clock since their line opened. */
@@ -152,8 +153,7 @@ export function supabaseWire(
       }, 1_000);
 
       void (async () => {
-        const { data } = await client.auth.getSession();
-        const me = data.session?.user.id;
+        const me = (await ownSession(client))?.user.id;
         if (closed) return;
         if (!me) {
           h.onState('failed');

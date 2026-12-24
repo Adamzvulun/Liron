@@ -66,7 +66,7 @@ test('a rank that couldn’t be saved says so in sight, each time', async ({ pag
 });
 
 // The longest a chest can hold (open_chest; lootOf): the most gold and gems, the widest item a
-// chest can give (never rank gear) new or already owned, and a shield paid in gold.
+// chest can give (never rank gear) new or already owned, and a shield paid in gold, at its price.
 for (const [item, itemGold] of [
   ['wallpaper-rose-stripe', 180],
   ['wallpaper-rose-stripe', 0],
@@ -86,7 +86,7 @@ for (const [item, itemGold] of [
           item,
           item_gold: itemGold,
           shield: true,
-          shield_gold: 40,
+          shield_gold: 120,
           already_open: false,
           wallet: { gold: 999, gems: 9, streak_shields: 2 },
         },
@@ -104,32 +104,43 @@ for (const [item, itemGold] of [
   });
 
 /** Focus that leaves the button and comes back must not scroll the card away from its title. */
-test('Tab back to the button leaves the card where it was', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 640 });
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
-  await signedIn(page, [], [], { lesson: 8, done: true, guest: true });
-  await page.goto('/caravanserai');
-  const dialog = page.getByRole('dialog', { name: 'Guest' });
-  const go = dialog.getByRole('button', { name: 'Take the rank' });
-  await expect(go).toBeFocused();
-  // Opened and still: then a bare click, since locator.click may scroll the card itself.
-  await dialog.evaluate((d) =>
-    Promise.all(
-      d
-        .getAnimations()
-        .filter((x) => x.timeline === document.timeline)
-        .map((x) => x.finished),
-    ),
-  );
-  const box = await dialog.getByRole('heading', { name: 'Guest' }).boundingBox();
-  await page.mouse.click((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + 10);
-  await expect(go).not.toBeFocused();
-  expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0);
-  await page.keyboard.press('Tab');
-  await expect(go).toBeFocused();
-  expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0);
-});
+for (const [width, height] of [
+  [360, 640],
+  [640, 360],
+] as const)
+  test(`Tab back to the button leaves the card where it was, ${width} × ${height}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    await signedIn(page, [], [], { lesson: 8, done: true, guest: true });
+    await page.goto('/caravanserai');
+    const dialog = page.getByRole('dialog', { name: 'Guest' });
+    const go = dialog.getByRole('button', { name: 'Take the rank' });
+    await expect(go).toBeFocused();
+    // Opened and still: then a bare press, since locator.click may scroll the card itself. Held
+    // down, because the release hands the focus back by itself (#1194).
+    await dialog.evaluate((d) =>
+      Promise.all(
+        d
+          .getAnimations()
+          .filter((x) => x.timeline === document.timeline)
+          .map((x) => x.finished),
+      ),
+    );
+    const box = await dialog.getByRole('heading', { name: 'Guest' }).boundingBox();
+    await page.mouse.move((box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + 10);
+    await page.mouse.down();
+    await expect(go).not.toBeFocused();
+    expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0);
+    await page.keyboard.press('Tab');
+    await expect(go).toBeFocused();
+    expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0);
+    await page.mouse.up();
+    await expect(go).toBeFocused();
+    expect(await dialog.evaluate((d) => d.scrollTop)).toBe(0);
+  });
 
 /** An edge over the button says there is more under it, and goes at the end. */
 test('the button’s strip has an edge only while more lies below', async ({ page }) => {

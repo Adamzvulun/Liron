@@ -32,6 +32,8 @@ export interface AchievementStatus {
   target: number;
   /** When it was earned; null while it isn't. */
   earnedAt: string | null;
+  /** Shown as earned by the keeper's samples only (sampleGear.ts). */
+  sample?: boolean;
 }
 
 /** The player's achievements, the title worn ('' for none) and the gems held. */
@@ -45,6 +47,7 @@ export interface Plaque extends Achievement {
   progress: number;
   target: number;
   earned: boolean;
+  sample?: boolean;
 }
 
 /** Every achievement in the content's order, with the player's progress (none if unknown). */
@@ -57,6 +60,7 @@ export function plaques(mine: MyAchievements | null): Plaque[] {
       progress: s?.progress ?? 0,
       target: s?.target ?? a.condition.n,
       earned: Boolean(s?.earnedAt),
+      ...(s?.sample && { sample: true }),
     };
   });
 }

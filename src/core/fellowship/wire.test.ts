@@ -8,6 +8,7 @@ import {
   wireTopic,
   type WireState,
 } from './wire.ts';
+import { isPageAccount } from '../auth/pageAccount.ts';
 
 const watch = () => {
   const seen: WireState[] = [];
@@ -127,4 +128,22 @@ it('makes no channel on a line closed while the live part was loading (#1063)', 
   arrive({ setAuth: async () => {}, channel });
   await new Promise((done) => setTimeout(done));
   expect(channel).not.toHaveBeenCalled();
+});
+
+it('opens no line as another account than the page’s (#1146)', async () => {
+  isPageAccount('a');
+  const live = vi.fn();
+  const client = {
+    auth: { getSession: async () => ({ data: { session: { user: { id: 'other' } } } }) },
+    live,
+  };
+  const onState = vi.fn();
+  const link = supabaseWire(client as unknown as Db, async () => []).open('b', {
+    onState,
+    onEdge: () => {},
+  });
+  await new Promise((done) => setTimeout(done));
+  link.close();
+  expect(live).not.toHaveBeenCalled();
+  expect(onState).toHaveBeenCalledWith('failed');
 });

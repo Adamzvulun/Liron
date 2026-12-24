@@ -634,7 +634,61 @@ async function uncovered(page: Page, height: number) {
   expect(body.right).toBeLessThanOrEqual(seen.x + seen.width);
   expect(body.bottom).toBeLessThanOrEqual(seen.y + seen.height);
   expect(await taken(page), 'squares the line covers').toEqual([]);
+  // What is under the room (#1024): the list's button, coziness and the gold button. As much of
+  // each as is on screen, the strip scrolling, is clear of the figure and of the line.
+  const under = await page
+    .locator('.corner__things > .btn, .room-cozy__line, .corner .btn--main')
+    .evaluateAll((all) =>
+      all.map((el) => {
+        const r = el.getBoundingClientRect();
+        const strip = el.closest('.corner__foot')?.getBoundingClientRect();
+        const top = Math.max(r.top, strip?.height ? strip.top : r.top);
+        const bottom = Math.min(r.bottom, strip?.height ? strip.bottom : r.bottom);
+        return { what: el.textContent, left: r.left, right: r.right, top, bottom };
+      }),
+    );
+  expect(under.length, 'the list’s button and coziness, at least').toBeGreaterThan(1);
+  const overlap = (a: typeof body, b: typeof body) =>
+    Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+    Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+  const line = {
+    left: said.x,
+    right: said.x + said.width,
+    top: said.y,
+    bottom: said.y + said.height,
+  };
+  for (const part of under) {
+    expect(overlap(part, body), `${part.what} over the figure, px²`).toBe(0);
+    expect(overlap(part, line), `${part.what} over the line, px²`).toBeLessThan(1);
+    expect(part.top, `${part.what} starts under the room`).toBeGreaterThanOrEqual(
+      seen.y + seen.height - 1,
+    );
+  }
 }
+
+test('on a very short screen, text at 200%, the way back is whole and Reload can be reached', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 400 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await signedIn(page, [], [], null, [], { owned: OWNED });
+  const [{ fail, says }] = FAILURES as [(typeof FAILURES)[number]];
+  await fail(page);
+  await page.goto('/house?view=corner');
+  await expect(page.getByRole('alert')).toContainText(says);
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  const back = page.getByRole('link', { name: '← Back to your house' });
+  await expect(back).toBeInViewport({ ratio: 1 });
+  expect(
+    await back.evaluate((el) => el.scrollHeight - el.clientHeight),
+    'how much of the way back is cut off',
+  ).toBeLessThanOrEqual(0);
+  const reload = page.getByRole('button', { name: 'Reload' });
+  await reload.scrollIntoViewIfNeeded();
+  await expect(reload).toBeInViewport({ ratio: 1 });
+  await reload.click({ trial: true });
+  await page.getByRole('button', { name: 'In this room' }).click({ trial: true });
+});
 
 /** Taps the lowest free floor over the strip, and the figure goes there. */
 async function tapAboveStrip(page: Page) {
@@ -681,6 +735,7 @@ for (const { what, says, fail } of FAILURES)
       await tapAboveStrip(page);
       await expect(page.getByRole('button', { name: 'Reload' })).toBeInViewport({ ratio: 1 });
       await page.getByRole('button', { name: 'Reload' }).click({ trial: true });
+      await page.getByRole('button', { name: 'In this room' }).click({ trial: true });
     });
   }
 

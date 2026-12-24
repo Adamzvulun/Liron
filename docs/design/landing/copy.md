@@ -84,6 +84,8 @@ Each point is true of the app; the sources are in [proposals/README.md](proposal
 
 Button: **Request an invitation**
 
+- **Without JavaScript, or when the form’s script doesn’t load** (in place of the form, #1231): *The form needs JavaScript. Turn it on, or reload the page.*
+
 - **On success, and for an email already on the list:** *Thank you! You’re on the list.*
 - **A name of only spaces** (under the Name field): *Type your name. Spaces alone don’t count.*
 - **An address with no ending, such as `dana@example`** (under the Email field): *Finish the email address with its ending, such as name@example.com.*
