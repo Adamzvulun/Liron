@@ -890,6 +890,26 @@ test.describe('the pictures, asked for on the way in (#1005)', () => {
       await expect(page).toHaveURL(/\/$/);
     });
 
+  test('a pointer only resting where the tower appears asks for none', async ({ page }) => {
+    test.skip(test.info().project.name === 'phone', 'a finger doesn’t rest: there is no pointer');
+    const asked = rooms(page);
+    await signedIn(page);
+    await idle(page);
+    const sign = await tower(page).locator('.city__plaque').boundingBox();
+    if (!sign) throw new Error('no tower sign');
+    // In the app, by keyboard: the pointer comes to rest there while the square is away, and
+    // Back draws the square under it.
+    await page.getByRole('link', { name: 'Settings' }).press('Enter');
+    await expect(page).toHaveURL(/\/settings$/);
+    await page.mouse.move(sign.x + sign.width / 2, sign.y + sign.height / 2);
+    await page.goBack();
+    await expect(tower(page)).toBeVisible();
+    await expect
+      .poll(() => tower(page).evaluate((link) => link.matches(':hover')), 'it rests on the tower')
+      .toBe(true);
+    expect(asked()).toEqual([]);
+  });
+
   test('by its address, both come', async ({ page }) => {
     const asked = rooms(page);
     await arrive(page);
