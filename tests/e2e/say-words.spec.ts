@@ -1,3 +1,4 @@
+import { onChromium } from './engine.ts';
 import { expect, test } from './fixtures.ts';
 import { deckWord, signedIn } from './fake-supabase.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
@@ -6,13 +7,13 @@ import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 // without a prompt. Deck-like rows under the first chapter's ids, not the deck's own.
 test.use({
   permissions: ['microphone'],
-  launchOptions: {
+  launchOptions: onChromium({
     args: [
       '--use-fake-device-for-media-stream',
       '--use-fake-ui-for-media-stream',
       '--disable-best-effort-tasks', // as in playwright.config.ts, which this replaces
     ],
-  },
+  }),
 });
 
 const FIRST = (pack.items[0]?.data.words ?? []).slice(0, 4);

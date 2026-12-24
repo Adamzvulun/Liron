@@ -1,3 +1,5 @@
+import { LookContext } from './avatar/lookContext.ts';
+import { DEFAULT_LOOK } from './avatar/looks.ts';
 import {
   lazy,
   Suspense,
@@ -922,7 +924,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
               {Hall && api && (
                 <Suspense fallback={<p className="place__loading">Opening the doors…</p>}>
                   <RoadFactsContext.Provider value={facts}>
-                    <Hall api={api} />
+                    <LookContext.Provider value={state.profile?.avatar ?? DEFAULT_LOOK}>
+                      <Hall api={api} />
+                    </LookContext.Provider>
                   </RoadFactsContext.Provider>
                 </Suspense>
               )}

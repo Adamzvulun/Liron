@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { onChromium, safari } from './engine.ts';
 import { expect, roundOver, test } from './fixtures.ts';
 import { fakeSession, KEEPER_ID, PASSWORD, signedIn } from './fake-supabase.ts';
 
@@ -6,11 +7,11 @@ import { fakeSession, KEEPER_ID, PASSWORD, signedIn } from './fake-supabase.ts';
 // Playwright turns that memory off, and its headless shell has none: this file runs the full
 // Chromium with it on. Both options are per worker, so these tests live apart.
 test.use({
-  channel: 'chromium',
-  launchOptions: {
+  channel: safari ? undefined : 'chromium',
+  launchOptions: onChromium({
     ignoreDefaultArgs: ['--disable-back-forward-cache'],
     args: ['--disable-best-effort-tasks'], // as in playwright.config.ts, which this replaces
-  },
+  }),
 });
 
 // The pages the browser brought back from memory, noted before the app's own listeners run.
