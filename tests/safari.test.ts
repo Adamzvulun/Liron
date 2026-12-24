@@ -43,6 +43,20 @@ describe('the projects', () => {
   });
 });
 
+describe('the workflow', () => {
+  const file = '.github/workflows/safari.yml';
+  const yml = existsSync(file) ? readFileSync(file, 'utf8') : '';
+
+  it('starts by itself only on a branch named for it', () => {
+    expect(yml).toMatch(/^ {2}push:\n {4}branches: \['claude\/safari-\*'\]\n {4}paths: /m);
+    expect(yml).not.toContain('branches-ignore');
+  });
+
+  it('runs the tests CI keeps for a release, the accessibility checks among them', () => {
+    expect(yml).toMatch(/^ {10}PHONE_ALL: '1'$/m);
+  });
+});
+
 describe('the summary of a run', () => {
   let dir = '';
   beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'safari-'))));
@@ -85,7 +99,8 @@ describe('the summary of a run', () => {
     expect(out.status).toBe(0);
     const counts = '1 passed, 1 failed, 1 skipped, 1 did not run';
     const name = 'a.spec.ts:3 › a group › breaks (Error: no)';
-    expect(out.log).toBe(`Safari's engine: ${counts}\nFAILED ${name}\n`);
+    const warning = '::warning::The run was cut short: 1 tests did not run.';
+    expect(out.log).toBe(`Safari's engine: ${counts}\nFAILED ${name}\n${warning}\n`);
     expect(out.summary).toContain(counts);
     expect(out.summary).toContain('a group › breaks');
   });

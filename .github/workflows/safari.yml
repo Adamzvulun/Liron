@@ -4,10 +4,10 @@ name: Safari
 
 on:
   workflow_dispatch:
-  # Cloud sessions can't dispatch a workflow: they push a change to this file. Not on dev or main,
-  # where its long run would sit on the commit a release is made from.
+  # Cloud sessions can't dispatch a workflow: they push a change to this file on a branch named
+  # for it. No other branch, or each one that takes dev in would start this long run.
   push:
-    branches-ignore: [dev, main, 'claude/premerge-*']
+    branches: ['claude/safari-*']
     paths: ['.github/workflows/safari.yml']
 
 concurrency:
@@ -57,6 +57,8 @@ jobs:
         env:
           CI: true
           SAFARI: '1'
+          # Or the accessibility checks skip themselves on CI.
+          PHONE_ALL: '1'
           PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/safari.json
       - if: ${{ !cancelled() }}
         run: node scripts/safari-summary.ts "$RUNNER_TEMP/safari.json"

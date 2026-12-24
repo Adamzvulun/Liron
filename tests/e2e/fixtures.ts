@@ -1,4 +1,5 @@
 import { test as base, expect, type CDPSession, type Page } from '@playwright/test';
+import { safari } from './engine.ts';
 import { hangReport } from './hang.ts';
 import { forgetRequests, openReport, watchRequests } from './open-requests.ts';
 
@@ -50,7 +51,7 @@ export const test = base.extend<{ noCrashes: undefined; hangWatch: undefined }>(
       watchRequests(page);
       let cdp: CDPSession | undefined;
       // Chromium only: on Safari's engine every test would log that it is off.
-      if (process.env.CI && process.env.SAFARI !== '1' && !testInfo.tags.includes('@timing')) {
+      if (process.env.CI && !safari && !testInfo.tags.includes('@timing')) {
         try {
           cdp = await page.context().newCDPSession(page);
           await cdp.send('Debugger.enable');

@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { safari } from './tests/e2e/engine.ts';
 
 // Two checkouts at work at once each take a port of their own.
 const PORT = Number(process.env.E2E_PORT ?? 4173);
@@ -75,8 +76,6 @@ export const PHONE_SPECS = [
   'wire',
 ];
 const phoneAll = !process.env.CI || process.env.PHONE_ALL === '1';
-// The run on Safari's engine (safari.yml), for the iPhones our players use.
-const safari = process.env.SAFARI === '1';
 
 export default defineConfig({
   testDir: './tests/e2e',

@@ -54,6 +54,7 @@ const errors = report.errors.map((e) => first(e.message));
 console.log(`Safari's engine: ${counts}`);
 for (const line of failed) console.log(`FAILED ${line}`);
 for (const line of errors) console.log(`ERROR ${line}`);
+if (notRun) console.log(`::warning::The run was cut short: ${notRun} tests did not run.`);
 if (process.env.GITHUB_STEP_SUMMARY)
   appendFileSync(
     process.env.GITHUB_STEP_SUMMARY,
