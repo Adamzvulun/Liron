@@ -1,5 +1,5 @@
-// A painting as a still picture for a card (the finales, task 4.2): made once per page load from
-// our own painter's SVG (never from user input), like HallBackdrop's, but shown whole and sharp.
+// A painting as a still picture (Your House's backdrop, the home's room and furniture): made once
+// per page load from our own painter's SVG (never from user input).
 
 const made = new Map<string, string>();
 
