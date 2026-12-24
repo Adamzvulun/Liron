@@ -126,7 +126,7 @@ describe('the room in the database', () => {
 describe('save_home refuses what checkLayout refuses (layouts.fixture.ts)', () => {
   for (const { name, layout } of GOOD)
     it(`saves ${name}`, async () => {
-      await save(A, layout);
+      await expect(save(A, layout)).resolves.toBe('');
       expect(await as(A, 'select my_home()')).toEqual(layout);
     });
 
