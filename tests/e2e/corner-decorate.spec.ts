@@ -70,6 +70,9 @@ const onWall = (page: Page, name: string) =>
   page
     .getByRole('button', { name: new RegExp(`^(?!Pick up|Store|Turn).*\\b${name}\\b`, 'i') })
     .and(page.locator(':not([data-cell])'));
+const ON_WALL = 'It goes on the wall, in one of the marked places; Tab reaches them too.';
+const ELSEWHERE =
+  'The clock goes on the wall. Tap a marked place there, or press Tab to reach one, then Enter.';
 const PREVIEW = /preview|nothing[^.]*saved|(\bnot\b|n[’']t)[^.]{0,20}\bsaved?\b/i;
 
 /** The room is all in: every piece this build knows. */
@@ -652,9 +655,7 @@ test.describe('by tap', () => {
     await decorate(page, BARE);
     await button(page, 'Pick up the clock').click();
     await tapCell(page, isMobile, [6, 7]);
-    await expect(
-      said(page, 'Move the clock first: tap a cell, or use the arrow keys.'),
-    ).toBeVisible();
+    await expect(said(page, ELSEWHERE)).toBeVisible();
     await expect(button(page, 'Put it back')).toBeVisible();
   });
 
@@ -1103,5 +1104,65 @@ test.describe('what the review found', () => {
     await page.keyboard.press('ArrowDown');
     await expect(said(page, holding('bed'))).toBeVisible();
     await stands(page, 'home:bed', [0, 1]);
+  });
+
+  test('a held wall piece says it goes on the wall, wherever else it is tried', async ({
+    page,
+    isMobile,
+  }) => {
+    await decorate(page, BARE);
+    await button(page, 'Pick up the clock').click();
+    await expect(said(page, ON_WALL)).toBeVisible();
+    // The window, between the two walls’ places: a part of the wall that takes nothing.
+    // (The window starts left of the fourth place.)
+    const [x, y] = wallPoint(3) as [number, number];
+    await press(page, isMobile, await show(page, isMobile, [x - 150, y]));
+    await expect(said(page, ELSEWHERE)).toBeVisible();
+    await button(page, 'Put it back').click();
+    await button(page, 'Pick up the clock').click();
+    await editing(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(said(page, ELSEWHERE)).toBeVisible();
+    // After a place under a diamond, out on the floor still says so.
+    await tapCell(page, isMobile, [0, 2]);
+    await expect(said(page, 'Set down the clock.')).toBeVisible();
+  });
+
+  test('a tap on a wall place itself hangs it there; a double tap leaves it hung', async ({
+    page,
+    isMobile,
+  }) => {
+    await decorate(page, BARE);
+    await button(page, 'Pick up the clock').click();
+    const anchor = wallPoint(0) as [number, number];
+    const xy = await show(page, isMobile, anchor);
+    if (isMobile) {
+      await page.touchscreen.tap(...xy);
+      await page.touchscreen.tap(...xy);
+    } else await page.mouse.dblclick(...xy);
+    await expect(said(page, 'Set down the clock.')).toBeVisible();
+    await hangs(page, 'home-clock', 0);
+    await focusSensible(page);
+  });
+
+  test('by keyboard the wall places are named buttons, a Tab from the floor', async ({ page }) => {
+    await decorate(page, BARE);
+    await tabTo(page, button(page, 'Pick up the clock'));
+    await page.keyboard.press('Enter');
+    await expect(said(page, ON_WALL)).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
+    await axe(page);
+    // Taken: it says by what, and stays in hand.
+    await expect(button(page, 'Left wall, place 2: the lantern hangs here')).toHaveCount(1);
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'The lantern already hangs there.')).toBeVisible();
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Enter');
+    await expect(said(page, 'Set down the clock.')).toBeVisible();
+    await focusSensible(page);
+    await hangs(page, 'home-clock', 0);
+    await expect(page.getByRole('button', { name: /^Left wall/ })).toHaveCount(0);
   });
 });

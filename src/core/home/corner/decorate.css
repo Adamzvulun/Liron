@@ -92,8 +92,17 @@
   stroke-dasharray: 16 10;
 }
 
+.deco__place-line {
+  fill: #2a1810;
+  fill-opacity: 0.14;
+  stroke: #2a1810;
+  stroke-width: 4;
+  stroke-dasharray: 14 8;
+}
+
 .deco__cell,
-.deco__hung {
+.deco__hung,
+.deco__place {
   position: absolute;
   padding: 0;
   border: 0;
@@ -113,13 +122,20 @@
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20' preserveAspectRatio='none'%3E%3Cpath d='M20 1.5 37 10 20 18.5 3 10Z' fill='%23f2b63c' fill-opacity='.45' stroke='%232a1810' stroke-width='3'/%3E%3C/svg%3E");
 }
 
+/* The clip would cut an outline off: the whole place is shaded. */
+.deco__place:focus-visible {
+  outline: none;
+  background: rgb(42 24 16 / 65%);
+}
+
 .deco__hung:focus-visible {
   outline: 3px solid var(--gold);
   box-shadow: inset 0 0 0 3px var(--ink);
 }
 
 @media (forced-colors: active) {
-  .deco__cell:focus-visible {
+  .deco__cell:focus-visible,
+  .deco__place:focus-visible {
     forced-color-adjust: none;
     background: Highlight;
   }

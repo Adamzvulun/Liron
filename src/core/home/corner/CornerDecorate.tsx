@@ -13,16 +13,25 @@ import {
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { Panel } from '../../ui/Panel.tsx';
-import { clamp, pieceAt as pieceOn } from '../decorate.ts';
-import { isFloor, type Layout, type Placed } from '../layout.ts';
+import { clamp, pieceAt as pieceOn, wallAt } from '../decorate.ts';
+import { isFloor, type Layout, type PieceDef, type Placed } from '../layout.ts';
 import type { Cell } from '../path.ts';
 import { StylePickers } from '../StylePickers.tsx';
 import { cap, holding, the, useDecorating } from '../useDecorating.ts';
 import { DEFS, STEPS } from '../uses.ts';
-import { cellName, cellsUnder, CORNER_ROOM, cornerStands, footOf, placeAt } from './decorate.ts';
+import {
+  cellName,
+  cellsUnder,
+  CORNER_ROOM,
+  cornerStands,
+  footOf,
+  placeAt,
+  wallName,
+} from './decorate.ts';
 import { cellAt, COLS, floorPoint, HALF_H, HALF_W, ROWS } from './grid.ts';
 import { artOf, pieceAt } from './hit.ts';
-import { FLOOR_OUTLINE, ROOM_BOX, roomScene, type Drawn } from './pictures.ts';
+import { FLOOR_OUTLINE, ROOM_BOX, roomScene, TOP, type Drawn } from './pictures.ts';
+import { WALL_PLACES } from './walls.ts';
 import './decorate.css';
 
 const [BOX_X, BOX_Y, BOX_W, BOX_H] = ROOM_BOX;
@@ -38,6 +47,38 @@ const diamondPoints = ([c, r]: Cell) =>
   [floorPoint(c, r), floorPoint(c + 1, r), floorPoint(c + 1, r + 1), floorPoint(c, r + 1)].join(
     ' ',
   );
+
+// The wall above each wall place's square, from the floor to the top: its shape on the stage, and
+// the button over it.
+const WALL_SHAPES = Object.entries(WALL_PLACES).map(([slot, { wall, square }]) => {
+  const end = (n: number) => (wall === 'left' ? floorPoint(0, n) : floorPoint(n, 0));
+  const [[ax, ay], [bx, by]] = [end(square), end(square + 1)];
+  const [x, y] = [Math.min(ax, bx), Math.min(ay, by) - TOP];
+  const high = TOP + HALF_H;
+  const corners = [
+    [ax, ay],
+    [bx, by],
+    [bx, by - TOP],
+    [ax, ay - TOP],
+  ] as const;
+  return {
+    slot: Number(slot),
+    points: corners.join(' '),
+    style: {
+      left: across(x),
+      top: down(y),
+      width: `${(HALF_W / BOX_W) * 100}%`,
+      height: `${(high / BOX_H) * 100}%`,
+      clipPath: `polygon(${corners
+        .map(([px, py]) => `${((px - x) / HALF_W) * 100}% ${((py - y) / high) * 100}%`)
+        .join(', ')})`,
+    },
+  };
+});
+const onTheWall = (def: PieceDef) =>
+  `${holding(def)} It goes on the wall, in one of the marked places; Tab reaches them too.`;
+const notThere = (def: PieceDef) =>
+  `${cap(the(def))} goes on the wall. Tap a marked place there, or press Tab to reach one, then Enter.`;
 
 export function CornerDecorate({
   layout,
@@ -60,6 +101,7 @@ export function CornerDecorate({
     stands: cornerStands,
   });
   const { held, draft } = d;
+  const wallHeld = held?.def.place === 'wall' ? held.def : null;
   const room = useRef<HTMLDivElement>(null);
   const tray = useRef<HTMLDivElement>(null);
   // The one diamond in the Tab order; the arrows move it.
@@ -118,6 +160,7 @@ export function CornerDecorate({
 
   const lift = (p: Placed, cell: Cell | null) => {
     d.pickUp(p, cell);
+    if (!isFloor(p)) d.setSay(onTheWall(DEFS.get(p.id) as PieceDef));
     if (cell) setCursor(cell);
   };
 
@@ -135,16 +178,37 @@ export function CornerDecorate({
     const at = kept ? held.at : placeAt(held.def, cell, facing);
     // Out on the floor there is no wall above.
     if (at) d.setDown(at);
-    else if (!held.at) d.setDown(null);
+    else d.setSay(notThere(held.def));
+  };
+
+  // Whether the last click hung a piece on a wall place.
+  const justHung = useRef(false);
+  /** A press on a wall place: hangs the held piece there, or says why not. */
+  const hang = (slot: number, pressed: HTMLElement | null) => {
+    if (!held) return;
+    const at = wallAt(held.def, slot);
+    const no = d.refusal(at);
+    d.setDown(at);
+    // The wall places go with the piece: the focus must be on something that stays.
+    if (no || isFloor(at)) return;
+    const foot = footOf(at.slot);
+    if (foot) setCursor(foot);
+    justHung.current = true;
+    if (pressed) pressed.focus({ preventScroll: true });
+    else next.current = 'cell';
   };
 
   const click = (e: MouseEvent<HTMLDivElement>) => {
     pressing.current = false;
     if (e.detail > 0 && drag.current?.moved) return;
+    const second = justHung.current && e.detail > 1;
+    justHung.current = false;
     const target = e.target as Element;
     const wall = draft.pieces.find(
       (p) => p.id === target.closest('[data-wall]')?.getAttribute('data-wall'),
     );
+    const place = target.closest('[data-slot]')?.getAttribute('data-slot');
+    if (place) return hang(Number(place), e.detail ? e.currentTarget : null);
     const own = target.closest('[data-cell]')?.getAttribute('data-cell');
     const named = own ? (own.split(',').map(Number) as [number, number]) : null;
     // A key or a screen reader has no point: the button pressed says which.
@@ -161,6 +225,8 @@ export function CornerDecorate({
     const y = BOX_Y + ((e.clientY - box.top) / box.height) * BOX_H;
     const cell = cellAt(x, y);
     if (!held) {
+      // The second press of a double tap on a wall place, over what the first hung: nothing.
+      if (second) return;
       // The piece painted there, front one first; else what its square or button holds.
       const painted = pieceAt(drawn, x, y);
       const p = draft.pieces.find((q) => q.id === painted) ?? wall;
@@ -171,6 +237,7 @@ export function CornerDecorate({
       }
     }
     if (cell) press(cell);
+    else if (wallHeld) d.setSay(notThere(wallHeld));
   };
 
   const key = (e: KeyboardEvent) => {
@@ -179,7 +246,7 @@ export function CornerDecorate({
     if (held && (e.key === 'r' || e.key === 'R')) return d.spin();
     if (e.target === e.currentTarget && held && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
-      return d.setDown();
+      return wallHeld && !held.at ? d.setSay(notThere(wallHeld)) : d.setDown();
     }
     const step = e.key.startsWith('Arrow') ? STEPS[e.key] : undefined;
     if (!step) return;
@@ -273,6 +340,10 @@ export function CornerDecorate({
               ))}
               {scene.hung.map(picture)}
               {scene.standing.filter((p) => p.flat).map(picture)}
+              {wallHeld &&
+                WALL_SHAPES.map((w) => (
+                  <polygon key={w.slot} className="deco__place-line" points={w.points} />
+                ))}
               {marked.map((c) => (
                 <polygon
                   key={c.join()}
@@ -332,6 +403,18 @@ export function CornerDecorate({
                 />
               );
             })}
+            {/* After the diamonds, so a Tab from the floor reaches them. */}
+            {wallHeld &&
+              WALL_SHAPES.map((w) => (
+                <button
+                  key={w.slot}
+                  type="button"
+                  className="deco__place"
+                  data-slot={w.slot}
+                  aria-label={wallName(draft, w.slot)}
+                  style={w.style}
+                />
+              ))}
           </div>
         </div>
         <section className="deco__side" aria-label="Decorate">
@@ -384,6 +467,7 @@ export function CornerDecorate({
                         onClick={(e) => {
                           if (!first(e)) return;
                           d.fromTray(def);
+                          if (def.place === 'wall') d.setSay(onTheWall(def));
                           next.current = 'cell';
                         }}
                       >
