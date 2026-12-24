@@ -30,8 +30,46 @@ let spaceHeldBack = false;
 /** The last key pressed, forgotten at a click. */
 let lastKey = '';
 if (typeof document !== 'undefined') {
-  document.addEventListener('keydown', (e) => (lastKey = e.key), true);
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      lastKey = e.key;
+      // What a key closes wasn't closed by a tap.
+      lastTap = null;
+    },
+    true,
+  );
   document.addEventListener('pointerdown', () => (lastKey = ''), true);
+}
+/** The last click of a finger or mouse, and the one a dialog closed by. */
+type Tap = { at: number; x: number; y: number };
+let lastTap: Tap | null = null;
+let closedBy: Tap | null = null;
+/**
+ * The second tap of a double tap on a dialog's way back presses nothing on what lay under it
+ * (#1194): soon after, on the same spot. A tap elsewhere or later, and the keyboard, are untouched.
+ */
+function tapped(e: MouseEvent) {
+  // A click from the keyboard or a script is no tap.
+  if (e.detail === 0) {
+    if (e.type === 'click') lastTap = null;
+    return;
+  }
+  if (
+    closedBy &&
+    !topDialog() &&
+    e.timeStamp - closedBy.at < 500 &&
+    Math.hypot(e.clientX - closedBy.x, e.clientY - closedBy.y) < 40
+  ) {
+    // Cancelled at mousedown too, so nothing there takes the focus.
+    e.preventDefault();
+    e.stopPropagation();
+  } else if (e.type === 'click') lastTap = { at: e.timeStamp, x: e.clientX, y: e.clientY };
+}
+if (typeof window !== 'undefined') {
+  // Before React, and anything else on the page, hears it.
+  window.addEventListener('mousedown', tapped, true);
+  window.addEventListener('click', tapped, true);
 }
 /** The key that changed the page: after a click or Escape, nothing is doubled. */
 let heard = '';
@@ -259,6 +297,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       document.removeEventListener('pointercancel', release, true);
       changed.disconnect();
       guardPage();
+      closedBy = lastTap;
       // The button that opened it may be gone with what it did (a chest opened, a round over),
       // or only a hidden title had the focus: then this screen's own place, else the page's title.
       if (before?.isConnected && !isLost(before)) before.focus();
