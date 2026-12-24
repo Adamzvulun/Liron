@@ -299,7 +299,7 @@
 
 /* On a big screen the board takes the approved picture's share of it: 1564 of 1920 pixels, with
    the scale's larger steps. */
-@media (min-width: 1600px) and (min-height: 940px) {
+@media (min-width: 1600px) and (min-height: 880px) {
   .market {
     width: min(1564px, 81.5vw);
     margin-inline: calc(50% - min(1564px, 81.5vw) / 2);
@@ -316,10 +316,6 @@
 
   .market :is(.panel__note, .market__purse, .market__more, .market__buy, .gift__open) {
     font-size: var(--text-xl);
-  }
-
-  .market__short {
-    font-size: var(--text-lg);
   }
 
   .market__ware {
@@ -339,5 +335,9 @@
 
   .market__buy {
     min-height: 56px;
+  }
+
+  .market__owned {
+    line-height: 56px;
   }
 }
