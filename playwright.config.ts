@@ -35,6 +35,7 @@ export const PHONE_SPECS = [
   'inn-rooms',
   'hud',
   'inn-chat',
+  'leave-unsaved',
   'ledger',
   'levelup',
   'load-budget',
