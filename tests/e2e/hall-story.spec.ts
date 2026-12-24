@@ -35,6 +35,8 @@ async function opens(page: Page, chapter: string, line: string) {
 
 /** Nothing had opened it, so the focus goes to the chapter's name, where the story is kept. */
 async function shut(page: Page, by: 'Escape' | 'Close') {
+  // The panel is on screen a moment before its focus is: an Escape in between isn’t heard.
+  await expect(close(page)).toBeFocused();
   if (by === 'Escape') await page.keyboard.press('Escape');
   else await close(page).click();
   await expect(dialogs(page)).toHaveCount(0);
@@ -101,6 +103,31 @@ test.describe('on a small phone', () => {
     await shut(page, 'Escape');
   });
 });
+
+// A story that opens on the way back from a station closes onto that station's button (#1295).
+for (const [on, width, height, button] of [
+  ['its tag', 360, 640, '.hall-sign'],
+  ['the shelf', 320, 568, '.hall-thing'],
+] as const) {
+  test.describe(`on a phone with ${on}`, () => {
+    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+
+    test('a story earned at a station gives the focus back to it', async ({ page }) => {
+      const state: Record<string, unknown> = { ...KM };
+      await arrive(page, TOWER, state);
+      await opens(page, EMBERS, lamp('M'));
+      await shut(page, 'Escape');
+
+      await toLessons(page);
+      Object.assign(state, { unlocked: 9, met: [...'KMURESNAP'], trials: [1] });
+      await backToTower(page);
+      await opens(page, UPPER, CHAPTERS[1]?.intro ?? 'no intro');
+      await page.keyboard.press('Escape');
+      await expect(dialogs(page)).toHaveCount(0);
+      await expect(page.locator(`${button}[data-station="lessons"]`)).toBeFocused();
+    });
+  });
+}
 
 test('a part in between waits behind the name; a new chapter and the end open', async ({
   page,
