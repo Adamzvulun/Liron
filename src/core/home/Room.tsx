@@ -376,7 +376,8 @@ export function Room({
     }
     if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
-      const id = !walking && facedPiece();
+      // A key held on a panel’s way back comes on repeating here: it uses nothing.
+      const id = !e.repeat && !walking && facedPiece();
       if (id) walkToPiece(id);
       return;
     }

@@ -1,5 +1,7 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
 import { Link } from '../Link.tsx';
+import { Anyway } from '../ui/Reload.tsx';
+import { intoSight } from '../ui/useSaveFirst.ts';
 
 // Settings' rows (#967, ADR 0068): a title, one line under it, and what the row does. The whole
 // row is pressed, but only the title is its name; the line under it is read after it, and can
@@ -112,6 +114,7 @@ export function ActionRow({
   busy = false,
   disabled = false,
   onClick,
+  anyway,
 }: {
   title: string;
   note?: ReactNode;
@@ -122,11 +125,15 @@ export function ActionRow({
   /** Takes no press for now, and there is no place to keep. */
   disabled?: boolean;
   onClick: () => void;
+  /** A second button under the row, while its line warns of what a press would lose. */
+  anyway?: { label: string; onPress: () => void };
 }) {
   const id = useId();
-  return (
+  const button = useRef<HTMLButtonElement>(null);
+  const row = (
     <div className="settings__row">
       <button
+        ref={button}
         type="button"
         className={`settings__press${danger ? ' settings__press--danger' : ''}`}
         aria-describedby={id}
@@ -138,6 +145,18 @@ export function ActionRow({
       </button>
       <Rest id={id} note={note} mark={<Arrow />} />
     </div>
+  );
+  return (
+    <>
+      {row}
+      {anyway && (
+        <div className="settings__part" ref={intoSight}>
+          <Anyway back={button} onPress={anyway.onPress}>
+            {anyway.label}
+          </Anyway>
+        </div>
+      )}
+    </>
   );
 }
 
