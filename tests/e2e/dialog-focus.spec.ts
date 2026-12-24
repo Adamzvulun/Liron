@@ -654,3 +654,159 @@ for (const path of ['/market', '/house', '/arena']) {
     await expect(page).toHaveURL(new RegExp(`${path}$`));
   });
 }
+
+// A screen left by key takes the focus somewhere that can be seen (#1194).
+for (const [path, name] of [
+  // The hall's own way back, not the one shown while the hall loads.
+  ['/signal-tower', '← Square'],
+  ['/market', '← Back to the square'],
+  ['/settings', '← Back to the square'],
+] as const) {
+  test(`back to the square from ${path} by key leaves the focus on a way in`, async ({ page }) => {
+    await signedIn(page);
+    await page.goto(path);
+    const back = page.getByRole('link', { name, exact: true });
+    await back.focus();
+    await page.keyboard.press('Enter');
+    const ways = page.locator('.city__place');
+    const way = path === '/settings' ? ways.first() : ways.and(page.locator(`[href="${path}"]`));
+    await expect(way).toBeFocused();
+    if (path !== '/settings') await expect(way.locator('.city__plaque')).toBeInViewport();
+    // Doubled, at once: the second doesn’t go in again.
+    await page.goto(path);
+    await back.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await expect(way).toBeFocused();
+    await expect(page).toHaveURL(/:\d+\/$/);
+  });
+}
+
+test('the square just loaded takes no focus', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/');
+  await expect(page.locator('.city__place').first()).toBeAttached();
+  await expect(page.locator('body')).toBeFocused();
+});
+
+test('the Guidebook opened by key from Settings has the focus on its title', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/settings');
+  await page.getByRole('link', { name: /Guidebook/ }).focus();
+  await page.keyboard.press('Enter');
+  const title = page.getByRole('heading', { level: 1, name: 'Guidebook' });
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
+});
+
+test('the house’s roof offer takes the focus, and “Not now” gives it back', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/house');
+  const roof = page.getByRole('button', { name: 'The roof…' });
+  await roof.focus();
+  await page.keyboard.press('Enter');
+  const offer = page.getByRole('group', { name: 'Open the roof' });
+  await expect(offer).toBeFocused();
+  await offer.getByRole('button', { name: 'Not now' }).focus();
+  // Doubled, at once: the second doesn’t ask again.
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(roof).toBeFocused();
+  await expect(offer).toHaveCount(0);
+});
+
+// The card is no window, and what it lies on differs (#1352 play): a button, a way in, the room.
+for (const [path, width, height] of [
+  ['/arena', 0, 0],
+  ['/house', 360, 640],
+  ['/notice-board', 1280, 800],
+  ['/caravanserai', 360, 640],
+] as const) {
+  test(`a double tap on “Got it” at ${path} presses nothing under the card`, async ({
+    page,
+    hasTouch,
+  }) => {
+    if (width) await page.setViewportSize({ width, height });
+    await signedIn(page, [], [], null, [], { guideSeen: [] });
+    await page.goto(path);
+    const done = page.getByRole('button', { name: 'Got it' });
+    await expect(done).toBeVisible();
+    await page.evaluate(() => {
+      const seen = window as unknown as { downs: number; clicks: number };
+      seen.downs = seen.clicks = 0;
+      // On the window, where the guard doesn't stop it: both taps have arrived.
+      addEventListener('mousedown', () => seen.downs++, true);
+      document.addEventListener('click', () => seen.clicks++);
+    });
+    const box = await done.boundingBox();
+    if (!box) throw new Error('no button');
+    const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
+    const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
+    await press();
+    // The card is gone between the two, as for a finger: taps with no gap at all can be dropped.
+    await expect(done).toHaveCount(0);
+    await press();
+    const count = (of: 'downs' | 'clicks') =>
+      page.evaluate((k) => (window as unknown as Record<string, number>)[k], of);
+    await expect.poll(() => count('downs')).toBe(2);
+    expect(await count('clicks')).toBe(1);
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+}
+
+// With a window beneath the one closed, the second tap lands on that one (#1352 review).
+for (const [width, height, text] of [
+  [0, 0, 100],
+  [667, 320, 100],
+  [320, 480, 200],
+  [375, 667, 200],
+  [568, 320, 100],
+  [568, 320, 200],
+] as const) {
+  test(`a double tap on a level-up’s Continue leaves the rank untaken ${width} ${text}`, async ({
+    page,
+    hasTouch,
+  }) => {
+    test.setTimeout(60_000);
+    if (width) await page.setViewportSize({ width, height });
+    const { up, rank, taken } = await levelUpOverRank(page);
+    await page.evaluate((t) => (document.documentElement.style.fontSize = `${t}%`), text);
+    const go = up.getByRole('button', { name: 'Continue' });
+    await go.scrollIntoViewIfNeeded();
+    const box = await go.boundingBox();
+    const take = await rank.getByRole('button', { name: 'Take the rank' }).boundingBox();
+    if (!box || !take) throw new Error('no button');
+    // Low on it: there a short screen has the two buttons over each other.
+    const spot = [box.x + box.width / 2, box.y + box.height * 0.8] as const;
+    const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
+    await press();
+    await expect(up).toHaveCount(0);
+    await press();
+    await settle(page);
+    expect(taken()).toBe(0);
+    await expect(rank).toBeVisible();
+  });
+}
+
+// What a key closes wasn’t closed by a tap, though a tap came just before (#1352 review).
+test('after a tap and Escape, a tap on the same spot arrives', async ({ page, hasTouch }) => {
+  await signedIn(page);
+  await page.goto('/house#ledger');
+  const panel = page.getByRole('dialog', { name: 'Ledger' });
+  await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+  const box = await panel.getByRole('heading').first().boundingBox();
+  if (!box) throw new Error('no words');
+  const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  await page.evaluate(() => {
+    const seen = window as unknown as { clicks: number };
+    seen.clicks = 0;
+    document.addEventListener('click', () => seen.clicks++);
+  });
+  const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
+  await press();
+  await page.keyboard.press('Escape');
+  await press();
+  await expect(panel).toHaveCount(0);
+  expect(await page.evaluate(() => (window as unknown as { clicks: number }).clicks)).toBe(2);
+});

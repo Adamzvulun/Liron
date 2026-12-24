@@ -46,8 +46,9 @@ type Tap = { at: number; x: number; y: number };
 let lastTap: Tap | null = null;
 let closedBy: Tap | null = null;
 /**
- * The second tap of a double tap on a dialog's way back presses nothing on what lay under it
- * (#1194): soon after, on the same spot. A tap elsewhere or later, and the keyboard, are untouched.
+ * The second tap of a double tap on a dialog's way back presses nothing on what lay under it,
+ * another dialog included (#1194): soon after, on the same spot. A tap elsewhere or later, and the
+ * keyboard, are untouched.
  */
 function tapped(e: MouseEvent) {
   // A click from the keyboard or a script is no tap.
@@ -57,7 +58,6 @@ function tapped(e: MouseEvent) {
   }
   if (
     closedBy &&
-    !topDialog() &&
     e.timeStamp - closedBy.at < 500 &&
     Math.hypot(e.clientX - closedBy.x, e.clientY - closedBy.y) < 40
   ) {
@@ -103,6 +103,11 @@ function pageUp(e: KeyboardEvent) {
   e.preventDefault();
   spaceHeldBack = false;
 }
+
+/** For a card that closes by a tap and is no dialog: the same, under it. */
+export const guardTap = () => {
+  closedBy = lastTap;
+};
 
 /**
  * After a dialog closed, or a key changed the screen: that press, held or doubled, takes nothing
@@ -297,7 +302,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       document.removeEventListener('pointercancel', release, true);
       changed.disconnect();
       guardPage();
-      closedBy = lastTap;
+      guardTap();
       // The button that opened it may be gone with what it did (a chest opened, a round over),
       // or only a hidden title had the focus: then this screen's own place, else the page's title.
       if (before?.isConnected && !isLost(before)) before.focus();

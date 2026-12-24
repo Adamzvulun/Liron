@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../ui/Button.tsx';
-import { guardPage } from '../player/useDialogFocus.ts';
+import { guardPage, guardTap } from '../player/useDialogFocus.ts';
 import { firstSeen, moveFocus, screenSpot } from '../ui/screenFocus.ts';
 import { useGuide } from './context.ts';
 import './guide.css';
@@ -54,6 +54,8 @@ export function FirstVisit({
           moveFocus(screenSpot() ?? firstSeen(card.current));
           // A held Enter doesn't follow where the focus went.
           guardPage();
+          // Nor does a double tap press what lay under the card.
+          guardTap();
           setClosed(true);
           guide.mark(id);
         }}

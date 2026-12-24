@@ -13,7 +13,8 @@ import { BackLink } from '../ui/BackLink.tsx';
 import { Button, ButtonLink } from '../ui/Button.tsx';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
 import { PLACE_PATHS } from '../city/layout.ts';
-import { navigate, useSearch } from '../router.ts';
+import { cameFrom, navigate, useSearch } from '../router.ts';
+import { isLost, moveFocus } from '../ui/screenFocus.ts';
 import type { GuideChapter, SubjectInfo } from '../subject.ts';
 import { NOUR_LOOK } from './nour.ts';
 import { GUIDEBOOK_PATH } from './context.ts';
@@ -120,6 +121,18 @@ export function Guidebook({
   const page = pages[at];
   useTitle(found && page ? `${page.title} – ${GUIDEBOOK.title}` : GUIDEBOOK.title);
   const focus = (id: string) => document.getElementById(id)?.focus();
+  // Opened from another screen, its own title takes the focus that went with that one.
+  useEffect(() => {
+    // On a phone an open page hides the book’s title.
+    if (cameFrom && isLost(document.activeElement))
+      moveFocus(
+        document.querySelector(
+          new URLSearchParams(window.location.search).has('page') && !isWide()
+            ? '#guidebook-page-title'
+            : '.guidebook__front h1',
+        ),
+      );
+  }, []);
   // Focus follows a change of page, the browser's Back and Forward too; arriving takes none.
   const was = useRef(reading);
   const last = useRef(reading);
