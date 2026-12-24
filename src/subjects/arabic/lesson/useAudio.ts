@@ -107,7 +107,7 @@ export function useAudio(api: SubjectApi, upcoming: readonly string[] = []) {
         if (mine !== turn.current || name === 'AbortError') return 'overtaken';
         // The browser wants a tap first: nothing is wrong with the recording or the connection.
         if (name === 'NotAllowedError') return 'blocked';
-        console.warn(`Couldn't play ${path}`, e);
+        console.warn(`Couldn’t play ${path}`, e);
         links().forget(path);
         return 'failed';
       }

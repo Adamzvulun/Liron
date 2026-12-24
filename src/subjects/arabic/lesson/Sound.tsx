@@ -1,22 +1,8 @@
 // A recording that couldn't play is said so, with the way on (#1373).
-import type { MouseEvent } from 'react';
-import { focusStation } from '../../../core/ui/screenFocus.ts';
+import { useEffect, useRef } from 'react';
+import { focusStation, isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import type { useSound } from './useSound.ts';
-
-/** After “Try again” works, its button is gone: the keyboard goes back to the card’s play button. */
-function retryFrom(e: MouseEvent<HTMLButtonElement>, sound: ReturnType<typeof useSound>) {
-  const card = e.currentTarget.closest('.wood-board');
-  void sound.retry()?.then((result) => {
-    if (result !== 'played') return;
-    requestAnimationFrame(() => {
-      if (document.activeElement !== document.body) return;
-      card
-        ?.querySelector<HTMLElement>('.arabic__listen, .arabic__play, [role=group] button')
-        ?.focus();
-    });
-  });
-}
 
 /** The line and its buttons. `onSkip` is for a question asked by ear, outside a trial. */
 export function SoundNotice({
@@ -26,6 +12,14 @@ export function SoundNotice({
   sound: ReturnType<typeof useSound>;
   onSkip?: (() => void) | undefined;
 }) {
+  // “Try again” goes once it has worked: the keyboard goes back to the card’s play button.
+  const card = useRef<Element | null>(null);
+  useEffect(() => {
+    if (sound.problem || !card.current) return;
+    const spot = card.current.querySelector('.arabic__listen, .arabic__play, [role=group] button');
+    card.current = null;
+    if (isLost(document.activeElement)) moveFocus(spot);
+  }, [sound.problem]);
   if (!sound.problem) return null;
   const failed = sound.problem === 'failed';
   return (
@@ -41,7 +35,14 @@ export function SoundNotice({
       </p>
       {failed && (
         <div className="lesson__actions">
-          <Button kind="plain" busy={sound.busy} onClick={(e) => retryFrom(e, sound)}>
+          <Button
+            kind="plain"
+            busy={sound.busy}
+            onClick={(e) => {
+              card.current = e.currentTarget.closest('.wood-board');
+              void sound.retry();
+            }}
+          >
             Try again
           </Button>
           {onSkip && (
