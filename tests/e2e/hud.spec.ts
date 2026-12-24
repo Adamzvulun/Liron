@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { CONTRACTS, signedIn } from './fake-supabase.ts';
+import { ground, pixels, ratio } from './contrast.ts';
 import { openQuests } from './quests.ts';
 import { MORSE_ROAD } from '../../src/subjects/morse/road.ts';
 
@@ -462,4 +463,20 @@ test('a phone held sideways keeps the level inside a long name’s plate (#1011)
     .locator('.hud__player')
     .evaluate((plate) => plate.scrollWidth - plate.clientWidth);
   expect(over).toBeLessThanOrEqual(0);
+});
+
+// #1013: the gear is drawn in cream, and a light contrast theme takes its dark wood away.
+test('the gear stands out in Windows high contrast', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light' });
+  await signedIn(page);
+  await page.goto('/');
+  const gear = page.getByRole('link', { name: 'Settings' }).locator('svg');
+  await expect(gear).toBeVisible();
+  await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+  const around = await ground(gear);
+  const { data } = await pixels(gear);
+  const marks = [];
+  for (let i = 0; i < data.length; i += 4) marks.push(ratio(data.slice(i, i + 3), around));
+  expect(ratio(around, [255, 255, 255]), 'on the system’s own ground').toBeCloseTo(1, 1);
+  expect(Math.max(...marks)).toBeGreaterThanOrEqual(3);
 });

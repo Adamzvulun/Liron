@@ -700,6 +700,15 @@
 
 /* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
 @media (forced-colors: active) {
+  /* The dark wood goes and the drawing keeps its cream: nothing left to see on white. */
+  .hud__gear {
+    background: Canvas;
+  }
+
+  .hud__gear svg {
+    stroke: CanvasText;
+  }
+
   /* The notice board takes the board's ground away (above), and the painting showed through
      (#1217). */
   .notice-board .hud__quests {
