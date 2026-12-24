@@ -4,28 +4,43 @@
 const key = (userId: string, subject: string) => `waymark:story-seen:${userId}:${subject}`;
 
 const OPENS = /:(intro|outro)$/;
-const chapterOf = (story: string) => story.split(':')[0];
-const seenAt = (at: string) => localStorage.getItem(at)?.split(' ') ?? [];
+export const chapterOf = (story: string) => story.split(':')[0];
+const seenAt = (at: string) => localStorage.getItem(at)?.split(' ').filter(Boolean) ?? [];
 
 /**
- * The story to open now, if any: this part when it is an intro or outro not seen yet, else the one
- * held back earlier in this chapter. Nothing when storage refuses to read.
+ * The story to open now, if any: an end not seen yet, else this chapter's start until it or the
+ * end has been seen, so a start is late rather than lost when the hall missed its first part.
+ * With nothing stored and mid-chapter, that start counts as seen: they were there before stories
+ * opened by themselves. Not for a `newcomer` to the hall (Nour's card is up), who may have come
+ * to a station straight from the square. Nothing when storage refuses.
  */
-export function dueStory(userId: string, subject: string, story: string): string | undefined {
+export function dueStory(
+  userId: string,
+  subject: string,
+  story: string,
+  newcomer = false,
+): string | undefined {
   try {
     const at = key(userId, subject);
-    const due = OPENS.test(story) ? story : localStorage.getItem(`${at}:waits`);
-    if (due && chapterOf(due) === chapterOf(story) && !seenAt(at).includes(due)) return due;
+    const seen = seenAt(at);
+    if (story.endsWith(':outro')) return seen.includes(story) ? undefined : story;
+    const intro = `${chapterOf(story)}:intro`;
+    if (!newcomer && localStorage.getItem(at) === null && story !== intro) {
+      localStorage.setItem(at, intro);
+      return undefined;
+    }
+    if (!seen.includes(intro) && !seen.includes(`${chapterOf(story)}:outro`)) return intro;
   } catch (error) {
     console.warn('The story couldn’t be remembered', error);
   }
   return undefined;
 }
 
-/** Something was in front of it: it stays due for as long as the player is in that chapter. */
-export function holdStory(userId: string, subject: string, story: string): void {
+/** Something was in front of it: this player has been here, so it stays due in its chapter. */
+export function holdStory(userId: string, subject: string): void {
   try {
-    localStorage.setItem(`${key(userId, subject)}:waits`, story);
+    const at = key(userId, subject);
+    localStorage.setItem(at, seenAt(at).join(' '));
   } catch (error) {
     console.warn('The story couldn’t be remembered', error);
   }

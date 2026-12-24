@@ -5,15 +5,16 @@ import hashlib, json, math, os, random, subprocess, sys, tempfile
 from pathlib import Path
 
 ART=Path(__file__).resolve().parents[1]; ROOT=ART.parent; OUT=ROOT/'src/assets/corner'
-# what of the stage the picture covers (x, y, width, height): wide enough for screens up to 2.4
-# times as wide as high, and down to where the view (view.ts) goes on a small phone with large
-# text, to keep whoever stands at the front above the buttons
-BOX=(-200,-130,2400,1440); K=1.6   # pixels of the picture to a stage unit
-FIRST=1080   # the height it was approved at: all of that stays as it was, the rest goes on below
+# what of the stage the picture covers (x, y, width, height). view.ts shows no more than this: as
+# high as it looks on a phone with large text from the back corner, as low as whoever stands at the
+# front needs to be above the buttons there, and wide enough for a screen 2.4 times as wide as high
+BOX=(-250,-455,2400,2050); K=1.28   # pixels of the picture to a stage unit
+COLS,ROWS=18,13   # grid.ts's: the floor grows away from the back corner, so what is set out keeps its place
 U=.87; SUN=(-.30,-.52,.80)   # a square; the light, as indoors
 PPU=1920/21.4   # stage units to a unit of the model
 CORNER=(916-2*U*math.sqrt(.5)*PPU, 625-12*U*math.sqrt(.5)*PPU/2)   # grid.ts's back corner
 GROUND=-3.4   # the street, below the roof
+TOP='#5F3349'  # the sky's top edge
 HORIZON=235   # the stage height where the city's ground meets the sky
 MARGIN=.6     # squares of slabs outside the grid, so the parapets hide no square
 
@@ -40,8 +41,8 @@ def build(part):
     ground and the city beyond our house, `house` our roof, the walls and the Tower, `front` the
     city nearer than us. The house writes seen.json: what the app needs to know, read off the camera"""
     os.environ['SIZE']=f'{BOX[2]}x{BOX[3]}'; sys.path.insert(0,str(ART))
-    from toon import at,box,plate,arch,rect,ball,tube,cyl,lathe,add,tint,mixc,Cam
-    room=roof_room(); COLS,ROWS=room['cols'],room['rows']; door=tuple(room['door'])
+    from toon import at,box,plate,arch,rect,ball,tube,cyl,lathe,add,newid,tint,mixc,Cam
+    door=tuple(roof_room()['door'])
     W,D=ROWS*U,COLS*U
     DARK,PALE,GOLD,WOOD='#6E4326','#C98A4C','#F0B13C','#A86E3C'
     LIME,OCHRE,LIT='#EBD3A6','#D4925C','#FFD15C'
@@ -54,8 +55,8 @@ def build(part):
     def stage(col,row,z=0):
         x,y,_=P(col,row,z)
         px,py=c.px(((x-y)*h+cx-(W-D)*h,(x+y)*h+cy-(W+D)*h,z)); return [round(float(px)+BOX[0],1),round(float(py)+BOX[1],1)]
-    def block(c0,c1,r0,r1,z0,z1,color,lw=1):
-        box(W-(r0+r1)*U/2,D-(c0+c1)*U/2,z0,(r1-r0)*U,(c1-c0)*U,z1-z0,color,lw)
+    def block(c0,c1,r0,r1,z0,z1,color,lw=1,id=None):
+        box(W-(r0+r1)*U/2,D-(c0+c1)*U/2,z0,(r1-r0)*U,(c1-c0)*U,z1-z0,color,lw,id=id)
     def quad(c0,c1,r0,r1,z,color,lw=.5):
         add([P(c0,r1,z),P(c0,r0,z),P(c1,r0,z),P(c1,r1,z)],[(0,1,2,3)],color,lw)
     def on_col(col,row,z,out,color,d=.08,lw=.8):
@@ -72,33 +73,37 @@ def build(part):
         for a,b in((0,0),(.24,0),(.11,.2)): face(col,row+a/U if face is on_col else row,z+b,rect(0 if face is on_col else a,0,.22,.15),tint(LIME,.86),.03,.45)
 
     lo,hi=COLS+MARGIN,ROWS+MARGIN; OUTER=.4   # the parapets' middle line's far side
+    # where the neighbors' tall walls end: past them the low wall goes on, and the city shows
+    LEFT,RIGHT=6.9,14.2
     def house():
         # our own house below the roof, down to the street
         block(-.4,lo+OUTER,-.4,hi+OUTER,GROUND,-.42,LIME)
         block(-.4,lo+OUTER+.12,-.4,hi+OUTER+.12,-.42,-.03,'#8A5530')   # the cornice under the floor
-        for col in(1.6,5,8.4,11.4): window(on_row,col,hi+OUTER,-2.15)
-        for row in(1.3,4): window(on_col,lo+OUTER,row,-2.15)
-        for col in(1.6,8.4):   # flower boxes, as on the square's houses
+        for col in(1.6,5,8.4,11.4,14.8,17.6): window(on_row,col,hi+OUTER,-2.15)
+        for row in(1.3,4,6.9,9.8,12.4): window(on_col,lo+OUTER,row,-2.15)
+        for col in(1.6,8.4,14.8):   # flower boxes, as on the square's houses
             on_row(col,hi+OUTER+.09,-2.5,rect(0,0,.85,.22),'#8A5530',.2)
             for i,x in enumerate((-.3,-.1,.1,.3)): ball(*P(col+x/U,hi+OUTER+.16,-2.24),.11,('#5E8A3A','#C8453A','#5E8A3A','#F0B13C')[i],lw=.5)
-        for col,z in((3.1,-1.1),(9.9,-2.8)): stones(on_row,col,hi+OUTER,z)
-        # the slabs: courses along the columns, stones one or two squares long
+        for col,z in((3.1,-1.1),(9.9,-2.8),(13.1,-1.2),(16.3,-2.9)): stones(on_row,col,hi+OUTER,z)
+        # the slabs: a border all round, one square wide (and the margin), and inside it courses along
+        # the columns; stones two or three squares long, or one. The dusk takes them toward the front
         quad(0,lo,0,hi,-.012,'#8C6444',0)
-        def slab(c0,c1,r0,r1): quad(c0+.025,c1-.025,r0+.025,r1-.025,0,tint('#D6AC7C',q.choice((1,1,1,.93,1.05,.88))))
-        for r in range(ROWS+1):
-            col=0.0
-            while col<lo-.01:
-                end=min(lo,col+q.choice((1,2,2,3)))
-                if lo-end<1: end=lo
-                r1=min(r+1,hi)
-                if r==door[1] and col<door[0]+1 and end>door[0]:
-                    if col<door[0]: slab(col,door[0],r,r1)
-                    if end>door[0]+1: slab(door[0]+1,end,r,r1)
-                else: slab(col,end,r,r1)
-                col=end
-        # the low parapets along the two front sides, outside the grid
-        for c0,c1,r0,r1 in((0,lo+OUTER,hi,hi+OUTER),(lo,lo+OUTER,0,hi)):
-            block(c0,c1,r0,r1,0,.27,LIME); block(c0-.02,c1+.05,r0-.02,r1+.05,.27,.36,'#B4693F',.8)
+        def slab(c0,c1,r0,r1,color,shades):
+            dusk=1.05-.13*(c0+c1+r0+r1)/2/(lo+hi)
+            quad(c0+.025,c1-.025,r0+.025,r1-.025,0,tint(color,q.choice(shades)*dusk))
+        field=('#D6AC7C',(1,1,1,.93,1.05,.88)); border=('#CB9567',(1,1,.95,1.04))
+        def course(a,b,lengths,lay):
+            while a<b-.01:
+                e=min(b,a+q.choice(lengths))
+                if b-e<1: e=b
+                lay(a,e); a=e
+        for r in range(1,ROWS-1): course(1,COLS-1,(1,2,2,3),lambda a,b:slab(a,b,r,r+1,*field))
+        for r0,r1 in((0,1),(ROWS-1,hi)): course(1,COLS-1,(2,3),lambda a,b:slab(a,b,r0,r1,*border))
+        for c0,c1,r0,r1 in((0,1,0,door[1]),(0,1,door[1]+1,hi),(COLS-1,lo,0,hi)): course(r0,r1,(2,3),lambda a,b:slab(c0,c1,a,b,*border))
+        # the low parapets round the open sides, outside the grid: one wall, no line where they meet
+        wall,top=newid(),newid()
+        for c0,c1,r0,r1 in((-.4,lo+OUTER,hi,hi+OUTER),(lo,lo+OUTER,0,hi),(-.4,0,LEFT,hi)):
+            block(c0,c1,r0,r1,0,.27,LIME,id=wall); block(c0-.05,c1+.05,r0-.02,r1+.05,.27,.36,'#B4693F',.8,id=top)
     def hatch():
         a,b=door
         quad(a+.04,a+.96,b+.04,b+.96,.002,'#24150E',0)
@@ -124,21 +129,23 @@ def build(part):
         # the back wall between them, low, the city beyond it
         block(0,8.75,-.4,0,-.03,.55,LIME); block(0,8.75,-.48,.07,.55,.65,'#B4693F',.8)
         for col in(1.6,5.4): stones(on_row,col,0,.12)
+        # past the right neighbor, the same low wall
+        block(RIGHT,lo+OUTER,-.4,0,-.03,.55,LIME); block(RIGHT,lo+OUTER+.05,-.48,.07,.55,.65,'#B4693F',.8); stones(on_row,16.4,0,.12)
         # the left neighbor's wall: lime wash, a dark coping, a small window over the hatch
-        block(-1.0,0,-.4,hi+OUTER-.03,GROUND,3.0,LIME); block(-1.12,.12,-.52,hi+OUTER+.09,3.0,3.22,'#8A5530')
+        block(-1.0,0,-.4,LEFT,GROUND,3.0,LIME); block(-1.12,.12,-.52,LEFT+.12,3.0,3.22,'#8A5530')
         window(on_col,0,3.7,1.7,.55,.75)
         for row,z in((1.4,.35),(2.7,.35),(5.4,.9)): stones(on_col,0,row,z)   # low: pieces hang above
-        on_col(0,4.7,2.55,rect(0,0,.3,.16),'#8A5530',.3); on_col(0,3,.04,rect(0,0,5.6*U,.14),tint(LIME,.8),.02,.5)
+        on_col(0,4.7,2.55,rect(0,0,.3,.16),'#8A5530',.3); on_col(0,LEFT/2,.04,rect(0,0,(LEFT-.3)*U,.14),tint(LIME,.8),.02,.5)
         # the right neighbor's: ochre under red tiles
-        block(8.75,lo+OUTER-.03,-1.0,0,GROUND,2.85,OCHRE)
-        block(8.65,lo+OUTER+.1,-1.1,.08,2.85,2.97,DARK)
+        block(8.75,RIGHT,-1.0,0,GROUND,2.85,OCHRE)
+        block(8.65,RIGHT+.13,-1.1,.08,2.85,2.97,DARK)
         col=8.65
-        while col<lo+OUTER+.05:
+        while col<RIGHT+.08:
             on_row(col+.2,-.1,3.19,[(-.19,0),(-.15,-.19),(0,-.27),(.15,-.19),(.19,0)],q.choice(('#C8453A','#C8453A','#B23B33','#D45A40')),.14)
             col+=.44
-        block(8.65,lo+OUTER+.1,-1.1,0,3.17,3.3,'#A93830',.8)
-        window(on_col,lo+OUTER-.03,-.6,.9,.5,.75); stones(on_row,9.2,0,.3); stones(on_row,11.4,0,.6)
-        on_row((8.75+lo)/2,0,.04,rect(0,0,(lo-8.75)*U,.14),tint(OCHRE,.8),.02,.5)
+        block(8.65,RIGHT+.13,-1.1,0,3.17,3.3,'#A93830',.8)
+        window(on_col,RIGHT,-.6,.9,.5,.75); stones(on_row,9.2,0,.3); stones(on_row,11.4,0,.6)
+        on_row((8.75+RIGHT)/2,0,.04,rect(0,0,(RIGHT-8.75)*U,.14),tint(OCHRE,.8),.02,.5)
         # little lights from one wall to the other
         a,b=P(-.05,.15,3.0),P(8.7,-.1,2.9); n=13
         sag=lambda t:tuple(a[i]+(b[i]-a[i])*t-(.75*4*t*(1-t) if i==2 else 0) for i in range(3))
@@ -208,7 +215,6 @@ def build(part):
                     if front and any((e:=under(sx+dx)) is not None and sy-235<e+12 for dx in(-105,0,105)): continue
                     townhouse(x,y,far)
             row+=1; py+=172 if row>1 else 100
-        if front: townhouse(*G(1052,1290,GROUND),0)   # on the bare ground below our front corner; last, so no other changes
 
     if part=='house':
         tower(1150,580)
@@ -225,35 +231,26 @@ def build(part):
 def sky(size,s):
     """the dusk behind the city, in flat bands: no gradient, and no blue"""
     from PIL import Image,ImageChops,ImageDraw
-    ss=3; img=Image.new('RGB',(size[0]*ss,size[1]*ss),'#8D4F6C'); d=ImageDraw.Draw(img); q=random.Random(3)
+    ss=3; img=Image.new('RGB',(size[0]*ss,size[1]*ss),TOP); d=ImageDraw.Draw(img); q=random.Random(3)
     P=lambda x,y:((x-BOX[0])*s*ss,(y-BOX[1])*s*ss); ink='#2A1810'; lw=round(1.6*s*ss)
     def band(y,wave,color,phase):
         pts=[P(x,y+wave*math.sin(x/260+phase)+wave*.4*math.sin(x/97+phase*2)) for x in range(BOX[0],BOX[0]+BOX[2]+40,20)]
         d.polygon(pts+[P(BOX[0]+BOX[2]+40,HORIZON+200),P(BOX[0],HORIZON+200)],fill=color)
-    band(5,16,'#AE5E6E',.4); band(80,13,'#D27A6A',2.1); band(150,9,'#EC9C64',4.0); band(205,6,'#F6BE76',1.2)
+    band(-330,14,'#743F59',5.2); band(-150,18,'#8D4F6C',3.1); band(5,16,'#AE5E6E',.4); band(80,13,'#D27A6A',2.1); band(150,9,'#EC9C64',4.0); band(205,6,'#F6BE76',1.2)
     def cloud(x,y,w,color):
         parts=[(x-w*.5,y-7,x+w*.5,y+11),(x-w*.28,y-21,x+w*.04,y+7),(x-w*.06,y-15,x+w*.3,y+7)]
         for grow,col in((lw,ink),(0,color)):
             for a,b,c_,e in parts:
                 (x0,y0),(x1,y1)=P(a,b),P(c_,e); d.ellipse((x0-grow,y0-grow,x1+grow,y1+grow),fill=col)
-    for x,y,w in((60,38,190),(690,-25,150),(1330,62,220),(1880,0,170),(2110,115,130),(380,128,140)): cloud(x,y,w,'#F3B98C')
-    # a young moon and the first stars
+    for x,y,w in((60,38,190),(690,-25,150),(1330,62,220),(1880,0,170),(2110,115,130),(380,128,140),(230,-235,200),(1130,-290,170),(1500,-215,210),(900,-400,140),(1450,-395,150),(-120,-390,130)): cloud(x,y,w,'#F3B98C' if y>-150 else '#B8757C')   # the high ones out of the last sun
+    # a young moon and the first stars. High up on the right the sky is bare: on a computer the title stands there
     def disc(x,y,r):
         m=Image.new('L',img.size); a,b=P(x,y); r*=s*ss; ImageDraw.Draw(m).ellipse((a-r,b-r,a+r,b+r),fill=255); return m
     for inset,col in((0,ink),(1.6,'#FFEFC0')):   # a crescent cut out of its own shape, so the sky's bands run behind it
         img.paste(col,mask=ImageChops.subtract(disc(1475,-12,40-inset),disc(1494,-24,36+inset)))
-    for x,y in((-90,-40),(170,-80),(350,-5),(540,-70),(900,-90),(1010,-20),(1240,-60),(1650,-85),(1760,15),(2060,-55),(640,60),(1580,40)):
+    for x,y in((-90,-40),(170,-80),(350,-5),(540,-70),(900,-90),(1010,-20),(1240,-60),(1650,-85),(1760,15),(2060,-55),(640,60),(1580,40),(-150,-170),(60,-300),(430,-360),(560,-210),(780,-300),(980,-180),(1330,-220),(1390,-330),(1590,-300)):
         r=q.uniform(7,11); d.polygon([P(x,y-r),P(x+r*.28,y-r*.28),P(x+r,y),P(x+r*.28,y+r*.28),P(x,y+r),P(x-r*.28,y+r*.28),P(x-r,y),P(x-r*.28,y-r*.28)],fill='#FFEFC0')
     return img.resize(size,Image.LANCZOS).convert('RGBA')
-
-def same_grain(noise):
-    """ink.py's grain on what lies flat, its first rows as they were in the picture `FIRST` high:
-    a taller one draws other numbers. Below, the difference at the seam fades out"""
-    def grain(h,w,*a):
-        n=round(FIRST*2*K); was,g=noise(n,w,*a),noise(h,w,*a); fade=n//4
-        for y in range(n,min(h,n+fade)): g[y]+=(was[-1]-g[n-1])*(1-(y-n+1)/fade)
-        g[:n]=was; return g
-    return grain
 
 def main():
     sys.path.insert(0,str(ART))
@@ -261,7 +258,7 @@ def main():
     from PIL import Image
     stamp=scripts_hash()   # before the render: an edit made during it must show
     OUT.mkdir(parents=True,exist_ok=True); size=(round(BOX[2]*K),round(BOX[3]*K))
-    out=sky(size,K); dark=ink.h2; ink.noise=same_grain(ink.noise)
+    out=sky(size,K); dark=ink.h2
     with tempfile.TemporaryDirectory() as tmp:
         for part in('behind','house','front'):
             subprocess.run([sys.executable,__file__,part],cwd=tmp,check=True)

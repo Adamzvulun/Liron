@@ -279,7 +279,7 @@ export function Courtyard({
   const story = (heldStart: boolean) => (
     <>
       <p>Main questline · {quest.chapter.questline}</p>
-      {/* Held back at the chapter's start, its opening comes first (#1009). */}
+      {/* Opening late (held back, or its start was never visited), it comes first (#1009). */}
       {heldStart && (
         <blockquote className="khan__beat">
           <ArabicText text={road ? road.regular.intro : quest.chapter.intro} />

@@ -51,7 +51,7 @@ export function useDecorating({
   where?: RoomId;
   /** The pieces standing in the player's other room, which stay out of the tray. */
   elsewhere?: readonly string[];
-  /** The floor's size here, if not the saved room's own (the corner view's is 14 × 10). */
+  /** The floor's size here, if not the saved room's own (the corner view's is larger). */
   room?: Room;
   /** Where a piece is used from, if not as today's room has it. */
   stands?: typeof standCells;
