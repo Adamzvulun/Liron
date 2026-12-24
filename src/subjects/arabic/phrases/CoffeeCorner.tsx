@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { FitWord } from '../ArabicText.tsx';
 import { MAX_DUE_ONLY, type ReviewGrade, type SubjectApi } from '../../../core/subject.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
 import { endsSentence, longChoices, seeded } from '../lesson/questions.ts';
@@ -288,7 +289,7 @@ function PhraseCard({ phrase, play }: { phrase: Phrase; play: (path: string) => 
         ▶
       </button>
       <bdi lang="ar" dir="rtl" className="arabic__phrase-ar">
-        {phrase.arabic}
+        <FitWord>{phrase.arabic}</FitWord>
       </bdi>
       <bdi lang="he" dir="rtl" className="arabic__phrase-he">
         {phrase.hebrew}

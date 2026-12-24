@@ -15,10 +15,13 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Invite a friend' })).toBeVisible();
 });
 
-test('the groups come in their order, and what Adam can see is in plain view', async ({ page }) => {
+test('the groups come in their order, and what Adam can see is in plain view', async ({
+  page,
+}, info) => {
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'You',
-    'Sound',
+    // A mouse has the square's movement to stop (#1042); a touch screen only sounds.
+    info.project.name === 'phone' ? 'Sound' : 'Sound and movement',
     'Friends',
     'Help',
     'Account',
@@ -69,7 +72,12 @@ for (const width of [320, 412, 640, 1280])
     expect(await wide()).toBeLessThanOrEqual(width);
     if (width === 412) {
       // It was 1,749 px of sections run together (2026-12-21).
-      expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThan(1250);
+      // A mouse has one row a phone doesn't (#1042): the ceiling is for what a phone shows.
+      const extra = await page
+        .locator('.settings__row', { hasText: 'Movement on the square' })
+        .evaluateAll((rows) => rows.reduce((h, row) => h + row.getBoundingClientRect().height, 0));
+      const height = await page.evaluate(() => document.documentElement.scrollHeight);
+      expect(height - extra).toBeLessThan(1250);
     }
     for (const row of await page.locator('.settings__row').all())
       expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);

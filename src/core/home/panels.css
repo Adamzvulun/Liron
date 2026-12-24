@@ -20,3 +20,8 @@
   z-index: 1;
   margin: 0 0 12px;
 }
+
+/* A panel just opened takes no press (panels.tsx). */
+.room-panel--opening > * {
+  pointer-events: none;
+}
