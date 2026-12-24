@@ -49,6 +49,7 @@ export function DialogPanel({
   onClose,
   rays = false,
   settle = false,
+  describedBy,
   children,
 }: {
   /** The small line above the title. */
@@ -69,6 +70,8 @@ export function DialogPanel({
    * any dialog’s first moment (`useDialogFocus`).
    */
   settle?: boolean;
+  /** The id of the words a screen reader reads out as it opens. */
+  describedBy?: string;
   children?: ReactNode;
 }) {
   const id = useId();
@@ -97,6 +100,7 @@ export function DialogPanel({
         role="dialog"
         aria-modal="true"
         aria-labelledby={id}
+        aria-describedby={describedBy}
       >
         <p className="dialog__kicker">{kicker}</p>
         <h2 id={id} className="dialog__title">
