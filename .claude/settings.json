@@ -1,5 +1,6 @@
 {
   "autoCompactWindow": 300000,
+  "subagentPromptCacheTtl": "1h",
   "env": {
     "GRAPHIFY_QUERY_LOG_DISABLE": "1"
   },

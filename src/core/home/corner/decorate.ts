@@ -1,5 +1,5 @@
-// Decorating the room seen from the corner (#1025): the rules of decorate.ts and layout.ts on the
-// 14 × 10 floor. A wall place is reached by the diamond at its foot. Pure.
+// Decorating seen from the corner (#1025, #1027): the rules of decorate.ts and layout.ts on the
+// room’s 14 × 10 floor or the roof’s 12 × 5. A wall place is reached by the diamond at its foot. Pure.
 import { floorAt, wallAt } from '../decorate.ts';
 import {
   cellsOf,
@@ -31,8 +31,13 @@ export function footOf(slot: number): Cell | null {
 }
 
 /** Where a held piece goes for a diamond, or null: a wall piece goes only at a wall place's foot. */
-export function placeAt(def: PieceDef, cell: Cell, keep?: Facing): Placed | null {
-  if (def.place !== 'wall') return floorAt(def, cell, keep, CORNER_ROOM);
+export function placeAt(
+  def: PieceDef,
+  cell: Cell,
+  keep?: Facing,
+  room: Room = CORNER_ROOM,
+): Placed | null {
+  if (def.place !== 'wall') return floorAt(def, cell, keep, room);
   const slot = ROOM.slots.find((s) => {
     const foot = footOf(s.slot);
     return foot && same(foot, cell);
@@ -66,12 +71,12 @@ export function wallName(layout: Layout, slot: number): string {
 }
 
 /** A diamond's own name: where it is, and what is there. */
-export function cellName(layout: Layout, cell: Cell): string {
+export function cellName(layout: Layout, cell: Cell, door: Cell = ROOM.door): string {
   const there = layout.pieces.flatMap((p) => {
     const def = DEFS.get(p.id);
     return def && isFloor(p) && cellsOf(p, def).some((c) => same(c, cell)) ? [def.name] : [];
   });
-  if (same(cell, ROOM.door)) there.unshift('the door');
+  if (same(cell, door)) there.unshift('the door');
   const at = `Column ${cell[0] + 1}, row ${cell[1] + 1}`;
   return there.length ? `${at}: ${there.join(', ')}` : at;
 }
