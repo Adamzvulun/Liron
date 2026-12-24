@@ -112,6 +112,15 @@ describe('the keeper’s sample furniture (#1249)', () => {
     expect(sampleRoofs.has((await real.store.home('roof')) as object)).toBe(false);
   });
 
+  it('keeps a sample on the far squares of the roof, past today’s floor (#1294)', async () => {
+    const { store, again } = await setup({ roof: true });
+    const far = { id: 'home-bench', at: [15, 12] as [number, number], facing: 'right' as const };
+
+    await store.saveHome(withPieces(ROOF_STARTER, far), 'roof');
+
+    expect(((await again().home('roof')) as Layout).pieces).toContainEqual(far);
+  });
+
   it('with the samples off, the room, the roof and a save are the store’s own', async () => {
     const { real, store, saveHome, turn } = await setup();
     turn(false);
