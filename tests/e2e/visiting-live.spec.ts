@@ -364,6 +364,17 @@ for (const view of VIEWS) {
         view === 'corner' ? '.corner__scene g[data-friend]' : '.room__guest',
       );
       await expect(guests).toHaveCount(2);
+      // Said is not arrived: the corner view still walks them there, and the drawing order swaps
+      // as one arrives, so `first` and `last` could both read the same one on the way.
+      if (view === 'corner')
+        for (const [name, square] of [
+          ['Adam', [2, 4]],
+          ['Carim', [1, 4]],
+        ] as const)
+          await expect(host.locator(`.corner__scene g[data-friend="${name}"]`)).toHaveAttribute(
+            'transform',
+            `translate(${middle(square).join(' ')})`,
+          );
       await expect.poll(async () => (await drawn(guests.first())).at).not.toBe('');
       expect((await drawn(guests.first())).at).not.toBe((await drawn(guests.last())).at);
       for (const page of [guest, other])

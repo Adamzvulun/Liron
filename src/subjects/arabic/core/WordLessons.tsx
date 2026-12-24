@@ -10,7 +10,7 @@ import {
   type ArabicProgress,
 } from '../progress.ts';
 import { endsSentence, longChoices, seeded } from '../lesson/questions.ts';
-import { ArabicText } from '../ArabicText.tsx';
+import { ArabicText, FitWord } from '../ArabicText.tsx';
 import { regularStatus, type Regular } from '../questline.ts';
 import { useAudio } from '../lesson/useAudio.ts';
 import { DECK } from '../words.ts';
@@ -664,7 +664,7 @@ function WordCard({
         dir="rtl"
         className={`arabic__phrase-ar${longChoices([word.arabic]) ? ' is-long' : ''}`}
       >
-        {word.arabic}
+        <FitWord>{word.arabic}</FitWord>
       </bdi>
       <bdi lang="he" dir="rtl" className="arabic__phrase-he">
         {word.hebrew}
@@ -919,7 +919,7 @@ function Ask({
             disabled={picked !== null}
             onClick={() => pick(c)}
           >
-            {c}
+            {kind === 'recall' ? <FitWord>{c}</FitWord> : c}
           </button>
         ))}
       </div>

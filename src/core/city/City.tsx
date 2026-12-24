@@ -20,13 +20,14 @@ import {
   residentsOf,
   SQUARE,
   STAGE,
+  type PlaceId,
 } from './layout.ts';
 import { useStage } from './useStage.ts';
 import type { Spot } from '../guide/introductions.ts';
 import { NOUR, NOUR_LOOK } from '../guide/nour.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { fileUrl } from '../places/pictures.ts';
-import { type PlaceId } from './painter.js';
+import { SquareLife } from './SquareLife.tsx';
 import './city.css';
 
 /** Short names for the phone's dock, where space is tight. */
@@ -205,6 +206,7 @@ export function City({
           }}
         >
           <PlacePicture place="square" />
+          <SquareLife />
           {SQUARE.plots.map((plot, i) => (
             <svg
               key={i}

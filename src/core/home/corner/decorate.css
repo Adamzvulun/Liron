@@ -121,7 +121,7 @@
 @media (forced-colors: active) {
   .deco__cell:focus-visible {
     forced-color-adjust: none;
-    background-color: Highlight;
+    background: Highlight;
   }
 }
 
@@ -204,10 +204,10 @@
   min-width: 0;
   min-height: 44px;
   padding: 4px 8px;
-  border: 2px solid var(--ink);
-  border-radius: 6px;
-  background: var(--parchment);
-  color: var(--ink);
+  border: 2px solid var(--cream-soft);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
+  color: var(--cream);
   font: inherit;
   font-weight: 400;
 }
@@ -235,8 +235,9 @@
   }
 }
 
-/* The gold sign's own color under its drawing, so its words read on it even where the drawing
-   isn't counted (a checker on a plain ground). */
+/* A gold under the gold sign’s drawing, so its words read on it even where the drawing isn’t
+   counted (a checker on a plain ground). Deeper than --gold, which dark wood keeps for drawings. */
 .deco__side .btn--main {
-  background: var(--gold) padding-box;
+  background-color: #c8902c;
+  background-clip: padding-box;
 }
