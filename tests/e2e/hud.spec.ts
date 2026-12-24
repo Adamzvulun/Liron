@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { CONTRACTS, signedIn } from './fake-supabase.ts';
+import { pixels, ratio } from './contrast.ts';
+import { CONTRACTS, FAKE_SUPABASE_URL, signedIn } from './fake-supabase.ts';
 import { openQuests } from './quests.ts';
 import { MORSE_ROAD } from '../../src/subjects/morse/road.ts';
 
@@ -188,6 +189,70 @@ test("the Notice Board lists today's contracts; the HUD says how many are done (
   await expect(quests.getByRole('link', { name: /Habit contract/ })).toContainText('0/3');
   await run.click();
   await expect(page).toHaveURL(/\/signal-tower$/);
+});
+
+test('the keyboard’s ring stands out around every quest on the Notice Board (#1228)', async ({
+  page,
+}) => {
+  await signedIn(page);
+  await page.goto('/notice-board');
+  const quests = page.locator('.hud__quest');
+  await expect(quests.filter({ hasText: 'contract' })).toHaveCount(3);
+  // One contract paid, so a done card is on the board too.
+  await page.evaluate(
+    (url) =>
+      fetch(`${url}/rest/v1/rpc/save_session`, {
+        method: 'POST',
+        body: JSON.stringify({
+          p_session: 'ring',
+          p_subject: 'arabic',
+          p_events: [{ kind: 'coffee', count: 1 }],
+        }),
+      }),
+    FAKE_SUPABASE_URL,
+  );
+  await page.reload();
+  await expect(page.locator('.hud__quest.is-done')).toHaveCount(1);
+  await expect(page.locator('.hud__quest.is-quiet')).toHaveCount(1);
+  // Tabbed to, as a keyboard player does.
+  const first = quests.first();
+  await expect(async () => {
+    await page.keyboard.press('Tab');
+    await expect(first).toBeFocused({ timeout: 0 });
+  }).toPass();
+  const faint: string[] = [];
+  for (const [i, quest] of (await quests.all()).entries()) {
+    if (i) await page.keyboard.press('Tab');
+    await expect(quest).toBeFocused();
+    await quest.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const box = await quest.boundingBox();
+    if (!box) throw new Error('no quest');
+    // The ring lies 3 to 6 px out. A thin strip across each side (clear of the pin), from the
+    // card's edge outward, read small: a whole card takes seconds on a phone.
+    const across = box.x + box.width / 4;
+    const down = box.y + box.height / 2;
+    const strips = {
+      left: { x: box.x - 9, y: down, width: 9, height: 1 },
+      right: { x: box.x + box.width, y: down, width: 9, height: 1 },
+      top: { x: across, y: box.y - 9, width: 1, height: 9 },
+      bottom: { x: across, y: box.y + box.height, width: 1, height: 9 },
+    };
+    for (const [side, strip] of Object.entries(strips)) {
+      const { data, width, height } = await pixels(quest, strip);
+      /** The color `d` px out from the card. */
+      const out = (d: number) => {
+        const from = side === 'left' || side === 'top' ? 9 - d : d;
+        const along = Math.floor(
+          (from / 9) * (side === 'left' || side === 'right' ? width : height),
+        );
+        const at = 4 * (side === 'left' || side === 'right' ? along : along * width);
+        return data.slice(at, at + 3);
+      };
+      const worst = Math.min(ratio(out(4.5), out(8)), ratio(out(4.5), out(1.5)));
+      if (worst < 3) faint.push(`quest ${i + 1}, ${side}: ${worst.toFixed(2)}`);
+    }
+  }
+  expect(faint).toEqual([]);
 });
 
 test('the streak shows the shields you hold, and says when one saved it (ADR 0034)', async ({
