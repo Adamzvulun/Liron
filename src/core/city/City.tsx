@@ -47,7 +47,7 @@ import type { Spot } from '../guide/introductions.ts';
 import { PLACE_ICONS } from '../ui/icons.ts';
 import { NOUR, NOUR_LOOK } from '../guide/nour.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
-import { fileUrl } from '../places/pictures.ts';
+import { fetchPicturesAhead, fileUrl } from '../places/pictures.ts';
 import { SquareLife } from './SquareLife.tsx';
 import './city.css';
 
@@ -324,6 +324,13 @@ export function City({
   const signs = pan ? UPRIGHT_SIGN_SPOTS : SIGN_SPOTS[short ? 'small' : 'wide'];
   const k = signScale(scale);
   const residents = residentsOf(subjects);
+  // The pointer over a place's way in, a press or the keyboard's focus: its rooms are wanted now.
+  // Not fetched from the idle square: the first visit's load limit (ADR 0071). A move, not an
+  // enter: that also fires when the square arrives under a pointer that is only resting.
+  const headingTo = (id: PlaceId) => {
+    const go = () => fetchPicturesAhead(residents.get(id)?.hallPlaces ?? []);
+    return { onPointerMove: go, onPointerDown: go, onFocus: go };
+  };
   return (
     <main
       ref={city}
@@ -375,14 +382,17 @@ export function City({
             const box = boxOf(id);
             const resident = id === 'arena' ? undefined : residents.get(id);
             const name = resident?.place ?? (id === 'arena' ? 'The Arena' : PLAQUES[id].title);
+            const ahead = id === 'arena' ? undefined : headingTo(id);
             return (
               <Link
                 key={id}
+                {...ahead}
                 href={id === 'arena' ? '/arena' : PLACE_PATHS[id]}
                 onClick={id === 'arena' ? undefined : walkTo(id, PLACE_PATHS[id])}
                 className={`city__place city__place--${id}`}
                 // Upright, a keyboard brings the sign into the view: the outline alone may leave it cut.
                 onFocus={(e) => {
+                  ahead?.onFocus();
                   if (!pan || !e.currentTarget.matches(':focus-visible')) return;
                   const plaque = e.currentTarget.querySelector('.city__plaque');
                   plaque?.scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -507,6 +517,7 @@ export function City({
               <Link
                 key={id}
                 href={PLACE_PATHS[id]}
+                {...headingTo(id)}
                 className={`city__dockitem city__dockitem--${id}`}
                 aria-label={`${word}${rest}${fresh === id ? ', new' : ''}`}
               >

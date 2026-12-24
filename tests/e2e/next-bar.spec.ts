@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, expectCrash, test } from './fixtures.ts';
 import { friendCard, type Extras } from './fake-supabase.ts';
 import { box, player } from './square.ts';
 import { QUESTS_BUTTON } from './quests.ts';
@@ -282,10 +282,9 @@ test('on a computer, roads that fail to load leave no Go, and the quests stay re
   );
   await page.goto('/');
   await questsButton(page).click();
-  // Each hall's plain line, and the contracts.
-  await expect(panel(page).getByRole('link', { name: /Signal Tower/ })).toBeVisible();
-  await expect(panel(page).getByRole('link', { name: /Caravanserai/ })).toBeVisible();
+  // The contracts stay; no hall's opening step passes for the player's (#1012).
   await expect(panel(page).getByRole('link', { name: /Contracts/ })).toBeVisible();
+  await expect(panel(page).getByRole('link', { name: /Signal Tower|Caravanserai/ })).toHaveCount(0);
   await expect(goIn(page)).toHaveCount(0);
 });
 
@@ -873,3 +872,373 @@ test('at 320 px with 200% text the bar fits: the whole step, and Go to tap', asy
   await goIn(page).click();
   await expect(page).toHaveURL(/\/signal-tower\?open=sending$/);
 });
+
+const FAILED = 'Your records couldn’t be read. Check your connection.';
+/** The wood of the bar, if any is drawn. */
+const wood = (page: Page) =>
+  page.locator('.square-next').evaluate((el) => {
+    const s = getComputedStyle(el);
+    return s.visibility === 'hidden' ? 'none' : s.borderImageSource;
+  });
+
+for (const [width, height] of [
+  [390, 844],
+  [667, 320],
+  [740, 300],
+  [1280, 800],
+] as const) {
+  test(`at ${width}x${height}, roads that can’t be read are said in the bar, with Reload`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the sizes are set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(page);
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    let down = true;
+    await page.route('**/rest/v1/subject_progress*', async (route) => {
+      await held;
+      if (down) await route.fulfill({ status: 500, json: { message: 'down' } });
+      else await route.fallback();
+    });
+    await page.goto('/');
+    // Still loading: no empty board, and nothing said to have failed.
+    await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+    expect(await wood(page)).toBe('none');
+    await expect(page.getByText(FAILED)).toHaveCount(0);
+    const before = width === 390 ? undefined : await box(questsButton(page));
+    answer();
+    await expect(page.locator('.square-next')).toContainText(FAILED);
+    expect(await wood(page)).not.toBe('none');
+    if (width !== 390) await expect(questsButton(page)).toBeInViewport({ ratio: 1 });
+    const again = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+    await expect(again).toBeInViewport({ ratio: 1 });
+    await thumbSized(again);
+    // A press meant for the quests as the words came doesn't reload.
+    if (before) {
+      const now = await box(again);
+      expect(now.x >= before.right || now.right <= before.x).toBe(true);
+    }
+    down = false;
+    await again.click();
+    await expect(goIn(page)).toBeVisible();
+    await expect(page.getByText(FAILED)).toHaveCount(0);
+  });
+}
+
+for (const [width, height] of [
+  [667, 320],
+  [740, 300],
+  [1280, 800],
+] as const) {
+  test(`at ${width}x${height} the quests button holds still as the step arrives`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the sizes are set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(page);
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/subject_progress*', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/');
+    await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+    await page.evaluate(() => document.fonts.ready);
+    const before = await box(questsButton(page));
+    answer();
+    await expect(goIn(page)).toBeVisible();
+    const after = await box(questsButton(page));
+    expect(Math.abs(after.x - before.x), 'it moved sideways').toBeLessThanOrEqual(1);
+    expect(Math.abs(after.y - before.y), 'it moved up or down').toBeLessThanOrEqual(1);
+  });
+}
+
+/**
+ * The scroll hint as painted: the contrast of the list’s foot (where its line is) against the
+ * plain board above the fade, read at the left edge, where no words are.
+ */
+async function hint(page: Page) {
+  const b = await box(page.locator('.square-quests__panel'));
+  const png = await page.screenshot({
+    clip: { x: b.x + 9, y: b.y + b.height - 45, width: 1, height: 45 },
+    scale: 'css',
+    animations: 'allow',
+  });
+  return page.evaluate(async (data) => {
+    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+    const image = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+    const draw = new OffscreenCanvas(1, image.height).getContext(
+      '2d',
+    ) as OffscreenCanvasRenderingContext2D;
+    draw.drawImage(image, 0, 0);
+    const light = (y: number) => {
+      const [r = 0, g = 0, b = 0] = [...draw.getImageData(0, y, 1, 1).data].map((v) => {
+        const c = v / 255;
+        return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const foot = Math.max(...[1, 2, 3, 4, 5, 6].map((n) => light(image.height - n)));
+    return (foot + 0.05) / (light(0) + 0.05);
+  }, png.toString('base64'));
+}
+const scrolled = (page: Page) =>
+  page.locator('.square-quests__panel').evaluate((el) => el.scrollTop);
+
+async function shortList(page: Page) {
+  await page.setViewportSize({ width: 740, height: 300 });
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] }, EVERYTHING);
+  await page.goto('/');
+  await expect(goIn(page)).toBeVisible();
+  await questsButton(page).click();
+  await expect(panel(page)).toBeVisible();
+}
+
+test('a short sideways list of quests says it scrolls, and a finger scrolls it', async ({
+  page,
+}) => {
+  test.skip(!onPhone(), 'a finger');
+  await shortList(page);
+  await expect.poll(() => hint(page), 'a line that shows').toBeGreaterThanOrEqual(3);
+  // With less motion asked for too: the line says there is more, it doesn’t move.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => hint(page), 'with reduced motion').toBeGreaterThanOrEqual(3);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(page.locator('.square-quests__panel')).toBeVisible();
+  // High contrast: the strip keeps its height, so its line crosses no row higher up.
+  await page.emulateMedia({ forcedColors: 'active' });
+  expect(
+    await page
+      .locator('.square-quests__panel')
+      .evaluate((el) => getComputedStyle(el, '::after').boxSizing),
+  ).toBe('border-box');
+  // Its line isn’t the list’s own edge over again.
+  expect(
+    await page
+      .locator('.square-quests__panel')
+      .evaluate((el) => getComputedStyle(el, '::after').borderBottomStyle),
+  ).toBe('dashed');
+  // The list keeps a ground of its own: the square doesn’t show through it.
+  expect(
+    await page
+      .locator('.square-quests__panel .hud__quests')
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
+  ).not.toMatch(/, 0\)$/);
+  await page.emulateMedia({ forcedColors: 'none' });
+  const b = await box(page.locator('.square-quests__panel'));
+  const cdp = await page.context().newCDPSession(page);
+  const x = b.x + b.width / 2;
+  const touch = (type: string, y?: number) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type: type as 'touchStart',
+      touchPoints: y === undefined ? [] : [{ x, y }],
+    });
+  const last = panel(page).getByRole('link').last();
+  await expect(last).not.toBeInViewport({ ratio: 1 });
+  // Swipes until the end; a swipe is longer than what a browser takes for a tap.
+  await expect(async () => {
+    await touch('touchStart', b.bottom - 10);
+    for (let y = b.bottom - 10; y > b.y + 10; y -= 20) await touch('touchMove', y);
+    await touch('touchEnd');
+    await expect(last).toBeInViewport({ ratio: 1, timeout: 500 });
+  }).toPass();
+  expect(await scrolled(page)).toBeGreaterThan(0);
+  // At the end there is nothing more to hint at.
+  // Under 3:1: what is left there is the board’s own frame.
+  await expect.poll(() => hint(page), 'gone at the end').toBeLessThan(3);
+  await expect(panel(page)).toBeVisible();
+});
+
+test('the keyboard reaches the last quest of a short sideways list', async ({ page }) => {
+  test.skip(onPhone(), 'a keyboard');
+  await shortList(page);
+  const links = panel(page).getByRole('link');
+  const last = links.last();
+  await questsButton(page).focus();
+  // The panel follows its button.
+  for (let i = await links.count(); i > 0; i--) {
+    await page.keyboard.press('Tab');
+    // A focused row stands clear of the 30 px fade at the foot (#1012).
+    const row = page.locator('.square-quests__panel a:focus');
+    if (i === 1) continue;
+    const [link, list] = [await box(row), await box(page.locator('.square-quests__panel'))];
+    expect
+      .soft(link.bottom, 'a focused row is under the fade')
+      .toBeLessThanOrEqual(list.bottom - 29);
+  }
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 1 });
+});
+
+/** What lies under the bar: each sign’s badge and board it meets, by the place’s address. */
+const underBar = (page: Page) =>
+  page.evaluate(() => {
+    const at = document.querySelector('.square-next')?.getBoundingClientRect() as DOMRect;
+    return [...document.querySelectorAll('.city__plaque :is(.city__badge, .city__board)')]
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        const shown = getComputedStyle(el).visibility !== 'hidden';
+        const wide = Math.min(r.right, at.right) - Math.max(r.left, at.left) > 1;
+        return shown && wide && Math.min(r.bottom, at.bottom) - Math.max(r.top, at.top) > 1;
+      })
+      .map((el) => `${el.closest('a')?.getAttribute('href')} ${el.classList[0]}`);
+  });
+
+/** What Supabase puts on the address when an emailed link has run out. */
+const EXPIRED = '/#error=access_denied&error_code=otp_expired&error_description=expired';
+const notice = (page: Page) => page.locator('.page-notice');
+
+for (const [width, height] of [
+  [740, 300],
+  [667, 320],
+] as const) {
+  test(`at ${width}x${height} with a notice up, the names stay and no badge is under the bar`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the sizes are set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(page);
+    await page.goto(EXPIRED);
+    await expect(notice(page)).toBeVisible();
+    await expect(goIn(page)).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    for (const name of await page.locator('.city__board').all()) await expect(name).toBeVisible();
+    await expect
+      .poll(async () => (await underBar(page)).filter((s) => s.endsWith('city__badge')))
+      .toEqual([]);
+    // The quests list opens whole, over the notice: its first row can be reached.
+    await questsButton(page).click();
+    const first = panel(page).getByRole('link').first();
+    await first.click({ trial: true });
+    await page.keyboard.press('Escape');
+    await notice(page).getByRole('button', { name: 'Got it' }).click();
+    await expect(notice(page)).toHaveCount(0);
+  });
+}
+
+test('with a notice above the square, the quests list stays inside the square', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'a computer’s quests button');
+  await page.setViewportSize({ width: 900, height: 560 });
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] }, EVERYTHING);
+  await page.goto(EXPIRED);
+  await expect(notice(page)).toBeVisible();
+  await questsButton(page).click();
+  const [list, city] = [
+    await box(page.locator('.square-quests__panel')),
+    await box(page.locator('.city')),
+  ];
+  expect(list.y).toBeGreaterThanOrEqual(city.y);
+});
+
+test('on an upright phone the notice stands above the square, its words whole', async ({
+  page,
+}) => {
+  test.skip(!onPhone(), 'an upright view');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await player(page);
+  await page.goto(EXPIRED);
+  await expect(notice(page)).toBeVisible();
+  const [said, city] = [await box(notice(page)), await box(page.locator('.city'))];
+  expect(said.y).toBeLessThanOrEqual(1);
+  expect(said.bottom).toBeLessThanOrEqual(city.y + 1);
+  expect(
+    await notice(page)
+      .locator('p')
+      .evaluate((p) => p.scrollHeight - p.clientHeight),
+  ).toBeLessThanOrEqual(1);
+});
+
+/** A round whose report never gets through, a later one that does, and then the roads are down. */
+async function unsavedOnTheSquare(page: Page) {
+  // The sound is broken on purpose, below.
+  expectCrash();
+  let first: string | undefined;
+  await page.route('**/rest/v1/rpc/save_session', (r) => {
+    const body = r.request().postData() ?? '';
+    first ??= /"p_session":"([^"]+)"/.exec(body)?.[1];
+    return first && body.includes(first) ? r.abort() : r.fallback();
+  });
+  // With no sound the run ends at once (reload-unsaved.spec.ts).
+  await page.addInitScript(() => {
+    AudioContext.prototype.createOscillator = () => {
+      throw new Error('no sound in this test');
+    };
+  });
+  const go = (to: string) =>
+    page.evaluate((path) => {
+      history.pushState(null, '', path);
+      dispatchEvent(new PopStateEvent('popstate'));
+    }, to);
+  const round = async () => {
+    const sent = page.waitForRequest('**/rest/v1/rpc/save_session');
+    await page.getByRole('button', { name: 'Begin' }).click();
+    await sent;
+    // The save's answer is in before the player moves on.
+    await page.waitForTimeout(1500);
+  };
+  await page.goto('/signal-tower?open=koch&run=short');
+  await round();
+  await go('/');
+  await expect(goIn(page)).toBeVisible();
+  await go('/signal-tower?open=koch&run=short');
+  await page.waitForTimeout(800);
+  await round();
+  await page.route('**/rest/v1/subject_progress*', (r) =>
+    r.fulfill({ status: 500, json: { message: 'down' } }),
+  );
+  await go('/');
+  await page.locator('.square-next').getByRole('button', { name: 'Reload' }).click();
+  await expect(page.locator('.square-next')).toContainText('a reload would lose it');
+}
+
+for (const [width, height] of [
+  [740, 300],
+  [667, 320],
+  [640, 360],
+] as const) {
+  test(`at ${width}x${height} the unsaved warning leaves the Signal Tower’s sign clear`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the sizes are set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
+    await unsavedOnTheSquare(page);
+    await expect
+      .poll(async () => (await underBar(page)).filter((s) => s.startsWith('/signal-tower')))
+      .toEqual([]);
+  });
+}
+
+for (const width of [360, 390, 412]) {
+  test(`at ${width} px wide the bar’s words leave no word alone on a line`, async ({ page }) => {
+    test.skip(!onPhone(), 'a phone');
+    await page.setViewportSize({ width, height: 760 });
+    await player(page);
+    await page.goto('/');
+    await expect(goIn(page)).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // How many words stand on the last line, and how many lines there are.
+    const [last, lines, plain] = await page.locator('.hall-next__line').evaluate((p) => {
+      p.textContent = 'Hear the difference at the echo well: ḥ or h.';
+      const read = () => {
+        const text = p.firstChild as Text;
+        const tops = [...text.data.matchAll(/\S+/g)].map((word) => {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          return Math.round(range.getBoundingClientRect().top);
+        });
+        return [tops.filter((t) => t === tops.at(-1)).length, new Set(tops).size] as const;
+      };
+      const now = read();
+      (p as HTMLElement).style.textWrap = 'wrap';
+      return [...now, read()[1]];
+    });
+    expect(last).toBeGreaterThan(1);
+    expect(lines).toBeLessThanOrEqual(plain);
+  });
+}

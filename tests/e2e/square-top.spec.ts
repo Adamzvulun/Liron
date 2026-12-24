@@ -542,6 +542,14 @@ for (const [width, height] of [
     await page.goto('/');
     await settled(page);
     await atStop(page, 970);
+    const all = [];
+    for (const sign of await page.locator('.city__plaque').all()) {
+      const s = await box(sign);
+      const name = await sign.textContent();
+      for (const other of all)
+        expect.soft(meet(s, other.s), `${name} is on ${other.name}`).toBe(false);
+      all.push({ s, name });
+    }
     for (const stop of STOPS) {
       await scrollTo(page, stop);
       const view = await box(page.locator('.city__view'));

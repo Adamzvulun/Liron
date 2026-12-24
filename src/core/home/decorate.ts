@@ -13,6 +13,7 @@ import {
   type PieceDef,
   type Placed,
   type PlacedFloor,
+  type Room,
   type RoomId,
 } from './layout.ts';
 import type { Cell } from './path.ts';
@@ -39,28 +40,37 @@ export function ownedPieces(
 
 export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
 
+/** A floor's size. The saved room's, unless the corner view's bigger one is given (#1025). */
+type Grid = Pick<Room, 'cols' | 'rows'>;
+
 /** Facing the room, from where a piece of width `w` stands at column `x`: toward the middle. */
-export const towardMiddle = (x: number, w: number): Facing =>
-  x + w / 2 <= ROOM.cols / 2 ? 'right' : 'left';
+export const towardMiddle = (x: number, w: number, { cols }: Grid = ROOM): Facing =>
+  x + w / 2 <= cols / 2 ? 'right' : 'left';
 
 /**
  * A floor piece put down around a cell: centered on its column, its front row on the cell's row,
  * kept on the floor, and facing the middle of the room (§6), or keeping the turn it had (§15).
  */
-export function floorAt(def: PieceDef, [c, r]: Cell, keep?: Facing): PlacedFloor {
+export function floorAt(
+  def: PieceDef,
+  [c, r]: Cell,
+  keep?: Facing,
+  room: Grid = ROOM,
+): PlacedFloor {
   const [w, d] = def.size;
-  const x = clamp(c - Math.floor((w - 1) / 2), 0, ROOM.cols - w);
-  const y = clamp(r - (d - 1), 0, ROOM.rows - d);
-  return { id: def.id, at: [x, y], facing: keep && isTurn(keep) ? keep : towardMiddle(x, w) };
+  const x = clamp(c - Math.floor((w - 1) / 2), 0, room.cols - w);
+  const y = clamp(r - (d - 1), 0, room.rows - d);
+  const facing = keep && isTurn(keep) ? keep : towardMiddle(x, w, room);
+  return { id: def.id, at: [x, y], facing };
 }
 
 /**
  * The next way a floor piece faces, for Turn (task 8.3, §15): from facing the room through its
  * turns, then back. Null for a piece that doesn't turn.
  */
-export function turn(def: PieceDef, p: PlacedFloor): PlacedFloor | null {
+export function turn(def: PieceDef, p: PlacedFloor, room: Grid = ROOM): PlacedFloor | null {
   if (!def.turns?.length) return null;
-  const order: Facing[] = [towardMiddle(p.at[0], def.size[0]), ...def.turns];
+  const order: Facing[] = [towardMiddle(p.at[0], def.size[0], room), ...def.turns];
   const now = isTurn(p.facing) ? order.indexOf(p.facing) : 0;
   return { ...p, facing: order[(now + 1) % order.length] ?? order[0] ?? p.facing };
 }

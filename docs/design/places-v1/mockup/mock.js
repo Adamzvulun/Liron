@@ -47,13 +47,11 @@ if(at==='tower'||at==='top'){
  const t=paintedTower(),S=t.stations,defs=`<defs>${t.defs}</defs>`;
  if(at==='tower'){
   const [s,y0]=ph?fit(.46,-250):[Math.max(W/1920,H/1080),0].map((v,i,a)=>i?(1080-H/a[0])*.6:v);
-  const e=bg(defs+(ph?`<rect x="-100" y="-400" width="2200" height="500" fill="#2b1a10"/><g>${boards(1060,900,'#5d3820','#3a2213')}</g>`:'')+`<g id="b">${t.back}</g>${t.gate.shut}`,s,960,y0);
+  const e=bg(defs+(ph?`<rect x="-100" y="-400" width="2200" height="500" fill="#2b1a10"/><g>${boards(1060,900,'#5d3820','#3a2213')}</g>`:'')+`<g id="b">${t.back}</g>${t.gate}`,s,960,y0);
   // the story's scroll and the rank's cloth come off the wall
   for(const n of [...e.querySelector('#b').children]){let b;try{b=n.getBBox()}catch{continue}
    const c=[b.x+b.width/2,b.y+b.height/2];if((n.tagName==='circle'&&c[0]<640&&c[1]<730)||(b.x<100&&b.y<200&&b.width>100&&b.width<600&&b.height<120))n.dataset.cut=1;if(b.width<620&&b.height<640&&((c[0]>40&&c[0]<570&&c[1]>90&&c[1]<720&&(b.width>480||b.height>480||b.width<40||(b.x<90&&b.width>300)))||(c[0]>1440&&c[0]<1740&&c[1]>80&&c[1]<540)))n.dataset.cut=1}
   if(!ph||1)e.querySelectorAll('[data-cut]').forEach(n=>n.remove());
-  const L='PTLWIJZF'.split(''),sp=lampSpots(8);let o='';sp.forEach((p,i)=>{const on=i<5;o+=`<g transform="translate(${p.x} ${p.y})">${on?`<radialGradient id="tg"><stop offset="0" stop-color="#FFE7A0" stop-opacity=".9"/><stop offset="1" stop-color="#FFD36B" stop-opacity="0"/></radialGradient><circle r="95" fill="url(#tg)"/>`:''}<path d="M0 -40V-60H-24V-48" fill="none" ${OUT(6)}/><circle r="33" fill="${on?'#FFD36B':'#4d3f34'}" stroke="${on?INK:'#9A7A44'}" stroke-width="5"/><text y="12" text-anchor="middle" font-family="Fg,Cz" font-weight="900" font-size="34" fill="${INK}">${on?L[i]:''}</text></g>`});
-  e.insertAdjacentHTML('beforeend',o);
   const c=[['Lessons','Lesson 11 · Add W','now'],['Instant Recognition','Name it before it fades']];
   if(ph){part(S.lessons,X(.27),R2,196,c[0]);part(S.recognition,X(.75),R2,140,c[1])}
   else{part(S.lessons,X(.17),H*.775,370,c[0]);part(S.recognition,X(.83),H*.775,245,c[1])}

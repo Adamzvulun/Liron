@@ -71,7 +71,7 @@ export const SIGN_SPOTS: Record<'wide' | 'small', Record<PlaceId | 'arena', Sign
 export const UPRIGHT_SIGN_SPOTS: (typeof SIGN_SPOTS)['small'] = {
   ...SIGN_SPOTS.small,
   tower: { x: 796, y: 648, mid: 0, foot: 0 },
-  house: { x: 478, y: 897, mid: -73, foot: 0 },
+  house: { x: 478, y: 965, mid: -73, foot: 0 },
 };
 
 /** A sign is drawn at the approved size (name 27) and grows only to keep its name at 14 px. */

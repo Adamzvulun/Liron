@@ -2,7 +2,7 @@ import type { Session } from '@supabase/auth-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { endKept, isBehind, isSwitching, switched } from './accounts.ts';
 import { needsNewPassword } from './config.ts';
-import { isPageAccount } from './pageAccount.ts';
+import { isPageAccount, leftBehind } from './pageAccount.ts';
 import { supabase } from './supabase.ts';
 
 export type AuthState =
@@ -69,9 +69,10 @@ export function useAuth(): [AuthState, () => void] {
       },
     );
     // Back can bring a page out of the browser's memory, still showing an account that isn't
-    // signed in anymore (#1111): only then it starts afresh, so a finished round stays.
+    // signed in anymore (#1111): only then it starts afresh, so a finished round stays. So does a
+    // page left behind, even once the device is back: it can save nothing more (#1146).
     const restored = (e: PageTransitionEvent) => {
-      if (e.persisted && isBehind(client, who)) window.location.reload();
+      if (e.persisted && (leftBehind() || isBehind(client, who))) window.location.reload();
     };
     window.addEventListener('pageshow', restored);
     return () => {

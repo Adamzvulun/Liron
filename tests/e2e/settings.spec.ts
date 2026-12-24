@@ -289,13 +289,22 @@ for (const turning of ['off', 'on'] as const)
       await expect(share).not.toBeChecked();
       lost = true;
     }
+    let failed = 0;
+    page.on('requestfailed', (r) => {
+      if (r.method() === 'GET' && r.url().includes('select=share_milestones')) failed++;
+    });
+    await page.clock.install();
     await share.click();
-    // supabase-js tries a failed read again, waiting longer each time, before it gives up.
+    // supabase-js tries a failed read three times more before it gives up. Each wait is skipped
+    // only once its try has failed: jumped early, the app’s own 10 s give-up says the same words.
+    for (const [i, wait] of [1000, 2000, 4000].entries()) {
+      await expect.poll(() => failed).toBe(i + 1);
+      await page.clock.runFor(wait);
+    }
     await expect(
       page.getByText('Couldn’t check whether that saved, so you may be sharing.'),
-    ).toBeVisible({
-      timeout: 15_000,
-    });
+    ).toBeVisible();
+    expect(failed).toBe(4);
     await expect(share).toBeChecked();
     await expect(share).not.toHaveAttribute('aria-busy');
   });

@@ -100,4 +100,4 @@ Done 2026-11-17; kept for its one-time steps.
 
 ## The link preview card
 
-`index.html` carries Open Graph tags, so a link shows a card in WhatsApp, Messages and the like. The card is `public/og-image.png`, drawn from the sign-in gate by `node scripts/og-image.ts`. Apps want the card's whole address: at build time Vite fills `%SITE%` from `VERCEL_PROJECT_PRODUCTION_URL`, a variable Vercel sets by itself (the live site's shortest address, its own domain once it has one). Nothing to add in Vercel. Previews are behind Vercel Authentication, so only the live site's links show the card.
+`index.html` carries Open Graph tags, so a link shows a card in WhatsApp, Messages and the like. The card is `public/og-image.png`, drawn from the city gate's picture by `node scripts/og-image.ts`. Apps want the card's whole address: at build time Vite fills `%SITE%` from `VERCEL_PROJECT_PRODUCTION_URL`, a variable Vercel sets by itself (the live site's shortest address, its own domain once it has one). Nothing to add in Vercel. Previews are behind Vercel Authentication, so only the live site's links show the card.

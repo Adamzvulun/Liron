@@ -599,7 +599,8 @@ function Summary({
     <div className="lesson__card wood-board words__result">
       <p className="lesson__kicker">Round finished</p>
       <p className="lesson__score">
-        {right} of {attempts.length} words · <Xp>{xpForWords(attempts)}</Xp>
+        {right} of {attempts.length} words
+        <Xp>{xpForWords(attempts)}</Xp>
       </p>
       <ul className="words__list">
         {attempts.map((a, i) => (
@@ -694,7 +695,7 @@ function WatchResultCard({
           </li>
         ))}
       </ul>
-      <p className="lesson__note">+{xp} XP</p>
+      <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
         <Button kind="plain" onClick={onPractice}>
           Practice in the Codebook

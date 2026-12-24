@@ -5,17 +5,34 @@ import type { SubjectInfo } from '../subject.ts';
 import { Button, ButtonLink } from '../ui/Button.tsx';
 import { PLACE_ICONS } from '../ui/icons.ts';
 import { NextBar } from '../ui/NextBar.tsx';
+import { Reload } from '../ui/Reload.tsx';
 import { nextBuilding, type CompassLine } from './compass.ts';
 import { QuestTracker } from './Hud.tsx';
 import type { PlayerState } from './player.ts';
 import { questRows } from './quests.ts';
+
+/** `UNSAVED` sends the player to the square, where this is. */
+const UNSAVED_HERE = (
+  <>
+    <span className="square-next__unsaved">
+      Not everything is saved yet, and a reload would lose it. Another round where you last played
+      saves it.
+    </span>{' '}
+  </>
+);
 
 export function SquareNext({
   today,
   subjects,
   compass,
   contracts,
+  failed,
+  loading,
 }: {
+  /** The roads are still being read. */
+  loading: boolean;
+  /** No road could be read: said here, with a way to try again. */
+  failed: boolean;
   today: PlayerState['today'];
   subjects: readonly SubjectInfo[];
   compass: readonly CompassLine[];
@@ -26,7 +43,8 @@ export function SquareNext({
   const building = nextBuilding(compass, subjects);
   return (
     <NextBar
-      className={`square-next${main ? ' is-in' : ''}`}
+      // Without words there is no board (next-bar.css): none while loading.
+      className={`square-next${main || failed ? ' is-in' : ''}`}
       // Named only once there is a step to say; the same element throughout, so focus stays.
       {...(main && { role: 'navigation', 'aria-label': 'Next on your road' })}
       style={{ '--hall-color': main?.color } as CSSProperties}
@@ -45,15 +63,34 @@ export function SquareNext({
           </p>
         )
       }
-      line={main?.text}
+      line={main?.text ?? (failed && 'Your records couldn’t be read. Check your connection.')}
     >
+      {failed && !main && (
+        // Read out as it comes, with what Reload says about unsaved work. Before the quests, so
+        // it never comes up where their button was: a press meant for that must not reload.
+        <div className="square-next__again" role="alert">
+          <span className="visually-hidden">Your records couldn’t be read.</span>
+          <Reload warning={UNSAVED_HERE} />
+        </div>
+      )}
       {today && (
-        <Quests today={today} subjects={subjects} compass={compass} contracts={contracts} />
+        <Quests
+          today={today}
+          subjects={subjects}
+          compass={loading ? undefined : compass}
+          contracts={contracts}
+        />
       )}
       {main && (
         <ButtonLink className="hall-next__go" href={main.href}>
           Go
         </ButtonLink>
+      )}
+      {!main && (loading || failed) && (
+        // Go’s room, so the quests button doesn’t move from under a finger when Go comes.
+        <span className="btn btn--main square-next__room" aria-hidden="true">
+          Go
+        </span>
       )}
     </NextBar>
   );
@@ -63,7 +100,8 @@ export function SquareNext({
 function Quests(props: {
   today: NonNullable<PlayerState['today']>;
   subjects: readonly SubjectInfo[];
-  compass: readonly CompassLine[];
+  /** Undefined while the roads load. */
+  compass: readonly CompassLine[] | undefined;
   contracts: PlayerState['contracts'];
 }) {
   const [open, setOpen] = useState(false);

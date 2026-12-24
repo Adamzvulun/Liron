@@ -32,7 +32,7 @@ On a computer k is always 1, so the signs simply belong to the picture. On phone
 | Notice Board, computer | 398, 1050 | 0 | 0 |
 | Market, computer | 1502, 1038 | 0 | 0 |
 | House, sideways | 478, 897 | −101 | 0 |
-| House, upright | 478, 897 | −73 | 0 |
+| House, upright | 478, 965 | −73 | 0 |
 | Notice Board, small set | 558, 806 | 0 | 0 |
 | Market, small set | 1490, 960 | +52 | +32 |
 
@@ -94,12 +94,13 @@ It opens at 970 for a step in either hall, so the player is always in the first 
 - **The meeting (#963), the welcome’s first step:** a taller card with a 92 px portrait, the buttons under the words; on a computer 456 px wide, on a low window a 72 px portrait with the buttons beside the words. At 320 × 568 it lies over the dock.
 
 ## Not at zero
-- **The player's boots** behind the bar: 11 px at 740 × 300 and 667 × 320, 5 at 568 × 320, 4 at 844 × 340.
+- **The soles of the player's boots** behind the bar: 2 px at 740 × 300, the belt at 227, the hem at 237, the feet at 248 and the bar's top at 246. Nothing is behind it at 667 × 320, 568 × 320, 844 × 340, 640 × 360 or 844 × 390. Nour is clear. To get there, windows up to 360 px high have a 52 px bar (4 px frame, no padding, 44 px buttons) 2 px off the foot.
+- **The warning about unsaved work** (a press on Reload while the roads can't be read) takes the place of the line over it, beside the buttons, on windows up to 500 px tall: no sign is under the bar at 740 × 300, 667 × 320 or 640 × 360. The bar is 6 px taller than with a step. A notice to the whole page lies over the top bar there until it is closed, so the square keeps its height.
 - **Pennants behind friends' heads** on the right: the string to the Market hangs there. Friends are painted over it, so no face is covered.
 - **Nour's tour, two moments of a first visit.** She speaks of none of the covered things then, and the next tap clears them.
   - "What to do next": upright, her card stands on the bar and covers the House's sign (first stop) or the Market's (last stop); at 320 × 568 also the Notice Board's, two names and 6 px of your face. Sideways it lies over the top bar.
   - "Up top": sideways, her card is at the foot and covers the House's and the Market's signs, and at most sizes part of two names and Nour's feet. At 320 × 568 it covers 14 px of the Market's sign.
-- **360 × 400** (half a phone's screen): boards go, badges stay (44 px to tap needs an unseen margin), and a message covers them until it is closed.
+- **360 × 400** and **320 × 256** (half a phone's screen, or large zoom): boards go and badges stay, and the Notice Board's moves 28 px down so that each badge has its 44 px. Today's top covers some badges upright, and a message covers them until it is closed. At 320 × 256 the picture's edge cuts 4 px off the House's badge, and the name plate is squeezed behind the purse.
 - At the edges of an upright view a friend or a name can be cut by the screen, as in the approved picture. A drag shows them.
 - Dark bands beside or above the picture in very wide or nearly square windows are today's and stay.
 
@@ -131,3 +132,5 @@ Tests worth having: `layout.test.ts` with the table's numbers at every window ab
 ## Pictures
 The dock's House badge is brown in these; build it `#D9902A` like the sign. At true size, with short names: [320 and 360](build/1011-upright-small.jpg), [390 and 412](build/1011-upright-large.jpg), [sideways, small](build/1011-sideways-short.jpg), [sideways, larger](build/1011-sideways-long.jpg), [tablet and square](build/1011-tablet.jpg), [1024](build/1011-small-computer.jpg), [1280 × 500 and 1366](build/1011-computer.jpg), [1280 × 800](build/1011-computer-1280.jpg), [1920](build/1011-computer-1920.jpg). With everything at its longest: [upright](build/1011-upright-full.jpg), [sideways](build/1011-sideways-full.jpg). [Beside the approved picture](build/1011-beside-approved.jpg).
 - `build/1011-signs.jpg`: as built, in the app: 1280 × 800, 412 × 839 and 740 × 300.
+- `build/1011-built-event-412.jpg`, `build/1011-built-event-1280.jpg`: as built, five friends and a world event: no string crosses a sign.
+- `build/1011-built-740x300.jpg`: as built on the lowest sideways phone: 2 px of your soles are behind the bar.
