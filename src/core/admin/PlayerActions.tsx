@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
+import { ownSession } from '../auth/pageAccount.ts';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import {
@@ -310,11 +311,10 @@ export function PlayerActions({
     setBusy(true);
     setResult(null);
     const card = action === 'delete' ? 'delete' : 'access';
-    client.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!data.session) throw new Error('signed out');
-        return manageUser(action, player, data.session.access_token);
+    ownSession(client)
+      .then((session) => {
+        if (!session) throw new Error('signed out');
+        return manageUser(action, player, session.access_token);
       })
       .then(() => {
         setResult({ card, ok: true, text: ok });

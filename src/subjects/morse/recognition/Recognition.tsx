@@ -350,7 +350,12 @@ function Summary({
           {summary.avgMs > 0 && <> · {summary.avgMs} ms on average</>}
         </p>
         <p className="lesson__keys">
-          {best > 0 && <>Your best: {best} · </>}
+          {best > 0 && (
+            <>
+              Your best: {best}
+              <span className="round-xp"> · </span>
+            </>
+          )}
           <Xp>{xp}</Xp>
         </p>
         <NextStep onHere={onAgain} />
