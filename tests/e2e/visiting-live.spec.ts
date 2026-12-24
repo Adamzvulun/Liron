@@ -313,6 +313,8 @@ test.describe('visiting on the corner view (#1026)', () => {
     await expect(host.getByText('Adam is here.')).toBeHidden();
     await expect(scene(host, view)).not.toHaveAttribute('data-guests', /.+/);
     await expect(friend(host, view, 'Adam')).toHaveCount(0);
+    // The empty line stays in the page, so the next one is read out.
+    await expect(host.locator('.corner__company')).toHaveCSS('display', 'block');
     await visit(guest, view);
     await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 10_000 });
     await expect(scene(host, view)).toHaveAttribute('data-guests', 'Adam:0,4');
