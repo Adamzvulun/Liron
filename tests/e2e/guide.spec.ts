@@ -1,4 +1,4 @@
-import { expect, expectCrash, test } from './fixtures.ts';
+import { expect, expectCrash, press, test } from './fixtures.ts';
 import {
   FAKE_SUPABASE_URL,
   fakeSupabase,
@@ -19,9 +19,42 @@ const nour = (page: import('@playwright/test').Page) =>
   page.getByRole('region', { name: 'Nour, the lamplighter' });
 const point = (page: import('@playwright/test').Page) =>
   page.evaluate(() => document.documentElement.dataset.guidePoint ?? null);
+/** Nour in the square, by the compass. */
+const keeper = (page: import('@playwright/test').Page) => page.locator('button.city__nour');
+const compassLine = (page: import('@playwright/test').Page) => page.locator('.square-next');
+
+// The welcome's four steps in order (#962): the words, what is ringed, and the button on.
+const MEET =
+  'I’m Nour. I light the lamps in Waymark, and I show new travelers around. Whenever you wonder what something is, tap me, here by the compass.';
+const STEPS = [
+  { text: MEET, point: 'nour', button: 'Show me around' },
+  { text: 'This line always says what to do next.', point: 'compass', button: 'Next' },
+  {
+    text: 'Up top: your level, your gold and gems, and your streak, the days in a row you’ve met your daily goal.',
+    point: 'top-bar',
+    button: 'Next',
+  },
+  {
+    text: 'Every building is a place you can go into. I’ll show you each one when it’s useful.',
+    point: 'places',
+    button: 'Got it',
+  },
+] as const;
+
+/** Through all four steps, to the card's end. */
+async function walk(page: import('@playwright/test').Page) {
+  const card = nour(page);
+  for (const step of STEPS) {
+    await expect(card.getByRole('status')).toHaveText(step.text);
+    expect(await point(page)).toBe(step.point);
+    await press(card.getByRole('button', { name: step.button, exact: true }));
+  }
+  await expect(card).toHaveCount(0);
+  expect(await point(page)).toBeNull();
+}
 
 test.describe('Nour’s welcome', () => {
-  test('after "Look around the square first", three lines point the way, then it is saved', async ({
+  test('after "Look around the square first", four steps meet Nour and point the way, then it is saved', async ({
     page,
   }) => {
     const updates: unknown[] = [];
@@ -32,13 +65,31 @@ test.describe('Nour’s welcome', () => {
       .getByRole('button', { name: 'Look around the square first' })
       .click();
     const card = nour(page);
-    await expect(card.getByRole('status')).toHaveText(/I’m Nour; I light the lamps here/);
-    expect(await point(page)).toBe('compass');
-    await card.getByRole('button', { name: 'Next' }).click();
-    await expect(card.getByRole('status')).toHaveText(/your level, your gold and gems/);
+    const status = card.getByRole('status');
+    const portrait = async () => (await card.locator('.guide__face').boundingBox())?.width;
+    // The meeting: Nour's name and job, the big portrait, and Nour ringed, not the compass line.
+    await expect(status).toHaveText(MEET);
+    await expect(card.getByText('The lamplighter', { exact: true })).toBeVisible();
+    expect(await portrait()).toBeCloseTo(92, 0);
+    await expect(keeper(page)).toHaveCSS('outline-style', 'solid');
+    await expect(compassLine(page)).toHaveCSS('outline-style', 'none');
+    await expect(card.getByRole('button')).toHaveText(['Skip', 'Show me around']);
+    // A screen reader hears each new line only if the live region stays the same element.
+    await status.evaluate((e) => e.setAttribute('data-same', ''));
+    await press(card.getByRole('button', { name: 'Show me around' }));
+    // From here, today's card: no job under the name, the small portrait, Nour not ringed.
+    await expect(status).toHaveText('This line always says what to do next.');
+    await expect(status).toHaveAttribute('data-same', '');
+    await expect(card.getByText('The lamplighter', { exact: true })).toHaveCount(0);
+    expect(await portrait()).toBeLessThanOrEqual(64);
+    await expect(keeper(page)).toHaveCSS('outline-style', 'none');
+    await expect(compassLine(page)).toHaveCSS('outline-style', 'solid');
+    await expect(card.getByRole('button')).toHaveText(['Skip', 'Next']);
+    await press(card.getByRole('button', { name: 'Next' }));
+    await expect(status).toHaveText(STEPS[2].text);
     expect(await point(page)).toBe('top-bar');
-    await card.getByRole('button', { name: 'Next' }).click();
-    await expect(card.getByRole('status')).toHaveText(/Every building is a place/);
+    await press(card.getByRole('button', { name: 'Next' }));
+    await expect(status).toHaveText(STEPS[3].text);
     expect(await point(page)).toBe('places');
     // The last line has no Skip: there is nothing left to skip.
     await expect(card.getByRole('button', { name: 'Skip' })).toHaveCount(0);
@@ -52,19 +103,85 @@ test.describe('Nour’s welcome', () => {
     await expect(nour(page).getByRole('status')).toHaveText(/The Notice Board has today’s quests/);
   });
 
-  test('a player back from their first step meets Nour, and Skip ends it for good', async ({
+  test('a player back from their first step meets Nour, and Skip on the meeting ends it for good', async ({
     page,
   }) => {
     const updates: unknown[] = [];
     await signedIn(page, updates, [], { unlocked: 3, runs: 2 }, [], { guideSeen: [] });
     await page.goto('/');
     const card = nour(page);
-    await expect(card).toBeVisible();
+    await expect(card.getByRole('status')).toHaveText(MEET);
     // Not a dialog: the square stays usable around it.
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    // They do as told and tap Nour: the meeting stays, and nothing else opens.
+    await keeper(page).click();
+    await expect(card.getByRole('status')).toHaveText(MEET);
+    await expect(page).toHaveURL(/\/$/);
     await card.getByRole('button', { name: 'Skip' }).click();
     await expect(card).toHaveCount(0);
+    expect(await point(page)).toBeNull();
+    await expect(keeper(page)).toHaveCSS('outline-style', 'none');
     await expect.poll(() => updates).toContainEqual({ guide_seen: ['welcome'] });
+    await page.reload();
+    await expect(card.getByRole('status')).toHaveText(/The Notice Board has today’s quests/);
+  });
+
+  test('a keyboard player reads all four steps without losing their place', async ({ page }) => {
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 }, [], { guideSeen: [] });
+    await page.goto('/');
+    const card = nour(page);
+    const button = (name: string) => card.getByRole('button', { name, exact: true });
+    await expect(card.getByRole('status')).toHaveText(MEET);
+    await button('Show me around').focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(button('Skip')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(button('Show me around')).toBeFocused();
+    // Nour is ringed already: the keyboard's own mark on Nour must still be told apart, in forced
+    // colors too, where shadows go and every outline takes one color.
+    await page.emulateMedia({ forcedColors: 'active' });
+    // Only shape counts: the colors are the system's there.
+    const look = () =>
+      keeper(page).evaluate((e) => {
+        const s = getComputedStyle(e);
+        return [s.outlineStyle, s.outlineWidth].join(' ');
+      });
+    const unfocused = await look();
+    await keeper(page).focus();
+    expect(await look(), 'focus shows on the ringed Nour').not.toBe(unfocused);
+    await button('Show me around').focus();
+    for (const step of STEPS) {
+      await expect(card.getByRole('status')).toHaveText(step.text);
+      // The way on keeps the focus from step to step: Enter, Enter, Enter, Enter.
+      await expect(button(step.button)).toBeFocused();
+      await page.keyboard.press('Enter');
+    }
+    await expect(card).toHaveCount(0);
+  });
+
+  test('Nour’s ring holds still on a touch screen and with reduced motion, with no filter', async ({
+    page,
+  }, info) => {
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 }, [], { guideSeen: [] });
+    await page.goto('/');
+    await expect(nour(page).getByRole('status')).toHaveText(MEET);
+    await expect(keeper(page)).toHaveCSS('outline-style', 'solid');
+    const touch = info.project.name === 'phone';
+    await expect(keeper(page)).toHaveCSS('animation-name', touch ? 'none' : 'guide-point');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(keeper(page)).toHaveCSS('animation-name', 'none');
+    await expect(keeper(page)).toHaveCSS('outline-style', 'solid');
+    // A filter or a will-change on the figure costs a phone a layer (the iPhone's memory, #958).
+    const costly = await keeper(page).evaluate((el) =>
+      [el, ...el.querySelectorAll('*')].flatMap((e) =>
+        [null, '::before', '::after'].flatMap((pseudo) => {
+          const s = getComputedStyle(e, pseudo);
+          return s.filter === 'none' && s.willChange === 'auto' ? [] : [e.tagName + (pseudo ?? '')];
+        }),
+      ),
+    );
+    if (touch) expect(costly).toEqual([]);
+    else await expect(keeper(page)).toHaveCSS('filter', 'none');
   });
 
   test('a brand-new player hears nothing from Nour before the first page or a first step', async ({
@@ -81,6 +198,9 @@ test.describe('Nour’s welcome', () => {
     await page.goto('/');
     await expect(page.getByText('Adam', { exact: true })).toBeVisible();
     await expect(nour(page)).toHaveCount(0);
+    // Nothing new in the square either.
+    await expect(keeper(page)).toHaveCSS('outline-style', 'none');
+    expect(await point(page)).toBeNull();
   });
 });
 
@@ -328,15 +448,12 @@ test.describe('the Guidebook', () => {
     await expect(page).toHaveURL(/\/market$/);
   });
 
-  test('Show me around again brings Nour’s welcome back on the square', async ({ page }) => {
+  test('Show me around again replays all four steps on the square', async ({ page }) => {
     await signedIn(page, [], [], { unlocked: 3, runs: 2 });
     await page.goto('/guidebook');
     await page.getByRole('button', { name: 'Show me around again' }).click();
     await expect(page).toHaveURL(/\/$/);
-    const card = nour(page);
-    await expect(card.getByRole('status')).toHaveText(/I’m Nour; I light the lamps here/);
-    await card.getByRole('button', { name: 'Skip' }).click();
-    await expect(card).toHaveCount(0);
+    await walk(page);
   });
 
   test('the contents: Nour keeps the book, and every page is under one of four headings', async ({
@@ -895,7 +1012,7 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
     if (phone) await all.click();
     await page.getByRole('button', { name: 'Show me around again' }).click();
     await expect(page).toHaveURL(/\/$/);
-    await expect(nour(page).getByRole('status')).toHaveText(/I’m Nour; I light the lamps here/);
+    await expect(nour(page).getByRole('status')).toHaveText(MEET);
     await page.goBack();
     await atContents(page, phone);
     await page.goBack();
@@ -1196,13 +1313,9 @@ test('an invited friend finds their way on a phone, start to finish', async ({ p
   const first = page.getByRole('dialog', { name: 'Waymark' });
   await expect(nour(page)).toHaveCount(0);
   await first.getByRole('button', { name: 'Look around the square first' }).click();
-  // The welcome, three lines.
+  // The welcome, four steps.
   const card = nour(page);
-  for (const line of [/I’m Nour/, /Up top/, /Every building/]) {
-    await expect(card.getByRole('status')).toHaveText(line);
-    await card.getByRole('button', { name: /Next|Got it/ }).click();
-  }
-  await expect(card).toHaveCount(0);
+  await walk(page);
   // The next visit: the Notice Board's introduction, then its card inside.
   await page.reload();
   await expect(card.getByRole('status')).toHaveText(/The Notice Board has today’s quests/);
@@ -1321,5 +1434,355 @@ test.describe('Nour’s card leaves the place in view', () => {
     const sign = page.locator('.city__plaque', { hasText: /Your House|House/ });
     const [a, b] = [await card.boundingBox(), await sign.boundingBox()];
     expect(a && b && !overlap(a, b)).toBe(true);
+  });
+});
+
+// The meeting (#963): Nour's big card, with Nour in sight, on every size.
+test.describe('Nour’s meeting card', () => {
+  type Page = import('@playwright/test').Page;
+  const newcomer = (page: Page, guideSeen: string[] = []) =>
+    signedIn(page, [], [], { unlocked: 3, runs: 2 }, [], { guideSeen });
+
+  /** What is wrong with the meeting as drawn, and the signs whose name the card lies on. */
+  const look = (page: Page, room = 0) =>
+    page.evaluate(async (room) => {
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      const bad: string[] = [];
+      const signs: string[] = [];
+      const card = document.querySelector('.guide');
+      const figure = document.querySelector('.city__nour');
+      if (!card || !figure) return { bad: ['no card or no Nour'], signs };
+      const seen = (e: Element) => e.checkVisibility({ visibilityProperty: true });
+      type Box = { left: number; top: number; right: number; bottom: number };
+      const meet = (a: Box, b: Box) =>
+        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+        Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+      const onScreen = (r: Box) =>
+        r.left >= -0.5 &&
+        r.top >= -0.5 &&
+        r.right <= innerWidth + 0.5 &&
+        r.bottom <= innerHeight + 0.5;
+      // Pressed at (x, y) of its box, does the press land on it?
+      const hit = (e: Element, x: number, y: number) => {
+        const r = e.getBoundingClientRect();
+        return e.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height * y));
+      };
+      const c = card.getBoundingClientRect();
+      const n = figure.getBoundingClientRect();
+      const style = getComputedStyle(figure);
+      const out = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+      const ring = {
+        left: n.left - out,
+        top: n.top - out,
+        right: n.right + out,
+        bottom: n.bottom + out,
+      };
+      if (!onScreen(c) || card.scrollHeight > card.clientHeight + 1) bad.push('card cut');
+      if (meet(c, ring)) bad.push('the card lies on Nour or the ring');
+      if (!onScreen(ring)) bad.push('Nour or the ring is off the screen');
+      const dock = document.querySelector('.city__dock');
+      if (dock && seen(dock) && meet(ring, dock.getBoundingClientRect()))
+        bad.push('the ring is under the dock');
+      if (![0.25, 0.5, 0.75].every((y) => hit(figure, 0.5, y))) bad.push('Nour is covered');
+      const buttons = [...card.querySelectorAll('button')];
+      if (buttons.length !== 2) bad.push(`${buttons.length} buttons`);
+      for (const b of buttons) {
+        const r = b.getBoundingClientRect();
+        const whole =
+          onScreen(r) && [0.15, 0.5, 0.85].every((x) => hit(b, x, 0.25) && hit(b, x, 0.75));
+        if (!whole || r.width < 44 || r.height < 44) bad.push(`${b.textContent} is not whole`);
+      }
+      if (scrollX || scrollY) bad.push('the page scrolled');
+      const wide = {
+        left: c.left - room,
+        top: c.top - room,
+        right: c.right + room,
+        bottom: c.bottom + room,
+      };
+      for (const sign of document.querySelectorAll('.city__plaque')) {
+        if (seen(sign) && meet(wide, sign.getBoundingClientRect()))
+          signs.push(sign.textContent ?? '');
+      }
+      return { bad, signs };
+    }, room);
+
+  test('on every size the card, Nour, the ring and both buttons are in sight', async ({
+    page,
+  }, info) => {
+    const sizes: [[number, number], ...[number, number][]] =
+      info.project.name === 'phone'
+        ? [
+            [390, 664],
+            [320, 568],
+            [360, 640],
+            [344, 640],
+            [412, 839],
+            [375, 548],
+            [360, 560],
+            [360, 600],
+            [740, 300],
+            [667, 320],
+          ]
+        : [
+            [1280, 720],
+            [1280, 560],
+            [1280, 520],
+            [1093, 510],
+            [1280, 640],
+            [1920, 780],
+            [1093, 720],
+            [900, 720],
+          ];
+    // A computer’s fonts move a sign by a few px: the card keeps real room from each.
+    const room = info.project.name === 'phone' ? 0 : 12;
+    // Still, so the ring is measured at one size.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: sizes[0][0], height: sizes[0][1] });
+    await newcomer(page);
+    await page.goto('/');
+    const card = nour(page);
+    await expect(card.getByRole('status')).toHaveText(MEET);
+    await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+    await expect(page.locator('.city__plaque')).toHaveCount(6);
+    await page.evaluate(() => document.fonts.ready);
+    const meeting: string[][] = [];
+    for (const [width, height] of sizes) {
+      await page.setViewportSize({ width, height });
+      await expect
+        .poll(async () => (await look(page)).bad, { message: `at ${width}x${height}` })
+        .toEqual([]);
+      meeting.push((await look(page, room)).signs);
+    }
+    // No sign's name is covered that the step about the places, today's card, leaves clear.
+    for (const step of STEPS.slice(0, -1))
+      await press(card.getByRole('button', { name: step.button, exact: true }));
+    await expect(card.getByRole('status')).toHaveText(STEPS[3].text);
+    for (const [i, [width, height]] of sizes.entries()) {
+      await page.setViewportSize({ width, height });
+      const { signs } = await look(page);
+      expect
+        .soft(
+          (meeting[i] ?? []).filter((s) => !signs.includes(s)),
+          `signs under the meeting card at ${width}x${height}`,
+        )
+        .toEqual([]);
+    }
+  });
+
+  // Where the card lies over the dock, the dock’s hidden links are out of the Tab order.
+  test('a card over the dock keeps the keyboard out of it', async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'phone sizes');
+    await page.setViewportSize({ width: 320, height: 568 });
+    await newcomer(page);
+    await page.goto('/');
+    const card = nour(page);
+    await expect(card.getByRole('status')).toHaveText(MEET);
+    const links = page.locator('.city__dock a');
+    await expect(links).toHaveCount(5);
+    for (const width of [320, 280]) {
+      await page.setViewportSize({ width, height: 568 });
+      await card.getByRole('button', { name: 'Show me around' }).focus();
+      let inDock = 0;
+      for (let i = 0; i < 30; i++) {
+        await page.keyboard.press('Tab');
+        if (await page.evaluate(() => !!document.activeElement?.closest('.city__dock'))) inDock++;
+      }
+      expect(inDock, `Tab stops in the covered dock at ${width}`).toBe(0);
+    }
+    // The next step leaves the dock as it was.
+    await card.getByRole('button', { name: 'Show me around' }).click();
+    for (const link of await links.all()) await expect(link).toBeVisible();
+  });
+
+  // The next card is smaller, or gone: a second press would land on what stood under the first.
+  for (const [width, height, where] of [
+    [320, 568, 0.5],
+    [390, 664, 0.98],
+    [1280, 720, 0.5],
+  ] as const) {
+    for (const name of ['Show me around', 'Skip']) {
+      test(`a double press on ${name} at ${width}x${height} stays in the square`, async ({
+        page,
+      }, info) => {
+        test.skip((info.project.name === 'phone') !== width < 700, 'its own sizes');
+        await page.setViewportSize({ width, height });
+        await newcomer(page);
+        await page.goto('/');
+        const card = nour(page);
+        await expect(card.getByRole('status')).toHaveText(MEET);
+        await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+        const box = await card.getByRole('button', { name }).boundingBox();
+        if (!box) throw new Error('no button');
+        const at = [box.x + box.width * where, box.y + box.height / 2] as const;
+        await page.mouse.click(...at);
+        await page.mouse.click(...at);
+        await page.waitForTimeout(600);
+        await expect(page).toHaveURL(/\/$/);
+        if (name === 'Skip') return expect(card).toHaveCount(0);
+        await expect(card.getByRole('status')).toHaveText(STEPS[1].text);
+        // After the pause a press works again, and a key right after it is not held.
+        await card.getByRole('button', { name: 'Next' }).click();
+        await card.getByRole('button', { name: 'Next' }).press('Enter');
+        await expect(card.getByRole('status')).toHaveText(STEPS[3].text);
+      });
+    }
+  }
+
+  // The compact card lies over the top bar: the bar steps aside, out of the Tab order too.
+  for (const [width, height] of [
+    [1366, 657],
+    [667, 320],
+  ] as const) {
+    test(`at ${width}x${height} no Tab stop lies under the card`, async ({ page }, info) => {
+      test.skip((info.project.name === 'phone') !== width < 700, 'its own sizes');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height });
+      await newcomer(page);
+      await page.goto('/');
+      const card = nour(page);
+      await expect(card.getByRole('status')).toHaveText(MEET);
+      await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+      const bar = page.locator('.lobby__top');
+      await card.getByRole('button', { name: 'Show me around' }).focus();
+      const under: string[] = [];
+      for (let i = 0; i < 40; i++) {
+        await page.keyboard.press('Tab');
+        const hidden = await page.evaluate(() => {
+          const e = document.activeElement;
+          const c = document.querySelector('.guide');
+          if (!c || !e || e === document.body || c.contains(e)) return null;
+          const r = e.getBoundingClientRect();
+          const o = c.getBoundingClientRect();
+          const inside =
+            r.left >= o.left && r.right <= o.right && r.top >= o.top && r.bottom <= o.bottom;
+          return inside ? e.getAttribute('aria-label') || e.textContent : null;
+        });
+        if (hidden) under.push(hidden);
+      }
+      expect(under).toEqual([]);
+      await expect(bar).toBeHidden();
+      await press(card.getByRole('button', { name: 'Show me around' }));
+      await expect(bar).toBeVisible();
+    });
+  }
+
+  test('the meeting’s words are the size of the next step’s', async ({ page }, info) => {
+    const phone = info.project.name === 'phone';
+    await page.setViewportSize(phone ? { width: 390, height: 664 } : { width: 1366, height: 657 });
+    await newcomer(page);
+    await page.goto('/');
+    const card = nour(page);
+    const text = card.getByRole('status');
+    await expect(text).toHaveText(MEET);
+    const size = () => text.evaluate((e) => getComputedStyle(e).fontSize);
+    const meeting = await size();
+    await press(card.getByRole('button', { name: 'Show me around' }));
+    await expect(text).toHaveText(STEPS[1].text);
+    expect(meeting).toBe(await size());
+  });
+
+  test('with the browser’s text at 125% the card stays off Nour', async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'phone sizes');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.setViewportSize({ width: 360, height: 640 });
+    // The browser's own setting, which the CSS's em media queries follow.
+    const browser = await page.context().newCDPSession(page);
+    await browser.send('Page.enable');
+    await browser.send('Page.setFontSizes', { fontSizes: { standard: 20 } });
+    await newcomer(page);
+    await page.goto('/');
+    await expect(nour(page).getByRole('status')).toHaveText(MEET);
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(async () => (await look(page)).bad).toEqual([]);
+  });
+
+  // Very large text, and windows smaller than the layout’s table counts (a phone zoomed in): the
+  // card may scroll, and everything on it can still be read and pressed.
+  for (const [what, css, sizes] of [
+    [
+      'with very large text',
+      ':root { font-size: 225% }',
+      [
+        [320, 568],
+        [390, 664],
+        [667, 320],
+      ],
+    ],
+    [
+      'on a very small window',
+      '',
+      [
+        [195, 332],
+        [280, 600],
+        [422, 195],
+      ],
+    ],
+  ] as const) {
+    test(`${what} the card stays on screen, and both buttons can be reached`, async ({
+      page,
+    }, info) => {
+      test.skip(info.project.name !== 'phone', 'phone sizes');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width: 320, height: 568 });
+      await newcomer(page);
+      await page.goto('/');
+      const card = nour(page);
+      await expect(card.getByRole('status')).toHaveText(MEET);
+      await page.addStyleTag({ content: css || '/* as it is */' });
+      await page.evaluate(() => document.fonts.ready);
+      for (const [width, height] of sizes) {
+        const at = `at ${width}x${height}`;
+        await page.setViewportSize({ width, height });
+        const wrong = () =>
+          card.evaluate((c) => {
+            const bad: string[] = [];
+            const r = c.getBoundingClientRect();
+            if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5) bad.push('off screen');
+            if (document.documentElement.scrollWidth > innerWidth) bad.push('the page is too wide');
+            if (r.bottom > innerHeight + 0.5) bad.push('off the bottom');
+            const scrolls = c.scrollHeight > c.clientHeight + 1;
+            if (scrolls && !['auto', 'scroll'].includes(getComputedStyle(c).overflowY))
+              bad.push('spills without scrolling');
+            if (c.scrollWidth > c.clientWidth + 1) bad.push('too wide');
+            for (const b of c.querySelectorAll('button')) {
+              b.scrollIntoView({ block: 'nearest' });
+              const box = b.getBoundingClientRect();
+              const hit = document.elementFromPoint(
+                box.left + box.width / 2,
+                box.top + box.height / 2,
+              );
+              if (!b.contains(hit)) bad.push(`${b.textContent} cannot be reached`);
+              if (b.scrollWidth > b.clientWidth) bad.push(`${b.textContent} spills`);
+              if (box.left < r.left - 0.5 || box.right > r.right + 0.5)
+                bad.push(`${b.textContent} sticks out of the card`);
+            }
+            return bad;
+          });
+        await expect.poll(wrong, { message: at }).toEqual([]);
+        // By keyboard: from a button, the arrows bring the card's first words back.
+        await card.getByRole('button', { name: 'Show me around' }).focus();
+        for (let i = 0; i < 30; i++) await page.keyboard.press('ArrowUp');
+        await expect.poll(() => card.evaluate((c) => c.scrollTop), { message: at }).toBe(0);
+      }
+    });
+  }
+
+  test('the upright view stands where Nour can be seen, wherever it was left', async ({
+    page,
+  }, info) => {
+    test.skip(info.project.name !== 'phone', 'wide, the whole square shows');
+    // The Notice Board's introduction waits too: it would take the view to the board.
+    await newcomer(page, ['welcome']);
+    await page.goto('/');
+    await expect(nour(page).getByRole('status')).toHaveText(/The Notice Board has today’s quests/);
+    const view = page.locator('.city__view');
+    // Left at the east end of the square, then into the book.
+    await view.evaluate((e) => (e.scrollLeft = e.scrollWidth));
+    await expect(keeper(page)).not.toBeInViewport();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Guidebook' }).click();
+    await page.getByRole('button', { name: 'Show me around again' }).click();
+    await expect(nour(page).getByRole('status')).toHaveText(MEET);
+    await expect(keeper(page)).toBeInViewport({ ratio: 0.99 });
   });
 });
