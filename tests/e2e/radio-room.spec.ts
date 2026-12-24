@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
+import { grows } from './grows.ts';
 
 // The Radio Room on the air (E16): after the Far Station, operators call CQ each day. Keying a
 // whole contact right is too slow for a test, so this checks the door, setting up your station,
@@ -58,6 +59,50 @@ async function keyThree(page: Page) {
 }
 
 test.describe('The Radio Room on the air (E16)', () => {
+  test('names, the log’s count and the copy field grow with the text (#1217)', async ({ page }) => {
+    const radio = {
+      call: 'MI2RK',
+      name: 'ADAM',
+      qth: 'HAIFA',
+      contacts: 0,
+      cleanFast: false,
+      log: [],
+    };
+    await signedIn(page, [], [], { ...operator, radio });
+    await page.goto('/signal-tower?open=radio');
+    await grows(page, '.qso__op h3', '.qso__count strong');
+    await page
+      .getByRole('button', { name: /^Answer / })
+      .first()
+      .click();
+    await grows(page, '.qso__field input');
+  });
+
+  test('the operators’ names fit a small phone at 200% text (#1217)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const radio = {
+      call: 'MI2RK',
+      name: 'ADAM',
+      qth: 'HAIFA',
+      contacts: 0,
+      cleanFast: false,
+      log: [],
+    };
+    await signedIn(page, [], [], { ...operator, radio });
+    await page.goto('/signal-tower?open=radio');
+    await expect(page.getByRole('heading', { name: 'Marta, a schoolteacher' })).toBeVisible();
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await page.evaluate(() => document.fonts.ready);
+    const over = await page.evaluate(() => {
+      const right = (s: string) => document.querySelector(s)?.getBoundingClientRect().right ?? 0;
+      return {
+        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        past: Math.max(0, right('.qso__room') - right('section.qso')),
+      };
+    });
+    expect(over).toEqual({ sideways: 0, past: 0 });
+  });
+
   test('stays shut until the Far Station is passed', async ({ page }) => {
     await signedIn(page, [], [], keyer);
     await page.goto('/signal-tower?open=radio');

@@ -18,7 +18,7 @@ The look is [redrawn-v0](README.md), unchanged. This page says only where things
 
 On a computer k is always 1, so the signs simply belong to the picture. On phones it is 1 to 1.75. The full sign (post, badge, board, الخان) fits at every size, so there is **no smaller form**. The smallest is 48 px high and 55 px wide to tap.
 
-**Parts, in stage pixels:** badge 54 across, line 4 `#3A2218`, cream ring 4, icon 27, 9 of it behind the board. Board: `border: 10px` with `board.svg` (`mockup/screens/`, 28-slice), padding 0 7, Rakkas 27/1, ink `#3A2218`. The Arabic line is 21, `#6B4A2E`. Post 10 wide, 32 high, `#7A4A28`. The next step's sign has `board-gold.svg` and all its words in `#3A2218`. Badge colors: tower `#1F7C86`, Caravanserai and Market `#B23A2E`, board `#6D4E90`, house `#D9902A`, Arena `#8A5A3A`.
+**Parts, in stage pixels:** badge 54 across, line 4 `#3A2218`, cream ring 4, icon 27, 9 of it behind the board. Board: `border: 10px` with `board.svg` (`mockup/screens/`, 28-slice), padding 0 7, Rakkas 27/1, ink `#3A2218`. The Arabic line is 23.2, `#6B4A2E`. Post 10 wide, 32 high, `#7A4A28`. The next step's sign has `board-gold.svg` and all its words in `#3A2218`. Badge colors: tower `#1F7C86`, Caravanserai and Market `#B23A2E`, board `#6D4E90`, house `#D9902A`, Arena `#8A5A3A`.
 
 **Place.** The anchor is the point that stays put when the sign grows. "Middle" is the sign's middle from the anchor and "foot" the post's foot from it; both grow with k.
 
@@ -37,7 +37,8 @@ On a computer k is always 1, so the signs simply belong to the picture. On phone
 | Market, small set | 1490, 960 | +52 | +32 |
 
 - The House's sign stands at 924, not 932: a sign is 124 high, and at 118 apart the Notice Board's badge covered the foot of the House's post.
-- At the smallest size, where a name is 14 px, the Arabic line is about 10.9 px. Accepted: the name beside it says the same.
+- Where a name is 14 px on the screen, the Arabic line is 12 (#1013).
+- The “New” mark is at least 12 px on the screen. On the House, Market and Arena signs it sits on the badge’s shoulder; on phones the House’s is on the left (#1013).
 - The Tower and the Caravanserai grow from one point on a computer, and 12 apart upright, so they never touch.
 - Upright, the Tower's and the House's signs stand close enough (558 across) that both are whole at the west stop on tall phones. On windows narrower in shape than 360 × 800 the House's may hide there: the dock names it. Sideways the House stays at −101: further right it meets the bar.
 - In the small set the Notice Board's sign stands behind its board instead of beside it: beside it are the bar, the house's sign and the free plot.
@@ -103,7 +104,8 @@ It opens at 970 for a step in either hall, so the player is always in the first 
 ## Not at zero
 - **The soles of the player's boots** behind the bar: 2 px at 740 × 300, the belt at 227, the hem at 237, the feet at 248 and the bar's top at 246. Nothing is behind it at 667 × 320, 568 × 320, 844 × 340, 640 × 360 or 844 × 390. Nour is clear. To get there, windows up to 360 px high have a 52 px bar (4 px frame, no padding, 44 px buttons) 2 px off the foot.
 - **The warning about unsaved work** (a press on Reload while the roads can't be read) takes the place of the line over it, beside the buttons where there is room, everywhere but an upright phone: at 1280 × 800 it covers no part of your figure (#1296), and no sign is under the bar at 740 × 300, 667 × 320 or 640 × 360. With both halls named the bar is 75 px high at 740 × 300 and 92 px at the other two, against 52 with a step. A notice to the whole page lies over the top bar there until it is closed, so the square keeps its height.
-  - **With large text** (#1327) the warning's words scroll where they must, with a line at their foot while there is more; the keyboard reaches them, and Reload and Quests stay outside what scrolls. At 16 px text nothing scrolls and no bar changes size. Measured with both halls named:
+  - In sideways windows narrower than 465 px (measured at 440 × 320) the unsaved warning lies over a corner of the House's and the Market's boards, 7 × 17 and 8 × 24 px; the badge above each still opens it. The halls' boards are clear.
+  - **With large text** (#1327) the warning's words scroll where they must, with a line at their foot while there is more (only in browsers that can tie an animation to scrolling); the keyboard reaches them, and Reload and Quests stay outside what scrolls. At 16 px text nothing scrolls and no bar changes size. Measured with both halls named:
   - **Computer windows 501 to 600 px tall:** the bar is at most 38% of the window's height and may be up to 53% of its width. At 200% no sign is under it at 501 × 501, 540 × 520, 640 × 520, 800 × 560, 800 × 600 and 1024 × 520.
   - **Sideways under 628 px wide at 200%:** the bar stays in the window and the words take at most 38% of its height, less 24 px. The halls' signs are clear at 501 × 360, 501 × 390, 501 × 500, 540 × 360, 540 × 412, 580 × 500, 500 × 390 and 568 × 320. Under the bar: House and Market at all of these and at 590 × 500, and the Notice Board at all but 590 × 500.
   - **Sideways 628 px wide or more at 200%**, the bar is 612 px wide. The Signal Tower's and the Caravanserai's boards are under it at 740 × 300 (also before #1327). The halls' signs are clear at 640 × 360, 667 × 320, 667 × 375, 720 × 480, 800 × 360, 800 × 450, 844 × 340, 844 × 390, 896 × 414, 915 × 412, 932 × 430, 960 × 500, 1024 × 500 and 1280 × 500. At all of these and at 740 × 300 the Notice Board, House or Market are under the bar.

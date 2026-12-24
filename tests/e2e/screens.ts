@@ -105,6 +105,8 @@ export const SCREENS = [
   '/market',
   '/arena',
   '/guidebook',
+  '/guidebook?page=market',
+  '/guidebook?page=guild-arabic',
   '/nowhere',
   '/signal-tower?open=koch',
   '/signal-tower?open=sending',
@@ -410,6 +412,16 @@ const morse = (
   ...steps: (string | RegExp)[]
 ) => at(`/signal-tower?open=${open}&run=short`, ready, { state }, ...steps);
 
+/** A place in two rooms, on the one named: it opens on the room of the next step. */
+const inRoom =
+  (path: string, room: string, ready: string | RegExp, seed: Seed = {}): Open =>
+  async (page) => {
+    await at(path, 'Go', seed)(page);
+    await page.getByRole('tab', { name: new RegExp(`^${room}`) }).click();
+    await expect(page.getByRole('tabpanel', { name: room, exact: true })).toBeVisible();
+    await see(page, ready);
+  };
+
 const table: [name: string, open: Open][] = [
   // Signed out.
   [
@@ -523,10 +535,11 @@ const table: [name: string, open: Open][] = [
   ['keeper-health', keeper('Health', /Database size/)],
   ['keeper-tools', keeper('Tools', 'Unlock everything')],
 
-  // The Signal Tower: the hall, each station's first screen, then a step inside.
-  ['tower', at('/signal-tower', 'Guild of Signalers')],
-  ['tower-new', at('/signal-tower', 'Guild of Signalers', { state: null })],
-  ['tower-done', at('/signal-tower', 'Guild of Signalers', DONE)],
+  // The Signal Tower: the hall, each floor, each station's first screen, then a step inside.
+  ['tower', inRoom('/signal-tower', 'Ground floor', /^Instant Recognition/)],
+  ['tower-new', inRoom('/signal-tower', 'Ground floor', /^Instant Recognition/, { state: null })],
+  ['tower-done', inRoom('/signal-tower', 'Ground floor', /^Instant Recognition/, DONE)],
+  ['tower-lamp-room', inRoom('/signal-tower', 'Lamp room', /^Radio Room/)],
   ['koch', at('/signal-tower?open=koch&run=short', 'Hear K and M', { state: null })],
   ['koch-meet', morse('koch', 'This is K.', {}, 'Begin')],
   ['koch-which', morse('koch', /Which one was it\? 1 \/ 10/, {}, 'Begin', 'I’ve got it')],
@@ -547,10 +560,7 @@ const table: [name: string, open: Open][] = [
   ['sending-key', morse('sending', /Done/, MORSE, 'Sit at the key')],
   ['codebook', morse('words', 'Start a round', EARLY)],
   ['codebook-round', morse('words', /Word 1 of/, EARLY, 'Start a round')],
-  [
-    'long-copy',
-    at('/signal-tower', /listening…/, { state: FAST }, /Codebook/, 'Start a Long Copy'),
-  ],
+  ['long-copy', at('/signal-tower?open=words', /listening…/, { state: FAST }, 'Start a Long Copy')],
   ['lamp-locked', morse('lamp', /Opens once you’ve learned/, { unlocked: 20 })],
   ['lamp', morse('lamp', 'Work the lamp', LISTENER)],
   ['lamp-working', morse('lamp', /Done/, LISTENER, 'Work the lamp')],
@@ -569,6 +579,10 @@ const table: [name: string, open: Open][] = [
   ['courtyard', at('/caravanserai', /scribe’s table/, { state: null })],
   ['courtyard-done', at('/caravanserai', /Every letter learned/, { state: GUEST })],
   ['courtyard-no-deck', at('/caravanserai', /scribe’s table/, { state: null, licensee: false })],
+  [
+    'courtyard-common-room',
+    inRoom('/caravanserai', 'Common room', /innkeeper’s table/, { state: GUEST }),
+  ],
   ...VIEWS.map(({ view, state, rows, ready }): [string, Open] => [
     `arabic-${view}`,
     arabic(view, ready, { state, rows }),
@@ -662,4 +676,5 @@ export const NOT_REACHED = [
   'Offline and failed states of the stations, the Guidebook, Settings, the keeper and signed out',
   'The square’s Next bar (#1218) and sitting down in the corner room (#1239): not built yet',
   'Safari, a real phone and its keyboard',
+  'The two halls’ rank, story and locked-sign panels',
 ];
