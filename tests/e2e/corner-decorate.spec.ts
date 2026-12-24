@@ -1034,3 +1034,19 @@ test.describe('the diamonds', () => {
     await axe(page);
   });
 });
+
+test.describe('what the review found', () => {
+  test('after a refused spot, the square it was picked up by takes it again', async ({
+    page,
+    isMobile,
+  }) => {
+    await decorate(page);
+    await tapCell(page, isMobile, [9, 4]);
+    await expect(said(page, holding('travel chest'))).toBeVisible();
+    await tapCell(page, isMobile, [1, 3]);
+    await expect(said(page, 'The travel chest would stand on the bed.')).toBeVisible();
+    await tapCell(page, isMobile, [9, 4]);
+    await expect(said(page, 'Set down the travel chest.')).toBeVisible();
+    await stands(page, 'home:chest', [9, 3]);
+  });
+});

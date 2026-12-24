@@ -101,7 +101,8 @@ export function useDecorating({
     }
     const no = refusal(at);
     if (no) {
-      setHeld({ ...held, at });
+      // Refused: the square it was picked up by no longer stands for where it is.
+      setHeld({ ...held, at, cell: null });
       setSay(refusalText(no, ALL, where));
       return;
     }
