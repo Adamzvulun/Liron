@@ -139,7 +139,7 @@ export function Spell({ api }: { api: SubjectApi }) {
   };
 
   const check = () => {
-    if (!word || shown?.kind === 'done' || sound.deaf([word.audio])) return;
+    if (!word || shown?.kind === 'done' || (shown === null && sound.deaf([word.audio]))) return;
     const wrong = shown?.kind === 'wrong';
     if (isSpelledRight(word.arabic, typed)) setShown({ kind: 'done', tries: wrong ? 2 : 1 });
     else setShown(wrong ? { kind: 'done', tries: null } : { kind: 'wrong' });
@@ -185,7 +185,8 @@ export function Spell({ api }: { api: SubjectApi }) {
     );
   if (!word) return null;
 
-  const deaf = sound.deaf([word.audio]);
+  // A try already made stands: only a word with nothing shown yet can be skipped or held back.
+  const deaf = shown === null && sound.deaf([word.audio]);
   const marks = markLetters(word.arabic, typed);
   return (
     <section className="lesson arabic" aria-label="Spell it">
@@ -197,10 +198,7 @@ export function Spell({ api }: { api: SubjectApi }) {
         <button type="button" className="arabic__listen" onClick={() => play(word.audio)}>
           ▶ Hear it
         </button>
-        <SoundNotice
-          sound={sound}
-          onSkip={deaf && shown?.kind !== 'done' ? () => advance('skip') : undefined}
-        />
+        <SoundNotice sound={sound} onSkip={deaf ? () => advance('skip') : undefined} />
         <form
           className="arabic__chat-form arabic__spell-form"
           onSubmit={(e) => {

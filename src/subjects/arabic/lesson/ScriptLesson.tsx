@@ -895,7 +895,9 @@ function Result({
         {/* After the last lesson every session is practice: no pass is left to promise
             (review, 2026-11-19). */}
         {!enoughAnswered(answers.length, answers.length + skipped)
-          ? 'More than half were skipped, so this one doesn’t count toward passing.'
+          ? only || next.done
+            ? 'More than half were skipped, so this round counts only as practice.'
+            : 'More than half were skipped, so this one doesn’t count toward passing.'
           : only || (next.done && !passed)
             ? score >= 0.9
               ? 'Sharp. Those letters are settling in.'

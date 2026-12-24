@@ -57,10 +57,15 @@ A round is **8 sentences**. Each one goes like this:
 
 | Case | What happens |
 |---|---|
-| The recording fails to load | "This one won't play", then skip it. The round goes on with 7, and the skip isn't graded. |
+| The recording fails to load | "This one won’t play", with *Try again* and *Next*. *Next* skips it, by the rule below. |
 | Fewer than 8 sentences qualify | The round has as many as qualify. With fewer than 4 it stays locked, with a line saying why. |
 | The same word twice in a sentence | Either copy fits either place. |
 | The player leaves mid-round | Nothing is saved for unanswered sentences (ADR 0031: one save per session). |
+
+### A recording that can’t play, on any Arabic screen
+
+- **Skipping:** a question asked by ear is never graded unheard. Its choices wait for the recording; after a failure, or 10 seconds with nothing, the player can *Try again* or *Skip it* (a trial has no skip). A skipped question counts neither way, and an answer already given stands.
+- **More than half skipped:** when fewer than half of a round was answered (at the coffee corner, of the set’s phrases), the answers are saved but the round passes nothing. A letters, word or spelling round then also counts for no road step and sends no events.
 
 ## Out of scope (kept, not dropped)
 

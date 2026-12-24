@@ -580,7 +580,9 @@ export function WordLessons({
           </p>
           <p>
             {!enoughAnswered(stage.answers.length, stage.answers.length + (stage.skipped ?? 0))
-              ? 'More than half were skipped, so this one doesn’t count toward passing.'
+              ? progress.words.done
+                ? 'More than half were skipped, so this round counts only as practice.'
+                : 'More than half were skipped, so this one doesn’t count toward passing.'
               : stage.passed
                 ? progress.words.done
                   ? `Chapter passed! That’s all ${WORD_CHAPTERS.reduce((n, c) => n + c.words.length, 0)} words.`

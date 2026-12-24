@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { FitWord } from '../ArabicText.tsx';
 import { MAX_DUE_ONLY, type ReviewGrade, type SubjectApi } from '../../../core/subject.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
+import { enoughAnswered } from '../progress.ts';
 import { endsSentence, longChoices, seeded } from '../lesson/questions.ts';
 import { useAudio } from '../lesson/useAudio.ts';
 import { SoundNotice } from '../lesson/Sound.tsx';
@@ -43,6 +44,7 @@ type Stage =
       right: string[];
       said: string[];
       asked: number;
+      short: boolean;
       passed: boolean;
       /** The set that comes after the one just passed, or null if it was the last. */
       nextTitle: string | null;
@@ -139,7 +141,11 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
     setDue((d) => d.filter((id) => !reviews.some((p) => p.id === id && !skipped.includes(id))));
     // Read the next set's title now: after setProgress, setNo already points past this set.
     const nextTitle = PHRASE_SETS[progress.phraseSet]?.title ?? null;
-    setStage({ kind: 'result', right, said, asked, passed, nextTitle });
+    const short = !enoughAnswered(
+      phrases.filter((p) => !skipped.includes(p.id)).length,
+      phrases.length,
+    );
+    setStage({ kind: 'result', right, said, asked, short, passed, nextTitle });
     const at = new Date();
     (async () => {
       const reviewGrades = heard.map((p) => {
@@ -278,7 +284,9 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
                   : 'Set passed! That’s every set: your first week’s Arabic.'
                 : allDone
                   ? 'Every set is passed already: this round was practice.'
-                  : `Understood by ear. Reach ${Math.round(SET_PASS * 100)}% to pass the set.`}
+                  : stage.short
+                    ? 'More than half of this set’s phrases were skipped, so it doesn’t pass this time.'
+                    : `Understood by ear. Reach ${Math.round(SET_PASS * 100)}% to pass the set.`}
           </p>
           <p className="arabic__xp">
             +{coffeeXp(stage.right.length, stage.said.length, stage.passed)} XP
