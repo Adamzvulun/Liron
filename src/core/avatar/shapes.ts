@@ -88,6 +88,9 @@ export const shapes = shapeStore(SOURCES);
 const RETRY_MS = 2000;
 const RETRY_MOST_MS = 30_000;
 
+/** Everyone waiting on shapes: what one brings in, the others that need it draw with it too. */
+const waiting = new Set<() => void>();
+
 /**
  * Loads these shapes while something on the screen needs them, trying again after a failure,
  * later each time. True once they are all here, or have been tried.
@@ -102,8 +105,12 @@ export function useShapes(needs: string[]): boolean {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let wait = RETRY_MS;
     const keys = key.split(' ');
+    const come = () => void (shapes.ready(keys) && setTried({ key }));
+    waiting.add(come);
     const go = () =>
       void shapes.load(keys).then(() => {
+        // In one go, so that what is painted and what is placed by it change together.
+        waiting.forEach((other) => other());
         if (!here) return;
         setTried({ key });
         if (shapes.ready(keys)) return;
@@ -113,6 +120,7 @@ export function useShapes(needs: string[]): boolean {
     go();
     return () => {
       here = false;
+      waiting.delete(come);
       clearTimeout(timer);
     };
   }, [key]);
