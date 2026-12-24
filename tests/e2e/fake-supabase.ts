@@ -84,6 +84,8 @@ export interface Extras {
   guideSeen?: string[];
   /** Leave the first page showing for a new player (the-road.md §8). */
   firstPage?: boolean;
+  /** Let a hall's story open by itself, as for a player who hasn't seen it (#1009). */
+  unseenStory?: boolean;
   /** Item ids the player owns. */
   owned?: string[];
   /** Overrides for today's status, e.g. shields held. */
@@ -1020,7 +1022,13 @@ export async function morseRuns(page: Page, ditSeconds: number): Promise<string[
     });
 }
 
-/** Starts the page already logged in, the way a returning visitor would be. */
+/** Where a hall remembers the story it has shown (#1009): `<this><user id>:<subject id>`. */
+export const STORY_SEEN_KEY = 'waymark:story-seen:';
+
+/**
+ * Starts the page already logged in, the way a returning visitor would be. A hall's story doesn't
+ * open by itself, as it would cover the stations; `extras.unseenStory` lets it.
+ */
 export async function signedIn(
   page: Page,
   profileUpdates: unknown[] = [],
@@ -1042,6 +1050,17 @@ export async function signedIn(
     },
     [STORAGE_KEY, fakeSession(extras.me?.id), extras.firstPage ?? false] as const,
   );
+  // Which story is "seen" depends on the progress, so no one stored value says it: the key can't
+  // be read instead, and a story that storage throws for is never opened by itself.
+  if (!extras.unseenStory) {
+    await page.addInitScript((prefix) => {
+      const read = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (key: string) {
+        if (key.startsWith(prefix)) throw new DOMException('blocked', 'SecurityError');
+        return read.call(this, key);
+      };
+    }, STORY_SEEN_KEY);
+  }
 }
 
 /** The URL fragment Supabase puts on the links it emails (implicit flow). */
