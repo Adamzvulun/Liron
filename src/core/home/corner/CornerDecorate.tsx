@@ -239,7 +239,8 @@ export function CornerDecorate({
       const p = draft.pieces.find((q) => q.id === painted) ?? wall;
       if (p) {
         // A hanging piece’s button goes as it is picked up: the room takes the focus it had.
-        if (!isFloor(p)) e.currentTarget.focus({ preventScroll: true });
+        // So does one a floor piece was drawn over.
+        if (!isFloor(p) || wall) e.currentTarget.focus({ preventScroll: true });
         return lift(p, cell);
       }
     }

@@ -1207,4 +1207,25 @@ test.describe('what the review found', () => {
       await expect(button(page, 'In this room')).toBeVisible();
     });
   }
+
+  test('a floor piece tapped over a hanging one keeps the focus in the room', async ({
+    page,
+    isMobile,
+  }) => {
+    // The cupboard stands against the left wall, over the clock.
+    const layout: Layout = {
+      ...HUNG,
+      pieces: HUNG.pieces.map((p) =>
+        p.id === 'home:cupboard' ? at('home:cupboard', 0, 2, 'right') : p,
+      ),
+    };
+    await decorate(page, layout);
+    const box = await onWall(page, 'clock').boundingBox();
+    if (!box) throw new Error('no clock');
+    await press(page, isMobile, [box.x + box.width / 2, box.y + box.height / 2]);
+    await expect(said(page, holding('cupboard'))).toBeVisible();
+    await focusKept(page);
+    await page.keyboard.press('Escape');
+    await expect(said(page, 'Put the cupboard back.')).toBeVisible();
+  });
 });
