@@ -443,3 +443,26 @@ test('axe reads an open panel’s gold button', async ({ page }) => {
     [],
   );
 });
+
+test('a late start stays with its chapter when the hall moves on without remounting (#1009)', async ({
+  page,
+}) => {
+  // Seen: chapter 1's start. So chapter 2's is late, and opens above today's line.
+  const KEY = 'waymark:story-seen:tester:test';
+  await page.addInitScript((key) => localStorage.setItem(key, '1:intro'), KEY);
+  await open(page, 1280, 720, 'room=ground&storyid=2:T');
+  const panel = page.getByRole('dialog');
+  await expect(panel).toContainText('The opening.');
+  // A panel ignores a press for its first 400 ms (Panel.tsx).
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Go' }).click();
+  await page.getByRole('button', { name: /Upper Stair/ }).click();
+  await expect(panel).toBeVisible();
+  await expect(panel).not.toContainText('The opening.');
+  expect(await page.evaluate((key) => localStorage.getItem(key), KEY)).toBe(
+    '1:intro 2:intro finale:intro',
+  );
+});

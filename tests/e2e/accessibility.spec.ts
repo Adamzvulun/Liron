@@ -152,6 +152,24 @@ test.describe('accessibility (ADR 0051)', () => {
     expect(await problems(page)).toEqual([]);
   });
 
+  test('Decorate seen from the corner, in the room and on the roof (#1331)', async ({ page }) => {
+    await signedIn(page, [], [], MORSE, [], { owned: ['home-chair'], roof: ROOF_STARTER });
+    for (const [address, name] of [
+      ['/house?view=corner', /^Your room, decorating/],
+      ['/house?view=corner#roof', /^Your roof, decorating/],
+    ] as const) {
+      // Away and back: from one address to the other would not load the page again.
+      await page.goto('/notice-board');
+      await page.goto(address);
+      await page.getByRole('button', { name: 'Decorate' }).click();
+      await page.getByRole('group', { name }).waitFor();
+      expect(await problems(page)).toEqual([]);
+      await page.getByRole('button', { name: 'Pick up the chair' }).click();
+      await expect(page.getByRole('button', { name: 'Put it back' })).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+    }
+  });
+
   test('the singer’s corner (15.7)', async ({ page }) => {
     const road = {
       lesson: 8,
