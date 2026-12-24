@@ -1294,6 +1294,65 @@ test('in a low window the unsaved warning leaves Reload its own room, at large t
   }
 });
 
+// The last four are sideways, where the bar was 612 px wide in a narrower window.
+for (const [width, height] of [
+  [501, 501],
+  [540, 520],
+  [640, 520],
+  [800, 560],
+  [800, 600],
+  [1024, 520],
+  [501, 390],
+  [501, 500],
+  [540, 412],
+  [580, 500],
+] as const) {
+  test(`at ${width}x${height} with 200% text the unsaved warning leaves the halls’ signs clear (#1327)`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the sizes are set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
+    await unsavedOnTheSquare(page);
+    await bothHallsUnsaved(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    await expect
+      .poll(async () =>
+        (await underBar(page)).filter((s) => /^\/(arena|signal-tower|caravanserai) /.test(s)),
+      )
+      .toEqual([]);
+    const board = await box(page.locator('.square-next'));
+    expect(board.x, 'the board’s left edge').toBeGreaterThanOrEqual(0);
+    expect(board.right, 'the board’s right edge').toBeLessThanOrEqual(width);
+    expect(board.bottom, 'the board’s foot').toBeLessThanOrEqual(height);
+    // The words and both buttons stay on the board; what doesn’t fit scrolls.
+    const words = page.locator('.square-next__unsaved');
+    const reload = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+    for (const part of [words, reload, questsButton(page)]) {
+      const at = await box(part);
+      expect(at.x).toBeGreaterThanOrEqual(board.x);
+      expect(at.right).toBeLessThanOrEqual(board.right);
+      expect(at.y).toBeGreaterThanOrEqual(board.y);
+      expect(at.bottom).toBeLessThanOrEqual(board.bottom);
+    }
+    await reload.click({ trial: true, timeout: 3000 });
+    if (await words.evaluate((el) => el.scrollHeight > el.clientHeight)) {
+      // By keyboard: back from Reload to the words, and to their end.
+      await reload.focus();
+      await page.keyboard.press('Shift+Tab');
+      await expect(words).toBeFocused();
+      await page.keyboard.press('End');
+      await expect
+        .poll(() => words.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+        .toBeLessThanOrEqual(1);
+    }
+  });
+}
+
 for (const width of [360, 390, 412]) {
   test(`at ${width} px wide the bar’s words leave no word alone on a line`, async ({ page }) => {
     test.skip(!onPhone(), 'a phone');

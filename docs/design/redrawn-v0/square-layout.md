@@ -53,7 +53,7 @@ On a computer k is always 1, so the signs simply belong to the picture. On phone
 
 ## 3. The bar
 Its design and place stay. Two widths change:
-- sideways: `max(46vw, 17rem)`. Only 568 px wide gains: the longest line is 66 px high instead of 83 and leaves the names free.
+- sideways: `max(46vw, 17rem)`, and never past the window less 8 px a side (#1327). Only 568 px wide gains: the longest line is 66 px high instead of 83 and leaves the names free.
 - computer, 501 to 600 px tall: `min(46vw, 100vh)`, for very wide, low windows.
 
 ## 4. The top
@@ -102,6 +102,9 @@ It opens at 970 for a step in either hall, so the player is always in the first 
 ## Not at zero
 - **The soles of the player's boots** behind the bar: 2 px at 740 × 300, the belt at 227, the hem at 237, the feet at 248 and the bar's top at 246. Nothing is behind it at 667 × 320, 568 × 320, 844 × 340, 640 × 360 or 844 × 390. Nour is clear. To get there, windows up to 360 px high have a 52 px bar (4 px frame, no padding, 44 px buttons) 2 px off the foot.
 - **The warning about unsaved work** (a press on Reload while the roads can't be read) takes the place of the line over it, beside the buttons where there is room, everywhere but an upright phone: at 1280 × 800 it covers no part of your figure (#1296), and no sign is under the bar at 740 × 300, 667 × 320 or 640 × 360. With both halls named the bar is 75 px high at 740 × 300 and 92 px at the other two, against 52 with a step. A notice to the whole page lies over the top bar there until it is closed, so the square keeps its height.
+  - **With large text** (#1327) in a window 501 to 600 px tall, not upright, the bar is at most 38% of the window's height and may be up to 53% of its width: the words scroll (the keyboard reaches them), with Reload and Quests under them, and the halls' signs stay clear. Measured at 200% text at 501 × 501, 540 × 520, 640 × 520, 800 × 560, 800 × 600 and 1024 × 520. At 16 px text nothing changes.
+  - **Sideways 501 to 627 px wide and over 360 px tall**, large words scroll at the same height. The halls' signs are clear at 501 × 390, 501 × 500, 540 × 412 and 580 × 500. The signs beside them (Notice Board, House, Market) can be under the bar there.
+  - **Still under the bar at 200% text:** sideways windows 628 px wide or more, such as 740 × 300, 667 × 320 and 844 × 390, where the bar is 612 px wide.
 - **Pennants behind friends' heads** on the right: the string to the Market hangs there. Friends are painted over it, so no face is covered.
 - **Nour's tour, two moments of a first visit.** She speaks of none of the covered things then, and the next tap clears them.
   - "What to do next": upright, her card stands on the bar and covers the House's sign (first stop) or the Market's (last stop); at 320 × 568 also the Notice Board's, two names and 6 px of your face. Sideways it lies over the top bar.
