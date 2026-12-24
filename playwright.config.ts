@@ -56,6 +56,7 @@ export const PHONE_SPECS = [
   'morse-large-text',
   'morse-lesson',
   'morse-send',
+  'other-tab-unsaved',
   'next-bar',
   'no-deck',
   'one-way-back',
