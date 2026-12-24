@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import listing from '../../../assets/corner/roof.json';
 import { VIEW_HEIGHT, viewBoxFor, type Box } from './view.ts';
 
 const ROOM: Box = [220, 0, 1400, 1010];
@@ -40,7 +41,7 @@ describe('the view that follows (#1015)', () => {
 });
 
 describe('a view that never shows past its picture (#1027)', () => {
-  const ROOF: Box = [-200, -130, 2400, 1080];
+  const ROOF = listing.box as unknown as Box;
   const inside = ([x, y, w, h]: Box) => {
     expect(x).toBeGreaterThanOrEqual(ROOF[0] - 1e-6);
     // Above, only as far as the buttons cover (120 px of a screen of `h` stage units).
