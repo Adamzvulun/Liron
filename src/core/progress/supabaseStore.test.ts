@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { everyRow } from '../everyRow.fixture.ts';
 import type { Db } from '../auth/db.ts';
+import { Unreachable } from './store.ts';
 import { supabaseStore } from './supabaseStore.ts';
 
-type Result = { data: unknown; error: { message: string } | null };
+type Result = { data: unknown; error: { message: string } | null; status?: number };
 const fail: Result = { data: null, error: { message: 'boom' } };
 
 /** A client whose rpc and table queries answer from the given functions; `from` is where a range starts. */
@@ -120,6 +121,20 @@ describe('supabaseStore errors', () => {
         expect.soft((err as Error | null)?.message, name).toContain('boom');
       },
     ));
+
+  it('tells a lost call (status 0) from an answer, keeping the raw words (#1288)', async () => {
+    const buying = (status: number) =>
+      supabaseStore(fakeClient({ rpc: () => ({ ...fail, status }) }))
+        .buyItem('i1')
+        .then(
+          () => null,
+          (e: unknown) => e as Error,
+        );
+    const lost = await buying(0);
+    expect(lost).toBeInstanceOf(Unreachable);
+    expect(lost?.message).toBe("Couldn't buy it: boom");
+    expect(await buying(500)).not.toBeInstanceOf(Unreachable);
+  });
 
   it('refuses to save a look or a name when nobody is signed in', async () => {
     const out = supabaseStore(fakeClient({}));
