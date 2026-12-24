@@ -276,6 +276,7 @@ const CARIM = '00000000-0000-0000-0000-0000000000c3';
 async function trio(browser: Browser) {
   const { relay, guest, host } = await pair(browser);
   await signedIn(host, [], [], null, [], {
+    roof: ROOF_STARTER,
     me: { id: BASMA, name: 'Basma' },
     fellowship: { friends: [friendCard(ADAM, 'Adam'), friendCard(CARIM, 'Carim')] },
   });
@@ -283,7 +284,7 @@ async function trio(browser: Browser) {
   await relay.connect(other);
   await signedIn(other, [], [], null, [], {
     me: { id: CARIM, name: 'Carim' },
-    fellowship: { friends: [friendCard(BASMA, 'Basma')] },
+    fellowship: { friends: [friendCard(BASMA, 'Basma')], roofs: { [BASMA]: ROOF_STARTER } },
   });
   return { relay, guest, other, host };
 }
@@ -1148,4 +1149,27 @@ test.describe('the corner room before the switch (#1332)', () => {
       await clear('two friends, no gold button');
       await Promise.all([guest, other, host].map((p) => p.context().close()));
     });
+
+  test('at 320x400 and 200% text, two friends’ names on the roof leave you in sight', async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    const { guest, other, host } = await trio(browser);
+    await host.emulateMedia({ reducedMotion: 'reduce' });
+    await home(host, view);
+    await climb(host, 'Up to the roof', 'roof');
+    for (const page of [guest, other]) {
+      await visit(page, view);
+      await climb(page, 'Up to their roof', 'roof');
+    }
+    await host.setViewportSize({ width: 320, height: 400 });
+    await host.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await expect(host.getByText(/ are here\.$/)).toBeVisible({ timeout: 10_000 });
+    await viewSet(host);
+    // The coziness line is heard only here: a pixel of it, which shows nothing.
+    const over = await overFigure(me(host, view));
+    expect(over.filter((line) => !line.startsWith('Coziness:'))).toEqual([]);
+    expect(await reached(host)).toEqual([]);
+    await Promise.all([guest, other, host].map((p) => p.context().close()));
+  });
 });
