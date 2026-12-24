@@ -65,7 +65,7 @@ for (const [name, path] of PICTURES) {
       img.src = `data:image/png;base64,${png}`;
       await img.decode();
       const canvas = document.createElement('canvas');
-      // Wide enough for the frame at twice its size, small enough for a phone's data.
+      // About 1.6 times the frame at a 1280 px window; the page’s 400 kB limit holds it there.
       [canvas.width, canvas.height] = [1024, 576];
       const context = canvas.getContext('2d');
       if (!context) throw new Error('No canvas to draw on');
