@@ -177,10 +177,10 @@ export interface CardSummary {
   reps: number;
 }
 
-/** Where progress is kept. Supabase in the app, memory in tests. Not used by subjects directly. */
 /** No answer came from the server: it may or may not have done what was asked. */
 export class Unreachable extends Error {}
 
+/** Where progress is kept. Supabase in the app, memory in tests. Not used by subjects directly. */
 export interface ProgressStore {
   /** Adds XP and minutes to a subject, to today and to the wallet; pays gold, gems, chests. */
   record(subjectId: string, xp: number, minutes: number): Promise<Award>;
