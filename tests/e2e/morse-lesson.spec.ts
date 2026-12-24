@@ -91,7 +91,8 @@ test.describe('a Koch run with many letters, on a phone', () => {
   const all = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
   for (const [count, sizes] of [
     [41, PHONES],
-    [16, PHONES],
+    [16, [...PHONES, { width: 360, height: 740 }, { width: 375, height: 812 }]],
+    [8, PHONES.slice(1, 2)],
   ] as const)
     for (const size of sizes)
       test(`${count} letters: the keys, a long copy, Skip and Delete are in view at ${size.width}x${size.height} (#1374)`, async ({
@@ -123,4 +124,23 @@ test.describe('a Koch run with many letters, on a phone', () => {
         });
         expect(cut).toEqual({ newest: false, half: false });
       });
+
+  test('the copy box grows with the text in it, and cuts no letter (#1374)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await signedIn(page, [], [], { unlocked: 16, met: all.slice(0, 16), runs: 9 });
+    await page.goto('/signal-tower?open=koch');
+    await page
+      .getByRole('button', { name: /^(Begin|Start)/ })
+      .first()
+      .click();
+    // As a phone's own text size setting would: the letters alone grow.
+    await page.addStyleTag({ content: '.lesson__copied { font-size: 60px !important }' });
+    await page.keyboard.press('k');
+    const cut = await page.getByTestId('copied').evaluate((box) => {
+      const at = box.getBoundingClientRect();
+      const letter = box.lastElementChild?.getBoundingClientRect();
+      return !letter || letter.top < at.top || letter.bottom > at.bottom;
+    });
+    expect(cut).toBe(false);
+  });
 });

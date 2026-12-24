@@ -258,3 +258,45 @@ test.describe('the Codebook in the Signal Tower (#154)', () => {
     });
   });
 });
+
+test.describe('the keys hold still at the first letter typed (#1374)', () => {
+  test.use({ hasTouch: true, isMobile: true });
+  const met = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
+  const rounds = {
+    Codebook: ['words', 'Start a round'],
+    Rush: ['words', 'Start the rush'],
+    'Koch run': ['koch', /^(Begin|Start)/],
+  } as const;
+  for (const [name, [open, start]] of Object.entries(rounds))
+    for (const size of [...PHONES, { width: 360, height: 740 }])
+      for (const text of [100, 200])
+        test(`${name} at ${size.width}x${size.height}, ${text}% text`, async ({ page }) => {
+          await page.setViewportSize(size);
+          await signedIn(page, [], [], {
+            unlocked: met.length,
+            met,
+            trials: [1, 2, 3, 4, 5],
+            runs: 9,
+          });
+          await page.goto(`/signal-tower?open=${open}`);
+          await page.getByRole('button', { name: start }).first().click();
+          if (text === 200)
+            await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+          const key = page.locator('.lesson__pad').getByRole('button', { name: 'K', exact: true });
+          await expect(key).toBeEnabled({ timeout: 10_000 });
+          await page.evaluate(() => document.fonts.ready);
+          // Where the key is on the page, however far the page is scrolled.
+          const place = () =>
+            key.evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
+          const before = await place();
+          await page.keyboard.press('k');
+          await expect(page.getByTestId('copied')).toHaveText('K');
+          expect(await place()).toBe(before);
+          // Nor are the empty box's words cut: whole, or out of sight.
+          await page.keyboard.press('Backspace');
+          const cut = await page
+            .locator('.lesson__copied')
+            .evaluate((box) => box.scrollHeight - box.clientHeight);
+          if (name !== 'Koch run') expect(cut).toBeLessThanOrEqual(0);
+        });
+});

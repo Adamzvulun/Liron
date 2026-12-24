@@ -535,22 +535,28 @@
     }
   }
 
-  /* A long copy pushes the keys off from the ninth letter on, sooner than they need shrinking. */
-  .lesson:has(.lesson__run .lesson__pad > :nth-child(9)) {
-    /* Once something is typed, the copy box keeps one height and shows its newest rows, whole.
-       The empty box's words are left alone: at large text they need more. */
-    .lesson__copied:not(:has(.lesson__hint)) {
-      height: 93px; /* two rows of 1.35 × 30px, their gap and the border */
-      align-content: flex-end;
-      overflow: hidden;
-      row-gap: 8px;
-      padding-block: 0;
-      line-height: 1.35;
+  /* A long copy must not push the keys down, nor the first letter move them: the copy box has one
+     height from the start, shows its newest rows whole, and grows with its own letters. */
+  .lesson__run .lesson__copied {
+    height: calc(2.7em + 12px); /* two rows and their gap */
+    min-height: 0;
+    align-content: flex-end;
+    overflow: hidden;
+    row-gap: 8px;
+    padding-block: 0;
+    line-height: 1.35;
+
+    &:has(.lesson__hint) {
+      align-content: center;
+    }
+
+    .lesson__hint {
+      line-height: 1.2; /* two lines of it fit at 200% text */
     }
   }
 }
 
-@media (max-width: 760px) and (max-height: 700px), (max-height: 500px) and (pointer: coarse) {
+@media (max-width: 760px) and (max-height: 820px), (max-height: 500px) and (pointer: coarse) {
   .lesson__pad:has(> :nth-child(9)) {
     grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
     gap: 4px;
@@ -571,10 +577,10 @@
       clip-path: inset(50%);
       white-space: nowrap;
     }
+  }
 
-    .lesson__run {
-      gap: 8px;
-    }
+  .lesson__run {
+    gap: 8px;
 
     .lesson__progress {
       margin-bottom: 4px;
@@ -584,28 +590,24 @@
       margin-bottom: 4px;
     }
 
-    .lesson__copied {
-      min-height: 46px;
-      padding: 0 10px;
-    }
-
-    .lesson__copied:has(.lesson__hint) {
-      padding-block: 6px;
-    }
-
-    .lesson__copied:not(:has(.lesson__hint)) {
-      height: 46px; /* one row */
-      min-height: 0;
-      align-content: flex-end;
-      overflow: hidden;
-      row-gap: 8px;
-      padding-block: 0;
-      line-height: 1.35;
-    }
-
     .lesson__aux .lesson__key {
       min-height: 44px;
       line-height: 1;
+    }
+  }
+
+  .lesson__run .lesson__copied {
+    height: calc(1.35em + 6px); /* one row */
+    padding-inline: 10px;
+
+    /* No room for the empty box's words here: out of sight, still there to be read out. */
+    .lesson__hint {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
 }

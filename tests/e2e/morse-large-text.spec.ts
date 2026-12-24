@@ -236,12 +236,27 @@ test('a long run with no word gap stays on a 320 px screen at 200% text (#1374)'
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
   // Twenty dahs, a letter apart: one unbroken word.
-  // The space bar: it keys wherever the desk has moved to.
+  // The space bar keys wherever the desk has moved to. Each press is stamped with its planned
+  // time, as in forty-winters.spec.ts, so a slow machine can't stretch a gap.
+  const cdp = await page.context().newCDPSession(page);
+  const send = async (type: 'keyDown' | 'keyUp', at: number) => {
+    const wait = at - Date.now();
+    if (wait > 0) await page.waitForTimeout(wait);
+    await cdp.send('Input.dispatchKeyEvent', {
+      type,
+      key: ' ',
+      code: 'Space',
+      windowsVirtualKeyCode: 32,
+      ...(type === 'keyDown' ? { text: ' ' } : {}),
+      timestamp: at / 1000,
+    });
+  };
+  let at = Date.now() + 100;
   for (let i = 0; i < 20; i++) {
-    await page.keyboard.down('Space');
-    await page.waitForTimeout(240);
-    await page.keyboard.up('Space');
-    await page.waitForTimeout(300);
+    await send('keyDown', at);
+    at += 240;
+    await send('keyUp', at);
+    at += 300;
   }
   await expect(page.locator('.send__read-text')).toHaveText(/^T{16,}/);
   expect(await sideways()).toBe(0);

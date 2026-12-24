@@ -89,7 +89,7 @@
 }
 
 /* A short phone with many letters (#1374): the lamp stands beside its words, so the keys fit. */
-@media (max-width: 760px) and (max-height: 700px), (max-height: 500px) and (pointer: coarse) {
+@media (max-width: 760px) and (max-height: 820px), (max-height: 500px) and (pointer: coarse) {
   .ir__round:has(.lesson__pad > :nth-child(9)) {
     gap: 8px;
 
