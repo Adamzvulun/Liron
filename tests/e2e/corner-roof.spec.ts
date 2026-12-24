@@ -40,7 +40,7 @@ import {
   wordsAsAdded,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
-import { overFigure, roundTheRoof, SMALL_PHONES } from './over-figure.ts';
+import { overFigure, roundTheRoof, SMALL_PHONES, viewSet } from './over-figure.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
 // The roof seen from the corner (#1027), at /house?view=corner#roof: what home.spec.ts checks of
@@ -844,6 +844,7 @@ test('at 320x400, text at 200%, “Down to your room” lies over no line while 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await openRoof(page, roofWith(at('home-chair', 2, 2)));
   await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await viewSet(page);
   await tapSquare(page, [2, 2]);
   await expect(scene(page)).toHaveAttribute('data-seated', 'true');
   const under = await button(page, 'Down to your room').evaluate((down) => {

@@ -205,6 +205,9 @@ test.describe('the new people everywhere (#1039)', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
     // The way back, without loading the page again.
     await page.getByRole('button', { name: '← Back to the room' }).click();
+    // The link lies under that button: a press within half a second is a double tap’s second.
+    const closed = await page.evaluate(() => performance.now());
+    await page.waitForFunction((t) => performance.now() - t > 500, closed);
     await page.getByRole('link', { name: '← Back to the square' }).click();
     await expect(wears(you(page), 'staff')).toBeAttached();
     await expect(wears(portrait(page), 'staff')).toBeAttached();

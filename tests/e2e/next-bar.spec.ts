@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
-import { expect, expectCrash, test } from './fixtures.ts';
+import { expect, expectCrash, press, test } from './fixtures.ts';
 import { friendCard, type Extras } from './fake-supabase.ts';
 import { box, player } from './square.ts';
 import { QUESTS_BUTTON } from './quests.ts';
@@ -338,6 +338,7 @@ test('Nour rings the bar, and her card leaves it in sight', async ({ page }) => 
   await player(page, { morse: { unlocked: 3, runs: 2 } }, { guideSeen: [] });
   await page.goto('/');
   const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
+  await press(nour.getByRole('button', { name: 'Show me around' }));
   await expect(nour.getByRole('status')).toHaveText(/what to do next/);
   await expect(goIn(page)).toBeVisible();
   await expect(bar(page)).toHaveCSS('outline-style', 'solid');
@@ -358,7 +359,7 @@ test('Nour rings the bar, and her card leaves it in sight', async ({ page }) => 
     card.y < ringed.bottom &&
     card.bottom > ringed.y;
   expect(overlaps, 'Nour’s card covers the bar').toBe(false);
-  await nour.getByRole('button', { name: 'Next' }).click();
+  await press(nour.getByRole('button', { name: 'Next' }));
   // Upright, the bar gives her card its place here, so it is hidden from roles.
   await expect(page.locator('.square-next')).toHaveCSS('outline-style', 'none');
 });
@@ -610,8 +611,9 @@ for (const [width, height] of [
     await player(page, { morse: { unlocked: 3, runs: 2 } }, { guideSeen: [] });
     await page.goto('/');
     const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
-    await nour.getByRole('button', { name: 'Next' }).click();
-    await nour.getByRole('button', { name: 'Next' }).click();
+    await press(nour.getByRole('button', { name: 'Show me around' }));
+    await press(nour.getByRole('button', { name: 'Next' }));
+    await press(nour.getByRole('button', { name: 'Next' }));
     await expect(nour.getByRole('status')).toHaveText(/Every building/);
     const card = await box(nour);
     for (const sign of await page.locator('.city__plaque').all()) {
@@ -643,22 +645,23 @@ for (const [width, height] of [
         expect.soft(covered, `the card covers ${await thing.textContent()}`).toBe(false);
       }
     };
+    await press(nour.getByRole('button', { name: 'Show me around' }));
     await expect(nour.getByRole('status')).toHaveText(/what to do next/);
     await clearOf('.square-next');
     const bar = page.locator('.square-next');
     const picture = page.locator('.city__stage');
     const stood = await box(picture);
     // While she rings the places the bar is aside: her card would lie half over its Go.
-    await next.click();
+    await press(next);
     await expect(nour.getByRole('status')).toHaveText(/your level/);
     await expect(bar).toBeHidden();
     await expect(next).toBeFocused();
     await clearOf('.hud__player, .hud__purse');
-    await next.click();
+    await press(next);
     await expect(nour.getByRole('status')).toHaveText(/Every building/);
     await expect(bar).toBeHidden();
     await clearOf('.city__plaque');
-    await nour.getByRole('button', { name: 'Got it' }).click();
+    await press(nour.getByRole('button', { name: 'Got it' }));
     await expect(bar).toBeVisible();
     expect(await box(picture)).toEqual(stood);
   });
@@ -1201,7 +1204,7 @@ test('on an upright phone the notice stands above the square, its words whole', 
 });
 
 /** A round whose report never gets through, a later one that does, and then the roads are down. */
-async function unsavedOnTheSquare(page: Page) {
+async function unsavedOnTheSquare(page: Page, beforePress?: () => Promise<void>) {
   // The sound is broken on purpose, below.
   expectCrash();
   let first: string | undefined;
@@ -1239,7 +1242,10 @@ async function unsavedOnTheSquare(page: Page) {
     r.fulfill({ status: 500, json: { message: 'down' } }),
   );
   await go('/');
-  await page.locator('.square-next').getByRole('button', { name: 'Reload' }).click();
+  const reload = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+  await expect(reload).toBeVisible();
+  await beforePress?.();
+  await reload.click();
   await expect(page.locator('.square-next')).toContainText('a reload would lose it');
 }
 
@@ -1339,6 +1345,99 @@ test('in a low window the unsaved warning leaves Reload its own room, at large t
     }
   }
 });
+
+// From 501x390 on they are sideways, where the bar was 612 px wide in a narrower window.
+for (const [width, height] of [
+  [501, 501],
+  [540, 520],
+  [640, 520],
+  [800, 560],
+  [800, 600],
+  [1024, 520],
+  [501, 390],
+  [501, 500],
+  [540, 412],
+  [580, 500],
+  [540, 360],
+  [501, 360],
+  [500, 390],
+  [568, 320],
+  [844, 390],
+  [501, 320],
+] as const) {
+  test(`at ${width}x${height} with 200% text the unsaved warning leaves the halls’ signs clear (#1327)`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the sizes are set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
+    const cdp = await page.context().newCDPSession(page);
+    const largeText = async () => {
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+    };
+    const hallsUnder = async () =>
+      (await underBar(page)).filter((s) => /^\/(arena|signal-tower|caravanserai) /.test(s));
+    await unsavedOnTheSquare(page, async () => {
+      // In these three the bar covers the signs before the press on dev too: not this change’s.
+      if (['501x501', '540x520', '640x520'].includes(`${width}x${height}`)) return;
+      await largeText();
+      await expect.poll(hallsUnder, 'halls’ signs under the bar before the press').toEqual([]);
+    });
+    await bothHallsUnsaved(page);
+    await largeText();
+    await expect.poll(hallsUnder).toEqual([]);
+    const board = await box(page.locator('.square-next'));
+    expect(board.x, 'the board’s left edge').toBeGreaterThanOrEqual(0);
+    expect(board.right, 'the board’s right edge').toBeLessThanOrEqual(width);
+    expect(board.bottom, 'the board’s foot').toBeLessThanOrEqual(height);
+    // The words and both buttons stay on the board; what doesn’t fit scrolls.
+    const words = page.locator('.square-next__unsaved');
+    const reload = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+    for (const part of [words, reload, questsButton(page)]) {
+      const at = await box(part);
+      expect(at.x).toBeGreaterThanOrEqual(board.x);
+      expect(at.right).toBeLessThanOrEqual(board.right);
+      expect(at.y).toBeGreaterThanOrEqual(board.y);
+      expect(at.bottom).toBeLessThanOrEqual(board.bottom);
+    }
+    await reload.click({ trial: true, timeout: 3000 });
+    // Chromium focuses a scrolling box by itself; Safari and Chrome before 130 need the attribute.
+    await expect(words).toHaveAttribute('tabindex', '0');
+    await expect(words).toHaveRole('group');
+    await expect(words).toHaveAccessibleName('Unsaved work');
+    // A line at the words’ foot says there is more, and goes at the end.
+    const more = () =>
+      words.evaluate((el) => {
+        const line = getComputedStyle(el, '::after');
+        return line.content === 'none' ? '0' : line.opacity;
+      });
+    if (await words.evaluate((el) => el.scrollHeight > el.clientHeight)) {
+      // Under 10 px there is nothing to tell (the fade ends 9 px early).
+      if (await words.evaluate((el) => el.scrollHeight - el.clientHeight > 9)) {
+        await expect.poll(more).toBe('1');
+      }
+      // By keyboard: back from Reload to the words, and to their end.
+      await reload.focus();
+      await page.keyboard.press('Shift+Tab');
+      await expect(words).toBeFocused();
+      await page.keyboard.press('End');
+      await expect
+        .poll(() => words.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+        .toBeLessThanOrEqual(1);
+      await expect.poll(more).toBe('0');
+    } else {
+      // All of it shows: no line over the last words.
+      await expect.poll(more).toBe('0');
+    }
+    // At the usual size nothing scrolls.
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 } });
+    await expect.poll(() => words.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+    await expect.poll(more).toBe('0');
+  });
+}
 
 for (const width of [360, 390, 412]) {
   test(`at ${width} px wide the bar’s words leave no word alone on a line`, async ({ page }) => {

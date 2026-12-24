@@ -1223,3 +1223,54 @@ for (const [width, height, text] of [
       await first.click({ trial: true });
     }
   });
+
+// Where the way back lies there is a link, or the room itself (#1194 play, a phone).
+test('the second tap of a double tap on the way back presses nothing beneath', async ({
+  page,
+  hasTouch,
+}) => {
+  test.setTimeout(90_000);
+  for (const address of ['/house?view=corner', '/house']) {
+    await signedIn(page, [], [], null, [], { owned: OWNED, home: STARTER });
+    await page.goto(address);
+    /** The clicks that reached the page. */
+    await page.evaluate(() => {
+      const seen = window as unknown as { clicks: number };
+      seen.clicks = 0;
+      document.addEventListener('click', () => seen.clicks++);
+    });
+    const clicks = () => page.evaluate(() => (window as unknown as { clicks: number }).clicks);
+    let spot = [0, 0] as [number, number];
+    const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
+    const later = async () => {
+      const then = await page.evaluate(() => performance.now());
+      await page.waitForFunction((t) => performance.now() - t > 500, then);
+    };
+    for (const [, name, title] of PANELS) {
+      await later(); // what opens the next one may lie on the spot just pressed
+      if (address.includes('corner')) await pick(page, name);
+      else await page.getByRole('button', { name }).first().click();
+      await expect(back(page, title)).toBeVisible();
+      await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+      const box = await back(page, title).boundingBox();
+      if (!box) throw new Error('no way back');
+      spot = [box.x + box.width / 2, box.y + box.height / 2];
+      const before = await clicks();
+      await press();
+      await press();
+      await expect(dialog(page, title)).toHaveCount(0);
+      expect(await clicks(), `${address}: ${title}`).toBe(before + 1);
+      await expect(page).toHaveURL(new RegExp(`${address.replace('?', '\\?')}(#.*)?$`));
+    }
+    // A press elsewhere works at once, and one on the same spot works later.
+    const before = await clicks();
+    const [x, y] = spot;
+    spot = [4, 4];
+    await press();
+    expect(await clicks()).toBe(before + 1);
+    spot = [x, y];
+    await later();
+    await press();
+    expect(await clicks()).toBe(before + 2);
+  }
+});
