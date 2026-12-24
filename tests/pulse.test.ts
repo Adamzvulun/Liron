@@ -700,6 +700,17 @@ cat "${dir}/gh.$n" >"${dir}/gh"\n`,
     expect(watch(dir, [manned, manned]).out).toBe('');
   });
 
+  it('ends for a chat compacted more than twice, though it works', () => {
+    const over = (compacted: number): World => ({
+      file: { v: 1, at: now(), agents: [agent(7)], pieces: [], verdicts: [], compacted },
+    });
+    const later = (compacted: number) => ({
+      file: { ...over(compacted).file, at: now() + 1 },
+    });
+    expect(watch(checkout(), [over(2), later(2)]).out).toBe('');
+    expect(watch(checkout(), [over(3), later(3)]).out).toContain('NEW: #1080 OVER: hand over now');
+  });
+
   it('ends on the second look alike, and not again until it changes', () => {
     const dir = checkout();
     const first = watch(dir, [forgot, 'down', forgot, forgot]);
@@ -720,6 +731,27 @@ cat "${dir}/gh.$n" >"${dir}/gh"\n`,
     const red = { ...working, checkpoint: 'failure' };
     expect(watch(dir, [red]).out).toContain('NEW: dev red 5');
     expect(watch(dir, [red, red]).out).toBe('');
+  });
+});
+
+describe('pulse.sh: compactions', () => {
+  const file = (compacted?: number) => ({
+    v: 1,
+    at: now(),
+    agents: [],
+    pieces: [],
+    verdicts: [],
+    compacted,
+  });
+
+  it('shows the count, flags more than two, and reads a report without one', () => {
+    const two = report({ file: file(2) });
+    expect(two).toContain('  compacted 2 times\n');
+    expect(two).not.toContain('OVER');
+    expect(report({ file: file(3) })).toContain('  compacted 3 times: OVER, hand over now\n');
+    const old = report({ file: file() });
+    expect(reason(old)).toBe('FORGOT');
+    expect(old).not.toContain('compacted');
   });
 });
 
@@ -789,6 +821,15 @@ describe('pulse.sh send', () => {
     };
     return { add, sent };
   }
+
+  it('sends how often this session was compacted, from the hook’s count', () => {
+    const chat = workChat();
+    const count = () => (JSON.parse(chat.sent()) as { compacted: number }).compacted;
+    expect(count()).toBe(0);
+    mkdirSync(join(chat.dir, '.git', 'waymark-session'), { recursive: true });
+    writeFileSync(join(chat.dir, '.git', 'waymark-session', 'compactions-sid-1'), '3\n');
+    expect(count()).toBe(3);
+  }, 30_000);
 
   it('publishes the running agents and verdicts, in numbers only', () => {
     const chat = workChat();

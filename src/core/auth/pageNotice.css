@@ -17,7 +17,14 @@
   flex: none; /* the card's own basis would be a height here */
   position: relative;
   z-index: 3;
+  box-sizing: border-box;
+  display: flex;
   flex-wrap: wrap; /* large text on a narrow phone: the button goes under the words */
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 440px;
+  margin-inline: auto;
+  padding: 0 var(--space-1);
 }
 
 /* A round wasn't saved: no XP beside it, and no hall's own warning (an older round's "will be
@@ -27,5 +34,22 @@
 }
 
 .page-notice .announce__text {
-  flex-basis: 10em;
+  flex: 1 1 10em;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* A phone on its side has no height to give: the notice lies over the top bar, and the square
+   keeps its own, so its names stay and no sign goes under the Next bar (#1012). */
+@media (max-height: 500px) and (orientation: landscape) {
+  #root > .page-notice:has(~ .city) {
+    position: fixed;
+    top: 0;
+    inset-inline: 0;
+  }
+
+  /* The square's own lists and dialogs come over it. */
+  #root > .page-notice ~ .city:has(.square-quests__panel, [role='dialog']) {
+    z-index: 4;
+  }
 }

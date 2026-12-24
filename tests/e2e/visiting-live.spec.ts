@@ -190,12 +190,12 @@ test.describe('visiting together, live (#482)', () => {
     await host.getByRole('group', { name: /^Your room/ }).press('ArrowRight');
     await expect(guestStage).toHaveAttribute('data-host', 'live:1,4');
 
-    // Only whose house, the room, the cell and a seat go over the line.
+    // Only whose house, the room, the cell, a seat and who sent it go over the line.
     const moves = relay.sent.filter((m) => m.topic.endsWith(`visit:${ADAM}:${BASMA}`));
     expect(moves.length).toBeGreaterThan(0);
     for (const m of moves) {
       expect(Object.keys(m.payload as object).sort()).toEqual(
-        (m.payload as { s?: unknown }).s ? ['c', 'h', 'r', 's'] : ['c', 'h', 'r'],
+        (m.payload as { s?: unknown }).s ? ['c', 'h', 'r', 's', 'u'] : ['c', 'h', 'r', 'u'],
       );
     }
 
@@ -294,7 +294,7 @@ test.describe('visiting on the corner view (#1026)', () => {
     await press(myRoom(host), 'ArrowRight', 2);
     await expect(scene(guest, view)).toHaveAttribute('data-host', 'live:2,4');
     for (const m of relay.sent.filter((m) => m.topic.endsWith(`visit:${ADAM}:${BASMA}`)))
-      expect(Object.keys(m.payload as object).sort()).toEqual(['c', 'h', 'r']);
+      expect(Object.keys(m.payload as object).sort()).toEqual(['c', 'h', 'r', 'u']);
 
     if (isMobile)
       for (const line of [guest.getByText('Basma is home.'), host.getByText('Adam is here.')]) {
