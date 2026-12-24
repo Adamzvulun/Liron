@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NOTES, noteById, type Note } from '../home/notes.ts';
 import { dayLabel, type FellowshipSource, type LetterNote } from './fellowship.ts';
 import { isSample } from './samples.ts';
@@ -23,6 +23,12 @@ export function NoteText({ note }: { note: Note }) {
   );
 }
 
+const SENDING = 'Sending…';
+const FAILED = 'Couldn’t reach the letterbox just now. Try again in a moment.';
+// Trying again is safe: `leave_note` keeps one note a day, and a new one replaces it.
+const SILENT = 'Your note may not have been sent. Check your connection and try again.';
+const NO_ANSWER_MS = 10_000;
+
 /**
  * The letterbox in a friend's room (task 8.1, #469; the-home.md §13): pick one note from the set
  * to leave them. One a day; picking again today replaces it. Only they and you read it.
@@ -39,34 +45,73 @@ export function LeaveNote({
   const [left, setLeft] = useState<string | null>(null);
   const [said, setSaid] = useState('');
   const [busy, setBusy] = useState(false);
+  /** The phrase the answer stands under. */
+  const [at, setAt] = useState('');
+  // Each pressed phrase keeps its line’s room, so nothing shrinks and no phrase shifts.
+  const [lined, setLined] = useState<ReadonlySet<string>>(new Set());
+  const line = useRef<HTMLParagraphElement>(null);
+  const latest = useRef(0);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     let live = true;
     source.noteFor(friend).then(
-      (n) => live && setLeft(n),
+      // A note left meanwhile is newer than what this read.
+      (n) => live && setLeft((now) => now ?? n),
       () => undefined,
     );
     return () => {
       live = false;
     };
   }, [friend, source]);
+  // The line is brought into sight. The list gap is its scroll margin (fellowship.css), so what
+  // comes after it stays below the window: a second tap can’t land on another phrase.
+  // Braces: Chromium’s scrollIntoView returns a promise, which is no cleanup.
+  useLayoutEffect(() => {
+    void line.current?.scrollIntoView({ block: 'nearest' });
+  }, [at]);
+
+  const sent = noteSaid(friend, name, `Your note is in ${name}’s letterbox.`);
+  const todays = (id: string | null) => {
+    const note = id ? noteById(id) : undefined;
+    return note ? noteSaid(friend, name, `Today you left ${name} a note: ${note.english}`) : '';
+  };
 
   const leave = (n: Note) => {
     if (busy) return;
+    const mine = ++latest.current;
+    const answer = (words: string) => {
+      clearTimeout(timer.current);
+      setSaid(words);
+      setBusy(false);
+    };
     setBusy(true);
+    setSaid(SENDING);
+    setAt(n.id);
+    setLined((all) => new Set(all).add(n.id));
+    timer.current = setTimeout(() => answer(SILENT), NO_ANSWER_MS);
     source.leaveNote(friend, n.id).then(
       () => {
-        setLeft(n.id);
-        setSaid(noteSaid(friend, name, `Your note is in ${name}’s letterbox.`));
-        setBusy(false);
+        if (mine === latest.current) {
+          setLeft(n.id);
+          answer(sent);
+          return;
+        }
+        // An earlier try landed after all, maybe over a later one: ask which note is there.
+        source.noteFor(friend).then(
+          (now) => {
+            setLeft(now);
+            setSaid(todays(now));
+          },
+          () => undefined,
+        );
       },
       () => {
-        setSaid('Couldn’t reach the letterbox just now. Try again in a moment.');
-        setBusy(false);
+        if (mine === latest.current) answer(FAILED);
       },
     );
   };
 
-  const today = left ? noteById(left) : undefined;
   return (
     <div className="notes">
       <p className="notes__intro">
@@ -81,17 +126,29 @@ export function LeaveNote({
               type="button"
               className="notes__pick"
               aria-pressed={left === n.id}
-              disabled={busy}
+              // Not `disabled`: the pressed phrase keeps the focus.
+              aria-disabled={busy}
               onClick={() => leave(n)}
             >
               <NoteText note={n} />
             </button>
+            {lined.has(n.id) && (
+              // For the eye; the status below says it to a screen reader.
+              <p ref={at === n.id ? line : undefined} className="notes__answer" aria-hidden="true">
+                {/* Unseen, each answer holds its room, so none that comes moves the list. */}
+                {[sent, FAILED, SILENT].map((words) => (
+                  <span key={words} className="notes__room">
+                    {words}
+                  </span>
+                ))}
+                {at === n.id && <span>{said}</span>}
+              </p>
+            )}
           </li>
         ))}
       </ul>
-      <p className="notes__said" role="status">
-        {said ||
-          (today ? noteSaid(friend, name, `Today you left ${name} a note: ${today.english}`) : '')}
+      <p className={at ? 'notes__said notes__said--unseen' : 'notes__said'} role="status">
+        {at ? said : todays(left)}
       </p>
     </div>
   );

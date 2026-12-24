@@ -1,3 +1,4 @@
+import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 import { STARTER } from '../../src/core/home/layout.ts';
@@ -378,6 +379,210 @@ test.describe('a friend’s house (task 3.2)', () => {
     await expect(page.getByRole('link', { name: '← Back to your house' })).toBeVisible();
     await expect(page.getByRole('link', { name: /^← / })).toHaveCount(1);
   });
+});
+
+// The answer to a pressed phrase stands at that phrase, in the window (#1397).
+test.describe('leaving a note says in sight what became of it', () => {
+  const SENDING = 'Sending…';
+  const SENT = 'Your note is in Basma’s letterbox.';
+  const FAILED = 'Couldn’t reach the letterbox just now. Try again in a moment.';
+  const SILENT = 'Your note may not have been sent. Check your connection and try again.';
+  const SIZES = [
+    { width: 390, height: 844, text: 100 },
+    { width: 1280, height: 800, text: 100 },
+    { width: 320, height: 568, text: 200 },
+  ];
+
+  /** Her letterbox, open, with `leave_note` answered by the test. */
+  async function letterboxAt(
+    page: Page,
+    size: (typeof SIZES)[number],
+    answer: (route: Route) => unknown,
+  ) {
+    await page.clock.install();
+    const extras = withFellowship({ friends: [friendCard(BASMA, 'Basma')] });
+    await signedIn(page, [], [], undefined, [], extras);
+    await page.route('**/rest/v1/rpc/leave_note', answer);
+    await page.setViewportSize(size);
+    await page.goto(`/house/visit/${BASMA}`);
+    await expect(page.locator('.corner__scene')).toBeVisible();
+    if (size.text !== 100) {
+      await page.addStyleTag({ content: `:root { font-size: ${size.text}% !important; }` });
+    }
+    await page.getByRole('button', { name: 'In this room', exact: true }).click();
+    await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
+    const box = page.getByRole('dialog', { name: 'Basma’s letterbox' });
+    // Just opened, it takes no press for half a second (panels.tsx).
+    await expect(box.locator('.notes__pick').first()).toBeVisible();
+    await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+    return { box, phrases: box.locator('.notes__pick') };
+  }
+
+  /** `words` are wholly in the window, straight under `phrase`, with nothing on top. */
+  async function seenAt(box: Locator, phrase: Locator, words: string) {
+    const line = box.getByText(words, { exact: true }).filter({ visible: true }).first();
+    await expect(line).toBeInViewport({ ratio: 1 });
+    const [a, b] = [await phrase.boundingBox(), await line.boundingBox()];
+    if (!a || !b) throw new Error('not drawn');
+    expect(b.y - (a.y + a.height)).toBeGreaterThanOrEqual(0);
+    expect(b.y - (a.y + a.height)).toBeLessThan(16);
+    expect(
+      await line.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+      }),
+    ).toBe(true);
+    await expect(box.getByRole('status')).toHaveText(words);
+  }
+
+  const shot = async (page: Page, name: string) => {
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+  };
+
+  for (const size of SIZES) {
+    const at = `at ${size.width}x${size.height}, ${size.text}% text`;
+
+    for (const [outcome, words, answer] of [
+      ['sent', SENT, (route: Route) => route.fulfill({ json: null })],
+      ['failed', FAILED, (route: Route) => route.fulfill({ status: 500, json: {} })],
+      ['offline', FAILED, (route: Route) => route.abort('internetdisconnected')],
+    ] as const) {
+      test(`${outcome}: the first and last phrase, ${at}`, async ({ page }) => {
+        let release = () => {};
+        const { box, phrases } = await letterboxAt(page, size, async (route) => {
+          await new Promise<void>((r) => (release = r));
+          await answer(route);
+        });
+        for (const phrase of [phrases.first(), phrases.last()]) {
+          await phrase.click();
+          await seenAt(box, phrase, SENDING);
+          if (size.width === 390) await shot(page, 'sending');
+          release();
+          await seenAt(box, phrase, words);
+          await expect(phrase).toBeFocused();
+          if (size.width === 390) await shot(page, outcome);
+        }
+      });
+    }
+
+    test(`no answer: the first and last phrase, ${at}`, async ({ page }) => {
+      const { box, phrases } = await letterboxAt(page, size, () => {});
+      for (const phrase of [phrases.first(), phrases.last()]) {
+        await phrase.click();
+        await seenAt(box, phrase, SENDING);
+        await page.clock.fastForward(10_000);
+        await seenAt(box, phrase, SILENT);
+        await expect(phrase).not.toHaveAttribute('aria-disabled', 'true');
+        await expect(phrase).toBeEnabled();
+        if (size.width === 390) await shot(page, 'no-answer');
+      }
+    });
+  }
+
+  test('an answer after ten seconds tells the truth', async ({ page }) => {
+    const held: Route[] = [];
+    const { box, phrases } = await letterboxAt(page, SIZES[0]!, (route) => void held.push(route));
+    const [first, last] = [phrases.first(), phrases.last()];
+    await first.click();
+    await expect.poll(() => held.length).toBe(1);
+    await page.clock.fastForward(10_000);
+    await expect(box.getByRole('status')).toHaveText(SILENT);
+    await held[0]!.fulfill({ json: null });
+    await seenAt(box, first, SENT);
+    await expect(first).toHaveAttribute('aria-pressed', 'true');
+    // And one that failed after all says that.
+    await last.click();
+    await expect.poll(() => held.length).toBe(2);
+    await page.clock.fastForward(10_000);
+    await expect(box.getByRole('status')).toHaveText(SILENT);
+    await held[1]!.fulfill({ status: 500, json: {} });
+    await seenAt(box, last, FAILED);
+    await expect(first).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('an old try that lands over a newer one is told as it now is', async ({ page }) => {
+    const held: Route[] = [];
+    const { box, phrases } = await letterboxAt(page, SIZES[0]!, (route) => void held.push(route));
+    const [first, last] = [phrases.first(), phrases.last()];
+    await first.click();
+    await page.clock.fastForward(10_000);
+    await last.click();
+    await expect.poll(() => held.length).toBe(2);
+    // The database takes the newer one first, and the older one after it.
+    await held[1]!.fallback();
+    await expect(box.getByRole('status')).toHaveText(SENT);
+    await held[0]!.fallback();
+    await seenAt(box, last, 'Today you left Basma a note: The tea is very hot.');
+    await expect(first).toHaveAttribute('aria-pressed', 'true');
+    await expect(last).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  for (const size of SIZES) {
+    test(`no phrase moves once it is pressed, at ${size.width}x${size.height}`, async ({
+      page,
+    }) => {
+      let release = () => {};
+      const { box, phrases } = await letterboxAt(page, size, async (route) => {
+        await new Promise<void>((r) => (release = r));
+        await route.fulfill({ json: null });
+      });
+      const tops = () =>
+        phrases.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().y));
+      // Where each sits in the list, which no scrolling changes.
+      const places = () =>
+        phrases.evaluateAll((all) => all.map((el) => (el as HTMLElement).offsetTop));
+      // Second, then a later one, then an earlier one: the line leaves one place for another.
+      for (const i of [1, 3, 0]) {
+        const phrase = phrases.nth(i);
+        const before = await places();
+        await phrase.click();
+        await seenAt(box, phrase, SENDING);
+        // It and those above keep their places: only the window may move, to show the line.
+        expect((await places()).slice(0, i + 1)).toEqual(before.slice(0, i + 1));
+        const sending = await tops();
+        release();
+        await seenAt(box, phrase, SENT);
+        expect(await tops()).toEqual(sending);
+      }
+    });
+  }
+
+  // A phrase at the foot of the window, whole or only its top: the line scrolls the list.
+  for (const shown of [1000, 16]) {
+    test(`a second tap on the same spot never sends another phrase (${shown}px shown)`, async ({
+      page,
+    }) => {
+      const sent: unknown[] = [];
+      const { box, phrases } = await letterboxAt(page, SIZES[0]!, (route) => {
+        sent.push(route.request().postDataJSON().p_note);
+        return route.fulfill({ json: null });
+      });
+      const phrase = phrases.nth(5);
+      await phrase.evaluate((el, px) => {
+        el.scrollIntoView({ block: 'end' });
+        const hidden = Math.max(0, el.getBoundingClientRect().height - px);
+        el.closest('.room-panel')!.scrollTop -= hidden;
+      }, shown);
+      const at = (await phrase.boundingBox())!;
+      const [x, y] = [at.x + at.width / 2, Math.min(at.y + at.height, 844) - 3];
+      await page.mouse.click(x, y);
+      await seenAt(box, phrase, SENT);
+      expect((await phrase.boundingBox())!.y).toBeLessThan(at.y);
+      // What is under the finger now: this phrase, its line or nothing, never another phrase.
+      expect(
+        await phrase.evaluate(
+          (el, [px, py]) => {
+            const under = document.elementFromPoint(px, py)?.closest('.notes__pick');
+            return !under || under === el;
+          },
+          [x, y] as const,
+        ),
+      ).toBe(true);
+      await page.mouse.click(x, y);
+      await seenAt(box, phrase, SENT);
+      expect(new Set(sent).size).toBe(1);
+    });
+  }
 });
 
 test.describe('the party feed and sharing (task 3.3)', () => {
