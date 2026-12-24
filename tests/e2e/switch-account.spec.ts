@@ -309,6 +309,7 @@ test('account actions wait while a switch runs', async ({ page }) => {
 // Sign out can't wait for another tab's switch, and the answer that comes after it is dropped.
 for (const how of ['fails', 'works'] as const) {
   test(`Sign out in a second tab during a slow switch that then ${how}`, async ({ page }) => {
+    await page.clock.install();
     await besideKeeper(page);
     const other = await secondTab(page, besideKeeper);
     await page.goto('/');
@@ -318,7 +319,7 @@ for (const how of ['fails', 'works'] as const) {
     // Adam is signed out while the switch still waits; the keeper is still kept (#1134).
     await expect.poll(() => held(other)).toEqual([null, KEEPER_ID]);
     // The screen doesn't wait for that answer for ever either.
-    await expect(other).toHaveURL(/\/welcome\//, { timeout: 15_000 });
+    await afterTheWait(other, () => expect(other).toHaveURL(/\/welcome\//, { timeout: 100 }));
     await page.bringToFront();
     const fresh = page.waitForEvent('load');
     answer(how === 'fails' ? 'offline' : undefined);
@@ -698,10 +699,26 @@ const endsAtService = (page: Page) => {
   return ended;
 };
 
+/**
+ * A tab waits 5 s for another tab’s switch before it goes on alone. That wait is played on the
+ * pages’ clock (`page.clock.install()` first), half a second at a time until the tab has moved on:
+ * one long jump would also pass the 10 s a request is given. Sat through for real in “a switch in a
+ * second tab gives up”.
+ */
+const afterTheWait = (tab: Page, movedOn: () => Promise<void>) => {
+  let played = 0;
+  // No more than 6 s of it, so a longer wait in the app still fails.
+  return expect(async () => {
+    if (played < 6000) await tab.clock.runFor(500);
+    played += 500;
+    await movedOn();
+  }).toPass({ intervals: [100], timeout: 8000 });
+};
+
 const signOutThere = async (tab: Page) => {
   await opensSettings(tab);
   await tab.getByRole('button', { name: 'Sign out' }).click();
-  await expect(tab).toHaveURL(/\/welcome\//, { timeout: 15_000 });
+  await afterTheWait(tab, () => expect(tab).toHaveURL(/\/welcome\//, { timeout: 100 }));
 };
 
 const noamSignsInThere = async (tab: Page) => {
@@ -719,7 +736,8 @@ const deleteThere = async (tab: Page) => {
   await dialog.getByLabel('Your password', { exact: true }).fill(PASSWORD);
   await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
   await dialog.getByRole('button', { name: 'Delete my account for good' }).click();
-  await expect(tab.getByRole('heading', { name: 'Goodbye' })).toBeVisible({ timeout: 15_000 });
+  const goodbye = tab.getByRole('heading', { name: 'Goodbye' });
+  await afterTheWait(tab, () => expect(goodbye).toBeVisible({ timeout: 100 }));
 };
 
 const forgetThere = async (tab: Page) => {
@@ -737,6 +755,7 @@ for (const [meanwhile, act, after] of [
   ['the other account was forgotten', forgetThere, ADAM],
 ] as const) {
   test(`a switch answered after ${meanwhile} in a second tab is dropped`, async ({ page }) => {
+    await page.clock.install();
     await besideKeeper(page);
     const other = await secondTab(page, besideKeeper);
     await page.goto('/');
@@ -757,6 +776,7 @@ for (const [meanwhile, act, after] of [
 
 // auth-js drops the stored session on this refusal, whoever's it is by then.
 test('a switch refused after someone else signed in leaves them signed in', async ({ page }) => {
+  await page.clock.install();
   await besideKeeper(page);
   const other = await secondTab(page, besideKeeper);
   await page.goto('/');
@@ -856,6 +876,7 @@ test('a switch with a run-out token, answered after Forget in a second tab, is d
 
 // The refusal takes Adam's session away, and putting it back is a request that can stall too.
 test('a sign-in put back very late isn’t written over someone else', async ({ page }) => {
+  await page.clock.install();
   await besideKeeper(page);
   const other = await secondTab(page, besideKeeper);
   await page.goto('/');
@@ -877,7 +898,7 @@ test('a sign-in put back very late isn’t written over someone else', async ({ 
   await page.getByRole('button', { name: 'Switch to Keeper' }).click();
   await expect.poll(() => puttingBack).toBe(true);
   // The second tab hears that Adam's session is gone, and after its wait shows nobody.
-  await expect(other).toHaveURL(/\/welcome\//, { timeout: 15_000 });
+  await afterTheWait(other, () => expect(other).toHaveURL(/\/welcome\//, { timeout: 100 }));
   await other.goto('/login');
   await signsIn(other, NOAM);
   await page.bringToFront();

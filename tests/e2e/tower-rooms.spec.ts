@@ -648,8 +648,7 @@ test.describe('the panels (#1005)', () => {
     }) => {
       await signedIn(page);
       await page.goto(path);
-      const tower = path === '/signal-tower';
-      if (tower) await chapterButton(page).click();
+      await chapterButton(page).click();
       const opener = page.getByRole('button', { name: /the road so far/ });
       await opener.click();
       const book = page.getByRole('dialog', { name: /the road so far$/ });
@@ -657,8 +656,7 @@ test.describe('the panels (#1005)', () => {
       await page.keyboard.press('Escape');
       await expect(book).toHaveCount(0);
       // The story it was opened from is still there, and the focus is back on what opened it.
-      if (tower)
-        await expect(page.getByRole('dialog', { name: 'Chapter 1: Embers' })).toBeVisible();
+      await expect(page.getByRole('dialog', { name: /^Chapter 1: / })).toBeVisible();
       await expect(opener).toBeFocused();
     });
 
@@ -731,7 +729,7 @@ test.describe('the panels (#1005)', () => {
         await page.setViewportSize({ width: 360, height: 640 });
         await signedIn(page, [], [], state);
         await page.goto(path);
-        if (path === '/signal-tower') await chapterButton(page).click();
+        await chapterButton(page).click();
         await page.getByRole('button', { name: /the road so far/ }).click();
         const book = page.getByRole('dialog', { name: /the road so far$/ });
         await expect(book.getByRole('button', { name: 'Close' })).toBeFocused();
@@ -777,7 +775,7 @@ test.describe('the panels (#1005)', () => {
         await page.setViewportSize({ width, height });
         await signedIn(page, [], [], state);
         await page.goto(path);
-        if (path === '/signal-tower') await chapterButton(page).click();
+        await chapterButton(page).click();
         await page.getByRole('button', { name: /the road so far/ }).click();
         const book = page.getByRole('dialog', { name: /the road so far$/ });
         const close = book.getByRole('button', { name: 'Close' });
@@ -1098,7 +1096,7 @@ test.describe('the rooms fit the screen (#1005)', () => {
         await arrive(page, state);
         await tab(page, at).click();
         await inRoom(page, at);
-        const cutouts = page.locator('.tower__cut img');
+        const cutouts = page.locator('.hall-cut img');
         await expect(cutouts).toHaveCount(cuts);
         await expect
           .poll(() =>
@@ -1137,7 +1135,7 @@ test.describe('the rooms fit the screen (#1005)', () => {
           const things = [...document.querySelectorAll<HTMLElement>('.hall-sign')]
             .map((e) => ({ name: e.textContent, box: e.getBoundingClientRect() as Box }))
             .concat(
-              [...document.querySelectorAll<HTMLImageElement>('.tower__cut img')].map((i) => ({
+              [...document.querySelectorAll<HTMLImageElement>('.hall-cut img')].map((i) => ({
                 name: i.src,
                 box: drawn(i),
               })),

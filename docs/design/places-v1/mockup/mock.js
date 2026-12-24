@@ -26,7 +26,7 @@ if(at==='khan'||at==='inn'){
  if(at==='khan'){
   const [s,y0]=ph?fit(.66,235):[Math.max(W/1920,H/1080),0].map((v,i,a)=>i?(1080-H/a[0])*.55:v);
   const ext=`<rect x="-200" y="1070" width="2400" height="900" fill="#BE946A"/>${rays(1070,1900,'#8F6A48',3)}${[1150,1260,1400,1580].map(y=>`<path d="M-200 ${y}H2200" stroke="#8F6A48" stroke-width="3"/>`).join('')}<path d="M1138 1060 C1170 1190 1130 1400 980 1640 L1520 1640 C1500 1380 1440 1190 1358 1060Z" fill="#DDB888" stroke="#8F6A48" stroke-width="4"/>`;
-  bg(defs+(ph?ext:'')+k.back+paintMilestones(2,8),s,960,y0);
+  bg(defs+(ph?ext:'')+k.back,s,960,y0);
   const c=[['The scribe’s table','Lesson 1 · <span lang="ar">ا ب ت ن ي</span>'],['The slate','Write your letters'],['The fountain','Listen: which letter?'],['The echo well','Hear ḥ or h']];
   if(ph){part(S.slate,X(.25),R1,104,c[1]);part(S.fountain,X(.74),R1,150,c[2]);part(S.scribe,X(.29),R2,196,c[0]);part(S.well,X(.78),R2,100,c[3])}
   else{part(S.slate,X(.37),H*.68,112,c[1]);part(S.fountain,X(.67),H*.69,190,c[2]);part(S.scribe,X(.15),H*.775,310,c[0]);part(S.well,X(.88),H*.775,130,c[3])}
