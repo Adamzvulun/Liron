@@ -354,7 +354,7 @@
 /* A phone tall enough to leave the options room: the way back stays put, the wardrobe scrolls
    under it, and in there the mirror sticks to the top and the buttons to the bottom (#1306). A
    shorter one, or larger text (em follows it), is an ordinary page, as the halls are (#1167). */
-@media (max-width: 760px) and (min-height: 36em) {
+@media (max-width: 760px) and (min-height: 34em) {
   .room-panel:has(.wardrobe) .room-panel__sheet {
     display: flex;
     flex-direction: column;
@@ -373,6 +373,9 @@
     overscroll-behavior: contain;
     grid-auto-rows: max-content; /* or the mirror, which clips itself, shrinks to nothing */
     align-content: start;
+    /* Room for a focus ring at either edge, which a box that scrolls would cut off. */
+    margin-inline: -6px;
+    padding-inline: 6px;
   }
 
   .wardrobe__mirror {
