@@ -216,6 +216,47 @@ test.describe('visiting together, live (#482)', () => {
     await host.context().close();
   });
 
+  // What the corner view's journeys check and nothing else does on today's view.
+  test('a tap makes a friend wave, and one who leaves and comes back is there once', async ({
+    browser,
+    isMobile,
+  }) => {
+    test.setTimeout(45_000);
+    const { guest, host } = await pair(browser);
+    await home(host, 'today');
+    await visit(guest, 'today');
+    await expect(guest.getByText('Basma is home.')).toBeVisible({ timeout: 10_000 });
+    await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 10_000 });
+    if (isMobile)
+      for (const line of [guest.getByText('Basma is home.'), host.getByText('Adam is here.')]) {
+        await line.scrollIntoViewIfNeeded();
+        await expect(line).toBeInViewport({ ratio: 1 });
+        // Nothing lies over it, and the screen doesn't scroll sideways.
+        await line.click({ trial: true });
+        expect(
+          await line
+            .page()
+            .evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+        ).toBeLessThanOrEqual(0);
+      }
+
+    await press(myRoom(host), 'ArrowRight', 2);
+    await expect(scene(guest, 'today')).toHaveAttribute('data-host', 'live:2,4');
+    await tapSquare(guest, 'today', [2, 4]);
+    await expect(guest.getByText('Basma waves.')).toBeVisible();
+    await expect(scene(guest, 'today')).toHaveAttribute('data-at', '0,4');
+
+    await guest.getByRole('link', { name: '← Back to your house' }).click();
+    await expect(host.getByText('Adam is here.')).toBeHidden();
+    await expect(friend(host, 'today', 'Adam')).toHaveCount(0);
+    await visit(guest, 'today');
+    await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 10_000 });
+    await expect(scene(host, 'today')).toHaveAttribute('data-guests', 'Adam:0,4');
+    await expect(friend(host, 'today', 'Adam')).toHaveCount(1);
+    await guest.context().close();
+    await host.context().close();
+  });
+
   test('a host who isn’t home stands by the window, as before', async ({ browser }) => {
     test.setTimeout(30_000);
     const { guest, host } = await pair(browser);
