@@ -20,6 +20,10 @@ test.describe('the city square (#24)', () => {
     await expect(page).toHaveTitle('Waymark');
     await expect(page.getByRole('heading', { level: 1, name: 'Waymark' })).toBeVisible();
     for (const name of ['Signal Tower', 'Caravanserai', 'Notice Board', 'Your House', 'Market']) {
+      // An upright view hides a sign that isn't wholly in it (#1011): bring it in first.
+      await page
+        .locator('.city__plaque', { hasText: name })
+        .evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' }));
       await expect(page.getByRole('heading', { name })).toBeVisible();
     }
     await expect(
@@ -103,9 +107,12 @@ test.describe('the city square (#24)', () => {
     await page.goto('/');
     await page.getByText('Adam', { exact: true }).waitFor();
     for (const [id] of PLACES) {
+      // An upright view shows a sign once it is wholly in view (#1011): bring it, then wait.
+      const plaque = page.locator(`a.city__place--${id} h2`);
+      await plaque.evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' }));
+      await expect(plaque).toBeVisible();
       const wrong = await page.locator(`a.city__place--${id}`).evaluate((link) => {
         const sign = link.querySelector('h2') as HTMLElement;
-        sign.scrollIntoView({ block: 'nearest', inline: 'center' });
         const r = sign.getBoundingClientRect();
         const at = [
           [r.left + 3, r.top + 3],
@@ -218,7 +225,7 @@ test.describe('the city square (#24)', () => {
     await page.clock.install();
     await page.goto('/');
     const roads = page.getByRole('navigation', { name: 'Next on your road', includeHidden: true });
-    await expect(roads).toContainText('Signal Tower: ');
+    await expect(roads).toContainText('Signal Tower');
     const before = (await roads.textContent()) ?? '';
     await page.locator('a.city__place--tower').focus();
     await page.keyboard.press('Enter');
@@ -234,7 +241,7 @@ test.describe('the city square (#24)', () => {
       readAgain: async () => {
         lost = true;
         pay();
-        await expect(roads).not.toContainText('Signal Tower: ');
+        await expect(roads).not.toContainText('Signal Tower');
       },
     };
   }
@@ -282,7 +289,8 @@ test.describe('the city square (#24)', () => {
     await signedIn(page);
     await page.goto('/');
     const tower = page.locator('a.city__place--tower');
-    const sign = tower.locator('.city__plaque');
+    // The ring is on the sign’s board (#1011).
+    const sign = tower.locator('.city__board');
     await expect(sign).toHaveCSS('outline-style', 'none');
     await sign.hover();
     await expect(sign).toHaveCSS('outline-style', 'solid');
