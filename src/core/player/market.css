@@ -115,13 +115,13 @@
 }
 
 /* The open list takes the next line, and its Cancel stays up beside “Try it on”, where the opener
-   was (#1288). */
+   was (#1288). After a buy it is gone, and what came in its place takes the lines above. */
 @media (max-width: 899px) {
-  .gift--beside:has(.gift__friends) {
+  .market__look ~ .gift--beside:has(.gift__friends) {
     position: relative;
   }
 
-  .gift--beside .gift__friends > .gift__open {
+  .market__look ~ .gift--beside .gift__friends > .gift__open {
     position: absolute;
     bottom: 100%;
     left: var(--opener-at);
@@ -454,6 +454,8 @@
   --figure: max(24vh, min(40vh, 72vh - 12rem, 360px));
 
   position: relative;
+  /* Not the Wardrobe’s 1, which painted it over the dialog’s button. */
+  z-index: auto;
   flex-direction: column;
   justify-content: center;
   width: min(100%, 280px);

@@ -345,6 +345,54 @@ test.describe('trying a ware before buying it (#1280)', () => {
     }
   });
 
+  test('after a buy with its friends list open, Cancel leaves the link free', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'below 900 px Cancel stands above the list');
+    await signedIn(page, [], [], null, [], { gold: 500, fellowship: friends() });
+    await page.goto('/market');
+    const tarboosh = ware(page, 'Red tarboosh');
+    await tarboosh.getByRole('button', { name: 'Give to a friend' }).tap();
+    const cancel = tarboosh.getByRole('button', { name: 'Cancel' });
+    await expect(cancel).toBeVisible();
+    // By key: a tap this soon after the list opened is dropped (#1305).
+    await button(page, 'Buy Red tarboosh for 60 gold').press('Enter');
+    const link = page.getByRole('link', { name: 'Try it on at your house' });
+    await expect(link).toBeVisible();
+    const [a, b] = await Promise.all([box(cancel), box(link)]);
+    const apart =
+      a.x + a.width <= b.x ||
+      b.x + b.width <= a.x ||
+      a.y + a.height <= b.y ||
+      b.y + b.height <= a.y;
+    expect(apart, `Cancel ${JSON.stringify(a)} on the link ${JSON.stringify(b)}`).toBe(true);
+  });
+
+  test('on a short phone with large text the picture stays under the button', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'sets a phone size; one run is enough');
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto('/market');
+    await page.addStyleTag({ content: ':root { font-size: 338% !important }' });
+    await button(page, 'Try it on: Red tarboosh').tap();
+    const dialog = page.getByRole('dialog', { name: 'Red tarboosh' });
+    await expect(dialog.getByRole('img')).toBeVisible();
+    // Polled: the dialog pops in.
+    await expect
+      .poll(() =>
+        back(dialog).evaluate((el) => {
+          const at = el.getBoundingClientRect();
+          const top = document.elementFromPoint(at.x + at.width / 2, at.y + 4);
+          return el.contains(top) ? 'the button' : top?.closest('[class]')?.getAttribute('class');
+        }),
+      )
+      .toBe('the button');
+  });
+
   test('a press that doesn’t focus, as in Safari, still gets the focus back', async ({
     page,
     isMobile,
@@ -363,12 +411,25 @@ test.describe('trying a ware before buying it (#1280)', () => {
   test('a double press opens the picture and leaves it open', async ({ page, isMobile }) => {
     await signedIn(page, [], [], null, [], { gold: 10 });
     await page.goto('/market');
-    const at = await box(button(page, 'Try it on: Red tarboosh'));
-    const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
-    // The second press lands on whatever is there by then.
-    for (let i = 0; i < 2; i++)
-      if (isMobile) await page.touchscreen.tap(x, y);
-      else await page.mouse.click(x, y);
+    const opener = button(page, 'Try it on: Red tarboosh');
+    const dialog = page.getByRole('dialog', { name: 'Red tarboosh' });
+    const middle = async (of: Locator) => {
+      const at = await box(of);
+      return [at.x + at.width / 2, at.y + at.height / 2] as const;
+    };
+    const press = ([x, y]: readonly [number, number]) =>
+      isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+    // Without the pop, its button is in place from the first moment.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    // Opened once to learn where its button comes: the second press is aimed there.
+    await opener.click();
+    await expect(dialog.getByRole('img')).toBeVisible();
+    const way = await middle(back(dialog));
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    const first = await middle(opener);
+    await press(first);
+    await press(way);
     await expect(page.getByRole('dialog', { name: 'Red tarboosh' })).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(1);
   });
