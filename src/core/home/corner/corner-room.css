@@ -329,6 +329,18 @@
   }
 }
 
+/* Very little height for the text’s size: no room to keep the gold button’s place, so the lines
+   sit at the bottom, and move up when it comes, by no more than its own height. */
+@container (max-height: 18em) {
+  .corner__slot {
+    min-height: 0;
+  }
+
+  .corner__slot:empty {
+    display: none;
+  }
+}
+
 .corner:has(.corner__failed) :is(.corner__ways, .corner__things > .btn) {
   max-width: calc(100% - 24px);
 }
