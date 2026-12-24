@@ -185,6 +185,7 @@ const faults = (page: Page) =>
       .filter((p) => !p.closest('defs, clipPath, mask'))
       .map((p) => p.getBoundingClientRect())
       .filter((r) => r.height > 0);
+    if (!drawn.length) out.push('your figure is not painted');
     const feet = Math.max(...drawn.map((r) => r.bottom));
     const hidden = feet - nextBar.top;
     if (meet({ ...you.body, bottom: feet }, nextBar) && hidden > 3) {
@@ -324,6 +325,8 @@ test('a sign cut by an upright view hides, its building still opens, and it come
   page,
 }) => {
   test.skip(!onPhone(), 'only an upright view pans');
+  // The snap (rule 7) would pull half a sign back to a stop; reduced motion has no CSS snap.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 360, height: 640 });
   await player(page);
   await page.goto('/');
@@ -536,15 +539,23 @@ test('a keyboard sees where a cut sign is', async ({ page }) => {
   await player(page);
   await page.goto('/');
   await settled(page);
-  const [s, v] = [await box(sign(page, 'market')), await box(page.locator('.city__view'))];
-  await page
-    .locator('.city__view')
-    .evaluate((el, by) => (el.scrollLeft += by), s.x + s.width / 2 - v.right);
+  /** Drags the view until half the Market's sign is past its right edge. */
+  const cut = async () => {
+    const [s, v] = [await box(sign(page, 'market')), await box(page.locator('.city__view'))];
+    await page
+      .locator('.city__view')
+      .evaluate((el, by) => (el.scrollLeft += by), s.x + s.width / 2 - v.right);
+    await expect(sign(page, 'market')).toHaveAttribute('data-cut', '');
+  };
+  await cut();
   await expect(sign(page, 'market')).toBeHidden();
-  // A key first, so that the browser draws the focus; no scroll, so that the sign stays cut.
+  // A key first, so that the browser draws the focus. Focus brings the sign into the view.
   await page.keyboard.press('Shift');
   await link(page, 'market').evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
-  await expect(sign(page, 'market')).toHaveAttribute('data-cut', '');
+  await expect(sign(page, 'market')).not.toHaveAttribute('data-cut');
+  await expect(sign(page, 'market')).toBeInViewport({ ratio: 1 });
+  // Dragged off again, with the focus still on it: it shows, cut as it is.
+  await cut();
   await expect(sign(page, 'market')).toBeVisible();
 });
 

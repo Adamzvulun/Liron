@@ -629,7 +629,7 @@ const table: [name: string, open: Open][] = [
       await see(page, 'Setting out the wares…');
     },
   ],
-  ['square-loading', broken('/', /Lv …/, 'loading')],
+  ['square-loading', broken('/', /Level …/, 'loading')],
   ['square-failed', broken('/', /couldn’t/i, 'failed')],
   ['square-offline', broken('/', /couldn’t/i, 'offline')],
   ['notice-board-failed', broken('/notice-board', /couldn’t/i, 'failed')],

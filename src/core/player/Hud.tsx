@@ -1,12 +1,4 @@
-import {
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type CSSProperties,
-} from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode, type CSSProperties } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { Link } from '../Link.tsx';
@@ -26,6 +18,7 @@ import type { PlayerState } from './player.ts';
 import type { CompassLine } from './compass.ts';
 import { questRows, shieldNote } from './quests.ts';
 import { useCountUp } from './useCountUp.ts';
+import { shortNumber } from './shortNumber.ts';
 import './player.css';
 
 /** The keeper's room (ADR 0067): given only to a listed account, so only it gets the button. */
@@ -43,15 +36,19 @@ export interface HudActions {
 }
 
 /**
- * The HUD from the city concept (#26): portrait, name, title, level and XP on the left; the
- * Waymark banner; gold, gems, streak and settings on the right.
+ * The square's top (docs/design/redrawn-v0/square-layout.md, rule 4): the player's plate, the
+ * purse, and the gear with the keeper's key.
  */
 export function Hud({ state, ...actions }: { state: PlayerState } & HudActions) {
+  // A failed load keeps the gear: Settings is the way out.
   if (state.error) {
     return (
-      <p className="hud__error" role="status">
-        Couldn’t load your progress. Try reloading the page.
-      </p>
+      <div className="hud">
+        <p className="hud__error" role="status">
+          Couldn’t load your progress. Try reloading the page.
+        </p>
+        <Tools {...actions} />
+      </div>
     );
   }
   const { wallet, profile } = state;
@@ -65,10 +62,8 @@ export function Hud({ state, ...actions }: { state: PlayerState } & HudActions) 
         look={profile?.avatar ?? DEFAULT_LOOK}
         loaded={Boolean(wallet)}
       />
-      <div className="hud__banner" aria-hidden="true">
-        Waymark
-      </div>
-      <Purse state={state} {...actions} />
+      <Purse state={state} onGoalChange={actions.onGoalChange} />
+      <Tools {...actions} />
     </div>
   );
 }
@@ -92,17 +87,16 @@ function PlayerPlate({
 }) {
   const { level, into, needed } = levelProgress(xp ?? 0);
   const pct = Math.round((into / needed) * 100);
-  const plate = useFittedPlate();
   return (
-    <div className="hud__player">
+    <div className="hud__player wood-board">
       <Portrait look={look} />
-      <div className="hud__plate" ref={plate}>
+      <div className="hud__plate">
+        {/* One line: the name gives way to "…", then the title does. */}
         <div className="hud__who">
           {name && <span className="hud__name">{name}</span>}
           <span className="hud__title">
             {sample ? `${title} (Sample)` : title || titleForLevel(level)}
           </span>
-          <span className="hud__level">Lv {loaded ? level : '…'}</span>
         </div>
         <div className="hud__xp">
           <div
@@ -112,40 +106,29 @@ function PlayerPlate({
             aria-valuemin={0}
             aria-valuemax={needed}
             aria-valuenow={into}
+            aria-valuetext={loaded ? `${into} of ${needed} XP` : undefined}
           >
             <div className="hud__fill" style={{ width: `${pct}%` }} />
           </div>
-          <span className="hud__xptext">{loaded ? `${into} / ${needed} XP` : '… XP'}</span>
+          <span className="hud__level">Level {loaded ? level : '…'}</span>
         </div>
       </div>
     </div>
   );
 }
 
-/**
- * Gives the plate `hud__plate--stacked` when its one line doesn't fit (only a phone's styles use
- * it). Measured, because it depends on the name, the title, the XP and the player's text size.
- */
-function useFittedPlate() {
-  const ref = useRef<HTMLDivElement>(null);
-  const fit = () => {
-    const el = ref.current;
-    if (!el) return;
-    el.classList.remove('hud__plate--stacked');
-    el.classList.toggle('hud__plate--stacked', el.scrollWidth > el.clientWidth);
-  };
-  useLayoutEffect(fit);
-  useEffect(() => {
-    // A turned phone, larger text or a font arriving late: nothing renders again for these.
-    // Fitted in the next frame: changing the observed plate's height inside the callback makes the
-    // browser raise a window error, which the app would log as a crash. After an unmount the ref
-    // is empty and `fit` does nothing.
-    const watch = new ResizeObserver(() => requestAnimationFrame(fit));
-    if (ref.current) watch.observe(ref.current);
-    void document.fonts.ready.then(fit);
-    return () => watch.disconnect();
-  }, []);
-  return ref;
+/** A number in full, and short where there is no room (CSS picks). The label has it exact. */
+function Amount({ value }: { value: number | undefined }) {
+  if (value === undefined) return '…';
+  const full = value.toLocaleString('en-US');
+  const short = shortNumber(value);
+  if (short === full) return full;
+  return (
+    <>
+      <span className="hud__long">{full}</span>
+      <span className="hud__short">{short}</span>
+    </>
+  );
 }
 
 /** Head and shoulders of the player's avatar (#28). */
@@ -157,7 +140,13 @@ function Portrait({ look }: { look: Look }) {
   );
 }
 
-function Purse({ state, ...actions }: { state: PlayerState } & HudActions) {
+function Purse({
+  state,
+  onGoalChange,
+}: {
+  state: PlayerState;
+  onGoalChange: HudActions['onGoalChange'];
+}) {
   const { wallet, today } = state;
   const gold = useCountUp(wallet?.gold);
   const gems = useCountUp(wallet?.gems);
@@ -169,32 +158,29 @@ function Purse({ state, ...actions }: { state: PlayerState } & HudActions) {
   const days = `${streak} ${streak === 1 ? 'day' : 'days'}`;
   const shields = today?.shields ?? 0;
   const held = shields ? `, ${shields} streak ${shields === 1 ? 'shield' : 'shields'}` : '';
-  const keeperButton = useRef<HTMLButtonElement>(null);
-  const keeperWas = useRef(false);
-  const keeperOpen = actions.keeper?.open ?? false;
-  useEffect(() => {
-    if (keeperWas.current && !keeperOpen) keeperButton.current?.focus();
-    keeperWas.current = keeperOpen;
-  }, [keeperOpen]);
   const close = (focusBack: boolean) => {
     if (focusBack) goalButton.current?.focus();
     setOpen(false);
   };
   return (
-    <div className="hud__purse" ref={purse}>
-      <span className="hud__chip" aria-label={`Gold: ${wallet?.gold ?? '…'}`}>
+    <div className="hud__purse wood-board" ref={purse}>
+      <span className="hud__chip" role="img" aria-label={`Gold: ${wallet?.gold ?? '…'}`}>
         <CoinIcon />
-        {gold?.toLocaleString('en-US') ?? '…'}
+        <Amount value={gold} />
       </span>
-      <span className="hud__chip" aria-label={`Gems: ${wallet?.gems ?? '…'}`}>
+      <span className="hud__chip" role="img" aria-label={`Gems: ${wallet?.gems ?? '…'}`}>
         <GemIcon />
-        {gems?.toLocaleString('en-US') ?? '…'}
+        <Amount value={gems} />
       </span>
-      <span className="hud__chip" aria-label={today ? `Streak: ${days}${held}` : 'Streak: …'}>
+      <span
+        className="hud__chip"
+        role="img"
+        aria-label={today ? `Streak: ${days}${held}` : 'Streak: …'}
+      >
         <FlameIcon lit={Boolean(today?.goalReached)} />
         {today ? (
           <>
-            {streak}
+            <Amount value={streak} />
             <span className="hud__unit"> {streak === 1 ? 'day' : 'days'}</span>
           </>
         ) : (
@@ -216,7 +202,7 @@ function Purse({ state, ...actions }: { state: PlayerState } & HudActions) {
           aria-label={
             today.goalReached
               ? `Daily goal done: ${today.minutes} of ${today.goalMinutes} minutes`
-              : `Daily goal: ${today.minutes}/${today.goalMinutes} min`
+              : `Daily goal: ${today.minutes} of ${today.goalMinutes} min`
           }
           aria-expanded={open}
           aria-controls={goalId}
@@ -224,41 +210,58 @@ function Purse({ state, ...actions }: { state: PlayerState } & HudActions) {
         >
           <HourglassIcon filled={today.minutes / today.goalMinutes} />
           {today.goalReached ? (
-            'Goal done'
+            <span>
+              <span className="hud__unit">Goal </span>
+              <span className="hud__long">done</span>
+              <span className="hud__short">Done</span>
+            </span>
           ) : (
-            <>
-              {today.minutes}/{today.goalMinutes}
+            <span>
+              {today.minutes} of {today.goalMinutes}
               <span className="hud__unit"> min</span>
-            </>
+            </span>
           )}
         </button>
       )}
-      <div className="hud__tools">
-        {actions.keeper && (
-          <>
-            <button
-              ref={keeperButton}
-              type="button"
-              className="hud__gear hud__key"
-              aria-label="Keeper’s room"
-              aria-haspopup="dialog"
-              aria-expanded={actions.keeper.open}
-              onClick={actions.keeper.onOpen}
-            >
-              <KeyIcon />
-            </button>
-            {actions.keeper.open && actions.keeper.sheet}
-          </>
-        )}
-        <Link className="hud__gear" href={SETTINGS_PATH} aria-label="Settings">
-          <GearIcon />
-        </Link>
-      </div>
       {open && today && (
         <Popover id={goalId} title="Daily goal" within={purse} onClose={close}>
-          <GoalPanel today={today} onGoalChange={actions.onGoalChange} />
+          <GoalPanel today={today} onGoalChange={onGoalChange} />
         </Popover>
       )}
+    </div>
+  );
+}
+
+/** The gear, and the keeper's key before it for a listed account. */
+function Tools({ keeper }: Pick<HudActions, 'keeper'>) {
+  const keeperButton = useRef<HTMLButtonElement>(null);
+  const keeperWas = useRef(false);
+  const keeperOpen = keeper?.open ?? false;
+  useEffect(() => {
+    if (keeperWas.current && !keeperOpen) keeperButton.current?.focus();
+    keeperWas.current = keeperOpen;
+  }, [keeperOpen]);
+  return (
+    <div className="hud__tools">
+      {keeper && (
+        <>
+          <button
+            ref={keeperButton}
+            type="button"
+            className="hud__gear hud__key"
+            aria-label="Keeper’s room"
+            aria-haspopup="dialog"
+            aria-expanded={keeper.open}
+            onClick={keeper.onOpen}
+          >
+            <KeyIcon />
+          </button>
+          {keeper.open && keeper.sheet}
+        </>
+      )}
+      <Link className="hud__gear" href={SETTINGS_PATH} aria-label="Settings">
+        <GearIcon />
+      </Link>
     </div>
   );
 }

@@ -7,20 +7,20 @@ import { describe, expect, it } from 'vitest';
 
 /** Sizes that skip the scale, per file: [font sizes, corner radii, pills among those radii]. */
 const LEFT: Record<string, [fonts: number, radii: number, pills: number]> = {
-  'src/core/App.css': [6, 2, 0],
+  'src/core/App.css': [5, 0, 0],
   'src/core/achievements/achievements.css': [7, 0, 0],
   'src/core/admin/admin.css': [23, 10, 3],
   'src/core/admin/keeper.css': [2, 0, 0],
   'src/core/auth/auth.css': [1, 0, 0],
   'src/core/avatar/wardrobe.css': [5, 2, 0],
-  'src/core/city/city.css': [6, 4, 1],
+  'src/core/city/city.css': [6, 3, 1],
   'src/core/city/finale.css': [0, 1, 0],
   'src/core/fellowship/fellowship.css': [0, 2, 0],
   'src/core/guide/guide.css': [6, 1, 0],
   'src/core/home/room.css': [5, 7, 3],
   'src/core/milestone/milestone.css': [1, 0, 0],
   'src/core/player/firstPage.css': [4, 0, 0],
-  'src/core/player/player.css': [21, 7, 1],
+  'src/core/player/player.css': [17, 5, 0],
   'src/core/road/road.css': [7, 1, 0],
   'src/core/theme.css': [3, 0, 0],
   'src/subjects/arabic/arabic.css': [32, 0, 0],
