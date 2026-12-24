@@ -54,6 +54,7 @@ describe('the workflow', () => {
 
   it('runs the tests CI keeps for a release, the accessibility checks among them', () => {
     expect(yml).toMatch(/^ {10}PHONE_ALL: '1'$/m);
+    expect(yml).not.toContain('--retries');
   });
 });
 
