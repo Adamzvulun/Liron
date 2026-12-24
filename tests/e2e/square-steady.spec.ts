@@ -231,101 +231,155 @@ test('ten taps on the Signal Tower’s sign open the Signal Tower ten times', as
 
 /**
  * The sizes that held still, and the layout each place had there, measured before the fix
- * (a182039). Three letters: the square, the old courtyard (gone, #1008), your room.
+ * (a182039). Two letters: the square, the old courtyard (gone, #1008).
  * p = pans sideways, w = holds wide, - = the square flickered there, so it had none to keep.
  */
 const HELD: Record<string, string> = {
   // Phones upright.
-  '320x640': 'ppp',
-  '360x640': 'ppp',
-  '360x780': 'ppp',
-  '375x667': 'ppp',
-  '390x844': 'ppp',
-  '412x839': 'ppp',
-  '412x915': 'ppp',
-  '430x932': 'ppp',
+  '320x640': 'pp',
+  '360x640': 'pp',
+  '360x780': 'pp',
+  '375x667': 'pp',
+  '390x844': 'pp',
+  '412x839': 'pp',
+  '412x915': 'pp',
+  '430x932': 'pp',
   // Phones on their side.
-  '640x360': 'www',
-  '667x375': 'www',
-  '844x390': 'www',
-  '915x412': 'www',
+  '640x360': 'ww',
+  '667x375': 'ww',
+  '844x390': 'ww',
+  '915x412': 'ww',
   // Tablets.
-  '768x1024': 'pww',
-  '810x1080': 'pww',
-  '800x1280': 'pww',
-  '820x1180': 'pww',
-  '834x1194': 'pww',
-  '1024x768': 'www',
-  '1024x1366': 'www',
+  '768x1024': 'pw',
+  '810x1080': 'pw',
+  '800x1280': 'pw',
+  '820x1180': 'pw',
+  '834x1194': 'pw',
+  '1024x768': 'ww',
+  '1024x1366': 'ww',
   // Computers.
-  '1280x720': 'www',
-  '1366x768': 'www',
-  '1440x900': 'www',
-  '1920x1080': 'www',
+  '1280x720': 'ww',
+  '1366x768': 'ww',
+  '1440x900': 'ww',
+  '1920x1080': 'ww',
   // Next to the sizes where the square flickered.
-  '320x548': 'ppp',
-  '360x628': 'ppp',
-  '375x603': 'pwp',
-  '390x618': 'pwp',
-  '412x640': 'pwp',
-  '700x928': 'pww',
-  '884x1112': 'pww',
-  '899x1127': 'pww',
-  '900x1000': 'www',
-  '900x1200': 'www',
-  '412x412': 'www',
-  '600x600': 'www',
-  '700x700': 'www',
+  '320x548': 'pp',
+  '360x628': 'pp',
+  '375x603': 'pw',
+  '390x618': 'pw',
+  '412x640': 'pw',
+  '700x928': 'pw',
+  '884x1112': 'pw',
+  '899x1127': 'pw',
+  '900x1000': 'ww',
+  '900x1200': 'ww',
+  '412x412': 'ww',
+  '600x600': 'ww',
+  '700x700': 'ww',
   // Where a place changes its own layout.
-  '390x620': 'pwp',
-  '390x640': 'ppp',
-  '412x660': 'pwp',
-  '412x680': 'ppp',
-  '600x800': '-ww',
-  '768x1000': 'pww',
-  '899x1000': '-ww',
+  '390x620': 'pw',
+  '390x640': 'pp',
+  '412x660': 'pw',
+  '412x680': 'pp',
+  '600x800': '-w',
+  '768x1000': 'pw',
+  '899x1000': '-w',
 };
 
-const PLACES = [
-  { name: 'the square', url: '/', view: '.city__view', column: 0 },
-  { name: 'your room', url: '/house', view: '.room', column: 2 },
-];
+/** Two frames for the view to take a new size, one more to draw it. */
+const settle = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 100))),
+      ),
+  );
 
-for (const { column, ...place } of PLACES) {
-  test(`${place.name} keeps the layout it had at sizes that held still`, async ({ page }) => {
-    test.slow();
-    await signedIn(page);
-    await watch(page, place.view);
-    await page.goto(place.url);
-    await expect(page.locator(place.view)).toBeVisible();
+test('the square keeps the layout it had at sizes that held still', async ({ page }) => {
+  test.slow();
+  await signedIn(page);
+  await watch(page);
+  await page.goto('/');
+  await expect(page.locator('.city__view')).toBeVisible();
 
-    const had: Record<string, string> = {};
-    const has: Record<string, string> = {};
-    for (const [size, layouts] of Object.entries(HELD)) {
-      const layout = layouts[column] as string;
-      if (layout === '-') continue;
-      await resize(page, size);
-      // Two frames for the view to take the new size, one more to draw it.
-      await page.evaluate(
-        () =>
-          new Promise((done) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 100))),
-          ),
+  const had: Record<string, string> = {};
+  const has: Record<string, string> = {};
+  for (const [size, layouts] of Object.entries(HELD)) {
+    const layout = layouts[0] as string;
+    if (layout === '-') continue;
+    await resize(page, size);
+    await settle(page);
+    const moved = await changesOver(page, 300);
+    const pans = await page
+      .locator('.city__view')
+      .evaluate(
+        (el) =>
+          /auto|scroll/.test(getComputedStyle(el).overflowX) && el.scrollWidth > el.clientWidth + 1,
       );
-      const moved = await changesOver(page, 300);
-      const pans = await page
-        .locator(place.view)
-        .evaluate(
-          (el) =>
-            /auto|scroll/.test(getComputedStyle(el).overflowX) &&
-            el.scrollWidth > el.clientWidth + 1,
-        );
-      had[size] = layout;
-      has[size] = moved ? 'flickers' : pans ? 'p' : 'w';
-    }
-    expect(has).toEqual(had);
-  });
-}
+    had[size] = layout;
+    has[size] = moved ? 'flickers' : pans ? 'p' : 'w';
+  }
+  expect(has).toEqual(had);
+});
+
+// Your room has one layout, which never pans: it fills the screen and the view follows you. At the
+// same sizes it holds still, nothing runs off a side, and a size looks the same however you got there.
+test('your room holds still at every size, and looks the same however you got there', async ({
+  page,
+}) => {
+  test.slow();
+  await signedIn(page);
+  await page.goto('/house');
+  await expect(page.locator('.corner__scene [data-piece]').first()).toBeVisible();
+  await expect(page.locator('.corner__loading')).toHaveCount(0);
+
+  // Where everything stands and what the room shows, on every frame for 300 ms: each once.
+  const looks = () =>
+    page.evaluate(
+      () =>
+        new Promise<string[]>((done) => {
+          const seen = new Set<string>();
+          const until = performance.now() + 300;
+          const frame = () => {
+            const boxes = [
+              ...document.querySelectorAll(
+                '.corner__ways > *, .corner__things > *, .corner__bar > p, .corner .btn',
+              ),
+            ].map((el) => {
+              const r = el.getBoundingClientRect();
+              return [r.x, r.y, r.width, r.height].map(Math.round).join(' ');
+            });
+            const view = document.querySelector('.corner__scene')?.getAttribute('viewBox');
+            seen.add(JSON.stringify([view, boxes]));
+            if (performance.now() < until) requestAnimationFrame(frame);
+            else done([...seen]);
+          };
+          requestAnimationFrame(frame);
+        }),
+    );
+  const offASide = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll('.corner .btn, .corner__bar > p')].flatMap((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 1 && (r.left < -1 || r.right > innerWidth + 1) ? [el.textContent] : [];
+      }),
+    );
+
+  const first: Record<string, string> = {};
+  for (const size of Object.keys(HELD)) {
+    await resize(page, size);
+    await settle(page);
+    const seen = await looks();
+    expect.soft(seen, `arrangements held at ${size}`).toHaveLength(1);
+    expect.soft(await offASide(), `off a side at ${size}`).toEqual([]);
+    first[size] = seen[0] as string;
+  }
+  for (const size of Object.keys(HELD).reverse()) {
+    await resize(page, size);
+    await settle(page);
+    expect.soft((await looks()).at(-1), `${size} again`).toBe(first[size]);
+  }
+});
 
 // The halls are two rooms in a shared frame (#1005, #1008): they never pan, so what they have to
 // hold is that nothing runs off a side, nothing flickers, and a size looks the same however you got

@@ -104,4 +104,4 @@ Done 2026-11-17; kept for its one-time steps.
 
 ## The front page's pictures
 
-`welcome/` shows the city, so its pictures change when the city does. The square and the two halls (`welcome/img/`) are taken from the app by `FRONT_PICTURES=write npx playwright test front-pictures --project=desktop`, and Nour (`welcome/nour.svg`) is written by `node scripts/nour-svg.ts`. Look at the pictures after. `welcome/img/house.webp` is not made by either.
+`welcome/` shows the city, so its pictures change when the city does. The square, the two halls and the house (`welcome/img/`) are taken from the app by `FRONT_PICTURES=write npx playwright test front-pictures --project=desktop`, and Nour (`welcome/nour.svg`) is written by `node scripts/nour-svg.ts`. Look at the pictures after. To take one of them alone, add `-g` and its name (`-g house`).

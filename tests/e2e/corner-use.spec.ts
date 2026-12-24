@@ -352,7 +352,7 @@ test.describe('each piece that opens something', () => {
     await signedIn(page);
     await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
     await page.goto('/house?view=corner');
-    await expect(page.getByRole('alert')).toContainText('Your room couldn’t be read');
+    await expect(page.getByRole('alert')).toContainText('Your room couldn’t be loaded');
     await furnished(page, STARTER);
     await pick(page, 'Desk: read your ledger');
     await expect(back(page, 'Ledger')).toBeFocused();
@@ -490,6 +490,33 @@ test.describe('sitting', () => {
     });
   }
 
+  // Walking moves the view at most 8 stage px a frame; so does sitting down (#1029).
+  test('sitting down glides the view onto the seat, no jump', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'a phone’s view follows the figure');
+    await open(page, STARTER);
+    await tapPiece(page, STARTER, 'home:bed');
+    await sitting(page, STARTER, 'home:bed', /^front/);
+    // Up and straight back down from where you stand: no walk, so only the sit moves the view.
+    await scene(page).evaluate((svg) => {
+      const seen: number[][] = [];
+      (window as unknown as { seen: number[][] }).seen = seen;
+      const read = (box: string) => box.split(' ').slice(0, 2).map(Number);
+      new MutationObserver((all) => {
+        for (const m of all) seen.push(read(m.oldValue ?? ''));
+        seen.push(read(svg.getAttribute('viewBox') ?? ''));
+      }).observe(svg, { attributeFilter: ['viewBox'], attributeOldValue: true });
+    });
+    await expect(gold(page)).toHaveText('Bed: sit down');
+    await gold(page).click();
+    await sitting(page, STARTER, 'home:bed', /^front/);
+    const steps = await page.evaluate(() =>
+      (window as unknown as { seen: number[][] }).seen.map(([x = 0, y = 0], i, all) =>
+        Math.hypot(x - (all[i - 1]?.[0] ?? x), y - (all[i - 1]?.[1] ?? y)),
+      ),
+    );
+    expect(Math.max(...steps)).toBeLessThanOrEqual(8.01);
+  });
+
   test('by keyboard: Enter sits, and an arrow gets you up', async ({ page, isMobile }) => {
     test.skip(isMobile, 'no keyboard on the phone');
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -533,8 +560,8 @@ test.describe('the lantern and looking', () => {
     await on();
     await pick(page, 'Lantern: light or put out');
     await out();
-    await page.getByRole('link', { name: '← Back to your house' }).click();
-    await expect(page.locator('.room__stage')).toBeVisible();
+    await page.getByRole('link', { name: '← Back to the square' }).click();
+    await expect(page).toHaveURL(/\/$/);
     await page.goBack();
     await furnished(page, STARTER);
     await on();
@@ -548,7 +575,7 @@ test.describe('the lantern and looking', () => {
   test('a piece that opens nothing says its line, each time', async ({ page, isMobile }) => {
     await open(page);
     await tapPiece(page, STARTER, 'home:picture');
-    await expect(said(page, 'The harbor at dawn.')).toBeVisible();
+    await expect(said(page, 'A map, with the way marked in red.')).toBeVisible();
     if (isMobile) await goTo(page, STARTER, [7, 4]);
     else await stopped(page);
     await tapPiece(page, STARTER, 'home:chest');
@@ -639,7 +666,7 @@ test.describe('the gold button', () => {
     ] as const) {
       await page.setViewportSize({ width, height });
       await open(page);
-      await goTo(page, STARTER, [10, 1]);
+      await goTo(page, STARTER, [12, 1]);
       await expect(gold(page)).toHaveText('Cupboard: open the wardrobe');
       for (const button of [gold(page), listButton(page)]) {
         await expect(button).toBeInViewport({ ratio: 1 });
@@ -1040,10 +1067,7 @@ test('a panel ignores a press just as it opens, but not the keyboard’s', async
     await signedIn(page, [], [], null, [], { owned: OWNED, home: STARTER });
     await page.goto(address);
     const cupboard = 'Cupboard: open the wardrobe';
-    const open = () =>
-      address.includes('corner')
-        ? pick(page, cupboard)
-        : page.getByRole('button', { name: cupboard }).first().click();
+    const open = () => pick(page, cupboard);
     await open();
     const umber = page.getByRole('radio', { name: 'Umber' });
     const swatch = page.locator('label[title="Umber"]');
@@ -1259,8 +1283,7 @@ test('the second tap of a double tap on the way back presses nothing beneath', a
     };
     for (const [, name, title] of PANELS) {
       await later(); // what opens the next one may lie on the spot just pressed
-      if (address.includes('corner')) await pick(page, name);
-      else await page.getByRole('button', { name }).first().click();
+      await pick(page, name);
       await expect(back(page, title)).toBeVisible();
       await expect(page.locator('.room-panel--opening')).toHaveCount(0);
       const box = await back(page, title).boundingBox();

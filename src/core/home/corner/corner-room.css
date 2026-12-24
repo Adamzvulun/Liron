@@ -78,18 +78,18 @@
 /* A line about a failure has a strip of its own under the room, and the way back one above it: a
    shorter room would put the figure under either. The room keeps a third of the screen; past that
    the line's strip scrolls. */
-.corner:has(.corner__failed) {
+.corner:has(.corner__failed, .first-visit) {
   display: flex;
   flex-direction: column;
 }
 
-.corner:has(.corner__failed) .corner__room {
+.corner:has(.corner__failed, .first-visit) .corner__room {
   position: relative; /* the focus ring stays off the strip */
   flex: 1 1 0;
   min-height: 33.4%;
 }
 
-.corner:has(.corner__failed) .corner__ways {
+.corner:has(.corner__failed, .first-visit) .corner__ways {
   position: static;
   flex-shrink: 0;
   align-self: flex-start;
@@ -102,7 +102,7 @@
   display: contents;
 }
 
-.corner:has(.corner__failed) .corner__foot {
+.corner:has(.corner__failed, .first-visit) .corner__foot {
   display: flex;
   flex: 0 1 auto;
   flex-direction: column;
@@ -110,11 +110,11 @@
   overflow-y: auto;
 }
 
-.corner:has(.corner__failed) .corner__foot > * {
+.corner:has(.corner__failed, .first-visit) .corner__foot > * {
   flex: none;
 }
 
-.corner:has(.corner__failed) :is(.corner__things, .corner__bar) {
+.corner:has(.corner__failed, .first-visit) :is(.corner__things, .corner__bar) {
   position: static;
   align-items: center;
   max-width: none;
@@ -127,6 +127,14 @@
   padding: 8px max(16px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
     max(16px, env(safe-area-inset-left));
   text-align: center;
+}
+
+/* The first-visit card takes the same strip, so it covers no control (guide.css places it). */
+.corner__foot > .first-visit {
+  position: static;
+  translate: none;
+  align-self: center;
+  margin-block: 4px;
 }
 
 /* A short screen, or large text: the strip with a warning scrolls. "Reload" has its own place under
@@ -265,6 +273,14 @@
   pointer-events: auto;
 }
 
+/* A friend’s figure that didn’t come: it can be pressed. Past this it
+   takes the strip under the room (CornerRoom.tsx). */
+.corner__bar .corner__friend-lost {
+  max-height: 30cqh;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
 .corner__slot {
   display: flex;
   justify-content: inherit;
@@ -318,11 +334,11 @@
     margin-bottom: var(--space-2);
   }
 
-  .corner:has(.corner__failed) .corner__slot:empty {
+  .corner:has(.corner__failed, .first-visit) .corner__slot:empty {
     display: none;
   }
 
-  .corner:has(.corner__failed) .corner__said {
+  .corner:has(.corner__failed, .first-visit) .corner__said {
     position: static;
   }
 }
@@ -418,9 +434,12 @@
   .corner__slot:empty {
     display: none;
   }
+}
 
-  /* With friends' names to show, the coziness line is heard only; "In this room" says it. Where
-     there is no such button, or the line says the roof is a sample, nothing else does. */
+/* With friends' names to show, the coziness line is heard only; "In this room" says it. Where there
+   is no such button, or the line says the roof is a sample, nothing else does. A little taller than
+   the rule above: at 175% text 320 × 568 is 18.03em, and the line covered you. */
+@container (max-height: 19em) {
   .corner:has(.corner__things [aria-expanded])
     .corner__bar:has(.corner__company:not(:empty))
     .room-cozy__line:not(.corner__sample) {
@@ -430,6 +449,17 @@
     padding: 0;
     overflow: hidden;
     clip: rect(0 0 0 0);
+  }
+}
+
+@container (max-height: 19em) {
+  .corner__more {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
   }
 }
 
@@ -457,7 +487,7 @@
   }
 }
 
-.corner:has(.corner__failed) :is(.corner__ways, .corner__things > .btn) {
+.corner:has(.corner__failed, .first-visit) :is(.corner__ways, .corner__things > .btn) {
   max-width: calc(100% - 24px);
 }
 
@@ -486,7 +516,7 @@
 /* A phone on its side: coziness and the gold button share one row, to leave the figure its height.
    Long names or large text wrap inside it: a second row would lie over the figure. */
 @media (max-height: 500px) and (min-aspect-ratio: 1/1) {
-  .corner:not(:has(.corner__failed)) .corner__bar {
+  .corner:not(:has(.corner__failed, .first-visit)) .corner__bar {
     flex-flow: row nowrap;
     justify-content: center;
     align-items: flex-end;
