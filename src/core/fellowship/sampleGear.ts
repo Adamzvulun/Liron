@@ -1,18 +1,35 @@
-// The keeper's sample gear, achievements and titles (#1216): with the samples on, every piece can
-// be tried on and every title picked. What is tried on stays in this browser; only what the
-// account really has is ever saved. The player's store is wrapped here (samples.ts says when).
+// The keeper's sample gear, achievements and titles (#1216), furniture and roof (#1249): with the
+// samples on, everything can be tried and every title picked. What is tried stays in this browser;
+// only what the account really has is ever saved. The player's store is wrapped here (samples.ts
+// says when).
 
 import { ACHIEVEMENTS } from '../achievements/achievements.ts';
 import { DYES, GEAR, type DyeId, type Look, type SlotId } from '../avatar/looks.ts';
+import { COLS, ROWS } from '../home/corner/grid.ts';
+import type { Layout, Placed, RoomId } from '../home/layout.ts';
 import type { ProgressStore } from '../progress/store.ts';
 import { triedKey, type SamplesOn } from './samples.ts';
 
-/** What the keeper is trying on: only what isn't really theirs. */
+/** What the keeper is trying: what isn't really theirs, and what stands on a sample roof. */
 interface Tried {
   gear: Look['gear'];
   dye?: DyeId;
   title?: string;
+  rooms?: Partial<Record<RoomId, Extras>>;
 }
+
+/**
+ * What a room has in this browser beside what the server has: its samples, and on a sample roof
+ * every piece. Kept apart from the real room, so a change made elsewhere isn't covered by it.
+ */
+interface Extras {
+  pieces: Placed[];
+  wallpaper?: string;
+  floor?: string;
+}
+
+/** The home's rules, loaded only when they're needed (as progress/store.ts does). */
+const rules = () => import('../home/layout.ts');
 
 const STARTERS = new Set(GEAR.filter((g) => g.starter).map((g) => g.id));
 const EARNABLE = [...GEAR.filter((g) => !g.starter), ...DYES].map((x) => x.id);
@@ -38,6 +55,69 @@ export function sampleStore(
   const keep = (account: string, more: Partial<Tried>) =>
     localStorage.setItem(triedKey(account), JSON.stringify({ ...read(account), ...more }));
 
+  // Rooms are saved one at a time, so a slow network ends with the last one. Until a save has
+  // answered, its room is what is read back.
+  let queue: Promise<unknown> = Promise.resolve();
+  const saving = new Map<RoomId, { layout: Layout; who: Promise<SamplesOn | null> }>();
+
+  /** The real room with this browser's extras in it, where they still fit. */
+  async function withExtras(real_: Layout, extras: Extras, where: RoomId, away: Set<string>) {
+    const home = await rules();
+    const defs = new Map([...home.STARTER_PIECES, ...home.FURNITURE_PIECES].map((d) => [d.id, d]));
+    // The house's floor as the server has it (ADR 0069), the biggest either view places on.
+    const room = where === 'roof' ? home.ROOF : { ...home.ROOM, cols: COLS, rows: ROWS };
+    let out = real_;
+    for (const part of ['wallpaper', 'floor'] as const) {
+      const style = extras[part];
+      if (home.STYLES.some((s) => s.part === part && s.style === style))
+        out = { ...out, [part]: style };
+    }
+    for (const piece of extras.pieces) {
+      const next = home.parseLayout({ ...out, pieces: [...out.pieces, piece] });
+      if (!next) continue;
+      const styles = { wallpapers: [next.wallpaper], floors: [next.floor] };
+      const no = home.checkLayout(next, defs, room, styles, away);
+      // The real room may have changed on another device since: what no longer fits stays out.
+      if (!no || no.why === 'cut-off' || no.why === 'panel-missing') out = next;
+    }
+    return out;
+  }
+
+  async function save(layout: Layout, where: RoomId, asked: Promise<SamplesOn | null>) {
+    const who = await asked;
+    const named = [
+      ...layout.pieces.map((p) => p.id),
+      `wallpaper-${layout.wallpaper}`,
+      `floor-${layout.floor}`,
+    ];
+    if (!who && !named.some((id) => shown.has(id))) return real.saveHome(layout, where);
+    const home = await rules();
+    const owned = new Set((await real.profile()).owned);
+    const forSale = new Set([...home.FURNITURE_PIECES, ...home.STYLES].map((x) => x.id));
+    const isSample = (id: string) => forSale.has(id) && !owned.has(id);
+    const raw = await real.home(where);
+    // Still on, and the same samples: taken away meanwhile, nothing of theirs is kept again.
+    const keepRoom = async (extras: Extras) => {
+      if (who && (await on())?.since === who.since)
+        keep(who.account, { rooms: { ...read(who.account).rooms, [where]: extras } });
+    };
+    if (where === 'roof' && raw === null) {
+      // A sample roof is only ever kept here.
+      if (!(await on())) throw new Error('The samples were taken away.');
+      return keepRoom({ pieces: layout.pieces });
+    }
+    const now = home.parseLayout(raw) ?? (where === 'roof' ? home.ROOF_STARTER : home.STARTER);
+    const sent = { ...layout, pieces: layout.pieces.filter((p) => !isSample(p.id)) };
+    const extras: Extras = { pieces: layout.pieces.filter((p) => isSample(p.id)) };
+    for (const part of ['wallpaper', 'floor'] as const)
+      if (isSample(`${part}-${layout[part]}`)) {
+        extras[part] = layout[part];
+        sent[part] = now[part];
+      }
+    await real.saveHome(sent, where);
+    await keepRoom(extras);
+  }
+
   return {
     ...real,
     async profile() {
@@ -55,12 +135,54 @@ export function sampleStore(
       const dye = tried.dye && samples.includes(tried.dye) ? tried.dye : profile.avatar.dye;
       const title = ACHIEVEMENTS.some((a) => a.title === tried.title) ? tried.title : undefined;
       if (title) shownTitles.add(title);
+      const { FURNITURE_PIECES, STYLES } = await rules();
+      const home = [...FURNITURE_PIECES, ...STYLES].map((x) => x.id).filter((id) => !owned.has(id));
+      home.forEach((id) => shown.add(id));
+      // Unread, the roof goes unmarked rather than the whole profile failing.
+      const roof = await real.home('roof').then(
+        (raw) => raw === null,
+        (e: unknown) => {
+          console.warn('samples: the roof couldn’t be read', e);
+          return false;
+        },
+      );
       return {
         ...profile,
         avatar: { ...profile.avatar, gear, ...(dye && { dye }) },
         title: title ?? profile.title,
-        sample: { gear: samples, titles: [...shownTitles] },
+        sample: { gear: samples, titles: [...shownTitles], home, roof },
       };
+    },
+
+    async home(where = 'home') {
+      const who = await on();
+      if (!who) return real.home(where);
+      const waiting = saving.get(where);
+      if (waiting && (await waiting.who)?.since === who.since)
+        return structuredClone(waiting.layout);
+      const raw = await real.home(where);
+      const extras = read(who.account).rooms?.[where];
+      const sampleRoof = where === 'roof' && raw === null;
+      if (!sampleRoof && !extras) return raw;
+      const home = await rules();
+      const base = sampleRoof ? home.ROOF_STARTER : home.parseLayout(raw);
+      if (!base || !extras) return base ?? raw;
+      // A piece stands in one room at a time.
+      const other = home.parseLayout(await real.home(where === 'roof' ? 'home' : 'roof'));
+      const away = new Set(other?.pieces.map((p) => p.id));
+      return withExtras(base, extras, where, away);
+    },
+
+    saveHome(layout, where = 'home') {
+      const mine = { layout: structuredClone(layout), who: on() };
+      saving.set(where, mine);
+      const done = queue
+        .then(() => save(mine.layout, where, mine.who))
+        .finally(() => {
+          if (saving.get(where) === mine) saving.delete(where);
+        });
+      queue = done.catch(() => {}); // the caller has the error; the next save still goes
+      return done;
     },
 
     /**
