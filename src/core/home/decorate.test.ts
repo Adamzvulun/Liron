@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL, floorAt, ownedPieces, pieceAt, placeFor, turn, wallAt } from './decorate.ts';
+import { ALL, floorAt, ownedPieces, pieceAt, placeFor, turn, wallAt, without } from './decorate.ts';
 import { cellName, CORNER_ROOM, cornerStands, placeAt } from './corner/decorate.ts';
 import { PLACES } from './corner/places.ts';
 import {
@@ -157,6 +157,24 @@ describe('on the 14 × 10 floor of the corner view (#1025)', () => {
     expect(cellName(STARTER, [13, 9])).toBe('Column 14, row 10');
     expect(cellName(STARTER, [9, 3])).toBe('Column 10, row 4: travel chest');
     expect(cellName(STARTER, [0, 4])).toBe('Column 1, row 5: the door');
+  });
+});
+
+describe('what was taken away while decorating (#1249)', () => {
+  it('drops its pieces and blanks its style, keeping the rest', () => {
+    const chest = { id: 'home:chest', at: [1, 1] as [number, number], facing: 'left' as const };
+    const room = {
+      v: 1 as const,
+      wallpaper: 'zellige',
+      floor: 'planks',
+      pieces: [chest, { id: 'home-clock', slot: 0 }],
+    };
+
+    expect(without(room, new Set(['home-clock', 'wallpaper-zellige']))).toEqual({
+      ...room,
+      wallpaper: '',
+      pieces: [chest],
+    });
   });
 });
 

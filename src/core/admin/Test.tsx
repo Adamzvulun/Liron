@@ -90,7 +90,7 @@ export function TestView({
           <Confirm
             text={
               asking === 'all'
-                ? 'Finish every step of every road? Sample friends, challenges, achievements, titles and gear will show too, for you only.'
+                ? 'Finish every step of every road? Sample friends, challenges, achievements, titles, gear, furniture, wallpapers, floors and the roof will show too, for you only.'
                 : `Send ${s.place} back to the very start?`
             }
             onYes={() => onDo(asking === 'all' ? 'all' : 0)}
@@ -273,7 +273,7 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
         if (on) setShown(true);
         setSaid(
           on
-            ? 'Done: every step of every road is finished. Sample friends, challenges, achievements, titles and gear now show on this device, for you only.'
+            ? 'Done: every step of every road is finished. Sample friends, challenges, achievements, titles, gear, furniture, wallpapers, floors and the roof now show on this device, for you only.'
             : 'Done: every step of every road is finished. This browser couldn’t switch the samples on.',
         );
       } else {

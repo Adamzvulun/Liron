@@ -19,7 +19,7 @@ export const overFigure = (figure: Locator) =>
     const bottom = Math.max(...boxes.map((r) => r.bottom));
     return [
       ...document.querySelectorAll(
-        '.corner__ways > .btn, .corner__things > .btn, .room-cozy__line, .corner__company, .corner .btn--main',
+        '.corner__ways > .btn, .corner__things > .btn, .corner__bar p, .corner .btn--main',
       ),
     ].flatMap((el) => {
       const r = el.getBoundingClientRect();
@@ -34,7 +34,7 @@ export async function roundTheRoof(
   page: Page,
   figure: Locator,
   roof: Locator,
-  [width, height, text]: (typeof SMALL_PHONES)[number],
+  [width, height, text]: readonly [number, number, number],
 ) {
   await page.setViewportSize({ width, height });
   await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });

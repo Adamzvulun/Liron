@@ -88,6 +88,7 @@ So the lantern, the picture and the letterbox stay over the bed, and the shelf s
   - At most **20 floor pieces** and **6 wall pieces**. Rugs lie under everything and don't block, but they count. The wallpaper and the floor are styles, not pieces, and don't count.
   - The cupboard, the shelf, the desk and the letterbox can be moved but not stored, so the four panels always have a home.
 - **Done** saves. **Cancel** puts everything back as it was. Nothing is saved piece by piece.
+- **The keeper's samples** (#1216, #1249; [ADR 0066](../decisions/0066-the-admin-dashboard.md)): after "Unlock everything" the tray also has every piece they don't own, and the pickers every wallpaper and floor, marked "Sample", and the roof is open, said to be a sample. They are kept in that browser over the saved room: a save sends only the keeper's own, friends see the real rooms, and they don't count for coziness.
 
 ## 7. Furniture in the economy
 

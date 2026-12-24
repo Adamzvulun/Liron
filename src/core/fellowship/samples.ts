@@ -27,11 +27,14 @@ export const isSample = (v: unknown): boolean =>
 const namesSample = (v: unknown): boolean =>
   isSample(v) || (Array.isArray(v) && v.some(namesSample));
 
+/** The reads that are a sample roof (#1249): friends are told nothing of one. */
+export const sampleRoofs = new WeakSet<object>();
+
 type Client = Pick<Db, 'rpc' | 'auth'>;
 
 const PREFIX = 'waymark:samples:';
 const flagKey = (account: string) => `${PREFIX}${account}`;
-/** What the keeper is trying on (sampleGear.ts); it goes when the samples do. */
+/** What the keeper is trying (sampleGear.ts): gear, a title, sample rooms. Goes when the samples do. */
 export const triedKey = (account: string) => `${flagKey(account)}:tried`;
 
 /** The account the samples are on for, and since when (ISO). */
