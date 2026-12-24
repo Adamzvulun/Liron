@@ -9,7 +9,7 @@ import { RoofOffer } from './RoofOffer.tsx';
 import { Room } from './Room.tsx';
 import { isPanel, TITLES, usePanels, type Panel } from './usePanels.ts';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
-import { useRoof } from './useRoof.ts';
+import { useRoof, useTold } from './useRoof.ts';
 
 /**
  * Your House's room (tasks 7.5 and 7.6): the layout saved with `save_home`, or the starter room
@@ -92,6 +92,8 @@ export function HouseRoom({
   const shown = where === 'roof' && roofOpen ? roof : layout;
   const other = where === 'roof' ? layout : roofOpen ? roof : null;
 
+  const [told] = useTold([cozier, climbs.said].filter(Boolean).join(' '), decorating || !shown);
+
   const climb = (to: RoomId) => {
     climbs.climb(to);
     setCozier('');
@@ -118,8 +120,6 @@ export function HouseRoom({
               if (now.length > held.length) {
                 const was = coziness(held.length).tier;
                 const is = coziness(now.length).tier;
-                // The later word wins over what was said about the roof.
-                climbs.setSaid('');
                 setCozier(
                   is.at > was.at
                     ? `Your room is cozier: ${is.name}.`
@@ -162,7 +162,16 @@ export function HouseRoom({
                 Your room couldn’t be loaded, so it can’t be decorated now. Try again later.
               </p>
             ) : (
-              <button type="button" className="decorate__start" onClick={() => setDecorating(true)}>
+              <button
+                type="button"
+                className="decorate__start"
+                onClick={() => {
+                  // An older line gives way; one that comes during the round shows after it.
+                  climbs.hush();
+                  setCozier('');
+                  setDecorating(true);
+                }}
+              >
                 Decorate
               </button>
             )}
@@ -178,7 +187,12 @@ export function HouseRoom({
               roof === 'closed' &&
               onOpenRoof &&
               !asking && (
-                <button type="button" className="decorate__start" onClick={() => setAsking(true)}>
+                <button
+                  type="button"
+                  className="decorate__start"
+                  data-roof
+                  onClick={() => setAsking(true)}
+                >
                   The roof…
                 </button>
               )
@@ -198,7 +212,7 @@ export function HouseRoom({
             {companyLine(guests, where)}
           </p>
           <p className="room-cozy__said" role="status">
-            {climbs.said || cozier}
+            {told}
           </p>
         </div>
       )}

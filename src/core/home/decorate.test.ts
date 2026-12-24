@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { ALL, floorAt, ownedPieces, pieceAt, placeFor, turn, wallAt } from './decorate.ts';
 import { cellName, CORNER_ROOM, cornerStands, placeAt } from './corner/decorate.ts';
-import { checkLayout, ROOM, STARTER, type Layout, type PieceDef, type Placed } from './layout.ts';
+import { PLACES } from './corner/places.ts';
+import {
+  checkLayout,
+  ROOF_STARTER,
+  ROOM,
+  STARTER,
+  type Layout,
+  type PieceDef,
+  type Placed,
+} from './layout.ts';
 
 // Where a held piece goes, and what a press picks up (task 7.7, the-home.md §6).
 const def = (id: string) => ALL.get(id) as PieceDef;
@@ -148,5 +157,22 @@ describe('on the 14 × 10 floor of the corner view (#1025)', () => {
     expect(cellName(STARTER, [13, 9])).toBe('Column 14, row 10');
     expect(cellName(STARTER, [9, 3])).toBe('Column 10, row 4: travel chest');
     expect(cellName(STARTER, [0, 4])).toBe('Column 1, row 5: the door');
+  });
+});
+
+describe('on the roof’s 12 × 5 (#1027)', () => {
+  const { room } = PLACES.roof;
+
+  it('keeps a piece on the roof, and hangs one at the same wall feet', () => {
+    expect(placeAt(def('home-table'), [11, 4], undefined, room)).toMatchObject({ at: [10, 3] });
+    expect(placeAt(def('home:lantern'), [11, 0], undefined, room)).toEqual({
+      id: 'home:lantern',
+      slot: 5,
+    });
+  });
+
+  it('names the way in by the room’s own door', () => {
+    expect(cellName(ROOF_STARTER, [0, 4], room.door)).toBe('Column 1, row 5: the door');
+    expect(cellName(ROOF_STARTER, [2, 2], [2, 2])).toBe('Column 3, row 3: the door');
   });
 });
