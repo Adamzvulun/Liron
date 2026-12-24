@@ -384,7 +384,7 @@
 }
 
 /* A place's picture (#1046) is as tall as the window gets (lvh), so it doesn't rescale as a
-   phone's address bar slides in and out, like the gate's (auth/scenes.css). */
+   phone's address bar slides in and out, like the gate's (places/place-picture.css). */
 .hall-backdrop:has(> picture) {
   bottom: auto;
   height: 100vh;
