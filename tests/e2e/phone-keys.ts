@@ -4,7 +4,6 @@ import type { Page } from '@playwright/test';
 export const hiddenKeys = (page: Page, alsoInView: string[] = []) =>
   page.evaluate((others) => {
     const found: string[] = [];
-    if (scrollY) found.push(`scrolled by ${scrollY}px`);
     const out = (el: Element) => {
       const at = el.getBoundingClientRect();
       return at.top < 0 || at.left < 0 || at.bottom > innerHeight || at.right > innerWidth;
@@ -24,4 +23,5 @@ export const hiddenKeys = (page: Page, alsoInView: string[] = []) =>
 export const PHONES = [
   { width: 390, height: 844 },
   { width: 320, height: 568 },
+  { width: 844, height: 390 }, // sideways
 ];

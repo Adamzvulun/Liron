@@ -216,5 +216,15 @@ test.describe('the Codebook in the Signal Tower (#154)', () => {
         });
         expect(await hiddenKeys(page, ['.words__typed', '.words__send'])).toEqual([]);
       });
+
+    test('Rush, sideways: all the keys and Answer are in view (#1374)', async ({ page }) => {
+      await page.setViewportSize({ width: 844, height: 390 });
+      const met = [...'KMURESNAPTLWI.JZ=FOY,VG5'];
+      await signedIn(page, [], [], { unlocked: met.length, met, trials: [1, 2] });
+      await page.goto('/signal-tower?open=words');
+      await page.getByRole('button', { name: 'Start the rush' }).click();
+      await expect(page.getByRole('button', { name: 'Answer' })).toBeVisible();
+      expect(await hiddenKeys(page, ['.lesson__kicker', '.words__send'])).toEqual([]);
+    });
   });
 });

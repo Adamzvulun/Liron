@@ -190,7 +190,8 @@ async function lastWordTyped(page: Page) {
 test('a double tap on the last Answer leaves its answer card (#1251)', async ({ page }) => {
   await lastWordTyped(page);
   const answer = page.getByRole('button', { name: 'Answer' });
-  await answer.scrollIntoViewIfNeeded();
+  // Scrolled to the end, as a thumb leaves it: there the next button comes up under Answer.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const at = await answer.evaluate((el): [number, number] => {
     const box = el.getBoundingClientRect();
     return [box.x + box.width / 2, box.y + box.height / 2];
