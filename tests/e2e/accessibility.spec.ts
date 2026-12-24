@@ -72,7 +72,10 @@ test.describe('accessibility (ADR 0051)', () => {
     await signedIn(page, [], [], null, [], { firstPage: true, guideSeen: [] });
     await page.goto('/');
     await page.getByRole('button', { name: 'Look around the square first' }).click();
-    await expect(page.getByRole('region', { name: 'Nour, the lamplighter' })).toBeVisible();
+    const meeting = page.getByRole('region', { name: 'Nour, the lamplighter' });
+    // The meeting card itself, not an older first line.
+    await expect(meeting.getByText('The lamplighter', { exact: true })).toBeVisible();
+    await expect(meeting.getByRole('button', { name: 'Show me around' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
     await page.goto('/market');
     await expect(page.getByRole('region', { name: 'About The Market' })).toBeVisible();
