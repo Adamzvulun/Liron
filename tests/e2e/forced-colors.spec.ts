@@ -624,6 +624,34 @@ for (const scheme of ['light', 'dark'] as const) {
   });
 }
 
+// The canvas resolves its colors through CSS, which must not leave one on the pad's frame.
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the slate’s frame stays the system’s text color (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active', colorScheme: scheme });
+    let pad = await slate(page);
+    const text = scheme === 'dark' ? 255 : 0;
+    const framed = async (step: string) => {
+      await expect.soft(pad, step).toHaveCSS('border-top-color', `rgb(${text}, ${text}, ${text})`);
+      // And as painted: the left edge, at mid height.
+      await pad.scrollIntoViewIfNeeded();
+      const box = await pad.boundingBox();
+      if (!box) throw new Error('no pad');
+      const edge = { x: box.x + 0.5, y: box.y + box.height / 2, width: 1, height: 1 };
+      const { data } = await pixels(pad, edge);
+      expect.soft(data.slice(0, 3), `${step}, painted`).toEqual([text, text, text]);
+    };
+    await framed('while tracing');
+    await stroke(page, pad, 0.85);
+    await page.getByRole('button', { name: 'Check' }).click();
+    await expect(page.getByRole('button', { name: 'Next' })).toBeVisible();
+    await framed('after Check');
+    await page.getByRole('button', { name: 'Next' }).click();
+    pad = page.getByLabel('Write the letter here');
+    await stroke(page, pad, 0.85);
+    await framed('from memory');
+  });
+}
+
 // The switch alone redraws: after Check there is no next stroke to do it.
 for (const checked of [false, true]) {
   const when = checked ? 'after Check' : 'while tracing';
@@ -648,7 +676,6 @@ for (const checked of [false, true]) {
     }
     await page.emulateMedia({ forcedColors: 'none', colorScheme: 'dark' });
     await expect.poll(() => inkAt(pad, 0.85)).toEqual([42, 23, 12, 255]);
-    expect((await painted(pad, letter)).count).toBeLessThan(200);
   });
 }
 

@@ -366,11 +366,65 @@ test.describe('the slate (#41)', () => {
     await ink(shape.body);
     await page.getByRole('button', { name: 'Check' }).click();
     await expect(page.getByText('Don’t forget the dots.')).toBeVisible();
+    // A dot is a tap: one press that never moves draws it (#1323).
+    await page.getByRole('button', { name: 'Clear' }).click();
+    await ink(shape.body);
+    const box = await pad.boundingBox();
+    if (!box) throw new Error('no pad');
+    const [x = 0, y = 0] = [0, 1].map(
+      (k) => shape.dots.flat().reduce((sum, c) => sum + (c[k] ?? 0), 0) / shape.dots.flat().length,
+    );
+    await page.mouse.click(box.x + x * box.width, box.y + y * box.height);
+    await page.getByRole('button', { name: 'Check' }).click();
+    await expect(page.getByText('Good shape!')).toBeVisible();
     await page.getByRole('button', { name: 'Next' }).click();
     // From memory: the body and the dot.
-    await expect(page.getByLabel('Write the letter here')).toBeVisible();
+    const memory = page.getByLabel('Write the letter here');
+    await expect(memory).toBeVisible();
     await expect(page.getByText('Don’t forget the dots.')).toBeHidden();
+    // A stroke that moves is one layer of ink: the press's dot doesn't stay under it.
+    await memory.evaluate((c: HTMLCanvasElement) => {
+      const seen: number[][] = [];
+      for (const type of ['pointerdown', 'pointermove'])
+        c.addEventListener(type, (e) => {
+          const r = c.getBoundingClientRect();
+          const { clientX, clientY, buttons } = e as PointerEvent;
+          if (buttons)
+            seen.push([
+              ((clientX - r.left) * c.width) / r.width,
+              ((clientY - r.top) * c.height) / r.height,
+            ]);
+        });
+      Object.assign(c, { seen });
+    });
+    await memory.scrollIntoViewIfNeeded();
+    const pen = await memory.boundingBox();
+    if (!pen) throw new Error('no pad');
+    await page.mouse.move(pen.x + pen.width * 0.2, pen.y + pen.height * 0.3);
+    await page.mouse.down();
+    await page.mouse.move(pen.x + pen.width * 0.8, pen.y + pen.height * 0.7);
+    await page.mouse.up();
+    const layered = await memory.evaluate((c: HTMLCanvasElement) => {
+      const [from = [], to = []] = (c as unknown as { seen: number[][] }).seen;
+      const one = document.createElement('canvas').getContext('2d') as CanvasRenderingContext2D;
+      one.canvas.width = c.width;
+      one.canvas.height = c.height;
+      one.lineWidth = 22;
+      one.lineCap = 'round';
+      one.moveTo(from[0] ?? 0, from[1] ?? 0);
+      one.lineTo(to[0] ?? 0, to[1] ?? 0);
+      one.stroke();
+      const want = one.getImageData(0, 0, c.width, c.height).data;
+      const got = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data ?? [];
+      return want.filter((a, i) => i % 4 === 3 && Math.abs(a - (got[i] ?? 0)) > 8).length;
+    });
+    expect(layered).toBe(0);
+    await page.getByRole('button', { name: 'Clear' }).click();
     await ink([...shape.body, ...shape.dots.flat()]);
+    // A stray tap in a corner is taken lightly: a few cells outside among hundreds inside.
+    const again = await page.getByLabel('Write the letter here').boundingBox();
+    if (!again) throw new Error('no pad');
+    await page.mouse.click(again.x + again.width * 0.1, again.y + again.height * 0.1);
     await page.getByRole('button', { name: 'Check' }).click();
     await expect(page.getByText('Good shape!')).toBeVisible();
   });

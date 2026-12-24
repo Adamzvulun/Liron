@@ -245,6 +245,8 @@ export function Pad({
   const inkRef = useRef<HTMLCanvasElement | null>(null);
   const drawing = useRef<{ x: number; y: number } | null>(null);
   const recolored = useRef(false);
+  /** The ink as it was before this press, until the press moves. */
+  const beforeDot = useRef<ImageData | null>(null);
   const [inked, setInked] = useState(false);
   // Either change redraws the pad at once; the second is for a theme changed inside high contrast.
   const high = useMedia('(forced-colors: active)');
@@ -267,7 +269,10 @@ export function Pad({
     const c = ref.current;
     if (!c) return name;
     c.style.color = name;
-    return getComputedStyle(c).color;
+    const color = getComputedStyle(c).color;
+    // Left on, it colors the pad's forced frame too.
+    c.style.color = '';
+    return color;
   };
   const inkColor = () => (high ? system('CanvasText') : '#2a170c');
 
@@ -343,12 +348,18 @@ export function Pad({
           e.currentTarget.setPointerCapture(e.pointerId);
           const p = at(e);
           drawing.current = p;
-          stroke(p, p);
+          beforeDot.current = ink().getContext('2d')?.getImageData(0, 0, PAD, PAD) ?? null;
+          // A line of no length paints nothing, round caps or not: a hair's length is the dot (#1323).
+          stroke(p, { x: p.x + 0.01, y: p.y });
           setInked(true);
         }}
         onPointerMove={(e) => {
           if (!drawing.current) return;
           const p = at(e);
+          if (p.x === drawing.current.x && p.y === drawing.current.y) return;
+          // The line's own cap covers the dot; both would darken its soft edge.
+          if (beforeDot.current) ink().getContext('2d')?.putImageData(beforeDot.current, 0, 0);
+          beforeDot.current = null;
           stroke(drawing.current, p);
           drawing.current = p;
         }}
