@@ -19,6 +19,7 @@ import { clamp, pieceAt as pieceOn, wallAt } from '../decorate.ts';
 import { isFloor, ROOM, slotsOf, type Layout, type PieceDef, type Placed } from '../layout.ts';
 import type { Cell } from '../path.ts';
 import type { Pt } from '../projection.ts';
+import { SampleMark, SampleNote } from '../sampleMark.tsx';
 import { StylePickers } from '../StylePickers.tsx';
 import { cap, holding, the, useDecorating } from '../useDecorating.ts';
 import { DEFS, STEPS } from '../uses.ts';
@@ -106,7 +107,10 @@ export function CornerDecorate({
   picture: load,
   onDone,
   onCancel,
+  samples = [],
 }: {
+  /** The keeper's samples among what is owned, to mark them (#1249). */
+  samples?: readonly string[];
   layout: Layout;
   owned: readonly string[];
   elsewhere: readonly string[];
@@ -521,9 +525,10 @@ export function CornerDecorate({
             {d.say}
           </p>
           <p className="deco__preview">This is a preview: changes here aren’t saved yet.</p>
-          <StylePickers styles={d.styles} draft={draft} onPick={d.setStyle} />
+          <StylePickers styles={d.styles} draft={draft} onPick={d.setStyle} samples={samples} />
           <Panel title="In the tray">
             <div ref={tray}>
+              {samples.length > 0 && <SampleNote />}
               {d.tray.length === 0 ? (
                 <p className="deco__empty">{d.emptyTray}</p>
               ) : (
@@ -540,7 +545,7 @@ export function CornerDecorate({
                           next.current = 'cell';
                         }}
                       >
-                        Pick up {the(def)}
+                        Pick up {the(def)} {samples.includes(def.id) && <SampleMark />}
                       </Button>
                     </li>
                   ))}

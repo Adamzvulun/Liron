@@ -2,7 +2,7 @@
 // (Decorate.tsx) and the one seen from the corner (#1025, corner/CornerDecorate.tsx): the room
 // as it is being changed, the one piece held, the tray, and the line that says what happened.
 import { useMemo, useState } from 'react';
-import { ALL, FACING_WORDS, ownedPieces, turn } from './decorate.ts';
+import { ALL, FACING_WORDS, ownedPieces, turn, without } from './decorate.ts';
 import {
   checkLayout,
   isFloor,
@@ -59,9 +59,34 @@ export function useDecorating({
   const mine = useMemo(() => ownedPieces(owned, where), [owned, where]);
   const styles = useMemo(() => ownedStyles(owned, ROOMS[where]), [owned, where]);
   const away = useMemo(() => new Set(elsewhere), [elsewhere]);
-  const [draft, setDraft] = useState(layout);
+  const [changed, setDraft] = useState(layout);
   const [held, setHeld] = useState<Held | null>(null);
   const [say, setSay] = useState('');
+
+  // What may be used can shrink while this is open (the samples taken away, in another tab): the
+  // changes to your own pieces stay, and Decorate stays open.
+  const usable = [
+    ...mine.keys(),
+    ...styles.wallpapers.map((s) => `wallpaper-${s}`),
+    ...styles.floors.map((s) => `floor-${s}`),
+  ];
+  const [had, setHad] = useState(usable.join());
+  if (had !== usable.join()) {
+    setHad(usable.join());
+    const gone = new Set(had.split(',').filter((id) => !usable.includes(id)));
+    if (gone.size) {
+      setDraft((l) => without(l, gone));
+      if (held && gone.has(held.def.id)) {
+        setHeld(null);
+        setSay('');
+      }
+    }
+  }
+  // A style that went is the saved room's again, which may arrive a moment after.
+  const style = (part: 'wallpaper' | 'floor') =>
+    changed[part] ||
+    (styles[`${part}s`].includes(layout[part]) ? layout[part] : ROOMS[where][`${part}s`][0]!);
+  const draft = { ...changed, wallpaper: style('wallpaper'), floor: style('floor') };
 
   const with_ = (at: Placed) => ({ ...draft, pieces: [...draft.pieces, at] });
   const check = (l: Layout) => checkLayout(l, mine, room, styles, away, stands);
