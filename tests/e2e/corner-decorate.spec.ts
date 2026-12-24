@@ -1291,6 +1291,17 @@ test.describe('a tap takes or places one piece, and no more', () => {
   });
 });
 
+test.describe('only the second press of a double tap', () => {
+  test('a third tap picks up what the first set down', async ({ page, isMobile }) => {
+    await decorate(page, BARE);
+    await button(page, 'Pick up the plant').click();
+    const xy = await show(page, isMobile, floorPoint(6.5, 7.5));
+    if (isMobile) for (let i = 0; i < 3; i++) await page.touchscreen.tap(...xy);
+    else await page.mouse.click(...xy, { clickCount: 3 });
+    await expect(said(page, holding('plant'))).toBeVisible();
+  });
+});
+
 test.describe('the lines', () => {
   test('before a piece is held, a line says to tap one', async ({ page }) => {
     await decorate(page, BARE);
@@ -1313,6 +1324,20 @@ test.describe('the lines', () => {
     await page.keyboard.press('Enter');
     await expect(said(page, 'The picture is back in the tray.')).toBeVisible();
     await expect(piece(page, 'home:picture')).toHaveCount(0);
+  });
+
+  test('a place refused for another reason isn’t called taken', async ({ page }) => {
+    const walledIn = [
+      at('home-chair', 1, 2),
+      at('home-plant', 0, 2),
+      at('home-stove', 1, 3),
+      at('home-bookcase', 0, 1),
+      at('home-table', 2, 1),
+    ];
+    await decorate(page, { ...BARE, pieces: [...BARE.pieces, ...walledIn] });
+    await button(page, 'Pick up the clock').click();
+    await expect(said(page, holding('clock'))).toBeVisible();
+    await expect(said(page, TAKEN)).toHaveCount(0);
   });
 
   test('a wall piece held, the arrows from a floor square go to the wall places', async ({
@@ -1494,6 +1519,6 @@ test.describe('the line that says it is a preview', () => {
       await button(page, 'Pick up the picture').click();
       await lineInSight(page, TAKEN);
       const share = await shown(page.getByText('This is a preview'));
-      expect(share < 0.01 || share > 0.99, `${share} of it is seen`).toBe(true);
+      expect(share, 'of it is seen').toBeGreaterThan(0.99);
     });
 });

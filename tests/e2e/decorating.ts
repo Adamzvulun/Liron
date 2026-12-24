@@ -215,9 +215,15 @@ export async function show(page: Page, mobile: boolean, point: readonly [number,
   throw new Error(`the view can’t be moved to ${point.join(',')}`);
 }
 
+/**
+ * One press of its own. Chromium counts a finger’s tap on the same spot, soon after, as the second
+ * of a double tap: a tap far off first, on the bare top corner, ends that count.
+ */
 export async function press(page: Page, mobile: boolean, [x, y]: readonly [number, number]) {
-  if (mobile) await page.touchscreen.tap(x, y);
-  else await page.mouse.click(x, y);
+  if (mobile) {
+    await page.touchscreen.tap((page.viewportSize()?.width ?? 0) - 2, 2);
+    await page.touchscreen.tap(x, y);
+  } else await page.mouse.click(x, y);
 }
 
 /** Taps a diamond where the picture has it, moving the view there first. */

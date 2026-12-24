@@ -349,7 +349,9 @@ export function CornerDecorate({
 
   const click = (e: MouseEvent<HTMLDivElement>) => {
     pressing.current = false;
-    if ((e.detail > 0 && drag.current?.moved) || !first(e)) return;
+    // In the room only the second press of a double tap is dropped: a third, or a quick tap after
+    // setting down, counts on past 2 and is taken.
+    if ((e.detail > 0 && drag.current?.moved) || e.detail === 2) return;
     const target = e.target as Element;
     const wall = draft.pieces.find(
       (p) => p.id === target.closest('[data-wall]')?.getAttribute('data-wall'),
@@ -458,7 +460,9 @@ export function CornerDecorate({
       ? (slotsOf(held.at, wallHeld, ROOM) ?? []).map((s) => s.slot)
       : [];
   const tone = held?.at && d.refusal(held.at) ? 'no' : 'ok';
-  const full = !!wallHeld && WALL_SHAPES.every((w) => d.refusal(wallAt(wallHeld, w.slot)));
+  const full =
+    !!wallHeld &&
+    WALL_SHAPES.every((w) => d.refusal(wallAt(wallHeld, w.slot))?.why === 'slot-taken');
   // What is refused, outlined and crossed out over every piece: a bigger one can hide its mark.
   const crossed: Pt[][] = [];
   if (tone === 'no' && wallHeld)
