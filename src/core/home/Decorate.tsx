@@ -38,9 +38,12 @@ export function Decorate({
   where = 'home',
   elsewhere,
   samples = [],
+  sampleRoof,
 }: {
   /** The keeper's samples among what is owned, to mark them (#1249). */
   samples?: readonly string[];
+  /** On the keeper's sample of a roof that isn't open: nothing set out is saved. */
+  sampleRoof?: boolean;
   layout: Layout;
   look: Look;
   /** The item ids the player owns: the furniture among them can be placed. */
@@ -204,7 +207,7 @@ export function Decorate({
         </div>
         <StylePickers styles={styles} draft={draft} onPick={setStyle} samples={samples} />
         <h2 className="decorate__title">In the tray</h2>
-        {samples.length > 0 && <SampleNote />}
+        {(sampleRoof || samples.length > 0) && <SampleNote roof={sampleRoof} />}
         {tray.length === 0 ? (
           <p className="decorate__empty">{emptyTray}</p>
         ) : (

@@ -148,10 +148,13 @@ export function CornerDecorate({
   onDone,
   onCancel,
   samples = [],
+  sampleRoof,
 }: {
   where: RoomId;
   /** The keeper's samples among what is owned, to mark them (#1249). */
   samples?: readonly string[];
+  /** On the keeper's sample of a roof that isn't open: nothing set out is saved. */
+  sampleRoof?: boolean;
   layout: Layout;
   owned: readonly string[];
   elsewhere: readonly string[];
@@ -635,7 +638,7 @@ export function CornerDecorate({
           <StylePickers styles={d.styles} draft={draft} onPick={d.setStyle} samples={samples} />
           <Panel title="In the tray">
             <div ref={tray}>
-              {samples.length > 0 && <SampleNote />}
+              {(sampleRoof || samples.length > 0) && <SampleNote roof={sampleRoof} />}
               {d.tray.length === 0 ? (
                 <p className="deco__empty">{d.emptyTray}</p>
               ) : (

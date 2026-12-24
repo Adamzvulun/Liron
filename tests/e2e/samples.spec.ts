@@ -3,6 +3,7 @@ import { FURNITURE_PIECES, ROOF_STARTER, ROOMS, STARTER } from '../../src/core/h
 import { wireRelay } from './fake-realtime.ts';
 import { expect, test } from './fixtures.ts';
 import { fakeSession, friendCard, signedIn, type Extras } from './fake-supabase.ts';
+import { roundTheRoof, SMALL_PHONES } from './over-figure.ts';
 import { tapCell, tapStage } from './room-tap.ts';
 
 // "Unlock everything" shows the keeper sample friends and challenges (#1216), and every piece of
@@ -288,6 +289,11 @@ const thing = (page: Page, name: string) =>
   inThisRoom(page).getByRole('button', { name: new RegExp(`^${name}:`) });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const roofRoom = (page: Page) => page.getByRole('group', { name: /^Your roof/ });
+const cozyLine = (page: Page) => page.locator('.room-cozy__line');
+const roofNote = (page: Page) =>
+  tray(page).getByText(
+    'This roof is a sample. What you set out here stays on this device, and friends don’t see it.',
+  );
 
 const decorate = async (page: Page) => {
   await button(page, 'Decorate').click();
@@ -664,7 +670,13 @@ test('a keeper climbs to a sample roof without paying, and it goes with the samp
   await expect(page.getByRole('button', { name: 'The roof…' })).toHaveCount(0);
   await expect(page.getByText(/15 gems/)).toHaveCount(0);
 
+  // In place of the coziness line: nothing set out up there counts.
+  await expect(cozyLine(page)).toHaveText(
+    'Sample roof. It isn’t open yet: what you set out here stays on this device.',
+  );
+
   await decorate(page);
+  await expect(roofNote(page)).toBeVisible();
   await expect(tray(page).getByRole('button', { name: sampled('bench') })).toBeVisible();
   await expect(button(page, offered('plant'))).toBeVisible();
   await expect(button(page, offered('travel chest'))).toHaveCount(0);
@@ -718,6 +730,8 @@ test('on a roof the keeper really has, only the real pieces are saved', async ({
   // It is theirs: nothing marks it.
   await expect(page.getByText(/\bSample\b/)).toHaveCount(0);
   await decorate(page);
+  await expect(tray(page).getByText(/What’s marked “Sample”/)).toBeVisible();
+  await expect(roofNote(page)).toHaveCount(0);
   await place(page, 'bench', 5, 2);
   await place(page, 'plant', 8, 2);
   const saving = page.waitForRequest('**/rpc/save_home');
@@ -1178,8 +1192,9 @@ test('in the corner view a keeper tries the sample roof, and friends hear nothin
   await page.goto('/house?view=corner');
   await up(page);
   await expect(button(page, 'The roof…')).toHaveCount(0);
-  await expect(page.getByText(/^Sample roof/)).toBeVisible();
+  await expect(cozyLine(page)).toHaveText('Sample roof. It isn’t open yet.');
   await decorate(page);
+  await expect(roofNote(page)).toBeVisible();
   await expect(tray(page).getByRole('button', { name: sampled('bench') })).toBeVisible();
   await cornerPlace(page, 'bench', 6, 3);
   await pickUp(page, 'clock');
@@ -1202,6 +1217,22 @@ test('in the corner view a keeper tries the sample roof, and friends hear nothin
   expect(sent.filter((s) => s.includes('save_home'))).toEqual([]);
   expect(unowned(sent, [])).toEqual([]);
 });
+
+for (const size of [...SMALL_PHONES, [568, 320, 200] as const])
+  test(`at ${size[0]}x${size[1]}, text at ${size[2]}%, the sample roof’s line hides no figure`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'a phone’s screens');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await keeper(page, true, { home: STARTER });
+    await switchOn(page);
+    await page.goto('/house?view=corner');
+    await up(page);
+    await expect(page.getByText(/^Sample roof/)).toBeVisible();
+    const figure = page.locator('.corner__scene g[data-facing]:not([data-friend])');
+    await roundTheRoof(page, figure, roofRoom(page), size);
+  });
 
 test('the sample roof taken away, up there or decorating there, leaves you in your room', async ({
   page,
@@ -1313,7 +1344,9 @@ test('samples taken away mid-round never send a wallpaper you didn’t choose', 
   await place(page, 'bench', 4, 2);
   const sent = sends(page);
   await button(page, 'Done').click();
-  await expect(said(page)).toHaveText(/is still loading\. Try Done again/);
+  await expect(said(page)).toHaveText(
+    'Your room hasn’t loaded yet. Try Done again in a moment, or press Cancel and reload the page.',
+  );
   expect(sent.filter((s) => s.includes('save_home'))).toEqual([]);
 
   const read = page.waitForResponse('**/rest/v1/rpc/my_home');
@@ -1369,6 +1402,29 @@ test('a good read of the roof clears a failed one’s line', async ({ page, cont
   await expect(line).toHaveCount(0);
 });
 
+test('a roof first read after a failure takes nobody out of Decorate', async ({
+  page,
+  context,
+}) => {
+  await keeper(page, true, { roof: ROOF_STARTER });
+  let fail = true;
+  await page.route('**/rest/v1/rpc/my_home', (route) =>
+    fail && route.request().postData()?.includes('roof')
+      ? route.fulfill({ status: 500, json: { message: 'boom' } })
+      : route.fallback(),
+  );
+  await page.goto('/house#roof');
+  await expect(page.getByText(/^Couldn’t read your roof/)).toBeVisible();
+  await decorate(page);
+  fail = false;
+  const read = roomRead(page, 'roof');
+  await unlockElsewhere(context);
+  await read;
+  await button(page, 'Cancel').click();
+  await expect(button(page, 'Up to the roof')).toBeVisible();
+  await expect(roofRoom(page)).toHaveCount(0);
+});
+
 test('coziness keeps what the server counts, and counts nothing on a sample roof', async ({
   page,
 }) => {
@@ -1388,5 +1444,7 @@ test('coziness keeps what the server counts, and counts nothing on a sample roof
   await decorate(page);
   await place(page, 'bench', 4, 2);
   await done(page);
+  // Up there the sample roof's line stands in its place.
+  await button(page, 'Down to your room').click();
   await expect(line).toHaveText(before);
 });

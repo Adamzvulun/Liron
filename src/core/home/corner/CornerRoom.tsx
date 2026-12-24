@@ -86,7 +86,7 @@ export function CornerRoom({
   onDecorate,
   over,
   note,
-  lasting,
+  sampleRoof,
   extras,
   onLoad,
   look,
@@ -115,8 +115,8 @@ export function CornerRoom({
   over?: ReactNode;
   /** A line that stays until you walk or climb. */
   note?: string;
-  /** A line that stays under whatever else is said (the sample roof, #1249). */
-  lasting?: string;
+  /** The keeper's sample of a roof that isn't open (#1249): said where the coziness is. */
+  sampleRoof?: boolean;
   extras?: Extras;
   onLoad: (where: RoomId) => Promise<unknown>;
   look: Look;
@@ -632,6 +632,7 @@ export function CornerRoom({
         layout={layout}
         owned={owned}
         samples={samples}
+        sampleRoof={sampleRoof}
         elsewhere={elsewhere}
         pictures={pictures}
         picture={picture}
@@ -841,8 +842,12 @@ export function CornerRoom({
               {/* Under the room’s own failure line, the roof’s would only move it. */}
               {say || (unreadHere && noted === UNREAD_ROOF ? '' : noted)}
             </p>
-            {lasting && <p>{lasting}</p>}
-            {held !== null && <Cozy n={held} />}
+            {/* Nothing set out on a sample roof counts, so it takes the coziness line's place. */}
+            {sampleRoof ? (
+              <p className="room-cozy__line">Sample roof. It isn’t open yet.</p>
+            ) : (
+              held !== null && <Cozy n={held} />
+            )}
             {whoIsHome !== undefined && (
               <p className="corner__company" role="status">
                 {whoIsHome}

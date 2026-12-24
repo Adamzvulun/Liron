@@ -20,7 +20,6 @@ const dropHash = () =>
   );
 
 /** Decorating here saves nothing yet (#1029), so nothing is said to stay. */
-const SAMPLE = 'Sample roof. It isn’t open yet.';
 
 export function CornerHouse({
   live,
@@ -139,7 +138,7 @@ export function CornerHouse({
       onMove={where === 'roof' && roofs.sample ? undefined : move}
       whoIsHome={companyLine(guests, where)}
       note={roofs.said}
-      lasting={where === 'roof' && roofs.sample ? SAMPLE : ''}
+      sampleRoof={where === 'roof' && roofs.sample}
       onDecorate={roofs.hush}
       more={
         where === 'roof' ? (

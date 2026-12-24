@@ -3,8 +3,10 @@ import './sample-mark.css';
 
 export const SampleMark = () => <span className="sample-mark">Sample</span>;
 
-export const SampleNote = () => (
+export const SampleNote = ({ roof }: { roof?: boolean }) => (
   <p className="sample-note">
-    What’s marked “Sample” isn’t yours yet. It stays on this device, and friends don’t see it.
+    {roof
+      ? 'This roof is a sample. What you set out here stays on this device, and friends don’t see it.'
+      : 'What’s marked “Sample” isn’t yours yet. It stays on this device, and friends don’t see it.'}
   </p>
 );

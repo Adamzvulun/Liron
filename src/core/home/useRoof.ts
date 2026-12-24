@@ -90,8 +90,11 @@ export function useRoof(
       (error: unknown) => {
         left();
         console.warn('The roof couldn’t be read.', error);
+        if (!live) return;
         // A later read that failed leaves the roof that was read.
-        if (live && !wasRead.current) untold();
+        if (!wasRead.current) untold();
+        // Read or not, the link has had its turn: a later good read moves nobody.
+        wasRead.current = true;
       },
     );
     return () => {

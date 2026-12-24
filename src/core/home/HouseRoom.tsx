@@ -124,6 +124,7 @@ export function HouseRoom({
           where={where}
           elsewhere={other?.pieces.map((p) => p.id)}
           samples={samples}
+          sampleRoof={where === 'roof' && climbs.sample}
           onSave={(l) => onSave(l, where)}
           onDone={(l) => {
             if (where === 'roof') setRoof(l);
@@ -233,15 +234,17 @@ export function HouseRoom({
               press={(props) => <button type="button" className="decorate__start" {...props} />}
             />
           )}
-          {held && <Cozy n={held.length} />}
+          {/* Nothing set out on a sample roof counts, so it takes the coziness line's place. */}
+          {where === 'roof' && climbs.sample ? (
+            <p className="room-cozy__line">
+              Sample roof. It isn’t open yet: what you set out here stays on this device.
+            </p>
+          ) : (
+            held && <Cozy n={held.length} />
+          )}
           <p className="room-cozy__company" role="status">
             {companyLine(guests, where)}
           </p>
-          {where === 'roof' && climbs.sample && (
-            <p className="room-cozy__said">
-              Sample roof. It isn’t open yet: what you set out here stays on this device.
-            </p>
-          )}
           <p className="room-cozy__said" role="status">
             {told}
           </p>
