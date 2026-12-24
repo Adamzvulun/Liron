@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { ChestContents } from '../progress/store.ts';
-import { chestName, lootOf, type Loot, type ShelfChest } from './chests.ts';
+import { chestName, type ShelfChest } from './chests.ts';
+import { lootOf, type Loot } from './loot.ts';
 import { Button } from '../ui/Button.tsx';
 import { DialogPanel, Panel } from '../ui/Panel.tsx';
 import { CoinIcon, GearIcon, GemIcon, ShieldIcon } from './icons.tsx';

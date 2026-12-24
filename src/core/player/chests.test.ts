@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Chest, TodaysContracts } from '../progress/store.ts';
 import type { SubjectInfo } from '../subject.ts';
-import { chestName, chestShelf, lootOf } from './chests.ts';
+import { chestName, chestShelf } from './chests.ts';
+import { lootOf } from './loot.ts';
 
 const tower: SubjectInfo = {
   id: 'morse',

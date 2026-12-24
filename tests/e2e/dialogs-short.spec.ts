@@ -65,7 +65,7 @@ test('a rank that couldn’t be saved says so in sight, each time', async ({ pag
   }
 });
 
-// The longest a chest can hold (open_chest; lootOf): the most gold and gems, the widest item a
+// The longest a chest can hold (open_chest; loot.ts): the most gold and gems, the widest item a
 // chest can give (never rank gear) new or already owned, and a shield paid in gold, at its price.
 for (const [item, itemGold] of [
   ['wallpaper-rose-stripe', 180],
