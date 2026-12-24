@@ -17,9 +17,11 @@ import { paintPet, petSide } from '../../avatar/figure.ts';
 import type { Look } from '../../avatar/looks.ts';
 import { AVATAR_BOX } from '../../avatar/paint.ts';
 import { shapes, shapesOf, useShapes } from '../../avatar/shapes.ts';
+import { useTitle } from '../../useTitle.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { Reload } from '../../ui/Reload.tsx';
+import { reloadWarning } from '../../ui/useSaveFirst.ts';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
 import { blockedCells, parseLayout, STARTER, type Layout, type RoomId } from '../layout.ts';
 import { Cozy, PanelDialog } from '../panels.tsx';
@@ -36,6 +38,7 @@ import { cellAt, floorPoint } from './grid.ts';
 import { GLOW, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
 import { PLACES } from './places.ts';
 import { useExtras, type Extras } from './useExtras.ts';
+import type { News } from './useNews.ts';
 import { viewBoxFor } from './view.ts';
 import {
   advance,
@@ -78,6 +81,41 @@ function unshown(bar: HTMLElement | null) {
 const lowest = (...all: { current: HTMLElement | null }[]) =>
   Math.max(0, ...all.map((ref) => ref.current?.getBoundingClientRect().bottom ?? 0));
 
+/** Under this the list is no list: better over a button than gone. */
+const LIST_LEAST = 96;
+
+/** The open list starts under the ways out and ends over the gold button (#1332). */
+function fit(list: HTMLElement, ways: HTMLElement | null, gold: Element | null | undefined) {
+  list.style.margin = '';
+  const box = list.getBoundingClientRect();
+  // Only what is in its column: on a wide screen the list is beside them.
+  const beside = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return r.right > box.left && r.left < box.right ? r : null;
+  };
+  // Its column ends where its own room does, whatever its length now.
+  const end = list.parentElement?.getBoundingClientRect().bottom ?? box.bottom;
+  const lowestWay = Math.max(0, ...[...(ways?.children ?? [])].map((w) => beside(w)?.bottom ?? 0));
+  const under = Math.max(0, Math.min(lowestWay + 8 - box.top, end - box.top - LIST_LEAST));
+  list.style.marginTop = `${under}px`;
+  const button = gold && beside(gold);
+  if (!button) return;
+  const over = end + 8 - button.top;
+  if (over > 0 && end - over - (box.top + under) >= LIST_LEAST)
+    list.style.marginBottom = `${over}px`;
+}
+
+/** A warning that nothing is saved starts in sight, in a strip too small for all of it. */
+const startInSight = (el: HTMLElement | null) => {
+  // After `Reload`'s own look at its button.
+  if (el) requestAnimationFrame(() => el.scrollIntoView({ block: 'start' }));
+};
+const warning = (lesson: string) => (
+  <span ref={startInSight} className="corner__unsaved">
+    {reloadWarning(lesson)}{' '}
+  </span>
+);
+
 /** What of a pose is drawn by React, not set on the elements frame by frame. */
 const drawnAs = ({ at, side, flip, pet, moving }: Pose) => ({
   moving,
@@ -110,6 +148,7 @@ export function CornerRoom({
   friends = NOBODY,
   onMove,
   whoIsHome,
+  news,
   visit: visiting,
   more,
 }: {
@@ -146,8 +185,10 @@ export function CornerRoom({
   friends?: readonly Friend[];
   /** Hears where you are, whenever it changes, for the friends in the house. */
   onMove?: (spot: Standing) => void;
-  /** Who else is home, said under the room. */
+  /** Who else is home, written under the room. */
   whoIsHome?: string;
+  /** Who has come or gone, for a screen reader. */
+  news?: readonly News[];
   /** A friend's house: named theirs, only `panels` open, and nothing to decorate. */
   visit?: { name: string; titles: Partial<Record<Panel, string>> };
   /** More buttons under the way back: the stairs. */
@@ -197,17 +238,14 @@ export function CornerRoom({
   useEffect(() => {
     title.current?.focus();
   }, []);
-  useEffect(() => {
-    document.title = `${heading} – Waymark`;
-    return () => {
-      document.title = 'Waymark';
-    };
-  }, [heading]);
+  useTitle(heading);
 
   const svg = useRef<SVGSVGElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const ways = useRef<HTMLDivElement>(null);
   const listButton = useRef<HTMLButtonElement>(null);
+  // A friend's house, on a small screen: whose it is, said where the title would be.
+  const whoseLine = useRef<HTMLParagraphElement>(null);
   const figure = useRef<SVGGElement>(null);
   const pet = useRef<SVGGElement>(null);
   const shadow = useRef<SVGEllipseElement>(null);
@@ -248,7 +286,7 @@ export function CornerRoom({
         ? {
             bottom: bottom - under.top,
             kept: bottom - under.top + unshown(bar.current),
-            top: Math.max(0, lowest(ways, listButton) - top),
+            top: Math.max(0, lowest(ways, listButton, whoseLine) - top),
           }
         : {};
     // A sitter can be drawn a way off the square it sat down from (the bed): the view goes there.
@@ -467,7 +505,10 @@ export function CornerRoom({
 
   // Without its body or head the figure paints nothing, and says nothing: the room says it, until
   // a later try brings them.
-  const noFigure = tried && !shapes.figure(look);
+  const friendsTried = useShapes(friends.flatMap((f) => shapesOf(f.look)));
+  const noFigure =
+    (tried && !shapes.figure(look)) ||
+    (friendsTried && friends.some((f) => !shapes.figure(f.look)));
 
   /** Decorate takes the room's place: a walk under way ends first, with nothing left to do. */
   const startDecorating = () => {
@@ -565,7 +606,17 @@ export function CornerRoom({
     return def && def.does !== 'look' ? [def] : [];
   });
   const [listed, setListed] = useState(false);
-  const next = held === null ? null : coziness(held).next;
+  const cozy = held === null ? null : coziness(held);
+  useLayoutEffect(() => {
+    if (!listed) return;
+    const refit = () => {
+      const list = listButton.current?.parentElement?.querySelector<HTMLElement>('.corner__list');
+      if (list) fit(list, ways.current, bar.current?.querySelector('.corner__slot button'));
+    };
+    refit();
+    window.addEventListener('resize', refit);
+    return () => window.removeEventListener('resize', refit);
+  });
   const closeList = () => {
     setListed(false);
     // Focus goes to the list's button: what was pressed in the list is gone.
@@ -805,7 +856,7 @@ export function CornerRoom({
                 : unreadHere
                   ? 'Your room couldn’t be read, so this one is plain and can’t be decorated.'
                   : 'Your room couldn’t be read, so the roof can’t be decorated.'}{' '}
-              <Reload />
+              <Reload warning={warning} />
             </p>
           )}
           <div
@@ -838,6 +889,12 @@ export function CornerRoom({
                 In this room
               </Button>
             )}
+            {visiting && (
+              // The title says it too, out of sight where this shows.
+              <p ref={whoseLine} className="corner__whose" aria-hidden="true">
+                {heading}
+              </p>
+            )}
             {listed && (
               <nav className="corner__list" aria-label="In this room">
                 <ul>
@@ -855,7 +912,12 @@ export function CornerRoom({
                     </li>
                   ))}
                 </ul>
-                {next && <p className="corner__next">{toSetOut(next)}</p>}
+                {cozy && (
+                  <p className="corner__next">
+                    {/* With very large text the line at the foot gives way (corner-room.css). */}
+                    Coziness now: {cozy.tier.name}. {cozy.next && toSetOut(cozy.next)}
+                  </p>
+                )}
               </nav>
             )}
           </div>
@@ -870,11 +932,7 @@ export function CornerRoom({
             ) : (
               held !== null && <Cozy n={held} />
             )}
-            {whoIsHome !== undefined && (
-              <p className="corner__company" role="status">
-                {whoIsHome}
-              </p>
-            )}
+            {whoIsHome !== undefined && <p className="corner__company">{whoIsHome}</p>}
             {/* Out of sight and of the flow: the height the button’s place takes, for the scale. */}
             <i className="corner__button-room" aria-hidden="true" />
             {/* Keeps the button’s room while there is none, so the view doesn’t jump. */}
@@ -891,6 +949,12 @@ export function CornerRoom({
               )}
             </div>
           </div>
+        </div>
+        {/* In the page from the start, so what is added is read. */}
+        <div className="corner__news" role="log">
+          {news?.map((n) => (
+            <span key={n.key}>{n.text} </span>
+          ))}
         </div>
         {over}
       </main>

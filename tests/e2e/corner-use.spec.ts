@@ -5,6 +5,7 @@ import { cellAt, COLS, floorPoint, ROWS } from '../../src/core/home/corner/grid.
 import {
   blockedCells,
   FURNITURE_PIECES,
+  ROOF_STARTER,
   STARTER,
   STARTER_PIECES,
   STYLES,
@@ -1133,6 +1134,8 @@ test('the gold button names what you used', async ({ page }) => {
     await stopped(page);
     if (!name.startsWith('Lantern')) {
       await expect(page.getByRole('dialog')).toBeVisible();
+      // Escape before the focus is in the panel closes nothing.
+      await expect(page.getByRole('dialog').locator(':focus')).toHaveCount(1);
       await page.keyboard.press('Escape');
     }
     await expect(gold(page)).toHaveText(name);
@@ -1164,3 +1167,49 @@ test('pressing the gold button closes “In this room”', async ({ page }) => {
   await gold(page).click();
   await expect(list(page)).toBeHidden();
 });
+
+/** What the open “In this room” list lies over, of the ways out, the gold button and the lines. */
+const covered = (page: Page) =>
+  list(page).evaluate((nav) => {
+    const a = nav.getBoundingClientRect();
+    return [...document.querySelectorAll('.corner__ways > .btn, .corner .btn--main')].flatMap(
+      (el) => {
+        const b = el.getBoundingClientRect();
+        return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+          Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1
+          ? [el.textContent]
+          : [];
+      },
+    );
+  });
+
+// The list keeps clear of what else is pressed (#1332). A friend's house has no Decorate, so
+// their list starts high.
+for (const [width, height, text] of [
+  [320, 568, 200],
+  [320, 400, 200],
+  [568, 320, 100],
+] as const)
+  test(`at ${width}x${height}, text at ${text}%, the open list covers no way out, nor the gold button`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await signedIn(page, [], [], null, [], {
+      home: STARTER,
+      roof: ROOF_STARTER,
+      fellowship: { friends: [friendCard(BASMA, 'Basma')], roofs: { [BASMA]: ROOF_STARTER } },
+    });
+    for (const at of ['/house?view=corner', `/house/visit/${BASMA}?view=corner`]) {
+      await page.goto(at);
+      await furnished(page, STARTER);
+      await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
+      await listButton(page).click();
+      await expect(list(page)).toBeVisible();
+      expect.soft(await covered(page), at).toEqual([]);
+      // Still a list to use: its first thing can be pressed.
+      const first = list(page).getByRole('button').first();
+      await first.click({ trial: true });
+    }
+  });

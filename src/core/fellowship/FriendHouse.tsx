@@ -8,6 +8,7 @@ import { byTheWindow, parseLayout, STARTER, type Layout, type RoomId } from '../
 import { CornerRoom } from '../home/corner/CornerRoom.tsx';
 import { CORNER_ROOM } from '../home/corner/decorate.ts';
 import { walkable } from '../home/corner/pictures.ts';
+import { useNews } from '../home/corner/useNews.ts';
 import type { Friend } from '../home/corner/useFriends.ts';
 import { useGathering, type LiveApi } from '../home/live.ts';
 import { Room } from '../home/Room.tsx';
@@ -112,6 +113,9 @@ export function FriendHouse({
           : `${card.name} is home, down in their room.`
         : `${card.name} is home.`
       : '';
+  const news = useNews(
+    card && host ? [{ id: card.id, name: card.name, words: company.replace(/\.$/, ' now.') }] : [],
+  );
   const stairs = where === 'roof' ? 'Down to their room' : 'Up to their roof';
   const climb = () => setWhere(where === 'roof' ? 'home' : 'roof');
   if (corner && card && look && byWindow) {
@@ -144,6 +148,7 @@ export function FriendHouse({
         friends={friends}
         onMove={move}
         whoIsHome={company}
+        news={news}
         more={
           theirRoof && (
             // The second tap of a double tap would take you straight back.

@@ -36,6 +36,14 @@
   pointer-events: none;
 }
 
+/* Forced colors drop the shadow, and the pictures keep their own colors: the line is drawn. */
+@media (forced-colors: active) {
+  .corner__room:focus-visible::after {
+    outline: 3px solid Canvas;
+    outline-offset: -9px;
+  }
+}
+
 /* Focus moves here on arrival; a title is not a control, so no ring (as on the other places). */
 .corner__title:focus {
   outline: none;
@@ -119,6 +127,12 @@
   padding: 8px max(16px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom))
     max(16px, env(safe-area-inset-left));
   text-align: center;
+}
+
+/* With the warning's start at the top of a small strip, the button stays at its foot. */
+.corner__failed:has(.corner__unsaved) .reload-first {
+  position: sticky;
+  bottom: 0;
 }
 
 .corner__ways {
@@ -227,7 +241,7 @@
   display: none;
 }
 
-/* Kept in the page, out of the flow, so who comes next is read out. */
+/* No line: out of the flow, so it takes no gap. */
 .corner__bar .corner__company:empty {
   display: block;
   position: absolute;
@@ -356,6 +370,27 @@
   }
 }
 
+/* Who has come and gone is only heard. A friend's name over a small screen: below. */
+.corner__news {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.corner__whose {
+  display: none;
+  max-width: calc(50% - 16px);
+  margin: 0;
+  padding: 4px 8px;
+  background: var(--ground);
+  line-height: 1.2;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
 /* Very little height for the text’s size: no room to keep the gold button’s place, so the lines
    sit at the bottom, and move up when it comes, by no more than its own height. */
 @container (max-height: 18em) {
@@ -365,6 +400,38 @@
 
   .corner__slot:empty {
     display: none;
+  }
+
+  /* With friends' names to show, the coziness line is heard only; "In this room" says it. */
+  .corner__bar:has(.corner__company:not(:empty)) .room-cozy__line {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+/* Smaller still, as a short phone held upright at twice the text: it gives way to the buttons
+   too. Sideways it has its place in the row. */
+@media (max-aspect-ratio: 1/1) {
+  @container (max-height: 12em) {
+    .corner__bar .room-cozy__line,
+    /* One thing at a time: the names wait while the gold button shows. */
+    .corner__bar:has(.corner__slot button) .corner__company {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+    }
+
+    /* Set close, so two lines of names stay under your feet on the roof too. */
+    .corner__bar .corner__company {
+      line-height: 1.1;
+    }
   }
 }
 
@@ -384,6 +451,10 @@
     white-space: nowrap;
   }
 
+  .corner__whose {
+    display: block;
+  }
+
   /* The title is out of sight, so the list's button takes its place. */
   .corner__things {
     top: max(12px, env(safe-area-inset-top));
@@ -392,7 +463,7 @@
 
 /* A phone on its side: coziness and the gold button share one row, to leave the figure its height.
    Long names or large text wrap inside it: a second row would lie over the figure. */
-@media (max-height: 500px) {
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
   .corner:not(:has(.corner__failed)) .corner__bar {
     flex-flow: row nowrap;
     justify-content: center;
