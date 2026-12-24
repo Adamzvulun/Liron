@@ -84,6 +84,6 @@ def main(place):
     listing.write_text(json.dumps(places,indent=2,sort_keys=True)+'\n')
 
 if __name__=='__main__':
-    known=['square',*ROOMS,*GATE,'wares']
+    known=['square',*ROOMS,'wares']
     if len(sys.argv)!=2 or sys.argv[1] not in known: sys.exit('draw.py <'+'|'.join(known)+'>')
     main(sys.argv[1])
