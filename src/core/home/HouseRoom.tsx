@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { sampleRoofs } from '../fellowship/samples.ts';
 import type { Look } from '../avatar/looks.ts';
 import { parseLayout, ROOF_PRICE, STARTER, type Layout, type RoomId } from './layout.ts';
 import { coziness, withHeld } from './cozy.ts';
@@ -31,12 +32,9 @@ export function HouseRoom({
   live,
   company,
   samples = [],
-  sampleRoof = false,
 }: {
   /** The keeper's samples among what is owned: marked, and not counted as cozier (#1249). */
   samples?: readonly string[];
-  /** The roof shown isn't really open: a sample of it (#1249). */
-  sampleRoof?: boolean;
   /** Reads a room as saved: the house (the starter room if none), or the roof (null if closed). */
   onLoad: (where: RoomId) => Promise<unknown>;
   look: Look;
@@ -82,6 +80,10 @@ export function HouseRoom({
   });
   const [where, setWhere] = useState<RoomId>('home');
   const [roof, setRoof] = useState<Layout | 'closed' | null>(null);
+  // Set with the roof, from the read itself: the two never disagree.
+  const [sampleRoof, setSampleRoof] = useState(false);
+  // Counts saves of rooms with samples, to read them back.
+  const [saves, setSaves] = useState(0);
   const [roofSaid, setRoofSaid] = useState('');
   const [asking, setAsking] = useState(false);
   const [opening, setOpening] = useState(false);
@@ -94,15 +96,17 @@ export function HouseRoom({
         if (!live) return;
         const l = raw === null ? null : parseLayout(raw);
         setRoof(l ?? 'closed');
+        setSampleRoof(sampleRoofs.has(raw as object));
         if (l && !arrived.current && window.location.hash === '#roof') setWhere('roof');
         arrived.current = true;
       },
-      () => live && setRoof('closed'),
+      // A read that failed leaves what is on screen.
+      () => live && setRoof((old) => old ?? 'closed'),
     );
     return () => {
       live = false;
     };
-  }, [onLoad]);
+  }, [onLoad, saves]);
   const [held, setHeld] = useState<string[] | null>(null);
   const [cozier, setCozier] = useState('');
   useEffect(() => {
@@ -127,14 +131,14 @@ export function HouseRoom({
       (raw) => live && setLayout(parseLayout(raw) ?? STARTER),
       () => {
         if (!live) return;
-        setLayout(STARTER);
+        setLayout((old) => old ?? STARTER);
         setHomeFailed(true);
       },
     );
     return () => {
       live = false;
     };
-  }, [onLoad]);
+  }, [onLoad, saves]);
   const roofOpen = roof !== null && roof !== 'closed';
   // A sample roof taken away from under you: back to the room, saving nothing as the roof.
   if (where === 'roof' && roof === 'closed') {
@@ -162,6 +166,7 @@ export function HouseRoom({
       return;
     }
     setRoof(l);
+    setSampleRoof(false);
     setWhere('roof');
     setRoofSaid('The roof is yours. Decorate it with anything you own.');
   };
@@ -188,6 +193,8 @@ export function HouseRoom({
             if (where === 'roof') setRoof(l);
             else setLayout(l);
             setDecorating(false);
+            // Samples taken away while it saved are not put back by it: read the room again.
+            if (samples.length > 0 || (where === 'roof' && sampleRoof)) setSaves((n) => n + 1);
             // Saved: the database added what the room now holds, so count it here too.
             if (held) {
               const now = withHeld(held, l).filter((h) => !samples.includes(h.replace(':', '-')));

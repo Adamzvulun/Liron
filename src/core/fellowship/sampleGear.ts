@@ -8,7 +8,7 @@ import { DYES, GEAR, type DyeId, type Look, type SlotId } from '../avatar/looks.
 import { COLS, ROWS } from '../home/corner/grid.ts';
 import type { Layout, Placed, RoomId } from '../home/layout.ts';
 import type { ProgressStore } from '../progress/store.ts';
-import { triedKey, type SamplesOn } from './samples.ts';
+import { sampleRoofs, triedKey, type SamplesOn } from './samples.ts';
 
 /** What the keeper is trying: what isn't really theirs, and what stands on a sample roof. */
 interface Tried {
@@ -56,6 +56,7 @@ export function sampleStore(
   const shown = new Set<string>();
   const shownTitles = new Set<string>();
   let sampled = false; // whether this page has shown the samples at all
+  let unbought = false; // whether the roof, as last read, was a sample one
   const keep = (account: string, more: Partial<Tried>) =>
     localStorage.setItem(triedKey(account), JSON.stringify({ ...read(account), ...more }));
 
@@ -76,7 +77,7 @@ export function sampleStore(
       if (home.STYLES.some((s) => s.part === part && s.style === style))
         out = { ...out, [part]: style };
     }
-    for (const piece of extras.pieces) {
+    for (const piece of Array.isArray(extras.pieces) ? extras.pieces : []) {
       const next = home.parseLayout({ ...out, pieces: [...out.pieces, piece] });
       if (!next) continue;
       const styles = { wallpapers: [next.wallpaper], floors: [next.floor] };
@@ -125,7 +126,8 @@ export function sampleStore(
       }
     if (late()) return; // given up on: a newer save may be in already
     await real.saveHome(sent, where);
-    await keepRoom(extras);
+    // The server has the room: a full storage loses the samples, not the save.
+    await keepRoom(extras).catch((e: unknown) => console.warn('samples: not kept', e));
   }
 
   /** `save`, failed once it has taken too long, so it can't hold the next one for good. */
@@ -163,19 +165,11 @@ export function sampleStore(
       const { FURNITURE_PIECES, STYLES } = await rules();
       const home = [...FURNITURE_PIECES, ...STYLES].map((x) => x.id).filter((id) => !owned.has(id));
       home.forEach((id) => shown.add(id));
-      // Unread, the roof goes unmarked rather than the whole profile failing.
-      const roof = await real.home('roof').then(
-        (raw) => raw === null,
-        (e: unknown) => {
-          console.warn('samples: the roof couldn’t be read', e);
-          return false;
-        },
-      );
       return {
         ...profile,
         avatar: { ...profile.avatar, gear, ...(dye && { dye }) },
         title: title ?? profile.title,
-        sample: { gear: samples, titles: [...shownTitles], home, roof },
+        sample: { gear: samples, titles: [...shownTitles], home },
       };
     },
 
@@ -183,19 +177,25 @@ export function sampleStore(
       const who = await on();
       if (!who) return real.home(where);
       const waiting = saving.get(where);
+      // A sample roof says so in the answer itself, so it is never shown without its mark.
+      const marked = <T>(room: T) => {
+        if (where === 'roof' && unbought) sampleRoofs.add(room as object);
+        return room;
+      };
       if (waiting && (await waiting.who)?.since === who.since)
-        return structuredClone(waiting.layout);
+        return marked(structuredClone(waiting.layout));
       const raw = await real.home(where);
-      const extras = read(who.account).rooms?.[where];
+      if (where === 'roof') unbought = raw === null;
       const sampleRoof = where === 'roof' && raw === null;
+      const extras = read(who.account).rooms?.[where];
       if (!sampleRoof && !extras) return raw;
       const home = await rules();
-      const base = sampleRoof ? home.ROOF_STARTER : home.parseLayout(raw);
-      if (!base || !extras) return base ?? raw;
+      const base = sampleRoof ? structuredClone(home.ROOF_STARTER) : home.parseLayout(raw);
+      if (!base || !extras) return marked(base ?? raw);
       // A piece stands in one room at a time.
       const other = home.parseLayout(await real.home(where === 'roof' ? 'home' : 'roof'));
       const away = new Set(other?.pieces.map((p) => p.id));
-      return withExtras(base, extras, where, away);
+      return marked(await withExtras(base, extras, where, away));
     },
 
     saveHome(layout, where = 'home') {

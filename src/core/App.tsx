@@ -991,7 +991,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     company={company}
                     owned={forRooms(state.profile)}
                     samples={marksFor(state.profile)}
-                    sampleRoof={state.profile.sample?.roof}
                     look={state.profile.avatar}
                     panels={housePanels(state.profile)}
                   />

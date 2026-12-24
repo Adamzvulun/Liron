@@ -162,8 +162,6 @@ export interface Profile {
     titles: string[];
     /** Item ids: furniture, `wallpaper-…` and `floor-…`. */
     home: string[];
-    /** The roof shown isn't really open. */
-    roof: boolean;
   };
   /** The title worn under the name (#177); '' for none, when the level's title shows. */
   title: string;

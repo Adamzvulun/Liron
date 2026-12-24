@@ -1,5 +1,6 @@
-import type { BrowserContext, Page, Route } from '@playwright/test';
-import { FURNITURE_PIECES, ROOF_STARTER, ROOMS } from '../../src/core/home/layout.ts';
+import type { Browser, BrowserContext, Locator, Page, Route } from '@playwright/test';
+import { FURNITURE_PIECES, ROOF_STARTER, ROOMS, STARTER } from '../../src/core/home/layout.ts';
+import { wireRelay } from './fake-realtime.ts';
 import { expect, test } from './fixtures.ts';
 import { fakeSession, friendCard, signedIn, type Extras } from './fake-supabase.ts';
 import { tapCell, tapStage } from './room-tap.ts';
@@ -822,3 +823,183 @@ test('an ordinary player who sets the flag by hand keeps their own room and roof
     await expect(page.getByText(/Sample/)).toHaveCount(0);
   }
 });
+
+// ---- What a tab left open does (review of #1249) ----
+
+const roomRead = (page: Page, room: 'home' | 'roof') =>
+  page.waitForResponse(
+    (r) => r.url().endsWith('/rpc/my_home') && !!r.request().postData()?.includes(`"${room}"`),
+  );
+
+/** Holds the next request to `url` until it is let go. */
+const holdNext = async (page: Page, url: string) => {
+  let go = () => {};
+  const held = new Promise<void>((done) => (go = done));
+  let asked = () => {};
+  const arrived = new Promise<void>((done) => (asked = done));
+  await page.route(
+    url,
+    async (route) => {
+      asked();
+      await held;
+      await route.fallback();
+    },
+    { times: 1 },
+  );
+  return { arrived, go: () => go() };
+};
+
+for (const where of ['house', 'roof'] as const)
+  test(`a save still on its way when the samples go brings none back, in the ${where}`, async ({
+    page,
+    context,
+  }) => {
+    await keeper(page, true, { owned: ['home-plant'], roof: ROOF_STARTER });
+    await switchOn(page);
+    await page.goto(where === 'roof' ? '/house#roof' : '/house');
+    await decorate(page);
+    await place(page, 'chair', 7, 2);
+    if (where === 'house') await tray(page).getByLabel('Wallpaper').selectOption('zellige');
+    const save = await holdNext(page, '**/rest/v1/rpc/save_home');
+    await button(page, 'Done').click();
+    await save.arrived;
+    const reread = roomRead(page, 'home');
+    await takeAwayElsewhere(context);
+    await reread;
+    await expect(tray(page).getByRole('button', { name: /Sample/ })).toHaveCount(0);
+    save.go();
+    await expect(button(page, 'Decorate')).toBeVisible();
+    await expect(thing(page, 'Chair')).toHaveCount(0);
+    // And the next Done is taken.
+    await decorate(page);
+    if (where === 'house') await expect(tray(page).getByLabel('Wallpaper')).toHaveCount(0);
+    await done(page);
+  });
+
+/**
+ * A keeper with a friend who is over, watching: what she sees, and every room she was told of.
+ */
+const watched = async (browser: Browser, page: Page, roof?: unknown) => {
+  const relay = wireRelay();
+  const basma = '00000000-0000-0000-0000-0000000000b2';
+  const context = await browser.newContext();
+  const friend = await context.newPage();
+  await relay.connect(page);
+  await relay.connect(friend);
+  await keeper(page, true, { roof, fellowship: { friends: [friendCard(basma, 'Basma')] } });
+  await switchOn(page);
+  const adam = fakeSession().user.id;
+  await signedIn(friend, [], [], null, [], {
+    me: { id: basma, name: 'Basma' },
+    fellowship: { friends: [friendCard(adam, 'Adam')] },
+  });
+  await friend.goto(`/house/visit/${adam}`);
+  return {
+    sees: friend.locator('.room__stage'),
+    told: () => relay.sent.map((m) => (m.payload as { r?: string }).r),
+  };
+};
+/** Down the stairs and a step: what she sees next was said after anything from the roof. */
+const climbDown = async (page: Page, sees: Locator) => {
+  await button(page, 'Down to your room').click();
+  await expect(sees).toHaveAttribute('data-host', 'live:0,4');
+  await page.getByRole('group', { name: /^Your room/ }).press('ArrowRight');
+  await expect(sees).toHaveAttribute('data-host', 'live:1,4');
+};
+
+test('friends are never told of a sample roof, also as it is taken away', async ({
+  page,
+  context,
+  browser,
+}) => {
+  const { sees, told } = await watched(browser, page);
+  await page.goto('/house');
+  await expect(sees).toHaveAttribute('data-host', 'live:0,4');
+  await page.getByRole('button', { name: /^Up to the roof\b/ }).click();
+  await roofRoom(page).press('ArrowRight');
+  await climbDown(page, sees);
+  await page.getByRole('button', { name: /^Up to the roof\b/ }).click();
+  // Taken away while standing there, the roof’s new answer slow to come.
+  const read = await holdNext(page, '**/rest/v1/rpc/my_home');
+  await takeAwayElsewhere(context);
+  await read.arrived;
+  read.go();
+  await expect(page.getByRole('button', { name: 'The roof…' })).toBeVisible();
+  await page.getByRole('group', { name: /^Your room/ }).press('ArrowRight');
+  await expect(sees).toHaveAttribute('data-host', 'live:1,4');
+  expect(told()).not.toContain('roof');
+});
+
+test('a sample roof stays marked and unsaid when one read of it failed', async ({
+  page,
+  browser,
+}) => {
+  const { sees, told } = await watched(browser, page);
+  await page.route('**/rest/v1/rpc/my_home', (route) =>
+    (route.request().postDataJSON() as { p_room?: string }).p_room === 'roof' &&
+    new URL(page.url()).pathname === '/market'
+      ? route.fulfill({ status: 500, json: { message: 'boom' } })
+      : route.fallback(),
+  );
+  // The Market waits for the player’s records; the house is opened from them, not loaded anew.
+  await page.goto('/market');
+  await expect(page.getByRole('region', { name: 'Today’s wares' })).toBeVisible();
+  await page.evaluate(() => {
+    history.pushState(null, '', '/house');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await page.getByRole('button', { name: /^Up to the roof\b/ }).click();
+  await expect(page.getByText(/^Sample roof/)).toBeVisible();
+  await climbDown(page, sees);
+  expect(told()).not.toContain('roof');
+});
+
+test('after #roof and down the stairs, a change of samples elsewhere leaves you downstairs', async ({
+  page,
+  context,
+}) => {
+  await keeper(page, true, { roof: ROOF_STARTER });
+  await switchOn(page);
+  await page.goto('/house#roof');
+  await button(page, 'Down to your room').click();
+  const read = roomRead(page, 'roof');
+  await takeAwayElsewhere(context);
+  await read;
+  await decorate(page);
+  await expect(page.getByRole('group', { name: /^Your room/ })).toBeVisible();
+  await expect(roofRoom(page)).toHaveCount(0);
+});
+
+for (const [view, path, choose] of [
+  ['today’s room', '/house', async (page: Page) => thing(page, 'Bench').click()],
+  [
+    'the corner',
+    '/house?view=corner',
+    async (page: Page) => {
+      await button(page, 'In this room').click();
+      await button(page, 'Bench: sit down').click();
+    },
+  ],
+] as const)
+  test(`sitting on a sample taken away, you stand up, in ${view}`, async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await keeper(page, true, { home: STARTER });
+    await switchOn(page);
+    // A sample bench, as an earlier Done left it.
+    await page.addInitScript((id) => {
+      if (sessionStorage.getItem('bench')) return;
+      sessionStorage.setItem('bench', '1');
+      const bench = { id: 'home-bench', at: [4, 2], facing: 'right' };
+      localStorage.setItem(
+        `waymark:samples:${id}:tried`,
+        JSON.stringify({ gear: {}, rooms: { home: { pieces: [bench] } } }),
+      );
+    }, fakeSession().user.id);
+    await page.goto(path);
+    await choose(page);
+    const seated = page.locator('[data-seated="true"]');
+    await expect(seated).toHaveCount(1);
+    await takeAwayElsewhere(context);
+    await expect(seated).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /bench/i })).toHaveCount(0);
+  });

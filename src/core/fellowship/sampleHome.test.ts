@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { FURNITURE_PIECES, ROOF_STARTER, STARTER, STYLES, type Layout } from '../home/layout.ts';
 import { memoryStore } from '../progress/store.ts';
 import { SAVE_LIMIT_MS, sampleStore } from './sampleGear.ts';
+import { sampleRoofs } from './samples.ts';
 import { triedKey, type SamplesOn } from './samples.ts';
 
 const kept = new Map<string, string>();
@@ -73,14 +74,23 @@ describe('the keeper’s sample furniture (#1249)', () => {
     expect(sample?.home).toEqual(
       [...FURNITURE_PIECES, ...STYLES].map((x) => x.id).filter((id) => !OWNED.includes(id)),
     );
-    expect(sample?.roof).toBe(true);
     expect(owned).toEqual(OWNED);
     expect(await store.home('roof')).toEqual(ROOF_STARTER);
   });
 
-  it('a real roof is not marked', async () => {
-    const { store } = await setup({ roof: true });
-    expect((await store.profile()).sample?.roof).toBe(false);
+  it('a sample roof says so in its answer, also while it saves; a real one doesn’t', async () => {
+    const { store } = await setup();
+    await store.profile();
+    const shown = await store.home('roof');
+    expect(sampleRoofs.has(shown as object)).toBe(true);
+    expect(sampleRoofs.has(ROOF_STARTER)).toBe(false);
+
+    const saved = store.saveHome(withPieces(ROOF_STARTER, bench), 'roof');
+    expect(sampleRoofs.has((await store.home('roof')) as object)).toBe(true);
+    await saved;
+
+    const real = await setup({ roof: true });
+    expect(sampleRoofs.has((await real.store.home('roof')) as object)).toBe(false);
   });
 
   it('with the samples off, the room, the roof and a save are the store’s own', async () => {
@@ -244,6 +254,37 @@ describe('the keeper’s sample furniture (#1249)', () => {
     await real.saveHome(elsewhere, 'home');
 
     expect(await store.home()).toEqual(elsewhere);
+  });
+
+  it.each([
+    '{"rooms":{"home":{}}}',
+    '{"rooms":{"home":{"pieces":"x"}}}',
+    '{"rooms":{"home":{"pieces":[null],"wallpaper":7}}}',
+    '{"rooms":"x","gear":7}',
+  ])('a stored %s leaves the room readable', async (stored) => {
+    const { store } = await setup();
+    kept.set(triedKey(WHO.account), stored);
+
+    await expect(store.home()).resolves.toEqual(STARTER);
+  });
+
+  it('with storage full, a real room’s save succeeds and a sample roof’s fails', async () => {
+    const { store, saveHome } = await setup();
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => kept.get(k) ?? null,
+      setItem: () => {
+        throw new Error('QuotaExceededError');
+      },
+      removeItem: () => {},
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await expect(store.saveHome(withPieces(STARTER, plant, bench), 'home')).resolves.toBe(
+      undefined,
+    );
+    expect(warn).toHaveBeenCalled();
+    expect(saveHome.mock.calls).toEqual([[withPieces(STARTER, plant), 'home']]);
+    await expect(store.saveHome(withPieces(ROOF_STARTER, bench), 'roof')).rejects.toThrow('Quota');
   });
 
   it('keeps its rooms under the key that goes with the samples and wakes no tab', async () => {

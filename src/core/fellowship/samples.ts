@@ -27,6 +27,9 @@ export const isSample = (v: unknown): boolean =>
 const namesSample = (v: unknown): boolean =>
   isSample(v) || (Array.isArray(v) && v.some(namesSample));
 
+/** The reads that are a sample roof (#1249): friends are told nothing of one. */
+export const sampleRoofs = new WeakSet<object>();
+
 type Client = Pick<Db, 'rpc' | 'auth'>;
 
 const PREFIX = 'waymark:samples:';
