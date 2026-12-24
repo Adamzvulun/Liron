@@ -48,6 +48,12 @@ const switchesElsewhere = async (hall: Page) => {
   return other;
 };
 
+/**
+ * The pause after an answer, on the page’s clock (`page.clock.install()` first): past the longer
+ * one, after a wrong answer. Sat through for real in two-accounts-words.spec.ts.
+ */
+const skipPause = (page: Page) => () => page.clock.runFor(1200);
+
 /** Whether the round is still there to play on. */
 const stillThere = async (page: Page, path: string) => new URL(page.url()).pathname === path;
 
@@ -73,6 +79,7 @@ for (const [hall, path, start, play] of [
 
 test('a save that failed and waits is not sent into the account switched to', async ({ page }) => {
   test.setTimeout(90_000);
+  await page.clock.install();
   await besideKeeper(page);
   let offline = true;
   await page.route(/\/rest\/v1\/rpc\/save_/, (route) =>
@@ -80,7 +87,7 @@ test('a save that failed and waits is not sent into the account switched to', as
   );
   const writes = writesOf(page);
   await startMorse(page);
-  await playMorse(page);
+  await playMorse(page, skipPause(page));
   await expect(page.getByText(/couldn’t be saved/)).toBeVisible();
   await switchesElsewhere(page);
   offline = false;
@@ -99,6 +106,7 @@ test('a tab that has not heard of the switch sends nothing under it, and starts 
   page,
 }) => {
   test.setTimeout(60_000);
+  await page.clock.install();
   await besideKeeper(page);
   await page.addInitScript(() => {
     Object.defineProperty(window, 'BroadcastChannel', { value: undefined });
@@ -111,6 +119,7 @@ test('a tab that has not heard of the switch sends nothing under it, and starts 
   for (let i = 1; i <= 10; i++) {
     await expect(page.getByText(`Which one was it? ${i} / 10`)).toBeVisible();
     await page.getByRole('button', { name: 'K', exact: true }).click();
+    await skipPause(page)();
   }
   await expect(page).toHaveURL(/:\d+\/$/);
   expect(writes.filter((w) => w.as !== 'Adam')).toEqual([]);
@@ -118,6 +127,7 @@ test('a tab that has not heard of the switch sends nothing under it, and starts 
 
 test('a round in play is kept while the account stays the same', async ({ page }) => {
   test.setTimeout(60_000);
+  await page.clock.install();
   await besideKeeper(page);
   await page.route(/\/auth\/v1\/token\?grant_type=refresh_token/, (route) =>
     route.fulfill({ json: fakeSession() }),
@@ -145,7 +155,7 @@ test('a round in play is kept while the account stays the same', async ({ page }
   await expect(other.getByText(/password (is )?(changed|saved)/i)).toBeVisible();
   await page.bringToFront();
   await page.waitForTimeout(1000);
-  await playMorse(page); // still on the first letter's card
+  await playMorse(page, skipPause(page)); // still on the first letter's card
   await expect.poll(() => writes.some((w) => w.what === 'save_session')).toBe(true);
   expect(writes.filter((w) => w.as !== 'Adam')).toEqual([]);
 });
