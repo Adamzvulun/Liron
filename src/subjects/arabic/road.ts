@@ -2,7 +2,7 @@
 // of the Caravanserai as one ordered list of steps, each with a check on the saved progress.
 // The words are content (content/arabic/road.json, and the milestones and regulars of
 // questline.json); the checks are here. Loaded lazily by index.ts, so the square stays small.
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import pack from '../../../content/arabic/road.json' with { type: 'json' };
 import {
   answer,
@@ -57,16 +57,19 @@ export const ARABIC_DOORS = [
 ] as const;
 
 const StepData = z.object({
-  chapter: z.number().int().positive(),
+  chapter: z.number().check(z.int(), z.positive()),
   kind: z.enum(['lesson', 'visit', 'practice', 'trial', 'rank', 'finale']),
   door: z.enum(ARABIC_DOORS),
-  title: z.string().min(1),
-  invite: z.string().min(1),
-  beat: z.string().optional(),
-  needs: z.enum(['partner', 'deck']).optional(),
+  title: z.string().check(z.minLength(1)),
+  invite: z.string().check(z.minLength(1)),
+  beat: z.optional(z.string()),
+  needs: z.optional(z.enum(['partner', 'deck'])),
 });
-const LessonData = z.object({ lesson: z.number().int().positive() });
-const RangeData = z.object({ from: z.number().int().min(2), to: z.number().int().min(2) });
+const LessonData = z.object({ lesson: z.number().check(z.int(), z.positive()) });
+const RangeData = z.object({
+  from: z.number().check(z.int(), z.minimum(2)),
+  to: z.number().check(z.int(), z.minimum(2)),
+});
 
 type P = ArabicProgress;
 interface Check {
