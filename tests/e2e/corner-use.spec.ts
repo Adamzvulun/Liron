@@ -896,6 +896,8 @@ test.describe('walking', () => {
     if (isMobile) await goTo(page, layout, [2, 3]);
     const from = (await scene(page).getAttribute('data-at')) ?? '';
     await tapFloor(page, [0, 0]);
+    // Upright, a tap means what is within a finger’s reach (#1473): one of the two seats.
+    if (isMobile) return expect(scene(page)).toHaveAttribute('data-seated', 'true');
     await expect(said(page, 'Can’t get there.')).toBeVisible();
     await expect(scene(page)).toHaveAttribute('data-at', from);
   });
