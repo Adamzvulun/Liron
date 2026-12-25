@@ -74,7 +74,9 @@ test('by keyboard, each new card of a Koch lesson takes the focus on its heading
     await press('I’ve got it');
     await title(/^Which one was it\? 1 /);
     for (let i = 1; i <= 10; i++) {
-      await expect(page.getByRole('heading', { name: `Which one was it? ${i} / 10` })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: `Which one was it? ${i} / 10` }),
+      ).toBeVisible();
       await expect(page.locator('.lesson__feedback')).toHaveText('');
       await page.locator('.lesson__choice').first().focus();
       await page.keyboard.press('Enter');

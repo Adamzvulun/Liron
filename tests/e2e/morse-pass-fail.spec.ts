@@ -170,7 +170,12 @@ test('the road’s step behind another door: “Next:” in gold first, “Next 
 test('a passed trial tells its story once (#1413)', async ({ page }) => {
   test.setTimeout(90_000);
   await readyToRun(page);
-  await signedIn(page, [], [], morseSeed(MORSE_ROAD.findIndex((s) => s.id === 'trial:1')) as object);
+  await signedIn(
+    page,
+    [],
+    [],
+    morseSeed(MORSE_ROAD.findIndex((s) => s.id === 'trial:1')) as object,
+  );
   await page.goto('/signal-tower?open=trial');
   await page.clock.pauseAt(Date.now() + 60_000);
   await page.getByRole('button', { name: 'Face the trial' }).click();

@@ -77,8 +77,7 @@ export function KochLesson({ api }: { api: SubjectApi }) {
   // not to the page or a ring round the whole lesson (#1413).
   const view = stage.kind === 'meet' ? `${stage.char} ${stage.step}` : stage.kind;
   useEffect(() => {
-    if (isLost(document.activeElement))
-      moveFocus(document.querySelector('section.lesson h2'));
+    if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
   }, [view]);
 
   if (failed) {
