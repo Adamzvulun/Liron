@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, test, fadesDone } from './fixtures.ts';
 import {
   deckWord,
   GREETINGS,
@@ -714,6 +714,7 @@ test.describe('accessibility of the two rooms', () => {
     // A panel fades in: axe measures what the player reads, not a frame halfway there.
     for (const panel of await page.locator('.dialog').all())
       await expect(panel).toHaveCSS('opacity', '1');
+    await fadesDone(page);
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();

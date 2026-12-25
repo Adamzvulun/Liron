@@ -1,4 +1,4 @@
-// A panel over a room of Your House (§5), and the room's coziness line: both views use them.
+// A panel over a room of Your House (§5), and the room's coziness line.
 import { useEffect, useState, type ReactNode } from 'react';
 import { useDialogFocus } from '../player/useDialogFocus.ts';
 import { BackLink } from '../ui/BackLink.tsx';

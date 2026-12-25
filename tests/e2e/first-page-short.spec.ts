@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, test, fadesDone } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, signedIn } from './fake-supabase.ts';
 
 // #1221: what a short screen or large text did to the first page and a chest's loot.
@@ -20,6 +20,7 @@ for (const [width, height] of [
     await expect(main).toBeInViewport({ ratio: 1 });
     // #1209: axe can't read a drawn face, so the gold under the words says what they're on.
     if (width === 640) {
+      await fadesDone(page);
       const { violations } = await new AxeBuilder({ page })
         .include('.firstpage__foot')
         .withRules(['color-contrast'])
