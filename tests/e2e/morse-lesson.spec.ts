@@ -86,12 +86,17 @@ test.describe('Morse stations stand in the middle of the screen (#997)', () => {
     });
 });
 
+// Common upright phones on both sides of each height the style sheet turns on (#1413).
+const tall360 = (height: number) => ({ width: 360, height });
+
 test.describe('a Koch run with many letters, on a phone', () => {
   test.use({ hasTouch: true, isMobile: true });
   const all = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
   for (const [count, sizes] of [
     [41, PHONES],
-    [16, [...PHONES, { width: 360, height: 740 }, { width: 375, height: 812 }]],
+    [16, [...PHONES, ...[700, 701, 720, 740, 741].map(tall360), { width: 375, height: 812 }]],
+    [12, [700, 701, 720, 740, 741].map(tall360)],
+    [9, [700, 701, 720, 740, 741].map(tall360)],
     [8, [...PHONES, { width: 360, height: 740 }]],
   ] as const)
     for (const size of sizes)
