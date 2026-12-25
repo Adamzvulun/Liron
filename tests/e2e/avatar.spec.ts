@@ -732,10 +732,30 @@ for (const [width, height] of [
     await expect(line).toBeVisible();
     for (const key of ['Tab', 'Shift+Tab']) {
       await back.focus();
-      const { under, cut } = await walk(page, key);
+      const { seen, under, cut } = await walk(page, key);
+      expect(seen).toBeGreaterThan(15);
       expect(under).toEqual([]);
       expect(cut).toEqual([]);
     }
+  });
+}
+
+// A computer with large text: the column can’t hold you, the buttons and the line, so it scrolls.
+for (const height of [600, 650]) {
+  test(`at 1280×${height}, 32 px text, the line leaves you in the mirror (#1398)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    await signedIn(page);
+    const { panel, back, line, pick } = await openWardrobe(page);
+    await pick('Curls');
+    const figure = () => panel.locator('.wardrobe__figure').boundingBox();
+    expect((await figure())?.height).toBeGreaterThanOrEqual(80);
+    await back.click();
+    await expect(line).toBeInViewport({ ratio: 1 });
+    expect((await figure())?.height).toBeGreaterThanOrEqual(80);
   });
 }
 

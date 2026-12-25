@@ -448,9 +448,12 @@
 /* A low window, such as a phone on its side: the mirror on the left, the choices beside it, which
    alone scroll, and Save and Undo along the bottom, in sight (#1398). Bounded in px too, or large
    text would count a tall window as low. Larger text (em follows it)
-   leaves too little for that: an ordinary page, and with too little even for a shrunken mirror
-   the column doesn’t stick. */
-@media (max-height: 18em) and (min-width: 761px) {
+   leaves too little for that: an ordinary page. */
+
+/* Where a column stuck to the window can’t hold the mirror, the buttons and the line, it scrolls
+   with the page. In em, so larger text reaches it in taller windows: under 25em the mirror would
+   get less than 80px (measured). */
+@media (max-height: 24.9em) and (min-width: 761px) {
   .wardrobe__side {
     position: static;
     max-height: none;
