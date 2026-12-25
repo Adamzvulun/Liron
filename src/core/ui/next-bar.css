@@ -158,7 +158,9 @@
 }
 
 /* A narrow small computer window (#1478): a long line made the bar climb over the friends’ names. Only where it did. */
-@media (max-height: 600px) and (max-width: 600px), (max-height: 540px) and (max-width: 720px) {
+/* Ems here are the browser’s text size: with much larger text the wider bar would cover the Market’s sign, so it is off. */
+@media (max-height: 600px) and (min-height: 31.01em) and (max-width: 600px),
+  (max-height: 540px) and (min-height: 31.01em) and (max-width: 720px) {
   .city:not(.city--pan):not(.city--short) .square-next {
     width: min(19rem, 100% - 16px);
   }

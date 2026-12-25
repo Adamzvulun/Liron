@@ -34,7 +34,7 @@ The look is [redrawn-v0](README.md), unchanged. This page says only where things
 Its design and place stay. Three widths change:
 - sideways: `max(46vw, 17rem)`, and never past the window less 8 px a side (#1327). Only 568 px wide gains: the longest line is 66 px high instead of 83 and leaves the names free.
 - computer, 501 to 600 px tall: `min(46vw, 100vh)`, for very wide, low windows.
-- narrow computer windows (600 px wide or less and 600 tall or less, or 720 and 540): 19rem, never past the window less 8 px a side. At 46vw a long line made the bar climb over the friends’ names (#1478).
+- narrow computer windows (600 px wide or less and 600 tall or less, or 720 and 540): 19rem, never past the window less 8 px a side. At 46vw a long line made the bar climb over the friends’ names (#1478). With large browser text (the window under 31em tall, so at 200% always) it stays at 46vw, where the Market’s sign is clear.
 
 ## 4. The top
 Dark boards as approved (`wood.svg`, `wood-mid.svg` for the gear): the plate, the purse, the gear.

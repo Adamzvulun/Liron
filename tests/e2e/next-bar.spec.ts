@@ -1542,6 +1542,35 @@ const underBar = (page: Page) =>
       .map((el) => `${el.closest('a')?.getAttribute('href')} ${el.classList[0]}`);
   });
 
+// The wider bar of a narrow window is for ordinary text only: at 200% it would reach the Market (#1478).
+for (const [width, height] of [
+  [501, 501],
+  [700, 520],
+] as const) {
+  test(`at ${width}x${height} with 200% text no step line puts the bar on the Market’s sign`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the sizes are set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] });
+    const cdp = await page.context().newCDPSession(page);
+    await page.goto('/');
+    await expect(goIn(page)).toBeVisible();
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    await page.evaluate(() => document.fonts.ready);
+    for (const text of await stepLines()) {
+      await page.locator('.square-next .hall-next__line').evaluate((el, t) => {
+        el.textContent = t;
+      }, text);
+      const under = await underBar(page);
+      expect(
+        under.filter((s) => s.startsWith('/market ')),
+        text,
+      ).toEqual([]);
+    }
+  });
+}
+
 /** What Supabase puts on the address when an emailed link has run out. */
 const EXPIRED = '/#error=access_denied&error_code=otp_expired&error_description=expired';
 const notice = (page: Page) => page.locator('.page-notice');
