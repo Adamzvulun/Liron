@@ -1,6 +1,6 @@
 // What the corner view shows (ADR 0069): the view is the SVG's own viewBox, moved after the
 // figure, so the room never becomes a layer of its own.
-import type { Pt } from '../projection.ts';
+import type { Pt } from './grid.ts';
 
 /** The least and the most of the stage's height a screen shows. */
 export const VIEW_HEIGHT = 1000;

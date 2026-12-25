@@ -1,6 +1,6 @@
-// What decorating a room holds and says (task 7.7, docs/game/the-home.md §6), for today's room
-// (Decorate.tsx) and the one seen from the corner (#1025, corner/CornerDecorate.tsx): the room
-// as it is being changed, the one piece held, the tray, and the line that says what happened.
+// What decorating a room holds and says (task 7.7, docs/game/the-home.md §6), for
+// corner/CornerDecorate.tsx (#1025): the room as it is being changed, the one piece held, the
+// tray, and the line that says what happened.
 import { useMemo, useState } from 'react';
 import { ALL, FACING_WORDS, ownedPieces, turn, without } from './decorate.ts';
 import {

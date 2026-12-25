@@ -44,8 +44,8 @@ import { overFigure, roundTheRoof, SMALL_PHONES, viewSet } from './over-figure.t
 import { wireRelay } from './fake-realtime.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
-// The roof seen from the corner (#1027), at /house?view=corner#roof: what home.spec.ts checks of
-// today's roof (#472), walking and sitting on its own squares, and decorating up there. The
+// The roof seen from the corner (#1027), at /house?view=corner#roof: the roof’s own
+// things (#472), walking and sitting on its own squares, and decorating up there. The
 // walk, the pet, the panels and the seats themselves are corner-walk's and corner-use's; friends
 // live on the roof are visiting-live's; what Decorate does in either place is corner-decorate's.
 // Done in Decorate saves; Cancel and leaving send nothing.
@@ -222,7 +222,7 @@ test.describe('up there and back', () => {
     await expect(heading(page, 'Your roof')).toBeFocused();
     await standsAt(page, [0, 4]);
     await expect(button(page, 'Down to your room')).toBeVisible();
-    // As today's room, which lists nothing when there is nothing to use.
+    // Nothing to use, so nothing is listed.
     await expect(button(page, 'In this room')).toHaveCount(0);
     await expect(page.locator('.corner .btn--main')).toHaveCount(0);
   });
@@ -1355,7 +1355,7 @@ test.describe('Decorate up there', () => {
     await setDown(page, 'plant');
   });
 
-  test('refuses in today’s words: the way up, a piece, the wall, and cutting one off', async ({
+  test('says why it refuses: the way up, a piece, the wall, and cutting one off', async ({
     page,
     isMobile,
   }) => {

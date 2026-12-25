@@ -2,7 +2,7 @@
 // /house and on a visit, with the saved rooms. The walls, the floor and the furniture are
 // pictures laid on the grid's stage, the
 // figure walks where you tap, around the furniture, with its pet behind it, and the view follows
-// it; the pieces do what they do in today's room (#1024). walk.ts and use.ts say where everything
+// it; the pieces do what §5 of the-home.md says (#1024). walk.ts and use.ts say where everything
 // is; here it is put on the page.
 import {
   Suspense,
@@ -441,7 +441,7 @@ export function CornerRoom({
     hush.current = setTimeout(() => setSay(''), 2500);
   };
 
-  /** Where you can walk: a friend who isn't home stands in the way, as in today's room. */
+  /** Where you can walk: a friend who isn't home stands in the way. */
   const floorOf = (room: Layout): Open => {
     const open = walkable(room, grid);
     const host = friends.find((f) => f.still)?.at;
@@ -569,7 +569,7 @@ export function CornerRoom({
   // The pet waits for what is held, or the try for it, which says what side is free.
   const handKnown = !!worn || !handId || tried || !!handPiece;
   const petArt = petId && handKnown ? paintPet(dressed, shapes.piece(petId), seen.petFacing) : '';
-  // A pet never covers what is held: it starts beside the empty hand, as in today's room.
+  // A pet never covers what is held: it starts beside the empty hand.
   // While what is held isn’t in, the figure may still hold the last thing: the side stays.
   const [petTo, setPetTo] = useState<1 | -1>(1);
   const free = handId && !handPiece ? petTo : petSide(handPiece, dressed.build);
@@ -592,7 +592,7 @@ export function CornerRoom({
   // A friend has no sample: told of a seat on one, they'd see you sit in the air.
   const onSeatId = seen.moving || seated?.unsaid ? undefined : seated?.id;
   useEffect(() => {
-    // While decorating you aren't walking in the room, as in today's.
+    // While decorating you aren't walking in the room.
     if (!onMove || decorating) return;
     const p = layout?.pieces.find((q) => q.id === onSeatId);
     const def = p && DEFS.get(p.id);

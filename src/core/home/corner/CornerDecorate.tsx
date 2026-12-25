@@ -1,4 +1,4 @@
-// Decorating from the corner (#1025, #1027): today's Decorate (useDecorating) on the floor of
+// Decorating from the corner (#1025, #1027): Decorate (useDecorating) on the floor of
 // diamonds of the room or the roof (places.ts). A diamond is a button; a drag moves the view and never sets a piece down.
 // Done saves the room, and Decorate stays open until the save has landed.
 import {
@@ -29,15 +29,14 @@ import {
   type RoomId,
 } from '../layout.ts';
 import type { Cell } from '../path.ts';
-import type { Pt } from '../projection.ts';
 import { SampleMark, SampleNote } from '../sampleMark.tsx';
 import { StylePickers } from '../StylePickers.tsx';
 import { SAVE_WAIT_MS } from '../savesFirst.ts';
 import { cap, holding, the, useDecorating } from '../useDecorating.ts';
 import { DEFS, STEPS } from '../uses.ts';
 import { cellName, cellsUnder, footOf, placeAt, roomKey, wallName } from './decorate.ts';
+import { cellAt, floorPoint, HALF_H, HALF_W, type Pt } from './grid.ts';
 import { saveLost } from './lostSave.ts';
-import { cellAt, floorPoint, HALF_H, HALF_W } from './grid.ts';
 import { artOf, pieceAt } from './hit.ts';
 import { roomScene, TOP, type Drawn } from './pictures.ts';
 import { PLACES } from './places.ts';

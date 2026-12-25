@@ -23,7 +23,7 @@ Today Your House is a painted picture with panels stacked over it: the wardrobe,
   - A wall piece hangs in 1 to 3 neighboring places on one wall (the shelf takes 3).
   - You use what hangs there from the first free square straight out from it, in the app and in `save_home`.
 - **The starter room.** Every player starts with the bed, the cupboard (column 13), the chest, the lantern, the rug, the shelf and the picture over the bed, a **writing desk** (the ledger) and a **letterbox** (the fellowship). A room saved earlier is never rewritten.
-- **The Market** shows what is for your house with this view’s own walls, floor and pieces, on your walls and floor; “See it at home” has your figure in it (#1365). The old view (one vanishing point, 12 × 5, `projection.ts`) draws no screen; its files go with #1029’s next step.
+- **The Market** shows what is for your house with this view’s own walls, floor and pieces, on your walls and floor; “See it at home” has your figure in it (#1365). The first view (one vanishing point, 12 × 5) was deleted in #1366.
 
 ### What you see
 
@@ -49,7 +49,7 @@ So the lantern, the picture and the letterbox stay over the bed, and the shelf s
 - **Tap a piece:** the avatar walks to the cell in front of it and the piece does its thing (§5).
 - **Arrow keys or WASD:** one cell per press. Enter or Space uses the piece you face.
 - **Speed and motion:** about 4 cells a second. The walk animates `transform` only. Under `prefers-reduced-motion` the avatar moves straight to the cell, with no stepping.
-- **On a phone:** the room pans like the square (`useStage`) and follows the avatar.
+- **On a phone:** the view follows the figure (§3).
 - **The companion** (your pet) follows one cell behind.
 
 ## 5. What the pieces do
@@ -73,7 +73,7 @@ So the lantern, the picture and the letterbox stay over the bed, and the shelf s
 
 - **Decorate** (a button in the room, yours only) shows the grid and a tray of the pieces you own but haven't placed.
 - **To place a piece,** tap it in the tray (or in the room), then tap a cell. A drag moves the view and never moves a piece, so nothing needs dragging ([XAG 107](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/107)). On a keyboard, the arrows move the held piece and Enter sets it down.
-- **Cells light green or red** under the piece as it moves, for the cells it would cover.
+- **A held piece** shows the cells it would cover; a refused place is outlined and crossed out.
 - **A piece faces the middle of the room** and turns itself as it crosses it. A Flip button, and four facings, would need more drawings of every piece, so they wait.
 - **Rules,** checked in the browser as you place and again by the database when you save:
   - A piece covers its footprint, 1×1 to 3×4 cells (a rug up to 6×3), and every cell must be free floor.
@@ -111,7 +111,7 @@ So the lantern, the picture and the letterbox stay over the bed, and the shelf s
   - the card it already gives.
   - Nothing about what they own but haven't placed.
 - *Built in 7.10 ([#445](https://github.com/Adamzvulun/Liron/issues/445)), the guide:* Nour's eighth introduction points at Your House once the player owns something for the room ("You have something new for your room. In Your House, tap Decorate and set it wherever you like."). The Guidebook's "Your House" page covers walking, the four pieces, Decorate, the caps (`{floorPieces}` and `{wallPieces}`, read from `home.json`) and visits; the Market and Fellowship pages mention the room. All in `guide-words.md` for Adam's read (#413).
-- *Built in 7.9 ([#444](https://github.com/Adamzvulun/Liron/issues/444)):* `FriendHouse` draws the friend's room from `home_of` (the starter room if they never decorated) with the same `Room` as your own, given a `host`: they stand still on the free cell nearest the window (`byTheWindow`), which you can't walk through; tapping them says they're glad you came by. The list "In this room" says "see their trophies" for the shelf, which opens their card as a panel; the cupboard, desk and letterbox only "look", with a line written for a visitor (`visit` in `home.json`, also on the bed, the bookcase and the banners, whose lines say "your"). No Decorate button, nothing saved. FRIENDS.md says what a friend sees.
+- *Built in 7.9 ([#444](https://github.com/Adamzvulun/Liron/issues/444)):* `FriendHouse` draws the friend's room from `home_of` (the starter room if they never decorated) with the same room as your own (`CornerRoom` since #1029), given a `host`: they stand still on the free cell nearest the window (`byTheWindow`), which you can't walk through; tapping them says they're glad you came by. The list "In this room" says "see their trophies" for the shelf, which opens their card as a panel; the cupboard, desk and letterbox only "look", with a line written for a visitor (`visit` in `home.json`, also on the bed, the bookcase and the banners, whose lines say "your"). No Decorate button, nothing saved. FRIENDS.md says what a friend sees.
 
 ## 9. Later, in order, not cut
 
@@ -138,7 +138,7 @@ So the lantern, the picture and the letterbox stay over the bed, and the shelf s
 ## 11. Acceptance, in the browser
 
 - **A new player:**
-  - **Given** a new account, **when** it opens Your House, **then** the room looks as today's painting does, with the avatar inside the door and four things that open something.
+  - **Given** a new account, **when** it opens Your House, **then** the room is the starter room, with the avatar inside the door and four things that open something.
   - **Given** that room, **when** the player taps the cupboard, **then** the avatar walks to it and the wardrobe opens. **When** it closes, focus is back on the room.
 - **Decorating:**
   - **Given** a chair bought at the Market, **when** the player places it and presses Done, **then** it is there after a reload, and on another device.
@@ -146,7 +146,7 @@ So the lantern, the picture and the letterbox stay over the bed, and the shelf s
 - **Visiting and safety:**
   - **Given** two friends, **when** one visits, **then** they walk in as themselves, see the other's layout, and find no Decorate button and nothing that changes it.
   - **Given** a stranger, **when** they open a visit address, **then** "This door is closed", and the database test shows they read no layout.
-- **Phones and speed:** on a phone, the room pans, walking by tapping works, no live filter is drawn, and the frame budget holds while walking.
+- **Phones and speed:** on a phone, the view follows the figure, walking by tapping works, no live filter is drawn, and the frame budget holds while walking.
 
 ## 12. What could go wrong (pre-mortem)
 
@@ -188,14 +188,13 @@ The first of §9's later items: "stopped by" and a guestbook, built as notes.
 - **What turns:** the chair four ways (facing the room, right, the wall, left) and the window seat two (facing the room or the wall). The rest look the same from any side (the bench, the cushion, the stove) or stand against a wall (the bed, the desk, the bookcase), so they don't turn. Each piece's turns are data: `turns` in `content/core/home.json`.
 - **In Decorate:** holding a piece that turns shows **Turn the chair**, and R does the same. The line says which way it now faces ("The chair, facing the wall."). A turned piece keeps its turn as it moves. Facing the room again, it faces the middle as before.
 - **In a layout:** `facing` was `left` or `right`, set by where a piece stands, and both mean "facing the room". They keep that meaning, so no saved room changes and nothing is rewritten. The new values are `away`, `to-left` and `to-right` (migration `20270121000000_facings.sql`; `save_home` accepts the five).
-- **Painted:** each turn is its own painting in `paintFurniture.ts`. A piece right of the middle is mirrored (projection.ts, moveFloor), so paintHome swaps the two side turns first and the chair still looks the way it was turned. The look was checked on both sides of the room.
-- **Known:** someone sitting on a chair turned away is still drawn facing you.
-- **Tests:** `decorate.test.ts` (the order, keeping a turn, what turns); `paintHome.test.ts` (four paintings, the mirror swap); the fixture's turned chair, which `save_home` takes (homes.test.ts); `home.spec.ts` (Turn, saved, no Turn for the chest).
+- **Drawn:** each turn is its own picture (`art/corner/pieces/`).
+- **Tests:** `decorate.test.ts` (the order, keeping a turn, what turns); `corner-furniture-pictures.test.ts` (the pictures); the fixture's turned chair, which `save_home` takes (homes.test.ts); `home.spec.ts` (Turn, saved, no Turn for the chest).
 
 
 ## 16. The roof, a second room (task 8.4, #472)
 
-- **What it is:** a flat roof above the house at dusk, opened once for **15 gems**. Two neighbors' walls stand at the back, with a string of little lights between them and the city's rooftops and the Signal Tower beyond a low wall. Low parapets run along both sides. You come up through a hatch at the door's cell, front left. Painted in `paintRoof.ts` on the same grid and projection as the house, so every piece stands and hangs there as it does indoors.
+- **What it is:** a flat roof above the house at dusk, opened once for **15 gems**. Two neighbors' walls stand at the back, with a string of little lights between them and the city's rooftops and the Signal Tower beyond a low wall. Low parapets run along both sides. You come up through a hatch at the door's cell, front left. Drawn by `art/corner/roof.py` on the house’s grid, so every piece stands and hangs there as it does indoors.
 - **Why 15 gems:** gems are scarce. The 24 achievements paid 60 in all (25 and 63 since the speed ladder), and chests give one now and then. Nothing spent them before. 15 is a real goal that most players reach within a few weeks of play, not a wall.
 - **Opening it:** under your room, **The roof…** says what it is, its price and how many gems you have. **Open the roof for 15 gems** is greyed out until you have enough, with how many more you need. Once it's open, **Up to the roof** and **Down to your room** take the stairs. `/house#roof` opens on the roof.
 - **Its rules:** the same grid, caps and wall slots as the house (18 × 13; the wall places are on the two walls). Only furniture goes up: the starter pieces stay in the house, so the roof needs none of the four panels. It keeps its own lime wash and slabs; bought wallpapers and floors are for indoors. **A piece stands in one room at a time:** the tray leaves out what's in the other room, and a save that would put a piece in both is refused ("The chair is up on the roof. Store it there first.").

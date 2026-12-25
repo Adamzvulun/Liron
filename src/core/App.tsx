@@ -795,7 +795,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       </>
     );
   }
-  /** What opens over a room of Your House, in either view of it. */
+  /** What opens over a room of Your House. */
   const housePanels = (profile: NonNullable<typeof state.profile>) => ({
     wardrobe: (
       <Wardrobe
