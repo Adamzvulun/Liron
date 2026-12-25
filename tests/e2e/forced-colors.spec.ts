@@ -826,9 +826,11 @@ for (const size of [16, 32]) {
       left: (i: number) => ring(i, midY),
       right: (i: number) => ring(width - 1 - i, midY),
     };
+    // The picture is cut at whole px, so up to 3 of the screen’s own may stand before the ring.
     for (const [side, read] of Object.entries(sides))
-      expect(Math.max(read(0), read(1), read(2)), `the ring at the ${side}`).toBeGreaterThanOrEqual(
-        3,
-      );
+      expect(
+        Math.max(...[0, 1, 2, 3, 4, 5].map(read)),
+        `the ring at the ${side}`,
+      ).toBeGreaterThanOrEqual(3);
   });
 }
