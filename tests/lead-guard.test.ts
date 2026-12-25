@@ -290,6 +290,11 @@ describe('lead guard: only the owner starts the delete of the old branches', () 
     `cd scripts && CONFIRM="$PHRASE" ./delete-branches.sh`,
     `env -u GITHUB_STEP_SUMMARY CONFIRM=yes timeout 500 bash ${script}`,
     `export CONFIRM='delete 916 branches'; bash ${script}`,
+    'gh api -X POST repos/o/r/actions/workflows/delete-branches.yml/dispatches',
+    'gh api --method POST repos/o/r/actions/workflows/delete-branches.yml/dispatches -f ref=dev',
+    "gh api -H 'Accept: application/json' repos/o/r/actions/workflows/delete-branches.yml/dispatches -f ref=dev",
+    'gh api --field=ref=dev repos/o/r/actions/workflows/delete-branches.yml/dispatches',
+    'gh api -i --paginate repos/o/r/actions/workflows/delete-branches.yml/dispatches --field=ref=dev',
   ])('refuses the lead and every agent: %s', async (command) => {
     for (const agent of [undefined, 'builder', 'reviewer']) {
       const out = await guard(
@@ -323,8 +328,30 @@ describe('lead guard: only the owner starts the delete of the old branches', () 
     `${api}/release-tags.yml/dispatches -f ref=main`,
     'gh api repos/o/r/actions/workflows/12345678/runs',
     'gh workflow view delete-branches.yml',
+    "gh api repos/o/r/issues/1477/comments -f body='see repos/o/r/actions/workflows/delete-branches.yml/dispatches'",
   ])('allows %s', async (command) => {
     for (const agent of [undefined, 'builder']) expect(await bash(command, agent), command).toBe(0);
+  });
+
+  const trigger = 'mcp__github__actions_run_trigger';
+  it.each([
+    [trigger, { method: 'run_workflow', workflow_id: 'delete-branches.yml' }],
+    [trigger, { method: 'run_workflow', workflow_id: 'Delete old branches' }],
+    [trigger, { method: 'run_workflow', workflow_id: '12345678' }],
+    [trigger, { method: 'run_workflow', workflow_id: 12345678 }],
+    ['mcp__github__run_workflow', { workflow_id: 'delete-branches.yml' }],
+  ])('refuses the lead and every agent the tool %s %j', async (tool, input) => {
+    for (const agent of [undefined, 'builder', 'reviewer'])
+      expect(await call(tool, input, agent), agent ?? 'lead').toBe(2);
+  });
+
+  it.each([
+    [trigger, { method: 'run_workflow', workflow_id: 'backup.yml' }],
+    [trigger, { method: 'cancel_workflow_run', run_id: 12345678 }],
+    [trigger, { method: 'rerun_failed_jobs', run_id: 12345678 }],
+    ['mcp__github__run_workflow', { workflow_id: 'backup.yml' }],
+  ])('allows the tool %s %j', async (tool, input) => {
+    for (const agent of [undefined, 'builder']) expect(await call(tool, input, agent)).toBe(0);
   });
 });
 
@@ -338,6 +365,8 @@ describe('lead guard: agents and unreadable calls', () => {
 
   it('fails closed only for an unreadable edit', async () => {
     expect((await guard('{"tool_name":"Write", broken')).status).toBe(2);
+    for (const name of ['actions_run_trigger', 'run_workflow'])
+      expect((await guard(`{"tool_name":"mcp__github__${name}", broken`)).status, name).toBe(2);
     expect((await guard('{"tool_name":"Bash", broken')).status).toBe(0);
     expect((await guard('not json')).status).toBe(0);
     expect((await guard('')).status).toBe(0);

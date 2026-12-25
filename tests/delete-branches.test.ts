@@ -114,10 +114,10 @@ cat "$f"`,
     archive,
     fake,
     heads,
-    page: (n: number, ref: string) =>
+    page: (n: number, ref: string, onto = 'dev') =>
       writeFileSync(
         join(base, `page-${n}`),
-        ref === 'fail' ? ref : JSON.stringify([{ head: { ref }, base: { ref: 'dev' } }]),
+        ref === 'fail' ? ref : JSON.stringify([{ head: { ref }, base: { ref: onto } }]),
       ),
     run: (CONFIRM = '') => {
       const out = spawnSync('bash', [join(dir, 'scripts', 'delete-branches.sh')], {
@@ -184,6 +184,15 @@ describe('delete-branches.sh', { timeout: 60_000 }, () => {
     expect(out.text).toContain('since the list was made (1):\n  claude/moved');
     expect(repo.heads()).toEqual([...KEPT, ...skipped].sort());
     expect(git(repo.origin, 'tag')).toBe('v1');
+  });
+
+  it('skips a listed branch that an open pull request is only based on', () => {
+    const repo = setup();
+    repo.page(1, 'claude/unlisted', 'claude/b');
+    const out = repo.run(PHRASE);
+    expect(out.text).toContain('open pull request (1):\n  claude/b');
+    expect(out.status).toBe(0);
+    expect(repo.heads()).toEqual([...KEPT, 'claude/b'].sort());
   });
 
   // The remote changes after the script has looked, just before its push.

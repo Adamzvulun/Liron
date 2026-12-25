@@ -8,7 +8,7 @@ type Entry = { matcher?: string; hooks: { command: string }[] };
 const settings = JSON.parse(readFileSync(join(root, '.claude', 'settings.json'), 'utf8')) as {
   hooks: Record<string, Entry[]>;
 };
-const merges = 'mcp__.*(merge_pull_request|enable_pr_auto_merge)';
+const merges = 'mcp__.*(merge_pull_request|enable_pr_auto_merge|actions_run_trigger|run_workflow)';
 
 describe('registered guards', () => {
   it.each([
@@ -30,5 +30,10 @@ describe('registered guards', () => {
   it('matches the merge tools by name', () => {
     expect('mcp__github__merge_pull_request').toMatch(new RegExp(merges));
     expect('mcp__github__enable_pr_auto_merge').toMatch(new RegExp(merges));
+  });
+
+  it('matches the tools that start a workflow', () => {
+    expect('mcp__github__actions_run_trigger').toMatch(new RegExp(merges));
+    expect('mcp__github__run_workflow').toMatch(new RegExp(merges));
   });
 });

@@ -17,7 +17,7 @@ verdicts="only the record-verdict hook writes waymark-verdicts"
 input=$(cat)
 if ! tool=$(jq -er '.tool_name' <<<"$input" 2>/dev/null); then
   # Unreadable call: fail closed only if it names an editing tool.
-  grep -qE '"(Write|Edit|MultiEdit|NotebookEdit|mcp__[A-Za-z0-9_-]*(merge_pull_request|enable_pr_auto_merge))"' <<<"$input" &&
+  grep -qE '"(Write|Edit|MultiEdit|NotebookEdit|mcp__[A-Za-z0-9_-]*(merge_pull_request|enable_pr_auto_merge|actions_run_trigger|run_workflow))"' <<<"$input" &&
     refuse "the lead guard couldn't read this tool call"
   exit 0
 fi
@@ -257,22 +257,24 @@ each_command() {
 # it, and running its script for real. A guard against mistakes, not against a hidden command.
 deleting="only the owner starts Delete old branches, on GitHub (the Actions tab); a session never does"
 confirmed=''
+# An id hides which workflow it is, so any bare number counts.
+named() { [[ ${1##*/} == delete-branches.yml || ${1,,} == 'delete old branches' || $1 =~ ^[0-9]+$ ]]; }
 check_delete() {
   local cmd=${1##*/} a next='' which='' sure=$confirmed
   local -a args=()
   shift
-  # An id hides which workflow it is, so any bare number counts.
-  named() { [[ ${1##*/} == delete-branches.yml || ${1,,} == 'delete old branches' || $1 =~ ^[0-9]+$ ]]; }
   case "$cmd" in
   gh | curl | wget)
     for a; do
-      [[ $a != *actions/workflows/*/dispatches* ]] || {
+      # For gh, a flag's value is text to send (a comment), not the endpoint.
+      if [[ $a == *actions/workflows/*/dispatches* ]] && { [ "$cmd" != gh ] || [[ -z $next && $a != -* ]]; }; then
         which=${a#*actions/workflows/}
         ! named "${which%%/dispatches*}" || refuse "$deleting"
-      }
+      fi
       if [ -n "$next" ]; then next=''; continue; fi
       case "$a" in
-      -f | -F | --field | --raw-field | -r | --ref | -R | --repo) next=skip ;;
+      -f | -F | --field | --raw-field | -r | --ref | -R | --repo | -X | --method | -H | --header | \
+        -q | --jq | -t | --template | -p | --preview | --input | --hostname | --cache) next=skip ;;
       -*) ;;
       *) args+=("$a") ;;
       esac
@@ -295,6 +297,12 @@ check_delete() {
 
 case "$tool" in
 mcp__*merge_pull_request | mcp__*enable_pr_auto_merge) refuse "$merging" ;;
+mcp__*actions_run_trigger | mcp__*run_workflow)
+  # The older tool has no method; a method that isn't run_workflow starts nothing new.
+  method=$(jq -r '.tool_input.method // "run_workflow"' <<<"$input")
+  [ "$method" != run_workflow ] || ! named "$(jq -r '.tool_input.workflow_id // empty' <<<"$input")" ||
+    refuse "$deleting"
+  ;;
 Bash)
   split=$(jq -r '.tool_input.command // empty' <<<"$input" | tokens)
   each_command check_merge
