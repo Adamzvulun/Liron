@@ -24,6 +24,7 @@ import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 
 // The Koch receive lesson (#31): meet each new character, copy two-minute runs, and light the
 // next lamp after two runs in a row at 90% (docs/game/morse-lessons.md, ADR 0028). Progress is
@@ -71,6 +72,14 @@ export function KochLesson({ api }: { api: SubjectApi }) {
       live = false;
     };
   }, [api]);
+
+  // A press that changes the card takes its button with it: the focus goes to the new title,
+  // not to the page or a ring round the whole lesson (#1413).
+  const view = stage.kind === 'meet' ? `${stage.char} ${stage.step}` : stage.kind;
+  useEffect(() => {
+    if (isLost(document.activeElement))
+      moveFocus(document.querySelector('section.lesson h2'));
+  }, [view]);
 
   if (failed) {
     return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
@@ -309,7 +318,7 @@ function Meet({
   if (step === 'listen') {
     return (
       <div className="lesson__card wood-board lesson__meet">
-        <p className="lesson__kicker">New sound</p>
+        <h2 className="lesson__kicker">New sound</h2>
         <span className="lesson__lamp" aria-live="polite">
           {char}
         </span>
@@ -373,9 +382,9 @@ function Drill({
 
   return (
     <div className="lesson__card wood-board lesson__meet">
-      <p className="lesson__kicker">
+      <h2 className="lesson__kicker">
         Which one was it? {trial + 1} / {MEET_TRIALS}
-      </p>
+      </h2>
       <div className="lesson__choices">
         {choices.map((c) => (
           <button
@@ -505,9 +514,9 @@ export function Run({
         >
           <span style={{ width: `${progress * 100}%` }} />
         </div>
-        <p className="lesson__kicker">
+        <h2 className="lesson__kicker">
           {playing ? 'Listening… copy what you hear' : 'Run finished'}
-        </p>
+        </h2>
         <div className="lesson__copied" aria-live="off" data-testid="copied">
           {groups.length ? (
             groups.map((g, i) => <span key={i}>{g}</span>)
@@ -588,10 +597,10 @@ function Result({
     <div className="lesson__result">
       <div className="lesson__card wood-board lesson__score">
         <p className={`lesson__pct${score.accuracy >= 0.9 ? ' is-good' : ''}`}>{pct}%</p>
-        <p className="lesson__kicker">
+        <h2 className="lesson__kicker">
           {score.right} of {score.played} right
           {score.extra > 0 ? ` · ${score.extra} extra` : ''}
-        </p>
+        </h2>
         <div className="lesson__gate" aria-label={`${runsAtGate} of ${GATE_RUNS} runs at 90%`}>
           {Array.from({ length: GATE_RUNS }, (_, i) => (
             <span key={i} className={i < runsAtGate ? 'is-lit' : undefined} />

@@ -57,6 +57,36 @@ test.describe('the Koch lesson in the Signal Tower (#31 concept)', () => {
   });
 });
 
+test('by keyboard, each new card of a Koch lesson takes the focus on its heading (#1413)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await signedIn(page, []);
+  await page.goto('/signal-tower?open=koch&run=short');
+  const press = async (name: string | RegExp) => {
+    await page.getByRole('button', { name }).first().focus();
+    await page.keyboard.press('Enter');
+  };
+  const title = (name: RegExp) => expect(page.getByRole('heading', { name })).toBeFocused();
+  await press('Begin');
+  await title(/^New sound$/);
+  for (const next of [/^New sound$/, /^Listening/]) {
+    await press('I’ve got it');
+    await title(/^Which one was it\? 1 /);
+    for (let i = 1; i <= 10; i++) {
+      await expect(page.getByRole('heading', { name: `Which one was it? ${i} / 10` })).toBeVisible();
+      await expect(page.locator('.lesson__feedback')).toHaveText('');
+      await page.locator('.lesson__choice').first().focus();
+      await page.keyboard.press('Enter');
+    }
+    await title(next);
+  }
+  // The run is real time.
+  await expect(page.getByRole('heading', { name: /of \d+ right/ })).toBeFocused({
+    timeout: 30_000,
+  });
+});
+
 test.describe('Morse stations stand in the middle of the screen (#997)', () => {
   for (const [door, name] of [
     ['koch', 'Hear K and M'],
