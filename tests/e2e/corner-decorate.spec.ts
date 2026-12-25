@@ -408,6 +408,8 @@ test.describe('the larger floor', () => {
       expect(body.p_room).toBe(where === 'roof' ? 'roof' : 'home');
       expect(body.p_layout.pieces).toHaveLength(layout.pieces.length + 1);
       expect(body.p_layout.pieces).toEqual(expect.arrayContaining(layout.pieces));
+      // Closed, its step back is taken: leaving before that can abort the next page.
+      await expect(button(page, 'Decorate')).toBeVisible();
     }
     expect(sent).toHaveLength(2);
   });

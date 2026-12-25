@@ -555,7 +555,8 @@ test.describe('sitting', () => {
     await gold(page).click();
     await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
     await expect(gold(page)).toHaveText('Bed: sit down');
-    await gold(page).click();
+    // By key: a click on the same spot this soon is a double tap’s (#1387).
+    await gold(page).press('Enter');
     await sitting(page, STARTER, 'home:bed', /^front/);
     const steps = await page.evaluate(() =>
       (window as unknown as { seen: number[][] }).seen.map(([x = 0, y = 0], i, all) =>
