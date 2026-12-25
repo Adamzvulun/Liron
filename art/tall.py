@@ -11,14 +11,15 @@ HORIZON=-600                                # where the ground ends and the sky 
 
 def scale(box=BOX,size=SIZE): return 2*size[0]/box[2]   # the render's pixels to one stage pixel
 
-def tall_picture(exr,box=BOX,size=SIZE):
-    x0,y0,w,h=box
+def tall_picture(exr,box=BOX,size=SIZE,times=1):
+    """`times` 2 keeps every pixel of the render, for what is cut out of it and enlarged"""
+    x0,y0,w,h=box; k=scale(box,size); size=[v*times for v in size]
     class Rows:
         """ink.py's haze, thin far lines and dark corners go by the share of the picture: count that on the stage's
         1920 x 1080, and past its edges go on as at the edge"""
         def __getitem__(s,at):
             yy,xx=np.mgrid[at]; H,W=yy.shape; return np.stack([np.clip((y0+yy/H*h)/1080,0,1)*H,np.clip((x0+xx/W*w)/1920,0,1)*W])
-    try: ink.np=types.SimpleNamespace(**{**vars(np),'mgrid':Rows()}); img=ink.picture(exr,False,scale(box,size))
+    try: ink.np=types.SimpleNamespace(**{**vars(np),'mgrid':Rows()}); img=ink.picture(exr,False,k)
     finally: ink.np=np
     img=np.asarray(img.resize(size,Image.LANCZOS),'f')/255; y=y0+(np.arange(size[1])+.5)*h/size[1]
     # further off the evening air takes over; at the foot, nearer than the square, it is a little darker
