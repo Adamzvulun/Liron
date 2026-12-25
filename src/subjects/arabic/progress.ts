@@ -182,7 +182,13 @@ export function applySession(
   score: number,
   met: readonly string[],
   day: string = localDay(),
+  /** False when too much was skipped: the session is kept, the pass stays as it was. */
+  counts = true,
 ): { next: ArabicProgress; passed: boolean; sameDay: boolean } {
+  if (!counts) {
+    const next = { ...p, met: [...new Set([...p.met, ...met])], sessions: p.sessions + 1 };
+    return { next, passed: false, sameDay: false };
+  }
   const good = score >= PASS_SCORE;
   const sameDay = good && p.streak > 0 && p.passDay === day;
   // Kept at most PASSES_NEEDED, as the saved state holds it: more is reset to 0 on loading.
@@ -204,6 +210,19 @@ export function applySession(
     },
   };
 }
+
+/**
+ * A question whose recording couldn't play may be skipped (#1373). A round with fewer than half
+ * of its questions answered doesn't move a pass either way.
+ */
+export const enoughAnswered = (answered: number, asked: number) => answered * 2 >= asked;
+
+/** A listen-only or read-only round: it counts for its road step only when enough was answered. */
+export const applyOnly = (p: ArabicProgress, only: 'listen' | 'read', counts: boolean) => ({
+  ...p,
+  sessions: p.sessions + 1,
+  only: { ...p.only, [only]: p.only[only] + (counts ? 1 : 0) },
+});
 
 /** After the Painted Sign: passing makes you a guest (once; trying again later is practice). */
 export function applyTrial(
@@ -259,8 +278,13 @@ export function applyWordSession(
   chapters: number,
   day: string = localDay(),
   allMet = true,
+  counts = true,
 ): { next: ArabicProgress; passed: boolean; sameDay: boolean } {
   const w = p.words;
+  if (!counts) {
+    const words = { ...w, met: [...new Set([...w.met, ...met])] };
+    return { next: { ...p, sessions: p.sessions + 1, words }, passed: false, sameDay: false };
+  }
   const good = score >= PASS_SCORE;
   const sameDay = good && w.streak > 0 && w.passDay === day;
   const streak = !good ? 0 : sameDay ? w.streak : Math.min(PASSES_NEEDED, w.streak + 1);
