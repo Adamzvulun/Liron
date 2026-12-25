@@ -38,6 +38,7 @@ import {
   tapCell,
   holding,
   wordsAsAdded,
+  aMoment,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
 import { overFigure, roundTheRoof, SMALL_PHONES, viewSet } from './over-figure.ts';
@@ -1054,6 +1055,8 @@ async function leaveBy(page: Page, how: 'Done' | 'Cancel') {
   await expect(diamonds(page)).toHaveCount(0);
   await expect(region(page)).toHaveCount(0);
   await expect(button(page, 'Decorate')).toBeFocused();
+  // Decorate lies where Done was, on a wide screen: pressed this soon it’s the same tap.
+  await aMoment(page);
 }
 async function climbUp(page: Page) {
   await button(page, 'Up to the roof').click();

@@ -42,6 +42,7 @@ import {
   axe,
   everyDiamond,
   linesSaid,
+  aMoment,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
@@ -132,6 +133,8 @@ test.describe('the way in and back', () => {
     await open(page);
     await expect(diamonds(page)).toHaveCount(0);
     for (const leave of ['Done', 'Cancel', 'Done']) {
+      // Decorate lies where Done was, on a wide screen: pressed this soon it’s the same tap.
+      await aMoment(page);
       await enter(page);
       await focusKept(page);
       await expect(region(page).getByRole('heading', { name: 'In the tray' })).toBeVisible();
@@ -173,6 +176,7 @@ test.describe('the way in and back', () => {
     await moveChest();
     await button(page, 'Cancel').click();
     await stands(page, 'home:chest', [9, 3]);
+    await aMoment(page);
     await enter(page);
     await moveChest();
     const toSquare = page.getByRole('link', { name: '← Back to the square' });

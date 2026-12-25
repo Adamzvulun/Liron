@@ -551,6 +551,8 @@ export function CornerDecorate({
     // Late, it closes Decorate only if nothing was done since.
     const untouched = !late || (turn === attempt.current && latest.current === roomKey(room));
     if (here.current && untouched) {
+      // Here, not at the press: after a failed save, the next Done is a real one.
+      closing();
       dropBackStep();
       onDone(room);
     } else onLanded(room);
@@ -760,9 +762,7 @@ export function CornerDecorate({
               disabled={saving}
               onClick={(e) => {
                 const done = first(e) && d.finish();
-                if (!done) return;
-                closing();
-                void save(done);
+                if (done) void save(done);
               }}
             >
               {saving ? 'Saving…' : 'Done'}

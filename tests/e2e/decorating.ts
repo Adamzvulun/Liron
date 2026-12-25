@@ -487,3 +487,9 @@ export async function linesSaid(page: Page, css: string) {
   }, css);
   return () => page.evaluate(() => (window as unknown as { lines: string[] }).lines);
 }
+
+/** A second press counts once the first is too long ago to be a double tap (500 ms). */
+export async function aMoment(page: Page) {
+  const then = await page.evaluate(() => performance.now());
+  await page.waitForFunction((t) => performance.now() - t > 600, then);
+}

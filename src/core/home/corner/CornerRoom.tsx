@@ -1144,7 +1144,8 @@ export function CornerRoom({
             <p className="corner__said" role="status" aria-atomic={false}>
               {say || (
                 <>
-                  {lostRoom && <span>{lostRoom}</span>}{' '}
+                  {lostRoom && <span>{lostRoom}</span>}
+                  {lostRoom && noted && ' '}
                   {/* Under the room’s own failure line, the roof’s would only move it. */}
                   {noted && !(unreadHere && noted === UNREAD_ROOF) && (
                     // “Decorate it” only where there is a Decorate to press.

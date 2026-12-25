@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
+import { aMoment } from './decorating.ts';
 
 test.describe('the avatar in Your House (#28, #29)', () => {
   test('choosing a look previews it, and saving stores it in the profile', async ({ page }) => {
@@ -382,12 +383,6 @@ async function openWardrobe(page: Page) {
     line: panel.getByRole('status').filter({ hasText: UNSAVED }),
     pick: (name: string) => panel.locator('label', { hasText: name }).first().click(),
   };
-}
-
-/** A second press counts once the first is too long ago to be a double tap (500 ms). */
-async function aMoment(page: Page) {
-  const then = await page.evaluate(() => performance.now());
-  await page.waitForFunction((t) => performance.now() - t > 600, then);
 }
 
 for (const [width, height] of [
