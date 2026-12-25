@@ -295,38 +295,39 @@ export function StoriesGroup({
   const followed = storiesOn(stories, off ?? []);
   return (
     <Group title="Your stories" icon="stories" heading={heading}>
-      {off &&
-        stories.map((s) => {
-          const isOn = !off.includes(s.id);
-          const stays = isOn && followed.length === 1;
-          // Gone by itself if the save lands after all.
-          const couldnt = failed?.id === s.id && failed.on !== isOn;
-          return (
-            <SwitchRow
-              key={s.id}
-              title={s.place}
-              note={
-                couldnt ? 'Couldn’t save that. Try again.' : stays && 'At least one story stays on.'
-              }
-              checked={saving?.id === s.id ? saving.on : isOn}
-              busy={saving?.id === s.id}
-              stays={stays}
-              onChange={(on) => {
-                if (sending.current) return;
-                sending.current = true;
-                // The second of a double tap comes after a quick answer: it presses nothing.
-                guardTap();
-                setSaving({ id: s.id, on });
-                setFailed(null);
-                void onSubjectChange(s.id, on).then((ok) => {
-                  sending.current = false;
-                  setSaving(null);
-                  if (!ok) setFailed({ id: s.id, on });
-                });
-              }}
-            />
-          );
-        })}
+      {stories.map((s) => {
+        // The profile isn’t read: the halls are named, as the name’s row is, with nothing said.
+        if (!off) return <PlainRow key={s.id} title={s.place} note={null} />;
+        const isOn = !off.includes(s.id);
+        const stays = isOn && followed.length === 1;
+        // Gone by itself if the save lands after all.
+        const couldnt = failed?.id === s.id && failed.on !== isOn;
+        return (
+          <SwitchRow
+            key={s.id}
+            title={s.place}
+            note={
+              couldnt ? 'Couldn’t save that. Try again.' : stays && 'At least one story stays on.'
+            }
+            checked={saving?.id === s.id ? saving.on : isOn}
+            busy={saving?.id === s.id}
+            stays={stays}
+            onChange={(on) => {
+              if (sending.current) return;
+              sending.current = true;
+              // The second of a double tap comes after a quick answer: it presses nothing.
+              guardTap();
+              setSaving({ id: s.id, on });
+              setFailed(null);
+              void onSubjectChange(s.id, on).then((ok) => {
+                sending.current = false;
+                setSaving(null);
+                if (!ok) setFailed({ id: s.id, on });
+              });
+            }}
+          />
+        );
+      })}
     </Group>
   );
 }

@@ -20,7 +20,7 @@ import { BackLink } from '../ui/BackLink.tsx';
 import { Button } from '../ui/Button.tsx';
 import { NextBar } from '../ui/NextBar.tsx';
 import { DialogPanel } from '../ui/Panel.tsx';
-import { guardPage } from '../player/useDialogFocus.ts';
+import { guardPage, guardTap } from '../player/useDialogFocus.ts';
 import { isLost, moveFocus, screenSpot } from '../ui/screenFocus.ts';
 import { useMedia } from '../useMedia.ts';
 import {
@@ -37,6 +37,7 @@ import {
   thingStyle,
   youSpot,
 } from './layout.ts';
+import { FollowContext } from './follow.ts';
 import { ShelfStation, StationSign, type HallStation } from './StationSign.tsx';
 import { chapterOf, dueStory, holdStory, newStory } from './storySeen.ts';
 import './hall-frame.css';
@@ -231,6 +232,35 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
     if (isLost(document.activeElement)) moveFocus(chapterName.current);
     setPanel('story');
   }, [userId, subject, storyId]);
+  // The story is off (#1487): the bar says so, and offers it again where Go was.
+  const follow = useContext(FollowContext);
+  const off = follow !== null;
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const sending = useRef(false);
+  const followAgain = () => {
+    if (!follow || sending.current) return;
+    sending.current = true;
+    // Go comes where this button was: the second of a double tap presses nothing.
+    guardTap();
+    setSaving(true);
+    setFailed(false);
+    void follow().then((ok) => {
+      sending.current = false;
+      setSaving(false);
+      setFailed(!ok);
+      if (ok) guardTap();
+    });
+  };
+  const wasOff = useRef(off);
+  useEffect(() => {
+    if (wasOff.current && !off && isLost(document.activeElement)) {
+      // A held Enter doesn’t follow where the focus goes.
+      guardPage();
+      moveFocus(chapterName.current);
+    }
+    wasOff.current = off;
+  }, [off]);
   // A late start belongs to its chapter: the hall can move on without remounting (the finale).
   const late = held && storyId && chapterOf(held) === chapterOf(storyId) ? held : undefined;
   const at = Math.max(
@@ -378,12 +408,26 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
           <span className="hall-next__name">{next.chapter}</span>
         </Button>
       }
-      line={next.line}
+      line={
+        off ? (
+          <span role="status" className="hall-next__off">
+            {failed ? 'Couldn’t save that. Try again.' : 'Its quests are off.'}
+          </span>
+        ) : (
+          next.line
+        )
+      }
     >
-      {next.onGo && (
-        <Button className="hall-next__go" onClick={next.onGo}>
-          Go
+      {off ? (
+        <Button className="hall-next__follow" busy={saving} onClick={followAgain}>
+          Follow this story again
         </Button>
+      ) : (
+        next.onGo && (
+          <Button className="hall-next__go" onClick={next.onGo}>
+            Go
+          </Button>
+        )
       )}
     </NextBar>
   );

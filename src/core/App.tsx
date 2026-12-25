@@ -11,7 +11,6 @@ import {
   type ReactNode,
 } from 'react';
 import { subjects } from '../subjects/index.ts';
-import type { SubjectInfo } from './subject.ts';
 import { GOODBYE_KEY } from './account/goodbye.ts';
 import { isPageAccount, ownSession } from './auth/pageAccount.ts';
 import { forgetLinkError } from './auth/linkError.ts';
@@ -34,7 +33,8 @@ import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
 import { Hud, QuestTracker } from './player/Hud.tsx';
 import { SquareNext } from './player/SquareNext.tsx';
-import { useStoriesOn } from './player/stories.ts';
+import { isOff, roadsOn, roundsOff, useStoriesOn } from './player/stories.ts';
+import { FollowContext } from './hall/follow.ts';
 import { LevelUp } from './player/LevelUp.tsx';
 import { createPlayer, usePlayer, type Player } from './player/player.ts';
 import {
@@ -269,12 +269,6 @@ const challengeRounds = async (): Promise<Rounds> => {
     ),
   );
   return Object.fromEntries(each.flat());
-};
-
-/** The hall the challenge rounds are played in, when no story with rounds is on (#1487). */
-const roundsOff = (on: readonly SubjectInfo[] | null) => {
-  const rounds = subjects.filter((s) => s.challenges);
-  return on && !rounds.some((s) => on.includes(s)) ? rounds[0]?.place : undefined;
 };
 
 /** Settings' Password row (#324): null when saved, else what to tell the player. */
@@ -616,10 +610,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   // Read again on every move, so coming back from a hall shows the step just done.
   const unpaid = state.contracts?.contracts.flatMap((c) => (c.paid || !c.subject ? [] : c.subject));
   const read = useCompass(subjects, compassSources, state.today?.day, unpaid ?? [], path, on);
-  const roads = useMemo(
-    () => read?.filter((r) => on?.some((s) => s.id === r.subject)) ?? NO_LINES,
-    [read, on],
-  );
+  const roads = useMemo(() => (read ? roadsOn(read, on) : NO_LINES), [read, on]);
   const roadsFailed =
     read !== null && roads.length === 0 && !!on?.some((s) => s.road && s.building);
   // Once it shows, not again for 7 days.
@@ -746,6 +737,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             owned: state.profile.owned.length,
             forRoom: state.profile.owned.filter(isForRoom).length,
             friends: friends.length,
+            rounds: !roundsOff(subjects, on),
             roads: roads.map((r) => ({
               hall: placeAt(r.href.split('?')[0] ?? ''),
               done: r.done ?? 0,
@@ -843,7 +835,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   source={challenges}
                   today={today ?? localDay()}
                   rounds={challengeRounds}
-                  off={roundsOff(on)}
+                  off={roundsOff(subjects, on)}
                 />
               )}
             </Suspense>
@@ -980,7 +972,13 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                 <Suspense fallback={<p className="place__loading">Opening the doors…</p>}>
                   <RoadFactsContext.Provider value={facts}>
                     <LookContext.Provider value={state.profile?.avatar ?? DEFAULT_LOOK}>
-                      <Hall api={api} />
+                      <FollowContext
+                        value={
+                          isOff(on, resident.id) ? () => player.setSubject(resident.id, true) : null
+                        }
+                      >
+                        <Hall api={api} />
+                      </FollowContext>
                     </LookContext.Provider>
                   </RoadFactsContext.Provider>
                 </Suspense>

@@ -523,7 +523,7 @@ const table: [name: string, open: Open][] = [
   ['market', at('/market', 'Today’s wares')],
   ['market-first-visit', at('/market', /About The Market/, { guideSeen: [] })],
   ['market-rich', at('/market', /99,999 gold/, DONE)],
-  ['arena', at('/arena', /two scores stand side by side/)],
+  ['arena', at('/arena', /both scores/i)],
   ['arena-challenged', at('/arena', /^For you$/, CHALLENGED)],
   [
     'arena-challenge-locked',

@@ -190,7 +190,7 @@ test('every quest and note from before is still reachable, and the daily goal sh
     await expect(panel(page).getByRole('progressbar')).toHaveCount(0);
     await expect(hourglass).toHaveCount(1);
   }
-  const rows = panel(page).getByRole('link');
+  const rows = panel(page).getByRole('listitem').getByRole('link');
   await expect(rows.filter({ hasText: KEY_STEP })).toBeVisible();
   await expect(rows.filter({ hasText: /Caravanserai.*Step 1 of/ })).toBeVisible();
   await expect(rows.filter({ hasText: 'A chest is waiting at the Notice Board.' })).toBeVisible();

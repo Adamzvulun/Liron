@@ -208,6 +208,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
   }
   // The newest switch of a story: an older one's answer, coming late, is dropped.
   let storyTicket = 0;
+  // How many choices have been shown: a profile read from before one mustn't undo it.
+  let storyShown = 0;
   return {
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -216,6 +218,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     getSnapshot: () => state,
     async load() {
       const ticket = ++purseTicket;
+      const shown = storyShown;
       try {
         // The day follows the browser's time zone, so today waits for it (if saving it fails,
         // the last one still works). The wallet and profile don't: they load meanwhile (#137).
@@ -229,7 +232,13 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         ]);
         // Contracts, a purchase or a chest may have moved the purse while this loaded.
         if (!newerPurse(ticket, wallet.gold) && newestGold !== null) wallet.gold = newestGold;
-        set({ wallet, today, profile, error: null });
+        const kept = shown !== storyShown && state.profile?.subjectsOff;
+        set({
+          wallet,
+          today,
+          profile: kept ? { ...profile, subjectsOff: kept } : profile,
+          error: null,
+        });
       } catch (e) {
         fail(e);
       }
@@ -450,6 +459,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       const ticket = ++storyTicket;
       const show = (subjectsOff: string[]) => {
         if (ticket !== storyTicket || !state.profile) return;
+        storyShown++;
         set({ profile: { ...state.profile, subjectsOff } });
         void loadContracts();
       };
