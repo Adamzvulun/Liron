@@ -13,6 +13,10 @@ import {
   UPRIGHT_SIGN_SPOTS,
   markScale,
   signScale,
+  START_X,
+  stepBack,
+  TINY,
+  UPRIGHT_SHOWN,
 } from './layout.ts';
 
 const visible = (w: number, h: number) => {
@@ -163,20 +167,18 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
       board: [558, 806, 0, 0],
       market: [1490, 960, 52, 32],
     });
-    // Defined first: on code without the table this fails as an assertion, not a TypeError.
-    expect(UPRIGHT_SIGN_SPOTS).toBeDefined();
-    expect(UPRIGHT_SIGN_SPOTS).toMatchObject({
-      tower: { x: 796, mid: 0 },
-      house: { x: 478, mid: -73 },
-    });
+    expect(Object.values(UPRIGHT_SIGN_SPOTS).map((s) => [s.mid, s.foot])).toEqual(
+      Array(6).fill([0, 0]),
+    );
   });
 
-  it('stands the upright friends in two rows, the first four where a sideways phone seats them', () => {
-    expect(FRIEND_SPOTS.slice(0, 4)).toEqual(SHORT_FRIEND_SPOTS);
-    expect(FRIEND_SPOTS.map((s) => [s.x, s.feetY])).toEqual([
-      ...[905, 1262, 755, 1412].map((x) => [x, 770]),
-      ...[700, 1320, 890, 1130].map((x) => [x, 1000]),
-    ]);
+  it('seats the upright friends apart, names clear of each other', () => {
+    expect(FRIEND_SPOTS).toHaveLength(8);
+    for (const [i, a] of FRIEND_SPOTS.entries()) {
+      // A name up to 230 wide (city.css) and about 75 high under the boots.
+      for (const b of FRIEND_SPOTS.slice(i + 1))
+        expect(Math.abs(a.x - b.x) >= 230 || Math.abs(a.feetY - b.feetY) >= 200).toBe(true);
+    }
   });
 
   // Each sign's width and height as the app draws it, in stage pixels (measured in Chromium).
@@ -219,7 +221,12 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
   ];
   const windows = [
     // Upright, the view is the window less the bar and the dock.
-    ...UPRIGHT.map(([w = 0, h = 0]) => ({ w, h, scale: (h - 175) / 1080, mode: 'upright' })),
+    ...UPRIGHT.map(([w = 0, h = 0]) => ({
+      w,
+      h,
+      scale: stepBack(w, h - 140, UPRIGHT_SHOWN).scale,
+      mode: 'upright',
+    })),
     ...SIDEWAYS.map(([w = 0, h = 0]) => ({ w, h, scale: stageFit(w, h).scale, mode: 'sideways' })),
     ...COMPUTER.map(([w = 0, h = 0]) => ({
       w,
@@ -275,5 +282,42 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
       ),
     );
     expect(met).toEqual([]);
+  });
+});
+
+describe('the camera further back on an upright phone (#1472)', () => {
+  const [bx, by, bw, bh] = [0, -1250, 1920, 3200];
+  const sizes = [
+    [320, 429],
+    [344, 742],
+    [360, 500],
+    [390, 705],
+    [430, 790],
+    [768, 885],
+    [899, 1400],
+    // Too tall for the picture at this width: it grows just enough.
+    [200, 1200],
+  ] as const;
+
+  it.each(sizes)('shows no edge of the picture at %i × %i', (width, height) => {
+    const { scale, x, y } = stepBack(width, height, UPRIGHT_SHOWN, [bx, by, bw, bh]);
+    expect(x + bx * scale).toBeLessThanOrEqual(0.001);
+    expect(x + (bx + bw) * scale).toBeGreaterThanOrEqual(width - 0.001);
+    expect(y + by * scale).toBeLessThanOrEqual(0.001);
+    expect(y + (by + bh) * scale).toBeGreaterThanOrEqual(height - 0.001);
+    expect(width / scale).toBeLessThanOrEqual(UPRIGHT_SHOWN + 0.001);
+  });
+
+  it('shows the named width on phones, with the compass below the middle', () => {
+    const { scale, y } = stepBack(390, 600, UPRIGHT_SHOWN);
+    expect(390 / scale).toBeCloseTo(UPRIGHT_SHOWN);
+    expect((y + AVATAR_SPOT.feetY * scale) / 600).toBeCloseTo(0.62);
+    // Every sign keeps its name at 320 px: none is a badge alone.
+    expect(signScale(stepBack(320, 429, UPRIGHT_SHOWN).scale)).toBeLessThan(TINY);
+  });
+
+  it('opens with every sign’s place in the view', () => {
+    for (const { x } of Object.values(UPRIGHT_SIGN_SPOTS))
+      expect(Math.abs(x - START_X)).toBeLessThan(UPRIGHT_SHOWN / 2);
   });
 });

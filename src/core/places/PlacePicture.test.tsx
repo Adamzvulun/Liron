@@ -22,9 +22,11 @@ describe('a place shown as a picture (#1037)', () => {
     expect(html).toContain('alt=""');
   });
 
-  it('offers the square in its two widths to every shape', () => {
+  it('offers the square in its two widths, and its tall picture to an upright phone alone', () => {
     const html = renderToStaticMarkup(<PlacePicture place="square" />);
-    expect(html).not.toContain('<source');
+    expect(html).toMatch(
+      /<source media="\(orientation: portrait\) and \(max-width: 899\.98px\)" srcSet="[^" ]*square-tall[^" ]*"/,
+    );
     expect(html).toMatch(/srcSet="[^" ]*square-1920[^" ]* 1920w, [^" ]*square-2560[^" ]* 2560w"/);
   });
 
@@ -34,7 +36,8 @@ describe('a place shown as a picture (#1037)', () => {
     for (const [id, { pictures }] of Object.entries(places)) {
       const { tall } = pictureSources(id as PlaceId);
       const taller = pictures.find((p) => p.height > p.width)?.file.replace('.avif', '');
-      if (id !== 'stranger-table') expect(tall?.includes(taller ?? '?') ?? !taller, id).toBe(true);
+      if (id !== 'stranger-table' && id !== 'square')
+        expect(tall?.includes(taller ?? '?') ?? !taller, id).toBe(true);
     }
   });
 
@@ -108,8 +111,14 @@ describe('fetching pictures ahead (#1037)', () => {
       expect.stringMatching(/square-lit-/),
       expect.stringMatching(/square-lit-/),
       expect.stringMatching(/square-lit-/),
-      expect.stringMatching(/square-2560.* 2560w$/),
+      expect.stringMatching(/square-tall/),
     ]);
+  });
+
+  it('asks an upright phone for the square’s tall picture, not the wide one', () => {
+    const { asked } = screen({ portrait: true });
+    fetchPicturesAhead(['square']);
+    expect(asked.at(-1)?.src).toMatch(/square-tall/);
   });
 
   it('asks a wide screen for the wide picture', () => {

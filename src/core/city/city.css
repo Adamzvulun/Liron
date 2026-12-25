@@ -196,8 +196,8 @@
 }
 
 /* Badges alone, the Arena’s and the Notice Board’s 44 px would meet: the Board’s moves 28 px of
-   the screen down (54 × --k × the stage’s scale). */
-.city--tiny .city__plaque--board {
+   the screen down (54 × --k × the stage’s scale). Upright they stand far apart. */
+.city--tiny:not(.city--pan) .city__plaque--board {
   margin-top: calc(var(--k) * 54px);
 }
 
@@ -397,23 +397,25 @@
   transform-origin: top left;
 }
 
-.city__sizer {
+/* The picture's size, and no more to scroll: the stage reaches past it. */
+.city--pan .city__sizer {
   position: relative;
+  height: 100%;
+  overflow: hidden;
+  overflow: clip;
 }
 
-/* The three stops (rule 7). With reduced motion City.tsx jumps to them: a snap glides. */
-.city__stop {
-  position: absolute;
-  top: 0;
-  width: 1px;
-  height: 1px;
-  scroll-snap-align: center;
+/* The camera further back (#1472): the tall picture reaches past the stage on every side. */
+.city--back .city__stage {
+  overflow: visible;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .city--pan .city__view {
-    scroll-snap-type: x proximity;
-  }
+.city--back .city__stage .place-picture {
+  inset: auto;
+  left: var(--tall-x);
+  top: var(--tall-y);
+  width: var(--tall-w);
+  height: var(--tall-h);
 }
 
 .city__dock {
@@ -616,6 +618,11 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Upright the seats stand further apart (#1472). */
+.city--pan .city__friend-name {
+  max-width: calc(230px / var(--kn, 1));
 }
 
 .city__friend:hover .city__friend-name,

@@ -35,6 +35,45 @@ export function stageFit(width: number, height: number) {
   };
 }
 
+/** How many stage px an upright phone shows across (#1472). */
+export const UPRIGHT_SHOWN = 1400;
+/** A computer and a phone on its side step back too with a number here (asked of Adam, #1472). */
+export const WIDE_SHOWN: number | null = null;
+/** Where the compass comes down the view: low enough that a message under the top covers no sign. */
+const COMPASS_AT = 0.62;
+/** A short view (large text) moves the compass to keep the highest sign under the top bar and,
+ * first, the lowest one above the view's foot. Screen px, then stage y. */
+const TOP_BAR = 96;
+const HIGHEST = 350;
+const LOWEST = 1365;
+/** What the tall picture covers, in stage coordinates: left, top, width, height. */
+export const TALL_BOX = places.square.tall.box;
+
+/**
+ * The camera further back: `shown` stage px across, over the tall picture. Its edges never show: a
+ * picture too short or narrow for the view is drawn a little larger.
+ */
+export function stepBack(width: number, height: number, shown: number, box = TALL_BOX) {
+  const [bx = 0, by = 0, bw = 0, bh = 0] = box;
+  const scale = Math.max(width / shown, height / bh, width / bw);
+  const compass = SQUARE.you[1] ?? 0;
+  const within = (want: number, size: number, from: number, span: number) =>
+    Math.min(Math.max(want, size - (from + span) * scale), -from * scale);
+  return {
+    scale,
+    x: within(width / 2 - (STAGE.width / 2) * scale, width, bx, bw),
+    y: within(
+      Math.min(
+        Math.max(height * COMPASS_AT - compass * scale, TOP_BAR - HIGHEST * scale),
+        height - LOWEST * scale,
+      ),
+      height,
+      by,
+      bh,
+    ),
+  };
+}
+
 /**
  * Where a place's sign stands (docs/design/redrawn-v0/square-layout.md). `x, y` is the anchor,
  * which stays put when the sign grows; `mid` is from it to the sign's middle and `foot` to the
@@ -66,16 +105,21 @@ export const SIGN_SPOTS: Record<'wide' | 'small', Record<PlaceId | 'arena', Sign
     market: { x: 1490, y: 960, mid: 52, foot: 32 },
   },
 };
-/** Upright: the small set, with the Tower and the House close enough that both are whole at the
- * west stop (rule 7). Sideways the House stays put: further right it meets the next step's bar. */
+/** Upright, seen from further back (#1472): signs are large against the picture, so each stands
+ * by its own middle (`mid` 0), by its building and whole at the start (`START_X`). */
 export const UPRIGHT_SIGN_SPOTS: (typeof SIGN_SPOTS)['small'] = {
-  ...SIGN_SPOTS.small,
-  tower: { x: 796, y: 648, mid: 0, foot: 0 },
-  house: { x: 478, y: 965, mid: -73, foot: 0 },
+  arena: { x: 560, y: 590, mid: 0, foot: 0 },
+  house: { x: 580, y: 880, mid: 0, foot: 0 },
+  board: { x: 590, y: 1270, mid: 0, foot: 0 },
+  tower: { x: 935, y: 630, mid: 0, foot: 0 },
+  caravanserai: { x: 1340, y: 630, mid: 0, foot: 0 },
+  market: { x: 1650, y: 1260, mid: 0, foot: 0 },
 };
 
 /** A sign is drawn at the approved size (name 27) and grows only to keep its name at 14 px. */
 export const signScale = (scale: number) => Math.max(1, 14 / (27 * scale));
+/** Past this a sign is its badge alone: not on a phone from 320 px (k 2.3, #1472). */
+export const TINY = 2.5;
 /** A friend's name (18) stays at least 11 px. */
 export const nameScale = (scale: number) => Math.max(1, 11 / (18 * scale));
 /** The “New” mark (16) on a sign stays at least 12 px. */
@@ -110,28 +154,24 @@ export const PLACE_PATHS: Record<PlaceId, string> = {
 
 const stands = ([x = 0, feetY = 0]: readonly number[]) => ({ x, feetY });
 
-/** Where an upright view settles (square-layout.md, rule 7): the stage x in its middle. */
-export const STOPS = { west: 602, middle: 970, east: 1600 } as const;
-/** The stop that shows a place whole, for when Nour speaks of it. */
-export const STOP_OF = {
-  arena: STOPS.west,
-  board: STOPS.west,
-  house: STOPS.west,
-  tower: STOPS.middle,
-  caravanserai: STOPS.middle,
-  market: STOPS.east,
-} as const;
+/** The stage x an upright view opens with in its middle: every sign and the Market's stall are
+ * whole (square-layout.md, rule 7). */
+export const START_X = 1090;
 
 /** Where the player's avatar stands: on the compass. The scale sizes today's figures to the
  * picture, about 165 stage pixels tall. */
 export const AVATAR_SPOT = { ...stands(SQUARE.you), scale: 0.62 };
 
 /**
- * Where friends stand on an upright phone (task 3.3), nearest first, a little smaller than you:
- * two rows of four, far enough apart for their names, the first four the sideways seats, so they
- * stay put when the phone turns. At most eight, so the square stays inside the speed budget (fellowship-build.md §5).
+ * Where friends stand on an upright phone (task 3.3), nearest first: two beside you on the circle,
+ * three on its front rim, three below; far enough apart for about eight letters of a name (#1472).
+ * At most eight, so the square stays inside the speed budget (fellowship-build.md §5).
  */
-export const FRIEND_SPOTS = SQUARE.friends.map(stands);
+export const FRIEND_SPOTS = [
+  ...[870, 1340].map((x) => ({ x, feetY: 850 })),
+  ...[1160, 920, 1400].map((x) => ({ x, feetY: 1060 })),
+  ...[1160, 920, 1400].map((x) => ({ x, feetY: 1270 })),
+];
 /**
  * The same eight on a computer, where the Next bar lies over the square's foot (#1010): two
  * staggered rows each side, nobody's name low enough to meet the bar. The front row comes first,
