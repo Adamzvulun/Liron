@@ -14,7 +14,7 @@ export default defineConfig({
   outputDir: `${root}test-results/rough-hands`,
   workers: 2,
   timeout: 180_000,
-  reporter: 'line',
+  reporter: './reporter.ts',
   projects: [{ name: 'desktop', use: { ...devices['Desktop Chrome'] } }],
   webServer: { ...(base.webServer as Server), cwd: root },
 });

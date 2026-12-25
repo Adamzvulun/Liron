@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { judge, sentTwice, shape } from './judge.ts';
+import { differs, judge, sentTwice, shape } from './judge.ts';
 
 const press = { node: 'a', name: 'Next', what: 'BUTTON ', url: '/x' };
 
@@ -25,5 +25,12 @@ describe('the rough hands’ judge (#1449)', () => {
     expect(sentTwice([save, retry], [save])).toEqual([save]);
     expect(sentTwice([save], [])).toEqual([]);
     expect(sentTwice([save, save], [save, save])).toEqual([]);
+  });
+  it('says how the end differs from one plain press, and nothing when it doesn’t', () => {
+    const end = { url: '/x', shows: ['Remove', 'Back'], sent: ['POST /a '] };
+    expect(differs(end, { ...end, shows: ['Back', 'Remove'] })).toBe('');
+    expect(differs(end, { ...end, url: '/' })).toBe('at /, not /x');
+    expect(differs(end, { ...end, sent: ['POST /a ', 'POST /a '] })).toBe('having sent POST /a ');
+    expect(differs(end, { ...end, shows: ['Back'] })).toBe('without “Remove”');
   });
 });

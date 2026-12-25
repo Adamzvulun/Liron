@@ -136,7 +136,7 @@ export async function measure(page: Page): Promise<Finding[]> {
 }
 
 /** Runs in the page. */
-export function measureLayout(): Finding[] {
+function measureLayout(): Finding[] {
   const found = new Map<string, Finding>();
   const vw = document.documentElement.clientWidth;
   const name = (el: Element) => {

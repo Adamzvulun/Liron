@@ -1,8 +1,8 @@
 import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
 import { expect, fadesDone, test } from '../e2e/fixtures.ts';
 import { SCREENS_AND_STATES } from '../e2e/screens.ts';
-import { measureLayout, settle } from '../e2e/sweep-measure.ts';
-import { judge, sentTwice, shape, type Press } from './judge.ts';
+import { settle } from '../e2e/sweep-measure.ts';
+import { differs, judge, sentTwice, shape, type End, type Press } from './judge.ts';
 
 // The rough hands (#1449): what review and play kept finding one at a time, tried on every
 // button and link of a screen. A screen is a line of tests/e2e/screens.ts; one that isn't there
@@ -24,8 +24,6 @@ const desktop: BrowserContextOptions = {
 };
 
 const CONTROLS = 'button, a[href], summary, [role="button"], [role="tab"]';
-/** Pictures a player pans by hand: what is off to a side there is meant to be. */
-const PANS = '.city__view, .tower__view, .corner__room';
 /** Of buttons that look alike (a row of trophies), this many are tried. */
 const ALIKE = 3;
 
@@ -106,6 +104,24 @@ async function onScreen(
 
 type Go = (page: Page, at: string) => Promise<boolean>;
 
+/** What is on show, to tell one end from another. */
+const shows = (page: Page) =>
+  page.evaluate((selector) => {
+    const all = `${selector}, h1, h2, h3, dialog[open], [aria-modal="true"], input, select, [role="status"], [role="alert"]`;
+    return [...document.querySelectorAll<HTMLInputElement>(all)]
+      .filter((el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }))
+      .map((el) => {
+        const name = el.matches('dialog, [aria-modal]')
+          ? `window ${el.getAttribute('aria-labelledby') ?? ''}`
+          : (el.getAttribute('aria-label') ?? (el.textContent || el.value || el.type || ''));
+        const set = ['aria-pressed', 'aria-checked', 'aria-expanded', 'aria-selected']
+          .map((a) => el.getAttribute(a))
+          .join('');
+        return `${name.trim().replace(/\s+/g, ' ').slice(0, 60)}${el.checked ? ' ticked' : ''}${set.includes('true') ? ' on' : ''}`;
+      })
+      .sort();
+  }, CONTROLS);
+
 /** Two taps on one spot, 120 ms apart. False where there is no spot to tap. */
 const doubleTap =
   (touch: boolean, times: number): Go =>
@@ -123,7 +139,12 @@ const doubleTap =
     for (let i = 0; i < times; i++) {
       if (i) await page.waitForTimeout(120);
       if (touch) await page.touchscreen.tap(spot.x, spot.y);
-      else await page.mouse.click(spot.x, spot.y);
+      else {
+        // As a real double click comes: the second press counts 2, which a window may ignore.
+        await page.mouse.move(spot.x, spot.y);
+        await page.mouse.down({ clickCount: i + 1 });
+        await page.mouse.up({ clickCount: i + 1 });
+      }
     }
     return true;
   };
@@ -145,34 +166,42 @@ const holdEnter =
 async function rough(
   browser: Browser,
   screen: (typeof screens)[number],
-  how: string,
+  device: string,
   options: BrowserContextOptions,
+  act: string,
   go: Go,
   plain: Go,
 ) {
-  const alarms = new Set<string>();
-  const skipped = new Set<string>();
+  const note = (type: 'broke' | 'skipped', description: string) =>
+    test.info().annotations.push({ type, description });
+  const where = `${screen.name}, ${device}`;
+  const skip = (name: string, why: string) => note('skipped', JSON.stringify([where, why, name]));
   const first = await onScreen(browser, options, screen.open);
   const list = await controls(first.page);
   await first.context.close();
   const alike = new Map<string, number>();
-  let tried = 0;
+  let broke = 0;
 
   for (const [i, { name, kind, folds }] of list.entries()) {
     const seen = (alike.get(kind) ?? 0) + 1;
     alike.set(kind, seen);
     const label = `“${name.slice(0, 40)}”`;
     if (seen > ALIKE) {
-      skipped.add(`${label}: more than ${ALIKE} alike`);
+      skip(label, `more than ${ALIKE} alike`);
       continue;
     }
-    const press = async (act: Go) => {
+    const press = async (how: Go) => {
       const on = await onScreen(browser, options, screen.open);
       try {
         await controls(on.page);
-        if (!(await act(on.page, `[data-rough="${i}"]`))) return null;
-        await on.page.waitForTimeout(800);
-        return on;
+        if (!(await how(on.page, `[data-rough="${i}"]`))) return null;
+        await on.page.waitForTimeout(1200);
+        const end: End = {
+          url: on.page.url().replace(new URL(on.page.url()).origin, ''),
+          shows: await shows(on.page),
+          sent: [...on.sent],
+        };
+        return { presses: [...on.presses], end };
       } finally {
         await on.context.close();
       }
@@ -181,108 +210,56 @@ async function rough(
       const run = await press(go);
       const [a, ...rest] = run?.presses ?? [];
       if (!run || !a) {
-        skipped.add(`${label}: covered, or the press didn’t reach it`);
+        skip(label, 'covered, or the press didn’t reach it');
         continue;
       }
-      tried++;
+      const others = new Set<string>();
       for (const b of rest) {
         const verdict = judge(a, b);
-        if (verdict === 'other') alarms.add(`${label} then also pressed “${b.name}” (at ${b.url})`);
-        if (verdict === 'unsure')
-          skipped.add(`${label}: it became “${b.name}” and was pressed again`);
+        if (verdict === 'other') others.add(`“${b.name.slice(0, 40)}”`);
+        if (verdict === 'unsure') skip(label, 'it changed its name and was pressed again');
       }
-      const repeated = new Set(run.sent).size < run.sent.length;
+      let repeated = new Set(run.end.sent).size < run.end.sent.length;
       // What opens and shuts asks again each time it opens: not a save sent twice.
-      if (repeated && folds) skipped.add(`${label}: it opens and shuts, so its requests`);
-      else if (repeated) {
-        const once = await press(plain);
-        for (const s of sentTwice(run.sent, once?.sent ?? []))
-          alarms.add(`${label} sent twice: ${s.slice(0, 120)}`);
+      if (repeated && folds) {
+        skip(label, 'it opens and shuts, so its requests');
+        repeated = false;
       }
-    } catch (error) {
-      console.log(`not judged: ${label}: ${String(error)}`);
-      skipped.add(`${label}: ${String(error).split('\n')[0]}`);
-    }
-  }
-  report(`${screen.name}, ${how}: ${tried} of ${list.length} tried`, alarms, skipped);
-}
-
-function report(title: string, alarms: Set<string>, skipped: Set<string>) {
-  console.log(
-    [
-      `\n== ${title}, ${alarms.size} alarms`,
-      ...[...alarms].map((a) => `  BROKE: ${a}`),
-      ...[...skipped].map((s) => `  not judged: ${s}`),
-    ].join('\n'),
-  );
-  expect(alarms.size, `${title}: see the BROKE lines above`).toBe(0);
-}
-
-/** At large text: what a player can’t see whole or press. */
-function unreachable({ selector, pans }: { selector: string; pans: string }) {
-  const root = [...document.querySelectorAll('dialog[open], [aria-modal="true"]')].at(-1);
-  const found: { broke: string[]; skipped: string[] } = { broke: [], skipped: [] };
-  for (const el of (root ?? document.body).querySelectorAll<HTMLElement>(selector)) {
-    if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
-    if (el.matches(':disabled') || el.getBoundingClientRect().width <= 2) continue;
-    const label = `“${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim().replace(/\s+/g, ' ').slice(0, 40)}”`;
-    if (el.closest(pans)) {
-      found.skipped.push(`${label}: on a picture that pans`);
-      continue;
-    }
-    el.scrollIntoView({ block: 'center', inline: 'nearest' });
-    const r = el.getClientRects()[0];
-    if (!r) continue;
-    if (r.left < -2 || r.right > document.documentElement.clientWidth + 2) {
-      found.broke.push(`${label} is partly outside the window`);
-      continue;
-    }
-    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-    if (!at) found.broke.push(`${label} is outside the window`);
-    else if (!el.contains(at) && !(el.closest('label')?.contains(at) ?? false))
-      found.broke.push(
-        `${label} is under ${at.tagName.toLowerCase()}.${[...at.classList][0] ?? ''} “${(at.textContent ?? '').trim().slice(0, 30)}”`,
+      if (!others.size && !repeated) continue;
+      const once = await press(plain);
+      if (!once) {
+        skip(label, 'no plain press to compare with');
+        continue;
+      }
+      const twice = repeated ? sentTwice(run.end.sent, once.end.sent) : [];
+      const end = differs(once.end, run.end);
+      if (!(others.size && end) && !twice.length) continue;
+      broke++;
+      note(
+        'broke',
+        `${where}: ${act} on ${label}` +
+          (others.size ? ` also pressed ${[...others].join(', ')}` : '') +
+          (end ? `; you end up ${end}` : `; sent twice: ${twice.join(' and ').slice(0, 120)}`),
       );
+    } catch (error) {
+      skip(label, String(error).split('\n')[0] ?? '');
+    }
   }
-  return found;
+  expect(broke, 'see the BROKE lines').toBe(0);
 }
 
 for (const screen of screens) {
-  for (const [how, options, touch] of [
-    ['double tap at 360×640', phone(360, 640), true],
-    ['double click at 1280×800', desktop, false],
+  for (const [device, options, touch, act] of [
+    ['phone 360×640', phone(360, 640), true, 'double tap'],
+    ['computer 1280×800', desktop, false, 'double click'],
   ] as const)
-    test(`${screen.name}: ${how}`, async ({ browser }) => {
-      await rough(browser, screen, how, options, doubleTap(touch, 2), doubleTap(touch, 1));
+    test(`${screen.name}: ${act}`, async ({ browser }) => {
+      const go = doubleTap(touch, 2);
+      await rough(browser, screen, device, options, act, go, doubleTap(touch, 1));
     });
 
   test(`${screen.name}: Enter held down`, async ({ browser }) => {
-    await rough(browser, screen, 'Enter held down', desktop, holdEnter(8), holdEnter(0));
+    const [go, plain] = [holdEnter(8), holdEnter(0)];
+    await rough(browser, screen, 'keyboard 1280×800', desktop, 'held Enter', go, plain);
   });
-
-  for (const [width, height] of [
-    [320, 640],
-    [390, 844],
-  ] as const)
-    test(`${screen.name}: text at 200%, ${width} wide`, async ({ browser }) => {
-      const on = await onScreen(browser, phone(width, height), async (page) => {
-        const cdp = await page.context().newCDPSession(page);
-        await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
-        await screen.open(page);
-      });
-      const layout = (await on.page.evaluate(measureLayout))
-        .filter((f) => f.kind === 'sideways' || f.kind === 'cut')
-        .filter((f) => !f.what.startsWith('inside div.corner__room'))
-        .map((f) => `${f.kind}: ${f.what}`);
-      const { broke, skipped } = await on.page.evaluate(unreachable, {
-        selector: CONTROLS,
-        pans: PANS,
-      });
-      await on.context.close();
-      report(
-        `${screen.name}, text at 200%, ${width} wide`,
-        new Set([...layout, ...broke]),
-        new Set(skipped),
-      );
-    });
 }

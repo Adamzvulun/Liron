@@ -37,3 +37,43 @@ export function sentTwice(rough: string[], plain: string[]): string[] {
   const count = (list: string[], one: string) => list.filter((s) => s === one).length;
   return [...new Set(rough)].filter((s) => count(rough, s) > Math.max(1, count(plain, s)));
 }
+
+/** What a player is left with. */
+export interface End {
+  url: string;
+  /** Every button, link, heading and window on show, with what is pressed or ticked. */
+  shows: string[];
+  sent: string[];
+}
+
+const some = (list: string[]) =>
+  [...new Set(list)]
+    .slice(0, 3)
+    .map((s) => `“${s.slice(0, 40)}”`)
+    .join(' ');
+
+/** How where the rough go ends differs from one plain press, in words; '' when it doesn’t. */
+export function differs(plain: End, rough: End): string {
+  const less = (a: string[], b: string[]) => {
+    const rest = [...b];
+    return a.filter((x) => {
+      const i = rest.indexOf(x);
+      if (i < 0) return true;
+      rest.splice(i, 1);
+      return false;
+    });
+  };
+  const sent = less(rough.sent, plain.sent);
+  const unsent = less(plain.sent, rough.sent);
+  const came = less(rough.shows, plain.shows);
+  const went = less(plain.shows, rough.shows);
+  return [
+    plain.url !== rough.url && `at ${rough.url}, not ${plain.url}`,
+    sent.length && `having sent ${sent.map((s) => s.slice(0, 80)).join(' and ')}`,
+    unsent.length && `without sending ${unsent.map((s) => s.slice(0, 80)).join(' and ')}`,
+    came.length && `seeing ${some(came)}`,
+    went.length && `without ${some(went)}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
