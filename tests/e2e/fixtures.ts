@@ -172,3 +172,37 @@ export const fadesDone = (page: Page) =>
         .map((a) => a.finished.catch(() => null)),
     ),
   );
+
+/**
+ * For a page about to lose its account (#1445): the sign-in screens' file fails once, and the trip
+ * to `/` is held until the page has had the chance to ask for it. `drawn()` is every sign-in form
+ * and error screen that was ever in the page, however briefly. Call it on the page, off `/`.
+ */
+export async function leaving(page: Page) {
+  const from = page.url();
+  await page.evaluate(() => {
+    const look = () => {
+      for (const h of document.querySelectorAll('h1, h2'))
+        if (/^(Sign in|Something went wrong)/.test(h.textContent))
+          sessionStorage.setItem('e2e-drawn', h.textContent);
+    };
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true });
+  });
+  let missed = 0;
+  await page.route('**/assets/AuthScreens-*.js', (route) =>
+    page.url() === from && !missed++ ? route.abort() : route.fallback(),
+  );
+  // What the page does about a missing file is to reload: the trip waits for that to be asked.
+  const reloaded = page.waitForRequest((r) => r.isNavigationRequest() && r.url() === from);
+  reloaded.catch(() => {}); // never asked, when the file never was
+  await page.route(
+    (url) => url.pathname === '/',
+    async (route) => {
+      if (missed) await reloaded;
+      // Dropped already where the reload took the page's place.
+      await route.fallback().catch((e: unknown) => console.log(`trip dropped: ${String(e)}`));
+    },
+    { times: 1 },
+  );
+  return { drawn: () => page.evaluate(() => sessionStorage.getItem('e2e-drawn')) };
+}
