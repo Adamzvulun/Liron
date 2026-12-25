@@ -547,8 +547,8 @@ export function City({
                 {word}
                 {fresh === id && <NewMark />}
                 {waiting > 0 && (
-                  <span className="city__count" data-wide={waiting > 9 || undefined}>
-                    {waiting}
+                  <span className="city__slot">
+                    <span className="city__count">{waiting}</span>
                   </span>
                 )}
               </Link>

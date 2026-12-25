@@ -891,9 +891,9 @@ const waitingChests = (n: number) =>
     id: `c${i}`,
     source_key: `2026-11-02:${i + 7}`,
   }));
-// 200% text: the root is 112.5% of the browser's size, so twice that is 225%.
-const doubleText = async (page: Page) => {
-  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+// Larger text: the root is 112.5% of the browser's size, so 200% text is 225%.
+const largerText = async (page: Page, times: number) => {
+  await page.addStyleTag({ content: `:root { font-size: ${112.5 * times}% !important }` });
   await page.evaluate(() => document.fonts.ready);
 };
 
@@ -983,13 +983,17 @@ for (const [width, height] of PHONES) {
 }
 
 for (const [width, height] of PHONES) {
-  for (const [n, big, isNew] of [
-    [1, false, false],
-    [12, true, false],
-    [1, false, true],
-    [12, true, true],
+  // 40 is the widest two-figure number in this font; past 99 the whole number shows.
+  for (const [n, times, isNew] of [
+    [1, 1, false],
+    [12, 2, false],
+    [1, 1, true],
+    [12, 2, true],
+    ...[40, 100].flatMap((n) =>
+      [1.5, 2].flatMap((times) => [false, true].map((isNew) => [n, times, isNew] as const)),
+    ),
   ] as const) {
-    const how = `${big ? ' and text at 200%' : ''}${isNew ? ', beside the New mark,' : ''}`;
+    const how = `${times > 1 ? ` and text at ${times * 100}%` : ''}${isNew ? ', beside the New mark,' : ''}`;
     test(`at ${width}x${height}${how} a tap anywhere on the number ${n} opens the Notice Board`, async ({
       page,
     }) => {
@@ -1008,8 +1012,12 @@ for (const [width, height] of PHONES) {
       await settled(page);
       const number = quests(page).locator('.city__count');
       await expect(number).toHaveText(String(n));
-      if (big) await doubleText(page);
+      if (times > 1) await largerText(page, times);
       const b = await box(number);
+      // Inside its own button, and 2 px short of the far edge: nearer, a finger opens the next.
+      const own = await box(quests(page));
+      expect.soft(b.x - own.x, 'px in from the button’s left edge').toBeGreaterThanOrEqual(-0.1);
+      expect.soft(own.right - b.right, 'px in from the right edge').toBeGreaterThanOrEqual(1.9);
       const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
       // What takes a press at its middle and just inside each of its four ends.
       const taken = await page.evaluate(
@@ -1044,7 +1052,7 @@ for (const [width, height] of PHONES) {
       await page.setViewportSize({ width, height });
       await player(page, {}, { chests: waitingChests(n) });
       await arrive(page, () => page.goto('/'));
-      await doubleText(page);
+      await largerText(page, 2);
       const number = quests(page).locator('.city__count');
       await expect(number).toHaveText(String(n));
       // Room round it, for digits that spill over.
