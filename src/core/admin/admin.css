@@ -318,9 +318,10 @@
   border-top: 2px solid rgb(138 90 51 / 70%);
 }
 
-/* The bar at the bottom comes first in the page's order, so the browser holds it still when
-   something opens above it: the button that was pressed jumps off the screen. */
-.admin__nav {
+/* The bar at the bottom comes first in the page's order, so the browser holds it still while
+   closed messages open below their button, which jumps off the screen. Only then: a list that
+   opens above its button, as Requests' does, needs the bar held for the button to stay. */
+.admin:has(#mail-fold:focus) .admin__nav {
   overflow-anchor: none;
 }
 

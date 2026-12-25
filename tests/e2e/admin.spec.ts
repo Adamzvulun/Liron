@@ -713,7 +713,8 @@ test('Accept sends only the id, answers on its card, and handles already, a fail
   const before = loads;
   await page.getByRole('button', { name: 'Accept Sam' }).click();
   await expect(page.getByRole('heading', { name: '1 waiting' })).toBeVisible();
-  expect(loads).toBeGreaterThan(before);
+  // The heading changes before the list's request leaves.
+  await expect.poll(() => loads).toBeGreaterThan(before);
   await expect(page.getByText('sam@example.com')).toHaveCount(0);
   // Reading the list again keeps the answered cards.
   await expect(card('dana@example.com').getByText('Invite sent.')).toBeVisible();
@@ -2251,9 +2252,22 @@ for (const width of [320, 390])
       .toBeLessThanOrEqual(0);
   });
 
-test('“Show closed” opens under the button, which stays where it was', async ({ page }) => {
+/** How far a button moves on the screen when tapped, once the page has come to rest. */
+const movedBy = async (button: Locator, touch: boolean) => {
+  await pastDoubleTap(button.page());
+  const top = async () => (await button.boundingBox())?.y ?? 0;
+  let was = -1;
+  await expect
+    .poll(async () => Math.abs((await top()) - was) < 1 || !(was = await top()))
+    .toBe(true);
+  await (touch ? button.tap() : button.click());
+  await expect(button).toHaveAttribute('aria-expanded', 'true');
+  return Math.abs((await top()) - was);
+};
+/** Six requests, messages with six closed, one player, and on People. */
+const folds = async (page: Page, open: number) => {
   await mailRoom(page, [
-    ...[1, 2, 3].map((i) => mail(`o${i}`, 'Dana', `Open ${i}`)),
+    ...Array.from({ length: open }, (_, i) => mail(`o${i}`, 'Dana', `Open ${i}`)),
     ...[1, 2, 3, 4, 5, 6].map((i) =>
       mail(`c${i}`, 'Lee', `Closed ${i}`, { closed_at: '2027-03-02T10:00:00Z' }),
     ),
@@ -2264,24 +2278,52 @@ test('“Show closed” opens under the button, which stays where it was', async
       json: [{ id: '1', last_day: null, level: 3, gold: 5, gems: 1, banned: false, ...who }],
     }),
   );
+  await page.route('**/rest/v1/rpc/admin_requests', (route) =>
+    route.fulfill({
+      json: [1, 2, 3, 4, 5, 6].map((i) => ({
+        id: `r${i}`,
+        name: `Asker ${i}`,
+        email: `a${i}@x.com`,
+        learn: null,
+        created_at: '2027-03-01T10:00:00Z',
+      })),
+    }),
+  );
   await page.goto('/admin');
   await page.getByRole('tab', { name: /^People/ }).click();
   await expect(page.getByRole('button', { name: /^Noa/ }).filter({ visible: true })).toBeVisible();
-  const fold = page.getByRole('button', { name: 'Show closed (6)' });
+  await expect(page.locator('#mail-fold')).toBeAttached();
+};
+
+test('“Show closed” opens under the button, which stays where it was', async ({
+  page,
+  hasTouch,
+}) => {
+  await folds(page, 3);
   // To the very bottom, whatever scrolls here.
   await page.mouse.move(150, 300);
   await page.mouse.wheel(0, 20_000);
-  await expect(fold).toBeInViewport({ ratio: 1 });
-  await pastDoubleTap(page);
   const button = page.locator('#mail-fold');
-  const top = async () => (await button.boundingBox())?.y ?? 0;
-  let was = -1;
-  await expect
-    .poll(async () => Math.abs((await top()) - was) < 1 || !(was = await top()))
-    .toBe(true);
-  await button.click();
-  await expect(button).toHaveText('Hide closed');
-  expect(Math.abs((await top()) - was)).toBeLessThan(2);
+  await expect(button).toBeInViewport({ ratio: 1 });
+  expect(await movedBy(button, hasTouch)).toBeLessThan(2);
+});
+
+test('Requests’ “Show all” stays where it was, with the bar below it on screen', async ({
+  page,
+  hasTouch,
+}) => {
+  // At the side, on a computer, the bar holds nothing: a list there opens downwards.
+  test.skip(!hasTouch, 'a phone’s bar is under the page');
+  // No open message: little is under the button, so the foot of the page is in sight with it.
+  await folds(page, 0);
+  // “Show closed” and back, so it was the last thing tapped.
+  const closed = page.locator('#mail-fold');
+  await closed.click();
+  await pastDoubleTap(page);
+  await closed.click();
+  const fold = page.locator('#req-fold');
+  await fold.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  expect(await movedBy(fold, hasTouch)).toBeLessThan(2);
 });
 
 test('Arabic words read from the right: the message, the answer and the answer box', async ({
