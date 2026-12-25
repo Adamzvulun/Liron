@@ -2,12 +2,7 @@
 // returns to the hall. The entry keeps the hall's address: only `history.state` tells them apart.
 // Behind a marked entry is always its hall, which is what lets both ways back be one `back()`.
 import { useCallback, useEffect, useRef, useState } from 'react';
-
-// Still on the entry the page was loaded on. Read from the start, so main.tsx imports this file.
-let untouched = true;
-if (typeof window !== 'undefined')
-  for (const moved of ['popstate', 'wm:navigate'])
-    window.addEventListener?.(moved, () => (untouched = false));
+import { cameFrom } from './router.ts';
 
 const marked = () => (window.history.state as { station?: string } | null)?.station;
 
@@ -16,7 +11,7 @@ const marked = () => (window.history.state as { station?: string } | null)?.stat
  * entry (a link opened in a new tab keeps our referrer) or come from somewhere else.
  */
 const nothingOfOursBefore = () =>
-  untouched &&
+  cameFrom === undefined && // still on the entry the page was loaded on
   (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)
     ?.type === 'navigate' &&
   (window.history.length === 1 || !document.referrer.startsWith(`${window.location.origin}/`));
