@@ -1,0 +1,21 @@
+/* A page of reading: a line short enough to follow, and lists that don't give up a narrow
+   phone's width to their indent. */
+.whats-new {
+  max-width: 62ch;
+  margin-inline: auto;
+  overflow-wrap: break-word;
+}
+
+.whats-new h3 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
+.whats-new ul {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.whats-new li + li {
+  margin-top: var(--space-2);
+}

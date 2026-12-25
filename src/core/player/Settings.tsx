@@ -7,6 +7,7 @@ import { InviteError, inviteLink, type InviteSource } from '../auth/invites.ts';
 import { MIN_PASSWORD, passwordProblem } from '../auth/password.ts';
 import { PasswordField } from '../auth/PasswordField.tsx';
 import { GUIDEBOOK_PATH } from '../guide/context.ts';
+import { NEWS_PATH } from '../news/path.ts';
 import { MAX_NAME_LENGTH } from '../progress/store.ts';
 import { setSound, useSoundSettings } from '../sound/sound.ts';
 import { BackLink } from '../ui/BackLink.tsx';
@@ -138,6 +139,11 @@ export function SettingsPage({
                 title="Guidebook"
                 note="What everything in the city is for"
                 href={GUIDEBOOK_PATH}
+              />
+              <LinkRow
+                title="What’s new"
+                note="The latest changes, and what’s planned"
+                href={NEWS_PATH}
               />
               <OpenRow title="Credits" note="Where our words come from">
                 <Credits />

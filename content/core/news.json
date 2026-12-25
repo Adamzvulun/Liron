@@ -1,0 +1,57 @@
+{
+  "releases": [
+    {
+      "version": "2.0.0",
+      "groups": [
+        {
+          "title": "The city",
+          "lines": [
+            "The square and its places are redrawn, and so are the travelers, clothes and pets.",
+            "A bar at the bottom of the square says what to do next.",
+            "Each guild hall now has two rooms.",
+            "You can try wares on, or see them at home, before you buy."
+          ]
+        },
+        {
+          "title": "Your House",
+          "lines": [
+            "A larger house and roof, seen from the corner. Walk around, sit down and decorate."
+          ]
+        },
+        {
+          "title": "Finding your way",
+          "lines": [
+            "Meet Nour, the lamplighter, who shows you around.",
+            "The Guidebook is now a book with pictures.",
+            "Settings has a page of its own."
+          ]
+        },
+        {
+          "title": "Learning",
+          "lines": [
+            "Eleven new regulars at the inn, and example sentences for 162 of the newest words.",
+            "Five right in a row in Instant Recognition earns 2 extra XP, up to three times a round."
+          ]
+        },
+        {
+          "title": "Easier and safer",
+          "lines": [
+            "Many fixes for large text, small screens, keyboards and quick double taps.",
+            "You can keep two accounts on one device and switch between them.",
+            "Adam, who runs Waymark, can see your name, email, progress and activity, never your notes, recordings or pasted lyrics."
+          ]
+        }
+      ]
+    }
+  ],
+  "planned": [
+    "Follow only the story you want: Arabic, Morse, or both.",
+    "Tell Adam about a bug or an idea, right from Settings.",
+    "Combo bonuses in more activities.",
+    "A faster site.",
+    "Hear how close your pronunciation is.",
+    "Sing along with a song, and see how you did.",
+    "Recordings for the phrases that don’t have one yet.",
+    "More Arabic words."
+  ]
+}

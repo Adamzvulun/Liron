@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import news from '../content/core/news.json' with { type: 'json' };
 
 // The release steps (DEPLOY.md, Releasing, step 3): package.json carries the version whose notes are the
 // newest in docs/process/releases/. v1.3.0 went out still saying 1.2.3; this catches that the
@@ -11,15 +12,49 @@ const newer = (a: string, b: string) => {
   return false;
 };
 
+const releases = new URL('../docs/process/releases/', import.meta.url);
+const newestNotes = () =>
+  readdirSync(releases)
+    .map((f) => /^v(\d+\.\d+\.\d+)\.md$/.exec(f)?.[1])
+    .filter((v): v is string => v !== undefined)
+    .reduce((a, b) => (newer(b, a) ? b : a));
+
+// “In short”: the lines What’s new shows (news.json), written the same in the release's notes.
+const inShort = (groups: (typeof news.releases)[number]['groups']) =>
+  [
+    '## In short',
+    ...groups.flatMap((g) => [`### ${g.title}`, ...g.lines.map((line) => `- ${line}`)]),
+    '## What a player gets',
+  ].join('\n');
+/** The same part of the notes, blank lines aside; empty if they have no such section. */
+const shortOf = (notes: string) =>
+  (/^## In short$[\s\S]*?(?=^## (?!In short$))^## .*$/m.exec(notes)?.[0] ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join('\n');
+
 describe('the version', () => {
   it('in package.json is the newest release’s', () => {
-    const notes = readdirSync(new URL('../docs/process/releases/', import.meta.url))
-      .map((f) => /^v(\d+\.\d+\.\d+)\.md$/.exec(f)?.[1])
-      .filter((v): v is string => v !== undefined);
-    const newest = notes.reduce((a, b) => (newer(b, a) ? b : a));
+    const newest = newestNotes();
     const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
       version: string;
     };
     expect(pkg.version).toBe(newest);
+  });
+
+  it('is the newest one What’s new tells of', () => {
+    expect(news).toHaveProperty('releases.0.version', newestNotes());
+  });
+
+  it('has its notes begin with the lines What’s new shows', () => {
+    const notes = readFileSync(new URL(`v${newestNotes()}.md`, releases), 'utf8');
+    const expected = inShort(news.releases[0]?.groups ?? []);
+    const why = `before “What a player gets”, the notes need:\n\n${expected}\n`;
+    expect(shortOf(notes), why).toBe(expected);
+  });
+
+  it('finds no short lines in notes without the section', () => {
+    expect(shortOf('# 9.9.9\n\n## What a player gets\n\n- A thing.\n')).toBe('');
   });
 });
