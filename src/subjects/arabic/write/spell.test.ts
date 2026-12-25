@@ -6,6 +6,7 @@ import {
   isSpelledRight,
   markLetters,
   pickSpellRound,
+  spellAnswered,
   spellEvents,
   spellGrade,
   spellItemId,
@@ -109,6 +110,16 @@ describe('pickSpellRound', () => {
         99,
       ),
     ).toHaveLength(5);
+    // A word that's due, or new, is in a round once.
+    const all = pickSpellRound(
+      words,
+      met,
+      due,
+      (id) => fresh.has(id),
+      () => 0.5,
+      99,
+    );
+    expect(new Set(all.map((w) => w.id)).size).toBe(all.length);
   });
 });
 
@@ -117,8 +128,21 @@ describe('spellEvents (spell-90)', () => {
   it('sends only spell-round below 0.9', () => {
     expect(kinds(7 / 8)).toEqual(['spell-round']);
   });
+  it('sends nothing when more than half was skipped', () => {
+    expect(spellEvents(1, false)).toEqual([]);
+  });
   it('adds spell-90 at exactly 0.9 and at a full round', () => {
     expect(kinds(0.9)).toEqual(['spell-round', 'spell-90']);
     expect(kinds(1)).toEqual(['spell-round', 'spell-90']);
+  });
+});
+
+describe('spellAnswered (#1373)', () => {
+  it('leaves a skipped word out, and keeps a missed one', () => {
+    expect(spellAnswered(['a', 'b', 'c', 'd'], [1, 'skip', null])).toEqual([
+      { word: 'a', tries: 1 },
+      { word: 'c', tries: null },
+      { word: 'd', tries: null },
+    ]);
   });
 });

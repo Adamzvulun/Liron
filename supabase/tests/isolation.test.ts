@@ -1,18 +1,11 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 import { MY_TABLES, NOT_INCLUDED } from '../../src/core/account/account.ts';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { preparedDatabase } from './database.ts';
 
 // Two players, one database (task 2.4, #325; fellowship-build.md §6, tests 1 and 2). Every list
 // below is read from the database itself, so a new table or function can't slip past: it fails
 // here until someone looks at it and adds it on purpose.
-const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 
 const A = '00000000-0000-0000-0000-0000000000a1';
 const B = '00000000-0000-0000-0000-0000000000b2';
@@ -81,10 +74,14 @@ const PLAYER_TABLES: Record<string, string> = {
  */
 const SHARED_TABLES = [
   'achievements',
+  'admin_actions',
+  'admins',
+  'announcements',
   'chest_drops',
   'chest_sources',
   'content_items',
   'content_lessons',
+  'error_fixed',
   'contract_templates',
   'fellowship_quests',
   'home_pieces',
@@ -119,7 +116,32 @@ const CALLABLE: Record<string, string> = {
   'claim_speech_check()': 'the licensee’s allowance (100 a day) and the site’s ceiling',
   'claim_song_check()': 'the caller’s allowance (30 a day) and the site’s ceiling (#785)',
   'claim_voice_line()': 'the caller’s allowance (10 a day) and the site’s ceiling (ADR 0064)',
+  'admin_errors(p_days integer)': 'admins only (aal2); error counts by message, no player ids',
+  'admin_mark_error_fixed(p_message text, p_version text)':
+    'admins only (aal2); marks one error group fixed, it must exist in error_log, logged (#937)',
+  'admin_error_stack(p_id bigint)': 'admins only (aal2); one error row’s stack',
+  'admin_actions_list(p_limit integer)':
+    'admins only (aal2); the action log with the target’s name, no ids',
+  'admin_listed()': 'whether the caller is on the admin list; about themself only (#841)',
+  'admin_post_announcement(p_text text, p_days integer)':
+    'admins only (aal2); posts the message to all, plain text, logged',
+  'admin_clear_announcement()': 'admins only (aal2); ends the current messages, logged',
+  'admin_reset_progress(p_player uuid, p_subject text)':
+    'admins only (aal2); clears one road’s state for a player who isn’t an admin, keeps XP, logged (#852)',
+  'admin_gift(p_player uuid, p_gold integer, p_gems integer, p_note text, p_key uuid)':
+    'admins only (aal2); up to 1,000 gold and 50 gems a call, note required, logged, once a key (#852, #1091)',
+  'admin_overview()': 'admins only (aal2); counts, no names',
+  'admin_players()': 'admins only (aal2); the player list, no typed text (#850)',
+  'admin_player_progress(p_id uuid)':
+    'admins only (aal2); one player’s road states, same whitelist (#850)',
+  'admin_progress()': 'admins only (aal2); each road’s state without typed text, no ids (#847)',
+  'admin_usage()': 'admins only (aal2); money and limits, no names',
+  'admin_log(p_action text, p_target uuid, p_note text)': 'admins only (aal2); appends one log row',
+  'admin_requests()': 'admins only (aal2); the testing sign-ups, newest first (#842)',
+  'admin_decline_request(p_id uuid)':
+    'admins only (aal2); deletes one sign-up, logs its email’s domain (#842)',
   'current_streak()': 'the caller’s own streak',
+  'is_admin()': 'whether the caller is an admin on a second-factor session',
   'is_content_licensee()': 'whether the caller is a licensee',
   'level_for_xp(p_xp bigint)': 'pure arithmetic',
   'make_invite()': 'only an inviter; 20 open links at most (ADR 0052)',
@@ -304,9 +326,7 @@ async function seed(id: string) {
 }
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
   await db.query('insert into auth.users (id, email) values ($1, $2)', [T, 't@example.com']);
   for (const [id, email] of [
     [A, 'a@example.com'],
@@ -376,8 +396,12 @@ describe('two players, one database (task 2.4, #325)', () => {
        from pg_policies where schemaname = 'public'`,
     )) as { tablename: string; policyname: string; rule: string }[];
     expect(policies.length).toBeGreaterThan(0);
+    // The admin's message to all (#853) is for every signed-in player, and only while current.
     const loose = policies.filter(
-      (p) => !/auth\.uid\(\)/.test(p.rule) && !/is_content_licensee\(\)/.test(p.rule),
+      (p) =>
+        !/auth\.uid\(\)/.test(p.rule) &&
+        !/is_content_licensee\(\)/.test(p.rule) &&
+        p.policyname !== 'announcements_current',
     );
     expect(loose).toEqual([]);
   });

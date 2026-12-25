@@ -2,15 +2,19 @@
 
 .qso__progress,
 .qso__say {
-  margin: 0 0 12px;
-  color: var(--parchment);
+  width: fit-content;
+  margin: 0 auto 12px;
+  /* A ground of their own: the room's picture behind them is light in places. */
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--board);
+  color: var(--cream);
   font-weight: 700;
   text-align: center;
 }
 
 .qso__say strong,
 .qso__progress strong {
-  color: var(--lamplight);
   letter-spacing: 0.08em;
 }
 
@@ -25,7 +29,7 @@
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 800;
-  color: #6b5640;
+  color: var(--cream-soft);
 }
 
 .qso__field {
@@ -38,13 +42,13 @@
   min-width: 0;
   min-height: 48px;
   padding: 6px 12px;
-  border: var(--outline-ui);
-  border-radius: 10px;
-  background: var(--vellum);
-  color: var(--ink);
+  border: 2px solid var(--cream-soft);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
+  color: var(--cream);
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-size: 24px;
+  font-size: calc(24rem / 18);
   font-weight: 900;
   letter-spacing: 0.12em;
 }
@@ -69,18 +73,23 @@
   gap: 6px;
   min-height: 48px;
   padding: 6px 16px;
-  border: var(--outline-ui);
-  border-radius: 10px;
-  background: var(--vellum);
+  border: 2px solid var(--plank-edge);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-size: 20px;
+  font-size: calc(20rem / 18);
   font-weight: 900;
   cursor: pointer;
 }
 
 .qso__choices label.is-picked {
-  background: var(--lamplight);
+  border-color: var(--cream);
+  background: var(--plank);
+}
+
+.qso__choices input {
+  accent-color: var(--cream);
 }
 
 .qso__log {
@@ -97,19 +106,18 @@
   grid-template-columns: minmax(8em, auto) 1fr;
   gap: 2px 12px;
   padding: 6px 10px;
-  border-left: 6px solid #3d7a3a;
-  border-radius: 8px;
-  background: rgb(255 255 255 / 35%);
+  border-left: 6px solid var(--green);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
 }
 
 .qso__log li.is-wrong {
-  border-left-color: #a0281e;
-  background: rgb(160 40 30 / 12%);
+  border-left-color: var(--red);
 }
 
 .qso__log span {
   font-weight: 700;
-  color: #6b5640;
+  color: var(--cream-soft);
 }
 
 .qso__log strong {
@@ -121,7 +129,7 @@
 
 .qso__log small {
   grid-column: 2;
-  color: #8a2a1e;
+  color: var(--coral);
   font-weight: 700;
 }
 
@@ -132,22 +140,14 @@
   text-align: left;
 }
 
-.qso__ops {
-  display: grid;
-  gap: 10px;
-  margin: 12px 0;
-  padding: 0;
-  list-style: none;
+.qso .qso__ops {
+  margin: var(--space-3) 0 var(--space-5);
 }
 
 .qso__op {
   display: flex;
   align-items: center;
   gap: 14px;
-  padding: 10px 14px;
-  border: var(--outline-ui);
-  border-radius: 12px;
-  background: rgb(255 255 255 / 35%);
 }
 
 .qso__op > div {
@@ -159,7 +159,7 @@
   margin: 0 0 4px;
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-size: 20px;
+  font-size: calc(20rem / 18);
 }
 
 .qso__op p {
@@ -168,7 +168,7 @@
 
 .qso__op-meta {
   margin-top: 4px;
-  color: #6b5640;
+  color: var(--cream-soft);
   font-weight: 800;
 }
 
@@ -180,13 +180,18 @@
 .qso__count strong {
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-size: 28px;
+  font-size: calc(28rem / 18);
 }
 
 @media (max-width: 520px) {
   .qso__op {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  /* A long question left its answer a letter or two wide. */
+  .qso__log li {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -197,7 +202,8 @@
   opacity: 0.75;
 }
 
-/* A callsign stays with the words that name it ("your call K4ADM"), never alone on a line. */
+/* A callsign stays with the words that name it ("your call K4ADM"): the phrase moves down whole,
+   and wraps inside only when it's wider than the screen, as at large text on a phone (#1217). */
 .qso__nowrap {
-  white-space: nowrap;
+  display: inline-block;
 }

@@ -11,12 +11,17 @@ import { ACHIEVEMENTS } from '../../src/core/achievements/achievements.ts';
 export const FAKE_SUPABASE_URL = 'http://127.0.0.1:54321';
 const STORAGE_KEY = 'sb-127-auth-token'; // supabase-js: `sb-${first part of the host}-auth-token`
 
+/** The id of the keeper's account in the fake sign-in service (#925). */
+export const KEEPER_ID = '00000000-0000-0000-0000-0000000000ee';
+
 export const PASSWORD = 'correct horse';
 
 export function fakeSession(id = '00000000-0000-0000-0000-000000000001') {
   const now = Math.floor(Date.now() / 1000);
+  // Shaped like a real token (the id in `sub`), so a session can be set again from it (#925).
+  const part = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
   return {
-    access_token: 'e2e-access-token',
+    access_token: `${part({ alg: 'HS256' })}.${part({ sub: id, exp: now + 3600 })}.c2ln`,
     refresh_token: 'e2e-refresh-token',
     token_type: 'bearer',
     expires_in: 3600,
@@ -79,8 +84,12 @@ export interface Extras {
   guideSeen?: string[];
   /** Leave the first page showing for a new player (the-road.md §8). */
   firstPage?: boolean;
+  /** Let a hall's story open by itself, as for a player who hasn't seen it (#1009). */
+  unseenStory?: boolean;
   /** Item ids the player owns. */
   owned?: string[];
+  /** `buy_item` or `give_item`: done the first time, but the answer never arrives (#1305). */
+  lose?: string[];
   /** Overrides for today's status, e.g. shields held. */
   today?: Partial<typeof TODAY>;
   /** Unopened chests (ADR 0033). Each opens to 30 gold, a gem, the boots and a shield. */
@@ -101,6 +110,8 @@ export interface Extras {
   progress?: Record<string, number>;
   /** The title worn at the start ('' for none). */
   title?: string;
+  /** The look saved on the profile, as the database holds it; the default look if absent. */
+  avatar?: unknown;
   /** The player's name, if not PROFILE's ('' for a player who hasn't chosen one). */
   name?: string;
   /**
@@ -248,6 +259,12 @@ export async function fakeSupabase(
   // The Market's purchases (#49): what was bought, and the gold spent.
   const bought: string[] = [];
   let spent = 0;
+  const lost = new Set<string>();
+  const loses = (fn: string) => {
+    if (!extras.lose?.includes(fn) || lost.has(fn)) return false;
+    lost.add(fn);
+    return true;
+  };
   const board = () => {
     const contracts = CONTRACTS.map((c) => {
       const progress = Math.min(c.target, events.get(c.kind) ?? 0);
@@ -269,7 +286,12 @@ export async function fakeSupabase(
     if (url.pathname === '/auth/v1/user') {
       // GET: supabase-js checks the token from an emailed link. PUT: the new password is saved.
       if (route.request().method() === 'PUT') passwordUpdates.push(route.request().postDataJSON());
-      return route.fulfill({ json: fakeSession(extras.me?.id).user });
+      // A JWT carries the user's id in `sub`: the other account kept on the device (#925).
+      const jwt = (route.request().headers()['authorization'] ?? '').split('.')[1];
+      const sub = jwt
+        ? (JSON.parse(Buffer.from(jwt, 'base64url').toString()) as { sub?: string }).sub
+        : undefined;
+      return route.fulfill({ json: fakeSession(sub ?? extras.me?.id).user });
     }
     if (url.pathname === '/auth/v1/logout') return route.fulfill({ status: 204 });
     if (url.pathname === '/auth/v1/recover') return route.fulfill({ json: {} });
@@ -290,7 +312,10 @@ export async function fakeSupabase(
       return route.fulfill({ json: extras.licensee ?? true });
     }
     if (url.pathname === '/rest/v1/rpc/today_status') {
-      return route.fulfill({ json: { ...TODAY, ...extras.today } });
+      const streak_shields =
+        (extras.today?.streak_shields ?? TODAY.streak_shields) +
+        bought.filter((b) => b === 'streak-shield').length;
+      return route.fulfill({ json: { ...TODAY, ...extras.today, streak_shields } });
     }
     if (url.pathname === '/rest/v1/chests') {
       return route.fulfill({ json: (extras.chests ?? []).filter((c) => !opened.has(c.id)) });
@@ -479,6 +504,7 @@ export async function fakeSupabase(
         case 'give_item': {
           const ware = STALL.find((w) => w.id === args?.p_item);
           if (ware) spent += ware.price;
+          if (loses('give_item')) return route.abort('connectionreset');
           return route.fulfill({ json: board().gold });
         }
         case 'my_records':
@@ -537,7 +563,8 @@ export async function fakeSupabase(
       return route.fulfill({
         json: {
           title,
-          gems: WALLET.gems,
+          // The wallet's own, as the database answers: a room that reads them sets it (#1027).
+          gems: extras.gems ?? WALLET.gems,
           achievements: ACHIEVEMENTS.map((a) => ({
             id: a.id,
             progress: extras.earned?.includes(a.id)
@@ -630,6 +657,7 @@ export async function fakeSupabase(
       }
       bought.push(ware.id);
       spent += ware.price;
+      if (loses('buy_item')) return route.abort('connectionreset');
       const shields =
         (extras.today?.streak_shields ?? TODAY.streak_shields) +
         bought.filter((b) => b === 'streak-shield').length;
@@ -848,6 +876,7 @@ export async function fakeSupabase(
       const profile = {
         ...PROFILE,
         ...(extras.name !== undefined && { display_name: extras.name }),
+        ...(extras.avatar !== undefined && { avatar: extras.avatar }),
         title,
         share_milestones: extras.fellowship?.sharing ?? true,
         guide_seen: guideSeen,
@@ -1006,7 +1035,13 @@ export async function morseRuns(page: Page, ditSeconds: number): Promise<string[
     });
 }
 
-/** Starts the page already logged in, the way a returning visitor would be. */
+/** Where a hall remembers the story it has shown (#1009): `<this><user id>:<subject id>`. */
+export const STORY_SEEN_KEY = 'waymark:story-seen:';
+
+/**
+ * Starts the page already logged in, the way a returning visitor would be. A hall's story doesn't
+ * open by itself, as it would cover the stations; `extras.unseenStory` lets it.
+ */
 export async function signedIn(
   page: Page,
   profileUpdates: unknown[] = [],
@@ -1028,11 +1063,22 @@ export async function signedIn(
     },
     [STORAGE_KEY, fakeSession(extras.me?.id), extras.firstPage ?? false] as const,
   );
+  // Which story is "seen" depends on the progress, so no one stored value says it: the key can't
+  // be read instead, and a story that storage throws for is never opened by itself.
+  if (!extras.unseenStory) {
+    await page.addInitScript((prefix) => {
+      const read = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (key: string) {
+        if (key.startsWith(prefix)) throw new DOMException('blocked', 'SecurityError');
+        return read.call(this, key);
+      };
+    }, STORY_SEEN_KEY);
+  }
 }
 
 /** The URL fragment Supabase puts on the links it emails (implicit flow). */
-export function emailLinkFragment(type: 'invite' | 'recovery') {
-  const s = fakeSession();
+export function emailLinkFragment(type: 'invite' | 'recovery', id?: string) {
+  const s = fakeSession(id);
   return `#access_token=${s.access_token}&refresh_token=${s.refresh_token}&expires_in=3600&expires_at=${s.expires_at}&token_type=bearer&type=${type}`;
 }
 

@@ -1,0 +1,19 @@
+{
+  "states": [],
+  "size": [
+    4,
+    3
+  ],
+  "views": {
+    "room": {
+      "file": "home-rug.room.avif",
+      "box": [
+        -157.403,
+        2.214,
+        370.0,
+        188.125
+      ]
+    }
+  },
+  "hash": "c47b6cd896d219f0b08cbd2cbb0674d9fa5c4b4e511594faed873c488b98eaa4"
+}

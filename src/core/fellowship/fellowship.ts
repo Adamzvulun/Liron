@@ -3,7 +3,7 @@
 // fields of fellowship.md §3; this file reads them as another person's input, never trusting
 // a shape or a string.
 
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { ACHIEVEMENTS } from '../achievements/achievements.ts';
 import { parseOthersLook, type Look } from '../avatar/looks.ts';
 import { noteById, noteLine } from '../home/notes.ts';
@@ -151,7 +151,7 @@ export function rankName(rank: string): string {
 }
 
 /** The Fellowship through Supabase's functions. */
-export function supabaseFellowship(client: SupabaseClient): FellowshipSource {
+export function supabaseFellowship(client: Db): FellowshipSource {
   const call = async (fn: string, args?: Record<string, unknown>) => {
     const { data, error } = await client.rpc(fn, args);
     if (error) {

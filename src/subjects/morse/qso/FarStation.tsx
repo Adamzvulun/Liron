@@ -27,6 +27,8 @@ import '../lesson/lesson.css';
 import '../send/send.css';
 import './qso.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 // The Radio Room (#178): the Far Station, the Operator's trial. A whole contact, turn by turn:
 // hear the far station and copy it, answer with the key, and so on to its SK. The rules are in
@@ -73,11 +75,7 @@ export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => vo
   }, [api]);
 
   if (failed) {
-    return (
-      <p className="lesson__card">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
   if (!progress) return <p className="lesson__loading">Warming up the radio…</p>;
 
@@ -164,7 +162,7 @@ function Intro({
   onBegin: () => void;
 }) {
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">Trial · the Operator’s rank</p>
       <h2 className="lesson__title">The Far Station</h2>
       <p>
@@ -178,9 +176,7 @@ function Intro({
       </p>
       {passed && <p className="lesson__note">Passed. Work another station whenever you like.</p>}
       {ready ? (
-        <button type="button" className="lesson__go" onClick={onBegin}>
-          Tune in
-        </button>
+        <Button onClick={onBegin}>Tune in</Button>
       ) : (
         <p className="lesson__note">Opens once you’ve passed the Lamp Signal.</p>
       )}
@@ -290,7 +286,7 @@ function Log({
   const fields = steps.flatMap((s) => (s.kind === 'hear' ? s.fields : []));
   const keys = steps.flatMap((s) => (s.kind === 'key' ? [s.text] : []));
   return (
-    <div className="lesson__card send__result">
+    <div className="lesson__card wood-board send__result">
       <p className={`lesson__pct${result.passed ? ' is-good' : ''}`}>
         {result.copied + result.keyed} / {result.copyTotal + result.keyTotal}
       </p>
@@ -323,15 +319,13 @@ function Log({
           );
         })}
       </ul>
-      <p className="lesson__note">+{xp} XP</p>
+      <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
-        <button type="button" className="lesson__plain" onClick={onLeave}>
+        <Button kind="plain" onClick={onLeave}>
           The Radio Room
-        </button>
+        </Button>
         <NextStep onHere={onAgain} />
-        <button type="button" className="lesson__go" onClick={onAgain}>
-          {result.passed ? 'Work another station' : 'Try again'}
-        </button>
+        <Button onClick={onAgain}>{result.passed ? 'Work another station' : 'Try again'}</Button>
       </div>
     </div>
   );

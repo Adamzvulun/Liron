@@ -3,22 +3,22 @@
 // ends with a trial. The text is content data in
 // content/morse/questline.json.
 
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import questline from '../../../content/morse/questline.json' with { type: 'json' };
 
 const Trial = z.object({
   name: z.string(),
   text: z.string(),
-  chars: z.number().int().positive(),
-  accuracy: z.number().min(0).max(1),
-  xp: z.number().int().positive(),
+  chars: z.number().check(z.int(), z.positive()),
+  accuracy: z.number().check(z.minimum(0), z.maximum(1)),
+  xp: z.number().check(z.int(), z.positive()),
 });
 
 const Chapter = z.object({
   questline: z.string(),
-  number: z.number().int().positive(),
+  number: z.number().check(z.int(), z.positive()),
   title: z.string(),
-  letters: z.array(z.string()).min(1),
+  letters: z.array(z.string()).check(z.minLength(1)),
   intro: z.string(),
   trial: Trial,
   outro: z.string(),

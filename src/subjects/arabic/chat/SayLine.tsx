@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { SpeechError } from '../../../core/speech.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 import { useRecorder } from '../phrases/useRecorder.ts';
 
 // Say your line instead of typing it (E17, ADR 0014, 0038): one recording goes to Groq Whisper
@@ -60,9 +61,8 @@ export function SayLine({
   const recording = rec.state === 'recording';
   return (
     <div className="arabic__say-line">
-      <button
-        type="button"
-        className="lesson__plain"
+      <Button
+        kind="plain"
         disabled={disabled || listening || rec.state === 'starting'}
         aria-pressed={recording}
         onClick={() => {
@@ -72,7 +72,7 @@ export function SayLine({
         }}
       >
         {listening ? 'Listening…' : recording ? '■ Stop' : '🎙 Say your line'}
-      </button>
+      </Button>
       {rec.state === 'denied' && (
         <p className="arabic__note">The microphone is off for this site. Type your line instead.</p>
       )}

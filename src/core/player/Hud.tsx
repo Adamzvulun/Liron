@@ -1,94 +1,75 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type CSSProperties,
+  type MouseEvent,
+} from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { Link } from '../Link.tsx';
-import { GUIDEBOOK_PATH } from '../guide/context.ts';
+import { guardPage, guardTap } from './useDialogFocus.ts';
+import { SETTINGS_PATH } from './path.ts';
 import { DAILY_GOAL_CHOICES, levelProgress, titleForLevel } from '../progress/economy.ts';
-import { MAX_NAME_LENGTH } from '../progress/store.ts';
-import { CoinIcon, FlameIcon, GearIcon, GemIcon, HourglassIcon, ShieldIcon } from './icons.tsx';
+import {
+  CoinIcon,
+  FlameIcon,
+  GearIcon,
+  GemIcon,
+  HourglassIcon,
+  KeyIcon,
+  ShieldIcon,
+} from './icons.tsx';
 import type { SubjectInfo } from '../subject.ts';
 import type { PlayerState } from './player.ts';
 import type { CompassLine } from './compass.ts';
-import { contractQuests, shieldNote, todaysQuests } from './quests.ts';
-import { serviceLines, type ServicesSource } from '../services.ts';
-import { MIN_PASSWORD, passwordProblem } from '../auth/password.ts';
-import { PasswordField } from '../auth/PasswordField.tsx';
-import { InviteError, inviteLink, type InviteSource } from '../auth/invites.ts';
-import { DangerZone, type AccountSource } from '../account/DangerZone.tsx';
-import { setSound, useSoundSettings } from '../sound/sound.ts';
+import { questRows, shieldNote } from './quests.ts';
 import { useCountUp } from './useCountUp.ts';
+import { shortNumber } from './shortNumber.ts';
 import './player.css';
 
-/** Settings' sharing switch: shown only to a player with a friend (fellowship-build.md §6, 9). */
-export interface SharingSource {
-  /** Whether the player has a friend, and whether they share; null if it couldn't be read. */
-  load: () => Promise<{ friends: boolean; on: boolean } | null>;
-  /** Resolves false if it couldn't be saved. */
-  set: (on: boolean) => Promise<boolean>;
+/** The keeper's room (ADR 0067): given only to a listed account, so only it gets the button. */
+export interface KeeperRoom {
+  open: boolean;
+  onOpen: () => void;
+  /** The sheet, drawn while open; closing it puts focus back on the button. */
+  sheet: ReactNode;
 }
 
 export interface HudActions {
+  keeper?: KeeperRoom;
   /** Sets the daily goal; resolves false if it couldn't be saved. */
   onGoalChange: (minutes: number) => Promise<boolean>;
-  /** Saves the player's name; resolves false if it couldn't be saved. */
-  onNameChange: (name: string) => Promise<boolean>;
-  onSignOut: () => void;
-  /** Changes the password; resolves to null when saved, or what to tell the player. */
-  onPasswordChange?: (password: string) => Promise<string | null>;
-  /** Sharing your milestones with friends (task 3.3); absent with no database. */
-  sharing?: SharingSource;
-  /** Which AI services this site has switched on (#316); absent where there is no server. */
-  services?: ServicesSource;
-  /** Invite links (ADR 0052); shown only to a player who may make them. */
-  invites?: InviteSource;
-  /** Downloading your data and deleting the account (#500); absent with no database. */
-  account?: AccountSource;
 }
 
 /**
- * The HUD from the city concept (#26): portrait, name, title, level and XP on the left; the
- * Waymark banner; gold, gems, streak and settings on the right; today's quests below them.
+ * The square's top (docs/design/redrawn-v0/square-layout.md, rule 4): the player's plate, the
+ * purse, and the gear with the keeper's key.
  */
-export function Hud({
-  state,
-  subjects,
-  compass,
-  ...actions
-}: {
-  state: PlayerState;
-  subjects: readonly SubjectInfo[];
-  compass?: readonly CompassLine[];
-} & HudActions) {
+export function Hud({ state, ...actions }: { state: PlayerState } & HudActions) {
+  // A failed load keeps the gear: Settings is the way out. The bar at the foot says what happened.
   if (state.error) {
     return (
-      <p className="hud__error" role="status">
-        Couldn’t load your progress. Try reloading the page.
-      </p>
+      <div className="hud">
+        <Tools {...actions} />
+      </div>
     );
   }
-  const { wallet, today, profile } = state;
+  const { wallet, profile } = state;
   return (
     <div className="hud" aria-busy={!wallet}>
       <PlayerPlate
         xp={wallet?.xp}
         name={profile?.displayName ?? ''}
         title={profile?.title ?? ''}
+        sample={profile?.sample?.titles.includes(profile.title)}
         look={profile?.avatar ?? DEFAULT_LOOK}
         loaded={Boolean(wallet)}
       />
-      <div className="hud__banner" aria-hidden="true">
-        Waymark
-      </div>
-      <Purse state={state} {...actions} />
-      {compass && compass.length > 0 && <Compass lines={compass} />}
-      {today && (
-        <QuestTracker
-          today={today}
-          subjects={subjects}
-          compass={compass}
-          contracts={state.contracts}
-        />
-      )}
+      <Purse state={state} onGoalChange={actions.onGoalChange} />
+      <Tools {...actions} />
     </div>
   );
 }
@@ -97,6 +78,7 @@ function PlayerPlate({
   xp,
   name,
   title,
+  sample,
   look,
   loaded,
 }: {
@@ -104,19 +86,23 @@ function PlayerPlate({
   name: string;
   /** The title worn (#177); '' shows the level's title. */
   title: string;
+  /** The title is one of the keeper's samples (#1216): marked. */
+  sample?: boolean;
   look: Look;
   loaded: boolean;
 }) {
   const { level, into, needed } = levelProgress(xp ?? 0);
   const pct = Math.round((into / needed) * 100);
   return (
-    <div className="hud__player">
+    <div className="hud__player wood-board">
       <Portrait look={look} />
       <div className="hud__plate">
+        {/* One line: the name gives way to "…", then the title does. */}
         <div className="hud__who">
           {name && <span className="hud__name">{name}</span>}
-          <span className="hud__title">{title || titleForLevel(level)}</span>
-          <span className="hud__level">Lv {loaded ? level : '…'}</span>
+          <span className="hud__title">
+            {sample ? `${title} (Sample)` : title || titleForLevel(level)}
+          </span>
         </div>
         <div className="hud__xp">
           <div
@@ -126,61 +112,28 @@ function PlayerPlate({
             aria-valuemin={0}
             aria-valuemax={needed}
             aria-valuenow={into}
+            aria-valuetext={loaded ? `${into} of ${needed} XP` : undefined}
           >
             <div className="hud__fill" style={{ width: `${pct}%` }} />
           </div>
-          <span className="hud__xptext">{loaded ? `${into} / ${needed} XP` : '… XP'}</span>
+          <span className="hud__level">Level {loaded ? level : '…'}</span>
         </div>
       </div>
     </div>
   );
 }
 
-/**
- * The compass on a phone, where the Quests panel is behind the dock: one line under the top bar
- * saying the one thing to do now, and a small count that opens the other guilds' lines.
- */
-function Compass({ lines }: { lines: readonly CompassLine[] }) {
-  const [all, setAll] = useState(false);
-  const listId = useId();
-  const [main, ...others] = lines;
-  if (!main) return null;
-  const row = (c: CompassLine) => (
-    <Link
-      className={`hud__compassline${c.quiet ? ' is-quiet' : ''}`}
-      href={c.href}
-      style={{ borderLeftColor: c.color }}
-    >
-      <span className="hud__compassgiver">{c.giver}: </span>
-      {c.text}
-    </Link>
-  );
+/** A number in full, and short where there is no room (CSS picks). The label has it exact. */
+function Amount({ value }: { value: number | undefined }) {
+  if (value === undefined) return '…';
+  const full = value.toLocaleString('en-US');
+  const short = shortNumber(value);
+  if (short === full) return full;
   return (
-    <nav className="hud__compass" aria-label="Next on your road">
-      <div className="hud__compassrow">
-        {row(main)}
-        {others.length > 0 && (
-          <button
-            type="button"
-            className="hud__compassmore"
-            aria-expanded={all}
-            aria-controls={listId}
-            // The count it shows is part of its name (WCAG 2.5.3, label in name).
-            aria-label={`${all ? 'Hide' : 'Show'} the other ${others.length} ${others.length === 1 ? 'line' : 'lines'}`}
-            onClick={() => setAll((a) => !a)}
-          >
-            {others.length}
-          </button>
-        )}
-      </div>
-      {all && (
-        <ul id={listId} className="hud__compassrest">
-          {others.map((c) => (
-            <li key={c.subject}>{row(c)}</li>
-          ))}
-        </ul>
-      )}
-    </nav>
+    <>
+      <span className="hud__long">{full}</span>
+      <span className="hud__short">{short}</span>
+    </>
   );
 }
 
@@ -193,43 +146,47 @@ function Portrait({ look }: { look: Look }) {
   );
 }
 
-/** The two panels the purse opens: the daily goal, or the settings. */
-type Panel = 'goal' | 'settings';
-
-function Purse({ state, ...actions }: { state: PlayerState } & HudActions) {
+function Purse({
+  state,
+  onGoalChange,
+}: {
+  state: PlayerState;
+  onGoalChange: HudActions['onGoalChange'];
+}) {
   const { wallet, today } = state;
   const gold = useCountUp(wallet?.gold);
   const gems = useCountUp(wallet?.gems);
-  const [open, setOpen] = useState<Panel | null>(null);
+  const [open, setOpen] = useState(false);
   const purse = useRef<HTMLDivElement>(null);
   const goalButton = useRef<HTMLButtonElement>(null);
-  const gearButton = useRef<HTMLButtonElement>(null);
   const goalId = useId();
-  const settingsId = useId();
   const streak = today?.streak ?? 0;
   const days = `${streak} ${streak === 1 ? 'day' : 'days'}`;
   const shields = today?.shields ?? 0;
   const held = shields ? `, ${shields} streak ${shields === 1 ? 'shield' : 'shields'}` : '';
-  const toggle = (panel: Panel) => setOpen((o) => (o === panel ? null : panel));
   const close = (focusBack: boolean) => {
-    if (focusBack) (open === 'goal' ? goalButton : gearButton).current?.focus();
-    setOpen(null);
+    if (focusBack) goalButton.current?.focus();
+    setOpen(false);
   };
   return (
-    <div className="hud__purse" ref={purse}>
-      <span className="hud__chip" aria-label={`Gold: ${wallet?.gold ?? '…'}`}>
+    <div className="hud__purse wood-board" ref={purse}>
+      <span className="hud__chip" role="img" aria-label={`Gold: ${wallet?.gold ?? '…'}`}>
         <CoinIcon />
-        {gold?.toLocaleString('en-US') ?? '…'}
+        <Amount value={gold} />
       </span>
-      <span className="hud__chip" aria-label={`Gems: ${wallet?.gems ?? '…'}`}>
+      <span className="hud__chip" role="img" aria-label={`Gems: ${wallet?.gems ?? '…'}`}>
         <GemIcon />
-        {gems?.toLocaleString('en-US') ?? '…'}
+        <Amount value={gems} />
       </span>
-      <span className="hud__chip" aria-label={today ? `Streak: ${days}${held}` : 'Streak: …'}>
+      <span
+        className="hud__chip"
+        role="img"
+        aria-label={today ? `Streak: ${days}${held}` : 'Streak: …'}
+      >
         <FlameIcon lit={Boolean(today?.goalReached)} />
         {today ? (
           <>
-            {streak}
+            <Amount value={streak} />
             <span className="hud__unit"> {streak === 1 ? 'day' : 'days'}</span>
           </>
         ) : (
@@ -251,50 +208,66 @@ function Purse({ state, ...actions }: { state: PlayerState } & HudActions) {
           aria-label={
             today.goalReached
               ? `Daily goal done: ${today.minutes} of ${today.goalMinutes} minutes`
-              : `Daily goal: ${today.minutes}/${today.goalMinutes} min`
+              : `Daily goal: ${today.minutes} of ${today.goalMinutes} min`
           }
-          aria-expanded={open === 'goal'}
+          aria-expanded={open}
           aria-controls={goalId}
-          onClick={() => toggle('goal')}
+          onClick={() => setOpen((o) => !o)}
         >
           <HourglassIcon filled={today.minutes / today.goalMinutes} />
           {today.goalReached ? (
-            'Goal done'
+            <span>
+              <span className="hud__unit">Goal </span>
+              <span className="hud__long">done</span>
+              <span className="hud__short">Done</span>
+            </span>
           ) : (
-            <>
-              {today.minutes}/{today.goalMinutes}
+            <span>
+              {today.minutes} of {today.goalMinutes}
               <span className="hud__unit"> min</span>
-            </>
+            </span>
           )}
         </button>
       )}
-      <button
-        ref={gearButton}
-        type="button"
-        className="hud__gear"
-        aria-label="Settings"
-        aria-expanded={open === 'settings'}
-        aria-controls={settingsId}
-        onClick={() => toggle('settings')}
-      >
-        <GearIcon />
-      </button>
-      {open === 'goal' && today && (
+      {open && today && (
         <Popover id={goalId} title="Daily goal" within={purse} onClose={close}>
-          <GoalPanel today={today} onGoalChange={actions.onGoalChange} />
+          <GoalPanel today={today} onGoalChange={onGoalChange} />
         </Popover>
       )}
-      {open === 'settings' && (
-        <Popover id={settingsId} title="Settings" within={purse} onClose={close}>
-          <SettingsPanel
-            state={state}
-            {...actions}
-            onEditGoal={() => {
-              setOpen('goal');
-            }}
-          />
-        </Popover>
+    </div>
+  );
+}
+
+/** The gear, and the keeper's key before it for a listed account. */
+function Tools({ keeper }: Pick<HudActions, 'keeper'>) {
+  const keeperButton = useRef<HTMLButtonElement>(null);
+  const keeperWas = useRef(false);
+  const keeperOpen = keeper?.open ?? false;
+  useEffect(() => {
+    if (keeperWas.current && !keeperOpen) keeperButton.current?.focus();
+    keeperWas.current = keeperOpen;
+  }, [keeperOpen]);
+  return (
+    <div className="hud__tools">
+      {keeper && (
+        <>
+          <button
+            ref={keeperButton}
+            type="button"
+            className="hud__gear hud__key"
+            aria-label="Keeper’s room"
+            aria-haspopup="dialog"
+            aria-expanded={keeper.open}
+            onClick={keeper.onOpen}
+          >
+            <KeyIcon />
+          </button>
+          {keeper.open && keeper.sheet}
+        </>
       )}
+      <Link className="hud__gear" href={SETTINGS_PATH} aria-label="Settings">
+        <GearIcon />
+      </Link>
     </div>
   );
 }
@@ -302,7 +275,7 @@ function Purse({ state, ...actions }: { state: PlayerState } & HudActions) {
 /**
  * A panel that drops from the purse: a title and a close button over its content. Escape closes
  * it and puts focus back on the button that opened it; a press anywhere outside the purse closes
- * it too. It opens with focus on its `[data-autofocus]` element.
+ * it too. It opens with focus on its `[data-autofocus]` element, else its close button.
  */
 function Popover({
   id,
@@ -324,7 +297,12 @@ function Popover({
     closeRef.current = onClose;
   });
   useEffect(() => {
-    panel.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    // A text field never takes focus on its own: on a phone that opens the keyboard and shoves the page.
+    const p = panel.current;
+    (
+      p?.querySelector<HTMLElement>('[data-autofocus]') ??
+      p?.querySelector<HTMLElement>('.hud__close')
+    )?.focus();
   }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -449,468 +427,22 @@ function GoalPanel({
   );
 }
 
-/** Settings: who you are, your daily goal (opened in its own panel), and signing out. */
-function SettingsPanel({
-  state,
-  onNameChange,
-  onSignOut,
-  onEditGoal,
-  services,
-  onPasswordChange,
-  sharing,
-  invites,
-  account,
-}: { state: PlayerState; onEditGoal: () => void } & HudActions) {
-  return (
-    <>
-      <section className="hud__section" aria-label="Profile">
-        <NameField name={state.profile?.displayName ?? ''} onNameChange={onNameChange} />
-      </section>
-      {state.today && (
-        <section className="hud__section hud__goalrow" aria-label="Daily goal">
-          <span className="hud__rowlabel">Daily goal</span>
-          <span className="hud__rowvalue">{state.today.goalMinutes} minutes a day</span>
-          <button type="button" className="hud__textbutton" onClick={onEditGoal}>
-            Change
-          </button>
-        </section>
-      )}
-      <section className="hud__section hud__goalrow" aria-label="Guidebook">
-        <span className="hud__rowlabel">Guidebook</span>
-        <span className="hud__rowvalue">What everything in the city is for</span>
-        <Link className="hud__textbutton hud__guidebook" href={GUIDEBOOK_PATH}>
-          Open
-        </Link>
-      </section>
-      <SoundRows />
-      {sharing && <SharingRow source={sharing} />}
-      {invites && <InviteRows source={invites} />}
-      {services && <ServicesRows source={services} />}
-      <CreditsRows />
-      <section className="hud__section" aria-label="Account">
-        {onPasswordChange && <PasswordRows onPasswordChange={onPasswordChange} />}
-        <button type="button" className="hud__signout" onClick={onSignOut}>
-          Sign out
-        </button>
-      </section>
-      {account && <DangerZone source={account} />}
-    </>
-  );
+/** Brings the Notice Board's chests into sight, at the first Open. */
+function toChests(e: MouseEvent) {
+  // A click for a new tab or window stays the browser's.
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  const to = document.querySelector<HTMLElement>('.chests__open');
+  // Still loading: the shelf isn't drawn yet.
+  if (!to) return;
+  to.scrollIntoView({ block: 'center' });
+  to.focus({ preventScroll: true });
+  // A held Enter or a double tap must not go on to open the chest it arrived at.
+  guardPage();
+  guardTap();
 }
 
-/** Settings' credits (#780): Maknuune's CC BY-SA 4.0 asks for the source, the license and the changes. */
-function CreditsRows() {
-  return (
-    <section className="hud__section" aria-labelledby="hud-credits">
-      <h3 id="hud-credits" className="hud__rowlabel hud__serviceshead">
-        Credits
-      </h3>
-      <p className="hud__service">
-        The Arabic word path after chapter 113 uses{' '}
-        <a
-          href="https://sites.google.com/nyu.edu/palestine-lexicon"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          Maknuune
-        </a>
-        , an open dictionary of Palestinian Arabic by Dibas, Khairallah, Habash, Sadi, Sairafy,
-        Sarabta and Ardah (WANLP 2022), under{' '}
-        <a
-          href="https://creativecommons.org/licenses/by-sa/4.0/"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          CC BY-SA 4.0
-        </a>
-        : filtered, ranked and reformatted (the ranking counts words in the Levanti dataset), and
-        read by a made voice.
-      </p>
-    </section>
-  );
-}
-
-/** The city's sound switches (task 4.6), kept on this device. Lessons keep their own sound. */
-function SoundRows() {
-  const sound = useSoundSettings();
-  return (
-    <section className="hud__section" aria-labelledby="hud-sound">
-      <h3 id="hud-sound" className="hud__rowlabel hud__serviceshead">
-        Sound
-      </h3>
-      <label className="hud__switch">
-        <input
-          type="checkbox"
-          role="switch"
-          checked={sound.effects}
-          onChange={(e) => setSound({ effects: e.target.checked })}
-        />
-        Clicks and chimes
-      </label>
-      <label className="hud__switch">
-        <input
-          type="checkbox"
-          role="switch"
-          checked={sound.ambient}
-          onChange={(e) => setSound({ ambient: e.target.checked })}
-        />
-        Sounds of each place
-      </label>
-      <p className="hud__switchnote">Lessons play their own sound either way.</p>
-    </section>
-  );
-}
-
-/** "Share my milestones with friends" (task 3.3): only for a player who has a friend. */
-function SharingRow({ source }: { source: SharingSource }) {
-  const [state, setState] = useState<{ friends: boolean; on: boolean } | null>(null);
-  const [note, setNote] = useState('');
-  useEffect(() => {
-    let live = true;
-    void source.load().then((s) => live && setState(s));
-    return () => {
-      live = false;
-    };
-  }, [source]);
-  if (!state?.friends) return null;
-  return (
-    <section className="hud__section" aria-labelledby="hud-sharing">
-      <h3 id="hud-sharing" className="hud__rowlabel hud__serviceshead">
-        Fellowship
-      </h3>
-      <label className="hud__switch">
-        <input
-          type="checkbox"
-          role="switch"
-          checked={state.on}
-          onChange={(e) => {
-            const on = e.target.checked;
-            setState({ ...state, on });
-            setNote('');
-            void source.set(on).then((ok) => {
-              if (ok) return;
-              setState({ ...state, on: !on });
-              setNote('Couldn’t save that. Try again.');
-            });
-          }}
-        />
-        Share my milestones with friends
-      </label>
-      <p className="hud__switchnote" role="status">
-        {note ||
-          'Ranks, trials, achievements and long streaks, on the Notice Board. Switching off removes what you already shared.'}
-      </p>
-    </section>
-  );
-}
-
-/**
- * Which of the site's AI services are switched on (#316), so a player knows before walking to
- * a station that can't answer. Asked when Settings opens.
- */
-function ServicesRows({ source }: { source: ServicesSource }) {
-  const [lines, setLines] = useState<ReturnType<typeof serviceLines> | null | 'failed'>(null);
-  useEffect(() => {
-    let live = true;
-    void source().then((s) => live && setLines(s ? serviceLines(s) : 'failed'));
-    return () => {
-      live = false;
-    };
-  }, [source]);
-  return (
-    <section className="hud__section" aria-labelledby="hud-services">
-      <h3 id="hud-services" className="hud__rowlabel hud__serviceshead">
-        Services
-      </h3>
-      {lines === null && <p className="hud__service">Checking…</p>}
-      {lines === 'failed' && <p className="hud__service">Couldn’t check right now.</p>}
-      {Array.isArray(lines) && (
-        <ul className="hud__services">
-          {lines.map((l) => (
-            <li key={l.name} className="hud__service">
-              {l.name}:{' '}
-              <strong className={l.ready ? 'is-ready' : undefined}>
-                {l.ready ? 'ready' : 'not set up on this site'}
-              </strong>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
-/**
- * "Invite a friend" (ADR 0052): a link that makes one account, shown only to an inviter. Share
- * opens the phone's own share sheet (WhatsApp, Messages…); Copy link works everywhere.
- */
-function InviteRows({ source }: { source: InviteSource }) {
-  const [allowed, setAllowed] = useState(false);
-  const [ready, setReady] = useState(true);
-  const [link, setLink] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState('');
-  useEffect(() => {
-    let live = true;
-    void source
-      .canInvite()
-      .then((yes) => live && setAllowed(yes))
-      .catch(() => {});
-    void source
-      .ready()
-      .then((yes) => live && setReady(yes))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [source]);
-  if (!allowed) return null;
-  const create = async () => {
-    setBusy(true);
-    setStatus('');
-    try {
-      setLink(inviteLink(window.location.origin, await source.make()));
-    } catch (e) {
-      setStatus(
-        e instanceof InviteError && e.reason === 'full'
-          ? 'You have 20 open invite links. Wait for some to be used or to expire.'
-          : 'Couldn’t create a link. Try again.',
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-  const copy = async () => {
-    if (!link) return;
-    try {
-      await navigator.clipboard.writeText(link);
-      setStatus('Link copied.');
-    } catch {
-      setStatus('Couldn’t copy. Select the link and copy it.');
-    }
-  };
-  const share = async () => {
-    if (!link) return;
-    try {
-      // Many apps (WhatsApp among them) drop the title, so the words go in the text too.
-      await navigator.share({ title: 'Join me on Waymark', text: 'Join me on Waymark', url: link });
-    } catch (e) {
-      // Closing the share sheet is not a problem; anything else is worth a word.
-      if (!(e instanceof DOMException && e.name === 'AbortError'))
-        setStatus('Couldn’t share. Use Copy link.');
-    }
-  };
-  return (
-    <section className="hud__section" aria-labelledby="hud-invite">
-      <h3 id="hud-invite" className="hud__rowlabel">
-        Invite a friend
-      </h3>
-      {!ready && (
-        <p className="hud__fieldhint">
-          Invite links aren’t set up on this site yet: its server needs the Supabase secret key
-          (docs/process/FRIENDS.md).
-        </p>
-      )}
-      {ready && (
-        <p className="hud__fieldhint">
-          Each link creates one account and works for 7 days. Whoever joins with it becomes your
-          friend.
-        </p>
-      )}
-      {link && (
-        <input
-          className="hud__invitelink"
-          type="text"
-          readOnly
-          aria-label="Invite link"
-          value={link}
-          onFocus={(e) => e.target.select()}
-        />
-      )}
-      <div className="hud__passwordbuttons">
-        {link && typeof navigator.share === 'function' && (
-          <button type="button" className="hud__textbutton" onClick={() => void share()}>
-            Share
-          </button>
-        )}
-        {link && (
-          <button type="button" className="hud__textbutton" onClick={() => void copy()}>
-            Copy link
-          </button>
-        )}
-        {ready && (
-          <button
-            type="button"
-            className="hud__textbutton"
-            disabled={busy}
-            onClick={() => void create()}
-          >
-            {busy ? 'Creating…' : link ? 'Create another link' : 'Create invite link'}
-          </button>
-        )}
-      </div>
-      {status && (
-        <p className="hud__fieldstatus" role="status">
-          {status}
-        </p>
-      )}
-    </section>
-  );
-}
-
-/** "Change password" (#324): closed until asked for, so the panel stays short. */
-function PasswordRows({
-  onPasswordChange,
-}: {
-  onPasswordChange: NonNullable<HudActions['onPasswordChange']>;
-}) {
-  const hintId = useId();
-  const [open, setOpen] = useState(false);
-  const [password, setPassword] = useState('');
-  const [again, setAgain] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState('');
-  if (!open) {
-    return (
-      <>
-        <button
-          type="button"
-          className="hud__textbutton hud__password"
-          onClick={() => setOpen(true)}
-        >
-          Change password
-        </button>
-        {status && (
-          <p className="hud__fieldstatus" role="status">
-            {status}
-          </p>
-        )}
-      </>
-    );
-  }
-  const save = async () => {
-    const problem = passwordProblem(password, again);
-    if (problem) {
-      setStatus(problem);
-      return;
-    }
-    setBusy(true);
-    setStatus('');
-    const refused = await onPasswordChange(password);
-    setBusy(false);
-    if (refused) {
-      setStatus(refused);
-      return;
-    }
-    setPassword('');
-    setAgain('');
-    setOpen(false);
-    setStatus('Password changed. Use it next time you sign in.');
-  };
-  return (
-    <form
-      className="hud__field hud__passwordform"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save();
-      }}
-    >
-      <PasswordField
-        label="New password"
-        autoComplete="new-password"
-        minLength={MIN_PASSWORD}
-        describedBy={hintId}
-        value={password}
-        onChange={setPassword}
-        className=""
-        inputClassName=""
-      />
-      <span id={hintId} className="hud__fieldhint">
-        At least {MIN_PASSWORD} characters.
-      </span>
-      <PasswordField
-        label="Confirm password"
-        autoComplete="new-password"
-        value={again}
-        onChange={setAgain}
-        className=""
-        inputClassName=""
-      />
-      <div className="hud__passwordbuttons">
-        <button type="submit" className="hud__textbutton" disabled={busy}>
-          {busy ? 'Saving…' : 'Save new password'}
-        </button>
-        <button
-          type="button"
-          className="hud__textbutton"
-          onClick={() => {
-            setOpen(false);
-            setStatus('');
-          }}
-        >
-          Cancel
-        </button>
-      </div>
-      <span className="hud__fieldstatus" role="status">
-        {status}
-      </span>
-    </form>
-  );
-}
-
-function NameField({
-  name,
-  onNameChange,
-}: {
-  name: string;
-  onNameChange: HudActions['onNameChange'];
-}) {
-  const [draft, setDraft] = useState(name);
-  const [status, setStatus] = useState('');
-  // Settings can open before the profile loads: until the player types, the field follows the
-  // name, and leaving it untouched saves nothing (it saved '' over the name, review 2026-11-19).
-  const [typed, setTyped] = useState(false);
-  const [shown, setShown] = useState(name);
-  if (name !== shown) {
-    setShown(name);
-    if (!typed) setDraft(name);
-  }
-  const save = async () => {
-    if (!typed || draft.trim() === name) return;
-    setStatus((await onNameChange(draft)) ? 'Saved' : 'Couldn’t save your name. Try again.');
-  };
-  return (
-    <form
-      className="hud__field"
-      onSubmit={(e) => {
-        e.preventDefault();
-        void save();
-      }}
-    >
-      <label>
-        Your name
-        <input
-          value={draft}
-          maxLength={MAX_NAME_LENGTH}
-          autoComplete="nickname"
-          data-autofocus
-          onChange={(e) => {
-            setDraft(e.target.value);
-            setTyped(true);
-            setStatus('');
-          }}
-          onBlur={() => void save()}
-        />
-      </label>
-      <span className="hud__fieldhint">Shown beside your portrait.</span>
-      <span className="hud__fieldstatus" role="status">
-        {status}
-      </span>
-    </form>
-  );
-}
-
-/** Today's quests and the daily goal bar, in the HUD and on the Notice Board. */
+/** Today's quests: the square's panel, and in full, with the daily goal, on the Notice Board. */
 export function QuestTracker({
   today,
   subjects,
@@ -924,36 +456,40 @@ export function QuestTracker({
   compass?: readonly CompassLine[];
   /** Today's contracts (#46). */
   contracts?: PlayerState['contracts'];
-  /** On the Notice Board: every contract, not just how many are done. */
+  /** On the Notice Board: the daily goal, and every contract rather than how many are done. */
   full?: boolean;
 }) {
   const shown = Math.min(today.minutes, today.goalMinutes);
   const note = shieldNote(today);
   return (
-    <section className="hud__quests" aria-labelledby="hud-quests">
+    <section className={`hud__quests${full ? ' wood-board' : ''}`} aria-labelledby="hud-quests">
       <div className="hud__questhead">
         <h2 id="hud-quests" className="hud__queststitle">
           Quests
         </h2>
-        <span className="hud__goalnums">
-          {today.goalReached
-            ? `Daily goal done! ${today.minutes} min`
-            : `Daily goal ${today.minutes} / ${today.goalMinutes} min`}
-        </span>
+        {full && (
+          <span className="hud__goalnums">
+            {today.goalReached
+              ? `Daily goal done! ${today.minutes} min`
+              : `Daily goal ${today.minutes} / ${today.goalMinutes} min`}
+          </span>
+        )}
       </div>
-      <div
-        className="hud__bar hud__bar--goal"
-        role="progressbar"
-        aria-label="Daily goal progress"
-        aria-valuemin={0}
-        aria-valuemax={today.goalMinutes}
-        aria-valuenow={shown}
-      >
+      {full && (
         <div
-          className={`hud__fill${today.goalReached ? ' hud__fill--done' : ''}`}
-          style={{ width: `${Math.round((shown / today.goalMinutes) * 100)}%` }}
-        />
-      </div>
+          className="hud__bar hud__bar--goal"
+          role="progressbar"
+          aria-label="Daily goal progress"
+          aria-valuemin={0}
+          aria-valuemax={today.goalMinutes}
+          aria-valuenow={shown}
+        >
+          <div
+            className={`hud__fill${today.goalReached ? ' hud__fill--done' : ''}`}
+            style={{ width: `${Math.round((shown / today.goalMinutes) * 100)}%` }}
+          />
+        </div>
+      )}
       {note && (
         <p className="hud__shieldnote">
           <ShieldIcon />
@@ -961,17 +497,14 @@ export function QuestTracker({
         </p>
       )}
       <ul className="hud__questlist">
-        {[
-          ...todaysQuests(subjects, today.goalMinutes, compass),
-          ...contractQuests(subjects, contracts, full),
-        ].map((q) => (
-          <li key={q.key ?? q.giver}>
-            <Link
-              className={`hud__quest${q.done ? ' is-done' : ''}${q.quiet ? ' is-quiet' : ''}`}
-              href={q.href}
-              style={{ borderLeftColor: q.color }}
-            >
-              <span className="hud__questgiver" style={{ color: q.color }}>
+        {questRows(subjects, today.goalMinutes, compass, contracts, full).map((q) => {
+          const line = {
+            className: `hud__quest${q.done ? ' is-done' : ''}${q.quiet ? ' is-quiet' : ''}`,
+            style: { borderLeftColor: q.color },
+          };
+          const words = (
+            <>
+              <span className="hud__questgiver" style={{ '--giver': q.color } as CSSProperties}>
                 {q.giver}
               </span>
               <span className="hud__questtext">
@@ -988,9 +521,26 @@ export function QuestTracker({
               {q.progress && <span className="hud__questprogress">{q.progress}</span>}
               {q.note && <span className="hud__questnote">{q.note}</span>}
               {q.reward && <span className="hud__questreward">{q.reward}</span>}
-            </Link>
-          </li>
-        ))}
+            </>
+          );
+          return (
+            <li key={q.key ?? q.giver}>
+              {q.giver === 'Daily goal' ? (
+                // Only the board draws it, and its chest is paid by itself: nothing to press.
+                <div {...line}>{words}</div>
+              ) : full && q.key === 'errand:chest' ? (
+                // On the board it would lead where the player already is.
+                <a {...line} href="#chests" onClick={toChests}>
+                  {words}
+                </a>
+              ) : (
+                <Link {...line} href={q.href}>
+                  {words}
+                </Link>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

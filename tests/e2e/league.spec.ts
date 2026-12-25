@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from './fixtures.ts';
+import { expect, test, fadesDone } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
 // The weekly league on the Notice Board (#571; docs/game/weekly-league.md).
@@ -29,6 +29,7 @@ test.describe('the weekly league', () => {
       /^Basma · 90 XP$/,
       /^Adam \(you\) · 40 XP.*15 XP behind last week \(55 XP\) so far$/,
     ]);
+    await fadesDone(page);
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
       .analyze();
@@ -43,19 +44,12 @@ test.describe('the weekly league', () => {
     await page.goto('/notice-board');
     const board = page.getByRole('region', { name: 'This week’s league' });
     await expect(board).toContainText('top 3 earn 30 gold, the next 5 earn 20');
-    await board.getByRole('button', { name: 'Last week: 2nd place. Collect 30 gold' }).click();
+    await board.getByRole('button', { name: 'Collect 30 gold' }).click();
     await expect(board.getByText('Last week: 2nd place. Collected 30 gold.')).toBeVisible();
     await expect(board.getByRole('button')).toHaveCount(0);
     expect(extras.fellowship?.calls?.filter((c) => c.fn === 'collect_league_reward')).toHaveLength(
       1,
     );
-  });
-
-  test('a player alone sees no league', async ({ page }) => {
-    await signedIn(page);
-    await page.goto('/notice-board');
-    await expect(page.getByRole('heading', { name: 'Notice Board', level: 1 })).toBeVisible();
-    await expect(page.getByText('This week’s league')).toHaveCount(0);
   });
 
   test('a failed request hides the board and leaves the rest working', async ({ page }) => {

@@ -3,6 +3,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import {
   applyWordSession,
   applyWordTrial,
+  enoughAnswered,
   parseProgress,
   PASS_SCORE,
   PASSES_NEEDED,
@@ -10,9 +11,11 @@ import {
   type ArabicProgress,
 } from '../progress.ts';
 import { endsSentence, longChoices, seeded } from '../lesson/questions.ts';
-import { ArabicText } from '../ArabicText.tsx';
+import { ArabicText, FitWord } from '../ArabicText.tsx';
 import { regularStatus, type Regular } from '../questline.ts';
 import { useAudio } from '../lesson/useAudio.ts';
+import { SoundNotice } from '../lesson/Sound.tsx';
+import { useSound, type Play } from '../lesson/useSound.ts';
 import { DECK } from '../words.ts';
 import { Compare } from '../phrases/Compare.tsx';
 import {
@@ -41,6 +44,9 @@ import {
 import { reportWords, reportWordTrial, scoreOfWords, type WordAnswer } from './report.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { reloadIfStale } from '../../../core/staleTab.ts';
+import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 import { BINYAN } from './verbShapes.ts';
 import { taleOf, talesEarned, type Tale } from './tales.ts';
@@ -63,7 +69,14 @@ type Stage =
       answers: WordAnswer[];
       trial?: Regular;
     }
-  | { kind: 'result'; answers: WordAnswer[]; passed: boolean; sameDay: boolean; trial?: Regular };
+  | {
+      kind: 'result';
+      answers: WordAnswer[];
+      passed: boolean;
+      sameDay: boolean;
+      trial?: Regular;
+      skipped?: number;
+    };
 
 /** `?run=short` makes a session 3 words (for tests). */
 const sessionSize = () =>
@@ -114,7 +127,12 @@ export function WordLessons({
         setGrammar(grammarFrom(pack.items, cards));
         setDue(new Set(dueItems.map((d) => d.itemId)));
       },
-      () => live && setFailed(true),
+      (e: unknown) => {
+        // Someone who has left may be in the middle of another lesson by now.
+        if (!live) return;
+        reloadIfStale(e);
+        setFailed(true);
+      },
     );
     return () => {
       live = false;
@@ -142,17 +160,14 @@ export function WordLessons({
     return (chapters?.[chapterNo - 1] ?? []).slice(0, 5).map((w) => w.audio);
   }, [stage, chapters, chapterNo, roots]);
   const play = useAudio(api, upcoming);
+  // The list of roots has no card of its own to say it.
+  const rootSound = useSound(play, stage.kind);
 
-  if (failed)
-    return (
-      <p className="lesson__card">
-        The innkeeper’s table couldn’t load. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The innkeeper’s table couldn’t load.</FailedCard>;
   if (!progress || !chapters) return <p className="arabic__loading">Setting the table…</p>;
   if (!wordsOpen(progress))
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The innkeeper’s table opens once you’re a guest of the house: pass the Painted Sign first.
       </p>
     );
@@ -226,10 +241,17 @@ export function WordLessons({
     else practice(words, fresh, now);
   };
 
-  const finish = (answers: WordAnswer[], now: number) => {
+  const finish = (answers: WordAnswer[], asked: number, now: number) => {
+    const skipped = asked - answers.length;
+    // Nothing graded: nothing is saved, and the pass stays where it was.
+    if (!answers.length) {
+      setStage({ kind: 'result', answers, passed: false, sameDay: false, skipped });
+      return;
+    }
     const fresh = answers.map((a) => a.question.word.deck).filter((d) => !met.has(d));
     const nowMet = new Set([...met, ...fresh]);
     const allMet = (chapters[chapterNo - 1] ?? []).every((w) => nowMet.has(w.deck));
+    const counts = enoughAnswered(answers.length, asked);
     const { next, passed, sameDay } = applyWordSession(
       progress,
       scoreOfWords(answers),
@@ -237,15 +259,22 @@ export function WordLessons({
       WORD_CHAPTERS.length,
       undefined,
       allMet,
+      counts,
     );
     setProgress(next);
     // Just reviewed: not due again for "Another session" (review, 2026-11-15).
     setDue(without(answers));
-    setStage({ kind: 'result', answers, passed, sameDay });
-    reportWords(api, next, answers, passed, (now - started) / 1000).then(
+    setStage({ kind: 'result', answers, passed, sameDay, skipped });
+    reportWords(api, next, answers, passed, (now - started) / 1000, undefined, counts).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
+  };
+
+  const advance = (at: Extract<Stage, { kind: 'ask' }>, answers: WordAnswer[], now: number) => {
+    if (at.index + 1 < at.questions.length) setStage({ ...at, index: at.index + 1, answers });
+    else if (at.trial) finishTrial(at.trial, answers, now);
+    else finish(answers, at.questions.length, now);
   };
 
   const current = stage.kind === 'ask' ? stage.questions[stage.index] : undefined;
@@ -260,20 +289,14 @@ export function WordLessons({
         </p>
       )}
       {stage.kind === 'start' && trial && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           {road?.trialReady ? (
             <>
               <p className="lesson__kicker">The Long Road In · {road.regular.who}</p>
               <h2 className="lesson__title">{road.regular.trial.name}</h2>
               <p>{road.regular.trial.text}</p>
               <div className="lesson__actions">
-                <button
-                  type="button"
-                  className="lesson__go"
-                  onClick={() => faceTrial(road.regular, Date.now())}
-                >
-                  Begin the trial
-                </button>
+                <Button onClick={() => faceTrial(road.regular, Date.now())}>Begin the trial</Button>
               </div>
             </>
           ) : (
@@ -286,7 +309,7 @@ export function WordLessons({
         </div>
       )}
       {stage.kind === 'start' && !trial && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">
             The innkeeper’s table ·{' '}
             {w.done ? 'every chapter' : `chapter ${chapterNo} of\u00a0${WORD_CHAPTERS.length}`}
@@ -312,61 +335,50 @@ export function WordLessons({
             </p>
           )}
           <div className="lesson__actions">
-            <button type="button" className="lesson__go" onClick={() => begin(Date.now())}>
-              Start a session
-            </button>
+            <Button onClick={() => begin(Date.now())}>Start a session</Button>
             {road?.trialReady && (
-              <button
-                type="button"
-                className="lesson__go"
-                onClick={() => faceTrial(road.regular, Date.now())}
-              >
+              <Button onClick={() => faceTrial(road.regular, Date.now())}>
                 Trial: {road.regular.trial.name}
-              </button>
+              </Button>
             )}
             {book.length > 0 && (
-              <button
-                type="button"
-                className="lesson__plain"
+              <Button
+                kind="plain"
                 onClick={() => setStage({ kind: 'book', open: null })}
                 autoFocus={stage.from === 'book'}
               >
                 Grammar book · {book.length}
-              </button>
+              </Button>
             )}
             {roots.length > 0 && (
-              <button
-                type="button"
-                className="lesson__plain"
+              <Button
+                kind="plain"
                 onClick={() => setStage({ kind: 'roots' })}
                 autoFocus={stage.from === 'roots'}
               >
                 Roots · {roots.length}
-              </button>
+              </Button>
             )}
             {tales.length > 0 && (
-              <button
-                type="button"
-                className="lesson__plain"
+              <Button
+                kind="plain"
                 onClick={() => setStage({ kind: 'tales', open: null })}
                 autoFocus={stage.from === 'tales'}
               >
                 Tales · {tales.length}
-              </button>
+              </Button>
             )}
             {onChat && (
-              <button type="button" className="lesson__plain" onClick={onChat}>
+              <Button kind="plain" onClick={onChat}>
                 Sit and talk
-              </button>
+              </Button>
             )}
           </div>
         </div>
       )}
       {stage.kind === 'card' && (
         <GrammarCardView card={stage.card} play={play}>
-          <button
-            type="button"
-            className="lesson__go"
+          <Button
             autoFocus
             onClick={() => {
               setProgress(withCardRead(progress, stage.card.id));
@@ -374,22 +386,18 @@ export function WordLessons({
             }}
           >
             Got it
-          </button>
+          </Button>
         </GrammarCardView>
       )}
       {stage.kind === 'book' &&
         (stage.open ? (
           <GrammarCardView card={stage.open} play={play}>
-            <button
-              type="button"
-              className="lesson__plain"
-              onClick={() => setStage({ kind: 'book', open: null })}
-            >
+            <Button kind="plain" onClick={() => setStage({ kind: 'book', open: null })}>
               Back to the book
-            </button>
+            </Button>
           </GrammarCardView>
         ) : (
-          <div className="lesson__card lesson__start">
+          <div className="lesson__card wood-board lesson__start">
             <p className="lesson__kicker">The innkeeper’s table · grammar book</p>
             <h2 className="lesson__title" tabIndex={-1} ref={focusOnOpen}>
               Grammar book
@@ -408,18 +416,14 @@ export function WordLessons({
               ))}
             </ul>
             <div className="lesson__actions">
-              <button
-                type="button"
-                className="lesson__plain"
-                onClick={() => setStage({ kind: 'start', from: 'book' })}
-              >
+              <Button kind="plain" onClick={() => setStage({ kind: 'start', from: 'book' })}>
                 Back to the table
-              </button>
+              </Button>
             </div>
           </div>
         ))}
       {stage.kind === 'roots' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The innkeeper’s table · roots</p>
           <h2 className="lesson__title" tabIndex={-1} ref={focusOnOpen}>
             Roots
@@ -436,13 +440,13 @@ export function WordLessons({
                     <button
                       type="button"
                       className="arabic__play"
-                      onClick={() => play(x.audio)}
+                      onClick={() => rootSound.play(x.audio)}
                       aria-label={`Play ${x.arabic}`}
                     >
                       ▶
                     </button>
                     <bdi lang="ar" dir="rtl" className="arabic__sentence-ar">
-                      {x.arabic}
+                      <FitWord>{x.arabic}</FitWord>
                     </bdi>
                     <span className="arabic__sentence-en">{x.meaning}</span>
                   </div>
@@ -450,30 +454,23 @@ export function WordLessons({
               </li>
             ))}
           </ul>
+          <SoundNotice sound={rootSound} />
           <div className="lesson__actions">
-            <button
-              type="button"
-              className="lesson__plain"
-              onClick={() => setStage({ kind: 'start', from: 'roots' })}
-            >
+            <Button kind="plain" onClick={() => setStage({ kind: 'start', from: 'roots' })}>
               Back to the table
-            </button>
+            </Button>
           </div>
         </div>
       )}
       {stage.kind === 'tales' &&
         (stage.open ? (
           <TaleView tale={stage.open}>
-            <button
-              type="button"
-              className="lesson__plain"
-              onClick={() => setStage({ kind: 'tales', open: null })}
-            >
+            <Button kind="plain" onClick={() => setStage({ kind: 'tales', open: null })}>
               Back to the tales
-            </button>
+            </Button>
           </TaleView>
         ) : (
-          <div className="lesson__card lesson__start">
+          <div className="lesson__card wood-board lesson__start">
             <p className="lesson__kicker">The innkeeper’s table · tales</p>
             <h2 className="lesson__title" tabIndex={-1} ref={focusOnOpen}>
               Tales at the table
@@ -493,13 +490,9 @@ export function WordLessons({
               ))}
             </ul>
             <div className="lesson__actions">
-              <button
-                type="button"
-                className="lesson__plain"
-                onClick={() => setStage({ kind: 'start', from: 'tales' })}
-              >
+              <Button kind="plain" onClick={() => setStage({ kind: 'start', from: 'tales' })}>
                 Back to the table
-              </button>
+              </Button>
             </div>
           </div>
         ))}
@@ -527,17 +520,15 @@ export function WordLessons({
           play={play}
           pool={pool}
           before={stage.answers.map((a) => a.right)}
-          onAnswered={(right, now) => {
-            const answers = [...stage.answers, { question: current, right }];
-            if (stage.index + 1 < stage.questions.length)
-              setStage({ ...stage, index: stage.index + 1, answers });
-            else if (stage.trial) finishTrial(stage.trial, answers, now);
-            else finish(answers, now);
-          }}
+          onAnswered={(right, now) =>
+            advance(stage, [...stage.answers, { question: current, right }], now)
+          }
+          // A trial has no skip: only Try again, or leave.
+          onSkip={stage.trial ? undefined : (now) => advance(stage, stage.answers, now)}
         />
       )}
       {stage.kind === 'result' && stage.trial && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">{stage.trial.trial.name}</p>
           <p className="arabic__pct">
             {stage.answers.filter((a) => a.right).length} / {stage.answers.length}
@@ -556,80 +547,91 @@ export function WordLessons({
             +{wordXp(stage.answers, false) + (stage.passed ? stage.trial.trial.xp : 0)} XP
           </p>
           {stage.passed && taleOf(stage.trial.number) && (
-            <button
-              type="button"
-              className="lesson__go"
+            <Button
+              kind="plain"
               onClick={() =>
                 setStage({ kind: 'tales', open: taleOf(stage.trial?.number ?? 0) ?? null })
               }
             >
               {stage.trial.who.split(' ')[0]}’s tale
-            </button>
+            </Button>
           )}
           <NextStep />
           {!stage.passed && (
-            <button
-              type="button"
-              className="lesson__go"
-              onClick={() => stage.trial && faceTrial(stage.trial, Date.now())}
-            >
+            <Button onClick={() => stage.trial && faceTrial(stage.trial, Date.now())}>
               Try again
-            </button>
+            </Button>
           )}
         </div>
       )}
-      {stage.kind === 'result' && !stage.trial && (
-        <div className="lesson__card lesson__start">
+      {stage.kind === 'result' && !stage.trial && !stage.answers.length && (
+        <div className="lesson__card wood-board lesson__start">
+          <p className="lesson__kicker">The innkeeper’s table · done</p>
+          <p>Nothing was graded: every question was skipped. Your progress is as it was.</p>
+          <NextStep onHere={() => setStage({ kind: 'start' })} />
+          <Button onClick={() => setStage({ kind: 'start' })}>Another session</Button>
+        </div>
+      )}
+      {stage.kind === 'result' && !stage.trial && stage.answers.length > 0 && (
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The innkeeper’s table · done</p>
           <p className="arabic__pct">
             {stage.answers.filter((a) => a.right).length} / {stage.answers.length}
           </p>
           <p>
-            {stage.passed
+            {!enoughAnswered(stage.answers.length, stage.answers.length + (stage.skipped ?? 0))
               ? progress.words.done
-                ? `Chapter passed! That’s all ${WORD_CHAPTERS.reduce((n, c) => n + c.words.length, 0)} words.`
-                : `Chapter passed! Next: ${WORD_CHAPTERS[progress.words.chapter - 1]?.title ?? ''}.`
-              : progress.words.done
-                ? 'Your words are fresher for it.'
-                : stage.sameDay
-                  ? 'Another good session. Come back tomorrow for the second pass.'
-                  : scoreOfWords(stage.answers) >= PASS_SCORE
-                    ? `A good session: ${progress.words.streak}/${PASSES_NEEDED} toward the chapter.`
-                    : `Reach ${Math.round(PASS_SCORE * 100)}% to count toward the chapter.`}
+                ? 'More than half were skipped, so this round counts only as practice.'
+                : 'More than half were skipped, so this one doesn’t count toward passing.'
+              : stage.passed
+                ? progress.words.done
+                  ? `Chapter passed! That’s all ${WORD_CHAPTERS.reduce((n, c) => n + c.words.length, 0)} words.`
+                  : `Chapter passed! Next: ${WORD_CHAPTERS[progress.words.chapter - 1]?.title ?? ''}.`
+                : progress.words.done
+                  ? 'Your words are fresher for it.'
+                  : stage.sameDay
+                    ? 'Another good session. Come back tomorrow for the second pass.'
+                    : scoreOfWords(stage.answers) >= PASS_SCORE
+                      ? `A good session: ${progress.words.streak}/${PASSES_NEEDED} toward the chapter.`
+                      : `Reach ${Math.round(PASS_SCORE * 100)}% to count toward the chapter.`}
           </p>
           <p className="arabic__xp">+{wordXp(stage.answers, stage.passed)} XP</p>
           <ul className="arabic__words">
             {stage.answers.map((a) => (
               <li key={a.question.word.deck} className={a.right ? 'is-right' : 'is-wrong'}>
                 <bdi lang="ar" dir="rtl">
-                  {a.question.word.arabic}
+                  <FitWord>{a.question.word.arabic}</FitWord>
                 </bdi>{' '}
-                {a.question.word.meaning}
+                {softHyphens(a.question.word.meaning)}
               </li>
             ))}
           </ul>
           <NextStep onHere={() => setStage({ kind: 'start' })} />
-          <button type="button" className="lesson__go" onClick={() => setStage({ kind: 'start' })}>
-            Another session
-          </button>
+          <Button onClick={() => setStage({ kind: 'start' })}>Another session</Button>
         </div>
       )}
     </section>
   );
 }
 
+/** “Congratulations” is wider than its box at large text on a small phone (#1217). Its own soft
+ * hyphen, because not every browser can hyphenate by itself. */
+const softHyphens = (text: string) => text.replace('Congratulations', 'Congratu\u00adlations');
+
 /** A grammar card (#162): the rule in a few lines, then deck sentences that show it. */
 function GrammarCardView({
   card,
-  play,
+  play: rawPlay,
   children,
 }: {
   card: GrammarCard;
-  play: (path: string) => void;
+  play: Play;
   children: ReactNode;
 }) {
+  const sound = useSound(rawPlay, card.id);
+  const { play } = sound;
   return (
-    <div className="lesson__card arabic__grammar">
+    <div className="lesson__card wood-board arabic__grammar">
       <p className="lesson__kicker">Grammar · chapter {card.chapter}</p>
       <h2 className="lesson__title">{card.title}</h2>
       {card.points.map((p) => (
@@ -665,27 +667,20 @@ function GrammarCardView({
             ▶
           </button>
           <bdi lang="ar" dir="rtl" className="arabic__sentence-ar">
-            {l.arabic}
+            <FitWord>{l.arabic}</FitWord>
           </bdi>
           <span className="arabic__sentence-latin">{l.latin}</span>
           <span className="arabic__sentence-en">{l.english}</span>
         </div>
       ))}
+      <SoundNotice sound={sound} />
       <div className="lesson__actions">{children}</div>
     </div>
   );
 }
 
 /** A word's card: the Arabic, how it sounds (Hebrew letters and the deck's Latin), its meaning. */
-function WordCard({
-  word,
-  play,
-  pool,
-}: {
-  word: CoreWord;
-  play: (path: string) => void;
-  pool: readonly CoreWord[];
-}) {
+function WordCard({ word, play, pool }: { word: CoreWord; play: Play; pool: readonly CoreWord[] }) {
   return (
     <div className="arabic__phrase">
       <button
@@ -701,13 +696,13 @@ function WordCard({
         dir="rtl"
         className={`arabic__phrase-ar${longChoices([word.arabic]) ? ' is-long' : ''}`}
       >
-        {word.arabic}
+        <FitWord>{word.arabic}</FitWord>
       </bdi>
       <bdi lang="he" dir="rtl" className="arabic__phrase-he">
         {word.hebrew}
       </bdi>
       <span className="arabic__phrase-latin">{word.latin}</span>
-      <span className="arabic__phrase-meaning">{word.meaning}</span>
+      <span className="arabic__phrase-meaning">{softHyphens(word.meaning)}</span>
       {word.kin && (
         <span className="arabic__kin" title="This word shares its root with a Hebrew word">
           Same root as{' '}
@@ -775,14 +770,14 @@ function ShapeBadge({ word, pool }: { word: CoreWord; pool: readonly CoreWord[] 
 function TaleView({ tale, children }: { tale: Tale; children: ReactNode }) {
   const [english, setEnglish] = useState(false);
   return (
-    <div className="lesson__card arabic__question">
+    <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">Chapter {tale.chapter} · a tale</p>
       <h2 className="lesson__title">{tale.title}</h2>
       <ol className="arabic__tale">
         {tale.lines.map((l) => (
           <li key={l.latin} className="arabic__sentence is-written">
             <bdi lang="ar" dir="rtl" className="arabic__sentence-ar">
-              {l.arabic}
+              <FitWord>{l.arabic}</FitWord>
             </bdi>
             <bdi lang="he" dir="rtl" className="arabic__sentence-he">
               {l.hebrew}
@@ -794,9 +789,9 @@ function TaleView({ tale, children }: { tale: Tale; children: ReactNode }) {
       </ol>
       <p className="arabic__sentence-note">Our own tale · no recording</p>
       <div className="lesson__actions">
-        <button type="button" className="lesson__go" onClick={() => setEnglish((e) => !e)}>
+        <Button onClick={() => setEnglish((e) => !e)}>
           {english ? 'Hide the English' : 'Show the English'}
-        </button>
+        </Button>
         {children}
       </div>
     </div>
@@ -810,13 +805,13 @@ function Sentence({ word, play }: { word: CoreWord; play: (path: string) => void
     return (
       <div className="arabic__sentence is-written">
         <bdi lang="ar" dir="rtl" className="arabic__sentence-ar">
-          {w.arabic}
+          <FitWord>{w.arabic}</FitWord>
         </bdi>
         <bdi lang="he" dir="rtl" className="arabic__sentence-he">
           {w.hebrew}
         </bdi>
         <span className="arabic__sentence-latin">{w.latin}</span>
-        <span className="arabic__sentence-en">{w.english}</span>
+        <span className="arabic__sentence-en">{softHyphens(w.english)}</span>
         <span className="arabic__sentence-note">Our own sentence · no recording</span>
       </div>
     );
@@ -832,9 +827,9 @@ function Sentence({ word, play }: { word: CoreWord; play: (path: string) => void
         ▶
       </button>
       <bdi lang="ar" dir="rtl" className="arabic__sentence-ar">
-        {s.arabic}
+        <FitWord>{s.arabic}</FitWord>
       </bdi>
-      <span className="arabic__sentence-en">{s.english}</span>
+      <span className="arabic__sentence-en">{softHyphens(s.english)}</span>
     </div>
   );
 }
@@ -847,9 +842,9 @@ function SayWord({ word, play }: { word: CoreWord; play: (path: string) => void 
   const [open, setOpen] = useState(false);
   if (!open)
     return (
-      <button type="button" className="lesson__plain arabic__say" onClick={() => setOpen(true)}>
+      <Button kind="plain" className="arabic__say" onClick={() => setOpen(true)}>
         Say it yourself
-      </button>
+      </Button>
     );
   return <Compare audio={word.audio} target={word.arabic} play={play} />;
 }
@@ -858,31 +853,34 @@ function MeetWord({
   word,
   index,
   count,
-  play,
+  play: rawPlay,
   pool,
   onNext,
 }: {
   word: CoreWord;
   index: number;
   count: number;
-  play: (path: string) => void;
+  play: Play;
   pool: readonly CoreWord[];
   onNext: (now: number) => void;
 }) {
+  const sound = useSound(rawPlay);
+  const { play } = sound;
   useEffect(() => {
     play(word.audio);
   }, [play, word.audio]);
   return (
-    <div className="lesson__card arabic__question">
+    <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">
         New word · {index + 1} of {count}
       </p>
       <WordCard word={word} play={play} pool={pool} />
+      <SoundNotice sound={sound} />
       <Sentence word={word} play={play} />
       <div className="lesson__actions">
-        <button type="button" className="lesson__go" onClick={() => onNext(Date.now())} autoFocus>
+        <Button onClick={() => onNext(Date.now())} autoFocus>
           {index + 1 < count ? 'Next word' : 'Practice'}
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -898,22 +896,27 @@ function Ask({
   question,
   index,
   count,
-  play,
+  play: rawPlay,
   pool,
   before,
   onAnswered,
+  onSkip,
 }: {
   question: WordQuestion;
   index: number;
   count: number;
-  play: (path: string) => void;
+  play: Play;
   pool: readonly CoreWord[];
   /** The answers so far, for the combo mark. */
   before: readonly boolean[];
   onAnswered: (right: boolean, now: number) => void;
+  onSkip: ((now: number) => void) | undefined;
 }) {
+  const sound = useSound(rawPlay);
+  const { play } = sound;
   const [picked, setPicked] = useState<string | null>(null);
   const { word, kind } = question;
+  const deaf = picked === null && kind === 'listen' && sound.deaf([word.audio]);
   useEffect(() => {
     if (kind === 'listen') play(word.audio);
   }, [play, word.audio, kind]);
@@ -922,7 +925,7 @@ function Ask({
     if (kind !== 'listen') play(word.audio);
   };
   return (
-    <div className="lesson__card arabic__question">
+    <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">
         {kind === 'listen' ? 'Listen' : kind === 'read' ? 'Read' : 'Recall'} · {index + 1} of{' '}
         {count}
@@ -933,14 +936,21 @@ function Ask({
           ▶ Play it again
         </button>
       )}
-      {kind === 'read' && (
-        <p className="arabic__word">
-          <bdi lang="ar" dir="rtl">
-            {word.arabic}
-          </bdi>
-        </p>
+      {kind === 'listen' && (
+        <SoundNotice sound={sound} onSkip={deaf && onSkip ? () => onSkip(Date.now()) : undefined} />
       )}
-      {kind === 'recall' && <p className="arabic__word arabic__word--meaning">{word.meaning}</p>}
+      {kind === 'read' && (
+        <bdi
+          lang="ar"
+          dir="rtl"
+          className={`arabic__word${longChoices([word.arabic]) ? ' is-long' : ''}`}
+        >
+          <FitWord>{word.arabic}</FitWord>
+        </bdi>
+      )}
+      {kind === 'recall' && (
+        <p className="arabic__word arabic__word--meaning">{softHyphens(word.meaning)}</p>
+      )}
       <div
         className={`arabic__choices${kind === 'recall' ? ' is-words' : ' is-meanings'}${longChoices(question.choices) ? ' is-long' : ''}`}
         role="group"
@@ -953,10 +963,10 @@ function Ask({
             lang={kind === 'recall' ? 'ar' : undefined}
             dir={kind === 'recall' ? 'rtl' : undefined}
             className={`arabic__choice${picked === null ? '' : c === question.answer ? ' is-right' : c === picked ? ' is-wrong' : ''}`}
-            disabled={picked !== null}
+            disabled={picked !== null || (kind === 'listen' && !sound.heard(word.audio))}
             onClick={() => pick(c)}
           >
-            {c}
+            {kind === 'recall' ? <FitWord>{c}</FitWord> : softHyphens(c)}
           </button>
         ))}
       </div>
@@ -970,27 +980,30 @@ function Ask({
                 Not quite: it was{' '}
                 {endsSentence(question.answer) ? (
                   <>
-                    “<bdi lang={kind === 'recall' ? 'ar' : undefined}>{question.answer}</bdi>”
+                    “
+                    <bdi lang={kind === 'recall' ? 'ar' : undefined}>
+                      {softHyphens(question.answer)}
+                    </bdi>
+                    ”
                   </>
                 ) : (
                   <>
-                    <bdi lang={kind === 'recall' ? 'ar' : undefined}>{question.answer}</bdi>.
+                    <bdi lang={kind === 'recall' ? 'ar' : undefined}>
+                      {softHyphens(question.answer)}
+                    </bdi>
+                    .
                   </>
                 )}
               </>
             )}
           </p>
           {picked === question.answer && <ComboMark before={before} />}
+          {kind !== 'listen' && <SoundNotice sound={sound} />}
           <WordCard word={word} play={play} pool={pool} />
           <SayWord key={word.deck} word={word} play={play} />
-          <button
-            type="button"
-            className="lesson__go"
-            onClick={() => onAnswered(picked === question.answer, Date.now())}
-            autoFocus
-          >
+          <Button onClick={() => onAnswered(picked === question.answer, Date.now())} autoFocus>
             Next
-          </button>
+          </Button>
         </div>
       )}
     </div>

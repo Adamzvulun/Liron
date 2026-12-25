@@ -1,8 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { FitWord } from '../ArabicText.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { formsOf, LESSONS, LETTERS, type Letter } from '../letters.ts';
 import { marksOfLesson, marksUpTo, withMarks, type Mark } from '../marks.ts';
-import { applySession, parseProgress, PASSES_NEEDED, type ArabicProgress } from '../progress.ts';
+import {
+  applyOnly,
+  applySession,
+  enoughAnswered,
+  parseProgress,
+  PASSES_NEEDED,
+  type ArabicProgress,
+} from '../progress.ts';
 import { DECK, readableWith, spokenHebrew, wordsFrom, type Word } from '../words.ts';
 import {
   LATIN_AFTER,
@@ -16,7 +24,11 @@ import {
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { LESSON_BONUS, reportSession, scoreOf, xpFor, type Answer } from './report.ts';
 import { useAudio } from './useAudio.ts';
+import { SoundNotice } from './Sound.tsx';
+import { useSound, type Play } from './useSound.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 
 type Stage =
@@ -29,6 +41,7 @@ type Stage =
       /** A second 90% on the same day: it passes only on a later day. */
       sameDay: boolean;
       next: ArabicProgress;
+      skipped: number;
     };
 
 const stripMarks = (w: string) => withMarks(w, []);
@@ -68,9 +81,14 @@ export const ONLY_COUNT = 12;
 export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [words, setWords] = useState<Word[] | null>(null);
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage | null>(null);
+  // Only once something would be lost: not the first card just opened, nor a practice of nothing.
+  const inRound =
+    (stage?.kind === 'meet' && stage.index > 0) ||
+    (stage?.kind === 'practice' && stage.questions.length > 0);
+  useEffect(() => (inRound ? api.holdRound() : undefined), [api, inRound]);
   const play = useAudio(api, stage?.kind === 'practice' ? sessionAudio(stage.questions) : []);
 
   useEffect(() => {
@@ -85,16 +103,14 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
         const first = cardsOf(p.lesson).findIndex((c) => !p.met.includes(c.id));
         setStage(first >= 0 && !only ? { kind: 'meet', index: first } : null);
       },
-      () =>
-        live &&
-        setFailed('The inn’s ledger couldn’t be read. Check your connection and reload the page.'),
+      () => live && setFailed(true),
     );
     return () => {
       live = false;
     };
   }, [api, only]);
 
-  if (failed) return <p className="lesson__card">{failed}</p>;
+  if (failed) return <FailedCard>The inn’s ledger couldn’t be read.</FailedCard>;
   if (!progress || !words) return <p className="arabic__loading">Lighting the lamps…</p>;
   if (words.length === 0) return <NoDeck what="words" />;
 
@@ -109,7 +125,7 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
   const knownLesson = progress.done || metAll ? lesson.order : lesson.order - 1;
   if (only && knownLesson < 1) {
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         {ONLY_TEXT[only].place} waits for letters you’ve met. Meet the first ones at the scribe’s
         table first, then come back.
       </p>
@@ -135,28 +151,36 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
     });
   };
 
-  const finish = (answers: Answer[], startedAt: number) => {
+  const finish = (answers: Answer[], asked: number, startedAt: number) => {
+    const skipped = asked - answers.length;
+    // Nothing graded: nothing is saved, and the pass stays where it was.
+    if (!answers.length) {
+      const next = progress;
+      setStage({ kind: 'result', answers, passed: false, sameDay: false, next, skipped });
+      return;
+    }
+    const counts = enoughAnswered(answers.length, asked);
     const { next, passed, sameDay } = only
-      ? {
-          next: {
-            ...progress,
-            sessions: progress.sessions + 1,
-            only: { ...progress.only, [only]: progress.only[only] + 1 },
-          },
-          passed: false,
-          sameDay: false,
-        }
+      ? { next: applyOnly(progress, only, counts), passed: false, sameDay: false }
       : applySession(
           progress,
           scoreOf(answers),
           cards.map((c) => c.id),
+          undefined,
+          counts,
         );
     setProgress(next);
-    setStage({ kind: 'result', answers, passed, sameDay, next });
-    reportSession(api, next, answers, passed ? LESSON_BONUS : 0, secondsSince(startedAt)).then(
+    setStage({ kind: 'result', answers, passed, sameDay, next, skipped });
+    const bonus = passed ? LESSON_BONUS : 0;
+    reportSession(api, next, answers, bonus, secondsSince(startedAt), undefined, counts).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
+  };
+
+  const advance = (at: Extract<Stage, { kind: 'practice' }>, answers: Answer[]) => {
+    if (at.index + 1 >= at.questions.length) finish(answers, at.questions.length, at.startedAt);
+    else setStage({ ...at, index: at.index + 1, answers });
   };
 
   const setKnownChoices = (knownChoices: KnownChoices) => {
@@ -177,7 +201,17 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
 
   const current = stage?.kind === 'practice' ? stage.questions[stage.index] : undefined;
   return (
-    <section className="lesson arabic" aria-label="Script lesson">
+    <section
+      className="lesson arabic"
+      // The station’s name on its sign in the Courtyard.
+      aria-label={
+        only === 'listen'
+          ? 'The fountain'
+          : only === 'read'
+            ? 'The storyteller'
+            : 'The scribe’s table'
+      }
+    >
       {saveFailed && (
         <p className="lesson__warning" role="alert">
           Your session couldn’t be saved. Check your connection and try again.
@@ -226,7 +260,7 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
         />
       )}
       {stage?.kind === 'practice' && stage.questions.length === 0 && (
-        <p className="lesson__card">
+        <p className="lesson__card wood-board">
           No words are ready for this yet: the deck has none that use only the letters you’ve met.
           Meet the next letters first.
         </p>
@@ -239,11 +273,8 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
           count={stage.questions.length}
           play={play}
           before={stage.answers.map((a) => a.right)}
-          onAnswered={(answer) => {
-            const answers = [...stage.answers, answer];
-            if (stage.index + 1 >= stage.questions.length) finish(answers, stage.startedAt);
-            else setStage({ ...stage, index: stage.index + 1, answers });
-          }}
+          onAnswered={(answer) => advance(stage, [...stage.answers, answer])}
+          onSkip={() => advance(stage, stage.answers)}
         />
       )}
       {stage?.kind === 'result' && (
@@ -309,7 +340,7 @@ function OnlyStart({
 }) {
   const t = ONLY_TEXT[only];
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">
         {t.place} · letters up to lesson {lesson}
       </p>
@@ -319,9 +350,7 @@ function OnlyStart({
         Practice: {ONLY_COUNT} questions. It sharpens your letters but doesn’t pass a lesson.
       </p>
       {choices && <ChoicesToggle choices={choices} onChoices={onChoices} />}
-      <button type="button" className="lesson__go" onClick={onStart}>
-        Begin
-      </button>
+      <Button onClick={onStart}>Begin</Button>
     </div>
   );
 }
@@ -344,7 +373,7 @@ function Start({
   onChoices: (c: KnownChoices) => void;
 }) {
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">
         The scribe’s table · lesson {lesson} of {LESSONS.length}
       </p>
@@ -370,12 +399,10 @@ function Start({
         <ChoicesToggle choices={progress.knownChoices} onChoices={onChoices} />
       )}
       <div className="lesson__actions">
-        <button type="button" className="lesson__plain" onClick={onMeet}>
+        <Button kind="plain" onClick={onMeet}>
           Meet the letters again
-        </button>
-        <button type="button" className="lesson__go" onClick={onStart}>
-          Practice
-        </button>
+        </Button>
+        <Button onClick={onStart}>Practice</Button>
       </div>
     </div>
   );
@@ -394,7 +421,7 @@ function Meet({
   count,
   words,
   known,
-  play,
+  play: rawPlay,
   onNext,
 }: {
   letter: Letter;
@@ -402,9 +429,11 @@ function Meet({
   count: number;
   words: readonly Word[];
   known: number;
-  play: (path: string) => void;
+  play: Play;
   onNext: () => void;
 }) {
+  const sound = useSound(rawPlay, letter.id);
+  const { play } = sound;
   const forms = formsOf(letter);
   const examples = useMemo(() => {
     const knownIds = new Set(LESSONS.slice(0, known).flatMap((l) => l.letters.map((x) => x.id)));
@@ -414,7 +443,7 @@ function Meet({
     return [...new Set([...readable, ...starts, ...words.filter(has)])].slice(0, 3);
   }, [words, letter, known]);
   return (
-    <div className="lesson__card arabic__meet">
+    <div className="lesson__card wood-board arabic__meet">
       <p className="lesson__kicker">
         Meet a letter · {index + 1} of {count}
       </p>
@@ -473,9 +502,8 @@ function Meet({
           ))}
         </ul>
       )}
-      <button type="button" className="lesson__go" onClick={onNext}>
-        {index + 1 < count ? 'Next' : 'Start practice'}
-      </button>
+      <SoundNotice sound={sound} />
+      <Button onClick={onNext}>{index + 1 < count ? 'Next' : 'Start practice'}</Button>
     </div>
   );
 }
@@ -487,7 +515,7 @@ function MeetMark({
   count,
   words,
   known,
-  play,
+  play: rawPlay,
   onNext,
 }: {
   mark: Mark;
@@ -495,9 +523,11 @@ function MeetMark({
   count: number;
   words: readonly Word[];
   known: number;
-  play: (path: string) => void;
+  play: Play;
   onNext: () => void;
 }) {
+  const sound = useSound(rawPlay, mark.id);
+  const { play } = sound;
   const carriers = ['ب', 'ت', 'ن'];
   // Tanween sits on a final alif: بًا is how it looks in words like شكراً.
   const onLetter = (c: string) =>
@@ -509,7 +539,7 @@ function MeetMark({
     return [...new Set([...readable, ...words.filter(has)])].slice(0, 3);
   }, [words, mark, known]);
   return (
-    <div className="lesson__card arabic__meet">
+    <div className="lesson__card wood-board arabic__meet">
       <p className="lesson__kicker">
         Meet a vowel mark · {index + 1} of {count}
       </p>
@@ -557,12 +587,15 @@ function MeetMark({
           ))}
         </ul>
       )}
-      <button type="button" className="lesson__go" onClick={onNext}>
-        {index + 1 < count ? 'Next' : 'Start practice'}
-      </button>
+      <SoundNotice sound={sound} />
+      <Button onClick={onNext}>{index + 1 < count ? 'Next' : 'Start practice'}</Button>
     </div>
   );
 }
+
+/** 2, or 1 and 3, or 1, 2 and 3. */
+const inWords = (n: readonly number[]) =>
+  n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n.at(-1)}` : String(n[0]);
 
 /** The deck's special Latin letters that appear in these choices, with their Arabic letters. */
 function LatinKey({ choices }: { choices: readonly string[] }) {
@@ -586,18 +619,23 @@ export function Practice({
   question,
   index,
   count,
-  play,
+  play: rawPlay,
   before,
   onAnswered,
+  onSkip,
 }: {
   question: Question;
   index: number;
   count: number;
-  play: (path: string) => void;
+  play: Play;
   /** The answers so far, for the combo mark. */
   before: readonly boolean[];
   onAnswered: (a: Answer) => void;
+  /** Leaves the question out, when its recording couldn't play. A trial has none. */
+  onSkip?: () => void;
 }) {
+  const clip = useSound(rawPlay);
+  const { play } = clip;
   const [picked, setPicked] = useState<number | null>(null);
   /** The recording you last played, for a choice of recordings: answered with "This one". */
   const [heard, setHeard] = useState<number | null>(null);
@@ -613,6 +651,15 @@ export function Practice({
     : listen
       ? question.choices.findIndex((c) => c.id === question.answer.id)
       : question.choices.indexOf(question.answer);
+  // Asked by ear: nothing is graded until what has to be heard can be.
+  const byEar =
+    question.kind === 'listen' ? [word.audio] : question.script === 'sound' ? question.choices : [];
+  // An answer once given stands, whatever plays after it.
+  const deaf = picked === null && clip.deaf(byEar);
+  /** Asked by ear and not heard yet: the choices wait. */
+  const unheard = listen && !clip.heard(word.audio);
+  // Where a choice of recordings has several, the notice says which are missing.
+  const missing = sound ? question.choices.flatMap((c, i) => (clip.deaf([c]) ? [i + 1] : [])) : [];
   const played = useRef(false);
   useEffect(() => {
     if (listen && !played.current) {
@@ -638,7 +685,7 @@ export function Practice({
     });
 
   return (
-    <div className="lesson__card arabic__question">
+    <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">
         {listen ? 'Listen' : 'Read'} · {index + 1} of {count}
       </p>
@@ -657,11 +704,24 @@ export function Practice({
           <h2 className="lesson__subtitle">
             {aloud ? 'Read it aloud' : sound ? 'Which recording says it?' : 'How does it sound?'}
           </h2>
-          <Ar className="arabic__word">{question.shown}</Ar>
+          <bdi lang="ar" dir="rtl" className="arabic__word">
+            <FitWord>{question.shown}</FitWord>
+          </bdi>
           {question.shown === stripMarks(question.shown) && word.arabic !== question.shown && (
             <p className="arabic__note">No marks this time, the way real signs are written.</p>
           )}
         </>
+      )}
+      {byEar.length > 0 && (
+        <SoundNotice
+          sound={clip}
+          onSkip={deaf ? onSkip : undefined}
+          what={
+            missing.length
+              ? `Recording${missing.length > 1 ? 's' : ''} ${inWords(missing)}`
+              : undefined
+          }
+        />
       )}
       {aloud ? (
         picked === null && (
@@ -671,16 +731,14 @@ export function Practice({
                 <p className="arabic__note">
                   No choices this time: say it out loud, then hear how it’s said.
                 </p>
-                <button
-                  type="button"
-                  className="lesson__go"
+                <Button
                   onClick={() => {
                     play(word.audio);
                     setHeardIt(true);
                   }}
                 >
                   ▶ Hear it
-                </button>
+                </Button>
               </>
             ) : (
               <>
@@ -691,13 +749,16 @@ export function Practice({
                   <bdi lang="he">{word.hebrew}</bdi> · {word.sound}
                   {word.meaning ? ` · ${word.meaning}` : ''}
                 </p>
-                <div className="lesson__actions" role="group" aria-label="Did you read it right?">
-                  <button type="button" className="lesson__plain" onClick={() => setPicked(1)}>
+                <div
+                  className="lesson__actions"
+                  role="group"
+                  aria-label="Did you read it right?"
+                  data-answers
+                >
+                  <Button kind="plain" onClick={() => setPicked(1)}>
                     Not yet
-                  </button>
-                  <button type="button" className="lesson__go" onClick={() => setPicked(0)}>
-                    I read it right
-                  </button>
+                  </Button>
+                  <Button onClick={() => setPicked(0)}>I read it right</Button>
                 </div>
               </>
             )}
@@ -738,14 +799,12 @@ export function Practice({
             })}
           </div>
           {picked === null && (
-            <button
-              type="button"
-              className="lesson__go"
-              disabled={heard === null}
+            <Button
+              disabled={heard === null || deaf || !clip.heard(question.choices[heard] ?? '')}
               onClick={() => heard !== null && choose(heard)}
             >
               {heard === null ? 'Play the recordings' : `This one: ${heard + 1}`}
-            </button>
+            </Button>
           )}
         </>
       ) : (
@@ -764,16 +823,17 @@ export function Practice({
                 type="button"
                 className={`arabic__choice${state}`}
                 onClick={() => choose(i)}
-                disabled={picked !== null}
+                disabled={picked !== null || unheard}
                 lang={listen ? 'ar' : question.script === 'latin' ? 'en' : 'he'}
                 dir={!listen && question.script === 'latin' ? 'ltr' : 'rtl'}
               >
-                {label}
+                <FitWord>{label}</FitWord>
               </button>
             );
           })}
         </div>
       )}
+      {byEar.length === 0 && <SoundNotice sound={clip} />}
       {!listen && question.script === 'latin' && <LatinKey choices={question.choices} />}
       {picked !== null && (
         <div className="arabic__feedback" aria-live="polite">
@@ -813,9 +873,9 @@ export function Practice({
               Said here: <bdi lang="he">{spoken}</bdi>
             </p>
           )}
-          <button type="button" className="lesson__go" onClick={next} autoFocus>
+          <Button onClick={next} autoFocus>
             Next
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -831,7 +891,7 @@ function Result({
   only?: Only;
   onAgain: () => void;
 }) {
-  const { answers, passed, sameDay, next } = stage;
+  const { answers, passed, sameDay, next, skipped } = stage;
   const score = scoreOf(answers);
   const pct = Math.round(score * 100);
   const missed = [
@@ -839,26 +899,41 @@ function Result({
       answers.filter((a) => !a.right).flatMap((a) => (a.kind === 'listen' ? a.letters : [])),
     ),
   ];
+  if (!answers.length)
+    return (
+      <div className="lesson__card wood-board lesson__start">
+        <p className="lesson__kicker">Session done</p>
+        <p>Nothing was graded: every question was skipped. Your progress is as it was.</p>
+        <NextStep onHere={onAgain} />
+        <Button onClick={onAgain}>Practice again</Button>
+      </div>
+    );
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">Session done</p>
       <p className="arabic__pct">{pct}%</p>
       <p>
         {/* After the last lesson every session is practice: no pass is left to promise
             (review, 2026-11-19). */}
-        {only || (next.done && !passed)
-          ? score >= 0.9
-            ? 'Sharp. Those letters are settling in.'
-            : 'Good practice. The letters you missed are below.'
-          : passed
-            ? next.done
-              ? 'You’ve passed the last script lesson. Every letter is yours.'
-              : `Lesson passed! Next: lesson ${next.lesson}, ${LESSONS[next.lesson - 1]?.title ?? ''}.`
-            : sameDay
-              ? '90% again! Come back tomorrow: one more like this on another day passes the lesson.'
-              : score >= 0.9
-                ? '90% or better: one more like this on another day passes the lesson.'
-                : 'Under 90% this time. Another session will sharpen it.'}
+        {!enoughAnswered(answers.length, answers.length + skipped)
+          ? only || next.done
+            ? 'More than half were skipped, so this round counts only as practice.'
+            : 'More than half were skipped, so this one doesn’t count toward passing.'
+          : only || (next.done && !passed)
+            ? score >= 0.9
+              ? 'Sharp. Those letters are settling in.'
+              : missed.length
+                ? 'Good practice. The letters you missed are below.'
+                : 'Good practice. Another session will sharpen it.'
+            : passed
+              ? next.done
+                ? 'You’ve passed the last script lesson. Every letter is yours.'
+                : `Lesson passed! Next: lesson ${next.lesson}, ${LESSONS[next.lesson - 1]?.title ?? ''}.`
+              : sameDay
+                ? '90% again! Come back tomorrow: one more like this on another day passes the lesson.'
+                : score >= 0.9
+                  ? '90% or better: one more like this on another day passes the lesson.'
+                  : 'Under 90% this time. Another session will sharpen it.'}
       </p>
       {missed.length > 0 && (
         <p className="arabic__note">
@@ -872,9 +947,7 @@ function Result({
       )}
       <p className="arabic__xp">+{xpFor(answers, passed ? LESSON_BONUS : 0)} XP</p>
       <NextStep onHere={onAgain} />
-      <button type="button" className="lesson__go" onClick={onAgain}>
-        Practice again
-      </button>
+      <Button onClick={onAgain}>Practice again</Button>
     </div>
   );
 }

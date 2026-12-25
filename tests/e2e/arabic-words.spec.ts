@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from './fixtures.ts';
+import { expect, leftBeforeTheMiss, removedByRelease, test, fadesDone } from './fixtures.ts';
+import { openStation } from './inn.ts';
 import { deckWord, listenForAudio, played, signedIn, type SubjectCall } from './fake-supabase.ts';
+import { pressLog, watchPresses } from './press-log.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import mak from '../../content/arabic/maknuune-words.json' with { type: 'json' };
 import grammar from '../../content/arabic/grammar.json' with { type: 'json' };
@@ -24,18 +26,17 @@ test.describe('Arabic word lessons (#160)', () => {
   test('are locked until the Painted Sign is passed', async ({ page }) => {
     await signedIn(page, [], [], { lesson: 3 }, WORDS);
     await page.goto('/caravanserai');
-    await expect(
-      page.getByText('Opens at step 25 · The Innkeeper’s Table').filter({ visible: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: /The innkeeper’s table/ }).filter({ visible: true }),
-    ).toHaveCount(0);
-    // Asked for by address, the shut table says so on a parchment card, not bare on the wall.
+    // Its sign says what opens it, and a press says the same instead of opening it.
+    await openStation(page, 'Common room', /The innkeeper’s table/);
+    const panel = page.getByRole('dialog', { name: 'The innkeeper’s table' });
+    await expect(panel).toContainText('Opens at step 25 · The Innkeeper’s Table');
+    await panel.getByRole('button', { name: 'Close' }).click();
+    // Asked for by address, the shut table says so on a wooden board, not bare on the wall.
     await page.goto('/caravanserai?open=words');
     const shut = page.getByText(/opens once you’re a guest of the house/);
     await expect(shut).toBeVisible();
     await expect(shut).toHaveCSS('border-top-style', 'solid');
-    await expect(shut).not.toHaveCSS('background-image', 'none');
+    await expect(shut).not.toHaveCSS('border-image-source', 'none');
     // Centered like every other card, not against the back button's edge.
     const card = await shut.boundingBox();
     const width = page.viewportSize()?.width ?? 0;
@@ -66,7 +67,7 @@ test.describe('Arabic word lessons (#160)', () => {
           .toBe(true);
         gloss = FIRST[(await lastWord()) - 1]?.gloss ?? '';
       } else if (kind === 'Read') {
-        const arabic = (await page.locator('.arabic__word bdi').textContent()) ?? '';
+        const arabic = (await page.locator('.arabic__word').textContent()) ?? '';
         gloss = FIRST[ARABIC.indexOf(arabic)]?.gloss ?? '';
       } else {
         gloss = (await page.locator('.arabic__word--meaning').textContent()) ?? '';
@@ -126,10 +127,7 @@ test.describe('Arabic word lessons (#160)', () => {
     const calls: SubjectCall[] = [];
     await signedIn(page, [], calls, GUEST, ROWS);
     await page.goto('/caravanserai');
-    await page
-      .getByRole('button', { name: /The innkeeper’s table/ })
-      .filter({ visible: true })
-      .click();
+    await openStation(page, 'Common room', /The innkeeper’s table/);
     await expect(page.getByRole('heading', { name: 'Hello, me and you' })).toBeVisible();
     await page.goto('/caravanserai?open=words&run=short');
     await page.getByRole('button', { name: 'Start a session' }).click();
@@ -156,6 +154,18 @@ test.describe('Arabic word lessons (#160)', () => {
     }
     await expect(page.getByText('The innkeeper’s table · done')).toBeVisible();
 
+    // The session finished a step of the road: its story line leaves the way on its full height
+    // (#1034), and only the way on is gold.
+    await expect(page.locator('.road-next__done')).toBeVisible();
+    const next = page.locator('.road-next__go');
+    expect(
+      await next.evaluate((el: HTMLElement) => el.scrollHeight - el.clientHeight),
+    ).toBeLessThanOrEqual(0);
+    const paint = (el: Element) => getComputedStyle(el).borderImageSource;
+    expect(await next.evaluate(paint)).not.toBe(
+      await page.getByRole('button', { name: 'Another session' }).evaluate(paint),
+    );
+
     await expect.poll(() => calls.some((c) => c.rpc === 'save_subject_state')).toBe(true);
     const saved = calls.find((c) => c.rpc === 'save_subject_state')?.args as {
       p_state: { words: { met: string[]; sessions: number; cards: string[] } };
@@ -177,14 +187,61 @@ test.describe('Arabic word lessons (#160)', () => {
     );
   });
 
+  test('a script missing in the middle of a lesson doesn’t reload the page (#990)', async ({
+    page,
+  }) => {
+    const calls: SubjectCall[] = [];
+    await signedIn(page, [], calls, GUEST, ROWS);
+    let missed = 0;
+    await page.route('**/assets/scheduler-*.js', (route) => {
+      missed++;
+      return route.fulfill({ status: 404, body: 'Not found' });
+    });
+    let loads = 0;
+    page.on('request', (r) => {
+      if (r.isNavigationRequest()) loads++;
+    });
+    await page.goto('/caravanserai?open=words&run=short');
+    await page.getByRole('button', { name: 'Start a session' }).click();
+    await page.getByRole('button', { name: 'Got it' }).click();
+    for (const name of ['Next word', 'Next word', 'Practice']) {
+      await page.getByRole('button', { name }).click();
+    }
+    for (let i = 0; i < 3; i++) {
+      await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+    }
+    await expect(page.getByText('The innkeeper’s table · done')).toBeVisible();
+    await expect.poll(() => calls.some((c) => c.rpc === 'save_subject_state')).toBe(true);
+    expect(missed).toBeGreaterThan(0);
+    expect(loads).toBe(1);
+  });
+
+  test('a table whose words a release moved opens after one reload (#990)', async ({ page }) => {
+    await signedIn(page, [], [], GUEST, ROWS);
+    const seen = await removedByRelease(page, '**/assets/ownSentences-*.js');
+    await page.goto('/caravanserai?open=words');
+    await expect(page.getByRole('button', { name: 'Start a session' })).toBeVisible();
+    expect(seen).toEqual({ loads: 2, missed: 1 });
+  });
+
+  test('a table left before its words went missing doesn’t reload the next screen (#990)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], GUEST, ROWS);
+    await leftBeforeTheMiss(page, '**/assets/ownSentences-*.js', {
+      open: () => page.goto('/caravanserai?open=words'),
+      leave: () => page.getByRole('button', { name: '← Caravanserai' }).click(),
+    });
+  });
+
   test('keep the grammar cards you have read in a book', async ({ page }) => {
     const state = { ...GUEST, words: { chapter: 1, cards: ['grammar:no-is'] } };
     await signedIn(page, [], [], state, ROWS);
     await page.goto('/caravanserai?open=words');
-    // The word lessons sit at the innkeeper's table, painted up close (roadmap A6).
-    await expect(page.locator('.hall-backdrop[data-hall="inn"] img')).toHaveJSProperty(
-      'complete',
-      true,
+    // The word lessons sit at the innkeeper's table, seen up close (#1043).
+    await expect(page.locator('.hall-backdrop[data-hall="inn"] picture img')).toHaveClass(
+      /place-picture--in/,
     );
     await page.getByRole('button', { name: 'Grammar book · 1' }).click();
     // Focus follows the view (#803): its heading on open, its button on the way back.
@@ -221,12 +278,9 @@ test.describe('Arabic word lessons (#160)', () => {
     await signedIn(page, [], calls, state, ROWS);
     await page.goto('/caravanserai');
     await expect(
-      page.getByRole('heading', { name: 'Chapter 2: The Carter’s Greeting' }).first(),
+      page.getByRole('button', { name: 'Chapter 2: The Carter’s Greeting' }),
     ).toBeVisible();
-    await page
-      .getByRole('button', { name: /The Carter’s Roll Call/ })
-      .filter({ visible: true })
-      .click();
+    await openStation(page, 'Common room', /^The Carter’s Roll Call/);
     await page.getByRole('button', { name: 'Begin the trial' }).click();
 
     // The trial asks one question a chapter word (8 in the fake deck), answered with the first
@@ -361,6 +415,7 @@ test.describe('Arabic word lessons (#160)', () => {
     const shown = (gloss = '') => gloss.replace(/;\s*/g, '; '); // as the path shows Maknuune's glosses
     await expect(page.getByText(shown(one?.gloss), { exact: true })).toBeVisible();
     await expect(page.getByText(shown(two?.gloss), { exact: true })).toBeVisible();
+    await fadesDone(page);
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();
@@ -391,5 +446,75 @@ test.describe('Arabic word lessons (#160)', () => {
     await page.goto('/caravanserai?open=words');
     await expect(page.getByRole('button', { name: 'Start a session' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^Roots/ })).toHaveCount(0);
+  });
+  test.describe('a held save, with its presses noted', () => {
+    test.afterEach(async ({ page }, testInfo) => {
+      if (testInfo.status !== testInfo.expectedStatus) await pressLog(page, testInfo);
+    });
+
+    test('words whose review waits to be saved are not due until it is (#1335)', async ({
+      page,
+    }) => {
+      await watchPresses(page);
+      const calls: SubjectCall[] = [];
+      const [due, fresh] = [FIRST.slice(0, 3), FIRST.slice(3, 6)];
+      const state = {
+        ...GUEST,
+        words: { chapter: 1, met: due.map((w) => w.deck), cards: ['grammar:no-is'] },
+      };
+      await signedIn(page, [], calls, state, WORDS);
+      // The database, which never got the review, still calls the three words due.
+      await page.route('**/rest/v1/review_cards*', (route) => {
+        const q = new URL(route.request().url()).searchParams;
+        if (q.get('select') !== 'item_id,due' || q.get('subject_id') !== 'eq.arabic')
+          return route.fallback();
+        return route.fulfill({
+          json: due.map((w) => ({ item_id: `word:${w.deck}`, due: '2026-01-01T00:00:00Z' })),
+        });
+      });
+      let down = true;
+      await page.route('**/rest/v1/rpc/save_session', (route) =>
+        down ? route.fulfill({ status: 500, json: { message: 'down' } }) : route.fallback(),
+      );
+      const go = (to: string) =>
+        page.evaluate((path) => {
+          history.pushState(null, '', path);
+          dispatchEvent(new PopStateEvent('popstate'));
+        }, to);
+      const answerThree = async () => {
+        for (let i = 0; i < 3; i++) {
+          await expect(page.getByText(new RegExp(` · ${i + 1} of 3$`))).toBeVisible();
+          await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
+          await page.getByRole('button', { name: 'Next', exact: true }).click();
+        }
+      };
+
+      await page.goto('/caravanserai?open=words&run=short');
+      await page.getByRole('button', { name: 'Start a session' }).click();
+      await answerThree();
+      await expect(page.getByText('Your session couldn’t be saved.')).toBeVisible();
+
+      // Elsewhere in the app, no reload: the ledger doesn't count them, and the table, opened
+      // again, brings new words instead of them.
+      await go('/house#ledger');
+      const inn = page.getByRole('region', { name: 'Ledger' });
+      await expect(inn.getByRole('region', { name: 'Caravanserai' })).toContainText('Reviews due0');
+      await go('/caravanserai?open=words&run=short');
+      await page.getByRole('button', { name: 'Start a session' }).click();
+      await expect(page.getByText('New word · 1 of 3')).toBeVisible();
+
+      down = false;
+      await page.getByRole('button', { name: 'Next word' }).click();
+      await page.getByRole('button', { name: 'Next word' }).click();
+      await page.getByRole('button', { name: 'Practice' }).click();
+      await answerThree();
+      // The held save goes first: each word of both rounds is counted once.
+      const reviewed = () =>
+        calls
+          .filter((c) => c.rpc === 'record_review')
+          .map((c) => (c.args as { p_item: string }).p_item)
+          .sort();
+      await expect.poll(reviewed).toEqual([...due, ...fresh].map((w) => `word:${w.deck}`).sort());
+    });
   });
 });

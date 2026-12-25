@@ -34267,6 +34267,1788 @@
         "latin": "garēt 3an issúlʈa -lwaʈaníyya -lfalasʈīníyya fi ktāb ittārīx.",
         "english": "I read about the Palestinian National Authority in the history book."
       }
+    },
+    {
+      "id": "own-sentence:mak:33748",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:33748",
+        "arabic": "فِي كْتِير ناس هان.",
+        "latin": "fī ktīr nās hān.",
+        "english": "There are a lot of people here."
+      }
+    },
+    {
+      "id": "own-sentence:mak:3644",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:3644",
+        "arabic": "هاد البِيت جْدِيد.",
+        "latin": "hāda lbīt jdīd.",
+        "english": "This house is new."
+      }
+    },
+    {
+      "id": "own-sentence:mak:36281",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:36281",
+        "arabic": "هاد يَوم مْنِيح.",
+        "latin": "hāda yōm mnīɧ.",
+        "english": "This is a good day."
+      }
+    },
+    {
+      "id": "own-sentence:mak:17250",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:17250",
+        "arabic": "شو هالإشِي؟",
+        "latin": "šū ha-lʔiši?",
+        "english": "What is this thing?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:16162",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:16162",
+        "arabic": "أبوي بِشْتِغِل في شِرْكِة.",
+        "latin": "abūy bištíɣil fi šírka.",
+        "english": "My father works at a company."
+      }
+    },
+    {
+      "id": "own-sentence:mak:16449",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:16449",
+        "arabic": "عِنْدي شُغُل كْتير.",
+        "latin": "3índi šúɣul ktīr.",
+        "english": "I have a lot of work."
+      }
+    },
+    {
+      "id": "own-sentence:mak:2683",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:2683",
+        "arabic": "بِيتي هان.",
+        "latin": "bīti hān.",
+        "english": "My house is here."
+      }
+    },
+    {
+      "id": "own-sentence:mak:18260",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:18260",
+        "arabic": "شو صار؟",
+        "latin": "šū ʂār?",
+        "english": "What happened?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:31227",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:31227",
+        "arabic": "أنا مْنِيح، شُكْراً.",
+        "latin": "ána mnīɧ, šúkran.",
+        "english": "I’m well, thanks."
+      }
+    },
+    {
+      "id": "own-sentence:mak:7495",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:7495",
+        "arabic": "الحَياة حِلْوة.",
+        "latin": "ilɧayā ɧílwa.",
+        "english": "Life is good."
+      }
+    },
+    {
+      "id": "own-sentence:mak:15107",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:15107",
+        "arabic": "أنا هان مِن سَنِة.",
+        "latin": "ána hān min sána.",
+        "english": "I’ve been here for a year."
+      }
+    },
+    {
+      "id": "own-sentence:mak:27220",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:27220",
+        "arabic": "إبْني كْبِير.",
+        "latin": "íbni kbīr.",
+        "english": "My son is big."
+      }
+    },
+    {
+      "id": "own-sentence:mak:17806",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:17806",
+        "arabic": "أخوي صْغِير.",
+        "latin": "axūy ʂɣīr.",
+        "english": "My brother is little."
+      }
+    },
+    {
+      "id": "own-sentence:mak:30423",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:30423",
+        "arabic": "شُفْتُه مَرَّة.",
+        "latin": "šúftu márra.",
+        "english": "I saw him once."
+      }
+    },
+    {
+      "id": "own-sentence:mak:6457",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:6457",
+        "arabic": "في حَفْلِة اليَوم.",
+        "latin": "fī ɧáfla ilyōm.",
+        "english": "There’s a party today."
+      }
+    },
+    {
+      "id": "own-sentence:mak:413",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:413",
+        "arabic": "الأَكِل طَيِّب.",
+        "latin": "ilʔákil ʈáyyib.",
+        "english": "The food is tasty."
+      }
+    },
+    {
+      "id": "own-sentence:mak:30351",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:30351",
+        "arabic": "أنا مِن مَدِينِة كْبِيرة.",
+        "latin": "ána min madīna kbīra.",
+        "english": "I’m from a big city."
+      }
+    },
+    {
+      "id": "own-sentence:mak:36009",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:36009",
+        "arabic": "الوَلَد في البِيت.",
+        "latin": "ilwálad fi lbīt.",
+        "english": "The boy is in the house."
+      }
+    },
+    {
+      "id": "own-sentence:mak:15381",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:15381",
+        "arabic": "عِنْدي سَيَّارَة جْدِيدِة.",
+        "latin": "3índi sayyāra jdīda.",
+        "english": "I have a new car."
+      }
+    },
+    {
+      "id": "own-sentence:mak:9988",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:9988",
+        "arabic": "أبو صاحْبي دَكْتُور.",
+        "latin": "ábu ʂáɧbi duktūr.",
+        "english": "My friend’s father is a doctor."
+      }
+    },
+    {
+      "id": "own-sentence:mak:19710",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:19710",
+        "arabic": "طُول اليَوم أنا في البِيت.",
+        "latin": "ʈūl ilyōm ána fi lbīt.",
+        "english": "I’m at home all day long."
+      }
+    },
+    {
+      "id": "own-sentence:mak:17778",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:17778",
+        "arabic": "هاد الشُّغُل صَعِب.",
+        "latin": "hāda ššúɣul ʂá3ib.",
+        "english": "This work is hard."
+      }
+    },
+    {
+      "id": "own-sentence:mak:3643",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:3643",
+        "arabic": "هاد إشِي جَدِّي.",
+        "latin": "hāda ʔiši jaddi.",
+        "english": "This is serious."
+      }
+    },
+    {
+      "id": "own-sentence:mak:16093",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:16093",
+        "arabic": "بِيتنا عَ الشّارِع.",
+        "latin": "bītna 3a iššāri3.",
+        "english": "Our house is on the street."
+      }
+    },
+    {
+      "id": "own-sentence:mak:12401",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:12401",
+        "arabic": "بِدّي أرُوح عَ البِيت.",
+        "latin": "bíddi ʔarūɧ 3a lbīt.",
+        "english": "I want to go home."
+      }
+    },
+    {
+      "id": "own-sentence:mak:34665",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:34665",
+        "arabic": "هاد إشِي مُهِمّ.",
+        "latin": "hāda ʔiši muhímm.",
+        "english": "This is important."
+      }
+    },
+    {
+      "id": "own-sentence:mak:19160",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:19160",
+        "arabic": "في مَطْعَم هان.",
+        "latin": "fī máʈ3am hān.",
+        "english": "There’s a restaurant here."
+      }
+    },
+    {
+      "id": "own-sentence:mak:9461",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:9461",
+        "arabic": "إبْني في المَدْرَسِة.",
+        "latin": "íbni fi lmádrasa.",
+        "english": "My son is at school."
+      }
+    },
+    {
+      "id": "own-sentence:mak:35638",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:35638",
+        "arabic": "الوَضِع كْتير صَعِب.",
+        "latin": "ilwáɖi3 ktīr ʂá3ib.",
+        "english": "The situation is very hard."
+      }
+    },
+    {
+      "id": "own-sentence:mak:6584",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:6584",
+        "arabic": "شو قَرَّرِت الحُكُومِة؟",
+        "latin": "šū ʔárrarat ilɧukūma?",
+        "english": "What did the government decide?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:10476",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:10476",
+        "arabic": "المُدِير في الشِّرْكِة.",
+        "latin": "ilmudīr fi ššírka.",
+        "english": "The manager is at the company."
+      }
+    },
+    {
+      "id": "own-sentence:mak:4484",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:4484",
+        "arabic": "أُخْتي في الجامْعَة.",
+        "latin": "úxti fi ljām3a.",
+        "english": "My sister is at university."
+      }
+    },
+    {
+      "id": "own-sentence:mak:22184",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:22184",
+        "arabic": "بُكْرا عِيد!",
+        "latin": "búkra 3īd!",
+        "english": "Tomorrow is Eid!"
+      }
+    },
+    {
+      "id": "own-sentence:mak:16719",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:16719",
+        "arabic": "في مُشْكِلِة في السَّيَّارَة.",
+        "latin": "fī múškila fi ssayyāra.",
+        "english": "There’s a problem with the car."
+      }
+    },
+    {
+      "id": "own-sentence:mak:2116",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:2116",
+        "arabic": "بَلَدي صْغِيرة.",
+        "latin": "báladi ʂɣīra.",
+        "english": "My hometown is small."
+      }
+    },
+    {
+      "id": "own-sentence:mak:16094",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:16094",
+        "arabic": "عِنْدي مَشْرُوع جْدِيد.",
+        "latin": "3índi mašrū3 jdīd.",
+        "english": "I have a new project."
+      }
+    },
+    {
+      "id": "own-sentence:mak:13123",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:13123",
+        "arabic": "هاد الزَّلَمِة طَيِّب.",
+        "latin": "hāda zzálama ʈáyyib.",
+        "english": "This man is nice."
+      }
+    },
+    {
+      "id": "own-sentence:mak:13575",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:13575",
+        "arabic": "أنا هان كُلّ أُسْبُوع.",
+        "latin": "ána hān kull ʔusbū3.",
+        "english": "I’m here every week."
+      }
+    },
+    {
+      "id": "own-sentence:mak:30808",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:30808",
+        "arabic": "ما عِنْدي مَصاري.",
+        "latin": "ma 3índi maʂāri.",
+        "english": "I don’t have any money."
+      }
+    },
+    {
+      "id": "own-sentence:mak:20546",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:20546",
+        "arabic": "أنا مِش عارِف.",
+        "latin": "ána miš 3ārif.",
+        "english": "I don’t know."
+      }
+    },
+    {
+      "id": "own-sentence:mak:21609",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:21609",
+        "arabic": "العالَم كْبِير.",
+        "latin": "il3ālam kbīr.",
+        "english": "The world is big."
+      }
+    },
+    {
+      "id": "own-sentence:mak:15247",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:15247",
+        "arabic": "السّاعَة كَم؟",
+        "latin": "issā3a kam?",
+        "english": "What time is it?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:22251",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:22251",
+        "arabic": "عَيْلتي كْبِيرة.",
+        "latin": "3ēlti kbīra.",
+        "english": "My family is big."
+      }
+    },
+    {
+      "id": "own-sentence:mak:27323",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:27323",
+        "arabic": "هاد كْتاب جْدِيد.",
+        "latin": "hāda ktāb jdīd.",
+        "english": "This is a new book."
+      }
+    },
+    {
+      "id": "own-sentence:mak:5451",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:5451",
+        "arabic": "عِنْدنا حَدِيقَة كْبِيرة.",
+        "latin": "3índna ɧadīqa kbīra.",
+        "english": "We have a big garden."
+      }
+    },
+    {
+      "id": "own-sentence:mak:17082",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:17082",
+        "arabic": "أنا هان مِن شَهَر.",
+        "latin": "ána hān min šáhar.",
+        "english": "I’ve been here for a month."
+      }
+    },
+    {
+      "id": "own-sentence:mak:812",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:812",
+        "arabic": "بِدّي أرُوح عَ البَحَر.",
+        "latin": "bíddi ʔarūɧ 3a lbáɧar.",
+        "english": "I want to go to the sea."
+      }
+    },
+    {
+      "id": "own-sentence:mak:18162",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:18162",
+        "arabic": "ما بَسْمَع الصَّوت.",
+        "latin": "ma básma3 iʂʂōt.",
+        "english": "I can’t hear the sound."
+      }
+    },
+    {
+      "id": "own-sentence:mak:6776",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:6776",
+        "arabic": "المَحَلّ قَرِيب.",
+        "latin": "ilmaɧáll ʔarīb.",
+        "english": "The shop is nearby."
+      }
+    },
+    {
+      "id": "own-sentence:mak:28565",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:28565",
+        "arabic": "هاد المَكان مْنِيح.",
+        "latin": "hāda lmakān mnīɧ.",
+        "english": "This place is good."
+      }
+    },
+    {
+      "id": "own-sentence:mak:35635",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:35635",
+        "arabic": "هاد المَوْضُوع مُهِمّ.",
+        "latin": "hāda lmawɖū3 muhímm.",
+        "english": "This subject is important."
+      }
+    },
+    {
+      "id": "own-sentence:mak:21811",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:21811",
+        "arabic": "شو عِمِل أبوك؟",
+        "latin": "šū 3ímil abūk?",
+        "english": "What did your father do?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:30089",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:30089",
+        "arabic": "اللَّيل طَوِيل.",
+        "latin": "illēl ʈawīl.",
+        "english": "The night is long."
+      }
+    },
+    {
+      "id": "own-sentence:mak:26910",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:26910",
+        "arabic": "بِدّي قَهْوِة.",
+        "latin": "bíddi ʔáhwa.",
+        "english": "I want coffee."
+      }
+    },
+    {
+      "id": "own-sentence:mak:34666",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:34666",
+        "arabic": "عِنْدي مُهِمِّة جْدِيدِة.",
+        "latin": "3índi muhimma jdīda.",
+        "english": "I have a new task."
+      }
+    },
+    {
+      "id": "own-sentence:mak:11304",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:11304",
+        "arabic": "بِدّنا نِعْمِل رِحْلِة.",
+        "latin": "bíddna ni3mil riɧla.",
+        "english": "We want to take a trip."
+      }
+    },
+    {
+      "id": "own-sentence:mak:25353",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:25353",
+        "arabic": "هاد البِيت قَدِيم.",
+        "latin": "hāda lbīt ʔadīm.",
+        "english": "This house is old."
+      }
+    },
+    {
+      "id": "own-sentence:mak:19032",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:19032",
+        "arabic": "هاي طَرِيقَة مْنِيحِة.",
+        "latin": "hāy ʈarīʔa mnīɧa.",
+        "english": "This is a good way."
+      }
+    },
+    {
+      "id": "own-sentence:mak:1028",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:1028",
+        "arabic": "البَدو بِعِيشوا في الصَّحْرا.",
+        "latin": "ilbádu bi3īšu fi ʂʂáɧra.",
+        "english": "The Bedouin live in the desert."
+      }
+    },
+    {
+      "id": "own-sentence:mak:302",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:302",
+        "arabic": "الأُسْتاذ مْنِيح كْتير.",
+        "latin": "ilʔustāz mnīɧ ktīr.",
+        "english": "The teacher is very good."
+      }
+    },
+    {
+      "id": "own-sentence:mak:2676",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:2676",
+        "arabic": "البِيئَة مُهِمّة.",
+        "latin": "ilbīʔa muhimma.",
+        "english": "The environment is important."
+      }
+    },
+    {
+      "id": "own-sentence:mak:4957",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:4957",
+        "arabic": "أخوي جاي.",
+        "latin": "axūy jāy.",
+        "english": "My brother is coming."
+      }
+    },
+    {
+      "id": "own-sentence:mak:255",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:255",
+        "arabic": "هاي أرْض كْبِيرة.",
+        "latin": "hāy ʔarɖ kbīra.",
+        "english": "This is a big piece of land."
+      }
+    },
+    {
+      "id": "own-sentence:mak:7339",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:7339",
+        "arabic": "شو الوَضِع الحالي؟",
+        "latin": "šū ilwáɖi3 ilɧāli?",
+        "english": "What’s the current situation?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:15464",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:15464",
+        "arabic": "الشَّباب في الحَدِيقَة.",
+        "latin": "iššabāb fi lɧadīqa.",
+        "english": "The guys are in the garden."
+      }
+    },
+    {
+      "id": "own-sentence:mak:10338",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:10338",
+        "arabic": "الدِّنْيا مِش سَهْلِة.",
+        "latin": "iddinya miš sáhla.",
+        "english": "Life isn’t easy."
+      }
+    },
+    {
+      "id": "own-sentence:mak:30236",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:30236",
+        "arabic": "عِنْدي اِمْتِحان بُكْرا.",
+        "latin": "3índi ʔimtiɧān búkra.",
+        "english": "I have an exam tomorrow."
+      }
+    },
+    {
+      "id": "own-sentence:mak:19704",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:19704",
+        "arabic": "هاد الشّارِع طَوِيل.",
+        "latin": "hāda iššāri3 ʈawīl.",
+        "english": "This street is long."
+      }
+    },
+    {
+      "id": "own-sentence:mak:17497",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:17497",
+        "arabic": "الصِّحَّة كْتير مُهِمّة.",
+        "latin": "iʂʂíɧɧa ktīr muhímma.",
+        "english": "Health is very important."
+      }
+    },
+    {
+      "id": "own-sentence:mak:25334",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:25334",
+        "arabic": "أنا قادِر أجي.",
+        "latin": "ána ʔādir ʔáji.",
+        "english": "I can come."
+      }
+    },
+    {
+      "id": "own-sentence:mak:2341",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:2341",
+        "arabic": "البِنِت في المَدْرَسِة.",
+        "latin": "ilbínit fi lmádrasa.",
+        "english": "The girl is at school."
+      }
+    },
+    {
+      "id": "own-sentence:mak:16053",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:16053",
+        "arabic": "الشُّرْطَة في الشّارِع.",
+        "latin": "iššúrʈa fi iššāri3.",
+        "english": "The police are in the street."
+      }
+    },
+    {
+      "id": "own-sentence:mak:8354",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:8354",
+        "arabic": "هاد الشّارِع خَطِير.",
+        "latin": "hāda iššāri3 xaʈīr.",
+        "english": "This street is dangerous."
+      }
+    },
+    {
+      "id": "own-sentence:mak:16904",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:16904",
+        "arabic": "الشَّمِس حارّة اليَوم.",
+        "latin": "iššámis ɧārra ilyōm.",
+        "english": "The sun is hot today."
+      }
+    },
+    {
+      "id": "own-sentence:mak:22405",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:22405",
+        "arabic": "هاد إشِي غَرِيب.",
+        "latin": "hāda ʔiši ɣarīb.",
+        "english": "This is strange."
+      }
+    },
+    {
+      "id": "own-sentence:mak:241",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:241",
+        "arabic": "شو تارِيخ اليَوم؟",
+        "latin": "šū tārīx ilyōm?",
+        "english": "What’s today’s date?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:4493",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:4493",
+        "arabic": "هاد المُجْتَمَع صْغِير.",
+        "latin": "hāda lmújtama3 ʂɣīr.",
+        "english": "This community is small."
+      }
+    },
+    {
+      "id": "own-sentence:mak:7566",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:7566",
+        "arabic": "شو الخَبَر؟",
+        "latin": "šū ilxábar?",
+        "english": "What’s the news?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:17379",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:17379",
+        "arabic": "الصُّبِح بَشْرَب قَهْوِة.",
+        "latin": "iʂʂúbiɧ bášrab ʔáhwa.",
+        "english": "In the morning I drink coffee."
+      }
+    },
+    {
+      "id": "own-sentence:mak:25434",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:25434",
+        "arabic": "بِيتي قَرِيب مِن هان.",
+        "latin": "bīti ʔarīb min hān.",
+        "english": "My house is near here."
+      }
+    },
+    {
+      "id": "own-sentence:mak:19334",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:19334",
+        "arabic": "عِنْدي طَلَب.",
+        "latin": "3índi ʈálab.",
+        "english": "I have a request."
+      }
+    },
+    {
+      "id": "own-sentence:mak:20378",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:20378",
+        "arabic": "أنا بَحْكي عَرَبي شْوَيّ.",
+        "latin": "ána báɧki 3árabi šwayy.",
+        "english": "I speak a little Arabic."
+      }
+    },
+    {
+      "id": "own-sentence:mak:1777",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:1777",
+        "arabic": "البَحَر بْعِيد عَن هان.",
+        "latin": "ilbáɧar b3īd 3an hān.",
+        "english": "The sea is far from here."
+      }
+    },
+    {
+      "id": "own-sentence:mak:19028",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:19028",
+        "arabic": "هاد الطَّرِيق بِوَدّي عَ المَدِينِة.",
+        "latin": "hāda ʈʈarīʔ biwáddi 3a lmadīna.",
+        "english": "This road leads to the city."
+      }
+    },
+    {
+      "id": "own-sentence:mak:112",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:112",
+        "arabic": "هاد آخِر يَوم إلي هان.",
+        "latin": "hāda ʔāxir yōm ʔíli hān.",
+        "english": "This is my last day here."
+      }
+    },
+    {
+      "id": "own-sentence:mak:17495",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:17495",
+        "arabic": "هاد صَحِيح؟",
+        "latin": "hāda ʂaɧīɧ?",
+        "english": "Is that true?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:2553",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:2553",
+        "arabic": "سَكِّر الباب، لَو سَمَحِت.",
+        "latin": "sákkir ilbāb, law samáɧt.",
+        "english": "Close the door, please."
+      }
+    },
+    {
+      "id": "own-sentence:mak:28",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:28",
+        "arabic": "بابا في الشُّغُل.",
+        "latin": "bāba fi ššúɣul.",
+        "english": "Dad is at work."
+      }
+    },
+    {
+      "id": "own-sentence:mak:22482",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:22482",
+        "arabic": "الغُرْفِة كْبِيرة.",
+        "latin": "ilɣúrfa kbīra.",
+        "english": "The room is big."
+      }
+    },
+    {
+      "id": "own-sentence:mak:5791",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:5791",
+        "arabic": "بِيتنا في هاي الحارَة.",
+        "latin": "bītna fi hāy ilɧāra.",
+        "english": "Our house is in this neighborhood."
+      }
+    },
+    {
+      "id": "own-sentence:mak:15460",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:15460",
+        "arabic": "بِدَّك شاي؟",
+        "latin": "bíddak šāy?",
+        "english": "Would you like some tea?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:14291",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:14291",
+        "arabic": "بَحِبّ السَّفَر.",
+        "latin": "baɧíbb issáfar.",
+        "english": "I love traveling."
+      }
+    },
+    {
+      "id": "own-sentence:mak:28282",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:28282",
+        "arabic": "شو مَعْنى هاي الكِلْمِة؟",
+        "latin": "šū má3na hāy ilkílma?",
+        "english": "What does this word mean?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:607",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:607",
+        "arabic": "أبوي إنْسان طَيِّب.",
+        "latin": "abūy ʔinsān ʈáyyib.",
+        "english": "My father is a kind person."
+      }
+    },
+    {
+      "id": "own-sentence:mak:5382",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:5382",
+        "arabic": "صار حادِث في الشّارِع.",
+        "latin": "ʂār ɧādiŧ fi ššāri3.",
+        "english": "There was an accident in the street."
+      }
+    },
+    {
+      "id": "own-sentence:mak:25125",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:25125",
+        "arabic": "شو بِدَّك تِعْمِل في المُسْتَقْبَل؟",
+        "latin": "šū bíddak tí3mil fi lmustáqbal?",
+        "english": "What do you want to do in the future?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:8213",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:8213",
+        "arabic": "اليَوم يَوم خاصّ.",
+        "latin": "ilyōm yōm xāʂʂ.",
+        "english": "Today is a special day."
+      }
+    },
+    {
+      "id": "own-sentence:mak:32150",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:32150",
+        "arabic": "هاد الوَقِت مِش مُناسِب.",
+        "latin": "hāda lwáʔit miš munāsib.",
+        "english": "This isn’t a good time."
+      }
+    },
+    {
+      "id": "own-sentence:mak:19708",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:19708",
+        "arabic": "الأَكِل عَ الطّاوْلِة.",
+        "latin": "ilʔákil 3a ʈʈāwla.",
+        "english": "The food is on the table."
+      }
+    },
+    {
+      "id": "own-sentence:mak:13328",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:13328",
+        "arabic": "بِدّي سُكَّر زِيادِة.",
+        "latin": "bíddi súkkar ziyāda.",
+        "english": "I want extra sugar."
+      }
+    },
+    {
+      "id": "own-sentence:mak:13515",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:13515",
+        "arabic": "شو السَّبَب؟",
+        "latin": "šū issábab?",
+        "english": "What’s the reason?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:15643",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:15643",
+        "arabic": "في شَجَرَة كْبِيرة قُدّام البِيت.",
+        "latin": "fī šájara kbīra ʔuddām ilbīt.",
+        "english": "There’s a big tree in front of the house."
+      }
+    },
+    {
+      "id": "own-sentence:mak:528",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:528",
+        "arabic": "أُمّي في البِيت.",
+        "latin": "ʔúmmi fi lbīt.",
+        "english": "My mother is at home."
+      }
+    },
+    {
+      "id": "own-sentence:mak:24621",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:24621",
+        "arabic": "أنا فَلَسْطِيني.",
+        "latin": "ána falasʈīni.",
+        "english": "I’m Palestinian."
+      }
+    },
+    {
+      "id": "own-sentence:mak:14201",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:14201",
+        "arabic": "بِدَّك مُساعَدِة؟",
+        "latin": "bíddak musā3ada?",
+        "english": "Do you need help?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:8363",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:8363",
+        "arabic": "في خَطَر هان.",
+        "latin": "fī xáʈar hān.",
+        "english": "There’s danger here."
+      }
+    },
+    {
+      "id": "own-sentence:mak:5485",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:5485",
+        "arabic": "الحَرِب صَعْبِة.",
+        "latin": "ilɧárib ʂá3ba.",
+        "english": "War is hard."
+      }
+    },
+    {
+      "id": "own-sentence:mak:32618",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:32618",
+        "arabic": "المَنْظَر حِلُو مِن هان.",
+        "latin": "ilmánʐar ɧílu min hān.",
+        "english": "The view is beautiful from here."
+      }
+    },
+    {
+      "id": "own-sentence:mak:15807",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:15807",
+        "arabic": "في شَخْص بَرّا.",
+        "latin": "fī šaxʂ bárra.",
+        "english": "There’s someone outside."
+      }
+    },
+    {
+      "id": "own-sentence:mak:18756",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:18756",
+        "arabic": "هاد إشِي طَبِيعي.",
+        "latin": "hāda ʔiši ʈabī3i.",
+        "english": "That’s normal."
+      }
+    },
+    {
+      "id": "own-sentence:mak:12452",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:12452",
+        "arabic": "بَعْمِل رِياضَة كُلّ يَوم.",
+        "latin": "bá3mil riyāɖa kull yōm.",
+        "english": "I exercise every day."
+      }
+    },
+    {
+      "id": "own-sentence:mak:27348",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:27348",
+        "arabic": "كَتَبْت رِسالِة لَأُمّي.",
+        "latin": "katábt risāla la-ʔúmmi.",
+        "english": "I wrote a letter to my mother."
+      }
+    },
+    {
+      "id": "own-sentence:mak:32589",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:32589",
+        "arabic": "هاي المَنْطِقَة هادْيِة.",
+        "latin": "hāy ilmánʈiʔa hādya.",
+        "english": "This area is quiet."
+      }
+    },
+    {
+      "id": "own-sentence:mak:17499",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:17499",
+        "arabic": "جَوابَك صَحّ.",
+        "latin": "jawābak ʂaɧɧ.",
+        "english": "Your answer is right."
+      }
+    },
+    {
+      "id": "own-sentence:mak:18697",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:18697",
+        "arabic": "أُمّي في المَطْبَخ.",
+        "latin": "ʔúmmi fi lmáʈbax.",
+        "english": "My mother is in the kitchen."
+      }
+    },
+    {
+      "id": "own-sentence:mak:8661",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:8661",
+        "arabic": "خَلّيني أساعْدَك.",
+        "latin": "xallīni ʔasā3dak.",
+        "english": "Let me help you."
+      }
+    },
+    {
+      "id": "own-sentence:mak:35706",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:35706",
+        "arabic": "لَقيْت وَظِيفِة جْدِيدِة.",
+        "latin": "laʔēt waɖīfa jdīda.",
+        "english": "I found a new job."
+      }
+    },
+    {
+      "id": "own-sentence:mak:16539",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:16539",
+        "arabic": "أخوي في المُسْتَشْفى.",
+        "latin": "axūy fi lmustášfa.",
+        "english": "My brother is in the hospital."
+      }
+    },
+    {
+      "id": "own-sentence:mak:4492",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:4492",
+        "arabic": "عِنْدي اِجْتِماع بُكْرا الصُّبِح.",
+        "latin": "3índi ʔijtimā3 búkra iʂʂúbiɧ.",
+        "english": "I have a meeting tomorrow morning."
+      }
+    },
+    {
+      "id": "own-sentence:mak:6509",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:6509",
+        "arabic": "هاي الحَقِيقَة.",
+        "latin": "hāy ilɧaqīqa.",
+        "english": "That’s the truth."
+      }
+    },
+    {
+      "id": "own-sentence:mak:17875",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:17875",
+        "arabic": "إبْني في الصَّفّ الخامِس.",
+        "latin": "íbni fi ʂʂaff ilxāmis.",
+        "english": "My son is in fifth grade."
+      }
+    },
+    {
+      "id": "own-sentence:mak:25503",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:25503",
+        "arabic": "هاد قَرار صَعِب.",
+        "latin": "hāda qarār ʂá3ib.",
+        "english": "This is a hard decision."
+      }
+    },
+    {
+      "id": "own-sentence:mak:8929",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:8929",
+        "arabic": "أنا مِش خايِف.",
+        "latin": "ána miš xāyif.",
+        "english": "I’m not afraid."
+      }
+    },
+    {
+      "id": "own-sentence:mak:21773",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:21773",
+        "arabic": "أبوي عِمِل عَمَلِيّة.",
+        "latin": "abūy 3ímil 3amalíyya.",
+        "english": "My father had an operation."
+      }
+    },
+    {
+      "id": "own-sentence:mak:5045",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:5045",
+        "arabic": "الحُبّ أهَمّ إشِي.",
+        "latin": "ilɧubb ʔahámm ʔiši.",
+        "english": "Love is the most important thing."
+      }
+    },
+    {
+      "id": "own-sentence:mak:21647",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:21647",
+        "arabic": "صوتُه عالي.",
+        "latin": "ʂōtu 3āli.",
+        "english": "His voice is loud."
+      }
+    },
+    {
+      "id": "own-sentence:mak:30088",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:30088",
+        "arabic": "كانَت لَيْلِة حِلْوِة.",
+        "latin": "kānat lēla ɧílwa.",
+        "english": "It was a lovely night."
+      }
+    },
+    {
+      "id": "own-sentence:mak:23599",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:23599",
+        "arabic": "هاي فُرْصَة مْنِيحَة.",
+        "latin": "hāy fúrʂa mnīɧa.",
+        "english": "This is a good opportunity."
+      }
+    },
+    {
+      "id": "own-sentence:mak:30",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:30",
+        "arabic": "أبو أحْمَد صاحِب المَحَلّ.",
+        "latin": "ʔabu ʔáɧmad ʂāɧib ilmaɧáll.",
+        "english": "Abu Ahmad owns the shop."
+      }
+    },
+    {
+      "id": "own-sentence:mak:12668",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:12668",
+        "arabic": "الشّارِع زَحْمِة.",
+        "latin": "iššāri3 záɧma.",
+        "english": "The street is crowded."
+      }
+    },
+    {
+      "id": "own-sentence:mak:28212",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:28212",
+        "arabic": "عِنْدنا كَلِب صْغِير.",
+        "latin": "3índna kálib ʂɣīr.",
+        "english": "We have a small dog."
+      }
+    },
+    {
+      "id": "own-sentence:mak:4496",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:4496",
+        "arabic": "بُكْرا الجُمْعَة.",
+        "latin": "búkra ijjúm3a.",
+        "english": "Tomorrow is Friday."
+      }
+    },
+    {
+      "id": "own-sentence:mak:5014",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:5014",
+        "arabic": "إبِن عَمّي في الجَيْش.",
+        "latin": "íbin 3ámmi fi ljēš.",
+        "english": "My cousin is in the army."
+      }
+    },
+    {
+      "id": "own-sentence:mak:8288",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:8288",
+        "arabic": "بِدّي أشْتِري خُضْرَة مِن السّوق.",
+        "latin": "bíddi ʔaštíri xúɖra min issūʔ.",
+        "english": "I want to buy vegetables at the market."
+      }
+    },
+    {
+      "id": "own-sentence:mak:30490",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:30490",
+        "arabic": "أنا مَرِيض اليَوم.",
+        "latin": "ána marīɖ ilyōm.",
+        "english": "I’m sick today."
+      }
+    },
+    {
+      "id": "own-sentence:mak:34209",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:34209",
+        "arabic": "هاي هَدِيِّة إلَك.",
+        "latin": "hāy hadíyya ʔílak.",
+        "english": "This is a gift for you."
+      }
+    },
+    {
+      "id": "own-sentence:mak:22799",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:22799",
+        "arabic": "هاد غالي كْتير!",
+        "latin": "hāda ɣāli ktīr!",
+        "english": "This is very expensive!"
+      }
+    },
+    {
+      "id": "own-sentence:mak:1361",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:1361",
+        "arabic": "في مُباراة اليَوم بِاللَّيْل.",
+        "latin": "fī mubārā ilyōm billēl.",
+        "english": "There’s a match tonight."
+      }
+    },
+    {
+      "id": "own-sentence:mak:15561",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:15561",
+        "arabic": "اِفْتَح الشُّبّاك، لَو سَمَحِت.",
+        "latin": "íftaɧ iššubbāk, law samáɧt.",
+        "english": "Open the window, please."
+      }
+    },
+    {
+      "id": "own-sentence:mak:10895",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:10895",
+        "arabic": "مين رَئِيس الشِّرْكِة؟",
+        "latin": "mīn raʔīs iššírka?",
+        "english": "Who is the president of the company?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:21518",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:21518",
+        "arabic": "الدَّكْتور أعْطاني عِلاج.",
+        "latin": "idduktūr ʔa3ʈāni 3ilāj.",
+        "english": "The doctor gave me treatment."
+      }
+    },
+    {
+      "id": "own-sentence:mak:22019",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:22019",
+        "arabic": "هاي عادِة مِش مْنِيحَة.",
+        "latin": "hāy 3āda miš mnīɧa.",
+        "english": "This is a bad habit."
+      }
+    },
+    {
+      "id": "own-sentence:mak:33765",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:33765",
+        "arabic": "أيّ نَوع قَهْوِة بِدَّك؟",
+        "latin": "ʔayy nō3 ʔáhwa bíddak?",
+        "english": "What kind of coffee do you want?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:13424",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:13424",
+        "arabic": "زَيْت الزَّيْتون غالي.",
+        "latin": "zēt izzētūn ɣāli.",
+        "english": "Olive oil is expensive."
+      }
+    },
+    {
+      "id": "own-sentence:mak:21611",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:21611",
+        "arabic": "التَّعْلِيم مُهِمّ كْتير.",
+        "latin": "itta3līm muhímm ktīr.",
+        "english": "Education is very important."
+      }
+    },
+    {
+      "id": "own-sentence:mak:19331",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:19331",
+        "arabic": "أنا مِش طالِب مِنَّك إشِي.",
+        "latin": "ána miš ʈālib mínnak ʔiši.",
+        "english": "I’m not asking you for anything."
+      }
+    },
+    {
+      "id": "own-sentence:mak:31400",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:31400",
+        "arabic": "بَحِبّ المُوسِيقَى.",
+        "latin": "baɧíbb ilmūsīqi.",
+        "english": "I love music."
+      }
+    },
+    {
+      "id": "own-sentence:mak:7490",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:7490",
+        "arabic": "الشَّجَرَة لِسّا حَيّة.",
+        "latin": "iššájara líssa ɧáyya.",
+        "english": "The tree is still alive."
+      }
+    },
+    {
+      "id": "own-sentence:mak:19378",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:19378",
+        "arabic": "طِلِع مِن البِيت الصُّبِح.",
+        "latin": "ʈíli3 min ilbīt iʂʂúbiɧ.",
+        "english": "He left the house in the morning."
+      }
+    },
+    {
+      "id": "own-sentence:mak:30862",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:30862",
+        "arabic": "الدِّنْيا مَطَّرَت اِمْبارِح.",
+        "latin": "iddínya máʈʈarat imbāriɧ.",
+        "english": "It rained yesterday."
+      }
+    },
+    {
+      "id": "own-sentence:mak:28283",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:28283",
+        "arabic": "كَلامَك صَحِيح.",
+        "latin": "kalāmak ʂaɧīɧ.",
+        "english": "What you say is right."
+      }
+    },
+    {
+      "id": "own-sentence:mak:23202",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:23202",
+        "arabic": "مين فَتَح الباب؟",
+        "latin": "mīn fátaɧ ilbāb?",
+        "english": "Who opened the door?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:1325",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:1325",
+        "arabic": "شو بَرْنامَجَك اليَوم؟",
+        "latin": "šū barnāmajak ilyōm?",
+        "english": "What’s your plan for today?"
+      }
+    },
+    {
+      "id": "own-sentence:mak:9468",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:9468",
+        "arabic": "الدّْراسِة صَعْبِة.",
+        "latin": "iddrāsa ʂá3ba.",
+        "english": "Studying is hard."
+      }
+    },
+    {
+      "id": "own-sentence:mak:17418",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:17418",
+        "arabic": "اِصْبِر شْوَيّ.",
+        "latin": "íʂbir šwayy.",
+        "english": "Be a little patient."
+      }
+    },
+    {
+      "id": "own-sentence:mak:21388",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:21388",
+        "arabic": "هاد مِش مَعْقُول!",
+        "latin": "hāda miš ma3ʔūl!",
+        "english": "That’s unbelievable!"
+      }
+    },
+    {
+      "id": "own-sentence:mak:24520",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:24520",
+        "arabic": "فِكْرَة حِلْوِة!",
+        "latin": "fíkra ɧílwa!",
+        "english": "Good idea!"
+      }
+    },
+    {
+      "id": "own-sentence:mak:35999",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:35999",
+        "arabic": "عِيد ميلادي بُكْرا.",
+        "latin": "3īd mīlādi búkra.",
+        "english": "My birthday is tomorrow."
+      }
+    },
+    {
+      "id": "own-sentence:mak:3979",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:3979",
+        "arabic": "هاد جُزُء مِن الشُّغُل.",
+        "latin": "hāda júzuʔ min iššúɣul.",
+        "english": "This is part of the work."
+      }
+    },
+    {
+      "id": "own-sentence:mak:18173",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:18173",
+        "arabic": "هاي صورَة أُمّي.",
+        "latin": "hāy ʂūrat ʔúmmi.",
+        "english": "This is a picture of my mother."
+      }
+    },
+    {
+      "id": "own-sentence:mak:7565",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:7565",
+        "arabic": "عِنْدُه خِبْرَة كْتِير.",
+        "latin": "3índu xíbra ktīr.",
+        "english": "He has a lot of experience."
+      }
+    },
+    {
+      "id": "own-sentence:mak:719",
+      "subject": "arabic",
+      "type": "own-sentence",
+      "data": {
+        "word": "mak:719",
+        "arabic": "الباص جاي.",
+        "latin": "ilbāʂ jāy.",
+        "english": "The bus is coming."
+      }
     }
   ]
 }

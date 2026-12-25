@@ -1,4 +1,5 @@
 import { Xp } from '../../../core/player/Xp.tsx';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { MorsePlayer } from '../player.ts';
@@ -16,6 +17,8 @@ import {
 import '../lesson/lesson.css';
 import './recognition.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 // Instant Recognition (#32): a character plays, you press it before the lamp goes out. Only
 // characters unlocked in the Koch lessons are used. Each round saves the personal best and each
@@ -29,6 +32,20 @@ const roundSeconds = () =>
     : ROUND_SECONDS;
 
 type Phase = 'ready' | 'playing' | 'done';
+
+/** The last answer, shown until the next letter plays. */
+interface Feedback {
+  right: boolean;
+  char: string;
+  ms: number;
+  /** Whether each earlier answer in the round was right, for the combo mark. */
+  before: boolean[];
+}
+
+/** A live region for the combo mark (#822): it is there from the start, so the mark is announced. */
+export function ComboLine({ feedback }: { feedback: Feedback | null }) {
+  return <div aria-live="polite">{feedback?.right && <ComboMark before={feedback.before} />}</div>;
+}
 
 export function Recognition({ api }: { api: SubjectApi }) {
   const [progress, setProgress] = useState<MorseProgress | null>(null);
@@ -77,11 +94,7 @@ export function Recognition({ api }: { api: SubjectApi }) {
   }, [api]);
 
   if (failed) {
-    return (
-      <p className="lesson__card">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
   if (!progress) return <p className="lesson__loading">Lighting the lamps…</p>;
   const chars = unlockedChars(progress);
@@ -90,7 +103,7 @@ export function Recognition({ api }: { api: SubjectApi }) {
   return (
     <section className="lesson ir" aria-label="Instant Recognition">
       {phase === 'ready' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <span className="lesson__lamp lesson__lamp--small" aria-hidden="true">
             ⚡
           </span>
@@ -101,9 +114,7 @@ export function Recognition({ api }: { api: SubjectApi }) {
           </p>
           <p className="lesson__note">Your letters: {chars.join(' ')}</p>
           {best > 0 && <p className="lesson__keys">Your best: {best} points</p>}
-          <button type="button" className="lesson__go" onClick={() => setPhase('playing')}>
-            Start round
-          </button>
+          <Button onClick={() => setPhase('playing')}>Start round</Button>
         </div>
       )}
       {saveFailed && (
@@ -157,9 +168,7 @@ function Round({
   onDone: (attempts: Attempt[]) => void;
 }) {
   const [current, setCurrent] = useState<Current | null>(null);
-  const [feedback, setFeedback] = useState<{ right: boolean; char: string; ms: number } | null>(
-    null,
-  );
+  const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [score, setScore] = useState(0);
   const [left, setLeft] = useState(seconds);
   /** Set once the round starts; the letter keys call it. */
@@ -213,7 +222,12 @@ function Round({
           : Math.max(prev ?? 0, FUSE_MS),
       );
       setScore((s) => s + pointsFor(attempt));
-      setFeedback({ right: attempt.right, char, ms });
+      setFeedback({
+        right: attempt.right,
+        char,
+        ms,
+        before: attempts.slice(0, -1).map((a) => a.right),
+      });
       setCurrent(null);
       if (!attempt.right) void player.play(char, { charWpm });
       pause = window.setTimeout(
@@ -271,7 +285,7 @@ function Round({
           <strong>{left}</strong> s left
         </span>
       </div>
-      <div className="lesson__card ir__stage">
+      <div className="lesson__card wood-board ir__stage">
         <span
           key={current?.n ?? 'idle'}
           className={`ir__lamp${current ? ' is-burning' : ''}${feedback ? (feedback.right ? ' is-right' : ' is-wrong') : ''}`}
@@ -285,14 +299,17 @@ function Round({
           {feedback ? feedback.char : ''}
         </span>
         <p className="ir__feedback">
-          {feedback
-            ? feedback.right
-              ? `${feedback.ms} ms`
-              : `It was ${feedback.char}`
-            : current
-              ? 'Which letter?'
-              : ' '}
+          <span>
+            {feedback
+              ? feedback.right
+                ? `${feedback.ms} ms`
+                : `It was ${feedback.char}`
+              : current
+                ? 'Which letter?'
+                : ' '}
+          </span>
         </p>
+        <ComboLine feedback={feedback} />
       </div>
       <div className="lesson__pad" aria-label="Letter keys">
         {chars.map((c) => (
@@ -323,7 +340,7 @@ function Summary({
   );
   return (
     <div className="lesson__result">
-      <div className="lesson__card lesson__score">
+      <div className="lesson__card wood-board lesson__score">
         <p className="lesson__pct is-good">{summary.points}</p>
         <p className="lesson__kicker">points</p>
         {isBest && <p className="lesson__note">New personal best!</p>}
@@ -332,15 +349,18 @@ function Summary({
           {summary.avgMs > 0 && <> · {summary.avgMs} ms on average</>}
         </p>
         <p className="lesson__keys">
-          {best > 0 && <>Your best: {best} · </>}
+          {best > 0 && (
+            <>
+              Your best: {best}
+              <span className="round-xp"> · </span>
+            </>
+          )}
           <Xp>{xp}</Xp>
         </p>
         <NextStep onHere={onAgain} />
-        <button type="button" className="lesson__go" onClick={onAgain}>
-          Play again
-        </button>
+        <Button onClick={onAgain}>Play again</Button>
       </div>
-      <div className="lesson__card lesson__review">
+      <div className="lesson__card wood-board lesson__review">
         <h3 className="lesson__subtitle">Slowest letters first</h3>
         <ul className="lesson__bars ir__bars">
           {slowest.map(([c, t]) => (
@@ -348,7 +368,6 @@ function Summary({
               <span className="lesson__bar-char">{c}</span>
               <span className="lesson__bar">
                 <span
-                  className="ir__speed"
                   style={{ width: `${t.right ? (100 * (FUSE_MS - t.avgMs)) / FUSE_MS : 0}%` }}
                 />
               </span>

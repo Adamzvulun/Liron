@@ -3,9 +3,9 @@
 // sentences, for words you've met; never deck text, ADR 0011); write the stranger's name on the
 // slate from memory; then tell the table your story, judged against the rubric by api/partner.ts.
 // The story is content (content/arabic/finale.json); the rules are here, the screen in
-// StrangerAtTheGate.tsx. Design: docs/game/the-road.md §5, chapter 115.
+// StrangerAtTheGate.tsx. Design: docs/game/the-road.md §5, the road's last chapter.
 
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import pack from '../../../../content/arabic/finale.json' with { type: 'json' };
 import type { InnTurn, Verdict } from '../../../core/partner.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
@@ -23,17 +23,21 @@ const LONGEST = 48;
 export const FINALE_XP = { pass: 120, try: 10 };
 
 const Story = z.object({
-  title: z.string().min(1),
-  intro: z.string().min(1),
-  rules: z.string().min(1),
-  book: z.string().min(1),
-  slate: z.string().min(1),
-  story: z.string().min(1),
-  screen: z.string().min(1),
-  epilogue: z.string().min(1),
-  missed: z.string().min(1),
+  title: z.string().check(z.minLength(1)),
+  intro: z.string().check(z.minLength(1)),
+  rules: z.string().check(z.minLength(1)),
+  book: z.string().check(z.minLength(1)),
+  slate: z.string().check(z.minLength(1)),
+  story: z.string().check(z.minLength(1)),
+  screen: z.string().check(z.minLength(1)),
+  epilogue: z.string().check(z.minLength(1)),
+  missed: z.string().check(z.minLength(1)),
 });
-const Stranger = z.object({ arabic: z.string().min(1), latin: z.string(), hebrew: z.string() });
+const Stranger = z.object({
+  arabic: z.string().check(z.minLength(1)),
+  latin: z.string(),
+  hebrew: z.string(),
+});
 export type Stranger = z.infer<typeof Stranger>;
 
 export const FINALE_STORY = Story.parse(pack.items.find((i) => i.type === 'finale')?.data);

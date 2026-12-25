@@ -3748,6 +3748,358 @@
           }
         ]
       }
+    },
+    {
+      "id": "tale:road:115",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 114,
+        "regular": "road:115",
+        "title": "Maysa’s first house",
+        "lines": [
+          {
+            "arabic": "بَيْتي الجْديد!",
+            "latin": "bēti ijjdīd!",
+            "english": "My new house!"
+          },
+          {
+            "arabic": "عِنْدي مِفْتاح وكُرْسي.",
+            "latin": "3índi miftāɧ w kúrsi.",
+            "english": "I have a key and a chair."
+          },
+          {
+            "arabic": "والشّارِع؟ كْبير وحِلو!",
+            "latin": "w iššāri3? kbīr w ɧílu!",
+            "english": "And the street? Big and nice!"
+          },
+          {
+            "arabic": "اليوْم عِنْدي حَفْلة!",
+            "latin": "ilyōm 3índi ɧáfle!",
+            "english": "Today I have a party!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:116",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 115,
+        "regular": "road:116",
+        "title": "Bashar’s week before Eid",
+        "lines": [
+          {
+            "arabic": "العيد بعْد أُسْبوع!",
+            "latin": "il3īd ba3d usbū3!",
+            "english": "Eid is a week away!"
+          },
+          {
+            "arabic": "المحَلّ مَليان ناس.",
+            "latin": "ilmaɧáll mályān nās.",
+            "english": "The shop is full of people."
+          },
+          {
+            "arabic": "والسّاعة؟ مِش شُغّالة!",
+            "latin": "wissā3a? miš šuɣɣāle!",
+            "english": "And the clock? It doesn’t work!"
+          },
+          {
+            "arabic": "بِدّي أطْلَع عالبَحْر مَع العيْلة!",
+            "latin": "biddi aʈla3 3albáɧr ma3 il3ēle!",
+            "english": "I want to go to the sea with the family!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:117",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 116,
+        "regular": "road:117",
+        "title": "Jihad’s test",
+        "lines": [
+          {
+            "arabic": "عُمْري أرْبعين، وبِدّي أسوق!",
+            "latin": "3umri arba3īn, w biddi asūg!",
+            "english": "I’m forty, and I want to drive!"
+          },
+          {
+            "arabic": "الطّريق طْويل، والشُّرْطة قْريبة.",
+            "latin": "iʈʈarīg ʈwīl, wiššúrʈa gríbe.",
+            "english": "The road is long, and the police are near."
+          },
+          {
+            "arabic": "الإمْتِحان بُكْرة الصُّبُح!",
+            "latin": "ilimtiɧān búkra iʂʂúbuɧ!",
+            "english": "The exam is tomorrow morning!"
+          },
+          {
+            "arabic": "إنْ شاء الله بِنْجَح!",
+            "latin": "in šā llāh bínjaɧ!",
+            "english": "God willing, I’ll pass!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:118",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 117,
+        "regular": "road:118",
+        "title": "Siham’s night round",
+        "lines": [
+          {
+            "arabic": "الشّاي حاضِر!",
+            "latin": "iššāy ɧāɖir!",
+            "english": "The tea is ready!"
+          },
+          {
+            "arabic": "سُكّر زْيادة؟",
+            "latin": "sukkar zyāde?",
+            "english": "Extra sugar?"
+          },
+          {
+            "arabic": "المُسْتَشْفى هادي بِاللّيْل.",
+            "latin": "ilmustašfa hādi billēl.",
+            "english": "The hospital is quiet at night."
+          },
+          {
+            "arabic": "اُقْعُد، الشّاي سُخْن!",
+            "latin": "ug3ud, iššāy suxn!",
+            "english": "Sit, the tea is hot!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:119",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 118,
+        "regular": "road:119",
+        "title": "Nidal’s Friday",
+        "lines": [
+          {
+            "arabic": "الجُمْعة والدّنْيا بِتْشَتّي!",
+            "latin": "ijjum3a w iddínya bitšatti!",
+            "english": "Friday, and it’s raining!"
+          },
+          {
+            "arabic": "المُباراة بِتْبَلِّش!",
+            "latin": "ilmubāra bitbálliš!",
+            "english": "The match is starting!"
+          },
+          {
+            "arabic": "هَدِيّة لِبِنْتي، غالْية بَسّ حِلْوَة.",
+            "latin": "hadíyye l bínti, ɣālye bass ɧílwe.",
+            "english": "A gift for my daughter, expensive but nice."
+          },
+          {
+            "arabic": "يا رَبّ، نِفوز!",
+            "latin": "ya rabb, nifūz!",
+            "english": "Please, let us win!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:120",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 119,
+        "regular": "road:120",
+        "title": "Zaid’s first oil",
+        "lines": [
+          {
+            "arabic": "الزَّيْتون جاهِز!",
+            "latin": "izzētūn jāhiz!",
+            "english": "The olives are ready!"
+          },
+          {
+            "arabic": "خُبْز طازِج وسَمَك مِن البَحْر.",
+            "latin": "xubz ʈāzaj w samak min ilbáɧr.",
+            "english": "Fresh bread and fish from the sea."
+          },
+          {
+            "arabic": "القانون بِدّو نِسْبة.",
+            "latin": "ilgānūn biddu nisbe.",
+            "english": "The law wants a percentage."
+          },
+          {
+            "arabic": "تَفَضَّلوا، جَرِّبوا!",
+            "latin": "tfaɖɖalu, jarribu!",
+            "english": "Please, try it!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:121",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 120,
+        "regular": "road:121",
+        "title": "Samah’s week",
+        "lines": [
+          {
+            "arabic": "أُسْبوع عَالبَحْر!",
+            "latin": "usbū3 3albáɧr!",
+            "english": "A week by the sea!"
+          },
+          {
+            "arabic": "الدّنْيا حامْية!",
+            "latin": "iddínya ɧāmye!",
+            "english": "It’s hot!"
+          },
+          {
+            "arabic": "بِدّي أنام وبِدّي أرْتاح.",
+            "latin": "biddi anām w biddi artāɧ.",
+            "english": "I want to sleep and I want to rest."
+          },
+          {
+            "arabic": "وأنا سَعيدة!",
+            "latin": "w ána sa3īde!",
+            "english": "And I’m happy!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:122",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 121,
+        "regular": "road:122",
+        "title": "Mazen’s bees",
+        "lines": [
+          {
+            "arabic": "النَّحْل شُغْلي.",
+            "latin": "innaɧl šuɣli.",
+            "english": "The bees are my work."
+          },
+          {
+            "arabic": "الحَليب والعَسَل!",
+            "latin": "ilɧalīb wil3asal!",
+            "english": "Milk and honey!"
+          },
+          {
+            "arabic": "أنا مِتْأَخِّر!",
+            "latin": "ána mitʔáxxir!",
+            "english": "I’m late!"
+          },
+          {
+            "arabic": "صاحْبي بِيِسْتَنّى!",
+            "latin": "ʂāɧbi biyistánna!",
+            "english": "My friend is waiting!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:123",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 122,
+        "regular": "road:123",
+        "title": "Layal’s soup",
+        "lines": [
+          {
+            "arabic": "المَتْحَف مَفْتوح!",
+            "latin": "ilmatɧaf maftūɧ!",
+            "english": "The museum is open!"
+          },
+          {
+            "arabic": "الشّوربة سُخْنة وفيها خُضار.",
+            "latin": "iššōrba suxne w fīha xuɖār.",
+            "english": "The soup is hot and has vegetables in it."
+          },
+          {
+            "arabic": "بِدَّك سُكَّر؟",
+            "latin": "biddak sukkar?",
+            "english": "Do you want sugar?"
+          },
+          {
+            "arabic": "الحِساب مِن فَضْلك!",
+            "latin": "ilɧisāb min faɖlak!",
+            "english": "The bill, please!"
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:124",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 123,
+        "regular": "road:124",
+        "title": "Ihab’s long day",
+        "lines": [
+          {
+            "arabic": "المَحْكَمة الصُّبِح!",
+            "latin": "ilmáɧkame iʂʂúbiɧ!",
+            "english": "Court in the morning!"
+          },
+          {
+            "arabic": "كيلو سُكَّر مِن الدُّكّان.",
+            "latin": "kīlo sukkar min iddukkān.",
+            "english": "A kilo of sugar from the shop."
+          },
+          {
+            "arabic": "الطَّبيب كَريم كْتير.",
+            "latin": "iʈʈabīb karīm ktīr.",
+            "english": "The doctor is very generous."
+          },
+          {
+            "arabic": "تَعْبان، بَسّ الحَمْد لله.",
+            "latin": "ta3bān, bass ilɧamdulillāh.",
+            "english": "Tired, but thank God."
+          }
+        ]
+      }
+    },
+    {
+      "id": "tale:road:125",
+      "subject": "arabic",
+      "type": "tale",
+      "data": {
+        "chapter": 124,
+        "regular": "road:125",
+        "title": "Sabri’s flight home",
+        "lines": [
+          {
+            "arabic": "وِصِلْت المَطار بَعْد عِشْرين سَنة!",
+            "latin": "wiʂilt ilmaʈār ba3d 3išrīn sane!",
+            "english": "I reached the airport after twenty years!"
+          },
+          {
+            "arabic": "عَصير تُفّاح، مِن فَضْلك.",
+            "latin": "3aʂīr tuffāɧ, min faɖlak.",
+            "english": "Apple juice, please."
+          },
+          {
+            "arabic": "سِمِعْت عَن زِلْزال.",
+            "latin": "simi3t 3an zilzāl.",
+            "english": "I heard about an earthquake."
+          },
+          {
+            "arabic": "أنا مَبْسوط، رْجِعْت عَالبَيْت!",
+            "latin": "ána mabsūʈ, rji3t 3albēt!",
+            "english": "I’m happy, I came home!"
+          }
+        ]
+      }
     }
   ]
 }

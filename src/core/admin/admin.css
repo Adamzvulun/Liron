@@ -1,0 +1,1200 @@
+.admin__tab {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--parchment);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+}
+
+.admin__tab:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+.admin__panel {
+  box-sizing: border-box;
+  margin-top: 12px;
+  padding: 14px 16px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--parchment);
+  color: var(--ink);
+}
+
+.admin-stats__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin: 0;
+}
+
+.admin-stats__tile {
+  padding: 8px 10px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--vellum);
+}
+
+.admin-stats__tile dt {
+  font-size: 0.85rem;
+}
+
+.admin-stats__tile dd {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+
+.admin-chart {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  background: var(--vellum);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+}
+
+.admin-chart figcaption {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 700;
+}
+
+.admin-chart__plot {
+  touch-action: pan-y;
+  border-radius: 6px;
+}
+
+.admin-chart__plot:focus-visible {
+  outline: 3px solid var(--guild-morse-ink);
+  outline-offset: 2px;
+}
+
+.admin-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.admin-chart text {
+  font-size: 11px;
+  font-weight: 700;
+  fill: var(--ink);
+}
+
+.admin-chart__axis,
+.admin-chart__pick {
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+.admin-chart__pick {
+  stroke-dasharray: 2 2;
+}
+
+.admin-chart__line {
+  fill: none;
+  stroke: var(--guild-morse-ink);
+  stroke-width: 2;
+}
+
+.admin-chart__area {
+  fill: var(--guild-morse-ink);
+  opacity: 0.18;
+}
+
+.admin-chart__bar {
+  fill: var(--wood);
+}
+
+.admin-chart__dot {
+  fill: var(--vellum);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.admin-chart__hint {
+  margin: 4px 0 0;
+  font-size: 0.8rem;
+  text-align: right;
+}
+
+.admin-stats__note {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+}
+
+.admin-services {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: var(--text-sm);
+}
+
+.admin-progress {
+  margin-top: 18px;
+}
+
+.admin-progress__table {
+  width: 100%;
+  margin-bottom: 14px;
+  border-collapse: collapse;
+  background: var(--vellum);
+  border: 2px solid var(--ink);
+}
+
+.admin-progress__table caption {
+  text-align: left;
+  font-weight: 700;
+  padding: 4px 0;
+}
+
+.admin-progress__table th,
+.admin-progress__table td {
+  padding: 6px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--ink);
+}
+
+.admin-usage {
+  margin-top: 18px;
+}
+
+.admin-usage h2 {
+  font-size: 1.1rem;
+  margin: 0 0 8px;
+}
+
+.admin-usage__row {
+  margin-bottom: 10px;
+}
+
+.admin-usage__label > :last-child {
+  white-space: nowrap;
+}
+
+.admin-usage__label {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.9rem;
+}
+
+.admin-usage__meter {
+  position: relative;
+  height: 14px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--vellum);
+  overflow: hidden;
+}
+
+.admin-usage__bar {
+  height: 100%;
+  background: var(--ink);
+}
+
+.admin-usage__meter--warn .admin-usage__bar {
+  background: #b8730a;
+}
+
+.admin-usage__meter--full .admin-usage__bar {
+  background: #b3261e;
+}
+
+.admin-usage__tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 80%;
+  width: 2px;
+  background: var(--brass);
+}
+
+.admin-usage__pct {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+}
+
+.admin__errors {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+
+.admin__error {
+  padding: 12px 14px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--vellum);
+  overflow-wrap: anywhere;
+}
+
+.admin__error p {
+  margin: 4px 0;
+}
+
+.admin__tag {
+  margin-inline-start: 6px;
+  padding: 1px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.admin__error-days {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.admin-spark {
+  flex: 0 0 110px;
+  width: 110px;
+  height: 26px;
+  fill: none;
+  stroke: var(--ember-ink);
+  stroke-width: 1.5;
+}
+
+.admin__stack {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}
+
+.admin__tab[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--brass);
+}
+
+.admin__entry p {
+  margin: 4px 0;
+}
+
+.admin__link {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--parchment);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+}
+
+.admin__link:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+/* The four sections (#913): a bar at the bottom on a phone, a rail at the side from 900 px. */
+.admin {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding-bottom: 0;
+}
+
+.admin__nav {
+  order: 2;
+  display: flex;
+  /* Big text: a tab that no longer fits goes under the others, whole. */
+  flex-wrap: wrap;
+  margin: auto -16px 0;
+  background: #2a170c;
+  border-top: 2px solid rgb(138 90 51 / 70%);
+}
+
+.admin__navtab {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 8px 4px;
+  border: 0;
+  background: none;
+  color: #e9cf9a;
+  font: inherit;
+  font-weight: 700;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.admin__navtab[aria-selected='true'] {
+  color: var(--lamplight);
+  box-shadow: inset 0 3px 0 var(--lamplight);
+}
+
+.admin__navtab:focus-visible {
+  outline: 3px solid var(--lamplight);
+  outline-offset: -3px;
+}
+
+.admin__icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.admin__badge {
+  position: absolute;
+  top: 4px;
+  left: calc(50% + 6px);
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #a3452a;
+  color: #fff;
+  font-size: 0.7rem;
+  line-height: 18px;
+  text-align: center;
+}
+
+.admin__panel {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.admin__panel > * + * {
+  margin-top: 16px;
+}
+
+@media (width >= 900px) {
+  .admin {
+    flex-direction: row;
+    align-items: flex-start;
+    max-height: 100%;
+    gap: 16px;
+    max-width: 1140px;
+    padding-bottom: 16px;
+  }
+
+  .admin__nav {
+    order: 0;
+    flex-wrap: nowrap;
+    flex-direction: column;
+    flex: 0 0 200px;
+    align-self: flex-start;
+    margin: 0;
+    border: 0;
+    background: none;
+  }
+
+  .admin__navtab {
+    flex: none;
+    flex-direction: row;
+    gap: 12px;
+    padding: 8px 14px;
+    border-radius: var(--radius-card);
+    font-size: 1rem;
+  }
+
+  .admin__navtab[aria-selected='true'] {
+    background: rgb(255 214 150 / 12%);
+    box-shadow: inset 3px 0 0 var(--lamplight);
+  }
+
+  .admin__badge {
+    position: static;
+    margin-left: auto;
+  }
+
+  .admin__panel {
+    flex: 1;
+    max-height: 100%;
+    min-width: 0;
+    margin-top: 0;
+  }
+}
+
+/* The Tools (#920): vellum cards on the parchment panel, brass for the one main action. */
+.tool {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.tool > p,
+.tool > h2,
+.tool > h3 {
+  margin: 0;
+}
+
+.tool__lede {
+  max-width: 60ch;
+}
+
+.tool__head,
+.admin__dayhead {
+  margin: 0;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tool__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 700;
+}
+
+.tool__field textarea,
+.tool__field input,
+.tool__field select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--vellum);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+}
+
+.tool__field :focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+.tool__count,
+.admin__hint {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.tool__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.tool__actions .tool__field {
+  flex: 1 1 140px;
+}
+
+.admin__tab--go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(#ffd98a, var(--brass) 50%, #b07a2a);
+  box-shadow: 0 3px 0 var(--ink);
+  text-decoration: none;
+}
+
+.admin__tab:disabled,
+.admin__tab[aria-disabled='true'] {
+  background: var(--stone);
+  box-shadow: none;
+  opacity: 0.7;
+}
+
+.tool__chapter {
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--vellum);
+}
+
+.tool__chapter h3 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.tool__steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tool__steps li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--ink);
+}
+
+.tool__ask {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+
+.tool__step {
+  flex: 1 1 10ch;
+  overflow-wrap: anywhere;
+}
+
+/* The log: a dated timeline, a rail down the left of each day's entries. */
+.admin__day {
+  margin-top: 14px;
+}
+
+.admin__log {
+  margin: 8px 0 0 6px;
+  padding: 0 0 0 14px;
+  list-style: none;
+  border-left: 3px solid var(--wood);
+}
+
+.admin__entry {
+  position: relative;
+  padding: 8px 12px;
+  margin-bottom: 8px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--vellum);
+  overflow-wrap: anywhere;
+}
+
+.admin__entry::before {
+  content: '';
+  position: absolute;
+  top: 16px;
+  left: -25px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--brass);
+}
+
+/* The code step inside the keeper's sheet: centered, game buttons, one column at 390 px. */
+.admin-mfa {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  max-width: 420px;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.admin-mfa > * {
+  margin: 0;
+}
+
+.admin-mfa p {
+  margin: 0;
+}
+
+.admin-mfa__qr {
+  max-width: 100%;
+  height: auto;
+  padding: 8px;
+  border: var(--outline-ui);
+  border-radius: var(--radius-card);
+  background: #fff;
+}
+
+.admin-mfa code {
+  overflow-wrap: anywhere;
+}
+
+.admin-mfa__form {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.admin-mfa__label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  font-weight: 700;
+}
+
+.admin-mfa__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: var(--outline-ui);
+  border-radius: 12px;
+  background: var(--vellum);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.8rem;
+  font-weight: 700;
+  letter-spacing: 0.4em;
+  text-align: center;
+}
+
+.admin-mfa__button {
+  min-width: 160px;
+  min-height: 48px;
+  border: var(--outline-ui);
+  border-radius: 12px;
+  background: var(--brass);
+  color: var(--ink);
+  font: inherit;
+  font-size: 19px;
+  font-weight: 800;
+  box-shadow: 0 4px 0 var(--ink);
+  cursor: pointer;
+}
+
+.admin-mfa__button:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: none;
+}
+
+.admin-mfa__button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.admin-mfa__input:focus-visible,
+.admin-mfa__button:focus-visible {
+  outline: 3px solid var(--guild-morse-ink);
+  outline-offset: 2px;
+}
+
+.admin-mfa__alert {
+  padding: 8px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--vellum);
+  font-weight: 700;
+}
+
+/* People (#917): cards on a phone; the players' table from 900 px. */
+.admin-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  margin: 12px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-card {
+  padding: 12px 14px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--parchment);
+  color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+}
+
+.admin-card h3,
+.admin-card p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.admin-card__top,
+.admin-card--row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.admin-card__av {
+  display: grid;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  place-items: center;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--wood);
+  color: var(--vellum);
+  font-weight: 800;
+}
+
+.admin-card__meta {
+  color: var(--ink);
+  opacity: 0.8;
+}
+
+.admin-card__btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.admin-card__btns .admin__tab {
+  flex: 1;
+  min-height: 48px;
+}
+
+.admin-card__ask {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+
+.admin-card .admin-card__answer:not(:empty) {
+  margin-top: 8px;
+  font-weight: 700;
+}
+
+.admin-card h3:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+.admin-fold {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.admin__tab--primary {
+  background: linear-gradient(#ffd98a, var(--brass) 55%, #c28524);
+}
+
+.admin-card__open {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.admin-card__open:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+.admin-players__search input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: var(--vellum);
+  color: var(--ink);
+  font: inherit;
+}
+
+.admin-players__search input:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+.admin-players__table {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .admin-players__cards {
+    display: none;
+  }
+
+  .admin-players__table {
+    display: table;
+  }
+
+  .admin-players__count {
+    display: none;
+  }
+
+  .admin-cards:not(.admin-players__cards) {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+}
+
+/* Home (#916): the needs-you strip, the tiles' change line, the heading over the graphs. */
+.admin-need {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius-card);
+  background: var(--parchment);
+  color: var(--ink);
+}
+
+.admin-need h2,
+.admin-home__h {
+  margin: 0 0 4px;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.admin-need ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-need li + li {
+  border-top: 1px solid var(--ink);
+}
+
+.admin-need button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.admin-need button:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+.admin-need__n {
+  flex: none;
+  min-width: 44px;
+  padding: 4px 6px;
+  box-sizing: border-box;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.admin-need__n--gold {
+  background: #e9b44c;
+  color: var(--ink);
+}
+
+.admin-need__n--ember {
+  background: var(--ember-ink);
+  color: #fff;
+}
+
+.admin-need__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.admin-stats__by {
+  margin: 2px 0 0;
+  color: #2f6b2f;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.admin-stats__by--down {
+  color: var(--ember-ink);
+}
+
+.admin-stats__by span {
+  display: block;
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.admin-home__h {
+  margin-top: 18px;
+}
+
+.admin-need__n--wide {
+  min-width: 52px;
+  font-size: 0.8rem;
+}
+
+/* Wide: the strip's lines side by side and the four graphs two by two, as in the mockup. */
+@media (min-width: 900px) {
+  .admin-need ul {
+    display: flex;
+    gap: 16px;
+  }
+
+  .admin-need li {
+    flex: 1;
+  }
+
+  .admin-need li + li {
+    border-top: 0;
+    border-left: 1px solid var(--ink);
+    padding-left: 16px;
+  }
+
+  .admin-home__charts {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .admin-home__charts .admin-chart {
+    margin: 0;
+  }
+}
+
+/* A player's page (#918): header card, a bar per road, the actions, and the danger box. */
+.admin-head {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+.admin-head h2,
+.admin-head p {
+  margin: 0;
+}
+
+.admin-head h2:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+.admin-head__stats {
+  grid-column: 1 / -1;
+  padding-top: 8px;
+  border-top: 2px solid rgb(36 22 14 / 25%);
+  font-weight: 700;
+}
+
+.admin-keeper__h {
+  margin: 16px 0 0;
+  font-size: 0.85rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.admin-roads__road {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-roads__bar {
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--vellum);
+  overflow: hidden;
+}
+
+.admin-roads__bar::-webkit-progress-bar {
+  background: var(--vellum);
+}
+
+.admin-roads__bar::-webkit-progress-value {
+  background: var(--ink);
+}
+
+.admin-roads__bar::-moz-progress-bar {
+  background: var(--ink);
+}
+
+.admin-roads__step {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.admin-act {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+
+.admin-act h4 {
+  margin: 0;
+}
+
+.admin-act__answer {
+  scroll-margin-block: 16px;
+}
+
+.admin-act__fields {
+  display: grid;
+  gap: 6px;
+}
+
+.admin-act__fields input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 3px solid var(--ink);
+  border-radius: 12px;
+  background: var(--vellum);
+  color: var(--ink);
+  font: inherit;
+}
+
+.admin-act__fields input:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+.admin-act__list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.admin-act__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.admin-act__row .admin__tab,
+.admin-act > .admin__tab,
+.admin-act__list .admin__tab {
+  min-height: 48px;
+}
+
+.admin-danger {
+  display: grid;
+  gap: 10px;
+  margin: 16px 0;
+  padding: 12px 14px;
+  border: 3px dashed var(--ember-ink);
+  border-radius: var(--radius-card);
+  background: var(--vellum);
+  color: var(--ink);
+}
+
+.admin-danger h4,
+.admin-danger p {
+  margin: 0;
+}
+
+.admin-danger h4 {
+  color: var(--ember-ink);
+}
+
+.admin-danger__go {
+  min-height: 48px;
+  border-color: var(--ember-ink);
+  background: var(--ember-ink);
+  color: var(--vellum);
+}
+
+/* Still red while it waits; it fades as much as every other disabled button. */
+.admin-danger__go:disabled {
+  background: var(--ember-ink);
+}
+
+@media (min-width: 900px) {
+  .admin-head__stats {
+    grid-column: auto;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .admin-head {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .admin-roads {
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+}
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  /* As specific as the amber and red states, or they stay. */
+  .admin-usage__meter .admin-usage__bar {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  /* On the bar itself: its inner parts ignore it. The frame still takes the system's color. */
+  .admin-roads__bar {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  /* The track too: the site's own cream is too close to the fill in a dark scheme. */
+  .admin-roads__bar::-webkit-progress-bar {
+    background: Canvas;
+  }
+
+  .admin-roads__bar::-webkit-progress-value {
+    background: Highlight;
+  }
+
+  .admin-roads__bar::-moz-progress-bar {
+    background: Highlight;
+  }
+}
+
+/* The way back where there is no room's head to hold it: on parchment, the dark wood behind its
+   cream words is named, as the drawn face can't be read. */
+.admin__panel .admin-players__back {
+  background-color: var(--wood);
+  background-clip: padding-box;
+}
+
+/* In the room's head: a chevron and plain gold words, as approved (player-phone.png). */
+.keeper__back .admin-players__back {
+  --btn-art: none;
+  --btn-words: var(--lamplight);
+  border-width: 0;
+  margin-left: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  /* The picture’s 20px is between two steps of the scale: the title’s, whose place this takes. */
+  font-size: var(--text-xl);
+}
+
+/* Drawn, at the picture’s size: the letter is kept for the button’s name. */
+.keeper__back .admin-players__chevron {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-inline: 8px 1px;
+  overflow: hidden;
+  color: transparent;
+  border-left: 2.5px solid var(--btn-words);
+  border-bottom: 2.5px solid var(--btn-words);
+  rotate: 45deg;
+}
+
+.keeper__back .admin-players__back:focus-visible {
+  outline: 3px solid var(--lamplight);
+  outline-offset: 3px;
+  box-shadow: none;
+}

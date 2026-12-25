@@ -3,6 +3,7 @@
 // steps and checks; this only shows them.
 import { useId, useState, type ReactNode } from 'react';
 import { useDialogFocus } from '../player/useDialogFocus.ts';
+import { Button } from '../ui/Button.tsx';
 import { HALL_DOOR, standingLine, type RoadAnswer, type RoadStep } from './road.ts';
 import './road.css';
 
@@ -69,18 +70,29 @@ function RoadSoFar({
     <div
       className="road__veil"
       role="presentation"
-      onKeyDown={(e) => e.key === 'Escape' && onClose()}
+      // So a click on the book's words keeps focus in here, where Escape is heard.
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape') return;
+        e.stopPropagation(); // a dialog this one was opened from stays open
+        onClose();
+      }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="road__book" role="dialog" aria-modal="true" aria-labelledby={titleId}>
+      <div
+        className="road__book wood-board"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+      >
         <div className="road__head">
-          <h2 id={titleId} className="road__title">
-            {answer.questline}: the road so far
-          </h2>
-          <button ref={close} type="button" className="road__close" onClick={onClose}>
+          <Button ref={close} kind="plain" onClick={onClose}>
             Close
-          </button>
+          </Button>
         </div>
+        <h2 id={titleId} className="road__title">
+          {answer.questline}: the road so far
+        </h2>
         <p className="road__tally">
           {walked.length} of {steps.length} steps walked
           {answer.position && (

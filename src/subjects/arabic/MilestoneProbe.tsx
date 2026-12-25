@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { probePercent } from '../../core/milestone/milestone.ts';
+import { Button } from '../../core/ui/Button.tsx';
 import type { SubjectApi } from '../../core/subject.ts';
 import { coreWordsFrom, wordQuestions, type WordQuestion } from './core/coreWords.ts';
 import { probeWords } from './milestone.ts';
@@ -61,14 +62,14 @@ export function MilestoneProbe({
       </p>
       <div className="milestone__choices" role="group" aria-label="Choices">
         {q.choices.map((c) => (
-          <button key={c} type="button" className="milestone__go" onClick={() => pick(c)}>
+          <Button key={c} kind="plain" onClick={() => pick(c)}>
             {c}
-          </button>
+          </Button>
         ))}
       </div>
-      <button type="button" className="milestone__go" onClick={onSkip}>
+      <Button kind="quiet" onClick={onSkip}>
         Leave
-      </button>
+      </Button>
     </div>
   );
 }

@@ -1,12 +1,16 @@
-/* The city square (issue #24). Stage sizes are in design pixels (1920×1080); the stage is scaled
-   as a whole to fit the window. Animations come from concept v3 (Main.dc.html). */
+/* The city square (issue #24): one picture with the places, signs and people laid over it
+   (#1041). Stage sizes are in design pixels (1920×1080); the stage is scaled as a whole to fit
+   the window. */
 
 .city {
   position: fixed;
   inset: 0;
   overflow: hidden;
-  /* Windows taller than 16:9 show a beam above the painting and the street's cobbles below
-     it, never the page or a plain color (docs/design/grounds.md). */
+  /* The picture spills past: `hidden` still scrolls on a selection drag or a focus. */
+  overflow: clip;
+  /* The quests list measures the square's height (next-bar.css). */
+  container-type: size;
+  /* Under the picture, which fills every window (#1472): never the page. */
   background: linear-gradient(#3a2416, #2a1a10 50%, #4a3c33 50%, #352a24);
 }
 
@@ -19,246 +23,239 @@
   position: absolute;
   left: 0;
   top: 0;
-  overflow: hidden;
   transform-origin: top left;
   font-family: var(--font-ui);
   color: #24160e;
-  background: #4a3c33;
+  isolation: isolate;
 }
 
-.city__layer,
-.city__part,
+/* The camera stands back (#1472): the picture reaches past the stage on every side. */
+.city__stage .place-picture {
+  inset: auto;
+  left: var(--pic-x);
+  top: var(--pic-y);
+  width: var(--pic-w);
+  height: var(--pic-h);
+}
+
 .city__figure {
   position: absolute;
-  left: 0;
-  top: 0;
   overflow: visible;
 }
 
-.city__front {
+/* Over the signs: a walk toward a door passes in front of the Caravanserai's board. */
+.city__avatar {
   position: absolute;
+  z-index: 2;
   inset: 0;
   pointer-events: none;
 }
 
-/* Gradients and filters every layer refers to. */
-.city__defs {
-  position: absolute;
-}
-
-/* An animated piece as its own small layer (#123). Only transform and opacity animate, so the
-   browser moves a picture it drew once instead of repainting the scene. Never put a blend mode
-   or a filter on anything above these: the browser would redo it every frame. */
-.city__sprite {
-  position: absolute;
-  pointer-events: none;
-  will-change: transform, opacity;
-}
-
-.city__place .city__sprite {
-  pointer-events: auto;
-}
-
-.city__place,
-.city__avatar,
+/* The empty plots: only their ground takes the pointer, for the tooltip. */
 .city__plot {
   position: absolute;
   inset: 0;
+  overflow: visible;
+  fill: transparent;
   pointer-events: none;
 }
 
-/* Places are links (#25). Only their painted shapes and plaques take the pointer, so
-   overlapping boxes never steal each other's clicks. Each is its own layer from the start
-   (#137): lifting it on hover then moves a ready-drawn picture. Without will-change the browser
-   made the layer on every hover and drew the whole building again, before anything moved. */
+.city__plot polygon {
+  pointer-events: visiblePainted;
+}
+
+/* Places are links over their outlines in the picture (#25, #1041). Only the outline and the
+   sign take the pointer, so overlapping boxes never steal each other's clicks. */
 .city__place {
+  position: absolute;
   display: block;
   color: inherit;
   text-decoration: none;
   outline: none;
-  will-change: transform;
-  transition: transform 0.18s ease;
-}
-
-/* The hover glow (#123): drawn once, faded in with opacity. */
-.city__glow {
-  position: absolute;
-  overflow: visible;
-  opacity: 0;
-  transition: opacity 0.18s ease;
-  will-change: opacity;
-}
-
-.city__place .city__part * {
-  pointer-events: visiblePainted;
-}
-
-/* A touch screen's square is pictures (City.tsx); these shapes are only there to be tapped. */
-.city__hit {
-  opacity: 0;
-}
-
-.city__picture {
   pointer-events: none;
-  user-select: none;
-  -webkit-user-select: none;
 }
 
-.city__place .city__plaque {
-  pointer-events: auto;
+.city__outline {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  fill: transparent;
+}
+
+.city__outline polygon,
+.city__plaque {
+  pointer-events: visiblePainted;
   cursor: pointer;
 }
 
-.city__place:hover,
-.city__place:focus-visible {
-  transform: translateY(-6px);
-}
-
-/* Lighting up answers the pointer at once (#137); fading out again can take its time. */
-.city__place:hover,
-.city__place:focus-visible,
-.city__place:hover .city__glow,
-.city__place:focus-visible .city__glow,
-.city__place:hover .city__plaque::after,
-.city__place:focus-visible .city__plaque::after {
-  transition-duration: 0.08s;
-  transition-timing-function: ease-out;
-}
-
-.city__place:hover .city__glow,
-.city__place:focus-visible .city__glow,
-.city__place:hover .city__plaque::after,
-.city__place:focus-visible .city__plaque::after {
-  opacity: 1;
-}
-
-/* A touch screen keeps the square still, so Safari draws it as one picture (2026-11-21).
-   Each moving piece (smoke, clouds, flames) is a layer of its own, and in Safari everything drawn
-   over one becomes a layer too: the square's 8 stage-sized paintings and its 5 stage-sized places
-   each turned into a full-size layer. On an iPhone that was more memory than Safari gives a page,
-   and the page crashed and reloaded over and over. Without the hover layers (a touch screen can't
-   hover anyway) it still crashed a second after the square appeared, once the pieces moved.
-   The Signal Tower, which has far fewer, opened fine on the same phone. */
-@media (hover: none) {
-  .city__place,
-  .city__glow,
-  .city__plaque::after,
-  .city .city__sprite {
-    will-change: auto;
-  }
-  .city .city__sprite {
-    animation: none !important;
-  }
-  /* A lamp lit by a road step (task 4.6) shows for its two seconds without fading, which
-     would make it a layer too. */
-  .city .city__place--lit .city__glow {
-    animation: none;
-    opacity: 1;
-  }
-  /* Nor does anything fade or lift: a transition is a layer while it runs. */
-  .city .city__place,
-  .city .city__glow,
-  .city .city__plaque::after {
-    transition: none;
-  }
-}
-
-.city__place:focus-visible .city__plaque {
-  outline: 4px solid #ffd36b;
-  outline-offset: 4px;
-}
-
-.city__plot .city__part * {
-  pointer-events: visiblePainted;
-}
-
+/* A place's sign (#1011): a round badge, a cream board and a post, above every outline. It is
+   drawn in stage pixels and grows (--k) from its anchor: --mid and the post's foot from the
+   sign (layout.ts, SIGN_SPOTS). */
 .city__plaque {
   position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
   margin: 0;
-  padding: 7px 0 8px;
-  text-align: center;
-  background: linear-gradient(#8a5a33, #5a341a 55%, #43240f);
-  border: 3px solid #24160e;
-  border-radius: 12px;
-  box-shadow:
-    inset 0 2px 0 rgba(255, 214, 150, 0.55),
-    inset 0 -3px 0 rgba(0, 0, 0, 0.25),
-    0 5px 0 #24160e,
-    0 10px 16px rgba(30, 12, 4, 0.45);
+  color: var(--gold-ink);
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
-  font-weight: 900;
-  font-size: 18px;
-  line-height: 1.2;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
-  color: #fbebc8;
-  text-shadow: 0 2px 0 #24160e;
+  font-weight: 400;
+  font-size: 27px;
+  line-height: 1;
+  white-space: nowrap;
+  translate: -50% var(--drop);
+  scale: var(--k, 1);
+  transform-origin: calc(50% - var(--mid)) var(--from);
 }
 
-.city__plaque::after {
-  content: '';
-  position: absolute;
-  inset: -3px;
-  border-radius: inherit;
-  box-shadow: 0 0 18px rgba(255, 211, 107, 0.85);
-  opacity: 0;
-  transition: opacity 0.18s ease;
-  pointer-events: none;
-  /* Its own layer too, or lighting it would redraw the building's layer underneath (#137). */
-  will-change: opacity;
+.city__badge {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: -9px;
+  border: 4px solid var(--gold-ink);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 4px var(--cream);
+  color: var(--cream-pale);
 }
 
-.city__plaque--small {
-  font-size: 15px;
+.city__badge svg {
+  width: 27px;
+  height: 27px;
+}
+
+:is(.city__plaque--tower, .city__dockitem--tower) .city__badge {
+  background: var(--teal);
+}
+
+:is(.city__plaque--caravanserai, .city__dockitem--caravanserai) .city__badge,
+:is(.city__plaque--market, .city__dockitem--market) .city__badge {
+  background: var(--red);
+}
+
+:is(.city__plaque--board, .city__dockitem--board) .city__badge {
+  background: var(--violet);
+}
+
+:is(.city__plaque--house, .city__dockitem--house) .city__badge {
+  background: #d9902a;
+}
+
+:is(.city__plaque--arena, .city__dockitem--arena) .city__badge {
+  background: #8a5a3a;
+}
+
+.city__board {
+  position: relative; /* over the badge's foot */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 7px;
+  border: 10px solid transparent;
+  border-image: url('../art/sign.svg') 28 fill / 10px;
+}
+
+/* What to do next, and nothing else, is gold. */
+.city__plaque--next .city__board {
+  border-image-source: url('../art/sign-gold.svg');
 }
 
 .city__plaque-sub {
-  display: block;
-  padding-top: 2px;
+  color: #6b4a2e;
   font-family: var(--font-arabic);
-  font-size: 18px;
-  letter-spacing: 0;
-  line-height: 1.1;
+  font-size: 23.2px; /* 12 on the screen where the name over it is 14 */
 }
 
-.city__sign--arena {
-  position: absolute;
-  cursor: pointer;
-  padding: 4px 14px;
-  background: linear-gradient(#6b5e52, #4a3f36);
-  border: 2px solid #2a1f18;
-  border-radius: 10px;
-  box-shadow: 0 3px 0 #2a1f18;
-  font-family: var(--font-display);
-  font-variant-numeric: lining-nums;
-  font-weight: 700;
-  font-size: 15px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: #eadfcb;
-  text-decoration: none;
-  opacity: 0.9;
+.city__plaque--next .city__plaque-sub {
+  color: inherit;
 }
 
-/* The sign is drawn on the scaled square, so on a phone it is only ~20px tall; an invisible
-   margin makes the tap area bigger than the 24px WCAG 2.5.8 asks, without changing the look. */
-.city__sign--arena::after {
+.city__post {
+  width: 10px;
+  height: 32px;
+  border-inline: 2px solid var(--gold-ink);
+  background: #7a4a28;
+}
+
+/* A place under the mouse or in focus shows it on its sign (the building is part of the
+   picture, so it neither lifts nor glows). */
+.city__place:hover .city__board,
+.city__place:focus-visible .city__board,
+.city--tiny .city__place:focus-visible .city__badge {
+  outline: 3px solid var(--ink);
+  box-shadow: 0 0 0 8px var(--lamplight);
+}
+
+/* A cut sign on an upright phone; a keyboard still sees where it is. */
+.city__plaque[data-cut] {
+  visibility: hidden;
+}
+
+.city__place:focus-visible .city__plaque[data-cut] {
+  visibility: visible;
+}
+
+/* Half a phone's screen: the badges stay, with an unseen margin to 44 px. */
+.city--tiny :is(.city__board, .city__post) {
+  visibility: hidden;
+}
+
+/* A strip of a window (1920 × 455) shows too little height for the top signs: they come down. */
+@media (max-height: 500px) and (min-aspect-ratio: 7/2) {
+  .city__plaque--arena {
+    margin-top: 175px;
+  }
+
+  .city__plaque:is(.city__plaque--tower, .city__plaque--caravanserai) {
+    margin-top: 57px;
+  }
+}
+
+/* Badges alone, the Arena’s, the House’s and the Notice Board’s 44 px would meet: each moves
+   aside (in --k stage px, so by the same share of its own size). Upright they stand far apart. */
+.city--tiny:not(.city--pan) .city__plaque--arena {
+  margin: calc(var(--k) * 30px) 0 0 calc(var(--k) * 56px);
+}
+
+.city--tiny:not(.city--pan) .city__plaque--board {
+  margin: calc(var(--k) * 27px) 0 0 calc(var(--k) * -72px);
+}
+
+.city--tiny:not(.city--pan) .city__plaque--house {
+  margin: calc(var(--k) * -25px) 0 0 calc(var(--k) * 9px);
+}
+
+/* The hidden board's box, and the air beside it, would take the next badge's taps. */
+.city--tiny .city__plaque {
+  pointer-events: none;
+}
+
+.city--tiny .city__badge {
+  position: relative;
+  pointer-events: auto;
+}
+
+.city--tiny .city__plaque .city__badge::after {
   content: '';
   position: absolute;
-  inset: -12px -6px;
+  inset: -20px;
 }
 
-.city__sign--arena:hover,
-.city__sign--arena:focus-visible {
-  opacity: 1;
-  outline: 3px solid #ffd36b;
-  outline-offset: 3px;
+/* A building's lit windows, when a step on its road was just done (task 4.6). */
+.city__lit {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
 }
 
 /* The new mark (the-guide.md §3.3, #410): a small lit lamp-gold tag on the plaque, the dock
-   button or the Arena's sign of the one place Nour is introducing. */
-.city__new {
+   button of the one place Nour is introducing. The dock's count of waiting chests looks the same. */
+.city__new,
+.city__count {
   position: absolute;
   top: -18px;
   right: -14px;
@@ -282,23 +279,88 @@
   position: relative;
 }
 
-.city__dockitem .city__new {
-  top: -10px;
-  right: -4px;
-  padding: 1px 5px 2px;
-  font-size: 9px;
+/* Beside the badge, over the board and not past its end, where the next sign may stand. */
+.city__plaque .city__new {
+  top: 16px;
+  right: 0;
+  padding: 2px 5px;
+  letter-spacing: 0;
+  scale: var(--km, 1); /* at least 12 px on the screen (layout.ts) */
+  transform-origin: bottom right; /* grows up beside the badge, off the board's words */
 }
 
-.city__sign--arena .city__new {
-  top: -16px;
-  right: -16px;
-  font-size: 13px;
+/* A short name leaves no room beside the badge: the mark sits on its shoulder, off its picture. */
+.city__plaque:is(.city__plaque--house, .city__plaque--market, .city__plaque--arena) .city__new {
+  top: -14px;
+}
+
+/* On a phone the House's sign stands close to the Notice Board's: its mark goes on the left. */
+:is(.city--pan, .city--short) .city__plaque--house .city__new {
+  right: auto;
+  left: 0;
+  transform-origin: bottom left;
+}
+
+/* The dock scrolls sideways, so it clips upward too: the mark reaches no higher than its 3 px of
+   padding, and is flat enough to stay off the icon below. */
+.city__dockitem .city__new {
+  position: absolute;
+  top: -3px;
+  right: 0;
+  padding: 0 3px;
+  border-width: 1px;
+  font-size: 12px;
+  letter-spacing: 0;
+  line-height: 1;
+}
+
+/* The waiting chests, a round number on the shoulder of the Quests picture (#1403). Its slot runs
+   across the button, 2 px short of the far edge (a finger 1 px inside that opens the next one):
+   the space before the number gives way when a wide one needs the room, whatever its digits. */
+.city__slot {
+  position: absolute;
+  top: -3px; /* as high as the dock lets it, like the mark above */
+  right: 2px;
+  left: 0;
+  display: flex;
+  pointer-events: none;
+}
+
+.city__slot::before {
+  content: '';
+  flex: 0 1 calc(50% + 7px); /* 6 px right of the button’s middle */
+}
+
+.city__dockitem .city__count {
+  position: static;
+  flex: none;
+  box-sizing: border-box;
+  /* 18 px, growing with the text only as far as its digits need gold around them. */
+  min-width: calc(var(--text-xs) * 7 / 12 + 11px);
+  height: calc(var(--text-xs) * 7 / 12 + 11px);
+  padding: 0 3px;
+  border-width: 1px;
+  font-size: var(--text-xs);
+  letter-spacing: 0;
+  line-height: calc(var(--text-xs) * 7 / 12 + 9px);
+  text-align: center;
+  pointer-events: auto; /* part of the button: a tap on it opens Quests */
+}
+
+/* Both at once: the number takes the left shoulder. */
+.city__dockitem .city__new ~ .city__slot {
+  right: 0;
+  flex-direction: row-reverse;
+}
+
+.city__dockitem .city__new ~ .city__slot::before {
+  flex-basis: calc(50% + 6px);
 }
 
 /* It breathes only with a mouse: a touch screen's square holds still (HANDOFF item 143). */
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .city__new {
-    animation: city-new-glow 2.4s ease-in-out infinite;
+    animation: city-new-glow 2.4s ease-in-out 2; /* stops within 5 s (WCAG 2.2.2) */
   }
 }
 
@@ -319,28 +381,42 @@
   pointer-events: auto;
 }
 
-/* Phones held upright (#27): the HUD on top, the scene filling the height and panning
-   sideways, and a dock of places at the bottom, in reach of a thumb. */
+/* Phones held upright (#27): the picture fills the view and pans sideways, with the next step and
+   a dock of places at the bottom, in reach of a thumb. The top lies over the picture, so the
+   purse and the keeper's message never change the square's size (#1130). */
 .city--pan {
-  display: flex;
-  flex-direction: column;
-}
-
-.city--pan .city__overlay {
-  position: relative;
-  order: 0;
-  flex: none;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .city--pan .city__view {
   position: relative;
-  order: 1;
-  flex: 1;
-  min-height: 0; /* else the sizer keeps the view from shrinking when the HUD loads */
+  grid-area: 1 / 1;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+}
+
+/* No box of its own: a box over the picture is a layer as big as the picture (the iPhone's
+   memory, #958). Its children stand in the picture's cell of the grid instead. */
+.city--pan .city__overlay {
+  display: contents;
+}
+
+/* Both ends named: an absolute child's open end runs to the grid's edge. */
+.city--pan :is(.lobby__top, .announce, .guide) {
+  grid-area: 1 / 1 / 2 / 2;
+}
+
+/* While Nour speaks her card has the bar's place; talking of the bar, it stands on it. */
+:root:not([data-guide-point='compass']) .city--pan .guide {
+  grid-area: 1 / 1 / 3 / 2;
+}
+
+:root:not([data-guide-point='compass']) .city--pan:has(.guide) .square-next {
+  visibility: hidden;
 }
 
 .city--pan .city__stage {
@@ -349,169 +425,89 @@
   transform-origin: top left;
 }
 
+/* The picture's size, and no more to scroll: the stage reaches past it. */
+.city--pan .city__sizer {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  overflow: clip;
+}
+
 .city__dock {
-  order: 2;
-  flex: none;
+  grid-area: 3 / 1;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
   /* On the narrowest phones the names may still be wider than the screen: scroll, never clip. */
   overflow-x: auto;
-  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+  padding: 3px 2px calc(3px + env(safe-area-inset-bottom));
   background: linear-gradient(#4e3220, #2a170c);
   border-top: 3px solid var(--ink);
   box-shadow: inset 0 2px 0 #8a5a33;
 }
 
 .city__dockitem {
-  display: grid;
-  place-items: center;
-  min-height: 56px;
-  padding: 4px 2px;
-  border: 3px solid var(--ink);
-  border-top-width: 6px;
-  border-top-color: var(--brass);
-  border-radius: 10px;
-  background: linear-gradient(#8a5a33, #5a341a 55%, #43240f);
-  box-shadow: inset 0 2px 0 rgb(255 214 150 / 45%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 53px;
   color: #fbebc8;
-  font-family: var(--font-display);
-  font-variant-numeric: lining-nums;
-  font-weight: 900;
-  font-size: 11px;
-  line-height: 1.15;
-  letter-spacing: 0.03em;
-  text-align: center;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
   text-decoration: none;
-  text-shadow: 0 1px 0 var(--ink);
 }
 
-@media (max-width: 359px) {
-  .city__dock {
-    gap: 4px;
-    padding-inline: 6px;
-  }
+.city__dockitem .city__badge {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border-width: 2px;
+  box-shadow: inset 0 0 0 2px var(--cream);
+}
 
-  .city__dockitem {
-    padding-inline: 1px;
-    border-width: 2px;
-    border-top-width: 5px;
-    letter-spacing: 0;
-  }
+.city__dockitem .city__badge svg {
+  width: 17px;
+  height: 17px;
 }
 
 .city__dockitem:focus-visible {
   outline: 3px solid var(--lamplight);
-  outline-offset: 2px;
+  outline-offset: -1px; /* within the dock’s padding: the dock scrolls, so it clips the rest */
 }
 
-/* Ambient life, from the concept. */
-@keyframes wm-pulse {
-  0%,
-  100% {
-    opacity: 0.5;
-    transform: scale(1);
+/* High contrast paints a plate behind the letters, taller than their line: the mark takes more
+   room under them, and the dock as much over it, so its foot stays where it was. */
+@media (forced-colors: active) {
+  .city__dock {
+    padding-top: 6px;
   }
-  50% {
-    opacity: 1;
-    transform: scale(1.15);
-  }
-}
-@keyframes wm-flicker {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  40% {
-    opacity: 0.82;
-  }
-  55% {
-    opacity: 0.96;
-  }
-  72% {
-    opacity: 0.78;
-  }
-}
-@keyframes wm-steam {
-  0% {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  30% {
-    opacity: 0.85;
-  }
-  100% {
-    opacity: 0;
-    transform: translateY(-26px);
-  }
-}
-@keyframes wm-smoke {
-  0% {
-    opacity: 0;
-    transform: translate(0, 4px) scale(0.8);
-  }
-  40% {
-    opacity: 0.55;
-  }
-  100% {
-    opacity: 0;
-    transform: translate(14px, -40px) scale(1.5);
-  }
-}
-@keyframes wm-drift {
-  0%,
-  100% {
-    transform: translateX(0);
-  }
-  50% {
-    transform: translateX(22px);
-  }
-}
-@keyframes wm-sway {
-  0%,
-  100% {
-    transform: rotate(-3deg);
-  }
-  50% {
-    transform: rotate(3deg);
-  }
-}
 
-.city .wm-pulse {
-  animation: wm-pulse 2.6s ease-in-out infinite;
-}
-.city .wm-flicker {
-  animation: wm-flicker 1.9s ease-in-out infinite;
-}
-.city .wm-steam {
-  animation: wm-steam 2.6s ease-out infinite;
-}
-.city .wm-smoke {
-  animation: wm-smoke 3.6s ease-out infinite;
-}
-.city .wm-smoke2 {
-  animation: wm-smoke 3.6s ease-out 1.8s infinite;
-}
-.city .wm-drift {
-  animation: wm-drift 28s ease-in-out infinite;
-}
-.city .wm-sway {
-  animation: wm-sway 4s ease-in-out infinite;
-}
+  .city__dockitem .city__new {
+    top: -6px;
+    padding-bottom: 3px;
+  }
 
-@media (prefers-reduced-motion: reduce) {
-  .city * {
-    animation: none !important;
+  /* No plate behind the digits: on the round number it cut the ring. */
+  .city__dockitem .city__count {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
+    color: CanvasText;
   }
-  /* Still, a sprite needs no layer of its own. */
-  .city .city__sprite {
-    will-change: auto;
+
+  /* A sign's mark has no edge to clip it: it grows upward to hold its plate, and keeps its foot. */
+  .city__plaque .city__new {
+    margin-top: -4px;
+    padding-block: 5px 3px;
   }
-  .city__place,
-  .city__glow,
-  .city__plaque::after {
-    transition: none;
+
+  /* The same plate on a sign's Arabic line rose into the name over it. */
+  .city__plaque-sub {
+    margin-top: 3px;
   }
 }
 
@@ -544,8 +540,12 @@
   }
 }
 
-.city__place--lit .city__glow {
-  animation: city-lit 2s ease-out;
+/* A touch screen shows the lit windows without fading: a fade is a layer, and layers crashed
+   Safari on an iPhone (2026-11-21). */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .city__lit--in {
+    animation: city-lit 2s ease-out both;
+  }
 }
 
 @keyframes city-lit {
@@ -561,11 +561,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .city__figure,
-  .city__figure--walking,
-  .city__place--lit .city__glow {
+  .city * {
+    animation: none !important;
+  }
+  .city__figure {
     transition: none;
-    animation: none;
   }
 }
 
@@ -599,9 +599,10 @@
   overflow: visible;
 }
 
+.city__friend:focus-visible,
 .city__nour:focus-visible {
-  outline: 3px solid var(--lamplight);
-  outline-offset: 4px;
+  outline: 3px solid var(--ink);
+  box-shadow: 0 0 0 8px var(--lamplight);
   border-radius: 12px;
 }
 
@@ -610,22 +611,37 @@
   overflow: visible;
 }
 
+/* At least 11 or 12 px on the screen (--kn) and never over 170 of the stage, so neighbors can't
+   meet; the whole name stays in the link's label. */
 .city__friend-name {
   position: absolute;
+  z-index: 1; /* over Nour’s button, drawn later: a tap on a name goes to that name */
   left: 50%;
-  bottom: -6px;
+  top: calc(100% - 17px); /* under the boots, which reach below the spot (figure.ts) */
   translate: -50% 0;
-  max-width: 180px;
-  padding: 2px 10px;
+  scale: var(--kn, 1);
+  transform-origin: top center;
+  max-width: calc(170px / var(--kn, 1));
+  padding: 0 calc(8px / var(--kn, 1));
   border: 2px solid var(--ink);
   border-radius: 6px;
-  background: #f3dc9e;
+  background: var(--cream);
   color: var(--ink);
   font-weight: 800;
   font-size: 18px;
+  line-height: 1.2;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Upright and sideways the seats stand further apart (#1472). */
+.city--short .city__friend-name {
+  max-width: calc(200px / var(--kn, 1));
+}
+
+.city--pan .city__friend-name {
+  max-width: calc(230px / var(--kn, 1));
 }
 
 .city__friend:hover .city__friend-name,

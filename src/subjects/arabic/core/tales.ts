@@ -1,17 +1,17 @@
 // The regulars' tales (#491): once you pass a regular's trial, they tell you a short tale made
 // only of words you know (taught in their chapter or before). Our own text, from
 // content/arabic/tales.json; no recordings. tests/tales-deck.test.ts checks the words locally.
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import pack from '../../../../content/arabic/tales.json' with { type: 'json' };
 import { latinToHebrew } from '../phrases/hebrew.ts';
 
 const Line = z.object({ arabic: z.string(), latin: z.string(), english: z.string() });
 const Tale = z.object({
-  chapter: z.number().int().positive(),
+  chapter: z.number().check(z.int(), z.positive()),
   /** The regular who tells it: `road:N`. */
-  regular: z.string().regex(/^road:\d+$/),
+  regular: z.string().check(z.regex(/^road:\d+$/)),
   title: z.string(),
-  lines: z.array(Line).min(3),
+  lines: z.array(Line).check(z.minLength(3)),
 });
 
 export interface TaleLine {

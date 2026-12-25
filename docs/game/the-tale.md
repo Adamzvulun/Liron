@@ -141,7 +141,7 @@ There is a speed past which code stops being sound and becomes meaning, the way 
 
 ## The Long Road In
 
-275 steps in 115 chapters.
+297 steps in 126 chapters.
 
 ### Chapter 1: The Stranger at the Gate
 
@@ -260,7 +260,7 @@ An old man with a walking stick takes the cushion nearest the lamp. Jamil was a 
 
 Just when the table seemed full, the gate opens again: a caravan from the coast, its people dusty and loud. First down is Samira, a tailor with pins in her collar and a tape measure around her neck. She looks at your shirt and sighs. “Who sewed this? Sit. Tell me what you wear, and in what colors.”
 
-59. **Three Lines.** You say three things to Samira in a row, and she answers each one as if it were ordinary. It is.
+59. **Three Lines.** You say three things to a regular in a row, and each one is answered as if it were ordinary. It is.
 60. **Rank: Neighbor.** A sprig of olive for your collar. جار: neighbor. The night watchman stops asking who you are.
 61. **The Tailor’s Fitting.** You tell Samira your shirt is dirty, and she laughs. “Clean, then. Wash it, and I’ll mend the sleeve.”
 62. **Trial: Samira’s Fitting.** Samira pins a new collar on your old shirt. “Now you look like you live here.” She keeps a chair for you by her sewing basket.
@@ -987,8 +987,85 @@ Lama’s father remarried last year, and this Friday both families sit down at t
 273. **Two Families, One Table.** Her grandfather, an only child who lived all his life in the village, gathered a family instead. Her adopted cousin reads the year’s days from his history book: Children’s Day in March, and the days in May and November.
 274. **Trial: Who Is Who.** She leaves the innkeeper a drawing of the table, every name written over every head: “So you never mix up my aunts again.”
 
-### Chapter 115: The Stranger at the Gate
+### Chapter 115: The Key to the First House
+
+Maysa signed the lease this morning, and the key is still warm from the landlord’s hand. A house of her own, on a big street, a short walk from the school where she works.
+
+275. **The Key to the First House.** By evening the street is a party. The boys bring a car to the door, the stairs are difficult with a big box, and the whole company laughs. She says it is the best day of the year.
+276. **Trial: The First Evening.** She hangs the key on a nail by the door: “It is a small thing, but it is my own.”
+
+### Chapter 116: Before Eid
+
+Eid is a week away, and Bashar’s shop in the old market has not been so full in a month. The manager of the university has already come for books, and the whole street smells of coffee.
+
+277. **Before Eid.** At night he writes the month’s plan in an old book: a bigger place for the shop, a project he has carried for years, and a garden behind the shop for the coffee.
+278. **Trial: Counting Before Eid.** He wraps your purchase himself and will not take your money: “Eid is for everyone.”
+
+### Chapter 117: The Driving Test
+
+Jihad has walked to work for twenty years. At forty he has booked the driving test, and he did not sleep all night.
+
+279. **The Driving Test.** On the day of the exam the sun is already hot. He drives past the health center and round the last bend, and the examiner writes one word: “Correct.”
+280. **Trial: The Last Bend.** He drives the whole neighborhood twice with the window down, then parks at the door of the inn with a grin.
+
+### Chapter 118: Tea for the Night Ward
+
+Every night at ten Siham fills a big kettle in the hospital kitchen and carries tea to the ward. It is not part of her job. She says someone has to.
+
+281. **Tea for the Night Ward.** At the dawn meeting the doctors thank her for the extra hours. She says it is only tea, and that the job needs no special reason.
+282. **Trial: The Night Round.** She pours you the last cup from the kettle: “Help yourself, and sit. The night is long.”
+
+### Chapter 119: The Rainy Match
+
+Every Friday Nidal watches the match with the whole street, and this Friday the rain has come early. The window of the café is steamed over, and the president of the club has promised the game will go on.
+
+283. **The Rainy Match.** On the way home he buys his daughter a gift she has wanted for a year: a musical box, expensive, with a tune. “It is a habit of mine,” he says, “a gift every time we win.”
+284. **Trial: Rain on the Window.** Win or lose, he stays until the last whistle: “Rain is only the sky cheering.”
+
+### Chapter 120: The Olive Press
+
+The olives came down from the village this week, and Zaid’s press has not stopped. There is bread from the oven next door, fish from the shore, and an office full of papers about the law that wants a number on every jar.
+
+285. **The Olive Press.** A man from the office reads out the law and the percentage of oil each jar must hold. Zaid listens, puts a picture of the village on the label, and signs. The library in town will keep a jar.
+286. **Trial: The First Pressing.** He fills a small bottle for you: “The first oil is for a guest. Put it on bread.”
+
+### Chapter 121: The First Holiday
+
+Samah has saved all year for one week on the shore. This morning she takes the bus out of the city, past the mountain, with a small bag and a long list.
+
+287. **The First Holiday.** At night, in the bathroom of the little room, she writes her secret in her notebook: she has never felt so safe. The country is beautiful when you stop counting its numbers.
+288. **Trial: A Week by the Shore.** She leaves you a shell from the shore: “Everyone needs a holiday. I had to learn it.”
+
+### Chapter 122: Honey and a Late Friend
+
+Mazen keeps bees at the end of the village, and he has never once arrived on time. This morning he has an appointment, a jar of honey for everyone, and a long way to walk.
+
+289. **Honey and a Late Friend.** His speech at the village meeting is short: the bees are the only authority he fears. His friend praises the honey, and says it is beautiful, and for once Mazen is on time for his own appointment.
+290. **Trial: Honey and a Late Friend.** He leaves a jar by your door: “Easy, isn’t it? Wait, and the bees do the rest.”
+
+### Chapter 123: Soup at the Museum
+
+Layal guides the morning visitors through the museum and, at noon, feeds them in the kitchen behind it. Today the main hall is full, her head is heavy from a night without sleep, and a pot of soup is already on the fire.
+
+291. **Soup at the Museum.** At the end of the day the bill comes and the sale of the old glass cabinet is announced. She feels cold with worry, then warm with trust: the visitors stay for the soup, and the crisis passes.
+292. **Trial: Soup for the Guests.** She wraps a glass jar of soup for the road: “Take it warm. The museum is open to you, and so is the kitchen.”
+
+### Chapter 124: The Longest Day
+
+Ihab’s day starts in court at eight, and he has a plan for every hour of it. There is a case to win, a church where his mother prays at noon, and a list for the supermarket that is longer than the case.
+
+293. **The Longest Day.** At the supermarket the bag is full, a kilo of sugar and a chair for his mother’s room, and a letter from the court arrives on his phone. He pays in shekels, and for the first time all day he sits down.
+294. **Trial: The Court Steps.** He gives you a bag from the supermarket: “A long day needs something sweet. The result can wait until tomorrow.”
+
+### Chapter 125: The Flight Home
+
+Sabri left twenty years ago and has never been back. This morning he stands in the airport with one bag, a nervous stomach and a drawing his daughter made him for the flight.
+
+295. **The Flight Home.** He lands at dusk, and the road to the village is clear. The old fuel tank by the gate is still there, and so is the light in his mother’s window. What remains of twenty years is a single word: happiness.
+296. **Trial: The Arrival Hall.** He presses an apple into your hand: “Twenty years, and the road was shorter than I feared. Come, eat at my mother’s.”
+
+### Chapter 126: The Stranger at the Gate
 
 Dusk, and dust on someone’s boots. A stranger stands at the gate, looks up at the words painted over the arch, and can’t read them. The innkeeper has her hands in the dough. She looks at you.
 
-275. **Finale: The Stranger at the Gate.** You say what was said to you. “You can’t read the signs on the road? Then sit. Every traveler starts with a few letters.” The innkeeper opens her book to a clean page and, this time, hands you the pen.
+297. **Finale: The Stranger at the Gate.** You say what was said to you. “You can’t read the signs on the road? Then sit. Every traveler starts with a few letters.” The innkeeper opens her book to a clean page and, this time, hands you the pen.

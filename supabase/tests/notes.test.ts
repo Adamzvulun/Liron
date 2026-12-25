@@ -1,17 +1,10 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { NOTES } from '../../src/core/home/notes.ts';
+import { preparedDatabase } from './database.ts';
 
 // Notes at the letterbox (task 8.1, #469; docs/game/the-home.md §13). Only friends leave them,
 // only from the set, at most one a day each; only the host and the writer read them.
-const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 
 const A = '00000000-0000-0000-0000-0000000000a1';
 const B = '00000000-0000-0000-0000-0000000000b2';
@@ -51,9 +44,7 @@ const feed = async (who: string) =>
   (await as(who, 'select fellowship_feed()')) as Record<string, unknown>[];
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
   for (const [id, name] of [
     [A, 'Adam'],
     [B, 'Basma'],

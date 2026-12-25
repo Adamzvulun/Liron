@@ -1,4 +1,4 @@
-// The prepared test account for v3.0's release checklist (VERSIONS.md, "Reaching the endings"):
+// The prepared test account for v3.0's release checklist (docs/archive/VERSIONS.md, "Reaching the endings"):
 // saved progress that stands one step before each finale, so Adam can reach both endings on the
 // dev site without playing a year. It prints SQL for the DEV project's SQL editor; it connects to
 // nothing and needs no key. `tests/endings.test.ts` proves each state's compass points at its

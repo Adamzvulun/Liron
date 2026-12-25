@@ -17,7 +17,7 @@ Facts checked on supabase.com on 2026-11-02:
    - **Allow new users to sign up: off.** That's what makes it invite-only.
    - Leave "Confirm email" on.
 3. **Authentication → URL Configuration → Site URL:**
-   - `waymark-prod`: `https://www.waymarrk.com`. Under **Redirect URLs**, add `https://www.waymarrk.com/**` and `https://waymarrk.com/**` (and the old `https://waymark-phi.vercel.app/**`).
+   - `waymark-prod`: `https://waymarrk.com` (the bare domain is the primary since #708, 2026-12-14). Under **Redirect URLs**, add `https://waymarrk.com/**` and `https://www.waymarrk.com/**` (and the old `https://waymark-phi.vercel.app/**`).
    - `waymark-dev`: `https://dev.waymarrk.com`. Under **Redirect URLs**, add `https://dev.waymarrk.com/**` (and the old `https://waymark-git-dev-adamzvuluns-projects.vercel.app/**`).
    - Under **Redirect URLs**, also add `http://localhost:5173` for running it locally.
 

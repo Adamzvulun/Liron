@@ -1,5 +1,6 @@
+import { Unreachable } from '../progress/store.ts';
 import { describe, expect, it, vi } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import {
   leagueVsLast,
   ordinal,
@@ -66,6 +67,21 @@ describe('the words', () => {
   });
 });
 
+describe('a gift whose answer was lost (#1305)', () => {
+  it('is not called unsent', async () => {
+    // supabase-js gives status 0 when the request or its answer is lost.
+    const rpc = async () => ({ data: null, error: { message: 'TypeError' }, status: 0 });
+    const source = supabaseTogether({ rpc } as never);
+    const error = await source.give('f', 'tarboosh').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Unreachable);
+    expect(giftProblem(error, 'Basma', true)).toBe(
+      'No answer came. The gold in your purse shows whether it was paid.',
+    );
+    // The purse couldn’t be read either: nothing is claimed of it (#1418).
+    expect(giftProblem(error, 'Basma')).toBe('No answer came. It may still have gone through.');
+  });
+});
+
 describe('readGift', () => {
   it('reads a gift, and gives a nameless giver a name', () => {
     const g = { id: 3, from: 'x', name: '', item: 'cloak', day: '2026-11-17' };
@@ -77,20 +93,20 @@ describe('readGift', () => {
 describe('supabaseTogether', () => {
   it('maps the database’s hints to problems', async () => {
     const rpc = vi.fn(async () => ({ data: null, error: { message: 'no', hint: 'owned' } }));
-    const source = supabaseTogether({ rpc } as unknown as SupabaseClient);
+    const source = supabaseTogether({ rpc } as unknown as Db);
     await expect(source.give('b', 'cloak')).rejects.toMatchObject({ problem: 'owned' });
     expect(rpc).toHaveBeenCalledWith('give_item', { p_friend: 'b', p_item: 'cloak' });
   });
 
   it('returns the gold after collecting', async () => {
     const rpc = vi.fn(async () => ({ data: 1039, error: null }));
-    expect(await supabaseTogether({ rpc } as unknown as SupabaseClient).collect()).toBe(1039);
+    expect(await supabaseTogether({ rpc } as unknown as Db).collect()).toBe(1039);
   });
 
   it('calls an odd answer a failure, never a purse of 0 (review, 2026-11-19)', async () => {
     for (const data of [null, '1039', -5]) {
       const rpc = vi.fn(async () => ({ data, error: null }));
-      const source = supabaseTogether({ rpc } as unknown as SupabaseClient);
+      const source = supabaseTogether({ rpc } as unknown as Db);
       await expect(source.collect()).rejects.toMatchObject({ problem: 'failed' });
       await expect(source.give('b', 'cloak')).rejects.toMatchObject({ problem: 'failed' });
     }
@@ -167,14 +183,10 @@ describe('the weekly league', () => {
 
   it('reads through the database call, and a failure rejects', async () => {
     const ok = vi.fn(async () => ({ data: { rows: [row('a', 'Adam', 1, true)] }, error: null }));
-    expect(
-      (await supabaseTogether({ rpc: ok } as unknown as SupabaseClient).league())?.rows,
-    ).toHaveLength(1);
+    expect((await supabaseTogether({ rpc: ok } as unknown as Db).league())?.rows).toHaveLength(1);
     expect(ok).toHaveBeenCalledWith('fellowship_league', undefined);
     const bad = vi.fn(async () => ({ data: null, error: { message: 'no' } }));
-    await expect(
-      supabaseTogether({ rpc: bad } as unknown as SupabaseClient).league(),
-    ).rejects.toMatchObject({
+    await expect(supabaseTogether({ rpc: bad } as unknown as Db).league()).rejects.toMatchObject({
       problem: 'failed',
     });
   });

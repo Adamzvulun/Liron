@@ -5,7 +5,7 @@
 **Learn Morse code and spoken Palestinian Arabic by walking a painted city.**<br>
 One road per subject, and the next step is always on screen.
 
-[Live site](https://www.waymarrk.com) · [What's in 1.0.0](../docs/process/releases/v1.0.0.md) · [Where things stand](../docs/process/STATUS.md)
+[Live site](https://waymarrk.com) · [What's in 1.0.0](../docs/process/releases/v1.0.0.md) · [Where things stand](../docs/process/STATUS.md)
 
 </div>
 
@@ -34,7 +34,7 @@ Waymark is a game for one learner and a few friends. Each subject is a guild hal
 
 ### The Caravanserai · Palestinian Arabic
 
-**The Long Road In**, in 115 chapters and 275 steps.
+**The Long Road In**, in 126 chapters and 297 steps.
 - The script from nothing, written on the slate, with Hebrew as the bridge.
 - The echo well for sounds Hebrew lacks, plus shadowing and survival phrases with real recordings.
 - 3,390 words in sentences, reviewed just before you'd forget them.
@@ -138,7 +138,8 @@ Dependencies are pinned to exact versions (`.npmrc` has `save-exact=true`). `@pl
 | [`supabase/`](../supabase/) | Database migrations and their tests |
 | [`tests/`](../tests/) | Checks on content, docs and the API; the browser tests are in `tests/e2e/` |
 | [`scripts/`](../scripts/) | Content builders and evals. Its `tsconfig.json` covers everything that runs in Node, and `src/tsconfig.json` covers the app |
-| [`docs/process/`](../docs/process/) | Current status ([`STATUS.md`](../docs/process/STATUS.md)), the plan ([`PLAN.md`](../docs/process/PLAN.md)) and the version map ([`VERSIONS.md`](../docs/process/VERSIONS.md)), how we work ([`WORKFLOW.md`](../docs/process/WORKFLOW.md)), deploying ([`DEPLOY.md`](../docs/process/DEPLOY.md)), release notes ([`releases/`](../docs/process/releases/)), the history and retros |
+| [`docs/process/`](../docs/process/) | Current status ([`STATUS.md`](../docs/process/STATUS.md)), what Adam asked for ([the asks](https://github.com/Adamzvulun/Liron/issues?q=is%3Aissue+is%3Aopen+label%3Aask+sort%3Acreated-asc)), what is parked ([`LATER.md`](../docs/process/LATER.md)), deploying and releasing ([`DEPLOY.md`](../docs/process/DEPLOY.md)), release notes ([`releases/`](../docs/process/releases/)), retros |
+| [`docs/archive/`](../docs/archive/) | History: the old plan, roadmap, version map and handoffs |
 | [`docs/vision.md`](../docs/vision.md) | North star: what we are building |
 | [`docs/game/`](../docs/game/) | Game rules and numbers: [economy](../docs/game/economy.md), [the Road](../docs/game/the-road.md) (both stories, step by step) and [the tale](../docs/game/the-tale.md) |
 | [`docs/decisions/`](../docs/decisions/) | Architecture and product decision records (ADRs) |
@@ -151,4 +152,4 @@ Dependencies are pinned to exact versions (`.npmrc` has `save-exact=true`). `@pl
 
 ## Credits
 
-Designed and directed by Adam, and built with [Claude Code](https://claude.com/claude-code). The Arabic words come from a Lingualism deck, used under its buyer's license and never served to anyone else. Fonts: Cinzel, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew (SIL Open Font License). Skills in `.claude/skills/` come from [jeffallan/claude-skills](https://github.com/jeffallan/claude-skills) (MIT).
+Designed and directed by Adam, and built with [Claude Code](https://claude.com/claude-code). The Arabic words come from a Lingualism deck, used under its buyer's license and never served to anyone else. Fonts: Rakkas, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew (SIL Open Font License). Skills in `.claude/skills/` come from [jeffallan/claude-skills](https://github.com/jeffallan/claude-skills) (MIT).

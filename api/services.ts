@@ -1,7 +1,7 @@
 /**
  * "What's switched on" (#316): a Vercel function that tells a signed-in player which of the
- * site's AI services have a key, so Settings can say "ready" or "not set up on this site"
- * before they walk to a station that can't answer.
+ * site's AI services have a key. The app reads it to know what a station or a voice can do,
+ * and the keeper's room, Health, lists it as "ready" or "not set up on this site" (#969).
  *
  * GET /api/services, `Authorization: Bearer <the player's Supabase access token>`. Answers
  * `{ say, talk, radio, voice }`, four booleans. It never answers a key, part of a key, a key's length

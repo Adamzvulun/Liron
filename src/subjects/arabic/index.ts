@@ -17,9 +17,19 @@ export const arabic: SubjectInfo = {
   },
   welcome: 'Sit down at the Caravanserai',
   road: (state, ctx) => import('./road.ts').then((m) => m.arabicRoad(state, ctx)),
+  testRoad: async () => {
+    const [r, l] = await Promise.all([import('./road.ts'), import('./level.ts')]);
+    return {
+      steps: r.ARABIC_ROAD,
+      chapters: r.ARABIC_ROAD_CHAPTERS,
+      seed: r.arabicSeed,
+      levels: l.LEVEL_MAX,
+    };
+  },
   ledger: (state, look) => import('./ledger.ts').then((m) => m.arabicLedger(state, look)),
   milestone: () => import('./milestone.ts').then((m) => m.kit),
   guidebook: () => import('./guide.ts').then((m) => m.chapter()),
   skills: ['listen', 'read', 'write', 'speak'],
+  hallPlaces: ['court', 'common'],
   Hall: Caravanserai,
 };

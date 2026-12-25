@@ -1,6 +1,6 @@
 # The Road: one linear story for each guild
 
-- **Status:** design, decided (2026-11-16). Written by Claude as manager for [PLAN](../process/PLAN.md) task 1.2 (#310). It is the spec for tasks 1.3 (#311) and 1.4 (#312), and it fixes the story for 4.1 (#333) and 4.2 (#334). Nothing here is built yet.
+- **Status:** design, decided (2026-11-16). Written by Claude as manager for [PLAN](../archive/PLAN.md) task 1.2 (#310). It is the spec for tasks 1.3 (#311) and 1.4 (#312), and it fixes the story for 4.1 (#333) and 4.2 (#334). Nothing here is built yet.
 - **Adam's ask (2026-11-16):** "a complete storyline, so the user always knows where to go. There is always pointers to what to do next, and the user doesn't feel lost… the story is progressional and linear."
 - **Checked against the code, not the docs:** `content/*/questline.json`, `content/*/ranks.json`, `src/subjects/*/ranks.ts`, both halls' station lists, and every unlock function (`wordsOpen`, `rushOpen`, `lampOpen`, `watchOpen`, `farOpen`, `roomOpen`, `regularsToTalkTo`).
 
@@ -233,7 +233,7 @@ The story the existing lamps already tell, and that these chapters finish: **the
 - *Epilogue:* She sends two letters, her own. The far voice answers with two of its own. Then both of them slow down, for your sake, and make room on the frequency. “Well?” she says, without turning around. “The band’s open. Somebody will be calling.”
 - *Reward:* the title **Keeper of the Hour** and a piece of gear earned no other way (the beacon lens, `beacon-lens`, held up in the hand: the avatar has no neck slot). *Built 2026-11-17 ([ADR 0047](../decisions/0047-the-two-finales.md)); the title was first written as Keeper of the Beacon, which Beacon Relit already gives for the five trials.* The epilogue's last line is the door into the daily loop (§6): the Radio Room has someone calling every day.
 
-## 5. The Long Road In (Caravanserai): 115 chapters, 275 steps
+## 5. The Long Road In (Caravanserai): 126 chapters, 297 steps
 
 ### Chapter 1: The Stranger at the Gate
 
@@ -300,7 +300,7 @@ Each chapter is **Pass** then **Trial**, as above. Three chapters carry more:
 
 The chats those ranks count come from the meanwhile rule (§6): on the waiting day of every chapter, the compass offers a talk with that chapter's regular. A player who takes about two of every three offers has twenty chats by chapter 35.
 
-### Chapter 115, the finale: The Stranger at the Gate (Phase 4)
+### Chapter 126, the finale: The Stranger at the Gate (Phase 4)
 
 It carries the first chapter's title on purpose.
 
@@ -344,7 +344,7 @@ It carries the first chapter's title on purpose.
 | Ch 8 · Today and Tomorrow | Learn today and tomorrow at the coffee corner. | Leila will finish the portrait tomorrow, she says. Or the day after. You learn the words for both. |
 | Ch 9 · In Hassan’s Voice | Shadow 5 sentences at the echo well. | Hassan says a whole sentence and has you say it along with him, on top of him, the way he learned to sell. By the fifth one, the well can’t tell you apart. |
 | Ch 11 · Rank: Traveler | Take your rank in the courtyard. | The innkeeper ties the keffiyeh herself. مسافر: traveler. “You could leave tomorrow and get by,” she says. “Don’t.” |
-| Ch 12 · Three Lines | Say three lines to a regular at the inn. | You say three things to Samira in a row, and she answers each one as if it were ordinary. It is. |
+| Ch 12 · Three Lines | Say three lines to a regular at the inn. | You say three things to a regular in a row, and each one is answered as if it were ordinary. It is. |
 | Ch 12 · Rank: Neighbor | Take your rank in the courtyard. | A sprig of olive for your collar. جار: neighbor. The night watchman stops asking who you are. |
 | Ch 35 · A Thousand Words | Meet 1,000 words on the word path. | A thousand words. You stopped counting some time ago. The innkeeper didn’t. |
 | Ch 35 · Twenty Evenings | Have 20 chats at the inn. | Twenty evenings of talk at this table. Somebody has started saving your seat. |
@@ -398,9 +398,9 @@ The two roads stay independent ([ADR 0003](../decisions/0003-hub-of-independent-
 
 ### Where the compass is shown
 
-- **The square.** One line, visible without opening anything, on phone and desktop: the guild's color, the step's invite, and a tap that goes straight to the door (not to the hall). On desktop it is the first entry of the Quests panel, and it *replaces* the two main-questline lines there (don't show the same thing twice). On a phone it sits under the top bar, one line tall, and the second line is behind a small "2". Each line also says “Step N of M”, and a waiting step in a quiet line under it.
-- **Each hall.** The station that holds the compass step is marked on the painting (the same flicker the next lamp has) and its card is first in the list below. The scroll shows “Step N of M” (the same count as the square) and “Next: ⟨the step's invite⟩”, which opens the step's door. These two lines take the place of the old trial line, so the scroll still fits its longest chapter. The count is over the whole road, not the chapter: the scroll's heading follows the lamps or milestones, and a player who skipped a station can stand in an earlier chapter of the road than the heading names, so two chapter numbers side by side would disagree. Tapping the count opens **the road so far**: the next three steps by title and “and N more”, then every finished step of this guild with its beat, newest first. This is where the tale can be reread, and where a beat is found if its step was done early.
-- **The end of every session, trial and round.** The first button is “Next: ⟨invite⟩” and goes to the compass step's door. If the session finished a step, the step's title and beat are shown above it. The second button is “Again”. A text link goes back to the hall. If the compass step is the screen the player is on (the next lamp, the next word session), the first button starts it.
+- **The square.** One bar at the bottom: the hall and chapter, the step’s invite, and **Go**, which goes straight to the door (not to the hall). On a computer or a phone held sideways “n quests” opens the list of every guild’s line over the bar; on an upright phone the dock’s Quests leads to the Notice Board. Each line in the list also says “Step N of M”, and a waiting step in a quiet line under it.
+- **Each hall.** The station that holds the compass step has a gold sign, and the other room’s tab a dot when the step is there. The bar at the bottom has the chapter, the step’s invite and **Go**, which opens the step’s door. Pressing the chapter opens its story and “Step N of M” (the same count as the square). The count is over the whole road, not the chapter: the chapter’s name follows the lamps or milestones, and a player who skipped a station can stand in an earlier chapter of the road than the name says. Tapping the count opens **the road so far**: the next three steps by title and “and N more”, then every finished step of this guild with its beat, newest first. This is where the tale can be reread, and where a beat is found if its step was done early.
+- **The end of every session, trial and round.** The first button is “Next: ⟨invite⟩” and goes to the compass step's door. If the session finished a step, the step's title and beat are shown above it. The second button is “Again”. A text link goes back to the hall. If the compass step is the screen the player is on, the first button starts it (the next word session); in the Koch lesson, where “Next run” already does that, “Next run” is the only button (#1404).
 - **The Notice Board.** The main-questline notes use the same words as the compass.
 - **Stations not yet reached** say “Opens at step N · ⟨step title⟩”. Stations that are open but ahead of the road keep their own line (“Listen: which letter?”). Built 2026-11-16: a new player's courtyard had “The road comes here at step N” on six plaques at once, which told them less than the lines it replaced.
 
@@ -448,7 +448,7 @@ Buttons: **Climb the Signal Tower** (goes straight to step 1, the first lesson) 
 5. *Each waiting reason* gives the wording in §6 and the right meanwhile, with a fixed date.
 6. *The meanwhile is never empty* for a finished road on 30 consecutive dates, and never the same station twice running.
 7. *Every door a step names exists* in the hall's door list.
-8. *Counts.* The Silent Beacon has 75 steps in 10 chapters and The Long Road In has 275 in 115 (both finales built 2026-11-17). If content changes the count, this test is updated on purpose, in the same commit.
+8. *Counts.* The Silent Beacon has 75 steps in 10 chapters and The Long Road In has 297 in 126 (both finales built 2026-11-17). If content changes the count, this test is updated on purpose, in the same commit.
 9. *Browser:* a new account reaches its first lesson in two taps; every result screen's first button lands on the compass step's door; at 320 pixels the compass line doesn't wrap past two lines; it is reachable by keyboard and announced as a navigation landmark.
 
 **What not to build:** no saved road position; no locking of anything open today; no per-step rewards (XP and gold stay where they are; a step is direction, not payment); no map screen beyond "the road so far".

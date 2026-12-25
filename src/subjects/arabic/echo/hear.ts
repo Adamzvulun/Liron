@@ -1,7 +1,7 @@
 // Hear it (#503, Phase 11; docs/game/arabic-listening.md): a deck sentence plays with no text,
 // you pick its meaning, then put its words in order. The sentences are a list of deck ids with
 // the chapter each needs (content/arabic/hear-sentences.json, built locally from the deck).
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import pack from '../../../../content/arabic/hear-sentences.json' with { type: 'json' };
 import type { Item } from '../../../core/content/schema.ts';
 import type { ReviewGrade, SessionEvent } from '../../../core/subject.ts';
@@ -12,7 +12,9 @@ import { wordsOf } from './shadow.ts';
 type Rand = () => number;
 
 const List = z.object({
-  sentences: z.array(z.object({ deck: z.string(), chapter: z.number().int().positive() }).strict()),
+  sentences: z.array(
+    z.strictObject({ deck: z.string(), chapter: z.number().check(z.int(), z.positive()) }),
+  ),
 });
 
 export interface HearSentence {

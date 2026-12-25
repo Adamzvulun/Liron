@@ -15,6 +15,8 @@ import {
 import { subjectApi } from '../../src/core/progress/subjectApi.ts';
 import { supabaseStore } from '../../src/core/progress/supabaseStore.ts';
 import { loadPrivatePack } from '../../src/core/content/privateContent.ts';
+import { standInClient } from './standInClient.ts';
+import { everyRow } from '../../src/core/everyRow.fixture.ts';
 
 // Runs the real migrations in PGlite (Postgres compiled to WebAssembly, in-process) on top of a
 // small stand-in for Supabase's auth schema, then checks row-level security as each role.
@@ -429,108 +431,7 @@ describe('record_progress and save_subject_state (ADR 0019)', () => {
   });
 });
 
-// Just enough of supabase-js for supabaseStore: rpc() calls the function with named
-// arguments (as PostgREST does), from().select().eq().maybeSingle() reads one row.
-const fakeClient = {
-  async rpc(fn: string, args: Record<string, unknown>) {
-    const names = Object.keys(args);
-    const call = names.map((n, i) => `${n} => $${i + 1}`).join(', ');
-    try {
-      const [r] = await rows(`select public.${fn}(${call}) as result`, Object.values(args));
-      return { data: (r as { result: unknown }).result, error: null };
-    } catch (e) {
-      return { error: { message: (e as Error).message } };
-    }
-  },
-  // A small PostgREST stand-in: select with eq / in / lte / order / limit, then
-  // maybeSingle() or await for all rows.
-  from: (table: string) => {
-    const where: string[] = [];
-    const params: unknown[] = [];
-    let cols = '*';
-    let tail = '';
-    const run = async () =>
-      rows(
-        `select ${cols} from public.${table} ${where.length ? `where ${where.join(' and ')}` : ''} ${tail}`,
-        params,
-      );
-    const q = {
-      select(c: string) {
-        cols = c;
-        return q;
-      },
-      eq(col: string, v: unknown) {
-        params.push(v);
-        where.push(`${col} = $${params.length}`);
-        return q;
-      },
-      in(col: string, vs: unknown[]) {
-        params.push(vs);
-        where.push(`${col} = any($${params.length})`);
-        return q;
-      },
-      lte(col: string, v: unknown) {
-        params.push(v);
-        where.push(`${col} <= $${params.length}`);
-        return q;
-      },
-      // PostgREST's logic syntax, as far as the store uses it: `a.op.v,and(b.op.v,…)` with eq
-      // and lte, values bare or in double quotes.
-      or(expr: string) {
-        const parse = (text: string, join: 'or' | 'and'): string => {
-          const terms: string[] = [];
-          let depth = 0;
-          let quoted = false;
-          let start = 0;
-          for (let i = 0; i <= text.length; i++) {
-            const c = text[i];
-            if (c === '"') quoted = !quoted;
-            else if (!quoted && c === '(') depth++;
-            else if (!quoted && c === ')') depth--;
-            if (i === text.length || (c === ',' && depth === 0 && !quoted)) {
-              terms.push(text.slice(start, i));
-              start = i + 1;
-            }
-          }
-          const sql = terms.map((t) => {
-            const group = /^(and|or)\((.*)\)$/.exec(t);
-            if (group) return parse(group[2] ?? '', group[1] as 'or' | 'and');
-            const m = /^(\w+)\.(eq|lte)\.(.*)$/.exec(t);
-            if (!m) throw new Error(`fake or(): can't read "${t}"`);
-            params.push((m[3] ?? '').replace(/^"(.*)"$/, '$1'));
-            return `${m[1]} ${m[2] === 'eq' ? '=' : '<='} $${params.length}`;
-          });
-          return `(${sql.join(` ${join} `)})`;
-        };
-        where.push(parse(expr, 'or'));
-        return q;
-      },
-      order(col: string) {
-        // A second order() adds a tiebreaker, as PostgREST's does.
-        tail += tail.includes(' order by ') ? `, ${col}` : ` order by ${col}`;
-        return q;
-      },
-      limit(n: number) {
-        tail += ` limit ${n}`;
-        return q;
-      },
-      range(from: number, to: number) {
-        tail += ` offset ${from} limit ${to - from + 1}`;
-        return q;
-      },
-      async maybeSingle() {
-        return { data: (await run())[0] ?? null, error: null };
-      },
-      then<T>(
-        resolve: (r: { data: unknown[]; error: null }) => T,
-        reject: (e: unknown) => unknown,
-      ) {
-        return run().then((data) => resolve({ data, error: null }), reject);
-      },
-    };
-    return q;
-  },
-} as unknown as SupabaseClient;
+const fakeClient = standInClient(rows);
 
 describe('supabaseStore against the real functions', () => {
   it('records reviews and finds due items through the real functions (ADR 0022)', async () => {
@@ -1246,68 +1147,33 @@ describe('daily contracts (ADR 0032)', () => {
     expect(after.every((id) => id.startsWith('morse-words'))).toBe(true);
   });
 
-  it('counts a Long Copy and offers its contract only after one was played (#509)', async () => {
+  it('registers every template’s kind and requires_kind, and caps a song’s events (#505, #509, #519, #527)', async () => {
     expect(
       await rows(
-        `select t.gold, t.requires_kind, k.kind from contract_templates t
-           join subject_event_kinds k on k.subject_id = t.subject_id and k.kind = t.kind
-          where t.id = 'morse-long-copy'`,
+        `select t.id, w.kind from contract_templates t
+           cross join lateral (values (t.kind), (t.requires_kind)) as w(kind)
+          where w.kind is not null and not exists (
+            select 1 from subject_event_kinds k
+             where k.subject_id = t.subject_id and k.kind = w.kind)`,
       ),
-    ).toEqual([{ gold: 20, requires_kind: 'long-copy-round', kind: 'long-copy-round' }]);
-  });
-
-  it('counts Spell it rounds and offers its contract only after one was played (#519)', async () => {
-    expect(
-      await rows(
-        `select t.gold, t.target, t.requires_kind, k.kind from contract_templates t
-           join subject_event_kinds k on k.subject_id = t.subject_id and k.kind = t.kind
-          where t.id = 'arabic-spell'`,
-      ),
-    ).toEqual([{ gold: 15, target: 2, requires_kind: 'spell-round', kind: 'spell-round' }]);
-    await save('arabic', [{ kind: 'spell-round' }, { kind: 'spell-90' }]);
-    const own = (await rows(
-      `select kind from subject_events where user_id = $1 and subject_id = 'arabic'
-          and kind like 'spell-%' order by kind`,
-      [ADAM],
-    )) as { kind: string }[];
-    expect(own.map((r) => r.kind)).toEqual(['spell-90', 'spell-round']);
-    await rows(
-      `delete from subject_events where user_id = $1 and subject_id = 'arabic'
-          and kind like 'spell-%'`,
-      [ADAM],
+    ).toEqual([]);
+    // The drills' own contracts: each is offered only after its drill was played.
+    await everyRow(
+      [
+        ['morse-long-copy', 20, 1, 'long-copy-round', 'long-copy-round'],
+        ['arabic-spell', 15, 2, 'spell-round', 'spell-round'],
+        ['arabic-hear', 15, 2, 'hear-round', 'hear-round'],
+        ['arabic-song', 15, 2, 'song-open', 'song-line-kept'],
+      ] as const,
+      ([id]) => id,
+      async ([id, gold, target, requires_kind, kind]) => {
+        const found = await rows(
+          `select gold, target, requires_kind, kind from contract_templates where id = $1`,
+          [id],
+        );
+        expect.soft(found, id).toEqual([{ gold, target, requires_kind, kind }]);
+      },
     );
-  });
-
-  it('counts Hear it rounds and offers its contract only after one was finished (#505)', async () => {
-    expect(
-      await rows(
-        `select t.gold, t.target, t.requires_kind, k.kind from contract_templates t
-           join subject_event_kinds k on k.subject_id = t.subject_id and k.kind = t.kind
-          where t.id = 'arabic-hear'`,
-      ),
-    ).toEqual([{ gold: 15, target: 2, requires_kind: 'hear-round', kind: 'hear-round' }]);
-    await save('arabic', [{ kind: 'hear-round' }, { kind: 'hear-90' }]);
-    const own = (await rows(
-      `select kind from subject_events where user_id = $1 and subject_id = 'arabic'
-          and kind like 'hear-%' order by kind`,
-      [ADAM],
-    )) as { kind: string }[];
-    expect(own.map((r) => r.kind)).toEqual(['hear-90', 'hear-round']);
-    await rows(
-      `delete from subject_events where user_id = $1 and subject_id = 'arabic'
-          and kind like 'hear-%'`,
-      [ADAM],
-    );
-  });
-
-  it('counts a song’s three events, capped, and offers its contract after a song was opened (#527)', async () => {
-    expect(
-      await rows(
-        `select t.gold, t.target, t.requires_kind, k.kind from contract_templates t
-           join subject_event_kinds k on k.subject_id = t.subject_id and k.kind = t.kind
-          where t.id = 'arabic-song'`,
-      ),
-    ).toEqual([{ gold: 15, target: 2, requires_kind: 'song-open', kind: 'song-line-kept' }]);
     expect(
       await rows(
         `select kind, daily_cap from subject_event_kinds where kind like 'song-%' order by kind`,
@@ -1318,6 +1184,26 @@ describe('daily contracts (ADR 0032)', () => {
       { kind: 'song-review', daily_cap: 5 },
     ]);
   });
+
+  it('records the events of Spell it and Hear it rounds (#505, #519)', () =>
+    everyRow(
+      ['spell', 'hear'],
+      (drill) => drill,
+      async (drill) => {
+        const mine = `user_id = $1 and subject_id = 'arabic' and kind like '${drill}-%'`;
+        await save('arabic', [{ kind: `${drill}-round` }, { kind: `${drill}-90` }]);
+        const own = (await rows(`select kind from subject_events where ${mine} order by kind`, [
+          ADAM,
+        ])) as { kind: string }[];
+        expect
+          .soft(
+            own.map((r) => r.kind),
+            drill,
+          )
+          .toEqual([`${drill}-90`, `${drill}-round`]);
+        await rows(`delete from subject_events where ${mine}`, [ADAM]);
+      },
+    ));
 
   it('counts a Long Copy only once the Gatekeeper is passed (#509)', async () => {
     const own = () =>
@@ -1363,11 +1249,20 @@ describe('daily contracts (ADR 0032)', () => {
     const seen = new Set<string>();
     for (let d = 22; d <= 50; d += 1) {
       const ids = await board(d);
-      expect(
-        ids.slice(1).every((id) => id.startsWith('morse-master-')),
-        ids.join(),
-      ).toBe(true);
-      for (const id of ids.slice(1)) seen.add(id);
+      // In a world event's days one of the two places is that event's own contract.
+      const events = (
+        (await rows(
+          `select id from contract_templates
+             where subject_id = 'morse' and event_id = event_on($1::date)`,
+          [addDays(day0, d)],
+        )) as { id: string }[]
+      ).map((r) => r.id);
+      const places = ids.slice(1);
+      const masters = places.filter((id) => id.startsWith('morse-master-'));
+      const event = places.filter((id) => events.includes(id));
+      expect(event.length, ids.join()).toBe(events.length ? 1 : 0);
+      expect(masters.length + event.length, ids.join()).toBe(2);
+      for (const id of masters) seen.add(id);
     }
     expect(seen.size).toBeGreaterThanOrEqual(4);
   });
@@ -1872,7 +1767,7 @@ describe('reward chests (ADR 0033, #48)', () => {
     expect(await rows(`select * from chest_sources order by id`)).toEqual(sources);
   });
 
-  it('a day with all 3 contracts done gives a wooden chest, once', async () => {
+  it('a day with all 3 contracts done gives the day’s chest, once', async () => {
     const t = await day();
     for (const [i, id] of ['habit-sessions', 'morse-runs', 'morse-run-90'].entries())
       await rows(
@@ -1884,9 +1779,12 @@ describe('reward chests (ADR 0033, #48)', () => {
     await rows(`update daily_contracts set paid_gold = 20 where user_id = $1`, [ADAM]);
     await boardOpens();
     await boardOpens();
-    expect(await chests()).toEqual([
-      { kind: 'wooden', source: 'contracts', source_key: t, opened: false },
-    ]);
+    // In a world event's week (#336) the event's chest replaces the wooden one.
+    const [{ kind }] = (await rows(
+      `select coalesce((select chest from world_events where id = event_on($1::date)), 'wooden') as kind`,
+      [t],
+    )) as { kind: string }[];
+    expect(await chests()).toEqual([{ kind, source: 'contracts', source_key: t, opened: false }]);
   });
 
   it('each trial passed gives a brass chest, once', async () => {

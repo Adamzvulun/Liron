@@ -52,6 +52,14 @@ describe('rewards', () => {
     expect(rewardsFor(0, xpForLevel(10))).toEqual({ gold: 108 + 5 * 54, gems: 2 });
   });
 
+  it('pays no second gem for a 5th level already reached', () => {
+    expect(rewardsFor(xpForLevel(5), xpForLevel(5) + 10)).toEqual({ gold: 2, gems: 0 });
+  });
+
+  it('puts no gem in the daily chest without a streak', () => {
+    expect(dailyChest(0).gems).toBe(0);
+  });
+
   it('a typical 15-minute day (about 150 XP) reaches level 5 on day one', () => {
     expect(levelForXp(150)).toBe(5);
     expect(levelForXp(4 * 150)).toBe(10);

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../../../core/auth/db.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 import { latinToHebrew } from '../phrases/hebrew.ts';
 import { normalizeArabic } from '../phrases/understood.ts';
 import {
@@ -71,7 +72,7 @@ export function Karaoke({
 }: {
   video: string;
   api: SubjectApi;
-  db: SupabaseClient;
+  db: Db;
   sing: SongSource;
   known: ReadonlySet<string>;
   met: ReadonlySet<string>;
@@ -254,7 +255,7 @@ export function Karaoke({
       if (!heard) return;
       const { answer, attempt } = heard;
       if (answer.state === 'failed')
-        return setPhase({ say: FAILURES[answer.failure ?? ''] ?? PROBLEM_TEXT.failed });
+        return setPhase({ say: FAILURES[answer.failure ?? ''] ?? PROBLEM_TEXT.server });
       setSong(answer);
       setPhase('ready');
       // A song heard by ear is settled once, then every line is explained.
@@ -394,9 +395,9 @@ export function Karaoke({
       setPasteSaid({
         bad: true,
         text:
-          problem === 'too-many-pastes'
-            ? PROBLEM_TEXT[problem]
-            : 'The lyrics couldn’t be saved. Check your connection and try again.',
+          problem === 'failed'
+            ? 'The lyrics couldn’t be saved. Check your connection and try again.'
+            : PROBLEM_TEXT[problem],
       });
     }
     setPasteBusy(false);
@@ -409,7 +410,7 @@ export function Karaoke({
 
   return (
     <section className="lesson arabic song" aria-label="The singer’s corner">
-      <div className="lesson__card song__top">
+      <div className="lesson__card wood-board song__top">
         <h2 className="lesson__title">{title || 'The singer’s corner'}</h2>
         {phase === 'asking' && <p className="arabic__note">The singer is finding this one…</p>}
         {phase === 'listening' && (
@@ -423,9 +424,9 @@ export function Karaoke({
             <p className="lesson__warning" role="alert">
               {phase.cant ? <Cant video={video} /> : phase.say}
             </p>
-            <button type="button" className="lesson__plain" onClick={() => setRun((n) => n + 1)}>
+            <Button kind="plain" onClick={() => setRun((n) => n + 1)}>
               Try again
-            </button>
+            </Button>
           </>
         )}
         {song?.dialect && <p className="song__small">Dialect: {song.dialect}</p>}
@@ -492,13 +493,13 @@ export function Karaoke({
                 Too long: {MAX_PASTE.toLocaleString('en-US')} letters at most.
               </p>
             )}
-            <button
+            <Button
               type="submit"
-              className="lesson__plain"
+              kind="plain"
               disabled={pasteBusy || !pasting.trim() || tooLong(pasting)}
             >
               Save lyrics
-            </button>
+            </Button>
             <button
               type="button"
               className="song__link"
@@ -530,15 +531,11 @@ export function Karaoke({
       )}
 
       {lines.length > 0 && (
-        <div className="lesson__card song__lines">
+        <div className="lesson__card wood-board song__lines">
           <div className="song__bar">
-            <button
-              type="button"
-              className="lesson__plain"
-              onClick={() => setHideEnglish((h) => !h)}
-            >
+            <Button kind="plain" onClick={() => setHideEnglish((h) => !h)}>
               {hideEnglish ? 'Show English' : 'Hide English'}
-            </button>
+            </Button>
             <label className="song__small">
               <input
                 type="checkbox"
@@ -583,7 +580,7 @@ export function Karaoke({
           )}
           {keepError && (
             <p className="lesson__warning" role="alert">
-              That line couldn’t be kept. Check your connection and try again.
+              That line couldn’t be kept. Try again in a moment.
             </p>
           )}
           <ol className="song__list">
@@ -701,9 +698,9 @@ export function Karaoke({
                               onChange={(ev) => setFixing(ev.target.value)}
                             />
                           </label>
-                          <button type="submit" className="lesson__plain" disabled={!fixing.trim()}>
+                          <Button type="submit" kind="plain" disabled={!fixing.trim()}>
                             Save fix
-                          </button>
+                          </Button>
                           <button
                             type="button"
                             className="song__link"

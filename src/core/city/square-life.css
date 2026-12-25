@@ -1,0 +1,82 @@
+/* Small life on the square (#1042): opacity and transform only. The stage takes no taps from it. */
+.square-life {
+  pointer-events: none;
+}
+
+/* Low at its brightest: more, and the halo pales the windows' crossbars. */
+.square-life__glow {
+  position: absolute;
+  max-width: none;
+  opacity: 0;
+  animation: square-glow 7s ease-in-out infinite;
+}
+
+/* No two in step. */
+.square-life__glow:nth-of-type(2) {
+  animation-duration: 8.6s;
+  animation-delay: -3.1s;
+}
+
+.square-life__glow:nth-of-type(3) {
+  animation-duration: 6.2s;
+  animation-delay: -1.7s;
+}
+
+.square-life__glow:nth-of-type(4) {
+  animation-duration: 9.4s;
+  animation-delay: -6.3s;
+}
+
+@keyframes square-glow {
+  50% {
+    opacity: 0.28;
+  }
+}
+
+.square-life__puff {
+  position: absolute;
+  opacity: 0;
+  animation: square-smoke 7.5s linear infinite;
+}
+
+.square-life__puff svg {
+  display: block;
+  fill: #fbf0d6;
+  stroke: #6e5138;
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+/* A third of the way apart, so one is always leaving the pot. */
+.square-life__puff:nth-of-type(3n + 2) {
+  animation-delay: -2.5s;
+}
+
+.square-life__puff:nth-of-type(3n) {
+  animation-delay: -5s;
+}
+
+@keyframes square-smoke {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.45);
+  }
+
+  12% {
+    opacity: 0.9;
+  }
+
+  55% {
+    opacity: 0.65;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(34px, -92px) scale(1.35);
+  }
+}
+
+/* A hidden tab. */
+.square-life--paused * {
+  animation-play-state: paused;
+}

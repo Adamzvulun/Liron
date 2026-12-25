@@ -1,0 +1,13 @@
+/* A place's waiting line and, when it is late, its button (#1204). */
+.place-wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.place-wait__line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

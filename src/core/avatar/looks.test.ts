@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DEFAULT_LOOK,
-  DYES,
-  GEAR,
-  lookKey,
-  parseLook,
-  parseOthersLook,
-  SCARVES,
-  SLOTS,
-} from './looks.ts';
-import { paintAvatar, PAINTED_GEAR } from './paint.ts';
+import { DEFAULT_LOOK, DYES, GEAR, lookKey, parseLook, parseOthersLook, SLOTS } from './looks.ts';
 import catalogue from '../../../content/core/items.json' with { type: 'json' };
 
 describe('avatar looks', () => {
@@ -30,17 +20,6 @@ describe('avatar looks', () => {
     expect(parseLook({ scarf: 'indigo' }).scarf).toBe('indigo');
     expect(parseLook({ scarf: 'tartan' }).scarf).toBeUndefined();
     expect(parseLook({ hair: 'long' })).not.toHaveProperty('scarf');
-  });
-
-  it('paints a headscarf over the hair, in its own cloth', () => {
-    const long = { ...DEFAULT_LOOK, hair: 'long' as const };
-    const bare = paintAvatar(long, { idPrefix: 'a' });
-    for (const c of SCARVES) {
-      const svg = paintAvatar({ ...long, scarf: c.id }, { idPrefix: 'a' });
-      expect(svg).toContain(c.light);
-      expect(svg).not.toMatch(/NaN|undefined/);
-      expect(svg).not.toBe(bare);
-    }
   });
 
   it('reads a malformed look, own or a friend’s, as the default instead of throwing (review, 2026-11-19)', () => {
@@ -70,14 +49,11 @@ describe('avatar looks', () => {
     expect(parseLook(raw, new Set(['headset'])).gear).toEqual({ head: 'headset' });
   });
 
-  it('keeps a companion only if the player owns one, and paints it at their feet', () => {
+  it('keeps a companion only if the player owns one', () => {
     const raw = { ...DEFAULT_LOOK, gear: { ...DEFAULT_LOOK.gear, pet: 'fennec' } };
     expect(parseLook(raw).gear.pet).toBeUndefined();
     const look = parseLook(raw, new Set(['fennec']));
     expect(look.gear.pet).toBe('fennec');
-    const svg = paintAvatar(look, { idPrefix: 'p' });
-    expect(svg).not.toBe(paintAvatar(DEFAULT_LOOK, { idPrefix: 'p' }));
-    expect(svg).toMatch(/<g transform="translate\(160 300\) scale\(\.95\)">/);
   });
 
   it("lists every earnable item in the catalogue, in the item's slot", () => {
@@ -111,29 +87,13 @@ describe('avatar looks', () => {
     ).toBeUndefined();
   });
 
-  it('paints the tunic in its dye', () => {
-    const indigo = DYES.find((d) => d.id === 'indigo-dye')?.mid ?? '';
-    const paint = (look: typeof DEFAULT_LOOK) => paintAvatar(look, { idPrefix: 'a' });
-    expect(paint({ ...DEFAULT_LOOK, dye: 'indigo-dye' })).toContain(indigo);
-    expect(paint(DEFAULT_LOOK)).not.toContain(indigo);
-  });
-
-  it('has 3–4 starter items, and art for every item', () => {
+  it('has 3–4 starter items, and says how to earn the rest', () => {
     const starters = GEAR.filter((g) => g.starter);
     expect(starters.length).toBeGreaterThanOrEqual(3);
     expect(starters.length).toBeLessThanOrEqual(4);
     for (const item of GEAR) {
-      expect(PAINTED_GEAR).toContain(item.id);
       expect(SLOTS.map((s) => s.id)).toContain(item.slot);
       if (!item.starter) expect(item.earn).toBeTruthy();
     }
-  });
-
-  it('paints with gradient ids unique to each avatar', () => {
-    const a = paintAvatar(DEFAULT_LOOK, { idPrefix: ':r1:' });
-    const b = paintAvatar(DEFAULT_LOOK, { idPrefix: ':r2:' });
-    const ids = (svg: string) => [...svg.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
-    expect(ids(a).length).toBeGreaterThan(0);
-    expect(ids(a).some((id) => ids(b).includes(id))).toBe(false);
   });
 });

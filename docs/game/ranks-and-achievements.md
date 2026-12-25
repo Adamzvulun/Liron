@@ -43,7 +43,7 @@ Ranks are a ladder: you take them in order. A rank's conditions are shown before
 - **Writing by hand:** the slate saves each passed letter in a new list in your progress (`written`), so the rank can count it. The slate's check is rough, so a letter counts the first time you pass it from memory; it is never taken away.
 
 ## 4. Rank gear
-One piece for each rank you can reach now, painted like the other gear (`src/core/avatar/paint.ts`). It is never sold in the Market or dropped by chests:
+One piece for each rank you can reach now, drawn like the other gear (`src/core/avatar/pieces/`). It is never sold in the Market or dropped by chests:
 
 | Rank | Gear (my call) | Slot |
 |---|---|---|
@@ -102,7 +102,7 @@ The first set (my call; about 20 to start):
 The hall shows your **rating** in each skill next to your rank (Glicko-2, already recorded): "Listener · copy 1,240". A rank says what you've done; the rating says how well you do it now. It's read-only, so it needs no new data.
 
 ## 7. Where it shows
-- **The hall:** the rank plaque (the Tower's lamp board, the Caravanserai's banner) shows the rank, the next rank, its conditions as a checklist, and the gate trial's door when the conditions are met.
+- **The hall:** the rank button at the top opens a panel with your rank, the next one and what it still needs, and your ratings. A trial that waits is a sign in the room.
 - **The rank-up moment:** a full card when you take a rank: the title (in Arabic and English for the Caravanserai), the gear you've earned, and what the next rank asks.
 - **The questline tracker (#47):** the rank line moves to the rank system.
 - **Your House:** achievements as a wall of plaques (done and not yet done), and the title picker.
@@ -114,4 +114,4 @@ The hall shows your **rating** in each skill next to your rank (Glicko-2, alread
 4. Achievements, gems and titles. — [#177](https://github.com/Adamzvulun/Liron/issues/177). Built: `content/core/achievements.json` (the 17 in §5), migration `20261118000000_achievements.sql` (`achievements`, `player_achievements`, `achievement_count`, `grant_achievements` called from `grant_milestones`, `my_achievements`, `set_title`, and the rush's new `rush-30` event), the wall of plaques and the title picker in Your House, and the worn title in the HUD. Each plaque shows its progress (e.g. 4 / 10 chests). Night Owl counts nights between 22:00 and 04:00, Early Bird days between 04:00 and 07:00, both in your time zone (my call: a night that runs past midnight counts once). A streak achievement, once earned, stays earned when the streak breaks. The old unused `profiles.title` default ('Traveller') becomes '' (none: the HUD then shows the level's title).
 5. The Far Station (scripted QSO) and the Operator rank. — [#178](https://github.com/Adamzvulun/Liron/issues/178). Built: `src/subjects/morse/qso/` (rules and screen), the Radio Room door (`?open=far`), the `prosigns` list and migration `20261120000000_far_station.sql`. It opens once the Lamp Signal is passed. Five turns at 20 wpm: copy the CQ's call, key your answer, copy RST, name and QTH, key your thanks, and name the closing prosign (SK). One AGN per hearing; a keyed turn the station can't read gets one AGN?. A pass needs every part right: 60 XP and `trial-far-station` (no chest). Operator's other condition: all four prosigns copied right in the Codebook. Callsigns, names and towns are made up per contact.
 6. The Night Watch trial and the Telegraphist rank. — [#179](https://github.com/Adamzvulun/Liron/issues/179). Built: `src/subjects/morse/words/nightWatch.ts`, the trial in the Codebook (`?open=watch`) and migration `20261119000000_night_watch.sql`. Twenty of the 100 commonest words at a full 20 wpm, each heard once with no AGN; 18 right passes. It opens once all 41 characters are learned. A first pass gives 60 XP and `trial-night-watch` (no chest). The Telegraphist rank itself still waits on Operator, because ranks are taken in order and Operator needs the Far Station (#178).
-7. Skill rating beside the rank. — [#180](https://github.com/Adamzvulun/Liron/issues/180). Built: the tower already showed Receive and Send under the rank; the courtyard now shows Read and Listen on the banner and the standing card (a `?` marks a rating that is still provisional, under 30 results). Ratings read as "1,240".
+7. Skill rating beside the rank. — [#180](https://github.com/Adamzvulun/Liron/issues/180). Built: the tower already showed Receive and Send under the rank; the Caravanserai now shows Read and Listen in its rank panel (a `?` marks a rating that is still provisional, under 30 results). Ratings read as "1,240".

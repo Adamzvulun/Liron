@@ -1,28 +1,8 @@
 /* Reward chests (ADR 0033): the Notice Board's shelf and the opening. */
-.chests {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 14px;
-  padding: 14px 16px;
-  border-radius: var(--radius-card);
-  background: linear-gradient(rgb(78 50 32 / 94%), rgb(42 23 12 / 94%));
-  color: #f6e7c4;
-}
-
-.chests__shelf {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .chests__item {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .chests__item .chest {
@@ -41,68 +21,32 @@
 }
 
 .chests__name {
-  font-size: 18px;
-  font-weight: 800;
-}
-
-.chests__reason {
-  font-size: 15px;
-  font-weight: 600;
-  color: #c9b48e;
-}
-
-.chests__seals {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--lamplight);
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
 }
 
 .chests__open {
   flex: none;
-  min-height: 44px;
-  padding: 0 20px;
-  border: 3px solid var(--ink);
-  border-radius: 12px;
-  background: linear-gradient(#ffd98a, var(--brass));
-  color: var(--ink);
-  font: inherit;
-  font-weight: 800;
-  font-size: 18px;
-  box-shadow: 0 3px 0 var(--ink);
-  cursor: pointer;
 }
 
-/* A narrow phone: the button drops under the words, so they get the width beside the chest
-   instead of wrapping a word to a line. */
-@media (max-width: 420px) {
+.chests__stuck {
+  margin: var(--space-3) 0 0;
+  color: var(--coral);
+}
+
+/* On a small phone "Open" goes under the words, level with them. */
+@media (max-width: 399px) {
   .chests__item {
     flex-wrap: wrap;
-    row-gap: 6px;
   }
 
   .chests__text {
     flex-basis: 55%;
   }
 
-  /* Under its own chest's words (the drawing is 72px wide, then the 12px gap). */
   .chests__open {
-    margin-inline-start: 84px;
-    min-width: 120px;
+    margin-left: calc(72px + var(--space-3));
   }
-
-  .chests__shelf {
-    gap: 18px;
-  }
-}
-
-.chests__open:disabled {
-  opacity: 0.7;
-  cursor: progress;
-}
-
-.chests__open:focus-visible {
-  outline: 3px solid var(--vellum);
-  outline-offset: 3px;
 }
 
 /* The drawing */
@@ -209,29 +153,18 @@
 }
 
 /* The opening */
-.chestopen .chest {
+.dialog .chest {
   width: 144px;
   height: 128px;
   margin-top: 20px;
 }
 
-.chestopen__title {
-  margin: 0;
-  font-family: var(--font-display);
-  font-variant-numeric: lining-nums;
-  font-weight: 900;
-  font-size: 30px;
-  color: var(--wood);
-}
-
 .chestopen__loot {
   flex-direction: column;
   align-items: center;
-  gap: 8px;
 }
 
 .chestopen__item {
-  min-height: 40px;
   animation: chest-rise 400ms ease-out backwards;
 }
 .chestopen__item--1 {
@@ -245,6 +178,21 @@
 }
 .chestopen__item--4 {
   animation-delay: 1700ms;
+}
+
+/* A short screen: a small chest and the loot in rows, so a panel opens on what it held. */
+@media (max-height: 32em) {
+  .dialog .chest {
+    width: 63px;
+    height: 56px;
+    margin-top: 0;
+  }
+
+  .chestopen__loot {
+    flex-direction: row;
+    row-gap: var(--space-1);
+    font-size: var(--text-lg);
+  }
 }
 
 @keyframes chest-lid {
@@ -272,10 +220,4 @@
   .chestopen__item {
     animation: none;
   }
-}
-
-.chests__stuck {
-  margin: 0;
-  font-size: 15px;
-  color: #ffd98a;
 }

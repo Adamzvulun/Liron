@@ -1,5 +1,8 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
-import { useStage } from '../../../core/city/useStage.ts';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Cutout } from '../../../core/hall/Cutout.tsx';
+import { HallFrame, type HallRoom } from '../../../core/hall/HallFrame.tsx';
+import { spotStyle } from '../../../core/hall/layout.ts';
+import type { HallStation } from '../../../core/hall/StationSign.tsx';
 import type { SkillRating, SubjectApi } from '../../../core/subject.ts';
 import { LESSONS, lettersUpTo } from '../letters.ts';
 import {
@@ -7,6 +10,7 @@ import {
   parseProgress,
   PASSES_NEEDED,
   songOpen,
+  SONG_CHAPTER,
   wordsOpen,
   type ArabicProgress,
 } from '../progress.ts';
@@ -14,35 +18,24 @@ import { questStatus, regularStatus } from '../questline.ts';
 import { RankUp } from '../../../core/ranks/RankUp.tsx';
 import { heldRanks, needLine } from '../../../core/ranks/ranks.ts';
 import { ARABIC_RANKS, arabicStanding } from '../ranks.ts';
-import { KHAN_STAGE, paintedKhan, paintMilestones, type Box, type StationId } from './paintKhan.ts';
 import { ArabicText } from '../ArabicText.tsx';
 import { PHRASE_SETS } from '../phrases/sets.ts';
 import { WORD_CHAPTERS } from '../core/coreWords.ts';
 import { currentPair } from '../echo/pairs.ts';
-import { opensAt } from '../../../core/road/road.ts';
+import { HALL_DOOR, opensAt } from '../../../core/road/road.ts';
 import { RoadLine } from '../../../core/road/RoadLine.tsx';
-import { ARABIC_ROAD, arabicDone, arabicRoad } from '../road.ts';
+import { ARABIC_ROAD, arabicDone, arabicRoad, FINALE_CHAPTER } from '../road.ts';
 import { useRoadFacts } from '../../../core/road/facts.ts';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { FINALE_STORY, finaleOpen } from '../finale/stranger.ts';
+import { HOME, roomOf, type RoomId } from './rooms.ts';
+import { arabicStoryId } from './storyId.ts';
 import './khan.css';
 
-/** The station that holds each door, for marking where the compass points. */
-const HOME: Partial<Record<string, StationId>> = {
-  lesson: 'scribe',
-  write: 'slate',
-  words: 'innkeeper',
-  regular: 'innkeeper',
-  chat: 'innkeeper',
-  listen: 'fountain',
-  echo: 'well',
-  read: 'storyteller',
-  phrases: 'coffee',
-};
-
-// Inside the Caravanserai (#42): the inn's courtyard. "The Long Road In" (#43) runs from your
-// feet to the gate, a milestone per script lesson; the chapter is written on the scroll, your
-// rank on the house banner, and each activity is a station in the courtyard. On an upright
-// phone the courtyard pans sideways and the same things follow below it as cards.
+// Inside the Caravanserai (#1008, ADR 0070): two rooms in the halls' shared frame. The courtyard
+// has the letters and the gate, where a chapter's trial and the finale hang, and a lamp by the
+// road for each script lesson passed; the common room has the words and the talk, and the
+// innkeeper's table, where a regular's trial waits.
 
 export type CourtyardDoor =
   | 'lesson'
@@ -58,58 +51,36 @@ export type CourtyardDoor =
   | 'song'
   | 'gate';
 
-// The room never changes, so it's painted once per page load (paintedKhan).
-const courtyard = paintedKhan;
-
-/** Below this scale the writing in the courtyard is too small to read; it moves below. */
-const READABLE_SCALE = 0.62;
-
-/** Narrow windows show the whole width with the sky above; wide ones are filled. */
-function khanFit(width: number, height: number) {
-  const sx = width / KHAN_STAGE.width;
-  const sy = height / KHAN_STAGE.height;
-  if (sx <= sy) return { scale: sx, x: 0, y: height - KHAN_STAGE.height * sx };
-  const scale = Math.min(sx, sy / 0.82);
-  const overY = KHAN_STAGE.height * scale - height;
-  return { scale, x: (width - KHAN_STAGE.width * scale) / 2, y: -overY * 0.6 };
-}
-
-const at = ({ x, y, w, h }: Box): CSSProperties => ({ left: x, top: y, width: w, height: h });
-
-/** A full-stage SVG layer, painted by our own painter (never from user input). */
-function Layer({ svg, className = '' }: { svg: string; className?: string }) {
-  return (
-    <svg
-      className={`khan__layer ${className}`}
-      aria-hidden="true"
-      width={KHAN_STAGE.width}
-      height={KHAN_STAGE.height}
-      viewBox={`0 0 ${KHAN_STAGE.width} ${KHAN_STAGE.height}`}
-      dangerouslySetInnerHTML={{ __html: svg }}
-    />
-  );
-}
-
-/** A station's painting, filling its station (which is placed at `box`). */
-function Part({ svg, box }: { svg: string; box: Box }) {
-  return (
-    <svg
-      className="khan__part"
-      aria-hidden="true"
-      width={box.w}
-      height={box.h}
-      viewBox={`${box.x} ${box.y} ${box.w} ${box.h}`}
-      dangerouslySetInnerHTML={{ __html: svg }}
-    />
-  );
-}
-
-interface Station {
-  id: StationId;
-  title: string;
-  text: ReactNode;
-  open?: CourtyardDoor;
-}
+const icon = (paths: ReactNode) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.5"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    {paths}
+  </svg>
+);
+const BOOK = icon(<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14" />);
+const CUP = icon(
+  <path d="M5 9h11v5a5.5 5.5 0 0 1-11 0zM16 10h1a2.5 2.5 0 0 1 0 5h-1M9 3v3M13 3v3" />,
+);
+const ICONS: Record<string, ReactNode> = {
+  scribe: BOOK,
+  slate: icon(<path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3" />),
+  fountain: icon(<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" />),
+  well: icon(<path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 16c3-3 6 3 9 0s6 3 9 0" />),
+  gate: icon(<path d="M5 21V10a7 7 0 0 1 14 0v11M12 3v18" />),
+  coffee: CUP,
+  storyteller: BOOK,
+  innkeeper: icon(<path d="M4 5h16v11H10l-6 4z" />),
+  singer: icon(
+    <path d="M9 18V5l11-2v12M9 18a3 2.5 0 1 1-3-2.5A3 2.5 0 0 1 9 18m11-3a3 2.5 0 1 1-3-2.5 3 2.5 0 0 1 3 2.5" />,
+  ),
+  trial: icon(<path d="M5 21V3l13 4.5L5 12" />),
+};
 
 /** An Arabic run of text inside English. */
 const Ar = ({ children }: { children: string }) => (
@@ -120,21 +91,33 @@ const Ar = ({ children }: { children: string }) => (
 
 export function Courtyard({
   api,
+  room,
+  onRoom,
   onOpen,
+  from,
+  firstVisit,
 }: {
   api: SubjectApi;
+  /** The room chosen since the player came in; null until there is one. */
+  room: RoomId | null;
+  onRoom: (room: RoomId) => void;
   onOpen: (door: CourtyardDoor) => void;
+  /** The sign of the station just left. */
+  from?: string;
+  /** Comes with the hall, not before it, so it is placed once and never moves. */
+  firstVisit?: ReactNode;
 }) {
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [ratings, setRatings] = useState<ReadonlyMap<string, SkillRating>>(new Map());
+  const facts = useRoadFacts();
   useEffect(() => {
     let live = true;
     api.loadState().then(
       (s) => live && setProgress(parseProgress(s)),
       () => live && setFailed(true),
     );
-    // The ratings only add a line beside the rank (#180): if they can't be read, it shows dashes.
+    // The ratings only add a line in the rank's panel (#180): without them it says none yet.
     api.skillRatings().then(
       (r) => live && setRatings(r),
       () => undefined,
@@ -143,12 +126,7 @@ export function Courtyard({
       live = false;
     };
   }, [api]);
-  if (failed)
-    return (
-      <p className="lesson__card">
-        The inn’s ledger couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The inn’s ledger couldn’t be read.</FailedCard>;
   if (!progress) return <p className="arabic__loading">Lighting the lamps…</p>;
   const here = arabicStanding(progress);
   const fresh = heldRanks(ARABIC_RANKS, here).filter((r) => !progress.ranks.includes(r.id));
@@ -157,171 +135,154 @@ export function Courtyard({
     await api.saveSession({ state: next, events: fresh.map((r) => ({ kind: `rank-${r.id}` })) });
     setProgress(next);
   };
-  return (
-    <>
-      <Scene progress={progress} ratings={ratings} onOpen={onOpen} />
-      {fresh.length > 0 && (
-        <RankUp guild="House of the Crossing" rank={here.rank} after={here} onTake={take} />
-      )}
-    </>
-  );
-}
 
-/** The house's main skills, rated beside the rank (#180, ADR 0024): what you do now, not what you've done. */
-const RATED = [
-  ['read', 'Read'],
-  ['listen', 'Listen'],
-] as const;
-
-function Ratings({
-  ratings,
-  className,
-}: {
-  ratings: ReadonlyMap<string, SkillRating>;
-  className: string;
-}) {
-  // Before any rated session there's nothing to show: say when ratings come, not a row of dashes.
-  if (RATED.every(([skill]) => !ratings.get(skill))) {
-    return (
-      <p className={className} aria-label="Your skill ratings">
-        Skill ratings appear after your first sessions.
-      </p>
-    );
-  }
-  return (
-    <p className={className} aria-label="Your skill ratings">
-      {RATED.map(([skill, label], i) => {
-        const r = ratings.get(skill);
-        return (
-          <span key={skill}>
-            {i > 0 && <span className="khan__sep"> · </span>}
-            {label} {r ? Math.round(r.rating).toLocaleString('en-US') : 'not yet'}
-            {r?.provisional && <small title="Provisional: still settling">?</small>}
-          </span>
-        );
-      })}
-    </p>
-  );
-}
-
-function Scene({
-  progress,
-  ratings,
-  onOpen,
-}: {
-  progress: ArabicProgress;
-  ratings: ReadonlyMap<string, SkillRating>;
-  onOpen: (door: CourtyardDoor) => void;
-}) {
-  const [ref, { scale, x, y, pan }] = useStage(KHAN_STAGE.width * 0.3, khanFit);
-  const facts = useRoadFacts();
-  const compact = pan || scale < READABLE_SCALE;
-  const khan = courtyard();
   const quest = questStatus(progress);
-  const standing = arabicStanding(progress);
-  const rank = {
-    arabic: standing.rank.arabic ?? '',
-    english: standing.rank.name,
-    next: standing.next?.name ?? '—',
-  };
-  const toward = standing.checks.filter((c) => c.done).length;
   const lesson = LESSONS[progress.lesson - 1];
-  const known = lettersUpTo(progress.done ? LESSONS.length : progress.lesson - 1).length;
-  const total = lettersUpTo(LESSONS.length).length;
   const echoPair = currentPair(progress);
 
   // The road (docs/game/the-road.md): where this player stands, and the one thing to do now,
   // with what the site knows: the deck (ADR 0050) and whether the regulars are in (#316).
   const way = arabicRoad(progress, { today: localDay(), ...facts, due: 0 });
   const nowDoor = way.now.kind === 'step' ? way.now.step.door : way.now.door;
-  const compassAt = HOME[nowDoor];
 
-  const written: Station[] = [
-    {
-      id: 'scribe',
-      title: 'The scribe’s table',
-      text: progress.done ? (
-        'Every letter learned · practice'
-      ) : (
-        <>
-          Lesson {progress.lesson} · <Ar>{lesson?.letters.map((l) => l.letter).join(' ') ?? ''}</Ar>
-          {progress.streak > 0 && ` · ${progress.streak}/${PASSES_NEEDED}`}
-        </>
-      ),
-      open: 'lesson',
-    },
-    { id: 'slate', title: 'The slate', text: 'Write the letters you know', open: 'write' },
-    {
-      id: 'innkeeper',
-      title: 'The innkeeper’s table',
-      text: !wordsOpen(progress)
-        ? 'Words · pass the Painted Sign'
-        : progress.words.done
-          ? 'Words · keep them fresh'
-          : `Words · ${WORD_CHAPTERS[progress.words.chapter - 1]?.title ?? ''}`,
-      open: wordsOpen(progress) ? 'words' : undefined,
-    },
-    { id: 'fountain', title: 'The fountain', text: 'Listen: which letter?', open: 'listen' },
-    {
-      id: 'well',
-      title: 'The echo well',
-      text: echoPair
-        ? `Hear the difference · ${echoPair.title}`
-        : 'Hear the difference · every pair',
-      open: 'echo',
-    },
-    { id: 'storyteller', title: 'The storyteller', text: 'Read short words', open: 'read' },
-    {
-      id: 'coffee',
-      title: 'Coffee corner',
-      text:
-        progress.phraseSet > PHRASE_SETS.length
-          ? 'Phrases · keep them warm'
-          : `Phrases · ${PHRASE_SETS[progress.phraseSet - 1]?.title ?? ''}`,
-      open: 'phrases',
-    },
-  ];
-
-  // The innkeeper's table, while it's locked, says which step opens it, in the road's own count.
-  const stations = written.map((s) => {
-    const note = !s.open && s.id === 'innkeeper' ? opensAt(way, ARABIC_ROAD, 'words') : null;
-    return note ? { ...s, text: note } : s;
+  const sign = (
+    id: string,
+    title: string,
+    note: ReactNode,
+    door: CourtyardDoor | false,
+  ): HallStation => ({
+    id,
+    title,
+    note,
+    icon: ICONS[id],
+    next: HOME[nowDoor] === id,
+    locked: !door,
+    onOpen: () => door && onOpen(door),
   });
 
   // After the Painted Sign, the road goes on with the regulars at the innkeeper's table (#161).
   const road = quest.guest ? regularStatus(progress) : undefined;
-  const trialDoor = road?.trialReady
-    ? {
-        name: road.regular.trial.name,
-        where: `Trial · Chapter ${road.regular.number} · at the table`,
-        open: 'regular' as const,
-      }
-    : quest.trialReady
-      ? {
-          name: `Read ${quest.chapter.trial.name}`,
-          where: 'Trial · Chapter 1 · at the gate',
-          open: 'trial' as const,
-        }
-      : finaleOpen(progress)
-        ? {
-            // The Long Road In's finale (task 4.2): a stranger at the very gate you came in by.
-            name: FINALE_STORY.title,
-            where: 'Finale · Chapter 115 · at the gate',
-            open: 'gate' as const,
-          }
+  const tableTrial = road?.trialReady ? road.regular : undefined;
+  // The finale stays at the gate once played: it is the only way to play it again.
+  const gate =
+    !tableTrial && quest.trialReady
+      ? sign('gate', quest.chapter.trial.name, 'Trial · Chapter 1 · at the gate', 'trial')
+      : !tableTrial && finaleOpen(progress)
+        ? sign(
+            'gate',
+            FINALE_STORY.title,
+            `Finale · Chapter ${FINALE_CHAPTER} · at the gate`,
+            'gate',
+          )
         : undefined;
 
-  // The finale's chapter (task 4.2), once the gate is open and no regular's trial waits.
-  const atGate = finaleOpen(progress) && !road?.trialReady;
+  const rooms: HallRoom[] = [
+    {
+      id: 'court',
+      name: 'Courtyard',
+      place: 'court',
+      stations: [
+        ...(gate ? [gate] : []),
+        sign(
+          'scribe',
+          'The scribe’s table',
+          progress.done ? (
+            'Every letter learned · practice'
+          ) : (
+            <>
+              Lesson {progress.lesson}
+              {'\u00a0· '}
+              <Ar>{lesson?.letters.map((l) => l.letter).join(' ') ?? ''}</Ar>
+              {progress.streak > 0 && `\u00a0· ${progress.streak}/${PASSES_NEEDED}`}
+            </>
+          ),
+          'lesson',
+        ),
+        sign('slate', 'The slate', 'Write the letters you know', 'write'),
+        sign('fountain', 'The fountain', 'Listen: which letter?', 'listen'),
+        sign(
+          'well',
+          'The echo well',
+          `Hear the difference · ${echoPair ? echoPair.title : 'every pair'}`,
+          'echo',
+        ),
+      ],
+      laid: (
+        <>
+          {progress.done && <Cutout place="court" name="open" at="doorway" />}
+          {/* Over the open gate, whose edge reaches two of them on a phone. */}
+          {Array.from({ length: quest.lit }, (_, i) => (
+            <Cutout key={i} place="court" name="milestone" at={`milestone${i + 1}`} />
+          ))}
+        </>
+      ),
+      children: (
+        <p
+          className={`hall-spot khan__count wood-board${gate ? ' is-under' : ''}`}
+          style={spotStyle('court', gate ? 'gate' : 'doorway')}
+        >
+          {quest.lit} of {quest.chapter.lessons} milestones
+        </p>
+      ),
+    },
+    {
+      id: 'common',
+      name: 'Common room',
+      place: 'common',
+      stations: [
+        ...(tableTrial
+          ? [
+              sign(
+                'trial',
+                tableTrial.trial.name,
+                `Trial · Chapter ${tableTrial.number} · at the table`,
+                'regular',
+              ),
+            ]
+          : []),
+        sign(
+          'innkeeper',
+          'The innkeeper’s table',
+          !wordsOpen(progress)
+            ? (opensAt(way, ARABIC_ROAD, 'words') ?? 'Words · pass the Painted Sign')
+            : progress.words.done
+              ? 'Words · keep them fresh'
+              : `Words · ${WORD_CHAPTERS[progress.words.chapter - 1]?.title ?? ''}`,
+          wordsOpen(progress) && 'words',
+        ),
+        sign(
+          'singer',
+          'The singer’s corner',
+          songOpen(progress) ? 'Your songbook' : `Opens after chapter ${SONG_CHAPTER}`,
+          songOpen(progress) && 'song',
+        ),
+        sign(
+          'coffee',
+          'Coffee corner',
+          progress.phraseSet > PHRASE_SETS.length
+            ? 'Phrases · keep them warm'
+            : `Phrases · ${PHRASE_SETS[progress.phraseSet - 1]?.title ?? ''}`,
+          'phrases',
+        ),
+        sign('storyteller', 'The storyteller', 'Read short words', 'read'),
+      ],
+    },
+  ];
 
-  const story = (
+  // The finale's chapter (task 4.2), once the gate is open and no regular's trial waits.
+  const atGate = finaleOpen(progress) && !tableTrial;
+  const chapter = atGate
+    ? `Chapter ${FINALE_CHAPTER}: ${FINALE_STORY.title}`
+    : `Chapter ${road?.regular.number ?? 1}: ${road?.regular.title ?? quest.chapter.title}`;
+  const story = (heldStart: boolean) => (
     <>
-      <p className="khan__kicker">Main questline · {quest.chapter.questline}</p>
-      <h2 className="khan__chapter">
-        {atGate
-          ? `Chapter 115: ${FINALE_STORY.title}`
-          : `Chapter ${road?.regular.number ?? 1}: ${road?.regular.title ?? quest.chapter.title}`}
-      </h2>
+      <p>Main questline · {quest.chapter.questline}</p>
+      {/* Opening late (held back, or its start was never visited), it comes first (#1009). */}
+      {heldStart && (
+        <blockquote className="khan__beat">
+          <ArabicText text={road ? road.regular.intro : quest.chapter.intro} />
+        </blockquote>
+      )}
       <blockquote className="khan__beat">
         <ArabicText
           text={
@@ -344,190 +305,84 @@ function Scene({
         onOpen={(door) => onOpen(door as CourtyardDoor)}
         text={(words) => <ArabicText text={words} />}
       />
-      {songOpen(progress) && (
-        <button type="button" className="khan__sing" onClick={() => onOpen('song')}>
-          The singer’s corner
-        </button>
-      )}
+    </>
+  );
+
+  const known = lettersUpTo(progress.done ? LESSONS.length : progress.lesson - 1).length;
+  const standing = (
+    <>
+      <p>House of the Crossing</p>
+      <p className="khan__rank-ar">
+        <Ar>{here.rank.arabic ?? ''}</Ar>
+      </p>
+      <p>
+        {here.next && (
+          <>
+            Next: <strong>{here.next.name}</strong>
+            {' · '}
+          </>
+        )}
+        {progress.guest
+          ? needLine(here)
+          : `${known} / ${lettersUpTo(LESSONS.length).length} letters`}
+      </p>
+      <Ratings ratings={ratings} />
     </>
   );
 
   return (
-    <div className={`place-scene khan${pan ? ' khan--pan' : ''}${compact ? ' is-compact' : ''}`}>
-      <div
-        className="khan__view"
-        ref={ref}
-        // Panned on a narrow screen, the painting scrolls sideways: a keyboard can scroll it too
-        // (review, 2026-11-19).
-        {...(pan && {
-          tabIndex: 0,
-          role: 'region',
-          'aria-label': 'The caravanserai, scroll sideways',
-        })}
-      >
-        {pan && (
-          <div
-            className="khan__sizer"
-            style={{ width: KHAN_STAGE.width * scale, height: KHAN_STAGE.height * scale }}
-          />
-        )}
-        <div
-          className="khan__stage"
-          style={{
-            width: KHAN_STAGE.width,
-            height: KHAN_STAGE.height,
-            transform: `translate(${x}px, ${y}px) scale(${scale})`,
-          }}
-        >
-          <Layer svg={`<defs>${khan.defs}</defs>${khan.back}`} />
-          <svg
-            className="khan__layer"
-            role="img"
-            aria-label={`${quest.lit} of ${quest.chapter.lessons} milestones lit`}
-            width={KHAN_STAGE.width}
-            height={KHAN_STAGE.height}
-            viewBox={`0 0 ${KHAN_STAGE.width} ${KHAN_STAGE.height}`}
-            dangerouslySetInnerHTML={{ __html: paintMilestones(quest.lit, quest.chapter.lessons) }}
-          />
-
-          {stations.map((s) => {
-            const part = khan.stations[s.id];
-            const plaque = (
-              <span
-                className="khan__plaque"
-                style={{ left: part.plaque.x - part.box.x, top: part.plaque.y - part.box.y }}
-              >
-                <span className="khan__plaque-title">{s.title}</span>
-                <span className="khan__plaque-text">{s.text}</span>
-              </span>
-            );
-            return s.open ? (
-              <button
-                key={s.id}
-                type="button"
-                className={`khan__station khan__station--${s.id}${s.id === compassAt ? ' is-compass' : ''}`}
-                style={at(part.box)}
-                onClick={() => s.open && onOpen(s.open)}
-                tabIndex={compact ? -1 : undefined}
-                aria-hidden={compact || undefined}
-              >
-                <Part svg={part.svg} box={part.box} />
-                {plaque}
-              </button>
-            ) : (
-              <div
-                key={s.id}
-                className={`khan__station khan__station--${s.id} is-locked`}
-                style={at(part.box)}
-                aria-hidden={compact || undefined}
-              >
-                <Part svg={part.svg} box={part.box} />
-                {plaque}
-              </div>
-            );
-          })}
-
-          {trialDoor && (
-            <button
-              type="button"
-              className="khan__gate"
-              style={at(khan.gate)}
-              onClick={() => onOpen(trialDoor.open)}
-              tabIndex={compact ? -1 : undefined}
-              aria-hidden={compact || undefined}
-            >
-              <span
-                className="khan__plaque khan__plaque--trial"
-                style={{ left: khan.gate.w / 2, top: -96 }}
-              >
-                <span className="khan__plaque-title">{trialDoor.name}</span>
-                <span className="khan__plaque-text">{trialDoor.where}</span>
-              </span>
-            </button>
-          )}
-          <Layer svg={khan.front} />
-
-          {!compact && (
-            <section className="khan__scroll" aria-label="Main questline">
-              {story}
-            </section>
-          )}
-          {!compact && (
-            <aside
-              className="khan__banner"
-              style={at(khan.banner)}
-              aria-label="Your standing in the house"
-            >
-              <p className="khan__house">House of the Crossing</p>
-              <p className="khan__rank-ar" lang="ar" dir="rtl">
-                {rank.arabic}
-              </p>
-              <p className="khan__rank">{rank.english}</p>
-              <p className="khan__letters">
-                {progress.guest
-                  ? `${rank.next}: ${toward} / ${standing.checks.length}`
-                  : `${known} / ${total} letters`}
-              </p>
-              <Ratings ratings={ratings} className="khan__ratings" />
-            </aside>
-          )}
-        </div>
-      </div>
-
-      {compact && (
-        <div className="khan__below">
-          <section className="khan__card khan__quest" aria-label="Main questline">
-            {story}
-          </section>
-          <nav className="khan__doors" aria-label="Caravanserai">
-            {trialDoor && (
-              <button
-                type="button"
-                className="khan__card khan__door is-main is-trial"
-                onClick={() => onOpen(trialDoor.open)}
-              >
-                <span className="khan__card-kicker">{trialDoor.where}</span>
-                <span className="khan__door-title">{trialDoor.name}</span>
-                <span className="khan__door-go">Go →</span>
-              </button>
-            )}
-            {[...stations]
-              .sort((a, b) => Number(b.id === compassAt) - Number(a.id === compassAt))
-              .map((s) =>
-                s.open ? (
-                  <button
-                    key={s.id}
-                    type="button"
-                    className={`khan__card khan__door${s.id === compassAt && !trialDoor ? ' is-main' : ''}`}
-                    onClick={() => s.open && onOpen(s.open)}
-                  >
-                    <span className="khan__door-title">{s.title}</span>
-                    <span className="khan__door-text">{s.text}</span>
-                  </button>
-                ) : (
-                  <div key={s.id} className="khan__card khan__door is-locked">
-                    <span className="khan__door-title">{s.title}</span>
-                    <span className="khan__door-text">{s.text}</span>
-                  </div>
-                ),
-              )}
-          </nav>
-          <aside className="khan__card" aria-label="Your standing in the house">
-            <p className="khan__card-kicker">House of the Crossing</p>
-            <p className="khan__card-rank">
-              <bdi lang="ar" dir="rtl">
-                {rank.arabic}
-              </bdi>{' '}
-              · {rank.english}
-            </p>
-            <p className="khan__card-next">
-              Next: {rank.next} ·{' '}
-              {progress.guest ? needLine(standing) : `${known} / ${total} letters`}
-            </p>
-            <Ratings ratings={ratings} className="khan__card-ratings" />
-          </aside>
-        </div>
+    <>
+      {firstVisit}
+      <HallFrame
+        color="var(--guild-arabic-ink)"
+        rooms={rooms}
+        // A trial that waits opens its room, as in the Tower.
+        room={
+          room ?? (tableTrial ? 'common' : quest.trialReady ? 'court' : roomOf(nowDoor)) ?? 'court'
+        }
+        onRoom={(id) => onRoom(id as RoomId)}
+        from={from}
+        rank={{ name: here.rank.name, panel: standing }}
+        next={{
+          room: roomOf(nowDoor),
+          icon: ICONS[HOME[nowDoor] ?? ''] ?? CUP,
+          chapter,
+          story,
+          storyId: { subject: api.subjectId, id: arabicStoryId(progress) },
+          line: <ArabicText text={way.now.kind === 'step' ? way.now.step.invite : way.now.line} />,
+          onGo: nowDoor === HALL_DOOR ? undefined : () => onOpen(nowDoor as CourtyardDoor),
+        }}
+      />
+      {fresh.length > 0 && (
+        <RankUp guild="House of the Crossing" rank={here.rank} after={here} onTake={take} />
       )}
-    </div>
+    </>
+  );
+}
+
+/** The house's main skills, rated with the rank (#180, ADR 0024): what you do now, not what you've done. */
+const RATED = [
+  ['read', 'Read'],
+  ['listen', 'Listen'],
+] as const;
+
+function Ratings({ ratings }: { ratings: ReadonlyMap<string, SkillRating> }) {
+  // Before any rated session there's nothing to show: say when ratings come, not a row of dashes.
+  if (RATED.every(([skill]) => !ratings.get(skill))) {
+    return <p aria-label="Your skill ratings">Skill ratings appear after your first sessions.</p>;
+  }
+  return (
+    <p aria-label="Your skill ratings">
+      {RATED.map(([skill, label], i) => {
+        const r = ratings.get(skill);
+        return (
+          <span key={skill}>
+            {i > 0 && ' · '}
+            {label} {r ? Math.round(r.rating).toLocaleString('en-US') : 'not yet'}
+            {r?.provisional && <small title="Provisional: still settling">?</small>}
+          </span>
+        );
+      })}
+    </p>
   );
 }

@@ -1,3 +1,4 @@
+import { onChromium } from './engine.ts';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
@@ -5,9 +6,13 @@ import { signedIn } from './fake-supabase.ts';
 // allowed without a prompt. Our functions are faked: Whisper "hears" a line, the regular answers.
 test.use({
   permissions: ['microphone'],
-  launchOptions: {
-    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
-  },
+  launchOptions: onChromium({
+    args: [
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
+      '--disable-best-effort-tasks', // as in playwright.config.ts, which this replaces
+    ],
+  }),
 });
 
 const GUEST = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
@@ -42,13 +47,14 @@ test('say your line: Whisper writes it in the box, and you send it', async ({ pa
   expect(asked[1]?.turns.at(-1)).toEqual({ who: 'you', text: 'منيح الحمد لله' });
 });
 
-test('when the listening fails, it says so and you can type', async ({ page }) => {
+test('when the listening fails, yours or everyone’s, it says so and you can type (ADR 0041)', async ({
+  page,
+}) => {
   await page.route('**/api/partner', (route) =>
     route.fulfill({ json: { text: 'أهلا! كيفك؟', left: 50 } }),
   );
-  await page.route('**/api/understood', (route) =>
-    route.fulfill({ status: 429, json: { error: 'daily-limit' } }),
-  );
+  let error = 'daily-limit';
+  await page.route('**/api/understood', (route) => route.fulfill({ status: 429, json: { error } }));
   await signedIn(page, [], [], {
     ...GUEST,
     chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
@@ -59,23 +65,8 @@ test('when the listening fails, it says so and you can type', async ({ page }) =
   await page.getByRole('button', { name: '■ Stop' }).click();
   await expect(page.getByText('That’s all the listening for today.')).toBeVisible();
   await expect(page.getByLabel('Your line, in Arabic')).toHaveValue('');
-});
 
-test('when everyone’s listening is used up, it says so and you can type (ADR 0041)', async ({
-  page,
-}) => {
-  await page.route('**/api/partner', (route) =>
-    route.fulfill({ json: { text: 'أهلا! كيفك؟', left: 50 } }),
-  );
-  await page.route('**/api/understood', (route) =>
-    route.fulfill({ status: 429, json: { error: 'site-limit' } }),
-  );
-  await signedIn(page, [], [], {
-    ...GUEST,
-    chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
-  });
-  await page.goto('/caravanserai?open=chat');
-  await page.getByRole('button', { name: /Salim the carter/ }).click();
+  error = 'site-limit';
   await page.getByRole('button', { name: '🎙 Say your line' }).click();
   await page.getByRole('button', { name: '■ Stop' }).click();
   await expect(page.getByText('The listening is used up for everyone today.')).toBeVisible();

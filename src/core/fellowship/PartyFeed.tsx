@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { dayLabel, milestoneLine, type FellowshipSource, type Milestone } from './fellowship.ts';
+import { Panel } from '../ui/Panel.tsx';
 import './fellowship.css';
 
 /**
@@ -30,10 +31,7 @@ export function PartyFeed({
   }, [source]);
   if (rows === null || rows === 'failed') return null;
   return (
-    <section className="party-feed" aria-labelledby="party-feed-title">
-      <h2 id="party-feed-title" className="party-feed__title">
-        Word in the square
-      </h2>
+    <Panel title="Word in the square">
       {rows.length === 0 ? (
         <p className="party-feed__slip">
           No news yet. When you or a friend takes a rank, passes a trial or keeps a long streak, it
@@ -42,13 +40,13 @@ export function PartyFeed({
       ) : (
         <ul className="party-feed__list">
           {rows.map((m) => (
-            <li key={m.id} className={`party-feed__slip${m.me ? ' party-feed__slip--mine' : ''}`}>
+            <li key={m.id} className="party-feed__slip">
               <span className="party-feed__line">{milestoneLine(m, places)}</span>
               <span className="party-feed__day">{dayLabel(m.day, today)}</span>
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </Panel>
   );
 }

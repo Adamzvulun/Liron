@@ -2,6 +2,7 @@
 // understand me?" check (ADR 0014). Used by the coffee corner and the word path (#195).
 import { useState } from 'react';
 import { SpeechError, type Heard, type SpeechProblem } from '../../../core/speech.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 import { judge, type Verdict } from './understood.ts';
 import { useRecorder } from './useRecorder.ts';
 
@@ -19,7 +20,7 @@ export function Compare({
   audio: string;
   /** What should be said, in Arabic, for the "understood" check. */
   target: string;
-  play: (path: string) => void;
+  play: (path: string) => unknown;
   check?: (audio: Blob) => Promise<Heard>;
 }) {
   const rec = useRecorder();
@@ -28,31 +29,27 @@ export function Compare({
   return (
     <div className="arabic__compare">
       {rec.state === 'recording' ? (
-        <button type="button" className="lesson__go arabic__rec is-on" onClick={rec.stop}>
+        <Button className="arabic__rec is-on" onClick={rec.stop}>
           ■ Stop
-        </button>
+        </Button>
       ) : (
-        <button
-          type="button"
-          className="lesson__plain arabic__rec"
+        <Button
+          kind="plain"
+          className="arabic__rec"
           disabled={rec.state === 'starting'}
           onClick={() => void rec.start()}
         >
           ● {rec.url ? 'Record again' : 'Record yourself'}
-        </button>
+        </Button>
       )}
       {rec.url && (
         <>
-          <button type="button" className="lesson__plain" onClick={() => play(audio)}>
+          <Button kind="plain" onClick={() => play(audio)}>
             ▶ Speaker
-          </button>
-          <button
-            type="button"
-            className="lesson__plain"
-            onClick={() => void new Audio(rec.url ?? '').play()}
-          >
+          </Button>
+          <Button kind="plain" onClick={() => void new Audio(rec.url ?? '').play()}>
             ▶ You
-          </button>
+          </Button>
         </>
       )}
       {rec.url && rec.blob && check && (
@@ -115,18 +112,13 @@ export function UnderstoodCheck({
     <div className="arabic__check" aria-live="polite">
       {(state.kind === 'ready' || state.kind === 'checking') && (
         <>
-          <button
-            type="button"
-            className="lesson__plain"
-            disabled={state.kind === 'checking'}
-            onClick={run}
-          >
+          <Button kind="plain" busy={state.kind === 'checking'} onClick={run}>
             {state.kind === 'checking'
               ? 'Listening…'
               : hint
                 ? 'What would they hear?'
                 : 'Would they understand me?'}
-          </button>
+          </Button>
           <p className="arabic__note">
             Sends this recording to Groq, which writes down what it heard.
             {hint && ' Wear headphones when you shadow, or it hears the speaker too.'}

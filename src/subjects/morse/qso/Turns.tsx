@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Button } from '../../../core/ui/Button.tsx';
 import { decode } from '../send/decoder.ts';
 import type { Audio } from '../send/deskAudio.ts';
 import { Keying } from '../send/SendDrill.tsx';
@@ -66,7 +67,7 @@ export function HearTurn({
 
   return (
     <form
-      className="lesson__card qso__card"
+      className="lesson__card wood-board qso__card"
       onSubmit={(e) => {
         e.preventDefault();
         if (filled) onDone(copies);
@@ -108,9 +109,8 @@ export function HearTurn({
         ),
       )}
       <div className="lesson__actions">
-        <button
-          type="button"
-          className="lesson__plain"
+        <Button
+          kind="plain"
           disabled={again || playing}
           aria-label="AGN: hear it again"
           onClick={() => {
@@ -121,11 +121,10 @@ export function HearTurn({
           }}
         >
           AGN <small className="qso__gloss">again</small>
-        </button>
+        </Button>
         {qrs && (
-          <button
-            type="button"
-            className="lesson__plain"
+          <Button
+            kind="plain"
             aria-label="QRS: ask them to send slower"
             onClick={() => {
               setPlaying(true);
@@ -133,11 +132,11 @@ export function HearTurn({
             }}
           >
             QRS <small className="qso__gloss">slower</small>
-          </button>
+          </Button>
         )}
-        <button type="submit" className="lesson__go" disabled={!filled}>
+        <Button type="submit" disabled={!filled}>
           Over
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -220,9 +219,9 @@ export function FreeTurn({
         onDone={(marks) => onDone(decode(marks, { startDitMs }).text)}
       />
       <div className="lesson__actions">
-        <button type="button" className="lesson__plain" onClick={() => onDone('')}>
+        <Button kind="plain" onClick={() => onDone('')}>
           Skip: no news today
-        </button>
+        </Button>
       </div>
     </>
   );

@@ -4,11 +4,11 @@ Waymark is hosted on **Vercel's free Hobby plan**, connected to this GitHub repo
 
 | Branch | Vercel environment | Who sees it |
 |---|---|---|
-| `main` | **Production**: the live site, **https://www.waymarrk.com** (`waymarrk.com` redirects to it; the old https://waymark-phi.vercel.app still works) | Anyone with the link; the app requires login (#16) |
+| `main` | **Production**: the live site, **https://waymarrk.com** (`www.waymarrk.com` redirects to it, #708; the old https://waymark-phi.vercel.app still works) | Anyone with the link; the app requires login (#16) |
 | `dev` | **Preview**, at **https://dev.waymarrk.com** (the domain is assigned to the `dev` branch; the old branch URL https://waymark-git-dev-adamzvuluns-projects.vercel.app still works): the live dev site | Only people logged into the Vercel account (Deployment Protection) |
 | other branches | **Preview**, one URL per push, plus a stable per-branch URL. **None** for Claude's `claude/…` branches and `release/…` branches ([ADR 0057](../decisions/0057-fewer-deploys.md)) | Same as `dev` |
 
-`vercel.json` pins the build: framework Vite, `npm ci`, `npm run build`, and **only `dist/` is published**, plus the functions in `api/` (Vercel builds each on its own, so they import nothing from `src/`). Every path except `/api/` falls back to `index.html`. That matters because the repo also holds `docs/` (with its spikes) and the copyrighted `sources/` (ADR 0011). Without a build, Vercel would serve the repo's files as they are. `package.json` pins Node `22.x`, the same as CI. Without that, Vercel would pick its newest Node.
+`vercel.json` pins the build: framework Vite, `npm ci`, `npm run build`, and **only `dist/` is published**, plus the functions in `api/` (Vercel builds each on its own, so they import nothing from `src/`). Every path except `/api/` and `/assets/` falls back to `index.html`; a missing file in `/assets/` gets its 404 from `api/missing.ts` (#990). That matters because the repo also holds `docs/` (with its spikes) and the copyrighted `sources/` (ADR 0011). Without a build, Vercel would serve the repo's files as they are. `package.json` pins Node `22.x`, the same as CI. Without that, Vercel would pick its newest Node.
 
 ## One-time setup (Adam, in the Vercel dashboard)
 Do this only **after `main` contains the app** (the first release, `v0.1.0`). Importing while `main` has no app would publish the raw repo files.
@@ -31,13 +31,13 @@ Set them in **Settings → Environment Variables**, never in git (`.env*` is git
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | `waymark-prod` project | `waymark-dev` project | #16, steps in [SUPABASE](SUPABASE.md). `VITE_` variables end up in the browser bundle. That's fine for the publishable key, which is designed to be public; Row Level Security guards the data. **Set them before merging the code that uses them**, or that deploy shows "Not set up yet". |
 | `GROQ_API_KEY` | ✓ | ✓ | The "understood" check (ADR 0014), in `api/understood.ts`. **No `VITE_` prefix**: server-only, never sent to the browser. Use separate keys for Production and Preview if you can. The function also reads the two Supabase variables above, at run time. |
 | `SUPABASE_SECRET_KEY` | `waymark-prod`'s | `waymark-dev`'s | Invite links ([ADR 0052](../decisions/0052-invite-links.md)), in `api/join.ts`: makes a friend's account. **Server-only, never `VITE_`.** It can do anything in its project, so it goes nowhere else. Supabase → Project Settings → API Keys. Without it, the join page says invites aren't set up. |
-| `GEMINI_SONGS_API_KEY` | ✓ | ✓ | Songs (Phase 15, [ADR 0059](../decisions/0059-songs-from-youtube.md)), in `api/song.ts`: Gemini listens to the YouTube link. **Paid**, from its own Google Cloud project with billing and a budget alert, so the songs never use the Radio Room's quota (HANDOFF 209 has the steps). Server-only. Without it, new songs can't be heard; songs already in the songbook still open. |
+| `GEMINI_SONGS_API_KEY` | ✓ | ✓ | Songs (Phase 15, [ADR 0059](../decisions/0059-songs-from-youtube.md)), in `api/song.ts`: Gemini listens to the YouTube link. **Paid**, from its own Google Cloud project with billing and a budget alert, so the songs never use the Radio Room's quota ([the old handoff](../archive/HANDOFF.md), item 209, has the steps). Server-only. Without it, new songs can't be heard; songs already in the songbook still open. |
 | `ANTHROPIC_API_KEY` | ✓ | ✓ | Songs, in `api/song.ts`: Claude explains each line and settles songs heard by ear. **Paid**; set a monthly spend limit in the Claude Console. Server-only. Without it, Gemini and then Groq explain. |
 | `ANTHROPIC_WORKSPACE_ID` | ✓ | ✓ | Songs: the Console workspace (`wrkspc_…`, Settings → Workspaces → ID) that a key scoped to the whole organization must name on each call; without it such a key is refused (logged as `song: Claude refused`). Not a secret. Leave it out for a key made inside a workspace. |
 | `SONGS_CLAUDE_MONTHLY_USD`, `SONGS_GEMINI_MODELS`, `SONGS_GEMINI_BY_EAR_MODELS` | optional | optional | Songs: the game's own Claude budget in dollars (default 10; set it to the Console's cap, $10 since 2026-12-09, so the game falls back before the Console refuses; at 80% explaining falls back to Gemini, then Groq), and Gemini's model order, comma-separated (default `gemini-3.8-flash,gemini-3.6-flash,gemini-3.5-flash-lite`; songs heard by ear try `gemini-4-hydrogen` before that list, and `SONGS_GEMINI_BY_EAR_MODELS`, when set, replaces their whole order, #663; Google renames models often). |
 | `GEMINI_API_KEY` | ✓ | ✓ | The AI partner (E15, ADR 0036), in `api/partner.ts`: the Radio Room operators' news. Server-only, like the Groq key. A free AI Studio key; **don't attach a billing account** to its Cloud project (ADR 0036 keeps it on the free tier). The partner also uses `GROQ_API_KEY` as its backup and works with either key alone. Without both, operators keep their scripted lines. The regulars' voices (`api/voice.ts`) use it too; without it, Hear it isn't shown. |
 
-**The functions in `api/`** (each needs the two Supabase variables at run time, to check who is asking):
+**The functions in `api/`** (all but `api/missing.ts` need the two Supabase variables at run time, to check who is asking):
 
 | Function | What it does | Keys it uses | What it spends |
 |---|---|---|---|
@@ -46,23 +46,35 @@ Set them in **Settings → Environment Variables**, never in git (`.env*` is git
 | `api/song.ts` | Songs: looks up the lyrics (LRCLIB), has Gemini listen to the link, explains and settles lines with Claude, saves word fixes and pasted lyrics (3 pastes a player in 2 days), all into the shared songbook | `GEMINI_SONGS_API_KEY`, `ANTHROPIC_API_KEY`, `SUPABASE_SECRET_KEY`, and `GROQ_API_KEY` as the last fallback | One of the player's 5 new songs a day (opening a ready song is free); the game stops at 7 hours of video a day |
 | `api/voice.ts` | Reads a regular's line aloud at the inn when the player presses Hear it ([ADR 0064](../decisions/0064-the-regulars-speak-aloud.md)): Gemini 3.8 Flash TTS, then Flash Lite | `GEMINI_API_KEY` | One of the player's 10 voiced lines a day; the site stops at 11 a day (Flash's measured free day) |
 | `api/join.ts` | Makes a friend's account from an invite link, and makes them the inviter's friend | `SUPABASE_SECRET_KEY` | Nothing: one link, one account |
+| `api/admin.ts` | Admin dashboard, Accept ([ADR 0066](../decisions/0066-the-admin-dashboard.md)): emails the invite to a request's address, which it reads from the row (never from the caller), and clears the row; also ban, unban and delete of a player (never the caller or a listed admin, #851) | `SUPABASE_SECRET_KEY`, and the caller must pass `is_admin()` | Nothing: only an admin with two-factor can call it; a repeat finds no row, a repeat ban or unban sets the same state, and a repeat delete answers 404 |
 | `api/services.ts` | Tells a signed-in player which of the above are switched on (#316): four true-or-false answers, never a key or anything about one | Reads whether the two keys exist | Nothing: no AI call. It asks Supabase whose token it was sent, and the browser keeps the answer for five minutes |
+| `api/missing.ts` | The 404 for a file under `/assets/` that a release removed, sent so the browser doesn't keep it for a year (#990) | None | Nothing; one of the month's function calls |
 
-After adding or removing a key, open **Settings → Services** on the site: it should say "ready" or "not set up on this site" for each line.
+After adding or removing a key, open **the keeper's room → Health → Services** on the site: it should say "ready" or "not set up on this site" for each line.
 
 ## Free-plan limits (checked 2026-11-02 on vercel.com/docs)
 - 100 deployments/day, 1 build at a time, 45 min per build.
 - 100 GB data transfer/month, 1,000,000 requests/month, 1,000,000 function invocations/month.
+- 12 functions per deployment; `api/` holds 9 (2026-12-22).
 - Going over doesn't bill on Hobby. Vercel says you usually wait until 30 days have passed before you can use that feature again.
 - Hobby is for personal, non-commercial use, which fits Waymark.
 
 ## Releasing
-See [ADR 0015](../decisions/0015-branches-and-environments.md) and [WORKFLOW](WORKFLOW.md):
-1. Check the dev site.
-2. Open a PR from `dev` into `main` titled `Release vX.Y.Z`, with a short list of changes.
-3. When CI is green, it is merged with a **merge commit** (who merges: `.claude/CLAUDE.md`, Standing OK).
-4. The `Release tags` workflow tags `main` with `vX.Y.Z` and publishes its GitHub Release ([CI](CI.md)).
-5. **Check the runs on `main`:** DB migrate green, then, while `waymark-prod` has no Tarab file, the `Tarab` workflow (ADR 0063). It starts by itself on the release that brings `scripts/tarab/` changes, after waiting for the bucket DB migrate makes; if it didn't run, run it by hand (Actions → Tarab → Run workflow, on `main`). Good: its log ends `Uploaded tarab/songs.json.gz.` and Supabase → `waymark-prod` → Storage → `tarab` holds the file. Without it, prod songs heard by ear simply go without Tarab's corrections.
+Branches: [ADR 0015](../decisions/0015-branches-and-environments.md). Releases come from `dev` when Adam asks for one; who merges is in `.claude/CLAUDE.md` (What only Adam decides).
+
+**The version number** ([ADR 0040](../decisions/0040-versions-on-a-map.md), [ADR 0061](../decisions/0061-the-road-past-one-x.md), which names the chapters): **X** is a new chapter, something a player meets for the first time; **Y** is a planned release inside it; **Z** is a fix to the live site. Parked work gets a number only when it is un-parked.
+
+**The steps, the same every time:**
+1. Every task of the release is merged into `dev` and its issue closed.
+2. [The checkpoint](CI.md#the-checkpoint-on-dev-1109) is green on that commit of `dev` (it runs everything a release runs), and Adam has had the dev site to check.
+3. `package.json` carries the version, and `docs/process/releases/vX.Y.Z.md` says what a player gets, in plain words, each claim checked against an ADR or the code. `tests/version.test.ts` fails until the version matches the newest notes. The same PR changes the “Last release” line in `backup.yml`, so its merge takes a [fresh backup](RUNNING.md). Grep all of `docs/`, ADRs included, case-insensitive, for the shipped features' old status words (🧪, "built on dev", "switched off", "planned"), and give the reviewer the claims with their sources and the grep's hits.
+4. Open a PR from `dev` into `main` titled `Release vX.Y.Z — Name`. CI runs everything on it: every spec on desktop and phone, and the accessibility checks.
+5. **Adam's part:** for an X.0, the [release checklist](release-checklist.md), extended for what's new; otherwise a short list of the new things only. Problems found now are fixed on `dev`, which the PR carries.
+6. `reviewer` passes the head of `dev` that is being released, and `tester` plays it: the merge script refuses without both (run `git fetch --unshallow origin` first: a cloud clone lacks the history it compares). Each change was reviewed on its way into `dev`, so this review covers what releasing adds: the version, the notes and each claim in them, the migrations in order, and the live site's settings the release needs. When CI is green, it is merged with a **merge commit**. The `Release tags` workflow tags `main` with `vX.Y.Z` and publishes its GitHub Release ([CI](CI.md)).
+7. **Check the runs on `main`:** DB migrate green, then, while `waymark-prod` has no Tarab file, the `Tarab` workflow (ADR 0063). It starts by itself on the release that brings `scripts/tarab/` changes, after waiting for the bucket DB migrate makes; if it didn't run, run it by hand (Actions → Tarab → Run workflow, on `main`). Good: its log ends `Uploaded tarab/songs.json.gz.` and Supabase → `waymark-prod` → Storage → `tarab` holds the file. Without it, prod songs heard by ear simply go without Tarab's corrections.
+8. Adam signs in on the live site, and [STATUS](STATUS.md) says what is released.
+
+A problem found **after** the merge is a Z fix: into `main` through a small PR, then merged back into `dev`.
 
 ### The first real release, v1.0.0
 Done 2026-11-17; kept for its one-time steps.
@@ -88,4 +100,8 @@ Done 2026-11-17; kept for its one-time steps.
 
 ## The link preview card
 
-`index.html` carries Open Graph tags, so a link shows a card in WhatsApp, Messages and the like. The card is `public/og-image.png`, drawn from the sign-in gate by `node scripts/og-image.ts`. Apps want the card's whole address: at build time Vite fills `%SITE%` from `VERCEL_PROJECT_PRODUCTION_URL`, a variable Vercel sets by itself (the live site's shortest address, its own domain once it has one). Nothing to add in Vercel. Previews are behind Vercel Authentication, so only the live site's links show the card.
+`index.html` carries Open Graph tags, so a link shows a card in WhatsApp, Messages and the like. The card is `public/og-image.png`, drawn from the city gate's picture by `node scripts/og-image.ts`. Apps want the card's whole address: at build time Vite fills `%SITE%` from `VERCEL_PROJECT_PRODUCTION_URL`, a variable Vercel sets by itself (the live site's shortest address, its own domain once it has one). Nothing to add in Vercel. Previews are behind Vercel Authentication, so only the live site's links show the card.
+
+## The front page's pictures
+
+`welcome/` shows the city, so its pictures change when the city does. The square, the two halls and the house (`welcome/img/`) are taken from the app by `FRONT_PICTURES=write npx playwright test front-pictures --project=desktop`, and Nour (`welcome/nour.svg`) is written by `node scripts/nour-svg.ts`. Look at the pictures after. To take one of them alone, add `-g` and its name (`-g house`).

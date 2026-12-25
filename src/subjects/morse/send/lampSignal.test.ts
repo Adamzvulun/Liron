@@ -57,6 +57,7 @@ describe('the Lamp Signal (#175)', () => {
     await reportLamp(api, NEW_PROGRESS, next, pass, 90);
     expect(saveSession.mock.calls[0]?.[0]).toMatchObject({
       xp: 50,
+      minutes: 1.5,
       events: [{ kind: 'trial-lamp-signal' }],
     });
     expect(applyLamp(next, pass)).toBe(next);

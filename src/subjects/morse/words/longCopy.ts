@@ -3,7 +3,7 @@
 // copy). From 28 wpm it plays once and you type it a word behind (copy behind), graded on the
 // words. Pure rules here; the screen is LongCopy.tsx. Design: docs/game/morse-speed.md §3.
 
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import pack from '../../../../content/morse/longcopy.json' with { type: 'json' };
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { FinaleQuestion } from '../qso/fortyWinters.ts';
@@ -20,10 +20,10 @@ type Fact = 'name' | 'qth' | 'call' | 'wx' | 'rig';
 const FACTS: readonly Fact[] = ['name', 'qth', 'call', 'wx', 'rig'];
 
 const Lines = z.object({
-  templates: z.array(z.string().min(1)).min(1),
-  weather: z.array(z.string().min(1)).min(4),
-  rigs: z.array(z.string().min(1)).min(4),
-  asks: z.record(z.enum(['name', 'qth', 'call', 'wx', 'rig']), z.string().min(1)),
+  templates: z.array(z.string().check(z.minLength(1))).check(z.minLength(1)),
+  weather: z.array(z.string().check(z.minLength(1))).check(z.minLength(4)),
+  rigs: z.array(z.string().check(z.minLength(1))).check(z.minLength(4)),
+  asks: z.record(z.enum(['name', 'qth', 'call', 'wx', 'rig']), z.string().check(z.minLength(1))),
 });
 const LINES = Lines.parse(pack.items[0]?.data);
 

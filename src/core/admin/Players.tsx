@@ -1,0 +1,291 @@
+import { useContext, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { BackLink } from '../ui/BackLink.tsx';
+import { useHistoryState } from '../router.ts';
+import { openPlayer, playerOf, RoomContext } from './room.ts';
+import { subjects } from '../../subjects/index.ts';
+import { supabase } from '../auth/supabase.ts';
+import { dayText, initials, searchPlayers, type Player } from './players.ts';
+import { PlayerRoads } from './Progress.tsx';
+import { PlayerActions } from './PlayerActions.tsx';
+import { playerRoads, type ProgressRow } from './progress.ts';
+
+type Roads = Awaited<ReturnType<typeof playerRoads>> | 'loading' | 'error';
+
+/** The elements around `el`, one of which scrolls it. */
+const above = (el: Element | null): Element[] =>
+  el?.parentElement ? [el.parentElement, ...above(el.parentElement)] : [];
+
+/** The searchable list; `state` null is loading. */
+export function PlayerList({
+  state,
+  query,
+  onQuery,
+  onOpen,
+}: {
+  state: Player[] | null | 'error';
+  query: string;
+  onQuery: (q: string) => void;
+  onOpen: (p: Player) => void;
+}) {
+  if (state === null) return <p role="status">Loading players…</p>;
+  if (state === 'error') return <p role="alert">Couldn’t load the players. Try again later.</p>;
+  const shown = searchPlayers(state, query);
+  return (
+    <div className="admin-players">
+      <label className="admin-players__search">
+        <span className="visually-hidden">Search by name or email</span>
+        <input
+          type="search"
+          placeholder="Search by name or email"
+          value={query}
+          onChange={(e) => onQuery(e.target.value)}
+        />
+      </label>
+      {shown.length === 0 ? (
+        <p>{state.length === 0 ? 'No players yet.' : 'No player matches that.'}</p>
+      ) : (
+        <>
+          <p className="admin-players__count" aria-live="polite">
+            {shown.length} {shown.length === 1 ? 'player' : 'players'}
+          </p>
+          <ul className="admin-cards admin-players__cards">
+            {shown.map((p) => (
+              <li key={p.id} className="admin-card admin-card--row">
+                <span className="admin-card__av" aria-hidden="true">
+                  {initials(p.name)}
+                </span>
+                <button
+                  type="button"
+                  className="admin-card__open"
+                  data-player={p.id}
+                  onClick={() => onOpen(p)}
+                >
+                  <b>{p.name || '(no name)'}</b>
+                  <small>{p.email}</small>
+                  <small>
+                    Level {p.level} · {p.banned ? 'Access off' : 'Access on'} ·{' '}
+                    {p.last_day ? dayText(p.last_day) : 'never'}
+                  </small>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <table className="admin-progress__table admin-players__table">
+            <caption aria-live="polite">
+              {shown.length} {shown.length === 1 ? 'player' : 'players'}
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Name</th>
+                <th scope="col">Email</th>
+                <th scope="col">Level</th>
+                <th scope="col">Access</th>
+                <th scope="col">Last active</th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((p) => (
+                <tr key={p.id}>
+                  <th scope="row">
+                    <button
+                      type="button"
+                      className="admin__link"
+                      data-player={p.id}
+                      onClick={() => onOpen(p)}
+                    >
+                      {p.name || '(no name)'}
+                    </button>
+                  </th>
+                  <td>{p.email}</td>
+                  <td>{p.level}</td>
+                  <td>{p.banned ? 'Access off' : 'On'}</td>
+                  <td>{p.last_day ? dayText(p.last_day) : 'never'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** One player: the facts of the list and where each road stands. */
+export function PlayerPage({
+  player,
+  roads,
+  onBack,
+  onManaged,
+  onGifted,
+  active = true,
+}: {
+  player: Player;
+  roads: Roads;
+  onBack: () => void;
+  /** Whether People is the section shown: only then is the way back in the room's head. */
+  active?: boolean;
+  onManaged?: (action: 'ban' | 'unban' | 'delete') => void;
+  onGifted?: () => void;
+}) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    for (const el of above(heading.current)) el.scrollTop = 0;
+    heading.current?.focus();
+  }, []);
+  const back = (
+    <BackLink className="admin-players__back" onClick={onBack}>
+      <span className="admin-players__chevron">‹</span> People
+    </BackLink>
+  );
+  const head = typeof document === 'undefined' ? null : document.getElementById('keeper-back');
+  return (
+    <div className="admin-players">
+      {head && active ? createPortal(back, head) : back}
+      <section className="admin-card admin-head" aria-labelledby="player-name">
+        <span className="admin-card__av" aria-hidden="true">
+          {initials(player.name)}
+        </span>
+        <div>
+          <h2 id="player-name" ref={heading} tabIndex={-1}>
+            {player.name || '(no name)'}
+          </h2>
+          <p>
+            {player.email} · joined {dayText(player.created_at)} · last active{' '}
+            {player.last_day ? dayText(player.last_day) : 'never'}
+            {player.banned && ' · Access off'}
+          </p>
+        </div>
+        <p className="admin-head__stats">
+          Level {player.level} · {player.gold.toLocaleString('en-US')} gold · Gems: {player.gems}
+        </p>
+      </section>
+      <h3 className="admin-keeper__h">Roads</h3>
+      {roads === 'loading' ? (
+        <p role="status">Loading the roads…</p>
+      ) : roads === 'error' ? (
+        <p role="alert">Couldn’t load this player’s roads.</p>
+      ) : (
+        <PlayerRoads roads={roads} />
+      )}
+      <PlayerActions
+        player={player.id}
+        name={player.name}
+        roads={subjects.map((s) => ({ subject: s.id }))}
+        onManaged={onManaged}
+        onGifted={onGifted}
+      />
+    </div>
+  );
+}
+
+export function Players({ active = true }: { active?: boolean }) {
+  const [list, setList] = useState<Player[] | null | 'error'>(supabase ? null : 'error');
+  const [query, setQuery] = useState('');
+  // Who is open is the history entry's (room.ts); `open` is them as last seen, for a deleted one.
+  const id = playerOf(useHistoryState());
+  const [open, setOpen] = useState<Player | null>(null);
+  const [roads, setRoads] = useState<{ id: string; roads: Roads } | null>(null);
+  const [gifts, setGifts] = useState(0);
+  const room = useContext(RoomContext);
+  // Leaving their page forgets them: Forward must not bring a deleted player back.
+  const [opened, setOpened] = useState(id);
+  if (opened !== id) {
+    setOpened(id);
+    if (!id) setOpen(null);
+  }
+  const shown =
+    (Array.isArray(list) ? list.find((p) => p.id === id) : undefined) ??
+    (open?.id === id ? open : null);
+  // Asked again after each gift. A list already shown outlives a failed ask.
+  useEffect(() => {
+    if (!supabase) return;
+    let live = true;
+    const failed = () => live && setList((l) => (Array.isArray(l) ? l : 'error'));
+    void Promise.resolve(supabase.rpc('admin_players')).then(({ data, error }) => {
+      if (error || !data) failed();
+      else if (live) setList(data as Player[]);
+    }, failed);
+    return () => {
+      live = false;
+    };
+  }, [gifts]);
+  useEffect(() => {
+    if (!supabase || !id) return;
+    let live = true;
+    const got = (r: Roads) => live && setRoads({ id, roads: r });
+    void Promise.resolve(supabase.rpc('admin_player_progress', { p_id: id }))
+      .then(({ data, error }) => {
+        if (error || !data) throw new Error('no roads');
+        return playerRoads(data as ProgressRow[], subjects);
+      })
+      .then(got, () => got('error'));
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  // An entry for someone who isn't there (gone since, or the list didn't load): step off it.
+  const nobody = !!id && !shown && list !== null;
+  useEffect(() => {
+    if (nobody) window.history.back();
+  }, [nobody]);
+  // Back to the same place in the list, on the player who was open.
+  const root = useRef<HTMLDivElement>(null);
+  const last = useRef<string | undefined>(undefined);
+  const was = useRef<{ el: Element; top: number } | null>(null);
+  useEffect(() => {
+    if (id) {
+      last.current = id;
+      return;
+    }
+    if (!last.current || !active || !Array.isArray(list)) return;
+    if (was.current) was.current.el.scrollTop = was.current.top;
+    // A card and a table row each have a button; one of the two is shown.
+    const row = [...(root.current?.querySelectorAll<HTMLElement>('[data-player]') ?? [])].find(
+      (b) => b.dataset.player === last.current && b.getClientRects().length > 0,
+    );
+    (row ?? root.current?.querySelector('input'))?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'nearest' });
+    last.current = undefined;
+    was.current = null;
+  }, [id, active, list]);
+  return (
+    <div ref={root}>
+      {id && shown ? (
+        <PlayerPage
+          key={id}
+          player={shown}
+          active={active}
+          roads={roads?.id === id ? roads.roads : 'loading'}
+          onGifted={() => setGifts((n) => n + 1)}
+          onBack={() => (room ? room.ask(1) : window.history.back())}
+          onManaged={(action) => {
+            // Keep the list true without a reload: a deleted player leaves it, a switch flips its flag.
+            const banned = action === 'ban';
+            setOpen(action === 'delete' ? shown : { ...shown, banned });
+            setList((l) =>
+              Array.isArray(l)
+                ? action === 'delete'
+                  ? l.filter((p) => p.id !== id)
+                  : l.map((p) => (p.id === id ? { ...p, banned } : p))
+                : l,
+            );
+          }}
+        />
+      ) : (
+        <PlayerList
+          state={list}
+          query={query}
+          onQuery={setQuery}
+          onOpen={(p) => {
+            // The panel scrolls on a computer, the sheet on a phone.
+            const el = above(root.current).find((a) => a.scrollTop > 0);
+            was.current = el ? { el, top: el.scrollTop } : null;
+            setOpen(p);
+            openPlayer(p.id);
+          }}
+        />
+      )}
+    </div>
+  );
+}

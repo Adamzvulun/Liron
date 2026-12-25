@@ -8,6 +8,8 @@ import { seeded } from '../lesson/questions.ts';
 import { latinToHebrew } from '../phrases/hebrew.ts';
 import type { ArabicProgress } from '../progress.ts';
 import { shuffle } from '../core/coreWords.ts';
+import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 import { hearCard, hearPool, markPlaced, pickSentences, type HearCard } from './hear.ts';
 import { reportHear } from './report.ts';
 import { SLOW_RATE, XP_PER_SENTENCE } from './shadow.ts';
@@ -88,7 +90,7 @@ export function HearIt({
   if (!card) {
     const good = answered.filter((a) => a.meaning && a.order).length;
     return (
-      <div className="lesson__card lesson__start">
+      <div className="lesson__card wood-board lesson__start">
         <p className="lesson__kicker">Hear it · done</p>
         {saveFailed && (
           <p className="lesson__warning" role="alert">
@@ -108,9 +110,9 @@ export function HearIt({
         )}
         <div className="lesson__actions">
           <NextStep />
-          <button type="button" className="lesson__plain" onClick={onLeave}>
+          <Button kind="plain" onClick={onLeave}>
             Back to the well
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -128,6 +130,8 @@ export function HearIt({
       api,
       all.map((a) => ({ sentence: a.card.sentence, meaning: a.meaning, order: a.order })),
       (performance.now() - startedAt) / 1000,
+      undefined,
+      cards.length,
     ).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
@@ -163,12 +167,48 @@ function HearQuestion({
   const [picked, setPicked] = useState<string | null>(null);
   const [placed, setPlaced] = useState<number[]>([]);
   const [broken, setBroken] = useState(false);
+  /** It has started to sound once: until then a meaning picked would be a guess. */
+  const [heard, setHeard] = useState(false);
+  const [blocked, setBlocked] = useState(false);
+  // A line once shown keeps its place, unseen, so nothing below moves under a finger.
+  const [said, setSaid] = useState({ broken: false, blocked: false });
+  if ((broken && picked !== null && !said.broken) || (blocked && !heard && !said.blocked))
+    setSaid({
+      broken: said.broken || (broken && picked !== null),
+      blocked: said.blocked || (blocked && !heard),
+    });
   const played = useRef(false);
   const bank$ = useRef<HTMLDivElement>(null);
   const refocus = useRef(false);
-  // A failed replay after answering keeps the answer; only an unanswered sentence is skipped.
-  const hear = (rate: number) =>
-    void player.play(line.audio, rate).then((ok) => ok || picked !== null || setBroken(true));
+  const hear = (rate: number) => {
+    const fail = () => {
+      // The card that says so goes again if the recording then plays, or on “Try again”.
+      retried.current = true;
+      setBroken(true);
+    };
+    // Unsaid as a new try starts, so a second failure is read out again.
+    if (picked !== null) setBroken(false);
+    void player
+      .play(line.audio, rate, {
+        start: () => {
+          setHeard(true);
+          setBlocked(false);
+          // One said to have stalled that plays after all: its card goes.
+          setBroken(false);
+        },
+        blocked: () => setBlocked(true),
+        stall: fail,
+      })
+      .then((how) => how === 'failed' && fail());
+  };
+  // “Try again” goes with its card: the keyboard goes back to the play button.
+  const again = useRef<HTMLButtonElement>(null);
+  const retried = useRef(false);
+  useEffect(() => {
+    if (broken || !retried.current) return;
+    retried.current = false;
+    if (isLost(document.activeElement)) moveFocus(again.current);
+  }, [broken]);
   useEffect(() => {
     if (played.current) return;
     played.current = true;
@@ -195,21 +235,37 @@ function HearQuestion({
     (bank$.current?.querySelector('button') ?? bank$.current)?.focus();
   }, [placed, full]);
 
-  if (broken)
+  // An answer once given stands: a replay that fails after it is only said, beside it.
+  if (broken && picked === null)
     return (
-      <div className="lesson__card arabic__question">
+      <div className="lesson__card wood-board arabic__question">
         <p className="lesson__kicker">
           Hear it · {index + 1} of {count}
         </p>
-        <p role="alert">This one won’t play.</p>
-        <button type="button" className="lesson__go" onClick={() => onDone(null)} autoFocus>
-          Next
-        </button>
+        <p role="alert">
+          This one won’t play. Check your connection. Skipping doesn’t count for or against you.
+        </p>
+        <div className="lesson__actions">
+          {/* Focused, so a failed try leaves the keyboard here and not on the way past. */}
+          <Button
+            kind="plain"
+            autoFocus
+            onClick={() => {
+              setBroken(false);
+              hear(1);
+            }}
+          >
+            Try again
+          </Button>
+          <Button kind="plain" data-skip onClick={() => onDone(null)}>
+            Skip it
+          </Button>
+        </div>
       </div>
     );
 
   return (
-    <div className="lesson__card arabic__question echo__hearit">
+    <div className="lesson__card wood-board arabic__question echo__hearit">
       <p className="lesson__kicker">
         Hear it · {index + 1} of {count}
       </p>
@@ -217,13 +273,42 @@ function HearQuestion({
         <span style={{ width: `${(index / count) * 100}%` }} />
       </div>
       <div className="lesson__actions">
-        <button type="button" className="arabic__listen" onClick={() => hear(1)}>
+        <button ref={again} type="button" className="arabic__listen" onClick={() => hear(1)}>
           ▶ Again
         </button>
         <button type="button" className="arabic__listen" onClick={() => hear(SLOW_RATE)}>
           ▶ Slower
         </button>
       </div>
+      {said.broken && (
+        <div
+          className="lesson__warning arabic__sound-note"
+          style={broken ? undefined : { visibility: 'hidden' }}
+        >
+          <p role="alert">This one won’t play. Check your connection.</p>
+          <div className="lesson__actions">
+            <Button
+              kind="plain"
+              onClick={() => {
+                // This button goes: the keyboard goes to the card’s play button.
+                moveFocus(again.current);
+                hear(1);
+              }}
+            >
+              Try again
+            </Button>
+          </div>
+        </div>
+      )}
+      {said.blocked && (
+        <p
+          className="lesson__warning arabic__sound-note"
+          role="alert"
+          style={blocked && !heard ? undefined : { visibility: 'hidden' }}
+        >
+          Your browser didn’t start the sound by itself. Press play to hear it.
+        </p>
+      )}
       <h2 className="lesson__subtitle">What did it say?</h2>
       <div className="echo__meanings" role="group" aria-label="Meanings">
         {choices.map((c) => (
@@ -240,7 +325,7 @@ function HearQuestion({
                     ? ' is-wrong'
                     : ''
             }`}
-            disabled={picked !== null}
+            disabled={picked !== null || !heard}
             onClick={() => setPicked(c)}
           >
             {c}
@@ -308,17 +393,12 @@ function HearQuestion({
           </p>
           <p className="echo__latin">{line.latin}</p>
           <p className="arabic__note">{line.english}</p>
-          <button type="button" className="lesson__plain" onClick={() => hear(1)}>
+          <Button kind="plain" onClick={() => hear(1)}>
             ▶ Hear it again
-          </button>
-          <button
-            type="button"
-            className="lesson__go"
-            onClick={() => onDone({ meaning: meaningRight, order: orderRight })}
-            autoFocus
-          >
+          </Button>
+          <Button onClick={() => onDone({ meaning: meaningRight, order: orderRight })} autoFocus>
             Next
-          </button>
+          </Button>
         </div>
       )}
     </div>

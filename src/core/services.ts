@@ -44,7 +44,7 @@ export function functionServices(
     }
   };
   return () => {
-    // A failed ask is tried again the next time Settings opens.
+    // A failed ask is tried again the next time it's needed.
     asked ??= ask().then((s) => {
       if (!s) asked = null;
       return s;
@@ -53,7 +53,7 @@ export function functionServices(
   };
 }
 
-/** The lines Settings shows, in plain words. */
+/** The lines the keeper's Health shows, in plain words. */
 export function serviceLines(s: Services): { name: string; ready: boolean }[] {
   return [
     { name: 'Sit and talk', ready: s.talk },

@@ -12,7 +12,7 @@ The steps and what "good" looks like are in [RUNNING.md](https://github.com/Adam
 - [ ] Data budget: ran `supabase/reports/size-report.sql` on `waymark-prod`, pasted the numbers below
 - [ ] Vercel usage: nothing near its limit
 - [ ] Groq and Google AI Studio usage looked at
-- [ ] Settings → Services on the live site says what I expect
+- [ ] The keeper’s room → Health → Services on the live site says what I expect
 - [ ] Ten minutes of play on the live site; bugs filed
 
 Notes:

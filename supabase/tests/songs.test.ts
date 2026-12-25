@@ -1,15 +1,8 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { preparedDatabase } from './database.ts';
 
 // The songbook (task 15.3a, #525). Lines here are made up: no real lyrics live in git.
-const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 
 const A = '00000000-0000-0000-0000-0000000000a1';
 const B = '00000000-0000-0000-0000-0000000000b2';
@@ -66,9 +59,7 @@ const fix = (who: string, word: number, after: string, line = 0, n = 1) =>
   server('select fix_song_word($1, $2, $3, $4, $5)', [who, V(n), line, word, after]);
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
   for (const [id, email] of [
     [A, 'a@x.com'],
     [B, 'b@x.com'],
@@ -128,10 +119,10 @@ describe('songs: who may read and write', () => {
            and p.proname in ('song_day', 'claim_song', 'save_song_lines', 'release_song', 'fail_song',
              'save_song_explained', 'fix_song_word', 'undo_song_fix', 'add_song_spend',
              'add_listen_try', 'begin_settle', 'record_song_paste', 'release_settle',
-             'add_tarab_download')`,
+             'add_tarab_download', 'reserve_song_spend', 'settle_song_spend')`,
       )
     ).rows.map((r) => r.f);
-    expect(new Set(fns).size).toBe(14);
+    expect(new Set(fns).size).toBe(16);
     for (const f of new Set(fns))
       for (const [role, ok] of [
         ['anon', false],
@@ -227,7 +218,9 @@ describe('claim_song', () => {
   });
 
   it('stops new songs past 7 hours of video a day, counting 10 minutes at most each', async () => {
-    await db.query(`insert into song_site_days (day, video_seconds) values (now()::date, 24700)`);
+    await db.query(
+      `insert into song_site_days (day, video_seconds) values ((now() at time zone 'utc')::date, 24700)`,
+    );
     expect(await claim(A, 1, 36000)).toBe('site-limit');
     expect(await db.query('select 1 from songs')).toMatchObject({ rows: [] });
     expect(await db.query('select 1 from songbook')).toMatchObject({ rows: [] });
@@ -357,6 +350,27 @@ describe('saving lines and spend', () => {
     expect(await server('select add_song_spend(1500000)')).toBe(1500000);
     expect(await server('select add_song_spend(250000)')).toBe(1750000);
     await expect(server('select add_song_spend(-1)')).rejects.toThrow(/negative/);
+  });
+
+  it('reserves only under the line and within the budget, and settles in the reserved month', async () => {
+    const reserve = (micro: number) =>
+      server('select reserve_song_spend($1, 800, 1000)::text', [micro]);
+    await expect(reserve(1001)).resolves.toBeNull(); // past the budget
+    const month = await reserve(900);
+    expect(month).toMatch(/^\d{4}-\d\d-01$/);
+    await expect(reserve(1)).resolves.toBeNull(); // over the line
+    await expect(server('select settle_song_spend($1, 900, 40)', [month])).resolves.not.toThrow();
+    expect(await server('select add_song_spend(0)')).toBe(40);
+    // The month turned over meanwhile: the old month is settled, the new one untouched.
+    await db.exec(`update songs_budget set month = '2026-01-01'`);
+    await server(`select settle_song_spend('2026-01-01', 40, 10)`);
+    expect(await server('select add_song_spend(0)')).toBe(0);
+    expect((await db.query('select sum(spent_micro)::int as n from songs_budget')).rows).toEqual([
+      { n: 10 },
+    ]);
+    await expect(server('select settle_song_spend(now()::date, 0, -1)')).rejects.toThrow(
+      /negative/,
+    );
   });
 });
 

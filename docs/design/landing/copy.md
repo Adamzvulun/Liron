@@ -84,7 +84,11 @@ Each point is true of the app; the sources are in [proposals/README.md](proposal
 
 Button: **Request an invitation**
 
+- **Without JavaScript, or when the form’s script doesn’t load** (in place of the form, #1231): *The form needs JavaScript. Turn it on, or reload the page.*
+
 - **On success, and for an email already on the list:** *Thank you! You’re on the list.*
+- **A name of only spaces** (under the Name field): *Type your name. Spaces alone don’t count.*
+- **An address with no ending, such as `dana@example`** (under the Email field): *Finish the email address with its ending, such as name@example.com.*
 - **Full for now:** *We’ve had a lot of requests. Please try again later.*
 - **Any other error:** *Something went wrong. Please try again in a moment.*
 
@@ -100,7 +104,7 @@ Button: **Request an invitation**
 - **Do I need to know any Arabic or Morse first?** No. Arabic starts with the first letter, and Morse with the first two sounds.
 - **How much time does it take?** Your daily goal starts at 15 minutes, and you can set it anywhere from 5 to 60.
 - **What do I need?** A phone or a computer with a browser. Headphones help for Morse.
-- **Who can see what I do?** Friends you add can see your progress and your room, and when you visit together they see where you walk. A word you correct in a song is shared with all players. Your messages to the regulars, the radio room and the coach are sent to AI services so they can reply. Nothing is sold.
+- **Who can see what I do?** Friends you add can see your progress and your room, and when you visit together they see where you walk. A word you correct in a song is shared with all players. Your messages to the regulars, the radio room and the coach are sent to AI services so they can reply. Adam, who runs Waymark, sees your name, email, progress and activity, never your notes, recordings or pasted lyrics. Nothing is sold.
 - **Can I take my data and leave?** Yes. In Settings you can download a file of your progress, reviews, room and notes, or delete your account.
 - **Who makes Waymark?** Adam, as a personal project. To suggest a new hall, use the form above.
 
@@ -110,7 +114,7 @@ Button: **Request an invitation**
 
 Kept short at Adam's word (2026-11-29); the rest is in the questions (who sees what, taking your data).
 
-- We use your name and email address only to send your invitation, and we delete them once you’ve been invited or your request is declined. To have them deleted sooner, reply to the invitation or email adam.zvulun@gmail.com. (Adam chose this address on 2026-11-29. It’s a mailto link.)
+- We use your name and email address only to send your invitation, and we delete them once you’ve been invited or your request is declined. To have them deleted sooner, reply to the invitation or email adam.zvulun@gmail.com (Adam chose this address on 2026-11-29. It’s a mailto link, on a line of its own.)
 - There are no ads, your data is never sold, and visits to this page are counted without cookies.
 - Who can see your activity, and how to export your data, is covered in the questions below.
 

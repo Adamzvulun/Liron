@@ -2962,6 +2962,285 @@
         "outro": "She leaves the innkeeper a drawing of the table, every name written over every head: “So you never mix up my aunts again.”",
         "she": true
       }
+    },
+    {
+      "id": "road:115",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 115,
+        "wordChapter": 114,
+        "title": "The Key to the First House",
+        "who": "Maysa, who has just rented her first house",
+        "intro": "Maysa signed the lease this morning, and the key is still warm from the landlord’s hand. A house of her own, on a big street, a short walk from the school where she works.",
+        "milestones": [
+          "She walks you through the empty rooms: a table for the kitchen, a big window, one chair. “A house is new to me,” she says. “Everything in it is a thing to be named.”",
+          "Her friends arrive with food from the restaurant down the street, and the talk turns to work: a new job in the city, the school where she teaches, and a doctor from next door who stops to say hello.",
+          "By evening the street is a party. The boys bring a car to the door, the stairs are difficult with a big box, and the whole company laughs. She says it is the best day of the year."
+        ],
+        "trial": {
+          "name": "The First Evening",
+          "text": "Maysa lights the first lamp in her new house and you give the meaning of each word. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "She hangs the key on a nail by the door: “It is a small thing, but it is my own.”",
+        "she": true
+      }
+    },
+    {
+      "id": "road:116",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 116,
+        "wordChapter": 115,
+        "title": "Before Eid",
+        "who": "Bashar, the shopkeeper counting the days to Eid",
+        "intro": "Eid is a week away, and Bashar’s shop in the old market has not been so full in a month. The manager of the university has already come for books, and the whole street smells of coffee.",
+        "milestones": [
+          "He counts the day’s money twice. One problem: the shop is too small for the crowd, and every customer wants a book for Eid. His nephew, a student at the university, promises to help at the counter.",
+          "On Friday the shop closes early. Bashar takes his family to the sea for a picnic: a teacher from the school, a cousin from the village with a tray of coffee, and the children in the garden of the beach café.",
+          "At night he writes the month’s plan in an old book: a bigger place for the shop, a project he has carried for years, and a garden behind the shop for the coffee."
+        ],
+        "trial": {
+          "name": "Counting Before Eid",
+          "text": "Bashar counts the shop’s stock and you give the meaning of each word. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "He wraps your purchase himself and will not take your money: “Eid is for everyone.”"
+      }
+    },
+    {
+      "id": "road:117",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 117,
+        "wordChapter": 116,
+        "title": "The Driving Test",
+        "who": "Jihad, who is learning to drive at forty",
+        "intro": "Jihad has walked to work for twenty years. At forty he has booked the driving test, and he did not sleep all night.",
+        "milestones": [
+          "At the morning lesson the instructor is a girl half his age. “The road is long and the neighborhood is near,” she says. Jihad answers every question with the right word and the wrong gear.",
+          "The police stop him at the corner, and for a moment his heart stops too. It is only a checkpoint, with news of a dangerous bend, a strange sign and a car with its door left open.",
+          "On the day of the exam the sun is already hot. He drives past the health center and round the last bend, and the examiner writes one word: “Correct.”"
+        ],
+        "trial": {
+          "name": "The Last Bend",
+          "text": "The examiner reads out the road’s words and you give the meaning of each one. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "He drives the whole neighborhood twice with the window down, then parks at the door of the inn with a grin."
+      }
+    },
+    {
+      "id": "road:118",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 118,
+        "wordChapter": 117,
+        "title": "Tea for the Night Ward",
+        "who": "Siham, who carries tea to the hospital’s night ward",
+        "intro": "Every night at ten Siham fills a big kettle in the hospital kitchen and carries tea to the ward. It is not part of her job. She says someone has to.",
+        "milestones": [
+          "A man from the afternoon’s accident cannot sleep. She sits at his table and he tells her, word by word, what happened: a tree, a turn, a car that came too fast. “A danger, and nothing more,” he says.",
+          "An old Palestinian woman in the next bed talks of the war and of the land before it. “A view from a window is all I ask of the future,” she says. Siham leaves the window open.",
+          "At the dawn meeting the doctors thank her for the extra hours. She says it is only tea, and that the job needs no special reason."
+        ],
+        "trial": {
+          "name": "The Night Round",
+          "text": "Siham pours the tea one cup at a time and you give the meaning of each word. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "She pours you the last cup from the kettle: “Help yourself, and sit. The night is long.”",
+        "she": true
+      }
+    },
+    {
+      "id": "road:119",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 119,
+        "wordChapter": 118,
+        "title": "The Rainy Match",
+        "who": "Nidal, who never misses Friday’s match",
+        "intro": "Every Friday Nidal watches the match with the whole street, and this Friday the rain has come early. The window of the café is steamed over, and the president of the club has promised the game will go on.",
+        "milestones": [
+          "The street fills up before the match: tall boys, a sick uncle in a blanket, a dog under the table. Nobody has a chance of a seat, and the owner counts the crowdedness out loud.",
+          "At halftime the radio says the president of the club has made a decision nobody expected. Nidal admits he is afraid for the team, and for the type of game they will play now.",
+          "On the way home he buys his daughter a gift she has wanted for a year: a musical box, expensive, with a tune. “It is a habit of mine,” he says, “a gift every time we win.”"
+        ],
+        "trial": {
+          "name": "Rain on the Window",
+          "text": "Nidal reads the match’s words off the steamed window and you give the meaning of each one. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "Win or lose, he stays until the last whistle: “Rain is only the sky cheering.”"
+      }
+    },
+    {
+      "id": "road:120",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 120,
+        "wordChapter": 119,
+        "title": "The Olive Press",
+        "who": "Zaid, who runs the olive press",
+        "intro": "The olives came down from the village this week, and Zaid’s press has not stopped. There is bread from the oven next door, fish from the shore, and an office full of papers about the law that wants a number on every jar.",
+        "milestones": [
+          "He talks while the press turns: a program for the week, a part for each cousin, a team of six around the oil. “An idea,” he says, “is only the first olive.”",
+          "The factory’s bus arrives with the smell of fresh bread. He tries the new oil on a piece, with a little fish, and says the experience is worth the trip.",
+          "A man from the office reads out the law and the percentage of oil each jar must hold. Zaid listens, puts a picture of the village on the label, and signs. The library in town will keep a jar."
+        ],
+        "trial": {
+          "name": "The First Pressing",
+          "text": "Zaid pours the first oil of the year and you give the meaning of each word. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "He fills a small bottle for you: “The first oil is for a guest. Put it on bread.”"
+      }
+    },
+    {
+      "id": "road:121",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 121,
+        "wordChapter": 120,
+        "title": "The First Holiday",
+        "who": "Samah, who has saved all year for a week on the shore",
+        "intro": "Samah has saved all year for one week on the shore. This morning she takes the bus out of the city, past the mountain, with a small bag and a long list.",
+        "milestones": [
+          "At the bank the line is long and the room is cold, and she is told to hurry. She asks the price of changing her money and waits, happy, with her list in her hand.",
+          "On the shore she sleeps late and walks early. A man selling hot corn teaches her the lesson of the sea: be patient, the water always comes back. She buys a dress for the evening.",
+          "At night, in the bathroom of the little room, she writes her secret in her notebook: she has never felt so safe. The country is beautiful when you stop counting its numbers."
+        ],
+        "trial": {
+          "name": "A Week by the Shore",
+          "text": "Samah reads her notebook aloud and you give the meaning of each word. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "She leaves you a shell from the shore: “Everyone needs a holiday. I had to learn it.”",
+        "she": true
+      }
+    },
+    {
+      "id": "road:122",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 122,
+        "wordChapter": 121,
+        "title": "Honey and a Late Friend",
+        "who": "Mazen, who keeps bees and is always late",
+        "intro": "Mazen keeps bees at the end of the village, and he has never once arrived on time. This morning he has an appointment, a jar of honey for everyone, and a long way to walk.",
+        "milestones": [
+          "His friend waits at the end of the road with the milk and laughs: “Late again.” Mazen says the bees are not easy to leave, and shows the red mark on his leg.",
+          "At the school the teacher gives him a free hour with the children. A child asks the first question: do bees get angry? He answers with a game that has a color for each bee.",
+          "His speech at the village meeting is short: the bees are the only authority he fears. His friend praises the honey, and says it is beautiful, and for once Mazen is on time for his own appointment."
+        ],
+        "trial": {
+          "name": "Honey and a Late Friend",
+          "text": "Mazen sets the jars on the table and you give the meaning of each word. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "He leaves a jar by your door: “Easy, isn’t it? Wait, and the bees do the rest.”"
+      }
+    },
+    {
+      "id": "road:123",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 123,
+        "wordChapter": 122,
+        "title": "Soup at the Museum",
+        "who": "Layal, who guides a museum and cooks for its guests",
+        "intro": "Layal guides the morning visitors through the museum and, at noon, feeds them in the kitchen behind it. Today the main hall is full, her head is heavy from a night without sleep, and a pot of soup is already on the fire.",
+        "milestones": [
+          "Between two rooms she tells a famous story: the marriage that began a war and ended a feud. A visitor asks about the sign in Hebrew, and she explains that the museum speaks to everyone who walks in, even for a minute.",
+          "In the kitchen she cuts the vegetables, tastes the soup and adds a little sugar. Her phone rings with an interview offer, and she says she is tired but proud: success, for her, is a full table.",
+          "At the end of the day the bill comes and the sale of the old glass cabinet is announced. She feels cold with worry, then warm with trust: the visitors stay for the soup, and the crisis passes."
+        ],
+        "trial": {
+          "name": "Soup for the Guests",
+          "text": "Layal ladles the soup and you give the meaning of each word she says. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "She wraps a glass jar of soup for the road: “Take it warm. The museum is open to you, and so is the kitchen.”",
+        "she": true
+      }
+    },
+    {
+      "id": "road:124",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 124,
+        "wordChapter": 123,
+        "title": "The Longest Day",
+        "who": "Ihab, a lawyer whose day starts in court",
+        "intro": "Ihab’s day starts in court at eight, and he has a plan for every hour of it. There is a case to win, a church where his mother prays at noon, and a list for the supermarket that is longer than the case.",
+        "milestones": [
+          "In the plaza outside the court a general in a white coat and a judge walk past him without a word. The hearing is long, the judgment is different from what he expected, and he shakes the other lawyer’s hand with respect.",
+          "At noon he stops at the church for a short prayer for his mother. A doctor from the village, a generous man, is waiting there to thank him for the case he won last year.",
+          "At the supermarket the bag is full, a kilo of sugar and a chair for his mother’s room, and a letter from the court arrives on his phone. He pays in shekels, and for the first time all day he sits down."
+        ],
+        "trial": {
+          "name": "The Court Steps",
+          "text": "Ihab stands on the court steps and you give the meaning of each word he reads out. Hear and read 30 of the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "He gives you a bag from the supermarket: “A long day needs something sweet. The result can wait until tomorrow.”"
+      }
+    },
+    {
+      "id": "road:125",
+      "subject": "arabic",
+      "type": "regular",
+      "data": {
+        "number": 125,
+        "wordChapter": 124,
+        "title": "The Flight Home",
+        "who": "Sabri, who is coming home after twenty years",
+        "intro": "Sabri left twenty years ago and has never been back. This morning he stands in the airport with one bag, a nervous stomach and a drawing his daughter made him for the flight.",
+        "milestones": [
+          "At the airport the line is ordinary and long, and the clerk is busy. He loses his ticket, finds it under his foot, and an employee brings him a glass of apple juice and tells him to breathe out his nervousness.",
+          "On the plane the news speaks of an earthquake far away, and the whole row goes quiet. He looks at the art in his daughter’s drawing, and at the handwriting of her homework in the corner: “Come home, Baba.”",
+          "He lands at dusk, and the road to the village is clear. The old fuel tank by the gate is still there, and so is the light in his mother’s window. What remains of twenty years is a single word: happiness."
+        ],
+        "trial": {
+          "name": "The Arrival Hall",
+          "text": "Sabri reads the signs in the arrival hall and you give the meaning of each word. Hear and read the chapter’s words at 90% or better.",
+          "words": 30,
+          "accuracy": 0.9,
+          "xp": 50
+        },
+        "outro": "He presses an apple into your hand: “Twenty years, and the road was shorter than I feared. Come, eat at my mother’s.”"
+      }
     }
   ]
 }

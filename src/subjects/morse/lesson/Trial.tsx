@@ -17,6 +17,8 @@ import { Run } from './Lesson.tsx';
 import type { RunScore } from './score.ts';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { CHAPTERS } from '../questline.ts';
 
 // A chapter's trial (#34): with every lamp lit, copy the trial's characters (50) at its accuracy
@@ -53,15 +55,15 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
   }, [api]);
 
   if (failed) {
-    return (
-      <p className="lesson__card">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
   if (!progress) return <p className="lesson__loading">Lighting the lamps…</p>;
   if (!chapter) {
-    return <p className="lesson__card">No gate is closed right now. Light the next lamps first.</p>;
+    return (
+      <p className="lesson__card wood-board">
+        No gate is closed right now. Light the next lamps first.
+      </p>
+    );
   }
   const { trial } = chapter;
   const unlocked = unlockedChars(progress);
@@ -90,24 +92,23 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
         </p>
       )}
       {stage.kind === 'intro' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Chapter {chapter.number} · Trial</p>
           <h2 className="lesson__title">{trial.name}</h2>
           <p>{trial.text}</p>
           <p className="lesson__note">
-            {trial.chars} characters · {Math.round(trial.accuracy * 100)}% to pass ·{' '}
+            {trial.chars} characters · {Math.round(trial.accuracy * 100)}% to pass
+            <span className="round-xp"> · </span>
             <Xp>{trial.xp}</Xp>
           </p>
-          <button
-            type="button"
-            className="lesson__go"
+          <Button
             onClick={() => {
               void player.unlock();
               setStage({ kind: 'run' });
             }}
           >
             Face the trial
-          </button>
+          </Button>
         </div>
       )}
       {stage.kind === 'run' && (
@@ -122,7 +123,7 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
         />
       )}
       {stage.kind === 'result' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className={`lesson__pct${stage.passed ? ' is-good' : ''}`}>
             {Math.round(stage.score.accuracy * 100)}%
           </p>
@@ -135,15 +136,14 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
               <h2 className="lesson__title">The gate opens</h2>
               <p>{chapter.outro}</p>
               <p className="lesson__note">
-                <Xp>{trial.xp}</Xp> ·{' '}
+                <Xp>{trial.xp}</Xp>
+                <span className="round-xp"> ·</span>{' '}
                 {chapter === CHAPTERS[CHAPTERS.length - 1]
                   ? 'every lamp in the tower is lit'
                   : 'a new chapter begins'}
               </p>
-              <NextStep />
-              <button type="button" className="lesson__go" onClick={onLeave}>
-                Back to the tower hall
-              </button>
+              <NextStep told={chapter.outro} />
+              <Button onClick={onLeave}>Back to the tower hall</Button>
             </>
           ) : (
             <>
@@ -154,16 +154,10 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
               </p>
               <div className="lesson__actions">
                 <NextStep />
-                <button type="button" className="lesson__plain" onClick={onLeave}>
+                <Button kind="plain" onClick={onLeave}>
                   Back to the hall
-                </button>
-                <button
-                  type="button"
-                  className="lesson__go"
-                  onClick={() => setStage({ kind: 'run' })}
-                >
-                  Try again
-                </button>
+                </Button>
+                <Button onClick={() => setStage({ kind: 'run' })}>Try again</Button>
               </div>
             </>
           )}

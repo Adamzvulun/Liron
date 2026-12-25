@@ -1,5 +1,5 @@
--- Two races found by the economy audit (#704). Both need two connections at once, which the
--- PGlite tests can't open (one connection), so they are fixed by reading, not by a test:
+-- Two races found by the economy audit (#704). Both need two connections at once, so they are
+-- tested on a real Postgres (supabase/races/, ADR 0075), not by the PGlite tests:
 -- 1. use_streak_shields: one missed day could take two shields when two calls overlapped.
 -- 2. pick_contracts: a board re-pick could delete a contract a save had just paid, so it could
 --    be earned again.

@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Button } from '../ui/Button.tsx';
+import { Panel } from '../ui/Panel.tsx';
 import { CoinIcon } from '../player/icons.tsx';
+import { leagueRule } from './sampleWords.ts';
 import {
   leagueVsLast,
   ordinal,
@@ -61,11 +64,8 @@ export function WeeklyLeague({
   };
 
   return (
-    <section className="together" aria-labelledby="league-title">
-      <h2 id="league-title" className="together__title">
-        This week’s league
-      </h2>
-      <div className="together__slip">
+    <Panel title="This week’s league">
+      <div className="together">
         <ol className="together__league">
           {league.rows.map((r) => (
             <li key={r.id}>
@@ -74,40 +74,30 @@ export function WeeklyLeague({
                 {r.me && ' (you)'}
               </strong>{' '}
               · {r.xp} XP
-              {r.me && (
-                <span className="together__note"> {leagueVsLast(r.xp, league.lastWeek)}</span>
-              )}
+              {r.me && <span className="panel__note"> {leagueVsLast(r.xp, league.lastWeek)}</span>}
             </li>
           ))}
         </ol>
         {reward &&
           (reward.collected ? (
-            <p className="together__note">
+            <p className="panel__note">
               Last week: {ordinal(reward.place)} place. Collected {reward.gold} gold.
             </p>
           ) : (
-            <button
-              type="button"
-              className="together__collect"
-              disabled={collecting}
-              onClick={collect}
-            >
-              <CoinIcon />{' '}
-              {collecting
-                ? 'Collecting…'
-                : `Last week: ${ordinal(reward.place)} place. Collect ${reward.gold} gold`}
-            </button>
+            <>
+              <p className="panel__note">Last week: {ordinal(reward.place)} place.</p>
+              <Button kind="plain" busy={collecting} onClick={collect}>
+                <CoinIcon /> {collecting ? 'Collecting…' : `Collect ${reward.gold} gold`}
+              </Button>
+            </>
           ))}
         {problem && (
-          <p className="together__note" role="alert">
+          <p className="together__problem" role="alert">
             {problem}
           </p>
         )}
-        <p className="together__note">
-          Each week’s top 3 earn 30 gold, the next 5 earn 20, and the next 5 earn 10. Collect it
-          here the week after.
-        </p>
+        <p className="panel__note">{leagueRule(league.rows)}</p>
       </div>
-    </section>
+    </Panel>
   );
 }

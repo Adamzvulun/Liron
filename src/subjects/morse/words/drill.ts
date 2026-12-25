@@ -33,6 +33,9 @@ export const gradeOf = (a: WordAttempt): ReviewGrade =>
 
 /** The Word Room opens once the Gatekeeper (chapter I's trial) is passed. */
 export const wordsOpen = (p: MorseProgress) => p.trials.includes(1);
+/** What to say while it isn't; `where` names the way for a reader outside the Tower. */
+export const codebookLocked = (where = '') =>
+  `The Codebook is locked. Pass the Gatekeeper, chapter I’s trial, ${where}to open it.`;
 
 /**
  * The words of a round, in the order they play:

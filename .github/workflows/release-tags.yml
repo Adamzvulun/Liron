@@ -53,7 +53,7 @@ jobs:
             else
               title="Waymark ${tag#v}"
               notes="$(mktemp)"
-              echo "See docs/process/VERSIONS.md for $tag." > "$notes"
+              echo "See docs/process/DEPLOY.md, Releasing, for $tag." > "$notes"
             fi
             # Only the current version is marked latest, whatever order they're created in.
             gh release create "$tag" --verify-tag --title "$title" --notes-file "$notes" \

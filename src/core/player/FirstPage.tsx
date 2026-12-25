@@ -1,15 +1,16 @@
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import page from '../../../content/core/first-page.json' with { type: 'json' };
-import { Link } from '../Link.tsx';
+import { Button, ButtonLink } from '../ui/Button.tsx';
 import type { CompassLine } from './compass.ts';
 import { rememberFirstPageClosed } from './firstPage.ts';
 import { useDialogFocus } from './useDialogFocus.ts';
+import '../ui/panel.css';
 import './firstPage.css';
 
 const Words = z.object({
-  title: z.string().min(1),
-  paragraphs: z.array(z.string().min(1)).min(1),
-  later: z.string().min(1),
+  title: z.string().check(z.minLength(1)),
+  paragraphs: z.array(z.string().check(z.minLength(1))).check(z.minLength(1)),
+  later: z.string().check(z.minLength(1)),
 });
 const words = Words.parse(page.items[0]?.data);
 
@@ -35,7 +36,7 @@ export function FirstPage({
   return (
     <div className="firstpage" role="presentation" onKeyDown={(e) => e.key === 'Escape' && close()}>
       <div
-        className="firstpage__card"
+        className="firstpage__card wood-board"
         role="dialog"
         aria-modal="true"
         aria-labelledby="firstpage-title"
@@ -48,18 +49,26 @@ export function FirstPage({
             {p}
           </p>
         ))}
-        <div className="firstpage__ways">
-          <Link ref={first} className="firstpage__go" href={main.href} onClick={close}>
+        <div className="firstpage__foot">
+          <ButtonLink ref={first} className="firstpage__way" href={main.href} onClick={close}>
             {main.welcome ?? main.giver}
-          </Link>
+          </ButtonLink>
+        </div>
+        <div className="firstpage__ways">
           {others.map((g) => (
-            <Link key={g.subject} className="firstpage__other" href={g.href} onClick={close}>
+            <ButtonLink
+              key={g.subject}
+              kind="plain"
+              className="firstpage__way"
+              href={g.href}
+              onClick={close}
+            >
               Or {lowerFirst(g.welcome ?? g.giver)}
-            </Link>
+            </ButtonLink>
           ))}
-          <button type="button" className="firstpage__later" onClick={close}>
+          <Button kind="quiet" onClick={close}>
             {words.later}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

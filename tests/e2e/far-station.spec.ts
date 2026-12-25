@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
+import { grows } from './grows.ts';
 
 // The Far Station (#178): the Operator's trial, a whole contact. Keying it right in a test is
 // too slow, so this checks the door, the turns (copy, key, AGN?, report, thanks, SK) and a
@@ -39,9 +40,10 @@ test.describe('The Far Station (#178)', () => {
   test('stays shut until the Lamp Signal is passed', async ({ page }) => {
     await signedIn(page, [], [], listener);
     await page.goto('/signal-tower');
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await expect(
       page
-        .getByText(/Opens at step \d+ · .*Far Station/)
+        .getByText(/Opens at step \d+\s· .*Far Station/)
         .filter({ visible: true })
         .first(),
     ).toBeVisible();
@@ -55,6 +57,7 @@ test.describe('The Far Station (#178)', () => {
     const sent = saves(page);
     await signedIn(page, [], [], keyer);
     await page.goto('/signal-tower');
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await page.getByRole('button', { name: /Radio Room.*Trial · The Far Station/ }).click();
     await page.getByRole('button', { name: 'Tune in' }).click();
 
@@ -64,6 +67,19 @@ test.describe('The Far Station (#178)', () => {
     await expect(over).toBeDisabled();
     await page.getByLabel('Their call').fill('k1abc');
     await expect(page.getByLabel('Their call')).toHaveValue('K1ABC');
+    // On a small phone at 200% text the line naming your call wraps, not the page (#1217).
+    const size = page.viewportSize() ?? { width: 1280, height: 720 };
+    await page.setViewportSize({ width: 320, height: 568 });
+    const doubled = await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        ),
+      )
+      .toBe(0);
+    await doubled.evaluate((tag) => (tag as Element).remove());
+    await page.setViewportSize(size);
     await over.click();
 
     // 2. Answer with the key; a garbled answer gets one AGN?.
@@ -83,6 +99,7 @@ test.describe('The Far Station (#178)', () => {
     await keyOnce(page);
 
     // 5. Their sign-off: which prosign?
+    await grows(page, '.qso__choices label');
     await page.getByRole('radio', { name: 'SK' }).check();
     await over.click();
 
@@ -122,6 +139,7 @@ test('leaving mid-turn closes the desk’s sound and opens no more (review, 2026
   });
   await signedIn(page, [], [], keyer);
   await page.goto('/signal-tower');
+  await page.getByRole('tab', { name: /^Lamp room/ }).click();
   await page.getByRole('button', { name: /Radio Room.*Trial · The Far Station/ }).click();
   await page.getByRole('button', { name: 'Tune in' }).click();
   await expect(page.getByText('Turn 1 of 5')).toBeVisible();

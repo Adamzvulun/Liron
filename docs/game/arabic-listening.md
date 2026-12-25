@@ -1,7 +1,7 @@
 # Hearing the street: sentence listening in the echo well (Phase 11)
 
 - **Status:** Built (2026-11-29); the list has 325 sentences. Research: [next-work-2026-11-23.md](../research/next-work-2026-11-23.md) §2.
-- **Epic:** Phase 11 in [PLAN.md](../process/PLAN.md).
+- **Epic:** Phase 11 in [PLAN.md](../archive/PLAN.md).
 
 ## Why
 
@@ -57,10 +57,15 @@ A round is **8 sentences**. Each one goes like this:
 
 | Case | What happens |
 |---|---|
-| The recording fails to load | "This one won't play", then skip it. The round goes on with 7, and the skip isn't graded. |
+| The recording fails to load | "This one won’t play", with *Try again* and *Skip it*, by the rule below. A failed *Try again* leaves the keyboard on it. |
 | Fewer than 8 sentences qualify | The round has as many as qualify. With fewer than 4 it stays locked, with a line saying why. |
 | The same word twice in a sentence | Either copy fits either place. |
 | The player leaves mid-round | Nothing is saved for unanswered sentences (ADR 0031: one save per session). |
+
+### A recording that can’t play, on any Arabic screen
+
+- **Skipping:** a question asked by ear is never graded unheard. Its choices wait for the recording; after a failure, or 10 seconds with nothing, the player can *Try again* or *Skip it* (a trial has no skip). A skipped question counts neither way, and an answer already given stands. A double tap on *Skip it* skips one question. With several recordings on a card, the line names the ones missing. The line stays with its card, and once it has gone its place is kept, so the choices don’t move under a finger.
+- **More than half skipped:** when fewer than half of a round was answered (at the coffee corner, of the set’s phrases), the answers are saved but the round passes nothing. No such round counts for a road step or a daily contract (letters, words, spelling, coffee corner, sound pairs, *Hear it*); a sound pair heard by right answers stays heard. *Hear it*’s meanings wait for the recording like any question by ear.
 
 ## Out of scope (kept, not dropped)
 

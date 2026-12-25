@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { openStation } from './inn.ts';
 import { lettersOf } from '../../src/subjects/arabic/letters.ts';
 import { inHebrewVowelled } from '../../src/subjects/arabic/marks.ts';
 import { lessonWord, listenForAudio, played, signedIn, type SubjectCall } from './fake-supabase.ts';
@@ -77,8 +78,14 @@ async function session(page: Page, right: boolean) {
     expect(index, `"${want}" among ${labels.join(', ')}`).toBeGreaterThanOrEqual(0);
     await buttons.nth(index).click();
     if (right) await expect(page.getByText('Right!')).toBeVisible();
-    // A miss names the right answer in words, not only by color.
-    else await expect(page.locator('.arabic__bad')).toHaveText(`Not quite: it was ${want}.`);
+    else {
+      // A miss names the right answer in words and marks the wrong one, not only by color.
+      await expect(page.locator('.arabic__bad')).toHaveText(`Not quite: it was ${want}.`);
+      const mark = await buttons
+        .nth(index)
+        .evaluate((el) => getComputedStyle(el, '::after').content);
+      expect(mark).toBe('"✕"');
+    }
     await nthPlayed(page, first + i);
     await page.getByRole('button', { name: 'Next' }).click();
   }
@@ -100,7 +107,7 @@ test.describe('the scribe’s table: passing and failing (review item 7)', () =>
     await page.clock.setFixedTime(new Date('2026-11-02T10:00:00'));
     await signedIn(page, [], calls, START, WORDS);
     await page.goto('/caravanserai');
-    await page.getByRole('button', { name: /The scribe’s table/ }).click();
+    await openStation(page, 'Courtyard', /The scribe’s table/);
 
     // Day 1: all right. One pass counted, not yet the lesson.
     await session(page, true);
@@ -110,7 +117,7 @@ test.describe('the scribe’s table: passing and failing (review item 7)', () =>
 
     // Same day again: still one, and it says to come back tomorrow.
     await page.reload();
-    await page.getByRole('button', { name: /The scribe’s table/ }).click();
+    await openStation(page, 'Courtyard', /The scribe’s table/);
     await expect(page.getByText('(you have 1 of 2)')).toBeVisible();
     await session(page, true);
     await expect(page.getByText(/Come back tomorrow/)).toBeVisible();
@@ -120,7 +127,7 @@ test.describe('the scribe’s table: passing and failing (review item 7)', () =>
     // The next day: the lesson is passed and lesson 2 is next.
     await page.clock.setFixedTime(new Date('2026-11-03T10:00:00'));
     await page.reload();
-    await page.getByRole('button', { name: /The scribe’s table/ }).click();
+    await openStation(page, 'Courtyard', /The scribe’s table/);
     await session(page, true);
     await expect(page.getByText(/^Lesson passed! Next: lesson 2/)).toBeVisible();
     await expect.poll(() => lastState(calls)?.lesson).toBe(2);
@@ -128,7 +135,7 @@ test.describe('the scribe’s table: passing and failing (review item 7)', () =>
 
     // Reloaded, the table opens on lesson 2's first new letter.
     await page.reload();
-    await page.getByRole('button', { name: /The scribe’s table/ }).click();
+    await openStation(page, 'Courtyard', /The scribe’s table/);
     await expect(page.getByText(/^Meet a letter · 1 of /)).toBeVisible();
   });
 
@@ -139,7 +146,7 @@ test.describe('the scribe’s table: passing and failing (review item 7)', () =>
     // One good session yesterday: a second one today would pass.
     await signedIn(page, [], calls, { ...START, streak: 1, passDay: '2026-11-02' }, WORDS);
     await page.goto('/caravanserai');
-    await page.getByRole('button', { name: /The scribe’s table/ }).click();
+    await openStation(page, 'Courtyard', /The scribe’s table/);
     await expect(page.getByText('(you have 1 of 2)')).toBeVisible();
 
     await session(page, false);
@@ -153,7 +160,7 @@ test.describe('the scribe’s table: passing and failing (review item 7)', () =>
 
     // Reloaded, the count is back to zero.
     await page.reload();
-    await page.getByRole('button', { name: /The scribe’s table/ }).click();
+    await openStation(page, 'Courtyard', /The scribe’s table/);
     await expect(page.getByRole('button', { name: 'Practice', exact: true })).toBeVisible();
     await expect(page.getByText(/you have \d of 2/)).toHaveCount(0);
   });

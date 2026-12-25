@@ -1,5 +1,5 @@
 import type { ContentSource } from '../content/privateContent.ts';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { memoryStore, type Award } from './store.ts';
 import { subjectApi } from './subjectApi.ts';
 
@@ -235,6 +235,177 @@ describe('a save that failed goes again (review, 2026-11-19)', () => {
     line.broken = false;
     await api.saveSession({ xp: 2 });
     expect(sent.map((s) => s.xp)).toEqual([1, 1, 1, 1, 13, 2]);
+  });
+
+  it('an item whose review waits is not due, until the review is saved (#1318)', async () => {
+    const { line, api } = flaky();
+    const reviews = [{ itemId: 'a', grade: 'again' as const }];
+    await expect(api.saveSession({ xp: 1, reviews })).rejects.toThrow('offline');
+    // Reading works again; the save hasn't been sent yet.
+    line.online = true;
+    const later = new Date(Date.now() + 365 * 86_400_000);
+    const waits = await api.reviewStatus(['a', 'b']);
+    expect([...waits.keys()]).toEqual(['a']);
+    expect(waits.get('a')).toMatchObject({ waiting: true });
+    expect(waits.get('a')?.due.getTime()).toBeGreaterThan(later.getTime());
+    expect(await api.reviewStatus(['b'])).toEqual(new Map());
+    await api.saveSession({ xp: 2 });
+    const saved = (await api.reviewStatus(['a'])).get('a');
+    expect(saved).toMatchObject({ reps: 1 });
+    expect(saved?.waiting).toBeUndefined();
+    expect(saved?.due.getTime()).toBeLessThan(later.getTime());
+  });
+
+  it('dueItems leaves out what waits, and still fills its limit (#1335)', async () => {
+    const { line, api } = flaky();
+    line.online = true;
+    const good = (...ids: string[]) =>
+      api.saveSession({ reviews: ids.map((itemId) => ({ itemId, grade: 'good' as const })) });
+    await good('a');
+    await good('b');
+    await good('c');
+    const later = new Date(Date.now() + 365 * 86_400_000);
+    const due = async (limit?: number) =>
+      (await api.dueItems({ now: later, limit })).map((d) => d.itemId);
+    expect((await due()).sort()).toEqual(['a', 'b', 'c']);
+    line.online = false;
+    await expect(good('a')).rejects.toThrow('offline');
+    line.online = true;
+    expect((await due()).sort()).toEqual(['b', 'c']);
+    expect((await due(2)).sort()).toEqual(['b', 'c']);
+    expect(await api.dueItems({ now: later, only: ['a'] })).toEqual([]);
+    await good();
+    expect((await due()).sort()).toEqual(['a', 'b', 'c']);
+  });
+
+  it('dueItems leaves out a save that ends or starts during its read (#1335)', async () => {
+    const base = memoryStore();
+    let gate: Promise<void> | null = null;
+    let stall = false;
+    const api = subjectApi(
+      { id: 'morse' },
+      {
+        ...base,
+        saveSession: (...args: Parameters<typeof base.saveSession>) =>
+          stall ? new Promise<never>(() => {}) : base.saveSession(...args),
+        // The gated read answers late, with what the database held when it was asked.
+        dueCards: async (...args: Parameters<typeof base.dueCards>) => {
+          const wait = gate;
+          gate = null;
+          const cards = await base.dueCards(...args);
+          await wait;
+          return cards;
+        },
+      },
+    );
+    const good = (itemId: string) => api.saveSession({ reviews: [{ itemId, grade: 'good' }] });
+    await good('a');
+    await good('b');
+    const later = new Date(Date.now() + 365 * 86_400_000);
+    const slowRead = async (during: () => unknown) => {
+      let open = () => {};
+      gate = new Promise<void>((r) => (open = r));
+      const due = api.dueItems({ now: later });
+      await during();
+      open();
+      return (await due).map((d) => d.itemId);
+    };
+    // On its way before the read, through before the answer.
+    const save = good('a');
+    expect(await slowRead(() => save)).toEqual(['b']);
+    // Started during the read, and still on its way at the answer.
+    stall = true;
+    expect(await slowRead(() => void good('b'))).toEqual(['a']);
+  });
+
+  it('an item is offered again once a newer save drops its review (#1318)', async () => {
+    const { line, api } = flaky();
+    line.online = true;
+    line.broken = true;
+    const refused = (itemId: string) =>
+      api.saveSession({ xp: 13, reviews: [{ itemId, grade: 'good' }] });
+    // A newer save gets through, so the held XP goes without its review.
+    await expect(refused('a')).rejects.toThrow('refused');
+    expect((await api.reviewStatus(['a'])).get('a')).toMatchObject({ waiting: true });
+    await api.saveSession({ xp: 1 });
+    expect(await api.reviewStatus(['a'])).toEqual(new Map());
+  });
+
+  it('answers at once while a save is on its way, its items waiting (#1318)', async () => {
+    const base = memoryStore();
+    let hang = true;
+    const api = subjectApi(
+      { id: 'morse' },
+      {
+        ...base,
+        saveSession: (...args: Parameters<typeof base.saveSession>) =>
+          hang ? new Promise<never>(() => {}) : base.saveSession(...args),
+      },
+    );
+    const reviews = [{ itemId: 'a', grade: 'good' as const }];
+    void api.saveSession({ reviews });
+    const answer = () =>
+      Promise.race([
+        api.reviewStatus(['a']),
+        new Promise<'no answer'>((r) => setTimeout(r, 100, 'no answer')),
+      ]);
+    await expect(answer()).resolves.toEqual(
+      new Map([['a', expect.objectContaining({ waiting: true })]]),
+    );
+    // A second save of it gets through: the first is still on its way, and the card is real now.
+    hang = false;
+    await api.saveSession({ reviews });
+    await expect(answer()).resolves.toEqual(
+      new Map([['a', expect.objectContaining({ waiting: true, reps: 1, due: new Date(8.64e15) })]]),
+    );
+  });
+
+  it('keeps an item waiting when its save ends or starts during the read (#1318)', async () => {
+    const base = memoryStore();
+    let gate: Promise<void> | null = null;
+    let stall = false;
+    const api = subjectApi(
+      { id: 'morse' },
+      {
+        ...base,
+        saveSession: (...args: Parameters<typeof base.saveSession>) =>
+          stall ? new Promise<never>(() => {}) : base.saveSession(...args),
+        // The gated read answers late, with what the database held when it was asked.
+        reviewCards: async (...args: Parameters<typeof base.reviewCards>) => {
+          const wait = gate;
+          gate = null;
+          const cards = await base.reviewCards(...args);
+          await wait;
+          return cards;
+        },
+      },
+    );
+    const reviews = (itemId: string) => [{ itemId, grade: 'good' as const }];
+    const slowRead = (during: () => Promise<unknown>, before = () => {}) => {
+      let open = () => {};
+      gate = new Promise<void>((r) => (open = r));
+      before();
+      const status = api.reviewStatus(['a', 'b']);
+      return during().then(() => {
+        open();
+        return status;
+      });
+    };
+    // On its way before the read, through before the answer.
+    let save = Promise.resolve();
+    const landed = await slowRead(
+      () => save,
+      () => (save = api.saveSession({ reviews: reviews('a') })),
+    );
+    expect(landed.get('a')).toMatchObject({ waiting: true });
+    // Started during the read, and still on its way at the answer.
+    stall = true;
+    const started = await slowRead(async () => {
+      void api.saveSession({ reviews: reviews('b') });
+    });
+    expect(started.get('b')).toMatchObject({ waiting: true });
+    // The one that got through is not waiting any more.
+    expect((await api.reviewStatus(['a'])).get('a')?.waiting).toBeUndefined();
   });
 
   it('lets go of one the database keeps refusing, and never blocks a new save', async () => {
@@ -473,5 +644,143 @@ describe('what is due today (review, 2026-11-15)', () => {
     ).toEqual(['p1']);
     expect(await api.dueItems({ now: later, only: [] })).toEqual([]);
     await expect(api.dueItems({ only: [''] })).rejects.toThrow(RangeError);
+  });
+});
+
+describe('the limits on XP, time and what’s due', () => {
+  const api = () => subjectApi({ id: 'morse' }, memoryStore());
+  const took = (p: Promise<unknown>) =>
+    p.then(
+      () => true,
+      () => false,
+    );
+  const many = <T>(n: number, x: T) => Array.from({ length: n }, () => x);
+
+  it('takes each limit itself and nothing past it', async () => {
+    const cases: [string, () => Promise<unknown>, boolean][] = [
+      ['10,000 XP at once', () => api().awardXP(10_000), true],
+      ['1 XP', () => api().awardXP(1), true],
+      ['no minutes', () => api().recordPractice(0), true],
+      ['a session of 10,000 XP', () => api().saveSession({ xp: 10_000 }), true],
+      ['of 10,001 XP', () => api().saveSession({ xp: 10_001 }), false],
+      ['of -1 XP', () => api().saveSession({ xp: -1 }), false],
+      ['of -1 minutes', () => api().saveSession({ minutes: -1 }), false],
+      ['of endless minutes', () => api().saveSession({ minutes: Infinity }), false],
+      [
+        '200 reviews',
+        () => api().saveSession({ reviews: many(200, { itemId: 'a', grade: 'good' }) }),
+        true,
+      ],
+      [
+        '200 results',
+        () => api().saveSession({ results: many(200, { skill: 'listen', itemId: 'a', score: 1 }) }),
+        true,
+      ],
+      [
+        '201 results',
+        () => api().saveSession({ results: many(201, { skill: 'listen', itemId: 'a', score: 1 }) }),
+        false,
+      ],
+      ['50 events', () => api().saveSession({ events: many(50, { kind: 'run' }) }), true],
+      [
+        'an event counted 100 times',
+        () => api().saveSession({ events: [{ kind: 'run', count: 100 }] }),
+        true,
+      ],
+      ['101 times', () => api().saveSession({ events: [{ kind: 'run', count: 101 }] }), false],
+      ['500 due', () => api().dueItems({ limit: 500 }), true],
+      ['501 due', () => api().dueItems({ limit: 501 }), false],
+      ['200 asked about', () => api().dueItems({ only: many(200, 'a') }), true],
+      ['201 asked about', () => api().dueItems({ only: many(201, 'a') }), false],
+    ];
+    for (const [name, call, ok] of cases) expect.soft(await took(call()), name).toBe(ok);
+    // Refused here, before the store is asked (which would refuse it too, with a plain Error).
+    await expect(api().saveSession({ xp: 10_001 })).rejects.toThrow(RangeError);
+  });
+
+  it('pays the award of a save that went through on the second try', async () => {
+    const base = memoryStore();
+    let online = false;
+    const paid: number[] = [];
+    const store = {
+      ...base,
+      saveSession: async (...args: Parameters<typeof base.saveSession>) => {
+        if (!online) throw new Error('offline');
+        return base.saveSession(...args);
+      },
+    };
+    const late = subjectApi({ id: 'morse' }, store, (a) => paid.push(a.xpEarned));
+    await expect(late.saveSession({ xp: 40 })).rejects.toThrow('offline');
+    online = true;
+    await late.saveSession({ xp: 5 });
+    expect(paid).toEqual([40, 5]);
+  });
+});
+
+describe('a page left behind by a switch (#1146)', () => {
+  it('says so once, and never answers the save as made or as failed', async () => {
+    vi.resetModules();
+    vi.stubGlobal('window', { location: { assign: vi.fn() } });
+    const page = await import('../auth/pageAccount.ts');
+    const { subjectApi: fresh } = await import('./subjectApi.ts');
+    const { unsentWork } = await import('../staleTab.ts');
+    const store = memoryStore();
+    store.saveState = vi.fn(async () => {
+      throw new Error('This page is for another account');
+    });
+    const api = fresh({ id: 'morse' }, store);
+    await expect(api.saveState({ a: 1 })).rejects.toThrow(); // a plain failure still says so
+    page.isPageAccount('A');
+    page.isPageAccount('B');
+    const answered = vi.fn();
+    void api.saveState({ a: 2 }).then(answered, answered);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(page.lostRound()).toBe('morse');
+    expect(answered).not.toHaveBeenCalled();
+    expect(unsentWork()).toBe(false); // nothing here can be saved, so a reload costs nothing
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('unsent work a screen holds (#1412)', () => {
+  it('counts as unsaved, and other tabs are told, until every hold is released once', async () => {
+    vi.resetModules();
+    const locks: string[] = [];
+    vi.stubGlobal('navigator', {
+      locks: {
+        request: async (name: string, _: unknown, run: () => Promise<void>) => {
+          locks.push(name);
+          await run();
+          locks.splice(locks.indexOf(name), 1);
+        },
+      },
+    });
+    const { subjectApi: fresh } = await import('./subjectApi.ts');
+    const { unsentPlaces } = await import('../staleTab.ts');
+    const api = fresh({ id: 'arabic', place: 'Caravanserai' }, memoryStore());
+    const told = () => new Promise((done) => setTimeout(done));
+    const held = async () => {
+      await told();
+      expect(unsentPlaces()).toEqual(['Caravanserai']);
+      expect(locks).toEqual([expect.stringMatching(/^waymark:unsaved:.*:Caravanserai$/)]);
+    };
+    const free = async () => {
+      await told();
+      expect(unsentPlaces()).toEqual([]);
+      expect(locks).toEqual([]);
+    };
+    await free();
+    // Called with `?.`, so on code without it an assertion fails, not the call (CI.md).
+    const first = api.holdUnsaved?.();
+    await held();
+    const second = api.holdUnsaved?.();
+    first?.();
+    first?.(); // twice: the other hold stays
+    await held();
+    second?.();
+    await free();
+    api.holdUnsaved?.();
+    await held(); // the count didn't drop below what is held
+    vi.unstubAllGlobals();
   });
 });

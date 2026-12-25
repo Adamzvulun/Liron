@@ -1,25 +1,8 @@
-/* Your House's wall of plaques and the title picker (#177). Earned plaques are polished brass;
-   the rest are plain wood with a progress bar. */
+/* Your House's wall of plaques and the title picker (#177), on the dark board (#1053). Earned
+   plaques are lighter wood; the rest are cut into the board, with a progress bar. */
 
 .trophies {
   margin-top: 24px;
-  padding: 8px 20px 20px;
-  border: var(--outline-ui);
-  border-radius: var(--radius-card);
-  background: linear-gradient(180deg, var(--parchment), #e8d2a4);
-  color: var(--ink);
-  box-shadow: 0 5px 0 var(--ink);
-}
-
-.trophies__heading {
-  margin: 14px 0 0;
-  font-family: var(--font-display);
-  font-variant-numeric: lining-nums;
-  font-weight: 900;
-  font-size: 24px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--wood);
 }
 
 .trophies__count {
@@ -31,8 +14,8 @@
   margin: 0 0 14px;
   padding: 8px 0 10px;
   border: 0;
-  border-top: 2px dashed rgba(107, 63, 32, 0.35);
-  border-bottom: 2px dashed rgba(107, 63, 32, 0.35);
+  border-top: 2px dashed var(--board-dash);
+  border-bottom: 2px dashed var(--board-dash);
 }
 
 .trophies__titles legend {
@@ -54,10 +37,10 @@
   align-items: center;
   min-height: 44px;
   padding: 8px 14px;
-  border: 3px solid var(--ink);
-  border-radius: 12px;
-  background: linear-gradient(180deg, #fff6df, #ead3a3);
-  box-shadow: 0 3px 0 var(--ink);
+  border: 3px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--plank);
+  box-shadow: inset 0 0 0 2px var(--plank-edge);
   font-weight: 700;
   cursor: pointer;
 }
@@ -69,14 +52,21 @@
 }
 
 .trophies__title:has(input:checked) {
-  background: linear-gradient(180deg, #ffe39a, var(--brass));
-  box-shadow:
-    0 3px 0 var(--ink),
-    0 0 0 3px var(--lamplight);
+  border-color: var(--cream);
+  background: var(--teal);
+  color: var(--cream-pale);
+  box-shadow: none;
+}
+
+/* High contrast paints over the colors: a double line says which one is chosen. */
+@media (forced-colors: active) {
+  .trophies__title:has(input:checked) {
+    border-style: double;
+  }
 }
 
 .trophies__title:has(input:focus-visible) {
-  outline: 4px solid var(--guild-morse);
+  outline: 4px solid var(--lamplight);
   outline-offset: 2px;
 }
 
@@ -85,7 +75,7 @@
   margin: 6px 0 0;
   font-size: 15px;
   font-style: italic;
-  color: #6b5640;
+  color: var(--cream-soft);
 }
 
 .trophies__status:empty {
@@ -106,23 +96,16 @@
   flex-direction: column;
   gap: 4px;
   padding: 10px 12px;
-  border: 3px solid rgba(42, 23, 12, 0.55);
-  border-radius: 10px;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 38px, rgba(42, 23, 12, 0.06) 38px 40px),
-    linear-gradient(180deg, #c9a878, #a98455);
-  color: #3a2212;
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
+  color: var(--cream-soft);
 }
 
 .trophies__plaque--earned {
-  border-color: var(--ink);
-  background:
-    radial-gradient(ellipse 70% 50% at 25% 15%, rgba(255, 249, 220, 0.75), transparent 70%),
-    linear-gradient(180deg, #ffe39a, var(--brass) 70%, #b07a26);
-  box-shadow:
-    0 3px 0 var(--ink),
-    inset 0 0 0 2px rgba(255, 246, 214, 0.6);
-  color: var(--ink);
+  background: var(--plank);
+  box-shadow: inset 0 0 0 2px var(--plank-edge);
+  color: var(--cream);
 }
 
 .trophies__name {
@@ -141,9 +124,9 @@
 .trophies__done {
   align-self: flex-start;
   padding: 1px 8px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: var(--parchment);
+  border-radius: var(--radius-small);
+  background: var(--green);
+  color: var(--cream-pale);
   font-size: 13px;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -161,23 +144,46 @@
 .trophies__progress progress {
   flex: 1;
   height: 10px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
-  background: rgba(255, 246, 223, 0.6);
+  border: 2px solid var(--plank-edge);
+  border-radius: var(--radius-small);
+  background: var(--board);
   overflow: hidden;
   appearance: none;
 }
 
 .trophies__progress progress::-webkit-progress-bar {
-  background: rgba(255, 246, 223, 0.6);
+  background: var(--board);
 }
 
 .trophies__progress progress::-webkit-progress-value {
-  background: var(--lamplight);
+  background: var(--teal);
 }
 
 .trophies__progress progress::-moz-progress-bar {
-  background: var(--lamplight);
+  background: var(--teal);
+}
+
+/* Windows high contrast (#998): after the rules it overrides. */
+@media (forced-colors: active) {
+  /* On the bar itself: its inner parts ignore it. The frame still takes the system's color. */
+  .trophies__progress progress {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  /* The track too: the site's own brown is too close to the fill in a light scheme. */
+  .trophies__progress progress::-webkit-progress-bar {
+    background: Canvas;
+  }
+
+  .trophies__progress progress::-webkit-progress-value {
+    background: Highlight;
+  }
+
+  .trophies__progress progress::-moz-progress-bar {
+    background: Highlight;
+  }
 }
 
 .trophies__reward {

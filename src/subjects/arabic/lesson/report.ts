@@ -44,6 +44,8 @@ export async function reportSession(
   bonus: number,
   seconds: number,
   at = new Date(),
+  /** False when more than half was skipped: no daily contract and no gear counts it. */
+  counts = true,
 ): Promise<void> {
   // Each letter (and mark): graded by how many of the answers that tested it were right.
   const letters = new Map<string, { right: number; asked: number }>();
@@ -63,14 +65,16 @@ export async function reportSession(
     xp: xpFor(answers, bonus),
     minutes: seconds / 60,
     // Daily contracts (ADR 0032): a letters session, and one at 90% or better.
-    events: [
-      { kind: 'letters-session' },
-      ...(answers.length && answers.filter((a) => a.right).length / answers.length >= PASS_SCORE
-        ? [{ kind: 'letters-90' }]
-        : []),
-      // The Painted Sign, once passed, for its gear and chest (ADR 0033); counted once a day.
-      ...(next.guest ? [{ kind: `trial-${CHAPTER.number}` }] : []),
-    ],
+    events: counts
+      ? [
+          { kind: 'letters-session' },
+          ...(answers.length && answers.filter((a) => a.right).length / answers.length >= PASS_SCORE
+            ? [{ kind: 'letters-90' }]
+            : []),
+          // The Painted Sign, once passed, for its gear and chest (ADR 0033); counted once a day.
+          ...(next.guest ? [{ kind: `trial-${CHAPTER.number}` }] : []),
+        ]
+      : [],
     at,
   });
 }

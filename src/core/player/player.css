@@ -1,14 +1,40 @@
 /* HUD, after the city concept (docs/design/concept-v0/Main.dc.html), issue #26. */
 .hud {
-  display: grid;
-  gap: 12px 16px;
-  align-items: start;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
 }
 
+/* The plate gives way; the purse and the gear never shrink, so the gear is always whole (#1145). */
 .hud__player {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 340px;
+  height: 60px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
+  padding: 0 4px;
+  border-width: 8px;
+  border-image-width: 8px;
+  font-size: var(--text-md);
+}
+
+.city--slim .hud {
+  align-items: center;
+  gap: 8px;
+}
+
+.city--slim .hud__player {
+  flex: 1;
+  max-width: none;
+  height: 44px;
+  gap: 6px;
+  padding: 0 2px;
+  border-width: 5px;
+  border-image-width: 5px;
+  font-size: var(--text-sm);
 }
 
 .hud__portrait {
@@ -16,15 +42,18 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  width: 84px;
-  height: 84px;
+  width: 36px;
+  height: 36px;
   overflow: hidden;
-  border: 5px solid var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 50%;
   background: var(--guild-morse);
-  box-shadow:
-    inset 0 0 0 5px var(--brass),
-    0 5px 0 var(--ink);
+  box-shadow: inset 0 0 0 2px var(--brass);
+}
+
+.city--slim .hud__portrait {
+  width: 30px;
+  height: 30px;
 }
 
 .hud__face {
@@ -32,9 +61,7 @@
   height: 100%;
 }
 
-.hud__plate,
-.hud__chip,
-.hud__quests,
+.hud__quests:where(:not(.wood-board)),
 .hud__panel {
   border: 3px solid var(--ink);
   background: linear-gradient(#4e3220, #2a170c);
@@ -47,20 +74,25 @@
 }
 
 .hud__plate {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex: 1;
   min-width: 0;
-  padding: 10px 18px;
-  border-radius: var(--radius-card);
+  line-height: 1.2;
 }
 
+/* "Name, Title" on one line: cut with "…", never wrapped. */
 .hud__who {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-weight: 800;
-  font-size: 21px;
+}
+
+.hud__name {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: bottom;
+  text-overflow: ellipsis;
 }
 
 .hud__title,
@@ -69,15 +101,26 @@
   font-weight: 600;
 }
 
-.hud__name + .hud__title::before,
-.hud__title + .hud__level::before {
-  content: '\00a0·\00a0';
+.hud__name + .hud__title::before {
+  content: ', ';
 }
 
 .hud__xp {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.city--slim .hud__xp {
+  font-size: var(--text-xs);
+}
+
+.hud__xp .hud__bar {
+  min-width: 24px;
+  height: 10px;
+  border-width: 2px;
 }
 
 .hud__bar {
@@ -101,7 +144,6 @@
   background: linear-gradient(#ffc58a, #f2a65a 50%, #c4693a);
 }
 
-.hud__xptext,
 .hud__goalnums {
   font-size: 16px;
   font-weight: 700;
@@ -109,53 +151,75 @@
   white-space: nowrap;
 }
 
-.hud__banner {
-  display: none;
-  padding: 4px 30px 8px;
-  border: 4px solid var(--ink);
-  border-radius: 16px;
-  background: linear-gradient(#9a6438, #5a341a 55%, #3e200c);
-  box-shadow:
-    inset 0 0 0 3px #c78a3e,
-    inset 0 6px 0 rgb(255 220 160 / 35%),
-    0 6px 0 var(--ink),
-    0 14px 24px rgb(30 12 4 / 50%);
-  font-family: var(--font-display);
-  font-variant-numeric: lining-nums;
-  font-weight: 900;
-  font-size: 42px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #ffe3a3;
-  text-shadow: 0 4px 0 var(--ink);
+.hud__purse {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  min-height: 48px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-width: 8px;
+  border-image-width: 8px;
+  font-size: var(--text-md);
 }
 
-.hud__purse {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+.city--slim .hud__purse {
+  min-height: 44px;
+  gap: 8px;
+  padding: 0 2px;
+  border-width: 6px;
+  border-image-width: 6px;
+  font-size: var(--text-sm);
 }
 
 .hud__chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 6px 16px;
-  border-radius: 999px;
+  gap: 5px;
   font-weight: 800;
-  font-size: 20px;
   font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.city--slim .hud__chip svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* A phone's numbers are short and without units; the labels read out keep them exact. */
+.hud__short,
+.city--slim :is(.hud__long, .hud__unit) {
+  display: none;
+}
+
+.city--slim .hud__short {
+  display: inline;
 }
 
 /* The daily goal: a chip with an hourglass that fills as you practice; it opens the goal panel. */
 .hud__chip--goal {
+  position: relative;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 40px;
+  margin-block: -6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   font: inherit;
   font-weight: 800;
-  font-size: 20px;
   font-variant-numeric: tabular-nums lining-nums;
   cursor: pointer;
+}
+
+/* 44 px to press, on a row of 40. */
+.hud__chip--goal::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
 }
 
 .hud__chip--goal:hover,
@@ -167,18 +231,38 @@
   position: relative;
 }
 
+.hud__tools {
+  flex: none;
+  display: flex;
+  gap: 10px;
+}
+
+.city--slim .hud__tools {
+  gap: 6px;
+}
+
+/* A failed load: the tools stand alone, in their usual place. */
+.hud__tools:only-child {
+  margin-left: auto;
+}
+
 .hud__gear {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   border: 3px solid var(--ink);
-  border-radius: 14px;
+  border-radius: 10px;
   background: linear-gradient(#8a5a33, #4e2c16);
   box-shadow:
     inset 0 2px 0 rgb(255 214 150 / 45%),
     0 4px 0 var(--ink);
   cursor: pointer;
+}
+
+.city--slim .hud__gear {
+  width: 44px;
+  height: 44px;
 }
 
 .hud__gear[aria-expanded='true'] {
@@ -191,16 +275,14 @@
 
 .hud__gear:focus-visible,
 .hud__quest:focus-visible,
-.hud__signout:focus-visible,
 .hud__chip--goal:focus-visible,
 .hud__close:focus-visible,
-.hud__textbutton:focus-visible,
 .hud__goalchoice:focus-visible {
   outline: 3px solid var(--lamplight);
   outline-offset: 3px;
 }
 
-/* A panel dropped from the purse: the goal or the settings. */
+/* A panel dropped from the purse: the daily goal. */
 .hud__panel {
   position: absolute;
   right: 0;
@@ -213,6 +295,13 @@
   padding: 14px 16px 18px;
   border-radius: var(--radius-card);
   animation: hud-drop 140ms ease-out;
+  /* On a short screen the panel scrolls inside itself, the page behind doesn't.
+     svh, not dvh: the panel's own height stays steady as the phone's browser bar moves. */
+  max-height: calc(100vh - 128px);
+  max-height: calc(100svh - 128px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 @keyframes hud-drop {
@@ -347,107 +436,9 @@
   color: #c9b48e;
 }
 
-/* The settings panel */
-.hud__section + .hud__section {
-  padding-top: 14px;
-  border-top: 1px solid rgb(138 90 51 / 55%);
-}
-
-.hud__goalrow {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  gap: 2px 12px;
-}
-
-.hud__rowlabel {
-  font-size: 15px;
-  font-weight: 700;
-  color: #c9b48e;
-}
-
-.hud__rowvalue {
-  grid-column: 1;
-  font-size: 17px;
-  font-weight: 800;
-  color: var(--vellum);
-}
-
-.hud__textbutton {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  min-height: 40px;
-  padding: 0 14px;
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  background: rgb(243 226 188 / 12%);
-  color: var(--parchment);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-/* The Guidebook's row opens a page, so its button is a link drawn as one. */
-.hud__guidebook {
-  display: inline-flex;
-  align-items: center;
-  align-self: center;
-  box-sizing: border-box;
-  text-decoration: none;
-}
-
-.hud__textbutton:hover {
-  background: rgb(243 226 188 / 22%);
-}
-
-.hud__field,
-.hud__field label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #c9b48e;
-}
-
-.hud__field input {
-  min-height: 44px;
-  padding: 0 10px;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  background: var(--parchment);
-  color: var(--ink);
-  font: inherit;
-  font-size: 17px;
-  font-weight: 800;
-}
-
-.hud__fieldhint {
-  font-size: 13px;
-  font-weight: 600;
-  color: #b8a37d;
-}
-
 .hud__fieldstatus {
   font-size: 14px;
   color: #e9cf9a;
-}
-
-/* Signing out ends the session: set apart at the foot, quieter than the panel's own controls. */
-.hud__signout {
-  width: 100%;
-  min-height: 44px;
-  border: 2px solid #b5523b;
-  border-radius: 12px;
-  background: none;
-  color: #f0a48f;
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.hud__signout:hover {
-  background: rgb(181 82 59 / 18%);
 }
 
 .hud__quests {
@@ -510,7 +501,7 @@
   flex-basis: 100%;
 }
 
-.hud__quest:hover .hud__questtext {
+.hud__quest:where(a):hover .hud__questtext {
   color: var(--lamplight);
 }
 
@@ -519,6 +510,7 @@
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  color: var(--giver);
   filter: brightness(1.6);
 }
 
@@ -568,12 +560,6 @@
   color: #c9b48e;
 }
 
-.hud__error {
-  margin: 0;
-  color: var(--lamplight);
-  font-weight: 700;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .hud__fill {
     transition: none;
@@ -583,131 +569,11 @@
   }
 }
 
-/* Level-up */
-.levelup {
-  position: fixed;
-  inset: 0;
-  z-index: 10;
-  display: grid;
-  place-items: center;
-  padding: 16px;
-  background: rgb(20 14 10 / 72%);
-  animation: levelup-fade 250ms ease-out;
-}
-
-.levelup__rays {
-  position: absolute;
-  width: min(140vw, 900px);
-  aspect-ratio: 1;
-  background: repeating-conic-gradient(rgb(255 211 107 / 22%) 0deg 10deg, transparent 10deg 24deg);
-  mask-image: radial-gradient(circle, #000 20%, transparent 65%);
-  animation: levelup-spin 18s linear infinite;
-  pointer-events: none;
-}
-
-.levelup__card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  width: min(100%, 420px);
-  padding: 28px 24px 24px;
-  border: 4px solid var(--ink);
-  border-radius: 18px;
-  background: var(--parchment);
-  color: var(--ink);
-  text-align: center;
-  box-shadow:
-    inset 0 0 0 3px var(--brass),
-    0 6px 0 var(--ink),
-    0 20px 40px rgb(0 0 0 / 50%);
-  animation: levelup-pop 450ms cubic-bezier(0.2, 1.4, 0.4, 1);
-}
-
-.levelup__kicker {
-  margin: 0;
-  font-family: var(--font-display);
-  font-variant-numeric: lining-nums;
-  font-weight: 700;
-  font-size: 18px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--wood);
-}
-
-.levelup__level {
-  margin: 0;
-  font-family: var(--font-display);
-  font-variant-numeric: lining-nums;
-  font-weight: 900;
-  font-size: clamp(44px, 12vw, 64px);
-  line-height: 1;
-  color: var(--lamplight);
-  text-shadow:
-    0 3px 0 var(--ink),
-    0 0 2px var(--ink);
-  -webkit-text-stroke: 2px var(--ink);
-}
-
-.levelup__title {
-  margin: 0;
-  font-size: 19px;
-}
-
-.levelup__rewards {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  margin: 4px 0 8px;
-  padding: 0;
-  list-style: none;
-}
-
-.levelup__go {
-  min-height: 48px;
-  padding: 0 32px;
-  border: 3px solid var(--ink);
-  border-radius: 12px;
-  background: linear-gradient(#ffd98a, var(--brass));
-  color: var(--ink);
-  font: inherit;
-  font-weight: 800;
-  font-size: 20px;
-  box-shadow: 0 4px 0 var(--ink);
-  cursor: pointer;
-}
-
-.levelup__go:focus-visible {
-  outline: 3px solid var(--vellum);
-  outline-offset: 3px;
-}
-
-@keyframes levelup-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-@keyframes levelup-pop {
-  from {
-    transform: scale(0.6);
-    opacity: 0;
-  }
-}
-
-@keyframes levelup-spin {
-  to {
-    transform: rotate(1turn);
-  }
-}
-
 /* Daily goal reached */
 .goal__streak {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--space-2);
 }
 
 .goal__streak svg {
@@ -724,64 +590,62 @@
   color: #9fd67e;
 }
 
-/* The Notice Board (roadmap A4, after the E10 concept): the quest panel is the board itself,
-   wooden planks in a frame, and each quest is a parchment note held by a brass pin. */
+/* The Notice Board (roadmap A4, #995): the dark board, and what is pinned to it on paper. */
+.notice-board {
+  display: grid;
+  gap: var(--space-4);
+}
+
 /* A world event's notice, pinned above the day's quests (task 4.4). */
 .notice-board__event {
-  margin: 0 0 14px;
-  padding: 12px 16px;
-  border: 3px solid var(--ink);
-  border-radius: 4px;
-  background: linear-gradient(180deg, #fff6df, #ecd7aa);
-  box-shadow: 0 3px 0 var(--ink);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--board-line);
+  background: var(--vellum);
   color: var(--ink);
-  font-weight: 600;
-  line-height: 1.4;
-  rotate: -0.6deg;
 }
 
 .notice-board .hud__quests {
-  padding: 18px 20px 24px;
-  border: 4px solid var(--ink);
-  background:
-    repeating-linear-gradient(180deg, transparent 0 62px, rgb(42 23 12 / 55%) 62px 65px),
-    linear-gradient(180deg, #8a5530, #6a3f22);
-  box-shadow:
-    inset 0 0 0 6px #4b2d1a,
-    inset 0 0 0 8px #a86e40,
-    0 6px 0 var(--ink),
-    0 14px 24px rgb(20 10 4 / 45%);
+  padding: var(--space-3);
+  border-radius: 0;
+  background: none;
+}
+
+/* Large text on a small phone: the day's minutes go under the title, or the page scrolls
+   sideways (#1414). */
+.notice-board .hud__questhead {
+  flex-wrap: wrap;
+}
+
+/* A Tab that scrolls leaves room for the whole focus ring at the window's edge (#1414). */
+.notice-board :is(a, button, input, select, textarea, summary, [tabindex]) {
+  scroll-margin-block: var(--space-3);
 }
 
 .notice-board .hud__queststitle {
-  text-shadow: 0 2px 0 var(--ink);
+  font-size: var(--text-xl);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--cream);
 }
 
 .notice-board .hud__questlist {
-  gap: 20px;
-  padding-top: 14px;
+  gap: var(--space-4);
+  padding-top: var(--space-3);
 }
 
 .notice-board .hud__quest {
   position: relative;
-  padding: 16px 16px 12px 18px;
-  border-radius: 4px;
-  background: linear-gradient(180deg, #fbf1d8, #ead7ae);
-  box-shadow:
-    0 3px 0 rgb(42 23 12 / 60%),
-    0 6px 10px rgb(20 10 4 / 30%);
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  background: var(--vellum);
   color: var(--ink);
-  transform: rotate(-0.6deg);
 }
 
-.notice-board li:nth-child(even) .hud__quest {
-  transform: rotate(0.5deg);
-}
-
+/* On the note's top edge, as a pin holds paper, clear of the guild's name (review, 2026-11-15). */
 .notice-board .hud__quest::before {
   content: '';
   position: absolute;
-  /* On the note's top edge, as a pin holds paper, clear of the guild's name (review, 2026-11-15). */
   top: -7px;
   left: 50%;
   width: 14px;
@@ -789,16 +653,18 @@
   margin-left: -7px;
   border: 2px solid var(--ink);
   border-radius: 50%;
-  background: radial-gradient(circle at 35% 35%, #ffe08a, #c98a2a);
+  background: var(--brass);
 }
 
-/* The guild colors are made for the dark HUD; on parchment they need to be darker to read. */
+/* The guild colors are made for the dark HUD; on paper they need to be darker to read. */
 .notice-board .hud__questgiver {
-  filter: brightness(0.55) saturate(1.4);
+  color: color-mix(in srgb, var(--giver) 50%, var(--ink));
+  filter: none;
 }
 
-.notice-board .hud__quest:hover .hud__questtext {
-  color: #8e2e35;
+.notice-board .hud__quest:where(a):hover .hud__questtext {
+  color: var(--ink); /* the dark HUD's hover color can't be read on paper */
+  text-decoration: underline;
 }
 
 .notice-board .hud__questprogress {
@@ -811,10 +677,6 @@
 
 .notice-board .hud__quest.is-done .hud__questprogress {
   color: #3f7a2a;
-}
-
-.notice-board .hud__quest:focus-visible {
-  outline-color: var(--ink);
 }
 
 /* The road's compass (docs/game/the-road.md §6). In the Quests panel a waiting step is a quiet
@@ -837,211 +699,31 @@
   color: #6a4a32;
 }
 
-/* On a phone the panel is behind the dock, so the compass gets its own line under the purse
-   (App.css shows it there). */
-.hud__compass {
-  display: none;
-}
-
-.hud__compassrow {
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-}
-
-.hud__compassline {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  display: block;
-  padding: 0 10px;
-  overflow: hidden;
-  border: 3px solid var(--ink);
-  border-left: 8px solid;
-  border-radius: 10px;
-  background: linear-gradient(#4e3220, #2a170c);
-  box-shadow: 0 3px 0 var(--ink);
-  color: #f6e7c4;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 38px;
-  text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.hud__compassline.is-quiet {
-  font-weight: 600;
-  color: #d8c6a0;
-}
-
-.hud__compassgiver {
-  color: var(--lamplight);
-}
-
-.hud__compassmore {
-  flex: none;
-  width: 44px;
-  min-height: 44px;
-  border: 3px solid var(--ink);
-  border-radius: 10px;
-  background: linear-gradient(#4e3220, #2a170c);
-  box-shadow: 0 3px 0 var(--ink);
-  color: #ffe3a3;
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.hud__compassmore[aria-expanded='true'] {
-  background: #2a170c;
-  box-shadow: none;
-  transform: translateY(3px);
-}
-
-.hud__compassrest {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.hud__compassline:focus-visible,
-.hud__compassmore:focus-visible {
-  outline: 3px solid var(--lamplight);
-  outline-offset: 2px;
-}
-
-/* Settings: which AI services the site has switched on (#316). */
-.hud__switch {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  font-size: 16px;
-  color: var(--vellum);
-  cursor: pointer;
-}
-
-/* A brass toggle: the knob slides right and the track lights when on. */
-.hud__switch input {
-  position: relative;
-  flex: none;
-  width: 46px;
-  height: 26px;
-  margin: 0;
-  border: 2px solid var(--ink);
-  border-radius: 13px;
-  background: #5a4632;
-  appearance: none;
-  cursor: pointer;
-  transition: background-color 0.15s;
-}
-
-.hud__switch input::after {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--vellum);
-  box-shadow: 0 1px 0 var(--ink);
-  content: '';
-  transition: transform 0.15s;
-}
-
-.hud__switch input:checked {
-  background: var(--brass);
-}
-
-.hud__switch input:checked::after {
-  transform: translateX(20px);
-}
-
-.hud__switch input:focus-visible {
-  outline: 3px solid var(--lamplight);
-  outline-offset: 2px;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hud__switch input,
-  .hud__switch input::after {
-    transition: none;
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  /* The dark wood goes and the drawing keeps its cream: nothing left to see on white. */
+  .hud__gear {
+    background: Canvas;
   }
-}
 
-.hud__switchnote {
-  margin: 2px 0 0;
-  font-size: 14px;
-  color: #c9b48e;
-}
+  .hud__gear svg {
+    stroke: CanvasText;
+  }
 
-.hud__serviceshead {
-  margin: 0 0 4px;
-  font-family: inherit;
-}
+  /* The notice board takes the board's ground away (above), and the painting showed through
+     (#1217). */
+  .notice-board .hud__quests {
+    background: Canvas;
+  }
 
-.hud__services {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+  .hud__fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 
-.hud__service {
-  margin: 0;
-  font-size: 16px;
-  color: var(--vellum);
-}
-
-.hud__service strong {
-  font-weight: 800;
-  color: #c9b48e;
-}
-
-.hud__service strong.is-ready {
-  color: var(--lamplight);
-}
-
-/* "Change password" (#324): a quiet text button until asked for, then a small form. */
-.hud__password {
-  align-self: flex-start;
-  margin-bottom: 10px;
-}
-
-.hud__passwordform {
-  margin-bottom: 12px;
-}
-
-.hud__passwordbuttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* "Invite a friend" (ADR 0052): the link, ready to copy. */
-.hud__invitelink {
-  width: 100%;
-  min-height: 44px;
-  margin: 8px 0;
-  padding: 0 10px;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  background: var(--parchment);
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-}
-
-.hud__invitelink:focus-visible {
-  outline: 3px solid var(--brass);
-  outline-offset: 2px;
-}
-
-#hud-invite + .hud__fieldhint {
-  margin: 4px 0 8px;
+  .hud__goalchoice[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }

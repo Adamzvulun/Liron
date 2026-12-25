@@ -1,4 +1,7 @@
-import { test as base, expect, type Page } from '@playwright/test';
+import { test as base, expect, type CDPSession, type Page } from '@playwright/test';
+import { safari } from './engine.ts';
+import { hangReport } from './hang.ts';
+import { forgetRequests, openReport, watchRequests } from './open-requests.ts';
 
 /**
  * Every spec imports `test` from here, so a page that crashes fails its test even when the
@@ -15,6 +18,7 @@ let crashes: string[] = [];
 let expected = false;
 
 export function watchForCrashes(page: Page) {
+  watchRequests(page);
   page.on('pageerror', (e) => crashes.push(`uncaught: ${e.message}`));
   page.on('console', (m) => {
     if (m.type() === 'error' && CAUGHT.test(m.text())) crashes.push(m.text());
@@ -26,17 +30,179 @@ export function expectCrash() {
   expected = true;
 }
 
-export const test = base.extend<{ noCrashes: undefined }>({
+export const test = base.extend<{ noCrashes: undefined; hangWatch: undefined }>({
+  // Keep first: teardown runs in reverse, so this one reads the crashes after the page has closed.
   noCrashes: [
     // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this.
     async ({}, use) => {
       crashes = [];
       expected = false;
+      forgetRequests();
       await use(undefined);
       if (!expected) expect(crashes, 'the page crashed').toEqual([]);
+    },
+    { auto: true },
+  ],
+  // On CI, a failed test whose page stopped answering prints where it is stuck (hang.ts). The
+  // debugger slows JavaScript a little, so not on the tests that time it.
+  // Needing `page` gives every test a blank one; pages of a test's own contexts aren't watched.
+  hangWatch: [
+    async ({ page }, use, testInfo) => {
+      watchRequests(page);
+      let cdp: CDPSession | undefined;
+      // Chromium only: on Safari's engine every test would log that it is off.
+      if (process.env.CI && !safari && !testInfo.tags.includes('@timing')) {
+        try {
+          cdp = await page.context().newCDPSession(page);
+          await cdp.send('Debugger.enable');
+        } catch (error) {
+          console.log(`hang watch off: ${String(error)}`);
+        }
+      }
+      await use(undefined);
+      // What a failed test's pages were still waiting for (open-requests.ts).
+      if (testInfo.status !== testInfo.expectedStatus)
+        console.log(await openReport(testInfo.title));
+      if (!cdp || testInfo.status === testInfo.expectedStatus || page.isClosed()) return;
+      try {
+        // Only for the CPU figures: without it the stack is still printed.
+        const browser = await page
+          .context()
+          .browser()
+          ?.newBrowserCDPSession()
+          .catch((error: unknown) => void console.log(`no CPU figures: ${String(error)}`));
+        const report = await hangReport(page, cdp, browser ?? undefined);
+        if (report) console.log(`HANG in "${testInfo.title}"\n${report}`);
+      } catch (error) {
+        console.log(`hang watch failed: ${String(error)}`);
+      }
     },
     { auto: true },
   ],
 });
 
 export { expect };
+
+/** A press on a button of Nour’s welcome, and the pause in which a second press does nothing. */
+export async function press(button: import('@playwright/test').Locator) {
+  await button.click();
+  await button.page().waitForTimeout(600);
+}
+
+/**
+ * Plays out a `?run=short` Recognition round (10 s of the page's own timers) without sitting
+ * through it. `page.clock.install()` comes before the page is opened.
+ */
+export const roundOver = (page: Page) => page.clock.runFor(11_000);
+
+/**
+ * A line of Morse ends `seconds` after it is asked for, however long it is: every tone is still
+ * scheduled, and the app hears the end the way it does a real one. Before the page is opened, and
+ * only where the spec isn’t about the listening. A whole line is sat through in morse-lesson.spec.ts
+ * (a run) and morse-long-copy.spec.ts (“a word behind”).
+ */
+export const lineEndsSoon = (page: Page, seconds: number) =>
+  page.addInitScript((seconds) => {
+    const stop = OscillatorNode.prototype.stop;
+    OscillatorNode.prototype.stop = function () {
+      stop.call(this, this.context.currentTime + seconds);
+    };
+  }, seconds);
+
+/**
+ * A release took these files away while the tab was open (#990): they are 404s until the page is
+ * loaded a second time. Says how often the page has loaded and how many files were missed.
+ */
+export async function removedByRelease(page: Page, files: string | RegExp, until?: Promise<void>) {
+  const seen = { loads: 0, missed: 0 };
+  page.on('request', (r) => {
+    if (r.isNavigationRequest()) seen.loads++;
+  });
+  await page.route(files, async (route) => {
+    if (seen.loads > 1) return route.continue();
+    await until;
+    await route.fulfill({ status: 404, body: 'Not found' });
+    seen.missed++;
+  });
+  return seen;
+}
+
+/** A player who left a screen before its files went missing isn't reloaded where they are now. */
+export async function leftBeforeTheMiss(
+  page: Page,
+  files: string,
+  { open, leave }: { open: () => Promise<unknown>; leave: () => Promise<unknown> },
+) {
+  let fail = () => {};
+  const seen = await removedByRelease(page, files, new Promise((done) => (fail = done)));
+  const asked = page.waitForRequest(files);
+  await open();
+  await asked;
+  await leave();
+  const { loads } = seen;
+  fail();
+  await expect.poll(() => seen.missed).toBeGreaterThan(0);
+  // A reload would come within moments of the miss.
+  await page.waitForTimeout(500);
+  expect(seen.loads).toBe(loads);
+}
+
+/** A player’s pause: a tap on the spot just tapped within half a second is a double tap’s second (#1194). */
+export async function pastDoubleTap(page: Page) {
+  const then = await page.evaluate(() => performance.now());
+  await page.waitForFunction((t) => performance.now() - t > 500, then);
+}
+
+/**
+ * Before axe: a window or a picture still fading in is read half see-through. Waits for the
+ * animations running now; endless and scroll-driven ones never end.
+ */
+export const fadesDone = (page: Page) =>
+  page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (a) =>
+            a.playState === 'running' &&
+            a.timeline === document.timeline &&
+            a.effect?.getComputedTiming().endTime !== Infinity,
+        )
+        // Cancelled, as by its element leaving, is ended too.
+        .map((a) => a.finished.catch(() => null)),
+    ),
+  );
+
+/**
+ * For a page about to lose its account (#1445): the sign-in screens' file fails once, and the trip
+ * to `/` is held until the page has had the chance to ask for it. `drawn()` is every sign-in form
+ * and error screen that was ever in the page, however briefly. Call it on the page, off `/`.
+ */
+export async function leaving(page: Page) {
+  const from = page.url();
+  await page.evaluate(() => {
+    const look = () => {
+      for (const h of document.querySelectorAll('h1, h2'))
+        if (/^(Sign in|Something went wrong)/.test(h.textContent))
+          sessionStorage.setItem('e2e-drawn', h.textContent);
+    };
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true });
+  });
+  let missed = 0;
+  await page.route('**/assets/AuthScreens-*.js', (route) =>
+    page.url() === from && !missed++ ? route.abort() : route.fallback(),
+  );
+  // What the page does about a missing file is to reload: the trip waits for that to be asked.
+  const reloaded = page.waitForRequest((r) => r.isNavigationRequest() && r.url() === from);
+  reloaded.catch(() => {}); // never asked, when the file never was
+  await page.route(
+    (url) => url.pathname === '/',
+    async (route) => {
+      if (missed) await reloaded;
+      // Dropped already where the reload took the page's place.
+      await route.fallback().catch((e: unknown) => console.log(`trip dropped: ${String(e)}`));
+    },
+    { times: 1 },
+  );
+  return { drawn: () => page.evaluate(() => sessionStorage.getItem('e2e-drawn')) };
+}

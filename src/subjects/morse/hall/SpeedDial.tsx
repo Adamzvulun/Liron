@@ -1,3 +1,4 @@
+import { Button } from '../../../core/ui/Button.tsx';
 import { nextRung } from '../lesson/ladder.ts';
 import { finalePassed } from '../qso/fortyWinters.ts';
 import { SPEEDS, charWpmOf, topSpeed, type MorseProgress } from '../lesson/progress.ts';
@@ -19,18 +20,18 @@ export function SpeedDial({
   return (
     <div className="tower__dial" role="group" aria-label="Letter speed in words per minute">
       {SPEEDS.filter((s) => s <= top).map((s) => (
-        <button
+        <Button
           key={s}
-          type="button"
+          kind="quiet"
           aria-pressed={progress.override !== null && now === s}
           onClick={() => onPick(s)}
         >
           {s}
-        </button>
+        </Button>
       ))}
-      <button type="button" aria-pressed={progress.override === null} onClick={() => onPick(null)}>
+      <Button kind="quiet" aria-pressed={progress.override === null} onClick={() => onPick(null)}>
         Auto
-      </button>
+      </Button>
       <span className="tower__dial-note">Letters at {now} wpm</span>
       <span className="tower__dial-note">
         {rung

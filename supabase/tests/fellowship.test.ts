@@ -1,15 +1,8 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { preparedDatabase } from './database.ts';
 
 // Friend codes and the Fellowship list (task 3.1, #326): fellowship-build.md §6, tests 3–7.
-const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 
 const A = '00000000-0000-0000-0000-0000000000a1';
 const B = '00000000-0000-0000-0000-0000000000b2';
@@ -84,9 +77,7 @@ async function befriend(x: string, y: string) {
 }
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
   for (const [id, name] of [
     [A, 'Adam'],
     [B, 'Basma'],
@@ -883,7 +874,9 @@ describe('the weekly league (#571)', () => {
 
   it('counts Monday to today only, and gives your last week apart', async () => {
     await befriend(A, B);
-    const today = ((await rows(`select now()::date as d`))[0] as { d: Date | string }).d;
+    const today = (
+      (await rows(`select (now() at time zone 'utc')::date as d`))[0] as { d: Date | string }
+    ).d;
     const dow = (new Date(today).getUTCDay() + 6) % 7; // days since Monday
     await earn(A, 0, 5); // Monday
     if (dow > 0) await earn(A, dow, 7); // today

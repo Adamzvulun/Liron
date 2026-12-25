@@ -62,7 +62,7 @@ describe('the regulars past chapter 10 (#163, #205)', () => {
 
   it('seat a regular for every word chapter, the second caravan from chapter 22', () => {
     expect(REGULARS.map((r) => r.wordChapter)).toEqual(
-      WORD_CHAPTERS.filter((c) => !c.words[0]?.deck.startsWith('mak:')).map((c) => c.chapter),
+      WORD_CHAPTERS.slice(0, REGULARS.length).map((c) => c.chapter),
     );
     const s = regularStatus(
       at({ chapter: 21, trials: REGULARS.slice(0, 20).map((r) => r.number) }),
@@ -70,8 +70,8 @@ describe('the regulars past chapter 10 (#163, #205)', () => {
     expect(s).toMatchObject({ regular: { number: 22, who: 'Khalid the trader' }, lit: 0 });
     expect(REGULARS[33]).toMatchObject({ number: 35, who: 'The innkeeper' });
     expect(REGULARS[REGULARS.length - 1]).toMatchObject({
-      number: 114,
-      who: 'Lama, whose family is made of two',
+      number: 125,
+      who: 'Sabri, who is coming home after twenty years',
     });
   });
 

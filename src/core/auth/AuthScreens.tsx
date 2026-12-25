@@ -1,6 +1,23 @@
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
-import { supabase } from './supabase.ts';
-import { GateScene } from './Scenes.tsx';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
+import { workElsewhere } from '../staleTab.ts';
+import { toSave } from '../ui/useSaveFirst.ts';
+import { Button } from '../ui/Button.tsx';
+import { Panel } from '../ui/Panel.tsx';
+import { isAuthApiError, isAuthRetryableFetchError } from '@supabase/auth-js';
+import { endKept, savePassword, signedInId } from './accounts.ts';
+import { EXPIRED } from './linkError.ts';
+import { settings, supabase } from './supabase.ts';
+import { PlacePicture } from '../places/PlacePicture.tsx';
+import { useTitle } from '../useTitle.ts';
 import { MIN_PASSWORD, passwordProblem, passwordRefused } from './password.ts';
 import { PasswordField } from './PasswordField.tsx';
 import { signInRefused } from './signIn.ts';
@@ -13,33 +30,172 @@ import {
 } from './invites.ts';
 import './auth.css';
 
-function Panel({ title, children }: { title: string; children: ReactNode }) {
+/** The gates, shut or open, and one panel in front of them. */
+function Gate({
+  title,
+  open = false,
+  titleRef,
+  children,
+}: {
+  title: string;
+  open?: boolean;
+  titleRef?: Ref<HTMLHeadingElement>;
+  children: ReactNode;
+}) {
+  useTitle(title);
   return (
-    <main className="auth">
-      <GateScene />
-      <p className="auth__brand">Waymark</p>
-      <section className="auth__panel" aria-labelledby="auth-title">
-        <h1 id="auth-title" className="auth__title">
-          {title}
-        </h1>
+    <main className="auth behind-window">
+      <PlacePicture place={open ? 'gate-open' : 'gate'} />
+      <p className="auth__brand wood-board">Waymark</p>
+      <Panel as="h1" title={title} titleRef={titleRef} className="auth__panel">
         {children}
-      </section>
+      </Panel>
     </main>
+  );
+}
+
+type LinkFailure = 'offline' | 'expired';
+
+/** How long the sign-in service has to answer about a link. */
+const CHECK_MS = 10_000;
+
+/** An answer that says nothing against the link: too many asks, or the service is down. */
+const passing = (status: number) => status === 429 || status >= 500;
+
+/**
+ * Asks the sign-in service about the link's token before auth-js does: refused as
+ * `session_not_found`, auth-js removes the *stored* session, somebody else's here (#1431).
+ */
+async function linkFailure(): Promise<LinkFailure | null> {
+  if (!settings.ok) return null;
+  const { url, publishableKey } = settings.config;
+  const token = new URLSearchParams(window.location.hash.slice(1)).get('access_token');
+  try {
+    const { ok, status } = await fetch(`${url.replace(/\/$/, '')}/auth/v1/user`, {
+      headers: { apikey: publishableKey, Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(CHECK_MS),
+    });
+    if (ok) return null;
+    console.error('Waymark: an emailed link was refused', status);
+    return passing(status) ? 'offline' : 'expired';
+  } catch (e) {
+    console.error('Waymark: an emailed link couldn’t be checked', e);
+    return 'offline';
+  }
+}
+
+/**
+ * In front of an emailed link for another account than the one signed in (#1431): taking it in
+ * reloads that account's other tabs, so with work in one of them it asks first, and goes on by
+ * itself once that is saved. Until then nothing is stored or sent.
+ */
+export function WaitingLinkScreen({
+  link,
+  wait,
+  onOpen,
+}: {
+  link: string;
+  wait: ReactNode;
+  onOpen: () => void;
+}) {
+  const [places, setPlaces] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<LinkFailure | null>(null);
+  const going = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const asks = places !== null;
+
+  // The one way in, pressed or by itself. A link that fails must not show the screens of the
+  // account still signed in: it was one to set a password, and would set theirs.
+  const open = useCallback(async () => {
+    if (going.current) return;
+    going.current = true;
+    setBusy(true);
+    const other = () => !['', link].includes(signedInId());
+    let failure = other() ? await linkFailure() : null;
+    if (!failure) {
+      const answer = await supabase?.auth.initialize();
+      if (answer?.error) {
+        console.error('Waymark: an emailed link couldn’t be opened', answer.error);
+        const e = answer.error;
+        // Not by status alone: auth-js gives a link it can't read a 500.
+        const later = isAuthRetryableFetchError(e) || (isAuthApiError(e) && passing(e.status));
+        if (other()) failure = later ? 'offline' : 'expired';
+      }
+    }
+    if (failure) setFailed(failure);
+    else onOpen();
+  }, [link, onOpen]);
+
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let seen: string[] = [];
+    const look = async () => {
+      const here = signedInId();
+      // A browser that doesn't answer: the first time as if nothing is held, later as last seen.
+      seen = here && here !== link ? await workElsewhere(here, seen) : [];
+      if (!live || going.current) return;
+      if (!seen.length) return void open();
+      setPlaces(seen);
+      timer = setTimeout(() => void look(), 1000);
+    };
+    void look();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [link, open]);
+
+  useEffect(() => {
+    if (asks || failed) heading.current?.focus();
+  }, [asks, failed]);
+
+  if (!places && !failed) return wait;
+
+  return (
+    <Gate title={failed ? 'This link didn’t open' : 'Before you go on'} titleRef={heading}>
+      <p className="auth__text">
+        This link is for a different account than the one signed in on this device.
+      </p>
+      {failed ? (
+        <div className="auth__form">
+          <p className="auth__message auth__message--error" role="alert">
+            {failed === 'expired' ? EXPIRED : 'Check your connection and try again.'}
+          </p>
+          {failed === 'offline' && (
+            <Button onClick={() => window.location.reload()}>Try again</Button>
+          )}
+          {/* Replaced, so the link's token leaves the address and Back. */}
+          <Button kind="quiet" onClick={() => window.location.replace('/')}>
+            Stay signed in
+          </Button>
+        </div>
+      ) : (
+        <>
+          <p className="auth__text" role="alert">
+            Your progress in another tab isn’t all saved yet, and opening this link now would lose
+            it. Finish {toSave(places ?? [])} there to save it. This page then goes on by itself.
+          </p>
+          <Button busy={busy} onClick={() => void open()}>
+            Open the link anyway
+          </Button>
+        </>
+      )}
+    </Gate>
   );
 }
 
 /** After an account is deleted (#500): a word of thanks, then the way back to the gates. */
 export function GoodbyeScreen({ onDone }: { onDone: () => void }) {
   return (
-    <Panel title="Goodbye">
+    <Gate title="Goodbye" open>
       <p className="auth__text">
         Your account and everything in it are gone. Thank you for the time you spent here, and safe
         travels.
       </p>
-      <button type="button" className="auth__button" onClick={onDone}>
-        Back to the gates
-      </button>
-    </Panel>
+      <Button onClick={onDone}>Back to the gates</Button>
+    </Gate>
   );
 }
 
@@ -61,9 +217,12 @@ export function LoginScreen() {
     if (!supabase) return;
     setBusy(true);
     setMessage(null);
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
     setBusy(false);
-    if (!error) return;
+    if (!error) return endKept(data.user.id);
     // Only a refused login means a wrong password; offline or a busy server isn't the player's
     // fault, and shouldn't send them to reset it (review, 2026-11-15).
     setMessage({ kind: 'error', text: signInRefused(error) });
@@ -94,7 +253,7 @@ export function LoginScreen() {
     <label className="auth__label">
       Email
       <input
-        className="auth__input"
+        className="panel__input"
         type="email"
         autoComplete="email"
         inputMode="email"
@@ -109,31 +268,26 @@ export function LoginScreen() {
 
   if (view === 'reset') {
     return (
-      <Panel title="Reset your password">
+      <Gate title="Reset your password">
         <form className="auth__form" onSubmit={sendLink}>
           <p className="auth__text auth__text--tight">
             Enter your email and we’ll send you a link to reset your password.
           </p>
           {emailField}
-          <button className="auth__button" type="submit" disabled={busy}>
+          <Button type="submit" busy={busy}>
             {busy ? 'Sending…' : 'Send reset email'}
-          </button>
+          </Button>
           {message && <Said message={message} />}
-          <button
-            className="auth__link"
-            type="button"
-            disabled={busy}
-            onClick={() => show('signin')}
-          >
+          <Button kind="quiet" busy={busy} onClick={() => show('signin')}>
             Back to sign in
-          </button>
+          </Button>
         </form>
-      </Panel>
+      </Gate>
     );
   }
 
   return (
-    <Panel title="Sign in">
+    <Gate title="Sign in">
       <form className="auth__form" onSubmit={signIn}>
         {emailField}
         <PasswordField
@@ -142,19 +296,19 @@ export function LoginScreen() {
           value={password}
           onChange={setPassword}
         />
-        <button className="auth__button" type="submit" disabled={busy}>
+        <Button type="submit" busy={busy}>
           {busy ? 'Signing in…' : 'Sign in'}
-        </button>
+        </Button>
         {message && <Said message={message} />}
-        <button className="auth__link" type="button" disabled={busy} onClick={() => show('reset')}>
+        <Button kind="quiet" busy={busy} onClick={() => show('reset')}>
           Forgot your password?
-        </button>
-        <p className="auth__hint">
+        </Button>
+        <p className="panel__note">
           New here? Waymark is invite-only. Open the invite link you were sent, or sign in with the
           email and password you were given.
         </p>
       </form>
-    </Panel>
+    </Gate>
   );
 }
 
@@ -178,7 +332,7 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!supabase) return;
-    // The same rules, and the same words, as Settings' "Change password".
+    // The same rules, and the same words, as Settings' Password row.
     const problem = passwordProblem(password, again);
     if (problem) {
       setError(problem);
@@ -186,7 +340,10 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
     }
     setBusy(true);
     setError(null);
-    const { error } = await supabase.auth.updateUser({ password });
+    const { error } = await savePassword(supabase, password).catch((e: unknown) => {
+      console.error('Waymark: saving the password failed', e);
+      return { error: { code: undefined } };
+    });
     setBusy(false);
     // A password Supabase refuses says why, as Settings does (review, 2026-11-19). Other
     // refusals keep this screen's own words: "sign out and in" means nothing on an invite link.
@@ -197,7 +354,7 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
   }
 
   return (
-    <Panel title="Set your password">
+    <Gate title="Set your password">
       <form className="auth__form" onSubmit={save}>
         {email && (
           <>
@@ -216,7 +373,7 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
           value={password}
           onChange={setPassword}
         />
-        <p id={hintId} className="auth__hint">
+        <p id={hintId} className="panel__note">
           At least {MIN_PASSWORD} characters.
         </p>
         <PasswordField
@@ -225,16 +382,16 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
           value={again}
           onChange={setAgain}
         />
-        <button className="auth__button" type="submit" disabled={busy}>
+        <Button type="submit" busy={busy}>
           {busy ? 'Saving…' : 'Save new password'}
-        </button>
+        </Button>
         {error && (
           <p className="auth__message auth__message--error" role="status">
             {error}
           </p>
         )}
       </form>
-    </Panel>
+    </Gate>
   );
 }
 
@@ -311,25 +468,23 @@ export function JoinScreen({ code }: { code: string }) {
 
   if (made) {
     return (
-      <Panel title="Your account is ready">
+      <Gate title="Your account is ready">
         <p className="auth__text">
           Sign in with <strong className="auth__email">{email.trim()}</strong> and the password you
           just chose.
         </p>
-        <button className="auth__button" type="button" onClick={toSignIn}>
-          Sign in
-        </button>
-      </Panel>
+        <Button onClick={toSignIn}>Sign in</Button>
+      </Gate>
     );
   }
 
   if (state === 'checking') {
     return (
-      <Panel title="Create your account">
+      <Gate title="Create your account">
         <p className="auth__text" role="status">
           Checking your invite…
         </p>
-      </Panel>
+      </Gate>
     );
   }
   if (state !== 'open') {
@@ -340,16 +495,16 @@ export function JoinScreen({ code }: { code: string }) {
           ? JOIN_PROBLEM['not-set-up']
           : 'Couldn’t check your invite. Check your connection and try again.';
     return (
-      <Panel title={state === 'closed' ? 'Invite link expired' : 'Create your account'}>
+      <Gate title={state === 'closed' ? 'Invite link expired' : 'Create your account'}>
         <p className="auth__text">{text}</p>
-        <button className="auth__link" type="button" onClick={toSignIn}>
+        <Button kind="quiet" onClick={toSignIn}>
           Go to sign in
-        </button>
-      </Panel>
+        </Button>
+      </Gate>
     );
   }
   return (
-    <Panel title="Create your account">
+    <Gate title="Create your account">
       <form className="auth__form" onSubmit={create}>
         <p className="auth__text auth__text--tight">
           {from ? (
@@ -363,7 +518,7 @@ export function JoinScreen({ code }: { code: string }) {
         <label className="auth__label">
           Email
           <input
-            className="auth__input"
+            className="panel__input"
             type="email"
             autoComplete="username"
             inputMode="email"
@@ -382,7 +537,7 @@ export function JoinScreen({ code }: { code: string }) {
           value={password}
           onChange={setPassword}
         />
-        <p id={hintId} className="auth__hint">
+        <p id={hintId} className="panel__note">
           At least {MIN_PASSWORD} characters.
         </p>
         <PasswordField
@@ -391,26 +546,26 @@ export function JoinScreen({ code }: { code: string }) {
           value={again}
           onChange={setAgain}
         />
-        <button className="auth__button" type="submit" disabled={busy}>
+        <Button type="submit" busy={busy}>
           {busy ? 'Creating account…' : 'Create account'}
-        </button>
+        </Button>
         {error && (
           <p className="auth__message auth__message--error" role="status">
             {error}
           </p>
         )}
-        <button className="auth__link" type="button" onClick={toSignIn}>
+        <Button kind="quiet" onClick={toSignIn}>
           {taken ? 'Sign in' : 'Already have an account? Sign in'}
-        </button>
+        </Button>
       </form>
-    </Panel>
+    </Gate>
   );
 }
 
 /** The build has no Supabase settings (e.g. a fresh local checkout without `.env.local`). */
 export function NotConfiguredScreen({ missing }: { missing: string[] }) {
   return (
-    <Panel title="Not set up yet">
+    <Gate title="Not set up yet">
       <p className="auth__text">This copy of Waymark has no login settings. Missing:</p>
       <ul className="auth__text">
         {missing.map((m) => (
@@ -420,6 +575,6 @@ export function NotConfiguredScreen({ missing }: { missing: string[] }) {
         ))}
       </ul>
       <p className="auth__text">See docs/process/SUPABASE.md.</p>
-    </Panel>
+    </Gate>
   );
 }

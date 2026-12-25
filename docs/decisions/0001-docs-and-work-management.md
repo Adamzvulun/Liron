@@ -13,7 +13,7 @@ The skill library's workflow commands assume Jira and Confluence, which we don't
 3. **Markdown in the repo + GitHub Issues, Milestones, and a Project board.** Docs are versioned alongside the code, and Claude can read and update all of it.
 
 ## Decision
-Option 3. The process is described in `docs/process/WORKFLOW.md`.
+Option 3. The process is described in `docs/archive/WORKFLOW.md`.
 
 ## Consequences
 - Everything is reviewable in PRs.

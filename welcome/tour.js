@@ -150,9 +150,13 @@ if (trail && guide && legs.length) {
     const name = firstName(e.target.value);
     if (name && here === join) say(`Nice to meet you, ${name}!`, join);
   });
-  // form.js tells us when the request went through.
+  // welcome-form.js tells us when the request went through.
   document.getElementById('join-form')?.addEventListener('joined', (e) => {
     const name = firstName(e.detail?.name ?? '');
     say(name ? `Pinned! See you in the city, ${name}.` : 'Pinned! See you in the city.', join);
+  });
+  // A refusal takes back only the good news: any other line stays, unread a second time.
+  document.getElementById('join-form')?.addEventListener('refused', () => {
+    if (join.querySelector('.say')?.textContent.includes('Pinned!')) say(LINES.join[0], join);
   });
 }

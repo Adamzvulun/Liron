@@ -7,11 +7,13 @@ import './core/grounds.css';
 import { App } from './core/App.tsx';
 import { ErrorBoundary } from './core/ErrorBoundary.tsx';
 import { watchForErrors } from './core/errorReport.ts';
+import { watchForMissingFiles } from './core/staleTab.ts';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing #root element');
 
 watchForErrors();
+watchForMissingFiles();
 
 createRoot(root).render(
   <StrictMode>

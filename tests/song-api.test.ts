@@ -291,6 +291,16 @@ describe('explaining', () => {
     ).toBe(4000 + 10000 + 200 + 500);
     expect(spendMicro({ output_tokens: 1 })).toBe(20);
     expect(spendMicro(undefined)).toBe(0);
+    // A fallback bills both attempts, the second at its own prices; the top level shows one.
+    expect(
+      spendMicro({
+        output_tokens: 1,
+        iterations: [
+          { model: 'claude-opus-5-5', output_tokens: 1 },
+          { model: 'claude-opus-4-8', output_tokens: 1 },
+        ],
+      }),
+    ).toBe(45);
     expect(claudeAllowed(7_999_999, ENV)).toBe(true);
     expect(claudeAllowed(8_000_000, ENV)).toBe(false);
     expect(claudeAllowed(1_000_000, { SONGS_CLAUDE_MONTHLY_USD: '1' })).toBe(false);
@@ -373,7 +383,9 @@ const explainedFor = (n: number) => ({
 
 function world(w: World) {
   const calls: string[] = [];
-  const f = vi.fn<typeof fetch>(async (input) => {
+  let spent = w.spent ?? 0;
+  let begun = false;
+  const f = vi.fn<typeof fetch>(async (input, init) => {
     const url = String(input);
     const rpc = /\/rpc\/(\w+)/.exec(url)?.[1];
     calls.push(rpc ?? new URL(url).host);
@@ -394,7 +406,21 @@ function world(w: World) {
       );
     if (over !== undefined) return json(over);
     if (rpc === 'claim_song') return json(w.claim ?? 'go');
-    if (rpc === 'add_song_spend') return json(w.spent ?? 0);
+    // Atomic like the SQL: nothing is awaited between the check and the add.
+    if (rpc && /song_spend/.test(rpc)) {
+      const a = JSON.parse(String(init?.body));
+      if (rpc === 'add_song_spend') return json((spent += a.p_micro));
+      if (rpc === 'settle_song_spend') {
+        spent += a.p_actual - a.p_reserved;
+        return json(null);
+      }
+      if (!(spent < a.p_line && spent + a.p_micro <= a.p_budget)) return json(null);
+      spent += a.p_micro;
+      return json('2001-01-01');
+    }
+    // Once per song, like the SQL, until released.
+    if (rpc === 'begin_settle') return json(!begun && (begun = true));
+    if (rpc === 'release_settle') begun = false;
     if (rpc === 'fix_song_word') return json('11111111-1111-1111-1111-111111111111');
     if (rpc) return new Response('null');
     if (url.includes('/rest/v1/songs?')) return json(w.song ? [w.song] : []);
@@ -406,7 +432,10 @@ function world(w: World) {
       if (r.status === 0) throw new DOMException('timed out', 'TimeoutError');
       return json(r.body ?? {}, r.status);
     }
-    if (url.includes('anthropic.com')) return json(w.claude?.body ?? {}, w.claude?.status ?? 200);
+    if (url.includes('anthropic.com')) {
+      if (w.claude?.status === 0) throw new DOMException('timed out', 'TimeoutError');
+      return json(w.claude?.body ?? {}, w.claude?.status ?? 200);
+    }
     if (url.includes('groq.com'))
       return json({ choices: [{ message: { content: JSON.stringify(w.groq) } }] });
     return json({}, 404);
@@ -421,7 +450,7 @@ function world(w: World) {
       env,
       f as unknown as typeof fetch,
     );
-  return { f, calls, call };
+  return { f, calls, call, spent: () => spent, fill: (n: number) => (spent = n) };
 }
 
 const READY = {
@@ -437,6 +466,11 @@ const READY = {
   explained: [],
   dialect: null,
 };
+const HEARD_A = gem({
+  singing: true,
+  arabic: true,
+  lines: [{ start: '00:01.0', end: '00:02.0', ar: A }],
+});
 const claudeSays = (o: unknown) => ({
   body: {
     stop_reason: 'end_turn',
@@ -1098,6 +1132,38 @@ describe('handle', () => {
     });
     expect(spent.calls).toContain('generativelanguage.googleapis.com');
     expect(spent.calls).not.toContain('release_settle');
+
+    // Other calls filled the budget during the listen: the next open stops before paying.
+    const full = world({
+      song: READY,
+      gemini: () => {
+        full.fill(9_000_000);
+        return HEARD_A;
+      },
+    });
+    await full.call({ op: 'settle' });
+    expect(full.calls).toContain('release_settle');
+  });
+
+  it('a settle refused its reservation under 80% stays spent, so Gemini is paid once', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    // The call's most doesn't fit a $3 budget at $2.35; or the database has no reservation yet.
+    const absent: World = { rpc: { reserve_song_spend: { status: 404, body: {} } } };
+    const cases: [World, Env][] = [
+      [{ spent: 2_350_000 }, { ...ENV, SONGS_CLAUDE_MONTHLY_USD: '3' }],
+      [absent, ENV],
+    ];
+    for (const [over, env] of cases) {
+      const w = world({ song: READY, gemini: () => HEARD_A, ...over });
+      await w.call({ op: 'settle' }, env);
+      await w.call({ op: 'settle' }, env);
+      expect(gemUrls(w)).toHaveLength(1);
+      expect(w.calls).not.toContain('api.anthropic.com');
+    }
+    const w = world({ song: READY, gemini: () => gem(explainedFor(2)), ...absent });
+    expect(await (await w.call({ op: 'explain' })).json()).toEqual({ state: 'ready', left: 0 });
+    expect(w.calls).not.toContain('api.anthropic.com');
+    log.mockRestore();
   });
 
   it('a paste that lands during a settle is kept', async () => {
@@ -1209,8 +1275,46 @@ describe('handle', () => {
     const w = world({ song: READY, claude: claudeSays(explainedFor(2)) });
     await w.call({ op: 'explain' });
     expect(w.calls).not.toContain('generativelanguage.googleapis.com');
-    const spend = w.f.mock.calls.filter((c) => String(c[0]).includes('add_song_spend'));
-    expect(JSON.parse(String(spend.at(-1)?.[1]?.body))).toEqual({ p_micro: 140 });
+    expect(w.spent()).toBe(140);
+    // Cut off, but billed: the real cost, settled in the month it was reserved in.
+    const answer = claudeSays(explainedFor(2)).body;
+    const cut = world({ song: READY, claude: { body: { ...answer, stop_reason: 'max_tokens' } } });
+    await cut.call({ op: 'explain' });
+    expect(cut.spent()).toBe(140);
+    const settle = cut.f.mock.calls.find((c) => String(c[0]).includes('settle_song_spend'));
+    expect(JSON.parse(String(settle?.[1]?.body)).p_month).toBe('2001-01-01');
+  });
+
+  it('a spend that can’t be settled still saves the answer', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const w = world({
+      song: READY,
+      claude: claudeSays(explainedFor(2)),
+      rpc: { settle_song_spend: { status: 500, body: {} } },
+    });
+    expect(await (await w.call({ op: 'explain' })).json()).toEqual({ state: 'ready', left: 0 });
+    expect(w.calls).toContain('save_song_explained');
+    log.mockRestore();
+  });
+
+  it('two calls at once can’t both use the last of the budget', async () => {
+    const w = world({ song: READY, spent: 7_900_000, claude: claudeSays(explainedFor(2)) });
+    await Promise.all([w.call({ op: 'explain' }), w.call({ op: 'explain' })]);
+    expect(w.calls.filter((c) => c === 'api.anthropic.com')).toHaveLength(1);
+  });
+
+  it('a refused Claude call costs nothing; one that may have been billed keeps the most it could cost', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const after = async (claude: World['claude']) => {
+      const w = world({ song: READY, claude });
+      await w.call({ op: 'explain' });
+      return w.spent();
+    };
+    expect(await after({ status: 400, body: {} })).toBe(0);
+    expect(await after({ status: 529, body: {} })).toBe(0);
+    for (const claude of [{ status: 0 }, { status: 500 }, { body: { content: [] } }])
+      expect(await after(claude), JSON.stringify(claude)).toBeGreaterThan(720_000);
+    log.mockRestore();
   });
 
   it('at 80% of the budget Claude is skipped', async () => {

@@ -6,9 +6,58 @@
 
 GRAPHIFY_SPEC='graphifyy[sql]==0.9.108' # pinned: two weeks old or more (ADR 0030)
 GRAPHIFY_VERSION='0.9.108'
-ROOT="${CLAUDE_PROJECT_DIR:-$(pwd)}"
+# The repo root from this script's real path, not $CLAUDE_PROJECT_DIR, which may not be the clone
+# (a safeguard; a session that started before the clone runs no hook at all, 2026-12-13).
+ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
 LOG="$ROOT/graphify-out/session-start.log"
 cd "$ROOT" || exit 0
+
+# a0. Compactions of this session, counted for keep-going.sh: at 2 it is time for a fresh one.
+# The hook's input is on stdin; never wait for one that isn't there.
+# A helper's compaction has the chat's session_id and an agent_id: not the chat's own, so not counted.
+input=''
+[ -t 0 ] || input=$(timeout 2 cat)
+source=$(jq -r 'select((.agent_id // "") == "") | .source // empty' <<<"$input" 2>/dev/null)
+if [ "$source" = compact ]; then
+  id=$(jq -r '.session_id // empty' <<<"$input")
+  id=${id//[^A-Za-z0-9_-]/}
+  if [ -n "$id" ] && common=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) &&
+    mkdir -p "$common/waymark-session"; then
+    count=$(cat "$common/waymark-session/compactions-$id" 2>/dev/null)
+    [[ $count =~ ^[0-9]+$ ]] || count=0
+    echo $((count + 1)) >"$common/waymark-session/compactions-$id"
+    [ "$count" -lt 1 ] ||
+      echo "Compacted $((count + 1)) times: once the step in hand is done, move to a fresh session."
+  fi
+fi
+
+# a1. Ponytail comes from Adam's claude.ai account (synced); a repo can't load a plugin mid-session.
+if ls "$HOME"/.claude/plugins/synced/*/ponytail >/dev/null 2>&1 ||
+  grep -qs '"ponytail@' "$HOME/.claude/plugins/installed_plugins.json"; then
+  ponytail=on
+elif [ -f .claude/skills/ponytail/SKILL.md ]; then
+  # No plugin (e.g. a session started by another session): the repo's copy of its skills
+  # loads anyway, and its rules go into this session's context (printed below), as the plugin's own hook does.
+  ponytail="on (from the repo; the plugin isn't loaded)"
+  rules="PONYTAIL MODE ACTIVE — level: full (from .claude/skills/ponytail)
+$(sed '1,/^---$/{/^---$/!d};1,/^---$/d' .claude/skills/ponytail/SKILL.md)"
+else
+  ponytail="OFF (add it at claude.ai/customize/plugins, then start a new session)"
+fi
+
+# a2. After a compaction or a /clear the chat has only its summary, or nothing: print what GitHub
+# says of its own work. Before the slow steps, which the facts don't need.
+# Claude Code keeps only a preview of output over 10,000 characters, so the facts get what the rules
+# leave, less 800 for the other lines.
+room=$((9200 - ${#rules}))
+[ "$room" -le 9000 ] || room=9000
+case $source in compact | clear)
+  ASKS_TIMEOUT=${ASKS_TIMEOUT:-4} bash "$ROOT/scripts/asks.sh" facts "$room" ||
+    echo "Facts from GitHub: can’t be read now. Check your summary against your ask or part issue before you go on."
+  ;;
+esac
+[ -z "$rules" ] || printf '%s\n' "$rules"
+
 mkdir -p graphify-out
 : >"$LOG"
 step() { echo "[$(date +%T)] $*" >>"$LOG"; }
@@ -63,28 +112,13 @@ else
   fail "graphify is not on PATH"
 fi
 
-# e. Ponytail comes from Adam's claude.ai account (synced); a repo can't load a plugin mid-session.
-if ls "$HOME"/.claude/plugins/synced/*/ponytail >/dev/null 2>&1 ||
-  grep -qs '"ponytail@' "$HOME/.claude/plugins/installed_plugins.json"; then
-  ponytail=on
-elif [ -f .claude/skills/ponytail/SKILL.md ]; then
-  # No plugin (e.g. a session started by another session): the repo's copy of its skills
-  # loads anyway, and its rules go into this session's context, as the plugin's own hook does.
-  ponytail="on (from the repo; the plugin isn't loaded)"
-  echo "PONYTAIL MODE ACTIVE — level: full (from .claude/skills/ponytail)"
-  sed '1,/^---$/{/^---$/!d};1,/^---$/d' .claude/skills/ponytail/SKILL.md
-else
-  ponytail="OFF (add it at claude.ai/customize/plugins, then start a new session)"
-fi
-
 # f. One status line.
 gv=$(graphify --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
 if [ -n "$graph_note" ]; then fresh="$graph_note"
 elif [ -f graphify-out/.built_at ]; then fresh="updated $(cat graphify-out/.built_at)"
 else fresh="missing"; fi
-# Tasks logged since the last retro (.claude/improve/LOG.md); 10 or more means suggest /retro.
-since=$(awk '/^\| [0-9-]+ \| \*\*— retro/{n=0;next} /^\| 20[0-9][0-9]-/{n++} END{print n+0}' .claude/improve/LOG.md 2>/dev/null)
-[ "${since:-0}" -ge 10 ] && since="$since (time for /retro)"
+# What Adam asked for and isn't finished (GitHub issues labeled `ask`; one call, with a timeout).
+asks=$(bash "$ROOT/scripts/asks.sh" line 2>>"$LOG") || asks="asks: unreadable"
 acw=$(grep -oE '"autoCompactWindow": *[0-9]+' .claude/settings.json | grep -oE '[0-9]+$')
-echo "Session setup: graphify ${gv:-missing} · graph ${fresh} · ponytail ${ponytail} · tasks since retro ${since:-0} · autoCompactWindow ${acw:-unset}${CLAUDE_CODE_AUTO_COMPACT_WINDOW:+ (env override ${CLAUDE_CODE_AUTO_COMPACT_WINDOW}!)}"
+echo "Session setup: graphify ${gv:-missing} · graph ${fresh} · ponytail ${ponytail} · ${asks} · autoCompactWindow ${acw:-unset}${CLAUDE_CODE_AUTO_COMPACT_WINDOW:+ (env override ${CLAUDE_CODE_AUTO_COMPACT_WINDOW}!)}"
 exit 0

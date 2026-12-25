@@ -1,3 +1,4 @@
+import { leftBehind, tellLost } from '../auth/pageAccount.ts';
 import {
   SUBJECT_ID,
   type ReviewStatus,
@@ -27,8 +28,10 @@ import type { Award, ProgressStore, SessionWrite } from './store.ts';
 import type { ContentSource } from '../content/privateContent.ts';
 import { PartnerError, type PartnerSource } from '../partner.ts';
 import { NO_ROUNDS, type RoundsApi } from '../fellowship/challenges.ts';
-import { NO_WIRE, type WireApi } from '../fellowship/wire.ts';
+import type { WireApi } from '../fellowship/wire.ts';
+import { NO_WIRE } from '../fellowship/liveLinks.ts';
 import { SpeechError, type SpeechSource } from '../speech.ts';
+import { holdReloadWhile, holdRound } from '../staleTab.ts';
 import { ContentPack, Media } from '../content/schema.ts';
 
 const MAX_XP = 10_000; // per call; the same limits are enforced again in the database
@@ -63,7 +66,7 @@ const statusOf = (card: StoredCard): ReviewStatus => ({
  * subject's private content; without it, asking for content fails.
  */
 export function subjectApi<State extends object>(
-  subject: Pick<SubjectInfo, 'id' | 'skills'>,
+  subject: Pick<SubjectInfo, 'id' | 'skills'> & Partial<Pick<SubjectInfo, 'place'>>,
   store: ProgressStore,
   onAward: (award: Award) => void = () => {},
   content: ContentSource | null = null,
@@ -116,23 +119,40 @@ export function subjectApi<State extends object>(
   };
   // Saves still on their way; a load waits for them (see loadState).
   let saving: Promise<unknown> = Promise.resolve();
+  let onTheWay = false;
   // The state of a save that didn't reach the database (offline, say), until one does. A door
   // opened meanwhile builds on it, so its next save keeps it, as the warning promises, instead of
   // starting again from older saved state (review, 2026-11-15). Kept only while the page is open.
   let unsaved: { state: object } | null = null;
   /** Sends a state to the database, remembering it if that fails. */
   const sending = async <T>(state: object | undefined, send: () => Promise<T>): Promise<T> => {
+    // The device moved to another account: one notice says it for every hall, and no answer
+    // comes, so none adds its own "check your connection" or calls the round saved (#1146).
+    const lost = (e?: unknown) => {
+      console.error('Waymark: not saved, this page is for another account', e ?? '');
+      tellLost(id);
+      return new Promise<never>(() => {});
+    };
+    // Known already: don't wait for the reads to be refused and retried.
+    if (leftBehind()) return lost();
     try {
       const done = await send();
       if (state !== undefined) unsaved = null;
       return done;
     } catch (e) {
+      if (leftBehind()) return lost(e);
       if (state !== undefined) unsaved = { state: structuredClone(state) };
       throw e;
     }
   };
   const settle = <T>(p: Promise<T>): Promise<T> => {
-    saving = Promise.allSettled([saving, p]);
+    const all = Promise.allSettled([saving, p]).then(() => {
+      if (saving === all) onTheWay = false;
+      tellOtherTabs();
+    });
+    saving = all;
+    onTheWay = true;
+    tellOtherTabs();
     return p;
   };
   /** A report that passed its checks, with its id and time fixed, so it can be sent again. */
@@ -150,6 +170,17 @@ export function subjectApi<State extends object>(
   // - The oldest are kept when there are too many: they hold the rewards that were lost first.
   // - Saves that start together share one resend, and a resend that hangs is given up on.
   let held: { report: Checked; refused: number }[] = [];
+  // The reviews of saves still on their way. `saving` would tell too, but no round may wait for it.
+  const onItsWay = new Set<Checked['reviews']>();
+  const unsavedReviews = () => [...onItsWay, ...held.map((h) => h.report.reviews)].flat();
+  // What a screen holds open and hasn't sent yet (a chat with no connection, InnChat).
+  let open = 0;
+  // A page left behind can save nothing, so a reload costs it nothing.
+  // Every change to what is unsaved happens inside a save or `holdUnsaved`, which tell the other tabs.
+  const tellOtherTabs = holdReloadWhile(
+    () => !leftBehind() && (onTheWay || unsaved !== null || held.length > 0 || open > 0),
+    subject.place ?? id, // only tests build one without a place
+  );
   const HOLD_AT_MOST = 20;
   const TRIES = 3;
   const RESEND_WAIT_MS = 15_000;
@@ -237,7 +268,7 @@ export function subjectApi<State extends object>(
     }
 
     const report: Checked = { state, reviews, results, events, xp, minutes, at, sessionId };
-    const stuck = await sendHeld();
+    const stuck = leftBehind() ? null : await sendHeld();
     let award: Award | null;
     try {
       award = await sending(state, () => deliver(report));
@@ -324,6 +355,18 @@ export function subjectApi<State extends object>(
 
   return {
     subjectId: id,
+    holdRound: () => holdRound(subject.place ?? id),
+    holdUnsaved() {
+      open++;
+      tellOtherTabs();
+      let released = false;
+      return () => {
+        if (released) return; // a second call would free another screen's hold
+        released = true;
+        open--;
+        tellOtherTabs();
+      };
+    },
     async awardXP(amount) {
       if (!Number.isInteger(amount) || amount < 1 || amount > MAX_XP) {
         throw new RangeError(`awardXP: expected a whole number from 1 to ${MAX_XP}, got ${amount}`);
@@ -340,7 +383,9 @@ export function subjectApi<State extends object>(
       if (whole > 0) onAward(await store.record(id, 0, whole));
     },
     saveSession(report) {
-      return settle(saveSessionNow(report));
+      const going = [...(report.reviews ?? [])]; // a copy: each save has its own entry
+      onItsWay.add(going);
+      return settle(saveSessionNow(report).finally(() => onItsWay.delete(going)));
     },
     progressSummary: () => store.summary(id),
     // A load waits for any save still on its way, so a door opened right after a run reads that
@@ -381,12 +426,33 @@ export function subjectApi<State extends object>(
       // 21:00 with a day to wait comes back the next morning, not at 21:00 (review, 2026-11-15).
       const dayEnd = new Date(now);
       dayEnd.setHours(23, 59, 59, 999);
-      return store.dueCards(id, now, limit, dayEnd, only);
+      // What waits to be saved isn't due (#1335), taken on both sides of the read as in
+      // reviewStatus. That many more are asked for, so a page doesn't come back short.
+      const before = unsavedReviews();
+      const most = Math.min(MAX_DUE, limit + before.length);
+      const cards = await store.dueCards(id, now, most, dayEnd, only);
+      const waiting = new Set([...before, ...unsavedReviews()].map((r) => r.itemId));
+      return cards.filter((c) => !waiting.has(c.itemId)).slice(0, limit);
     },
     async reviewStatus(itemIds) {
       itemIds.forEach(checkItemId);
+      // Taken on both sides of the read: a save may land, fail or start while it runs.
+      const before = unsavedReviews();
       const cards = await store.reviewCards(id, itemIds);
-      return new Map([...cards].map(([item, card]) => [item, statusOf(card)]));
+      const status = new Map([...cards].map(([item, card]) => [item, statusOf(card)]));
+      // Offering one of these again would grade it twice: it's due at no time (the last date
+      // there is) until it's saved.
+      for (const { itemId } of [...before, ...unsavedReviews()])
+        if (itemIds.includes(itemId))
+          status.set(itemId, {
+            phase: 'learning',
+            reps: 1,
+            lapses: 0,
+            ...status.get(itemId),
+            due: new Date(8.64e15),
+            waiting: true,
+          });
+      return status;
     },
     async recordResult(skill, itemId, score, { at = new Date(), itemSeed } = {}) {
       checkSkill(skill);

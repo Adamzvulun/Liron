@@ -36,7 +36,8 @@ const byEar = process.env.SONG_EVAL_BY_EAR === '1';
 const songs = JSON.parse(readFileSync(file, 'utf8')) as { video: string; lrclibId: number }[];
 
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)] ?? NaN;
-const ctx: Ctx = { env, f: fetch, user: 'eval', rpc: async () => 0, rows: async () => [] };
+// Every rpc answers a string, so the reservation passes: the eval has no budget of its own.
+const ctx: Ctx = { env, f: fetch, user: 'eval', rpc: async () => 'eval', rows: async () => [] };
 
 const werAll: number[] = [];
 /** Lenient word error rate of heard lines against the reference lines. */

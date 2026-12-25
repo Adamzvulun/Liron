@@ -108,9 +108,14 @@ export function oneWordPerSpelling(words: Word[]): Word[] {
     .filter((w) => !seen.has(bare(w.lemma)) && seen.add(bare(w.lemma)));
 }
 
-export type Senses = { pick: Record<string, number>; drop: string[] };
+export type Senses = {
+  pick: Record<string, number>;
+  drop: string[];
+  caphi?: Record<string, string>;
+};
 
-// Our curation (#792): `pick` swaps a spelling's lemma for the candidate with that id, `drop` removes the spelling.
+// Our curation (#792): `pick` swaps a spelling's lemma for the candidate with that id, `drop` removes the spelling,
+// and `caphi` (#891) replaces a word's pronunciation where the lexicon gives another form than its lemma.
 // A pick whose id is not a candidate with that spelling, or a drop no candidate has, throws, so a
 // stale or mistyped file fails loudly.
 export function applySenses(chosen: Word[], candidates: Word[], senses: Senses): Word[] {
@@ -121,11 +126,16 @@ export function applySenses(chosen: Word[], candidates: Word[], senses: Senses):
   for (const spelling of senses.drop)
     if (!candidates.some((c) => bare(c.lemma) === spelling))
       throw new Error(`Drop names no candidate: ${spelling}`);
+  const caphi = senses.caphi ?? {};
+  for (const id of Object.keys(caphi))
+    if (!candidates.some((c) => c.id === Number(id))) throw new Error(`Unknown caphi id ${id}`);
   return chosen
     .filter((w) => !senses.drop.includes(bare(w.lemma)))
     .map((w) => {
       const id = senses.pick[bare(w.lemma)];
-      return id === undefined ? w : (candidates.find((c) => c.id === id) ?? w);
+      const word = id === undefined ? w : (candidates.find((c) => c.id === id) ?? w);
+      const fixed = caphi[String(word.id)];
+      return fixed === undefined ? word : { ...word, caphi: fixed };
     });
 }
 
@@ -231,7 +241,7 @@ async function main() {
     credit:
       'Dibas, Khairallah, Habash, Sadi, Sairafy, Sarabta, Ardah. “Maknuune: A Large Open Palestinian Arabic Lexicon.” WANLP 2022, pages 131–141. Word order from Levanti (guymorlan/levanti, https://huggingface.co/datasets/guymorlan/levanti, CC BY-SA 4.0), used for ranking only.',
     source: 'https://sites.google.com/nyu.edu/palestine-lexicon',
-    changes: 'filtered, ranked, reformatted',
+    changes: 'filtered, ranked, reformatted; a few pronunciations corrected to their lemma',
     words,
   };
   const out = join(import.meta.dirname, '../../content/arabic/maknuune-words.json');

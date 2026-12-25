@@ -5,8 +5,9 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import type { MorseProgress } from '../lesson/progress.ts';
 import { FUSE_MS, ratingScore, type Attempt, type RoundSummary } from './game.ts';
 
-/** About 10 XP a minute (docs/game/economy.md): a good minute is ~25 right answers. */
-export const xpForRound = (summary: RoundSummary) => Math.round(summary.right * 0.4);
+/** About 10 XP a minute (docs/game/economy.md): a good minute is ~25 right answers, plus combos. */
+export const xpForRound = (summary: RoundSummary) =>
+  Math.round(summary.right * 0.4) + summary.comboXp;
 
 /** The state after a round: best score, rounds played, smoothed reaction time per letter. */
 export function applyRound(p: MorseProgress, summary: RoundSummary): MorseProgress {

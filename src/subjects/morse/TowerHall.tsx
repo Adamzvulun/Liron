@@ -1,12 +1,12 @@
 import { cardFor } from './guide.ts';
 import { FirstVisit } from '../../core/guide/FirstVisit.tsx';
-import { Fragment, useCallback, useState } from 'react';
+import { Fragment, useCallback, useMemo, useState } from 'react';
 import type { SubjectApi } from '../../core/subject.ts';
-import { HallBackdrop } from '../../core/city/HallBackdrop.tsx';
-import { paintRadioRoom, RADIO_STAGE } from '../../core/city/paintRadioRoom.ts';
+import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Hall, type HallDoor } from './hall/Hall.tsx';
-import { TOWER_STAGE, wholeTower } from './hall/paintTower.ts';
-import { LISTENING_DESK_STAGE, paintListeningDesk } from './hall/paintListeningDesk.ts';
+import { HOME, pictureOf, roomOf } from './hall/rooms.ts';
+import { useStation } from '../../core/station.ts';
+import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { KochLesson } from './lesson/Lesson.tsx';
 import { Recognition } from './recognition/Recognition.tsx';
 import { Trial } from './lesson/Trial.tsx';
@@ -20,6 +20,9 @@ import { RoadGuide } from '../../core/road/NextStep.tsx';
 import { localDay } from '../../core/road/road.ts';
 import type { RoadReading } from '../../core/road/roadHere.ts';
 import { parseProgress } from './lesson/progress.ts';
+import { supabase } from '../../core/auth/supabase.ts';
+import { RetryBoundary } from '../../core/ui/FailedCard.tsx';
+import { adminFor, doorApi, parseLevel } from './level.ts';
 import { MORSE_ROAD, morseDone, morseRoad } from './road.ts';
 import './hall/hall.css';
 
@@ -52,62 +55,81 @@ const DOORS: readonly HallDoor[] = [
  * Codebook's words (#154), and the rank trials: the Lamp Signal (#175), the Night Watch (#179) and
  * the Far Station (#178), and the Radio Room on the air (E16). Opening a door with ?open=koch, ?open=recognition, ?open=trial,
  * ?open=sending, ?open=lamp, ?open=words, ?open=watch, ?open=far or ?open=radio in the address goes straight
- * there (for tests). The finale, Forty Winters (task 4.2), opens with ?open=beacon.
+ * there (for tests). For an admin, &level=<n> adds the lesson (koch, recognition) or chapter (trial, words)
+ * to view; anyone else's is ignored. The finale, Forty Winters (task 4.2), opens with ?open=beacon.
  */
 export function TowerHall({ api }: { api: SubjectApi }) {
   const [opening] = useState(() =>
     typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('open'),
   );
   // ?open=rush (a challenge taken on in the Arena, task 3.4) opens the Codebook into a rush.
-  const [view, setView] = useState<'hall' | HallDoor>(() =>
+  const [opened] = useState<'hall' | HallDoor>(() =>
     opening === 'rush' ? 'words' : (DOORS.find((d) => d === opening) ?? 'hall'),
   );
+  const { view, show, room, setRoom, left } = useStation(opened, DOORS, roomOf);
   // Counts doors opened from a result screen, so the same door opens afresh.
   const [round, setRound] = useState(0);
+  // The admin check runs once, and only when a level is asked for; the doors wait for it.
+  const [asked] = useState(() =>
+    typeof location === 'undefined' ? undefined : parseLevel(location.search, opening),
+  );
+  const [admin] = useState(() => adminFor(supabase, asked));
+  const levelApi = useMemo(
+    () => doorApi(api, opening, view, asked, admin),
+    [api, asked, admin, opening, view],
+  );
   const loadState = useCallback(() => api.loadState(), [api]);
-  const go = useCallback((door: string) => {
-    setView(DOORS.find((d) => d === door) ?? 'hall');
-    setRound((n) => n + 1);
-  }, []);
+  const go = useCallback(
+    (door: string) => {
+      show(DOORS.find((d) => d === door) ?? 'hall');
+      setRound((n) => n + 1);
+    },
+    [show],
+  );
+  const toHall = useCallback(() => show('hall'), [show]);
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
     return (
-      <>
-        {firstVisit}
-        <Hall api={api} onOpen={setView} />
-      </>
+      <RetryBoundary>
+        <Hall
+          api={api}
+          room={room}
+          onRoom={setRoom}
+          onOpen={show}
+          from={HOME[left]}
+          firstVisit={firstVisit}
+        />
+      </RetryBoundary>
     );
   return (
-    <RoadGuide view={view} loadState={loadState} read={readRoad} go={go}>
+    <>
       {firstVisit}
-      {/* The Radio Room and the Far Station have a room of their own (roadmap A5); the lessons
-          and drills sit at the listening desk (A6); the trials face the whole tower hall. */}
-      {view === 'radio' || view === 'far' || view === 'beacon' ? (
-        <HallBackdrop id="radio" {...RADIO_STAGE} paint={paintRadioRoom} />
-      ) : view === 'trial' ? (
-        <HallBackdrop id="tower" {...TOWER_STAGE} paint={wholeTower} />
-      ) : (
-        <HallBackdrop id="desk" {...LISTENING_DESK_STAGE} paint={paintListeningDesk} />
-      )}
-      <button type="button" className="hall__back" onClick={() => setView('hall')}>
-        ← Tower hall
-      </button>
-      <Fragment key={round}>
-        {view === 'koch' && <KochLesson api={api} />}
-        {view === 'recognition' && <Recognition api={api} />}
-        {view === 'sending' && <SendDrill api={api} onWire={() => go('wire')} />}
-        {view === 'lamp' && <SendDrill api={api} start="lamp" />}
-        {view === 'wire' && <Wire api={api} />}
-        {view === 'words' && (
-          <WordDrill api={api} start={opening === 'rush' && round === 0 ? 'rush' : undefined} />
-        )}
-        {view === 'watch' && <WordDrill api={api} start="watch" />}
-        {view === 'far' && <FarStation api={api} onRoom={() => setView('radio')} />}
-        {view === 'radio' && <RadioRoom api={api} onFar={() => setView('far')} />}
-        {view === 'beacon' && <FortyWinters api={api} onRoom={() => go('radio')} />}
-        {view === 'trial' && <Trial api={api} onLeave={() => setView('hall')} />}
-      </Fragment>
-    </RoadGuide>
+      <StationPicture place={pictureOf(view)} />
+      <StepBack to="Tower hall" onBack={toHall} />
+      {/* The road is inside, so it is read again too; a first-visit card is not. */}
+      <RetryBoundary key={view}>
+        <RoadGuide view={view} loadState={loadState} read={readRoad} go={go}>
+          <Fragment key={round}>
+            {view === 'koch' && <KochLesson api={levelApi} />}
+            {view === 'recognition' && <Recognition api={levelApi} />}
+            {view === 'sending' && <SendDrill api={api} onWire={() => go('wire')} />}
+            {view === 'lamp' && <SendDrill api={api} start="lamp" />}
+            {view === 'wire' && <Wire api={api} />}
+            {view === 'words' && (
+              <WordDrill
+                api={levelApi}
+                start={opening === 'rush' && round === 0 ? 'rush' : undefined}
+              />
+            )}
+            {view === 'watch' && <WordDrill api={api} start="watch" />}
+            {view === 'far' && <FarStation api={api} onRoom={() => show('radio')} />}
+            {view === 'radio' && <RadioRoom api={api} onFar={() => show('far')} />}
+            {view === 'beacon' && <FortyWinters api={api} onRoom={() => go('radio')} />}
+            {view === 'trial' && <Trial api={levelApi} onLeave={toHall} />}
+          </Fragment>
+        </RoadGuide>
+      </RetryBoundary>
+    </>
   );
 }

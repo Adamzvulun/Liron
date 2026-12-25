@@ -1,32 +1,47 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { subjects } from '../subjects/index.ts';
+import { LookContext } from './avatar/lookContext.ts';
+import { DEFAULT_LOOK } from './avatar/looks.ts';
 import {
-  GoodbyeScreen,
-  JoinScreen,
-  LoginScreen,
-  NotConfiguredScreen,
-  SetPasswordScreen,
-} from './auth/AuthScreens.tsx';
-import { GOODBYE_KEY, supabaseAccount } from './account/account.ts';
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { subjects } from '../subjects/index.ts';
+import { GOODBYE_KEY } from './account/goodbye.ts';
+import { isPageAccount, ownSession } from './auth/pageAccount.ts';
+import { forgetLinkError } from './auth/linkError.ts';
+import { PageNotice } from './auth/PageNotice.tsx';
 import { inviteCode, supabaseInvites } from './auth/invites.ts';
-import { GateScene, WaymarkPost } from './auth/Scenes.tsx';
-import { missingConfig, supabase } from './auth/supabase.ts';
+import { PlacePicture } from './places/PlacePicture.tsx';
+import { missingConfig, supabase, waitingLink } from './auth/supabase.ts';
 import { useAuth } from './auth/useAuth.ts';
 import { passwordRefused } from './auth/password.ts';
 import { City } from './city/City.tsx';
-import { warmSquare } from './city/square.ts';
-import { placeAt, residentsOf } from './city/layout.ts';
-import type { PlaceId } from './city/painter.js';
+import { fetchPicturesWhenIdle } from './places/pictures.ts';
+import { placeAt, residentsOf, type PlaceId } from './city/layout.ts';
+import type { Rounds } from './fellowship/Arena.tsx';
 import { PlaceScreen } from './city/PlaceScreen.tsx';
 import { ErrorBoundary, PlaceBoundary, QuietBoundary } from './ErrorBoundary.tsx';
 import { Link } from './Link.tsx';
-import { navigate, usePath } from './router.ts';
+import { navigate, useHistoryState, usePath } from './router.ts';
 import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
+import { Announcement } from './city/Announcement.tsx';
 import { Hud, QuestTracker } from './player/Hud.tsx';
+import { SquareNext } from './player/SquareNext.tsx';
 import { LevelUp } from './player/LevelUp.tsx';
 import { createPlayer, usePlayer, type Player } from './player/player.ts';
-import { cityErrands, useCompass, type CompassSources } from './player/compass.ts';
+import {
+  cityErrands,
+  nextBuilding,
+  useCompass,
+  type CompassLine,
+  type CompassSources,
+} from './player/compass.ts';
 import {
   milestoneDue,
   milestoneErrand,
@@ -35,8 +50,14 @@ import {
 } from './milestone/milestone.ts';
 import { loadLedger, type LedgerSources } from './player/ledger.ts';
 import { firstPageClosed } from './player/firstPage.ts';
+import { ADMIN_PATH } from './admin/path.ts';
+import { guardButtons } from './player/useDialogFocus.ts';
+import { levelOf, openRoom } from './admin/room.ts';
+import { SETTINGS_PATH } from './player/path.ts';
+import { KeeperSheet } from './admin/KeeperSheet.tsx';
+import { useAdminListed } from './admin/keeper.ts';
 import { GUIDEBOOK_PATH, GuideContext } from './guide/context.ts';
-import { cardSide, isForRoom, isInside, nextIntroduction } from './guide/introductions.ts';
+import { isForRoom, isInside, nextIntroduction } from './guide/introductions.ts';
 import { GUIDE_IDS, guideSeen } from './guide/seen.ts';
 import { useSpokenThisVisit, whoSpeaks } from './guide/voice.ts';
 import { localDay } from './road/road.ts';
@@ -44,21 +65,37 @@ import { eventOn } from './events.ts';
 import { stepWatcher } from './player/stepsDone.ts';
 import { subjectApi } from './progress/subjectApi.ts';
 import { supabaseStore } from './progress/supabaseStore.ts';
+import { savesFirst } from './home/savesFirst.ts';
+import { savePassword, signedInId, signOutHere, switcher } from './auth/accounts.ts';
 import { browserPackStore, cachedContent } from './content/packCache.ts';
 import { privatePackVersion, supabaseContent } from './content/privateContent.ts';
 import { functionPartner } from './partner.ts';
+import { useTitle } from './useTitle.ts';
 import { supabaseFellowship, type FriendCard } from './fellowship/fellowship.ts';
+import { lazySampleStore, samplesFor, watchSamples } from './fellowship/samples.ts';
 import { supabaseChallenges } from './fellowship/challenges.ts';
 import { giftProblem, supabaseTogether } from './fellowship/together.ts';
-import { supabaseWire } from './fellowship/wire.ts';
-import { supabaseLive } from './home/liveLink.ts';
+import { laterLive, laterWire } from './fellowship/liveLinks.ts';
 import type { Giving } from './fellowship/GiftOffer.tsx';
 import type { Layout, RoomId } from './home/layout.ts';
 import { functionServices } from './services.ts';
 import { ASSUMED_FACTS, readFacts, RoadFactsContext, type RoadFacts } from './road/facts.ts';
 import { functionSpeech } from './speech.ts';
 import { armSound, cue, setAmbient } from './sound/sound.ts';
+import { PlaceWait } from './ui/PlaceWait.tsx';
+import { Reload } from './ui/Reload.tsx';
 import './App.css';
+
+// Signed out, or choosing a password: most visits need none of these screens (#991).
+type GateScreens = typeof import('./auth/AuthScreens.tsx');
+let gateScreens: GateScreens | null = null;
+let gateLoad: Promise<GateScreens> | null = null;
+// Asked for once: a second import() would pass over styles the first one failed to fetch.
+const loadGateScreens = () =>
+  (gateLoad ??= import('./auth/AuthScreens.tsx').then((loaded) => (gateScreens = loaded)));
+/** public/first.js found nobody signed in, and is fetching them already: have them ready for the form. */
+const nobodyIn = document.querySelector('link[data-sign-in]') !== null;
+if (nobodyIn) loadGateScreens().catch(() => {});
 
 // The house, the market and the board load when you go there, not with the square (#137).
 const views = () => import('./placeViews.tsx');
@@ -67,6 +104,18 @@ const PlaceCard = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ defaul
 const Guidebook = lazy(() =>
   import('./guide/Guidebook.tsx').then((m) => ({ default: m.Guidebook })),
 );
+// With what its last rows call (#500): your data as a file, and deleting the account.
+const SettingsPage = lazy(() =>
+  Promise.all([import('./player/Settings.tsx'), import('./account/account.ts')]).then(([m, a]) => {
+    const account = supabase ? a.supabaseAccount(supabase) : undefined;
+    return {
+      default: (props: Parameters<typeof m.SettingsPage>[0]) => (
+        <m.SettingsPage account={account} {...props} />
+      ),
+    };
+  }),
+);
+const Admin = lazy(() => import('./admin/Admin.tsx').then((m) => ({ default: m.Admin })));
 const Introduce = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.Introduce })));
 const FirstPage = lazy(() =>
   import('./player/FirstPage.tsx').then((m) => ({ default: m.FirstPage })),
@@ -80,8 +129,7 @@ const Fellowship = lazy(() => views().then((m) => ({ default: m.Fellowship })));
 const FriendHouse = lazy(() => views().then((m) => ({ default: m.FriendHouse })));
 const PartyFeed = lazy(() => views().then((m) => ({ default: m.PartyFeed })));
 const ChestShelf = lazy(() => views().then((m) => ({ default: m.ChestShelf })));
-const HouseBackdrop = lazy(() => views().then((m) => ({ default: m.HouseBackdrop })));
-const HouseRoom = lazy(() => views().then((m) => ({ default: m.HouseRoom })));
+const CornerHouse = lazy(() => views().then((m) => ({ default: m.CornerHouse })));
 const MarketBackdrop = lazy(() => views().then((m) => ({ default: m.MarketBackdrop })));
 const BoardBackdrop = lazy(() => views().then((m) => ({ default: m.BoardBackdrop })));
 const TogetherQuest = lazy(() => views().then((m) => ({ default: m.TogetherQuest })));
@@ -91,7 +139,6 @@ const ArenaBackdrop = lazy(() => views().then((m) => ({ default: m.ArenaBackdrop
 
 // The signed-in player. Subjects' APIs report awards to it (ADR 0019, 0020).
 const store = supabase ? supabaseStore(supabase) : null;
-const player: Player | null = store ? createPlayer(store) : null;
 
 /** Private content from Supabase, kept in the browser between visits (#124). */
 const contentOf = (client: NonNullable<typeof supabase>) =>
@@ -101,9 +148,9 @@ const contentOf = (client: NonNullable<typeof supabase>) =>
     browserPackStore,
   );
 
-/** The current learner's access token, for our own functions. */
+/** The current learner's access token, for our own functions; null for another account's. */
 const accessToken = (client: NonNullable<typeof supabase>) => async () =>
-  (await client.auth.getSession()).data.session?.access_token ?? null;
+  (await ownSession(client))?.access_token ?? null;
 
 /** The "understood" check (ADR 0014), signed in as the current learner. */
 const speechOf = (client: NonNullable<typeof supabase>) => functionSpeech(accessToken(client));
@@ -130,45 +177,64 @@ const factsOf = (client: NonNullable<typeof supabase>) =>
     talk: async () => (await services?.())?.talk ?? null,
   });
 const roadFacts = supabase ? factsOf(supabase) : undefined;
+/** The keeper's sample friends (#1216): each source is wrapped; for everyone else it's unchanged. */
+const samples = samplesFor(supabase);
+/** The player's own records, with the keeper's samples when they are on (#1216, #1249). */
+const mine = store ? lazySampleStore(store, samples.on) : null;
+const player: Player | null = mine ? createPlayer(mine) : null;
 /** Friends (task 3.1): through the database's Fellowship functions only. */
-const fellowship = supabase ? supabaseFellowship(supabase) : null;
+const fellowship = supabase ? samples.fellowship(supabaseFellowship(supabase)) : null;
 /** Settings' sharing switch (task 3.3). */
 /** Challenges between friends (task 3.4): scores come from saved sessions only. */
 const challenges =
   supabase && fellowship
-    ? supabaseChallenges(supabase, () =>
-        fellowship
-          .cards()
-          .then((cards) => cards.filter((c) => !c.me).map((c) => ({ id: c.id, name: c.name }))),
+    ? samples.challenges(
+        supabaseChallenges(supabase, () =>
+          fellowship
+            .cards()
+            .then((cards) => cards.filter((c) => !c.me).map((c) => ({ id: c.id, name: c.name }))),
+        ),
       )
     : null;
 
 /** The wire (task 3.6): live Morse between two friends, over a private Realtime channel. */
 const wire =
   supabase && fellowship
-    ? supabaseWire(supabase, () =>
-        fellowship
-          .cards()
-          .then((cards) => cards.filter((c) => !c.me).map((c) => ({ id: c.id, name: c.name }))),
+    ? samples.wire(
+        laterWire(supabase, () =>
+          fellowship
+            .cards()
+            .then((cards) => cards.filter((c) => !c.me).map((c) => ({ id: c.id, name: c.name }))),
+        ),
       )
     : null;
 
 /** Visiting together, live (task 9.1): friends in one house see each other walk. */
-const live = supabase && fellowship ? supabaseLive(supabase) : undefined;
+const live = supabase && fellowship ? samples.live(laterLive(supabase)) : undefined;
 /** You and your friends, for whoever comes by your house. */
 const company = fellowship ? () => fellowship.cards() : undefined;
 
 /** Fellowship quests and gifts (task 3.5): counted, paid and given by the database. */
-const together = supabase && fellowship ? supabaseTogether(supabase) : null;
+const together = supabase && fellowship ? samples.together(supabaseTogether(supabase)) : null;
 const readGifts = together ? () => together.gifts() : undefined;
+const rooms = savesFirst();
 /**
  * Your House's saved rooms; null, as for a player who never decorated (and a roof never opened),
  * without a store.
  */
-const readHome = (where: RoomId) => store?.home(where) ?? Promise.resolve(null);
+const readHome = (where: RoomId) => rooms.read(() => mine?.home(where) ?? null);
 const readHeld = () => store?.homeHeld() ?? Promise.resolve([]);
-const saveHome = (layout: Layout, where: RoomId) =>
-  store ? store.saveHome(layout, where) : Promise.reject(new Error('not signed in'));
+/** What may be placed in a room: what is owned, and the keeper's samples when they are on. */
+const forRooms = ({ owned, sample }: { owned: string[]; sample?: { home: string[] } }) =>
+  sample ? [...owned, ...sample.home] : owned;
+/** Which of those are samples, to mark: one a chest has since given is owned. */
+const marksFor = ({ owned, sample }: { owned: string[]; sample?: { home: string[] } }) =>
+  sample?.home.filter((id) => !owned.includes(id));
+const readNotes = fellowship ? () => fellowship.notes() : undefined;
+// No store, no player, no house.
+const saveHome = mine
+  ? (layout: Layout, where: RoomId) => rooms.save(() => mine.saveHome(layout, where))
+  : undefined;
 
 const sharing = fellowship
   ? {
@@ -190,20 +256,28 @@ const PLACES = new Map(subjects.map((s) => [s.id, `the ${s.place}`]));
 const VISIT = /^\/house\/visit\/([0-9a-f-]{36})\/?$/i;
 /** The Arena beyond the square (task 3.4): challenges between friends. */
 const ARENA = /^\/arena\/?$/;
+/** Every guild's challenge rounds: whether each is open to the player, and if not why (#1170). */
+const challengeRounds = async (): Promise<Rounds> => {
+  const each = await Promise.all(
+    subjects.map(async (s) =>
+      Object.entries((await s.challenges?.(await apis.get(s.id)?.loadState())) ?? {}).map(
+        ([kind, locked]) => [kind, { locked, place: s.place }] as const,
+      ),
+    ),
+  );
+  return Object.fromEntries(each.flat());
+};
 
-/** Settings' "Change password" (#324): null when saved, else what to tell the player. */
+/** Settings' Password row (#324): null when saved, else what to tell the player. */
 const changePassword = async (password: string): Promise<string | null> => {
   if (!supabase) return passwordRefused(undefined);
   try {
-    const { error } = await supabase.auth.updateUser({ password });
+    const { error } = await savePassword(supabase, password);
     return error ? passwordRefused(error.code) : null;
   } catch {
     return passwordRefused(undefined);
   }
 };
-
-/** Settings' danger area (#500): your data as a file, and deleting the account. */
-const account = supabase ? supabaseAccount(supabase) : undefined;
 
 /** Each subject's API, bound to its id and reporting awards to the player. */
 const apis = new Map(
@@ -240,6 +314,9 @@ const ledgerSources: LedgerSources = {
   milestones: () => store?.milestoneChecks() ?? Promise.resolve([]),
 };
 
+/** The same list while the roads are still being read, so no effect runs again for it. */
+const NO_LINES: readonly CompassLine[] = [];
+
 /** What the compass asks about each subject (docs/game/the-road.md §6). */
 const compassSources: CompassSources = {
   loadState: (id) => apis.get(id)?.loadState() ?? Promise.resolve(null),
@@ -249,8 +326,27 @@ const compassSources: CompassSources = {
 };
 
 export function App() {
-  if (!supabase) return <NotConfiguredScreen missing={missingConfig} />;
-  return <AuthGate />;
+  if (!supabase)
+    return (
+      <AtTheGate>
+        {({ NotConfiguredScreen }) => <NotConfiguredScreen missing={missingConfig} />}
+      </AtTheGate>
+    );
+  return waitingLink ? <LinkGate /> : <AuthGate />;
+}
+
+/** An emailed link for another account, not taken in until it is known to lose nothing (#1431). */
+function LinkGate() {
+  const [open, setOpen] = useState(false);
+  const onOpen = useCallback(() => setOpen(true), []);
+  if (open) return <AuthGate />;
+  return (
+    <AtTheGate>
+      {({ WaitingLinkScreen }) => (
+        <WaitingLinkScreen link={waitingLink} wait={<LoadingScene />} onOpen={onOpen} />
+      )}
+    </AtTheGate>
+  );
 }
 
 /** An invite link's code, read once as the page opens (ADR 0052). */
@@ -281,15 +377,43 @@ const toLanding = () =>
 
 function LoadingScene() {
   return (
+    // Words only: a kept login is read at once, so a picture here would load and hardly ever show.
     <div className="app__loading">
-      <GateScene open />
-      <p role="status">Opening the gates…</p>
+      <p className="wood-board" role="status">
+        Opening the gates…
+      </p>
     </div>
   );
 }
 
+/**
+ * The sign-in screens, once their code is here. Not `lazy`: React keeps a Suspense fallback up for
+ * 300 ms at least, and the form would come that much later (measured in #991).
+ */
+function AtTheGate({ children }: { children: (screens: GateScreens) => ReactNode }) {
+  const [screens, setScreens] = useState(gateScreens);
+  useEffect(() => {
+    if (screens) return;
+    loadGateScreens().then(setScreens, (e: unknown) =>
+      setScreens(() => {
+        throw e; // while drawing, so the error page shows
+      }),
+    );
+  }, [screens]);
+  return screens ? children(screens) : <LoadingScene />;
+}
+
+/** How long a page that is leaving waits for the trip to `/`, before it offers sign-in itself. */
+const LEAVING_MS = 10_000;
+
 function AuthGate() {
   const [auth, passwordChosen] = useAuth();
+  // 'in': this page has had an account, so signed out it is on its way to `/`, where loading the
+  // sign-in screens would be dropped and reload the page over the trip (#1445). 'stayed': the
+  // trip didn't happen, so it offers sign-in here, also at `/`.
+  const [account, setAccount] = useState<'none' | 'in' | 'stayed'>('none');
+  if (account !== 'in' && (auth.status === 'signedIn' || auth.status === 'setPassword'))
+    setAccount('in');
   // Leaving an account, however it happens (the button, an expired login, another tab), starts
   // the page afresh: the subjects' unsaved progress and in-memory deck and the player's purse
   // are per account and mustn't reach the next one to sign in here. Signed out, the kept deck
@@ -300,9 +424,13 @@ function AuthGate() {
     const before = was.current;
     was.current = auth.status;
     if (auth.status !== 'signedOut') return;
+    forgetLinkError(); // nobody was signed in: the sign-in page is what this link opened
     const wiped = browserPackStore.clear().catch(() => {});
     if (before === 'signedIn' || before === 'setPassword') {
       void wiped.then(() => window.location.assign('/'));
+      // Offline or stopped, the trip may never happen.
+      const stayed = setTimeout(() => setAccount('stayed'), LEAVING_MS);
+      return () => clearTimeout(stayed);
     } else if (toLanding()) {
       // After the wipe: leaving the page would cut the clearing short.
       void wiped.then(() => window.location.replace('/welcome/'));
@@ -313,25 +441,61 @@ function AuthGate() {
       // Usually gone before it shows; on a slow line, a word instead of an empty screen.
       return <LoadingScene />;
     case 'signedOut':
-      if (toLanding()) return <LoadingScene />;
-      if (invite && window.location.pathname !== '/') return <JoinScreen code={invite} />;
-      return goodbye ? (
-        <GoodbyeScreen onDone={() => window.location.assign('/')} />
-      ) : (
-        <LoginScreen />
+      if (account === 'in' || (account === 'none' && toLanding())) return <LoadingScene />;
+      return (
+        <AtTheGate>
+          {({ GoodbyeScreen, JoinScreen, LoginScreen }) => {
+            if (invite && window.location.pathname !== '/') return <JoinScreen code={invite} />;
+            return goodbye ? (
+              <GoodbyeScreen onDone={() => window.location.assign('/')} />
+            ) : (
+              <LoginScreen />
+            );
+          }}
+        </AtTheGate>
       );
     case 'setPassword':
-      return <SetPasswordScreen email={auth.session.user.email} onDone={passwordChosen} />;
+      return (
+        <AtTheGate>
+          {({ SetPasswordScreen }) => (
+            <SetPasswordScreen email={auth.session.user.email} onDone={passwordChosen} />
+          )}
+        </AtTheGate>
+      );
     case 'signedIn':
       leaveJoin();
-      return player && <Lobby player={player} />;
+      return (
+        player && (
+          <>
+            <PageNotice />
+            <Lobby player={player} userId={auth.session.user.id} />
+          </>
+        )
+      );
   }
 }
 
 // The city square (E4) with the HUD on top, or the screen of the place you entered (#25).
-function Lobby({ player }: { player: Player }) {
+function Lobby({ player, userId }: { player: Player; userId: string }) {
   const state = usePlayer(player);
+  const myName = state.profile?.displayName ?? '';
+  const switching = useMemo(
+    () =>
+      supabase
+        ? switcher(
+            supabase,
+            userId,
+            () => myName,
+            () => browserPackStore.clear(),
+            (to) => window.location.assign(to),
+          )
+        : undefined,
+    [userId, myName],
+  );
   const path = usePath();
+  // Asked once a session (ADR 0067); /admin opens the sheet for a listed account only.
+  const listed = useAdminListed(supabase);
+  const keeperOpen = levelOf(useHistoryState(), path) > 0 && listed === true;
   const [facts, setFacts] = useState<RoadFacts>(ASSUMED_FACTS);
   // Again on each move: a kept answer comes back at once, and one the site couldn't give is
   // asked once more (road/facts.ts).
@@ -342,6 +506,10 @@ function Lobby({ player }: { player: Player }) {
       live = false;
     };
   }, [path]);
+  // A new reader when the samples are switched, so a room left open is read again (#1249).
+  const sampled = !!state.profile?.sample;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `sampled` only asks for a new read
+  const readRoom = useCallback((where: RoomId) => readHome(where), [sampled]);
   // Both at once (#137): the player keeps the contracts' purse, which is never older. Again when
   // you come back to the tab on a new day, so the top bar doesn't show yesterday's goal and
   // contracts after midnight (review, 2026-11-15).
@@ -349,6 +517,10 @@ function Lobby({ player }: { player: Player }) {
     const load = () => void Promise.all([player.load(), player.loadContracts()]);
     let day = new Date().toDateString();
     load();
+    const unwatch = watchSamples(() => {
+      load();
+      if (player.getSnapshot().achievements) void player.loadAchievements();
+    });
     const back = () => {
       if (document.visibilityState !== 'visible' || new Date().toDateString() === day) return;
       day = new Date().toDateString();
@@ -357,6 +529,7 @@ function Lobby({ player }: { player: Player }) {
     document.addEventListener('visibilitychange', back);
     window.addEventListener('focus', back);
     return () => {
+      unwatch();
       document.removeEventListener('visibilitychange', back);
       window.removeEventListener('focus', back);
     };
@@ -430,11 +603,15 @@ function Lobby({ player }: { player: Player }) {
   }, [player]);
   // Read again on every move, so coming back from a hall shows the step just done.
   const unpaid = state.contracts?.contracts.flatMap((c) => (c.paid || !c.subject ? [] : c.subject));
-  const roads = useCompass(subjects, compassSources, state.today?.day, unpaid ?? [], path);
+  const read = useCompass(subjects, compassSources, state.today?.day, unpaid ?? [], path);
+  const roads = read ?? NO_LINES;
+  const roadsFailed = read?.length === 0 && subjects.some((s) => s.road && s.building);
+  // Unopened chests, once the wallet and profile are read.
+  const chests = state.wallet && state.profile ? state.chests.length : null;
   // The guilds' lines, then the city's own errands (the-road.md §7).
   const compass = [
     ...roads,
-    ...(state.wallet && state.profile ? cityErrands({ chests: state.chests.length }) : []),
+    ...(chests === null ? [] : cityErrands({ chests })),
     ...(offerCheck ? [milestoneErrand()] : []),
   ];
   // Back on the square after a step: that guild's building lights up, with a bell (task 4.6).
@@ -451,26 +628,20 @@ function Lobby({ player }: { player: Player }) {
     });
     if (moved.length === 0) return;
     cue('step');
-    // After the square's first paint, so the lamps visibly light.
-    const on = setTimeout(() => setLit(moved), 0);
-    const off = setTimeout(() => setLit([]), 2000);
-    return () => {
-      clearTimeout(on);
-      clearTimeout(off);
-    };
+    // After the square's first paint, so the lamps visibly light. Not cancelled when the roads are
+    // read again: the step is told only once. Leaving sets its own timer later, so it wins.
+    setTimeout(() => setLit(moved), 0);
   }, [path, roads]);
-  // Away from the square, it is made ready once the page is idle, so the way back is quick
-  // (warmSquare; the speed budget's "back from a hall").
-  const away = path !== '/';
+  // Lit for 2 s, however often the roads are read meanwhile.
   useEffect(() => {
-    if (!away) return;
-    if (typeof window.requestIdleCallback === 'function') {
-      const id = window.requestIdleCallback(warmSquare, { timeout: 3000 });
-      return () => window.cancelIdleCallback(id);
-    }
-    const id = setTimeout(warmSquare, 1500);
-    return () => clearTimeout(id);
-  }, [away]);
+    if (lit.length === 0) return;
+    const off = setTimeout(() => setLit([]), 2000);
+    return () => clearTimeout(off);
+  }, [lit]);
+  // Away from the square, its picture is asked for once the page is idle, so the way back is
+  // quick (the speed budget's "back from a hall").
+  const away = path !== '/';
+  useEffect(() => (away ? fetchPicturesWhenIdle(['square']) : undefined), [away]);
   // Friends in the square (task 3.3): read once the square is up, so they never slow its first
   // paint (task 1.7's budget), and again on each return to the square.
   const [friends, setFriends] = useState<FriendCard[]>([]);
@@ -511,7 +682,10 @@ function Lobby({ player }: { player: Player }) {
           show(gold);
           return null;
         },
-        (e: unknown) => giftProblem(e, friend.name),
+        async (e: unknown) => {
+          // Show the purse and the stall as they are before another try (#1305, #1418).
+          return giftProblem(e, friend.name, !!(await player.reread()));
+        },
       );
     },
   };
@@ -529,11 +703,13 @@ function Lobby({ player }: { player: Player }) {
   );
   // First-visit cards in places and halls read it from here (§3.4, #411).
   const memory = useMemo(
-    () => seen && { seen, mark: (id: string) => void player.markGuideSeen([id]) },
-    [seen, player],
+    () => seen && { userId, seen, mark: (id: string) => void player.markGuideSeen([id]) },
+    [userId, seen, player],
   );
+  // While the records are unread Nour waits to be asked: what she points at isn’t there.
+  const unread = state.error !== null;
   const welcomeDue = Boolean(
-    seen && !seen.has(GUIDE_IDS.welcome) && (closed || roads.some((r) => r.started)),
+    !unread && seen && !seen.has(GUIDE_IDS.welcome) && (closed || roads.some((r) => r.started)),
   );
   // One voice at a time (the-guide.md R9, #408): a celebration, then the first page, then the
   // guide, which speaks only on the square and waits a visit once something else has spoken.
@@ -542,7 +718,7 @@ function Lobby({ player }: { player: Player }) {
   // and Nour says one line about it, at most once a visit (Got it, or the welcome, hushes Nour
   // until the player leaves the square).
   const intro =
-    seen && state.wallet && state.profile
+    !unread && seen && state.wallet && state.profile
       ? nextIntroduction(
           {
             gold: state.wallet.gold,
@@ -587,6 +763,9 @@ function Lobby({ player }: { player: Player }) {
     whoSpeaks({ ...wanting, spokenThisVisit: false }),
   );
   const voice = whoSpeaks({ ...wanting, spokenThisVisit });
+  // One at a time: the level-up first, then the daily goal. Every page that shows it returns
+  // `<>{page}{celebrations}</>`, so it stays mounted when the page changes under it: a copy
+  // mounted anew loses a press already begun.
   const celebrations = state.levelUp ? (
     <LevelUp award={state.levelUp} onDone={player.dismissLevelUp} />
   ) : (
@@ -598,12 +777,17 @@ function Lobby({ player }: { player: Player }) {
       <>
         {/* A friend's house and the Arena load their code too (review, 2026-11-19). */}
         <PlaceBoundary key={visiting}>
-          <Suspense fallback={<p className="place__loading">Knocking at the door…</p>}>
+          <Suspense
+            fallback={
+              <PlaceWait of="code" className="place__loading">
+                Knocking at the door…
+              </PlaceWait>
+            }
+          >
             <FriendHouse
               id={visiting}
               source={fellowship}
               look={state.profile?.avatar}
-              backdrop={<HouseBackdrop />}
               live={live}
             />
           </Suspense>
@@ -624,12 +808,116 @@ function Lobby({ player }: { player: Player }) {
             </QuietBoundary>
           </GuideContext.Provider>
           <PlaceBoundary key="arena">
-            <Suspense fallback={<p className="place__loading">Opening the gates…</p>}>
+            <Suspense
+              fallback={
+                <PlaceWait of="code" className="place__loading">
+                  Opening the gates…
+                </PlaceWait>
+              }
+            >
               <ArenaBackdrop />
-              <Arena source={challenges} today={today ?? localDay()} />
+              <Arena source={challenges} today={today ?? localDay()} rounds={challengeRounds} />
             </Suspense>
           </PlaceBoundary>
         </PlaceScreen>
+        {celebrations}
+      </>
+    );
+  }
+  /** What opens over a room of Your House. */
+  const housePanels = (profile: NonNullable<typeof state.profile>) => ({
+    wardrobe: (
+      <Wardrobe
+        look={profile.avatar}
+        owned={profile.owned}
+        samples={profile.sample?.gear}
+        name={profile.displayName}
+        onSave={player.setAvatar}
+      />
+    ),
+    ledger: today && (
+      <Ledger
+        onLoad={readLedger}
+        roads={roads}
+        check={
+          <Suspense fallback={null}>
+            <MilestoneCheck
+              subjects={subjects.flatMap((info) => {
+                const api = apis.get(info.id);
+                const started = roads.find((r) => r.subject === info.id)?.started;
+                return info.milestone && api && started ? [{ info, api }] : [];
+              })}
+              onSave={saveCheck}
+            />
+          </Suspense>
+        }
+      />
+    ),
+    trophies: (
+      <AchievementWall
+        mine={state.achievements}
+        title={profile.title}
+        onLoad={player.loadAchievements}
+        onWear={player.setTitle}
+      />
+    ),
+    fellowship: fellowship && (
+      <Fellowship
+        source={fellowship}
+        gifts={readGifts}
+        today={today}
+        named={profile.displayName.trim() !== ''}
+      />
+    ),
+  });
+  const unreadRecords = (className: string) => (
+    <p className={className} role="alert">
+      Your records couldn’t be read. Check your connection. <Reload />
+    </p>
+  );
+  // Your House, seen from the corner (#1015). Until the records are in, and if they can't be read
+  // at all, the place screen below stands: it has the heading and the way back.
+  if (place === 'house' && state.profile) {
+    return (
+      <>
+        <PlaceBoundary key="house">
+          <Suspense
+            fallback={
+              <PlaceWait of="code" className="place__loading">
+                Opening the doors…
+              </PlaceWait>
+            }
+          >
+            <GuideContext.Provider value={memory}>
+              <CornerHouse
+                onSave={saveHome}
+                notice={
+                  <>
+                    {state.error && unreadRecords('place__loading corner__failed')}
+                    <QuietBoundary>
+                      <Suspense fallback={null}>
+                        <PlaceCard place="house" />
+                      </Suspense>
+                    </QuietBoundary>
+                  </>
+                }
+                gems={state.wallet?.gems ?? null}
+                onOpenRoof={store ? openRoof : undefined}
+                live={live}
+                company={company}
+                onLoad={readRoom}
+                look={state.profile.avatar}
+                panels={housePanels(state.profile)}
+                owned={forRooms(state.profile)}
+                samples={marksFor(state.profile)}
+                onHeld={readHeld}
+                onNotes={readNotes}
+                onTrophies={player.loadAchievements}
+                trophies={state.achievements?.achievements.some((a) => a.earnedAt !== null)}
+              />
+            </GuideContext.Provider>
+          </Suspense>
+        </PlaceBoundary>
         {celebrations}
       </>
     );
@@ -655,22 +943,15 @@ function Lobby({ player }: { player: Player }) {
             <PlaceBoundary key={place}>
               {/* The house, market and board stand on the player's own records: if those couldn't
                 load, say so, rather than leave an empty room (review, 2026-11-17). */}
-              {(place === 'house' || place === 'market' || place === 'board') && state.error && (
-                <p className="place__loading" role="alert">
-                  Your records couldn’t be read. Check your connection.{' '}
-                  <button
-                    type="button"
-                    className="place__retry"
-                    onClick={() => window.location.reload()}
-                  >
-                    Reload
-                  </button>
-                </p>
-              )}
+              {(place === 'house' || place === 'market' || place === 'board') &&
+                state.error &&
+                unreadRecords('place__loading')}
               {Hall && api && (
                 <Suspense fallback={<p className="place__loading">Opening the doors…</p>}>
                   <RoadFactsContext.Provider value={facts}>
-                    <Hall api={api} />
+                    <LookContext.Provider value={state.profile?.avatar ?? DEFAULT_LOOK}>
+                      <Hall api={api} />
+                    </LookContext.Provider>
                   </RoadFactsContext.Provider>
                 </Suspense>
               )}
@@ -678,6 +959,11 @@ function Lobby({ player }: { player: Player }) {
                 <Suspense fallback={null}>
                   <BoardBackdrop />
                 </Suspense>
+              )}
+              {place === 'board' && !state.today && !state.error && (
+                <PlaceWait of="answer" className="place__loading" quiet>
+                  Reading the notices…
+                </PlaceWait>
               )}
               {place === 'board' && state.today && (
                 <div className="hud notice-board">
@@ -689,11 +975,17 @@ function Lobby({ player }: { player: Player }) {
                   <QuestTracker
                     today={state.today}
                     subjects={subjects}
-                    compass={compass}
+                    compass={read === null ? undefined : compass}
                     contracts={state.contracts}
                     full
                   />
-                  <Suspense fallback={null}>
+                  <Suspense
+                    fallback={
+                      <PlaceWait of="code" className="place__loading" quiet>
+                        Reading the notices…
+                      </PlaceWait>
+                    }
+                  >
                     <ChestShelf
                       shelf={chestShelf(state.chests, state.contracts, subjects, event?.chest)}
                       onOpen={openChest}
@@ -711,79 +1003,27 @@ function Lobby({ player }: { player: Player }) {
                   <MarketBackdrop />
                 </Suspense>
               )}
+              {(place === 'market' || place === 'house') && !state.profile && !state.error && (
+                <PlaceWait of="answer" className="place__loading" quiet>
+                  {place === 'market' ? 'Setting out the wares…' : 'Opening the doors…'}
+                </PlaceWait>
+              )}
               {place === 'market' && state.profile && (
-                <Suspense fallback={<p className="place__loading">Setting out the wares…</p>}>
+                <Suspense
+                  fallback={
+                    <PlaceWait of="code" className="place__loading">
+                      Setting out the wares…
+                    </PlaceWait>
+                  }
+                >
                   <Market
                     stall={state.market}
                     look={state.profile.avatar}
                     gold={state.wallet?.gold ?? null}
                     onLoad={player.loadMarket}
                     onBuy={buy}
+                    onRoom={readRoom}
                     giving={giving}
-                  />
-                </Suspense>
-              )}
-              {place === 'house' && (
-                <Suspense fallback={null}>
-                  <HouseBackdrop />
-                </Suspense>
-              )}
-              {place === 'house' && state.profile && (
-                <Suspense fallback={<p className="place__loading">Opening the doors…</p>}>
-                  <HouseRoom
-                    onLoad={readHome}
-                    onSave={saveHome}
-                    onHeld={readHeld}
-                    gems={state.wallet?.gems ?? null}
-                    onOpenRoof={store ? openRoof : undefined}
-                    live={live}
-                    company={company}
-                    owned={state.profile.owned}
-                    look={state.profile.avatar}
-                    panels={{
-                      wardrobe: (
-                        <Wardrobe
-                          look={state.profile.avatar}
-                          owned={state.profile.owned}
-                          name={state.profile.displayName}
-                          onSave={player.setAvatar}
-                        />
-                      ),
-                      ledger: today && (
-                        <Ledger
-                          onLoad={readLedger}
-                          roads={roads}
-                          check={
-                            <Suspense fallback={null}>
-                              <MilestoneCheck
-                                subjects={subjects.flatMap((info) => {
-                                  const api = apis.get(info.id);
-                                  const started = roads.find((r) => r.subject === info.id)?.started;
-                                  return info.milestone && api && started ? [{ info, api }] : [];
-                                })}
-                                onSave={saveCheck}
-                              />
-                            </Suspense>
-                          }
-                        />
-                      ),
-                      trophies: (
-                        <AchievementWall
-                          mine={state.achievements}
-                          title={state.profile.title}
-                          onLoad={player.loadAchievements}
-                          onWear={player.setTitle}
-                        />
-                      ),
-                      fellowship: fellowship && (
-                        <Fellowship
-                          source={fellowship}
-                          gifts={readGifts}
-                          today={today}
-                          named={state.profile.displayName.trim() !== ''}
-                        />
-                      ),
-                    }}
                   />
                 </Suspense>
               )}
@@ -794,10 +1034,11 @@ function Lobby({ player }: { player: Player }) {
       </>
     );
   }
+  // Each has its own key: Back from a crashed one mustn't find the next one already failed.
   if (path === GUIDEBOOK_PATH) {
     return (
       <>
-        <ErrorBoundary>
+        <ErrorBoundary key="guidebook" inApp>
           <Suspense fallback={null}>
             <Guidebook
               subjects={subjects}
@@ -812,15 +1053,71 @@ function Lobby({ player }: { player: Player }) {
       </>
     );
   }
-  if (path !== '/') return <Lost />;
-  return (
+  const settingsActions = {
+    onNameChange: player.setDisplayName,
+    onPasswordChange: changePassword,
+    sharing,
+    invites,
+    switching,
+    onSignOut: () => {
+      // AuthGate wipes the kept deck (#124) and starts the page afresh.
+      // Another tab may have put someone else on the device: then this page starts afresh (#1142).
+      const here = signedInId();
+      if (here && !isPageAccount(here)) return;
+      if (supabase)
+        void signOutHere(supabase, userId).catch((e: unknown) =>
+          console.error('Waymark: signing out failed', e),
+        );
+    },
+  };
+  if (path === SETTINGS_PATH) {
+    return (
+      <>
+        <ErrorBoundary key="settings" inApp>
+          <Suspense fallback={null}>
+            <SettingsPage state={state} {...settingsActions} />
+          </Suspense>
+        </ErrorBoundary>
+        {celebrations}
+      </>
+    );
+  }
+  if (path === ADMIN_PATH && listed === null) return null;
+  if (path === ADMIN_PATH && !listed) {
+    return (
+      <ErrorBoundary key="admin" inApp>
+        <Suspense fallback={null}>
+          {/* The room without its sheet: the same guard against a double tap. */}
+          <div style={{ display: 'contents' }} onClickCapture={guardButtons}>
+            <Admin client={supabase ?? null} lost={<Lost />} services={services} />
+          </div>
+        </Suspense>
+      </ErrorBoundary>
+    );
+  }
+  if (path !== '/' && path !== ADMIN_PATH) return <Lost />;
+  const square = (
     <City
+      bar={
+        // Progress that can’t load is said here too, once, with no step or quests to go stale.
+        // `today` stays: the emptied quests keep their room, so Reload doesn’t come up in it.
+        <SquareNext
+          today={state.today}
+          subjects={subjects}
+          compass={unread ? NO_LINES : compass}
+          contracts={unread ? null : state.contracts}
+          failed={unread || roadsFailed}
+          loading={!unread && read === null}
+        />
+      }
       subjects={subjects}
       look={state.profile?.avatar}
       lit={lit}
       event={event}
       friends={friends}
       fresh={intro?.spot}
+      chests={chests ?? 0}
+      next={nextBuilding(compass, subjects)}
       onNour={
         seen
           ? () => {
@@ -834,24 +1131,23 @@ function Lobby({ player }: { player: Player }) {
     >
       <div className="lobby__top">
         <Hud
+          keeper={
+            listed
+              ? {
+                  open: keeperOpen,
+                  onOpen: openRoom,
+                  sheet: (
+                    <KeeperSheet client={supabase ?? null} lost={<Lost />} services={services} />
+                  ),
+                }
+              : undefined
+          }
           state={state}
-          subjects={subjects}
-          compass={compass}
           onGoalChange={player.setDailyGoal}
-          onNameChange={player.setDisplayName}
-          services={services}
-          onPasswordChange={changePassword}
-          sharing={sharing}
-          invites={invites}
-          account={account}
-          onSignOut={() => {
-            // AuthGate wipes the kept deck (#124) and starts the page afresh.
-            void supabase?.auth.signOut({ scope: 'local' });
-          }}
         />
       </div>
-      {/* One celebration at a time: the level-up first, then the daily goal. */}
-      {voice === 'celebration' && celebrations}
+      {/* Beside the top, not in it: it lies over the square and moves nothing (#1130). */}
+      <Announcement client={supabase ?? null} />
       {voice === 'guide' && (
         <QuietBoundary>
           <Suspense fallback={null}>
@@ -867,7 +1163,6 @@ function Lobby({ player }: { player: Player }) {
               intro && (
                 <Introduce
                   id={intro.id}
-                  side={cardSide(intro.spot)}
                   onDone={() => {
                     setHushed(true);
                     setAsked(null);
@@ -878,28 +1173,30 @@ function Lobby({ player }: { player: Player }) {
           </Suspense>
         </QuietBoundary>
       )}
-      {voice === 'first-page' && (
+      {/* After the keeper's sheet, which would cover it while it held the focus. */}
+      {voice === 'first-page' && !keeperOpen && (
         <Suspense fallback={null}>
           <FirstPage guilds={roads} onClose={() => setClosed(true)} />
         </Suspense>
       )}
     </City>
   );
+  return (
+    <>
+      {square}
+      {celebrations}
+    </>
+  );
 }
 
 /** An address that isn't a place in Waymark. */
 function Lost() {
-  useEffect(() => {
-    document.title = 'Lost? – Waymark';
-    return () => {
-      document.title = 'Waymark';
-    };
-  }, []);
+  useTitle('Lost?');
   return (
-    <main className="place-screen" data-ground="cobble">
-      <h1 className="place-screen__title">Lost?</h1>
-      <WaymarkPost />
-      <p className="place-screen__soon">
+    <main className="place-screen behind-window" data-ground="cobble">
+      <PlacePicture place="gate" />
+      <h1 className="place-screen__title wood-board">Lost?</h1>
+      <p className="place-screen__soon wood-board">
         There’s no such place in Waymark. <Link href="/">Back to the square</Link>
       </p>
     </main>

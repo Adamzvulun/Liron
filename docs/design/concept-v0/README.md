@@ -12,11 +12,11 @@
 
 **Text on parchment** uses darker "ink" versions of the guild hues and ember (`--guild-morse-ink`, `--guild-arabic-ink`, `--ember-ink` in `src/core/theme.css`), at least 4.5:1 (WCAG AA). The bright hues are for fills, bars and borders.
 
-Design resolution is 1920×1080 (ADR 0006, amendment 2). The Signal Tower interior here is still the v1 layout; **the app now paints the tower room itself** (`src/subjects/morse/hall/paintTower.ts`, 2026-11-03, awaiting Adam's review), in the city's v3 style. The real build is responsive. **Phone layout (#27, approved by Adam 2026-11-03):** held upright, the scene fills the height between a slim HUD and a dock of places and pans sideways from the compass; turned sideways it fills the screen like a desktop.
+Design resolution is 1920×1080 (ADR 0006, amendment 2). The Signal Tower interior here is still the v1 layout; the app shows the tower's two rooms as pictures (`art/`, [ADR 0071](../../decisions/0071-the-city-in-pictures.md)). The real build is responsive. **Phone layout (#27, approved by Adam 2026-11-03):** held upright, the scene fills the view between a slim HUD and a dock of places and pans sideways (how far back the camera stands: [the square's layout](../redrawn-v0/square-layout.md), rule 7); turned sideways it fills the screen like a desktop.
 
 ## How the city is made (v3)
 
-> **Since #24 the app paints the city itself** from `src/core/city/painter.js`, a copy of `tools/city.js` ([ADR 0025](../../decisions/0025-city-painted-in-the-browser.md)). Change the art there; this tool stays as the design record.
+> **Since #1041 the square is one picture** ([ADR 0071](../../decisions/0071-the-city-in-pictures.md)). From #24 until then the app painted it itself, from a copy of `tools/city.js` ([ADR 0025](../../decisions/0025-city-painted-in-the-browser.md)). This tool stays as the record of the concept.
 The city art is **generated**, not hand-placed: `tools/city.js` draws every building from shared painters (gradient-shaded faces, one sun from the upper left, cast and contact shadows, scalloped roof tiles, plaster texture, perspective cobbles, depth haze). Change a rule once and every building follows it.
 
 ```bash

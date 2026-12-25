@@ -1,6 +1,6 @@
 # 0061 — The road past 1.x: new chapters by what players meet
 
-- **Status:** Accepted (2026-12-05). Claude proposed it at Adam's ask ("plan when we should move ahead to 2.0.0 and further"). Adam said "ok but switch 4 and 5".
+- **Status:** Accepted (2026-12-05). Claude proposed it at Adam's ask ("plan when we should move ahead to 2.0.0 and further"). Adam said "ok but switch 4 and 5". Amended 2026-12-24: 2.0.0 is the redrawn city (at the end).
 - **Date:** 2026-12-05
 - **Amends:** [ADR 0040](0040-versions-on-a-map.md)'s chapter examples (2.0 friends, 3.0 the endings, 4.0 a third guild).
 
@@ -24,9 +24,22 @@ Option 3. X still means something a player meets for the first time:
 | 5.0.0 | A third guild | Adam's pick of subject |
 
 - Chapters open in the order Adam unblocks them; one that opens early takes the next free X.
-- Each chapter's Y releases and details are in [VERSIONS.md](../process/VERSIONS.md), "The road ahead".
+- Each chapter's Y releases and details are in [VERSIONS.md](../archive/VERSIONS.md), "The road ahead".
 
 ## Consequences
 - The version number means something again. 2.0.0 marks the day Waymark stops being a game for one.
 - Every parked item in LATER.md has a chapter, so nothing is dropped.
 - Tags and GitHub Releases come from CI on each merge into `main` (`release-tags.yml`), so no release waits on a tag.
+
+## Amendment (2026-12-24): 2.0.0 is the redrawn city
+Adam asked for a release 2.0: "My main vision for 2.0 is the new 3D design, everything redesigned, everything working. Switched accounts fixed, fully operational, revamped site." ([#1328](https://github.com/Adamzvulun/Liron/issues/1328)). So the table above changes in two rows:
+
+| Version | Chapter | Opens on |
+|---|---|---|
+| 2.0.0 | The city, redrawn: every place, and Your House, in the look Adam approved ([ADR 0071](0071-the-city-in-pictures.md)) | Adam's word, after he has looked at the dev site |
+| The next free X | The Fellowship opens: a real friend plays | Adam adds a first friend (3.7, #332). Invites still wait for his word |
+
+- **The rule holds.** X is still something a player meets for the first time: here, the whole city.
+- **The first consequence above is replaced.** The day Waymark stops being a game for one is now the Fellowship's chapter, not 2.0.0.
+- **v1.19.0 isn't released by itself.** The keeper's room, built for it, goes live in 2.0.0.
+- **Voices, More road and A third guild keep their numbers** until a chapter opens before them.

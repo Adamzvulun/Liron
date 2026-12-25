@@ -2,6 +2,7 @@
 // and slower after a miss (overspeed practice). Pure rules here; the screen is in WordDrill.tsx.
 // Design: docs/game/morse-words.md.
 
+import road from '../../../../content/morse/road.json' with { type: 'json' };
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { MorseProgress } from '../lesson/progress.ts';
@@ -17,8 +18,15 @@ export const OVERSPEED_WPM = 30;
 const isDigit = (c: string) => /^[0-9]$/.test(c);
 const isLetter = (c: string) => /^[A-Z]$/.test(c);
 
-/** The rush opens with the first digit (5, in chapter 3): every real callsign has one. */
+/** The rush opens with the first digit: every real callsign has one. */
 export const rushOpen = (unlocked: readonly string[]) => unlocked.some(isDigit);
+/** That digit and its chapter, from the road's lamps. */
+const [firstDigit] = road.items.flatMap(({ type, data }) =>
+  type === 'road-lamps' && 'chars' in data
+    ? (data.chars ?? []).filter(isDigit).map((char) => ({ char, chapter: data.chapter }))
+    : [],
+);
+export const FIRST_DIGIT = `your first digit (${firstDigit?.char}, in chapter ${firstDigit?.chapter}): every callsign has one.`;
 
 /**
  * A made-up callsign from unlocked characters, shaped like a real one: a prefix of one letter,

@@ -8,7 +8,7 @@ The numbers that make progress feel like a game. They're meant to be tuned: chan
 - Subjects award it (ADR 0019). **Guideline: about 10 XP per minute of real learning.** New material and hard reviews earn more; replaying something easy earns little (game-layer notes, [03](../discovery/03-game-layer-and-partners.md)).
 - A 15-minute day (the default daily goal) is about **150 XP**.
 - At most 10,000 XP per award, 240 minutes per practice report (sanity limits).
-- **Combo (#787):** 5 right answers in a row in a letters or word session show a quiet "Combo ×N" and add 2 XP. A run of 10 is two combos, and a miss starts the run over. At most 3 combos (6 XP) a session, and the mark shows only for a combo that pays. The trials (the Painted Sign, the regulars') pay it too, on top of their fixed rewards; it never changes a pass. These numbers are provisional. The other activities (Morse, the games) have no combo yet.
+- **Combo (#787):** 5 right answers in a row in a letters or word session show a quiet "Combo ×N" and add 2 XP. A run of 10 is two combos, and a miss starts the run over. At most 3 combos (6 XP) a session, and the mark shows only for a combo that pays. The trials (the Painted Sign, the regulars') pay it too, on top of their fixed rewards; it never changes a pass. These numbers are provisional. Instant Recognition in the Signal Tower pays it the same way, on top of its round XP (#822, on `dev`). Koch runs have none: they are copied in groups and marked at the end. The games have no combo yet.
 
 ## Levels
 Going from level *n* to *n*+1 costs **10n + 10 XP**: 20, 30, 40, … So reaching level *L* takes 5(*L*−1)(*L*+2) XP in total.
@@ -40,7 +40,7 @@ The level is computed from XP, never stored (ADR 0017), so retuning the curve mo
 - **1 gem in the daily chest on every 7th streak day.**
 
 ## Daily goal and streak
-- **Daily goal:** 15 minutes by default; you pick 5, 10, 15, 20, 30, 45 or 60 from the goal chip in the HUD (its hourglass fills as you practice), or from Settings → Change. Practice minutes from every subject count.
+- **Daily goal:** 15 minutes by default; you pick 5, 10, 15, 20, 30, 45 or 60 from the goal chip in the HUD (its hourglass fills as you practice). Practice minutes from every subject count.
 - **Your day** follows your browser's time zone, saved to your profile when you open Waymark. It can change at most once every 20 hours, so travelling can't make two "todays" in one real day ([ADR 0029](../decisions/0029-database-is-the-only-writer-of-rewards.md)).
 - **At most 3,000 XP and 300 minutes a day** across all subjects (#731). XP past the cap is not paid; minutes past it count for nothing, so the minutes contract, the daily goal and the *thousand-minutes* achievement cannot be rushed. A normal day earns far less.
 - **Streak:** consecutive days on which you reached the goal. Today counts once you reach it; until then the streak from yesterday stays alive. A missed day resets it to 0, unless a **streak shield** covers it.
@@ -97,7 +97,7 @@ Achievements pay gems since #177 ([ADR 0035](../decisions/0035-ranks-and-achieve
 
 | Reward | Where |
 |---|---|
-| Combo bonus in the other activities (Morse, the games) | Letters and word sessions have it (#787). The rest wait for Adam wanting it. |
+| Combo bonus in the other activities (the games) | Letters and word sessions (#787) and Instant Recognition (#822) have it; Koch runs never will (marked at the end). The games wait for Adam wanting it. |
 | Weekly league | M5 (friends) |
 
 ## What other apps do (researched 2026-11-02)

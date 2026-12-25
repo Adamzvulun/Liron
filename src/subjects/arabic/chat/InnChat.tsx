@@ -1,6 +1,8 @@
+import { FitWord } from '../ArabicText.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { PartnerError, type CoachTip, type InnTurn } from '../../../core/partner.ts';
+import { leftBehind } from '../../../core/auth/pageAccount.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
 import type { Regular } from '../questline.ts';
 import { CoachPhrases } from './CoachPhrases.tsx';
@@ -27,6 +29,9 @@ import {
   withTips,
 } from './innChat.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
+import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 // "Sit and talk" at the innkeeper's table (E17, ADR 0038): a short chat in Palestinian Arabic
 // with one of the regulars. Their lines are written live by api/partner.ts on Groq; when it
@@ -41,6 +46,10 @@ type Stage =
       regular: Regular;
       turns: InnTurn[];
       waiting: boolean;
+      /** The connection dropped: the chat stays open, to send again. */
+      offline?: boolean;
+      /** A try again found it still down: said aloud. */
+      still?: boolean;
       /** Why the chat ended, once it has. */
       ended?: string;
       started: number;
@@ -57,6 +66,19 @@ function endLine(r: Regular, e: unknown): string {
   if (e instanceof PartnerError && e.problem === 'site-limit')
     return 'The inn is full tonight: everyone’s talk has used up the day. Come back tomorrow.';
   return `${r.who} has to serve a customer. Come back in a while.`;
+}
+
+/** Asking again can never work after these, so the button goes and the reason is said. */
+function coachFailure(r: Regular, e: unknown): 'failed' | { over: string } {
+  const problem = e instanceof PartnerError ? e.problem : 'failed';
+  if (problem === 'daily-limit' || problem === 'site-limit') return { over: endLine(r, e) };
+  if (problem === 'not-set-up') return { over: 'It isn’t set up on this site yet.' };
+  // Another account's page gets no token (#1142). Otherwise "signed-out" may only be a lapsed token
+  // that couldn't be renewed (offline). A sign-out leaves this screen by itself (useAuth.ts), but
+  // "Add another account" in another tab ends the session unheard (accounts.ts), until a reload.
+  if (problem === 'signed-out' && leftBehind())
+    return { over: 'This device switched to another account. Reload the page to go on.' };
+  return 'failed';
 }
 
 /** "Hear it" (ADR 0064): fetched on press only; a played line's audio is kept in `urls`. */
@@ -119,18 +141,21 @@ function HearIt({
       </p>
     );
   return (
-    <button
-      type="button"
-      className="lesson__plain"
+    <Button
+      kind="plain"
       aria-label={`Hear it, said by ${regular.who}`}
-      aria-busy={state === 'loading'}
-      aria-disabled={state === 'loading'}
+      busy={state === 'loading'}
       onClick={press}
     >
       {state === 'loading' ? '…' : 'Hear it'}
-    </button>
+    </Button>
   );
 }
+
+/** What was pressed is gone: a keyboard goes to what took its place (#1194). */
+const takeLostFocus = (table: HTMLElement | null) => {
+  if (isLost(document.activeElement)) moveFocus(table);
+};
 
 export function InnChat({ api }: { api: SubjectApi }) {
   const [voiceOn, setVoiceOn] = useState(false);
@@ -144,7 +169,12 @@ export function InnChat({ api }: { api: SubjectApi }) {
   const [everyone, setEveryone] = useState(false);
   const [shown, setShown] = useState<ReadonlySet<number>>(new Set());
   /** The Coach after a chat (ADR 0007): not asked, asking, the tips, or no answer. */
-  const [coach, setCoach] = useState<'idle' | 'asking' | 'failed' | CoachTip[]>('idle');
+  // A string is why the Coach can't be asked again (a limit, or no Coach on this site).
+  const [coach, setCoach] = useState<'idle' | 'asking' | 'failed' | { over: string } | CoachTip[]>(
+    'idle',
+  );
+  /** Whether the Coach's tips are saved: only then does it say so. */
+  const [kept, setKept] = useState(false);
   /** Review items due now (only the Coach's `tip:` ones matter here). */
   const [due, setDue] = useState<readonly { itemId: string }[]>([]);
   /** Our glosses of the deck words, to show under a regular's line (built here, never sent). */
@@ -164,6 +194,22 @@ export function InnChat({ api }: { api: SubjectApi }) {
     if (el && (count || waiting)) el.scrollTop = el.scrollHeight;
   }, [count, waiting]);
   const live = useRef(true);
+  /** Saves a chat held open with no connection, if the screen is left before it is over. */
+  const held = useRef<(() => void) | null>(null);
+  useEffect(() => () => held.current?.(), []);
+  // The line box and Try again take each other's place: a focus lost with one goes to the other.
+  const offline = stage.kind === 'chat' && Boolean(stage.offline) && !stage.ended;
+  const wasOffline = useRef(false);
+  const retry = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (offline === wasOffline.current) return;
+    wasOffline.current = offline;
+    if (isLost(document.activeElement)) moveFocus(offline ? retry.current : lines.current);
+  }, [offline]);
+
+  // Held with no connection, the chat is unsaved work: another tab asks before signing out.
+  const unsent = offline && stage.kind === 'chat' && linesOf(stage.turns) > 0;
+  useEffect(() => (unsent ? api.holdUnsaved() : undefined), [api, unsent]);
 
   useEffect(() => {
     const kept = urls.current;
@@ -207,17 +253,12 @@ export function InnChat({ api }: { api: SubjectApi }) {
     };
   }, [api]);
 
-  if (failed)
-    return (
-      <p className="lesson__card">
-        The innkeeper’s table couldn’t load. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The innkeeper’s table couldn’t load.</FailedCard>;
   if (!progress) return <p className="arabic__loading">Setting the table…</p>;
   const regulars = regularsToTalkTo(progress);
   if (!regulars.length)
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The regulars talk with guests of the house: pass the Painted Sign first.
       </p>
     );
@@ -257,17 +298,36 @@ export function InnChat({ api }: { api: SubjectApi }) {
       (reply) => {
         if (!live.current) return;
         setLeft(reply.left);
+        // A late reply from a chat you left must not drop the new one's pending save.
+        if (open.current === s.started) held.current = null;
         const them: InnTurn[] = [...turns, { who: 'them', text: reply.text }];
-        setStage((now) => (same(now) ? { ...s, turns: them, waiting: false } : now));
+        setStage((now) =>
+          same(now) ? { ...s, turns: them, waiting: false, offline: false } : now,
+        );
       },
       (e: unknown) => {
         if (!live.current) return;
         // A chat you've already left (and maybe replaced) was saved then; don't save it again.
         if (open.current !== s.started) return;
+        // With no connection the chat isn't over: it stays, and the same lines go again.
+        const offline = !navigator.onLine;
         setStage((now) =>
-          same(now) ? { ...s, turns, waiting: false, ended: endLine(s.regular, e) } : now,
+          same(now)
+            ? {
+                ...s,
+                turns,
+                waiting: false,
+                offline,
+                still: offline && s.offline,
+                ended: offline ? undefined : endLine(s.regular, e),
+              }
+            : now,
         );
-        save(s, turns, Date.now(), p);
+        if (offline) held.current = () => save(s, turns, Date.now(), p);
+        else {
+          held.current = null;
+          save(s, turns, Date.now(), p);
+        }
       },
     );
   };
@@ -303,7 +363,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
   if (stage.kind === 'pick')
     return (
       <section className="lesson arabic" aria-label="Sit and talk">
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The innkeeper’s table · sit and talk</p>
           <h2 className="lesson__title">Who will you sit with?</h2>
           <p>
@@ -327,32 +387,23 @@ export function InnChat({ api }: { api: SubjectApi }) {
           <ul className="arabic__chat-who">
             {(everyone ? newestFirst : newestFirst.slice(0, FIRST_SHOWN)).map((r) => (
               <li key={r.number}>
-                <button
-                  type="button"
-                  className="lesson__plain"
-                  disabled={!name.trim()}
-                  onClick={() => sit(r, Date.now())}
-                >
+                <Button kind="plain" disabled={!name.trim()} onClick={() => sit(r, Date.now())}>
                   <strong>{r.who}</strong> · {r.title}
                   <span className="arabic__chat-standing">{standingWith(progress, r)}</span>
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
           {!everyone && newestFirst.length > FIRST_SHOWN && (
-            <button type="button" className="lesson__plain" onClick={() => setEveryone(true)}>
+            <Button kind="plain" onClick={() => setEveryone(true)}>
               Everyone else at the inn · {newestFirst.length - FIRST_SHOWN}
-            </button>
+            </Button>
           )}
           {practice.length > 0 && (
             <div className="lesson__actions">
-              <button
-                type="button"
-                className="lesson__go"
-                onClick={() => setStage({ kind: 'tips', tips: practice })}
-              >
+              <Button onClick={() => setStage({ kind: 'tips', tips: practice })}>
                 The Coach’s phrases · {practice.length}
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -361,6 +412,8 @@ export function InnChat({ api }: { api: SubjectApi }) {
 
   const s = stage;
   const mine = linesOf(s.turns);
+  const over = typeof coach === 'object' && 'over' in coach ? coach.over : null;
+  const why = coach === 'failed' ? 'You can ask again.' : over;
   const hebrew = typesHebrew(progress);
   const setHebrew = (on: boolean) =>
     setProgress({ ...progress, chat: { ...progress.chat, hebrew: on } });
@@ -376,11 +429,13 @@ export function InnChat({ api }: { api: SubjectApi }) {
     ask(s, turns, progress);
   };
   const leave = (now: number) => {
+    held.current = null;
     setStage({ ...s, ended: 'You leave the table.' });
     save(s, s.turns, now, progress);
   };
   const askCoach = () => {
     setCoach('asking');
+    setKept(false);
     api.partner({ kind: 'inn-coach', turns: s.turns }).then(
       (reply) => {
         // An answer about a chat you've moved on from is dropped.
@@ -399,11 +454,15 @@ export function InnChat({ api }: { api: SubjectApi }) {
             reviews: fresh.map((t) => ({ itemId: t.id, grade: 'good' as const })),
           })
           .then(
-            () => setSaveFailed(false),
+            () => {
+              setSaveFailed(false);
+              if (open.current === s.started) setKept(true);
+            },
             () => setSaveFailed(true),
           );
       },
-      () => live.current && open.current === s.started && setCoach('failed'),
+      (e: unknown) =>
+        live.current && open.current === s.started && setCoach(coachFailure(s.regular, e)),
     );
   };
   const toggle = (i: number) =>
@@ -415,13 +474,17 @@ export function InnChat({ api }: { api: SubjectApi }) {
     });
 
   return (
-    <section className="lesson arabic" aria-label={`Talking with ${s.regular.who}`}>
+    <section
+      className="lesson arabic"
+      aria-label={`Talking with ${s.regular.who}`}
+      ref={takeLostFocus}
+    >
       {saveFailed && (
         <p className="lesson__warning" role="alert">
           Your chat couldn’t be saved. Check your connection and try again.
         </p>
       )}
-      <div className="lesson__card arabic__chat">
+      <div className="lesson__card wood-board arabic__chat">
         <p className="lesson__kicker">
           Sit and talk · {s.regular.who} · {mine} of {MAX_LINES}
         </p>
@@ -436,7 +499,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
               {t.who === 'them' ? (
                 <button type="button" onClick={() => toggle(i)} aria-pressed={shown.has(i)}>
                   <span lang="ar" dir="rtl">
-                    {t.text}
+                    <FitWord>{t.text}</FitWord>
                   </span>
                   {shown.has(i) && (
                     <span lang="he" dir="rtl" className="arabic__bubble-he">
@@ -447,7 +510,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
                 </button>
               ) : (
                 <span lang="ar" dir="rtl">
-                  {t.text}
+                  <FitWord>{t.text}</FitWord>
                 </span>
               )}
               {t.who === 'them' && voiceOn && !hidesVoice(s.turns, i, progress.chat.name) && (
@@ -462,7 +525,12 @@ export function InnChat({ api }: { api: SubjectApi }) {
             <p className="arabic__note">{s.ended}</p>
             {mine >= LINES_FOR_XP && <p className="arabic__xp">+{CHAT_XP} XP</p>}
             {Array.isArray(coach) && (
-              <div className="arabic__coach" aria-label="The Coach">
+              <div
+                className="arabic__coach"
+                role="group"
+                aria-label="The Coach"
+                ref={takeLostFocus}
+              >
                 <p className="lesson__kicker">The Coach</p>
                 {coach.length === 0 ? (
                   <p>Nothing to fix. Well said!</p>
@@ -471,10 +539,10 @@ export function InnChat({ api }: { api: SubjectApi }) {
                     {coach.map((t) => (
                       <li key={t.said}>
                         <span className="arabic__coach-said" lang="ar" dir="rtl">
-                          {t.said}
+                          <FitWord>{t.said}</FitWord>
                         </span>
                         <span className="arabic__coach-better" lang="ar" dir="rtl">
-                          {t.better}
+                          <FitWord>{t.better}</FitWord>
                         </span>
                         <span className="arabic__bubble-he" lang="he" dir="rtl">
                           {lineInHebrew(t.better)}
@@ -485,55 +553,79 @@ export function InnChat({ api }: { api: SubjectApi }) {
                     ))}
                   </ol>
                 )}
-                {coach.length > 0 && (
+                {coach.length > 0 && kept && (
                   <p className="arabic__note">
                     Kept for practice: they’ll come back at this table.
                   </p>
                 )}
               </div>
             )}
-            {coach === 'failed' && (
-              <p className="arabic__note">
-                The Coach couldn’t look at this chat. Try another time.
-              </p>
-            )}
+            {/* There before its words, so they are said (WCAG 4.1.3). */}
+            <p
+              className={why ? 'arabic__note' : 'visually-hidden'}
+              role="status"
+              ref={over ? takeLostFocus : undefined}
+            >
+              {why && `The Coach couldn’t look at this chat. ${why}`}
+            </p>
             <div className="lesson__actions">
-              {mine > 0 && (coach === 'idle' || coach === 'asking') && (
-                <button
-                  type="button"
-                  className="lesson__plain"
-                  disabled={coach === 'asking'}
-                  onClick={askCoach}
-                >
+              {mine > 0 && (coach === 'idle' || coach === 'asking' || coach === 'failed') && (
+                <Button kind="plain" busy={coach === 'asking'} onClick={askCoach}>
                   {coach === 'asking' ? 'The Coach is reading…' : 'Ask the Coach'}
-                </button>
+                </Button>
               )}
               <NextStep />
-              <button
-                type="button"
-                className="lesson__go"
+              <Button
                 onClick={() => {
                   open.current = null;
                   setStage({ kind: 'pick' });
                 }}
               >
                 Back to the table
-              </button>
+              </Button>
             </div>
           </>
         ) : (
           <>
-            <LineInput
-              api={api}
-              hebrew={hebrew}
-              onHebrew={setHebrew}
-              disabled={s.waiting}
-              onSay={(text) => send(text, Date.now())}
-            />
-            <div className="lesson__actions">
-              <button type="button" className="lesson__plain" onClick={() => leave(Date.now())}>
+            <p className="visually-hidden" role="status">
+              {/* The greeting too: the focus is already in the chat, so only this says it (WCAG 4.1.3). */}
+              {s.offline &&
+                (s.waiting
+                  ? 'Trying again…'
+                  : s.still
+                    ? 'Still no connection.'
+                    : 'The connection dropped.')}
+            </p>
+            {s.offline ? (
+              // The same words while it tries: a row that moved could put Leave under a finger.
+              <p className="arabic__note" id="chat-offline">
+                The connection dropped before {s.regular.who} could answer. Try again once you’re
+                connected.
+              </p>
+            ) : (
+              <LineInput
+                api={api}
+                hebrew={hebrew}
+                onHebrew={setHebrew}
+                disabled={s.waiting}
+                onSay={(text) => send(text, Date.now())}
+              />
+            )}
+            {/* Held: a double tap on Say it must not press what takes its place. */}
+            <div className="lesson__actions" data-held>
+              {s.offline && (
+                <Button
+                  ref={retry}
+                  aria-describedby="chat-offline"
+                  busy={s.waiting}
+                  onClick={() => ask(s, s.turns, progress)}
+                >
+                  Try again
+                </Button>
+              )}
+              <Button kind="plain" onClick={() => leave(Date.now())}>
                 Leave the table
-              </button>
+              </Button>
             </div>
           </>
         )}

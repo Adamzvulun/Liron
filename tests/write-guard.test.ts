@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 const root = join(import.meta.dirname, '..');
 const guard = join(root, '.claude', 'hooks', 'write-only-under.sh');
 const run = (input: object, ...args: string[]) =>
-  spawnSync(guard, ['.claude/improve', ...args], {
+  spawnSync(guard, ['.claude/agent-memory/reviewer', ...args], {
     input: JSON.stringify(input),
     env: { ...process.env, CLAUDE_PROJECT_DIR: root },
   }).status;
@@ -16,14 +16,14 @@ const bash = (command: string) =>
 
 describe('write guard', () => {
   it('lets writes in its folder through', () => {
-    expect(write('.claude/improve/LOG.md')).toBe(0);
-    expect(write(join(root, '.claude/improve/PROPOSALS.md'))).toBe(0);
+    expect(write('.claude/agent-memory/reviewer/MEMORY.md')).toBe(0);
+    expect(write(join(root, '.claude/agent-memory/reviewer/notes.md'))).toBe(0);
   });
 
   it('blocks writes anywhere else, including escapes and look-alike folders', () => {
     expect(write('.claude/CLAUDE.md')).toBe(2);
-    expect(write('.claude/improve/../settings.json')).toBe(2);
-    expect(write('.claude/improve-evil/x.md')).toBe(2);
+    expect(write('.claude/agent-memory/reviewer/../../settings.json')).toBe(2);
+    expect(write('.claude/agent-memory/reviewer-evil/x.md')).toBe(2);
     expect(write('/etc/passwd')).toBe(2);
     expect(run({ tool_name: 'Edit', tool_input: {} })).toBe(2);
   });
@@ -95,24 +95,25 @@ const as = (agent_type: string | undefined, tool_name: string, tool_input: objec
 
 describe('agent guard', () => {
   it('confines each read-only agent to its own folder', () => {
-    expect(as('cleanup', 'Write', { file_path: '.claude/agent-memory/cleanup/MEMORY.md' })).toBe(0);
-    expect(as('cleanup', 'Write', { file_path: '.claude/guard-test.md' })).toBe(2);
-    expect(as('cleanup', 'Edit', { file_path: '.claude/agent-memory/reviewer/MEMORY.md' })).toBe(2);
+    expect(as('reviewer', 'Write', { file_path: '.claude/agent-memory/reviewer/MEMORY.md' })).toBe(
+      0,
+    );
+    expect(as('reviewer', 'Write', { file_path: '.claude/guard-test.md' })).toBe(2);
+    expect(as('reviewer', 'Edit', { file_path: '.claude/agent-memory/researcher/MEMORY.md' })).toBe(
+      2,
+    );
     expect(as('reviewer', 'Edit', { file_path: 'src/core/App.tsx' })).toBe(2);
-    expect(as('cleanup', 'Write', { file_path: '.claude/agent-memory/cleanup/MEMORY.md' })).toBe(0);
     expect(
       as('researcher', 'Write', { file_path: '.claude/agent-memory/researcher/MEMORY.md' }),
     ).toBe(0);
     expect(as('researcher', 'Write', { file_path: 'docs/x.md' })).toBe(2);
-    expect(as('retro', 'Write', { file_path: '.claude/improve/PROPOSALS.md' })).toBe(0);
-    expect(as('retro', 'Write', { file_path: '.claude/CLAUDE.md' })).toBe(2);
   });
 
   it('keeps their Bash read-only', () => {
-    expect(as('cleanup', 'Bash', { command: 'echo x > .claude/guard-test.md' })).toBe(2);
+    expect(as('reviewer', 'Bash', { command: 'echo x > .claude/guard-test.md' })).toBe(2);
     expect(as('reviewer', 'Bash', { command: 'graphify update .' })).toBe(2);
-    expect(as('cleanup', 'Bash', { command: 'git log --oneline -5' })).toBe(0);
-    expect(as('retro', 'Bash', { command: 'npx vitest run tests/write-guard.test.ts' })).toBe(0);
+    expect(as('reviewer', 'Bash', { command: 'git log --oneline -5' })).toBe(0);
+    expect(as('reviewer', 'Bash', { command: 'npx vitest run tests/write-guard.test.ts' })).toBe(0);
   });
 
   it('leaves the main session and the other agents alone', () => {

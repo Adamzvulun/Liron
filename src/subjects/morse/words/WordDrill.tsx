@@ -1,5 +1,5 @@
 import { Xp } from '../../../core/player/Xp.tsx';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { MorsePlayer } from '../player.ts';
 import {
@@ -20,6 +20,7 @@ import {
   wordsOpen,
   xpForWords,
   type WordAttempt,
+  codebookLocked,
 } from './drill.ts';
 import { LongCopy } from './LongCopy.tsx';
 import { Rush, RushSummaryCard } from './Rush.tsx';
@@ -40,6 +41,7 @@ import {
 import {
   applyRush,
   reportRush,
+  FIRST_DIGIT,
   rushOpen,
   RUSH_START_WPM,
   summarizeRush,
@@ -51,6 +53,9 @@ import './words.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { ChallengeOffer } from '../../../core/fellowship/ChallengeOffer.tsx';
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
+import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { BookIcon } from '../../../core/player/icons.tsx';
 
 // The Codebook (#154): head copy of whole words. A word plays once; you type it when the sound
 // has ended. AGN plays it again, once, for half credit. Q-codes, abbreviations and prosigns show
@@ -95,6 +100,7 @@ export function WordDrill({
   const [longLine, setLongLine] = useState(0);
   /** The last round as scored for challenges (task 3.4); null until it's recorded. */
   const [scored, setScored] = useState<ScoredRound | null>(null);
+  const reports = useRef(0);
   const [rushResult, setRushResult] = useState<{ calls: RushCall[]; bestBefore: number } | null>(
     null,
   );
@@ -148,6 +154,19 @@ export function WordDrill({
     });
   }, [api]);
 
+  const showScored = useCallback((report: Promise<ScoredRound | null>) => {
+    const mine = ++reports.current;
+    setScored(null);
+    report.then(
+      (round) => {
+        setSaveFailed(false);
+        // A reply that comes late must not show, or resend, under a newer round (#1377).
+        if (mine === reports.current) setScored(round);
+      },
+      () => setSaveFailed(true),
+    );
+  }, []);
+
   const finish = useCallback(
     (attempts: WordAttempt[], seconds: number) => {
       const before = latest.current;
@@ -157,16 +176,9 @@ export function WordDrill({
       setProgress(next);
       setRound(null);
       setResult(attempts);
-      setScored(null);
-      reportWords(api, next, attempts, seconds).then(
-        (round) => {
-          setSaveFailed(false);
-          setScored(round);
-        },
-        () => setSaveFailed(true),
-      );
+      showScored(reportWords(api, next, attempts, seconds));
     },
-    [api],
+    [api, showScored],
   );
 
   const beginWatch = useCallback(() => {
@@ -217,26 +229,15 @@ export function WordDrill({
       setProgress(next);
       setRushing(false);
       setRushResult({ calls, bestBefore: before.rush.best });
-      setScored(null);
-      reportRush(api, next, calls, before.rush.best, charWpmOf(before), seconds).then(
-        (round) => {
-          setSaveFailed(false);
-          setScored(round);
-        },
-        () => setSaveFailed(true),
-      );
+      showScored(reportRush(api, next, calls, before.rush.best, charWpmOf(before), seconds));
     },
-    [api],
+    [api, showScored],
   );
 
   if (failed) {
-    return (
-      <p className="lesson__card">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
-  if (!progress) return <p className="lesson__loading">Opening the codebook…</p>;
+  if (!progress) return <p className="lesson__loading">Opening the Codebook…</p>;
 
   const open = openWords(unlockedChars(progress));
 
@@ -289,9 +290,9 @@ export function WordDrill({
           {scored && <ChallengeOffer rounds={api.rounds} round={scored} />}
         </Summary>
       ) : (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <span className="lesson__lamp lesson__lamp--small" aria-hidden="true">
-            📖
+            <BookIcon />
           </span>
           <h2 className="lesson__title">The Codebook</h2>
           {wordsOpen(progress) ? (
@@ -304,18 +305,13 @@ export function WordDrill({
                 {open.length} words open · a round is 10 words
                 {progress.words.best > 0 && ` · your best: ${progress.words.best} of 10`}
               </p>
-              <button
-                type="button"
-                className="lesson__go"
-                onClick={() => void start()}
-                disabled={starting}
-              >
+              <Button onClick={() => void start()} disabled={starting}>
                 {starting ? 'Opening…' : 'Start a round'}
-              </button>
+              </Button>
               {watchOpen(progress, MORSE_CHARS.length) && (
-                <button type="button" className="lesson__plain" onClick={() => setWatchIntro(true)}>
+                <Button kind="plain" onClick={() => setWatchIntro(true)}>
                   {watchPassed(progress) ? 'The Night Watch · passed' : 'Trial · The Night Watch'}
-                </button>
+                </Button>
               )}
               <h3 className="words__subtitle">Callsign rush</h3>
               {rushOpen(unlockedChars(progress)) ? (
@@ -326,14 +322,12 @@ export function WordDrill({
                     {progress.rush.best > 0 &&
                       ` Your best: ${progress.rush.best}, fastest ${progress.rush.topWpm} wpm.`}
                   </p>
-                  <button type="button" className="lesson__plain" onClick={startRush}>
+                  <Button kind="plain" onClick={startRush}>
                     Start the rush
-                  </button>
+                  </Button>
                 </>
               ) : (
-                <p className="lesson__note">
-                  Opens with your first digit (5, in chapter 3): every callsign has one.
-                </p>
+                <p className="lesson__note">Opens with {FIRST_DIGIT}</p>
               )}
               <h3 className="words__subtitle">The Long Copy</h3>
               {watchOpen(progress, MORSE_CHARS.length) ? (
@@ -343,9 +337,9 @@ export function WordDrill({
                     ends, then three questions. From {COPY_BEHIND_WPM} wpm you type it one word
                     behind.
                   </p>
-                  <button type="button" className="lesson__plain" onClick={() => setLongLine(1)}>
+                  <Button kind="plain" onClick={() => setLongLine(1)}>
                     Start a Long Copy
-                  </button>
+                  </Button>
                 </>
               ) : (
                 <p className="lesson__note">
@@ -354,7 +348,7 @@ export function WordDrill({
               )}
             </>
           ) : (
-            <p>The codebook is locked. Pass the Gatekeeper, chapter I’s trial, to open it.</p>
+            <p>{codebookLocked()}</p>
           )}
         </div>
       )}
@@ -391,6 +385,7 @@ function Copy({
   const [attempts, setAttempts] = useState<WordAttempt[]>([]);
   const player = useRef<MorsePlayer | null>(null);
   const started = useRef(0);
+  const answeredAt = useRef(0);
   /** Counts plays, so only the latest one's end lets you type. */
   const plays = useRef(0);
   const word = words[n];
@@ -424,6 +419,7 @@ function Copy({
     const copy = typedNow.current;
     if (!word || step !== 'typing' || !copy) return;
     setAttempts((a) => [...a, { word, typed: copy, again }]);
+    answeredAt.current = performance.now();
     setStep('answered');
   }, [word, step, again]);
 
@@ -460,7 +456,8 @@ function Copy({
     [step, next, submit, keys, setTyped],
   );
 
-  useEffect(() => {
+  // Layout effect: a key can arrive as soon as typing is on screen, before a plain effect runs.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // Enter on a focused button presses it, except a letter key: after tapping letters, Enter
@@ -487,7 +484,7 @@ function Copy({
 
   return (
     <div className="lesson__run">
-      <div className="lesson__card lesson__copy">
+      <div className="lesson__card wood-board lesson__copy">
         <p className="lesson__kicker">
           {watch && 'The Night Watch · '}
           Word {n + 1} of {words.length}
@@ -525,9 +522,15 @@ function Copy({
       </div>
       {answered ? (
         <div className="lesson__actions">
-          <button type="button" className="lesson__go" onClick={next}>
+          <Button
+            onClick={(e) => {
+              // As in Panel: a double tap's second tap on Answer can land here. Keys work at once.
+              if (e.detail > 0 && e.timeStamp - answeredAt.current < 400) return;
+              next();
+            }}
+          >
             {n + 1 >= words.length ? (watch ? 'End the watch' : 'See the round') : 'Next word'}
-          </button>
+          </Button>
         </div>
       ) : (
         <>
@@ -591,10 +594,11 @@ function Summary({
 }) {
   const right = attempts.filter(isRight).length;
   return (
-    <div className="lesson__card words__result">
+    <div className="lesson__card wood-board words__result">
       <p className="lesson__kicker">Round finished</p>
       <p className="lesson__score">
-        {right} of {attempts.length} words · <Xp>{xpForWords(attempts)}</Xp>
+        {right} of {attempts.length} words
+        <Xp>{xpForWords(attempts)}</Xp>
       </p>
       <ul className="words__list">
         {attempts.map((a, i) => (
@@ -609,9 +613,7 @@ function Summary({
       {children}
       <div className="lesson__actions">
         <NextStep onHere={onAgain} />
-        <button type="button" className="lesson__go" onClick={onAgain}>
-          Another round
-        </button>
+        <Button onClick={onAgain}>Another round</Button>
       </div>
     </div>
   );
@@ -632,7 +634,7 @@ function WatchIntro({
   onPractice: () => void;
 }) {
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">Trial · the Telegraphist’s rank</p>
       <h2 className="lesson__title">The Night Watch</h2>
       <p>
@@ -642,18 +644,16 @@ function WatchIntro({
       </p>
       {passed && <p className="lesson__note">Passed. You can keep the watch again for practice.</p>}
       {ready ? (
-        <button type="button" className="lesson__go" onClick={onBegin}>
-          Keep the watch
-        </button>
+        <Button onClick={onBegin}>Keep the watch</Button>
       ) : (
         <p className="lesson__note">
           Opens once you’ve learned all {MORSE_CHARS.length} characters.
         </p>
       )}
       <div className="lesson__actions">
-        <button type="button" className="lesson__plain" onClick={onPractice}>
+        <Button kind="plain" onClick={onPractice}>
           Practice in the Codebook
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -675,7 +675,7 @@ function WatchResultCard({
   onPractice: () => void;
 }) {
   return (
-    <div className="lesson__card words__result">
+    <div className="lesson__card wood-board words__result">
       <p className={`lesson__pct${result.passed ? ' is-good' : ''}`}>
         {result.right} / {result.total}
       </p>
@@ -693,15 +693,13 @@ function WatchResultCard({
           </li>
         ))}
       </ul>
-      <p className="lesson__note">+{xp} XP</p>
+      <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
-        <button type="button" className="lesson__plain" onClick={onPractice}>
+        <Button kind="plain" onClick={onPractice}>
           Practice in the Codebook
-        </button>
+        </Button>
         <NextStep onHere={onAgain} />
-        <button type="button" className="lesson__go" onClick={onAgain}>
-          {result.passed ? 'Keep it again' : 'Try again'}
-        </button>
+        <Button onClick={onAgain}>{result.passed ? 'Keep it again' : 'Try again'}</Button>
       </div>
     </div>
   );

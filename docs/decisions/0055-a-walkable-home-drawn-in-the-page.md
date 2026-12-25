@@ -2,6 +2,7 @@
 
 - **Status:** Accepted. Adam asked for the home on 2026-11-22 and left the choices to Claude ("Do whatever you think I would do"). He approved the room's look (task 7.1, [concept renders](../design/home-v0/README.md)) the same day: "Looks good."
 - **Date:** 2026-11-22
+- **Partly replaced by:** [0069](0069-your-house-seen-from-the-corner.md) (2026-12-22): the *Perspective* choice and the room's size.
 - **Spec:** [the-home.md](../game/the-home.md). **Research:** [walkable-home.md](../research/walkable-home.md).
 - **Amends:** [0006](0006-art-direction.md) ("Move to PixiJS only if the lobby becomes a walkable scene"). **Builds on:** [0025](0025-city-painted-in-the-browser.md), [0029](0029-database-is-the-only-writer-of-rewards.md), [0033](0033-inventory-chests-and-market.md), [0042](0042-the-fellowship-first-slice.md).
 
@@ -57,3 +58,6 @@ Your House is a still painting with four panels over it. Adam wants a home you c
 - If the room ever needs hundreds of pieces or real-time crowds, this ADR should be revisited. An engine might then be worth its 178 kB.
 - A visit now shows more about a friend (their arrangement). FRIENDS.md says so before v1.4 ships.
 - Changing a piece's footprint later means a migration, as with any item.
+
+## Amendment (2026-12-24, #1029)
+The room is now seen from the corner ([ADR 0069](0069-your-house-seen-from-the-corner.md)): its grid is 18 × 13, a wall piece hangs on one of the two back walls, and a friend’s house opens in the same view. The one-point view, its 12 × 5 floor and its row of back-wall slots are gone from what players see. The saved layout, `home_of` and what a friend may see are as decided here.

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { handle, type Env } from '../api/testing.ts';
 
@@ -162,4 +163,11 @@ describe('POST /api/testing (ADR 0060)', () => {
       expect(fetchFn).not.toHaveBeenCalled();
     }
   });
+});
+
+it('the page’s email check is the server’s', () => {
+  const read = (p: string) => readFileSync(new URL(p, import.meta.url), 'utf8');
+  const server = /^const EMAIL = (\/.*\/);$/m.exec(read('../api/testing.ts'))?.[1];
+  expect(server).toBeDefined();
+  expect(read('../public/welcome-form.js')).toContain(`${server}.test(`);
 });

@@ -20,6 +20,8 @@ import {
 } from './shadow.ts';
 import { usePlayer } from './usePlayer.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { moveFocus } from '../../../core/ui/screenFocus.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 
 type Judged = { line: ShadowLine; judgement: Judgement };
@@ -84,7 +86,7 @@ export function Shadowing({
   const line = lines[index];
   if (!line) {
     return (
-      <div className="lesson__card lesson__start">
+      <div className="lesson__card wood-board lesson__start">
         <p className="lesson__kicker">Shadowing · done</p>
         {saveFailed && (
           <p className="lesson__warning" role="alert">
@@ -99,9 +101,9 @@ export function Shadowing({
         <p className="arabic__xp">+{judged.length * XP_PER_SENTENCE} XP</p>
         <div className="lesson__actions">
           <NextStep />
-          <button type="button" className="lesson__plain" onClick={onLeave}>
+          <Button kind="plain" onClick={onLeave}>
             Back to the well
-          </button>
+          </Button>
         </div>
       </div>
     );
@@ -155,21 +157,35 @@ function ShadowCard({
   const [takeRate, setTakeRate] = useState(SLOW_RATE);
   const [takes, setTakes] = useState(0);
   const [shadowing, setShadowing] = useState(false);
+  const [broken, setBroken] = useState(false);
+  /** True when the speaker was heard. */
+  const hear = async (speed: number) => {
+    // Unsaid as a new try starts, so a second failure is a new notice and is read out.
+    setBroken(false);
+    const how = await player.play(line.audio, speed, {
+      start: () => setBroken(false),
+      stall: () => setBroken(true),
+    });
+    if (how !== 'stopped') setBroken(how === 'failed');
+    return how === 'played';
+  };
   const mic = rec.state !== 'unsupported' && rec.state !== 'denied';
 
   const shadow = async () => {
     setShadowing(true);
     if (mic) await rec.start();
-    await player.play(line.audio, rate);
+    const ok = await hear(rate);
     rec.stop();
     setShadowing(false);
+    // Nobody to speak along with: not a take.
+    if (!ok) return;
     setTakes((t) => t + 1);
     setTakeRate(rate);
     setRate(1);
   };
 
   return (
-    <div className="lesson__card arabic__question echo__shadow">
+    <div className="lesson__card wood-board arabic__question echo__shadow">
       <p className="lesson__kicker">
         Shadowing · {index + 1} of {count}
       </p>
@@ -180,24 +196,37 @@ function ShadowCard({
       <p className="echo__latin">{line.latin}</p>
       <p className="arabic__note">{line.english}</p>
       <div className="arabic__compare">
-        <button
-          type="button"
-          className="lesson__plain"
-          disabled={shadowing}
-          onClick={() => void player.play(line.audio, rate)}
-        >
+        <Button kind="plain" disabled={shadowing} onClick={() => void hear(rate)}>
           ▶ Hear it{rate < 1 ? ' (slower)' : ''}
-        </button>
+        </Button>
         {shadowing ? (
-          <button type="button" className="lesson__go arabic__rec is-on" onClick={player.stop}>
+          <Button className="arabic__rec is-on" onClick={player.stop}>
             ■ Stop
-          </button>
+          </Button>
         ) : (
-          <button type="button" className="lesson__go arabic__rec" onClick={() => void shadow()}>
+          <Button className="arabic__rec" onClick={() => void shadow()}>
             ● Shadow at {pct(rate)}
-          </button>
+          </Button>
         )}
       </div>
+      {broken && !shadowing && (
+        <div className="lesson__warning arabic__sound-note">
+          <p role="alert">This recording couldn’t play. Check your connection.</p>
+          <div className="lesson__actions">
+            <Button
+              kind="plain"
+              onClick={(e) => {
+                // This button goes: the keyboard goes to the card’s play button.
+                const card = e.currentTarget.closest('.wood-board');
+                moveFocus(card?.querySelector('.arabic__compare button') ?? null);
+                void hear(rate);
+              }}
+            >
+              Try again
+            </Button>
+          </div>
+        </div>
+      )}
       {shadowing && (
         <p className="arabic__note" aria-live="polite">
           {mic ? 'Recording: speak along with the speaker.' : 'Speak along with the speaker.'}
@@ -215,27 +244,18 @@ function ShadowCard({
       )}
       {rec.url && !shadowing && (
         <div className="arabic__compare" role="group" aria-label="Listen back">
-          <button
-            type="button"
-            className="lesson__plain"
-            onClick={() => void player.playMine(rec.url ?? '')}
-          >
+          <Button kind="plain" onClick={() => void player.playMine(rec.url ?? '')}>
             ▶ You
-          </button>
-          <button
-            type="button"
-            className="lesson__plain"
-            onClick={() => void player.play(line.audio, takeRate)}
-          >
+          </Button>
+          <Button kind="plain" onClick={() => void hear(takeRate)}>
             ▶ Speaker
-          </button>
-          <button
-            type="button"
-            className="lesson__plain"
+          </Button>
+          <Button
+            kind="plain"
             onClick={() => void player.together(line.audio, takeRate, rec.url ?? '')}
           >
             ▶ Together
-          </button>
+          </Button>
         </div>
       )}
       {rec.url && rec.blob && !shadowing && (
@@ -244,16 +264,15 @@ function ShadowCard({
       {takes > 0 && !shadowing && (
         <>
           <p className="lesson__subtitle">How did it go?</p>
-          <div className="lesson__actions" role="group" aria-label="How did it go?">
+          <div className="lesson__actions" role="group" aria-label="How did it go?" data-answers>
             {JUDGEMENTS.map((j) => (
-              <button
+              <Button
                 key={j.id}
-                type="button"
-                className={j.id === 'in-step' ? 'lesson__go' : 'lesson__plain'}
+                kind={j.id === 'in-step' ? 'main' : 'plain'}
                 onClick={() => onJudged(j.id)}
               >
                 {j.label}
-              </button>
+              </Button>
             ))}
           </div>
         </>

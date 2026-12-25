@@ -22,6 +22,9 @@ import { climb } from './ladder.ts';
 import { GATE_RUNS, scoreCopy, SKIP, type RunScore } from './score.ts';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 
 // The Koch receive lesson (#31): meet each new character, copy two-minute runs, and light the
 // next lamp after two runs in a row at 90% (docs/game/morse-lessons.md, ADR 0028). Progress is
@@ -32,7 +35,7 @@ const KOCH = MORSE_CHARS.map((c) => c.char);
 
 type Stage =
   | { kind: 'start' }
-  | { kind: 'meet'; char: string; step: 'listen' | 'drill' }
+  | { kind: 'meet'; char: string; step: 'listen' | 'drill'; answered?: boolean }
   | { kind: 'run'; warmup: boolean }
   | { kind: 'result'; score: RunScore; passed: boolean; warmup: boolean; rung: number | null };
 
@@ -52,6 +55,9 @@ export function KochLesson({ api }: { api: SubjectApi }) {
   const [saveFailed, setSaveFailed] = useState(false);
   const [due, setDue] = useState<Set<string>>(new Set());
   const [stage, setStage] = useState<Stage>({ kind: 'start' });
+  // A letter being met is saved when done: before its first answer there is nothing to lose.
+  const inRound = stage.kind === 'run' || (stage.kind === 'meet' && !!stage.answered);
+  useEffect(() => (inRound ? api.holdRound() : undefined), [api, inRound]);
 
   useEffect(() => {
     let live = true;
@@ -67,12 +73,15 @@ export function KochLesson({ api }: { api: SubjectApi }) {
     };
   }, [api]);
 
+  // A press that changes the card takes its button with it: the focus goes to the new title,
+  // not to the page or a ring round the whole lesson (#1413).
+  const view = stage.kind === 'meet' ? `${stage.char} ${stage.step}` : stage.kind;
+  useEffect(() => {
+    if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
+  }, [view]);
+
   if (failed) {
-    return (
-      <p className="lesson__card">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
   if (!progress) return <p className="lesson__loading">Lighting the lamps…</p>;
 
@@ -166,6 +175,7 @@ export function KochLesson({ api }: { api: SubjectApi }) {
           player={player}
           charWpm={speed.charWpm}
           onListened={() => setStage({ ...stage, step: 'drill' })}
+          onAnswer={() => setStage({ ...stage, answered: true })}
           onDone={() => doneMeeting(stage.char)}
         />
       )}
@@ -228,34 +238,30 @@ function StartCard({
   // While a trial holds the gate, runs are practice; promising a lamp misled (review, 2026-11-15).
   if (trial) {
     return (
-      <div className="lesson__card lesson__start">
+      <div className="lesson__card wood-board lesson__start">
         <h2 className="lesson__title">Practice your letters</h2>
         <p>
           The next lamp waits behind the trial, <strong>{trial}</strong>, in the tower hall. Runs
           here keep your ear sharp for it.
         </p>
-        <button type="button" className="lesson__go" onClick={onBegin}>
-          Begin
-        </button>
+        <Button onClick={onBegin}>Begin</Button>
       </div>
     );
   }
   if (allLit) {
     return (
-      <div className="lesson__card lesson__start">
+      <div className="lesson__card wood-board lesson__start">
         <h2 className="lesson__title">Keep your ear sharp</h2>
         <p>
           Every lamp in the tower is lit. Runs here keep all {MORSE_CHARS.length} characters fresh,
           at full speed.
         </p>
-        <button type="button" className="lesson__go" onClick={onBegin}>
-          Begin
-        </button>
+        <Button onClick={onBegin}>Begin</Button>
       </div>
     );
   }
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <div className="lesson__lamps" aria-hidden="true">
         {newChars.map((c) => (
           <span key={c} className="lesson__lamp lesson__lamp--small">
@@ -275,9 +281,7 @@ function StartCard({
       ) : (
         gateDone > 0 && <p className="lesson__note">1 of 2 runs done. One more at 90%.</p>
       )}
-      <button type="button" className="lesson__go" onClick={onBegin}>
-        Begin
-      </button>
+      <Button onClick={onBegin}>Begin</Button>
     </div>
   );
 }
@@ -290,6 +294,7 @@ function Meet({
   player,
   charWpm,
   onListened,
+  onAnswer,
   onDone,
 }: {
   char: string;
@@ -298,6 +303,7 @@ function Meet({
   player: MorsePlayer;
   charWpm: number;
   onListened: () => void;
+  onAnswer: () => void;
   onDone: () => void;
 }) {
   const hear = useCallback(
@@ -310,35 +316,35 @@ function Meet({
 
   if (step === 'listen') {
     return (
-      <div className="lesson__card lesson__meet">
-        <p className="lesson__kicker">New sound</p>
+      <div className="lesson__card wood-board lesson__meet">
+        <h2 className="lesson__kicker">New sound</h2>
         <span className="lesson__lamp" aria-live="polite">
           {char}
         </span>
         <p>This is {char}. Listen to its rhythm, don’t count it.</p>
         <div className="lesson__actions">
-          <button type="button" className="lesson__plain" onClick={() => void hear(char)}>
+          <Button kind="plain" onClick={() => void hear(char)}>
             Hear it again
-          </button>
-          <button type="button" className="lesson__go" onClick={onListened}>
-            I’ve got it
-          </button>
+          </Button>
+          <Button onClick={onListened}>I’ve got it</Button>
         </div>
       </div>
     );
   }
-  return <Drill char={char} known={known} hear={hear} onDone={onDone} />;
+  return <Drill char={char} known={known} hear={hear} onAnswer={onAnswer} onDone={onDone} />;
 }
 
 function Drill({
   char,
   known,
   hear,
+  onAnswer,
   onDone,
 }: {
   char: string;
   known: string[];
   hear: (text: string) => Promise<unknown>;
+  onAnswer: () => void;
   onDone: () => void;
 }) {
   const choices = useMemo(() => [char, ...known.slice(-2)].sort(), [char, known]);
@@ -356,6 +362,7 @@ function Drill({
 
   const choose = (c: string) => {
     if (feedback) return;
+    onAnswer();
     const right = c === answer;
     setFeedback(right ? 'right' : 'wrong');
     setPicked(c);
@@ -373,10 +380,10 @@ function Drill({
   };
 
   return (
-    <div className="lesson__card lesson__meet">
-      <p className="lesson__kicker">
+    <div className="lesson__card wood-board lesson__meet">
+      <h2 className="lesson__kicker">
         Which one was it? {trial + 1} / {MEET_TRIALS}
-      </p>
+      </h2>
       <div className="lesson__choices">
         {choices.map((c) => (
           <button
@@ -396,9 +403,9 @@ function Drill({
             ? 'Right!'
             : ''}
       </p>
-      <button type="button" className="lesson__plain" onClick={() => void hear(answer)}>
+      <Button kind="plain" onClick={() => void hear(answer)}>
         Play again
-      </button>
+      </Button>
     </div>
   );
 }
@@ -497,7 +504,7 @@ export function Run({
 
   return (
     <div className="lesson__run">
-      <div className="lesson__card lesson__copy">
+      <div className="lesson__card wood-board lesson__copy">
         <div
           className="lesson__progress"
           role="progressbar"
@@ -506,9 +513,9 @@ export function Run({
         >
           <span style={{ width: `${progress * 100}%` }} />
         </div>
-        <p className="lesson__kicker">
+        <h2 className="lesson__kicker">
           {playing ? 'Listening… copy what you hear' : 'Run finished'}
-        </p>
+        </h2>
         <div className="lesson__copied" aria-live="off" data-testid="copied">
           {groups.length ? (
             groups.map((g, i) => <span key={i}>{g}</span>)
@@ -587,12 +594,12 @@ function Result({
 
   return (
     <div className="lesson__result">
-      <div className="lesson__card lesson__score">
+      <div className="lesson__card wood-board lesson__score">
         <p className={`lesson__pct${score.accuracy >= 0.9 ? ' is-good' : ''}`}>{pct}%</p>
-        <p className="lesson__kicker">
+        <h2 className="lesson__kicker">
           {score.right} of {score.played} right
           {score.extra > 0 ? ` · ${score.extra} extra` : ''}
-        </p>
+        </h2>
         <div className="lesson__gate" aria-label={`${runsAtGate} of ${GATE_RUNS} runs at 90%`}>
           {Array.from({ length: GATE_RUNS }, (_, i) => (
             <span key={i} className={i < runsAtGate ? 'is-lit' : undefined} />
@@ -609,11 +616,7 @@ function Result({
             <p className="lesson__title">
               {nextChar ? `Two in a row! ${nextChar} is next.` : 'Every letter is lit!'}
             </p>
-            {nextChar && (
-              <button type="button" className="lesson__go" onClick={onUnlock}>
-                Meet {nextChar}
-              </button>
-            )}
+            {nextChar && <Button onClick={onUnlock}>Meet {nextChar}</Button>}
           </>
         ) : (
           <>
@@ -628,15 +631,12 @@ function Result({
                       ? 'One more run at 90% lights the next lamp.'
                       : 'Keep going: two runs in a row at 90% light the next lamp.'}
             </p>
-            <NextStep onHere={onAgain} />
-            <button type="button" className="lesson__go" onClick={onAgain}>
-              Next run
-            </button>
+            <NextStep onHere={onAgain} again="Next run" />
           </>
         )}
       </div>
 
-      <div className="lesson__card lesson__review">
+      <div className="lesson__card wood-board lesson__review">
         <h3 className="lesson__subtitle">What played · what you copied</h3>
         <p className="lesson__keys">Tap a red letter to hear it again.</p>
         <div className="lesson__groups">

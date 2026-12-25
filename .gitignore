@@ -23,3 +23,10 @@ sources/**
 
 # graphify: rebuilt each session by .claude/hooks/session-start.sh (about 10 s)
 graphify-out/
+# art/: the drawing scripts' leftovers
+__pycache__/
+art/out/
+
+# Planted bugs (#1089): reports, and the copy of the project Stryker works in
+/reports/
+/.stryker-tmp/

@@ -1,6 +1,8 @@
+import { FitWord } from '../ArabicText.tsx';
 import { useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { ReviewGrade } from '../../../core/srs/grades.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 import type { ArabicProgress } from '../progress.ts';
 import { lineInHebrew, type Glossary } from './innChat.ts';
 import { Glosses } from './Glosses.tsx';
@@ -43,7 +45,7 @@ export function CoachPhrases({
 
   if (!tip)
     return (
-      <div className="lesson__card lesson__start">
+      <div className="lesson__card wood-board lesson__start">
         <p className="lesson__kicker">The Coach’s phrases · done</p>
         {saveFailed && (
           <p className="lesson__warning" role="alert">
@@ -55,47 +57,43 @@ export function CoachPhrases({
           way. They’ll come back when it’s time.
         </p>
         <div className="lesson__actions">
-          <button type="button" className="lesson__go" onClick={onDone}>
-            Back to the table
-          </button>
+          <Button onClick={onDone}>Back to the table</Button>
         </div>
       </div>
     );
 
   return (
-    <div className="lesson__card arabic__question">
+    <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">
         The Coach’s phrases · {index + 1} of {tips.length}
       </p>
       <p>You said:</p>
       <p className="arabic__coach-said-big" lang="ar" dir="rtl">
-        {tip.said}
+        <FitWord>{tip.said}</FitWord>
       </p>
       <h2 className="lesson__subtitle">How would a Palestinian say it?</h2>
       {open ? (
         <>
           <p className="arabic__coach-better" lang="ar" dir="rtl">
-            {tip.better}
+            <FitWord>{tip.better}</FitWord>
           </p>
           <p className="arabic__bubble-he" lang="he" dir="rtl">
             {lineInHebrew(tip.better)}
           </p>
           <Glosses line={tip.better} glossary={glossary} />
           <p className="arabic__coach-why">{tip.why}</p>
-          <div className="lesson__actions">
-            <button type="button" className="lesson__plain" onClick={() => grade('again')}>
+          <div className="lesson__actions" data-answers>
+            <Button kind="plain" onClick={() => grade('again')}>
               Not yet
-            </button>
-            <button type="button" className="lesson__go" onClick={() => grade('good')}>
-              I had it
-            </button>
+            </Button>
+            <Button onClick={() => grade('good')}>I had it</Button>
           </div>
         </>
       ) : (
         <div className="lesson__actions">
-          <button type="button" className="lesson__go" autoFocus onClick={() => setOpen(true)}>
+          <Button autoFocus onClick={() => setOpen(true)}>
             Show
-          </button>
+          </Button>
         </div>
       )}
     </div>

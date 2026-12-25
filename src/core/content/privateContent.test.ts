@@ -1,4 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { describe, expect, it } from 'vitest';
 import { loadPrivatePack, privateMediaUrls, privatePackVersion } from './privateContent.ts';
 
@@ -25,7 +25,7 @@ function fakeClient(answer: (table: string, q: Record<string, unknown>) => Answe
       return builder;
     },
   };
-  return { client: client as unknown as SupabaseClient, asked };
+  return { client: client as unknown as Db, asked };
 }
 
 const itemRow = (n: number): Row => ({
@@ -113,7 +113,7 @@ describe("the deck's version", () => {
 describe('recording links', () => {
   it('keeps the links that were signed and drops the ones that failed', async () => {
     const client = {
-      storage: {
+      files: async () => ({
         from: () => ({
           createSignedUrls: async () => ({
             data: [
@@ -123,8 +123,8 @@ describe('recording links', () => {
             error: null,
           }),
         }),
-      },
-    } as unknown as SupabaseClient;
+      }),
+    } as unknown as Db;
     const links = await privateMediaUrls(client, ['a.mp3', 'b.mp3']);
     expect([...links]).toEqual([['a.mp3', 'https://x/a']]);
   });

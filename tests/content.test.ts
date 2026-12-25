@@ -25,17 +25,21 @@ describe('content/', () => {
     (f) => !/maknuune-(words|voiced|chapters)\.json$/.test(f),
   );
 
-  it('has content to check', () => {
-    expect(files.length).toBeGreaterThan(0);
+  it('is all valid public packs, each in the right folder', () => {
+    expect(files).not.toEqual([]);
+    for (const file of files) {
+      const row = relative(ROOT, file);
+      try {
+        const data = load(file);
+        expect.soft(checkPack(data, { public: true }), row).toEqual([]);
+        expect
+          .soft(relative(CONTENT, file).split(/[\\/]/)[0], row)
+          .toBe((data as { subject: string }).subject);
+      } catch (e) {
+        expect.soft(e, row).toBeUndefined(); // not JSON: name the file, check the rest
+      }
+    }
   });
-
-  for (const file of files) {
-    it(`${relative(ROOT, file)} is a valid public pack in the right folder`, () => {
-      const data = load(file);
-      expect(checkPack(data, { public: true })).toEqual([]);
-      expect(relative(CONTENT, file).split(/[\\/]/)[0]).toBe((data as { subject: string }).subject);
-    });
-  }
 });
 
 describe('checkPack', () => {
@@ -210,7 +214,7 @@ describe('our own phrase recordings (#769)', () => {
       items: { data: { own?: Record<string, { audio: string }> } }[];
     };
     const paths = pack.items.flatMap((i) => Object.values(i.data.own ?? {}).map((o) => o.audio));
-    expect(paths).toHaveLength(10);
+    expect(paths).toHaveLength(12);
     for (const p of paths) expect(existsSync(join(ROOT, 'public', p)), p).toBe(true);
   });
 });
@@ -228,7 +232,9 @@ describe('content/arabic/maknuune-words.json (CC BY-SA 4.0, ADR 0065)', () => {
     expect(f.license).toBe('CC BY-SA 4.0');
     expect(f.credit).toContain('Maknuune');
     expect(f.source).toMatch(/^https:\/\//);
-    expect(f.changes).toBe('filtered, ranked, reformatted');
+    expect(f.changes).toBe(
+      'filtered, ranked, reformatted; a few pronunciations corrected to their lemma',
+    );
   });
 
   it('matches its curation: no dropped spelling, and every picked word that ranks is the picked one', () => {
@@ -273,5 +279,19 @@ describe('content/arabic/maknuune-words.json (CC BY-SA 4.0, ADR 0065)', () => {
       expect(w.pos).toMatch(/^(NOUN|ADJ|NOUN_ACT|VERB):/);
       expect(w.caphi).not.toBe('');
     }
+  });
+});
+
+describe('our own sentences for Maknuune words (#818, #819)', () => {
+  it('has one for each of the first 162 Maknuune words of the word path', async () => {
+    const { WORD_CHAPTERS } = await import('../src/subjects/arabic/core/wordChapters.ts');
+    const first = WORD_CHAPTERS.flatMap((c) => c.words)
+      .filter((w) => w.deck.startsWith('mak:'))
+      .slice(0, 162);
+    const own = pack('arabic/own-sentences.json').items.map(
+      (i) => (i.data as { word: string }).word,
+    );
+    expect(first).toHaveLength(162);
+    expect(first.filter((w) => !own.includes(w.deck)).map((w) => w.deck)).toEqual([]);
   });
 });

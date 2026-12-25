@@ -1,13 +1,22 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { WaymarkPost } from './auth/Scenes.tsx';
 import { reportError } from './errorReport.ts';
+import { PlacePicture } from './places/PlacePicture.tsx';
+import { Reload } from './ui/Reload.tsx';
+import { reloadIfStale } from './staleTab.ts';
 
 /**
  * If a screen throws while drawing, show a way back instead of a blank page (2026-11-04 QA
- * review, B3). Progress is saved by each activity as it finishes, so reloading loses nothing
- * already saved.
+ * review, B3). Progress is saved by each activity as it finishes; a save that hasn't got through
+ * is said before anything leaves the page (#1224).
  */
-export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class ErrorBoundary extends Component<
+  {
+    children: ReactNode;
+    /** The app is still running around it, so the player can go on inside it. */
+    inApp?: boolean;
+  },
+  { failed: boolean }
+> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -17,19 +26,30 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Waymark screen failed', error, info.componentStack);
     reportError(error);
+    reloadIfStale(error);
   }
 
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <main className="place-screen" data-ground="cobble" role="alert">
-        <h1 className="place-screen__title">Something went wrong on this screen</h1>
-        <WaymarkPost lit={false} />
-        <p className="place-screen__soon">
-          Your saved progress is safe. <a href="/">Back to the square</a>{' '}
-          <button type="button" className="place__retry" onClick={() => window.location.reload()}>
-            Reload
-          </button>
+      <main className="place-screen behind-window" data-ground="cobble" role="alert">
+        <PlacePicture place="gate" />
+        <h1 className="place-screen__title wood-board" tabIndex={-1}>
+          Something went wrong on this screen
+        </h1>
+        <p className="place-screen__soon wood-board">
+          <Reload
+            home
+            anyway
+            calm="Your saved progress is safe."
+            inApp={this.props.inApp}
+            // Around the whole app the square is a fresh page too: nothing to play on.
+            warning={
+              this.props.inApp
+                ? undefined
+                : 'Your progress isn’t all saved yet. Reloading, or “Back to the square” here, would lose it.'
+            }
+          />
         </p>
       </main>
     );
@@ -41,7 +61,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { failed: 
  * says so inside the place, with the way back still there, instead of replacing the whole app
  * (review, 2026-11-15). A failed load stays failed until the page reloads, so it offers that.
  */
-export class PlaceBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+export class PlaceBoundary extends Component<
+  { children: ReactNode; what?: string },
+  { failed: boolean }
+> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -51,16 +74,15 @@ export class PlaceBoundary extends Component<{ children: ReactNode }, { failed: 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Waymark place failed', error, info.componentStack);
     reportError(error);
+    reloadIfStale(error);
   }
 
   render() {
     if (!this.state.failed) return this.props.children;
     return (
       <p className="place__loading" role="alert">
-        This place couldn’t open. Your saved progress is safe.{' '}
-        <button type="button" className="place__retry" onClick={() => window.location.reload()}>
-          Reload
-        </button>
+        {this.props.what ?? 'This place'} couldn’t open.{' '}
+        <Reload anyway calm="Your saved progress is safe." />
       </p>
     );
   }

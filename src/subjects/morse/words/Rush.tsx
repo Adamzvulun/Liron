@@ -1,5 +1,5 @@
 import { Xp } from '../../../core/player/Xp.tsx';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { unlockedChars, type MorseProgress } from '../lesson/progress.ts';
 import { MorsePlayer } from '../player.ts';
 import {
@@ -13,6 +13,7 @@ import {
   type RushCall,
 } from './rush.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
 
 // The callsign rush (#156): a made-up callsign plays at the rush's speed, with standard spacing.
 // Type it and press Enter: right makes the next one 2 wpm faster, a miss 2 wpm slower.
@@ -88,7 +89,8 @@ export function Rush({
     [submit, listening, keys],
   );
 
-  useEffect(() => {
+  // Layout effect: a key can arrive as soon as typing is on screen, before a plain effect runs.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // Enter on a focused button presses it, except a letter key: after tapping letters, Enter
@@ -113,7 +115,7 @@ export function Rush({
 
   return (
     <div className="lesson__run">
-      <div className="lesson__card lesson__copy">
+      <div className="lesson__card wood-board lesson__copy">
         <p className="lesson__kicker">
           Call {calls.length + 1} of {size} · {current.wpm} wpm · score {score}
           {listening ? ' · listening…' : ' · type the call'}
@@ -190,10 +192,11 @@ export function RushSummaryCard({
 }) {
   const s = summarizeRush(calls);
   return (
-    <div className="lesson__card words__result">
+    <div className="lesson__card wood-board words__result">
       <p className="lesson__kicker">Rush finished</p>
       <p className="lesson__score">
-        Score {s.score} · {s.right} of {calls.length} calls · <Xp>{xpForRush(s)}</Xp>
+        Score {s.score} · {s.right} of {calls.length} calls
+        <Xp>{xpForRush(s)}</Xp>
       </p>
       {(isBest || best > 0 || s.topWpm > 0) && (
         <p className="lesson__note words__best">
@@ -219,9 +222,7 @@ export function RushSummaryCard({
       {children}
       <div className="lesson__actions">
         <NextStep onHere={onAgain} />
-        <button type="button" className="lesson__go" onClick={onAgain}>
-          Rush again
-        </button>
+        <Button onClick={onAgain}>Rush again</Button>
       </div>
     </div>
   );

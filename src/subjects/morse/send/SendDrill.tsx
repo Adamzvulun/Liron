@@ -32,6 +32,8 @@ import { useDeskAudio, type Audio } from './deskAudio.ts';
 import '../lesson/lesson.css';
 import './send.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 // The telegraph table (#35, #36, #37): key a short text with the space bar or the brass key,
 // hear it as you key, watch the tower read it, then see how clean your fist is.
@@ -94,11 +96,7 @@ export function SendDrill({
   }, [api]);
 
   if (failed) {
-    return (
-      <p className="lesson__card">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
   if (!progress) return <p className="lesson__loading">Lighting the lamps…</p>;
   const letters = unlockedChars(progress);
@@ -178,7 +176,7 @@ export function SendDrill({
         </p>
       )}
       {stage.kind === 'intro' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The telegraph table · straight key</p>
           <h2 className="lesson__title">Send with your own hand</h2>
           <p>
@@ -189,27 +187,21 @@ export function SendDrill({
             Go at a pace you can keep clean: the tower learns your speed. Your letters:{' '}
             {letters.join(' ')}
           </p>
-          <button type="button" className="lesson__go" onClick={begin}>
-            Sit at the key
-          </button>
+          <Button onClick={begin}>Sit at the key</Button>
           {wordsReady && (
-            <button type="button" className="lesson__plain" onClick={beginWords}>
+            <Button kind="plain" onClick={beginWords}>
               Key {WORD_DRILL} words
-            </button>
+            </Button>
           )}
           {lampReady && (
-            <button
-              type="button"
-              className="lesson__plain"
-              onClick={() => setStage({ kind: 'lamp-intro' })}
-            >
+            <Button kind="plain" onClick={() => setStage({ kind: 'lamp-intro' })}>
               {lampPassed(progress) ? 'The Lamp Signal · passed' : 'Trial · The Lamp Signal'}
-            </button>
+            </Button>
           )}
           {hasFriend && onWire && (
-            <button type="button" className="lesson__plain" onClick={onWire}>
+            <Button kind="plain" onClick={onWire}>
               Key to a friend
-            </button>
+            </Button>
           )}
         </div>
       )}
@@ -375,7 +367,7 @@ export function Keying({
 
   let i = 0;
   return (
-    <div className="lesson__card send__desk">
+    <div className="lesson__card wood-board send__desk">
       <p className="lesson__kicker">
         {onEdge ? 'Your key' : free ? 'Key your own words' : 'Key this'}
       </p>
@@ -439,9 +431,8 @@ export function Keying({
       </button>
       <div className="lesson__actions">
         {!free && (
-          <button
-            type="button"
-            className="lesson__plain"
+          <Button
+            kind="plain"
             onClick={() =>
               void audio()?.player.play(text, {
                 charWpm: Math.min(20, Math.max(8, Math.round(wpmFor(decoded.ditMs)))),
@@ -450,11 +441,10 @@ export function Keying({
             }
           >
             Hear it
-          </button>
+          </Button>
         )}
-        <button
-          type="button"
-          className="lesson__plain"
+        <Button
+          kind="plain"
           onClick={() => {
             setMarks([]);
             // On the wire the clock runs on: the friend's playback is timed by it.
@@ -462,11 +452,11 @@ export function Keying({
           }}
         >
           {onEdge ? 'Clear' : 'Start over'}
-        </button>
+        </Button>
         {!onEdge && (
-          <button type="button" className="lesson__go" onClick={finishNow} disabled={!marks.length}>
+          <Button onClick={finishNow} disabled={!marks.length}>
             Done
-          </button>
+          </Button>
         )}
       </div>
     </div>
@@ -550,7 +540,7 @@ function Result({
 }) {
   const { text, decoded, score, fist, xp, words } = stage;
   return (
-    <div className="lesson__card send__result">
+    <div className="lesson__card wood-board send__result">
       <p className={`lesson__pct${score.accuracy >= 0.9 ? ' is-good' : ''}`}>
         {Math.round(score.accuracy * 100)}%
       </p>
@@ -598,12 +588,10 @@ function Result({
           </div>
         )}
       </dl>
-      <p className="lesson__note">+{xp} XP</p>
+      <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
         <NextStep onHere={onAgain} />
-        <button type="button" className="lesson__go" onClick={onAgain}>
-          Key another
-        </button>
+        <Button onClick={onAgain}>Key another</Button>
       </div>
     </div>
   );
@@ -622,7 +610,7 @@ function LampIntro({
   onPractice: () => void;
 }) {
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">Trial · the Keyer’s rank</p>
       <h2 className="lesson__title">The Lamp Signal</h2>
       <p>
@@ -632,18 +620,16 @@ function LampIntro({
       </p>
       {passed && <p className="lesson__note">Passed. You can send it again for practice.</p>}
       {ready ? (
-        <button type="button" className="lesson__go" onClick={onBegin}>
-          Work the lamp
-        </button>
+        <Button onClick={onBegin}>Work the lamp</Button>
       ) : (
         <p className="lesson__note">
           Opens once you’ve learned all {MORSE_CHARS.length} characters.
         </p>
       )}
       <div className="lesson__actions">
-        <button type="button" className="lesson__plain" onClick={onPractice}>
+        <Button kind="plain" onClick={onPractice}>
           Practice sending
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -660,7 +646,7 @@ function LampResultCard({
 }) {
   const { text, decoded, result, xp } = stage;
   return (
-    <div className="lesson__card send__result">
+    <div className="lesson__card wood-board send__result">
       <p className={`lesson__pct${result.passed ? ' is-good' : ''}`}>
         {result.right} / {result.total}
       </p>
@@ -682,15 +668,13 @@ function LampResultCard({
           <dd>{decoded.text || '—'}</dd>
         </div>
       </dl>
-      <p className="lesson__note">+{xp} XP</p>
+      <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
-        <button type="button" className="lesson__plain" onClick={onPractice}>
+        <Button kind="plain" onClick={onPractice}>
           Practice sending
-        </button>
+        </Button>
         <NextStep onHere={onAgain} />
-        <button type="button" className="lesson__go" onClick={onAgain}>
-          {result.passed ? 'Send it again' : 'Try again'}
-        </button>
+        <Button onClick={onAgain}>{result.passed ? 'Send it again' : 'Try again'}</Button>
       </div>
     </div>
   );

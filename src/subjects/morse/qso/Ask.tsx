@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button } from '../../../core/ui/Button.tsx';
 import type { FinaleQuestion } from './fortyWinters.ts';
 import './qso.css';
 
@@ -22,7 +23,7 @@ export function Ask({
   const filled = message.questions.every((_, i) => answers[i]);
   return (
     <form
-      className="lesson__card qso__card"
+      className="lesson__card wood-board qso__card"
       onSubmit={(e) => {
         e.preventDefault();
         if (filled) onDone(answers);
@@ -56,9 +57,9 @@ export function Ask({
         </fieldset>
       ))}
       <div className="lesson__actions">
-        <button type="submit" className="lesson__go" disabled={!filled}>
+        <Button type="submit" disabled={!filled}>
           Answer it
-        </button>
+        </Button>
       </div>
     </form>
   );

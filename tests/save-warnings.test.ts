@@ -1,0 +1,44 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, it } from 'vitest';
+
+// A page left behind by a switch says one thing (#1146): pageNotice.css takes a hall's warnings
+// off it by class, so every line about a save must wear one of them.
+const HIDDEN = ['lesson__warning', 'rankup__warning'];
+const ABOUT_A_SAVE =
+  /couldn’t be (saved|kept|removed)|couldn’t save|will be (kept|saved)|round will try again/i;
+
+const root = join(import.meta.dirname, '..', 'src');
+const sources = ['subjects', 'core/ranks'].flatMap((dir) =>
+  readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
+    .filter((f) => f.endsWith('.tsx') && !f.includes('.test.'))
+    .map((f) => join(root, dir, f)),
+);
+
+it('every hall’s line about a save is one a page left behind takes away', () => {
+  // Every stylesheet there, so that a tree without the notice fails here, not on a missing file.
+  const auth = join(root, 'core/auth');
+  const css = readdirSync(auth)
+    .filter((f) => f.endsWith('.css'))
+    .map((f) => readFileSync(join(auth, f), 'utf8'))
+    .join('\n');
+  // What the rule for a lost round takes off the page: the classes in its own selector.
+  const hidden =
+    /\.page-notice--lost\)\s*:is\(([^)]*)\)\s*\{\s*display:\s*none/.exec(css)?.[1] ?? '';
+  for (const name of HIDDEN) expect(hidden.split(/,\s*/)).toContain(`.${name}`);
+  let found = 0;
+  const bare: string[] = [];
+  for (const file of sources) {
+    const lines = readFileSync(file, 'utf8').split('\n');
+    lines.forEach((line, i) => {
+      if (!ABOUT_A_SAVE.test(line) || /^\s*(\/\/|\/?\*|\{\/\*)/.test(line)) return;
+      found++;
+      // `bad: true` is the Karaoke paste line, drawn as a warning further down its file.
+      const above = lines.slice(Math.max(0, i - 8), i + 1).join('\n');
+      if (![...HIDDEN, 'bad: true'].some((n) => above.includes(n)))
+        bare.push(`${file}:${i + 1}: ${line.trim()}`);
+    });
+  }
+  expect(found).toBeGreaterThan(25);
+  expect(bare).toEqual([]);
+});

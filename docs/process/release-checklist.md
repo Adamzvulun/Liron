@@ -1,63 +1,49 @@
-# Release checklist, v1.0.0 (task 1.12, #320)
+# Release checklist, 2.0.0
 
-A walk of about an hour on the **dev site** (https://dev.waymarrk.com), before the release PR goes into `main`. Tick each line, or write what went wrong under it. Claude fixes what you find, with tests, before the release.
+What Adam looks at on the **dev site** (https://dev.waymarrk.com) before 2.0.0 goes live ([#1328](https://github.com/Adamzvulun/Liron/issues/1328)). About 35 minutes, on a phone or a computer; both if there is time. Tick a line, or write under it what is wrong: Claude fixes it, with a test, before the release. What each thing should be is in [the notes](releases/v2.0.0.md). A later X.0 rewrites this page.
 
-Do the walk on your **iPhone in Safari** first. Then repeat the lines marked 🖥 on a **desktop** browser.
+## 1. The city (10 minutes)
 
-## 1. A new player (15 minutes)
+- [ ] **The front page,** signed out. Good: the redrawn city, and nothing from the old look. Your House's picture is the new one.
+- [ ] **Sign in.** Good: the redrawn gate, then the square.
+- [ ] **The square.** Good: on a phone and a computer you see it from farther back than before, and every sign can be read and tapped; the bar at the bottom says your next step, and *Go* takes you there.
+- [ ] **Every place on it:** the Signal Tower, the Caravanserai, the Market, the Arena, the Notice Board. Good: all in the new look, no large empty stretch, no words cut off.
+- [ ] **Both halls on a phone.** Good: you see the room, and the small tags are easy to tap.
+- [ ] **One lesson in each hall.** Good: the room's picture behind it, everything easy to read, and Back returns you to the hall.
 
-To start as a new player, use a second account, or ask Claude to reset yours on `waymark-dev`.
+## 2. Your House (8 minutes)
 
-- [ ] 🖥 **Sign in.** Good: the gate at dusk behind the form, no blue anywhere, and "Opening the gates…" for at most a moment.
-- [ ] **The first page.** Good: it tells you what Waymark is and where to begin, and closing it leaves you on the square.
-- [ ] **Follow the compass for ten minutes without help.** Do only what the line at the top says. Good: you always know what to tap next, and the line changes after each step.
-- [ ] **On the phone, the compass line.** Good: it shows whole words over at most two lines, never cut mid-word.
-- [ ] 🖥 **Back to the square from a hall.** Good: it feels instant, and the square shows the step you just did.
+- [ ] **The room.** Good: larger, seen from the corner, with every piece you had.
+- [ ] **Walk, sit, open the cupboard.** Good: the figure goes where you tapped, and the wardrobe opens.
+- [ ] **Decorate:** move a piece, tap Done, leave and come back. Good: it stands where you put it.
+- [ ] **The house and the roof on a phone.** Good: you see more of each than before, nothing at the bottom is out of reach, a finger slides the view, and a tap right after a quick slide still walks (watch for this one: our test browser missed such a tap).
+- [ ] **The roof.** Good: as large as the room, and it can be decorated too.
+- [ ] **The Market.** Try a ware on, and see a piece of furniture at home, then leave without buying. Good: the piece stands in a room with your own wallpaper and floor, and your gold and your look are as before.
 
-## 2. Sound and the microphone (8 minutes)
+## 3. Finding your way (5 minutes)
 
-- [ ] **Sound with the silent switch off.** Play a Morse character and an Arabic word. Good: both sound, clean and at a normal volume.
-- [ ] **Sound with the silent switch on.** Good: whatever happens, it is the same every time, and nothing else on the page breaks. (Write down what you hear.)
-- [ ] **The microphone prompt.** Open "Say it" for the first time. Good: Safari asks once, and saying no leaves a clear way to go on without speaking.
-- [ ] **"Say it".** Say a word you know. Good: it is understood, or the reply says plainly what was heard.
+- [ ] **The Guidebook** (from Nour, or Settings → Help). Good: a book with pictures, and pages that are short and true.
+- [ ] **Settings.** Good: five groups (Friends shows once you have a friend or may invite one), nothing cluttered, the goal's change is at the hourglass on the square.
+- [ ] **A new player's start,** if you want to see it, with a new account (ask Claude for one). Good: the first page, then, after *Look around the square first*, Nour introduces themselves.
 
-## 3. The Signal Tower (8 minutes)
+## 4. Two accounts, and the keeper's room (10 minutes)
 
-- [ ] **One Koch lesson** (Lessons). Good: you can finish it, the sound and the answers keep pace, and the end shows what you earned.
-- [ ] **Keying with the tap pad** (Sending, #9). Hold and release. Good: the tone starts the moment your finger lands, with no lag you can feel.
-- [ ] **A Radio Room contact.** Open Settings first and read the Services line. If the radio is on, make one contact. Good: the other station answers in Morse and the contact ends with a log entry. If it is off, the Radio Room says so plainly.
+- [ ] **Two accounts:** Settings → *Another account*, sign in to a second one, then *Switch to* the other, there and back. Good: each keeps its own progress.
+- [ ] **A visit, on two devices:** the phone as one account, the computer as the other, the two being friends. One stays in Your House, the other visits it from the Fellowship; each takes a few steps. Good: each sees the other arrive and walk.
+- [ ] **The keeper's room,** with the keeper account: the key button beside the gear. Good: the four sections open, and the numbers look true.
 
-## 4. The Caravanserai (8 minutes)
+## 5. Last line
 
-- [ ] **One script lesson** (#38, #39). Good: the letters are drawn clearly, and writing on the slate is judged fairly.
-- [ ] **One word session.** Good: the words, their sound and their meanings match, and wrong answers come back later.
-- [ ] **The coffee corner.** Good: the regulars greet you and the phrases play.
-- [ ] **Sit and talk.** If Settings shows the partner as on, have a short exchange. Good: it answers within a few seconds, in Arabic you can follow.
-
-## 5. The city (5 minutes)
-
-- [ ] 🖥 **Buy something** in the Market. Good: the gold goes down by the price and the item shows as yours.
-- [ ] **Open a chest** on the Notice Board. Good: you see what was inside, and it lands in your purse or wardrobe.
-- [ ] 🖥 **Change your avatar** in Your House. Good: the square shows the new look straight away, and after a reload too.
-- [ ] 🖥 **Sign out and in again.** Good: you land on the gate, and signing back in brings back your progress.
-
-## 6. What 1.0.0 gained since this list was first written (15 minutes)
-
-1.0.0 now carries everything on `dev` ([ADR 0049](../decisions/0049-one-zero-ships-what-dev-holds.md)), so the walk covers it too.
-
-- [ ] **The ledger** in Your House. Good: the numbers look true for what you've done, and nothing reads blank or "NaN".
-- [ ] 🖥 **Sound.** Tap around the square, then switch both sounds off in Settings and reload. Good: the sounds are small and fitting, and off stays off.
-- [ ] **One ending.** Make a second account on `waymark-dev` the way [FRIENDS.md](FRIENDS.md) says (never use your own). Get its SQL: ask Claude for it with that account's email, or run `node scripts/endings.ts <its email> > endings.sql` yourself (Node 22.18 or newer). Paste it into the **dev** project's SQL editor and run it. Sign in with it. Good: the compass points at Forty Winters or the Stranger at the Gate, the finale plays to its end, and afterwards the compass still names something to do.
-- [ ] *Optional, needs a friend's account:* **The Fellowship.** Make a second account ([FRIENDS.md](FRIENDS.md)), link the two by code, and visit each other's house. Good: each sees the other, and nothing private. Skip this and the friend features simply stay hidden on the live site until you invite someone.
-
-## 7. Last line
-
-- [ ] **Anything that annoyed you, and any moment you didn't know what to do.** Write them here, however small:
+- [ ] **Anything cluttered, messy or in the old look.** Write it here, however small:
 
 &nbsp;
 
-## After the release (Claude's lines, for Adam to run)
+## After the release
 
-- [ ] In Supabase, **`waymark-prod` → Realtime → Settings: switch "Allow public access" off** (RUNNING.md, Friends). Do the same on `waymark-dev` if you haven't. Free; it keeps the wire private.
-- [ ] Run **Keep alive** by hand once: GitHub → Actions → Keep alive → Run workflow, on `main`. Good: both jobs green within a minute (task 1.9, #317).
-- [ ] Sign in on the live site with your fresh account. Good: level 1, the first page, and the compass.
+Claude's:
+- [ ] The live site serves 2.0.0, and its database has every migration in the notes' table.
+- [ ] An account from before still has its progress and its room.
+
+Adam's:
+- [ ] Sign in on the live site. Good: your own level, gold and room.
+- [ ] The keeper account on the live site ([#923](https://github.com/Adamzvulun/Liron/issues/923)); Claude writes out the steps then.

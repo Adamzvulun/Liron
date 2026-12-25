@@ -10,6 +10,8 @@ import { reportSession, scoreOf, xpFor, type Answer } from './report.ts';
 import { Practice } from './ScriptLesson.tsx';
 import { useAudio } from './useAudio.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 
 type Stage =
@@ -45,18 +47,13 @@ export function Trial({ api }: { api: SubjectApi }) {
     };
   }, [api]);
 
-  if (failed)
-    return (
-      <p className="lesson__card">
-        The inn’s ledger couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The inn’s ledger couldn’t be read.</FailedCard>;
   if (!progress || !words) return <p className="arabic__loading">Lighting the lamps…</p>;
   if (words.length === 0) return <NoDeck what="words" />;
   // Reached by its address before every milestone is lit (code review, 2026-11-04).
   if (!progress.guest && !questStatus(progress).trialReady)
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         Not yet: light all {CHAPTER.lessons} milestones on the road first.
       </p>
     );
@@ -103,20 +100,18 @@ export function Trial({ api }: { api: SubjectApi }) {
         </p>
       )}
       {stage.kind === 'start' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Trial · {CHAPTER.questline} · Chapter 1</p>
           <h2 className="lesson__title">{trial.name}</h2>
           <p>{trial.text}</p>
           {progress.guest && (
             <p className="arabic__note">You’re already a guest here. This run is practice.</p>
           )}
-          <button type="button" className="lesson__go" onClick={begin}>
-            Read the sign
-          </button>
+          <Button onClick={begin}>Read the sign</Button>
         </div>
       )}
       {stage.kind === 'practice' && stage.questions.length === 0 && (
-        <p className="lesson__card">
+        <p className="lesson__card wood-board">
           No words are ready for this yet: the deck has none that use only the letters you’ve met.
           Meet the next letters first.
         </p>
@@ -137,7 +132,7 @@ export function Trial({ api }: { api: SubjectApi }) {
         />
       )}
       {stage.kind === 'result' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">{trial.name}</p>
           <p className="arabic__pct">{Math.round(scoreOf(stage.answers) * 100)}%</p>
           {stage.passed ? (
@@ -158,11 +153,7 @@ export function Trial({ api }: { api: SubjectApi }) {
           )}
           <p className="arabic__xp">+{xpFor(stage.answers, stage.passed ? trial.xp : 0)} XP</p>
           <NextStep />
-          {!stage.passed && (
-            <button type="button" className="lesson__go" onClick={begin}>
-              Try again
-            </button>
-          )}
+          {!stage.passed && <Button onClick={begin}>Try again</Button>}
         </div>
       )}
     </section>

@@ -1,6 +1,6 @@
 # 0025 — The city is painted in the browser from the concept's painter
 
-- **Status:** Accepted (part of #24)
+- **Status:** Partly replaced by [0071](0071-the-city-in-pictures.md) (2026-12-22): places are pictures, and their painters are deleted (#1050). People stay as here.
 - **Date:** 2026-11-03
 - **Builds on:** [0006](0006-art-direction.md) (art direction, 1920×1080 design size), concept v3 ([concept](../design/concept-v0/README.md))
 
@@ -23,7 +23,7 @@ Both end up as the same ~5,300 SVG elements in the page, so rendering costs the 
   - The file stays plain JavaScript with a small type file (`painter.d.ts`); rewriting 600 lines of drawing code in TypeScript buys nothing.
   - The concept copy in `docs/` stays as the design record.
   - Gradient and filter ids are prefixed `wm-`, so they can't clash with the rest of the page.
-- **Scaling (changed 2026-11-03 after Adam's review):** the 1920×1080 stage fills the window without distortion. Edges are cut off where the window's shape differs, at most 18% of the width or the height (`stageFit` in `layout.ts`). Height comes 70% off the top (sky), so the plaques at the bottom stay. Only windows further than that from 16:9, such as 5:4, show the scene's sky and ground colours around it. (The first version fitted the whole stage inside the window and left bands, which looked broken on wide windows.)
+- **Scaling (changed 2026-11-03 after Adam's review, and again with #1472):** the 1920×1080 stage is never distorted. The camera stands back from it and a picture drawn past it fills every window (`wideFit` and `stepBack` in `city/layout.ts`). (The first version fitted the whole stage inside the window and left bands, which looked broken on wide windows.)
 - **The Arena's flags are gone** (Adam found them distracting).
 - **Which subject lives where** is a small map in `src/core/city/layout.ts` (`morse` → Signal Tower, `arabic` → Caravanserai). It matches subjects by id, so the city never imports a subject. The plaque shows the subject's own place name.
 - **Motion:** the concept's ambient animations (smoke, flicker, steam, drifting clouds, swaying signs, pulsing lamp) all stop under `prefers-reduced-motion: reduce`.

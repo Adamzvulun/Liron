@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { everyRow } from '../everyRow.fixture.ts';
+import type { Db } from '../auth/db.ts';
+import { Unreachable } from './store.ts';
 import { supabaseStore } from './supabaseStore.ts';
 
-type Result = { data: unknown; error: { message: string } | null };
+type Result = { data: unknown; error: { message: string } | null; status?: number };
 const fail: Result = { data: null, error: { message: 'boom' } };
 
 /** A client whose rpc and table queries answer from the given functions; `from` is where a range starts. */
@@ -50,7 +52,7 @@ function fakeClient(opts: {
         data: { session: opts.userId ? { user: { id: opts.userId } } : null },
       }),
     },
-  } as unknown as SupabaseClient;
+  } as unknown as Db;
 }
 
 const date = new Date('2026-12-01T10:00:00Z');
@@ -101,22 +103,38 @@ describe('supabaseStore errors', () => {
   const call = (name: string) =>
     Reflect.apply(methods[name] as never, store, args[name] ?? []) as Promise<unknown>;
 
-  it.each(Object.keys(store))(
-    '%s rejects with a readable error when Supabase fails',
-    async (name) => {
-      if (name in alwaysThrow) {
-        await expect(call(name)).rejects.toThrow(alwaysThrow[name]);
-        return;
-      }
-      const err = await call(name).then(
-        () => null,
-        (e: unknown) => e,
-      );
-      expect(err).toBeInstanceOf(Error);
-      expect((err as Error).message).toMatch(/^Couldn't /);
-      expect((err as Error).message).toContain('boom');
-    },
-  );
+  it('every method rejects with a readable error when Supabase fails', () =>
+    everyRow(
+      Object.keys(store),
+      (name) => name,
+      async (name) => {
+        if (name in alwaysThrow) {
+          await expect.soft(call(name), name).rejects.toThrow(alwaysThrow[name]);
+          return;
+        }
+        const err = await call(name).then(
+          () => null,
+          (e: unknown) => e,
+        );
+        expect.soft(err, name).toBeInstanceOf(Error);
+        expect.soft((err as Error | null)?.message, name).toMatch(/^Couldn't /);
+        expect.soft((err as Error | null)?.message, name).toContain('boom');
+      },
+    ));
+
+  it('tells a lost call (status 0) from an answer, keeping the raw words (#1288)', async () => {
+    const buying = (status: number) =>
+      supabaseStore(fakeClient({ rpc: () => ({ ...fail, status }) }))
+        .buyItem('i1')
+        .then(
+          () => null,
+          (e: unknown) => e as Error,
+        );
+    const lost = await buying(0);
+    expect(lost).toBeInstanceOf(Unreachable);
+    expect(lost?.message).toBe("Couldn't buy it: boom");
+    expect(await buying(500)).not.toBeInstanceOf(Unreachable);
+  });
 
   it('refuses to save a look or a name when nobody is signed in', async () => {
     const out = supabaseStore(fakeClient({}));
@@ -153,7 +171,7 @@ describe('supabaseStore errors', () => {
             ).then(ok);
           return b;
         },
-      }) as unknown as SupabaseClient;
+      }) as unknown as Db;
     const ids = Array.from({ length: 450 }, (_, i) => `w${i}`);
     const found = await supabaseStore(clientFailing()).reviewCards('arabic', ids);
     expect(asked).toEqual([200, 200, 50]);

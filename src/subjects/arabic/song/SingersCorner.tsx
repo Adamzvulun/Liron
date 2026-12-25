@@ -1,7 +1,12 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { ownSession } from '../../../core/auth/pageAccount.ts';
 import { supabase } from '../../../core/auth/supabase.ts';
 import { itemIdOf } from '../core/coreWords.ts';
+import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { useTries } from '../../../core/ui/retry.ts';
+import { moveFocus } from '../../../core/ui/screenFocus.ts';
 import { typesHebrew } from '../chat/innChat.ts';
 import { parseProgress, songOpen, SONG_CHAPTER, type ArabicProgress } from '../progress.ts';
 import { DECK, REVIEWS } from '../words.ts';
@@ -51,11 +56,12 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
   const [video, setVideo] = useState<string | null>(null);
   const [reviewing, setReviewing] = useState(false);
   const [book, setBook] = useState<Entry[] | 'failed' | null>(null);
+  // The songbook reads again by itself, so the link typed and a playing song stay.
+  const { key: bookKey, tries, again, worked } = useTries();
+  const bookTitle = useRef<HTMLHeadingElement>(null);
   const sing = useMemo(
     () =>
-      functionSong(
-        async () => (await supabase?.auth.getSession())?.data.session?.access_token ?? null,
-      ),
+      functionSong(async () => (supabase && (await ownSession(supabase))?.access_token) || null),
     [],
   );
 
@@ -99,24 +105,23 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
         return s ? [{ video: id, title: s.title, state: s.state, lines: s.lines }] : [];
       });
     })().then(
-      (b) => live && setBook(b),
+      (b) => {
+        if (!live) return;
+        setBook(b);
+        worked();
+      },
       () => live && setBook('failed'),
     );
     return () => {
       live = false;
     };
-  }, [video]);
+  }, [video, bookKey, worked]);
 
-  if (failed || !supabase)
-    return (
-      <p className="lesson__card">
-        The singer’s corner needs a connection. Check yours and reload the page.
-      </p>
-    );
+  if (failed || !supabase) return <FailedCard>The singer’s corner couldn’t open.</FailedCard>;
   if (!progress) return <p className="arabic__loading">Tuning the oud…</p>;
   if (!songOpen(progress))
     return (
-      <p className="lesson__card">
+      <p className="lesson__card wood-board">
         The singer’s corner opens after chapter {SONG_CHAPTER} of the Long Road In.
       </p>
     );
@@ -145,8 +150,8 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
         />
       )}
       <section className="lesson arabic song" aria-label="Paste a song">
-        <form className="lesson__card song__paste" onSubmit={open}>
-          <p className="lesson__kicker">The singer’s corner</p>
+        <form className="lesson__card wood-board song__paste" onSubmit={open}>
+          <h2 className="lesson__kicker">The singer’s corner</h2>
           <label>
             A YouTube link to a song in Arabic
             <input
@@ -161,37 +166,56 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
               {PROBLEM_TEXT['bad-link']}
             </p>
           )}
-          <button type="submit" className="lesson__go" disabled={!text.trim()}>
+          <Button type="submit" disabled={!text.trim()}>
             Sing it
-          </button>
+          </Button>
           <p className="song__small">
-            Said openly: the video plays in YouTube’s own player. The song’s title and length go to
-            LRCLIB to look up its lyrics. The video’s link, title and lyrics go to Google’s Gemini
-            and Anthropic’s Claude, which write the lines down and explain them, and the lyrics to
-            Groq, which explains them as a backup. The words Gemini hears are matched against the
-            Tarab lyrics dataset inside our own server, so nothing extra is sent anywhere. Nothing
-            you type goes out, except a word you fix. When you sing a line back, your recording goes
-            to Groq to be written down, the same as Say it.
+            Said openly: the video plays in YouTube’s own player. The song’s title goes to LRCLIB to
+            look up its lyrics. The video’s link and any lyrics found go to Google’s Gemini, which
+            writes the lines down. The lines go to Anthropic’s Claude, which explains them, with
+            Gemini and Groq as backups. The words Gemini hears are matched against the Tarab lyrics
+            dataset inside our own server, so nothing extra is sent anywhere. Nothing else you type
+            goes out, except a word you fix or lyrics you paste, which become part of the shared
+            song. When you sing a line back, your recording goes to Groq to be written down, the
+            same as Say it.
           </p>
         </form>
-        <div className="lesson__card song__book">
-          <h2 className="lesson__subtitle">Your songbook</h2>
-          <button type="button" className="lesson__plain" onClick={() => setReviewing(true)}>
-            Sing back your kept lines
-          </button>
+        <div className="lesson__card wood-board song__book">
+          <h2 className="lesson__subtitle" ref={bookTitle}>
+            Your songbook
+          </h2>
+          {/* With no song opened there is no line to have kept. A song opened just now may
+              not be in the list yet. */}
+          {!(Array.isArray(book) && !book.length && !video) && (
+            <Button kind="plain" onClick={() => setReviewing(true)}>
+              Sing back your kept lines
+            </Button>
+          )}
           {book === 'failed' ? (
-            <p>Your songbook needs a connection. Check yours and reload the page.</p>
+            <FailedCard
+              className=""
+              retry={{
+                tries,
+                again: () => {
+                  moveFocus(bookTitle.current);
+                  setBook(null);
+                  again();
+                },
+              }}
+            >
+              Your songbook couldn’t be opened.
+            </FailedCard>
           ) : !book?.length ? (
             <p>{book ? 'No songs yet. Paste a link above.' : 'Opening the songbook…'}</p>
           ) : (
             <ul>
               {book.map((s) => (
                 <li key={s.video}>
-                  <button type="button" className="lesson__plain" onClick={() => setVideo(s.video)}>
+                  <Button kind="plain" onClick={() => setVideo(s.video)}>
                     {s.state === 'ready'
                       ? `You know ${knownShare(s.lines, sets.known)}% of ${s.title}`
                       : s.title}
-                  </button>
+                  </Button>
                 </li>
               ))}
             </ul>

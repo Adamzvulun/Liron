@@ -1,9 +1,12 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
-import { Link } from '../Link.tsx';
+import { Button, ButtonLink } from '../ui/Button.tsx';
+import { Panel } from '../ui/Panel.tsx';
 import { FlameIcon } from '../player/icons.tsx';
 import { wareName } from '../player/market.ts';
+import { guardButtons } from '../player/useDialogFocus.ts';
 import { LetterNotes } from './Notes.tsx';
+import { isSample } from './samples.ts';
 import type { Gift } from './together.ts';
 import {
   dayLabel,
@@ -111,79 +114,83 @@ export function Fellowship({
   };
 
   return (
-    <section className="fellowship" aria-labelledby="fellowship-title">
-      <h2 id="fellowship-title" className="fellowship__heading">
-        Fellowship
-      </h2>
-      {state === 'loading' && <p className="fellowship__note">Reading the guest book…</p>}
-      {state === 'failed' && (
-        <p className="fellowship__note" role="status">
-          Your Fellowship couldn’t be read.{' '}
-          <button
-            type="button"
-            className="place__retry"
-            onClick={() => {
-              setState('loading');
-              void load();
-            }}
-          >
-            Try again
-          </button>
-        </p>
-      )}
-      {typeof state === 'object' && (
-        <>
-          <Requests
-            requests={state.requests}
-            onAnswer={(r, yes) =>
-              act(
-                () => source.answer(r.id, yes),
-                yes ? `${r.name} joined your Fellowship.` : `You declined ${r.name}.`,
-              )
-            }
-          />
-          <LetterNotes notes={notes} today={today} />
-          {received.length > 0 && (
-            <>
-              <h3 className="fellowship__subheading">Gifts for you</h3>
-              <ul className="fellowship__gifts">
-                {received.map((g) => (
-                  <li key={g.id}>
-                    {g.name} sent you the {wareName({ id: g.item })}
-                    {today && g.day ? ` · ${dayLabel(g.day, today)}` : ''}. It’s in your wardrobe.
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          <Friends
-            friends={state.cards.filter((c) => !c.me)}
-            onRemove={(f) => act(() => source.remove(f.id), `${f.name} has left your Fellowship.`)}
-          />
-          {!named && (
-            <p className="fellowship__note fellowship__unnamed">
-              Friends see you as “A traveler” until you give yourself a name: Settings, the gear at
-              the top, then Your name.
-            </p>
-          )}
-          <Codes
-            code={state.code}
-            onAsk={(code) =>
-              act(
-                () => source.ask(code),
-                'Sent. If that code is right, they’ll see your request, and you’ll be friends when they accept.',
-              )
-            }
-            onNewCode={() =>
-              act(() => source.newCode(), 'You have a new code. The old one no longer works.')
-            }
-          />
-          <p className="fellowship__said" role="status">
-            {said}
+    // Its buttons swap in place (Remove, “Make a new code”): a double tap presses once (#1456).
+    <div style={{ display: 'contents' }} onClickCapture={guardButtons}>
+      <Panel title="Fellowship" className="fellowship">
+        {state === 'loading' && <p className="fellowship__note">Reading the guest book…</p>}
+        {state === 'failed' && (
+          <p className="fellowship__note" role="status">
+            Your Fellowship couldn’t be read.{' '}
+            <Button
+              kind="plain"
+              onClick={() => {
+                setState('loading');
+                void load();
+              }}
+            >
+              Try again
+            </Button>
           </p>
-        </>
-      )}
-    </section>
+        )}
+        {typeof state === 'object' && (
+          <>
+            <Requests
+              requests={state.requests}
+              onAnswer={(r, yes) =>
+                act(
+                  () => source.answer(r.id, yes),
+                  yes ? `${r.name} joined your Fellowship.` : `You declined ${r.name}.`,
+                )
+              }
+            />
+            <LetterNotes notes={notes} today={today} />
+            {received.length > 0 && (
+              <>
+                <h3 className="fellowship__subheading">Gifts for you</h3>
+                <ul className="fellowship__gifts">
+                  {received.map((g) => (
+                    <li key={g.id}>
+                      {g.name} sent you the {wareName({ id: g.item })}
+                      {today && g.day ? ` · ${dayLabel(g.day, today)}` : ''}.{' '}
+                      {isSample(g.from)
+                        ? 'It’s only a sample, so it isn’t in your wardrobe.'
+                        : 'It’s in your wardrobe.'}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <Friends
+              friends={state.cards.filter((c) => !c.me)}
+              onRemove={(f) =>
+                act(() => source.remove(f.id), `${f.name} has left your Fellowship.`)
+              }
+            />
+            {!named && (
+              <p className="fellowship__note">
+                Friends see you as “A traveler” until you give yourself a name: Settings, the gear
+                at the top, then Your name.
+              </p>
+            )}
+            <Codes
+              code={state.code}
+              onAsk={(code) =>
+                act(
+                  () => source.ask(code),
+                  'Sent. If that code is right, they’ll see your request, and you’ll be friends when they accept.',
+                )
+              }
+              onNewCode={() =>
+                act(() => source.newCode(), 'You have a new code. The old one no longer works.')
+              }
+            />
+            <p className="fellowship__said" role="status">
+              {said}
+            </p>
+          </>
+        )}
+      </Panel>
+    </div>
   );
 }
 
@@ -196,8 +203,8 @@ function Requests({
 }) {
   if (requests.length === 0) return null;
   return (
-    <ul className="fellowship__requests" aria-label="Requests for you">
-      {requests.map((r) => (
+    <ul className="panel__rows" aria-label="Requests for you">
+      {requests.map((r, i) => (
         <li key={r.id} className="fellowship__request">
           <Avatar
             look={r.look}
@@ -208,20 +215,12 @@ function Requests({
           />
           <p className="fellowship__ask">{r.name} would like to join your Fellowship.</p>
           <div className="fellowship__buttons">
-            <button
-              type="button"
-              className="fellowship__button"
-              onClick={() => void onAnswer(r, true)}
-            >
+            <Button kind={i === 0 ? 'main' : 'plain'} onClick={() => void onAnswer(r, true)}>
               Accept
-            </button>
-            <button
-              type="button"
-              className="fellowship__button fellowship__button--quiet"
-              onClick={() => void onAnswer(r, false)}
-            >
+            </Button>
+            <Button kind="quiet" onClick={() => void onAnswer(r, false)}>
               Decline
-            </button>
+            </Button>
           </div>
         </li>
       ))}
@@ -239,14 +238,14 @@ function Friends({
   const [removing, setRemoving] = useState<string | null>(null);
   if (friends.length === 0) {
     return (
-      <p className="fellowship__empty">
+      <p className="fellowship__note">
         No friends here yet. Give a friend your code below, or type theirs. Once they accept, they
         appear here, and you can visit each other’s houses.
       </p>
     );
   }
   return (
-    <ul className="fellowship__friends" aria-label="Your friends">
+    <ul className="panel__rows" aria-label="Your friends">
       {friends.map((f) => (
         <li key={f.id} className="fellowship__friend">
           <Avatar
@@ -258,11 +257,11 @@ function Friends({
           />
           <div className="fellowship__who">
             <h3 className="fellowship__name">{f.name}</h3>
-            <p className="fellowship__line">
+            <p className="panel__note">
               Level {f.level}
               {f.title && <> · {f.title}</>}
             </p>
-            <p className="fellowship__line">
+            <p className="panel__note">
               <span className="fellowship__flame">
                 <FlameIcon />
               </span>{' '}
@@ -285,34 +284,25 @@ function Friends({
             )}
           </div>
           <div className="fellowship__buttons">
-            <Link className="fellowship__button" href={visitPath(f.id)}>
+            <ButtonLink kind="plain" href={visitPath(f.id)}>
               Visit {f.name}’s house
-            </Link>
+            </ButtonLink>
             {removing === f.id ? (
               <>
-                <button
-                  type="button"
-                  className="fellowship__button fellowship__button--quiet"
+                <Button
+                  kind="danger"
                   onClick={() => void onRemove(f).then(() => setRemoving(null))}
                 >
                   Yes, remove {f.name}
-                </button>
-                <button
-                  type="button"
-                  className="fellowship__button fellowship__button--quiet"
-                  onClick={() => setRemoving(null)}
-                >
+                </Button>
+                <Button kind="quiet" onClick={() => setRemoving(null)}>
                   Cancel
-                </button>
+                </Button>
               </>
             ) : (
-              <button
-                type="button"
-                className="fellowship__button fellowship__button--quiet"
-                onClick={() => setRemoving(f.id)}
-              >
+              <Button kind="quiet" onClick={() => setRemoving(f.id)}>
                 Remove
-              </button>
+              </Button>
             )}
           </div>
         </li>
@@ -347,34 +337,30 @@ function Codes({
           className="fellowship__plate"
           aria-label={`Your friend code: ${code.split('').join(' ')}`}
         >
-          {showCode(code)}
+          {/* On a line too narrow for it, a code breaks at its hyphen and nowhere else. */}
+          {showCode(code)
+            .split('-')
+            .map((half, i) => (
+              <Fragment key={i}>
+                {i > 0 && <wbr />}
+                <span>{i > 0 ? half : `${half}-`}</span>
+              </Fragment>
+            ))}
         </p>
-        <p className="fellowship__hint">Give it only to people you want in your Fellowship.</p>
+        <p className="panel__note">Give it only to people you want in your Fellowship.</p>
         {renewing ? (
           <div className="fellowship__buttons">
-            <button
-              type="button"
-              className="fellowship__button fellowship__button--quiet"
-              onClick={() => void onNewCode().then(() => setRenewing(false))}
-            >
+            <Button kind="plain" onClick={() => void onNewCode().then(() => setRenewing(false))}>
               Yes, make a new code
-            </button>
-            <button
-              type="button"
-              className="fellowship__button fellowship__button--quiet"
-              onClick={() => setRenewing(false)}
-            >
+            </Button>
+            <Button kind="quiet" onClick={() => setRenewing(false)}>
               Cancel
-            </button>
+            </Button>
           </div>
         ) : (
-          <button
-            type="button"
-            className="fellowship__button fellowship__button--quiet"
-            onClick={() => setRenewing(true)}
-          >
+          <Button kind="quiet" onClick={() => setRenewing(true)}>
             Make a new code
-          </button>
+          </Button>
         )}
       </div>
       <form className="fellowship__add" onSubmit={(e) => void send(e)}>
@@ -383,7 +369,7 @@ function Codes({
         </label>
         <input
           id={`${hintId}-code`}
-          className="fellowship__input"
+          className="panel__input fellowship__input"
           value={typed}
           maxLength={12}
           autoComplete="off"
@@ -393,12 +379,12 @@ function Codes({
           aria-describedby={hintId}
           onChange={(e) => setTyped(e.target.value)}
         />
-        <p id={hintId} className="fellowship__hint">
+        <p id={hintId} className="panel__note">
           Type the 8-letter code a friend gave you.
         </p>
-        <button type="submit" className="fellowship__button" disabled={!ready}>
+        <Button kind="plain" type="submit" disabled={!ready}>
           Send a request
-        </button>
+        </Button>
       </form>
     </div>
   );

@@ -1,6 +1,7 @@
 // The first button at the end of every session, trial and round (docs/game/the-road.md §6):
 // "Next: ⟨the road's next step⟩", going straight to that step's door, under the title and the
-// line of story of any step this session finished. Outside a hall it shows nothing.
+// line of story of any step this session finished. Outside a hall it shows nothing, or only the
+// screen’s own button if it was given that one (`again`).
 import {
   useCallback,
   useContext,
@@ -12,6 +13,9 @@ import {
 } from 'react';
 import { HALL_DOOR } from './road.ts';
 import { RoadHereContext, type RoadHere, type RoadReading } from './roadHere.ts';
+import { Button } from '../ui/Button.tsx';
+import { guardPage } from '../player/useDialogFocus.ts';
+import { focusStation } from '../ui/screenFocus.ts';
 import './road.css';
 
 /** The hall's side: remembers what was done when a door was opened. */
@@ -22,7 +26,7 @@ export function RoadGuide({
   go,
   text,
   children,
-}: Omit<RoadHere, 'before'> & { children: ReactNode }) {
+}: Omit<RoadHere, 'before' | 'again'> & { children: ReactNode }) {
   const [before, setBefore] = useState<{ view: string; ids: ReadonlySet<string> } | null>(null);
   // Read once per door, not again when `read` changes: the road's facts can arrive mid-session,
   // and a step finished by then would never be announced (review, 2026-11-19).
@@ -41,6 +45,21 @@ export function RoadGuide({
       live = false;
     };
   }, [view, loadState]);
+  // A door opened from a result screen is a new opening, even onto the same view.
+  const [opened, setOpened] = useState(0);
+  const again = useCallback(() => setOpened((n) => n + 1), []);
+  const onward = useCallback(
+    (door: string) => {
+      again();
+      go(door);
+    },
+    [again, go],
+  );
+  useEffect(() => {
+    // A key that opened this round, held or doubled, takes nothing in it.
+    guardPage();
+    return focusStation();
+  }, [view, opened]);
   const seen = useCallback(
     (ids: ReadonlySet<string>) =>
       setBefore((b) => (b?.view === view ? { view, ids: new Set([...b.ids, ...ids]) } : b)),
@@ -52,11 +71,12 @@ export function RoadGuide({
       before: before?.view === view ? before.ids : null,
       loadState,
       read,
-      go,
+      go: onward,
+      again,
       seen,
       text,
     }),
-    [view, before, loadState, read, go, seen, text],
+    [view, before, loadState, read, onward, again, seen, text],
   );
   return <RoadHereContext value={here}>{children}</RoadHereContext>;
 }
@@ -64,8 +84,22 @@ export function RoadGuide({
 /**
  * Put it just before a result screen's own first button. `onHere` starts this screen's next
  * round, for when the road's next step is the screen the player is already on.
+ *
+ * With `again` (the words of the screen's own button) it draws that button too, and for that
+ * step on this screen draws it alone: a second one, naming the step, promised what the round
+ * doesn't give yet (#1404).
+ *
+ * `told` is a paragraph the screen has already shown: a finished step doesn't say it twice.
  */
-export function NextStep({ onHere }: { onHere?: () => void }) {
+export function NextStep({
+  onHere,
+  again,
+  told,
+}: {
+  onHere?: () => void;
+  again?: string;
+  told?: string;
+}) {
   const here = useContext(RoadHereContext);
   const [now, setNow] = useState<RoadReading | null>(null);
   /** The steps this screen announces, fixed when it reads the road (it tells the hall, below). */
@@ -106,27 +140,47 @@ export function NextStep({ onHere }: { onHere?: () => void }) {
       clearTimeout(wait);
     };
   }, [loadState, read]);
-  if (!here || !now) return null;
-  const { answer } = now;
-  const door = answer.now.kind === 'step' ? answer.now.step.door : answer.now.door;
-  const words = answer.now.kind === 'step' ? answer.now.step.invite : answer.now.line;
-  const text = here.text ?? ((w: string) => w);
+  const next = () => {
+    if (!here || !now) return null;
+    const { answer } = now;
+    const door = answer.now.kind === 'step' ? answer.now.step.door : answer.now.door;
+    if (again && door === here.view) return null;
+    const words = answer.now.kind === 'step' ? answer.now.step.invite : answer.now.line;
+    return (
+      <Button
+        className="road-next__go"
+        onClick={() => {
+          if (door !== here.view || !onHere) return here.go(door);
+          onHere();
+          here.again();
+        }}
+      >
+        Next: {door === HALL_DOOR ? words : words.replace(/\.$/, '')}
+      </Button>
+    );
+  };
+  const text = here?.text ?? ((w: string) => w);
+  // Each in its own place, so the screen's button stays the same one when the road arrives.
   return (
     <>
       {(finished ?? []).map((s) => (
         <div key={s.id} className="road-next__done">
           <p className="road-next__kicker">A step of your road</p>
           <p className="road-next__title">{s.title}</p>
-          {s.beat && <p className="road-next__beat">{text(s.beat)}</p>}
+          {s.beat && s.beat !== told && <p className="road-next__beat">{text(s.beat)}</p>}
         </div>
       ))}
-      <button
-        type="button"
-        className="lesson__go road-next__go"
-        onClick={() => (door === here.view && onHere ? onHere() : here.go(door))}
-      >
-        Next: {door === HALL_DOOR ? words : words.replace(/\.$/, '')}
-      </button>
+      {next()}
+      {again && (
+        <Button
+          onClick={() => {
+            onHere?.();
+            here?.again();
+          }}
+        >
+          {again}
+        </Button>
+      )}
     </>
   );
 }

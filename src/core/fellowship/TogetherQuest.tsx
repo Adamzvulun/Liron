@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { Button } from '../ui/Button.tsx';
+import { Panel } from '../ui/Panel.tsx';
 import { CoinIcon } from '../player/icons.tsx';
 import {
   questLine,
@@ -63,11 +65,8 @@ export function TogetherQuest({
   };
 
   return (
-    <section className="together" aria-labelledby="together-title">
-      <h2 id="together-title" className="together__title">
-        Together this week
-      </h2>
-      <div className="together__slip">
+    <Panel title="Together this week">
+      <div className="together">
         <p className="together__line">{questLine(quest)}</p>
         <div
           className="together__rope"
@@ -79,35 +78,30 @@ export function TogetherQuest({
         >
           <span style={{ width: `${(100 * shown) / quest.target}%` }} />
         </div>
-        <p className="together__count">
+        <p className="panel__note">
           {shown} of {quest.target} {questUnit(quest)} · your part: {quest.mine}
         </p>
         {quest.collected ? (
-          <p className="together__note">Collected. A new quest is posted on Monday.</p>
+          <p className="panel__note">Collected. A new quest is posted on Monday.</p>
         ) : done && quest.mine > 0 ? (
-          <button
-            type="button"
-            className="together__collect"
-            disabled={collecting}
-            onClick={collect}
-          >
+          <Button kind="plain" busy={collecting} onClick={collect}>
             <CoinIcon /> {collecting ? 'Collecting…' : `Collect ${quest.gold} gold`}
-          </button>
+          </Button>
         ) : done ? (
-          <p className="together__note">
+          <p className="panel__note">
             Your friends finished it. Lend a hand to share the {quest.gold} gold.
           </p>
+        ) : quest.id === 'sample' ? (
+          <p className="panel__note">It’s only a sample: no gold is paid for it.</p>
         ) : (
-          <p className="together__note">
-            Everyone who helps gets {quest.gold} gold when it’s done.
-          </p>
+          <p className="panel__note">Everyone who helps gets {quest.gold} gold when it’s done.</p>
         )}
         {problem && (
-          <p className="together__note" role="alert">
+          <p className="together__problem" role="alert">
             {problem}
           </p>
         )}
       </div>
-    </section>
+    </Panel>
   );
 }

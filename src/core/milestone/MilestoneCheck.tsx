@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { reloadIfStale } from '../staleTab.ts';
 import type { MilestoneKit, SubjectApi, SubjectInfo } from '../subject.ts';
 import { ANSWERS, STATEMENTS } from './milestone.ts';
+import { Button } from '../ui/Button.tsx';
 import './milestone.css';
 
 /** What the check needs of a subject: its info, its kit once loaded, and its own api. */
@@ -74,9 +76,7 @@ export function MilestoneCheck({
           <p className="ledger__note">
             One check a day for each guild is kept: a second one on the same day isn’t saved.
           </p>
-          <button
-            type="button"
-            className="milestone__go"
+          <Button
             onClick={() => (
               setDone(false),
               setFailed([]),
@@ -86,7 +86,7 @@ export function MilestoneCheck({
             )}
           >
             {done ? 'Take it again' : 'Take the check'}
-          </button>
+          </Button>
         </>
       )}
     </section>
@@ -107,15 +107,23 @@ function Step({
   const [answers, setAnswers] = useState<(number | undefined)[]>([]);
   const [probing, setProbing] = useState(false);
   useEffect(() => {
-    void subject.info.milestone?.().then(setKit, () => setFailed(true));
+    let live = true;
+    void subject.info.milestone?.().then(
+      (kit) => live && setKit(kit),
+      (e: unknown) => {
+        if (!live) return;
+        reloadIfStale(e);
+        setFailed(true);
+      },
+    );
+    return () => {
+      live = false;
+    };
   }, [subject]);
   if (failed || (!kit && !subject.info.milestone))
     return (
       <p className="ledger__note">
-        This guild’s check couldn’t be loaded.{' '}
-        <button type="button" className="milestone__go" onClick={onSkip}>
-          Go on
-        </button>
+        This guild’s check couldn’t be loaded. <Button onClick={onSkip}>Go on</Button>
       </p>
     );
   if (!kit)
@@ -165,9 +173,9 @@ function Step({
           ))}
         </fieldset>
       ))}
-      <button type="submit" className="milestone__go" disabled={!ready}>
+      <Button type="submit" disabled={!ready}>
         Next: show it
-      </button>
+      </Button>
     </form>
   );
 }

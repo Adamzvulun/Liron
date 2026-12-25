@@ -2,6 +2,7 @@ import { Xp } from '../../../core/player/Xp.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { Button } from '../../../core/ui/Button.tsx';
 import { speedOf, type MorseProgress } from '../lesson/progress.ts';
 import { MorsePlayer } from '../player.ts';
 import { choicesFor } from '../qso/fortyWinters.ts';
@@ -43,6 +44,7 @@ export function LongCopy({
   const [score, setScore] = useState<number | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const [picked, setPicked] = useState(false);
+  const [answers, setAnswers] = useState<string[] | null>(null);
   const player = useRef<MorsePlayer | null>(null);
   const started = useRef(0);
 
@@ -80,20 +82,36 @@ export function LongCopy({
     onLeave();
   };
   const leaveButton = (
-    <button type="button" className="lesson__plain" onClick={leave}>
+    <Button kind="plain" onClick={leave}>
       Leave
-    </button>
+    </Button>
   );
 
   if (score !== null) {
     return (
-      <div className="lesson__card words__result">
+      <div className="lesson__card wood-board words__result">
         <p className="lesson__kicker">The Long Copy · {speed.charWpm} wpm</p>
         <p className="lesson__score">
-          {Math.round(score * 100)}% · <Xp>{xpForLong(score)}</Xp>
+          {Math.round(score * 100)}%<Xp>{xpForLong(score)}</Xp>
+        </p>
+        <p className="lesson__note words__best">
+          {answers
+            ? `${line.questions.filter((q, i) => answers[i] === q.answer).length} of ${line.questions.length} right`
+            : 'Scored on the words you copied right'}
+          {again && ' · half credit for hearing it twice'}
         </p>
         <p className="words__played">{line.text}</p>
         {behind && <p className="lesson__note">You copied: {typed || 'nothing'}</p>}
+        {answers && (
+          <ul className="words__answers">
+            {line.questions.map((q, i) => (
+              <li key={q.ask}>
+                {q.ask} You said <strong>{answers[i]}</strong>.{' '}
+                {answers[i] === q.answer ? '✓ Right.' : `✕ It was ${q.answer}.`}
+              </li>
+            ))}
+          </ul>
+        )}
         {saveFailed && (
           <p className="lesson__warning" role="alert">
             This round couldn’t be saved. Check your connection.
@@ -101,9 +119,7 @@ export function LongCopy({
         )}
         <div className="lesson__actions">
           <NextStep onHere={onAgain} />
-          <button type="button" className="lesson__go" onClick={onAgain}>
-            Another line
-          </button>
+          <Button onClick={onAgain}>Another line</Button>
           {leaveButton}
         </div>
       </div>
@@ -112,7 +128,7 @@ export function LongCopy({
 
   if (behind) {
     return (
-      <div className="lesson__card lesson__copy">
+      <div className="lesson__card wood-board lesson__copy">
         <p className="lesson__kicker" aria-live="polite">
           The Long Copy · {speed.charWpm} wpm, once · {playing ? 'copy one word behind' : 'finish'}
         </p>
@@ -128,14 +144,9 @@ export function LongCopy({
           />
         </label>
         <div className="lesson__actions">
-          <button
-            type="button"
-            className="lesson__go"
-            disabled={playing}
-            onClick={() => finish(copyScore(line.text, typed))}
-          >
+          <Button disabled={playing} onClick={() => finish(copyScore(line.text, typed))}>
             Done
-          </button>
+          </Button>
           {leaveButton}
         </div>
       </div>
@@ -144,7 +155,7 @@ export function LongCopy({
 
   if (playing)
     return (
-      <div className="lesson__card lesson__copy">
+      <div className="lesson__card wood-board lesson__copy">
         <p className="lesson__kicker">The Long Copy · {speed.charWpm} wpm · listening…</p>
         <p role="status">Listen to the whole line. Nothing shows until it ends.</p>
         <div className="lesson__actions">{leaveButton}</div>
@@ -154,9 +165,8 @@ export function LongCopy({
   return (
     <>
       {!again && !picked && (
-        <button
-          type="button"
-          className="lesson__plain"
+        <Button
+          kind="plain"
           onClick={() => {
             setAgain(true);
             setPlaying(true);
@@ -164,12 +174,15 @@ export function LongCopy({
           }}
         >
           Hear it again, for half credit
-        </button>
+        </Button>
       )}
       <Ask
         message={line}
         choices={choices}
-        onDone={(answers) => finish(answersScore(line.questions, answers))}
+        onDone={(given) => {
+          setAnswers(given);
+          finish(answersScore(line.questions, given));
+        }}
         onPick={() => setPicked(true)}
       />
       <div className="lesson__actions">{leaveButton}</div>

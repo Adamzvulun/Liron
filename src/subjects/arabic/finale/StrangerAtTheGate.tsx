@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { PartnerError, type InnTurn, type Verdict } from '../../../core/partner.ts';
-import { paintTable, TABLE_STAGE } from '../../../core/city/paintTable.ts';
-import { pictureUrl } from '../../../core/city/picture.ts';
+import { FinalePicture } from '../../../core/places/FinalePicture.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { reloadIfStale } from '../../../core/staleTab.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
 import { loadOwnSentences } from '../core/coreWords.ts';
 import { LineInput } from '../chat/LineInput.tsx';
+import { FitWord } from '../ArabicText.tsx';
 import { lineInHebrew, MAX_LINES, typesHebrew } from '../chat/innChat.ts';
 import { Pad } from '../write/Slate.tsx';
 import { glyphGrid } from '../write/glyph.ts';
@@ -30,21 +31,28 @@ import {
   type Stranger,
 } from './stranger.ts';
 import '../../../core/city/finale.css';
+import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 import './stranger.css';
 
 // The Stranger at the Gate (tasks 4.2 and 4.3; ADR 0047): the Long Road In's last chapter. Read
 // the guest book, write the stranger's name, tell the table your story; then the finale screen.
 // The rules are in stranger.ts, the story in content/arabic/finale.json.
 
-/** Why the table stopped listening, said plainly, so a retry isn't a blind one. */
-function quietLine(e: unknown, otherwise: string): string {
+/**
+ * Why the table stopped listening, said plainly, and whether asking it again would be refused
+ * too (today's limit, or a site with no table), so no verdict is offered.
+ */
+function quiet(e: unknown, otherwise: string): { ended: string; limited: boolean } {
+  const no = (ended: string) => ({ ended, limited: true });
   if (e instanceof PartnerError && e.problem === 'daily-limit')
-    return 'You’ve used today’s lines at the inn. The table will hear your story tomorrow.';
+    return no('You’ve used today’s lines at the inn. Come back tomorrow and tell it again.');
   if (e instanceof PartnerError && e.problem === 'site-limit')
-    return 'The inn is full tonight: everyone’s talk has used up the day. Come back tomorrow.';
+    return no('The inn is full tonight: everyone’s talk has used up the day. Come back tomorrow.');
   if (e instanceof PartnerError && e.problem === 'not-set-up')
-    return 'The table can’t hear stories on this site yet: Settings → Services says what’s missing.';
-  return otherwise;
+    return no('The table can’t hear stories on this site right now.');
+  return { ended: otherwise, limited: false };
 }
 
 /** Tries at the stranger's name before the part is missed. */
@@ -59,12 +67,12 @@ type Stage =
       turns: InnTurn[];
       waiting: boolean;
       ended?: string;
-      /** Ended by today's partner limit: judging would be refused too. */
+      /** Judging would be refused too: today's partner limit, or no table on this site. */
       limited?: boolean;
       started: number;
     }
   | { kind: 'judging'; turns: InnTurn[]; started: number }
-  | { kind: 'missed'; why: string; verdict?: Verdict; xp: number }
+  | { kind: 'missed'; why: string; verdict?: Verdict }
   | { kind: 'passed'; xp: number };
 
 export function StrangerAtTheGate({
@@ -93,12 +101,7 @@ export function StrangerAtTheGate({
     };
   }, [api]);
 
-  if (failed)
-    return (
-      <p className="lesson__card">
-        The innkeeper’s book couldn’t be found. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The innkeeper’s book couldn’t be found.</FailedCard>;
   if (!progress) return <p className="arabic__loading">Lighting the lamps…</p>;
 
   const end = (passed: boolean, started: number, why: string, verdict?: Verdict) => {
@@ -106,7 +109,7 @@ export function StrangerAtTheGate({
     setStage(
       passed
         ? { kind: 'passed', xp: first ? FINALE_XP.pass : FINALE_XP.try }
-        : { kind: 'missed', why, verdict, xp: FINALE_XP.try },
+        : { kind: 'missed', why, verdict },
     );
     reportFinale(api, progress, passed, (Date.now() - started) / 1000).then(
       (next) => {
@@ -130,7 +133,11 @@ export function StrangerAtTheGate({
         }
         setStage({ kind: 'book', page, started });
       },
-      () => live.current && setFailed(true),
+      (e: unknown) => {
+        if (!live.current) return;
+        reloadIfStale(e);
+        setFailed(true);
+      },
     );
   };
 
@@ -149,13 +156,7 @@ export function StrangerAtTheGate({
             ...s,
             turns,
             waiting: false,
-            ended: quietLine(
-              e,
-              'The innkeeper is called to the kitchen. Tell your story another evening.',
-            ),
-            limited:
-              e instanceof PartnerError &&
-              (e.problem === 'daily-limit' || e.problem === 'site-limit'),
+            ...quiet(e, 'The innkeeper is called to the kitchen. Tell your story another evening.'),
           });
         },
       );
@@ -163,27 +164,27 @@ export function StrangerAtTheGate({
 
   const judge = (turns: InnTurn[], started: number) => {
     setStage({ kind: 'judging', turns, started });
+    // No verdict is no try: the story stays, to ask again.
+    const lost = (e: unknown) =>
+      setStage({
+        kind: 'story',
+        turns,
+        started,
+        waiting: false,
+        ...quiet(e, 'No verdict came. You can ask again.'),
+      });
     api.partner({ kind: 'inn-judge', turns }).then(
       (reply) => {
         if (!live.current) return;
         const verdict = readVerdict(reply.text);
         if (!verdict) {
-          setStage({ kind: 'missed', why: 'The table couldn’t agree tonight.', xp: 0 });
+          lost(null);
           return;
         }
         const passed = storyPassed(verdict, turns);
         end(passed, started, verdict.why, verdict);
       },
-      (e: unknown) =>
-        live.current &&
-        setStage({
-          kind: 'missed',
-          why: quietLine(
-            e,
-            'The table couldn’t agree tonight. Your story is still yours: tell it again another evening.',
-          ),
-          xp: 0,
-        }),
+      (e: unknown) => live.current && lost(e),
     );
   };
 
@@ -195,7 +196,7 @@ export function StrangerAtTheGate({
         </p>
       )}
       {stage.kind === 'intro' && (
-        <div className="lesson__card lesson__start">
+        <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The finale · the Long Road In</p>
           <h2 className="lesson__title">{FINALE_STORY.title}</h2>
           <p>{FINALE_STORY.intro}</p>
@@ -213,9 +214,7 @@ export function StrangerAtTheGate({
             </p>
           )}
           {finaleOpen(progress) ? (
-            <button type="button" className="lesson__go" onClick={begin}>
-              Go to the gate
-            </button>
+            <Button onClick={begin}>Go to the gate</Button>
           ) : (
             <p className="arabic__note">Opens once you are a Storyteller.</p>
           )}
@@ -283,18 +282,16 @@ export function StrangerAtTheGate({
         />
       )}
       {stage.kind === 'missed' && (
-        <div className="lesson__card stranger__result">
+        <div className="lesson__card wood-board stranger__result">
           <p className="lesson__kicker">The table goes quiet</p>
           <h2 className="lesson__title">Not tonight</h2>
           <p>{FINALE_STORY.missed}</p>
           {stage.verdict && <Verdicts verdict={stage.verdict} />}
           <p className="arabic__note">{stage.why}</p>
-          {stage.xp > 0 && <p className="arabic__xp">+{stage.xp} XP</p>}
+          <p className="arabic__xp">+{FINALE_XP.try} XP</p>
           <div className="lesson__actions">
             <NextStep onHere={begin} />
-            <button type="button" className="lesson__go" onClick={begin}>
-              Try again
-            </button>
+            <Button onClick={begin}>Try again</Button>
           </div>
         </div>
       )}
@@ -308,7 +305,8 @@ function GuestBook({ page, onDone }: { page: PageLine[]; onDone: (answers: strin
   const filled = page.every((_, i) => answers[i]);
   return (
     <form
-      className="lesson__card stranger__card"
+      className="lesson__card wood-board stranger__card"
+      data-answers
       onSubmit={(e) => {
         e.preventDefault();
         if (filled) onDone(answers);
@@ -344,9 +342,9 @@ function GuestBook({ page, onDone }: { page: PageLine[]; onDone: (answers: strin
         </fieldset>
       ))}
       <div className="lesson__actions">
-        <button type="submit" className="lesson__go" disabled={!filled}>
+        <Button type="submit" disabled={!filled}>
           Read it to them
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -363,7 +361,7 @@ function NameSlate({
 }) {
   const [score, setScore] = useState<TraceScore | null>(null);
   return (
-    <div className="lesson__card arabic__slate">
+    <div className="lesson__card wood-board arabic__slate">
       <p className="lesson__kicker">The slate · part 2 of 3</p>
       <p>{FINALE_STORY.slate}</p>
       <p className="finale__say">
@@ -394,14 +392,9 @@ function NameSlate({
               'The stranger tilts their head. That isn’t quite their name.'
             )}
           </p>
-          <button
-            type="button"
-            className="lesson__go"
-            onClick={() => onDone(score.passed)}
-            autoFocus
-          >
+          <Button onClick={() => onDone(score.passed)} autoFocus>
             {score.passed ? 'Write it in the book' : 'Try again'}
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -440,8 +433,19 @@ function Story({
     const el = lines.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [turns.length, waiting]);
+  // The button or the line field that had the focus goes while the table talks: the focus goes to
+  // what it is doing, and then to what happened, which reads it out.
+  const said = useRef<HTMLParagraphElement>(null);
+  // Where the player has put the focus elsewhere it stays, and a live region that was there from
+  // the start says it instead; it stays empty when the focus reads it, so it is heard once.
+  const aside = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const lost = isLost(document.activeElement);
+    if (lost) moveFocus(said.current);
+    if (aside.current) aside.current.textContent = lost ? '' : (ended ?? '');
+  }, [judging, ended]);
   return (
-    <div className="lesson__card arabic__chat">
+    <div className="lesson__card wood-board arabic__chat">
       <p className="lesson__kicker">
         Your story · part 3 of 3 · {mine} of {MAX_LINES}
       </p>
@@ -463,7 +467,7 @@ function Story({
                 }
               >
                 <span lang="ar" dir="rtl">
-                  {t.text}
+                  <FitWord>{t.text}</FitWord>
                 </span>
                 {shown.has(i) && (
                   <span lang="he" dir="rtl" className="arabic__bubble-he">
@@ -473,7 +477,7 @@ function Story({
               </button>
             ) : (
               <span lang="ar" dir="rtl">
-                {t.text}
+                <FitWord>{t.text}</FitWord>
               </span>
             )}
           </li>
@@ -482,30 +486,25 @@ function Story({
           <li className="arabic__bubble arabic__bubble--them arabic__typing">…</li>
         )}
       </ol>
+      <p className="visually-hidden" role="status" ref={aside} />
       {judging ? (
-        <p className="arabic__note" aria-live="polite">
+        <p className="arabic__note" aria-live="polite" ref={said}>
           The table talks it over…
         </p>
       ) : ended ? (
         <>
-          <p className="arabic__note">{ended}</p>
-          <div className="lesson__actions">
+          <p className="arabic__note" ref={said}>
+            {ended}
+          </p>
+          <div className="lesson__actions" data-held>
             {/* Enough lines told already: the story can still be judged, so the whole evening
                 isn't lost to one reply that didn't come (review, 2026-11-19). */}
             {/* Not after today's limit: the table's verdict would be refused the same way
                 (third review, 2026-11-19). */}
-            {mine >= STORY_LINES && !limited && (
-              <button type="button" className="lesson__go" onClick={onFinish}>
-                That’s my story
-              </button>
-            )}
-            <button
-              type="button"
-              className={mine >= STORY_LINES && !limited ? 'lesson__plain' : 'lesson__go'}
-              onClick={onLeave}
-            >
+            {mine >= STORY_LINES && !limited && <Button onClick={onFinish}>That’s my story</Button>}
+            <Button kind={mine >= STORY_LINES && !limited ? 'plain' : 'main'} onClick={onLeave}>
               Back to the gate
-            </button>
+            </Button>
           </div>
         </>
       ) : (
@@ -519,9 +518,9 @@ function Story({
           />
           <div className="lesson__actions">
             {mine >= STORY_LINES ? (
-              <button type="button" className="lesson__go" onClick={onFinish} disabled={waiting}>
+              <Button onClick={onFinish} busy={waiting}>
                 That’s my story
-              </button>
+              </Button>
             ) : (
               <p className="arabic__note">
                 Tell at least {STORY_LINES} lines; the table listens to {MAX_LINES}.
@@ -555,10 +554,9 @@ function Verdicts({ verdict }: { verdict: Verdict }) {
 
 /** The finale screen: worth reaching. */
 function Finale({ xp, onTable }: { xp: number; onTable?: () => void }) {
-  const picture = useMemo(() => pictureUrl('table', TABLE_STAGE, paintTable), []);
   return (
-    <div className="lesson__card finale__card">
-      <img className="finale__picture" src={picture} alt={FINALE_STORY.screen} />
+    <div className="lesson__card wood-board finale__card">
+      <FinalePicture place="stranger-table" alt={FINALE_STORY.screen} />
       <p className="lesson__kicker">The Long Road In · the end of the road</p>
       <h2 className="lesson__title">{FINALE_STORY.title}</h2>
       <p className="finale__epilogue">{FINALE_STORY.epilogue}</p>
@@ -567,11 +565,7 @@ function Finale({ xp, onTable }: { xp: number; onTable?: () => void }) {
       </p>
       <p className="arabic__xp">+{xp} XP</p>
       <div className="lesson__actions">
-        {onTable && (
-          <button type="button" className="lesson__go" onClick={onTable}>
-            The table is never empty: sit and talk
-          </button>
-        )}
+        {onTable && <Button onClick={onTable}>The table is never empty: sit and talk</Button>}
       </div>
     </div>
   );

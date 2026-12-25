@@ -39,6 +39,8 @@ At our size (Adam and a few friends), two keyers use 2 connections and at most a
    - `here`, every 5 seconds, and at once in answer to a newcomer, so each side knows the other is on.
    - `bye` when a player hangs up.
 
+   Each also carries `u`, the sender's user id (#1302). A tab takes a message only from the friend, or one with no `u` (a tab from an older build), so a player's own second tab is never the friend. An older tab of your own can still pass for the friend until it is reloaded.
+
    There is no text, no name and no score. Nothing is stored, by us or by Realtime. There is no chat: the key is the only voice (fellowship-build.md §5).
 5. **The friend's key is played 250 ms behind** (`WIRE_DELAY_MS`), timed by the sender's clock rather than by when each message arrived. Network jitter shorter than that doesn't change the rhythm, so the decoder reads it as it was keyed. The friend's tone is 760 Hz, a little higher than your own sidetone, so the two keys are easy to tell apart.
 6. **The line's state is shown in words:**
@@ -58,7 +60,7 @@ At our size (Adam and a few friends), two keyers use 2 connections and at most a
 
 ## Consequences
 
-- **Adam's step (free, a dashboard setting):** in the Supabase dashboard, Realtime → Settings, switch **"Allow public access"** off, for the dev project and the live one. Our app always asks for a private channel, so this doesn't change how it works. It stops a modified client from opening a public channel with the same name. Written in [RUNNING.md](../process/RUNNING.md#friends) and in [VERSIONS.md](../process/VERSIONS.md) 2.4.
+- **Adam's step (free, a dashboard setting):** in the Supabase dashboard, Realtime → Settings, switch **"Allow public access"** off, for the dev project and the live one. Our app always asks for a private channel, so this doesn't change how it works. It stops a modified client from opening a public channel with the same name. Written in [RUNNING.md](../process/RUNNING.md#friends) and in [VERSIONS.md](../archive/VERSIONS.md) 2.4.
 - **What the tests prove:**
   - The policy is tested in the database (`fellowship.test.ts`, "the wire"), against a stand-in `realtime.messages` in the test shim. Friends may hear and key; strangers, a third player, a bad name and an ended friendship may not.
   - The app is tested against a fake Realtime socket (`tests/e2e/fake-realtime.ts`), shaped by what supabase-js 2.118 was seen to send. Two pages key K to each other and read it. A dropped line recovers, a refused line can be tried again, and the phone's brass key keys too.

@@ -14,7 +14,6 @@ export function PasswordField({
   minLength,
   describedBy,
   className = 'auth__label',
-  inputClassName = 'auth__input',
 }: {
   label: string;
   value: string;
@@ -25,7 +24,6 @@ export function PasswordField({
   describedBy?: string;
   /** The wrapper's class: the sign-in panel's by default, Settings passes its own. */
   className?: string;
-  inputClassName?: string;
 }) {
   const id = useId();
   const capsId = useId();
@@ -41,7 +39,7 @@ export function PasswordField({
       <span className="pwfield__row">
         <input
           id={id}
-          className={inputClassName}
+          className="panel__input"
           type={shown ? 'text' : 'password'}
           autoComplete={autoComplete}
           // A shown password is still a password: no spelling marks, no capital first letter.

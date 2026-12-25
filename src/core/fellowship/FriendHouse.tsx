@@ -1,13 +1,24 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Look } from '../avatar/looks.ts';
 import { PlaceScreen } from '../city/PlaceScreen.tsx';
+import { Button } from '../ui/Button.tsx';
 import { coziness } from '../home/cozy.ts';
-import { PanelDialog } from '../home/HouseRoom.tsx';
-import { parseLayout, STARTER, type Layout, type RoomId } from '../home/layout.ts';
+import {
+  byTheWindow,
+  parseLayout,
+  ROOM,
+  STARTER,
+  type Layout,
+  type RoomId,
+} from '../home/layout.ts';
+import { CornerRoom } from '../home/corner/CornerRoom.tsx';
+import { walkable } from '../home/corner/pictures.ts';
+import { useNews } from '../home/corner/useNews.ts';
+import type { Friend } from '../home/corner/useFriends.ts';
 import { useGathering, type LiveApi } from '../home/live.ts';
-import { Room } from '../home/Room.tsx';
-import { Link } from '../Link.tsx';
 import { LeaveNote } from './Notes.tsx';
+import { Panel } from '../ui/Panel.tsx';
+import { PlaceWait } from '../ui/PlaceWait.tsx';
 import { FlameIcon } from '../player/icons.tsx';
 import {
   achievementNames,
@@ -31,7 +42,6 @@ export function FriendHouse({
   id,
   source,
   look,
-  backdrop,
   live,
 }: {
   id: string;
@@ -40,12 +50,23 @@ export function FriendHouse({
   live?: LiveApi;
   /** Your own look, to walk in as; the room waits for it. */
   look?: Look;
-  /** The house's painted room, behind everything. */
-  backdrop?: ReactNode;
 }) {
   const [visit, setVisit] = useState<Visit | null | 'loading' | 'failed'>('loading');
-  const [panel, setPanel] = useState<'shelf' | 'letterbox' | null>(null);
   const [where, setWhere] = useState<RoomId>('home');
+  // Bumped by “Try again”: the effect below drops the last read and starts one.
+  const [tries, setTries] = useState(0);
+  const retry = useRef<HTMLButtonElement>(null);
+  const again = () => {
+    // The button goes while it reads: the keyboard waits on the title.
+    document.querySelector<HTMLElement>('h1[tabindex]')?.focus();
+    setVisit('loading');
+    setTries((n) => n + 1);
+  };
+  useEffect(() => {
+    // Failed once more: back on the button, unless the player has gone elsewhere meanwhile.
+    if (tries && visit === 'failed' && document.activeElement?.matches('h1[tabindex]'))
+      retry.current?.focus();
+  }, [visit, tries]);
   useEffect(() => {
     let live = true;
     // The route takes an id in any case; the database's ids are lowercase.
@@ -75,79 +96,115 @@ export function FriendHouse({
     return () => {
       live = false;
     };
-  }, [id, source]);
+  }, [id, source, tries]);
 
   const card = typeof visit === 'object' && visit ? visit.card : null;
   const friend = card?.id ?? null;
   const [mates, move] = useGathering(live, friend, friend ? [friend] : null);
   const host = mates.find((m) => m.id === friend);
   const elsewhere = host && host.room !== where;
-  const title = card ? `${card.name}’s house` : 'A friend’s house';
+  const theirs = typeof visit === 'object' && visit ? visit.layout : null;
+  const theirRoof = typeof visit === 'object' && visit ? visit.roof : null;
+  const load = useMemo(
+    () => (of: RoomId) => Promise.resolve(of === 'roof' ? theirRoof : theirs),
+    [theirs, theirRoof],
+  );
+  // Where they stand while they aren't home.
+  // The window didn’t move when the house grew (#1294): it is the middle of the first 14 columns.
+  const byWindow = useMemo(
+    () => theirs && byTheWindow(walkable(theirs), { ...ROOM, cols: 14 }),
+    [theirs],
+  );
+  const company = !card
+    ? ''
+    : host
+      ? // Without their roof here there are no stairs, so none is named.
+        elsewhere && (where === 'roof' || theirRoof)
+        ? host.room === 'roof'
+          ? `${card.name} is home, up on the roof.`
+          : `${card.name} is home, down in their room.`
+        : `${card.name} is home.`
+      : '';
+  const news = useNews(
+    card && host
+      ? [{ id: card.id, name: card.name, room: host.room, words: company.replace(/\.$/, ' now.') }]
+      : [],
+  );
+  const stairs = where === 'roof' ? 'Down to their room' : 'Up to their roof';
+  const climb = () => setWhere(where === 'roof' ? 'home' : 'roof');
+  if (card && look && byWindow) {
+    const them = { id: card.id, name: card.name, look: card.look, host: true };
+    // Not home, they stand by their window: never up on the roof.
+    const friends: Friend[] = !host
+      ? where === 'home'
+        ? [{ ...them, at: byWindow, seat: null, still: true }]
+        : []
+      : host.room === where
+        ? [{ ...them, at: host.at, seat: host.seat }]
+        : [];
+    return (
+      <CornerRoom
+        key={where}
+        where={where}
+        onLoad={load}
+        look={look}
+        visit={{
+          name: card.name,
+          titles: {
+            trophies: `${card.name}’s trophies`,
+            fellowship: `${card.name}’s letterbox`,
+          },
+        }}
+        panels={{
+          trophies: <Shelf card={card} />,
+          fellowship: <LeaveNote friend={card.id} name={card.name} source={source} />,
+        }}
+        friends={friends}
+        onMove={move}
+        whoIsHome={company}
+        news={news}
+        more={
+          theirRoof && (
+            // The second tap of a double tap would take you straight back.
+            <Button kind="plain" onClick={(e) => e.detail < 2 && climb()}>
+              {stairs}
+            </Button>
+          )
+        }
+      />
+    );
+  }
   return (
-    <PlaceScreen place="house" wide title={title}>
-      {backdrop}
-      <Link className="friend-house__home" href="/house">
-        ← Back to your house
-      </Link>
+    <PlaceScreen
+      place="house"
+      wide
+      title={card ? `${card.name}’s house` : 'A friend’s house'}
+      back={{ href: '/house', to: 'Back to your house' }}
+    >
       {(visit === 'loading' || (card && !look)) && (
-        <p className="place__loading">Knocking at the door…</p>
+        <PlaceWait of="answer" className="place__loading">
+          Knocking at the door…
+        </PlaceWait>
       )}
+      {/* Always here, so a second failure is read out too. */}
+      <p className="friend-house__note" role="status">
+        {visit === 'failed' && 'Couldn’t reach this house just now.'}
+      </p>
       {visit === 'failed' && (
-        <p className="friend-house__note" role="status">
-          Couldn’t reach this house just now. Try again in a moment.
-        </p>
+        <Button
+          ref={retry}
+          kind="plain"
+          // A held Enter is one press, and so is a double tap.
+          onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
+          onClick={(e) => e.detail < 2 && again()}
+        >
+          Try again
+        </Button>
       )}
       {visit === null && (
         <p className="friend-house__note" role="status">
           This door is closed. Only friends in each other’s Fellowship can visit.
         </p>
-      )}
-      {typeof visit === 'object' && visit && look && (
-        <Room
-          key={where}
-          where={where}
-          layout={where === 'roof' && visit.roof ? visit.roof : visit.layout}
-          look={look}
-          host={{ name: visit.card.name, look: visit.card.look, live: host }}
-          onMove={move}
-          onUse={(def) => {
-            // The shelf shows their card; the letterbox takes a note (task 8.1).
-            if (def.does === 'trophies') setPanel('shelf');
-            else if (def.does === 'fellowship') setPanel('letterbox');
-            else return def.visit ?? def.line;
-            return undefined;
-          }}
-        />
-      )}
-      {typeof visit === 'object' && visit?.roof && look && (
-        <button
-          type="button"
-          className="decorate__start"
-          onClick={() => setWhere(where === 'roof' ? 'home' : 'roof')}
-        >
-          {where === 'roof' ? 'Down to their room' : 'Up to their roof'}
-        </button>
-      )}
-      {card && look && (
-        <p className="friend-house__company" role="status">
-          {host
-            ? elsewhere
-              ? host.room === 'roof'
-                ? `${card.name} is home, up on the roof.`
-                : `${card.name} is home, down in their room.`
-              : `${card.name} is home.`
-            : ''}
-        </p>
-      )}
-      {panel === 'shelf' && card && (
-        <PanelDialog title={`${card.name}’s trophies`} onClose={() => setPanel(null)}>
-          <Shelf card={card} />
-        </PanelDialog>
-      )}
-      {panel === 'letterbox' && card && (
-        <PanelDialog title={`${card.name}’s letterbox`} onClose={() => setPanel(null)}>
-          <LeaveNote friend={card.id} name={card.name} source={source} />
-        </PanelDialog>
       )}
     </PlaceScreen>
   );
@@ -156,23 +213,20 @@ export function FriendHouse({
 function Shelf({ card }: { card: FriendCard }) {
   const trophies = achievementNames(card.achievements);
   return (
-    <div className="friend-house">
-      <p className="friend-house__plate">
-        <span className="friend-house__name">{card.name}</span>
-        <span className="friend-house__line">
-          Level {card.level}
-          {card.title && <> · {card.title}</>}
-        </span>
-        <span className="friend-house__line">Their room: {coziness(card.cozy).tier.name}</span>
+    <Panel title={card.name} className="friend-house">
+      <p className="friend-house__line">
+        Level {card.level}
+        {card.title && <> · {card.title}</>}
       </p>
-      <section className="friend-house__shelf" aria-label="Trophies">
+      <p className="friend-house__line">Their room: {coziness(card.cozy).tier.name}</p>
+      <section aria-label="Trophies">
         <p className="friend-house__line">
           <span className="fellowship__flame">
             <FlameIcon />
           </span>{' '}
           {card.streak === 1 ? '1 day' : `${card.streak} days`} in a row
         </p>
-        <h2 className="friend-house__heading">Ranks</h2>
+        <h3 className="friend-house__heading">Ranks</h3>
         {card.ranks.length > 0 ? (
           <ul className="fellowship__ranks">
             {card.ranks.map((r) => (
@@ -182,7 +236,7 @@ function Shelf({ card }: { card: FriendCard }) {
         ) : (
           <p className="friend-house__note">No rank yet: the road is still ahead.</p>
         )}
-        <h2 className="friend-house__heading">Achievements</h2>
+        <h3 className="friend-house__heading">Achievements</h3>
         {trophies.length > 0 ? (
           <ul className="friend-house__trophies">
             {trophies.map((t) => (
@@ -193,6 +247,6 @@ function Shelf({ card }: { card: FriendCard }) {
           <p className="friend-house__note">None on the wall yet.</p>
         )}
       </section>
-    </div>
+    </Panel>
   );
 }

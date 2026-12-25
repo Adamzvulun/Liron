@@ -6,7 +6,7 @@ try {
   const signedIn = Object.keys(localStorage).some(function (k) {
     return /^sb-.*-auth-token$/.test(k);
   });
-  // 'waymark:goodbye' is GOODBYE_KEY (account.ts). Invite links live at /join, never at /.
+  // 'waymark:goodbye' is GOODBYE_KEY (goodbye.ts). Invite links live at /join, never at /.
   if (
     l.pathname === '/' &&
     !l.hash &&
@@ -23,6 +23,17 @@ try {
     const del = indexedDB.deleteDatabase('waymark-content');
     del.onsuccess = del.onerror = del.onblocked = go;
     setTimeout(go, 300);
+  } else if (!signedIn) {
+    // The sign-in screens come beside the app, not after it (#991). vite.config.ts names them.
+    for (const file of (document.currentScript.dataset.signIn || '').split(' ').filter(Boolean)) {
+      const link = document.createElement('link');
+      link.rel = file.endsWith('.css') ? 'preload' : 'modulepreload';
+      if (link.rel === 'preload') link.as = 'style';
+      link.crossOrigin = '';
+      link.dataset.signIn = ''; // App.tsx looks for this
+      link.href = file;
+      document.head.append(link);
+    }
   }
 } catch (e) {
   /* storage or IndexedDB blocked: the app decides */

@@ -3,6 +3,8 @@
 .song {
   width: min(100%, 760px);
   margin: 0 auto;
+  /* The video's least height asks for 355px of width: the column must not grow to it. */
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .song__top h2,
@@ -10,10 +12,15 @@
   margin: 0 0 8px;
 }
 
+/* The paste card’s title is a kicker: spaced as the card’s paragraphs are. */
+.song__paste h2 {
+  margin: 0 0 12px;
+}
+
 .song__small {
   margin: 0 0 6px;
   font-size: 15px;
-  color: var(--guild-arabic-ink);
+  color: var(--cream-soft);
 }
 
 .song__video {
@@ -21,8 +28,8 @@
   min-height: 200px;
   aspect-ratio: 16 / 9;
   background: var(--ink);
-  border: var(--outline-ui);
-  border-radius: var(--radius-card);
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
   overflow: hidden;
 }
 
@@ -51,10 +58,10 @@
 .song__fix textarea {
   min-height: 44px;
   padding: 0 10px;
-  border: 3px solid var(--ink);
-  border-radius: 10px;
-  background: #fff6df;
-  color: var(--ink);
+  border: 2px solid var(--cream-soft);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
+  color: var(--cream);
   font-family: inherit;
   font-size: 18px;
 }
@@ -72,10 +79,8 @@
 }
 
 .song__dots {
-  width: 14px;
-  height: 14px;
+  border: 7px solid; /* the words' own color; a border also shows in forced colors */
   border-radius: 50%;
-  background: var(--ember);
   animation: song-pulse 1.2s ease-in-out infinite;
 }
 
@@ -100,10 +105,8 @@
   margin-bottom: 8px;
 }
 
-.song__bar .lesson__plain {
-  min-height: 44px;
-  padding: 6px 16px;
-  font-size: 16px;
+.song__bar .btn {
+  font-size: var(--text-md);
 }
 
 .song__nudge {
@@ -117,13 +120,14 @@
 .song__link {
   min-width: 44px;
   min-height: 44px;
-  border: 3px solid var(--ink);
-  border-radius: 10px;
-  background: #fff6df;
-  color: var(--ink);
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--plank);
+  color: var(--cream);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
+  box-shadow: inset 0 0 0 2px var(--plank-edge);
 }
 
 .song__link {
@@ -141,13 +145,13 @@
 
 .song__line {
   padding: 8px 12px;
-  border: 3px solid transparent;
-  border-radius: 12px;
+  border: 2px solid transparent;
+  border-radius: var(--radius-small);
 }
 
 .song__line.is-lit {
-  border-color: var(--ink);
-  background: #fff6df;
+  border-color: var(--cream-soft);
+  background: var(--board-deep);
 }
 
 .arabic .lesson__card .song__line p {
@@ -166,7 +170,7 @@
 .song__word {
   padding: 0 2px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-small);
   background: none;
   color: inherit;
   font: inherit;
@@ -174,19 +178,20 @@
 }
 
 .song__word.is-lit {
-  background: var(--lamplight);
+  background: var(--teal);
+  color: var(--cream-pale);
 }
 
 .song__word.is-doubt,
 .song__ar span.is-doubt {
   text-decoration: underline dotted;
-  text-decoration-color: var(--stone);
+  text-decoration-color: var(--cream-soft);
   text-underline-offset: 6px;
 }
 
 .song__latin {
   font-style: italic;
-  color: var(--guild-arabic-ink);
+  color: var(--cream-soft);
 }
 
 .song__latin[lang='he'] {
@@ -197,9 +202,9 @@
 .song__panel {
   margin-top: 6px;
   padding: 8px 12px;
-  border: 3px solid var(--ink);
-  border-radius: 12px;
-  background: var(--vellum);
+  border: 2px solid var(--plank-edge);
+  border-radius: var(--radius-small);
+  background: var(--board);
 }
 
 .song__panel-ar {
@@ -209,22 +214,23 @@
 
 .song__status {
   padding: 2px 8px;
-  border: 2px solid var(--ink);
-  border-radius: 999px;
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
   font-size: 14px;
   font-weight: 800;
 }
 
 .song__status--known {
-  background: #cfe8b0;
+  background: var(--green);
+  color: var(--cream-pale);
 }
 
 .song__status--met {
-  background: #f3d58f;
+  background: var(--plank);
 }
 
 .song__status--new {
-  background: #f1c9bd;
+  background: var(--board-deep);
 }
 
 .song__fix {
@@ -241,7 +247,17 @@
   list-style: none;
 }
 
-.song__book .lesson__plain {
+.song__book .btn {
+  justify-content: flex-start;
   width: 100%;
   text-align: start;
+}
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  .song__word.is-lit {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }

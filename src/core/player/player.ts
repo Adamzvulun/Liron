@@ -12,8 +12,11 @@ import {
   type Today,
   type TodaysContracts,
   type Wallet,
+  Unreachable,
+  MARKET_UNREACHED,
 } from '../progress/store.ts';
-import type { MyAchievements } from '../achievements/achievements.ts';
+import { reportError } from '../errorReport.ts';
+import { plaques, type MyAchievements } from '../achievements/achievements.ts';
 
 /** What the level-up card shows. Several level-ups before it's dismissed merge into one. */
 export type LevelUpInfo = Pick<
@@ -63,6 +66,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     achievements: null,
   };
   const listeners = new Set<() => void>();
+  // In the order typed: the saved name, then each newer one not known to have failed.
+  let names: { name: string }[] = [];
   const set = (next: Partial<PlayerState>) => {
     state = { ...state, ...next };
     listeners.forEach((l) => l());
@@ -73,6 +78,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
   // Loading the wallet and the contracts take tickets too: a purse read before a purchase must
   // not undo it (review, 2026-11-19). `newestGold` is the purse last shown.
   let purseTicket = 0;
+  // The newest save of the look: an older one's read-back, answering late, is dropped.
+  let lookTicket = 0;
   let purseShown = 0;
   let newestGold: number | null = null;
   const newerPurse = (ticket: number, gold: number) => {
@@ -80,6 +87,97 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     purseShown = ticket;
     newestGold = gold;
     return true;
+  };
+  /** Reads the stall, purse, shields and wardrobe again; null if it couldn't, changing nothing. */
+  const reread = async (): Promise<{ shields: number; owned: string[] } | null> => {
+    const ticket = ++purseTicket;
+    try {
+      const [market, wallet, today, profile] = await Promise.all([
+        store.market(),
+        store.wallet(),
+        store.today(),
+        store.profile(),
+      ]);
+      // Something newer was shown while this read: its stall and wardrobe stand, so read again.
+      if (!newerPurse(ticket, wallet.gold)) return reread();
+      const next: Partial<PlayerState> = { market, wallet, today };
+      if (state.profile) next.profile = { ...state.profile, owned: profile.owned };
+      set(next);
+      return { shields: today.shields, owned: profile.owned };
+    } catch (e) {
+      console.warn('market: couldn’t read it again', e);
+      return null;
+    }
+  };
+  // The shields held before a shield buy that got no answer and isn't seen yet. A shield is the
+  // one ware a second call charges for again, so the next press reads before it buys.
+  // shortcut: a lost buy the server still hasn’t applied when we read again can be paid a second
+  // time; give `buy_item` a key per try to close it.
+  let lostShield: number | null = null;
+  // The buys on their way: the Market forgets “Buying…” when you leave it, so a second press of
+  // the same ware gets the first one’s answer.
+  const buys = new Map<string, Promise<string | null>>();
+  const buyOnce = async (id: string): Promise<string | null> => {
+    const ware = state.market?.wares.find((w) => w.id === id);
+    const shield = ware?.kind === 'functional';
+    if (shield && lostShield !== null) {
+      const now = await reread();
+      if (!now) return MARKET_UNREACHED;
+      const landed = now.shields > lostShield;
+      lostShield = null;
+      if (landed) return null;
+    }
+    const shields = state.today?.shields;
+    const ticket = ++purseTicket;
+    try {
+      const w = await store.buyItem(id);
+      const next: Partial<PlayerState> = {};
+      const newer = newerPurse(ticket, w.gold);
+      if (state.wallet && newer) next.wallet = { ...state.wallet, gold: w.gold, gems: w.gems };
+      if (state.today && newer) next.today = { ...state.today, shields: w.shields };
+      if (ware?.kind !== 'functional' && state.profile && !state.profile.owned.includes(id)) {
+        next.profile = { ...state.profile, owned: [...state.profile.owned, id] };
+      }
+      const gold = newer ? w.gold : (state.wallet?.gold ?? w.gold);
+      if (state.market) {
+        next.market = {
+          ...state.market,
+          wares: state.market.wares.map((x) => ({
+            ...x,
+            owned: x.id === id ? x.kind !== 'functional' || w.shields >= 2 : x.owned,
+            affordable: gold >= x.price,
+          })),
+        };
+      }
+      set(next);
+      return null;
+    } catch (e) {
+      console.warn('buy', e);
+      if (e instanceof Unreachable) {
+        const now = await reread();
+        if (shield) {
+          if (shields === undefined) return MARKET_UNREACHED;
+          if (now && now.shields > shields) return null;
+          lostShield = shields;
+        } else if (now?.owned.includes(id)) return null;
+        return MARKET_UNREACHED;
+      }
+      const m = (e as Error).message;
+      const why = /too little gold/.test(m)
+        ? 'Not enough gold yet.'
+        : /already owned/.test(m)
+          ? 'You already have this.'
+          : /not for sale today/.test(m)
+            ? 'That’s gone; the stall has new wares today.'
+            : null;
+      if (why) {
+        // The purse or the stall moved elsewhere: show them as they are (#1418).
+        await reread();
+        return why;
+      }
+      reportError(e);
+      return 'The Market couldn’t do that. Try again in a moment.';
+    }
   };
   return {
     subscribe(listener: () => void) {
@@ -135,6 +233,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       try {
         const c = await store.openChest(id);
         const next: Partial<PlayerState> = { chests: state.chests.filter((x) => x.id !== id) };
+        // A shield from a chest isn’t the lost buy landing.
+        if (lostShield !== null && c.shield && !c.shieldGold) lostShield++;
         if (c.wallet && newerPurse(ticket, c.wallet.gold)) {
           if (state.wallet) {
             next.wallet = { ...state.wallet, gold: c.wallet.gold, gems: c.wallet.gems };
@@ -163,42 +263,20 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         return false;
       }
     },
+    /** For a gift that got no answer (#1305): shows what the database now says. */
+    reread,
     /**
      * Buys one of today's wares: the database takes the gold and gives the item. The purse,
-     * shields and wardrobe follow. Returns null, or why it couldn't be bought.
+     * shields and wardrobe follow. Returns null, or why it couldn't be bought. With no answer it
+     * reads again, and returns null if the ware turns out to be yours.
      */
-    async buy(id: string): Promise<string | null> {
-      const ware = state.market?.wares.find((w) => w.id === id);
-      const ticket = ++purseTicket;
-      try {
-        const w = await store.buyItem(id);
-        const next: Partial<PlayerState> = {};
-        const newer = newerPurse(ticket, w.gold);
-        if (state.wallet && newer) next.wallet = { ...state.wallet, gold: w.gold, gems: w.gems };
-        if (state.today && newer) next.today = { ...state.today, shields: w.shields };
-        if (ware?.kind !== 'functional' && state.profile && !state.profile.owned.includes(id)) {
-          next.profile = { ...state.profile, owned: [...state.profile.owned, id] };
-        }
-        const gold = newer ? w.gold : (state.wallet?.gold ?? w.gold);
-        if (state.market) {
-          next.market = {
-            ...state.market,
-            wares: state.market.wares.map((x) => ({
-              ...x,
-              owned: x.id === id ? x.kind !== 'functional' || w.shields >= 2 : x.owned,
-              affordable: gold >= x.price,
-            })),
-          };
-        }
-        set(next);
-        return null;
-      } catch (e) {
-        const m = (e as Error).message;
-        if (/too little gold/.test(m)) return 'Not enough gold yet.';
-        if (/already owned/.test(m)) return 'You already have this.';
-        if (/not for sale today/.test(m)) return 'That’s gone; the stall has new wares today.';
-        return m;
+    buy(id: string): Promise<string | null> {
+      let running = buys.get(id);
+      if (!running) {
+        running = buyOnce(id).finally(() => buys.delete(id));
+        buys.set(id, running);
       }
+      return running;
     },
     /**
      * Opens the roof (task 8.4): the database takes the gems and gives an empty roof. The purse
@@ -214,8 +292,21 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       } catch (e) {
         const m = (e as Error).message;
         if (/too few gems/.test(m)) return 'Not enough gems yet.';
-        if (/already open/.test(m)) return null;
-        return m;
+        if (/already open/.test(m)) {
+          // A reread that failed earlier may have left the gems unspent here.
+          await reread();
+          return null;
+        }
+        console.warn('openRoof', e);
+        if (e instanceof Unreachable) {
+          // It may have been done: show the purse as it is now before another try.
+          // '' when the purse couldn’t be read either: the gems shown are old (useRoof.ts).
+          return (await reread())
+            ? 'We couldn’t reach Waymark. Check your connection and try again.'
+            : '';
+        }
+        reportError(e);
+        return 'Your roof couldn’t be opened. Try again in a moment.';
       }
     },
     applyAward(award: Award) {
@@ -260,6 +351,10 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       const clean = name.trim().replace(/\s+/g, ' ');
       if (clean.length > MAX_NAME_LENGTH) return false;
       const before = state.profile;
+      // With no save running, the name shown is the saved one.
+      if (names.length < 2) names = [{ name: before?.displayName ?? '' }];
+      const mine = { name: clean };
+      names.push(mine);
       set({
         profile: {
           ...(before ?? { avatar: DEFAULT_LOOK, owned: [], title: '', guideSeen: [] }),
@@ -268,9 +363,13 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       });
       try {
         await store.setDisplayName(clean);
+        // Saved: what was typed before it no longer counts (-1, already passed: removes nothing).
+        names.splice(0, names.indexOf(mine));
         return true;
       } catch {
-        set({ profile: before });
+        names = names.filter((n) => n !== mine);
+        const displayName = names.at(-1)?.name ?? '';
+        set({ profile: before && { ...(state.profile ?? before), displayName } });
         return false;
       }
     },
@@ -281,10 +380,15 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     async loadAchievements(): Promise<boolean> {
       try {
         const achievements = await store.achievements();
+        const titles = plaques(achievements).flatMap((p) => (p.sample && p.title ? [p.title] : []));
         set({
           achievements,
           wallet: state.wallet && { ...state.wallet, gems: achievements.gems },
-          profile: state.profile && { ...state.profile, title: achievements.title },
+          profile: state.profile && {
+            ...state.profile,
+            title: achievements.title,
+            ...(state.profile.sample && { sample: { ...state.profile.sample, titles } }),
+          },
         });
         return true;
       } catch {
@@ -323,6 +427,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     /** Saves the avatar's look (#29). Returns false, keeping the old look, if it couldn't. */
     async setAvatar(look: Look): Promise<boolean> {
       const before = state.profile;
+      const ticket = ++lookTicket;
       set({
         profile: {
           ...(before ?? { displayName: '', owned: [], title: '', guideSeen: [] }),
@@ -331,6 +436,16 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       });
       try {
         await store.setAvatar(look);
+        // With the keeper's samples, what was saved may not be what was picked: they may have
+        // gone meanwhile (#1216). Read back what the square should wear.
+        if (before?.sample)
+          try {
+            const { avatar, sample } = await store.profile();
+            if (ticket === lookTicket && state.profile)
+              set({ profile: { ...state.profile, avatar, sample } });
+          } catch (e) {
+            console.warn('samples: the saved look couldn’t be read back', e);
+          }
         return true;
       } catch {
         set({ profile: before });

@@ -32,8 +32,8 @@ test.describe('invite links (ADR 0052)', () => {
     const made: string[] = [];
     await signedIn(page, [], [], null, [], { invites: { inviter: true, made } });
     await page.goto('/');
-    await page.getByRole('button', { name: 'Settings' }).click();
-    await expect(page.getByRole('heading', { name: 'Invite a friend' })).toBeVisible();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Invite a friend' }).click();
     await page.getByRole('button', { name: 'Create invite link' }).click();
     const link = page.getByLabel('Invite link');
     // The fake records the code when the request arrives: wait for it before reading it, or a
@@ -61,7 +61,8 @@ test.describe('invite links (ADR 0052)', () => {
     const made: string[] = [];
     await signedIn(page, [], [], null, [], { invites: { inviter: true, made } });
     await page.goto('/');
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Invite a friend' }).click();
     await page.getByRole('button', { name: 'Create invite link' }).click();
     await page.getByRole('button', { name: 'Share' }).click();
     const shared = await page.evaluate(() => (window as unknown as { shared: unknown[] }).shared);
@@ -87,7 +88,8 @@ test.describe('invite links (ADR 0052)', () => {
     });
     await signedIn(page, [], [], null, [], { invites: { inviter: true } });
     await page.goto('/');
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Invite a friend' }).click();
     await page.getByRole('button', { name: 'Create invite link' }).click();
     await page.getByRole('button', { name: 'Share' }).click();
     await expect(page.getByText('Couldn’t share. Use Copy link.')).toHaveCount(0);
@@ -101,7 +103,8 @@ test.describe('invite links (ADR 0052)', () => {
       route.fulfill({ status: 503, json: { error: 'not-set-up' } }),
     );
     await page.goto('/');
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await page.getByRole('button', { name: 'Invite a friend' }).click();
     await expect(
       page.getByText('Invite links aren’t set up on this site yet', { exact: false }),
     ).toBeVisible();
@@ -111,9 +114,9 @@ test.describe('invite links (ADR 0052)', () => {
   test('a player who isn’t an inviter sees no invite section', async ({ page }) => {
     await signedIn(page);
     await page.goto('/');
-    await page.getByRole('button', { name: 'Settings' }).click();
+    await page.getByRole('link', { name: 'Settings' }).click();
     await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Invite a friend' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Invite a friend' })).toHaveCount(0);
   });
 
   test('a friend opens the link, creates an account and is signed in', async ({ page }) => {
@@ -121,10 +124,11 @@ test.describe('invite links (ADR 0052)', () => {
     const sent = await joinApi(page, true);
     await page.goto(`/join#${CODE}`);
     await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+    await expect(page).toHaveTitle('Create your account – Waymark');
     await expect(page.getByText('You’ve been invited to Waymark.')).toBeVisible();
     await fill(page);
     await page.getByRole('button', { name: 'Create account' }).click();
-    await expect(page.getByRole('button', { name: 'Settings' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
     await expect(page).toHaveURL(/\/$/);
     expect(sent).toEqual([
       { action: 'check', code: CODE },

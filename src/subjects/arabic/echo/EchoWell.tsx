@@ -4,7 +4,9 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { Ar } from '../lesson/ScriptLesson.tsx';
 import { seeded } from '../lesson/questions.ts';
 import { useAudio } from '../lesson/useAudio.ts';
-import { parseProgress, type ArabicProgress } from '../progress.ts';
+import { SoundNotice } from '../lesson/Sound.tsx';
+import { useSound, type Play } from '../lesson/useSound.ts';
+import { enoughAnswered, parseProgress, type ArabicProgress } from '../progress.ts';
 import { DECK, ECHO_POOL, wordsFrom, type Word } from '../words.ts';
 import {
   applyRound,
@@ -23,6 +25,8 @@ import { HEAR_MIN, hearable, hearOpen, hearPool, type HearSentence } from './hea
 import { Shadowing } from './Shadowing.tsx';
 import './echo.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 
 type Stage =
@@ -36,7 +40,14 @@ type Stage =
       answers: PairAnswer[];
       startedAt: number;
     }
-  | { kind: 'result'; answers: PairAnswer[]; heard: SoundPair | null; next: ArabicProgress };
+  | {
+      kind: 'result';
+      answers: PairAnswer[];
+      heard: SoundPair | null;
+      next: ArabicProgress;
+      /** More than half skipped: it isn’t counted as a round. */
+      short: boolean;
+    };
 
 const secondsSince = (t: number) => (performance.now() - t) / 1000;
 const SIDES: readonly Side[] = ['a', 'b'];
@@ -78,12 +89,7 @@ export function EchoWell({ api }: { api: SubjectApi }) {
     };
   }, [api]);
 
-  if (failed)
-    return (
-      <p className="lesson__card">
-        The well’s rope couldn’t be found. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The well’s rope couldn’t be found.</FailedCard>;
   if (!progress || !deck) return <p className="arabic__loading">Lowering the bucket…</p>;
   // Every round and every sentence here is the deck's: without it, say so before the rope.
   if (deck.items.length === 0) return <NoDeck what="words" />;
@@ -97,14 +103,26 @@ export function EchoWell({ api }: { api: SubjectApi }) {
       startedAt: performance.now(),
     });
 
-  const finish = (answers: PairAnswer[], startedAt: number) => {
-    const { next, heard } = applyRound(progress, answers);
+  const finish = (answers: PairAnswer[], asked: number, startedAt: number) => {
+    // Every question skipped: nothing is saved.
+    if (!answers.length) {
+      setStage({ kind: 'result', answers, heard: null, next: progress, short: true });
+      return;
+    }
+    const counts = enoughAnswered(answers.length, asked);
+    const { next, heard } = applyRound(progress, answers, counts);
     setProgress(next);
-    setStage({ kind: 'result', answers, heard, next });
-    reportRound(api, next, answers, heard, secondsSince(startedAt)).then(
+    setStage({ kind: 'result', answers, heard, next, short: !counts });
+    const seconds = secondsSince(startedAt);
+    reportRound(api, next, answers, heard, seconds, undefined, counts).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
+  };
+
+  const advance = (at: Extract<Stage, { kind: 'round' }>, answers: PairAnswer[]) => {
+    if (at.index + 1 >= at.questions.length) finish(answers, at.questions.length, at.startedAt);
+    else setStage({ ...at, index: at.index + 1, answers });
   };
 
   const current = stage.kind === 'round' ? stage.questions[stage.index] : undefined;
@@ -146,7 +164,7 @@ export function EchoWell({ api }: { api: SubjectApi }) {
           onLeave={() => setStage({ kind: 'start' })}
         />
       )}
-      {stage.kind === 'round' && stage.questions.length === 0 && <NoDeck what="words" />}
+      {stage.kind === 'round' && stage.questions.length === 0 && <NoDeck what="words" says />}
       {stage.kind === 'round' && current && (
         <Ask
           key={stage.index}
@@ -154,11 +172,8 @@ export function EchoWell({ api }: { api: SubjectApi }) {
           index={stage.index}
           count={stage.questions.length}
           play={play}
-          onAnswered={(right) => {
-            const answers = [...stage.answers, { question: current, right }];
-            if (stage.index + 1 >= stage.questions.length) finish(answers, stage.startedAt);
-            else setStage({ ...stage, index: stage.index + 1, answers });
-          }}
+          onAnswered={(right) => advance(stage, [...stage.answers, { question: current, right }])}
+          onSkip={() => advance(stage, stage.answers)}
         />
       )}
       {stage.kind === 'result' && <Result stage={stage} onAgain={start} />}
@@ -183,7 +198,7 @@ function PairLetters({ pair }: { pair: SoundPair }) {
 function Start({ progress, onStart }: { progress: ArabicProgress; onStart: () => void }) {
   const pair = currentPair(progress);
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">The echo well · Hear the difference</p>
       <h2 className="lesson__title">{pair ? pair.title : 'Every pair heard'}</h2>
       {pair ? (
@@ -212,16 +227,14 @@ function Start({ progress, onStart }: { progress: ArabicProgress; onStart: () =>
           );
         })}
       </ol>
-      <button type="button" className="lesson__go" onClick={onStart}>
-        Listen
-      </button>
+      <Button onClick={onStart}>Listen</Button>
     </div>
   );
 }
 
 function ShadowStart({ shadowed, onStart }: { shadowed: number; onStart: () => void }) {
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">The echo well · Shadowing</p>
       <h2 className="lesson__title">Speak along</h2>
       <p>
@@ -232,9 +245,7 @@ function ShadowStart({ shadowed, onStart }: { shadowed: number; onStart: () => v
         Your recordings stay on this device.
         {shadowed > 0 ? ` Sentences shadowed so far: ${shadowed}.` : ''}
       </p>
-      <button type="button" className="lesson__go" onClick={onStart}>
-        Shadow sentences
-      </button>
+      <Button onClick={onStart}>Shadow sentences</Button>
     </div>
   );
 }
@@ -250,7 +261,7 @@ function HearStart({
 }) {
   const open = hearOpen(progress, pool);
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">The echo well · Hear it</p>
       <h2 className="lesson__title">Hear a sentence</h2>
       <p>
@@ -258,9 +269,7 @@ function HearStart({
         them.
       </p>
       {open ? (
-        <button type="button" className="lesson__go" onClick={onStart}>
-          Hear sentences
-        </button>
+        <Button onClick={onStart}>Hear sentences</Button>
       ) : (
         <p className="arabic__note" role="status">
           {progress.words.chapter <= 1
@@ -276,17 +285,22 @@ function Ask({
   question,
   index,
   count,
-  play,
+  play: rawPlay,
   onAnswered,
+  onSkip,
 }: {
   question: PairQuestion;
   index: number;
   count: number;
-  play: (path: string) => void;
+  play: Play;
   onAnswered: (right: boolean) => void;
+  onSkip: () => void;
 }) {
+  const sound = useSound(rawPlay);
+  const { play } = sound;
   const [picked, setPicked] = useState<Side | null>(null);
   const audio = audioOf(question);
+  const deaf = picked === null && sound.deaf([audio]);
   const played = useRef(false);
   useEffect(() => {
     if (!played.current) {
@@ -302,7 +316,7 @@ function Ask({
     picked === null ? '' : s === question.answer ? ' is-right' : s === picked ? ' is-wrong' : '';
 
   return (
-    <div className="lesson__card arabic__question">
+    <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">
         {one ? 'Which one?' : 'Which sound?'} · {index + 1} of {count}
       </p>
@@ -315,13 +329,14 @@ function Ask({
       <button type="button" className="arabic__listen" onClick={() => play(audio)}>
         ▶ Play it again
       </button>
+      <SoundNotice sound={sound} onSkip={deaf ? onSkip : undefined} />
       <div className="arabic__choices is-words echo__choices" role="group" aria-label="Choices">
         {SIDES.map((s) => (
           <button
             key={s}
             type="button"
             className={`arabic__choice echo__choice${state(s)}`}
-            disabled={picked !== null}
+            disabled={picked !== null || !sound.heard(audio)}
             onClick={() => setPicked(s)}
           >
             <Ar className="echo__glyph">
@@ -359,14 +374,9 @@ function Ask({
               ))}
             </p>
           )}
-          <button
-            type="button"
-            className="lesson__go"
-            onClick={() => onAnswered(picked === question.answer)}
-            autoFocus
-          >
+          <Button onClick={() => onAnswered(picked === question.answer)} autoFocus>
             Next
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -383,12 +393,24 @@ function Result({
   const { answers, heard, next } = stage;
   const right = answers.filter((a) => a.right).length;
   const pair = currentPair(next);
+  if (!answers.length)
+    return (
+      <div className="lesson__card wood-board lesson__start">
+        <p className="lesson__kicker">Round done</p>
+        <p>Nothing was graded: every question was skipped. Your progress is as it was.</p>
+        <NextStep onHere={onAgain} />
+        <Button onClick={onAgain}>Another round</Button>
+      </div>
+    );
   return (
-    <div className="lesson__card lesson__start">
+    <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">Round done</p>
       <p className="arabic__pct">
         {right} / {answers.length}
       </p>
+      {stage.short && !heard && (
+        <p>More than half were skipped, so this round counts only as practice.</p>
+      )}
       {heard ? (
         <>
           <p className="echo__heard">You hear {heard.title} apart now!</p>
@@ -409,9 +431,7 @@ function Result({
       )}
       <p className="arabic__xp">+{xpOfRound(answers)} XP</p>
       <NextStep onHere={onAgain} />
-      <button type="button" className="lesson__go" onClick={onAgain}>
-        Another round
-      </button>
+      <Button onClick={onAgain}>Another round</Button>
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { MORSE_CHARS } from '../../src/subjects/morse/code.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, leftBeforeTheMiss, removedByRelease, lineEndsSoon, test } from './fixtures.ts';
 import { signedIn, type SubjectCall } from './fake-supabase.ts';
+import { openQuests } from './quests.ts';
 
 const ALL = MORSE_CHARS.map((c) => c.char);
 const morse = {
@@ -14,6 +15,33 @@ const morse = {
 };
 
 test.describe('the milestone check (#517)', () => {
+  test('a check whose questions a release moved can be taken after one reload (#990)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], morse, [], { milestone: { checks: [], saved: [] } });
+    const seen = await removedByRelease(page, '**/assets/milestone-*.js');
+    await page.goto('/house#ledger');
+    const take = page.getByRole('button', { name: 'Take the check' });
+    await take.click();
+    await expect.poll(() => seen.loads).toBe(2);
+    await take.click();
+    await expect(page.getByText('Signal Tower: can you?')).toBeVisible();
+    expect(seen.loads).toBe(2);
+  });
+
+  test('a check left before its questions went missing doesn’t reload the room (#990)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], morse, [], { milestone: { checks: [], saved: [] } });
+    await page.goto('/house#ledger');
+    const take = page.getByRole('button', { name: 'Take the check' });
+    await take.waitFor();
+    await leftBeforeTheMiss(page, '**/assets/milestone-*.js', {
+      open: () => take.click(),
+      leave: () => page.getByText('← Back to the room').click(),
+    });
+  });
+
   test('one check: six answers, a Long Copy probe, a saved row, a new point, no rating', async ({
     page,
   }) => {
@@ -23,6 +51,8 @@ test.describe('the milestone check (#517)', () => {
     await signedIn(page, [], calls, morse, [], {
       milestone: { checks: [], saved },
     });
+    // The Long Copy probe is asked about here, not listened to.
+    await lineEndsSoon(page, 1);
     await page.goto('/house#ledger');
     const check = page.getByRole('region', { name: 'The milestone check' });
     await check.getByRole('button', { name: 'Take the check' }).click();
@@ -68,13 +98,8 @@ test.describe('the milestone check (#517)', () => {
       milestone: { checks: [], saved: [] },
     });
     await page.goto('/');
-    // The check comes after the guilds' lines, which load a moment later; a phone shows only the
-    // first line until the rest are unfolded.
-    if (test.info().project.name === 'phone') {
-      const more = page.getByRole('button', { name: /^Show the other/ });
-      await expect(more).toBeVisible();
-      await more.click();
-    }
+    // The check comes after the guilds' lines, in the full list.
+    await openQuests(page);
     await expect(
       page
         .getByText(/take the milestone check/)

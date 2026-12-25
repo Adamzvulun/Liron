@@ -1,25 +1,27 @@
 // The word path's chapters (#160, E11): deck ids and our glosses in chapters of 30, from
 // content/arabic/core-words.json. Kept apart from coreWords.ts so the square's compass
 // (road.ts) loads the chapters without the 2,000-odd own sentences (#137).
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import pack from '../../../../content/arabic/core-words.json' with { type: 'json' };
 import mak from '../../../../content/arabic/maknuune-words.json' with { type: 'json' };
 import voiced from '../../../../content/arabic/maknuune-voiced.json' with { type: 'json' };
 import makTitles from '../../../../content/arabic/maknuune-chapters.json' with { type: 'json' };
 
 const Chapter = z.object({
-  chapter: z.number().int().positive(),
+  chapter: z.number().check(z.int(), z.positive()),
   title: z.string(),
   theme: z.string(),
   words: z.array(
-    z.object({ deck: z.string(), gloss: z.string(), sentence: z.string().optional() }),
+    z.object({ deck: z.string(), gloss: z.string(), sentence: z.optional(z.string()) }),
   ),
 });
 export type WordChapter = z.infer<typeof Chapter>;
 
 /** Each Maknuune chapter's own title and theme (#814), by chapter number. */
 const MakTitles = z.object({
-  chapters: z.array(z.object({ chapter: z.number().int(), title: z.string(), theme: z.string() })),
+  chapters: z.array(
+    z.object({ chapter: z.number().check(z.int()), title: z.string(), theme: z.string() }),
+  ),
 });
 const makTitleOf = new Map(MakTitles.parse(makTitles).chapters.map((c) => [c.chapter, c]));
 

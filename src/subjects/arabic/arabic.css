@@ -1,33 +1,53 @@
-/* The Caravanserai's screens (#38–#41). Shared card and button styles come from Morse's lesson
+/* The Caravanserai's screens (#38–#41), on dark wood boards (#1052). Shared card and button styles come from Morse's lesson
    look, repeated here so subjects stay independent (ADR 0019). */
-.arabic,
-.arabic__hall {
+/* Arabic is the exercise here, so it keeps sizes of its own, larger than the scale's (#997). In rem,
+   as the scale is: they grow with the reader's text size. The em ones are a share of the line. */
+:root {
+  --arabic-fine: calc(17rem / 18);
+  --arabic-hint: calc(18rem / 18);
+  --arabic-small: calc(19rem / 18);
+  --arabic-text: calc(22rem / 18);
+  --arabic-line: calc(24rem / 18);
+  --arabic-sentence: calc(26rem / 18);
+  --arabic-large: calc(28rem / 18);
+  --arabic-chip: calc(30rem / 18);
+  --arabic-choice-word: calc(32rem / 18);
+  --arabic-phrase: calc(34rem / 18);
+  --arabic-letter: calc(40rem / 18);
+  --arabic-choice: calc(44rem / 18);
+  --arabic-word-phone: calc(52rem / 18);
+  --arabic-word: calc(64rem / 18);
+  --arabic-hero: calc(84rem / 18);
+  --arabic-score: calc(56rem / 18); /* the score at the end, not Arabic */
+  --arabic-run: 1.1em;
+  --arabic-model: 1.6em;
+  --arabic-spell: 2em;
+  --arabic-spell-full: 2.2em;
+}
+
+.arabic {
   display: grid;
+  /* The column never grows past the screen for a long word in it (#1217). */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   justify-items: center;
 }
 
 .arabic .lesson__card,
-.arabic__back ~ .lesson__card,
-.arabic__hall .arabic__door {
+:is([data-hall='court'], [data-hall='common'], [data-hall='inn']) ~ .lesson__card {
   width: min(100%, 760px);
-  padding: 20px 22px;
-  border: var(--outline-ui);
-  border-radius: var(--radius-card);
-  background: linear-gradient(180deg, var(--parchment), #e8d2a4);
-  color: var(--ink);
-  box-shadow: 0 5px 0 var(--ink);
+  padding: var(--space-2) var(--space-3);
 }
 
 .arabic .lesson__card p {
   margin: 0 0 12px;
-  font-size: 18px;
+  font-size: var(--text-lg);
 }
 
 /* A station's early word (locked, unreadable, no deck) stands outside its section: a card too. */
-.arabic__back ~ p.lesson__card {
+:is([data-hall='court'], [data-hall='common'], [data-hall='inn']) ~ p.lesson__card {
   margin: 0 auto;
-  font-size: 18px;
+  font-size: var(--text-lg);
 }
 
 .arabic .lesson__start,
@@ -43,23 +63,30 @@
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  font-size: 14px !important;
-  color: #6b5640;
+  font-size: var(--text-sm) !important;
+  color: var(--cream-soft);
 }
 
 .arabic .lesson__title,
-.arabic .lesson__subtitle,
-.arabic__door-title {
+.arabic .lesson__subtitle {
+  max-width: 100%;
+  overflow-wrap: anywhere; /* one long word at large text on a small phone */
+  hyphens: auto;
   margin: 4px 0 10px;
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;
-  font-size: 26px;
-  color: var(--wood);
+  font-size: var(--text-2xl);
+  color: var(--cream);
 }
 
 .arabic .lesson__subtitle {
-  font-size: 20px;
+  font-size: var(--text-xl);
+}
+
+/* A long name in a button can never push the page sideways (#1186). */
+.arabic .lesson__start .btn {
+  overflow-wrap: anywhere;
 }
 
 .arabic .lesson__actions {
@@ -69,47 +96,28 @@
   gap: 12px;
 }
 
-.arabic .lesson__go,
-.arabic .lesson__plain,
-.arabic__back {
-  min-height: 52px;
-  padding: 10px 26px;
-  border: var(--outline-ui);
-  border-radius: 12px;
-  font: inherit;
-  font-size: 19px;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 4px 0 var(--ink);
-}
-
-.arabic .lesson__go {
-  background: linear-gradient(180deg, #ffe39a, var(--brass));
-  color: var(--ink);
-}
-
-.arabic .lesson__plain,
-.arabic__back {
-  background: linear-gradient(180deg, #7a5a40, var(--wood));
-  color: var(--vellum);
-}
-
-.arabic__back {
-  justify-self: start;
-  min-height: 44px;
-  font-size: 17px;
-}
-
 .arabic .lesson__warning {
   padding: 10px 16px;
-  border-radius: 10px;
-  background: #fbe3dc;
-  color: #7a2416;
+  border-radius: var(--radius-small);
+  background: var(--board);
+  color: var(--coral);
   font-weight: 700;
+  border: 2px solid var(--coral);
+}
+
+/* A recording that couldn’t play (#1373). */
+.arabic__sound-note {
+  margin-block: var(--space-3);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.arabic__sound-note ~ .arabic__choices :disabled:not(.is-right, .is-wrong) {
+  opacity: 0.5;
 }
 
 .arabic__loading {
-  color: var(--vellum);
+  color: var(--cream);
   font-weight: 700;
 }
 
@@ -124,25 +132,29 @@
 .arabic__chip {
   display: inline-grid;
   place-items: center;
-  min-width: 48px;
-  height: 48px;
+  min-width: calc(48rem / 18);
+  min-height: calc(48rem / 18);
   padding: 0 8px;
-  border: 3px solid var(--ink);
-  border-radius: 10px;
-  background: #fff6df;
-  font-size: 30px;
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
+  font-size: var(--arabic-chip);
   line-height: 1;
 }
 
 .arabic__note {
   font-weight: 700;
-  color: var(--guild-arabic-ink);
+  color: var(--cream-soft);
 }
 
 /* Meet a letter */
 .arabic__hero {
+  /* A width of its own: the box's cap below is a share of it. */
+  width: 100%;
   display: flex;
   align-items: center;
+  flex-wrap: wrap; /* at large text the letter takes the row */
+  justify-content: center;
   gap: 24px;
   margin: 6px 0 12px;
   text-align: start;
@@ -155,27 +167,27 @@
 .arabic__big {
   display: grid;
   place-items: center;
-  width: 132px;
-  height: 132px;
-  border: var(--outline-ui);
-  border-radius: 22px;
-  background: radial-gradient(circle at 40% 35%, #fff6df, #ead3a3);
-  box-shadow: 0 5px 0 var(--ink);
-  font-size: 84px;
+  min-width: min(calc(132rem / 18), 100%); /* never wider than its card */
+  min-height: calc(132rem / 18);
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
+  font-size: var(--arabic-hero);
   line-height: 1;
+  color: var(--cream-pale);
 }
 
 .arabic__bridge {
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;
-  font-size: 24px !important;
-  color: var(--wood);
+  font-size: var(--text-xl) !important;
+  color: var(--cream);
 }
 
 .arabic__bridge bdi {
   font-family: var(--font-hebrew);
-  font-size: 30px;
+  font-size: var(--text-2xl);
 }
 
 .arabic__name {
@@ -185,9 +197,13 @@
 .arabic__forms {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  gap: 2px; /* the lines between the shapes */
+  overflow: hidden;
   width: 100%;
   margin-bottom: 10px;
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--plank-edge);
 }
 
 /* A vowel mark on the letters you know: one to four tiles, centered in one row at a letter
@@ -196,10 +212,16 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
+  gap: 10px;
+  overflow: visible;
+  border: 0;
+  background: none;
 }
 
 .arabic__forms--marks .arabic__form {
   flex: 0 1 calc((100% - 30px) / 4);
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
 }
 
 .arabic__form {
@@ -207,20 +229,18 @@
   justify-items: center;
   gap: 2px;
   padding: 8px 4px;
-  border: 3px solid var(--ink);
-  border-radius: 12px;
-  background: #fff6df;
+  background: var(--board-deep);
   font-weight: 700;
-  font-size: 15px;
+  font-size: var(--text-md);
 }
 
 .arabic__form-glyph {
-  font-size: 40px;
+  font-size: var(--arabic-letter);
   line-height: 1.5;
 }
 
 .arabic__form.is-none {
-  opacity: 0.45;
+  color: var(--cream-soft);
 }
 
 .arabic__joins {
@@ -229,7 +249,6 @@
 
 .arabic__examples {
   display: grid;
-  gap: 8px;
   width: 100%;
   margin: 0 0 14px;
   padding: 0;
@@ -239,29 +258,32 @@
 
 .arabic__examples li {
   display: flex;
+  flex-wrap: wrap; /* large text */
   align-items: center;
   gap: 12px;
   padding: 6px 10px;
-  border-radius: 10px;
-  background: rgba(255, 246, 223, 0.7);
+}
+
+.arabic__examples li + li {
+  border-top: 2px dashed var(--board-dash);
 }
 
 .arabic__example {
-  font-size: 30px;
+  font-size: var(--arabic-chip);
 }
 
 .arabic__play,
 .arabic__listen {
   min-width: 44px;
   min-height: 44px;
-  border: 3px solid var(--ink);
-  border-radius: 999px;
-  background: linear-gradient(180deg, #ffe39a, var(--brass));
-  /* Ink on brass, like every other brass button (white was 1.4:1, UX review H2). */
-  color: var(--ink);
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--plank);
+  color: var(--cream);
   font: inherit;
   font-weight: 800;
   cursor: pointer;
+  box-shadow: inset 0 0 0 2px var(--plank-edge);
 }
 
 .arabic__listen {
@@ -274,49 +296,108 @@
   width: 100%;
   height: 8px;
   margin-bottom: 12px;
-  border-radius: 99px;
-  background: rgba(36, 22, 14, 0.15);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
   overflow: hidden;
 }
 
 .arabic__bar span {
   display: block;
   height: 100%;
-  background: var(--guild-arabic);
+  background: var(--teal);
 }
 
 .arabic__word {
+  /* A bdi: the margins and the width below need a box. */
+  display: block;
   margin: 4px 0 16px;
-  font-size: 64px;
+  font-size: var(--arabic-word);
   line-height: 1.4;
 }
 
+/* A long Arabic word shrinks to fit its place, and is never cut (#1208). FitWord measures the
+   widest word (--em); only a word wider than its place is made smaller. */
+:has(> .arabic__fit) {
+  container-type: inline-size;
+}
+
+.arabic__word:has(> .arabic__fit) {
+  width: 100%; /* a container has no width of its own in a centered column */
+}
+
+/* An answered card, a sentence, a chat line and a word list (#1217) are as wide as their lines, and
+   a container counts as empty there, so it is told the Arabic line's width (--line). */
+.arabic__feedback .arabic__phrase > :has(> .arabic__fit),
+.arabic__sentence-ar:has(> .arabic__fit),
+.arabic__bubble :has(> .arabic__fit),
+.arabic__coach :has(> .arabic__fit),
+.arabic__coach-said-big:has(> .arabic__fit),
+.arabic__coach-better:has(> .arabic__fit),
+.arabic__words :has(> .arabic__fit) {
+  display: block;
+  max-width: 100%;
+  /* 1px spare: a browser may draw the line a hair wider than the canvas measured it. */
+  contain-intrinsic-inline-size: calc(var(--line, 0) * 1em + 1px);
+  min-width: 0;
+}
+
+/* Your own line sits on the bubble's line of text, as before it was fitted (#1217). */
+.arabic__bubble > :has(> .arabic__fit) {
+  display: inline-block;
+}
+
+/* Safari 16 has size containers but can't be told their width: nothing is fitted in that card
+   there, as before #1208. */
+@supports not (contain-intrinsic-inline-size: 1px) {
+  .arabic__feedback:not(.arabic__feedback--word) .arabic__phrase > :has(> .arabic__fit),
+  .arabic__sentence-ar:has(> .arabic__fit),
+  .arabic__bubble :has(> .arabic__fit),
+  .arabic__coach :has(> .arabic__fit),
+  .arabic__coach-said-big:has(> .arabic__fit),
+  .arabic__coach-better:has(> .arabic__fit),
+  .arabic__words :has(> .arabic__fit) {
+    container-type: normal;
+  }
+}
+
+.arabic__fit {
+  /* Hinted letters are rounded anew at each size, so a width measured at one size is wrong at
+     another. Unhinted, the width grows evenly with the size, which the sum below relies on. */
+  text-rendering: geometricPrecision;
+  font-size: min(1em, 100cqi / var(--em, 1));
+}
+
 .arabic__choices {
+  --columns: 4;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* As many as --columns, fewer when large text needs the room. */
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(100%, max(6rem, (100% - (var(--columns) - 1) * 12px) / var(--columns))), 1fr)
+  );
   gap: 12px;
   width: 100%;
   margin-bottom: 14px;
 }
 
 .arabic__choices.is-words {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  --columns: 2;
 }
 
 .arabic__choice {
   min-height: 84px;
-  border: var(--outline-ui);
-  border-radius: 16px;
-  background: linear-gradient(180deg, #fff6df, #ead3a3);
-  color: var(--ink);
-  font-size: 44px;
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--plank);
+  color: var(--cream);
+  font-size: var(--arabic-choice);
   line-height: 1;
   cursor: pointer;
-  box-shadow: 0 4px 0 var(--ink);
+  box-shadow: inset 0 0 0 2px var(--plank-edge);
 }
 
 .arabic__choices.is-words .arabic__choice {
-  font-size: 32px;
+  font-size: var(--arabic-choice-word);
   font-weight: 700;
 }
 
@@ -325,31 +406,48 @@
 }
 
 .arabic__choice.is-right {
-  background: linear-gradient(180deg, #d9f2c4, #9fd27a);
+  background: var(--green);
+  color: var(--cream-pale);
 }
 
 .arabic__choice.is-wrong {
-  background: linear-gradient(180deg, #fbd6cc, #e58b74);
+  background: var(--red);
+  color: var(--cream-pale);
+  position: relative;
+}
+
+/* The wrong choice is marked, not only red. A recording's button writes its own mark. */
+.arabic__choice.is-wrong:not(.arabic__sound)::after {
+  content: '✕';
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  font-weight: 800;
+  line-height: 1;
 }
 
 .arabic__feedback {
   display: grid;
+  /* Never wider than its card, though the Arabic in it asks for its whole line (#1208). */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
 }
 
-.arabic__good {
-  color: #2f6b1e;
-  font-weight: 800;
+/* A written name stands taller than its line: high contrast's plate behind it must miss the
+   pad's buttons above (#1217). */
+.arabic__pad-wrap + .arabic__feedback {
+  margin-top: var(--space-2);
 }
 
-.arabic__combo {
-  color: #2f6b1e;
+.arabic__good {
+  color: var(--cream);
   font-weight: 800;
-  font-size: 0.9em;
 }
 
 .arabic__bad {
-  color: #8a2a18;
+  color: var(--coral);
   font-weight: 800;
 }
 
@@ -357,35 +455,13 @@
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;
-  font-size: 56px !important;
-  color: var(--wood);
+  font-size: var(--arabic-score) !important;
+  color: var(--cream);
 }
 
 .arabic__xp {
   font-weight: 800;
-  color: var(--wood);
-}
-
-/* The hall, until the painted courtyard (#42) */
-.arabic__door {
-  display: grid;
-  gap: 4px;
-  justify-items: center;
-  text-align: center;
-  font: inherit;
-  font-size: 18px;
-  cursor: pointer;
-}
-
-.arabic__door.is-soon {
-  cursor: default;
-  opacity: 0.6;
-  border-style: dashed;
-}
-
-.arabic__known {
-  color: var(--vellum);
-  font-weight: 700;
+  color: var(--cream);
 }
 
 @media (max-width: 560px) {
@@ -399,11 +475,11 @@
   }
 
   .arabic__choices {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    --columns: 2;
   }
 
   .arabic__word {
-    font-size: 52px;
+    font-size: var(--arabic-word-phone);
   }
 }
 
@@ -411,7 +487,7 @@
   margin: 0 0 12px;
   padding-left: 14px;
   border-left: 5px solid var(--brass);
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-style: italic;
   text-align: left;
 }
@@ -420,19 +496,20 @@
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;
-  font-size: 22px !important;
-  color: var(--wood);
+  font-size: var(--text-xl) !important;
+  color: var(--cream);
 }
 
 .arabic-run {
   font-family: 'Noto Naskh Arabic', serif;
   font-style: normal;
   font-weight: 700;
-  font-size: 1.1em;
+  font-size: var(--arabic-run);
   line-height: 1;
 }
 
-/* The slate (#41): a square pad, a faint guide letter, ink that doesn't scroll the page. */
+/* The slate (#41): a square pad, a faint guide letter, ink that doesn't scroll the page. The pad is
+   paper, so it stays light. */
 .arabic__slate {
   display: flex;
   flex-direction: column;
@@ -442,7 +519,7 @@
 
 .arabic__slate-model {
   font-family: 'Noto Naskh Arabic', serif;
-  font-size: 1.6em;
+  font-size: var(--arabic-model);
 }
 
 .arabic__pad-wrap {
@@ -455,8 +532,8 @@
 .arabic__pad {
   width: min(100%, 320px);
   aspect-ratio: 1;
-  border: 3px solid var(--ink);
-  border-radius: 12px;
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
   background: #f8efd8;
   box-shadow: inset 0 0 0 6px #e8d2a4;
   touch-action: none;
@@ -465,20 +542,19 @@
 
 .arabic__key {
   margin: 10px 0 0 !important;
-  font-size: 15px !important;
-  color: #6b5640;
+  font-size: var(--text-md) !important;
+  color: var(--cream-soft);
 }
 
 /* Read by recording: four play buttons, the one you last heard marked, then "This one". */
 .arabic__sound {
   font-family: var(--font-ui);
-  font-size: 28px;
+  font-size: var(--text-2xl);
   font-weight: 800;
 }
 
 .arabic__sound.is-heard {
-  background: linear-gradient(180deg, #fff1b8, #f0c560);
-  outline: 3px solid var(--ink);
+  outline: 3px solid var(--cream);
   outline-offset: 2px;
 }
 
@@ -488,15 +564,17 @@
   align-items: center;
   justify-content: center;
   margin: 4px 0 14px;
-  font-size: 15px;
+  font-size: var(--text-md);
   cursor: pointer;
 }
 
 .arabic__toggle input {
   width: 20px;
   height: 20px;
-  color-scheme: light;
-  accent-color: var(--ink);
+}
+
+.arabic input:is([type='checkbox'], [type='radio']) {
+  accent-color: var(--cream);
 }
 
 .arabic__choice:lang(en) {
@@ -513,8 +591,8 @@
   width: 100%;
   margin: 8px 0 14px;
   padding: 14px 16px;
-  border-radius: 14px;
-  background: rgba(255, 246, 223, 0.8);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
   text-align: left;
 }
 
@@ -525,33 +603,27 @@
 .arabic__phrase-ar {
   font-family: 'Noto Naskh Arabic', serif;
   font-weight: 700;
-  font-size: 34px;
+  font-size: var(--arabic-phrase);
   line-height: 1.4;
   text-align: right;
-}
-
-/* A sentence-long word (chapters 101 on) is set smaller, so it doesn't stack five lines high
-   beside the play button on a phone. */
-.arabic__phrase-ar.is-long {
-  font-size: 26px;
 }
 
 .arabic__phrase-he {
   font-family: 'Noto Sans Hebrew', sans-serif;
   font-weight: 700;
-  font-size: 24px;
+  font-size: var(--text-xl);
   text-align: right;
 }
 
 .arabic__phrase-latin {
   font-style: italic;
-  font-size: 18px;
-  color: #6b5640;
+  font-size: var(--text-lg);
+  color: var(--cream-soft);
 }
 
 .arabic__phrase-meaning {
   font-weight: 800;
-  font-size: 18px;
+  font-size: var(--text-lg);
 }
 
 /* A taught word that shares its root with a Hebrew word (ADR 0002). */
@@ -559,17 +631,64 @@
   grid-column: 2;
   justify-self: start;
   padding: 3px 10px;
-  border: 2px solid #b07a2a;
-  border-radius: 999px;
-  background: #fff1c8;
-  color: #4a2e10;
-  font-size: 15px;
+  border: 2px solid var(--plank-edge);
+  border-radius: var(--radius-small);
+  background: var(--board);
+  color: var(--cream);
+  font-size: var(--text-md);
   font-weight: 700;
 }
 
 .arabic__kin bdi {
   font-family: 'Noto Sans Hebrew', sans-serif;
-  font-size: 17px;
+  font-size: var(--text-lg);
+}
+
+/* A soft hyphen breaks its word only where the card is too narrow for it (below). */
+.arabic__phrase-meaning,
+.arabic__words li,
+.arabic__bad,
+.arabic__word--meaning,
+.arabic__sentence-en {
+  hyphens: none;
+}
+
+/* No room for a whole word beside the play button (large text on a small phone): the button goes
+   above the words (#1186), in a sentence too (#1217). The card is measured: the phrase itself can
+   be as narrow as its words. 9.5rem is what “Congratulations!” needs beside the button at large
+   text: cards of phones up to 425 px wide at 200%. */
+.arabic
+  .lesson__card:has(
+    .arabic__phrase,
+    .arabic__sentence,
+    .arabic__words,
+    .arabic__feedback,
+    .arabic__word--meaning,
+    .arabic__chat-form,
+    .arabic__keys
+  ) {
+  container-type: inline-size;
+}
+
+@container (width < 9.5rem) {
+  .arabic__phrase > *,
+  .arabic__sentence > * {
+    grid-column: 1 / -1;
+  }
+
+  .arabic__phrase > .arabic__play,
+  .arabic__sentence > .arabic__play {
+    grid-row: auto;
+    justify-self: start;
+  }
+
+  /* “Congratulations!” is wider than its box here: it may break at its soft hyphen. */
+  .arabic__phrase-meaning,
+  .arabic__words li,
+  .arabic__bad,
+  .arabic__word--meaning {
+    hyphens: manual;
+  }
 }
 
 .arabic__compare {
@@ -594,28 +713,30 @@
 
 .arabic__check .arabic__note {
   margin: 0;
-  font-size: 15px;
+  font-size: var(--text-md);
 }
 
 .arabic__heard {
   margin: 0;
   padding: 6px 12px;
-  border: 3px solid var(--ink);
-  border-radius: 10px;
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
   font-weight: 800;
 }
 
 .arabic__heard.is-right {
-  background: #d9efc4;
+  background: var(--green);
+  color: var(--cream-pale);
 }
 
 .arabic__heard.is-wrong {
-  background: #f6dcc8;
+  background: var(--red);
+  color: var(--cream-pale);
 }
 
 .arabic__heard-ar {
   font-family: 'Noto Naskh Arabic', serif;
-  font-size: 24px;
+  font-size: var(--arabic-line);
 }
 
 @keyframes arabic-rec {
@@ -633,20 +754,22 @@
 /* Sentence-long choices (a phrase's meaning) get two to a row, and one on a phone, so none
    wraps into a narrow tower of short lines. */
 .arabic__choices.is-long {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  --columns: 2;
 }
 
 @media (max-width: 560px) {
   .arabic__choices.is-long {
-    grid-template-columns: minmax(0, 1fr);
+    --columns: 1;
   }
 }
 
 .arabic__choices.is-meanings .arabic__choice {
   min-height: 64px;
-  padding: 8px 12px;
+  padding: max(20px, var(--text-md) + 4px) 8px; /* clear of the ✕, which grows with your text */
+  hyphens: auto; /* "granddaughter" on a small phone */
+  overflow-wrap: anywhere;
   font-family: var(--font-ui);
-  font-size: 18px;
+  font-size: var(--text-lg);
   font-weight: 800;
   line-height: 1.2;
 }
@@ -659,21 +782,21 @@
 /* How the deck's speaker says the word, under the spelling on a reveal. */
 .arabic__said {
   margin-top: 4px;
-  font-size: 15px;
-  color: #6b5640;
+  font-size: var(--text-md);
+  color: var(--cream-soft);
 }
 
 /* The innkeeper's table (#160): a word's deck sentence, the recall prompt, a session's words. */
 .arabic__sentence {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 2px 14px;
   align-items: center;
   width: 100%;
   margin: 0 0 14px;
   padding: 10px 16px;
-  border: 2px dashed rgba(36, 22, 14, 0.35);
-  border-radius: 14px;
+  border: 2px dashed var(--board-dash);
+  border-radius: var(--radius-small);
   text-align: left;
 }
 
@@ -683,25 +806,32 @@
 
 .arabic__sentence-ar {
   font-family: 'Noto Naskh Arabic', serif;
-  font-size: 26px;
   line-height: 1.5;
   text-align: right;
 }
 
+/* A sentence-long word (chapters 101 on) is set as small as a sentence, so it doesn't stack five
+   lines high beside the play button on a phone. */
+.arabic__sentence-ar,
+.arabic__phrase-ar.is-long,
+.arabic__word.is-long {
+  font-size: var(--arabic-sentence);
+}
+
 .arabic__sentence-en {
-  font-size: 16px;
-  color: #6b5640;
+  font-size: var(--text-md);
+  color: var(--cream-soft);
 }
 
 .arabic__word--meaning {
   font-family: var(--font-ui);
-  font-size: 34px;
+  font-size: var(--text-3xl);
   font-weight: 800;
 }
 
 .arabic__choices.is-words .arabic__choice[lang='ar'] {
   font-family: 'Noto Naskh Arabic', serif;
-  font-size: 28px;
+  font-size: var(--arabic-large);
   line-height: 1.4;
   padding: 6px 10px;
 }
@@ -718,24 +848,34 @@
 
 .arabic__words li {
   display: flex;
+  flex-wrap: wrap; /* large text */
   gap: 12px;
   align-items: baseline;
   padding: 4px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-small);
   font-weight: 700;
+  border-left: 6px solid var(--green);
+  background: var(--board-deep);
 }
 
-.arabic__words li.is-right {
-  background: rgba(159, 210, 122, 0.35);
+.arabic__words li::before {
+  content: '';
+  flex: 0 0 1em;
 }
 
 .arabic__words li.is-wrong {
-  background: rgba(229, 139, 116, 0.35);
+  border-left-color: var(--red);
+}
+
+.arabic__words li.is-wrong::before {
+  content: '✕';
+  font-weight: 900;
+  color: var(--coral);
 }
 
 .arabic__words bdi {
   font-family: 'Noto Naskh Arabic', serif;
-  font-size: 22px;
+  font-size: var(--arabic-text);
 }
 
 .arabic__feedback--word {
@@ -749,7 +889,7 @@
 
 .arabic__grammar > p {
   margin: 0 0 10px;
-  font-size: 17px;
+  font-size: var(--text-lg);
   line-height: 1.45;
 }
 
@@ -761,13 +901,13 @@
 .arabic__grammar-table {
   margin: 4px auto 14px;
   border-collapse: collapse;
-  font-size: 17px;
+  font-size: var(--text-md);
 }
 
 .arabic__grammar-table th,
 .arabic__grammar-table td {
   padding: 3px 12px;
-  border-bottom: 1px solid rgba(36, 22, 14, 0.15);
+  border-bottom: 1px solid var(--board-dash);
   text-align: left;
 }
 
@@ -777,24 +917,21 @@
 
 .arabic__grammar-letters {
   font-family: 'Noto Naskh Arabic', serif;
-  font-size: 28px;
+  font-size: var(--arabic-large);
   text-align: center;
 }
 
-/* Our own sentence (#164): text only, so no play button and one column. */
-.arabic__sentence.is-written {
-  grid-template-columns: 1fr;
-}
+/* Our own sentence (#164): text only, so no play button and one column (below). */
 
 .arabic__sentence-he {
-  font-size: 17px;
+  font-size: var(--text-lg);
   text-align: right;
-  color: #6b5640;
+  color: var(--cream-soft);
 }
 
 .arabic__sentence-note {
-  font-size: 13px;
-  color: #74604a;
+  font-size: var(--text-sm);
+  color: var(--cream-soft);
 }
 
 .arabic__grammar .arabic__sentence .arabic__play {
@@ -802,9 +939,9 @@
 }
 
 .arabic__sentence-latin {
-  font-size: 15px;
+  font-size: var(--text-md);
   font-style: italic;
-  color: #6b5640;
+  color: var(--cream-soft);
 }
 
 .arabic__book {
@@ -819,27 +956,28 @@
 .arabic__book-card {
   width: 100%;
   padding: 10px 16px;
-  border: 2px solid rgba(36, 22, 14, 0.35);
-  border-radius: 12px;
-  background: rgba(255, 250, 240, 0.7);
-  color: #2a1a10;
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--plank);
+  color: var(--cream);
   font: inherit;
-  font-size: 17px;
+  font-size: var(--text-lg);
   font-weight: 700;
   text-align: left;
   cursor: pointer;
+  box-shadow: inset 0 0 0 2px var(--plank-edge);
 }
 
 .arabic__book-card:hover,
 .arabic__book-card:focus-visible {
-  border-color: #8a5a2b;
+  border-color: var(--cream);
 }
 
 .arabic__book-chapter {
   margin-right: 8px;
-  font-size: 13px;
+  font-size: var(--text-sm);
   font-weight: 600;
-  color: #6b5640;
+  color: var(--cream-soft);
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -857,16 +995,22 @@
   text-align: start;
 }
 
+.arabic__chat-name input {
+  width: 100%;
+}
+
 .arabic__chat-name input,
 .arabic__chat-form input {
+  /* No width of its own: a text box's default size made the card wider than a phone. */
+  min-width: 0;
   min-height: 44px;
   padding: 0 10px;
-  border: 3px solid var(--ink);
-  border-radius: 10px;
-  background: #fff6df;
-  color: var(--ink);
+  border: 2px solid var(--cream-soft);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
+  color: var(--cream);
   font-family: inherit;
-  font-size: 18px;
+  font-size: var(--text-lg);
 }
 
 .arabic__chat-who {
@@ -877,9 +1021,12 @@
   list-style: none;
 }
 
+/* A block, not the button's flex row: the standing goes on a line below the name. */
 .arabic__chat-who button {
+  display: block;
   width: 100%;
   text-align: start;
+  text-wrap: wrap;
 }
 
 .arabic__chat-lines {
@@ -895,20 +1042,20 @@
 .arabic__bubble {
   max-width: 85%;
   padding: 8px 12px;
-  border: 3px solid var(--ink);
-  border-radius: 14px;
-  font-size: 22px;
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  font-size: var(--arabic-text);
   line-height: 1.5;
 }
 
 .arabic__bubble--them {
   justify-self: start;
-  background: #fff6df;
+  background: var(--board-deep);
 }
 
 .arabic__bubble--you {
   justify-self: end;
-  background: #f3d58f;
+  background: var(--plank);
 }
 
 .arabic__bubble button {
@@ -924,8 +1071,8 @@
 }
 
 .arabic__bubble-he {
-  font-size: 18px;
-  color: var(--guild-arabic-ink);
+  font-size: var(--text-lg);
+  color: var(--cream-soft);
 }
 
 /* The words of their line from the word path, each with our gloss. */
@@ -934,13 +1081,13 @@
   flex-wrap: wrap;
   gap: 4px 12px;
   margin-top: 4px;
-  font-size: 14px;
-  color: var(--ink);
+  font-size: var(--text-sm);
+  color: var(--cream-soft);
   font-family: var(--font-ui);
 }
 
 .arabic__bubble-glosses [lang='ar'] {
-  font-size: 17px;
+  font-size: var(--arabic-fine);
 }
 
 .arabic__typing {
@@ -956,31 +1103,82 @@
 
 .arabic__chat-form input {
   flex: 1;
-  /* No width of its own: a text box's default size made the card wider than a phone. */
   width: 0;
-  min-width: 0;
-  font-size: 22px;
+  font-size: var(--arabic-text);
 }
 
 .arabic__keys {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  /* Wider than 40px only for large text: each letter stays inside its key (#1217). */
+  grid-template-columns: repeat(auto-fill, minmax(max(40px, var(--arabic-text) * 1.6), 1fr));
   gap: 4px;
   margin-bottom: 8px;
 }
 
 .arabic__keys button {
   min-height: 42px;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  background: #fff6df;
-  color: var(--ink);
-  font-size: 22px;
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--plank);
+  color: var(--cream);
+  font-size: var(--arabic-text);
   cursor: pointer;
+  box-shadow: inset 0 0 0 2px var(--plank-edge);
 }
 
 .arabic__keys .arabic__key-wide {
   grid-column: span 3;
+}
+
+/* Large text on a phone: the card is measured, as for the phrases, but narrower. 8.25rem is just
+   over what four keys of the width above need: 8.2rem at 175% text, less at 200%. */
+@container (width < 8.25rem) {
+  /* Four keys across instead of three, so your line stays nearer (#1217), and never five, so ⌫ and
+     the space fill their row (the 22%). A key is still wider than its letter: the widest is about
+     1.22 times the text size. */
+  .arabic__keys {
+    grid-template-columns: repeat(
+      auto-fill,
+      minmax(max(40px, var(--arabic-text) * 1.27, 22%), 1fr)
+    );
+    gap: 2px;
+  }
+
+  .arabic__keys button {
+    padding: 0;
+    border-width: 1px;
+    min-height: 1.3em; /* as tall as before the thinner border */
+  }
+
+  /* ⌫ is in none of our fonts, so each device draws its own, some wider than one of these keys:
+     it takes two columns, and the space starts its row beside it. */
+  .arabic__keys button:last-child {
+    grid-column: span 2;
+  }
+
+  .arabic__keys .arabic__key-wide {
+    grid-column: 1 / span 2;
+  }
+
+  /* Your line gets the whole row, its button under it. */
+  .arabic__chat-form {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .arabic__chat-form input {
+    flex-basis: 100%;
+  }
+  .arabic__chat-mode button {
+    padding-inline: 2px;
+  }
+}
+
+@container (width < 8rem) {
+  /* A word's sentence has room for “Congratulations” from 375 px, so it breaks only below. */
+  .arabic__sentence-en {
+    hyphens: manual;
+  }
 }
 
 .arabic__chat-mode {
@@ -992,17 +1190,18 @@
 .arabic__chat-mode button {
   flex: 1;
   min-height: 36px;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  background: #fff6df;
-  color: var(--ink);
+  border: 2px solid var(--plank-edge);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
+  color: var(--cream);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
 }
 
 .arabic__chat-mode button[aria-pressed='true'] {
-  background: linear-gradient(180deg, #ffe39a, var(--brass));
+  background: var(--plank);
+  border-color: var(--cream);
 }
 
 .arabic__chat-reads {
@@ -1012,27 +1211,27 @@
 }
 
 .arabic__chat-reads bdi {
-  font-size: 22px;
+  font-size: var(--arabic-text);
 }
 
 .arabic__chat-hint {
   margin: -4px 0 8px;
-  font-size: 14px;
+  font-size: var(--text-sm);
   text-align: start;
-  opacity: 0.85;
+  color: var(--cream-soft);
 }
 
 .arabic__chat-hint bdi[lang='ar'] {
-  font-size: 18px;
+  font-size: var(--arabic-hint);
 }
 
 /* The Coach after a chat (ADR 0007, 0038) */
 .arabic__coach {
   margin: 8px 0 12px;
   padding: 10px 12px;
-  border: 2px dashed var(--ink);
-  border-radius: 12px;
-  background: #fff6df;
+  border: 2px dashed var(--board-dash);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
   text-align: start;
 }
 
@@ -1050,28 +1249,28 @@
 }
 
 .arabic__coach-said {
-  font-size: 18px;
-  color: var(--guild-arabic-ink);
+  font-size: var(--arabic-hint);
+  color: var(--coral);
   text-decoration: line-through;
 }
 
 .arabic__coach-better {
-  font-size: 22px;
+  font-size: var(--arabic-text);
   font-weight: 700;
 }
 
 .arabic__coach-why {
-  font-size: 15px;
+  font-size: var(--text-md);
 }
 
 .arabic__coach-said-big {
-  font-size: 24px;
-  color: var(--guild-arabic-ink);
+  font-size: var(--arabic-line);
+  color: var(--coral);
 }
 
 .arabic__question .arabic__coach-better {
   display: block;
-  font-size: 28px;
+  font-size: var(--arabic-large);
 }
 
 .arabic__say-line {
@@ -1084,7 +1283,7 @@
 
 .arabic__chat-standing {
   display: block;
-  font-size: 14px;
+  font-size: var(--text-sm);
   font-weight: 600;
   opacity: 0.85;
 }
@@ -1100,21 +1299,18 @@
 /* A verb's shape (ADR 0002): the badge is a button that opens to the shape and its verbs. */
 .arabic__shape {
   font: inherit;
-  font-size: 15px;
+  font-size: var(--text-md);
   font-weight: 700;
   cursor: pointer;
-  background: #eef3dc;
-  border-color: #5e7a2e;
-  color: #2f3f12;
+  background: var(--plank);
 }
 
 .arabic__shape-more {
   grid-column: 1 / -1;
   padding: 8px 12px;
-  border-left: 4px solid #5e7a2e;
-  background: #f6f8ea;
-  color: #2f3f12;
-  font-size: 15px;
+  border-left: 4px solid var(--plank-edge);
+  background: var(--board);
+  font-size: var(--text-md);
 }
 
 .arabic__shape-arrow {
@@ -1136,11 +1332,11 @@
 
 .arabic__shape-more bdi {
   font-family: 'Noto Naskh Arabic', serif;
-  font-size: 19px;
+  font-size: var(--arabic-small);
 }
 
 .arabic__shape-more li {
-  font-size: 15px;
+  font-size: var(--text-md);
 }
 
 /* A regular's tale (#491): our own lines, one under another. */
@@ -1164,16 +1360,16 @@
   gap: 8px;
   margin: 8px 0;
   font-family: 'Noto Naskh Arabic', serif;
-  font-size: 2em;
+  font-size: var(--arabic-spell);
 }
 
 /* A wrong letter is boxed with a dashed edge as well as red, so the mark isn't color alone. */
 .arabic__spell-wrong {
   padding: 0 6px;
-  border: 2px dashed #8a2a18;
-  border-radius: 6px;
-  background: #f3d3cb;
-  color: #8a2a18;
+  border: 2px dashed var(--cream-pale);
+  border-radius: var(--radius-small);
+  background: var(--red);
+  color: var(--cream-pale);
 }
 
 /* The slate centers its children, which shrank the keyboard to one column. */
@@ -1184,7 +1380,7 @@
 .arabic__spell-full {
   margin: 8px 0;
   font-family: 'Noto Naskh Arabic', serif;
-  font-size: 2.2em;
+  font-size: var(--arabic-spell-full);
 }
 
 .arabic__sr-only {
@@ -1200,8 +1396,54 @@
 .arabic__root {
   margin: 6px 0;
   font-family: 'Noto Naskh Arabic', serif;
-  font-size: 30px;
+  font-size: var(--arabic-chip);
   line-height: 1.4;
   letter-spacing: 0.15em;
   text-align: center;
+}
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  .arabic__bar span {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .arabic__choice.is-right,
+  .arabic__choice.is-wrong,
+  .arabic__choice[aria-pressed='true'],
+  .arabic__chat-mode button[aria-pressed='true'],
+  .arabic__heard.is-right {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
+/* Columns that stay in their card, so a long word shrinks instead of widening them (#1217). */
+.arabic__words,
+.arabic__tale,
+.arabic__bubble button:not(.btn),
+.arabic__chat-lines,
+.arabic__coach ol,
+.arabic__coach li,
+.arabic__sentence.is-written {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.arabic__tale {
+  max-width: 100%;
+}
+
+/* The song review's answers: room for the vowel marks inside the border (#1217). */
+.arabic__choices[lang='ar'] .arabic__choice {
+  line-height: 1.5;
+}
+
+/* A verdict names the answer: a word too long for the card breaks rather than widening the page,
+   which on a phone also leaves taps landing beside their buttons (#1217). */
+.arabic__good,
+.arabic__bad {
+  overflow-wrap: anywhere;
 }
