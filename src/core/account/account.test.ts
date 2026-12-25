@@ -53,10 +53,21 @@ describe('readMyData', () => {
       'my_song_fixes',
       'fellowship',
       'my_records',
+      'my_messages',
     ]);
     expect((data.review_log as unknown[]).length).toBe(1003);
     expect(calls).toContain('review_log@1000');
     expect(data.my_notes).toEqual([]);
+  });
+
+  it('puts the player’s messages in the file, with the answers (#1514)', async () => {
+    const { client, raw } = fake();
+    const sent = [{ body: 'it’s stuck', answer: 'Fixed.' }];
+    raw.rpc.mockImplementation((name: string) =>
+      Promise.resolve({ data: name === 'my_messages' ? (sent as never) : null, error: null }),
+    );
+    expect((await readMyData(client)).my_messages).toEqual(sent);
+    expect(raw.rpc).toHaveBeenCalledWith('my_messages');
   });
 
   it('throws rather than hand over a file with a table missing', async () => {
