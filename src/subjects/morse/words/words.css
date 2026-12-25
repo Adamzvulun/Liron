@@ -153,6 +153,10 @@
 }
 
 .words__last {
+  container-type: inline-size;
+}
+
+.words__row {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
@@ -162,6 +166,24 @@
 
 .lesson__copy .combo-mark {
   margin: 8px 0 0;
+}
+
+/* A right call’s line holds the mark’s room, unseen, until the mark is there. */
+.words__flash.is-right + div:empty::after {
+  content: 'Combo ×1';
+  display: block;
+  margin-top: 8px;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  visibility: hidden;
+}
+
+/* Too narrow for both: the mark’s own line, the same for a short call and a long one. */
+@container (width < 15rem) {
+  .words__row {
+    flex-direction: column;
+    align-items: center;
+  }
 }
 
 .words__flash.is-wrong {

@@ -428,3 +428,44 @@ test('the Night Watch has no combo', async ({ page }) => {
     await page.keyboard.press('Enter');
   }
 });
+
+// Large text: the mark has its room before it comes, so no key moves under a finger.
+for (const [width, height, text] of [
+  [320, 568, 100],
+  [320, 568, 150],
+  [412, 915, 225],
+] as const)
+  test(`the rush’s keys hold still when the mark comes: ${width} px, ${text}% text`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await lineEndsSoon(page, 0.2);
+    await signedIn(page, [], [], TOWER);
+    await page.goto('/signal-tower?open=words');
+    // With this chance every call is six long: 5G5GGG.
+    await page.evaluate(() => {
+      Math.random = () => 0.99;
+    });
+    await page.getByRole('button', { name: 'Start the rush' }).click();
+    await page.addStyleTag({ content: `:root { font-size: ${text}% !important }` });
+    await page.evaluate(() => document.fonts.ready);
+    const key = page.locator('.lesson__pad').getByRole('button', { name: 'K', exact: true });
+    const places: number[] = [];
+    for (let i = 1; i <= 6; i++) {
+      await expect(
+        page.getByText(new RegExp(`^Call ${i} of 25 · .* type the call$`)),
+      ).toBeVisible();
+      for (const k of '5G5GGG') await page.keyboard.press(k);
+      await page.keyboard.press('Enter');
+      await expect(page.locator('.words__flash')).toHaveText('5G5GGG ✓ faster');
+      await mark(page, i === 5);
+      // Under the last call’s line, however far the page is scrolled.
+      places.push(await key.evaluate((el) => el.getBoundingClientRect().top + scrollY));
+      if (i === 5 && text === 100) {
+        const line = await page.locator('.words__flash').boundingBox();
+        const combo = await page.locator('.combo-mark').boundingBox();
+        expect(combo?.y, 'beside the line').toBeLessThan((line?.y ?? 0) + (line?.height ?? 0) - 4);
+      }
+    }
+    expect(places.map((p) => Math.round(p - (places[0] ?? 0)))).toEqual([0, 0, 0, 0, 0, 0]);
+  });
