@@ -167,6 +167,27 @@
   }
 }
 
+/* A computer 720 px tall (#1472): the square stands further back and its signs higher, so the
+   tall card is wider, with the buttons beside the words, and ends above them. */
+@media (min-width: 62em) and (max-height: 46em) {
+  .city:not(.city--pan) .guide.guide--meet {
+    left: 50%;
+    translate: -50%;
+    width: min(760px, 100% - 16px);
+  }
+
+  .city:not(.city--pan) .guide.guide--meet .guide__text {
+    grid-area: 3 / 1;
+  }
+
+  .city:not(.city--pan) .guide.guide--meet .guide__buttons {
+    grid-area: 1 / 2 / span 3 / auto;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 0;
+  }
+}
+
 /* A sideways phone, or a computer window where the tall card would lie on Nour's ring or a sign
    (a wide one shows the signs higher, a narrow one has the Arena's nearer the middle): a smaller
    portrait, the buttons beside the words. In em, so it follows the browser's text size. */
@@ -406,4 +427,19 @@
   grid-row: 2 / span 2;
   align-self: end;
   white-space: nowrap;
+}
+
+/* A sideways phone: less frame above and below, so three lines end above the signs (#1472). */
+.city--short .guide.wood-board:not(.guide--meet) {
+  padding-block: 4px;
+  border-block-width: 4px;
+  border-image-width: 4px 14px;
+}
+
+/* The narrowest wrap to three lines: up to the very top, with no padding. */
+@container (max-width: 639px) {
+  :root:not([data-guide-point='top-bar']) .city--short .guide.wood-board:not(.guide--meet) {
+    top: 0;
+    padding-block: 0;
+  }
 }

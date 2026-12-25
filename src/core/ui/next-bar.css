@@ -122,7 +122,7 @@
 }
 
 /* A short, wide window (a phone on its side, a small window) has no dock: the bar stands between the signs of the
-   Notice Board (to 27% of the width) and the Market (from 74%). */
+   Notice Board and the Market (`SIGN_SPOTS` in city/layout.ts). */
 @media (max-height: 600px) {
   .city:not(.city--pan) .square-next {
     bottom: 4px;

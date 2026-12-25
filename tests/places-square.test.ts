@@ -2,7 +2,13 @@ import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import places from '../src/assets/places/places.json';
-import { AVATAR_SPOT, FRIEND_SPOTS, NOUR_SPOT, PLAQUES } from '../src/core/city/layout.ts';
+import {
+  AVATAR_SPOT,
+  FRIEND_SPOTS,
+  NOUR_SPOT,
+  PLAQUES,
+  TALL_BOX,
+} from '../src/core/city/layout.ts';
 
 // What art/draw.py writes for the app to lay over the square's picture (#1040).
 const { stage } = places.square;
@@ -63,11 +69,10 @@ describe("the square's stage (#1040)", () => {
     expect(inside(door, outline) || away(door, outline) < 60).toBe(true);
   });
 
-  it('has a standing place for you, Nour and every friend, none in a building or on a plot', () => {
-    expect(stage.friends).toHaveLength(FRIEND_SPOTS.length);
+  it('has a standing place for you and Nour, neither in a building or on a plot', () => {
     expect(stage.plots).toHaveLength(2);
     const rings = [...ids.map((id) => stage.places[id].outline), ...stage.plots];
-    for (const spot of [stage.you, stage.nour, ...stage.friends]) {
+    for (const spot of [stage.you, stage.nour]) {
       expect(onStage(spot), `${spot}`).toBe(true);
       expect(
         rings.some((ring) => inside(spot, ring)),
@@ -76,11 +81,40 @@ describe("the square's stage (#1040)", () => {
     }
   });
 
-  it('is where the app stands you, Nour and your friends', () => {
+  it('is where the app stands you and Nour; upright friends stand in no building or plot', () => {
     const spot = ({ x, feetY }: { x: number; feetY: number }) => [x, feetY];
     expect(spot(AVATAR_SPOT)).toEqual(stage.you);
     expect(spot(NOUR_SPOT)).toEqual(stage.nour);
-    expect(FRIEND_SPOTS.map(spot)).toEqual(stage.friends);
+    const rings = [...ids.map((id) => stage.places[id].outline), ...stage.plots];
+    for (const friend of FRIEND_SPOTS.map(spot))
+      expect(
+        rings.some((ring) => inside(friend, ring)),
+        `${friend}`,
+      ).toBe(false);
+  });
+
+  it('has a tall picture that reaches past the stage above and below (#1472)', () => {
+    expect(TALL_BOX).toHaveLength(4);
+    const [x = 1, y = 0, width = 0, height = 0] = TALL_BOX;
+    expect(x <= 0 && y < 0 && x + width >= 1920 && y + height > 1080).toBe(true);
+  });
+
+  it('has every picture in the shape of the box it covers, within a pixel (#1472)', () => {
+    const { box, pictures, short, tall, tallSmall } = places.square;
+    const shapes = [
+      ...[...pictures, short].map((picture) => ({ picture, covers: box })),
+      ...[tall, tallSmall].map((picture) => ({ picture, covers: tall.box })),
+    ];
+    for (const { picture, covers } of shapes) {
+      const [, , width = 0, height = 0] = covers;
+      const exact = (picture.width * height) / width;
+      expect(Math.abs(picture.height - exact), picture.file).toBeLessThan(1);
+    }
+  });
+
+  it('gives a phone a picture that takes at most 8.2 MB once opened (#1472)', () => {
+    for (const { file: name, width, height } of [places.square.short, places.square.tallSmall])
+      expect(width * height * 4, name).toBeLessThanOrEqual(8.2e6);
   });
 
   it('strings the bunting across the stage', () => {
@@ -101,7 +135,9 @@ describe("the square's stage (#1040)", () => {
 
   it('keeps every file of the square at most 300 kB', () => {
     const lit = Object.values(stage.places).flatMap((p) => ('lit' in p ? [p.lit.file] : []));
-    for (const name of [...places.square.pictures.map((p) => p.file), ...lit])
+    const { pictures, short, tall, tallSmall } = places.square;
+    const drawn = [...pictures, short, tall, tallSmall].map((p) => p.file);
+    for (const name of [...drawn, ...lit])
       expect(statSync(file(name)).size, name).toBeLessThanOrEqual(300 * 1024);
   });
 });

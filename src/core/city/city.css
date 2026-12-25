@@ -6,10 +6,11 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* The picture spills past: `hidden` still scrolls on a selection drag or a focus. */
+  overflow: clip;
   /* The quests list measures the square's height (next-bar.css). */
   container-type: size;
-  /* Windows taller than 16:9 show a beam above the painting and the street's cobbles below
-     it, never the page or a plain color (docs/design/grounds.md). */
+  /* Under the picture, which fills every window (#1472): never the page. */
   background: linear-gradient(#3a2416, #2a1a10 50%, #4a3c33 50%, #352a24);
 }
 
@@ -22,11 +23,19 @@
   position: absolute;
   left: 0;
   top: 0;
-  overflow: hidden;
   transform-origin: top left;
   font-family: var(--font-ui);
   color: #24160e;
   isolation: isolate;
+}
+
+/* The camera stands back (#1472): the picture reaches past the stage on every side. */
+.city__stage .place-picture {
+  inset: auto;
+  left: var(--pic-x);
+  top: var(--pic-y);
+  width: var(--pic-w);
+  height: var(--pic-h);
 }
 
 .city__figure {
@@ -195,10 +204,29 @@
   visibility: hidden;
 }
 
-/* Badges alone, the Arena’s and the Notice Board’s 44 px would meet: the Board’s moves 28 px of
-   the screen down (54 × --k × the stage’s scale). */
-.city--tiny .city__plaque--board {
-  margin-top: calc(var(--k) * 54px);
+/* A strip of a window (1920 × 455) shows too little height for the top signs: they come down. */
+@media (max-height: 500px) and (min-aspect-ratio: 7/2) {
+  .city__plaque--arena {
+    margin-top: 175px;
+  }
+
+  .city__plaque:is(.city__plaque--tower, .city__plaque--caravanserai) {
+    margin-top: 57px;
+  }
+}
+
+/* Badges alone, the Arena’s, the House’s and the Notice Board’s 44 px would meet: each moves
+   aside (in --k stage px, so by the same share of its own size). Upright they stand far apart. */
+.city--tiny:not(.city--pan) .city__plaque--arena {
+  margin: calc(var(--k) * 30px) 0 0 calc(var(--k) * 50px);
+}
+
+.city--tiny:not(.city--pan) .city__plaque--board {
+  margin: calc(var(--k) * 29px) 0 0 calc(var(--k) * -72px);
+}
+
+.city--tiny:not(.city--pan) .city__plaque--house {
+  margin-top: calc(var(--k) * -28px);
 }
 
 /* The hidden board's box, and the air beside it, would take the next badge's taps. */
@@ -353,7 +381,7 @@
   pointer-events: auto;
 }
 
-/* Phones held upright (#27): the scene fills the height and pans sideways, with the next step and
+/* Phones held upright (#27): the picture fills the view and pans sideways, with the next step and
    a dock of places at the bottom, in reach of a thumb. The top lies over the picture, so the
    purse and the keeper's message never change the square's size (#1130). */
 .city--pan {
@@ -397,23 +425,12 @@
   transform-origin: top left;
 }
 
-.city__sizer {
+/* The picture's size, and no more to scroll: the stage reaches past it. */
+.city--pan .city__sizer {
   position: relative;
-}
-
-/* The three stops (rule 7). With reduced motion City.tsx jumps to them: a snap glides. */
-.city__stop {
-  position: absolute;
-  top: 0;
-  width: 1px;
-  height: 1px;
-  scroll-snap-align: center;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .city--pan .city__view {
-    scroll-snap-type: x proximity;
-  }
+  height: 100%;
+  overflow: hidden;
+  overflow: clip;
 }
 
 .city__dock {
@@ -594,8 +611,8 @@
   overflow: visible;
 }
 
-/* At least 11 px on the screen (--kn) and never over 146 of the stage, so neighbors can't meet;
-   the whole name stays in the link's label. */
+/* At least 11 or 12 px on the screen (--kn) and never over 170 of the stage, so neighbors can't
+   meet; the whole name stays in the link's label. */
 .city__friend-name {
   position: absolute;
   z-index: 1; /* over Nour’s button, drawn later: a tap on a name goes to that name */
@@ -604,7 +621,7 @@
   translate: -50% 0;
   scale: var(--kn, 1);
   transform-origin: top center;
-  max-width: calc(146px / var(--kn, 1));
+  max-width: calc(170px / var(--kn, 1));
   padding: 0 calc(8px / var(--kn, 1));
   border: 2px solid var(--ink);
   border-radius: 6px;
@@ -616,6 +633,15 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Upright and sideways the seats stand further apart (#1472). */
+.city--short .city__friend-name {
+  max-width: calc(146px / var(--kn, 1));
+}
+
+.city--pan .city__friend-name {
+  max-width: calc(230px / var(--kn, 1));
 }
 
 .city__friend:hover .city__friend-name,

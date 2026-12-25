@@ -359,6 +359,7 @@ test('bought and turned pieces show on their squares, and only this room’s pic
   const { pictures, stage } = places.square;
   const square = [
     ...pictures,
+    places.square.tall,
     ...Object.values(stage.places).flatMap((p) => ('lit' in p ? p.lit : [])),
   ].map(({ file }) => `/assets/${file.replace('.avif', '-')}`);
   page.on('request', (r) => {

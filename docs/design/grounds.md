@@ -23,7 +23,7 @@ Painted with CSS gradients only: no images, no SVG files, nothing to download. E
 | `ground--wood` | Dark walnut boards | `#2a1a10` to `#3a2416` | plank seams every ~96 px, a darker line 2 px wide; faint grain | **The default** (on `body`, replacing the gradient), Your House |
 | `ground--stone` | The tower's flagstones | `#3b342d` to `#2c2620` | coursed blocks ~120 × 56 px with thin mortar lines `#1f1a16`; one brass inlay line under the painting | The Signal Tower and all its stations |
 | `ground--earth` | The courtyard's packed earth and tile | `#5a3d27` to `#44301f` | square tiles ~72 px set diagonally, seams lighter (`#6d4c31`) | The Caravanserai and all its stations |
-| `ground--cobble` | Street cobbles at dusk | `#4a3c33` to `#352a24` | offset rounded setts ~44 px via two radial-gradient layers | The Market, the square's letterbox edges, "Lost?" and error screens |
+| `ground--cobble` | Street cobbles at dusk | `#4a3c33` to `#352a24` | offset rounded setts ~44 px via two radial-gradient layers | The Market, "Lost?" and error screens |
 
 The lamplight is the same in all four: `radial-gradient(ellipse at 50% -10%, rgba(255, 211, 107, 0.16), transparent 60%)`. It is what makes four materials read as one city.
 
@@ -38,7 +38,6 @@ The lamplight is the same in all four: `radial-gradient(ellipse at 50% -10%, rgb
 | Sign-in, "Set your password", "Opening the gates…", "Not set up yet" | **The city gate at dusk**, painted like the halls (a painter module, drawn once): a stone arch with two lit lanterns, the doors ajar with warm light in the gap, and behind it a sunset sky that runs from ember (`#d9784f`) at the horizon through plum (`#4a2a3a`) to a dark warm brown at the top. No navy. The form is a parchment notice nailed to the left door. "Opening the gates…" is the same scene with the gap a little wider; on the way to the sign-in form it is the words only, since the form follows at once (#991). On a phone the arch crops to the notice and one lantern. |
 | "Lost?" (unknown address) | `ground--cobble`, with one painted thing: **a waymark post** (the city's namesake) with a lit lantern and a single arm pointing back. The button is the arm's text: "To the square". |
 | Error boundary and save-failure screens | The same post with its lantern out. The words explain; the picture only sets the place. |
-| The square, where the window is wider or taller than the painting | The painting's own lowest and outermost colors continue: `ground--cobble` below and at the sides. Never the page. |
 | Signal Tower: under the painting on a phone, in a short window, and every station screen | `ground--stone`. The painting's floor meets it at a brass threshold line, so the cards below read as the next room down the stair. |
 | Caravanserai: the same places | `ground--earth`, meeting the painting at a worn stone step. |
 | The Notice Board and the Arena | Each place’s own daylight picture fills the window behind its boards (ADR 0071, #1046). |

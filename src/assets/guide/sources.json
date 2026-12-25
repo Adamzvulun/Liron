@@ -8,11 +8,11 @@
     "source": "places/notices-1920.avif"
   },
   "caravanserai": {
-    "sha256": "2d8d710d33d6c0c840a01d9b68c27402b18ecd5510469b59b51471940421ed3c",
+    "sha256": "d2a9049b1c5faee3e2a08ca62ec9b97527af4e4080d4ff4e27676cfadd7d88f1",
     "source": "places/square-2560.avif"
   },
   "crop.py": {
-    "sha256": "6e49e225417b8194fe4f9ef07ba4210da73205593fb17337b573783d4a48b5ce",
+    "sha256": "7e3b0bf86ca1d5457e542fac8f49f6e26adbab968feb6f8cc33977cffdbc3bb4",
     "source": "../../art/guidebook/crop.py"
   },
   "fellowship": {
@@ -72,11 +72,11 @@
     "source": "places/market-1920.avif"
   },
   "tower": {
-    "sha256": "2d8d710d33d6c0c840a01d9b68c27402b18ecd5510469b59b51471940421ed3c",
+    "sha256": "d2a9049b1c5faee3e2a08ca62ec9b97527af4e4080d4ff4e27676cfadd7d88f1",
     "source": "places/square-2560.avif"
   },
   "way": {
-    "sha256": "2d8d710d33d6c0c840a01d9b68c27402b18ecd5510469b59b51471940421ed3c",
+    "sha256": "d2a9049b1c5faee3e2a08ca62ec9b97527af4e4080d4ff4e27676cfadd7d88f1",
     "source": "places/square-2560.avif"
   }
 }

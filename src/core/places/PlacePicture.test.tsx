@@ -6,6 +6,7 @@ import { StationPicture } from './StationPicture.tsx';
 import places from '../../assets/places/places.json';
 import {
   PORTRAIT,
+  TALLER,
   fetchPicturesAhead,
   fetchPicturesWhenIdle,
   pictureSources,
@@ -22,9 +23,13 @@ describe('a place shown as a picture (#1037)', () => {
     expect(html).toContain('alt=""');
   });
 
-  it('offers the square in its two widths to every shape', () => {
+  it('offers the square’s tall picture to an upright screen, its smaller one to a sideways phone', () => {
     const html = renderToStaticMarkup(<PlacePicture place="square" />);
-    expect(html).not.toContain('<source');
+    expect(html).toMatch(
+      /<source media="\(max-aspect-ratio: 999\/1000\)" srcSet="[^" ]*square-tall-1080[^" ]* 1080w, [^" ]*square-tall[^" ]* 1440w" sizes="max\(137\.14vw, 60\.00vh\)"\/><source media="\(max-height: 500px\)" srcSet="[^" ]*square-1700[^" ]*"\/>/,
+    );
+    // Drawn 2560 of the 2400 across the view, or as tall as the window: not 16:9 (#1472).
+    expect(html).toContain('sizes="max(106.67vw, 142.22vh)"');
     expect(html).toMatch(/srcSet="[^" ]*square-1920[^" ]* 1920w, [^" ]*square-2560[^" ]* 2560w"/);
   });
 
@@ -34,7 +39,8 @@ describe('a place shown as a picture (#1037)', () => {
     for (const [id, { pictures }] of Object.entries(places)) {
       const { tall } = pictureSources(id as PlaceId);
       const taller = pictures.find((p) => p.height > p.width)?.file.replace('.avif', '');
-      if (id !== 'stranger-table') expect(tall?.includes(taller ?? '?') ?? !taller, id).toBe(true);
+      if (id !== 'stranger-table' && id !== 'square')
+        expect(tall?.includes(taller ?? '?') ?? !taller, id).toBe(true);
     }
   });
 
@@ -44,9 +50,10 @@ describe('a place shown as a picture (#1037)', () => {
   });
 
   it('shows a picture that is already here at once, and waits for one that isn’t', () => {
-    const [, img] = PlacePicture({ place: 'square' }).props.children as ReactElement<{
+    const children = PlacePicture({ place: 'square' }).props.children as ReactElement<{
       ref: (img: object | null) => void;
     }>[];
+    const img = children.at(-1);
     const add = vi.fn();
     img?.props.ref({ complete: false, naturalWidth: 0, classList: { add } });
     // Done loading with no picture: it failed.
@@ -82,15 +89,19 @@ describe('fetching pictures ahead (#1037)', () => {
   });
 
   /** Every Image made, on a screen of this shape. */
-  function screen({ portrait = false, saveData = false } = {}) {
+  function screen({ portrait = false, short = false, saveData = false } = {}) {
     vi.useFakeTimers();
-    const asked: { src?: string; srcset?: string }[] = [];
+    const asked: { src?: string; srcset?: string; sizes?: string }[] = [];
     vi.stubGlobal('Image', function () {
       const img = {};
       asked.push(img);
       return img;
     });
-    const win: Record<string, unknown> = { matchMedia: () => ({ matches: portrait }) };
+    const win: Record<string, unknown> = {
+      matchMedia: (media: string) => ({
+        matches: media === PORTRAIT || media === TALLER ? portrait : short,
+      }),
+    };
     vi.stubGlobal('window', win);
     vi.stubGlobal('navigator', { connection: { saveData } });
     return { asked, win };
@@ -108,8 +119,24 @@ describe('fetching pictures ahead (#1037)', () => {
       expect.stringMatching(/square-lit-/),
       expect.stringMatching(/square-lit-/),
       expect.stringMatching(/square-lit-/),
-      expect.stringMatching(/square-2560.* 2560w$/),
+      expect.stringMatching(/square-tall/),
     ]);
+  });
+
+  it('asks an upright phone for the square’s two tall files, as the picture does (#1472)', () => {
+    const { asked } = screen({ portrait: true });
+    fetchPicturesAhead(['square']);
+    expect(asked.at(-1)?.srcset).toMatch(/square-tall-1080\S* 1080w, \S*square-tall\S* 1440w/);
+    expect(asked.at(-1)?.sizes).toBe('max(137.14vw, 60.00vh)');
+  });
+
+  it('asks a phone on its side for the one smaller file, as the picture does (#1472)', () => {
+    const { asked } = screen({ short: true });
+    // Not fetchPicturesAhead: it asks for each place once, and another test has asked already.
+    fetchPicturesWhenIdle(['square']);
+    vi.runAllTimers();
+    expect(asked.at(-1)?.src).toMatch(/square-1700/);
+    expect(asked.at(-1)?.srcset).toBeUndefined();
   });
 
   it('asks a wide screen for the wide picture', () => {
