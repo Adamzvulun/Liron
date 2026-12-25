@@ -833,6 +833,22 @@
   }
 }
 
+/* Players' messages (#1516): their words as typed, however long one of them runs. */
+.admin-card .admin-message__words {
+  margin: 8px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-card .admin-message__sent {
+  margin-bottom: 8px;
+  font-size: 0.8rem;
+}
+
+.admin-message__label {
+  font-weight: 700;
+}
+
 /* Home (#916): the needs-you strip, the tiles' change line, the heading over the graphs. */
 .admin-need {
   margin-bottom: 12px;
