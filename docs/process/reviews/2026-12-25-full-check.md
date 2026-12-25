@@ -24,7 +24,7 @@
 
 **Not checked:** a real phone, Safari by hand, a real screen reader, high contrast on Windows, the real database. `waymarrk.com` was looked at signed out as it was before 2.0, and needs another look after the release. Both ratings are by Claude, so your own look at the 4s and 3s is the third.
 
-**Issues:** a 3 has its own issue, except where one fix or one screen takes several: the keeper's room has four in [#1400](https://github.com/Adamzvulun/Liron/issues/1400), and [#1374](https://github.com/Adamzvulun/Liron/issues/1374) two.
+**Issues:** a 3 has its own issue, except where one fix or one screen takes several: the keeper's room has four in [#1400](https://github.com/Adamzvulun/Liron/issues/1400); [#1374](https://github.com/Adamzvulun/Liron/issues/1374), [#1387](https://github.com/Adamzvulun/Liron/issues/1387) and [#1398](https://github.com/Adamzvulun/Liron/issues/1398) have two each.
 
 **How to read the tables:** the number before a find is its own; "3 / 2" is the first and the second rating. The [plan](2026-12-21-full-check-plan.md) says how the check works and what the numbers mean. A find without an issue beside it is in [#1411](https://github.com/Adamzvulun/Liron/issues/1411), under its number.
 
