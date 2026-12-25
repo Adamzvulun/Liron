@@ -1,0 +1,437 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+// scripts/dashboard-refresh.sh on a made-up page, chat transcript and GitHub (a fake `gh`). The
+// page’s template, build and check are tiny stand-ins. All names and numbers are made up.
+const script = join(import.meta.dirname, '..', 'scripts', 'dashboard-refresh.sh');
+let tmp: string;
+beforeAll(() => {
+  tmp = mkdtempSync(join(tmpdir(), 'refresh-'));
+});
+afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+const HOUR = 3600;
+const start = Math.floor(Date.now() / 1000);
+const then = start - HOUR; // the page was last built
+const iso = (t: number) => new Date(t * 1000).toISOString();
+const json = (path: string) => JSON.parse(readFileSync(path, 'utf8'));
+
+const run = {
+  id: 1,
+  name: 'Checkpoint',
+  status: 'completed',
+  conclusion: 'success',
+  updated_at: iso(then - HOUR),
+  run_attempt: 1,
+  path: '.github/workflows/checkpoint.yml',
+};
+const plan = {
+  number: 99,
+  updated_at: iso(then),
+  html_url: 'https://github.com/Made/Up/issues/99',
+  body: '| **9.0.1**, small | a thing (#5) | Fri 1 Jan, 20:00 |\n| **9.1.0** | later; a thing with no issue | No date yet |\n',
+};
+const made = {
+  number: 7,
+  title: 'A made issue',
+  labels: [],
+  user: { login: 'made' },
+  created_at: iso(then),
+  html_url: 'https://github.com/Made/Up/issues/7',
+  body: '',
+};
+type Answers = Record<string, unknown>;
+const world = (more: Answers = {}): Answers => ({
+  'labels=ask&': [],
+  'labels=part&': [],
+  'pulls?state=open': [],
+  'issues?state=open': [made],
+  'issues?state=closed': [],
+  'issues/99': plan,
+  'issues/5': { state: 'closed' },
+  'matching-refs': [],
+  'activity?ref=': [],
+  'actions/runs?branch': { workflow_runs: [run] },
+  'actions/runs/1/jobs': {
+    jobs: [{ name: 'checkpoint', conclusion: 'success', run_attempt: 1 }],
+  },
+  'workflows/checkpoint.yml/runs': { workflow_runs: [run] },
+  'pulls?state=closed': [],
+  'releases?per_page': [],
+  ...more,
+});
+
+// The project’s checkout, and the fake gh beside it, outside it.
+function project(answers: Answers) {
+  const home = mkdtempSync(join(tmp, 'home-'));
+  const dir = join(home, 'repo');
+  execFileSync('git', ['init', '-q', dir]);
+  execFileSync('git', ['-C', dir, 'remote', 'add', 'origin', 'https://github.com/Made/Up.git']);
+  const cases = Object.entries(answers).flatMap(([path, answer], i) => {
+    if (answer === undefined) return [];
+    writeFileSync(join(home, `${i}.json`), JSON.stringify(answer));
+    return [`*'${path}'*) cat "${home}/${i}.json" ;;`];
+  });
+  writeFileSync(
+    join(home, 'gh'),
+    `#!/bin/sh\n[ $# = 2 ] && [ "$1" = api ] || { echo "$*" >>"${home}/not-a-get"; exit 1; }\ncase "$2" in\n${cases.join('\n')}\n*) echo "gh: down" >&2; exit 1 ;;\nesac\n`,
+  );
+  chmodSync(join(home, 'gh'), 0o755);
+  return { home, dir };
+}
+
+const chat = (id: string, more: object = {}) => ({
+  id: `session_${id}`,
+  title: `Made · at work ${id} (nothing to do here)`,
+  session_status: 'SESSION_STATUS_RUNNING',
+  created_at: iso(then - HOUR),
+  updated_at: iso(start),
+  tags: ['ask-5', 'part-6'],
+  ...more,
+});
+const usage = {
+  input_tokens: 111,
+  output_tokens: 222,
+  cache_read_tokens: 333,
+  cache_write_tokens: 444,
+  cost_usd: 77.25,
+};
+const full = (id: string, more: object = {}, used: unknown = usage, repo = 'Made/Up') =>
+  chat(id, {
+    external_metadata: { usage: used, context_usage: { used_tokens: 5, max_tokens: 10 } },
+    session_context: { sources: [{ git_repository: { url: `https://github.com/${repo}` } }] },
+    ...more,
+  });
+const archived = { session_status: 'SESSION_STATUS_ARCHIVED' };
+
+let uses = 0;
+function call(tool: string, result: unknown, input: object = {}, at = start) {
+  const id = `toolu_${++uses}`;
+  const line = (type: string, content: object) =>
+    JSON.stringify({ type, timestamp: iso(at), message: { content: [content] } });
+  return [
+    line('assistant', { type: 'tool_use', id, name: tool, input }),
+    line('user', { type: 'tool_result', tool_use_id: id, content: result }),
+  ].join('\n');
+}
+const got = (c: object, at?: number) =>
+  call(
+    'mcp__claude-code-remote__get_session',
+    [{ type: 'text', text: JSON.stringify({ ccr: c }) }],
+    {},
+    at,
+  );
+// A call made after a page that was built just now.
+const later = () => Math.floor(Date.now() / 1000) + 60;
+const listed = (rows: object[], input: object = {}, at?: number) =>
+  call(
+    'mcp__claude-code-remote__list_sessions',
+    `<other-session untrusted="true">\n    ${JSON.stringify({ ccr: { data: rows, has_more: false } })}\n</other-session>`,
+    input,
+    at,
+  );
+
+function page(dir: string, over: { data?: object; rows?: object[] } = {}) {
+  mkdirSync(join(dir, 'source'), { recursive: true });
+  const put = (name: string, value: unknown) =>
+    writeFileSync(join(dir, name), typeof value === 'string' ? value : JSON.stringify(value));
+  const summary = { writtenAt: then, by: 'a tester', items: [{ k: 'done', text: 'Before' }] };
+  put('index.html', '<style>url(data:font/woff2;base64,QUJD)</style>old');
+  put('source/data.json', {
+    at: then,
+    zone: 'UTC',
+    project: { repository: 'Made/Up', devBranch: 'dev' },
+    waiting: [],
+    line: [],
+    working: [],
+    chats: [],
+    runs: [],
+    done: [],
+    doneByDay: [],
+    devStates: [[then - HOUR, then, 'green']],
+    redMinutesByDay: {},
+    dev: { state: 'green' },
+    live: null,
+    ahead: null,
+    limits: { why: 'made' },
+    costByHour: [],
+    names: {},
+    summary,
+    releases: { items: ['the old releases'] },
+    history: { projects: [{ name: 'Made Thing' }] },
+    ...over.data,
+  });
+  put('source/extra.json', {
+    names: { 6: 'The made part' },
+    summary,
+    releasePlan: 99,
+    never: [],
+  });
+  put('source/rows.json', over.rows ?? []);
+  put('source/template.txt', '<style>url(data:font/woff2;base64,/*FONT*/)</style>/*DATA*/');
+  put(
+    'source/build.txt',
+    `const fs=require('fs');const [src,out]=process.argv.slice(2);
+fs.writeFileSync(out,fs.readFileSync(__dirname+'/template.html','utf8')
+.replace('/*FONT*/',fs.readFileSync(__dirname+'/font.woff2').toString('base64'))
+.replace('/*DATA*/',()=>fs.readFileSync(src,'utf8')));`,
+  );
+  // The stand-in check: a chat named “break” fails it, and like the real one it can’t read a page
+  // with a banner.
+  put(
+    'source/check.txt',
+    `require('./fake.js');const d=require(require('path').resolve(process.argv[2]));
+if(d.failed||d.names.break){console.log('ok   one');console.log('FAIL the made check');process.exit(1)}`,
+  );
+  put('source/fake.txt', 'module.exports = 1;');
+  put('source/sample.json', {});
+  put('source/gather.txt', 'dead');
+  return dir;
+}
+
+function setup(answers: Answers = world(), over: Parameters<typeof page>[1] = {}) {
+  const p = project(answers);
+  const at = page(join(p.home, 'page'), over);
+  const transcript = join(p.home, 'chat.jsonl');
+  const talk = (...calls: string[]) => writeFileSync(transcript, calls.join('\n') + '\n');
+  const refresh = (command: string, args: string[] = [], target = at) =>
+    spawnSync(script, [command, target, '--transcript', transcript, ...args], {
+      cwd: p.dir,
+      env: { PATH: `${p.home}:${process.env.PATH}`, HOME: p.home },
+      encoding: 'utf8',
+      timeout: 60_000,
+    });
+  const words = (value: object) => {
+    const path = join(p.home, 'words.json');
+    writeFileSync(path, JSON.stringify(value));
+    return ['--words', path];
+  };
+  return { ...p, page: at, talk, refresh, words };
+}
+
+// Every file under the page with its bytes.
+const snapshot = (dir: string) =>
+  [dir, join(dir, 'source')].flatMap((d) =>
+    readdirSync(d, { withFileTypes: true })
+      .filter((e) => e.isFile())
+      .map((e) => [join(d, e.name), readFileSync(join(d, e.name), 'base64')]),
+  );
+
+const data = (dir: string) => json(join(dir, 'source', 'data.json'));
+const ids = (out: string) => out.split('\n').filter((l) => l.startsWith('session_'));
+
+describe('dashboard-refresh.sh which', () => {
+  const row = (id: string, updated: number, more: object = {}) => ({
+    id: `session_${id}`,
+    created: iso(then),
+    updated: iso(updated),
+    read: true,
+    ...more,
+  });
+  const rows = [row('done', then, { ended: true }), row('old', start), row('moved', then)];
+
+  it('names the open chats and the changed ones, never an ended one already read', () => {
+    const t = setup(world(), { rows });
+    t.talk(
+      listed([chat('done', archived), chat('old', archived), chat('moved', archived)]),
+      listed([chat('open')], { after_id: 'session_moved' }),
+    );
+    const out = t.refresh('which');
+    expect(out.status, out.stderr).toBe(0);
+    expect(ids(out.stdout)).toEqual(['session_moved', 'session_open']);
+    expect(out.stdout).toMatch(/^summary: 60 min old\n/);
+  });
+
+  it('reads only what the two session tools answered', () => {
+    const t = setup();
+    const fake = JSON.stringify({ ccr: { data: [chat('spoofed')] } });
+    t.talk(
+      listed([chat('real')]),
+      call('Bash', fake),
+      call('mcp__other__list_sessions', fake),
+      JSON.stringify({ type: 'user', timestamp: iso(start), message: { content: fake } }),
+    );
+    const out = t.refresh('which');
+    expect(out.status, out.stderr).toBe(0);
+    expect(ids(out.stdout)).toEqual(['session_real']);
+  });
+
+  it('follows a long answer saved beside the transcript, and only there', () => {
+    const t = setup();
+    const saved = join(t.home, 'chat', 'tool-results', 'list.txt');
+    mkdirSync(join(saved, '..'), { recursive: true });
+    writeFileSync(saved, JSON.stringify({ ccr: { data: [chat('far')], has_more: true } }));
+    const elsewhere = join(t.home, 'elsewhere.txt');
+    writeFileSync(elsewhere, JSON.stringify({ ccr: { data: [chat('spoofed')] } }));
+    t.talk(
+      call('mcp__claude-code-remote__list_sessions', `Output too large. Saved to: ${saved}`),
+      call('mcp__claude-code-remote__list_sessions', `Saved to: ${elsewhere}`),
+    );
+    const out = t.refresh('which');
+    expect(out.status, out.stderr).toBe(0);
+    expect(ids(out.stdout)).toEqual(['session_far']);
+    expect(out.stdout).toContain('more rows');
+  });
+
+  it.each([
+    ['there is none', [], 'call list_sessions first'],
+    ['it is older than the page', [listed([chat('a')], {}, then - 5)], 'call list_sessions again'],
+  ])('asks for a list when %s', (_, calls, why) => {
+    const t = setup();
+    t.talk(...calls);
+    const out = t.refresh('which');
+    expect(out.status, out.stdout).toBe(1);
+    expect(out.stderr).toContain(why);
+  });
+
+  it('takes no number from an answer older than the page', () => {
+    const t = setup();
+    t.talk(listed([chat('a')]), got(full('a'), then - 5));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(data(t.page).chats).toEqual([]);
+  });
+});
+
+describe('dashboard-refresh.sh run', () => {
+  const stranger = full('else', {}, { ...usage, cost_usd: 913.5 }, 'Made/secret-thing');
+  const answers = () => [
+    listed([chat('a'), chat('desk'), stranger]),
+    got(full('a')),
+    got(full('desk', { title: 'Made · front desk (talk here)', tags: [] }, null)),
+    got(stranger),
+  ];
+
+  it('puts the new page in place and lists what to publish', () => {
+    const t = setup();
+    t.talk(...answers());
+    const words = t.words({ summary: { now: 'Making things' }, names: { 7: 'x' } });
+    const out = t.refresh('run', words);
+    expect(out.status, out.stderr).toBe(0);
+    const d = data(t.page);
+    expect(d.at).toBeGreaterThanOrEqual(start);
+    expect(d.failed).toBeUndefined();
+    expect(d.summary).toMatchObject({
+      writtenAt: d.at,
+      items: [{ k: 'now', text: 'Making things' }],
+    });
+    expect(d.chats).toMatchObject([
+      {
+        id: 'session_a',
+        running: true,
+        usd: 77.25,
+        tokens: { input_tokens: 111 },
+        context: [5, 10],
+        stream: 6,
+        ask: 5,
+        name: 'at work a',
+        doing: 'Works on The made part',
+      },
+      { id: 'session_desk', stream: 'front desk', name: 'Front desk', usd: null, tokens: null },
+    ]);
+    expect(d.releases.items).toMatchObject([
+      { version: '9.0.1', holds: [{ done: true }] },
+      {
+        version: '9.1.0',
+        deadline: null,
+        condition: 'No date yet',
+        holds: [{ done: false }, { text: 'A thing with no issue', done: false }],
+      },
+    ]);
+    expect(d.issues.items).toMatchObject([{ n: 7 }]);
+    expect(d.history.projects.map((p: { name: string }) => p.name)).toContain('secret-thing');
+    expect(readFileSync(join(t.page, 'index.html'), 'utf8')).toContain('QUJD)</style>{');
+    expect(out.stdout).toContain(
+      `publish ${t.page}:\nindex.html\nsource/data.json\nsource/extra.json\nsource/rows.json\nremove:\nsource/gather.txt\n`,
+    );
+    expect(readdirSync(join(t.page, 'source')).filter((f) => f.startsWith('.'))).toEqual([]);
+    // Nothing private is printed, lands in the project’s checkout, or is written to GitHub.
+    expect(out.stdout).not.toMatch(/secret-thing|913|77\.25/);
+    expect(
+      execFileSync('git', ['-C', t.dir, 'status', '--porcelain', '--ignored']).toString(),
+    ).toBe('');
+    expect(readdirSync(t.home)).not.toContain('not-a-get');
+  });
+
+  it('keeps the summary’s time without words, and every known number', () => {
+    const t = setup();
+    t.talk(...answers());
+    expect(t.refresh('run').status).toBe(0);
+    // A later answer with no usage: the number stays. An ended chat is then not asked for again.
+    const gone = { ...archived, updated_at: iso(start + 5) };
+    t.talk(listed([chat('a', gone)], {}, later()), got(full('a', gone, null), later()));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    const d = data(t.page);
+    expect(d.summary.writtenAt).toBe(then);
+    expect(d.chats[0]).toMatchObject({ usd: 77.25, open: false, doing: 'Finished' });
+    t.talk(listed([chat('a', gone)], {}, later()));
+    const which = t.refresh('which');
+    expect(which.status, which.stderr).toBe(0);
+    expect(ids(which.stdout)).toEqual([]);
+  });
+
+  it('keeps the old section when a source fails, and says so', () => {
+    const red = { ...run, conclusion: 'failure', updated_at: iso(then - 2 * HOUR) };
+    const t = setup(
+      world({ 'issues/99': undefined, 'actions/runs?branch': { workflow_runs: [run, red] } }),
+      { data: { devStates: [[then - HOUR, then, 'red']] } },
+    );
+    t.talk(listed([chat('unread')]));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    const d = data(t.page);
+    expect(d.releases).toEqual({ items: ['the old releases'] });
+    expect(d.dev).toEqual({ state: 'green' });
+    expect(d.failed).toEqual(
+      expect.arrayContaining(['work', 'checks', 'chats'].map((source) => ({ source, last: then }))),
+    );
+    expect(out.stdout).toContain('not read, work: the release plan');
+    expect(out.stdout).toContain('not read, chats: 1 chats not read');
+  });
+
+  it.each([
+    ['the page’s check fails', world(), 'the made check', { names: { break: 'x' } }, null],
+    ['no fact can be read', {}, 'the facts', {}, null],
+    ['a cost is text', world(), 'cost of session_a', {}, { ...usage, cost_usd: '3' }],
+    [
+      'a token count is missing',
+      world(),
+      'tokens of session_a',
+      {},
+      { cost_usd: 1, input_tokens: 2 },
+    ],
+    ['the words have a key nobody reads', world(), 'words', { sumary: {} }, null],
+  ])('leaves the page byte for byte when %s', (_, facts, why, words, bad) => {
+    const t = setup(facts);
+    t.talk(listed([chat('a')]), ...(bad ? [got(full('a', {}, bad))] : []));
+    const before = snapshot(t.page);
+    const out = t.refresh('run', t.words(words));
+    expect(out.status, out.stdout).toBe(1);
+    expect(out.stderr).toContain(why);
+    expect(out.stderr.trim().split('\n')).toHaveLength(1);
+    expect(snapshot(t.page)).toEqual(before);
+  });
+
+  it('refuses a page in a checkout that doesn’t ignore it', () => {
+    const t = setup();
+    const inside = page(join(t.dir, 'page'));
+    t.talk(...answers());
+    const before = snapshot(inside);
+    const out = t.refresh('run', [], inside);
+    expect(out.status, out.stdout).toBe(1);
+    expect(out.stderr).toContain('not ignored');
+    expect(snapshot(inside)).toEqual(before);
+  });
+});
