@@ -1,0 +1,40 @@
+# Deletes the old branches listed in docs/archive/branches-2026-12-25.md (#1477), started only by
+# hand, by the repository's owner, from dev. Leave the box empty for a dry run. The rules are in
+# scripts/delete-branches.sh: a branch goes only at its listed commit, and only while the archive
+# branch holds every listed commit. A second run finishes one that stopped halfway.
+name: Delete old branches
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Empty: a dry run. To delete, type: delete 916 branches'
+        type: string
+        default: ''
+
+concurrency:
+  group: delete-branches
+  cancel-in-progress: false # never stop a delete halfway
+
+permissions: {}
+
+jobs:
+  delete:
+    # Both names: who started it, and who pressed "Re-run".
+    if: >-
+      github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner &&
+      github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write # delete branches, nothing else
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the archive's whole history is checked
+      - name: Delete the listed branches, or say which would go
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: bash scripts/delete-branches.sh

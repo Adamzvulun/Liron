@@ -4,6 +4,8 @@
 
 `.github/workflows/release-tags.yml` runs on every push to `main` (and by hand), with `contents: write` only. It tags past releases from `scripts/tag-releases.sh`'s list, tags the `package.json` version at the pushed commit, and publishes a GitHub Release for each tag without one, from `docs/process/releases/<tag>.md`. Cloud Claude sessions can't write tags or releases, so CI does it. Re-running changes nothing that exists.
 
+`.github/workflows/delete-branches.yml` is started only by hand, by the repository's owner, from `dev`, with `contents: write` only. It deletes the branches [on the list](../archive/branches-2026-12-25.md) ([#1477](https://github.com/Adamzvulun/Liron/issues/1477)): with the box empty it is a dry run, and `delete 916 branches` deletes. The rules are in `scripts/delete-branches.sh`; a second run finishes one that stopped halfway.
+
 `.github/workflows/ci.yml` runs on every pull request (branch flow: [ADR 0015](../decisions/0015-branches-and-environments.md)), and again at [the checkpoint](#the-checkpoint-on-dev-1109) and, in part, before a merge when [the base has moved](#when-dev-has-moved-since-the-green-run-1236). Since 2026-11-18 its jobs run side by side ([a draft runs less](#a-draft-runs-less-1393)):
 
 | Job | What | PR that [can’t reach the app](#what-skips-the-browser-1109) |
