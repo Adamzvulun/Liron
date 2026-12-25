@@ -1213,10 +1213,22 @@
   font-weight: 700;
 }
 
+/* Room for the longest word, so the row holds still while one is saved. */
+.admin-switch__state {
+  min-width: 4.5em;
+  text-align: right;
+}
+
+/* The wood is a border image, which a contrast check can't see: the same wood as a color under it. */
+.btn.admin-retry {
+  background-color: var(--board);
+  background-clip: padding-box;
+}
+
 .admin-switch .settings__switch:focus-visible {
   outline: var(--outline-ui);
 }
 
-.admin-services + .admin__hint {
+.admin-services + div {
   margin-top: var(--space-3);
 }

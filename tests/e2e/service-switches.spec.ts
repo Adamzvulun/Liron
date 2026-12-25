@@ -103,6 +103,11 @@ test('the keeper sees each service, rests one and wakes it, and a double tap is 
   page.on('request', (r) => void (r.url().endsWith('/rpc/admin_set_service') && sent++));
   await doublePress(page, toggle(services, 'Songs'), isMobile);
   expect(sent).toBe(1);
+  // On its way it says so, and claims neither state: the switch still shows the old one.
+  const row = toggle(services, 'Songs').locator('xpath=..');
+  await expect(row.getByText('Saving…')).toBeVisible();
+  await expect(row.getByText(/^(On|Resting)$/)).toHaveCount(0);
+  await expect(toggle(services, 'Songs')).not.toBeChecked();
   release();
   await expect.poll(() => flips.length).toBe(2);
   expect(flips[1]).toEqual({ p_service: 'songs', p_resting: false });
@@ -193,6 +198,57 @@ test('with neither the flip nor the read answered, one thing is said', async ({ 
   await page.clock.runFor(16_000);
   await expect(services.getByRole('alert')).toHaveText(/^Couldn’t read the switches\./);
   await expect(services.getByText(/switch shows/)).toHaveCount(0);
+  await expect(services.getByRole('alert')).toContainText('may not have changed');
+});
+
+test('switches that couldn’t be read are read again, and the keyboard keeps its place', async ({
+  page,
+}) => {
+  await keeper(page);
+  let readable = false;
+  await page.route('**/rest/v1/rpc/admin_service_switches', (r) =>
+    readable ? r.fallback() : r.fulfill({ status: 500, json: { message: 'boom' } }),
+  );
+  const services = await health(page);
+  const again = services.getByRole('button', { name: 'Try again' });
+  await again.focus();
+  // The Keeper’s sheet takes no key in its first half second (#1194).
+  await page.waitForTimeout(600);
+  const refused = page.waitForResponse('**/rpc/admin_service_switches');
+  await page.keyboard.press('Enter');
+  await refused;
+  await expect(again).toBeEnabled();
+  await expect(again).toBeFocused();
+  readable = true;
+  await page.keyboard.press('Enter');
+  await shows(services, 'Songs', true);
+  await expect(toggle(services, 'Songs')).toBeFocused();
+
+  // A flip with no connection takes the switches away: the keyboard goes to Try again.
+  readable = false;
+  await page.route('**/rest/v1/rpc/admin_set_service', (r) => r.abort());
+  await page.keyboard.press('Space');
+  await expect(again).toBeFocused();
+  readable = true;
+  await page.keyboard.press('Enter');
+  await shows(services, 'Songs', true);
+  await expect(services.getByRole('alert')).toHaveCount(0);
+});
+
+test('signed out during a flip, only that is said', async ({ page }) => {
+  await keeper(page);
+  const services = await health(page);
+  await shows(services, 'Songs', true);
+  await page.route('**/rest/v1/rpc/admin_set_service', (r) =>
+    r.fulfill({ status: 401, json: { message: 'JWT expired' } }),
+  );
+  await page.route('**/rest/v1/rpc/admin_service_switches', (r) =>
+    r.fulfill({ status: 401, json: { message: 'JWT expired' } }),
+  );
+  await toggle(services, 'Songs').click();
+  await expect(services.getByRole('button', { name: 'Sign in again' })).toBeVisible();
+  await expect(services.getByRole('alert')).toHaveText(/no longer signed in/);
+  await expect(services.getByRole('button', { name: 'Try again' })).toHaveCount(0);
 });
 
 test('the switches pass axe, and fit a 320 px screen at 200% text', async ({ page }) => {
@@ -315,7 +371,7 @@ test('while songs rest, a new one is told so, and the songbook still opens and p
   await ask('zyxwvutsrqp');
   const said = page.getByRole('alert');
   await expect(said).toContainText(/resting/i);
-  await expect(said).toContainText(/songbook/i);
+  await expect(said).toContainText(/finished songs/i);
   // The keeper wakes it when they choose: no day can be promised.
   await expect(said).not.toContainText(/tomorrow/i);
 

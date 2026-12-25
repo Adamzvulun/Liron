@@ -50,7 +50,7 @@ Set them in **Settings → Environment Variables**, never in git (`.env*` is git
 | `api/services.ts` | Tells a signed-in player which of the above are switched on (#316): four true-or-false answers, never a key or anything about one | Reads whether the two keys exist | Nothing: no AI call. It asks Supabase whose token it was sent, and the browser keeps the answer for five minutes |
 | `api/missing.ts` | The 404 for a file under `/assets/` that a release removed, sent so the browser doesn't keep it for a year (#990) | None | Nothing; one of the month's function calls |
 
-After adding or removing a key, open **the keeper's room → Health → Services** on the site: it should say "ready" or "not set up on this site" for each line.
+After adding or removing a key, open **the keeper's room → Health → Services** on the site: it should say "set up" or "not set up on this site" for each line.
 
 ## Free-plan limits (checked 2026-11-02 on vercel.com/docs)
 - 100 deployments/day, 1 build at a time, 45 min per build.

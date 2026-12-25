@@ -1,6 +1,7 @@
-import { useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
+import { Button } from '../ui/Button.tsx';
 import { serviceLines, type Services, type ServicesSource } from '../services.ts';
 import { SIGNED_OUT, trouble, waiting } from './noAnswer.ts';
 import { SignInAgain } from './SignInAgain.tsx';
@@ -47,6 +48,7 @@ const FAILED = {
   signedOut: `${SIGNED_OUT}, so the switch can’t be changed.`,
   noAnswer: 'No answer. The switch shows what the site holds now.',
   refused: 'That switch didn’t change. Try again.',
+  unsure: 'The switch may not have changed.',
 };
 
 /** The keeper's switches for the paid services (#862). */
@@ -54,6 +56,20 @@ export function ServiceSwitches({ client = supabase }: { client?: Client | null 
   const [state, setState] = useState<Resting | 'loading' | 'error'>(client ? 'loading' : 'error');
   const [busy, setBusy] = useState<ReadonlySet<Service>>(new Set());
   const [failed, setFailed] = useState('');
+  const [reading, setReading] = useState(false);
+  /** When a retry brought the switches back: a double tap's second tap must not land on one. */
+  const [readAt, setReadAt] = useState(-Infinity);
+  const box = useRef<HTMLDivElement>(null);
+  const was = useRef(state);
+  useEffect(() => {
+    const before = was.current;
+    was.current = state;
+    // A press swapped the switches and “Try again”, taking the focused one with it. Never on the
+    // first read, and never from somewhere the keeper moved to.
+    if (before === 'loading' || (before === 'error') === (state === 'error')) return;
+    if (document.activeElement === document.body)
+      box.current?.querySelector<HTMLElement>('input, button')?.focus();
+  }, [state]);
   useEffect(() => {
     if (!client) return;
     let live = true;
@@ -73,35 +89,63 @@ export function ServiceSwitches({ client = supabase }: { client?: Client | null 
     setState((s) =>
       now && typeof s === 'object' ? { ...s, [service]: now[service] } : (now ?? 'error'),
     );
-    // With nothing read back there is no switch to point at: the line above says so alone.
-    if (why) setFailed(why === 'noAnswer' && !now ? '' : FAILED[why]);
+    // With nothing read back, no switch shows what the site holds: only what can't be known.
+    if (why) setFailed(FAILED[why === 'noAnswer' && !now ? 'unsure' : why]);
     setBusy((b) => new Set([...b].filter((x) => x !== service)));
+  };
+
+  const retry = async () => {
+    if (!client) return;
+    setReading(true);
+    const now = await readSwitches(client);
+    setReading(false);
+    if (!now) return;
+    setReadAt(performance.now());
+    setFailed('');
+    setState(now);
   };
 
   const onFlip = (service: Service, e: ChangeEvent<HTMLInputElement>) => {
     const press = e.nativeEvent as MouseEvent;
     // A double tap's second tap would flip it straight back; keys (detail 0) work at once.
     if (press.detail > 0) {
+      if (press.timeStamp - readAt < 500) return;
       if (press.timeStamp - Number(e.target.dataset.at) < 500) return;
       e.target.dataset.at = String(press.timeStamp);
     }
     if (!busy.has(service)) void flip(service, !e.target.checked);
   };
 
+  // Signed out, that alone is said: reading again can't help until they sign in.
+  const out = failed === FAILED.signedOut;
   return (
-    <>
+    <div ref={box}>
       <p className="admin__hint">
         Switch one off to rest it for every player, until you switch it back on.
       </p>
       {state === 'loading' ? (
         <p role="status">Reading the switches…</p>
       ) : state === 'error' ? (
-        <p role="alert">Couldn’t read the switches. Try again later.</p>
+        !out && (
+          <>
+            <p role="alert">Couldn’t read the switches.{failed && ` ${failed}`}</p>
+            <Button
+              kind="plain"
+              className="admin-retry"
+              busy={reading}
+              onClick={() => void retry()}
+            >
+              {reading ? 'Reading…' : 'Try again'}
+            </Button>
+          </>
+        )
       ) : (
         (Object.keys(SWITCHES) as Service[]).map((service) => (
           <div key={service} className="admin-switch">
             <span id={`switch-${service}`}>{SWITCHES[service]}</span>
-            <span>{state[service] ? 'Resting' : 'On'}</span>
+            <span className="admin-switch__state">
+              {busy.has(service) ? 'Saving…' : state[service] ? 'Resting' : 'On'}
+            </span>
             <input
               className="settings__switch"
               type="checkbox"
@@ -114,9 +158,9 @@ export function ServiceSwitches({ client = supabase }: { client?: Client | null 
           </div>
         ))
       )}
-      {failed && <p role="alert">{failed}</p>}
+      {failed && (state !== 'error' || out) && <p role="alert">{failed}</p>}
       <SignInAgain after={failed} />
-    </>
+    </div>
   );
 }
 
@@ -140,7 +184,7 @@ export function ServicesView({
         <ul className="admin-services">
           {serviceLines(data).map((s) => (
             <li key={s.name}>
-              {s.name}: {s.ready ? 'ready' : 'not set up on this site'}
+              {s.name}: {s.ready ? 'set up' : 'not set up on this site'}
             </li>
           ))}
         </ul>

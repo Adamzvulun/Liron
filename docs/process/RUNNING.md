@@ -22,7 +22,7 @@ Open an issue from the **Monthly check** template (GitHub → Issues → New iss
    - **Groq:** console.groq.com → **Usage**. **Google AI Studio:** aistudio.google.com → your key's project → usage.
 
    *Untested: Claude can't reach these dashboards. The page names were current on 2026-11-17; they move.*
-3. **The keeper's room → Health → Services** on the live site. All four lines should say what you expect ("ready", or "not set up on this site" for a key you removed). *Untested until the release.*
+3. **The keeper's room → Health → Services** on the live site. All four lines should say what you expect ("set up", or "not set up on this site" for a key you removed). *Untested until the release.*
 4. **Play for ten minutes** on the live site. A broken thing goes in a **Bug** issue.
 
 ## Each year
