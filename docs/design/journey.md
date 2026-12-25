@@ -6,6 +6,7 @@
 ## The way in and back
 - `road__count` in the story panel stays as it is; its words become "Step 14 of 75 · **your journey**". A press closes the panel and opens the station `journey` (`useStation`).
 - After “Visit again” the way back, then “← Your journey”, leads to the journey, with the same rows open and the focus on that button; the next one leads to the hall. “Go” is Next: Back from its room leads to the hall.
+- A reload inside a visited room, or a step played again, shows the journey, its rows as they were left; a reload of the journey shows the hall. The row holding the step you left from is open even if a visit finished its chapter.
 - The screen: `StationPicture` (Tower `desk`, Caravanserai `court`), `StepBack` ("← Tower hall", "← Caravanserai"), then one `Panel`, `className="settings journey"`, title "Your journey" (`h2`; the hall's name stays the `h1`).
 - Back in the hall the focus goes to the chapter's name in the bar (`hall-next__chapter`): the panel that held the line is gone, and doesn't open again.
 - Under the title, a `panel__note`: "The Silent Beacon · step 14 of 75 · chapter 2 of 10". Finished: "The Silent Beacon · all 75 steps done".
@@ -27,7 +28,7 @@ Settings' open-in-place row (`settings__row`, `__press`, `__note`, `__arrow`, `i
 ## The steps
 An `ol` with real numbers (`<li value={14}>`), so a gap shows what was skipped.
 
-- **Done:** title (`road__step`), story (`road__beat`, through `text`), then a `plain` `Button`. "Play again" goes through the guard. "Visit again" opens a room that keeps its own rules (chat, radio, finale, sending), because there things do count. A hidden ": Lamp P" ends each button's name. A rank has no button and no word about it. Until #1533 and #1534, no "Play again" shows.
+- **Done:** title (`road__step`), story (`road__beat`, through `text`), then a `plain` `Button`. "Play again" goes through the guard. "Visit again" opens a room that keeps its own rules (chat, radio, finale, sending), because there things do count. Each button's name ends with the step (": Lamp P"). A rank has no button and no word about it. Until #1533 and #1534, no "Play again" shows.
 - The slate is “Visit again”. “A Few Letters” is a letters lesson: “Play again” with #1533, so no button before it. The innkeeper’s table and the two steps that count words are “Visit again”.
 - **You are here** (`aria-current="step"`): the `road-next__done` box with kicker "You are here", the title, the invite and the screen's one gold button, "Go". For a rank, Go leads to the hall, where the rank is taken.
 - **While that step waits:** the waiting line takes the invite's place ("The road goes on tomorrow: Milestone 1."), and the button is "Next: ⟨what the hall's bar says⟩".

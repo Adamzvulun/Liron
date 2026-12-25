@@ -75,8 +75,9 @@ export function useStation<V extends string, R extends string>(
     if (!arrived.current) {
       arrived.current = true;
       const { pathname, search } = window.location;
-      // A station's entry met as the page shows the hall (a reload): back to the hall's own.
-      if (marked() && opened === 'hall') window.history.go(isOver() ? -2 : -1);
+      // A station's entry met as the page shows the hall (a reload): one back, to the hall's own,
+      // or from a room visited on top of a station, to that station.
+      if (marked() && opened === 'hall') window.history.back();
       else if (!marked() && opened !== 'hall' && nothingOfOursBefore()) {
         window.history.replaceState(null, '', pathname);
         window.history.pushState({ station: opened }, '', pathname + search);

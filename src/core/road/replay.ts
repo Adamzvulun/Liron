@@ -10,6 +10,8 @@
 //    earned, no XP, no number still to reach. <NextStep> already draws “Back to your journey” and
 //    “Play again” there; an end with no <NextStep> puts <PlayAgainButtons> in its place, and
 //    buttons of the lesson's own that go on down the road are left out.
+// 4. It must not promise that a failed save is kept (“It will be kept with the next one that
+//    saves”, the Koch lesson): under the guard nothing is sent later.
 // Core draws the line over the lesson, the way back, and starts it afresh for “Play again”.
 import { createContext, useContext, type ReactNode } from 'react';
 import { NO_ROUNDS } from '../fellowship/challenges.ts';
@@ -40,7 +42,8 @@ export function replayApi<S extends object>(api: SubjectApi<S>, state: object): 
   return {
     subjectId: api.subjectId,
     // The minutes alone, never saveSession: that writes a `session` event, which contracts pay.
-    // shortcut: a failed minutes save isn't held and sent again; the lesson's own retry covers it.
+    // shortcut: a failed minutes save isn't held or sent again, so those minutes are lost unless the
+    // lesson itself calls again (the Koch lesson doesn't); hold them if that is ever seen.
     saveSession({ minutes = 0, sessionId }) {
       if (!sessionId) return api.recordPractice(minutes);
       let sent = counted.get(sessionId);

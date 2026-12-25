@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { expect, fadesDone, pastDoubleTap, test } from './fixtures.ts';
+import { expect, fadesDone, pastDoubleTap, roundOver, test } from './fixtures.ts';
 import { expectFailedCard, tryAgain } from './failed-card.ts';
 import { lessonWord, signedIn } from './fake-supabase.ts';
 import { localDay } from '../../src/core/road/road.ts';
@@ -388,7 +388,10 @@ test.describe('where you stand (#1532)', () => {
     for (const name of await shut(page).allTextContents()) await press(page, chapter(page, name));
     await expect(journey(page).getByRole('listitem')).toHaveCount(MORSE_ROAD.length);
     // No lamp, trial or rank has a button yet (#1533, #1534 add Play again).
-    await expect(journey(page).getByRole('button', { name: / again/ })).toHaveText(
+    const names = await journey(page)
+      .getByRole('button', { name: / again/ })
+      .evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
+    expect(names).toEqual(
       MORSE_ROAD.filter(
         (s) => !['rank', 'trial'].includes(s.kind) && !['koch', 'hall'].includes(s.door),
       ).map((s) => `Visit again: ${s.title}`),
@@ -489,6 +492,84 @@ test.describe('visit again, and back to the same place (#1532)', () => {
     await press(page, chapter(page, 'Chapters 1 to 10'));
     await press(page, chapter(page, 'Chapter 2: The Carter’s Greeting'));
     await visitAndBack(page, INN, 'Sit with Salim', 'Who will you sit with?', 'browser');
+  });
+
+  test('a reload inside a visited room shows the journey; one Back is the hall', async ({
+    page,
+  }) => {
+    await open(page, TOWER, towerAt(14));
+    await press(page, chapter(page, 'Chapter 1: Embers'));
+    await visit(page, 'The Warm Key').click();
+    await expect(page.getByRole('heading', { name: 'Send with your own hand' })).toBeVisible();
+    await page.reload();
+    await arrived(page, TOWER);
+    await expect(opened(page)).toHaveCount(2);
+    await expect(visit(page, 'The Warm Key')).toBeFocused();
+    await page.goBack();
+    await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
+    await expect(journey(page)).toHaveCount(0);
+  });
+
+  /** A visited Instant Recognition, a 10-second round played to its end (?run=short). */
+  async function roundFromJourney(page: Page, state: object, afterHall?: () => Promise<void>) {
+    await page.clock.install();
+    await signedIn(page, [], [], state, WORDS);
+    await page.goto(`${TOWER.path}?run=short`);
+    await afterHall?.();
+    await fromHall(page, TOWER);
+    await press(page, chapter(page, 'Chapter 1: Embers'));
+    await visit(page, 'Before the Lamp Fades').click();
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: 'Start round' }).click();
+    await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+    await roundOver(page);
+    await expect(page.getByText('points', { exact: true })).toBeVisible({ timeout: 10_000 });
+    await pastDoubleTap(page);
+  }
+
+  test('“Next” from a visited room to another keeps the way back to the journey', async ({
+    page,
+  }) => {
+    await roundFromJourney(page, towerAt(14));
+    await page.getByRole('button', { name: 'Next: Light the next lamp: learn L' }).click();
+    await expect(page.getByRole('heading', { name: 'Add T' })).toBeVisible();
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: '← Your journey' }).click();
+    await arrived(page, TOWER);
+    await page.goBack();
+    await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
+    await expect(journey(page)).toHaveCount(0);
+  });
+
+  test('“Next” from a visited room to the hall leaves no journey behind it', async ({ page }) => {
+    // Step 54 is a rank: the hall offers it as you come in, and Next leads to the hall.
+    await roundFromJourney(page, towerAt(54), async () => {
+      await expect(page.getByRole('dialog')).toContainText('a new rank');
+      await pastDoubleTap(page);
+      await page.keyboard.press('Escape');
+    });
+    await page.getByRole('button', { name: /^Next: Take your rank in the hall/ }).click();
+    await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
+    // The entries under the hall are the hall's own: forward again is the journey, not behind it.
+    await page.goForward();
+    await arrived(page, TOWER);
+  });
+
+  test('a visit that finishes your chapter: it is still open, the focus on the button', async ({
+    page,
+  }) => {
+    await open(page, TOWER, towerAt(14));
+    await visit(page, 'The Logbook’s Words').click();
+    await expect(page.getByRole('heading', { name: 'The Codebook', exact: true })).toBeVisible();
+    // As if the visit had finished the chapter: the next read says so.
+    await signedIn(page, [], [], towerAt(22), WORDS);
+    await page.goBack();
+    await arrived(page, TOWER);
+    await expect(chapter(page, 'Chapter 2: The Upper Stair')).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    await expect(visit(page, 'The Logbook’s Words')).toBeFocused();
   });
 
   test('a double press on Visit again: one Back is the journey', async ({ page }) => {

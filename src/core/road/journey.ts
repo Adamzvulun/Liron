@@ -74,3 +74,14 @@ export function journeyRows(
     chapters: all.length,
   };
 }
+
+/** The rows to open for the step at `index` to show: its chapter, and the ten it is folded into. */
+export function rowsHolding(rows: ReturnType<typeof journeyRows>['rows'], index: number) {
+  for (const row of rows)
+    for (const c of 'chapters' in row ? row.chapters : [row])
+      if (c.list.includes(index)) {
+        const ten = 'chapters' in row ? [`t${row.chapters[0]?.number}`] : [];
+        return [...ten, `c${c.number}`];
+      }
+  return [];
+}

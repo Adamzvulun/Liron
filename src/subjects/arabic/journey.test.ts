@@ -1,4 +1,4 @@
-import { journeyRows } from '../../core/road/journey.ts';
+import { journeyRows, rowsHolding } from '../../core/road/journey.ts';
 import { describe, expect, it } from 'vitest';
 import { arabicAgain } from './journey.tsx';
 import { ARABIC_ROAD, ARABIC_ROAD_CHAPTERS } from './road.ts';
@@ -32,5 +32,12 @@ describe('a long road on the journey (#1532)', () => {
     expect(names(-1)).toEqual([...Array<number>(12).fill(10), 121, 122, 123, 124, 125, 126]);
     for (let here = -1; here < ARABIC_ROAD.length; here++)
       expect(at(here).length).toBeLessThanOrEqual(21);
+  });
+
+  it('opens the ten and the chapter that hold a step, once they have folded (#1532)', () => {
+    const { rows } = journeyRows(ARABIC_ROAD, ARABIC_ROAD_CHAPTERS, () => true, -1);
+    const keys = rowsHolding(rows, 140);
+    expect(keys).toEqual(['t41', 'c50']);
+    expect(rowsHolding(rows, -1)).toEqual([]);
   });
 });

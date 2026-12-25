@@ -20,7 +20,7 @@ import { Button } from '../ui/Button.tsx';
 import { FailedCard } from '../ui/FailedCard.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { focusStation, isLost, moveFocus } from '../ui/screenFocus.ts';
-import { journeyRows, type JourneyChapter } from './journey.ts';
+import { journeyRows, rowsHolding, type JourneyChapter } from './journey.ts';
 import { PlayingAgainContext, replayApi, type Again, type Replay } from './replay.ts';
 import { HALL_DOOR, type RoadAnswer, type RoadChapter, type RoadStep } from './road.ts';
 import '../player/settings.css';
@@ -54,7 +54,8 @@ export interface JourneyProps {
   text?: (words: string) => ReactNode;
 }
 
-/** What the journey keeps in its history entry: how it was left, and the step played on top. */
+/** What the journey keeps in its history entry: the rows left open, the step left for a room or to
+ * play it again, and the step played on top. */
 const entry = () =>
   (window.history.state ?? {}) as { open?: string[]; at?: string; replay?: string };
 const replayed = () => entry().replay;
@@ -108,8 +109,19 @@ function Loaded({
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  /** Rows pressed: each is the other way round from how it started. */
-  const [pressed, setPressed] = useState<ReadonlySet<string>>(() => new Set(entry().open));
+  /** The rows open: your chapter at first, later as they were left, with the step left in sight
+   * even if its chapter has been finished, or folded into a ten, meanwhile. */
+  const [shown, setShown] = useState<ReadonlySet<string>>(() => {
+    const mine = journey.rows.flatMap((r) => ('here' in r && r.here ? [`c${r.number}`] : []));
+    const { open = mine, at } = entry();
+    return new Set([
+      ...open,
+      ...rowsHolding(
+        journey.rows,
+        steps.findIndex((s) => s.id === at),
+      ),
+    ]);
+  });
   const [playing, setPlaying] = useState(replayed);
   const [round, setRound] = useState(0);
   const leaving = useRef(false);
@@ -165,8 +177,12 @@ function Loaded({
     window.history.back();
   }, []);
   const restart = useCallback(() => setRound((n) => n + 1), []);
+  /** Writes into the journey's own entry what a reload or a way back finds. */
+  const keep = (at: string) =>
+    window.history.replaceState({ ...entry(), open: [...shown], at }, '');
   const play = (stepId: string) => {
     if (replayed()) return;
+    keep(stepId);
     window.history.pushState({ ...(window.history.state as object), replay: stepId }, '');
     setRound((n) => n + 1);
     setPlaying(stepId);
@@ -185,7 +201,7 @@ function Loaded({
     );
 
   const press = (key: string) =>
-    setPressed((was) => {
+    setShown((was) => {
       const now = new Set(was);
       if (!now.delete(key)) now.add(key);
       return now;
@@ -197,10 +213,9 @@ function Loaded({
     Title: 'h3' | 'h4',
     name: string,
     note: ReactNode,
-    startsOpen: boolean,
     part: () => ReactNode,
   ) => {
-    const open = pressed.has(key) !== startsOpen;
+    const open = shown.has(key);
     return (
       <div key={key}>
         <div className={`settings__row${open ? ' is-open' : ''}`}>
@@ -265,7 +280,7 @@ function Loaded({
   };
 
   const visit = (s: RoadStep) => {
-    window.history.replaceState({ ...entry(), open: [...pressed], at: s.id }, '');
+    keep(s.id);
     onVisit(s.door);
   };
 
@@ -282,13 +297,11 @@ function Loaded({
         {way && (
           <Button
             kind="plain"
-            // The hidden words end the name (the layout); read from them alone, a browser puts a
-            // space before the colon, so the name is said outright too.
+            // Said outright: from a hidden part, a browser puts a space before the colon.
             aria-label={`${words(way)}: ${s.title}`}
             onClick={() => (way === 'visit' ? visit(s) : play(s.id))}
           >
             {words(way)}
-            <span className="visually-hidden">: {s.title}</span>
           </Button>
         )}
       </div>
@@ -305,7 +318,6 @@ function Loaded({
         : c.done === c.of
           ? allDone(c.of)
           : `${c.done} of ${c.of} ${count(c.of)} done early`,
-      c.here,
       () => (
         <ol className="journey__steps">
           {c.list.map((i) => {
@@ -348,7 +360,6 @@ function Loaded({
                 'h3',
                 `Chapters ${first} to ${last}`,
                 allDone(r.steps),
-                false,
                 () => <div className="journey__ten">{r.chapters.map((c) => chapter(c, 'h4'))}</div>,
               );
             })}
