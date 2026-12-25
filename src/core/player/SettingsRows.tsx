@@ -184,6 +184,7 @@ export function SwitchRow({
   checked,
   busy = false,
   stays = false,
+  held = false,
   onChange,
 }: {
   title: string;
@@ -193,6 +194,8 @@ export function SwitchRow({
   busy?: boolean;
   /** Can't be changed, and stays in the keyboard's way so its line is heard. */
   stays?: boolean;
+  /** Another row is saving: no press until it ends, and it looks so. */
+  held?: boolean;
   onChange: (on: boolean) => void;
 }) {
   const id = useId();
@@ -214,7 +217,8 @@ export function SwitchRow({
             checked={checked}
             {...(busy && { 'aria-busy': true, 'aria-disabled': true })}
             {...(stays && { 'aria-disabled': true })}
-            onChange={(e) => !busy && !stays && onChange(e.target.checked)}
+            {...(held && { 'aria-disabled': true, 'data-held': true })}
+            onChange={(e) => !busy && !stays && !held && onChange(e.target.checked)}
           />
         }
       />

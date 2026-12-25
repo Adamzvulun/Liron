@@ -205,6 +205,11 @@
   cursor: default;
 }
 
+.settings__switch[data-held] {
+  opacity: 0.6;
+  cursor: wait;
+}
+
 .settings__switch:checked {
   background: var(--teal);
 }

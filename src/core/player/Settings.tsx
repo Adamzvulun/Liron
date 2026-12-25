@@ -320,6 +320,7 @@ export function StoriesGroup({
             checked={saving?.id === s.id ? saving.on : isOn}
             busy={saving?.id === s.id}
             stays={stays}
+            held={saving !== null && saving.id !== s.id}
             onChange={(on) => {
               if (sending.current) return;
               sending.current = true;

@@ -3,7 +3,7 @@ import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { friendCard, GUIDE_SAID, TODAY, WALLET, type Extras } from './fake-supabase.ts';
 import { box, player, type Seed } from './square.ts';
 import { openQuests } from './quests.ts';
-import { doublePress } from './second-tap.ts';
+import { doublePress, heldEnter } from './second-tap.ts';
 import { arabicSeed } from '../../src/subjects/arabic/road.ts';
 
 /*
@@ -408,7 +408,12 @@ test('a save that is never answered ends by saying so, with the switch as the se
   await expect(toggle(page, MORSE)).toBeChecked();
   await press(toggle(page, MORSE));
   await expect(toggle(page, MORSE)).toHaveAttribute('aria-busy', 'true');
+  // One save at a time: the other says so, and shows it, until this one ends.
+  const other = toggle(page, ARABIC);
+  await expect(other).toHaveAttribute('aria-disabled', 'true');
+  await expect(other).toHaveCSS('opacity', '0.6');
   await expect(page.getByText(COULDNT)).toBeVisible({ timeout: 15_000 });
+  await expect(other).not.toHaveAttribute('aria-disabled', 'true');
   await expect(toggle(page, MORSE)).toBeChecked();
   await expect(toggle(page, MORSE)).not.toHaveAttribute('aria-busy', 'true');
 });
@@ -463,6 +468,8 @@ for (const [off, on] of [
     await pastDoubleTap(page);
     await doublePress(page, follow(page), onPhone());
     await expect(follow(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Go', exact: true })).toBeVisible();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(offLine(page)).toHaveCount(0);
     expect(server.saves).toEqual([
       { p_subject: off.id, p_on: true },
@@ -724,10 +731,13 @@ test('by keyboard alone: off in Settings, back to the square, followed again in 
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL(/\/signal-tower$/);
   await tabTo(page, follow(page));
-  await page.keyboard.press('Enter');
+  // Held, as a slow hand does: the repeats must not press what comes in the button's place.
+  await heldEnter(page, follow(page));
   await expect(follow(page)).toHaveCount(0);
-  // The button went: the keyboard isn't dropped at the top of the page.
-  await expect(page.locator('body')).not.toBeFocused();
+  // The button went: the keyboard is on the chapter, and nothing opened.
+  await expect(page.locator('.hall-next__chapter')).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Go', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(server.saves).toEqual([
     { p_subject: 'morse', p_on: false },
     { p_subject: 'morse', p_on: true },
@@ -779,3 +789,14 @@ for (const size of ['100', '225'])
     await enlarge();
     await whole(page, choose(page));
   });
+
+test('the Arena says it is opening while the choice of stories is still on its way', async ({
+  page,
+}) => {
+  const server = account();
+  server.slow = 4000;
+  await play(page, server);
+  await page.goto('/arena');
+  await expect(page.locator('.place-wait--answer')).toHaveText('Opening the gates…');
+  await expect(page.locator('.place-wait--answer')).toHaveCount(0, { timeout: 10_000 });
+});

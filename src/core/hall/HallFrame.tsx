@@ -418,13 +418,14 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
         )
       }
     >
+      {/* Keyed: one DOM button for both would leave the keyboard, or a held Enter, on Go. */}
       {off ? (
-        <Button className="hall-next__follow" busy={saving} onClick={followAgain}>
+        <Button key="follow" className="hall-next__follow" busy={saving} onClick={followAgain}>
           Follow this story again
         </Button>
       ) : (
         next.onGo && (
-          <Button className="hall-next__go" onClick={next.onGo}>
+          <Button key="go" className="hall-next__go" onClick={next.onGo}>
             Go
           </Button>
         )

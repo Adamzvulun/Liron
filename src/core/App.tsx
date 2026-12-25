@@ -832,13 +832,17 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             >
               <ArenaBackdrop />
               {/* Not before the choice is read: an empty board would send to an off hall. */}
-              {(on || state.error) && (
+              {on || state.error ? (
                 <Arena
                   source={challenges}
                   today={today ?? localDay()}
                   rounds={challengeRounds}
                   off={roundsOff(subjects, on)}
                 />
+              ) : (
+                <PlaceWait of="answer" className="place__loading">
+                  Opening the gates…
+                </PlaceWait>
               )}
             </Suspense>
           </PlaceBoundary>
