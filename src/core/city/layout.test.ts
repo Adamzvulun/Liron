@@ -15,6 +15,7 @@ import {
   signScale,
   START_X,
   stepBack,
+  TALL_BOX,
   TINY,
   UPRIGHT_SHOWN,
 } from './layout.ts';
@@ -316,6 +317,17 @@ describe('the camera further back on an upright phone (#1472)', () => {
     expect((y + AVATAR_SPOT.feetY * scale) / 600).toBeCloseTo(0.62);
     // Every sign keeps its name at 320 px: none is a badge alone.
     expect(signScale(stepBack(320, 429, UPRIGHT_SHOWN).scale)).toBeLessThan(TINY);
+  });
+
+  it('slides down under large text only where the signs don’t fit', () => {
+    // 320 × 296: what 200% text leaves of a 320 × 568 phone.
+    expect(stepBack(320, 296, UPRIGHT_SHOWN).more ?? 0).toBe(0);
+    const { scale, y, more } = stepBack(320, 296, UPRIGHT_SHOWN, TALL_BOX, true);
+    expect(more).toBeGreaterThan(0);
+    // The highest sign under the top boards; slid to the end, the lowest at the foot.
+    expect(y + 350 * scale).toBeCloseTo(96);
+    expect(y - more + 1365 * scale).toBeCloseTo(296);
+    expect(stepBack(390, 700, UPRIGHT_SHOWN, TALL_BOX, true).more).toBe(0);
   });
 
   it('opens with every sign’s place in the view', () => {

@@ -377,7 +377,88 @@ for (const [width, height] of [
     expect((width * 1920) / before).toBeCloseTo(1400, -1);
     await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
     await expect.poll(stage).toBeCloseTo(before, 0);
-    await expect.poll(() => faults(page)).toEqual([]);
+    // Where the signs don’t fit, the view slides down too: nothing is at fault at both ends.
+    const slid = async () => {
+      const to = (y: number) =>
+        page.locator('.city__view').evaluate((v, y) => (v.scrollTop = y), y);
+      await to(0);
+      const top = await faults(page);
+      await to(1e6);
+      const end = await faults(page);
+      await to(0);
+      return top.filter((f) => end.includes(f));
+    };
+    await expect.poll(slid).toEqual([]);
+  });
+}
+
+/** Whether a sign’s name is the sign’s to press: not under the boards, not out of the view. */
+const reached = (page: Page, id: string) =>
+  sign(page, id).evaluate((el) => {
+    const r = (el.querySelector('.city__board') ?? el).getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return el.closest('a')?.contains(hit) ?? false;
+  });
+
+/** Where the view cannot be slid, or the picture ends short of it: both ends, down and up. */
+const slides = (page: Page) =>
+  page.locator('.city__view').evaluate((view) => {
+    const was = view.scrollTop;
+    const bare: number[] = [];
+    for (const end of [0, view.scrollHeight - view.clientHeight]) {
+      view.scrollTop = end;
+      const v = view.getBoundingClientRect();
+      const p = (view.querySelector('.city__stage .place-picture') ?? view).getBoundingClientRect();
+      if (p.top > v.top + 0.5 || p.bottom < v.bottom - 0.5) bare.push(end);
+    }
+    view.scrollTop = was;
+    return {
+      far: view.scrollHeight - view.clientHeight,
+      drag: getComputedStyle(view).overflowY,
+      bare,
+    };
+  });
+
+for (const [width, height, who] of [
+  [360, 640, 'all at its longest'],
+  [320, 568, 'all at its longest'],
+  [320, 568, 'Adam'],
+] as const) {
+  test(`at ${width}x${height} with 200% text every sign comes out from under the top, ${who}`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'only an upright view pans');
+    await page.setViewportSize({ width, height });
+    if (who === 'Adam') await player(page, {}, { name: 'Adam' });
+    else await full(page);
+    await page.goto('/');
+    await settled(page);
+    // At normal text the view slides only sideways.
+    expect((await slides(page)).far).toBe(0);
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(async () => (await slides(page)).drag).toBe('auto');
+    expect((await slides(page)).bare).toEqual([]);
+    // A finger slides it there: as near the foot of the view as the ends allow.
+    for (const [id] of PLACES) {
+      await sign(page, id).evaluate((el) => el.scrollIntoView({ block: 'end', inline: 'center' }));
+      // Polled: a sign cut by the edge is hidden until the browser says it is whole again.
+      await expect.soft.poll(() => reached(page, id), `${id}, slid to`).toBe(true);
+    }
+    // A keyboard brings the sign out by itself.
+    await page.locator('.city__view').evaluate((view) => view.scrollTo(0, 0));
+    await page.getByRole('heading', { name: 'Waymark', level: 1 }).focus();
+    const seen = new Set<string>();
+    for (let i = 0; i < 40 && seen.size < PLACES.length; i++) {
+      await page.keyboard.press('Tab');
+      const id = await page.evaluate(
+        () => document.activeElement?.className.match(/city__place--(\w+)/)?.[1],
+      );
+      if (!id) continue;
+      seen.add(id);
+      await expect.soft.poll(() => reached(page, id), `${id}, focused`).toBe(true);
+    }
+    expect(seen.size).toBe(PLACES.length);
   });
 }
 

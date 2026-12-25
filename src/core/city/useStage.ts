@@ -16,7 +16,7 @@ const panning = (el: Element) => el.clientWidth < 900 && el.clientHeight > el.cl
  */
 export function useStage(startX: number, frame?: Element) {
   const ref = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState({ scale: 1, x: 0, y: 0, pan: false, size: '' });
+  const [view, setView] = useState({ scale: 1, x: 0, y: 0, pan: false, size: '', more: 0 });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -24,7 +24,9 @@ export function useStage(startX: number, frame?: Element) {
       const pan = panning(frame ?? el);
       const [w, h] = [el.clientWidth, el.clientHeight];
       const shown = pan ? UPRIGHT_SHOWN : WIDE_SHOWN;
-      const fit = shown ? stepBack(w, h, shown) : stageFit(w, h);
+      // The root is 18 px at the app's own text size (#1472).
+      const large = pan && parseFloat(getComputedStyle(document.documentElement).fontSize) > 18;
+      const fit = shown ? stepBack(w, h, shown, TALL_BOX, large) : { ...stageFit(w, h), more: 0 };
       const next = pan
         ? // A new size re-places the view, and listens for scrolls at that size.
           { ...fit, x: -(TALL_BOX[0] ?? 0) * fit.scale, pan, size: `${w}x${h}` }
@@ -35,7 +37,8 @@ export function useStage(startX: number, frame?: Element) {
         v.x === next.x &&
         v.y === next.y &&
         v.pan === next.pan &&
-        v.size === next.size
+        v.size === next.size &&
+        v.more === next.more
           ? v
           : next,
       );

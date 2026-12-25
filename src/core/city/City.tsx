@@ -40,6 +40,7 @@ import {
   SQUARE,
   STAGE,
   START_X,
+  TOP_BAR,
   TALL_BOX,
   WIDE_SHOWN,
   type PlaceId,
@@ -207,7 +208,7 @@ export function City({
   useEffect(() => () => clearTimeout(walking.current), []);
   // The window picks the layout: the phone's bar and dock change the view's own height. The root
   // element's box, unlike innerHeight, holds while a phone's address bar or keyboard comes and goes.
-  const [ref, { scale, x, y, pan }, center] = useStage(START_X, document.documentElement);
+  const [ref, { scale, x, y, pan, more }, center] = useStage(START_X, document.documentElement);
   const short = useMedia(SHORT) && !pan;
   const narrow = useMedia('(max-width: 899px)');
   const seats = pan ? FRIEND_SPOTS : short ? SHORT_FRIEND_SPOTS : WIDE_FRIEND_SPOTS;
@@ -284,9 +285,21 @@ export function City({
       <h1 ref={heading} className="visually-hidden" tabIndex={-1}>
         Waymark
       </h1>
-      <div className="city__view" ref={ref}>
+      <div
+        className="city__view"
+        ref={ref}
+        // Large text: the view slides down too, and a focused sign stops under the top boards.
+        style={more ? { overflowY: 'auto', scrollPaddingTop: TOP_BAR } : undefined}
+      >
         {/* Always here, so a turned phone keeps the stage; upright it is the picture's size. */}
-        <div className="city__sizer" style={pan ? { width: (width ?? 0) * scale } : undefined}>
+        <div
+          className="city__sizer"
+          style={
+            pan
+              ? { width: (width ?? 0) * scale, height: more ? `calc(100% + ${more}px)` : undefined }
+              : undefined
+          }
+        >
           <div
             className="city__stage"
             style={{
