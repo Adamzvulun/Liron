@@ -62,7 +62,7 @@ Its tests walk from the first step to the last, with one open next step at every
 ## 7. The hall
 
 - `Hall` is the subject's screen inside its building, given its own `SubjectApi`. `?open=<door>` in the address opens a door directly (for tests). Every result screen ends with `NextStep`, so the player is never lost.
-- **A new hall is drawn with the frame** (`src/core/hall/`, [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md)). The Signal Tower is one (`morse/hall/Hall.tsx`); the Caravanserai moves to it in #1008. List the rooms’ places in `SubjectInfo`’s `hallPlaces`, so their pictures are fetched as the player heads there.
+- **A new hall is drawn with the frame** (`src/core/hall/`, [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md)). Both halls use it: the Signal Tower (`morse/hall/Hall.tsx`) and the Caravanserai (`arabic/hall/Courtyard.tsx`). List the rooms’ places in `SubjectInfo`’s `hallPlaces`, so their pictures are fetched as the player heads there.
 
 ```tsx
 <HallFrame
@@ -104,7 +104,7 @@ Its tests walk from the first step to the last, with one open next step at every
 - Cut-outs (`Cutout`, `core/hall/`) go in a room’s `laid`, so that the room and the shelf’s small pictures both show them; `children` holds the rest, which only the room shows.
 - Focus (#1194, `core/ui/screenFocus.ts`): each station is a `section.lesson` with an `aria-label`, and its title, where it has one, is its first `h2`. `RoadGuide` moves the focus there as it opens.
 - The frame has its own way back to the square, and opens the rank's and the story's panels itself (without a `story`, the panel is the chapter's name). `story` is a function, given `true` when the chapter's opening comes late and goes above today's line. With `storyId` (`{ subject, id }`), an `id` such as `2:intro` or `2:outro` opens the story by itself, once per player and device (#1009); the parts in between get another ending, such as `2:3`, which opens `2:intro` if that was never seen (`core/hall/storySeen.ts`). The part before the colon names the chapter and must not change as content is added. For their first 400 ms a click, tap, Enter or Space on Close does nothing, against a double press; Escape works at once.
-- **Code-drawn art** is only what the app still paints, Your House and the home (`core/city/paintHouse.ts`, `core/home/`). It stays SVG ([ADR 0025](../decisions/0025-city-painted-in-the-browser.md)), using `paintKit.ts`, with a test that it’s the same twice and fits its stage.
+- **Places are pictures, never painted by the app** ([ADR 0071](../decisions/0071-the-city-in-pictures.md)): a script in `art/` draws them. The app still draws only people, pets and small things as SVG.
 - **The finale’s picture** is drawn by a script in `art/` and listed in `places.json`, its lit part as a cut-out. The finale’s screen shows it with `FinalePicture` (`core/places/`, the cut-out’s name as `light`) and `core/city/finale.css`, and it ends on a door into the daily loop. Screenshot every screen, painted or drawn, at 320 pixels and on desktop, and look at it.
 
 ## 8. Ranks, ledger, compass
