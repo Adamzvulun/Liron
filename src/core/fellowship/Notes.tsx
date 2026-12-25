@@ -106,6 +106,7 @@ export function LeaveNote({
           return;
         }
         // An earlier try landed after all, maybe over a later one: ask which note is there.
+        // shortcut: answers out of the database’s order can say “sent” over an older note; re-read then.
         const before = settled.current;
         source.noteFor(friend).then(
           (now) => {

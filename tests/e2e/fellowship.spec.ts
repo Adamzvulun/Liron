@@ -547,6 +547,32 @@ test.describe('leaving a note says in sight what became of it', () => {
     await expect(first).toHaveAttribute('aria-pressed', 'false');
   });
 
+  test('what was read before a newer try was answered is not told', async ({ page }) => {
+    const held: Route[] = [];
+    const { box, phrases } = await letterboxAt(page, PHONE, (route) => void held.push(route));
+    const reads: Route[] = [];
+    await page.route('**/rest/v1/rpc/my_note_for', (route) => void reads.push(route));
+    const [first, last] = [phrases.first(), phrases.last()];
+    await first.click();
+    await page.clock.fastForward(10_000);
+    await last.click();
+    await expect.poll(() => held.length).toBe(2);
+    await nth(held, 0).fallback();
+    await expect.poll(() => reads.length).toBe(1);
+    await nth(held, 1).fallback();
+    await expect(box.getByRole('status')).toHaveText(SENT);
+    const read = page.waitForResponse('**/rest/v1/rpc/my_note_for');
+    await nth(reads, 0).fulfill({ json: 'tea' }); // the first phrase, as it was before the newer try
+    await (await read).finished();
+    // Two frames, for the page to have drawn what it made of it.
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    await expect(box.getByRole('status')).toHaveText(SENT);
+    await expect(last).toHaveAttribute('aria-pressed', 'true');
+    await expect(first).toHaveAttribute('aria-pressed', 'false');
+  });
+
   for (const size of SIZES) {
     test(`the long words of an old try that lands move nothing, at ${size.width}x${size.height}`, async ({
       page,
