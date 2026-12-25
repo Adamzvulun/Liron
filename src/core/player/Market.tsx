@@ -220,7 +220,16 @@ export function Market({
             {says ? (
               <>
                 {says}{' '}
-                <Button kind="plain" onClick={redraw}>
+                <Button
+                  kind="plain"
+                  onClick={redraw}
+                  // Reached but not pressed, it can still go under the keyboard: a late answer.
+                  onFocus={() => (pressedAgain.current = true)}
+                  // Left for elsewhere, a blank spot too; a tab switch keeps it.
+                  onBlur={(e) => {
+                    if (document.activeElement !== e.currentTarget) pressedAgain.current = false;
+                  }}
+                >
                   Try again
                 </Button>
               </>

@@ -1,4 +1,4 @@
-// Which panel is open over a room of Your House (§5): both views use it.
+// Which panel is open over a room of Your House (§5).
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { PANELS } from './layout.ts';
 
