@@ -2,6 +2,7 @@ import { FitWord } from '../ArabicText.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { PartnerError, type CoachTip, type InnTurn } from '../../../core/partner.ts';
+import { leftBehind } from '../../../core/auth/pageAccount.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
 import type { Regular } from '../questline.ts';
 import { CoachPhrases } from './CoachPhrases.tsx';
@@ -67,14 +68,19 @@ function endLine(r: Regular, e: unknown): string {
   return `${r.who} has to serve a customer. Come back in a while.`;
 }
 
-/** A limit would refuse the Coach the same way again, so only other failures can be asked anew. */
+/** Asking again can never work after these, so the button goes and the reason is said. */
 function coachFailure(r: Regular, e: unknown): 'failed' | { over: string } {
-  const over =
-    e instanceof PartnerError && ['daily-limit', 'site-limit', 'not-set-up'].includes(e.problem);
-  if (!over) return 'failed';
-  return {
-    over: e.problem === 'not-set-up' ? 'It isn’t set up on this site yet.' : endLine(r, e),
-  };
+  const problem = e instanceof PartnerError ? e.problem : 'failed';
+  if (problem === 'daily-limit' || problem === 'site-limit') return { over: endLine(r, e) };
+  if (problem === 'not-set-up') return { over: 'It isn’t set up on this site yet.' };
+  // No token to sign it with: another account's page (#1142), or no sign-in at all.
+  if (problem === 'signed-out')
+    return {
+      over: leftBehind()
+        ? 'This device switched to another account. Reload the page to go on.'
+        : 'You’re signed out. Reload the page to sign in again.',
+    };
+  return 'failed';
 }
 
 /** "Hear it" (ADR 0064): fetched on press only; a played line's audio is kept in `urls`. */

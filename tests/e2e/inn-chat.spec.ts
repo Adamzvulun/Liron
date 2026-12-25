@@ -449,6 +449,16 @@ test.describe('Sit and talk at the inn (E17)', () => {
     );
   }
 
+  test('a Coach that finds you signed out offers no asking again (#1412)', async ({ page }) => {
+    await chatted(page, () => ({ status: 401, json: { error: 'signed-out' } }));
+    await expect(
+      page.getByText(
+        'The Coach couldn’t look at this chat. You’re signed out. Reload the page to sign in again.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ask the Coach' })).toHaveCount(0);
+  });
+
   test('a line said offline names the connection, and goes again once it is back (#1412)', async ({
     page,
     context,

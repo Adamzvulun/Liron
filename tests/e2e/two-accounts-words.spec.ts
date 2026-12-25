@@ -421,6 +421,9 @@ test('the Coach asked on a page left behind gets no line signed for the other ac
 
   await page.getByRole('button', { name: 'Ask the Coach' }).click();
   await expect(page.getByRole('button', { name: /Ask the Coach|reading/ })).toHaveCount(0);
+  await expect(
+    page.getByText('This device switched to another account. Reload the page to go on.'),
+  ).toBeVisible();
 
   expect(asks.filter((a) => a.kind === 'inn-coach')).toEqual([]);
   await expect(page.getByText('Kept for practice')).toBeHidden();
