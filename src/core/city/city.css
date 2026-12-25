@@ -452,12 +452,13 @@
     padding-bottom: 3px;
   }
 
+  /* No plate behind the digits: on the round number it cut the ring. */
   .city__dockitem .city__count {
-    top: -6px;
-    min-width: 22px;
-    height: 22px;
-    padding: 3px 5px 5px;
-    line-height: 1;
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
+    color: CanvasText;
   }
 
   /* A sign's mark has no edge to clip it: it grows upward to hold its plate, and keeps its foot. */
