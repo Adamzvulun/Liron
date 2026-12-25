@@ -5,6 +5,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from ink import picture
+from tall import BOX, tall_picture
 from lit import lit, gate_and_milestone, gate_and_lamps, light_spark_and_door, beacon_light
 
 ART=Path(__file__).resolve().parent; OUT=ART.parent/'src/assets/places'
@@ -48,6 +49,10 @@ def draw(place,tmp,extra):
         for name,(img,box) in lit(exr,out['faces'],8/3).items():
             file=f'square-lit-{name}.avif'; img.save(OUT/file,quality=60)
             extra['stage']['places'][name]['lit']=dict(file=file,**box)
+        # and the taller one, for a phone held upright
+        exr,_=shoot(tmp,'square-tall','1920x1080','scene.py','square-tall')
+        img=tall_picture(exr).convert('RGB'); img.save(OUT/'square-tall.avif',quality=50)
+        extra['tall']=dict(file='square-tall.avif',width=img.width,height=img.height,box=BOX)
     else:
         for shape,w,h in SIZES.get(place,(('w',1920,1080),('p',780,1688))):
             k=ROOMS[place]; script=OWN.get(place,'rooms.py')
