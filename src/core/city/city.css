@@ -635,9 +635,11 @@
   text-overflow: ellipsis;
 }
 
-/* Where four or upright eight are seated they stand further apart (#1472, #1478). */
+/* Sideways and in a small window four are seated and names may be wider, as upright (#1472,
+   #1478). Sideways the paper is narrow at the sides, so a name of eight letters has room. */
 .city--short .city__friend-name {
   max-width: calc(208px / var(--kn, 1));
+  padding: 0 calc(3px / var(--kn, 1));
 }
 
 .city--small .city__friend-name {

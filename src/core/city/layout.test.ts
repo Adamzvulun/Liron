@@ -10,6 +10,7 @@ import {
   computerSeats,
   SHORT_FRIEND_SPOTS,
   SMALL_FRIEND_SPOTS,
+  STRIP_FRIEND_SPOTS,
   nameScale,
   SIGN_SPOTS,
   UPRIGHT_SIGN_SPOTS,
@@ -146,7 +147,7 @@ describe('where friends stand on a computer', () => {
     expect(computerSeats(wideFit(900, 600).scale)).toEqual(WIDE_FRIEND_SPOTS);
   });
 
-  it('seats four on a sideways phone, two each side of you, at two heights', () => {
+  it('seats four on a sideways phone, two each side of you', () => {
     expect(SHORT_FRIEND_SPOTS).toHaveLength(4);
     const spots = SHORT_FRIEND_SPOTS ?? [];
     expect(spots.filter((s) => s.x < AVATAR_SPOT.x)).toHaveLength(2);
@@ -155,6 +156,7 @@ describe('where friends stand on a computer', () => {
   // The widest a name gets (city.css) and its height in the smallest window of each kind.
   it.each([
     ['sideways', SHORT_FRIEND_SPOTS, 208, 72],
+    ['a very wide, low window', STRIP_FRIEND_SPOTS, 208, 45],
     ['a small computer window', SMALL_FRIEND_SPOTS, 248, 63],
   ])('%s: no name lies on another, or on a face (#1478)', (_, spots, wide, high) => {
     const tags = spots.map((s) => box(s.x, wide, s.feetY - 1, s.feetY - 1 + high));
@@ -373,7 +375,7 @@ describe('a wide, low window, and a phone on its side (#1472)', () => {
   });
 
   it('no friend on a phone on its side stands in front of you', () => {
-    for (const spot of SHORT_FRIEND_SPOTS) {
+    for (const spot of [...SHORT_FRIEND_SPOTS, ...STRIP_FRIEND_SPOTS]) {
       expect(Math.abs(spot.x - AVATAR_SPOT.x)).toBeGreaterThanOrEqual(90);
     }
   });

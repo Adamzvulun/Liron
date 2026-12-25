@@ -786,7 +786,8 @@ async function ordinary(page: Page, width: number, height: number, extras: Extra
   await page.evaluate(() => document.fonts.ready);
 }
 
-/** The names cut short, and each pair lying on one another. */
+/** The names cut short or with under 2 px to spare (another machine draws letters a hair wider),
+ * and each pair lying on one another. */
 const nameFaults = (page: Page) =>
   page.locator('.city__friend-name').evaluateAll((tags) =>
     tags.flatMap((tag, i) => {
@@ -795,8 +796,17 @@ const nameFaults = (page: Page) =>
         const b = other.getBoundingClientRect();
         return a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y;
       });
+      const style = (tag as HTMLElement).style;
+      const cut = tag.scrollWidth > tag.clientWidth;
+      style.maxWidth = 'none';
+      const whole = tag.getBoundingClientRect().width;
+      style.maxWidth = '';
+      // Screen px for each of the tag’s own: the camera’s scale and the name’s.
+      const zoom = a.width / (tag as HTMLElement).offsetWidth;
+      const room = parseFloat(getComputedStyle(tag).maxWidth) * zoom - whole;
       return [
-        ...(tag.scrollWidth > tag.clientWidth ? [`${tag.textContent} is cut`] : []),
+        ...(cut ? [`${tag.textContent} is cut`] : []),
+        ...(room < 2 ? [`${tag.textContent} has ${room.toFixed(1)} px to spare`] : []),
         ...met.map((other) => `${tag.textContent} is on ${other.textContent}`),
       ];
     }),
@@ -823,7 +833,7 @@ test('at 640x400 no ordinary name but Samantha’s is cut', async ({ page }) => 
   test.skip(onPhone(), 'the size is set here; one run is enough');
   await ordinary(page, 640, 400);
   await expect
-    .poll(async () => (await nameFaults(page)).filter((f) => f !== 'Samantha is cut'))
+    .poll(async () => (await nameFaults(page)).filter((f) => !/^Samantha (is cut|has)/.test(f)))
     .toEqual([]);
 });
 
@@ -874,6 +884,65 @@ for (const [width, height] of [
       });
     });
     expect(hidden).toEqual([]);
+  });
+}
+
+// A friend is a way to their house: the name, and the figure above it. With the widest names, which
+// reach furthest over a neighbor (#1478).
+for (const [width, height] of [
+  [568, 320],
+  [640, 360],
+  [640, 400],
+  [667, 375],
+  [740, 360],
+  [844, 390],
+  [932, 430],
+  [1920, 455],
+  [640, 501],
+  [640, 520],
+  [700, 560],
+  [800, 600],
+  [890, 660],
+] as const) {
+  test(`at ${width}x${height} a tap on a friend’s body goes to that friend`, async ({ page }) => {
+    test.skip(onPhone(), 'the size is set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(
+      page,
+      { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
+      { fellowship: { friends: eightFriends().map((f) => ({ ...f, name: 'W'.repeat(12) })) } },
+    );
+    await page.goto('/');
+    await expect(page.locator('.city__friend')).toHaveCount(4);
+    await expect(page.locator('.city__nour svg path').first()).toBeAttached();
+    await page.evaluate(() => document.fonts.ready);
+    const wrong = await page.locator('.city__friend').evaluateAll((friends) =>
+      friends.flatMap((friend, i) => {
+        const goesHere = (x: number, y: number) =>
+          document.elementFromPoint(x, y)?.closest('.city__friend') === friend;
+        const svg = (friend.querySelector('svg') as Element).getBoundingClientRect();
+        const tag = (friend.querySelector('.city__friend-name') as Element).getBoundingClientRect();
+        const missed = [0.5, 0.6, 0.7]
+          .filter((down) => !goesHere(svg.left + svg.width / 2, svg.top + svg.height * down))
+          .map((down) => `friend ${i}: a tap ${down * 100}% down goes elsewhere`);
+        // The largest square of screen px that is all theirs (WCAG 2.2 AA asks 24).
+        const left = Math.floor(Math.min(svg.left, tag.left));
+        const wide = Math.ceil(Math.max(svg.right, tag.right)) - left;
+        let above = new Array<number>(wide + 1).fill(0);
+        let most = 0;
+        for (let y = Math.floor(svg.top); y < Math.max(svg.bottom, tag.bottom); y++) {
+          const row = new Array<number>(wide + 1).fill(0);
+          for (let x = 0; x < wide; x++) {
+            if (!goesHere(left + x + 0.5, y + 0.5)) continue;
+            row[x + 1] = 1 + Math.min(row[x] ?? 0, above[x] ?? 0, above[x + 1] ?? 0);
+            most = Math.max(most, row[x + 1] ?? 0);
+          }
+          above = row;
+        }
+        return most < 24 ? [...missed, `friend ${i}: only ${most} px is clear`] : missed;
+      }),
+    );
+    expect(wrong).toEqual([]);
   });
 }
 
