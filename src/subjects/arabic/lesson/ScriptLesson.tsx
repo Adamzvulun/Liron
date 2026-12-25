@@ -84,6 +84,11 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage | null>(null);
+  // Only once something would be lost: not the first card just opened, nor a practice of nothing.
+  const inRound =
+    (stage?.kind === 'meet' && stage.index > 0) ||
+    (stage?.kind === 'practice' && stage.questions.length > 0);
+  useEffect(() => (inRound ? api.holdRound() : undefined), [api, inRound]);
   const play = useAudio(api, stage?.kind === 'practice' ? sessionAudio(stage.questions) : []);
 
   useEffect(() => {

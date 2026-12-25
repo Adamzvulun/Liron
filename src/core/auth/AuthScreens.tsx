@@ -1,8 +1,21 @@
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
+import { workElsewhere } from '../staleTab.ts';
+import { toSave } from '../ui/useSaveFirst.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
-import { endKept, savePassword } from './accounts.ts';
-import { supabase } from './supabase.ts';
+import { isAuthApiError, isAuthRetryableFetchError } from '@supabase/auth-js';
+import { endKept, savePassword, signedInId } from './accounts.ts';
+import { EXPIRED } from './linkError.ts';
+import { settings, supabase } from './supabase.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { useTitle } from '../useTitle.ts';
 import { MIN_PASSWORD, passwordProblem, passwordRefused } from './password.ts';
@@ -21,10 +34,12 @@ import './auth.css';
 function Gate({
   title,
   open = false,
+  titleRef,
   children,
 }: {
   title: string;
   open?: boolean;
+  titleRef?: Ref<HTMLHeadingElement>;
   children: ReactNode;
 }) {
   useTitle(title);
@@ -32,10 +47,142 @@ function Gate({
     <main className="auth behind-window">
       <PlacePicture place={open ? 'gate-open' : 'gate'} />
       <p className="auth__brand wood-board">Waymark</p>
-      <Panel as="h1" title={title} className="auth__panel">
+      <Panel as="h1" title={title} titleRef={titleRef} className="auth__panel">
         {children}
       </Panel>
     </main>
+  );
+}
+
+type LinkFailure = 'offline' | 'expired';
+
+/** How long the sign-in service has to answer about a link. */
+const CHECK_MS = 10_000;
+
+/** An answer that says nothing against the link: too many asks, or the service is down. */
+const passing = (status: number) => status === 429 || status >= 500;
+
+/**
+ * Asks the sign-in service about the link's token before auth-js does: refused as
+ * `session_not_found`, auth-js removes the *stored* session, somebody else's here (#1431).
+ */
+async function linkFailure(): Promise<LinkFailure | null> {
+  if (!settings.ok) return null;
+  const { url, publishableKey } = settings.config;
+  const token = new URLSearchParams(window.location.hash.slice(1)).get('access_token');
+  try {
+    const { ok, status } = await fetch(`${url.replace(/\/$/, '')}/auth/v1/user`, {
+      headers: { apikey: publishableKey, Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(CHECK_MS),
+    });
+    if (ok) return null;
+    console.error('Waymark: an emailed link was refused', status);
+    return passing(status) ? 'offline' : 'expired';
+  } catch (e) {
+    console.error('Waymark: an emailed link couldn’t be checked', e);
+    return 'offline';
+  }
+}
+
+/**
+ * In front of an emailed link for another account than the one signed in (#1431): taking it in
+ * reloads that account's other tabs, so with work in one of them it asks first, and goes on by
+ * itself once that is saved. Until then nothing is stored or sent.
+ */
+export function WaitingLinkScreen({
+  link,
+  wait,
+  onOpen,
+}: {
+  link: string;
+  wait: ReactNode;
+  onOpen: () => void;
+}) {
+  const [places, setPlaces] = useState<string[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<LinkFailure | null>(null);
+  const going = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const asks = places !== null;
+
+  // The one way in, pressed or by itself. A link that fails must not show the screens of the
+  // account still signed in: it was one to set a password, and would set theirs.
+  const open = useCallback(async () => {
+    if (going.current) return;
+    going.current = true;
+    setBusy(true);
+    const other = () => !['', link].includes(signedInId());
+    let failure = other() ? await linkFailure() : null;
+    if (!failure) {
+      const answer = await supabase?.auth.initialize();
+      if (answer?.error) {
+        console.error('Waymark: an emailed link couldn’t be opened', answer.error);
+        const e = answer.error;
+        // Not by status alone: auth-js gives a link it can't read a 500.
+        const later = isAuthRetryableFetchError(e) || (isAuthApiError(e) && passing(e.status));
+        if (other()) failure = later ? 'offline' : 'expired';
+      }
+    }
+    if (failure) setFailed(failure);
+    else onOpen();
+  }, [link, onOpen]);
+
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let seen: string[] = [];
+    const look = async () => {
+      const here = signedInId();
+      // A browser that doesn't answer: the first time as if nothing is held, later as last seen.
+      seen = here && here !== link ? await workElsewhere(here, seen) : [];
+      if (!live || going.current) return;
+      if (!seen.length) return void open();
+      setPlaces(seen);
+      timer = setTimeout(() => void look(), 1000);
+    };
+    void look();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [link, open]);
+
+  useEffect(() => {
+    if (asks || failed) heading.current?.focus();
+  }, [asks, failed]);
+
+  if (!places && !failed) return wait;
+
+  return (
+    <Gate title={failed ? 'This link didn’t open' : 'Before you go on'} titleRef={heading}>
+      <p className="auth__text">
+        This link is for a different account than the one signed in on this device.
+      </p>
+      {failed ? (
+        <div className="auth__form">
+          <p className="auth__message auth__message--error" role="alert">
+            {failed === 'expired' ? EXPIRED : 'Check your connection and try again.'}
+          </p>
+          {failed === 'offline' && (
+            <Button onClick={() => window.location.reload()}>Try again</Button>
+          )}
+          {/* Replaced, so the link's token leaves the address and Back. */}
+          <Button kind="quiet" onClick={() => window.location.replace('/')}>
+            Stay signed in
+          </Button>
+        </div>
+      ) : (
+        <>
+          <p className="auth__text" role="alert">
+            Your progress in another tab isn’t all saved yet, and opening this link now would lose
+            it. Finish {toSave(places ?? [])} there to save it. This page then goes on by itself.
+          </p>
+          <Button busy={busy} onClick={() => void open()}>
+            Open the link anyway
+          </Button>
+        </>
+      )}
+    </Gate>
   );
 }
 

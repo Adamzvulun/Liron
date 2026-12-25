@@ -3,10 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const token = (sub?: string) => `Bearer x.${btoa(JSON.stringify({ sub }))}.y`;
 const assign = vi.fn();
 const sent = vi.fn(async () => new Response());
+const device = { id: '' };
 const load = async () => {
   vi.resetModules(); // a new page
   const switching = { now: false };
-  vi.doMock('./accounts.ts', () => ({ isSwitching: () => switching.now }));
+  vi.doMock('./accounts.ts', () => ({
+    isSwitching: () => switching.now,
+    signedInId: () => device.id,
+  }));
   return { ...(await import('./pageAccount.ts')), switching };
 };
 const send = (f: typeof fetch, auth: string, path = '/rest/v1/rpc/save_session', method = 'POST') =>
@@ -73,5 +77,33 @@ describe('a page is for one account (#1142)', () => {
     id = 'B';
     await expect(ownSession(client)).resolves.toMatchObject({ access_token: 'B' });
     expect(assign).not.toHaveBeenCalled();
+  });
+});
+
+describe('an emailed link for another account may wait (#1431)', () => {
+  const link = (type: string, sub?: string) =>
+    `#access_token=${token(sub).slice('Bearer '.length)}&refresh_token=r&type=${type}`;
+
+  it.each(['recovery', 'invite'])(
+    'names the account of a %s link for someone else',
+    async (type) => {
+      const { linkForAnother } = await load();
+      device.id = 'A';
+      expect(linkForAnother?.(link(type, 'B'))).toBe('B');
+    },
+  );
+
+  it.each([
+    ['the same account', 'A', link('recovery', 'A')],
+    ['nobody signed in', '', link('recovery', 'B')],
+    ['another kind of link', 'A', link('magiclink', 'B')],
+    ['a token that names no account', 'A', link('recovery')],
+    ['a token that can’t be read', 'A', '#access_token=nonsense&type=recovery'],
+    ['a link that didn’t work', 'A', '#error_code=otp_expired&type=recovery'],
+    ['no fragment', 'A', ''],
+  ])('lets through %s', async (_, here, hash) => {
+    const { linkForAnother } = await load();
+    device.id = here;
+    expect(linkForAnother?.(hash)).toBe('');
   });
 });
