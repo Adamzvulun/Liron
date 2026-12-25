@@ -4,6 +4,8 @@ export type PlaceId = keyof typeof places;
 
 /** The screens that get a place's tall picture (780 × 1688), where it has one (ADR 0071). */
 export const PORTRAIT = '(orientation: portrait)';
+/** The shapes that pan the square (city/useStage.ts): they get its tall picture (#1472). */
+export const UPRIGHT = '(orientation: portrait) and (max-width: 899.98px)';
 /** How wide `object-fit: cover` draws a 16:9 picture that fills the screen. */
 export const SIZES = 'max(100vw, 177.78vh)';
 
@@ -22,11 +24,14 @@ export function pictureSources(place: PlaceId) {
   // A square picture is for a phone too, where there is none taller than wide (the Stranger's table).
   const tall =
     pictures.find((p) => p.height > p.width) ?? pictures.find((p) => p.height === p.width);
+  // The square's own, drawn past the stage on every side (`box`, in places.json).
+  const back = place === 'square' ? places.square.tall : undefined;
   return {
     ground,
+    media: back ? UPRIGHT : PORTRAIT,
     src: wide.map(url)[0],
     srcSet: wide.map((p) => `${url(p)} ${p.width}w`).join(', '),
-    tall: tall && url(tall),
+    tall: back ? url(back) : tall && url(tall),
   };
 }
 
@@ -58,9 +63,9 @@ function fetchPicture(id: PlaceId) {
   if (id === 'square')
     for (const place of Object.values(places.square.stage.places))
       if ('lit' in place) new Image().src = fileUrl(place.lit.file);
-  const { srcSet, tall } = pictureSources(id);
+  const { srcSet, tall, media } = pictureSources(id);
   const img = new Image();
-  if (tall && window.matchMedia(PORTRAIT).matches) img.src = tall;
+  if (tall && window.matchMedia(media).matches) img.src = tall;
   else {
     img.sizes = SIZES;
     img.srcset = srcSet;

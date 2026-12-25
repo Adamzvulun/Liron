@@ -1,4 +1,4 @@
-import { PORTRAIT, SIZES, pictureSources, type PlaceId } from './pictures.ts';
+import { SIZES, pictureSources, type PlaceId } from './pictures.ts';
 import './place-picture.css';
 
 /**
@@ -7,11 +7,11 @@ import './place-picture.css';
  * the picture arrives, and for good if it never does.
  */
 export function PlacePicture({ place }: { place: PlaceId }) {
-  const { ground, src, srcSet, tall } = pictureSources(place);
+  const { ground, src, srcSet, tall, media } = pictureSources(place);
   return (
     // Keyed: another place starts from its own ground and fades in again.
     <picture key={place} className="place-picture" style={{ backgroundColor: ground }}>
-      {tall && <source media={PORTRAIT} srcSet={tall} />}
+      {tall && <source media={media} srcSet={tall} />}
       <img
         src={src}
         srcSet={srcSet}

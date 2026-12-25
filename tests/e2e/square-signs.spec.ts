@@ -325,8 +325,6 @@ test('a sign cut by an upright view hides, its building still opens, and it come
   page,
 }) => {
   test.skip(!onPhone(), 'only an upright view pans');
-  // The snap (rule 7) would pull half a sign back to a stop; reduced motion has no CSS snap.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 360, height: 640 });
   await player(page);
   await page.goto('/');
@@ -362,6 +360,26 @@ test('a sign cut by an upright view hides, its building still opens, and it come
     await expect(sign(page, 'market')).toBeVisible();
   }
 });
+
+for (const [width, height] of [
+  [360, 640],
+  [390, 844],
+] as const) {
+  test(`at ${width}x${height} 200% text moves the camera no closer`, async ({ page }) => {
+    test.skip(!onPhone(), 'only an upright view pans');
+    await page.setViewportSize({ width, height });
+    await full(page);
+    await page.goto('/');
+    await settled(page);
+    const stage = () =>
+      page.locator('.city__stage').evaluate((el) => el.getBoundingClientRect().width);
+    const before = await stage();
+    expect((width * 1920) / before).toBeCloseTo(1400, -1);
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await expect.poll(stage).toBeCloseTo(before, 0);
+    await expect.poll(() => faults(page)).toEqual([]);
+  });
+}
 
 test('a tap on each sign opens its place, and back again', async ({ page }) => {
   test.skip(!onPhone(), 'a finger');
@@ -487,8 +505,8 @@ test('with the picture blocked every sign still reads on its board', async ({ pa
 });
 
 for (const [width, height] of [
-  [360, 400],
-  [320, 256],
+  [280, 480],
+  [256, 420],
 ] as const) {
   test(`at ${width}x${height} a badge takes its whole 44 px tap, with no board over it`, async ({
     page,
@@ -553,7 +571,8 @@ test('a keyboard sees where a cut sign is', async ({ page }) => {
   await page.keyboard.press('Shift');
   await link(page, 'market').evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
   await expect(sign(page, 'market')).not.toHaveAttribute('data-cut');
-  await expect(sign(page, 'market')).toBeInViewport({ ratio: 1 });
+  // Not 1: a fraction of a pixel is lost to the scale.
+  await expect(sign(page, 'market')).toBeInViewport({ ratio: 0.99 });
   // Dragged off again, with the focus still on it: it shows, cut as it is.
   await cut();
   await expect(sign(page, 'market')).toBeVisible();

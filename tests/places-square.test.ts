@@ -2,7 +2,13 @@ import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import places from '../src/assets/places/places.json';
-import { AVATAR_SPOT, FRIEND_SPOTS, NOUR_SPOT, PLAQUES } from '../src/core/city/layout.ts';
+import {
+  AVATAR_SPOT,
+  FRIEND_SPOTS,
+  NOUR_SPOT,
+  PLAQUES,
+  TALL_BOX,
+} from '../src/core/city/layout.ts';
 
 // What art/draw.py writes for the app to lay over the square's picture (#1040).
 const { stage } = places.square;
@@ -76,11 +82,24 @@ describe("the square's stage (#1040)", () => {
     }
   });
 
-  it('is where the app stands you, Nour and your friends', () => {
+  it('is where the app stands you and Nour; upright friends stand in no building or plot', () => {
     const spot = ({ x, feetY }: { x: number; feetY: number }) => [x, feetY];
     expect(spot(AVATAR_SPOT)).toEqual(stage.you);
     expect(spot(NOUR_SPOT)).toEqual(stage.nour);
-    expect(FRIEND_SPOTS.map(spot)).toEqual(stage.friends);
+    const rings = [...ids.map((id) => stage.places[id].outline), ...stage.plots];
+    for (const friend of FRIEND_SPOTS.map(spot))
+      expect(
+        rings.some((ring) => inside(friend, ring)),
+        `${friend}`,
+      ).toBe(false);
+  });
+
+  it('has a tall picture that reaches past the stage above and below (#1472)', () => {
+    const [x = 1, y = 0, width = 0, height = 0] = TALL_BOX;
+    expect(x <= 0 && y < 0 && x + width >= 1920 && y + height > 1080).toBe(true);
+    const { tall } = places.square;
+    expect(tall.width / tall.height).toBeCloseTo(width / height, 2);
+    expect(statSync(file(tall.file)).size).toBeLessThanOrEqual(300 * 1024);
   });
 
   it('strings the bunting across the stage', () => {

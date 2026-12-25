@@ -1,10 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, press, test } from './fixtures.ts';
 import type { Extras } from './fake-supabase.ts';
-import { box, player, type Seed } from './square.ts';
+import { box, player } from './square.ts';
 import { pixels } from './contrast.ts';
 import { QUESTS_BUTTON } from './quests.ts';
-import { arabicSeed } from '../../src/subjects/arabic/road.ts';
 
 /*
  * The square's top, stops, dock, message and Nour's card (#1012, #1130, #1145;
@@ -27,7 +26,6 @@ const RICH: Extras = {
     goal_reached: true,
   },
 };
-const ARABIC: Seed = { arabic: arabicSeed(2) as object, practiced: ['arabic'] };
 const CHEST = { id: 'c1', kind: 'brass', source: 'streak', source_key: '2026-11-02:7' };
 
 const bar = (page: Page) => page.getByRole('navigation', { name: 'Next on your road' });
@@ -1115,294 +1113,152 @@ for (const [width, height] of PHONES) {
   }
 }
 
-// ---------------------------------------------------------------- three stops (rule 7)
+// ---------------------------------------------------------------- the camera, upright (rule 7)
 
-const STOPS = [602, 970, 1600] as const;
-type Stop = (typeof STOPS)[number];
-/** The signs each stop is for. */
-const AT: Record<Stop, string[]> = {
-  602: ['house', 'board', 'arena', 'tower'],
-  970: ['tower', 'caravanserai'],
-  1600: ['market'],
-};
+/** The stage x an upright view opens with in its middle, and the width it shows (layout.ts). */
+const START = 1090;
+const SHOWN = 1400;
 
-// The browser’s own snap keeps a resized view on its stop before the app has measured it, and the
-// app ignores a scroll until it has. So note the size the view had when the app last placed it.
-test.beforeEach(({ page }) =>
-  page.addInitScript(() => {
-    const native = Object.getOwnPropertyDescriptor(Element.prototype, 'scrollLeft') as {
-      set: (x: number) => void;
+/** What the view shows, in stage pixels, and how far the picture falls short of its edges. */
+const camera = (page: Page) =>
+  page.evaluate(() => {
+    const view = document.querySelector('.city__view') as HTMLElement;
+    const at = view.getBoundingClientRect();
+    const stage = (document.querySelector('.city__stage') as Element).getBoundingClientRect();
+    const picture = (
+      document.querySelector('.city__stage .place-picture img') as Element
+    ).getBoundingClientRect();
+    const scale = stage.width / 1920;
+    return {
+      across: view.clientWidth / scale,
+      middle: (at.left + view.clientWidth / 2 - stage.left) / scale,
+      band: Math.max(
+        picture.left - at.left,
+        at.right - picture.right,
+        picture.top - at.top,
+        at.bottom - picture.bottom,
+      ),
+      down: view.scrollHeight - view.clientHeight,
     };
-    Object.defineProperty(Element.prototype, 'scrollLeft', {
-      ...native,
-      set(this: HTMLElement, x: number) {
-        native.set.call(this, x);
-        if (this.className === 'city__view')
-          this.dataset.placed = `${this.clientWidth}x${this.clientHeight}`;
-      },
-    });
-  }),
-);
-
-/** The stage x in the middle of the view, and the one that stop gives on this screen. */
-const where = (page: Page, stop: Stop) =>
-  page.evaluate(
-    ([stop, width]) => {
-      const view = document.querySelector('.city__view') as HTMLElement;
-      const stage = (document.querySelector('.city__stage') as Element).getBoundingClientRect();
-      const scale = stage.width / 1920;
-      const half = view.clientWidth / 2 / scale;
-      return {
-        // False until the page has its new size and the app has placed the view at it.
-        scaled:
-          innerWidth === width &&
-          view.dataset.placed === `${view.clientWidth}x${view.clientHeight}` &&
-          Math.abs(stage.height - view.clientHeight) < 1,
-        off: Math.abs(
-          (view.getBoundingClientRect().x + view.clientWidth / 2 - stage.x) / scale -
-            Math.min(Math.max(stop, half), 1920 - half),
-        ),
-        left: Math.min(
-          Math.max(stop * scale - view.clientWidth / 2, 0),
-          view.scrollWidth - view.clientWidth,
-        ),
-      };
-    },
-    [stop, page.viewportSize()?.width] as const,
-  );
-const atStop = (page: Page, stop: Stop) =>
-  expect
-    .poll(
-      async () => {
-        const at = await where(page, stop);
-        return at.scaled ? at.off : Infinity;
-      },
-      { message: `the view is at ${stop}` },
-    )
-    .toBeLessThan(5);
-const scrollTo = async (page: Page, stop: Stop) => {
-  const { left } = await where(page, stop);
+  });
+const panTo = async (page: Page, left: number) => {
   await page.locator('.city__view').evaluate((el, x) => (el.scrollLeft = x), left);
   // The scroll event comes a frame later: the app must hear it before the window changes.
   await page.evaluate(
     () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
   );
-  await atStop(page, stop);
 };
-
-/** A finger drags the view `by` px onward (back when negative), stops, and lifts: no flick.
- * Raw touches: a synthesized scroll gesture does not scroll in the headless shell. */
-async function drag(page: Page, by: number) {
-  const view = await box(page.locator('.city__view'));
-  const y = view.y + view.height * 0.75;
-  // From the edge it moves away from, so one swipe covers as much as it can.
-  const from = by > 0 ? view.right - 5 : view.x + 5;
-  const cdp = await page.context().newCDPSession(page);
-  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', x?: number) =>
-    cdp.send('Input.dispatchTouchEvent', {
-      type,
-      touchPoints: x === undefined ? [] : [{ x, y }],
-    });
-  await touch('touchStart', from);
-  for (let i = 1; i <= 16; i += 1) {
-    await touch('touchMove', from - (by * i) / 16);
-    await page.waitForTimeout(30);
-  }
-  await page.waitForTimeout(150);
-  await touch('touchEnd');
-  await cdp.detach();
-}
-
-for (const [hall, seed] of [
-  ['Signal Tower', {}],
-  ['Caravanserai', ARABIC],
-] as const) {
-  test(`with the next step at the ${hall} the square opens on the middle stop`, async ({
-    page,
-  }) => {
-    test.skip(!onPhone(), 'only an upright view pans');
-    await page.setViewportSize({ width: 412, height: 915 });
-    await player(page, seed);
-    await page.goto('/');
-    await settled(page);
-    await expect(bar(page)).toContainText(hall);
-    await atStop(page, 970);
-    await bar(page).getByRole('link', { name: 'Go' }).click();
-    await expect(page).not.toHaveURL(/\/$/);
-    await page.goBack();
-    await settled(page);
-    await atStop(page, 970);
-  });
-}
-
-test('with no next step to show, the square opens on the middle stop', async ({ page }) => {
-  test.skip(!onPhone(), 'only an upright view pans');
-  await page.setViewportSize({ width: 412, height: 915 });
-  await player(page, {}, { chests: [CHEST] });
-  // Neither road can be read: the chest's errand is all there is, and it is never the step.
-  await page.route('**/rest/v1/subject_progress*', (route) =>
-    route.fulfill({ status: 500, json: { message: 'down' } }),
-  );
-  await page.goto('/');
-  await settled(page, false);
-  await atStop(page, 970);
-  await expect(bar(page)).toHaveCount(0);
-});
+const middleAt = (page: Page, x: number) =>
+  expect.poll(async () => Math.abs((await camera(page)).middle - x)).toBeLessThan(5);
 
 for (const [width, height] of [
+  [320, 568],
+  [344, 882],
   [360, 640],
   [360, 800],
-  [390, 664],
   [390, 844],
-  [412, 839],
-  [412, 915],
+  [430, 932],
+  [768, 1024],
 ] as const) {
-  test(`at ${width}x${height} each stop shows its places and cuts no sign`, async ({ page }) => {
+  test(`at ${width}x${height} the camera stands back: every sign whole, no edge of the picture`, async ({
+    page,
+  }) => {
     test.skip(!onPhone(), 'only an upright view pans');
+    const pictures: string[] = [];
+    page.on('request', (r) => {
+      const file = /square-(tall|1920|2560)/.exec(r.url())?.[1];
+      if (file) pictures.push(file);
+    });
     await page.setViewportSize({ width, height });
     await player(page);
     await page.goto('/');
     await settled(page);
-    await atStop(page, 970);
-    const all = [];
+    const opened = await camera(page);
+    expect(opened.across).toBeCloseTo(SHOWN, -1);
+    expect(opened.band).toBeLessThan(1);
+    expect(opened.down).toBe(0);
+    // A tablet is wide enough to stop short of START.
+    await middleAt(page, Math.min(START, 1920 - opened.across / 2));
+    const view = await box(page.locator('.city__view'));
+    const boards = await topBoards(page);
     for (const sign of await page.locator('.city__plaque').all()) {
+      const name = (await sign.textContent()) ?? '';
+      await expect(sign, name).toBeVisible();
+      await expect(sign.locator('.city__board'), name).toBeVisible();
       const s = await box(sign);
-      const name = await sign.textContent();
-      for (const other of all)
-        expect.soft(meet(s, other.s), `${name} is on ${other.name}`).toBe(false);
-      all.push({ s, name });
+      expect.soft(s.x, `${name} is cut`).toBeGreaterThanOrEqual(view.x - 1);
+      expect.soft(s.right, `${name} is cut`).toBeLessThanOrEqual(view.right + 1);
+      expect
+        .soft(
+          boards.some((b) => meet(s, b)),
+          `${name} is under the top`,
+        )
+        .toBe(false);
     }
-    for (const stop of STOPS) {
-      await scrollTo(page, stop);
-      const view = await box(page.locator('.city__view'));
-      for (const id of AT[stop]) {
-        await expect
-          .soft(page.locator(`a.city__place--${id} .city__plaque`), `${id} at ${stop}`)
-          .toBeVisible();
-      }
-      const boards = await topBoards(page);
-      for (const sign of await page.locator('.city__plaque').all()) {
-        if (!(await sign.isVisible())) continue;
-        const s = await box(sign);
-        if (s.right <= view.x || s.x >= view.right) continue;
-        const name = `${await sign.textContent()} at ${stop}`;
-        expect.soft(s.x, `${name} is cut`).toBeGreaterThanOrEqual(view.x - 1);
-        expect.soft(s.right, `${name} is cut`).toBeLessThanOrEqual(view.right + 1);
-        expect
-          .soft(
-            boards.some((b) => meet(s, b)),
-            `${name} is under the top`,
-          )
-          .toBe(false);
-      }
+    // The far west and the far east of the pan.
+    for (const left of [0, 9999]) {
+      await panTo(page, left);
+      expect((await camera(page)).band, `at ${left}`).toBeLessThan(1);
     }
+    expect(pictures).toEqual(['tall']);
   });
 }
 
-test('a drag that ends near a stop settles on it, there and back', async ({ page }) => {
-  test.skip(!onPhone(), 'a finger');
-  await page.setViewportSize({ width: 412, height: 915 });
+for (const [width, height, wanted] of [
+  [393, 852, 'tall'],
+  [852, 393, '2560'],
+] as const) {
+  test(`at ${width}x${height} the House fetches ahead only the square it will show`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'a phone, both ways up');
+    const pictures: string[] = [];
+    page.on('request', (r) => {
+      const file = /square-(tall|1920|2560)/.exec(r.url())?.[1];
+      if (file) pictures.push(file);
+    });
+    await page.setViewportSize({ width, height });
+    await player(page);
+    await page.goto('/house');
+    await expect.poll(() => pictures).toEqual([wanted]);
+  });
+}
+
+test('turning the phone keeps the place in the middle, and the camera back', async ({ page }) => {
+  test.skip(!onPhone(), 'a phone turns');
+  await page.setViewportSize({ width: 390, height: 844 });
   await player(page);
   await page.goto('/');
   await settled(page);
-  await atStop(page, 970);
-  const view = page.locator('.city__view');
-  // Twice round, ending 40 px short of the stop or past it.
-  for (const [stop, short] of [
-    [602, 40],
-    [970, -40],
-    [1600, -40],
-    [970, 40],
-    [602, -40],
+  await middleAt(page, START);
+  for (const [left, x] of [
+    [0, SHOWN / 2],
+    [9999, 1920 - SHOWN / 2],
   ] as const) {
-    const from = await view.evaluate((el) => el.scrollLeft);
-    await drag(page, (await where(page, stop)).left + short - from);
-    await atStop(page, stop);
+    await panTo(page, left);
+    await middleAt(page, x);
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(dock(page)).toHaveCount(0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(dock(page)).toBeVisible();
+    await middleAt(page, x);
+    await expect.poll(async () => (await camera(page)).across).toBeCloseTo(SHOWN, -1);
+    expect((await camera(page)).band).toBeLessThan(1);
   }
 });
 
-test('with reduced motion a drag jumps to the stop, without a glide', async ({ page }) => {
-  test.skip(!onPhone(), 'a finger');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.setViewportSize({ width: 412, height: 915 });
-  await player(page);
-  await page.goto('/');
-  await settled(page);
-  await atStop(page, 970);
-  const view = page.locator('.city__view');
-  await view.evaluate((el) => {
-    el.addEventListener('touchend', () => {
-      const trail: number[] = [Math.round(el.scrollLeft)];
-      (window as unknown as { trail: number[] }).trail = trail;
-      el.addEventListener('scroll', () => trail.push(Math.round(el.scrollLeft)));
-    });
-  });
-  const from = await view.evaluate((el) => el.scrollLeft);
-  await drag(page, (await where(page, 602)).left + 60 - from);
-  await atStop(page, 602);
-  const trail = await page.evaluate(() => (window as unknown as { trail: number[] }).trail);
-  // Where the finger left it, then the stop: nothing on the way.
-  expect(new Set(trail).size, `positions after the finger lifts: ${trail}`).toBeLessThanOrEqual(2);
-});
-
-for (const [width, height] of [
-  [360, 640],
-  [412, 915],
-] as const) {
-  test(`at ${width}x${height} turning the phone and back returns to the same stop`, async ({
-    page,
-  }) => {
-    test.skip(!onPhone(), 'a phone turns');
-    await page.setViewportSize({ width, height });
-    await player(page);
-    await page.goto('/');
-    await settled(page);
-    await atStop(page, 970);
-    const turn = async (stop: Stop) => {
-      await page.setViewportSize({ width: height, height: width });
-      await expect(dock(page)).toHaveCount(0);
-      await page.setViewportSize({ width, height });
-      await expect(dock(page)).toBeVisible();
-      await atStop(page, stop);
-    };
-    // A first load, nothing touched: then from each stop.
-    await turn(970);
-    for (const stop of [602, 1600, 602] as const) {
-      await scrollTo(page, stop);
-      await turn(stop);
-    }
-  });
-}
-
-test('back from a place, the square opens on its middle stop again', async ({ page }) => {
+test('back from a place, the square opens where it first did', async ({ page }) => {
   test.skip(!onPhone(), 'only an upright view pans');
-  await page.setViewportSize({ width: 412, height: 915 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await player(page);
   await page.goto('/');
   await settled(page);
-  await atStop(page, 970);
-  await scrollTo(page, 1600);
+  await panTo(page, 0);
   await dock(page).getByRole('link', { name: 'Market' }).click();
   await expect(page).toHaveURL(/\/market$/);
   await page.goBack();
   await settled(page);
-  await atStop(page, 970);
-});
-
-test('a view widened and then scrolled keeps its place when the height changes', async ({
-  page,
-}) => {
-  test.skip(!onPhone(), 'only an upright view pans');
-  await page.setViewportSize({ width: 600, height: 900 });
-  await player(page);
-  await page.goto('/');
-  await settled(page);
-  await atStop(page, 970);
-  await page.setViewportSize({ width: 700, height: 900 });
-  await atStop(page, 970);
-  await scrollTo(page, 1600);
-  await page.setViewportSize({ width: 700, height: 960 });
-  await atStop(page, 1600);
+  await middleAt(page, START);
 });
 
 test('at 195x332 each dock item takes a tap at both its edges', async ({ page }) => {
@@ -1424,32 +1280,6 @@ test('at 195x332 each dock item takes a tap at both its edges', async ({ page })
     );
   expect(taken).toHaveLength(10);
   expect(taken.filter((t) => !t.endsWith(': own'))).toEqual([]);
-});
-
-test('a view the player has dragged stays when Nour introduces a place', async ({ page }) => {
-  test.skip(!onPhone(), 'a finger');
-  await page.setViewportSize({ width: 412, height: 915 });
-  await player(page, {}, { guideSeen: ['welcome'] });
-  const { held, release } = hold();
-  // The profile says what Nour has already told.
-  await page.route('**/rest/v1/profiles*', async (route) => {
-    await held;
-    await route.fallback();
-  });
-  await page.goto('/');
-  await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
-  await atStop(page, 970);
-  const view = page.locator('.city__view');
-  await drag(page, (await where(page, 1600)).left - (await view.evaluate((el) => el.scrollLeft)));
-  await atStop(page, 1600);
-  await expect(card(page)).toHaveCount(0);
-  release();
-  // The Notice Board is at the west stop.
-  await says(page, /Notice Board/);
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-  );
-  await atStop(page, 1600);
 });
 
 test('turning the phone with a message up raises no window error', async ({ page }) => {
@@ -1666,12 +1496,11 @@ for (const [width, height] of [
     await press(card(page).getByRole('button', { name: 'Next' }));
     await says(page, /Every building is a place/);
     await clear('tower', 'caravanserai');
-    // The next visit: she introduces the Notice Board, and the view moves to it.
+    // The next visit: she introduces the Notice Board, whole where the view opens.
     await player(page, {}, { guideSeen: ['welcome'] });
     await page.reload();
     await expect(card(page)).toBeVisible();
     await settled(page, false);
-    await atStop(page, 602);
     await clear('board');
   });
 }
@@ -1692,7 +1521,8 @@ for (const [width, height] of [
     await expect
       .poll(async () => {
         const v = await box(page.locator('.city__view'));
-        const s = await box(page.locator('.city__stage'));
+        // The picture: upright it reaches past the stage (#1472).
+        const s = await box(page.locator('.city__stage .place-picture img'));
         return {
           view: Math.round(v.width),
           covered: s.x <= v.x + 1 && s.right >= v.right - 1 && s.y <= v.y + 1,
