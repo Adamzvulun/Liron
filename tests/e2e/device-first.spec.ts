@@ -50,6 +50,7 @@ async function witness(context: BrowserContext) {
   await tab.evaluate((key) => {
     const writes: (string | null)[] = [];
     Object.assign(window, { writes });
+    localStorage.getItem(key); // loads this tab's view, so no change after this is missed
     addEventListener('storage', (e) => {
       if (e.key !== key) return;
       writes.push(e.newValue ? (JSON.parse(e.newValue) as { user: { id: string } }).user.id : null);
@@ -137,6 +138,12 @@ async function adam(page: Page) {
   await toSettings(page);
 }
 
+/** Closed only once it is on the front page: closing a tab in mid-load can hang the browser. */
+async function close(page: Page) {
+  await expect(page).toHaveURL(/\/welcome\/$/);
+  await page.close();
+}
+
 /** The page is opened again, the network fine now: nobody is in. */
 async function opensSignedOut(context: BrowserContext) {
   const again = await anotherTab(context);
@@ -184,7 +191,7 @@ test('signing out clears this device first, and opening the page again finds nob
   await expire(page);
   await button(page, 'Sign out').click();
   await device.gone();
-  await page.close();
+  await close(page);
   expect(await device.who()).toBe(null);
   await opensSignedOut(context);
 });
@@ -319,7 +326,7 @@ test('after signing out, the next account gets only its own, whatever answers la
   await renewal.asked();
   await button(page, 'Sign out').click();
   await device.gone();
-  await page.close();
+  await close(page);
   const bea = await beaSignsIn(context);
   await renewal.answer();
   expect((await device.since()).filter((id) => id !== BEA)).toEqual([]);
@@ -367,7 +374,7 @@ test('signing out clears this device first, after asking about unsaved work', as
   // A key: a click in the button’s first moment does nothing, on purpose (Anyway).
   await button(page, 'Sign out anyway').press('Enter');
   await device.gone();
-  await page.close();
+  await close(page);
   const before = saves;
   const bea = await beaSignsIn(context);
   let hers = 0;
