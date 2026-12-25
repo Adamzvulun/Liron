@@ -1,0 +1,142 @@
+<!doctype html>
+<!-- The whole software factory in one picture (#1476): factory.webp, 390 px wide, drawn three times as sharp.
+To make it again: change this file, run `npm ci` (for the two fonts), then in this folder:
+  node -e "const{chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:390,height:800},deviceScaleFactor:3});await p.goto('file://'+process.cwd()+'/factory.html');await p.evaluate(()=>document.fonts.ready);await p.screenshot({path:'factory.png',fullPage:true});await b.close()})()"
+  python3 -c "from PIL import Image; Image.open('factory.png').convert('RGB').save('factory.webp',quality=86,method=6)" && rm factory.png
+The places are the app's own pictures (src/assets/places). The people are the app's own drawing, saved as files:
+paintFigure() in src/core/avatar/figure.ts. -->
+<html lang="en"><head><meta charset="utf-8"><title>Waymark: from a thought to live</title>
+<style>
+@font-face{font-family:Rakkas;src:url(../../../node_modules/@fontsource/rakkas/files/rakkas-latin-400-normal.woff2)}
+@font-face{font-family:Rakkas;src:url(../../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-800-normal.woff2);unicode-range:U+0030-0039,U+2018-201D}
+@font-face{font-family:Al;font-weight:500;src:url(../../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2)}
+@font-face{font-family:Al;font-weight:800;src:url(../../../node_modules/@fontsource/alegreya-sans/files/alegreya-sans-latin-800-normal.woff2)}
+:root{--ink:#24160e;--wood:#43281a;--line:#1f110a;--edge:#70482c;--cream:#f9e9c4;--soft:#e3cfa8;--gold:#f0b13c;--red:#b23a2e;--teal:#1f7c86;--gray:#5f564c;--coral:#f4a184;--paper:#fbf1d8}
+*{box-sizing:border-box;margin:0;padding:0}
+body{width:390px;background:#301b11;font:500 14px/16.5px Al,sans-serif;font-variant-numeric:lining-nums;color:var(--cream)}
+main{position:relative;width:390px}
+section{position:relative;overflow:hidden;background-repeat:no-repeat}
+section>*,svg.abs{position:absolute}
+section+section{border-top:6px solid var(--line);box-shadow:inset 0 3px 0 var(--edge)}
+b{font-weight:800}
+h1,h2{font:400 30px/1 Rakkas,serif;color:var(--cream)}
+h2{font-size:19px;line-height:21px;margin-bottom:2px}
+/* The dark wood board of the app (src/core/art/board.svg) */
+.board{border:9px solid transparent;border-image:url(../../../src/core/art/board.svg) 28 fill/12px;padding:1px 3px 0;z-index:3}
+.n{padding-left:33px}
+.disc{position:absolute;left:-6px;top:-6px;width:32px;height:32px;border-radius:50%;border:2.5px solid var(--paper);box-shadow:0 0 0 2.5px var(--ink);
+ font:800 17px/27px Al;text-align:center;color:#fff6dc;background:var(--red)}
+.adam{background:var(--gold);color:var(--ink)}.team{background:var(--teal)}.gh{background:var(--gray)}
+.tag{z-index:4;transform:translateX(-50%);white-space:nowrap;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:3px;font:800 13px/15px Al;padding:0 6px 1px}
+.paper{z-index:3;background:var(--paper);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 rgb(36 22 14/.35)}
+.p{z-index:2;transform:translate(-50%,-100%);}
+svg{overflow:visible}
+svg.over{left:0;top:0;width:390px;z-index:2}
+.key i{display:inline-block;width:15px;height:15px;border-radius:50%;border:2px solid var(--paper);box-shadow:0 0 0 1.5px var(--ink);background:var(--red);margin:0 5px 0 0;vertical-align:-3px}
+.key .adam{background:var(--gold)}.key .team{background:var(--teal)}.key .gh{background:var(--gray)}
+.key span{white-space:nowrap}
+.in{margin:5px 0 0 -31px}
+.gate{background:var(--gold);line-height:18px}.gate svg{vertical-align:-2px}
+.goldb{border-image:none;background:var(--gold);color:#3a2218;border:3px solid var(--ink);border-radius:6px;padding-top:6px;padding-bottom:7px;box-shadow:inset 0 0 0 2px #ffe3a3}.goldb h2{color:#3a2218}
+.stop{color:var(--coral)}
+.lamps{display:grid;grid-template-columns:1fr 1fr;gap:3px 6px;margin-top:4px}.lamps div{display:flex;align-items:center;gap:5px;line-height:15px;min-height:30px}.lamps svg{flex:none}
+.go{fill:none;stroke:var(--gold);stroke-width:4;stroke-dasharray:8 5}
+.case{fill:none;stroke:var(--ink);stroke-width:8}
+.back{stroke:var(--coral)}
+.hd{fill:var(--gold);stroke:var(--ink);stroke-width:2;stroke-linejoin:round}
+.hd.bk{fill:var(--coral)}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" stroke-linejoin="round" stroke-linecap="round"><defs>
+ <g id="phone" stroke="#24160e" stroke-width="2.5"><rect x="0" y="0" width="22" height="38" rx="4" fill="#43281a"/><rect x="3.500" y="5" width="15" height="25" fill="#ffd36b" stroke-width="1.500"/><path d="M9 34h4" stroke="#f9e9c4"/><path d="M7 17l3 4 6-8" fill="none" stroke="#3f6e38" stroke-width="3"/></g>
+ <g id="laptop" stroke="#24160e" stroke-width="2.5"><rect x="6" y="0" width="50" height="33" rx="3" fill="#43281a"/><rect x="10" y="4" width="42" height="25" fill="#ffd36b" stroke-width="1.500"/><path d="M0 40l6-7h50l6 7z" fill="#a6957f"/><path d="M23 17l6 6 11-13" fill="none" stroke="#3f6e38" stroke-width="4"/></g>
+ <g id="check"><path d="M2 7l4 4 7-9" fill="none" stroke="#3f6e38" stroke-width="3"/></g>
+ <g id="hour" stroke="#24160e" stroke-width="1.800"><path d="M1 1h12M1 17h12" /><path d="M2.500 1q0 5 4.500 8q-4.500 3-4.500 8h9q0-5-4.500-8q4.500-3 4.500-8z" fill="#f0b13c"/></g>
+ <g id="lock" stroke="#24160e" stroke-width="2.500"><path d="M8 16v-6a9 9 0 0118 0v6" fill="none" stroke="#24160e" stroke-width="7"/><path d="M8 16v-6a9 9 0 0118 0v6" fill="none" stroke="#a6957f" stroke-width="3"/><rect x="2" y="15" width="30" height="24" rx="3" fill="#f0b13c"/><path d="M17 24v6" stroke-width="5"/></g>
+</defs></svg>
+<main id="m">
+<section id="square" style="height:484px;background-image:url(../../../src/assets/places/square-tall.avif);background-size:390px auto;background-position:0px -112px">
+<div class="board" style="left:8px;top:4px;width:374px;text-align:center;padding:0 0 2px"><h1 style="font-size:28px;line-height:30px">Waymark’s software factory</h1><div class="key" style="display:flex;justify-content:space-between;margin-top:5px;padding:0 6px"><span><i class="adam"></i>Adam</span><span><i></i>Claude</span><span><i class="team"></i>Claude’s team</span><span><i class="gh"></i>Machines</span></div></div>
+<div class="board n goldb" style="left:10px;top:80px;width:240px"><span class="disc adam">1</span><h2>Adam drops a thought</h2>Any time, even in the middle of other work, in one chat.</div>
+<svg class="over" height="472" viewBox="0 0 390 472"><g fill="#fbf1d8" stroke="#24160e" stroke-width="2.500"><circle cx="262" cy="216" r="4"/><circle cx="272" cy="203" r="6"/><path d="M262 184q-16-2-12-16q-6-16 12-18q6-16 24-9q14-12 27 0q18-4 20 12q14 8 3 20q0 14-18 12q-12 10-26 2q-16 9-30-3z"/></g><path d="M284 164a10 10 0 1118 0q-4 4-4 8h-10q0-4-4-8zM289 176h8" fill="#f0b13c" stroke="#24160e" stroke-width="2.500"/><path class="case" d="M232 280H196"/><path class="go" d="M232 280H196"/><path class="hd" d="M0 0l-13-8.500v17z" transform="translate(182 280) rotate(180)"/></svg>
+<img class="p" src="people/adam.svg" style="left:254px;top:330px;height:104px" alt="">
+<img class="p" src="people/desk.svg" style="left:146px;top:330px;height:104px" alt="">
+<span class="tag" style="left:254px;top:326px">Adam</span>
+<span class="tag" style="left:152px;top:326px">Front desk</span>
+<div class="paper" style="left:196px;top:254px;padding:0 5px;font:800 13px/17px Al;transform:rotate(-5deg);">ask</div>
+<div class="paper" style="left:293px;top:331px;padding:0 5px;font:800 13px/17px Al;transform:rotate(-4deg);">1st</div>
+<div class="paper" style="left:321px;top:329px;padding:0 5px;font:800 13px/17px Al;transform:rotate(3deg);">2nd</div>
+<div class="paper" style="left:352px;top:330px;padding:0 5px;font:800 13px/17px Al;transform:rotate(-3deg);"><svg width="11" height="14" viewBox="0 0 14 18" style="vertical-align:-2px"><use href="#hour"/></svg></div>
+<span class="tag" style="left:338px;top:266px;background:#f4a184">corrections</span>
+<div class="board n " style="left:4px;top:352px;width:190px"><span class="disc ">2</span><h2>Saved first</h2><div class="in">Word for word, as a GitHub issue marked “ask”, before anything else. Adam hears its place in line. The front desk never builds.</div></div>
+<div class="board n " style="left:197px;top:352px;width:176px"><span class="disc ">3</span><h2>The line</h2><div class="in">Oldest first. Only Adam moves one up. One that waits for his answer is passed over but keeps its place.</div></div>
+<svg class="over abs" style="z-index:5" height="472" viewBox="0 0 390 472"><path d="M-8-15h16v13h9L0 14-17-2h9z" transform="translate(194 374) rotate(-90) scale(.8)" fill="#f0b13c" stroke="#24160e" stroke-width="3" stroke-linejoin="round"/></svg>
+</section>
+<section id="court" style="height:552px;background-image:url(../../../src/assets/places/court-780.avif);background-size:390px auto;background-position:0px -196px">
+<div class="board n " style="left:8px;top:4px;width:268px"><span class="disc ">4</span><h2>A work session opens</h2>The front desk hands the ask to a lead: Claude, on its own machine. Several run side by side, each on its own part.</div>
+<img class="p" src="people/lead.svg" style="left:304px;top:80px;height:72px" alt="">
+<img class="p" src="people/lead.svg" style="left:346px;top:80px;height:72px" alt="">
+<span class="tag" style="left:325px;top:74px">other leads</span>
+<div class="board n " style="left:8px;top:98px;width:364px"><span class="disc ">5</span><h2>The lead plans</h2>Researches, writes one page, splits it into small issues and notes each choice made for Adam. Plans and merges, but writes no app code.</div>
+<img class="p" src="people/lead.svg" style="left:46px;top:298px;height:108px" alt="">
+<span class="tag" style="left:46px;top:293px">The lead</span>
+<div class="paper" style="left:90px;top:192px;width:156px;padding:4px 8px 6px;transform:rotate(-1.500deg);line-height:16px"><b style="font:400 17px/20px Rakkas">One-page plan</b><br>what the player will see<br>5 to 10 checks to prove it<br>what is left out</div>
+<div class="paper" style="left:250px;top:192px;width:127px;padding:3px 5px 5px;transform:rotate(1deg);line-height:15px"><b>“Grill me”</b><br>3 to 7 questions first<br><b>“Plan only”</b><br>stops here</div>
+<div class="paper" style="left:120px;top:287px;padding:0 5px;font:800 13px/17px Al;transform:rotate(-8deg);">small</div>
+<div class="paper" style="left:168px;top:290px;padding:0 5px;font:800 13px/17px Al;transform:rotate(3deg);">issues</div>
+<div class="board n" style="left:8px;top:311px;width:364px;padding-bottom:0"><span class="disc team">6</span><h2 style="line-height:22px">The team <span style="font:500 14px Al">at most four at once on one machine</span></h2></div>
+<img class="p" src="people/researcher.svg" style="left:41px;top:449px;height:102px" alt="">
+<img class="p" src="people/designer.svg" style="left:118px;top:449px;height:102px" alt="">
+<img class="p" src="people/tester.svg" style="left:195px;top:449px;height:102px" alt="">
+<img class="p" src="people/builder.svg" style="left:272px;top:449px;height:102px" alt="">
+<img class="p" src="people/reviewer.svg" style="left:349px;top:449px;height:102px" alt="">
+<div class="board" style="left:2px;top:443px;width:372px;display:grid;grid-template-columns:62px 58px 74px 1fr 60px;gap:4px;font-size:13px;line-height:15px;text-align:center;padding:0"><div><b>Researcher</b><br>facts, prices, licenses</div><div><b>Designer</b><br>pictures and layouts</div><div><b>Tester</b><br>writes player journeys before the code</div><div><b>Builder</b><br>code and tests, one per issue, in its own copy of the code</div><div><b>Reviewer</b><br>the gate: reads every change</div></div>
+</section>
+<section id="build" style="height:412px;background-image:url(../../../src/assets/places/ground-780.avif);background-size:390px auto;background-position:0px -372px">
+<div class="board n " style="left:22px;top:4px;width:350px"><span class="disc team">7</span><h2>The builder writes a draft</h2>A proposed change (a “pull request”). While it is still changing, fewer checks run.</div>
+<img class="p" src="people/builder.svg" style="left:176px;top:204px;height:104px" alt="">
+<span class="tag" style="left:176px;top:200px">Builder</span>
+<div class="paper" style="left:56px;top:86px;padding:0 5px;font:800 13px/17px Al;transform:rotate(-6deg);">draft</div>
+<svg class="over" height="412" viewBox="0 0 390 412"><path class="case" d="M212 160H242"/><path class="go" d="M212 160H242"/><path class="hd" d="M0 0l-13-8.500v17z" transform="translate(256 160) rotate(0)"/></svg>
+<span class="tag" style="left:306px;top:200px">GitHub’s machines</span>
+<div class="board n" style="left:22px;top:228px;width:350px"><span class="disc gh"><svg width="17" height="15" viewBox="0 0 15 13"><path d="M2 7l4 4 7-9" fill="none" stroke="#fff6dc" stroke-width="3"/></svg></span><h2>Marked ready: GitHub runs it all</h2><div class="in lamps"><div><svg width="22" height="28" viewBox="0 0 22 28" stroke="#1f110a" stroke-width="2" stroke-linejoin="round"><path d="M11 1v4" stroke="#a6957f"/><path d="M5 9l6-5 6 5z" fill="#a6957f"/><path d="M4 9h14l3 8-5 9H6l-5-9z" fill="#ffd36b"/></svg>Code style and types</div><div><svg width="22" height="28" viewBox="0 0 22 28" stroke="#1f110a" stroke-width="2" stroke-linejoin="round"><path d="M11 1v4" stroke="#a6957f"/><path d="M5 9l6-5 6 5z" fill="#a6957f"/><path d="M4 9h14l3 8-5 9H6l-5-9z" fill="#ffd36b"/></svg>Unit and database tests</div><div><svg width="22" height="28" viewBox="0 0 22 28" stroke="#1f110a" stroke-width="2" stroke-linejoin="round"><path d="M11 1v4" stroke="#a6957f"/><path d="M5 9l6-5 6 5z" fill="#a6957f"/><path d="M4 9h14l3 8-5 9H6l-5-9z" fill="#ffd36b"/></svg>New tests must fail on the old code</div><div><svg width="22" height="28" viewBox="0 0 22 28" stroke="#1f110a" stroke-width="2" stroke-linejoin="round"><path d="M11 1v4" stroke="#a6957f"/><path d="M5 9l6-5 6 5z" fill="#a6957f"/><path d="M4 9h14l3 8-5 9H6l-5-9z" fill="#ffd36b"/></svg>Planted bugs must be caught</div><div><svg width="22" height="28" viewBox="0 0 22 28" stroke="#1f110a" stroke-width="2" stroke-linejoin="round"><path d="M11 1v4" stroke="#a6957f"/><path d="M5 9l6-5 6 5z" fill="#a6957f"/><path d="M4 9h14l3 8-5 9H6l-5-9z" fill="#ffd36b"/></svg>Races, if the database is touched</div><div><svg width="22" height="28" viewBox="0 0 22 28" stroke="#1f110a" stroke-width="2" stroke-linejoin="round"><path d="M11 1v4" stroke="#a6957f"/><path d="M5 9l6-5 6 5z" fill="#a6957f"/><path d="M4 9h14l3 8-5 9H6l-5-9z" fill="#ffd36b"/></svg>Browser tests, in eight parts</div><div><svg width="22" height="28" viewBox="0 0 22 28" stroke="#1f110a" stroke-width="2" stroke-linejoin="round"><path d="M11 1v4" stroke="#a6957f"/><path d="M5 9l6-5 6 5z" fill="#a6957f"/><path d="M4 9h14l3 8-5 9H6l-5-9z" fill="#ffd36b"/></svg>Timing tests</div><div><svg width="22" height="28" viewBox="0 0 22 28" stroke="#1f110a" stroke-width="2" stroke-linejoin="round"><path d="M11 1v4" stroke="#a6957f"/><path d="M5 9l6-5 6 5z" fill="#a6957f"/><path d="M4 9h14l3 8-5 9H6l-5-9z" fill="#ffd36b"/></svg>Changed journeys, five times each</div></div></div>
+</section>
+<section id="review" style="height:250px;background-image:url(../../../src/assets/places/lamp-780.avif);background-size:390px auto;background-position:0px -372px">
+<div class="board n " style="left:22px;top:4px;width:350px"><span class="disc team">8</span><h2>Fresh eyes, then a real play</h2>All green? The reviewer reads that exact version. Then the tester plays it in the real app, on phone and computer, if players see the change.</div>
+<span class="tag gate" style="left:300px;top:218px"><svg width="12" height="14" viewBox="0 0 34 40"><use href="#lock" transform="translate(0 0) rotate(0) scale(1)"/></svg> Gate 1</span>
+<img class="p" src="people/reviewer.svg" style="left:58px;top:226px;height:112px" alt="">
+<img class="p" src="people/tester.svg" style="left:206px;top:226px;height:112px" alt="">
+<span class="tag" style="left:62px;top:220px">Reviewer</span>
+<span class="tag" style="left:206px;top:220px">Tester</span>
+<svg class="over" height="236" viewBox="0 0 390 236"><use href="#phone" transform="translate(250 104) rotate(0) scale(0.95)"/><use href="#laptop" transform="translate(298 104) rotate(0) scale(0.95)"/></svg>
+<div class="paper" style="border-color:#9a3f1f;left:92px;top:106px;width:82px;font-size:13px;line-height:14px;padding:3px 5px">A finding goes back to the builder, not Adam</div>
+</section>
+<section id="gate" style="height:266px;background-image:url(../../../src/assets/places/gate-1920.avif);background-size:648px auto;background-position:-129px -70px">
+<svg class="over" height="262" viewBox="0 0 390 262"><use href="#lock" transform="translate(178 84) rotate(0) scale(1)"/></svg>
+<span class="tag gate" style="left:195px;top:8px"><svg width="12" height="14" viewBox="0 0 34 40"><use href="#lock" transform="translate(0 0) rotate(0) scale(1)"/></svg> Gate 2</span>
+<div class="board n " style="left:8px;top:166px;width:364px"><span class="disc gh">9</span><h2>The merge script: the only way in</h2>Stays shut without the verdicts and green checks, or while dev, the test site, is red. If dev has moved meanwhile, it first tests the two together.</div>
+</section>
+<section id="dev" style="height:408px;background-image:url(../../../src/assets/places/arena-780.avif);background-size:390px auto;background-position:0px -436px">
+<svg class="over" height="398" viewBox="0 0 390 398"><use href="#phone" transform="translate(98 62) rotate(0) scale(1.2)"/><use href="#laptop" transform="translate(244 62) rotate(0) scale(1.1)"/></svg>
+<div class="board n " style="left:8px;top:118px;width:364px"><span class="disc gh">10</span><h2>The test site: dev.waymarrk.com</h2>Vercel puts dev up, the test database updates itself, and a checkpoint reruns every check, on phone and computer.<br><b class="stop">Red (a check failed)? All merging stops for repair. Not repaired in 30 minutes? The change comes out, or Adam decides.</b></div>
+<img class="p" src="people/desk.svg" style="left:46px;top:384px;height:108px" alt="">
+<img class="p" src="people/adam.svg" style="left:334px;top:384px;height:108px" alt="">
+<span class="tag" style="left:50px;top:378px">Front desk</span>
+<span class="tag" style="left:334px;top:378px">Adam</span>
+<div class="board n " style="left:90px;top:248px;width:206px"><span class="disc ">11</span><h2>The report</h2><div class="in">Plain words and a link to try. The ask closes with proof for each of his words.</div></div>
+<div class="paper" style="border-color:#9a3f1f;left:90px;top:338px;width:206px;font-size:13px;line-height:15px;padding:2px 6px 3px">He corrects something? It is fixed, and a new check or rule keeps it from coming back.</div>
+</section>
+<section id="release" style="height:150px;background-image:url(../../../src/assets/places/beacon-1200.avif);background-size:640px auto;background-position:-60px -110px">
+<img src="../../../src/assets/places/beacon-light-1200.avif" style="left:-60px;top:-110px;width:640px" alt="">
+<img class="p" src="people/adam.svg" style="left:172px;top:146px;height:134px" alt="">
+<div class="board n goldb" style="left:214px;top:30px;width:158px"><span class="disc adam">12</span><h2>Adam says “Release!”</h2>Only he can.</div>
+<span class="tag gate" style="left:330px;top:108px"><svg width="12" height="14" viewBox="0 0 34 40"><use href="#lock" transform="translate(0 0) rotate(0) scale(1)"/></svg> Gate 3</span>
+</section>
+<section id="live" style="height:424px;background-image:url(../../../src/assets/places/gate-open-780.avif);background-size:390px auto;background-position:0px -232px">
+<div class="board n " style="left:8px;top:4px;width:364px"><span class="disc ">13</span><h2>The release</h2>A version, its notes and a fresh encrypted backup. One pull request from dev to main (the live code). Every check again, accessibility too; the reviewer and the tester again. Then Claude merges it.</div>
+<img class="p" src="people/player2.svg" style="left:142px;top:312px;height:100px" alt="">
+<img class="p" src="people/player3.svg" style="left:200px;top:324px;height:100px" alt="">
+<img class="p" src="people/player1.svg" style="left:262px;top:312px;height:100px" alt="">
+<div class="board n " style="left:8px;top:324px;width:374px"><span class="disc gh">14</span><h2>Live: waymarrk.com</h2>Vercel publishes it, the live database updates itself, GitHub tags the version and posts its notes, and the live site is checked. <b style="color:#ffd36b">Players play.</b></div>
+</section>
+<section id="around" style="padding:8px 8px 12px;background:#301b11"><div style="position:static"><h2 style="font-size:22px;line-height:26px;text-align:center">Around it all</h2><div class="board" style="margin-top:4px"><h2>Keeps it moving</h2><div style="display:flex;gap:8px;margin-top:5px"><svg width="26" height="26" viewBox="0 0 26 26" style="flex:none" stroke="#24160e" stroke-width="2"><circle cx="13" cy="13" r="12" fill="#6b3f20" stroke="#fbf1d8"/><path d="M13 6v7l5 3" fill="none" stroke="#f9e9c4" stroke-width="2.500"/></svg><div>Every hour the front desk wakes or replaces a session that has stalled.</div></div><div style="display:flex;gap:8px;margin-top:5px"><svg width="26" height="26" viewBox="0 0 26 26" style="flex:none" stroke="#24160e" stroke-width="2"><circle cx="13" cy="13" r="12" fill="#6b3f20" stroke="#fbf1d8"/><path d="M13 5v8a4 4 0 11-6 2" fill="none" stroke="#f9e9c4" stroke-width="2.500"/></svg><div>A hook (an automatic rule) won’t let a session stop while its ask has work.</div></div><div style="display:flex;gap:8px;margin-top:5px"><svg width="26" height="26" viewBox="0 0 26 26" style="flex:none" stroke="#24160e" stroke-width="2"><circle cx="13" cy="13" r="12" fill="#6b3f20" stroke="#fbf1d8"/><path d="M13 19V8M8 12l5-5 5 5" fill="none" stroke="#f9e9c4" stroke-width="2.500"/></svg><div>Every five minutes, unfinished work is copied to GitHub.</div></div><div style="display:flex;gap:8px;margin-top:5px"><svg width="26" height="26" viewBox="0 0 26 26" style="flex:none" stroke="#24160e" stroke-width="2"><circle cx="13" cy="13" r="12" fill="#6b3f20" stroke="#fbf1d8"/><path d="M6 13h12M14 8l5 5-5 5" fill="none" stroke="#f9e9c4" stroke-width="2.500"/></svg><div>A full chat hands over to a fresh one. The next step is in the issue, so nothing is retold.</div></div></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"><div class="board"><h2>By the clock</h2><b>Sunday</b> backup<br><b>Monday</b> race tests and random cases<br><b>Twice a week</b> a ping keeps the databases awake</div><div class="board goldb" style="padding:7px 10px"><h2>Only Adam decides</h2>money<br>sharing data<br>what can’t be undone<br>permissions<br>a new look<br>a release</div></div><div style="margin:9px 6px 0;color:var(--soft)"><b>Not on yet:</b> GitHub’s own lock on dev and main waits for Adam (#1085). Today the hooks and the merge script guard them.</div></div></section>
+<svg class="over abs" style="z-index:5" height="2946" viewBox="0 0 390 2946"><path d="M-8-15h16v13h9L0 14-17-2h9z" transform="translate(245 485)" fill="#f0b13c" stroke="#24160e" stroke-width="2.500" stroke-linejoin="round"/><path d="M-8-15h16v13h9L0 14-17-2h9z" transform="translate(350 1037)" fill="#f0b13c" stroke="#24160e" stroke-width="2.500" stroke-linejoin="round"/><path d="M-8-15h16v13h9L0 14-17-2h9z" transform="translate(350 1449)" fill="#f0b13c" stroke="#24160e" stroke-width="2.500" stroke-linejoin="round"/><path d="M-8-15h16v13h9L0 14-17-2h9z" transform="translate(350 1699)" fill="#f0b13c" stroke="#24160e" stroke-width="2.500" stroke-linejoin="round"/><path d="M-8-15h16v13h9L0 14-17-2h9z" transform="translate(350 1965)" fill="#f0b13c" stroke="#24160e" stroke-width="2.500" stroke-linejoin="round"/><path d="M-8-15h16v13h9L0 14-17-2h9z" transform="translate(350 2523)" fill="#f0b13c" stroke="#24160e" stroke-width="2.500" stroke-linejoin="round"/><path d="M-8-15h16v13h9L0 14-17-2h9z" transform="translate(195 2373)" fill="#f0b13c" stroke="#24160e" stroke-width="2.500" stroke-linejoin="round"/><path d="M-8-15h16v13h9L0 14-17-2h9z" transform="translate(262 585)" fill="#f0b13c" stroke="#24160e" stroke-width="2.500" stroke-linejoin="round"/><path d="M-8-15h16v13h9L0 14-17-2h9z" transform="translate(300 786)" fill="#f0b13c" stroke="#24160e" stroke-width="2.500" stroke-linejoin="round"/><path d="M-8-15h16v13h9L0 14-17-2h9z" transform="translate(195 2214)" fill="#f0b13c" stroke="#24160e" stroke-width="2.500" stroke-linejoin="round"/><path class="case" d="M30 1594H10V1192H16"/><path class="go back" d="M30 1594H10V1192H16"/><path class="hd bk" d="M0 0l-13-8.500v17z" transform="translate(30 1192) rotate(0)"/><path class="case" d="M354 2300H382V290H302"/><path class="go back" d="M354 2300H382V290H302"/><path class="hd bk" d="M0 0l-13-8.500v17z" transform="translate(290 290) rotate(180)"/><path d="M-8-15h16v13h9L0 14-17-2h9z" transform="translate(350 2840)" fill="#f0b13c" stroke="#24160e" stroke-width="2.500" stroke-linejoin="round"/></svg></main></body></html>
