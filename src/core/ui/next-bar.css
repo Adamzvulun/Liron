@@ -244,7 +244,7 @@
 
   /* The warning's four lines a little closer: the bar stops under the Notice Board's sign (#1472). */
   .city.city--short .square-next__again:has(.square-next__unsaved) {
-    line-height: 1.15;
+    line-height: 1.1;
   }
 }
 
