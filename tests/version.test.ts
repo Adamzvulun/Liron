@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import news from '../content/core/news.json' with { type: 'json' };
 
@@ -47,11 +47,20 @@ describe('the version', () => {
     expect(news).toHaveProperty('releases.0.version', newestNotes());
   });
 
-  it('has its notes begin with the lines What’s new shows', () => {
-    const notes = readFileSync(new URL(`v${newestNotes()}.md`, releases), 'utf8');
-    const expected = inShort(news.releases[0]?.groups ?? []);
-    const why = `before “What a player gets”, the notes need:\n\n${expected}\n`;
-    expect(shortOf(notes), why).toBe(expected);
+  it('has What’s new tell of its releases newest first', () => {
+    const versions = news.releases.map((r) => r.version);
+    const misplaced = versions.filter((v, i) => i > 0 && !newer(versions[i - 1] ?? '', v));
+    expect(misplaced).toEqual([]);
+  });
+
+  it('has each release’s notes begin with the lines What’s new shows', () => {
+    for (const { version, groups } of news.releases) {
+      const file = new URL(`v${version}.md`, releases);
+      const notes = existsSync(file) ? readFileSync(file, 'utf8') : '';
+      const expected = inShort(groups);
+      const why = `v${version}.md, before “What a player gets”, needs:\n\n${expected}\n`;
+      expect.soft(shortOf(notes), why).toBe(expected);
+    }
   });
 
   it('finds no short lines in notes without the section', () => {
