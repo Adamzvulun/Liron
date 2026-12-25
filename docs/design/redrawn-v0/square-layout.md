@@ -9,7 +9,7 @@ The look is [redrawn-v0](README.md), unchanged. This page says only where things
 |---|---|---|---|---|
 | **Upright** | `city--pan` | upright set | eight, `FRIEND_SPOTS` | two rows |
 | **Sideways** | `city--short` (500 px tall or less) | small set | four, `SHORT_FRIEND_SPOTS`, two each side of you (#1478); 500 px tall or less and at least 7:2, `STRIP_FRIEND_SPOTS`, where the Signal Tower’s sign comes down | one row, 44 px |
-| **Computer** | the rest | wide set | eight, `WIDE_FRIEND_SPOTS`; a small window (stage scale under 0.372: under 893 px wide and 670 px tall) seats four, `SMALL_FRIEND_SPOTS`, `city--small` | one row, 60 px |
+| **Computer** | the rest | wide set | eight, `WIDE_FRIEND_SPOTS`; a small window (stage scale under 0.372: under 893 px wide and 670 px tall) seats four, `SMALL_FRIEND_SPOTS`, `city--small` (under 31em of browser text tall, so at 200%, the back row of `WIDE_FRIEND_SPOTS`, clear of the taller bar: the names stand as before #1478, so “passes under your feet” and “24 × 24 px” don’t hold there) | one row, 60 px |
 
 ## 1. Signs
 **Size:** a sign is drawn in stage pixels at the approved size (name 27) and grows to keep its name at 14 px, or, on a computer and a sideways phone, at the size it had before the camera stood back: `signScale` and `wordScale` in `city/layout.ts`. Past `TINY` (upright) or `TINY_WIDE` a sign is its badge alone.
