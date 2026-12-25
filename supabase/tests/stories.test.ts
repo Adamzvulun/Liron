@@ -180,6 +180,29 @@ describe('today’s contracts when a story is switched', () => {
     expect(ids).toContain('arabic-slate');
   });
 
+  it('a board that holds a habit contract never gets a second one', async () => {
+    await rows(
+      `insert into daily_contracts (user_id, day, template_id, slot)
+       values ($1, $2, 'habit-subjects', 1)`,
+      [A, await today()],
+    );
+    await start('morse');
+    await openBoard();
+    expect(await subjects()).toEqual(['morse', 'morse', null]);
+  });
+
+  it('“practice two subjects” stays while two started stories are left on', async () => {
+    await thirdStory();
+    await start('morse', 'arabic', 'greek');
+    await rows(
+      `insert into daily_contracts (user_id, day, template_id, slot) values
+       ($1, $2, 'habit-subjects', 1), ($1, $2, 'morse-runs', 2), ($1, $2, 'arabic-slate', 3)`,
+      [A, await today()],
+    );
+    await set('morse', false);
+    expect((await board()).map((c) => c.id)).toContain('habit-subjects');
+  });
+
   it('the only started story off leaves the habit; starting the other fills the board', async () => {
     await start('morse');
     await openBoard();
