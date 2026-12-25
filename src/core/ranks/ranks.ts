@@ -1,18 +1,18 @@
 // Guild ranks (E13, #174, ADR 0035): each subject's ladder is data (content/<subject>/ranks.json);
 // the subject's own code says which conditions are met, and this works out where you stand.
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 const RankData = z.object({
-  order: z.number().int().positive(),
+  order: z.number().check(z.int(), z.positive()),
   name: z.string(),
-  arabic: z.string().optional(),
-  conditions: z.array(z.string()).min(1),
+  arabic: z.optional(z.string()),
+  conditions: z.array(z.string()).check(z.minLength(1)),
   /** The rank's gear (#176): an item id in content/core/items.json, given when it's taken. */
-  gear: z.string().optional(),
+  gear: z.optional(z.string()),
   /** The guild's banner (#443): a wall piece in content/core/items.json the rank gives too. */
-  banner: z.string().optional(),
+  banner: z.optional(z.string()),
   /** Set while a condition needs a feature that isn't built yet: the rank can't be taken. */
-  later: z.string().optional(),
+  later: z.optional(z.string()),
 });
 
 export interface Rank extends z.infer<typeof RankData> {

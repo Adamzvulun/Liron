@@ -6,6 +6,13 @@ import tseslint from 'typescript-eslint';
 import prettier from 'eslint-config-prettier';
 import { defineConfig, globalIgnores } from 'eslint/config';
 
+const SUPABASE_PARTS = {
+  group: ['@supabase/supabase-js', '@supabase/supabase-js/*'],
+  message: 'Import from the part: @supabase/auth-js, postgrest-js, realtime-js or storage-js.',
+};
+const ZOD_MINI =
+  'Import zod/mini: the full zod shares its core with the first load and adds about 8 kB to it (#1428).';
+
 export default defineConfig([
   // Only the app is linted; docs/ (with its spikes) and sources/ are throwaway or reference material.
   globalIgnores(['dist', 'reports', '.stryker-tmp', 'docs', 'sources', '.claude']),
@@ -34,16 +41,18 @@ export default defineConfig([
             'Import from the part: @supabase/auth-js, postgrest-js, realtime-js or storage-js.',
         },
       ],
+      'no-restricted-imports': ['error', { patterns: [SUPABASE_PARTS] }],
+    },
+  },
+  {
+    // Tests may use the full zod. These options replace the ones above, so both are listed.
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/**/*.test.{ts,tsx}'],
+    rules: {
       'no-restricted-imports': [
         'error',
         {
-          patterns: [
-            {
-              group: ['@supabase/supabase-js', '@supabase/supabase-js/*'],
-              message:
-                'Import from the part: @supabase/auth-js, postgrest-js, realtime-js or storage-js.',
-            },
-          ],
+          patterns: [SUPABASE_PARTS, { regex: '^zod(?!/mini$)(/|$)', message: ZOD_MINI }],
         },
       ],
     },
