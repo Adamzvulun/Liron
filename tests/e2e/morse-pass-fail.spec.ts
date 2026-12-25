@@ -151,7 +151,8 @@ for (const right of [false, true])
     await expect(page.getByRole('button', { name: /learn U/ })).toHaveCount(0);
     await gold.click();
     await expect(page.getByLabel('Run')).toBeVisible();
-    await expect(page.getByRole('region', { name: /^Koch lesson/ })).toBeFocused();
+    // The new card’s heading, not a ring round the whole lesson (#1413).
+    await expect(page.getByRole('heading', { name: /^Listening/ })).toBeFocused();
   });
 
 test('the road’s step behind another door: “Next:” in gold first, “Next run” under it', async ({
