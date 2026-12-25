@@ -1,6 +1,6 @@
 # Release checklist, 2.0.0
 
-What Adam looks at on the **dev site** (https://dev.waymarrk.com) before 2.0.0 goes live ([#1328](https://github.com/Adamzvulun/Liron/issues/1328)). About half an hour, on a phone or a computer; both if there is time. Tick a line, or write under it what is wrong: Claude fixes it, with a test, before the release. What each thing should be is in [the notes](releases/v2.0.0.md). A later X.0 rewrites this page.
+What Adam looks at on the **dev site** (https://dev.waymarrk.com) before 2.0.0 goes live ([#1328](https://github.com/Adamzvulun/Liron/issues/1328)). About 35 minutes, on a phone or a computer; both if there is time. Tick a line, or write under it what is wrong: Claude fixes it, with a test, before the release. What each thing should be is in [the notes](releases/v2.0.0.md). A later X.0 rewrites this page.
 
 **DRAFT:** lines marked **OPEN** wait for a piece that isn't on `dev` yet.
 
@@ -27,9 +27,10 @@ What Adam looks at on the **dev site** (https://dev.waymarrk.com) before 2.0.0 g
 - [ ] **Settings.** Good: five groups (Friends shows once you have a friend or may invite one), nothing cluttered, the goal's change is at the hourglass on the square.
 - [ ] **A new player's start,** if you want to see it, with a new account (ask Claude for one). Good: the first page, then, after *Look around the square first*, Nour introduces themselves.
 
-## 4. Two accounts, and the keeper's room (7 minutes)
+## 4. Two accounts, and the keeper's room (10 minutes)
 
 - [ ] **Two accounts:** Settings → *Another account*, sign in to a second one, then *Switch to* the other, there and back. Good: each keeps its own progress.
+- [ ] **A visit, on two devices:** the phone as one account, the computer as the other, the two being friends. One stays in Your House, the other visits it from the Fellowship; each takes a few steps. Good: each sees the other arrive and walk.
 - [ ] **The keeper's room,** with the keeper account: the key button beside the gear. Good: the four sections open, and the numbers look true.
 
 ## 5. Last line
