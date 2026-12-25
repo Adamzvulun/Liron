@@ -291,15 +291,18 @@
   top: -3px; /* as high as the dock lets it, like the mark above */
   right: auto;
   left: calc(50% + 6px);
+  z-index: 1; /* over the next button, where large text takes it past its own */
   box-sizing: border-box;
-  min-width: 18px;
-  height: 18px;
+  /* 18 px, growing with the text so the digits keep gold around them. */
+  min-width: calc(var(--text-xs) * 4 / 3 + 2px);
+  height: calc(var(--text-xs) * 4 / 3 + 2px);
   padding: 0 3px;
   border-width: 1px;
   font-size: var(--text-xs);
   letter-spacing: 0;
-  line-height: 16px;
+  line-height: calc(var(--text-xs) * 4 / 3);
   text-align: center;
+  pointer-events: auto; /* part of the button: a tap on it opens Quests */
 }
 
 /* Both at once: the number takes the left shoulder. */
@@ -405,6 +408,7 @@
   background: linear-gradient(#4e3220, #2a170c);
   border-top: 3px solid var(--ink);
   box-shadow: inset 0 2px 0 #8a5a33;
+  isolation: isolate; /* the number’s z-index stays in here, under the cards laid over the dock */
 }
 
 .city__dockitem {
@@ -437,7 +441,7 @@
 
 .city__dockitem:focus-visible {
   outline: 3px solid var(--lamplight);
-  outline-offset: 2px;
+  outline-offset: -1px; /* within the dock’s padding: the dock scrolls, so it clips the rest */
 }
 
 /* High contrast paints a plate behind the letters, taller than their line: the mark takes more
