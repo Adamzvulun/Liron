@@ -1,7 +1,7 @@
 // Where things stand on the square (stage coordinates, 1920×1080), and which subject
 // lives in which building. Each subject names its building (ADR 0019), so the city never
 // imports a subject.
-import places from '../../assets/places/places.json';
+import places from '../../assets/places/places.json' with { type: 'json' };
 import type { SubjectInfo } from '../subject.ts';
 
 /** The buildings on the square that are places to go. */
@@ -104,19 +104,19 @@ export const SIGN_SPOTS: Record<'wide' | 'small', Record<PlaceId | 'arena', Sign
   },
   small: {
     ...shared,
-    arena: { x: 593, y: 405, mid: -63 },
-    house: { x: 230, y: 853, mid: 0, foot: 0 },
-    board: { x: 495, y: 957, mid: 0, foot: 0 },
+    arena: { x: 576, y: 405, mid: -63 },
+    house: { x: 203, y: 844, mid: 0, foot: 0 },
+    board: { x: 495, y: 963, mid: 0, foot: 0 },
     market: { x: 1675, y: 1045, mid: 0, foot: 0 },
   },
 };
 /** Upright, seen from further back (#1472): signs are large against the picture, so each stands
  * by its own middle (`mid` 0), by its building and whole at the start (`START_X`). */
 export const UPRIGHT_SIGN_SPOTS: (typeof SIGN_SPOTS)['small'] = {
-  arena: { x: 560, y: 590, mid: 0, foot: 0 },
+  arena: { x: 551, y: 580, mid: 0, foot: 0 },
   house: { x: 580, y: 880, mid: 0, foot: 0 },
   board: { x: 590, y: 1200, mid: 0, foot: 0 },
-  tower: { x: 935, y: 630, mid: 0, foot: 0 },
+  tower: { x: 931, y: 630, mid: 0, foot: 0 },
   caravanserai: { x: 1340, y: 630, mid: 0, foot: 0 },
   market: { x: 1650, y: 1200, mid: 0, foot: 0 },
 };
@@ -199,6 +199,10 @@ export const WIDE_FRIEND_SPOTS = [
   ...[830, 1336, 658, 1507].map((x) => ({ x, feetY: 816 })),
   ...[891, 1270, 721, 1440].map((x) => ({ x, feetY: 770 })),
 ];
+/** In a window drawn smaller than this the two rows stand closer than a name is tall (12 px): only
+ * the back row of four is seated, clear of each other and of the Notice Board’s sign. */
+export const computerSeats = (scale: number) =>
+  scale < 0.372 ? WIDE_FRIEND_SPOTS.slice(4) : WIDE_FRIEND_SPOTS;
 /**
  * A computer's layout this short is a phone held sideways (or a window like it): there the bar
  * reaches the front row, so only four are seated, further apart and clear of you (#1472).
