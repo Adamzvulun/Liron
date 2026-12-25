@@ -985,22 +985,32 @@ test.describe('the corner room before the switch (#1332)', () => {
     await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 10_000 });
     // His line drops and comes back: nothing more is said. Only her side hears the goodbye, and
     // nothing of his gets through until she has been seen without him: else what he says 3 s after
-    // joining brings him back before the look. He beats to her once he has heard her.
+    // joining brings him back before the look. Then his last "here" is said again: a beat is 5 s
+    // apart, and one 8 s after the goodbye would find him already said to have left.
+    const hereAgain = (who: string) =>
+      relay.say(
+        `visit:${ADAM}:${BASMA}`,
+        'here',
+        relay.sent.findLast((m) => m.event === 'here' && (m.payload as { u?: string }).u === who)
+          ?.payload,
+      );
     await expect(guest.getByText('Basma is home.')).toBeVisible();
     const mend = relay.cut(guest);
     relay.say(`visit:${ADAM}:${BASMA}`, 'bye', {});
     await expect(host.getByText('Adam is here.')).toBeHidden();
     mend();
+    hereAgain(ADAM);
     await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 15_000 });
     await expect(heard).toHaveText(['Adam is here now.']);
     // Your own climbs are not their moves, in your house or in theirs.
     const theirs = guest.getByRole('log').locator('span');
     await expect(theirs).toHaveText(['Basma is home now.']);
-    // Hers drops and comes back: he says nothing more either. Her beat brings her back.
+    // Hers drops and comes back: he says nothing more either.
     const mendHers = relay.cut(host);
     relay.say(`visit:${ADAM}:${BASMA}`, 'bye', {});
     await expect(guest.getByText('Basma is home.')).toBeHidden();
     mendHers();
+    hereAgain(BASMA);
     await expect(guest.getByText('Basma is home.')).toBeVisible({ timeout: 15_000 });
     await expect(theirs).toHaveText(['Basma is home now.']);
     await climb(host, 'Up to the roof', 'roof');
