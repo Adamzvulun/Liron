@@ -1220,9 +1220,7 @@
 
 /* Big text on a phone (#1459): measured in the text’s own size, so at the usual size nothing here
    applies, down to a 320 px screen. */
-.admin-progress,
-.admin-players,
-.admin-cards {
+.admin__panel {
   container-type: inline-size;
 }
 
