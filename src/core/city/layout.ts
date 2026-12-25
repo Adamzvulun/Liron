@@ -113,7 +113,7 @@ export const SIGN_SPOTS: Record<'wide' | 'small', Record<PlaceId | 'arena', Sign
 /** Upright, seen from further back (#1472): signs are large against the picture, so each stands
  * by its own middle (`mid` 0), by its building and whole at the start (`START_X`). */
 export const UPRIGHT_SIGN_SPOTS: (typeof SIGN_SPOTS)['small'] = {
-  arena: { x: 551, y: 580, mid: 0, foot: 0 },
+  arena: { x: 555, y: 580, mid: 0, foot: 0 },
   house: { x: 580, y: 880, mid: 0, foot: 0 },
   board: { x: 590, y: 1200, mid: 0, foot: 0 },
   tower: { x: 931, y: 630, mid: 0, foot: 0 },
@@ -174,7 +174,7 @@ const stands = ([x = 0, feetY = 0]: readonly number[]) => ({ x, feetY });
 
 /** The stage x an upright view opens with in its middle: every sign and the Market's stall are
  * whole (square-layout.md, rule 7). */
-export const START_X = 1090;
+export const START_X = 1085;
 
 /** Where the player's avatar stands: on the compass. The scale sizes today's figures to the
  * picture, about 165 stage pixels tall. */
@@ -199,17 +199,23 @@ export const WIDE_FRIEND_SPOTS = [
   ...[830, 1336, 658, 1507].map((x) => ({ x, feetY: 816 })),
   ...[891, 1270, 721, 1440].map((x) => ({ x, feetY: 770 })),
 ];
-/** In a window drawn smaller than this the two rows stand closer than a name is tall (12 px): only
- * the back row of four is seated, clear of each other and of the Notice Board’s sign. */
-export const computerSeats = (scale: number) =>
-  scale < 0.372 ? WIDE_FRIEND_SPOTS.slice(4) : WIDE_FRIEND_SPOTS;
 /**
  * A computer's layout this short is a phone held sideways (or a window like it): there the bar
  * reaches the front row, so only four are seated, further apart and clear of you (#1472).
  * City marks it `city--short` for the CSS.
  */
 export const SHORT = '(max-height: 500px)';
-export const SHORT_FRIEND_SPOTS = [900, 1220, 750, 1433].map((x) => ({ x, feetY: 900 }));
+export const SHORT_FRIEND_SPOTS = [
+  // Each side at two heights, so neighbors’ names have room to be whole.
+  { x: 920, feetY: 810 },
+  { x: 1220, feetY: 900 },
+  { x: 795, feetY: 915 },
+  { x: 1470, feetY: 800 },
+];
+/** In a window drawn smaller than this the two rows stand closer than a name is tall (12 px): only
+ * the back row of four is seated, clear of each other and of the Notice Board’s sign. */
+export const computerSeats = (scale: number) =>
+  scale < 0.372 ? WIDE_FRIEND_SPOTS.slice(4) : WIDE_FRIEND_SPOTS;
 export const FRIEND_SCALE = 0.54;
 
 /** Where Nour, the lamplighter, stands (the-guide.md §2, #406): beside the player. */

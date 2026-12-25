@@ -2052,24 +2052,30 @@ test.describe('Nour’s meeting card', () => {
           await view.evaluate((e, x) => (e.scrollLeft = x), end);
           await expect(keeper(page)).toBeInViewport({ ratio: 0.99 });
         }
-      // Left at the far end of the square, as low as it goes, then into the book.
-      await view.evaluate((e) => e.scrollTo(e.scrollWidth, e.scrollHeight));
-      await page.getByRole('link', { name: 'Settings' }).click();
-      await page.getByRole('link', { name: 'Guidebook' }).click();
-      await page.getByRole('button', { name: 'Show me around again' }).click();
-      await expect(nour(page).getByRole('status')).toHaveText(MEET);
-      await expect(keeper(page)).toBeInViewport({ ratio: 0.99 });
-      // Whole: nothing lies over her head, middle or feet.
-      await expect
-        .poll(() =>
-          keeper(page).evaluate((el) => {
-            const r = el.getBoundingClientRect();
-            return [0.1, 0.5, 0.9].filter(
-              (y) => !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height * y)),
-            );
-          }),
-        )
-        .toEqual([]);
+      // Twice at large text: the second time the card and the square appear at the same moment.
+      for (let replay = 0; replay < (larger ? 2 : 1); replay++) {
+        // Left at the far end of the square, as low as it goes, then into the book.
+        await view.evaluate((e) => e.scrollTo(e.scrollWidth, e.scrollHeight));
+        await page.getByRole('link', { name: 'Settings' }).click();
+        await page.getByRole('link', { name: 'Guidebook' }).click();
+        await page.getByRole('button', { name: 'Show me around again' }).click();
+        await expect(nour(page).getByRole('status')).toHaveText(MEET);
+        await expect(keeper(page), `replay ${replay}`).toBeInViewport({ ratio: 0.99 });
+        // Whole: nothing lies over her head, middle or feet.
+        await expect
+          .poll(
+            () =>
+              keeper(page).evaluate((el) => {
+                const r = el.getBoundingClientRect();
+                return [0.1, 0.5, 0.9].filter(
+                  (y) =>
+                    !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height * y)),
+                );
+              }),
+            `replay ${replay}`,
+          )
+          .toEqual([]);
+      }
     });
   }
 });

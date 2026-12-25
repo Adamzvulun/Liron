@@ -145,16 +145,15 @@ describe('where friends stand on a computer', () => {
     expect(computerSeats(wideFit(900, 600).scale)).toEqual(WIDE_FRIEND_SPOTS);
   });
 
-  it('seats four on a sideways phone: the back row, two each side of you', () => {
+  it('seats four on a sideways phone, two each side of you, at two heights', () => {
     expect(SHORT_FRIEND_SPOTS).toHaveLength(4);
     const spots = SHORT_FRIEND_SPOTS ?? [];
     expect(spots.filter((s) => s.x < AVATAR_SPOT.x)).toHaveLength(2);
-    expect(spots.map((s) => s.feetY)).toEqual([900, 900, 900, 900]);
-    // Sideways names are up to 195 wide (city.css).
-    const across = spots.map((s) => s.x).sort((a, b) => a - b);
-    for (let i = 1; i < across.length; i++) {
-      expect((across[i] ?? 0) - (across[i - 1] ?? 0)).toBeGreaterThanOrEqual(150);
-    }
+    // Sideways names are up to 200 wide (city.css): two in a row stand further apart than that,
+    // and neighbors in different rows further apart than a name is tall.
+    for (const [i, a] of spots.entries())
+      for (const b of spots.slice(i + 1))
+        expect(Math.abs(a.x - b.x) >= 200 || Math.abs(a.feetY - b.feetY) >= 100).toBe(true);
   });
 });
 
@@ -317,8 +316,8 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
         top: top + from * k,
         bottom: top + to * k,
       });
-      const down = id === 'board' ? 29 : id === 'arena' ? 30 : id === 'house' ? -28 : 0;
-      const aside = (id === 'arena' ? 50 : id === 'board' ? -72 : 0) * k;
+      const down = id === 'board' ? 27 : id === 'arena' ? 30 : id === 'house' ? -25 : 0;
+      const aside = (id === 'arena' ? 56 : id === 'board' ? -72 : id === 'house' ? 9 : 0) * k;
       const badge = () => {
         const at = part(54, down, down + 54);
         return { ...at, left: at.left + aside, right: at.right + aside };

@@ -67,9 +67,13 @@ export function SpeechCard({
   }, [point]);
   // Very large text: an upright view slides down, and Nour, met above the card, goes up with it.
   useEffect(() => {
-    if (point !== 'nour') return;
     const view = document.querySelector('.city__view');
-    view?.scrollTo?.({ top: view.scrollHeight });
+    const content = view?.firstElementChild;
+    if (point !== 'nour' || !view || !content || typeof ResizeObserver === 'undefined') return;
+    // Told at once and at each new height: a square that opens with the card hasn’t its own yet.
+    const sized = new ResizeObserver(() => view.scrollTo({ top: view.scrollHeight }));
+    sized.observe(content);
+    return () => sized.disconnect();
   }, [point]);
   if (!line) return null;
   const last = at === lines.length - 1;
