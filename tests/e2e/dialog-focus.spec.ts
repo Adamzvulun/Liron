@@ -724,9 +724,8 @@ async function twice(
   await page.evaluate(() => {
     const at: number[] = [];
     Object.assign(window, { at });
-    // On the window, where the guard doesn't stop it: both presses have arrived. A pointerdown,
-    // for Chromium sends a disabled button no mousedown (#1080: a price the second tap lay on).
-    addEventListener('pointerdown', (e) => at.push(e.timeStamp), true);
+    // On the window, where the guard doesn't stop it: both presses have arrived.
+    addEventListener('mousedown', (e) => at.push(e.timeStamp), true);
   });
   const at = () => page.evaluate(() => (window as unknown as { at: number[] }).at);
   await press();
@@ -873,7 +872,9 @@ for (const { name, from, to, press } of [
     test.setTimeout(60_000);
     await untilQuick(browser, async (page) => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await signedIn(page);
+      // A price may lie under the second tap: with too little gold it is disabled, gets no
+      // mousedown to count, and would press nothing with no guard at all (#1080).
+      await signedIn(page, [], [], null, [], { gold: 900 });
       await page.goto(from);
       const link = press(page);
       await link.scrollIntoViewIfNeeded();
@@ -928,13 +929,13 @@ for (const [url, step] of [
   });
 }
 
-// With gold for the price under the finger, the button is live. CDP stamps the taps, and the guard
+// With gold for the price under the finger, the button is live. CDP stamps the presses, and the guard
 // reads the stamp: the second comes 400 ms (then 700 ms) on, however slow the machine (#1080).
 test('a double tap on the Market’s sign buys nothing, a later tap on the price does', async ({
   page,
   hasTouch,
 }) => {
-  test.skip(!hasTouch || safari, 'a finger, stamped through Chromium’s own protocol');
+  test.skip(safari, 'stamped through Chromium’s own protocol');
   await page.setViewportSize({ width: 390, height: 844 });
   await signedIn(page, [], [], null, [], { gold: 900 });
   let buys = 0;
@@ -952,7 +953,9 @@ test('a double tap on the Market’s sign buys nothing, a later tap on the price
     await link.click({ trial: true });
     const box = await link.boundingBox();
     if (!box) throw new Error('no link');
-    const spot = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }];
+    // High and left on the sign, where the first price comes to lie: a mouse, unlike a finger, isn’t
+    // drawn to a button it just misses.
+    const spot = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.25 };
     await page.evaluate(() => {
       const clicks: [boolean, boolean][] = [];
       Object.assign(window, { clicks });
@@ -965,14 +968,22 @@ test('a double tap on the Market’s sign buys nothing, a later tap on the price
     });
     const clicks = () =>
       page.evaluate(() => (window as unknown as { clicks: [boolean, boolean][] }).clicks);
-    const tap = async (at: number) => {
+    const tap = (at: number) => {
       const timestamp = at / 1000;
-      await cdp.send('Input.dispatchTouchEvent', {
-        type: 'touchStart',
-        touchPoints: spot,
-        timestamp,
-      });
-      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp });
+      const mouse = { ...spot, button: 'left', clickCount: 1, timestamp } as const;
+      // The finger’s two are sent together: a stalled page mustn’t make a long press of them.
+      return hasTouch
+        ? Promise.all([
+            cdp.send('Input.dispatchTouchEvent', {
+              type: 'touchStart',
+              touchPoints: [spot],
+              timestamp,
+            }),
+            cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp }),
+          ])
+        : cdp
+            .send('Input.dispatchMouseEvent', { type: 'mousePressed', ...mouse })
+            .then(() => cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...mouse }));
     };
     const first = Date.now();
     await tap(first);
