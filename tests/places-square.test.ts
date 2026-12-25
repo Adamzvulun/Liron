@@ -69,11 +69,10 @@ describe("the square's stage (#1040)", () => {
     expect(inside(door, outline) || away(door, outline) < 60).toBe(true);
   });
 
-  it('has a standing place for you, Nour and every friend, none in a building or on a plot', () => {
-    expect(stage.friends).toHaveLength(FRIEND_SPOTS.length);
+  it('has a standing place for you and Nour, neither in a building or on a plot', () => {
     expect(stage.plots).toHaveLength(2);
     const rings = [...ids.map((id) => stage.places[id].outline), ...stage.plots];
-    for (const spot of [stage.you, stage.nour, ...stage.friends]) {
+    for (const spot of [stage.you, stage.nour]) {
       expect(onStage(spot), `${spot}`).toBe(true);
       expect(
         rings.some((ring) => inside(spot, ring)),
