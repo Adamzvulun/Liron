@@ -34,6 +34,7 @@
 }
 
 .ledger__rows {
+  container-type: inline-size;
   margin: var(--space-1) 0;
 }
 
@@ -70,4 +71,15 @@
 .ledger__row--long dd {
   flex-basis: 100%;
   white-space: normal;
+}
+
+/* Large text on a phone: a figure that doesn't fit beside its label goes under it, whole. */
+@container (max-width: 11em) {
+  .ledger__row {
+    flex-wrap: wrap;
+  }
+
+  .ledger__row dd {
+    margin-left: auto;
+  }
 }
