@@ -47,11 +47,15 @@ test.describe('the city square (#24)', () => {
       expect(box).not.toBeNull();
       if (!box) return;
       expect(box.width / box.height).toBeCloseTo(1920 / 1080, 2);
-      // Covers the whole window: no empty bands.
-      expect(box.x).toBeLessThanOrEqual(0.5);
-      expect(box.y).toBeLessThanOrEqual(0.5);
-      expect(box.x + box.width).toBeGreaterThanOrEqual(size.width - 0.5);
-      expect(box.y + box.height).toBeGreaterThanOrEqual(size.height - 0.5);
+      // The camera stands back (#1472): the wider picture, not the stage, covers the window.
+      const picture = await page.locator('.city__stage .place-picture').boundingBox();
+      expect(picture).not.toBeNull();
+      if (!picture) return;
+      expect(picture.width / picture.height).toBeCloseTo(2560 / 1800, 2);
+      expect(picture.x).toBeLessThanOrEqual(0.5);
+      expect(picture.y).toBeLessThanOrEqual(0.5);
+      expect(picture.x + picture.width).toBeGreaterThanOrEqual(size.width - 0.5);
+      expect(picture.y + picture.height).toBeGreaterThanOrEqual(size.height - 0.5);
       // Wide screens have no dock (the square is loaded once the name shows).
       await page.getByText('Adam', { exact: true }).waitFor();
       await expect(
@@ -81,8 +85,9 @@ test.describe('the city square (#24)', () => {
           const r = link.getBoundingClientRect();
           for (let row = 1; row < 20; row++)
             for (let col = 1; col < 20; col++) {
-              const x = r.left + (r.width * col) / 20;
-              const y = r.top + (r.height * row) / 20;
+              // Whole pixels, as a click has them: a fraction on the edge can round off the building.
+              const x = Math.round(r.left + (r.width * col) / 20);
+              const y = Math.round(r.top + (r.height * row) / 20);
               const hit = document.elementFromPoint(x, y);
               if (hit?.tagName === 'polygon' && link.contains(hit)) return { x, y };
             }
@@ -319,7 +324,7 @@ test.describe('the city square (#24)', () => {
     await signedIn(page);
     const asked: string[] = [];
     page.on('request', (r) => {
-      if (/square-(1920|2560)[^/]*\.avif/.test(r.url())) asked.push(r.url());
+      if (/square-(tall|1700|1920|2560)[^/]*\.avif/.test(r.url())) asked.push(r.url());
     });
     await page.goto('/');
     await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
@@ -327,7 +332,7 @@ test.describe('the city square (#24)', () => {
     expect(asked).toHaveLength(1);
   });
 
-  test('an upright phone fills the height, pans from the compass, and has a dock', async ({
+  test('an upright phone sees the square from further back, pans it, and has a dock', async ({
     page,
   }) => {
     test.skip(test.info().project.name !== 'phone', 'sets its own phone size; one run is enough');
@@ -336,22 +341,14 @@ test.describe('the city square (#24)', () => {
     await page.goto('/');
     await page.getByText('Adam', { exact: true }).waitFor();
     const view = page.locator('.city__view');
-    const stage = page.locator('.city__stage');
-    // The view shrinks once the HUD has loaded above it; the stage follows.
+    // 1400 stage px across (#1472), opening with x = 1085 of 1920 in the middle.
     await expect
-      .poll(async () => {
-        const [b, v] = [await stage.boundingBox(), await view.boundingBox()];
-        return b && v ? Math.abs(b.height - v.height) : Infinity;
-      })
-      .toBeLessThan(1);
-    const box = await stage.boundingBox();
-    if (!box) return;
-    expect(box.width / box.height).toBeCloseTo(1920 / 1080, 2);
-    // The middle stop (x = 970 of 1920) starts in the middle of the view.
+      .poll(() => view.evaluate((el) => (el.clientWidth / el.scrollWidth) * 1920))
+      .toBeCloseTo(1400, -1);
     const centre = await view.evaluate(
       (el) => (el.scrollLeft + el.clientWidth / 2) / (el.scrollWidth / 1920),
     );
-    expect(Math.abs(centre - 970)).toBeLessThan(5);
+    expect(Math.abs(centre - 1085)).toBeLessThan(5);
     // No sideways page scroll: only the view pans.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       412,

@@ -378,6 +378,30 @@
   }
 }
 
+/* A narrow sideways phone: one row at the left, between the top and the signs under it (#1472).
+   The line is whole for a screen reader, and More opens it. */
+@container (max-width: 640px) {
+  .city.city--short .announce.wood-board:not(.announce--open) {
+    top: 48px;
+    left: 8px;
+    right: auto;
+    width: 282px;
+    height: 44px;
+    border-block-width: 4px;
+    border-image-width: 4px 8px;
+  }
+
+  .city.city--short .announce:not(.announce--open) .announce__text {
+    -webkit-line-clamp: 1;
+    font-size: var(--text-sm);
+  }
+
+  .city.city--short .announce:not(.announce--open) .announce__act .btn {
+    min-height: 44px;
+    margin-block: -4px;
+  }
+}
+
 /* Under 320 px there is little room beside the button (opened, or Close at once): the words take
    the full width and the button a row of its own. */
 @container (max-width: 319px) {

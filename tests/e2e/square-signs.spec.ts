@@ -129,7 +129,7 @@ const faults = (page: Page) =>
     const faces = [...others, you].map((f) => f.face);
     const names = [...document.querySelectorAll<HTMLElement>('.city__friend-name')].map((n) => {
       const size = px(n) * zoom(n);
-      if (size < 10.9) out.push(`the name “${n.textContent}” is ${size.toFixed(1)} px`);
+      if (size < 11.9) out.push(`the name “${n.textContent}” is ${size.toFixed(1)} px`);
       return rect(`the name “${n.textContent}”`, n);
     });
     const plots = [...document.querySelectorAll<SVGPolygonElement>('.city__plot polygon')].map(
@@ -283,10 +283,20 @@ for (const [width, height, mode] of [
   [844, 340, 'sideways'],
   [863, 360, 'sideways'],
   [844, 390, 'sideways'],
+  [640, 400, 'sideways'],
+  [900, 600, 'computer'],
   [900, 700, 'computer'],
+  [960, 540, 'computer'],
   [1024, 768, 'computer'],
   [1280, 720, 'computer'],
+  [1440, 900, 'computer'],
   [1920, 1080, 'computer'],
+  [2560, 1080, 'computer'],
+  [3440, 1440, 'computer'],
+  [1920, 600, 'computer'],
+  [5120, 1440, 'computer'],
+  [1920, 540, 'computer'],
+  [1920, 455, 'sideways'],
 ] as const) {
   test(`at ${width}x${height} every sign and name reads, and stands clear`, async ({ page }) => {
     test.skip(onPhone() === (mode === 'computer'), 'each size on its own device');
@@ -325,8 +335,6 @@ test('a sign cut by an upright view hides, its building still opens, and it come
   page,
 }) => {
   test.skip(!onPhone(), 'only an upright view pans');
-  // The snap (rule 7) would pull half a sign back to a stop; reduced motion has no CSS snap.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 360, height: 640 });
   await player(page);
   await page.goto('/');
@@ -363,6 +371,233 @@ test('a sign cut by an upright view hides, its building still opens, and it come
   }
 });
 
+for (const [width, height] of [
+  [360, 640],
+  [390, 844],
+] as const) {
+  test(`at ${width}x${height} 200% text moves the camera no closer`, async ({ page }) => {
+    test.skip(!onPhone(), 'only an upright view pans');
+    await page.setViewportSize({ width, height });
+    await full(page);
+    await page.goto('/');
+    await settled(page);
+    const stage = () =>
+      page.locator('.city__stage').evaluate((el) => el.getBoundingClientRect().width);
+    const before = await stage();
+    expect((width * 1920) / before).toBeCloseTo(1400, -1);
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await expect.poll(stage).toBeCloseTo(before, 0);
+    // Where the signs don’t fit, the view slides down too: nothing is at fault at both ends.
+    const slid = async () => {
+      const to = (y: number) =>
+        page.locator('.city__view').evaluate((v, y) => (v.scrollTop = y), y);
+      await to(0);
+      const top = await faults(page);
+      await to(1e6);
+      const end = await faults(page);
+      await to(0);
+      return top.filter((f) => end.includes(f));
+    };
+    await expect.poll(slid).toEqual([]);
+  });
+}
+
+/** Whether a sign’s name is the sign’s to press: not under the boards, not out of the view. */
+const reached = (page: Page, id: string) =>
+  sign(page, id).evaluate((el) => {
+    const r = (el.querySelector('.city__board') ?? el).getBoundingClientRect();
+    const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return el.closest('a')?.contains(hit) ?? false;
+  });
+
+/** Where the view cannot be slid, or the picture ends short of it: both ends, down and up. */
+const slides = (page: Page) =>
+  page.locator('.city__view').evaluate((view) => {
+    const was = view.scrollTop;
+    const bare: number[] = [];
+    for (const end of [0, view.scrollHeight - view.clientHeight]) {
+      view.scrollTop = end;
+      const v = view.getBoundingClientRect();
+      const p = (view.querySelector('.city__stage .place-picture') ?? view).getBoundingClientRect();
+      if (p.top > v.top + 0.5 || p.bottom < v.bottom - 0.5) bare.push(end);
+    }
+    view.scrollTop = was;
+    return {
+      far: view.scrollHeight - view.clientHeight,
+      drag: getComputedStyle(view).overflowY,
+      bare,
+    };
+  });
+
+for (const [width, height, who] of [
+  [360, 640, 'all at its longest'],
+  [320, 568, 'all at its longest'],
+  [320, 568, 'Adam'],
+] as const) {
+  test(`at ${width}x${height} with 200% text every sign comes out from under the top, ${who}`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'only an upright view pans');
+    await page.setViewportSize({ width, height });
+    if (who === 'Adam') await player(page, {}, { name: 'Adam' });
+    else await full(page);
+    await page.goto('/');
+    await settled(page);
+    // At normal text the view slides only sideways.
+    expect((await slides(page)).far).toBe(0);
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(async () => (await slides(page)).drag).toBe('auto');
+    expect((await slides(page)).bare).toEqual([]);
+    // A finger slides it there: as near the foot of the view as the ends allow.
+    for (const [id] of PLACES) {
+      await sign(page, id).evaluate((el) => el.scrollIntoView({ block: 'end', inline: 'center' }));
+      // Polled: a sign cut by the edge is hidden until the browser says it is whole again.
+      await expect.soft.poll(() => reached(page, id), `${id}, slid to`).toBe(true);
+    }
+    // A keyboard brings the sign out by itself.
+    await page.locator('.city__view').evaluate((view) => view.scrollTo(0, 0));
+    await page.getByRole('heading', { name: 'Waymark', level: 1 }).focus();
+    const seen = new Set<string>();
+    for (let i = 0; i < 40 && seen.size < PLACES.length; i++) {
+      await page.keyboard.press('Tab');
+      const id = await page.evaluate(
+        () => document.activeElement?.className.match(/city__place--(\w+)/)?.[1],
+      );
+      if (!id) continue;
+      seen.add(id);
+      await expect.soft.poll(() => reached(page, id), `${id}, focused`).toBe(true);
+    }
+    expect(seen.size).toBe(PLACES.length);
+  });
+}
+
+/** How the square stands: stage px across the view, the Tower's name, and any bare side. */
+const framed = (page: Page) =>
+  page.evaluate(() => {
+    const view = (document.querySelector('.city__view') as Element).getBoundingClientRect();
+    const stage = (document.querySelector('.city__stage') as Element).getBoundingClientRect();
+    const picture = document.querySelector('.city__stage .place-picture img') as Element;
+    const p = picture.getBoundingClientRect();
+    const name = document.querySelector('.city__plaque--tower .city__board') as HTMLElement;
+    return {
+      across: Math.round((view.width * 1920) / stage.width),
+      name:
+        (parseFloat(getComputedStyle(name).fontSize) * name.getBoundingClientRect().width) /
+        name.offsetWidth,
+      bare: [
+        p.left > view.left + 0.5 && 'left',
+        p.top > view.top + 0.5 && 'top',
+        p.right < view.right - 0.5 && 'right',
+        p.bottom < view.bottom - 0.5 && 'bottom',
+      ].filter(Boolean),
+    };
+  });
+
+/*
+ * The camera further back on a computer and a phone on its side (#1472): 2400 of the stage across,
+ * filled to every side, the names the size they were before, and one file of the picture asked for.
+ */
+for (const [width, height, name, file] of [
+  [1280, 720, 18, 'square-1920'],
+  [1440, 900, 22.5, 'square-1920'],
+  [1920, 1080, 27, 'square-2560'],
+  [1024, 768, 17.55, 'square-1920'],
+  [844, 390, 14, 'square-1700'],
+] as const) {
+  test(`at ${width}x${height} the square stands back, filled, its words as large`, async ({
+    page,
+  }) => {
+    const phone = height <= 500;
+    test.skip(onPhone() !== phone, 'each size on its own device');
+    await page.setViewportSize({ width, height });
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      const found = /square-(tall-1080|tall|1700|1920|2560)[^/]*\.avif/.exec(r.url())?.[1];
+      if (found) asked.push(`square-${found}`);
+    });
+    await player(page);
+    await page.goto('/');
+    await settled(page);
+    const now = await framed(page);
+    expect(now.across).toBeCloseTo(2400, -1);
+    expect(now.bare).toEqual([]);
+    expect(now.name).toBeCloseTo(name, 0);
+    expect(asked).toEqual([file]);
+  });
+}
+
+// One file per phone, by its size and density, and the same one asked ahead from the House.
+for (const [width, height, dense, file] of [
+  [667, 375, 2, '1700'],
+  [896, 414, 2, '1700'],
+  [852, 393, 3, '1700'],
+  [360, 640, 1.5, 'tall-1080'],
+  [393, 852, 3, 'tall-1080'],
+  [600, 960, 2, 'tall'],
+] as const) {
+  test.describe(`at ${width}x${height} @${dense}`, () => {
+    test.use({ viewport: { width, height }, deviceScaleFactor: dense });
+    for (const path of ['/', '/house']) {
+      test(`${path} asks for one file of the square`, async ({ page }) => {
+        test.skip(!onPhone(), 'phone screens');
+        const asked: string[] = [];
+        page.on('request', (r) => {
+          const found = /square-(tall-1080|tall|1700|1920|2560)[^/]*\.avif/.exec(r.url())?.[1];
+          if (found) asked.push(found);
+        });
+        await player(page);
+        await page.goto(path);
+        if (path === '/') await settled(page);
+        await expect.poll(() => asked).toEqual([file]);
+      });
+    }
+  });
+}
+
+/** Stage px across and any bare side, once the view has followed the window to `across`. */
+async function follows(page: Page, across: number) {
+  await expect.poll(async () => (await framed(page)).across).toBeGreaterThanOrEqual(across - 5);
+  await expect.poll(async () => (await framed(page)).across).toBeLessThanOrEqual(across + 5);
+  await expect.poll(async () => (await framed(page)).bare).toEqual([]);
+}
+
+test('the window resized, the picture still fills it and the signs stand clear', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'a window that is dragged');
+  await player(page);
+  await page.goto('/');
+  await settled(page);
+  // Each with the stage px it shows across: a wider upright window sees the tall picture's 1920.
+  for (const [width, height, across] of [
+    [1920, 1080, 2400],
+    [2560, 1080, 2400],
+    [1024, 768, 2400],
+    [1024, 1366, 1920],
+    [1280, 720, 2400],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await follows(page, across);
+    await expect.poll(() => faults(page)).toEqual([]);
+  }
+  await sign(page, 'market').click();
+  await expect(page).toHaveURL(/\/market$/);
+});
+
+test('a phone turned to its side follows, and a tap goes where it points', async ({ page }) => {
+  test.skip(!onPhone(), 'a phone is turned');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await player(page);
+  await page.goto('/');
+  await settled(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await follows(page, 2400);
+  await expect.poll(() => faults(page)).toEqual([]);
+  await sign(page, 'market').tap();
+  await expect(page).toHaveURL(/\/market$/);
+});
+
 test('a tap on each sign opens its place, and back again', async ({ page }) => {
   test.skip(!onPhone(), 'a finger');
   await player(page);
@@ -376,6 +611,8 @@ test('a tap on each sign opens its place, and back again', async ({ page }) => {
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await page.goBack();
     await expect(page).toHaveURL(/\/$/);
+    // Just back, a tap is taken for a second press and does nothing (useDialogFocus): a real pause.
+    await page.waitForTimeout(600);
   }
 });
 
@@ -487,8 +724,12 @@ test('with the picture blocked every sign still reads on its board', async ({ pa
 });
 
 for (const [width, height] of [
-  [360, 400],
+  [280, 480],
+  [256, 420],
+  // A computer's window at 400% zoom and near it: the small set, badges alone.
   [320, 256],
+  [500, 300],
+  [512, 288],
 ] as const) {
   test(`at ${width}x${height} a badge takes its whole 44 px tap, with no board over it`, async ({
     page,
@@ -533,6 +774,17 @@ for (const [width, height] of [
   });
 }
 
+test('the square never scrolls under a drag or a focus', async ({ page }) => {
+  await player(page);
+  await page.goto('/');
+  await settled(page);
+  const top = await page.locator('.city').evaluate((e) => {
+    e.scrollTop = 999;
+    return e.scrollTop;
+  });
+  expect(top).toBe(0);
+});
+
 test('a keyboard sees where a cut sign is', async ({ page }) => {
   test.skip(!onPhone(), 'only an upright view pans');
   await page.setViewportSize({ width: 360, height: 640 });
@@ -553,7 +805,8 @@ test('a keyboard sees where a cut sign is', async ({ page }) => {
   await page.keyboard.press('Shift');
   await link(page, 'market').evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
   await expect(sign(page, 'market')).not.toHaveAttribute('data-cut');
-  await expect(sign(page, 'market')).toBeInViewport({ ratio: 1 });
+  // Not 1: a fraction of a pixel is lost to the scale.
+  await expect(sign(page, 'market')).toBeInViewport({ ratio: 0.99 });
   // Dragged off again, with the focus still on it: it shows, cut as it is.
   await cut();
   await expect(sign(page, 'market')).toBeVisible();

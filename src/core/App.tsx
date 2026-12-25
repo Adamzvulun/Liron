@@ -1117,7 +1117,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       friends={friends}
       fresh={intro?.spot}
       chests={chests ?? 0}
-      speaking={voice === 'guide' && !welcomeDue && asked !== 'welcome' ? intro?.spot : undefined}
       next={nextBuilding(compass, subjects)}
       onNour={
         seen

@@ -1641,6 +1641,62 @@ test.describe('Nour’s card leaves the place in view', () => {
   });
 });
 
+// A phone on its side (#1472): the card never hides the place it speaks of.
+const without = (id: string) => GUIDE_SAID.filter((said) => said !== id);
+// The Arena is introduced at five steps of a road done: a run, a listening round, 8 sending drills.
+const fiveSteps = { unlocked: 6, runs: 2, recognition: { rounds: 1 }, sending: { drills: 8 } };
+const friend = { friends: [friendCard('00000000-0000-0000-0000-0000000000a1', 'Adam')] };
+for (const [place, morse, more] of [
+  ['board', { unlocked: 3, runs: 2 }, { guideSeen: ['welcome'] }],
+  [
+    'house',
+    { unlocked: 3, runs: 2 },
+    { guideSeen: ['welcome', 'intro:board'], fellowship: friend },
+  ],
+  ['market', { unlocked: 3, runs: 2 }, { guideSeen: ['welcome', 'intro:board'], gold: 120 }],
+  [
+    'caravanserai or tower',
+    { unlocked: 5, runs: 2 },
+    { guideSeen: without('intro:other-hall'), gold: 0 },
+  ],
+  ['arena', fiveSteps, { guideSeen: without('intro:arena'), gold: 0, fellowship: friend }],
+] as const) {
+  for (const [width, height] of [
+    [568, 320],
+    [844, 390],
+  ] as const) {
+    test(`at ${width}x${height} Nour’s card leaves the new ${place} in sight`, async ({
+      page,
+    }, info) => {
+      test.skip(info.project.name !== 'phone', 'a phone on its side');
+      await page.setViewportSize({ width, height });
+      await signedIn(page, [], [], morse, [], {
+        ...more,
+        guideSeen: [...more.guideSeen],
+      });
+      await page.goto('/');
+      const card = nour(page);
+      await expect(card.getByRole('status')).not.toBeEmpty();
+      await expect(page.locator('.city__new')).toHaveCount(1);
+      await page.evaluate(() => document.fonts.ready);
+      const hidden = () =>
+        page.locator('.city__plaque:has(.city__new)').evaluate((sign) => {
+          const c = (document.querySelector('.guide') as Element).getBoundingClientRect();
+          return [...sign.querySelectorAll('.city__badge, .city__new, .city__board')]
+            .filter((part) => {
+              const r = part.getBoundingClientRect();
+              return (
+                Math.min(r.right, c.right) - Math.max(r.left, c.left) > 0.5 &&
+                Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top) > 0.5
+              );
+            })
+            .map((part) => part.getAttribute('class'));
+        });
+      await expect.poll(hidden).toEqual([]);
+    });
+  }
+}
+
 // The meeting (#963): Nour's big card, with Nour in sight, on every size.
 test.describe('Nour’s meeting card', () => {
   type Page = import('@playwright/test').Page;
@@ -1971,22 +2027,55 @@ test.describe('Nour’s meeting card', () => {
     });
   }
 
-  test('the upright view stands where Nour can be seen, wherever it was left', async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== 'phone', 'wide, the whole square shows');
-    // The Notice Board's introduction waits too: it would take the view to the board.
-    await newcomer(page, ['welcome']);
-    await page.goto('/');
-    await expect(nour(page).getByRole('status')).toHaveText(/The Notice Board has today’s quests/);
-    const view = page.locator('.city__view');
-    // Left at the east end of the square, then into the book.
-    await view.evaluate((e) => (e.scrollLeft = e.scrollWidth));
-    await expect(keeper(page)).not.toBeInViewport();
-    await page.getByRole('link', { name: 'Settings' }).click();
-    await page.getByRole('link', { name: 'Guidebook' }).click();
-    await page.getByRole('button', { name: 'Show me around again' }).click();
-    await expect(nour(page).getByRole('status')).toHaveText(MEET);
-    await expect(keeper(page)).toBeInViewport({ ratio: 0.99 });
-  });
+  // At 225% text on a small phone the view slides down as well as along (#1472).
+  for (const larger of [false, true]) {
+    test(`the upright view stands where Nour can be seen, wherever it was left${larger ? ', text at 225% on a small phone' : ''}`, async ({
+      page,
+    }, info) => {
+      test.skip(info.project.name !== 'phone', 'wide, the whole square shows');
+      if (larger) await page.setViewportSize({ width: 320, height: 568 });
+      // The Notice Board's introduction waits too: it would take the view to the board.
+      await newcomer(page, ['welcome']);
+      await page.goto('/');
+      if (larger) await page.addStyleTag({ content: ':root { font-size: 225% !important; }' });
+      await expect(nour(page).getByRole('status')).toHaveText(
+        /The Notice Board has today’s quests/,
+      );
+      const view = page.locator('.city__view');
+      if (larger)
+        await expect
+          .poll(() => view.evaluate((e) => e.scrollHeight - e.clientHeight))
+          .toBeGreaterThan(0);
+      // From this far back Nour is in the view at either end of the pan (#1472).
+      if (!larger)
+        for (const end of [0, 1e6]) {
+          await view.evaluate((e, x) => (e.scrollLeft = x), end);
+          await expect(keeper(page)).toBeInViewport({ ratio: 0.99 });
+        }
+      // Twice at large text: the second time the card and the square appear at the same moment.
+      for (let replay = 0; replay < (larger ? 2 : 1); replay++) {
+        // Left at the far end of the square, as low as it goes, then into the book.
+        await view.evaluate((e) => e.scrollTo(e.scrollWidth, e.scrollHeight));
+        await page.getByRole('link', { name: 'Settings' }).click();
+        await page.getByRole('link', { name: 'Guidebook' }).click();
+        await page.getByRole('button', { name: 'Show me around again' }).click();
+        await expect(nour(page).getByRole('status')).toHaveText(MEET);
+        await expect(keeper(page), `replay ${replay}`).toBeInViewport({ ratio: 0.99 });
+        // Whole: nothing lies over her head, middle or feet.
+        await expect
+          .poll(
+            () =>
+              keeper(page).evaluate((el) => {
+                const r = el.getBoundingClientRect();
+                return [0.1, 0.5, 0.9].filter(
+                  (y) =>
+                    !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height * y)),
+                );
+              }),
+            `replay ${replay}`,
+          )
+          .toEqual([]);
+      }
+    });
+  }
 });

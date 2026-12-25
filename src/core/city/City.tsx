@@ -7,7 +7,6 @@ import {
   type CSSProperties,
   type MouseEvent,
   type ReactNode,
-  type RefObject,
 } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { AVATAR_BOX } from '../avatar/paint.ts';
@@ -22,7 +21,7 @@ import {
   AVATAR_SPOT,
   FRIEND_SCALE,
   FRIEND_SPOTS,
-  WIDE_FRIEND_SPOTS,
+  computerSeats,
   SHORT,
   SHORT_FRIEND_SPOTS,
   NOUR_SPOT,
@@ -37,10 +36,12 @@ import {
   residentsOf,
   markScale,
   signScale,
+  TINY,
+  TINY_WIDE,
   SQUARE,
   STAGE,
-  STOP_OF,
-  STOPS,
+  START_X,
+  TOP_BAR,
   type PlaceId,
 } from './layout.ts';
 import { useStage } from './useStage.ts';
@@ -73,77 +74,6 @@ function NewMark() {
 
 type Point = readonly number[];
 const points = (ring: readonly Point[]) => ring.map((p) => p.join(',')).join(' ');
-
-/**
- * The upright view's three stops: it opens in the middle, or at the place Nour is introducing
- * unless the player has already dragged. CSS snaps a drag; with reduced motion a
- * script jumps there instead, since a snap glides.
- */
-function useStops(
-  ref: RefObject<HTMLDivElement | null>,
-  centerRef: RefObject<number>,
-  pan: boolean,
-  scale: number,
-  fresh: Spot | undefined,
-) {
-  const dragged = useRef(false);
-  const jumps = useMedia('(prefers-reduced-motion: reduce)');
-  useLayoutEffect(() => {
-    const view = ref.current;
-    if (!view || !pan || !fresh || dragged.current) return;
-    centerRef.current = STOP_OF[fresh];
-    view.scrollLeft = centerRef.current * scale - view.clientWidth / 2;
-  }, [ref, centerRef, pan, scale, fresh]);
-  useEffect(() => {
-    const view = ref.current;
-    if (!view || !pan) return;
-    let touched = false;
-    let held = false;
-    let wait: ReturnType<typeof setTimeout> | undefined;
-    // Once the finger is up and the view is still.
-    const settle = () => {
-      clearTimeout(wait);
-      if (!jumps || !touched || held) return;
-      wait = setTimeout(() => {
-        touched = false;
-        const half = view.clientWidth / 2;
-        const last = view.scrollWidth - view.clientWidth;
-        const to = Object.values(STOPS)
-          .map((stop) => Math.min(Math.max(stop * scale - half, 0), last))
-          .sort((a, b) => Math.abs(a - view.scrollLeft) - Math.abs(b - view.scrollLeft))[0];
-        // The same reach as CSS proximity: further off, the view stays where it was left.
-        if (to !== undefined && Math.abs(to - view.scrollLeft) < half / 1.5) view.scrollLeft = to;
-      }, 120);
-    };
-    const down = () => {
-      held = true;
-      clearTimeout(wait);
-    };
-    const move = () => {
-      touched = dragged.current = true;
-    };
-    const up = () => {
-      held = false;
-      settle();
-    };
-    const wheel = () => {
-      dragged.current = true;
-    };
-    const on = [
-      ['touchstart', down],
-      ['touchmove', move],
-      ['touchend', up],
-      ['touchcancel', up],
-      ['scroll', settle],
-      ['wheel', wheel],
-    ] as const;
-    on.forEach(([type, fn]) => view.addEventListener(type, fn, { passive: true }));
-    return () => {
-      clearTimeout(wait);
-      on.forEach(([type, fn]) => view.removeEventListener(type, fn));
-    };
-  }, [ref, pan, scale, jumps]);
-}
 
 /** The box around a place's outline, in stage pixels: what its link covers. */
 function boxOf(id: Spot) {
@@ -230,7 +160,6 @@ export function City({
   event = null,
   friends = [],
   fresh,
-  speaking,
   next,
   onNour,
   chests = 0,
@@ -249,8 +178,6 @@ export function City({
   friends?: readonly { id: string; name: string; look: Look }[];
   /** The place Nour is introducing, which wears the new mark (the-guide.md §3.3, #410). */
   fresh?: Spot | undefined;
-  /** The place Nour is speaking of right now: the upright view moves to it. */
-  speaking?: Spot | undefined;
   /** The hall the next step is in, whose sign is gold. */
   next?: PlaceId | undefined;
   /** Tapping Nour, who stands by the compass (the-guide.md §2, #406); no Nour without it. */
@@ -280,11 +207,13 @@ export function City({
   useEffect(() => () => clearTimeout(walking.current), []);
   // The window picks the layout: the phone's bar and dock change the view's own height. The root
   // element's box, unlike innerHeight, holds while a phone's address bar or keyboard comes and goes.
-  const [ref, { scale, x, y, pan }, center] = useStage(STOPS.middle, document.documentElement);
+  const [ref, { scale, x, y, pan, more, box: covers, words }, center] = useStage(
+    START_X,
+    document.documentElement,
+  );
   const short = useMedia(SHORT) && !pan;
   const narrow = useMedia('(max-width: 899px)');
-  useStops(ref, center, pan, scale, speaking);
-  const seats = pan ? FRIEND_SPOTS : short ? SHORT_FRIEND_SPOTS : WIDE_FRIEND_SPOTS;
+  const seats = pan ? FRIEND_SPOTS : short ? SHORT_FRIEND_SPOTS : computerSeats(scale);
   // Turning the phone takes four friends off the square: focus on one of them goes to the heading.
   const heading = useRef<HTMLHeadingElement>(null);
   const leaving = useCallback((friend: HTMLAnchorElement | null) => {
@@ -329,8 +258,10 @@ export function City({
       signs.forEach((sign) => sign.removeAttribute('data-cut'));
     };
   }, [pan, ref]);
+  // Where the picture lies on the stage (places.json).
+  const [left, top, width, height] = covers;
   const signs = pan ? UPRIGHT_SIGN_SPOTS : SIGN_SPOTS[short ? 'small' : 'wide'];
-  const k = signScale(scale);
+  const k = signScale(scale, words);
   const residents = residentsOf(subjects);
   // The pointer over a place's way in, a press or the keyboard's focus: its rooms are wanted now.
   // Not fetched from the idle square: the first visit's load limit (ADR 0071). A move, not an
@@ -342,185 +273,198 @@ export function City({
   return (
     <main
       ref={city}
-      // Past twice its size a sign is its badge alone (half a phone's screen).
-      className={`city${pan ? ' city--pan' : ''}${short ? ' city--short' : ''}${k > 2 ? ' city--tiny' : ''}${pan || short || narrow ? ' city--slim' : ''}`}
+      // So large against the picture, a sign is its badge alone (under an ordinary phone’s width).
+      className={`city${pan ? ' city--pan' : ''}${short ? ' city--short' : ''}${k > (pan ? TINY : TINY_WIDE) ? ' city--tiny' : ''}${pan || short || narrow ? ' city--slim' : ''}`}
     >
       {/* Focusable for a dialog that closes with nowhere to go back to (useDialogFocus). */}
       <h1 ref={heading} className="visually-hidden" tabIndex={-1}>
         Waymark
       </h1>
-      <div className="city__view" ref={ref}>
-        {pan && (
-          <div
-            className="city__sizer"
-            style={{ width: STAGE.width * scale, height: STAGE.height * scale }}
-          >
-            {Object.values(STOPS).map((stop) => (
-              <span key={stop} className="city__stop" style={{ left: stop * scale }} />
-            ))}
-          </div>
-        )}
+      <div
+        className="city__view"
+        ref={ref}
+        // Large text: the view slides down too, and a focused sign stops under the top boards.
+        style={more ? { overflowY: 'auto', scrollPaddingTop: TOP_BAR } : undefined}
+      >
+        {/* Always here, so a turned phone keeps the stage; upright it is the picture's size. */}
         <div
-          className="city__stage"
-          style={{
-            width: STAGE.width,
-            height: STAGE.height,
-            transform: `translate(${x}px, ${y}px) scale(${scale})`,
-            ...({ '--k': k, '--kn': nameScale(scale), '--km': markScale(scale) } as CSSProperties),
-          }}
+          className="city__sizer"
+          style={
+            pan
+              ? { width: (width ?? 0) * scale, height: more ? `calc(100% + ${more}px)` : undefined }
+              : undefined
+          }
         >
-          <PlacePicture place="square" />
-          <SquareLife />
-          {SQUARE.plots.map((plot, i) => (
-            <svg
-              key={i}
-              className="city__plot"
-              role="img"
-              aria-label="An empty plot, where a new guild can build"
-              width={STAGE.width}
-              height={STAGE.height}
-            >
-              <title>An empty plot: a new guild can build here</title>
-              <polygon points={points(plot)} />
-            </svg>
-          ))}
-          {SPOTS.map((id) => {
-            const { outline } = SQUARE.places[id];
-            const sign = signs[id];
-            const box = boxOf(id);
-            const resident = id === 'arena' ? undefined : residents.get(id);
-            const name = resident?.place ?? (id === 'arena' ? 'The Arena' : PLAQUES[id].title);
-            const ahead = id === 'arena' ? undefined : headingTo(id);
-            return (
-              <Link
-                key={id}
-                {...ahead}
-                href={id === 'arena' ? '/arena' : PLACE_PATHS[id]}
-                onClick={id === 'arena' ? undefined : walkTo(id, PLACE_PATHS[id])}
-                className={`city__place city__place--${id}`}
-                // Upright, a keyboard brings the sign into the view: the outline alone may leave it cut.
-                onFocus={(e) => {
-                  ahead?.onFocus();
-                  if (!pan || !e.currentTarget.matches(':focus-visible')) return;
-                  const plaque = e.currentTarget.querySelector('.city__plaque');
-                  plaque?.scrollIntoView({ inline: 'center', block: 'nearest' });
-                  // A new size before the scroll is heard would put the view back.
-                  const view = ref.current;
-                  if (view) center.current = (view.scrollLeft + view.clientWidth / 2) / scale;
-                }}
-                // Named here too: an upright phone hides a cut sign, words and all.
-                aria-label={`${id === 'arena' ? name : `${name}: ${resident?.tagline ?? PLACE_LABELS[id]}`}${fresh === id ? ', new' : ''}`}
-                style={box}
+          <div
+            className="city__stage"
+            style={{
+              width: STAGE.width,
+              height: STAGE.height,
+              transform: `translate(${x}px, ${y}px) scale(${scale})`,
+              ...({
+                '--k': k,
+                '--kn': nameScale(scale),
+                '--km': markScale(scale, k),
+                '--pic-x': `${left}px`,
+                '--pic-y': `${top}px`,
+                '--pic-w': `${width}px`,
+                '--pic-h': `${height}px`,
+              } as CSSProperties),
+            }}
+          >
+            <PlacePicture place="square" />
+            <SquareLife />
+            {SQUARE.plots.map((plot, i) => (
+              <svg
+                key={i}
+                className="city__plot"
+                role="img"
+                aria-label="An empty plot, where a new guild can build"
+                width={STAGE.width}
+                height={STAGE.height}
               >
-                {/* Fetched only when a road step lights it. */}
-                {id !== 'arena' && lit.includes(id) && <Lit id={id} box={box} />}
-                <svg
-                  className="city__outline"
-                  aria-hidden="true"
-                  width={box.width}
-                  height={box.height}
-                  viewBox={`${box.left} ${box.top} ${box.width} ${box.height}`}
+                <title>An empty plot: a new guild can build here</title>
+                <polygon points={points(plot)} />
+              </svg>
+            ))}
+            {SPOTS.map((id) => {
+              const { outline } = SQUARE.places[id];
+              const sign = signs[id];
+              const box = boxOf(id);
+              const resident = id === 'arena' ? undefined : residents.get(id);
+              const name = resident?.place ?? (id === 'arena' ? 'The Arena' : PLAQUES[id].title);
+              const ahead = id === 'arena' ? undefined : headingTo(id);
+              return (
+                <Link
+                  key={id}
+                  {...ahead}
+                  href={id === 'arena' ? '/arena' : PLACE_PATHS[id]}
+                  onClick={id === 'arena' ? undefined : walkTo(id, PLACE_PATHS[id])}
+                  className={`city__place city__place--${id}`}
+                  // Upright, a keyboard brings the sign into the view: the outline alone may leave it cut.
+                  onFocus={(e) => {
+                    ahead?.onFocus();
+                    if (!pan || !e.currentTarget.matches(':focus-visible')) return;
+                    const plaque = e.currentTarget.querySelector('.city__plaque');
+                    plaque?.scrollIntoView({ inline: 'center', block: 'nearest' });
+                    // A new size before the scroll is heard would put the view back.
+                    const view = ref.current;
+                    if (view) center.current = (view.scrollLeft + view.clientWidth / 2 - x) / scale;
+                  }}
+                  // Named here too: an upright phone hides a cut sign, words and all.
+                  aria-label={`${id === 'arena' ? name : `${name}: ${resident?.tagline ?? PLACE_LABELS[id]}`}${fresh === id ? ', new' : ''}`}
+                  style={box}
                 >
-                  <polygon points={points(outline)} />
-                </svg>
-                <h2
-                  className={`city__plaque city__plaque--${id}${next === id ? ' city__plaque--next' : ''}`}
-                  style={
-                    {
-                      left: sign.x + sign.mid - box.left,
-                      top: sign.y + (sign.foot ?? 0) - box.top,
-                      '--mid': `${sign.mid}px`,
-                      '--drop': sign.foot === undefined ? '0px' : '-100%',
-                      '--from': sign.foot === undefined ? '0px' : `calc(100% - ${sign.foot}px)`,
-                    } as CSSProperties
-                  }
+                  {/* Fetched only when a road step lights it. */}
+                  {id !== 'arena' && lit.includes(id) && <Lit id={id} box={box} />}
+                  <svg
+                    className="city__outline"
+                    aria-hidden="true"
+                    width={box.width}
+                    height={box.height}
+                    viewBox={`${box.left} ${box.top} ${box.width} ${box.height}`}
+                  >
+                    <polygon points={points(outline)} />
+                  </svg>
+                  <h2
+                    className={`city__plaque city__plaque--${id}${next === id ? ' city__plaque--next' : ''}`}
+                    style={
+                      {
+                        left: sign.x + sign.mid - box.left,
+                        top: sign.y + (sign.foot ?? 0) - box.top,
+                        '--mid': `${sign.mid}px`,
+                        '--drop': sign.foot === undefined ? '0px' : '-100%',
+                        '--from': sign.foot === undefined ? '0px' : `calc(100% - ${sign.foot}px)`,
+                      } as CSSProperties
+                    }
+                  >
+                    <span className="city__badge">
+                      <svg
+                        viewBox="0 0 24 24"
+                        fill="currentColor"
+                        fillRule="evenodd"
+                        aria-hidden="true"
+                      >
+                        <path d={PLACE_ICONS[id]} />
+                      </svg>
+                    </span>
+                    <span className="city__board">
+                      {name}
+                      {id === 'caravanserai' && (
+                        <span className="city__plaque-sub" lang="ar" dir="rtl">
+                          الخان
+                        </span>
+                      )}
+                    </span>
+                    <span className="city__post" />
+                    {fresh === id && <NewMark />}
+                  </h2>
+                </Link>
+              );
+            })}
+            {event && <Bunting name={event.name} colors={event.colors} />}
+            {friends.slice(0, seats.length).map((f, i) => {
+              const spot = seats[i] as (typeof seats)[number];
+              return (
+                <Link
+                  key={f.id}
+                  ref={leaving}
+                  href={visitPath(f.id)}
+                  className="city__friend"
+                  aria-label={`${f.name}, a friend: visit their house`}
+                  style={{
+                    left: spot.x - (AVATAR_BOX.width / 2) * FRIEND_SCALE,
+                    top: spot.feetY - AVATAR_BOX.feetY * FRIEND_SCALE,
+                  }}
                 >
-                  <span className="city__badge">
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="currentColor"
-                      fillRule="evenodd"
-                      aria-hidden="true"
-                    >
-                      <path d={PLACE_ICONS[id]} />
-                    </svg>
-                  </span>
-                  <span className="city__board">
-                    {name}
-                    {id === 'caravanserai' && (
-                      <span className="city__plaque-sub" lang="ar" dir="rtl">
-                        الخان
-                      </span>
-                    )}
-                  </span>
-                  <span className="city__post" />
-                  {fresh === id && <NewMark />}
-                </h2>
-              </Link>
-            );
-          })}
-          {event && <Bunting name={event.name} colors={event.colors} />}
-          {friends.slice(0, seats.length).map((f, i) => {
-            const spot = seats[i] as (typeof seats)[number];
-            return (
-              <Link
-                key={f.id}
-                ref={leaving}
-                href={visitPath(f.id)}
-                className="city__friend"
-                aria-label={`${f.name}, a friend: visit their house`}
+                  <Avatar
+                    look={f.look}
+                    shadow
+                    width={AVATAR_BOX.width * FRIEND_SCALE}
+                    height={(AVATAR_BOX.height + 10) * FRIEND_SCALE}
+                  />
+                  <span className="city__friend-name">{f.name}</span>
+                </Link>
+              );
+            })}
+            {onNour && (
+              <button
+                type="button"
+                className="city__nour"
+                aria-label={`${NOUR}, the lamplighter: hear what ${NOUR} has to say`}
+                onClick={() => {
+                  // The Guidebook comes under the finger: a double tap’s second opens no page (#1458).
+                  guardTap();
+                  onNour();
+                }}
                 style={{
-                  left: spot.x - (AVATAR_BOX.width / 2) * FRIEND_SCALE,
-                  top: spot.feetY - AVATAR_BOX.feetY * FRIEND_SCALE,
+                  left: NOUR_SPOT.x - (AVATAR_BOX.width / 2) * NOUR_SPOT.scale,
+                  top: NOUR_SPOT.feetY - AVATAR_BOX.feetY * NOUR_SPOT.scale,
                 }}
               >
                 <Avatar
-                  look={f.look}
+                  look={NOUR_LOOK}
+                  pole
                   shadow
-                  width={AVATAR_BOX.width * FRIEND_SCALE}
-                  height={(AVATAR_BOX.height + 10) * FRIEND_SCALE}
+                  width={AVATAR_BOX.width * NOUR_SPOT.scale}
+                  height={(AVATAR_BOX.height + 10) * NOUR_SPOT.scale}
                 />
-                <span className="city__friend-name">{f.name}</span>
-              </Link>
-            );
-          })}
-          {onNour && (
-            <button
-              type="button"
-              className="city__nour"
-              aria-label={`${NOUR}, the lamplighter: hear what ${NOUR} has to say`}
-              onClick={() => {
-                // The Guidebook comes under the finger: a double tap’s second opens no page (#1458).
-                guardTap();
-                onNour();
-              }}
-              style={{
-                left: NOUR_SPOT.x - (AVATAR_BOX.width / 2) * NOUR_SPOT.scale,
-                top: NOUR_SPOT.feetY - AVATAR_BOX.feetY * NOUR_SPOT.scale,
-              }}
-            >
+              </button>
+            )}
+            <div className="city__avatar" role="img" aria-label="Your character">
               <Avatar
-                look={NOUR_LOOK}
-                pole
+                look={look}
                 shadow
-                width={AVATAR_BOX.width * NOUR_SPOT.scale}
-                height={(AVATAR_BOX.height + 10) * NOUR_SPOT.scale}
+                className={`city__figure${walk ? ' city__figure--walking' : ''}`}
+                width={AVATAR_BOX.width * AVATAR_SPOT.scale}
+                height={(AVATAR_BOX.height + 10) * AVATAR_SPOT.scale}
+                style={{
+                  left: AVATAR_SPOT.x - (AVATAR_BOX.width / 2) * AVATAR_SPOT.scale,
+                  top: AVATAR_SPOT.feetY - AVATAR_BOX.feetY * AVATAR_SPOT.scale,
+                  ...(walk && { transform: `translate(${walk.dx}px, ${walk.dy}px)` }),
+                }}
               />
-            </button>
-          )}
-          <div className="city__avatar" role="img" aria-label="Your character">
-            <Avatar
-              look={look}
-              shadow
-              className={`city__figure${walk ? ' city__figure--walking' : ''}`}
-              width={AVATAR_BOX.width * AVATAR_SPOT.scale}
-              height={(AVATAR_BOX.height + 10) * AVATAR_SPOT.scale}
-              style={{
-                left: AVATAR_SPOT.x - (AVATAR_BOX.width / 2) * AVATAR_SPOT.scale,
-                top: AVATAR_SPOT.feetY - AVATAR_BOX.feetY * AVATAR_SPOT.scale,
-                ...(walk && { transform: `translate(${walk.dx}px, ${walk.dy}px)` }),
-              }}
-            />
+            </div>
           </div>
         </div>
       </div>

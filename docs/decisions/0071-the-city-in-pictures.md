@@ -38,11 +38,11 @@ At an iPhone's size (393 × 852 at 3×), in Chromium, 2026-12-22, with [measure.
 
 **What this can't tell.** Chromium is not Safari. An iPhone keeps a bitmap for each picture today's square is made of, so today's true number there is probably higher. A real iPhone settles it: [#984](https://github.com/Adamzvulun/Liron/issues/984).
 
-**File sizes** (AVIF at quality 60, kB):
+**File sizes** (AVIF at quality 60, the square at 44 and its upright pictures at 50; kB):
 
 | | Computer, 1920 × 1080 | Phone |
 |---|---|---|
-| Square | 202 | 278 (2560 × 1440; the phone sees part of it at a time) |
+| Square (#1472) | 183 (1920 × 1350), or 263 (2560 × 1800) on a large or dense screen | 139 on its side (1700 × 1195); upright 153 (1080 × 1800, a phone) or 251 (1440 × 2400, an upright window from 600 px wide) |
 | Courtyard / Common room | 162 / 108 | 103 / 68 |
 | Ground floor / Lamp room | 116 / 91 | 71 / 56 |
 | Your House / Market | 58 / 130 | 45 / not measured again (66 on 2026-12-22, before the last fixes) |
@@ -51,7 +51,7 @@ At an iPhone's size (393 × 852 at 3×), in Chromium, 2026-12-22, with [measure.
 Option 1.
 
 **Places are pictures.**
-- One picture per room and shape of screen: 1920 × 1080 for a computer (2560 × 1440 for the square, on sharp screens and phones), 780 × 1688 for a phone. A picture shown whole on a card has sizes of its own: the beacon 1200 × 800 and 640 × 800, the Stranger’s table 1200 × 800 and 640 × 640.
+- One picture per room and shape of screen: 1920 × 1080 for a computer, 780 × 1688 for a phone. The square, seen from further back (#1472), reaches past its stage: 1920 × 1350 for a computer (2560 × 1800 on a large or dense computer screen or a large tablet), 1700 × 1195 for every phone on its side, and 1080 × 1800 for an upright phone, however dense, and 1440 × 2400 for an upright window from 600 px wide. The two smaller ones are there for a phone’s memory: opened, a picture takes width × height × 4 bytes, and theirs is 8.1 and 7.8 MB, where 1920 × 1080 took 8.3. A picture shown whole on a card has sizes of its own: the beacon 1200 × 800 and 640 × 800, the Stranger’s table 1200 × 800 and 640 × 640.
 - **AVIF only.** The app's own build already asks for Safari 16.4, Chrome 111, Edge 111 and Firefox 114 (Vite 8's default), and by caniuse's figures 99.5% of the use of those versions can show AVIF. The rest is Edge 111 to 120: they get the plain ground and every working sign. A second format would double the files for them.
 - They are ordinary built files with a hash in the name, so a browser keeps them for good and a changed picture gets a new name. `vercel.json` already allows and caches them.
 

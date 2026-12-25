@@ -37,7 +37,7 @@ async function wordsWork(page: Page) {
 
 for (const [place, onDesktop, onPhone] of [
   ['court', 'court-1920', 'court-780'],
-  ['square', 'square-1920', 'square-2560'],
+  ['square', 'square-1920', 'square-tall'],
 ] as const) {
   test(`${place} asks each screen for its file and fades it in`, async ({ page }, info) => {
     await page.goto(`${address}?place=${place}`);

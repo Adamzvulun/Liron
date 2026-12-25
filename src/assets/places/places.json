@@ -1,7 +1,7 @@
 {
   "arena": {
     "ground": "#dbbe90",
-    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
+    "hash": "c96f1772c6e5875cbb4d9f7e7108896ef60af4b24a3cec89a1884a3bfbb1ac4a",
     "pictures": [
       {
         "file": "arena-1920.avif",
@@ -19,7 +19,7 @@
   },
   "beacon": {
     "ground": "#512e24",
-    "hash": "6609728acabc93e6536a2509375b27a718dd7e636c7c5f4cdb6fb5e5b3c989bb",
+    "hash": "ba8ae58a0117512b6d27b326e12a4a7c04b4f9806eef12f8f9358df14ca19091",
     "pictures": [
       {
         "boxes": {
@@ -97,7 +97,7 @@
   },
   "common": {
     "ground": "#b17544",
-    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
+    "hash": "c96f1772c6e5875cbb4d9f7e7108896ef60af4b24a3cec89a1884a3bfbb1ac4a",
     "pictures": [
       {
         "boxes": {
@@ -209,7 +209,7 @@
   },
   "court": {
     "ground": "#d6b280",
-    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
+    "hash": "c96f1772c6e5875cbb4d9f7e7108896ef60af4b24a3cec89a1884a3bfbb1ac4a",
     "pictures": [
       {
         "boxes": {
@@ -513,7 +513,7 @@
   },
   "desk": {
     "ground": "#a87349",
-    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
+    "hash": "c96f1772c6e5875cbb4d9f7e7108896ef60af4b24a3cec89a1884a3bfbb1ac4a",
     "pictures": [
       {
         "file": "desk-1920.avif",
@@ -531,7 +531,7 @@
   },
   "gate": {
     "ground": "#c9a480",
-    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
+    "hash": "c96f1772c6e5875cbb4d9f7e7108896ef60af4b24a3cec89a1884a3bfbb1ac4a",
     "pictures": [
       {
         "file": "gate-1920.avif",
@@ -549,7 +549,7 @@
   },
   "gate-open": {
     "ground": "#cca682",
-    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
+    "hash": "c96f1772c6e5875cbb4d9f7e7108896ef60af4b24a3cec89a1884a3bfbb1ac4a",
     "pictures": [
       {
         "file": "gate-open-1920.avif",
@@ -567,7 +567,7 @@
   },
   "ground": {
     "ground": "#9f7e77",
-    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
+    "hash": "c96f1772c6e5875cbb4d9f7e7108896ef60af4b24a3cec89a1884a3bfbb1ac4a",
     "pictures": [
       {
         "boxes": {
@@ -873,7 +873,7 @@
   },
   "inn-table": {
     "ground": "#b0733e",
-    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
+    "hash": "c96f1772c6e5875cbb4d9f7e7108896ef60af4b24a3cec89a1884a3bfbb1ac4a",
     "pictures": [
       {
         "file": "inn-table-1920.avif",
@@ -891,7 +891,7 @@
   },
   "lamp": {
     "ground": "#9b714b",
-    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
+    "hash": "c96f1772c6e5875cbb4d9f7e7108896ef60af4b24a3cec89a1884a3bfbb1ac4a",
     "pictures": [
       {
         "boxes": {
@@ -1057,7 +1057,7 @@
   },
   "market": {
     "ground": "#e4c28e",
-    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
+    "hash": "c96f1772c6e5875cbb4d9f7e7108896ef60af4b24a3cec89a1884a3bfbb1ac4a",
     "pictures": [
       {
         "file": "market-1920.avif",
@@ -1075,7 +1075,7 @@
   },
   "notices": {
     "ground": "#c0855e",
-    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
+    "hash": "c96f1772c6e5875cbb4d9f7e7108896ef60af4b24a3cec89a1884a3bfbb1ac4a",
     "pictures": [
       {
         "file": "notices-1920.avif",
@@ -1093,7 +1093,7 @@
   },
   "radio": {
     "ground": "#9e734c",
-    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
+    "hash": "c96f1772c6e5875cbb4d9f7e7108896ef60af4b24a3cec89a1884a3bfbb1ac4a",
     "pictures": [
       {
         "boxes": {
@@ -1138,22 +1138,33 @@
     ]
   },
   "square": {
-    "ground": "#cfac84",
-    "hash": "b5458015673415d0e468b709d82c2d3ed083a9bf6565b4dbe27750ef29a2c754",
+    "box": [
+      -320,
+      -480,
+      2560,
+      1800
+    ],
+    "ground": "#caa57b",
+    "hash": "c96f1772c6e5875cbb4d9f7e7108896ef60af4b24a3cec89a1884a3bfbb1ac4a",
     "pictures": [
       {
         "file": "square-1920.avif",
-        "height": 1080,
+        "height": 1350,
         "stations": {},
         "width": 1920
       },
       {
         "file": "square-2560.avif",
-        "height": 1440,
+        "height": 1800,
         "stations": {},
         "width": 2560
       }
     ],
+    "short": {
+      "file": "square-1700.avif",
+      "height": 1195,
+      "width": 1700
+    },
     "stage": {
       "bunting": [
         {
@@ -1189,40 +1200,6 @@
             763
           ]
         }
-      ],
-      "friends": [
-        [
-          905,
-          770
-        ],
-        [
-          1262,
-          770
-        ],
-        [
-          755,
-          770
-        ],
-        [
-          1412,
-          770
-        ],
-        [
-          700,
-          1000
-        ],
-        [
-          1320,
-          1000
-        ],
-        [
-          890,
-          1000
-        ],
-        [
-          1130,
-          1000
-        ]
       ],
       "height": 1080,
       "nour": [
@@ -2064,11 +2041,27 @@
         1010,
         858
       ]
+    },
+    "tall": {
+      "box": [
+        0,
+        -1250,
+        1920,
+        3200
+      ],
+      "file": "square-tall.avif",
+      "height": 2400,
+      "width": 1440
+    },
+    "tallSmall": {
+      "file": "square-tall-1080.avif",
+      "height": 1800,
+      "width": 1080
     }
   },
   "stranger-table": {
     "ground": "#aa6d3e",
-    "hash": "6609728acabc93e6536a2509375b27a718dd7e636c7c5f4cdb6fb5e5b3c989bb",
+    "hash": "ba8ae58a0117512b6d27b326e12a4a7c04b4f9806eef12f8f9358df14ca19091",
     "pictures": [
       {
         "file": "stranger-table-1200.avif",

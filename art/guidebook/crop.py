@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The Guidebook's pictures (#976): crops of finished pictures, so a tile downloads no whole place.
+The square's are art/draw.py's, from its larger render: here they are only stamped.
 
     python art/guidebook/crop.py     (needs Pillow >= 11.3; no Blender)
 
@@ -17,15 +18,12 @@ OUT = ASSETS / 'guide'
 SIZES = ((360, 216), (720, 432))
 SQUARE = 'places/square-2560.avif'
 
-# name: (source, box). A box is 5:3, in pixels of a 1920 x 1080 picture, whatever the file's size.
+# name: (source, box). A box is 5:3, in pixels of a 1920 x 1080 picture.
 # A city page is named by its id; a building on the square by the building (SubjectInfo.building).
 CROPS = {
-    'way': (SQUARE, (790, 701, 1230, 965)),  # the compass
     'board': ('places/notices-1920.avif', (290, 160, 1630, 964)),
     'market': ('places/market-1920.avif', (60, 80, 1180, 752)),
     'arena': ('places/arena-1920.avif', (400, 80, 1800, 920)),
-    'caravanserai': (SQUARE, (870, 185, 1570, 605)),
-    'tower': (SQUARE, (437, 0, 897, 276)),
 }
 # The Fellowship's is the letterbox from the room (#1017), on a plain ground of its own.
 LETTERBOX = 'corner/pieces/home-letterbox.left.avif'
@@ -113,10 +111,11 @@ def main():
                 picture = letterbox(width, height)
             else:
                 whole = Image.open(ASSETS / source).convert('RGB')
-                scale = whole.width / 1920
-                picture = whole.resize((width, height), Image.LANCZOS, tuple(v * scale for v in box))
+                picture = whole.resize((width, height), Image.LANCZOS, box)
             picture.save(OUT / f'{name}-{width}.avif', quality=60)
         sources[name] = stamp(source)
+    for name in ('way', 'caravanserai', 'tower'):
+        sources[name] = stamp(SQUARE)
     sources['crop.py'] = stamp('../../art/guidebook/crop.py')
     (OUT / 'sources.json').write_text(json.dumps(sources, indent=2, sort_keys=True) + '\n')
 

@@ -89,7 +89,7 @@ Waymark is invite-only: sign-ups are switched off in Supabase.
 
 ## Backups
 
-Every Sunday (and whenever `backup.yml` itself changes on `dev`), the **Backup** workflow dumps `waymark-prod` (accounts and everything in `public`), encrypts it with your `age` public key, and keeps it 90 days as the run's artifact ([ADR 0062](../decisions/0062-backups-and-mail.md)). The file is public, like every artifact of a public repo, so it is only ever stored encrypted.
+Every Sunday (and whenever `backup.yml` itself changes on `dev`), the **Backup** workflow dumps `waymark-prod` (accounts and everything in `public`), encrypts it with your `age` public key, and keeps it 90 days as the run's artifact ([ADR 0062](../decisions/0062-backups-and-mail.md)). Each release's notes change the “Last release” line in `backup.yml`, so their merge into `dev` takes a fresh backup before the release. The file is public, like every artifact of a public repo, so it is only ever stored encrypted.
 
 **The key** (2026-12-06): Claude made the pair in its session, put the public key (`age1snc5e8aqxreenzq3cvswpqpafg3a2jf63cal5c2emgx2t9jvsafqrfnmzr`) in `AGE_RECIPIENT` in `.github/workflows/backup.yml`, and sent Adam the private key, `waymark-backup.key`, as a file in the Claude app. The private key passed through that session once; to rule that out, make a new pair yourself and swap the public key:
 1. Install `age` (`brew install age`, or `winget install FiloSottile.age`).
@@ -177,14 +177,7 @@ Tarab's 34,240 songs correct songs heard by ear. They sit in one gzipped file, `
 
 ## Releasing
 
-[DEPLOY](DEPLOY.md#releasing):
-
-1. Check the dev site.
-2. Open a PR from `dev` into `main`.
-3. Merge it with a merge commit when CI is green.
-4. Tag it in GitHub Releases.
-
-The first release has its own steps and a checklist ([release-checklist.md](release-checklist.md)). *Untested until v1.0.0.*
+The steps are in [DEPLOY](DEPLOY.md#releasing), and what Adam looks at first, for an X.0, is in [the checklist](release-checklist.md).
 
 ## Claude's session tools (graphify)
 

@@ -1,11 +1,20 @@
 import places from '../../assets/places/places.json';
+import { SHORT, WIDE_SHOWN } from '../city/layout.ts';
 
 export type PlaceId = keyof typeof places;
 
 /** The screens that get a place's tall picture (780 × 1688), where it has one (ADR 0071). */
 export const PORTRAIT = '(orientation: portrait)';
+/** Windows taller than wide (city/useStage.ts): they get the square's tall picture (#1472). */
+export const TALLER = '(max-aspect-ratio: 999/1000)';
+/** An upright tablet or computer window, from 600 px wide: it takes the square's 1440 × 2400. */
+export const TALLER_BIG = `${TALLER} and (min-width: 600px)`;
 /** How wide `object-fit: cover` draws a 16:9 picture that fills the screen. */
 export const SIZES = 'max(100vw, 177.78vh)';
+/** The square is drawn further back (city/layout.ts, `wideFit`): `box` wide, not 16:9. */
+const [, , boxWide = 0, boxHigh = 1] = places.square.box;
+const percent = (share: number) => `${(share * 100).toFixed(2)}`;
+const SQUARE_SIZES = `max(${percent(boxWide / WIDE_SHOWN)}vw, ${percent(boxWide / boxHigh)}vh)`;
 
 const files = import.meta.glob<string>('../../assets/places/*.avif', {
   eager: true,
@@ -22,11 +31,20 @@ export function pictureSources(place: PlaceId) {
   // A square picture is for a phone too, where there is none taller than wide (the Stranger's table).
   const tall =
     pictures.find((p) => p.height > p.width) ?? pictures.find((p) => p.height === p.width);
+  // The square has its own, drawn past the stage on every side (`box`, in places.json).
+  const back = place === 'square' ? places.square : undefined;
   return {
     ground,
+    media: back ? TALLER : PORTRAIT,
+    // A phone on its side takes the square's smallest file, however dense its screen: memory
+    // crashed it once (#958).
+    short: back && url(back.short),
+    sizes: back ? SQUARE_SIZES : SIZES,
     src: wide.map(url)[0],
     srcSet: wide.map((p) => `${url(p)} ${p.width}w`).join(', '),
-    tall: tall && url(tall),
+    // An upright phone takes the smaller file, however dense its screen: memory again.
+    tall: back ? url(back.tallSmall) : tall && url(tall),
+    tallBig: back && url(back.tall),
   };
 }
 
@@ -58,11 +76,13 @@ function fetchPicture(id: PlaceId) {
   if (id === 'square')
     for (const place of Object.values(places.square.stage.places))
       if ('lit' in place) new Image().src = fileUrl(place.lit.file);
-  const { srcSet, tall } = pictureSources(id);
+  const { srcSet, sizes, tall, tallBig, short, media } = pictureSources(id);
   const img = new Image();
-  if (tall && window.matchMedia(PORTRAIT).matches) img.src = tall;
+  if (tall && window.matchMedia(media).matches)
+    img.src = tallBig && window.matchMedia(TALLER_BIG).matches ? tallBig : tall;
+  else if (short && window.matchMedia(SHORT).matches) img.src = short;
   else {
-    img.sizes = SIZES;
+    img.sizes = sizes;
     img.srcset = srcSet;
   }
   return img;

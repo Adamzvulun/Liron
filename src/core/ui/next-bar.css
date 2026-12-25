@@ -122,7 +122,7 @@
 }
 
 /* A short, wide window (a phone on its side, a small window) has no dock: the bar stands between the signs of the
-   Notice Board (to 27% of the width) and the Market (from 74%). */
+   Notice Board and the Market (`SIGN_SPOTS` in city/layout.ts). */
 @media (max-height: 600px) {
   .city:not(.city--pan) .square-next {
     bottom: 4px;
@@ -190,6 +190,20 @@
   height: 1rem;
 }
 
+/* A computer's narrow, low window: the longest step keeps its place under the Notice Board's
+   sign without the chapter's line, which is still read out (#1472). */
+@media (max-height: 600px) and (max-width: 699px) {
+  .city:not(.city--pan):not(.city--short) .square-next .hall-next__chapter {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* Off an upright phone, the warning about unsaved work stands beside the buttons where there is
    room, not above them, and in place of the line over it: the signs and your figure stay in sight (#1012, #1296). */
 .city:not(.city--pan)
@@ -240,6 +254,11 @@
   .city.city--short .square-next .btn {
     min-height: 44px;
     padding-block: 0;
+  }
+
+  /* The warning's four lines a little closer: the bar stops under the Notice Board's sign (#1472). */
+  .city.city--short .square-next__again:has(.square-next__unsaved) {
+    line-height: 1.1;
   }
 }
 
