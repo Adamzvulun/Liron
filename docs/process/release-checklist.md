@@ -6,7 +6,7 @@ What Adam looks at on the **dev site** (https://dev.waymarrk.com) before 2.0.0 g
 
 - [ ] **The front page,** signed out. Good: the redrawn city, and nothing from the old look. Your House's picture is the new one.
 - [ ] **Sign in.** Good: the redrawn gate, then the square.
-- [ ] **The square.** Good: the bar at the bottom says your next step, and *Go* takes you there.
+- [ ] **The square.** Good: on a phone and a computer you see it from further back than before, and every sign can be read and tapped; the bar at the bottom says your next step, and *Go* takes you there.
 - [ ] **Every place on it:** the Signal Tower, the Caravanserai, the Market, the Arena, the Notice Board. Good: all in the new look, no large empty stretch, no words cut off.
 - [ ] **Both halls on a phone.** Good: you see the room, and the small tags are easy to tap.
 - [ ] **One lesson in each hall.** Good: the room's picture behind it, everything easy to read, and Back returns you to the hall.
@@ -16,6 +16,7 @@ What Adam looks at on the **dev site** (https://dev.waymarrk.com) before 2.0.0 g
 - [ ] **The room.** Good: larger, seen from the corner, with every piece you had.
 - [ ] **Walk, sit, open the cupboard.** Good: the figure goes where you tapped, and the wardrobe opens.
 - [ ] **Decorate:** move a piece, tap Done, leave and come back. Good: it stands where you put it.
+- [ ] **The house and the roof on a phone.** Good: you see most of each at once, nothing at the bottom is out of reach, and a finger slides the view.
 - [ ] **The roof.** Good: as large as the room, and it can be decorated too.
 - [ ] **The Market.** Try a ware on, and see a piece of furniture at home, then leave without buying. Good: the piece stands in a room with your own wallpaper and floor, and your gold and your look are as before.
 
