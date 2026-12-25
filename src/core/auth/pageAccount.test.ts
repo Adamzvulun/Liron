@@ -7,7 +7,8 @@ const device = { id: '' };
 const load = async () => {
   vi.resetModules(); // a new page
   const switching = { now: false };
-  vi.doMock('./accounts.ts', () => ({
+  vi.doMock('./accounts.ts', async (actual) => ({
+    ...(await actual<typeof import('./accounts.ts')>()),
     isSwitching: () => switching.now,
     signedInId: () => device.id,
   }));

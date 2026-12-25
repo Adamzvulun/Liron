@@ -141,6 +141,19 @@ export type AccountClient = Pick<Db, 'auth'>;
 /** Clients whose page is reloading to leave an account: until it does, it still shows that one. */
 const left = new WeakSet<AccountClient>();
 
+/** What a token says of `name`; '' for one that doesn't, or a key that is no token. */
+export function claimOf(token: string, name: 'sub' | 'session_id'): string {
+  try {
+    const part = token.split('.')[1] ?? '';
+    const value = (
+      JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as Record<string, unknown>
+    )[name];
+    return typeof value === 'string' ? value : '';
+  } catch {
+    return '';
+  }
+}
+
 /** Where auth-js keeps the signed-in session. */
 const SESSION_KEY = /^sb-.+-auth-token$/;
 const sessionKeys = () =>
@@ -160,6 +173,50 @@ export function signedInId(): string {
   } catch {
     return '';
   }
+}
+
+/** The sign-in signed out here last: its renewals are never stored or read again (#1448). */
+const ENDED = 'waymark-signed-out';
+const isEnded = (session: string) => {
+  try {
+    const id = claimOf((JSON.parse(session) as Session).access_token, 'session_id');
+    return id !== '' && id === localStorage.getItem(ENDED);
+  } catch {
+    return false; // damaged: auth-js deals with it
+  }
+};
+
+/**
+ * Signs `userId` out of this device. The stored login goes first, before any wait, so it never
+ * depends on the network; the service is told after, and that may fail (#1448). Another account's
+ * login is left alone (#1142).
+ */
+export async function signOutHere(client: AccountClient, userId: string): Promise<void> {
+  let token = '';
+  try {
+    const session = onDevice();
+    if (session && session.user.id !== userId) return;
+    endKept(userId); // at once: another tab's switch may hold useAuth back
+    if (session) {
+      token = session.access_token;
+      try {
+        localStorage.setItem(ENDED, claimOf(token, 'session_id'));
+      } catch (e) {
+        console.error('Waymark: noting the sign-out failed', e); // the removal still follows
+      }
+      for (const k of sessionKeys()) localStorage.removeItem(k);
+    }
+  } catch (e) {
+    console.error('Waymark: clearing the sign-in on this device failed', e); // signOut still follows
+  }
+  if (token) {
+    const failed = (e: unknown) => console.error('Waymark: telling the service failed', e);
+    // auth-js finds no session to revoke by now, so the token goes from here.
+    void client.auth.admin
+      .signOut(token, 'local')
+      .then(({ error }) => error && failed(error), failed);
+  }
+  await client.auth.signOut({ scope: 'local' });
 }
 
 /**
@@ -217,11 +274,16 @@ export function deviceStorage() {
     return undefined; // storage blocked: auth-js then keeps the session in memory
   }
   return {
-    getItem: (k: string) => localStorage.getItem(k),
+    getItem(k: string) {
+      const v = localStorage.getItem(k);
+      if (v === null || !SESSION_KEY.test(k) || !isEnded(v)) return v;
+      localStorage.removeItem(k); // written by a tab that hadn't heard of the sign-out yet
+      return null;
+    },
     setItem(k: string, v: string) {
       if (SESSION_KEY.test(k)) {
         const next = JSON.parse(v) as Session;
-        if ((guard && !guard(next)) || stale(next.user?.id ?? ''))
+        if (isEnded(v) || (guard && !guard(next)) || stale(next.user?.id ?? ''))
           throw new DeviceMoved('The sign-in on this device changed');
       }
       localStorage.setItem(k, v);

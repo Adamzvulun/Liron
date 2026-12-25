@@ -64,7 +64,7 @@ const untold = () => {};
 
 /**
  * The Arena (task 3.4, docs/game/challenges.md §4): challenges for you, the ones you sent, and
- * the finished ones, each as two scores beside their owners' bests. Nobody wins or loses here.
+ * the finished ones, each as two scores beside their owners' bests. No winner is named.
  */
 export function Arena({
   source,
@@ -233,7 +233,7 @@ export function OrNothingYet({
       <div className="arena__empty wood-board">
         {friends > 0 && !canPlay ? (
           <>
-            <p>Friends challenge each other here, and nobody wins or loses.</p>
+            <p>Friends challenge each other here: both scores stand side by side.</p>
             <p>
               Challenges open with the Codebook: pass the Gatekeeper, chapter I’s trial, in the
               Signal Tower.
@@ -243,13 +243,13 @@ export function OrNothingYet({
         ) : friends > 0 ? (
           <>
             <p>Finish a callsign rush or a Codebook round, then send a friend your score.</p>
-            <p>Nobody wins or loses: the two scores stand side by side.</p>
+            <p>Both scores stand side by side.</p>
             <ButtonLink href="/signal-tower?open=words">Start a challenge</ButtonLink>
           </>
         ) : (
           <>
-            <p>Friends challenge each other here, and nobody wins or loses.</p>
-            <p>Add a friend with your friend code first.</p>
+            <p>Friends challenge each other here.</p>
+            <p>Add a friend first: send them your friend code, or type in theirs.</p>
             <ButtonLink href="/house#fellowship">Go to your Fellowship</ButtonLink>
           </>
         )}

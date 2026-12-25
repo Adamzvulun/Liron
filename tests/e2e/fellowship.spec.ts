@@ -1,5 +1,6 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { doublePress, heldEnter } from './second-tap.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 import { STARTER } from '../../src/core/home/layout.ts';
 import { floorPoint } from '../../src/core/home/corner/grid.ts';
@@ -167,6 +168,99 @@ test.describe('the Fellowship in Your House', () => {
     );
     if (process.env.SHOT) await panel.screenshot({ path: process.env.SHOT });
   });
+});
+
+// The question takes the place of the button that asked, so a second press lands on “Yes” (#1456).
+test.describe('removing a friend and making a new code take a press of their own', () => {
+  const KEEP = /^(Cancel|Keep\b)/;
+  const ASKS = [
+    {
+      ask: 'Remove',
+      yes: 'Yes, remove Basma',
+      sends: 'remove_friend',
+      done: 'Basma has left your Fellowship.',
+    },
+    {
+      ask: 'Make a new code',
+      yes: 'Yes, make a new code',
+      sends: 'new_friend_code',
+      done: 'You have a new code. The old one no longer works.',
+    },
+  ];
+
+  async function open(page: Page) {
+    const extras = withFellowship({ friends: [friendCard(BASMA, 'Basma')] });
+    await page.setViewportSize(
+      test.info().project.name === 'phone'
+        ? { width: 360, height: 640 }
+        : { width: 1280, height: 800 },
+    );
+    await signedIn(page, [], [], undefined, [], extras);
+    await page.goto('/house#fellowship');
+    const panel = page.getByRole('region', { name: 'Fellowship' });
+    await expect(panel.getByLabel(/Your friend code/)).toBeVisible();
+    await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+    const button = (name: string | RegExp) =>
+      panel.getByRole('button', { name, exact: typeof name === 'string' });
+    const sent = (fn: string) => (extras.fellowship.calls ?? []).filter((c) => c.fn === fn).length;
+    return { panel, button, sent };
+  }
+
+  /** The focus is in the open window, on something drawn: not dropped to the page. */
+  const focusInSight = (page: Page) =>
+    page.evaluate(() => {
+      const at = document.activeElement;
+      return !!at?.closest('[aria-modal="true"]') && at.checkVisibility();
+    });
+
+  for (const { ask, yes, sends, done } of ASKS) {
+    test(`a double press on ${ask} only asks`, async ({ page, hasTouch }) => {
+      const { panel, button, sent } = await open(page);
+      await doublePress(page, button(ask), hasTouch);
+      expect(sent(sends), 'the second press answered the question').toBe(0);
+      await expect(button(yes)).toBeVisible();
+      await expect(button(KEEP)).toBeVisible();
+      await (hasTouch ? button(yes).tap() : button(yes).click());
+      await expect(panel.getByRole('status').last()).toHaveText(done);
+      expect(sent(sends)).toBe(1);
+    });
+
+    for (const how of ['held down', 'pressed twice fast']) {
+      test(`Enter ${how} on ${ask} only asks`, async ({ page }) => {
+        const { panel, button, sent } = await open(page);
+        if (how === 'held down') await heldEnter(page, button(ask));
+        else {
+          await button(ask).press('Enter');
+          await page.waitForTimeout(80);
+          await page.keyboard.press('Enter');
+          await page.waitForTimeout(600);
+        }
+        expect(sent(sends), 'the key answered the question').toBe(0);
+        await expect(button(yes)).toBeVisible();
+        await expect(button(KEEP)).toBeVisible();
+        expect(await focusInSight(page)).toBe(true);
+        await button(yes).press('Enter');
+        await expect(panel.getByRole('status').last()).toHaveText(done);
+        expect(sent(sends)).toBe(1);
+      });
+    }
+
+    test(`a double press on the way back from ${ask} presses nothing else`, async ({
+      page,
+      hasTouch,
+    }) => {
+      const { panel, button, sent } = await open(page);
+      await button(ask).click();
+      await page.waitForTimeout(600);
+      await doublePress(page, button(KEEP), hasTouch);
+      await expect(button(/^Yes,/)).toHaveCount(0);
+      await expect(button(ask)).toBeVisible();
+      await expect(panel.getByRole('heading', { name: 'Basma' })).toBeVisible();
+      await expect(page).toHaveURL(/\/house#fellowship$/);
+      await expect(panel.locator('input:focus')).toHaveCount(0);
+      expect(sent('remove_friend') + sent('new_friend_code')).toBe(0);
+    });
+  }
 });
 
 test.describe('a friend’s house (task 3.2)', () => {

@@ -799,3 +799,38 @@ test('on a sign, the Arabic line’s plate stays under the name', async ({ page 
   });
   expect(starts).toBeGreaterThanOrEqual(0.66);
 });
+
+// The plate behind the digits cut the round ring (#1403), most at large text.
+for (const size of [16, 32]) {
+  test(`the waiting chest’s number keeps its whole ring, text at ${size} px (#1403)`, async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name !== 'phone', 'a phone has the dock');
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: size } });
+    const chests = [{ id: 'c1', kind: 'brass', source: 'streak', source_key: '2026-11-02:7' }];
+    await signedIn(page, [], [], undefined, [], { chests });
+    await page.goto('/');
+    const count = page.locator('.city__count');
+    await expect(count).toHaveText('1');
+    await page.evaluate(() => document.fonts.ready);
+    const paper = await ground(count);
+    const { data, width, height } = await pixels(count);
+    // In from each side's middle, the first few pixels hold the ring.
+    const ring = (x: number, y: number) =>
+      ratio(data.slice(4 * (y * width + x)).slice(0, 3), paper);
+    const [midX, midY] = [Math.floor(width / 2), Math.floor(height / 2)];
+    const sides = {
+      top: (i: number) => ring(midX, i),
+      bottom: (i: number) => ring(midX, height - 1 - i),
+      left: (i: number) => ring(i, midY),
+      right: (i: number) => ring(width - 1 - i, midY),
+    };
+    // The picture is cut at whole px, so up to 3 of the screen’s own may stand before the ring.
+    for (const [side, read] of Object.entries(sides))
+      expect(
+        Math.max(...[0, 1, 2, 3, 4, 5].map(read)),
+        `the ring at the ${side}`,
+      ).toBeGreaterThanOrEqual(3);
+  });
+}

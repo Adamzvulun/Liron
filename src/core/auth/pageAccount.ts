@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/auth-js';
-import { isDropped, isSwitching, signedInId, type AccountClient } from './accounts.ts';
+import { claimOf, isDropped, isSwitching, signedInId, type AccountClient } from './accounts.ts';
 import { needsNewPassword } from './config.ts';
 
 // A page is for one account for as long as it lives (#1142). What it has read, and what waits to
@@ -51,22 +51,9 @@ export async function ownSession(client: AccountClient): Promise<Session | null>
   return session && isOwn(session.user.id) ? session : null;
 }
 
-/** The account a token names; '' for one that names none. */
-function accountOf(token: string): string {
-  try {
-    const part = token.split('.')[1] ?? '';
-    const { sub } = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as {
-      sub?: unknown;
-    };
-    return typeof sub === 'string' ? sub : '';
-  } catch {
-    return '';
-  }
-}
-
 /** The account a request is signed for; '' for a key that names none. */
 const signedFor = (headers: HeadersInit | undefined) =>
-  accountOf(new Headers(headers).get('Authorization') ?? '');
+  claimOf(new Headers(headers).get('Authorization') ?? '', 'sub');
 
 /**
  * The account of an emailed link for somebody other than the one signed in on this device, which
@@ -74,7 +61,7 @@ const signedFor = (headers: HeadersInit | undefined) =>
  */
 export function linkForAnother(hash: string): string {
   if (!needsNewPassword(hash)) return '';
-  const link = accountOf(new URLSearchParams(hash.slice(1)).get('access_token') ?? '');
+  const link = claimOf(new URLSearchParams(hash.slice(1)).get('access_token') ?? '', 'sub');
   const here = signedInId();
   return here && link !== here ? link : '';
 }
