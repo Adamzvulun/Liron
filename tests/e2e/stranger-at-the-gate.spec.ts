@@ -334,7 +334,6 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     {
       name: 'can’t be fetched',
       failure: { status: 502, json: { error: 'failed' } },
-      said: 'The table couldn’t be asked. You can ask again.',
       lines: 6,
       bubbles: 13,
     },
@@ -342,12 +341,11 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
       // The eighth line sends the story to the table by itself.
       name: 'can’t be read',
       failure: { json: { text: 'Well told!', left: 50 } },
-      said: 'The table’s answer couldn’t be understood. You can ask again.',
       lines: 8,
       bubbles: 16,
     },
   ];
-  for (const { name, failure, said, lines, bubbles } of lost) {
+  for (const { name, failure, lines, bubbles } of lost) {
     test(`a verdict that ${name} keeps the story, to ask again (#1410)`, async ({ page }) => {
       test.setTimeout(90_000);
       const sent = saves(page);
@@ -360,7 +358,7 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
       const finish = page.getByRole('button', { name: 'That’s my story' });
       // The eighth line has asked already.
       if (lines < 8) await finish.press('Enter');
-      const line = page.getByText(said);
+      const line = page.getByText('No verdict came. You can ask again.');
       await expect(line).toBeVisible();
       // The pressed button is gone: the focus is on what happened, which reads it out.
       await expect(line).toBeFocused();

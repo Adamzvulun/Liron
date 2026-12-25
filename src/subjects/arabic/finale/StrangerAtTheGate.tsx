@@ -165,20 +165,26 @@ export function StrangerAtTheGate({
   const judge = (turns: InnTurn[], started: number) => {
     setStage({ kind: 'judging', turns, started });
     // No verdict is no try: the story stays, to ask again.
-    const lost = (e: unknown, otherwise: string) =>
-      setStage({ kind: 'story', turns, started, waiting: false, ...quiet(e, otherwise) });
+    const lost = (e: unknown) =>
+      setStage({
+        kind: 'story',
+        turns,
+        started,
+        waiting: false,
+        ...quiet(e, 'No verdict came. You can ask again.'),
+      });
     api.partner({ kind: 'inn-judge', turns }).then(
       (reply) => {
         if (!live.current) return;
         const verdict = readVerdict(reply.text);
         if (!verdict) {
-          lost(null, 'The table’s answer couldn’t be understood. You can ask again.');
+          lost(null);
           return;
         }
         const passed = storyPassed(verdict, turns);
         end(passed, started, verdict.why, verdict);
       },
-      (e: unknown) => live.current && lost(e, 'The table couldn’t be asked. You can ask again.'),
+      (e: unknown) => live.current && lost(e),
     );
   };
 
