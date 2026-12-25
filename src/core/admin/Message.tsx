@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import { send } from './messageApi.ts';
-import { useDraft } from './room.ts';
+import { useDraft } from './draft.ts';
 
 export const MAX_TEXT = 280;
 export const MAX_DAYS = 30;

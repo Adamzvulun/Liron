@@ -1,0 +1,98 @@
+import { useContext, useEffect, useId, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { useDialogFocus } from '../player/useDialogFocus.ts';
+import { holdBack } from '../router.ts';
+import { Button } from '../ui/Button.tsx';
+import { hasDraft } from './draft.ts';
+import { levelOf, RoomContext, type Room } from './room.ts';
+import '../ui/panel.css';
+
+/** Asked before something half-written is dropped. The safe answer has the focus; Escape keeps. */
+function LeaveQuestion({ onKeep, onDrop }: { onKeep: () => void; onDrop: () => void }) {
+  const title = useId();
+  const words = useId();
+  const keep = useDialogFocus();
+  return (
+    <div
+      className="dialog"
+      role="presentation"
+      tabIndex={-1}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape') onKeep();
+      }}
+    >
+      <div
+        className="dialog__board wood-board"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={title}
+        aria-describedby={words}
+      >
+        <h2 id={title} className="dialog__title">
+          Leave it unsent?
+        </h2>
+        <p id={words}>What you’ve typed hasn’t been sent. Leaving now throws it away.</p>
+        <div className="dialog__foot dialog__foot--two">
+          <Button ref={keep} className="dialog__go" onClick={onKeep}>
+            Keep writing
+          </Button>
+          <Button kind="plain" onClick={onDrop}>
+            Discard it
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Asking({ atRef, goingRef, asksRef, leave }: Room) {
+  /** The level the keeper asked to leave for, while the question is up. */
+  const [asking, setAsking] = useState<0 | 1 | null>(null);
+  useEffect(() => {
+    const drops = (to: number) => hasDraft(to === 0 ? undefined : 'gift');
+    asksRef.current = (to) => {
+      if (!drops(to)) return false;
+      setAsking(to);
+      return true;
+    };
+    const release = holdBack(() => {
+      const to = levelOf(window.history.state, window.location.pathname);
+      const from = atRef.current;
+      const was = goingRef.current;
+      goingRef.current = null;
+      if (was === 'leaving') return false;
+      if (was !== null) {
+        // Only now: a redraw before the step forward would read the other entry.
+        setAsking(was);
+        return true;
+      }
+      if (to >= from || !drops(to)) return false;
+      // Step forward again, so nothing typed is unmounted.
+      goingRef.current = to as 0 | 1;
+      window.history.go(from - to);
+      return true;
+    });
+    return () => {
+      asksRef.current = null;
+      release();
+    };
+  }, [atRef, goingRef, asksRef]);
+  if (asking === null) return null;
+  // Outside the sheet, so it is the dialog on top.
+  return createPortal(
+    <LeaveQuestion
+      onKeep={() => setAsking(null)}
+      onDrop={() => {
+        setAsking(null);
+        leave(asking);
+      }}
+    />,
+    document.body,
+  );
+}
+
+/** The room's guard on the way out. In its chunk: there is nothing to drop before that loads. */
+export function Leaving() {
+  const room = useContext(RoomContext);
+  return room && <Asking {...room} />;
+}

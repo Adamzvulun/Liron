@@ -1,6 +1,6 @@
 // The keeper's room in the browser's history (#1400): one entry for the room and one for an
 // opened player, so one Back is one step. In the startup script: App reads it.
-import { createContext, useEffect } from 'react';
+import { createContext } from 'react';
 import { pushEntry } from '../router.ts';
 import { ADMIN_PATH } from './path.ts';
 
@@ -25,26 +25,17 @@ export const openPlayer = (id: string) => {
   if (level() < 2) pushEntry({ keeper: { player: id } });
 };
 
-/** What “‹ People” does: the sheet's way, which asks before dropping anything. */
-export const RoomBack = createContext(() => window.history.back());
-
-type Draft = 'gift' | 'message';
-const drafts = new Set<{ kind: Draft }>();
-
-/** Something half-written that leaving would drop. */
-export const hasDraft = (kind?: Draft) => [...drafts].some((d) => !kind || d.kind === kind);
-
-/** Says so while `dirty`: the sheet asks first, and the browser does where the page is left. */
-export function useDraft(kind: Draft, dirty: boolean) {
-  useEffect(() => {
-    if (!dirty) return;
-    const draft = { kind };
-    drafts.add(draft);
-    const ask = (e: BeforeUnloadEvent) => e.preventDefault();
-    window.addEventListener('beforeunload', ask);
-    return () => {
-      drafts.delete(draft);
-      window.removeEventListener('beforeunload', ask);
-    };
-  }, [kind, dirty]);
+/** What the sheet hands the room inside it. */
+export interface Room {
+  /** How deep the drawn page is. */
+  atRef: { current: number };
+  /** A step of our own under way: 'leaving', or the level a Back was undone to ask about. */
+  goingRef: { current: 'leaving' | 0 | 1 | null };
+  /** Set by the room's chunk (Leaving.tsx): true when it asks first. */
+  asksRef: { current: ((to: 0 | 1) => boolean) | null };
+  leave: (to: 0 | 1) => void;
+  /** What ×, Escape and “‹ People” do: leave, unless asked first. */
+  ask: (to: 0 | 1) => void;
 }
+
+export const RoomContext = createContext<Room | null>(null);

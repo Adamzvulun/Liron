@@ -17,7 +17,7 @@ import {
 import { NAMES } from './players.ts';
 import { send } from './messageApi.ts';
 import { manageUser } from './requests.ts';
-import { useDraft } from './room.ts';
+import { useDraft } from './draft.ts';
 
 type Client = Pick<Db, 'rpc' | 'auth'>;
 /** What must be typed to delete: the player’s name, or “delete” when they have none. */

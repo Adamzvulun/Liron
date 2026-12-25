@@ -1,19 +1,10 @@
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { lazy, Suspense, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { MfaClient } from './mfa.ts';
 import type { ServicesSource } from '../services.ts';
 import { useDoublePress } from '../player/useDialogFocus.ts';
-import { holdBack, navigate, useHistoryState, usePath } from '../router.ts';
+import { navigate, useHistoryState, usePath } from '../router.ts';
 import { ADMIN_PATH } from './path.ts';
-import { hasDraft, levelOf, RoomBack } from './room.ts';
-import { LeaveQuestion } from './LeaveQuestion.tsx';
+import { levelOf, RoomContext, type Room } from './room.ts';
 import './keeper.css';
 
 const Admin = lazy(() => import('./Admin.tsx').then((m) => ({ default: m.Admin })));
@@ -44,49 +35,29 @@ export function KeeperSheet({
   }, []);
   const path = usePath();
   const level = levelOf(useHistoryState(), path);
-  const at = useRef(level);
+  const atRef = useRef(level);
   useEffect(() => {
-    at.current = level;
+    atRef.current = level;
   }, [level]);
-  /** The level the keeper asked to leave for, while the question is up. */
-  const [asking, setAsking] = useState<0 | 1 | null>(null);
-  /** A step of our own is under way: 'leaving', or the level a Back was undone to ask about. */
-  const going = useRef<'leaving' | 0 | 1 | null>(null);
-  const drops = (to: number) => hasDraft(to === 0 ? undefined : 'gift');
+  const goingRef = useRef<Room['goingRef']['current']>(null);
+  const asksRef = useRef<Room['asksRef']['current']>(null);
   const leave = (to: 0 | 1) => {
-    if (going.current !== null || at.current <= to) return;
+    if (goingRef.current !== null || atRef.current <= to) return;
     // At /admin the room has no entry of its own to step off: the square takes its place.
     const swap = to === 0 && window.location.pathname === ADMIN_PATH;
-    const steps = at.current - (swap ? 1 : to);
+    const steps = atRef.current - (swap ? 1 : to);
     const square = () => navigate('/', { replace: true });
     if (steps === 0) return square();
-    going.current = 'leaving';
+    goingRef.current = 'leaving';
     if (swap) window.addEventListener('popstate', square, { once: true });
     window.history.go(-steps);
   };
-  const ask = (to: 0 | 1) => (drops(to) ? setAsking(to) : leave(to));
-  useEffect(
-    () =>
-      holdBack(() => {
-        const to = levelOf(window.history.state, window.location.pathname);
-        const from = at.current;
-        const was = going.current;
-        going.current = null;
-        if (was === 'leaving') return false;
-        if (was !== null) {
-          // Only now: a redraw before the step forward would read the other entry.
-          setAsking(was);
-          return true;
-        }
-        if (to >= from || !drops(to)) return false;
-        // Step forward again, so nothing typed is unmounted.
-        going.current = to as 0 | 1;
-        window.history.go(from - to);
-        return true;
-      }),
-    [],
-  );
+  const ask = (to: 0 | 1) => {
+    if (!asksRef.current?.(to)) leave(to);
+  };
   const onKey = (e: KeyboardEvent) => {
+    // The question is portaled out of the sheet: its keys are its own.
+    if (!sheet.current?.contains(e.target as Node)) return;
     guard.onKeyDown(e);
     if (e.key === 'Escape') {
       e.stopPropagation();
@@ -112,51 +83,40 @@ export function KeeperSheet({
     }
   };
   return (
-    <>
-      <div
-        ref={sheet}
-        className="keeper"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="keeper-title"
-        // So a click on its words keeps focus in here, where Escape is heard.
-        tabIndex={-1}
-        onKeyDown={onKey}
-        onKeyUp={guard.onKeyUp}
-      >
-        <div className="keeper__head">
-          {/* An opened player's way back stands here, in the title's place (Players.tsx). */}
-          <div id="keeper-back" className="keeper__back" />
-          <h2 id="keeper-title" className="keeper__title">
-            Keeper’s room
-          </h2>
-          <button
-            type="button"
-            className="keeper__close"
-            aria-label="Close the keeper’s room"
-            data-autofocus
-            onClick={() => ask(0)}
-          >
-            ×
-          </button>
-        </div>
-        <div className="keeper__body">
-          <Suspense fallback={<p className="place__loading">Knocking at the door…</p>}>
-            <RoomBack.Provider value={() => ask(1)}>
-              <Admin client={client} lost={lost} services={services} />
-            </RoomBack.Provider>
-          </Suspense>
-        </div>
+    <div
+      ref={sheet}
+      className="keeper"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="keeper-title"
+      // So a click on its words keeps focus in here, where Escape is heard.
+      tabIndex={-1}
+      onKeyDown={onKey}
+      onKeyUp={guard.onKeyUp}
+    >
+      <div className="keeper__head">
+        {/* An opened player's way back stands here, in the title's place (Players.tsx). */}
+        <div id="keeper-back" className="keeper__back" />
+        <h2 id="keeper-title" className="keeper__title">
+          Keeper’s room
+        </h2>
+        <button
+          type="button"
+          className="keeper__close"
+          aria-label="Close the keeper’s room"
+          data-autofocus
+          onClick={() => ask(0)}
+        >
+          ×
+        </button>
       </div>
-      {asking !== null && (
-        <LeaveQuestion
-          onKeep={() => setAsking(null)}
-          onDrop={() => {
-            setAsking(null);
-            leave(asking);
-          }}
-        />
-      )}
-    </>
+      <div className="keeper__body">
+        <Suspense fallback={<p className="place__loading">Knocking at the door…</p>}>
+          <RoomContext.Provider value={{ atRef, goingRef, asksRef, leave, ask }}>
+            <Admin client={client} lost={lost} services={services} />
+          </RoomContext.Provider>
+        </Suspense>
+      </div>
+    </div>
   );
 }

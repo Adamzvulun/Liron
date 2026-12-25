@@ -14,6 +14,7 @@ import { Home } from './Home.tsx';
 import { Test } from './Test.tsx';
 import { useHistoryState } from '../router.ts';
 import { playerOf } from './room.ts';
+import { Leaving } from './Leaving.tsx';
 import './admin.css';
 
 const ICONS: Record<(typeof TABS)[number], string> = {
@@ -49,6 +50,7 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
   return (
     <main className="place-screen admin" data-ground="cobble">
       <h1 className="visually-hidden">Admin</h1>
+      <Leaving />
       <div role="tablist" aria-label="Admin" className="admin__nav" onKeyDown={onKey}>
         {TABS.map((name, i) => (
           <button

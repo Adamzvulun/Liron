@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BackLink } from '../ui/BackLink.tsx';
 import { useHistoryState } from '../router.ts';
-import { openPlayer, playerOf, RoomBack } from './room.ts';
+import { openPlayer, playerOf, RoomContext } from './room.ts';
 import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
 import { dayText, initials, searchPlayers, type Player } from './players.ts';
@@ -187,7 +187,7 @@ export function Players({ active = true }: { active?: boolean }) {
   const [open, setOpen] = useState<Player | null>(null);
   const [roads, setRoads] = useState<{ id: string; roads: Roads } | null>(null);
   const [gifts, setGifts] = useState(0);
-  const back = useContext(RoomBack);
+  const room = useContext(RoomContext);
   const shown =
     (Array.isArray(list) ? list.find((p) => p.id === id) : undefined) ??
     (open?.id === id ? open : null);
@@ -252,7 +252,7 @@ export function Players({ active = true }: { active?: boolean }) {
           active={active}
           roads={roads?.id === id ? roads.roads : 'loading'}
           onGifted={() => setGifts((n) => n + 1)}
-          onBack={back}
+          onBack={() => (room ? room.ask(1) : window.history.back())}
           onManaged={(action) => {
             // Keep the list true without a reload: a deleted player leaves it, a switch flips its flag.
             const banned = action === 'ban';
