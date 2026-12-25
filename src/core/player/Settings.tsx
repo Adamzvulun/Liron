@@ -7,6 +7,7 @@ import { InviteError, inviteLink, type InviteSource } from '../auth/invites.ts';
 import { MIN_PASSWORD, passwordProblem } from '../auth/password.ts';
 import { PasswordField } from '../auth/PasswordField.tsx';
 import { GUIDEBOOK_PATH } from '../guide/context.ts';
+import { Report } from '../messages/Report.tsx';
 import { MAX_NAME_LENGTH } from '../progress/store.ts';
 import { setSound, useSoundSettings } from '../sound/sound.ts';
 import { BackLink } from '../ui/BackLink.tsx';
@@ -142,13 +143,14 @@ export function SettingsPage({
               <OpenRow title="Credits" note="Where our words come from">
                 <Credits />
               </OpenRow>
+              <Report />
             </Group>
             <Group title="Account" icon="lock">
               {onPasswordChange && <PasswordRow onPasswordChange={onPasswordChange} held={held} />}
               {switching && <SwitchRows switching={switching} held={held} out={out} />}
               <PlainRow
                 title="What Adam, who runs Waymark, can see"
-                note="Your name, email, progress and activity, never your notes, recordings or pasted lyrics."
+                note="Your name, email, progress, activity and the messages you send Adam, never your notes, recordings or pasted lyrics."
               />
               {account && <DownloadRow source={account} />}
               <ActionRow

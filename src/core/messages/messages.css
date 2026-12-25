@@ -1,0 +1,54 @@
+/* A message to Adam and what came of it (#1515), in Settings' own look. */
+.report__box {
+  resize: vertical;
+}
+
+.report__count {
+  align-self: flex-end;
+}
+
+/* Takes no room, but stays a live region. */
+.report__unread:empty {
+  position: absolute;
+}
+
+.report__heading {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.report__list {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.report__list li {
+  padding: var(--space-2) 0;
+  border-top: 2px dashed var(--board-dash);
+}
+
+.report__list p {
+  margin: 0;
+}
+
+.report__meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--cream-soft);
+}
+
+.report__words {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.report__list .report__answer {
+  margin-top: var(--space-2);
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--gold);
+}

@@ -273,6 +273,29 @@ test('a lost answer or a failing server keeps the words, and Send again makes on
   expect(new Set(server.calls.map((c) => c.p_id)).size).toBe(2);
 });
 
+test('closing the row while it is being sent loses neither the words nor the news', async ({
+  page,
+}) => {
+  const server = await start(page);
+  let answer = () => {};
+  server.hold = new Promise((done) => (answer = done));
+  server.next = ['down'];
+  await page.goto('/settings');
+  const row = reportRow(page);
+  await row.click();
+  await box(page).fill('Shut while sending');
+  await sendButton(page).click();
+  await row.click();
+  await expect(row).toHaveAccessibleDescription('Sending…');
+  answer();
+  await expect(row).toHaveAccessibleDescription(/try again/i);
+  await row.click();
+  await expect(box(page)).toHaveValue('Shut while sending');
+  await sendButton(page).click();
+  await expect(said(page, SENT)).toBeVisible();
+  expect(server.calls[1]?.p_id).toBe(server.calls[0]?.p_id);
+});
+
 test('at either limit it says which, and the words stay', async ({ page }) => {
   const server = await start(page);
   server.next = ['limit', 'full'];
@@ -380,8 +403,14 @@ test('a friend’s name never goes along; your own house is a place', async ({ p
 
 test('the privacy words name messages, and say what is true of backups', async ({ page }) => {
   await start(page);
-  const sentence =
-    /name, email, progress, activity and the messages you send (Adam|him), never your notes, recordings or pasted lyrics\./i;
+  // Any space between the words: the front page's source wraps the sentence over lines.
+  const sentence = new RegExp(
+    'name, email, progress, activity and the messages you send (Adam|him), never your notes, recordings or pasted lyrics\\.'.replaceAll(
+      ' ',
+      '\\s+',
+    ),
+    'i',
+  );
   await page.goto('/settings');
   await expect(page.getByRole('main')).toContainText(sentence);
   await page.getByRole('button', { name: 'Delete my account', exact: true }).click();
