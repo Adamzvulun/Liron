@@ -28,11 +28,11 @@ export function judge(first: Press, next: Press): 'same' | 'other' | 'unsure' {
  * first asked (the reason beside each). Every other call, also one added later, is taken for a write.
  */
 const UNCHANGED_BY_REPEAT = new Set([
-  ...`admin_actions_list admin_error_stack admin_errors admin_listed admin_overview
+  ...`admin_actions_list admin_error_stack admin_errors admin_listed admin_messages admin_overview
   admin_player_progress admin_players admin_progress admin_requests admin_usage can_invite
   fellowship fellowship_league fellowship_quest fellowship_requests home_of is_admin
   is_content_licensee market_today my_challenges my_gifts my_home my_home_held my_note_for
-  my_records my_song_fixes`.split(/\s+/),
+  my_messages my_records my_song_fixes`.split(/\s+/),
   'set_time_zone', // the same zone (the body is compared) is already saved
   'today_status', // a missed day takes its streak shield once
   'todays_contracts', // each contract, chest and milestone is paid once

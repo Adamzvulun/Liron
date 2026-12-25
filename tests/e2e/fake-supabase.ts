@@ -559,6 +559,7 @@ export async function fakeSupabase(
           return route.fulfill({ json: null });
       }
     }
+    if (url.pathname === '/rest/v1/rpc/my_messages') return route.fulfill({ json: [] });
     if (url.pathname === '/rest/v1/rpc/my_achievements') {
       return route.fulfill({
         json: {
