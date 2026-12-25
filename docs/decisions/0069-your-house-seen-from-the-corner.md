@@ -32,7 +32,7 @@ ADR 0055 turned down a view from the corner because it would be a second art sty
 ## Decision
 View 2, drawn with a.
 
-- **The room:** 18 × 13 squares instead of 12 × 5, and the roof the same (#1294, Adam, 2026-12-24; [the samples](../design/redrawn-v0/1294-larger-house.md)). It fills the screen, and the view follows the figure, a step back: 1,000 to 1,250 of the stage’s height, twice the screen’s in px, so a phone on its side keeps the nearer view.
+- **The room:** 18 × 13 squares instead of 12 × 5, and the roof the same (#1294, Adam, 2026-12-24; [the samples](../design/redrawn-v0/1294-larger-house.md)). It fills the screen, and the view follows the figure, a step back: 1,000 to 1,250 of the stage’s height, twice the screen’s in px, so a phone on its side keeps the nearer view. Not on an upright phone or tablet: see the amendment of 2026-12-25.
 - **The figure:** about a sixth of a tall screen’s height, a fifth on a phone on its side. Two painted views, front and back at three-quarters, each mirrored, give the four directions the path finder already uses. Legs, arms, body and head move apart.
 - **The walk:** distance drives the steps, so a planted foot stays put (measured drift: 0.1 px while the body moves 48). It speeds up and slows down at the ends, and turns at corners.
 - **Order of drawing:** by which piece is behind which, not by row alone.
@@ -50,3 +50,6 @@ View 2, drawn with a.
 
 ## Amendment (2026-12-24, #1029)
 The corner view is the only view, at home and on a visit, and an old `?view=corner` link opens the same. The live link no longer sends a seated friend’s point on a picture: it sends the seat’s square and the way faced (`q`, `f`), and a point from an older tab (`s`) is not gone by. A tab from before stands the friend on their square. A sitter’s own square (`c`) is no longer held to the old 12 × 5 floor, so a tab from before that only knows that floor doesn’t show a friend past it until it is reloaded.
+
+## Amendment (2026-12-25, #1473)
+On an upright phone or tablet (portrait, with a coarse pointer) the view is farther, one distance for the house and the roof: 1,100 of the stage’s width across 390 px, farther only where the room’s height wouldn’t fit between the buttons, and never wider than the room. This replaces the cap of #1294 there, so a square is smaller than a finger, and a tap forgives: what is within 22 px is meant where the square under it can’t be walked to, and a small piece wins within 12 px. One finger slides the room until the next walk, held at its edges, the view then comes back no faster than a walk moves it (at once with reduced motion), and a second tap within 350 ms and 12 px of the first does nothing; two fingers zoom the page, as anywhere; who can’t slide walks there with the arrow keys or a tap on the farthest square in sight. The roof has a second, taller picture that only those screens load. Computers and a phone on its side are as before.

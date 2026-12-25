@@ -6,6 +6,17 @@
     2050
   ],
   "picture": "roof.avif",
+  "tall": {
+    "file": "roof-tall.avif",
+    "width": 1280,
+    "height": 2866,
+    "box": [
+      -60,
+      -1500,
+      2010,
+      4500
+    ]
+  },
   "floor": [
     [
       805.6,
@@ -60,5 +71,5 @@
       463.6
     ]
   },
-  "hash": "70706ee71661252c33c395ff41a9d62e254f918c41259015d57acd9d0e44b8d2"
+  "hash": "80517a97ff544c74470b33329d1cad223eb3c1eb70b5e200f3ae6f99533ce85b"
 }

@@ -3,7 +3,7 @@ import { ROOMS, type Room, type RoomId } from '../layout.ts';
 import type { Cell } from '../path.ts';
 import { GRIDS, HALF_H, type Grid } from './grid.ts';
 import { FLOOR_OUTLINE, ROOM_BOX, ROOM_OUTLINE, ROOM_SPAN, type roomScene } from './pictures.ts';
-import { ROOF_BOX, ROOF_FLOOR_OUTLINE, ROOF_PICTURE } from './roof.ts';
+import { ROOF_BOX, ROOF_FLOOR_OUTLINE, ROOF_PICTURE, ROOF_TALL } from './roof.ts';
 import type { Box } from './view.ts';
 
 export interface Place {
@@ -11,6 +11,8 @@ export interface Place {
   door: Cell;
   /** What of the stage its pictures cover. */
   box: Box;
+  /** One picture for an upright phone, in place of `backs`, on a box of its own (#1473). */
+  tall?: { href: string; box: Box; sky: string };
   /** What Decorate fits to the screen and opens on. */
   span: Box;
   /** Whether the view must never show past `box`'s sides and bottom (view.ts). */
@@ -57,6 +59,7 @@ export const PLACES: Readonly<Record<RoomId, Place>> = {
     fill: true,
     sky: '#5f3448',
     backs: () => [ROOF_PICTURE],
+    tall: ROOF_TALL,
     floor: ROOF_FLOOR_OUTLINE,
     outline: null,
     word: 'roof',
