@@ -52,7 +52,7 @@ export function wireRelay() {
     say(topic: string, event: string, payload: unknown) {
       pass(null, `realtime:${topic}`, event, payload);
     },
-    /** Nothing passes to or from this page until the returned function is called. */
+    /** No broadcast passes to or from this page until the returned function is called. */
     cut(page: Page) {
       down.add(page);
       return () => void down.delete(page);

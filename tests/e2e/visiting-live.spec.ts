@@ -996,6 +996,13 @@ test.describe('the corner room before the switch (#1332)', () => {
     // Your own climbs are not their moves, in your house or in theirs.
     const theirs = guest.getByRole('log').locator('span');
     await expect(theirs).toHaveText(['Basma is home now.']);
+    // Hers drops and comes back: he says nothing more either. Her beat brings her back.
+    const mendHers = relay.cut(host);
+    relay.say(`visit:${ADAM}:${BASMA}`, 'bye', {});
+    await expect(guest.getByText('Basma is home.')).toBeHidden();
+    mendHers();
+    await expect(guest.getByText('Basma is home.')).toBeVisible({ timeout: 15_000 });
+    await expect(theirs).toHaveText(['Basma is home now.']);
     await climb(host, 'Up to the roof', 'roof');
     await expect(host.getByText('Adam is down in your room.')).toBeVisible();
     await climb(host, 'Down to your room', 'home');
