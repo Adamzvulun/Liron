@@ -436,8 +436,13 @@ function Story({
   // The button or the line field that had the focus goes while the table talks: the focus goes to
   // what it is doing, and then to what happened, which reads it out.
   const said = useRef<HTMLParagraphElement>(null);
+  // Where the player has put the focus elsewhere it stays, and a live region that was there from
+  // the start says it instead; it stays empty when the focus reads it, so it is heard once.
+  const aside = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (isLost(document.activeElement)) moveFocus(said.current);
+    const lost = isLost(document.activeElement);
+    if (lost) moveFocus(said.current);
+    if (aside.current) aside.current.textContent = lost ? '' : (ended ?? '');
   }, [judging, ended]);
   return (
     <div className="lesson__card wood-board arabic__chat">
@@ -481,6 +486,7 @@ function Story({
           <li className="arabic__bubble arabic__bubble--them arabic__typing">…</li>
         )}
       </ol>
+      <p className="visually-hidden" role="status" ref={aside} />
       {judging ? (
         <p className="arabic__note" aria-live="polite" ref={said}>
           The table talks it over…
@@ -490,7 +496,7 @@ function Story({
           <p className="arabic__note" ref={said}>
             {ended}
           </p>
-          <div className="lesson__actions">
+          <div className="lesson__actions" data-held>
             {/* Enough lines told already: the story can still be judged, so the whole evening
                 isn't lost to one reply that didn't come (review, 2026-11-19). */}
             {/* Not after today's limit: the table's verdict would be refused the same way

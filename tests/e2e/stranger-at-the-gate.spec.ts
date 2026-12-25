@@ -362,6 +362,7 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
       await expect(line).toBeVisible();
       // The pressed button is gone: the focus is on what happened, which reads it out.
       await expect(line).toBeFocused();
+      await expect(page.locator('.arabic__chat').getByRole('status')).toBeEmpty();
       await expect(page.locator('.arabic__bubble')).toHaveCount(bubbles);
       // Fails again, asks again.
       await finish.press('Enter');
@@ -394,6 +395,81 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
       await expect(page.getByRole('button', { name: 'Back to the gate' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'That’s my story' })).toHaveCount(0);
       expect(sent).toHaveLength(0);
+    });
+  }
+
+  test.describe('by touch', () => {
+    test.use({ hasTouch: true });
+    // On the shorter one the second tap lands on “That’s my story”, on the taller on the way out.
+    for (const [width, height] of [
+      [320, 568],
+      [360, 640],
+    ] as const) {
+      test(`a double tap on a verdict lost at once keeps the story, ${width}x${height} (#1410)`, async ({
+        page,
+      }) => {
+        test.setTimeout(90_000);
+        await page.setViewportSize({ width, height });
+        const failure = { status: 502, json: { error: 'failed' } };
+        const asked = await failingJudge(page, [failure, failure]);
+        const judged = () => asked.filter((a) => a.kind === 'inn-judge').length;
+        await toStory(page, 6);
+        const finish = page.getByRole('button', { name: 'That’s my story' });
+        const line = page.getByText('No verdict came. You can ask again.');
+        const doubleTap = async () => {
+          await finish.scrollIntoViewIfNeeded();
+          const at = await finish.boundingBox();
+          if (!at) throw new Error('no button');
+          const tap = () => page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+          await tap();
+          await expect(line).toBeVisible();
+          await tap();
+          // A deliberate tap comes later than a double tap's half second.
+          await page.waitForTimeout(600);
+        };
+        // From the story as it is told, then from the lost verdict's own button.
+        for (const round of [1, 2]) {
+          await doubleTap();
+          await expect(page.locator('.arabic__bubble')).toHaveCount(13);
+          expect(judged()).toBe(round);
+        }
+        await finish.tap();
+        await expect(page.getByRole('img', { name: /The full table at night/ })).toBeVisible();
+      });
+    }
+  });
+
+  const elsewhere = [
+    [502, 'failed', 'No verdict came. You can ask again.'],
+    [
+      429,
+      'daily-limit',
+      'You’ve used today’s lines at the inn. Come back tomorrow and tell it again.',
+    ],
+  ] as const;
+  for (const [status, error, said] of elsewhere) {
+    test(`the focus on a line while the table talks: ${error} is still announced (#1410)`, async ({
+      page,
+    }) => {
+      test.setTimeout(90_000);
+      await failingJudge(page, []);
+      let answer = () => {};
+      const held = new Promise<void>((done) => (answer = done));
+      await page.route('**/api/partner', async (route) => {
+        if ((route.request().postDataJSON() as Ask).kind !== 'inn-judge') return route.fallback();
+        await held;
+        await route.fulfill({ status, json: { error } });
+      });
+      await toStory(page, 6);
+      const news = page.locator('.arabic__chat').getByRole('status');
+      await expect(news).toBeEmpty();
+      await page.getByRole('button', { name: 'That’s my story' }).click();
+      const innkeeper = page.locator('.arabic__bubble--them button').first();
+      await innkeeper.click();
+      await expect(innkeeper).toBeFocused();
+      answer();
+      await expect(news).toHaveText(said);
+      await expect(innkeeper).toBeFocused();
     });
   }
 

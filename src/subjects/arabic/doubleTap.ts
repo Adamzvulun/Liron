@@ -21,6 +21,8 @@ export const isSecondTap = (e: { timeStamp: number; clientX: number; clientY: nu
  * the same spot right after a press on a button that was no answer and is gone: quick answers in a
  * row ("Close enough"), quick paging with "Next" and the keyboard are not. A button that answers is
  * an `.arabic__choice` or stands in `[data-answers]`.
+ * A button in `[data-held]` is held back the same way but is no answer: its own second tap is too,
+ * for a row that comes back under the finger when asking again fails at once (#1410).
  * `event.detail` can't say this: on a touch screen it doesn't count taps reliably.
  */
 export function useNoDoubleTap() {
@@ -29,7 +31,7 @@ export function useNoDoubleTap() {
       // A click from the keyboard has no taps to count.
       if (e.detail === 0 || !(e.target instanceof Element)) return;
       const answer = !!e.target.closest('.arabic__choice, [data-answers]');
-      if (answer && isSecondTap(e)) {
+      if ((answer || e.target.closest('[data-held]')) && isSecondTap(e)) {
         e.preventDefault();
         e.stopPropagation();
         return;

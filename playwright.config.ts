@@ -77,6 +77,7 @@ export const PHONE_SPECS = [
   'square-steady',
   'square-top',
   'square-unread',
+  'stranger-at-the-gate',
   'tower-rooms',
   'stations',
   'switch-account',
