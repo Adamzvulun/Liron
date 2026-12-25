@@ -11,8 +11,11 @@ export type LogEntry = {
 };
 type State = LogEntry[] | 'loading' | 'error';
 
-/** Plain words for the switches' flips (#862). */
-const WORDS: Record<string, string> = {
+/** Plain words for an action; one not listed shows its own name. */
+const WORDS: Partial<Record<string, string>> = {
+  close_message: 'Closed a message',
+  delete_message: 'Deleted a message',
+  // The switches' flips (#862).
   service_rest: 'Switched off',
   service_wake: 'Switched on',
 };

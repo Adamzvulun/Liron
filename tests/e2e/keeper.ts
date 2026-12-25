@@ -10,6 +10,8 @@ export const asking = async (page: Page, answer: boolean | 'error') => {
       ? route.fulfill({ status: 500, json: { message: 'boom' } })
       : route.fulfill({ json: answer }),
   );
+  // No messages unless a spec has some: unanswered, the panel would raise an alert of its own.
+  await page.route('**/rest/v1/rpc/admin_messages', (route) => route.fulfill({ json: [] }));
 };
 
 // The keeper's room (#911, ADR 0067): a sheet over the city, opened from the purse.

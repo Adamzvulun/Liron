@@ -58,6 +58,8 @@ const PLAYER_TABLES: Record<string, string> = {
   home_notes: 'visitor_id',
   // The error log (task 10.1): written through report_error() only, read by nobody here.
   error_log: 'player_id',
+  // Messages to the keeper (#1514): sent and read through functions only.
+  player_messages: 'player_id',
   // The songbook (task 15.3a): a player’s own rows; the songs themselves are shared below.
   songbook: 'user_id',
   songbook_lines: 'user_id',
@@ -196,6 +198,14 @@ const CALLABLE: Record<string, string> = {
   'remove_friend(p_other uuid)': 'only a pair the caller is in',
   'report_error(p_message text, p_stack text, p_route text, p_version text, p_user_agent text)':
     'writes one capped row under the caller’s own id',
+  'send_message(p_id uuid, p_kind text, p_body text, p_place text, p_version text, p_user_agent text, p_screen text)':
+    'the caller’s own message, once an id; 5 a player and 100 for the site a day (#1514)',
+  'my_messages()': 'the caller’s own messages and the answers to them',
+  'admin_messages()': 'admins only (aal2); every message with its sender’s name, no ids of players',
+  'admin_close_message(p_id uuid, p_answer text)':
+    'admins only (aal2); closes and answers one message, logged without the words',
+  'admin_delete_message(p_id uuid)':
+    'admins only (aal2); deletes one message, logged without the words',
   'delete_my_account()': 'deletes the caller’s own login, and with it every row of theirs (#500)',
   'fellowship()': 'the caller’s card and accepted friends’ cards, with §3’s fields only',
   'fellowship_requests()': 'requests to the caller: name and look only',
@@ -327,6 +337,8 @@ async function seed(id: string) {
     `insert into song_pastes (video_id, user_id) values ('AAAAAAAAAAA', $1)`,
     `insert into error_log (player_id, message, stack, route, version, user_agent)
        values ($1, 'boom', '', '/', '1', '')`,
+    `insert into player_messages (id, player_id, kind, body, place, version, user_agent, screen)
+       values (gen_random_uuid(), $1, 'bug', 'x', '', '', '', '')`,
   ];
   for (const sql of statements) await db.query(sql, [id]);
 }
