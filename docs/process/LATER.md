@@ -29,6 +29,8 @@ Checked against the code on 2026-11-17; issue numbers added 2026-11-29 (all park
 | **A picture of the whole software factory** (#1476) | One illustrated graph of the agents and the whole workflow, from Adam dropping a thought to the code being live. | 2.0 being live; then its place in the asks. |
 | **The README** (#1477) | Update it. | The same. |
 | **Clean up the branches** (#1477) | There are over 900. First research which ones a project like this keeps; Adam sees the list before anything is deleted. | The same. |
+| **A dashboard for Adam** (#1481) | Work done, to do and in progress; what each agent does now and did before; usage as a slice of the limit and at API prices. | The same. |
+| **Choose your story** (#1482) | A player picks which stories to follow, so someone who only wants Arabic isn't bothered with Morse quests and messages. | The same. |
 
 ## Not on this list
 
