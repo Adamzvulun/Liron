@@ -18,8 +18,8 @@ import { doubledOnBack } from './doubled-back.ts';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
-// Using the room in Your House from the corner (#1024), at /house?view=corner: each thing
-// home.spec.ts checks of today's room. Left out: decorating (#442 tests, and "can't be decorated"
+// Using the room in Your House from the corner (#1024), at /house?view=corner: walking, sitting
+// and each thing in the room. Left out: decorating (#442 tests, and "can't be decorated"
 // of a room that failed to load) for #1025; a friend's roof for #1026; the roof (#472) for #1027.
 
 const DEFS = new Map([...STARTER_PIECES, ...FURNITURE_PIECES].map((d) => [d.id, d]));
@@ -826,7 +826,7 @@ test.describe('notes, trophies and coziness', () => {
   });
 });
 
-test.describe('walking, as today’s room has it', () => {
+test.describe('walking', () => {
   test('says so when a square can’t be reached, and stays put', async ({ page, isMobile }) => {
     // A chair and a cushion close the back corner, 0,0, in: a square nothing is drawn over.
     const layout = room(...MUST, at('home-chair', 1, 0, 'left'), at('home-cushion', 0, 1));

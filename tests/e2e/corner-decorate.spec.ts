@@ -45,7 +45,7 @@ import {
 import { expect, test } from './fixtures.ts';
 import { signedIn, type Extras } from './fake-supabase.ts';
 
-// Decorating Your House from the corner (#1025): today's Decorate on a floor of diamonds,
+// Decorating Your House from the corner (#1025): Decorate on a floor of diamonds,
 // COLS × ROWS. Done saves (#1029), and nothing is sent before it. Each diamond is a
 // <button data-cell="col,row"> (as the walk has data-at and data-piece); its words aren't pinned.
 
@@ -349,7 +349,7 @@ test.describe('the larger floor', () => {
       }
     });
 
-  // What today's view saves is all a player has: 12 × 5, to its far squares and every wall.
+  // Rooms saved before are all a player has: 12 × 5, to its far squares and every wall.
   test('a room and a roof saved before open with each piece where it was, and save again', async ({
     page,
   }) => {
@@ -709,7 +709,7 @@ test.describe('by keyboard alone', () => {
   });
 });
 
-test.describe('refused, in today’s words', () => {
+test.describe('refused, and why', () => {
   /** The cushion in the front corner has one free neighbor left, the square behind it. */
   const layout = plus(
     at('home-cushion', COLS - 1, ROWS - 1),

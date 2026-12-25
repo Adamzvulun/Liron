@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, leftBeforeTheMiss, removedByRelease, test } from './fixtures.ts';
+import { expect, leftBeforeTheMiss, removedByRelease, test, fadesDone } from './fixtures.ts';
 import { openStation } from './inn.ts';
 import { deckWord, listenForAudio, played, signedIn, type SubjectCall } from './fake-supabase.ts';
 import { pressLog, watchPresses } from './press-log.ts';
@@ -415,6 +415,7 @@ test.describe('Arabic word lessons (#160)', () => {
     const shown = (gloss = '') => gloss.replace(/;\s*/g, '; '); // as the path shows Maknuune's glosses
     await expect(page.getByText(shown(one?.gloss), { exact: true })).toBeVisible();
     await expect(page.getByText(shown(two?.gloss), { exact: true })).toBeVisible();
+    await fadesDone(page);
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();

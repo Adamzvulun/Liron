@@ -1,6 +1,6 @@
 # The home, concept v0 (task 7.1, #436)
 
-Renders of the walkable home, drawn by the code that will draw it (`src/core/home/paintHome.ts`), for Adam to approve ([the-home.md](../../game/the-home.md) §3, [ADR 0055](../../decisions/0055-a-walkable-home-drawn-in-the-page.md)).
+Renders of the walkable home, drawn by the code that drew the first view (`src/core/home/paintHome.ts`, deleted in #1366), for Adam to approve ([the-home.md](../../game/the-home.md) §3, [ADR 0055](../../decisions/0055-a-walkable-home-drawn-in-the-page.md)).
 
 | Render | What it shows |
 | --- | --- |

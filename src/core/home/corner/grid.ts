@@ -5,10 +5,12 @@
 // (docs/design/redrawn-v0/mockup/rooms.py, its `Cam` in toon.py).
 import type { RoomId } from '../layout.ts';
 import type { Cell } from '../path.ts';
-import type { Pt } from '../projection.ts';
 
 export const COLS = 18;
 export const ROWS = 13;
+
+/** A point of the 1920 × 1080 stage. */
+export type Pt = readonly [x: number, y: number];
 
 export interface Grid {
   cols: number;
