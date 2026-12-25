@@ -923,6 +923,7 @@ for (const [width, height] of [
     await expect(page.locator('.city__friend')).toHaveCount(4);
     await expect(page.locator('.city__nour svg path').first()).toBeAttached();
     await page.evaluate(() => document.fonts.ready);
+    await expect(goIn(page)).toBeVisible();
     // With the line that lifts the bar highest.
     await page.evaluate(
       (lines) => {
