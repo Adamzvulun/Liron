@@ -6,11 +6,13 @@ import { box, player } from './square.ts';
 
 test.use({ hasTouch: true });
 
-for (const [width, height] of [
-  [667, 320],
-  [844, 390],
+for (const [width, height, unread] of [
+  [667, 320, 'subject_progress*'],
+  [844, 390, 'subject_progress*'],
+  // The progress itself, so the roads are never read and there is no quests button (#1402).
+  [844, 390, '**'],
 ] as const) {
-  test(`at ${width}x${height}, text at 200%, records unread: the warning is whole and both halls open`, async ({
+  test(`at ${width}x${height}, text at 200%, ${unread === '**' ? 'progress' : 'records'} unread: the warning is whole and both halls open`, async ({
     page,
   }) => {
     test.skip(test.info().project.name === 'phone', 'the sizes are set here; one run is enough');
@@ -18,7 +20,7 @@ for (const [width, height] of [
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
     await player(page);
-    await page.route('**/rest/v1/subject_progress*', (r) =>
+    await page.route(`**/rest/v1/${unread}`, (r) =>
       r.fulfill({ status: 500, json: { message: 'down' } }),
     );
     await page.goto('/');

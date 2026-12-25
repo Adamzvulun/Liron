@@ -679,8 +679,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     () => seen && { userId, seen, mark: (id: string) => void player.markGuideSeen([id]) },
     [userId, seen, player],
   );
+  // While the records are unread Nour waits to be asked: what she points at isn’t there.
+  const unread = state.error !== null;
   const welcomeDue = Boolean(
-    seen && !seen.has(GUIDE_IDS.welcome) && (closed || roads.some((r) => r.started)),
+    !unread && seen && !seen.has(GUIDE_IDS.welcome) && (closed || roads.some((r) => r.started)),
   );
   // One voice at a time (the-guide.md R9, #408): a celebration, then the first page, then the
   // guide, which speaks only on the square and waits a visit once something else has spoken.
@@ -689,7 +691,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   // and Nour says one line about it, at most once a visit (Got it, or the welcome, hushes Nour
   // until the player leaves the square).
   const intro =
-    seen && state.wallet && state.profile
+    !unread && seen && state.wallet && state.profile
       ? nextIntroduction(
           {
             gold: state.wallet.gold,
@@ -1066,16 +1068,16 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   const square = (
     <City
       bar={
-        !state.error && (
-          <SquareNext
-            today={state.today}
-            subjects={subjects}
-            compass={compass}
-            contracts={state.contracts}
-            failed={roadsFailed}
-            loading={read === null}
-          />
-        )
+        // Progress that can’t load is said here too, once, with no step or quests to go stale.
+        // `today` stays: the emptied quests keep their room, so Reload doesn’t come up in it.
+        <SquareNext
+          today={state.today}
+          subjects={subjects}
+          compass={unread ? NO_LINES : compass}
+          contracts={unread ? null : state.contracts}
+          failed={unread || roadsFailed}
+          loading={!unread && read === null}
+        />
       }
       subjects={subjects}
       look={state.profile?.avatar}
