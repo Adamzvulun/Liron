@@ -37,6 +37,20 @@ async function key(page: Page, ms: number, gap: number) {
 }
 
 test.describe('the wire', () => {
+  test('friends that couldn’t be read are not called none, and can be read again (#1413)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], MORSE, [], withFriend);
+    const down = '**/rest/v1/rpc/fellowship';
+    await page.route(down, (route) => route.fulfill({ status: 500, json: { message: 'down' } }));
+    await page.goto('/signal-tower?open=wire');
+    await expect(page.getByRole('alert')).toContainText('Your friends couldn’t be read.');
+    await expect(page.getByText('The wire is for friends.')).toHaveCount(0);
+    await page.unroute(down);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('button', { name: 'Open a line to Basma' })).toBeVisible();
+  });
+
   test('two friends on the line hear and read each other’s key', async ({ browser }) => {
     test.setTimeout(60_000);
     const relay = wireRelay();

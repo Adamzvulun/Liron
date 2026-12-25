@@ -31,6 +31,8 @@ export interface FriendPose {
   flip: boolean;
   /** The seat they're on, once they've got there. */
   sat: { id: string; front: boolean } | null;
+  /** As `Friend.still`, of the friend this was drawn from: React draws one render behind them. */
+  still: boolean;
 }
 
 /**
@@ -125,6 +127,7 @@ export function useFriends(
           side,
           flip,
           sat: sat && { id: sat.id, front: sat.dir[0] + sat.dir[1] > 0 },
+          still: !!f.still,
         },
       ];
     });

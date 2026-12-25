@@ -46,6 +46,8 @@ export const giftFor = (args: object) => {
   unpaid.set(what, gift);
   return gift;
 };
+/** Sent before with no word that it wasn’t paid. */
+export const maybePaid = (args: object) => !!unpaid.get(JSON.stringify(args))?.tries;
 export const giftPaid = (args: object) => unpaid.delete(JSON.stringify(args));
 
 /** The gift's rpc args when the form is valid, else null (the database checks again). */

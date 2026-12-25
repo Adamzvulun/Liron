@@ -145,13 +145,14 @@ for (const right of [false, true])
     await page.goto('/signal-tower?open=koch&run=short');
     await run(page, 'Begin', right);
     // The first run finishes a step: its announcement says the road has been read.
-    await expect(page.getByText('A step of your road')).toBeVisible();
+    await expect(page.getByText('A step of your road').first()).toBeVisible();
     const gold = page.locator('.lesson__score .btn--main');
     await expect(gold).toHaveText(['Next run']);
     await expect(page.getByRole('button', { name: /learn U/ })).toHaveCount(0);
     await gold.click();
     await expect(page.getByLabel('Run')).toBeVisible();
-    await expect(page.getByRole('region', { name: /^Koch lesson/ })).toBeFocused();
+    // The new card’s heading, not a ring round the whole lesson (#1413).
+    await expect(page.getByRole('heading', { name: /^Listening/ })).toBeFocused();
   });
 
 test('the road’s step behind another door: “Next:” in gold first, “Next run” under it', async ({
@@ -165,4 +166,31 @@ test('the road’s step behind another door: “Next:” in gold first, “Next 
   await page.getByRole('button', { name: 'Begin' }).click();
   const buttons = page.locator('.lesson__score .btn--main');
   await expect(buttons).toHaveText([/^Next: Face /, 'Next run'], { timeout: 30_000 });
+});
+
+test('a passed trial tells its story once (#1413)', async ({ page }) => {
+  test.setTimeout(90_000);
+  await readyToRun(page);
+  await signedIn(
+    page,
+    [],
+    [],
+    morseSeed(MORSE_ROAD.findIndex((s) => s.id === 'trial:1')) as object,
+  );
+  await page.goto('/signal-tower?open=trial');
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await page.getByRole('button', { name: 'Face the trial' }).click();
+  await expect(page.getByLabel('Run')).toBeVisible();
+  await expect.poll(async () => (await morseRuns(page, DIT)).length).toBeGreaterThan(0);
+  const codes = (await morseRuns(page, DIT)).at(-1) ?? [];
+  for (const code of codes) await page.keyboard.press(BY_CODE.get(code) ?? '?');
+  await expect(async () => {
+    await page.clock.runFor(1200);
+    await expect(page.getByRole('heading', { name: 'The gate opens' })).toBeVisible({
+      timeout: 100,
+    });
+  }).toPass({ intervals: [100], timeout: 20_000 });
+  await page.clock.resume();
+  await expect(page.getByText('A step of your road').first()).toBeVisible();
+  await expect(page.getByText(/The gate swings open onto the upper stair/)).toHaveCount(1);
 });

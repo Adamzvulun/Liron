@@ -38,6 +38,14 @@ test.describe('The Long Copy in the Codebook (#509)', () => {
     await page.getByRole('button', { name: 'Answer it' }).click();
     await expect(page.getByText(/The Long Copy · 25 wpm/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Another line' })).toBeVisible();
+    // Which answers were right, not a bare percentage (#1413).
+    const summary = page.getByText(/^[0-3] of 3 right$/);
+    await expect(summary).toBeVisible();
+    const right = Number((await summary.innerText())[0]);
+    const answers = page.getByRole('listitem').filter({ hasText: 'You said' });
+    await expect(answers).toHaveCount(3);
+    await expect(answers.filter({ hasText: '✓ Right.' })).toHaveCount(right);
+    await expect(answers.filter({ hasText: '✕ It was' })).toHaveCount(3 - right);
     await expect.poll(() => calls.filter((c) => c.rpc === 'record_result').length).toBe(1);
     expect(calls.find((c) => c.rpc === 'record_result')?.args).toMatchObject({
       p_subject: 'morse',
@@ -70,6 +78,7 @@ test.describe('The Long Copy in the Codebook (#509)', () => {
     await expect(page.getByText(/finish/)).toBeVisible({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByText('You copied: CQ DE QN4IL')).toBeVisible();
+    await expect(page.getByText('Scored on the words you copied right')).toBeVisible();
     await expect.poll(() => calls.filter((c) => c.rpc === 'record_result').length).toBe(1);
     expect(calls.find((c) => c.rpc === 'record_result')?.args).toMatchObject({
       p_skill: 'head-copy',

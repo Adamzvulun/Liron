@@ -27,7 +27,7 @@ import type { Rounds } from './fellowship/Arena.tsx';
 import { PlaceScreen } from './city/PlaceScreen.tsx';
 import { ErrorBoundary, PlaceBoundary, QuietBoundary } from './ErrorBoundary.tsx';
 import { Link } from './Link.tsx';
-import { navigate, usePath } from './router.ts';
+import { navigate, useHistoryState, usePath } from './router.ts';
 import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
@@ -51,6 +51,8 @@ import {
 import { loadLedger, type LedgerSources } from './player/ledger.ts';
 import { firstPageClosed } from './player/firstPage.ts';
 import { ADMIN_PATH } from './admin/path.ts';
+import { guardButtons } from './player/useDialogFocus.ts';
+import { levelOf, openRoom } from './admin/room.ts';
 import { SETTINGS_PATH } from './player/path.ts';
 import { KeeperSheet } from './admin/KeeperSheet.tsx';
 import { useAdminListed } from './admin/keeper.ts';
@@ -230,10 +232,10 @@ const forRooms = ({ owned, sample }: { owned: string[]; sample?: { home: string[
 const marksFor = ({ owned, sample }: { owned: string[]; sample?: { home: string[] } }) =>
   sample?.home.filter((id) => !owned.includes(id));
 const readNotes = fellowship ? () => fellowship.notes() : undefined;
-const saveHome = (layout: Layout, where: RoomId) => {
-  const sent = mine ? mine.saveHome(layout, where) : Promise.reject(new Error('not signed in'));
-  return rooms.save(sent);
-};
+// No store, no player, no house.
+const saveHome = mine
+  ? (layout: Layout, where: RoomId) => rooms.save(() => mine.saveHome(layout, where))
+  : undefined;
 
 const sharing = fellowship
   ? {
@@ -482,8 +484,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   const path = usePath();
   // Asked once a session (ADR 0067); /admin opens the sheet for a listed account only.
   const listed = useAdminListed(supabase);
-  const [keeperOpened, setKeeperOpened] = useState(false);
-  const keeperOpen = listed === true && (keeperOpened || path === ADMIN_PATH);
+  const keeperOpen = levelOf(useHistoryState(), path) > 0 && listed === true;
   const [facts, setFacts] = useState<RoadFacts>(ASSUMED_FACTS);
   // Again on each move: a kept answer comes back at once, and one the site couldn't give is
   // asked once more (road/facts.ts).
@@ -1073,7 +1074,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     return (
       <ErrorBoundary key="admin" inApp>
         <Suspense fallback={null}>
-          <Admin client={supabase ?? null} lost={<Lost />} services={services} />
+          {/* The room without its sheet: the same guard against a double tap. */}
+          <div style={{ display: 'contents' }} onClickCapture={guardButtons}>
+            <Admin client={supabase ?? null} lost={<Lost />} services={services} />
+          </div>
         </Suspense>
       </ErrorBoundary>
     );
@@ -1118,17 +1122,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             listed
               ? {
                   open: keeperOpen,
-                  onOpen: () => setKeeperOpened(true),
+                  onOpen: openRoom,
                   sheet: (
-                    <KeeperSheet
-                      client={supabase ?? null}
-                      lost={<Lost />}
-                      services={services}
-                      onClose={() => {
-                        setKeeperOpened(false);
-                        if (path === ADMIN_PATH) navigate('/');
-                      }}
-                    />
+                    <KeeperSheet client={supabase ?? null} lost={<Lost />} services={services} />
                   ),
                 }
               : undefined

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { COLS, floorPoint, ROWS, HALF_H } from '../../src/core/home/corner/grid.ts';
 import { wallPoint } from '../../src/core/home/corner/walls.ts';
 import {
@@ -41,9 +41,11 @@ import {
   focusSensible,
   axe,
   everyDiamond,
+  linesSaid,
+  aMoment,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
-import { signedIn, type Extras } from './fake-supabase.ts';
+import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
 // Decorating Your House from the corner (#1025): Decorate on a floor of diamonds,
 // COLS × ROWS. Done saves (#1029), and nothing is sent before it. Each diamond is a
@@ -131,6 +133,8 @@ test.describe('the way in and back', () => {
     await open(page);
     await expect(diamonds(page)).toHaveCount(0);
     for (const leave of ['Done', 'Cancel', 'Done']) {
+      // Decorate lies where Done was, on a wide screen: pressed this soon it’s the same tap.
+      await aMoment(page);
       await enter(page);
       await focusKept(page);
       await expect(region(page).getByRole('heading', { name: 'In the tray' })).toBeVisible();
@@ -172,9 +176,15 @@ test.describe('the way in and back', () => {
     await moveChest();
     await button(page, 'Cancel').click();
     await stands(page, 'home:chest', [9, 3]);
+    await aMoment(page);
     await enter(page);
     await moveChest();
-    await page.getByRole('link', { name: '← Back to the square' }).click();
+    const toSquare = page.getByRole('link', { name: '← Back to the square' });
+    // With changes, the first press stays and says so (#1387); by key the second, as a click on
+    // the same spot this soon is a double tap’s.
+    await toSquare.click();
+    await expect(page.locator('.deco__say')).toContainText('Your changes aren’t saved.');
+    await toSquare.press('Enter');
     await expect(page).toHaveURL(/\/$/);
     await page.goBack();
     await furnished(page, STARTER);
@@ -255,7 +265,6 @@ test.describe('the way in and back', () => {
     await signedIn(page);
     await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
     await page.goto('/house?view=corner');
-    await furnished(page, STARTER);
     await expect(page.getByRole('alert')).toContainText(
       'Your room couldn’t be loaded, so it can’t be decorated now. Try again later. Reload',
     );
@@ -403,6 +412,8 @@ test.describe('the larger floor', () => {
       expect(body.p_room).toBe(where === 'roof' ? 'roof' : 'home');
       expect(body.p_layout.pieces).toHaveLength(layout.pieces.length + 1);
       expect(body.p_layout.pieces).toEqual(expect.arrayContaining(layout.pieces));
+      // Closed, its step back is taken: leaving before that can abort the next page.
+      await expect(button(page, 'Decorate')).toBeVisible();
     }
     expect(sent).toHaveLength(2);
   });
@@ -1102,9 +1113,14 @@ test.describe('what the review found', () => {
       await page.keyboard.press('Enter');
       await expect(said(page, holding(DEFS.get(id)?.name ?? id))).toBeVisible();
       for (const key of keys) await page.keyboard.press(key);
+      const heard = await linesSaid(page, '.deco__say');
       for (let i = 0; i < 2; i++) {
         await page.keyboard.press('Enter');
         await expect(said(page, refused)).toBeVisible();
+        // Put in afresh each time, or a screen reader says nothing the second time (#1387).
+        await expect
+          .poll(async () => (await heard()).filter((l) => l.includes(refused)))
+          .toHaveLength(i + 1);
         await expect(button(page, 'Put it back')).toBeVisible();
         await stands(page, id, [...stays]);
       }
@@ -1549,4 +1565,778 @@ test.describe('the line that says every place is taken', () => {
       await button(page, 'Pick up the picture').click();
       await lineInSight(page, TAKEN);
     });
+});
+
+// What a screen reader is told in Decorate (#1387). The lines in sight stay as they were.
+test.describe('Decorate, heard', () => {
+  /** Too small to be seen: it, or something that holds it. */
+  const unseen = (of: Locator) =>
+    of.evaluate((el) => {
+      for (let e: Element | null = el; e; e = e.parentElement) {
+        const { width, height } = e.getBoundingClientRect();
+        if (width <= 1 && height <= 1) return true;
+      }
+      return false;
+    });
+  const times = (heard: () => Promise<string[]>, words: string) => async () =>
+    (await heard()).filter((l) => l.includes(words)).length;
+
+  test('an arrow with a piece in hand says whether it fits there, each square', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'no keyboard on the phone');
+    await decorate(page, CHAIR);
+    await keyTo(page, [2, 6]);
+    await page.keyboard.press('Enter');
+    await expect(said(page, holding('chair'))).toBeVisible();
+    const heard = await linesSaid(page, '.deco__say');
+    const fits = times(heard, 'It fits here.');
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(fits).toBe(1);
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(fits).toBe(2);
+    // Heard, not seen: the line in sight is the holding one.
+    await expect(said(page, holding('chair'))).toBeVisible();
+    expect(await unseen(page.locator('.deco__say').getByText('It fits here.'))).toBe(true);
+    // Round to the door: the last step is the one that doesn’t fit.
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowUp');
+    await page.keyboard.press('ArrowUp');
+    await stands(page, 'home-chair', [0, 4]);
+    await expect.poll(async () => (await heard()).at(-1)).toContain('That would block the door.');
+    const before = await fits();
+    await page.keyboard.press('ArrowDown');
+    await expect.poll(fits).toBe(before + 1);
+  });
+
+  test('an arrow along the wall says whether the piece fits that place', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'no keyboard on the phone');
+    await decorate(page, BARE);
+    await tabTo(page, button(page, 'Pick up the clock'));
+    await page.keyboard.press('Enter');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
+    const heard = await linesSaid(page, '.deco__say');
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(times(heard, 'The lantern already hangs there.')).toBe(1);
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(times(heard, 'It fits here.')).toBe(1);
+  });
+
+  test('a piece set down is followed by where it went, out of sight', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'the same on both');
+    await decorate(page, CHAIR);
+    const line = page.locator('.deco__say');
+    await keyTo(page, [2, 6]);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(line).toHaveText(/^Set down the chair\.\s*Column 4, row 7/);
+    expect(await unseen(line.getByText(/Column 4, row 7/))).toBe(true);
+    await expect(line.getByText('Set down the chair.')).toBeVisible();
+    await tabTo(page, button(page, 'Pick up the clock'));
+    await page.keyboard.press('Enter');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(line).toHaveText(/^Set down the clock\.\s*Left wall, place 1/);
+  });
+});
+
+// The browser’s Back in Decorate, and a save that fails once you have left (#1387).
+test.describe('Back from Decorate', () => {
+  const UNSAVED =
+    'Your changes aren’t saved. Press Done to keep them, or go back again to leave without them.';
+  const LOST = (word: string) => `Your last changes to the ${word} couldn’t be saved.`;
+  const SQUARE = /\/$/;
+  const HOUSE = /\/house\?view=corner$/;
+
+  test.beforeEach(({ isMobile }) => {
+    test.skip(!isMobile, 'the same on both');
+  });
+
+  /** From the square into the house, so there is a page before it, then into Decorate. */
+  async function fromSquare(page: Page) {
+    await signedIn(page, [], [], null, [], { owned: OWNED, home: STARTER });
+    await page.goto('/');
+    await page.goto('/house?view=corner');
+    await furnished(page, STARTER);
+    await enter(page);
+  }
+  async function closed(page: Page) {
+    await expect(button(page, 'Decorate')).toBeVisible();
+    await expect(region(page)).toHaveCount(0);
+    await expect(diamonds(page)).toHaveCount(0);
+    await expect(page).toHaveURL(HOUSE);
+  }
+  async function moveChest(page: Page) {
+    await lift(page, true, STARTER, 'home:chest');
+    await tapCell(page, true, [6, 7]);
+    await expect(said(page, 'Set down the travel chest.')).toBeVisible();
+  }
+  async function setOutChair(page: Page) {
+    await button(page, 'Pick up the chair').click();
+    await tapCell(page, true, [3, 7]);
+    await expect(said(page, 'Set down the chair.')).toBeVisible();
+  }
+  async function warned(page: Page) {
+    await page.goBack();
+    await expect(page.locator('.deco__say')).toHaveText(UNSAVED);
+    await lineInSight(page, UNSAVED);
+    await expect(diamonds(page)).toHaveCount(COLS * ROWS);
+    await expect(page).toHaveURL(HOUSE);
+  }
+
+  test('with nothing changed, Back shows the room and the next leaves the house', async ({
+    page,
+  }) => {
+    await fromSquare(page);
+    await page.goBack();
+    await closed(page);
+    await focusKept(page);
+    // A piece picked up and put back is no change.
+    await enter(page);
+    await lift(page, true, STARTER, 'home:chest');
+    await button(page, 'Put it back').click();
+    await page.goBack();
+    await closed(page);
+    // Done and Cancel leave no step behind them.
+    for (const leave of ['Done', 'Cancel']) {
+      await enter(page);
+      await button(page, leave).click();
+      await closed(page);
+    }
+    await page.goBack();
+    await expect(page).toHaveURL(SQUARE);
+  });
+
+  test('with changes, Back stays and says so, asks again after another, then leaves them', async ({
+    page,
+  }) => {
+    const sent = saves(page);
+    await fromSquare(page);
+    await moveChest(page);
+    await warned(page);
+    await stands(page, 'home:chest', [6, 6]);
+    await setOutChair(page);
+    await warned(page);
+    await page.goBack();
+    await closed(page);
+    await stands(page, 'home:chest', [9, 3]);
+    await expect(piece(page, 'home-chair')).toHaveCount(0);
+    expect(sent).toEqual([]);
+    await page.goBack();
+    await expect(page).toHaveURL(SQUARE);
+  });
+
+  for (const leave of ['Done', 'Cancel']) {
+    test(`after the warning, ${leave} works as ever and one Back leaves the house`, async ({
+      page,
+    }) => {
+      const sent = saves(page);
+      await fromSquare(page);
+      await moveChest(page);
+      await warned(page);
+      await button(page, leave).click();
+      await closed(page);
+      await stands(page, 'home:chest', leave === 'Done' ? [6, 6] : [9, 3]);
+      expect(sent).toHaveLength(leave === 'Done' ? 1 : 0);
+      await page.goBack();
+      await expect(page).toHaveURL(SQUARE);
+    });
+  }
+
+  /** Holds the save until the returned function answers it. */
+  async function holdSave(page: Page) {
+    let answer: (ok: boolean) => void = () => {};
+    const held = new Promise<boolean>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/save_home', async (route) => {
+      if (await held) await route.fallback();
+      else await route.fulfill({ status: 500, json: { message: 'boom' } });
+    });
+    return async (ok: boolean) => {
+      const done = page.waitForResponse('**/rest/v1/rpc/save_home');
+      answer(ok);
+      await (await done).finished();
+    };
+  }
+
+  test('Back while “Saving…” keeps you in the house, saved, with no step too many', async ({
+    page,
+  }) => {
+    const sent = saves(page);
+    await fromSquare(page);
+    await moveChest(page);
+    const answer = await holdSave(page);
+    await button(page, 'Done').click();
+    await expect(button(page, 'Saving…')).toBeVisible();
+    await page.goBack();
+    await expect(page.locator('.deco__say')).toHaveText(
+      'Your room is still being saved. Go back again to leave.',
+    );
+    await expect(page).toHaveURL(HOUSE);
+    await answer(true);
+    await closed(page);
+    await stands(page, 'home:chest', [6, 6]);
+    expect(sent).toHaveLength(1);
+    await page.goBack();
+    await expect(page).toHaveURL(SQUARE);
+  });
+
+  test('a save that fails after Back from Decorate is still told', async ({ page }) => {
+    await fromSquare(page);
+    await moveChest(page);
+    const answer = await holdSave(page);
+    await button(page, 'Done').click();
+    await expect(button(page, 'Saving…')).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(HOUSE);
+    await answer(false);
+    // In the room, or still in Decorate if Back waited for the answer.
+    await expect(said(page, LOST('room')).or(said(page, 'Couldn’t save your room.'))).toBeVisible();
+  });
+
+  for (const ok of [true, false])
+    test(`a second Back while “Saving…” shows the room, and the save goes on, ${ok ? 'landing' : 'failing'}`, async ({
+      page,
+    }) => {
+      await fromSquare(page);
+      await moveChest(page);
+      const answer = await holdSave(page);
+      await button(page, 'Done').click();
+      await page.goBack();
+      await expect(page.locator('.deco__say')).toContainText('is still being saved');
+      await page.goBack();
+      await closed(page);
+      // Not over a room about to change.
+      await button(page, 'Decorate').click();
+      await expect(said(page, 'Your room is still being saved.')).toBeVisible();
+      await expect(diamonds(page)).toHaveCount(0);
+      await answer(ok);
+      if (ok) await stands(page, 'home:chest', [6, 6]);
+      // With the room on screen already, at once.
+      else await expect(said(page, LOST('room'))).toBeVisible();
+      await page.goBack();
+      await expect(page).toHaveURL(SQUARE);
+    });
+
+  const toSquare = (page: Page) => page.getByRole('link', { name: '← Back to the square' });
+  /** The second press by key: a click on the same spot this soon is a double tap’s. */
+  const again = (page: Page) => toSquare(page).press('Enter');
+
+  test('the way to the square asks once, like Back, and a double click is one press', async ({
+    page,
+  }) => {
+    const sent = saves(page);
+    await fromSquare(page);
+    await moveChest(page);
+    // Two clicks that each count as one, as WebKit sends a touch double tap (#981).
+    const box = await toSquare(page).boundingBox();
+    if (!box) throw new Error('no link');
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    await page.mouse.click(x, y);
+    await page.mouse.click(x, y);
+    await expect(page.locator('.deco__say')).toHaveText(UNSAVED);
+    await expect(diamonds(page)).toHaveCount(COLS * ROWS);
+    await expect(page).toHaveURL(HOUSE);
+    await again(page);
+    await expect(page).toHaveURL(SQUARE);
+    expect(sent).toEqual([]);
+  });
+
+  test('with nothing changed, the way to the square leaves at once and adds no step', async ({
+    page,
+  }) => {
+    await fromSquare(page);
+    await toSquare(page).click();
+    await expect(page).toHaveURL(SQUARE);
+    await page.goBack();
+    await closed(page);
+    await page.goBack();
+    await expect(page).toHaveURL(SQUARE);
+  });
+
+  test('the way to the square says the room is still being saved, then leaves', async ({
+    page,
+  }) => {
+    await fromSquare(page);
+    await moveChest(page);
+    const answer = await holdSave(page);
+    await button(page, 'Done').click();
+    await toSquare(page).click();
+    await expect(page.locator('.deco__say')).toHaveText(
+      'Your room is still being saved. Go back again to leave.',
+    );
+    await again(page);
+    await expect(page).toHaveURL(SQUARE);
+    await answer(true);
+  });
+
+  const UNSURE = 'Your room may not be saved yet. Check your connection.';
+
+  /** Done, and no answer for as long as the app waits. */
+  async function unanswered(page: Page) {
+    await page.clock.install();
+    await fromSquare(page);
+    await moveChest(page);
+    const answer = await holdSave(page);
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().includes('/rpc/save_home')) asked.push(r.postData() ?? '');
+    });
+    await button(page, 'Done').click();
+    await expect(button(page, 'Saving…')).toBeVisible();
+    await page.clock.runFor(10_000);
+    await expect(page.locator('.deco__say')).toHaveText(UNSURE);
+    await expect(button(page, 'Done')).toBeEnabled();
+    await expect(button(page, 'Cancel')).toBeEnabled();
+    return { answer, asked };
+  }
+
+  test('no answer doesn’t pull the focus from the way to the square', async ({ page }) => {
+    await page.clock.install();
+    await fromSquare(page);
+    await moveChest(page);
+    const answer = await holdSave(page);
+    await button(page, 'Done').click();
+    await expect(button(page, 'Saving…')).toBeVisible();
+    await toSquare(page).focus();
+    await page.clock.runFor(10_000);
+    await expect(page.locator('.deco__say')).toHaveText(UNSURE);
+    await expect(toSquare(page)).toBeFocused();
+    await answer(true);
+  });
+
+  for (const name of ['Done', 'Cancel']) {
+    test(`a double tap on ${name} closes Decorate and does nothing in the room`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await fromSquare(page);
+      await moveChest(page);
+      const box = await button(page, name).boundingBox();
+      if (!box) throw new Error('no button');
+      // Two clicks that each count as one, as WebKit sends a touch double tap (#981).
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.click(x, y);
+      await closed(page);
+      await page.mouse.click(x, y);
+      await expect(scene(page)).not.toHaveAttribute('data-walking', /.*/, { timeout: 0 });
+      await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+      await expect(scene(page)).toHaveAttribute('data-at', '0,4');
+    });
+
+    test(`a held Enter on ${name} doesn’t open Decorate again`, async ({ page }) => {
+      await fromSquare(page);
+      await moveChest(page);
+      await button(page, name).focus();
+      await page.keyboard.down('Enter');
+      await expect(button(page, 'Decorate')).toBeFocused();
+      // Held down: the key repeats.
+      await page.keyboard.down('Enter');
+      await page.keyboard.up('Enter');
+      await expect(editing(page)).toHaveCount(0);
+    });
+  }
+
+  test('a save with no answer gives the buttons back; answered late, it closes if nothing was done since', async ({
+    page,
+  }) => {
+    const { answer } = await unanswered(page);
+    await answer(true);
+    await closed(page);
+    await stands(page, 'home:chest', [6, 6]);
+  });
+
+  test('a late answer closes nothing done since, and a second Done is sent after the first', async ({
+    page,
+  }) => {
+    const { answer, asked } = await unanswered(page);
+    await setOutChair(page);
+    await button(page, 'Done').click();
+    await expect(button(page, 'Saving…')).toBeVisible();
+    expect(asked).toHaveLength(1);
+    await answer(true);
+    await closed(page);
+    await expect.poll(() => asked.length).toBe(2);
+    expect(asked[1]).toContain('home-chair');
+    await expect(piece(page, 'home-chair')).toHaveCount(1);
+  });
+
+  test('a late answer while you go on decorating leaves you there', async ({ page }) => {
+    const { answer } = await unanswered(page);
+    await setOutChair(page);
+    await answer(true);
+    await expect(diamonds(page)).toHaveCount(COLS * ROWS);
+    await expect(piece(page, 'home-chair')).toHaveCount(1);
+    // The chest is saved now; the chair isn’t.
+    await button(page, 'Cancel').click();
+    await closed(page);
+    await stands(page, 'home:chest', [6, 6]);
+    await expect(piece(page, 'home-chair')).toHaveCount(0);
+  });
+
+  test('a reload in Decorate leaves no step behind, and Back works after it', async ({ page }) => {
+    await fromSquare(page);
+    await moveChest(page);
+    await page.reload();
+    await closed(page);
+    await enter(page);
+    await page.goBack();
+    await closed(page);
+    await page.goBack();
+    await expect(page).toHaveURL(SQUARE);
+  });
+
+  for (const word of ['room', 'roof']) {
+    test(`a save that fails after you left the ${word} is said when it next shows, once`, async ({
+      page,
+    }) => {
+      const hash = word === 'roof' ? '#roof' : '';
+      const show = async () => {
+        await expect(button(page, 'Decorate')).toBeVisible();
+        if (word === 'room') await furnished(page, STARTER);
+      };
+      const leaveHouse = async () => {
+        await toSquare(page).click();
+        await expect(page).toHaveURL(SQUARE);
+      };
+      // From Decorate with the save under way: the first press says so, the second leaves.
+      const leaveSaving = async () => {
+        await toSquare(page).click();
+        await expect(page.locator('.deco__say')).toContainText('is still being saved');
+        await again(page);
+        await expect(page).toHaveURL(SQUARE);
+      };
+      const goIn = async () => {
+        await show();
+        await button(page, 'Decorate').click();
+        await expect(diamonds(page)).toHaveCount(COLS * ROWS);
+        await button(page, 'Pick up the chair').click();
+        await tapCell(page, true, [6, 7]);
+        await expect(said(page, 'Set down the chair.')).toBeVisible();
+      };
+      await page.clock.install();
+      await signedIn(page, [], [], null, [], {
+        owned: OWNED,
+        home: STARTER,
+        roof: ROOF_STARTER,
+      });
+      await page.goto(`/house?view=corner${hash}`);
+      await goIn();
+      const answer = await holdSave(page);
+      await button(page, 'Done').click();
+      await expect(button(page, 'Saving…')).toBeVisible();
+      await leaveSaving();
+      await answer(false);
+      await page.goBack();
+      await show();
+      await expect(said(page, LOST(word))).toBeVisible();
+      // Once: not the next time.
+      await leaveHouse();
+      await page.goBack();
+      await show();
+      await page.clock.runFor(2_000);
+      await expect(page.getByText(LOST(word))).toHaveCount(0);
+      // A failure seen in Decorate isn’t told again, and one that saves tells nothing.
+      await page.unroute('**/rest/v1/rpc/save_home');
+      await page.route('**/rest/v1/rpc/save_home', (route) =>
+        route.fulfill({ status: 500, json: { message: 'boom' } }),
+      );
+      await goIn();
+      await button(page, 'Done').click();
+      await expect(said(page, `Couldn’t save your ${word}.`)).toBeVisible();
+      await button(page, 'Cancel').click();
+      await show();
+      await page.clock.runFor(2_000);
+      await expect(page.getByText(LOST(word))).toHaveCount(0);
+      await page.unroute('**/rest/v1/rpc/save_home');
+      await goIn();
+      const saved = await holdSave(page);
+      await button(page, 'Done').click();
+      await leaveSaving();
+      await saved(true);
+      await page.goBack();
+      await expect(button(page, 'Decorate')).toBeVisible();
+      await page.clock.runFor(2_000);
+      await expect(page.getByText(LOST(word))).toHaveCount(0);
+    });
+  }
+});
+
+// What the review of #1387 found.
+test.describe('a save that outlasts its Decorate', () => {
+  const BASMA = '00000000-0000-0000-0000-0000000000b2';
+  const toSquare = (page: Page) => page.getByRole('link', { name: '← Back to the square' });
+
+  test.beforeEach(({ isMobile }) => {
+    test.skip(!isMobile, 'the same on both');
+  });
+
+  /** Into Decorate by the square, the chest moved, and Done with no answer yet. */
+  async function sendChest(page: Page, extras: Extras = {}) {
+    await signedIn(page, [], [], null, [], { owned: OWNED, home: STARTER, ...extras });
+    await page.goto('/');
+    await page.goto('/house?view=corner');
+    await furnished(page, STARTER);
+    await enter(page);
+    await lift(page, true, STARTER, 'home:chest');
+    await tapCell(page, true, [6, 7]);
+    await expect(said(page, 'Set down the travel chest.')).toBeVisible();
+    let answer: (ok: boolean) => void = () => {};
+    const held = new Promise<boolean>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/save_home', async (route) => {
+      if (await held) await route.fallback();
+      else await route.fulfill({ status: 500, json: { message: 'boom' } });
+    });
+    await button(page, 'Done').click();
+    await expect(button(page, 'Saving…')).toBeVisible();
+    return async (ok: boolean) => {
+      const done = page.waitForResponse('**/rest/v1/rpc/save_home');
+      answer(ok);
+      await (await done).finished();
+    };
+  }
+
+  /** Back twice: the first says it is still saving. */
+  async function leaveDecorate(page: Page) {
+    await page.goBack();
+    await expect(page.locator('.deco__say')).toContainText('is still being saved');
+    await page.goBack();
+    await expect(button(page, 'Decorate')).toBeVisible();
+  }
+
+  test('after a climb the room waits for it, then stands as it was saved', async ({ page }) => {
+    const answer = await sendChest(page, { roof: ROOF_STARTER });
+    await leaveDecorate(page);
+    await button(page, 'Up to the roof').click();
+    await button(page, 'Down to your room').click();
+    await furnished(page, STARTER);
+    await button(page, 'Decorate').click();
+    await expect(page.getByText('Your room is still being saved.')).toBeVisible();
+    await expect(diamonds(page)).toHaveCount(0);
+    await answer(true);
+    await stands(page, 'home:chest', [6, 6]);
+    await enter(page);
+    await stands(page, 'home:chest', [6, 6]);
+  });
+
+  test('with no answer in 10 seconds, Decorate starts from what was sent', async ({ page }) => {
+    await page.clock.install();
+    await sendChest(page);
+    await page.clock.runFor(10_000);
+    await expect(button(page, 'Done')).toBeEnabled();
+    await button(page, 'Cancel').click();
+    await enter(page);
+    await stands(page, 'home:chest', [6, 6]);
+  });
+
+  test('a late answer closes nothing while a piece is in your hand', async ({ page }) => {
+    await page.clock.install();
+    const answer = await sendChest(page);
+    await page.clock.runFor(10_000);
+    await expect(button(page, 'Done')).toBeEnabled();
+    await button(page, 'Pick up the chair').click();
+    await answer(true);
+    await expect(diamonds(page)).toHaveCount(COLS * ROWS);
+    await expect(button(page, 'Put it back')).toBeVisible();
+  });
+
+  test('a lost save is told in your own room, never in a friend’s', async ({ page }) => {
+    await page.clock.install();
+    const lost = page.getByText('Your last changes to the room couldn’t be saved.');
+    const answer = await sendChest(page, {
+      fellowship: { friends: [friendCard(BASMA, 'Basma')] },
+    });
+    await toSquare(page).click();
+    await expect(page.locator('.deco__say')).toContainText('is still being saved');
+    await toSquare(page).press('Enter');
+    await expect(page).toHaveURL(/\/$/);
+    await answer(false);
+    // Within the page, or the line would be forgotten.
+    const go = (path: string) =>
+      page.evaluate((path) => {
+        history.pushState(null, '', path);
+        dispatchEvent(new PopStateEvent('popstate'));
+      }, path);
+    await go(`/house/visit/${BASMA}`);
+    await expect(page.getByRole('group', { name: /^Basma’s room/ })).toBeVisible();
+    await page.clock.runFor(2_000);
+    await expect(lost).toHaveCount(0);
+    await go('/house?view=corner');
+    await expect(button(page, 'Decorate')).toBeVisible();
+    await page.clock.runFor(2_000);
+    await expect(lost).toBeVisible();
+  });
+
+  const LOOK = 'Your new look couldn’t be saved.';
+  for (const first of ['look', 'room'] as const)
+    test(`a lost look and a lost room are each told once, the ${first} first`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      const answer = await sendChest(page);
+      // After signing in, or the stand-in answers first.
+      let failLook = () => {};
+      await page.route('**/rest/v1/profiles**', async (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback();
+        await new Promise<void>((done) => (failLook = done));
+        await route.fulfill({ status: 500, json: { message: 'no' } });
+      });
+      await leaveDecorate(page);
+      await button(page, 'In this room').click();
+      await button(page, 'Cupboard: open the wardrobe').click();
+      const panel = page.getByRole('dialog', { name: 'Wardrobe' });
+      await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+      await panel.locator('label', { hasText: 'Curls' }).first().click();
+      await panel.getByRole('button', { name: 'Save my look' }).click();
+      await expect(panel.getByRole('button', { name: 'Saving…' })).toBeVisible();
+      await panel.getByRole('button', { name: '← Back to the room' }).click();
+      await expect(panel).toBeHidden();
+      const lines = await linesSaid(page, '.corner__said');
+      const line = page.locator('.corner__said');
+      const fail = { look: async () => failLook(), room: () => answer(false) };
+      const words = { look: LOOK, room: 'Your last changes to the room couldn’t be saved.' };
+      const second = first === 'look' ? 'room' : 'look';
+      await fail[first]();
+      await expect(line).toContainText(words[first]);
+      await fail[second]();
+      await expect(line).toContainText(words[second]);
+      await expect(line).toContainText(words[first]);
+      // Each is added once: a line put back is read again.
+      for (const word of Object.values(words))
+        expect((await lines()).filter((l) => l.includes(word))).toHaveLength(1);
+      // Whole on a small phone.
+      await expect(line).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: `test-results/lost-both-${first}.png` });
+    });
+
+  test('a save that lands while you are at a friend’s leaves their room as it is', async ({
+    page,
+  }) => {
+    const answer = await sendChest(page, {
+      fellowship: { friends: [friendCard(BASMA, 'Basma')] },
+    });
+    await leaveDecorate(page);
+    // Within the page, as the app's own links go.
+    const go = (path: string) =>
+      page.evaluate((path) => {
+        history.pushState(null, '', path);
+        dispatchEvent(new PopStateEvent('popstate'));
+      }, path);
+    await go(`/house/visit/${BASMA}`);
+    await expect(page.getByRole('group', { name: /^Basma’s room/ })).toBeVisible();
+    await stands(page, 'home:chest', [9, 3]);
+    await answer(true);
+    // A turn of the page after the answer, so what it would draw is drawn.
+    await page.getByRole('button', { name: 'In this room', exact: true }).click();
+    await stands(page, 'home:chest', [9, 3]);
+    await go('/house?view=corner');
+    await stands(page, 'home:chest', [6, 6]);
+  });
+
+  test('a save that lands and moves your seat gets you up, at the door', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { owned: OWNED, home: CHAIR });
+    await page.goto('/');
+    await page.goto('/house?view=corner');
+    await furnished(page, CHAIR);
+    await enter(page);
+    await lift(page, true, CHAIR, 'home-chair');
+    await tapCell(page, true, [6, 7]);
+    await expect(said(page, 'Set down the chair.')).toBeVisible();
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/save_home', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await button(page, 'Done').click();
+    await leaveDecorate(page);
+    const news = await linesSaid(page, '.corner__news');
+    await button(page, 'In this room').click();
+    await button(page, 'Chair: sit down').click();
+    await expect(scene(page)).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
+    answer();
+    await stands(page, 'home-chair', [6, 7]);
+    await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+    await expect(scene(page)).toHaveAttribute('data-at', '0,4');
+    await expect.poll(news).toEqual(['You sit down on the chair.', 'You get up.']);
+  });
+
+  test('a save that lands and moves the seat you walk to stops you sitting there', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await signedIn(page, [], [], null, [], { owned: OWNED, home: CHAIR });
+    await page.goto('/');
+    await page.goto('/house?view=corner');
+    await furnished(page, CHAIR);
+    await enter(page);
+    await lift(page, true, CHAIR, 'home-chair');
+    await tapCell(page, true, [6, 7]);
+    await expect(said(page, 'Set down the chair.')).toBeVisible();
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/save_home', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await button(page, 'Done').click();
+    await leaveDecorate(page);
+    // The clock stands still, and the walk with it.
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await button(page, 'In this room').click();
+    await button(page, 'Chair: sit down').click();
+    await expect(scene(page)).toHaveAttribute('data-walking', /.*/);
+    answer();
+    await stands(page, 'home-chair', [6, 7]);
+    await page.clock.runFor(10_000);
+    await expect(scene(page)).not.toHaveAttribute('data-walking', /.*/);
+    await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+    await expect(scene(page)).toHaveAttribute('data-at', '0,4');
+  });
+
+  test('a double tap on the way to the square, with nothing changed, is one press', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], null, [], { owned: OWNED, home: STARTER });
+    await page.goto('/');
+    await page.goto('/house?view=corner');
+    await furnished(page, STARTER);
+    await enter(page);
+    // Both clicks before the step back has arrived, each counting as one, as WebKit sends them.
+    await toSquare(page).evaluate((link) => {
+      const r = link.getBoundingClientRect();
+      for (let i = 0; i < 2; i++)
+        link.dispatchEvent(
+          new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            detail: 1,
+            clientX: r.x + r.width / 2,
+            clientY: r.y + r.height / 2,
+          }),
+        );
+    });
+    await expect(page).toHaveURL(/\/$/);
+    // One step back, not two: the house is still behind the square.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/house\?view=corner$/);
+  });
+
+  test('an arrow with a piece held says only whether it fits', async ({ page }) => {
+    await decorate(page);
+    const lines = await linesSaid(page, '.deco__say');
+    await button(page, 'Pick up the chair').click();
+    await expect.poll(async () => (await lines()).join(' ')).toContain('Holding the chair.');
+    const before = (await lines()).length;
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => (await lines()).length).toBeGreaterThan(before);
+    const after = (await lines()).slice(before);
+    expect(after.join(' ')).not.toContain('Holding the chair.');
+    await expect(page.locator('.deco__say')).toHaveAttribute('aria-atomic', 'false');
+  });
 });

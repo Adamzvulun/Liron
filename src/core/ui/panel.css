@@ -251,6 +251,12 @@ h1.panel__title {
   }
 }
 
+/* A question with two answers: side by side, or one under the other. */
+.dialog__foot--two {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .dialog__go {
   min-width: min(12rem, 100%);
   /* It is stuck inside the board's scroll padding: without this, focusing it scrolls the card to

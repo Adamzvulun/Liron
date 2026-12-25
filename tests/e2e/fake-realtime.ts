@@ -11,13 +11,18 @@ export function wireRelay() {
   const rooms = new Map<string, Set<WebSocketRoute>>();
   const sockets = new Set<WebSocketRoute>();
   let refuse = false;
+  /** Whose socket is whose, and the pages whose line is down. */
+  const owners = new WeakMap<WebSocketRoute, Page>();
+  const down = new Set<Page | undefined>();
+  const cutOff = (ws: WebSocketRoute | null) => !!ws && down.has(owners.get(ws));
   /** Every broadcast seen, for assertions: topic, event and payload. */
   const sent: { topic: string; event: string; payload: unknown }[] = [];
 
   const pass = (from: WebSocketRoute | null, topic: string, event: string, payload: unknown) => {
     sent.push({ topic, event, payload });
+    if (cutOff(from)) return;
     for (const ws of rooms.get(topic) ?? []) {
-      if (ws === from) continue;
+      if (ws === from || cutOff(ws)) continue;
       ws.send(
         JSON.stringify([null, null, topic, 'broadcast', { type: 'broadcast', event, payload }]),
       );
@@ -47,6 +52,11 @@ export function wireRelay() {
     say(topic: string, event: string, payload: unknown) {
       pass(null, `realtime:${topic}`, event, payload);
     },
+    /** No broadcast passes to or from this page until the returned function is called. */
+    cut(page: Page) {
+      down.add(page);
+      return () => void down.delete(page);
+    },
     /** Refuses every join from now on, as Realtime does when a policy says no. */
     refuseJoins(on = true) {
       refuse = on;
@@ -61,6 +71,7 @@ export function wireRelay() {
     async connect(page: Page) {
       await page.routeWebSocket(/\/realtime\/v1\/websocket/, (ws) => {
         sockets.add(ws);
+        owners.set(ws, page);
         ws.onClose(() => leave(ws));
         ws.onMessage((message) => {
           if (typeof message !== 'string') {

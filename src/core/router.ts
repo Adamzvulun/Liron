@@ -15,17 +15,50 @@ function subscribe(onChange: () => void) {
 
 /** The path left by the last `navigate`: `undefined` on a page that hasn’t moved yet. */
 export let cameFrom: string | null | undefined;
-// The browser's Back or Forward: where that left from isn't known.
-if (typeof window !== 'undefined') window.addEventListener?.('popstate', () => (cameFrom = null));
+let holding: (() => boolean) | null = null;
+// Registered as the app loads, so ahead of every other listener: each of those may redraw the page.
+if (typeof window !== 'undefined')
+  window.addEventListener?.('popstate', (e) => {
+    if (holding?.()) return e.stopImmediatePropagation();
+    // The browser's Back or Forward: where that left from isn't known.
+    cameFrom = null;
+  });
+
+/** Asks `hold` about every Back and Forward first: true, and the app never hears of it. */
+export function holdBack(hold: () => boolean) {
+  holding = hold;
+  return () => {
+    holding = null;
+  };
+}
 
 /** The current path, e.g. "/" or "/signal-tower". */
 export function usePath(): string {
-  return useSyncExternalStore(subscribe, () => window.location.pathname);
+  return useSyncExternalStore(
+    subscribe,
+    () => window.location.pathname,
+    () => '/',
+  );
 }
 
 /** The current query, e.g. "?view=corner". */
 export function useSearch(): string {
   return useSyncExternalStore(subscribe, () => window.location.search);
+}
+
+/** The current entry's state; null on an entry that has none. */
+export function useHistoryState(): unknown {
+  return useSyncExternalStore(
+    subscribe,
+    () => window.history.state as unknown,
+    () => null,
+  );
+}
+
+/** A new entry at the same address, for a view over the page that Back should close. */
+export function pushEntry(state: unknown) {
+  window.history.pushState(state, '');
+  window.dispatchEvent(new Event(NAVIGATE));
 }
 
 /**

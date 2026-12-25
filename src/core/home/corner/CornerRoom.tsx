@@ -33,6 +33,7 @@ import {
   parseLayout,
   STARTER,
   type Layout,
+  type PieceDef,
   type RoomId,
 } from '../layout.ts';
 import { Cozy, PanelDialog } from '../panels.tsx';
@@ -41,7 +42,7 @@ import { isPanel, TITLES, usePanels, type Panel } from '../usePanels.ts';
 import { cellKey, findPath, type Cell, type Open } from '../path.ts';
 import { DEFS, OPEN_AFTER_MS, STEPS, thingName, USES, VISITING } from '../uses.ts';
 import type { Standing } from '../liveLink.ts';
-import { meantForDialog } from '../../player/useDialogFocus.ts';
+import { guardPage, guardTap, meantForDialog } from '../../player/useDialogFocus.ts';
 import { Figure } from './Figure.tsx';
 import { onSeat } from './friends.ts';
 import { useFriends, type Friend } from './useFriends.ts';
@@ -49,7 +50,7 @@ import { cellAt, floorPoint } from './grid.ts';
 import { GLOW, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
 import { PLACES } from './places.ts';
 import { useExtras, type Extras } from './useExtras.ts';
-import type { News } from './useNews.ts';
+import { useSaid, type News } from './useNews.ts';
 import { viewBoxFor } from './view.ts';
 import {
   advance,
@@ -69,7 +70,9 @@ import {
 import { besideIn, seatOn, standsFor } from './use.ts';
 import { artOf, pieceAt } from './hit.ts';
 import { CornerDecorate } from './CornerDecorate.tsx';
-import { UNREAD_ROOF, useTold } from '../useRoof.ts';
+import { cellName } from './decorate.ts';
+import { pendingSave, sendRoom, useLanded, useLostSave } from './lostSave.ts';
+import { ROOF_OPENED, ROOF_YOURS, UNREAD_ROOF, useTold } from '../useRoof.ts';
 import { useCornerDecorate } from './useCornerDecorate.ts';
 import './corner-room.css';
 
@@ -232,7 +235,7 @@ export function CornerRoom({
   const whose = visiting ? `${visiting.name}’s` : 'Your';
   const heading = `${whose} ${where === 'roof' ? 'roof' : visiting ? 'house' : 'House'}`;
   const uses = visiting ? VISITING : USES;
-  // A room that can't be read shows the starter's, and says so: it isn't the player's own.
+  // A room that can't be read shows walls and floor, and says so: no furniture is made up (#1387).
   const [layout, setLayout] = useState<Layout | null>(null);
   const [unreadHere, setUnread] = useState<boolean | 'saving'>(false);
   const wasRead = useRef(false);
@@ -247,9 +250,9 @@ export function CornerRoom({
       },
       (error: unknown) => {
         console.warn('The room couldn’t be read.', error);
-        // A later read that failed keeps the room that was read; before one, the starter’s.
+        // A later read that failed keeps the room that was read; before one, an empty one.
         if (!live || wasRead.current) return;
-        setLayout(STARTER);
+        setLayout({ ...STARTER, pieces: [] });
         setUnread(error instanceof StillSaving ? 'saving' : true);
       },
     );
@@ -422,9 +425,16 @@ export function CornerRoom({
   }, [layout, decorating]);
 
   const [lit, setLit] = useState(true);
+  const lamp = useRef(true);
+  // What only a screen reader needs to be told (#1387): your own doings, and friends'.
+  const [heard, hear] = useSaid();
+  // An arrow held down has moved you: where you are is said when it is let go.
+  const holding = useRef(false);
   const { open, openPanel, closePanel } = usePanels(panels);
   const [say, setSay] = useState('');
-  const [noted, hushNoted] = useTold([cozier, note].filter(Boolean).join(' '), decorating);
+  // Apart, so a line that comes second leaves the first as it is, and it isn't read again.
+  const [lostRoom, hushRoom] = useTold(cozier, decorating);
+  const [noted, hushNoted] = useTold(note ?? '', decorating);
   const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(hush.current), []);
   const tell = (line: string) => {
@@ -450,9 +460,11 @@ export function CornerRoom({
     if (!path) return false;
     then.current = end;
     // Any walk, even none at all, gets you up.
+    if (seat.current) hear('You get up.');
     sit(null);
     if (path.length) {
       turned.current = null;
+      hushRoom();
       hushNoted();
     }
     setTo(cell);
@@ -474,7 +486,8 @@ export function CornerRoom({
   const visit = (id: string) => {
     const p = layout?.pieces.find((q) => q.id === id);
     const def = p && DEFS.get(p.id);
-    if (!layout || !p || !def) return;
+    // A tap on the seat you're on leaves you there.
+    if (!layout || !p || !def || seat.current?.id === id) return;
     const open = floorOf(layout);
     const from = ahead(walk.current);
     const best = standsFor(p, def, blockedCells(layout, DEFS), grid)
@@ -490,8 +503,12 @@ export function CornerRoom({
         // Said or not as it was when you sat: marks go before the piece does.
         sit({ ...on, unsaid: samples?.includes(p.id) });
         show();
-      } else if (def.does === 'light') setLit((was) => !was);
-      else if (isPanel(def.does) && panels[def.does]) openPanel(def.does);
+        hear(`You sit down on the ${def.name}.`);
+      } else if (def.does === 'light') {
+        lamp.current = !lamp.current;
+        setLit(lamp.current);
+        hear(lamp.current ? 'The lantern is lit.' : 'The lantern is out.');
+      } else if (isPanel(def.does) && panels[def.does]) openPanel(def.does);
       else tell((visiting && def.visit) || def.line);
     };
     let early = false;
@@ -507,22 +524,58 @@ export function CornerRoom({
     }
   };
 
+  /** The gold button, the list's entry and Enter: on the seat you're on, they get you up. */
+  const press = (id: string) => {
+    const does = DEFS.get(id)?.does;
+    // With no room read there is nothing to walk to: what opens, opens.
+    if (unreadHere && does && isPanel(does)) openPanel(does);
+    else if (seat.current?.id === id) go(ahead(walk.current));
+    else visit(id);
+  };
+  /** Where an arrow has brought you: what the gold button names, or the square. */
+  const sayWhere = () => {
+    if (!layout) return;
+    const p = pose(walk.current);
+    const on: Cell = [Math.round(p.at[0]), Math.round(p.at[1])];
+    const def = DEFS.get(besideIn(layout, on, facedDir(p), grid) ?? '');
+    hear(def ? `By the ${def.name}.` : cellName(layout, on, door));
+  };
+  /** Why an arrow didn't take you to `cell`. */
+  const whyNot = (room: Layout, [x, y]: Cell) => {
+    const def = DEFS.get(blockedCells(room, DEFS).get(cellKey([x, y])) ?? '');
+    if (def) return `The ${def.name} is in the way.`;
+    const off = x < 0 || y < 0 || x >= grid.cols || y >= grid.rows;
+    return off ? 'You can’t go any farther that way.' : 'Can’t get there.';
+  };
+  const keyUp = (e: KeyboardEvent) => {
+    if (!holding.current || !STEPS[e.key.length === 1 ? e.key.toLowerCase() : e.key]) return;
+    holding.current = false;
+    if (pose(walk.current).moving) then.current = sayWhere;
+    else sayWhere();
+  };
+
   // The pet is painted apart from the figure, a square behind, once its shapes are in; a failed
   // file is asked for again, as the figure's are.
-  const petId = look.gear.pet;
-  const handId = look.gear.hand;
   // Asks for every file of the look, the pet's and the held piece's among them.
   const tried = useShapes(shapesOf(look));
+  // The look that is drawn, by Avatar's own rule: the old one until the new is whole, and a first
+  // one without a piece that failed. The figure is given it, so the pet goes by what is seen.
+  const [worn, setWorn] = useState<Look>();
+  const whole = shapes.ready(shapesOf(look)) || (tried && !worn);
+  if (worn !== look && whole && shapes.figure(look)) setWorn(look);
+  const dressed = worn ?? look;
+  const petId = dressed.gear.pet;
+  const handId = dressed.gear.hand;
   // And for what is held by itself: the pet moves as it comes, whatever else is still missing.
-  useShapes(handId ? [handId] : []);
+  useShapes(look.gear.hand ? [look.gear.hand] : []);
   const handPiece = handId ? shapes.piece(handId) : undefined;
   // The pet waits for what is held, or the try for it, which says what side is free.
-  const handKnown = !handId || tried || !!handPiece;
-  const petArt = petId && handKnown ? paintPet(look, shapes.piece(petId), seen.petFacing) : '';
+  const handKnown = !!worn || !handId || tried || !!handPiece;
+  const petArt = petId && handKnown ? paintPet(dressed, shapes.piece(petId), seen.petFacing) : '';
   // A pet never covers what is held: it starts beside the empty hand.
   // While what is held isn’t in, the figure may still hold the last thing: the side stays.
   const [petTo, setPetTo] = useState<1 | -1>(1);
-  const free = handId && !handPiece ? petTo : petSide(handPiece, look.build);
+  const free = handId && !handPiece ? petTo : petSide(handPiece, dressed.build);
   if (free !== petTo) setPetTo(free);
   // Before the paint: what is held is never shown with the pet still on its side.
   useLayoutEffect(() => {
@@ -553,6 +606,21 @@ export function CornerRoom({
   }, [onMove, layout, col, row, onSeatId, decorating, where]);
   const host = friends.find((f) => f.host);
 
+  // A friend sitting down or getting up, as they are drawn; how they were first seen isn't news.
+  const sitting = useRef(new Map<string, boolean>());
+  useEffect(() => {
+    const now = new Map<string, boolean>();
+    for (const f of friends) {
+      const c = inRoom.find((c) => c.id === f.id);
+      if (!c || f.still || c.still) continue;
+      const sat = !!c.sat;
+      now.set(f.id, sat);
+      const was = sitting.current.get(f.id);
+      if (was !== undefined && was !== sat) hear(`${f.name} ${sat ? 'sits down' : 'gets up'}.`);
+    }
+    sitting.current = now;
+  }, [friends, inRoom, hear]);
+
   // Without its body or head the figure paints nothing, and says nothing: the room says it, until
   // a later try brings them.
   const friendsTried = useShapes(friends.flatMap((f) => shapesOf(f.look)));
@@ -580,8 +648,20 @@ export function CornerRoom({
     };
   }, []);
 
+  useLostSave(where, !visiting && !!layout && !decorating, () =>
+    setCozier(`Your last changes to the ${place.word} couldn’t be saved.`),
+  );
+  const save = (room: Layout) => sendRoom(where, room, async () => onSave?.(room, where));
+  // What Decorate starts from, when that is a save still unanswered and not the room shown.
+  const [from, setFrom] = useState<Layout>();
+
   /** Decorate takes the room's place: a walk under way ends first, with nothing left to do. */
   const startDecorating = () => {
+    // Not over a room about to change: the next save would undo this one. With no answer for too
+    // long, from what was sent: never from anything older.
+    const coming = pendingSave(where);
+    if (coming && !coming.late) return tell(`Your ${place.word} is still being saved.`);
+    setFrom(coming?.room);
     stop();
     then.current = null;
     walk.current = arrive(walk.current);
@@ -590,20 +670,47 @@ export function CornerRoom({
     onDecorate?.();
     setDecorating(true);
   };
-  /** The saved room is on screen; furniture may stand where you stood. */
-  const decorated = (room: Layout) => {
+  /** The saved room is the room now; furniture may stand where you stood. */
+  const landed = (room: Layout) => {
     setLayout(room);
     onDecorated?.(room);
     // Nothing set out on a sample roof is saved, so none of it counts.
     if (!sampleRoof) setCozier(saved(room, samples ?? []));
     // Samples taken away while it saved are not put back by it.
     if (samples?.length || sampleRoof) onReread?.();
+  };
+  const toDoor = () => {
     walk.current = standing(door);
     turned.current = null;
     sit(null);
     // At the door you have walked on: the gold button names nothing you went to use.
     setUsed(null);
     setTo(door);
+  };
+  /**
+   * The room has changed under you: your walk is left alone, if it still can be. Off a seat, or a
+   * walk to one, that moved or went: you’d sit in the air.
+   */
+  const settle = (room: Layout) => {
+    const id = seat.current?.id ?? (then.current && used);
+    const where = (l: Layout | null) => JSON.stringify(l?.pieces.find((p) => p.id === id));
+    const moved = !!id && where(room) !== where(layout);
+    if (moved) then.current = null;
+    const [x, y] = walk.current.route.cells.at(-1) ?? door;
+    if (!moved && walkable(room, grid)(x, y)) return;
+    if (seat.current) hear('You get up.');
+    toDoor();
+  };
+  // Sent from a room that has since gone (a climb, a Back): this one takes it too.
+  useLanded(where, (room) => {
+    // Never your furniture in a friend’s house.
+    if (visiting || !wasRead.current) return;
+    setLayout(room);
+    settle(room);
+  });
+  const decorated = (room: Layout) => {
+    landed(room);
+    toDoor();
     setDecorating(false);
   };
 
@@ -644,7 +751,7 @@ export function CornerRoom({
     if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
       // A key held or doubled on a panel’s way back arrives here too: it uses nothing.
-      if (!meantForDialog(e.nativeEvent) && !seen.moving && beside) visit(beside);
+      if (!e.repeat && !meantForDialog(e.nativeEvent) && !seen.moving && beside) press(beside);
       return;
     }
     const d = STEPS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
@@ -656,7 +763,13 @@ export function CornerRoom({
     // A held key keeps only just ahead of the figure, so letting go stops it there.
     const from = e.repeat ? ahead(walk.current) : to;
     // A square off the floor or taken has no way to it: you turn to face it, if you stand still.
-    if (!go([from[0] + d[0], from[1] + d[1]]) && !seat.current && !pose(walk.current).moving) {
+    const cell: Cell = [from[0] + d[0], from[1] + d[1]];
+    if (go(cell, e.repeat ? null : sayWhere)) {
+      holding.current ||= e.repeat;
+      return;
+    }
+    if (!e.repeat) hear(whyNot(layout, cell));
+    if (!seat.current && !pose(walk.current).moving) {
       turned.current = d;
       show();
     }
@@ -676,10 +789,15 @@ export function CornerRoom({
     layout?.pieces.find((p) => p.id === used)?.id ??
     (layout && besideIn(layout, seen.on, facedDir(seen.facing), grid));
   const near = beside ? DEFS.get(beside) : undefined;
-  const things = (layout?.pieces ?? []).flatMap((p) => {
+  // Unread, the list keeps what opens something: nothing else on the screen leads there.
+  const things = ((unreadHere ? STARTER : layout)?.pieces ?? []).flatMap((p) => {
     const def = DEFS.get(p.id);
-    return def && def.does !== 'look' ? [def] : [];
+    const opens = def && isPanel(def.does) && panels[def.does];
+    return def && (unreadHere ? opens : def.does !== 'look') ? [def] : [];
   });
+  /** A thing by what pressing it does now: the seat you're on says “get up”. */
+  const named = (def: PieceDef) =>
+    thingName(def, seated?.id === def.id && !seen.moving ? { ...uses, sit: 'get up' } : uses);
   const [listed, setListed] = useState(false);
   const cozy = held === null ? null : coziness(held);
   useLayoutEffect(() => {
@@ -722,17 +840,22 @@ export function CornerRoom({
         (href) => pictures[href] === false,
       ));
   const strip = lost || unread || cramped;
+  // Nothing is listed or counted until there is a room to speak of.
+  const loading = !layout || (!ready && !lost && !unreadHere);
+  const canDecorate = !visiting && !!layout && !!elsewhere && !unread && !lost;
   // Upright, the guide’s card has a strip of its own; wider, it lies over the room.
   const upright = useMedia('(orientation: portrait)');
   const failed = (className: string, ref?: typeof fitLine) => (
     <p ref={ref} className={className} role="alert">
-      {lost || !unread
+      {lost
         ? `The ${place.word}’s pictures couldn’t be loaded. Check your connection.`
-        : unreadHere === 'saving'
-          ? 'Your last change may not be saved yet, so your room couldn’t be loaded. Check your connection, then reload to see what was saved.'
-          : unreadHere
-            ? 'Your room couldn’t be loaded, so it can’t be decorated now. Try again later.'
-            : 'Your room couldn’t be read, so the roof can’t be decorated.'}{' '}
+        : !unread
+          ? `${friends.find((f) => f.id === lostNow)?.name}’s figure couldn’t be loaded. Check your connection.`
+          : unreadHere === 'saving'
+            ? 'Your last change may not be saved yet, so your room couldn’t be loaded. Check your connection, then reload to see what was saved.'
+            : unreadHere
+              ? 'Your room couldn’t be loaded, so it can’t be decorated now. Try again later.'
+              : 'Your room couldn’t be read, so the roof can’t be decorated.'}{' '}
       <Reload warning={warning} />
     </p>
   );
@@ -793,16 +916,17 @@ export function CornerRoom({
     return (
       <CornerDecorate
         where={where}
-        layout={layout}
+        layout={from ?? layout}
         owned={owned}
         samples={samples}
         sampleRoof={sampleRoof}
         elsewhere={elsewhere}
         roofUnread={roofUnread}
-        onSave={async (room) => onSave?.(room, where)}
+        onSave={save}
         pictures={pictures}
         picture={picture}
         onDone={decorated}
+        onLanded={landed}
         onCancel={() => setDecorating(false)}
       />
     );
@@ -839,6 +963,7 @@ export function CornerRoom({
           aria-busy={!layout}
           tabIndex={0}
           onKeyDown={key}
+          onKeyUp={keyUp}
         >
           {scene && (
             <svg
@@ -930,7 +1055,7 @@ export function CornerRoom({
                     data-behind={fromBehind || undefined}
                     visibility={ready ? undefined : 'hidden'}
                   >
-                    <Figure look={look} facing={seen.facing} sit={!!seated} />
+                    <Figure look={dressed} facing={seen.facing} sit={!!seated} />
                   </g>
                 );
               })}
@@ -955,7 +1080,7 @@ export function CornerRoom({
             }}
           >
             {/* Not over a room that isn’t yours, or isn’t all there. */}
-            {!visiting && layout && elsewhere && !unread && !lost && (
+            {canDecorate && (
               <Button
                 ref={decorateButton}
                 kind="plain"
@@ -968,7 +1093,7 @@ export function CornerRoom({
             )}
             {/* With a failure’s line up they go under the room, where the strip scrolls. */}
             {strip && more}
-            {(where === 'home' || things.length > 0) && (
+            {!loading && (where === 'home' || things.length > 0) && (
               <Button
                 ref={listButton}
                 kind="plain"
@@ -993,15 +1118,15 @@ export function CornerRoom({
                         kind="plain"
                         onClick={() => {
                           closeList();
-                          visit(def.id);
+                          press(def.id);
                         }}
                       >
-                        {thingName(def, uses)}
+                        {named(def)}
                       </Button>
                     </li>
                   ))}
                 </ul>
-                {cozy && !sampleRoof && (
+                {cozy && !sampleRoof && !unreadHere && (
                   <p className="corner__next">
                     {/* With very large text the line at the foot gives way (corner-room.css). */}
                     Coziness now: {cozy.tier.name}. {cozy.next && toSetOut(cozy.next)}
@@ -1016,9 +1141,18 @@ export function CornerRoom({
               !lost &&
               !unread &&
               failed(cramped ? 'place__loading corner__failed' : 'corner__friend-lost', fitLine)}
-            <p className="corner__said" role="status">
-              {/* Under the room’s own failure line, the roof’s would only move it. */}
-              {say || (unreadHere && noted === UNREAD_ROOF ? '' : noted)}
+            <p className="corner__said" role="status" aria-atomic={false}>
+              {say || (
+                <>
+                  {lostRoom && <span>{lostRoom}</span>}
+                  {lostRoom && noted && ' '}
+                  {/* Under the room’s own failure line, the roof’s would only move it. */}
+                  {noted && !(unreadHere && noted === UNREAD_ROOF) && (
+                    // “Decorate it” only where there is a Decorate to press.
+                    <span>{canDecorate ? noted : noted.replace(ROOF_OPENED, ROOF_YOURS)}</span>
+                  )}
+                </>
+              )}
             </p>
             {/* Nothing set out on a sample roof counts, so it takes the coziness line's place. */}
             {sampleRoof ? (
@@ -1028,7 +1162,7 @@ export function CornerRoom({
                 <span className="corner__more">: what you set out here stays on this device</span>.
               </p>
             ) : (
-              held !== null && <Cozy n={held} />
+              held !== null && !loading && !unreadHere && <Cozy n={held} />
             )}
             {whoIsHome !== undefined && <p className="corner__company">{whoIsHome}</p>}
             {/* Out of sight and of the flow: the height the button’s place takes, for the scale. */}
@@ -1039,10 +1173,13 @@ export function CornerRoom({
                 <Button
                   onClick={() => {
                     setListed(false);
-                    visit(near.id);
+                    press(near.id);
+                    // Sit down, get up: a double tap, or a held key, is one press.
+                    guardTap();
+                    guardPage();
                   }}
                 >
-                  {thingName(near, uses)}
+                  {named(near)}
                 </Button>
               )}
             </div>
@@ -1052,6 +1189,9 @@ export function CornerRoom({
         <div className="corner__news" role="log">
           {news?.map((n) => (
             <span key={n.key}>{n.text} </span>
+          ))}
+          {heard.map((n) => (
+            <span key={`own${n.key}`}>{n.text} </span>
           ))}
         </div>
         {over}
