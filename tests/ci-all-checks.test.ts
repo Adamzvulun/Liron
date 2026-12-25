@@ -91,7 +91,11 @@ describe('a draft pull request (#1393)', () => {
   it('makes no browser job but the changed specs', () => {
     expect(jobs.get('browser')).toContain('fromJSON(github.event.pull_request.draft &&');
     expect(draftParts).toEqual(['changed specs']);
-    expect(fullParts).toEqual(['1 of 4', '2 of 4', '3 of 4', '4 of 4', 'timing', 'changed specs']);
+    expect(fullParts).toEqual([
+      ...Array.from({ length: 8 }, (_, i) => `${i + 1} of 8`),
+      'timing',
+      'changed specs',
+    ]);
   });
 
   // Marking ready must not cancel the draft's run on the same commit: cancelled reads as red.
@@ -118,5 +122,22 @@ describe('the browser tests’ parts', () => {
     const shards = [...yml.matchAll(/--shard (\d+\/\d+)/g)].map((m) => m[1]);
     expect(shards.length).toBeGreaterThan(0);
     expect(shards).toEqual(shards.map((_, i) => `${i + 1}/${shards.length}`));
+  });
+
+  // Their number is written in more than ci.yml's matrix: a change must not miss one.
+  it('are as many in the merge script, the summary and the job’s outputs', () => {
+    const parts = fullParts.filter((p) => / of \d+$/.test(p));
+    const count = parts.length;
+    expect(scriptList('full').filter((n) => / of \d+\)$/.test(n))).toEqual(
+      parts.map((p) => `browser (${p})`).sort(),
+    );
+    const read = (file: string) => readFileSync(file, 'utf8');
+    expect(read('scripts/proof-summary.ts')).toContain(`const PARTS = ${count};`);
+    expect(read('scripts/merge-when-green.sh')).toContain(`"$(of ${count})"`);
+    expect(yml).toContain(`endsWith(matrix.part, 'of ${count}')`);
+    const outputs = [...yml.matchAll(/^ {6}second(\d+): .*matrix\.part == '(\d+) of (\d+)'/gm)];
+    expect(outputs.map((m) => m.slice(1).join(' '))).toEqual(
+      Array.from({ length: count }, (_, i) => `${i + 1} ${i + 1} ${count}`),
+    );
   });
 });
