@@ -7,11 +7,6 @@
   align-self: flex-end;
 }
 
-/* Takes no room, but stays a live region. */
-.report__unread:empty {
-  position: absolute;
-}
-
 .report__heading {
   margin: 0;
   font-size: var(--text-md);

@@ -296,6 +296,51 @@ test('closing the row while it is being sent loses neither the words nor the new
   expect(server.calls[1]?.p_id).toBe(server.calls[0]?.p_id);
 });
 
+test('words typed while one is on its way stay in the box', async ({ page }) => {
+  const server = await start(page);
+  let answer = () => {};
+  server.hold = new Promise((done) => (answer = done));
+  await page.goto('/settings');
+  await reportRow(page).click();
+  await box(page).fill('The first thing');
+  await sendButton(page).click();
+  await box(page).fill('A second thought');
+  await expect(page.getByRole('button', { name: 'Sending…', exact: true })).toBeVisible();
+  answer();
+  await expect(said(page, SENT)).toBeVisible();
+  await expect(box(page)).toHaveValue('A second thought');
+});
+
+test('an older list that answers late doesn’t take a newer one’s place', async ({ page }) => {
+  await start(page);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  let reads = 0;
+  // The first read, made as Settings opens, is slow and from before the message was there.
+  await page.route('**/rest/v1/rpc/my_messages', async (route) => {
+    if (++reads > 1)
+      return route.fulfill({
+        json: [{ id: 'new', body: 'Newer', created_at: '2026-12-20T12:00:00Z' }],
+      });
+    await held;
+    return route.fulfill({ json: [] });
+  });
+  await page.goto('/settings');
+  await expect.poll(() => reads).toBe(1);
+  await reportRow(page).click();
+  await expect(page.getByRole('listitem').filter({ hasText: 'Newer' })).toBeVisible();
+  const late = page.waitForResponse('**/rest/v1/rpc/my_messages');
+  answer();
+  await (await late).finished();
+  // Nothing on the screen says the late one was read: give it a moment to do harm.
+  await page.waitForTimeout(500);
+  await expect(page.getByRole('listitem').filter({ hasText: 'Newer' })).toBeVisible();
+  // The empty line for a failed read takes no room.
+  for (const line of await page.locator('.settings__part > p[role="status"]:empty').all())
+    await expect(line).toHaveCSS('position', 'absolute');
+  await expect(page.locator('.settings__part > p[role="status"]:empty')).toHaveCount(1);
+});
+
 test('at either limit it says which, and the words stay', async ({ page }) => {
   const server = await start(page);
   server.next = ['limit', 'full'];

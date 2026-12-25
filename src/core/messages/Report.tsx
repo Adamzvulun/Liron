@@ -148,7 +148,7 @@ function ReportRow({ client }: { client: Client }) {
           {said(news)}
         </p>
       </form>
-      <p className="panel__note report__unread" role="status">
+      <p className="panel__note" role="status">
         {unread && 'Couldn’t load your messages. Try again later.'}
       </p>
       {messages.length > 0 && <Sent messages={messages} />}
