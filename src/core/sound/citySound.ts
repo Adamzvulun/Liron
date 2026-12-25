@@ -5,7 +5,7 @@
 // or a chime should go quiet when the phone is set to silent.
 
 import { resumeOnGesture } from '../audio.ts';
-import type { Ambient, Cue, SoundSettings } from './sound.ts';
+import { loudness, type Ambient, type Cue, type Volume } from './sound.ts';
 
 /** One bell-like note: a sine and a quieter octave, struck and left to ring. */
 export interface Note {
@@ -61,7 +61,9 @@ export const FADE_IN = 1.5;
 export const FADE_OUT = 0.8;
 
 let ctx: BaseAudioContext | null = null;
-let out: GainNode | null = null;
+/** One output for each kind the city sounds, so each follows its own slider. */
+type Kind = Exclude<Volume, 'voices'>;
+let out: Record<Kind, GainNode> | null = null;
 let bed: { name: Ambient; stop: () => void } | null = null;
 
 /** Makes the context: called from inside the player's first tap. */
@@ -73,9 +75,22 @@ export function start(context?: BaseAudioContext) {
     resumeOnGesture(live);
     ctx = live;
   }
-  out = ctx.createGain();
-  out.gain.value = 1;
-  out.connect(ctx.destination);
+  const made = ctx;
+  const output = () => {
+    const gain = made.createGain();
+    gain.connect(made.destination);
+    return gain;
+  };
+  out = { clicks: output(), places: output(), tones: output() };
+  level();
+}
+
+/** Brings the outputs to the sliders. A bed going to Off keeps its level while it fades. */
+function level() {
+  if (!out) return;
+  out.clicks.gain.value = loudness('clicks');
+  out.tones.gain.value = loudness('tones');
+  if (loudness('places')) out.places.gain.value = loudness('places');
 }
 
 function bell(n: Note, t0: number) {
@@ -93,7 +108,7 @@ function bell(n: Note, t0: number) {
     amp.gain.linearRampToValueAtTime(n.gain * share, t + 0.008);
     amp.gain.exponentialRampToValueAtTime(0.0001, t + n.ring);
     osc.connect(amp);
-    amp.connect(out);
+    amp.connect(out.clicks);
     osc.start(t);
     osc.stop(t + n.ring + 0.05);
     osc.onended = () => amp.disconnect();
@@ -103,6 +118,7 @@ function bell(n: Note, t0: number) {
 /** Plays one cue now. */
 export function cue(kind: Cue) {
   if (!ctx || !out) return;
+  level();
   const t0 = ctx.currentTime + 0.01;
   if (kind !== 'tap') {
     for (const n of CUES[kind]) bell(n, t0);
@@ -117,7 +133,7 @@ export function cue(kind: Cue) {
   amp.gain.linearRampToValueAtTime(TAP.gain, t0 + 0.004);
   amp.gain.exponentialRampToValueAtTime(0.0001, t0 + TAP.seconds);
   osc.connect(amp);
-  amp.connect(out);
+  amp.connect(out.clicks);
   osc.start(t0);
   osc.stop(t0 + TAP.seconds + 0.02);
   osc.onended = () => amp.disconnect();
@@ -134,7 +150,7 @@ function noise(c: BaseAudioContext): AudioBuffer {
   return buffer;
 }
 
-function startBed(name: Ambient) {
+function startBed(name: Ambient, fadeIn = FADE_IN) {
   if (!ctx || !out) return null;
   const c = ctx;
   const b = BEDS[name];
@@ -148,7 +164,7 @@ function startBed(name: Ambient) {
   const amp = c.createGain();
   const now = c.currentTime;
   amp.gain.setValueAtTime(0, now);
-  amp.gain.linearRampToValueAtTime(b.gain, now + FADE_IN);
+  amp.gain.linearRampToValueAtTime(b.gain, now + fadeIn);
   // A slow swell, so the bed breathes instead of hissing. It sways its own stage, before the
   // fade, so the fades start and end at silence (review, 2026-11-19).
   const swell = c.createGain();
@@ -162,7 +178,7 @@ function startBed(name: Ambient) {
   src.connect(filter);
   filter.connect(swell);
   swell.connect(amp);
-  amp.connect(out);
+  amp.connect(out.places);
   src.start(now);
   lfo.start(now);
   return () => {
@@ -176,9 +192,10 @@ function startBed(name: Ambient) {
   };
 }
 
-/** Brings the bed in line with the switches and the place: starts, swaps or stops it. */
-export function apply(settings: SoundSettings, place: Ambient | null) {
-  const want = settings.ambient ? place : null;
+/** Brings the bed in line with its volume and the place: starts, swaps, levels or stops it. */
+export function apply(place: Ambient | null) {
+  level();
+  const want = loudness('places') ? place : null;
   if (bed?.name === want) return;
   bed?.stop();
   bed = null;
@@ -187,12 +204,64 @@ export function apply(settings: SoundSettings, place: Ambient | null) {
   if (stop) bed = { name: want, stop };
 }
 
+/** A keyed tone, short then long, at the lessons' own pitch and level. */
+function keyed() {
+  if (!ctx || !out) return null;
+  const osc = ctx.createOscillator();
+  const key = ctx.createGain();
+  osc.frequency.value = 600;
+  const t0 = ctx.currentTime + 0.05;
+  key.gain.setValueAtTime(0, ctx.currentTime);
+  for (const [at, dur] of [
+    [0, 0.08],
+    [0.16, 0.24],
+  ] as const) {
+    key.gain.setValueAtTime(0, t0 + at);
+    key.gain.linearRampToValueAtTime(0.5, t0 + at + 0.005);
+    key.gain.setValueAtTime(0.5, t0 + at + dur - 0.005);
+    key.gain.linearRampToValueAtTime(0, t0 + at + dur);
+  }
+  osc.connect(key);
+  key.connect(out.tones);
+  osc.start(t0);
+  osc.stop(t0 + 0.45);
+  osc.onended = () => key.disconnect();
+  return () => key.disconnect();
+}
+
+/** Seconds the sample of a place's bed holds before it fades. */
+const SAMPLE_SECONDS = 1.2;
+let stopSample: (() => void) | null = null;
+
+/** Plays a kind once, as its slider is let go; a new sample ends the one before. */
+export function sample(kind: Kind) {
+  level();
+  stopSample?.();
+  stopSample = null;
+  if (kind === 'clicks') return cue('step');
+  if (kind === 'tones') {
+    stopSample = keyed();
+    return;
+  }
+  const stop = startBed('square', 0.3);
+  if (!stop) return;
+  const timer = setTimeout(() => {
+    stopSample = null;
+    stop();
+  }, SAMPLE_SECONDS * 1000);
+  stopSample = () => {
+    clearTimeout(timer);
+    stop();
+  };
+}
+
 /** The bed playing now, for tests. */
 export const playing = () => bed?.name ?? null;
 
 /** For tests: forget the context. */
 export function resetForTests() {
   bed = null;
+  stopSample = null;
   ctx = null;
   out = null;
 }

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { apply, BEDS, CUES, cue, playing, resetForTests, start, TAP } from './citySound.ts';
+import { setVolume } from './sound.ts';
 
 // The city's synthesizer (task 4.6): what each cue and bed schedules on a stand-in context.
 
@@ -78,20 +79,22 @@ describe('cues', () => {
 });
 
 describe('the beds', () => {
-  it('plays the place only while the switch is on, and swaps on a move', () => {
+  it('plays the place only while its slider is up, and swaps on a move', () => {
     const f = fakeContext();
     start(f.ctx);
-    apply({ effects: true, ambient: false }, 'square');
+    apply('square');
     expect(playing()).toBeNull();
-    apply({ effects: true, ambient: true }, 'square');
+    setVolume('places', 100);
+    apply('square');
     expect(playing()).toBe('square');
     expect(f.peaks).toContain(BEDS.square.gain);
-    apply({ effects: true, ambient: true }, 'house');
+    apply('house');
     expect(playing()).toBe('house');
-    apply({ effects: true, ambient: true }, null);
+    apply(null);
     expect(playing()).toBeNull();
-    apply({ effects: true, ambient: true }, 'market');
-    apply({ effects: true, ambient: false }, 'market');
+    apply('market');
+    setVolume('places', 0);
+    apply('market');
     expect(playing()).toBeNull();
   });
 });

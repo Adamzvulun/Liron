@@ -406,6 +406,7 @@ test.describe('what is in Settings', () => {
     ['forced colors, dark', 'active', 'dark'],
   ] as const)
     test(`${name}: track and thumb stand 3:1 from the row`, async ({ page }) => {
+      test.setTimeout(90_000); // many screenshots: 39 s alone on the phone's engine
       await page.emulateMedia({ forcedColors: forced, colorScheme: scheme });
       await page.goto('/settings');
       for (const kind of KINDS) {

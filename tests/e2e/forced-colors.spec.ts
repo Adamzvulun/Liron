@@ -49,9 +49,12 @@ test('the sending drill marks the letter to key next', async ({ page }) => {
 });
 
 test('a switch in Settings is the system’s own, so on and off look different', async ({ page }) => {
-  await signedIn(page);
+  // The switch left in Settings: sharing, which is there with a friend.
+  await signedIn(page, [], [], null, [], {
+    fellowship: { friends: [friendCard('00000000-0000-4000-8000-0000000000b1', 'Basma')] },
+  });
   await page.goto('/settings');
-  const sound = page.getByRole('switch', { name: 'Clicks and chimes' });
+  const sound = page.getByRole('switch', { name: 'Share my milestones' });
   // The painted block loses its colors here; the platform's box draws its own tick.
   await expect(sound).toHaveCSS('appearance', 'auto');
   await expect(sound).toBeChecked();

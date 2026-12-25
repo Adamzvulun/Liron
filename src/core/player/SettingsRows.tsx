@@ -214,6 +214,52 @@ export function SwitchRow({
   );
 }
 
+/** A volume, 0 to 100 in steps of 10. */
+export function SliderRow({
+  title,
+  note,
+  value,
+  onChange,
+  onRelease,
+}: {
+  title: string;
+  note?: ReactNode;
+  value: number;
+  onChange: (value: number) => void;
+  /** Let go (the browser's `change`, which React folds into every move). */
+  onRelease: () => void;
+}) {
+  const id = useId();
+  const said = value ? `${value}%` : 'Off';
+  return (
+    <div className="settings__row">
+      <label className="settings__name" htmlFor={id}>
+        {title}
+      </label>
+      <span className="settings__value" aria-hidden="true">
+        {said}
+      </span>
+      <input
+        id={id}
+        className="settings__slider"
+        type="range"
+        min={0}
+        max={100}
+        step={10}
+        value={value}
+        aria-valuetext={said}
+        aria-describedby={`${id}-note`}
+        onChange={(e) => onChange(Number(e.target.value))}
+        ref={(el) => {
+          el?.addEventListener('change', onRelease);
+          return () => el?.removeEventListener('change', onRelease);
+        }}
+      />
+      <Rest id={`${id}-note`} note={note} />
+    </div>
+  );
+}
+
 /** Something to know, with nothing to press. */
 export function PlainRow({ title, note }: { title: string; note: ReactNode }) {
   return (

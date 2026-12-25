@@ -19,7 +19,7 @@ import {
   type Blank,
   type Tries,
 } from './review.ts';
-import { loadYouTube, YT_HOST, type YtPlayer } from './youtube.ts';
+import { loadYouTube, setVoices, YT_HOST, type YtPlayer } from './youtube.ts';
 import './song.css';
 
 interface Card {
@@ -235,6 +235,7 @@ function CardView({
             onReady: () => {
               if (!live) return;
               player.current = p;
+              setVoices(p);
               setReady(true);
               play();
             },
