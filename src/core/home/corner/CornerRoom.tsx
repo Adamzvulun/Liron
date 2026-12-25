@@ -609,7 +609,7 @@ export function CornerRoom({
     const now = new Map<string, boolean>();
     for (const f of friends) {
       const c = inRoom.find((c) => c.id === f.id);
-      if (!c || f.still) continue;
+      if (!c || f.still || c.still) continue;
       const sat = !!c.sat;
       now.set(f.id, sat);
       const was = sitting.current.get(f.id);

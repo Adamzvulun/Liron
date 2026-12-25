@@ -284,6 +284,14 @@ test.describe('your house, seen from the corner (#1029)', () => {
   });
 });
 
+/** While saving, the first press stays and says so (#1387); the second, by key, leaves. */
+async function leaveWhileSaving(page: Page) {
+  await backToSquare(page).click();
+  await expect(page.getByText('is still being saved')).toBeVisible();
+  await backToSquare(page).press('Enter');
+  await expect(page).toHaveURL(/\/$/);
+}
+
 test.describe('Decorate saves (#442, #1029)', () => {
   test('tap a piece, then a square, to move it; Done saves the room, kept after a reload', async ({
     page,
@@ -452,8 +460,7 @@ test.describe('Decorate saves (#442, #1029)', () => {
     const answer = await holdSave(page);
     await button(page, 'Done').click();
     await expect(button(page, 'Saving…')).toBeVisible();
-    await backToSquare(page).click();
-    await expect(page).toHaveURL(/\/$/);
+    await leaveWhileSaving(page);
     // Answered beside the room’s own read, which by then has gone out, if it doesn’t wait.
     const beside = page.waitForResponse('**/rpc/my_home_held');
     await page.goBack();
@@ -474,8 +481,7 @@ test.describe('Decorate saves (#442, #1029)', () => {
     const answer = await holdSave(page);
     await button(page, 'Done').click();
     await expect(button(page, 'Saving…')).toBeVisible();
-    await backToSquare(page).click();
-    await expect(page).toHaveURL(/\/$/);
+    await leaveWhileSaving(page);
     await page.goBack();
     await expect(page.getByText('Opening the doors…')).toBeVisible();
     await page.clock.runFor(10_000);

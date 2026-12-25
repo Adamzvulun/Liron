@@ -149,11 +149,12 @@ test('a room that can’t be read says so, with no starter room or coziness, its
   await listButton(page).click();
   await expect(
     page.getByRole('navigation', { name: 'In this room' }).getByRole('button'),
+    // In the starter room’s own order, as a room that was read lists them.
   ).toHaveText([
-    /: open the wardrobe$/,
-    /: see your trophies$/,
     /: read your ledger$/,
+    /: open the wardrobe$/,
     /: open the Fellowship$/,
+    /: see your trophies$/,
   ]);
   await expect(page.locator('.corner__next')).toHaveCount(0);
   await page.unroute('**/rest/v1/rpc/my_home');
