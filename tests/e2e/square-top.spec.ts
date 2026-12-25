@@ -1206,7 +1206,7 @@ for (const [width, height] of [
 
 for (const [width, height, wanted] of [
   [393, 852, 'tall'],
-  [852, 393, '2560'],
+  [852, 393, '1700'],
 ] as const) {
   test(`at ${width}x${height} the House fetches ahead only the square it will show`, async ({
     page,
@@ -1214,7 +1214,7 @@ for (const [width, height, wanted] of [
     test.skip(!onPhone(), 'a phone, both ways up');
     const pictures: string[] = [];
     page.on('request', (r) => {
-      const file = /square-(tall|1920|2560)/.exec(r.url())?.[1];
+      const file = /square-(tall|1700|1920|2560)/.exec(r.url())?.[1];
       if (file) pictures.push(file);
     });
     await page.setViewportSize({ width, height });

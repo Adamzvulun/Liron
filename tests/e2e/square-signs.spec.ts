@@ -424,7 +424,7 @@ for (const [width, height, name, file] of [
   [1440, 900, 22.5, 'square-1920'],
   [1920, 1080, 27, 'square-2560'],
   [1024, 768, 17.55, 'square-1920'],
-  [844, 390, 14, 'square-1920'],
+  [844, 390, 14, 'square-1700'],
 ] as const) {
   test(`at ${width}x${height} the square stands back, filled, its words as large`, async ({
     page,
@@ -434,7 +434,7 @@ for (const [width, height, name, file] of [
     await page.setViewportSize({ width, height });
     const asked: string[] = [];
     page.on('request', (r) => {
-      const found = /square-(tall|1920|2560)[^/]*\.avif/.exec(r.url())?.[1];
+      const found = /square-(tall-1080|tall|1700|1920|2560)[^/]*\.avif/.exec(r.url())?.[1];
       if (found) asked.push(`square-${found}`);
     });
     await player(page);
@@ -445,6 +445,33 @@ for (const [width, height, name, file] of [
     expect(now.bare).toEqual([]);
     expect(now.name).toBeCloseTo(name, 0);
     expect(asked).toEqual([file]);
+  });
+}
+
+// One file per phone, by its size and density, and the same one asked ahead from the House.
+for (const [width, height, dense, file] of [
+  [667, 375, 2, '1700'],
+  [896, 414, 2, '1700'],
+  [852, 393, 3, '1700'],
+  [360, 640, 1.5, 'tall-1080'],
+  [393, 852, 3, 'tall'],
+] as const) {
+  test.describe(`at ${width}x${height} @${dense}`, () => {
+    test.use({ viewport: { width, height }, deviceScaleFactor: dense });
+    for (const path of ['/', '/house']) {
+      test(`${path} asks for one file of the square`, async ({ page }) => {
+        test.skip(!onPhone(), 'phone screens');
+        const asked: string[] = [];
+        page.on('request', (r) => {
+          const found = /square-(tall-1080|tall|1700|1920|2560)[^/]*\.avif/.exec(r.url())?.[1];
+          if (found) asked.push(found);
+        });
+        await player(page);
+        await page.goto(path);
+        if (path === '/') await settled(page);
+        await expect.poll(() => asked).toEqual([file]);
+      });
+    }
   });
 }
 

@@ -324,7 +324,7 @@ test.describe('the city square (#24)', () => {
     await signedIn(page);
     const asked: string[] = [];
     page.on('request', (r) => {
-      if (/square-(tall|1920|2560)[^/]*\.avif/.test(r.url())) asked.push(r.url());
+      if (/square-(tall|1700|1920|2560)[^/]*\.avif/.test(r.url())) asked.push(r.url());
     });
     await page.goto('/');
     await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();

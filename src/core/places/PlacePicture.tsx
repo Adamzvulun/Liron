@@ -8,11 +8,11 @@ import './place-picture.css';
  * the picture arrives, and for good if it never does.
  */
 export function PlacePicture({ place }: { place: PlaceId }) {
-  const { ground, src, srcSet, sizes, tall, media, short } = pictureSources(place);
+  const { ground, src, srcSet, sizes, tall, tallSizes, media, short } = pictureSources(place);
   return (
     // Keyed: another place starts from its own ground and fades in again.
     <picture key={place} className="place-picture" style={{ backgroundColor: ground }}>
-      {tall && <source media={media} srcSet={tall} />}
+      {tall && <source media={media} srcSet={tall} sizes={tallSizes} />}
       {short && <source media={SHORT} srcSet={short} />}
       <img
         src={src}
