@@ -332,16 +332,22 @@ describe('dashboard-refresh.sh which', () => {
     const idle = { session_status: 'SESSION_STATUS_IDLE' };
     const read = (id: string, running: boolean) => row(id, start, { ended: false, running });
     const t = setup(world(), {
-      rows: [read('still', false), read('busy', false), read('turn', true)],
+      rows: [
+        read('still', false),
+        read('busy', false),
+        read('turn', true),
+        row('moved', then, { ended: false, running: false }),
+      ],
       data: { chats: [kept('still', { open: true })] },
     });
-    t.talk(listed([chat('still', idle), chat('busy'), chat('turn', idle)]));
+    const all = [chat('still', idle), chat('busy'), chat('turn', idle), chat('moved', idle)];
+    t.talk(listed(all));
     const which = t.refresh('which');
     expect(which.status, which.stderr).toBe(0);
-    expect(ids(which.stdout)).toEqual(['session_busy', 'session_turn']);
+    expect(ids(which.stdout)).toEqual(['session_busy', 'session_turn', 'session_moved']);
     const out = t.refresh('run', t.words({ doing: { session_still: 'Rests' } }));
     expect(out.status, out.stderr).toBe(0);
-    expect(out.stdout).toContain('2 chats not read');
+    expect(out.stdout).toContain('3 chats not read');
     expect(data(t.page).chats[0].doing).toBe('Rests');
   });
 
