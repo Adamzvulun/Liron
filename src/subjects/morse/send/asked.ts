@@ -30,11 +30,20 @@ export interface Reading extends Decoded {
   slots: ('right' | 'wrong' | undefined)[];
   /** The character asked next; `slots.length` once the line has been keyed to its end. */
   next: number;
+  /** The slot to highlight: `next`, unless it has its verdict (right, or a wrong last letter). */
+  current?: number;
 }
 
 /** How many of the latest presses and gaps say what is usual for this sender. */
 const RECENT = 12;
 const RECENT_BETWEEN = 8;
+
+/**
+ * A press longer than this is a held key (trying the tone, a thumb left there), not a dah: it
+ * joins no letter and says nothing about the speed. The slowest honest dah we key in tests is
+ * 900 ms. Someone slower than that is judged by their own dits, once both kinds are heard.
+ */
+const LONGEST_MS = 950;
 
 const median = (xs: readonly number[]) =>
   [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)] ?? 0;
@@ -80,9 +89,15 @@ export function readAsked(
   /** The sender's dit and dah, once anything has been read. */
   const usual = () => {
     if (!dits.length && !dahs.length) return null;
-    const dit = dits.length ? median(dits.slice(-RECENT)) : median(dahs.slice(-RECENT)) / 3;
+    // With only dahs heard the dit is a supposition, which a shorter press now corrects: so a
+    // long first press, taken for a dah, doesn't set the speed for good.
+    const dit = dits.length
+      ? median(dits.slice(-RECENT))
+      : Math.min(median(dahs.slice(-RECENT)) / 3, ...group.map((m) => m.up - m.down));
     const dah = dahs.length ? median(dahs.slice(-RECENT)) : dit * 3;
-    return { dit, dah: Math.max(dah, dit * 1.6), both: dits.length > 0 && dahs.length > 0 };
+    // And no "dah" is then over five of those dits, or that one press would still skew them.
+    const longest = dits.length ? dah : Math.min(dah, 5 * dit);
+    return { dit, dah: Math.max(longest, dit * 1.6), both: dits.length > 0 && dahs.length > 0 };
   };
 
   /** Could these presses honestly be the start of `code`? */
@@ -95,11 +110,19 @@ export function readAsked(
       if (Math.max(...kind) > 2.5 * Math.min(...kind)) return false;
     }
     const u = usual();
-    // Nothing read yet: wide bounds, which the saved speed only widens.
+    // Nothing read yet: wide bounds, which the saved speed only widens. A short "dah" must also
+    // stand out from the gaps beside it, by 1.3 (fast, rough hands key no wider), or I passes
+    // for M. (A single first press has none, so
+    // T keyed for E can't be told.)
     if (!u) {
+      const apart = median(groupGaps);
       return (
         short.every((ms) => ms <= Math.max(350, 3.5 * guess)) &&
-        long.every((ms) => ms >= Math.min(105, 1.05 * guess))
+        long.every(
+          (ms) =>
+            ms >= Math.min(105, 1.05 * guess) &&
+            (ms >= 2 * Math.min(guess, START_DIT_MS) || ms >= 1.3 * apart),
+        )
       );
     }
     // Where a press sits between the usual dit (0) and dah (1), on a log scale. With only one
@@ -124,8 +147,10 @@ export function readAsked(
         ? median(presses.map((ms, i) => (code[i] === '-' ? ms / 3 : ms)))
         : Math.min(guess * 1.5, ...presses));
     const within = inside.length >= 2 ? median(inside.slice(-RECENT)) : dit;
-    const apart = between.length
-      ? Math.max(median(between.slice(-RECENT_BETWEEN)), 1.8 * within)
+    // While the speed is still a supposition, a long rest mustn’t pass for the usual space.
+    const spaces = between.filter((g) => dits.length || g <= 12 * dit).slice(-RECENT_BETWEEN);
+    const apart = spaces.length
+      ? Math.max(median(spaces), 1.8 * within)
       : Math.max(3 * dit, 2.4 * within);
     const ratio = apart / within;
     // The zone's two ends and its middle, never far past what a gap inside a letter can be.
@@ -134,11 +159,11 @@ export function readAsked(
       return Math.min(Math.max(within * ratio ** 0.35, 1.3 * within), 3 * dit);
     }
     const late = within * ratio ** 0.75;
-    return Math.min(between.length ? late : Math.max(late, 4.5 * dit), 6 * dit);
+    return Math.min(spaces.length ? late : Math.max(late, 4.5 * dit), 6 * dit);
   };
 
-  /** Which characters of the line `read` can be paired with, and where the sender now is. */
-  const place = (read: string) => {
+  /** Which character of the line `read` is (counted from 1), and where the sender now is. */
+  const place = (read: string): { paired: number; next: number } => {
     const next = [(row[0] ?? 0) + 1];
     const paired: number[] = [];
     for (let j = 1; j <= asked.length; j++) {
@@ -150,13 +175,17 @@ export function readAsked(
     row = next;
     const least = Math.min(...paired.map((j) => next[j] ?? 0));
     const ties = paired.filter((j) => next[j] === least);
+    const at = out.next;
     // What the screen is asking for is taken as that, even right after a slip on the same letter.
-    if (asked[out.next] === read && ties.includes(out.next + 1)) return out.next + 1;
     // Otherwise the nearest place, so a letter cut in two or keyed again doesn't push the rest along.
-    const nearest = ties[0] ?? asked.length;
-    if (nearest > out.next || asked[nearest - 1] === read) return nearest;
-    // A second wrong letter is the next one's try, but never taken for the line's last.
-    return ties.find((j) => j > out.next && j < asked.length) ?? nearest;
+    let found = asked[at] === read && ties.includes(at + 1) ? at + 1 : (ties[0] ?? asked.length);
+    // It goes back, or stays, only to put an earlier wrong letter right. Anything else is the
+    // next one's try: a letter that matches nothing, or one already right keyed again.
+    const putsRight = asked[found - 1] === read && out.slots[found - 1] !== 'right';
+    if (found <= at && !putsRight) found = Math.min(at + 1, asked.length);
+    // The line ends on a right last letter; after a wrong one it is still asked for.
+    const unfinished = found === asked.length && asked[found - 1] !== read && at < asked.length;
+    return { paired: found, next: unfinished ? found - 1 : found };
   };
 
   const commit = () => {
@@ -167,15 +196,17 @@ export function readAsked(
       dah = [...code].map((e) => e === '-');
     } else {
       // As keyed, sorted against everything heard from this sender.
-      const all = [...dits.slice(-RECENT), ...dahs.slice(-RECENT), ...presses];
-      dah = sortElements(all, usual()?.dit ?? guess).dah.slice(-presses.length);
+      const u = usual();
+      const long = u && !dits.length ? dahs.map((ms) => Math.min(ms, 5 * u.dit)) : dahs;
+      const all = [...dits.slice(-RECENT), ...long.slice(-RECENT), ...presses];
+      dah = sortElements(all, u?.dit ?? guess).dah.slice(-presses.length);
     }
     const keyed = dah.map((d) => (d ? '-' : '.')).join('');
     // A code that is no letter must not read as "?", a character the line may ask for.
     const read = charFor(keyed) === '?' && keyed !== codeFor('?') ? SKIP : charFor(keyed);
 
-    const next = place(read);
-    const at = next - 1;
+    const { paired, next } = place(read);
+    const at = paired - 1;
     for (let i = out.next; i < at; i++) out.slots[i] ??= 'wrong';
     if (out.slots[at] !== 'right') out.slots[at] = asked[at] === read ? 'right' : 'wrong';
     out.next = next;
@@ -197,8 +228,10 @@ export function readAsked(
     groupGaps = [];
   };
 
-  marks.forEach((m, i) => {
-    const prev = marks[i - 1];
+  let prev: Mark | undefined;
+  for (const m of marks) {
+    const u = usual();
+    if (m.up - m.down > Math.max(LONGEST_MS, u?.both ? 4 * u.dit : 0)) continue;
     if (prev) {
       const gap = m.down - prev.up;
       if (gap > letterGap()) {
@@ -208,10 +241,10 @@ export function readAsked(
       } else groupGaps.push(gap);
     }
     group.push(m);
-  });
-  const last = marks[marks.length - 1];
-  if (group.length && last) {
-    const silence = options.now === undefined ? Infinity : options.now - last.up;
+    prev = m;
+  }
+  if (group.length && prev) {
+    const silence = options.now === undefined ? Infinity : options.now - prev.up;
     if (silence > letterGap()) commit();
     else out.keying = true;
   }
@@ -223,5 +256,8 @@ export function readAsked(
     out.marks.filter((m) => m.kind === kind && m.up - m.down <= held).map((m) => m.up - m.down);
   out.ditMs = ditFrom(of('dit'), of('dah'), guess);
   for (const x of [...out.marks, ...out.gaps]) x.ditMs = out.ditMs;
+  const slot = out.slots[out.next];
+  const settled = slot === 'right' || (slot === 'wrong' && out.next === asked.length - 1);
+  if (out.next < asked.length && !settled) out.current = out.next;
   return out;
 }
