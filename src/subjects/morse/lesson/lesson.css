@@ -556,7 +556,16 @@
   }
 }
 
-@media (max-width: 760px) and (max-height: 700px), (max-height: 500px) and (pointer: coarse) {
+/* On a short phone held upright, up to 16 letters stay four to a row, a little lower. */
+@media (max-width: 760px) and (max-height: 700px) and (orientation: portrait) {
+  .lesson__pad:has(> :nth-child(9)):not(:has(> :nth-child(17))) .lesson__key {
+    min-height: 64px;
+  }
+}
+
+/* Sideways there is no height for that. */
+@media (max-width: 760px) and (max-height: 700px) and (orientation: landscape),
+  (max-height: 500px) and (pointer: coarse) {
   .lesson__pad:has(> :nth-child(9)) {
     grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
     gap: 4px;
@@ -567,7 +576,9 @@
       line-height: 1;
     }
   }
+}
 
+@media (max-width: 760px) and (max-height: 700px), (max-height: 500px) and (pointer: coarse) {
   .lesson:has(.lesson__run .lesson__pad > :nth-child(9)) {
     .lesson__top {
       position: absolute;
@@ -615,7 +626,7 @@
 
 /* Sixteen keys in a Koch run are four rows of big ones: on a phone up to 820 px high they stay
    big, and the room comes from the space around them and one row of the copy. */
-@media (max-width: 760px) and (max-height: 820px) {
+@media (max-width: 760px) and (min-height: 701px) and (max-height: 820px) {
   .lesson__run:has(.lesson__progress):has(.lesson__pad > :nth-child(13)) {
     gap: 8px;
 

@@ -19,6 +19,17 @@
   font-size: var(--text-2xl);
 }
 
+.ir__status strong {
+  /* Room for the longest score and time from the start, so the line never wraps mid-round. */
+  display: inline-block;
+  min-width: 4ch;
+}
+
+.ir__status span + span strong {
+  min-width: 2ch;
+  text-align: right;
+}
+
 .ir__stage {
   display: flex;
   flex-direction: column;
@@ -75,9 +86,29 @@
 }
 
 .ir__feedback {
+  display: grid;
+  justify-items: center;
   min-height: 1.4em;
   font-size: var(--text-xl) !important;
   font-weight: 800;
+}
+
+/* The longest words stand unseen under whichever show, so their room is kept at every text size
+   and the keys below hold still (#1374). */
+.ir__feedback > *,
+.ir__feedback::before,
+.ir__feedback::after {
+  grid-area: 1 / 1;
+}
+
+.ir__feedback::before {
+  content: 'Which letter?';
+  visibility: hidden;
+}
+
+.ir__feedback::after {
+  content: 'It was W';
+  visibility: hidden;
 }
 
 @media (max-width: 760px) {
@@ -112,6 +143,18 @@
 
     .ir__feedback {
       margin: 0;
+    }
+
+    .ir__stage .combo-mark {
+      margin: 0;
+    }
+
+    /* And the combo mark's line, before there is one. */
+    .ir__stage > div:empty::after {
+      content: 'Combo ×1';
+      display: block;
+      font-weight: 800;
+      visibility: hidden;
     }
   }
 }

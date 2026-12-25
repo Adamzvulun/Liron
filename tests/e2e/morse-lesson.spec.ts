@@ -151,6 +151,28 @@ test.describe('a Koch run with many letters, on a phone', () => {
       expect(low).toEqual([]);
     });
 
+  for (const count of [9, 16])
+    for (const size of [
+      { width: 375, height: 667 },
+      { width: 320, height: 568 },
+    ])
+      test(`${count} letters on a short phone, ${size.width}x${size.height}: four big keys to a row, all in view (#1374)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        await signedIn(page, [], [], { unlocked: count, met: all.slice(0, count), runs: 9 });
+        await page.goto('/signal-tower?open=koch');
+        await page
+          .getByRole('button', { name: /^(Begin|Start)/ })
+          .first()
+          .click();
+        const key = await page.locator('.lesson__pad .lesson__key').first().boundingBox();
+        expect(key?.height).toBeGreaterThanOrEqual(64);
+        expect(key?.width).toBeGreaterThanOrEqual(60);
+        for (let i = 0; i < 50; i++) await page.keyboard.press('k');
+        expect(await hiddenKeys(page, ['.lesson__copied', '.lesson__aux'])).toEqual([]);
+      });
+
   test('the copy box grows with the text in it, and cuts no letter (#1374)', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await signedIn(page, [], [], { unlocked: 16, met: all.slice(0, 16), runs: 9 });

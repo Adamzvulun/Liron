@@ -124,3 +124,42 @@ test.describe('Instant Recognition in the Signal Tower (#32)', () => {
     });
   });
 });
+
+test.describe('Instant Recognition on a phone with large text (#1374)', () => {
+  test.use({ hasTouch: true, isMobile: true });
+  for (const [count, width, height] of [
+    [9, 320, 568],
+    [9, 375, 667],
+    [41, 320, 568],
+  ] as const)
+    test(`${count} letters at ${width}x${height}, 200% text: the keys hold still as answers come and go`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      // Always the first letter allowed: K, K, M, K, K, M.
+      await page.addInitScript(() => (Math.random = () => 0));
+      const met = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'].slice(0, count);
+      await signedIn(page, [], [], { unlocked: count, met });
+      await page.goto('/signal-tower');
+      await page.getByRole('button', { name: /Instant Recognition/ }).click();
+      await page.getByRole('button', { name: 'Start round' }).click();
+      await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+      const key = page.locator('.lesson__pad').getByRole('button', { name: 'K', exact: true });
+      // Where the key is on the page, however far the page is scrolled.
+      const place = () =>
+        key.evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
+      const words = page.locator('.ir__feedback');
+      await expect(words).toContainText('Which letter?', { timeout: 8000 });
+      await page.evaluate(() => document.fonts.ready);
+      const before = await place();
+      // One miss, then five right: the last of them brings the combo mark.
+      for (const press of ['m', 'k', 'm', 'k', 'k', 'm']) {
+        await expect(words).toContainText('Which letter?', { timeout: 8000 });
+        expect(await place()).toBe(before);
+        await page.keyboard.press(press);
+        await expect(words).toContainText(/It was| ms/);
+        expect(await place()).toBe(before);
+      }
+      await expect(page.locator('.combo-mark')).toBeVisible();
+    });
+});
