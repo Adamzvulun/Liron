@@ -13,12 +13,18 @@ const page = () => window.location.pathname + window.location.search;
 /** Asked on Back, with the press’s time: true keeps the window open. */
 type Stays = (at: number) => boolean;
 const open: { at: string; stays: Stays }[] = [];
-// Our own step back is under way: nothing else may step until it lands.
+// Our own step is under way: nothing else may step until it lands.
 let moving = false;
+let ahead = false;
+let lost: ReturnType<typeof setTimeout>;
 const leaving: (() => void)[] = [];
 
+/** Steps back that many entries; forward when it is less than none. */
 function back(steps: number) {
   moving = true;
+  ahead = steps < 0;
+  // shortcut: a step with no entry to go to says nothing, so it is given up on after a second.
+  lost = setTimeout(arrived, 1000, false);
   window.history.go(-steps);
 }
 
@@ -33,20 +39,29 @@ function sync() {
 // After the whole change on the page: one window for another, or mounted twice (StrictMode).
 const soon = () => void Promise.resolve().then(sync);
 
-hearFirst((e) => {
-  if (moving) {
-    moving = false;
-    // Leaving: whoever left closes by its `after`, so nothing is stepped for it again.
-    if (!leaving.length) sync();
-    else if (depth()) back(depth());
+/** Our own step has `landed`, or is given up on. */
+function arrived(landed: boolean) {
+  clearTimeout(lost);
+  moving = false;
+  // Leaving: whoever left closes by its `after`, so nothing is stepped for it again.
+  if (leaving.length) {
+    if (depth()) back(depth());
     // A task later, so that this event is over before `after` goes on to another page.
     else setTimeout(() => leaving.splice(0).forEach((after) => after()));
-    return;
   }
+  // A second Back got in ahead of the step forward: forward again.
+  else if (landed && ahead && depth() < open.length) back(depth() - open.length);
+  else sync();
+}
+
+hearFirst((e) => {
+  if (moving) return arrived(true);
   const top = open.at(-1);
   if (top && depth() < open.length) {
-    // A window that agrees to close is gone after this, and `soon` settles the rest.
-    if (page() === top.at && top.stays(e.timeStamp)) sync();
+    // A window that agrees to close is gone after this, and `soon` settles the rest. One that
+    // refuses is stepped forward to, never pushed for again: Chrome’s own Back skips the entries of
+    // a page that pushes with no tap behind it (as Leaving.tsx does).
+    if (page() === top.at && top.stays(e.timeStamp)) back(depth() - open.length);
   } else if (depth() > open.length) sync();
 });
 

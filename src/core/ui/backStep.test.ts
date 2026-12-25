@@ -61,11 +61,38 @@ it('Back closes the window on top, one at a time', async () => {
   expect([at, asked]).toEqual([2, []]);
 });
 
-it('a window that refuses keeps its entry', async () => {
-  steps.openStep(() => true);
+it('a refused Back steps forward again and adds no entry', async () => {
+  const stays = vi.fn(() => true);
+  steps.openStep(stays);
   await settle();
   goBy(-1);
-  expect(at).toBe(2);
+  // No push: one with no tap behind it has Chrome’s own Back skip the page’s entries.
+  expect([asked, entries.length, at]).toEqual([[1], 3, 1]);
+  land();
+  expect([at, asked, stays.mock.calls.length]).toEqual([2, [], 1]);
+});
+
+it('a second Back that lands instead of the step forward keeps the window', async () => {
+  const stays = vi.fn(() => true);
+  steps.openStep(stays);
+  await settle();
+  goBy(-1);
+  asked.length = 0;
+  heard({ timeStamp: 0 });
+  expect(asked).toEqual([1]);
+  land();
+  expect([at, asked]).toEqual([2, []]);
+});
+
+it('a step that never lands is given up on, and the window gets its entry', async () => {
+  vi.useFakeTimers();
+  steps.openStep(() => true);
+  await vi.advanceTimersByTimeAsync(0);
+  goBy(-1);
+  asked.length = 0;
+  await vi.advanceTimersByTimeAsync(1000);
+  expect([at, asked]).toEqual([2, []]);
+  vi.useRealTimers();
 });
 
 it('closed some other way, its entry goes, and only once', async () => {
