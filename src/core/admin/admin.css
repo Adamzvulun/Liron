@@ -842,7 +842,7 @@
 
 .admin-card .admin-message__sent {
   margin-bottom: 8px;
-  font-size: 0.8rem;
+  font-size: var(--text-xs);
 }
 
 .admin-message__label {
