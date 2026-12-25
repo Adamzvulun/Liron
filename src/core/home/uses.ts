@@ -1,4 +1,4 @@
-// What the two rooms of Your House share about using a piece (docs/game/the-home.md §4–5).
+// What the house and the roof share about using a piece (docs/game/the-home.md §4–5).
 import {
   FURNITURE_PIECES,
   STARTER_PIECES,

@@ -70,7 +70,7 @@ The file holds `piece(state=None)`, which draws the model with `toon.py`, and on
 
 Scripts named `_*.py` there are shared by every piece. **After an edit to them, to `art/ink.py`, to `art/toon.py` or to a piece, run `_make.py` again**; the test fails until you do. Don't import `rooms.py`: copy the model into the piece.
 
-The Guidebook's pictures are crops of finished ones, cut by `python3 art/guidebook/crop.py` (only Pillow) into `src/assets/guide/`. Run it after redrawing the square, the Market, the Arena, the Notice Board's wall or the letterbox; `tests/guide-pictures.test.ts` fails until you do.
+The Guidebook's pictures are crops of finished ones, cut by `python3 art/guidebook/crop.py` (only Pillow) into `src/assets/guide/`. Your House’s is its starter room, laid from the corner view’s walls, floor and pieces. Run it after redrawing the square, the Market, the Arena, the Notice Board’s wall, that room or the letterbox; `tests/guide-pictures.test.ts` fails until you do.
 
 `art/draw.py wares` draws the Market's wares as cut-outs into `art/out/` (not in git). The app has no use for them yet.
 

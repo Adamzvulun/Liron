@@ -26,6 +26,12 @@ const checkNames = ([id, body]: [string, string]) => {
   return id === 'browser' ? fullParts.map((p) => name.replace('${{ matrix.part }}', p)) : [name];
 };
 
+/** A list of check names that merge-when-green.sh takes for a full set. */
+const script = readFileSync('scripts/merge-when-green.sh', 'utf8');
+const scriptList = (name: string) =>
+  (JSON.parse(new RegExp(`^${name}='(.*)'$`, 'm').exec(script)?.[1] ?? '[]') as string[]).sort();
+const unsplit = (list: string[]) => list.filter((n) => !/ of \d+\)$/.test(n));
+
 describe('the `all checks` job', () => {
   it('needs every other job', () => {
     const needs = /^ {4}needs: \[(.*)\]$/m.exec(gate)?.[1]?.split(', ') ?? [];
@@ -97,10 +103,13 @@ describe('a draft pull request (#1393)', () => {
   });
 
   it('is judged by the merge script on every check a full run makes', () => {
-    const script = readFileSync('scripts/merge-when-green.sh', 'utf8');
-    const list = JSON.parse(/^full='(.*)'$/m.exec(script)?.[1] ?? '[]') as string[];
     const made = [...jobs].filter(([id]) => id !== 'all-checks').flatMap(checkNames);
-    expect(list.sort(), 'Keep `full` in merge-when-green.sh like ci.yml.').toEqual(made.sort());
+    expect(
+      [scriptList('full'), scriptList('four')],
+      'Keep `full` or `four` in merge-when-green.sh like ci.yml.',
+    ).toContainEqual(made.sort());
+    // The two differ in the browser parts alone.
+    expect(unsplit(scriptList('four'))).toEqual(unsplit(scriptList('full')));
   });
 });
 

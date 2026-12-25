@@ -15,9 +15,11 @@
 | `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in every listed rule file | runs |
 | `races` | the [race tests](#races-two-calls-at-once-1091-adr-0075) on a Postgres service, when the PR touches `supabase/`, `vitest.races.config.ts`, `ci.yml` or `package-lock.json`; else its steps are skipped and it ends in `success` | runs its steps only under the paths on the left |
 | `proof` | one short [summary of what the others found](#the-proof-written-by-ci-1092) | runs |
-| `all checks` | runs last, whatever happened before, and fails unless every job above ended in `success`; a new job goes into its `needs` and into `full` in `scripts/merge-when-green.sh` (`tests/ci-all-checks.test.ts`) | runs |
+| `all checks` | runs last, whatever happened before, and fails unless every job above ended in `success`; a new job goes into its `needs` and into `full` and `four` in `scripts/merge-when-green.sh` (`tests/ci-all-checks.test.ts`) | runs |
 
 “Skipped” means the job’s steps: every job still ends in `success`, so `all checks` passes.
+
+`merge-when-green.sh` takes eight browser parts or four as a full set, by what the commit’s own `ci.yml` makes. Four only while the base’s `ci.yml` makes four too, or for a branch that didn’t edit `ci.yml`. A run that made any of eight needs all eight.
 
 ## A draft runs less (#1393)
 A piece still being changed is a **draft** pull request (`gh api … -F draft=true`). When the builder is done and `scripts/before-push.sh` passed, mark it ready: `gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review`. For a round with more than small changes, back to draft: the same with `convert_to_draft`.

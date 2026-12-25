@@ -1,4 +1,4 @@
-// What the roof is, its price and the choice to open it (task 8.4): both views of your house.
+// What the roof is, its price and the choice to open it (task 8.4).
 import type { ReactNode } from 'react';
 import { ROOF_PRICE } from './layout.ts';
 
@@ -13,7 +13,7 @@ export function RoofOffer({
   opening: boolean;
   onOpen: () => void;
   onLater: () => void;
-  /** The view's own button; `main` is the one that pays. */
+  /** The holder's button; `main` is the one that pays. */
   press: (
     props: { children: ReactNode; disabled?: boolean; onClick: () => void },
     main: boolean,
