@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChestContents } from '../progress/store.ts';
 import { chestName, type ShelfChest } from './chests.ts';
 import { lootOf, type Loot } from './loot.ts';
@@ -64,6 +64,14 @@ export function ChestShelf({
   const [opening, setOpening] = useState<string | null>(null);
   const [opened, setOpened] = useState<ChestContents | null>(null);
   const [stuck, setStuck] = useState(false);
+  const rows = useRef<HTMLUListElement>(null);
+  const collected = useRef(false);
+  // After Collect, on to the next chest. An effect: the dialog gives its own focus back first.
+  useEffect(() => {
+    if (opened || !collected.current) return;
+    collected.current = false;
+    rows.current?.querySelector<HTMLElement>('.chests__open')?.focus();
+  }, [opened]);
   const open = async (id: string) => {
     setOpening(id);
     setStuck(false);
@@ -73,11 +81,15 @@ export function ChestShelf({
     else setStuck(true);
   };
   // Opening your last chest empties the shelf, but its opening scene still has to show.
-  const scene = opened && <ChestOpening contents={opened} onDone={() => setOpened(null)} />;
+  const done = () => {
+    collected.current = true;
+    setOpened(null);
+  };
+  const scene = opened && <ChestOpening contents={opened} onDone={done} />;
   if (!shelf.length) return scene || null;
   return (
     <Panel title="Chests">
-      <ul className="panel__rows">
+      <ul id="chests" className="panel__rows" ref={rows}>
         {shelf.map(({ id, ...c }, i) => (
           <li key={id ?? 'today'} className={`chests__item${id ? '' : ' is-locked'}`}>
             <ChestArt kind={c.kind} seals={c.seals} />

@@ -601,6 +601,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     ...(state.wallet && state.profile ? cityErrands({ chests: state.chests.length }) : []),
     ...(offerCheck ? [milestoneErrand()] : []),
   ];
+  const shelf = chestShelf(state.chests, state.contracts, subjects, event?.chest);
   // Back on the square after a step: that guild's building lights up, with a bell (task 4.6).
   const [lit, setLit] = useState<PlaceId[]>([]);
   useEffect(() => {
@@ -966,6 +967,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     compass={read === null ? undefined : compass}
                     contracts={state.contracts}
                     full
+                    chests={shelf.length > 0}
                   />
                   <Suspense
                     fallback={
@@ -974,10 +976,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                       </PlaceWait>
                     }
                   >
-                    <ChestShelf
-                      shelf={chestShelf(state.chests, state.contracts, subjects, event?.chest)}
-                      onOpen={openChest}
-                    />
+                    <ChestShelf shelf={shelf} onOpen={openChest} />
                     {together && <TogetherQuest source={together} onPurse={player.purse} />}
                     {together && <WeeklyLeague source={together} onPurse={player.purse} />}
                     {fellowship && (

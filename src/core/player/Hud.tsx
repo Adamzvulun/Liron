@@ -1,7 +1,16 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type CSSProperties,
+  type MouseEvent,
+} from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { Link } from '../Link.tsx';
+import { guardPage, guardTap } from './useDialogFocus.ts';
 import { SETTINGS_PATH } from './path.ts';
 import { DAILY_GOAL_CHOICES, levelProgress, titleForLevel } from '../progress/economy.ts';
 import {
@@ -418,6 +427,21 @@ function GoalPanel({
   );
 }
 
+/** Brings the Notice Board's chests into sight: the first Open, else the card still shut. */
+function toChests(e: MouseEvent) {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  const to = document.querySelector<HTMLElement>('.chests__open, .chests__item.is-locked');
+  // Still loading: the shelf isn't drawn yet.
+  if (!to) return;
+  if (!to.matches('button')) to.tabIndex = -1;
+  to.scrollIntoView({ block: 'center' });
+  to.focus({ preventScroll: true });
+  // A held Enter or a double tap must not go on to open the chest it arrived at.
+  guardPage();
+  guardTap();
+}
+
 /** Today's quests: the square's panel, and in full, with the daily goal, on the Notice Board. */
 export function QuestTracker({
   today,
@@ -425,6 +449,7 @@ export function QuestTracker({
   compass,
   contracts = null,
   full = false,
+  chests = false,
 }: {
   today: NonNullable<PlayerState['today']>;
   subjects: readonly SubjectInfo[];
@@ -434,6 +459,8 @@ export function QuestTracker({
   contracts?: PlayerState['contracts'];
   /** On the Notice Board: the daily goal, and every contract rather than how many are done. */
   full?: boolean;
+  /** A chest shows on the Notice Board (`full`). */
+  chests?: boolean;
 }) {
   const shown = Math.min(today.minutes, today.goalMinutes);
   const note = shieldNote(today);
@@ -473,13 +500,13 @@ export function QuestTracker({
         </p>
       )}
       <ul className="hud__questlist">
-        {questRows(subjects, today.goalMinutes, compass, contracts, full).map((q) => (
-          <li key={q.key ?? q.giver}>
-            <Link
-              className={`hud__quest${q.done ? ' is-done' : ''}${q.quiet ? ' is-quiet' : ''}`}
-              href={q.href}
-              style={{ borderLeftColor: q.color }}
-            >
+        {questRows(subjects, today.goalMinutes, compass, contracts, full).map((q) => {
+          const line = {
+            className: `hud__quest${q.done ? ' is-done' : ''}${q.quiet ? ' is-quiet' : ''}`,
+            style: { borderLeftColor: q.color },
+          };
+          const words = (
+            <>
               <span className="hud__questgiver" style={{ '--giver': q.color } as CSSProperties}>
                 {q.giver}
               </span>
@@ -497,9 +524,26 @@ export function QuestTracker({
               {q.progress && <span className="hud__questprogress">{q.progress}</span>}
               {q.note && <span className="hud__questnote">{q.note}</span>}
               {q.reward && <span className="hud__questreward">{q.reward}</span>}
-            </Link>
-          </li>
-        ))}
+            </>
+          );
+          // On the board, a line about its own chests would lead where the player already is.
+          const here = full && (q.key === 'errand:chest' || q.giver === 'Daily goal');
+          return (
+            <li key={q.key ?? q.giver}>
+              {!here ? (
+                <Link {...line} href={q.href}>
+                  {words}
+                </Link>
+              ) : chests ? (
+                <a {...line} href="#chests" onClick={toChests}>
+                  {words}
+                </a>
+              ) : (
+                <div {...line}>{words}</div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
