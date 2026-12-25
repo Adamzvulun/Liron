@@ -1,6 +1,5 @@
-// The rules of placing a piece while decorating (task 7.7, docs/game/the-home.md §6): where a
-// piece goes for a press in the room, and which piece a press picks up.
-import { OLD_COLS } from './paintHome.ts';
+// The rules of placing a piece while decorating (task 7.7, docs/game/the-home.md §6): where one
+// stands around a cell or hangs on the wall, which way it faces, and which piece a press picks up.
 import {
   cellsOf,
   FURNITURE_PIECES,
@@ -18,7 +17,9 @@ import {
   type RoomId,
 } from './layout.ts';
 import type { Cell } from './path.ts';
-import type { Spot } from './Room.tsx';
+
+/** A place pressed while decorating: a floor cell, or a wall place by its number. */
+export type Spot = { cell: Cell } | { slot: number };
 
 export const ALL: ReadonlyMap<string, PieceDef> = new Map(
   [...STARTER_PIECES, ...FURNITURE_PIECES].map((d) => [d.id, d]),
@@ -58,7 +59,7 @@ export const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.mi
 type Grid = Pick<Room, 'cols' | 'rows'>;
 
 /** Facing the room, from where a piece of width `w` stands at column `x`: toward the middle. */
-export const towardMiddle = (x: number, w: number, { cols }: Grid = ROOM): Facing =>
+const towardMiddle = (x: number, w: number, { cols }: Grid = ROOM): Facing =>
   x + w / 2 <= cols / 2 ? 'right' : 'left';
 
 /**
@@ -105,17 +106,6 @@ export function wallAt(def: PieceDef, slot: number): Placed {
   const lo = Math.min(...zone);
   const hi = Math.max(...zone) - def.size[0] + 1;
   return { id: def.id, slot: clamp(slot, lo, Math.max(lo, hi)) };
-}
-
-/** Where a held piece goes for a press in the room, or null when it can't go there at all. */
-export function placeFor(def: PieceDef, spot: Spot, keep?: Facing): Placed | null {
-  if (def.place === 'wall') {
-    if ('slot' in spot) return wallAt(def, spot.slot);
-    // A cell under the wall: the slot above its column.
-    const above = ROOM.slots.find((s) => OLD_COLS[s.slot]?.includes(spot.cell[0]));
-    return above ? wallAt(def, above.slot) : null;
-  }
-  return 'cell' in spot ? floorAt(def, spot.cell, keep) : null;
 }
 
 /** The piece at a press: a floor piece before a rug under it, or what hangs in a slot. */

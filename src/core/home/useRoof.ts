@@ -1,4 +1,4 @@
-// The roof as both views of your house hold it (task 8.4, #1027): closed or open, the offer to
+// The roof as your house holds it (task 8.4, #1027): closed or open, the offer to
 // open it, what was said about it, and which of the two rooms you're in.
 import { useEffect, useRef, useState } from 'react';
 import { sampleRoofs } from '../fellowship/samples.ts';
