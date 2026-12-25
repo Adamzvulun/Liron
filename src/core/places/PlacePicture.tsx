@@ -1,5 +1,5 @@
 import { SHORT } from '../city/layout.ts';
-import { pictureSources, type PlaceId } from './pictures.ts';
+import { TALLER_BIG, pictureSources, type PlaceId } from './pictures.ts';
 import './place-picture.css';
 
 /**
@@ -8,11 +8,12 @@ import './place-picture.css';
  * the picture arrives, and for good if it never does.
  */
 export function PlacePicture({ place }: { place: PlaceId }) {
-  const { ground, src, srcSet, sizes, tall, tallSizes, media, short } = pictureSources(place);
+  const { ground, src, srcSet, sizes, tall, tallBig, media, short } = pictureSources(place);
   return (
     // Keyed: another place starts from its own ground and fades in again.
     <picture key={place} className="place-picture" style={{ backgroundColor: ground }}>
-      {tall && <source media={media} srcSet={tall} sizes={tallSizes} />}
+      {tallBig && <source media={TALLER_BIG} srcSet={tallBig} />}
+      {tall && <source media={media} srcSet={tall} />}
       {short && <source media={SHORT} srcSet={short} />}
       <img
         src={src}

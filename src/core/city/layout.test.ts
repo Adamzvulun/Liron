@@ -7,6 +7,7 @@ import {
   NOUR_SPOT,
   placeAt,
   WIDE_FRIEND_SPOTS,
+  computerSeats,
   SHORT_FRIEND_SPOTS,
   nameScale,
   SIGN_SPOTS,
@@ -139,6 +140,11 @@ describe('where friends stand on a computer', () => {
     expect(hidden).toEqual([]);
   });
 
+  it('seats only the back row where a name is taller than the rows are apart (#1472)', () => {
+    expect(computerSeats(wideFit(700, 560).scale)).toEqual(WIDE_FRIEND_SPOTS.slice(4));
+    expect(computerSeats(wideFit(900, 600).scale)).toEqual(WIDE_FRIEND_SPOTS);
+  });
+
   it('seats four on a sideways phone: the back row, two each side of you', () => {
     expect(SHORT_FRIEND_SPOTS).toHaveLength(4);
     const spots = SHORT_FRIEND_SPOTS ?? [];
@@ -193,9 +199,9 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
     });
     expect(at('small')).toEqual({
       ...shared,
-      arena: [593, 405, -63, undefined],
-      house: [230, 853, 0, 0],
-      board: [495, 957, 0, 0],
+      arena: [576, 405, -63, undefined],
+      house: [203, 844, 0, 0],
+      board: [495, 963, 0, 0],
       market: [1675, 1045, 0, 0],
     });
     expect(Object.values(UPRIGHT_SIGN_SPOTS).map((s) => [s.mid, s.foot])).toEqual(

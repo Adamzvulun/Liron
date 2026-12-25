@@ -5,6 +5,7 @@ import { FAKE_SUPABASE_URL, friendCard, type Extras } from './fake-supabase.ts';
 import { pixels, ratio } from './contrast.ts';
 import { box, player } from './square.ts';
 import { QUESTS_BUTTON } from './quests.ts';
+import { SHORT_FRIEND_SPOTS, computerSeats, wideFit } from '../../src/core/city/layout.ts';
 import { REGULARS } from '../../src/subjects/arabic/questline.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import { MORSE_ROAD, morseRoad, morseSeed } from '../../src/subjects/morse/road.ts';
@@ -455,14 +456,16 @@ const NAMES = [
 ];
 const eightFriends = () =>
   NAMES.map((name, i) => friendCard(`00000000-0000-0000-0000-0000000000f${i}`, name));
-/** A short window (SHORT in city/layout.ts) seats the first four of them. */
-const seated = (height: number) => (height <= 500 ? 4 : 8);
+/** A short window (SHORT in city/layout.ts) and a small one (computerSeats) seat the first four. */
+const seated = (width: number, height: number) =>
+  height <= 500 ? 4 : computerSeats(wideFit(width, height).scale).length;
 
 for (const [width, height] of [
   [640, 360],
   [667, 375],
   [844, 390],
   [915, 412],
+  [640, 501],
   [700, 560],
   [900, 600],
   [1280, 720],
@@ -483,7 +486,7 @@ for (const [width, height] of [
     await expect(goIn(page)).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     const tags = page.locator('.city__friend-name');
-    await expect(tags).toHaveCount(seated(height));
+    await expect(tags).toHaveCount(seated(width, height));
     // Each name is clear of the bar, and of the names before it.
     const placed = [{ name: 'the bar', ...(await box(bar(page))) }];
     const covered: string[] = [];
@@ -725,7 +728,7 @@ for (const [width, height] of [
     );
     await page.goto('/');
     await expect(goIn(page)).toBeVisible();
-    await expect(page.locator('.city__friend-name')).toHaveCount(seated(height));
+    await expect(page.locator('.city__friend-name')).toHaveCount(seated(width, height));
     await page.evaluate(() => document.fonts.ready);
     const wrong = await page.evaluate(
       (lines) => {
@@ -787,8 +790,8 @@ test('turning the phone seats four friends sideways and all eight upright', asyn
         return `${f.textContent} ${parseFloat(left) + 54} ${Math.round(parseFloat(top) + 162)}`;
       }),
     );
-  // The first four, on the back row, two each side of the compass.
-  const sideways = [905, 1262, 755, 1412].map((x, i) => `${NAMES[i]} ${x} 770`);
+  // The first four, in one row, two each side of the compass.
+  const sideways = SHORT_FRIEND_SPOTS.map((s, i) => `${NAMES[i]} ${s.x} ${s.feetY}`);
   await expect(friends).toHaveCount(4);
   expect(await spots()).toEqual(sideways);
   const first = friends.first();

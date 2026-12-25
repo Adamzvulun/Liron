@@ -65,6 +65,12 @@ export function SpeechCard({
       delete root.dataset.guidePoint;
     };
   }, [point]);
+  // Very large text: an upright view slides down, and Nour, met above the card, goes up with it.
+  useEffect(() => {
+    if (point !== 'nour') return;
+    const view = document.querySelector('.city__view');
+    view?.scrollTo?.({ top: view.scrollHeight });
+  }, [point]);
   if (!line) return null;
   const last = at === lines.length - 1;
   // Meeting Nour (#963): the big portrait and their job under the name.

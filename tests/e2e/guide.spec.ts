@@ -2026,4 +2026,50 @@ test.describe('Nour’s meeting card', () => {
       }
     });
   }
+
+  // At 225% text on a small phone the view slides down as well as along (#1472).
+  for (const larger of [false, true]) {
+    test(`the upright view stands where Nour can be seen, wherever it was left${larger ? ', text at 225% on a small phone' : ''}`, async ({
+      page,
+    }, info) => {
+      test.skip(info.project.name !== 'phone', 'wide, the whole square shows');
+      if (larger) await page.setViewportSize({ width: 320, height: 568 });
+      // The Notice Board's introduction waits too: it would take the view to the board.
+      await newcomer(page, ['welcome']);
+      await page.goto('/');
+      if (larger) await page.addStyleTag({ content: ':root { font-size: 225% !important; }' });
+      await expect(nour(page).getByRole('status')).toHaveText(
+        /The Notice Board has today’s quests/,
+      );
+      const view = page.locator('.city__view');
+      if (larger)
+        await expect
+          .poll(() => view.evaluate((e) => e.scrollHeight - e.clientHeight))
+          .toBeGreaterThan(0);
+      // From this far back Nour is in the view at either end of the pan (#1472).
+      if (!larger)
+        for (const end of [0, 1e6]) {
+          await view.evaluate((e, x) => (e.scrollLeft = x), end);
+          await expect(keeper(page)).toBeInViewport({ ratio: 0.99 });
+        }
+      // Left at the far end of the square, as low as it goes, then into the book.
+      await view.evaluate((e) => e.scrollTo(e.scrollWidth, e.scrollHeight));
+      await page.getByRole('link', { name: 'Settings' }).click();
+      await page.getByRole('link', { name: 'Guidebook' }).click();
+      await page.getByRole('button', { name: 'Show me around again' }).click();
+      await expect(nour(page).getByRole('status')).toHaveText(MEET);
+      await expect(keeper(page)).toBeInViewport({ ratio: 0.99 });
+      // Whole: nothing lies over her head, middle or feet.
+      await expect
+        .poll(() =>
+          keeper(page).evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return [0.1, 0.5, 0.9].filter(
+              (y) => !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height * y)),
+            );
+          }),
+        )
+        .toEqual([]);
+    });
+  }
 });

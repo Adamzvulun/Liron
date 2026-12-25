@@ -21,7 +21,7 @@ import {
   AVATAR_SPOT,
   FRIEND_SCALE,
   FRIEND_SPOTS,
-  WIDE_FRIEND_SPOTS,
+  computerSeats,
   SHORT,
   SHORT_FRIEND_SPOTS,
   NOUR_SPOT,
@@ -213,7 +213,7 @@ export function City({
   );
   const short = useMedia(SHORT) && !pan;
   const narrow = useMedia('(max-width: 899px)');
-  const seats = pan ? FRIEND_SPOTS : short ? SHORT_FRIEND_SPOTS : WIDE_FRIEND_SPOTS;
+  const seats = pan ? FRIEND_SPOTS : short ? SHORT_FRIEND_SPOTS : computerSeats(scale);
   // Turning the phone takes four friends off the square: focus on one of them goes to the heading.
   const heading = useRef<HTMLHeadingElement>(null);
   const leaving = useCallback((friend: HTMLAnchorElement | null) => {

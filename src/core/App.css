@@ -393,7 +393,7 @@
 
   .city.city--short .announce:not(.announce--open) .announce__text {
     -webkit-line-clamp: 1;
-    font-size: 14px;
+    font-size: var(--text-sm);
   }
 
   .city.city--short .announce:not(.announce--open) .announce__act .btn {

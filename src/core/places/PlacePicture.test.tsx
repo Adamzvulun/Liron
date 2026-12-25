@@ -7,6 +7,7 @@ import places from '../../assets/places/places.json';
 import {
   PORTRAIT,
   TALLER,
+  TALLER_BIG,
   fetchPicturesAhead,
   fetchPicturesWhenIdle,
   pictureSources,
@@ -23,10 +24,10 @@ describe('a place shown as a picture (#1037)', () => {
     expect(html).toContain('alt=""');
   });
 
-  it('offers the square’s tall picture to an upright screen, its smaller one to a sideways phone', () => {
+  it('offers the square’s large tall picture to a wide upright window, smaller ones to phones', () => {
     const html = renderToStaticMarkup(<PlacePicture place="square" />);
     expect(html).toMatch(
-      /<source media="\(max-aspect-ratio: 999\/1000\)" srcSet="[^" ]*square-tall-1080[^" ]* 1080w, [^" ]*square-tall[^" ]* 1440w" sizes="max\(137\.14vw, 60\.00vh\)"\/><source media="\(max-height: 500px\)" srcSet="[^" ]*square-1700[^" ]*"\/>/,
+      /<source media="\(max-aspect-ratio: 999\/1000\) and \(min-width: 600px\)" srcSet="(?![^"]*1080)[^" ]*square-tall[^" ]*"\/><source media="\(max-aspect-ratio: 999\/1000\)" srcSet="[^" ]*square-tall-1080[^" ]*"\/><source media="\(max-height: 500px\)" srcSet="[^" ]*square-1700[^" ]*"\/>/,
     );
     // Drawn 2560 of the 2400 across the view, or as tall as the window: not 16:9 (#1472).
     expect(html).toContain('sizes="max(106.67vw, 142.22vh)"');
@@ -89,7 +90,7 @@ describe('fetching pictures ahead (#1037)', () => {
   });
 
   /** Every Image made, on a screen of this shape. */
-  function screen({ portrait = false, short = false, saveData = false } = {}) {
+  function screen({ portrait = false, big = false, short = false, saveData = false } = {}) {
     vi.useFakeTimers();
     const asked: { src?: string; srcset?: string; sizes?: string }[] = [];
     vi.stubGlobal('Image', function () {
@@ -99,7 +100,8 @@ describe('fetching pictures ahead (#1037)', () => {
     });
     const win: Record<string, unknown> = {
       matchMedia: (media: string) => ({
-        matches: media === PORTRAIT || media === TALLER ? portrait : short,
+        matches:
+          media === TALLER_BIG ? big : media === PORTRAIT || media === TALLER ? portrait : short,
       }),
     };
     vi.stubGlobal('window', win);
@@ -123,11 +125,16 @@ describe('fetching pictures ahead (#1037)', () => {
     ]);
   });
 
-  it('asks an upright phone for the square’s two tall files, as the picture does (#1472)', () => {
-    const { asked } = screen({ portrait: true });
-    fetchPicturesAhead(['square']);
-    expect(asked.at(-1)?.srcset).toMatch(/square-tall-1080\S* 1080w, \S*square-tall\S* 1440w/);
-    expect(asked.at(-1)?.sizes).toBe('max(137.14vw, 60.00vh)');
+  it.each([
+    ['an upright phone for the square’s 1080 file, however dense', false, /square-tall-1080/],
+    ['an upright window from 600 px wide for its large one', true, /square-tall(?!-1080)/],
+  ])('asks %s, as the picture does (#1472)', (_, big, file) => {
+    const { asked } = screen({ portrait: true, big });
+    // Not fetchPicturesAhead: it asks for each place once, and another test has asked already.
+    fetchPicturesWhenIdle(['square']);
+    vi.runAllTimers();
+    expect(asked.at(-1)?.src).toMatch(file);
+    expect(asked.at(-1)?.srcset).toBeUndefined();
   });
 
   it('asks a phone on its side for the one smaller file, as the picture does (#1472)', () => {
