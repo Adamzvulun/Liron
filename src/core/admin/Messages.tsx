@@ -86,7 +86,9 @@ export function MessagesView({
             </p>
           </div>
         </div>
-        <p className="admin-message__words">{m.body}</p>
+        <p className="admin-message__words" dir="auto">
+          {m.body}
+        </p>
         <p className="admin-message__sent">
           {[
             m.place && `Place: ${m.place}`,
@@ -101,7 +103,9 @@ export function MessagesView({
           m.answer ? (
             <>
               <p className="admin-message__label">Your answer</p>
-              <p className="admin-message__words">{m.answer}</p>
+              <p className="admin-message__words" dir="auto">
+                {m.answer}
+              </p>
             </>
           ) : (
             <p className="admin-message__label">Closed with no answer</p>
@@ -112,6 +116,7 @@ export function MessagesView({
               <label htmlFor={`mail-answer-${m.id}`}>Answer (optional)</label>
               <textarea
                 id={`mail-answer-${m.id}`}
+                dir="auto"
                 rows={3}
                 maxLength={MAX_ANSWER}
                 value={draft}

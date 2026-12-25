@@ -2233,10 +2233,73 @@ for (const width of [320, 390])
     await page.goto('/admin');
     await page.getByRole('tab', { name: /^People/ }).click();
     await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    /** The card’s buttons whose word runs past them. */
+    const spilling = () =>
+      page
+        .locator('.admin-card__btns button')
+        .evaluateAll((all) =>
+          all.filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent),
+        );
+    await expect(page.getByRole('button', { name: /^Delete message/ })).toBeVisible();
+    expect(await spilling()).toEqual([]);
     await page.getByRole('button', { name: /^Delete message/ }).click();
     await expect(page.getByRole('button', { name: 'Yes, delete' })).toBeVisible();
+    expect(await spilling()).toEqual([]);
     const panel = page.getByRole('tabpanel', { name: 'People' });
     await expect
       .poll(() => panel.evaluate((el) => el.scrollWidth - el.clientWidth))
       .toBeLessThanOrEqual(0);
   });
+
+test('“Show closed” opens under the button, which stays where it was', async ({ page }) => {
+  await mailRoom(page, [
+    ...[1, 2, 3].map((i) => mail(`o${i}`, 'Dana', `Open ${i}`)),
+    ...[1, 2, 3, 4, 5, 6].map((i) =>
+      mail(`c${i}`, 'Lee', `Closed ${i}`, { closed_at: '2027-03-02T10:00:00Z' }),
+    ),
+  ]);
+  const who = { name: 'Noa', email: 'noa@x.com', created_at: '2027-03-01T10:00:00Z' };
+  await page.route('**/rest/v1/rpc/admin_players', (route) =>
+    route.fulfill({
+      json: [{ id: '1', last_day: null, level: 3, gold: 5, gems: 1, banned: false, ...who }],
+    }),
+  );
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: /^People/ }).click();
+  await expect(page.getByRole('button', { name: /^Noa/ }).filter({ visible: true })).toBeVisible();
+  const fold = page.getByRole('button', { name: 'Show closed (6)' });
+  // To the very bottom, whatever scrolls here.
+  await page.mouse.move(150, 300);
+  await page.mouse.wheel(0, 20_000);
+  await expect(fold).toBeInViewport({ ratio: 1 });
+  await pastDoubleTap(page);
+  const button = page.locator('#mail-fold');
+  const top = async () => (await button.boundingBox())?.y ?? 0;
+  let was = -1;
+  await expect
+    .poll(async () => Math.abs((await top()) - was) < 1 || !(was = await top()))
+    .toBe(true);
+  await button.click();
+  await expect(button).toHaveText('Hide closed');
+  expect(Math.abs((await top()) - was)).toBeLessThan(2);
+});
+
+test('Arabic words read from the right: the message, the answer and the answer box', async ({
+  page,
+}) => {
+  const arabic = 'الدرس لا يعمل.';
+  await mailRoom(page, [
+    mail('m1', 'Dana', arabic),
+    mail('m2', 'Lee', 'It froze.', { closed_at: '2027-03-02T10:00:00Z', answer: arabic }),
+  ]);
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: /^People/ }).click();
+  const box = page.getByRole('textbox', { name: 'Answer (optional)' });
+  await expect(page.getByText(arabic)).toHaveCSS('direction', 'rtl');
+  await box.fill(arabic);
+  await expect(box).toHaveCSS('direction', 'rtl');
+  await box.fill('Fixed.');
+  await expect(box).toHaveCSS('direction', 'ltr');
+  await page.getByRole('button', { name: 'Show closed (1)' }).click();
+  await expect(page.getByText(arabic).nth(1)).toHaveCSS('direction', 'rtl');
+});
