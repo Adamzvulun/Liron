@@ -274,12 +274,28 @@ for (const width of [320, 390])
     ).toBe(true);
     for (const tab of ['Home', 'People', 'Health', 'Tools'])
       await expect(page.getByRole('tab', { name: tab })).toBeInViewport({ ratio: 1 });
-    // An opened player with a long name.
+    const tools = page.getByRole('tabpanel', { name: 'Tools' });
+    await page.getByRole('tab', { name: 'Tools' }).click();
+    await expect(tools.getByLabel('Message', { exact: true })).toBeVisible();
+    await expect.poll(() => dragged(tools)).toBeLessThanOrEqual(0);
+    await expect.poll(() => dragged(room)).toBeLessThanOrEqual(0);
+    // The list of players, then an opened one with a long name.
     await page.getByRole('tab', { name: 'People' }).click();
     const people = page.getByRole('tabpanel', { name: 'People' });
+    await expect(people.getByRole('button', { name: /^Bartholomew/ })).toBeVisible();
+    await expect.poll(() => dragged(people)).toBeLessThanOrEqual(0);
+    await expect.poll(() => dragged(room)).toBeLessThanOrEqual(0);
     await people.getByRole('button', { name: /^Bartholomew/ }).click();
     await expect(people.getByRole('heading', { name })).toBeVisible();
     await expect.poll(() => dragged(people)).toBeLessThanOrEqual(0);
+    // The initials in the round picture stay on one line.
+    expect(
+      await people.locator('.admin-head .admin-card__av').evaluate((el) => {
+        const all = document.createRange();
+        all.selectNodeContents(el);
+        return all.getClientRects().length;
+      }),
+    ).toBe(1);
   });
 
 for (const [ask, yes, call, words] of [

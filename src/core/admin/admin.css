@@ -972,8 +972,6 @@
 .admin-head {
   display: grid;
   grid-template-columns: auto 1fr;
-  /* A long name with no space in it breaks, rather than widen the page. */
-  overflow-wrap: anywhere;
   gap: 4px 12px;
   align-items: center;
   margin: 12px 0;
@@ -982,6 +980,11 @@
 .admin-head h2,
 .admin-head p {
   margin: 0;
+}
+
+/* A long name with no space in it breaks, rather than widen the page. */
+.admin-head h2 {
+  overflow-wrap: anywhere;
 }
 
 .admin-head h2:focus-visible {
