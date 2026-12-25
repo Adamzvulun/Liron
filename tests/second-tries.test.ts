@@ -119,6 +119,8 @@ describe('record', () => {
     part?: string;
     theirs?: object[];
     noDelete?: boolean;
+    lateIssues?: object[];
+    failAfter?: number;
   };
   /** A `gh` that answers from a file, and writes down what it was asked to post. */
   const github = (world: World | 'down') => {
@@ -154,6 +156,7 @@ if (args.includes('DELETE')) {
   if (world.noDelete) process.exit(1);
   fs.appendFileSync(${JSON.stringify(at('deletes'))}, path + '\\n');
 } else if (args.includes('POST')) {
+  if (path.endsWith('/comments') && posted().length >= world.failAfter) process.exit(1);
   fs.appendFileSync(${JSON.stringify(at('posts'))}, JSON.stringify(args) + '\\n');
   out(path.endsWith('/comments') ? posted().at(-1) : { number: 9 });
 } else if (path.includes('/workflows/checkpoint.yml/')) out({ workflow_runs: [{ head_sha: 'dddd' }] });
@@ -167,7 +170,7 @@ else if (path.includes('/check-runs?')) {
 else if (path.includes('/comments')) out(page(path.includes('/issues/4/')
   ? [...(world.comments || []), ...(posted().length ? [...(world.theirs || []), ...posted()] : [])]
   : []));
-else out(page((world.issues || []).filter((i) => !(i.relabeled && path.includes('labels=')))));
+else out(page([...(world.issues || []), ...(posted().length ? world.lateIssues || [] : [])].filter((i) => !(i.relabeled && path.includes('labels=')))));
 `,
     );
     chmodSync(at('gh'), 0o755);
@@ -247,6 +250,36 @@ else out(page((world.issues || []).filter((i) => !(i.relabeled && path.includes(
       run(['record', 'aaaa']);
       expect([posts().length, deletes()]).toEqual([1, []]);
     }
+  });
+
+  it('looks on an issue that another merge made while it was posting', () => {
+    github({ notes: [flaky()], issues: [issue] });
+    run(['record', 'aaaa']);
+    const theirs = [{ id: 50, body: recorded(), ...own }];
+    github({ notes: [flaky()], lateIssues: [issue], theirs });
+    run(['record', 'aaaa']);
+    expect(posts().at(-1)?.join(' ')).toContain('/issues/9/comments ');
+    expect(deletes()).toEqual(['repos/Adamzvulun/Liron/issues/comments/100']);
+  });
+
+  it('takes back its double even when a later comment can’t be posted', () => {
+    const notes = [flaky(), flaky('closes')];
+    github({ notes, issues: [issue] });
+    run(['record', 'aaaa']);
+    const theirs = [{ id: 50, body: posts()[0]?.at(-1)?.slice('body='.length), ...own }];
+    github({ notes, issues: [issue], theirs, failAfter: 1 });
+    const done = run(['record', 'aaaa']);
+    expect(deletes()).toEqual(['repos/Adamzvulun/Liron/issues/comments/100']);
+    expect([done.status, done.stdout]).toEqual([1, expect.stringContaining('NOT RECORDED')]);
+  });
+
+  it('does not take a pull request with the same title for its issue', () => {
+    github({ notes: [flaky()], issues: [{ ...issue, pull_request: {} }] });
+    run(['record', 'aaaa']);
+    expect(posts().map((p) => p.join(' '))).toEqual([
+      expect.stringContaining(`title=${ISSUE}`),
+      expect.stringContaining('/issues/9/comments '),
+    ]);
   });
 
   it('says a double may be left, not that nothing was recorded, when it can’t take it back', () => {

@@ -257,12 +257,17 @@ function record(shas: string[]) {
     ) as { number: number }
   ).number;
   // shortcut: 20 at a time, the rest at the next merge; that many at once is its own problem.
-  const posted = fresh.slice(0, 20).map(([key, body]) => {
-    const made = api('-X', 'POST', `${REPO}/issues/${issue}/comments`, '-f', `body=${body}`);
-    return { key, id: (JSON.parse(made) as { id: number }).id };
-  });
-  console.log(`Second tries: recorded ${posted.length} of ${fresh.length} in #${issue}`);
-  takeBackDoubles(issue, posted);
+  const posted: { id: number; key: string }[] = [];
+  try {
+    for (const [key, body] of fresh.slice(0, 20)) {
+      const made = api('-X', 'POST', `${REPO}/issues/${issue}/comments`, '-f', `body=${body}`);
+      posted.push({ key, id: (JSON.parse(made) as { id: number }).id });
+    }
+    console.log(`Second tries: recorded ${posted.length} of ${fresh.length} in #${issue}`);
+  } finally {
+    // What did get posted is looked at even when a later one fails.
+    if (posted.length) takeBackDoubles(issue, posted);
+  }
 }
 
 const [mode, ...args] = process.argv.slice(2);
