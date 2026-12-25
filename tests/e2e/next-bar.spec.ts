@@ -1500,6 +1500,26 @@ test('at three low sizes the unsaved warning covers no sign', async ({ page }) =
   }
 });
 
+test('in a narrow low window the longest step covers no sign (#1472)', async ({ page }) => {
+  test.skip(onPhone(), 'the sizes are set here; one run is enough');
+  const lines = ARABIC_ROAD.map((s) => s.invite);
+  const longest = lines.reduce((a, b) => (b.length > a.length ? b : a));
+  const state = arabicSeed(lines.indexOf(longest)) as object;
+  await page.setViewportSize({ width: 640, height: 501 });
+  await player(page, { arabic: state, practiced: ['arabic'] });
+  await page.goto('/');
+  await expect(page.locator('.square-next')).toContainText(longest);
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [
+    [640, 501],
+    [600, 501],
+    [640, 540],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(() => underBar(page), `${width}x${height}`).toEqual([]);
+  }
+});
+
 test('on a computer the unsaved warning stands beside the buttons, clear of your figure (#1296)', async ({
   page,
 }) => {
