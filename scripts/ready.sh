@@ -11,15 +11,18 @@ set -euo pipefail
 pr=${1:?usage: ready.sh <pr>}
 repo=Adamzvulun/Liron
 cd "$(dirname "$0")/.."
+taken=''
 no() {
+  # A place that won't be used goes back; if that fails, it is forgotten in 5 minutes.
+  [ -z "$taken" ] || scripts/places.sh drop "$pr" >&2 || true
   echo "NOT READY: $*"
   exit 1
 }
 read_pr() {
   local found
   found=$(gh api "repos/$repo/pulls/$pr" \
-    --jq '"\(.state) \(.draft) \(.head.sha) \(.head.ref) \(.created_at)"') || no "couldn't read #$pr"
-  read -r state draft now branch since <<<"$found"
+    --jq '"\(.state) \(.draft) \(.head.sha) \(.head.ref) \(.created_at) \(.mergeable_state)"') || no "couldn't read #$pr"
+  read -r state draft now branch since mergeable <<<"$found"
 }
 look() {
   read_pr
@@ -137,18 +140,23 @@ else
 fi
 
 wait "$waiting" || exit 1
-# A run that was still going may have turned red meanwhile.
-later=$(red_specs 2>/dev/null) || no "$later"
-[ "$later" = "$specs" ] || no "another spec has gone red meanwhile; run this again"
-look
-[ "$now" = "$sha" ] || no "the head moved from $sha to $now; run this again"
+# A run that was still going may have turned red meanwhile, and the head may have moved.
+unchanged() {
+  later=$(red_specs 2>/dev/null) || no "$later"
+  [ "$later" = "$specs" ] || no "another spec has gone red meanwhile; run this again"
+  look
+  [ "$now" = "$sha" ] || no "the head moved from $sha to $now; run this again"
+}
+unchanged
 scripts/places.sh take "$pr" full || no "stopped while waiting for a place"
+taken=yes
 # The wait can be long: looked at again.
-look
-[ "$now" = "$sha" ] || no "the head moved from $sha to $now; run this again"
+unchanged
+[ "$mergeable" != dirty ] || no "#$pr conflicts with its base, so no run would start; merge the base in"
 # An `all checks` from before (ready, back to draft, ready) is not this run's.
 before=$(gate '[.check_runs[].id] | max // 0') || no "couldn't read the checks of $sha"
 gh api -X POST "repos/$repo/pulls/$pr/ccr/ready_for_review" >/dev/null || no "GitHub refused to mark #$pr ready"
+taken=''
 echo "READY: #$pr at $sha"
 
 outcome since_marked

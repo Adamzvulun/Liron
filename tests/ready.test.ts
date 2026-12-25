@@ -104,7 +104,9 @@ beforeEach(() => {
     join(repo, 'scripts', 'places.sh'),
     `#!/bin/sh
 echo "$*" >>"${at('placed')}"
+[ "$1" = take ] || exit 0
 [ ! -f "${at('waited')}" ] || cp "${at('waited')}" "${at('pull')}"
+[ ! -f "${at('reddens')}" ] || cp "${at('reddens')}" "${at('log')}"
 `,
     { mode: 0o755 },
   );
@@ -190,7 +192,22 @@ describe('ready.sh', () => {
     copyFileSync(at('pull'), at('waited'));
     pull();
     expect(ready()).toEqual(refused('the head moved'));
-    expect(read('placed')).toBe('take 1 full\n');
+    expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+  });
+
+  it('marks nothing ready when a spec turns red while it waits for a place', () => {
+    earlier('failure', TESTS, summary(SPEC));
+    answer('reddens', summary('tests/e2e/other.spec.ts'));
+    expect(ready()).toEqual(refused('gone red meanwhile'));
+    expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+  });
+
+  it('refuses at once when the branch conflicts with its base after the wait', () => {
+    pull({ mergeable_state: 'dirty' });
+    copyFileSync(at('pull'), at('waited'));
+    pull();
+    expect(ready()).toEqual(refused('conflicts with its base'));
+    expect(read('placed')).toBe('take 1 full\ndrop 1\n');
   });
 
   it('takes no place for a draft it refuses', () => {
@@ -316,12 +333,17 @@ describe('ready.sh', () => {
     });
 
     it('waits for a run still going, and takes none of an earlier ready’s results', () => {
-      // While it waits, the newest run ends red.
+      // While it waits, the newest run ends, and its green gate with it turns red.
       runsOf([9, 'completed', 90], [7, 'completed', 70]);
       gates([70, 'success'], [90, 'failure']);
       copyFileSync(at('commit-runs'), at('ended'));
+      copyFileSync(at('full'), at('red-gate'));
       runsOf([9, 'in_progress', 90], [7, 'completed', 70]);
-      tool('sleep', `cp "${at('ended')}" "${at('commit-runs')}"`);
+      gates([70, 'success'], [90, 'success']);
+      tool(
+        'sleep',
+        `cp "${at('ended')}" "${at('commit-runs')}"; cp "${at('red-gate')}" "${at('full')}"`,
+      );
       expect(last(ready().said)).toBe(`FULL RUN NOT GREEN (failure): #1 at ${sha}`);
     });
 

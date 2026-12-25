@@ -3,6 +3,7 @@
 # shell, instead of joining GitHub's queue with a chat watching it (docs/process/CI.md).
 #   take <pr> <draft|full|merge>  returns once the piece has a place
 #   push <pr>                     take a place, then push this worktree's branch
+#   drop <pr>                     give back a place that won't be used
 #   list                          who holds a place, and who waits in what order
 # The line is places.json on the branch claude/places, shared by every chat and changed only by a
 # push without force: a write on top of another's is refused, so no place is taken twice. The repo
@@ -11,7 +12,9 @@
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/asks.sh" || exit 2
 die() { echo "places: $*" >&2; exit 2; }
 
-every=${PLACES_EVERY:-60} beat=${PLACES_BEAT:-300} hold=${PLACES_HOLD:-300}
+every=60 beat=300 hold=300
+# A slow answer is no failed one (parts.sh's limit): api() reads this at each call.
+ASKS_TIMEOUT=${ASKS_TIMEOUT:-30}
 # What ci.yml starts at once on a draft, on a full run and before a merge (tests/places.test.ts).
 slots=20 draft_jobs=4 full_jobs=13 merge_jobs=2
 plan=1508 # the release plan's issue
@@ -102,8 +105,9 @@ look() {
       return $((result + 1))
     fi
   fi
-  # A beat, or joining: nothing is written while nothing of mine changed.
-  if jq -e --argjson pr "$pr" --argjson now "$now" 'any(.line[]; .pr == $pr and .beat == $now)' >/dev/null <<<"$new"; then
+  # A beat, joining, or a rank read at last: nothing is written while nothing of mine changed.
+  if jq -e --argjson pr "$pr" --argjson old "$state" \
+    '[.line[] | select(.pr == $pr)] != [$old.line[] | select(.pr == $pr)]' >/dev/null <<<"$new"; then
     put_line "$new"
     result=$?
     [ "$result" = 0 ] || return $((result + 1))
@@ -114,16 +118,36 @@ look() {
   return 1
 }
 
+# Writes what the jq filter $1 makes of the line, over the others' writes.
+amend() {
+  local new
+  for _ in 1 2 3; do
+    get_line || continue
+    new=$(jq -c --argjson pr "$pr" --argjson now "$(date +%s)" "$1" <<<"$state") && put_line "$new" && return 0
+  done
+  return 1
+}
+
+# The repair of a red dev goes first; then the earliest release that names the piece. Sets `fix`
+# and `rank`; fails while GitHub doesn't answer.
+read_rank() {
+  local pull table
+  pull=$(get "pulls/$pr" '.number') || return 1
+  ! jq -r '.body // ""' <<<"$pull" | grep -q '^Fixes dev:' || fix=true
+  table=$(get "issues/$plan" '.body | type == "string"') || return 1
+  # Through files: a pull request's JSON can be longer than an argument may be.
+  rank=$(jq -n --argjson pr "$pr" --slurpfile pull <(echo "$pull") --slurpfile plan <(echo "$table") '
+    $pull[0] as $pull | $plan[0] as $plan
+    | ([$pull.body // "" | scan("(?i)\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):? +#([0-9]+)")[0] | tonumber] + [$pr]) as $mine
+    | [$plan.body | split("\n")[] | select(startswith("| **")) | [scan("#([0-9]+)")[0] | tonumber]]
+    | [to_entries[] | select(.value - (.value - $mine) != []) | .key][0] // 999') || rank=999
+}
+
 # Out of the line, keeping the time of joining for when it comes back.
 leave() {
   [ -n "$joined" ] || return 0
   joined=''
-  local new
-  for _ in 1 2 3; do
-    get_line || continue
-    new=$(jq -c --argjson pr "$pr" --argjson now "$(date +%s)" \
-      '.line |= map(if .pr == $pr then .left = true | .beat = $now else . end)' <<<"$state") && put_line "$new" && return 0
-  done
+  amend '.line |= map(if .pr == $pr then .left = true | .beat = $now else . end)' && return 0
   echo "places: couldn't leave the line; #$pr is passed over once its beat is old" >&2
 }
 
@@ -139,25 +163,14 @@ take() {
   sid=''
   [ -z "${CLAUDE_CODE_REMOTE_SESSION_ID:-}" ] || sid=session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}
   fix=false rank=999
-  # The repair of a red dev goes first; then the earliest release that names the piece. Neither
-  # readable is no rank.
-  local pull table
-  if pull=$(get "pulls/$pr" '.number'); then
-    ! jq -r '.body // ""' <<<"$pull" | grep -q '^Fixes dev:' || fix=true
-    if table=$(get "issues/$plan" '.body | type == "string"'); then
-      # Through files: a pull request's JSON can be longer than an argument may be.
-      rank=$(jq -n --argjson pr "$pr" --slurpfile pull <(echo "$pull") --slurpfile plan <(echo "$table") '
-        $pull[0] as $pull | $plan[0] as $plan
-        | ([$pull.body // "" | scan("(?i)\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):? +#([0-9]+)")[0] | tonumber] + [$pr]) as $mine
-        | [$plan.body | split("\n")[] | select(startswith("| **")) | [scan("#([0-9]+)")[0] | tonumber]]
-        | [to_entries[] | select(.value - (.value - $mine) != []) | .key][0] // 999') || rank=999
-    fi
-  fi
+  local ranked=''
   joined='' said=''
   local failed=0 nap='' result wait
   trap 'kill "$nap" 2>/dev/null; leave' EXIT
   trap 'exit 143' INT TERM HUP
   while :; do
+    # No rank is no failure, but a read that failed is tried again.
+    [ -n "$ranked" ] || ! read_rank || ranked=yes
     look
     result=$?
     wait=$((every + RANDOM % (every / 4 + 1)))
@@ -199,6 +212,11 @@ case ${1:-} in
     take "$2" "$as"
     git push origin "$mine"
     ;;
+  drop)
+    [[ ${2:-} =~ ^[0-9]+$ ]] || die "usage: places.sh drop <pr>"
+    pr=$2
+    amend '.held |= map(select(.pr != $pr))' || die "couldn't give #$pr's place back; it is forgotten in 5 minutes"
+    ;;
   list)
     get_line || die "can't read the line"
     jq -r --argjson now "$(date +%s)" --argjson hold "$hold" "$PLACES"'
@@ -207,5 +225,5 @@ case ${1:-} in
        (in_line($now) | to_entries[] | "\(.key + 1 | nth)    \(.value | who), since \(.value.joined | clock)")]
       | if . == [] then "nobody holds a place or waits" else .[] end' <<<"$state"
     ;;
-  *) die "usage: places.sh take <pr> <draft|full|merge> | push <pr> | list" ;;
+  *) die "usage: places.sh take <pr> <draft|full|merge> | push <pr> | drop <pr> | list" ;;
 esac

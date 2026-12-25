@@ -273,27 +273,70 @@ describe('places.sh take', () => {
       const rest = { id: 1, jobs: Array<boolean>(16).fill(false) };
       runs(rest, { id: 7, jobs: ['skipped', false], head_branch: 'claude/premerge-2' });
       goes(take('merge'));
+      const more = { id: 1, jobs: Array<boolean>(17).fill(false) };
+      runs(more, { id: 7, jobs: ['skipped', false], head_branch: 'claude/premerge-2' });
+      put([], [holder(2, 'merge', 2)]);
+      rmSync(at('slept'), { force: true });
+      waits(take('merge'));
     });
   });
 
   describe('the order', () => {
+    // The shapes of #1508: several issues in a row, a release with no date, and another table below.
     const PLAN = [
-      '| Release | What it holds | Deadline |',
+      "| Release | What it holds | Deadline (Adam's time) |",
       '|---|---|---|',
-      '| **2.0.1**, fixes | Names (#50) | Sat |',
-      '| **2.1.0**, new | Stories (#1); more (#60) | Sat |',
+      "| **2.0.1**, fixes | Friends' names on the square on small screens (#50) | Sat 26 Dec, 00:30 |",
+      "| **2.1.0**, new | Choose your story (#1); large text in the keeper's room (#60) | Sat 26 Dec, 00:45 |",
+      '| **3.0.0**, a big step | Waits for Adam: what the big step is (#70) | set when he has chosen |',
+      '',
+      '| Size of a piece (lines changed) | Fastest seen | Cut by a quarter |',
+      '|---|---|---|',
+      '| Small, under 200 | #80: 12 minutes (next: #2, 15) | 9 minutes |',
     ].join('\n');
 
     it.each<[string, string, object]>([
       ['its own number in the plan', '', { fix: false, rank: 1 }],
       ['an issue it closes, in an earlier release', 'Closes #50', { fix: false, rank: 0 }],
       ['the repair of dev', 'Why.\nFixes dev: red\n', { fix: true, rank: 1 }],
+      ['a release with no date', 'Fixes #70, closes #90', { rank: 1 }],
     ])('reads %s', (_, body, want) => {
       answer('pull-1', { number: 1, body });
       answer('plan', { body: PLAN });
       busy(20);
       waits();
       expect(inLine(1)).toMatchObject(want);
+    });
+
+    it('takes no rank from a table that isn’t the releases’', () => {
+      answer('plan', { body: PLAN });
+      busy(20);
+      waits(take('full', 2));
+      expect(inLine(2)?.rank).toBe(999);
+    });
+
+    it('reads again, while it waits, what GitHub didn’t answer the first time', () => {
+      answer('pull-1', { number: 1, body: 'Fixes dev: red' });
+      answer('plan', { body: PLAN });
+      busy(20);
+      answer('kept', read('pull-1'));
+      rmSync(at('pull-1'));
+      answer('on-sleep', 'cp kept pull-1');
+      waits();
+      expect(inLine(1)).toMatchObject({ fix: true, rank: 1 });
+    });
+
+    it('gives GitHub 30 seconds to answer, not 8', () => {
+      // Says each limit and runs the command; git's own has no -k.
+      tool(
+        'timeout',
+        `echo "$*" >>"${at('limits')}"
+[ "$1" != -k ] || shift 2
+shift
+exec "$@"`,
+      );
+      goes();
+      expect(read('limits')).toContain('-k 1 30 gh api repos/adamzvulun/liron/pulls/1');
     });
 
     it('has no rank, and no error, without a plan', () => {
@@ -344,6 +387,22 @@ describe('places.sh take', () => {
     expect(done.status).toBe(0);
     expect(done.out).toContain('five times; #1 goes without a place');
     expect(read('slept').split('\n')).toHaveLength(5);
+  });
+
+  it('gives back a place that won’t be used, and no one else’s', () => {
+    put([], [holder(1), holder(2)]);
+    expect(places('drop', '1').status).toBe(0);
+    expect(holds()).toEqual([2]);
+  });
+
+  it('has its times in the script, not in the environment', () => {
+    put([waiter(2)], [holder(3)]);
+    const set = { PLACES_DEAD: '1', PLACES_HOLD: '1' };
+    const r = spawnSync(join(repo, 'scripts', 'places.sh'), ['list'], {
+      env: { ...env, ...set, PATH: `${fake}:${process.env.PATH}` },
+      encoding: 'utf8',
+    });
+    expect(r.stdout).toMatch(/#3 [\s\S]*#2 /);
   });
 
   it('refuses a kind or a number it doesn’t know', () => {
