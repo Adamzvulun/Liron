@@ -49,7 +49,7 @@ The level is computed from XP, never stored (ADR 0017), so retuning the curve mo
 - Changing the goal never rewrites past days. Lowering it below what you've already done today reaches today's goal straight away.
 
 ## Daily contracts
-Three a day on the Notice Board ([ADR 0032](../decisions/0032-subject-events-and-daily-contracts.md), #46): one habit, then one from each subject you've started (two from it if you've started only one). They're picked by the database once a day and don't change if you start a subject later. Each pays **gold only**, never XP, once, as soon as it's done. The templates are data in `content/core/contracts.json` and each subject's `contracts.json`. A template can `require` an event you sent on an earlier day, so a drill that opens late (the Codebook, the rush, the innkeeper's table) never gives a contract you can't do yet.
+Three a day on the Notice Board ([ADR 0032](../decisions/0032-subject-events-and-daily-contracts.md), #46): one habit, then one from each subject you've started (two from it if you've started only one). They're picked by the database once a day and don't change if you start a subject later. A story you switch off (#1486) gives no contracts: its unpaid ones leave today's board at once, and free places are filled from the stories that are on. Each pays **gold only**, never XP, once, as soon as it's done. The templates are data in `content/core/contracts.json` and each subject's `contracts.json`. A template can `require` an event you sent on an earlier day, so a drill that opens late (the Codebook, the rush, the innkeeper's table) never gives a contract you can't do yet.
 
 | Contract | Target | Gold |
 |---|---|---|
