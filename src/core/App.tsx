@@ -1130,18 +1130,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       </>
     );
   }
-  if (path === NEWS_PATH) {
-    return (
-      <>
-        <ErrorBoundary key="whats-new" inApp>
-          <Suspense fallback={null}>
-            <WhatsNew />
-          </Suspense>
-        </ErrorBoundary>
-        {celebrations}
-      </>
-    );
-  }
   if (path === ADMIN_PATH && listed === null) return null;
   if (path === ADMIN_PATH && !listed) {
     return (
