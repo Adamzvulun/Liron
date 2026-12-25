@@ -34,7 +34,8 @@ while [ $# -gt 0 ]; do
   esac
   shift 2
 done
-project=$(git -C "$project" rev-parse --show-toplevel 2>/dev/null) || die "not a git checkout: $project"
+top=$(git -C "$project" rev-parse --show-toplevel 2>/dev/null) || die "not a git checkout: $project"
+project=$top
 config=$project/.claude/dashboard.json
 settings='{}'
 if [ -e "$config" ]; then
@@ -68,25 +69,41 @@ zone=${zone:-UTC}
 url=https://github.com/$repo
 # An unknown zone would silently count as UTC.
 [[ $zone != *..* ]] && [ -f "/usr/share/zoneinfo/$zone" ] || die "no such time zone: $zone"
+tmp='' beside=''
+trap 'rm -rf ${tmp:+"$tmp"} ${beside:+"$beside"}' EXIT
+
+# Dies unless git says the path is in no repository, or is in one that ignores it. Any other answer,
+# a repository git won’t open among them, refuses. The settings that move git’s search are dropped.
+private_path() {
+  local inside
+  if inside=$(unset GIT_DIR GIT_WORK_TREE GIT_CEILING_DIRECTORIES
+    LC_ALL=C GIT_DISCOVERY_ACROSS_FILESYSTEM=1 git -C "${1%/*}/" rev-parse --is-inside-work-tree 2>&1); then
+    [ "$inside" != true ] || (unset GIT_DIR GIT_WORK_TREE && git -C "${1%/*}/" check-ignore -q -- "$1") ||
+      die "$1 is in a git worktree and not ignored: this output is private and the repo is public"
+  elif [[ $inside != 'fatal: not a git repository (or any '* ]]; then
+    die "can't tell whether $1 is in a repository: ${inside%%$'\n'*}"
+  fi
+}
+# The file written beside the target, so that the last step is a rename on one disk.
+part() { echo "${out%/*}/.part-$1.${out##*/}"; }
 if [ -n "$out" ]; then
   out=$(readlink -m -- "$out") || die "can't resolve the output path"
   [ ! -d "$out" ] && [ -d "${out%/*}/" ] || die "not a file in an existing directory: $out"
-  if [ "$(git -C "${out%/*}/" rev-parse --is-inside-work-tree 2>/dev/null)" = true ]; then
-    git -C "${out%/*}/" check-ignore -q -- "$out" ||
-      die "$out is in a git worktree and not ignored: this output is private and the repo is public"
-  fi
-fi
-# Read before anything else: a history that can't be read must not be written over.
-old='{}'
-if [ -n "$history" ] && [ -e "$history" ]; then
-  old=$(jq -ce 'select(type == "object") | .history
-    | select(type == "object" and all(.done, .chats, .agents; type == "array"))' "$history") ||
-    die "can't read the history in $history"
+  private_path "$out"
+  private_path "$(part XXXXXX)"
 fi
 
 tmp=$(mktemp -d) || die "no temporary directory"
-trap 'rm -rf "${tmp:?}"' EXIT
 stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# Read before anything else: a history that can't be read must not be written over. To a file,
+# since it outgrows what one argument holds.
+echo '{}' >"$tmp/old.json"
+if [ -n "$history" ] && [ -e "$history" ]; then
+  jq -ces 'select(length == 1) | .[0] | select(type == "object") | .history
+    | select(type == "object" and all(.done, .chats, .agents; type == "array"))' "$history" >"$tmp/old.json" ||
+    die "can't read the history in $history"
+fi
 
 # ---------------------------------------------------------------- the sources, one JSON value each
 
@@ -113,13 +130,9 @@ read_work() {
 
 read_chats() {
   local branches
-  # Without one pulse, every chat would read as silent.
   branches=$(get "git/matching-refs/heads/claude/pulse-" 'type == "array"') || return 1
-  if [ "$branches" = '[]' ]; then
-    empty chats "no pulses"
-    echo '[]'
-    return
-  fi
+  # The chats are still listed, each silent with no report.
+  [ "$branches" != '[]' ] || empty chats "no pulses"
   look | jq -c .chats
 }
 
@@ -230,7 +243,7 @@ for name in "${names[@]}"; do
     ok=true why='' read=1
     [ ! -e "$tmp/$name.empty" ] || why=$(cat "$tmp/$name.empty")
   else
-    ok=false why=$(tail -n 1 "$tmp/$name.err")
+    ok=false why=$(tail -n 1 "$tmp/$name.err" | head -c 300)
     why=${why:-no answer}
     echo "dashboard: $name not read: $why" >&2
     echo null >"$tmp/$name.json"
@@ -242,7 +255,7 @@ done
 
 echo null >"$tmp/usage.json"
 if [ -n "$private" ]; then
-  if jq -ce 'select(type == "object")' "$private" >"$tmp/private" 2>/dev/null; then
+  if jq -ces 'select(length == 1) | .[0] | select(type == "object")' "$private" >"$tmp/private" 2>/dev/null; then
     cp "$tmp/private" "$tmp/usage.json"
     sources=$(jq -c --arg at "$(stamp)" '.usage = {$at, ok: true}' <<<"$sources")
   else
@@ -260,7 +273,7 @@ limits='[]'
 
 TZ=$zone jq -n --arg at "$(stamp)" --arg zone "$zone" --arg url "$url" --arg login "$owner" \
   --argjson project "$about" --argjson limits "$limits" \
-  --argjson sources "$sources" --argjson old "$old" \
+  --argjson sources "$sources" --slurpfile old "$tmp/old.json" \
   --slurpfile asks "$tmp/asks.json" --slurpfile work "$tmp/work.json" --slurpfile chats "$tmp/chats.json" \
   --slurpfile done "$tmp/done.json" --slurpfile live "$tmp/live.json" --slurpfile ahead "$tmp/ahead.json" \
   --slurpfile dev "$tmp/dev.json" --slurpfile usage "$tmp/usage.json" "$UNITS"'
@@ -270,7 +283,7 @@ TZ=$zone jq -n --arg at "$(stamp)" --arg zone "$zone" --arg url "$url" --arg log
   def number: split("#")[-1] | tonumber;
   def kind: if startswith("part ") then "part" else "ask" end;
 
-  $asks[0] as $a | $work[0] as $w
+  $asks[0] as $a | $work[0] as $w | $old[0] as $old
   | (if $done[0] == null then null
      else [$done[0][] | {number, title, url: "\($url)/pull/\(.number)", merged_at, day: (.merged_at | day)}] end) as $merged
   | (if $chats[0] == null then null else [$chats[0][] | select(.reason != "NOCHAT")
@@ -278,6 +291,7 @@ TZ=$zone jq -n --arg at "$(stamp)" --arg zone "$zone" --arg url "$url" --arg log
           # A listed piece with nobody on it is no fault: the chat is working or idle.
           state: (if .reason == "FORGOT" then (if any(.agents[]?; .state == "working") then "working" else "idle" end)
                   else .reason | ascii_downcase end),
+          why: ([.items[] | select(.kind == "SILENT") | .step][0]),
           report_at: (if .at == 0 then null else .at | utc end),
           report_age_minutes: (if .at == 0 then null else (now - .at) / 60 | floor end),
           compacted,
@@ -323,22 +337,31 @@ TZ=$zone jq -n --arg at "$(stamp)" --arg zone "$zone" --arg url "$url" --arg log
           + [$was[] | select("\(.session) \(.number)" as $k | $here | index($k) | not)
               | if $c == null then . else .ended = true end]),
       agents: (($old.agents // []) as $was
-        | def key: "\(.session) \(.type) \(.start)";
+        # As pulse.sh names an agent: type, piece and start. A piece not known on one side matches any.
+        | def same($o): .session == $o.session and .type == $o.type and .start == $o.start;
           [($c // [])[] | .session as $session | .report_at as $seen | (.agents // [])[]
-            | select($session != null and .start != null) | {$session, type, piece, start, last, seen: $seen}]
-          | unique_by(key) as $now
-        | ($now | map(key)) as $here
-        # Its chat’s list was read and is fresh without it, or the chat has ended.
-        | ([($c // [])[] | select(.agents != null and .report_age_minutes <= 25) | .session]) as $fresh
-        | ([($c // [])[].session]) as $sessions
-        | [$now[] | . + {finished: false}]
-          + [$was[] | select(key as $k | $here | index($k) | not)
-              | .session as $s
-              | if $c != null and (($fresh | index($s)) or ($sessions | index($s) | not)) then .finished = true
-                else . end]) }' >"$tmp/out.json" || die "can't put the output together"
+            | select($session != null and .start != null) | {$session, type, piece, start, last, seen: $seen}] as $now
+        # Each one seen now takes at most one from before; those with their very piece first.
+        | (reduce range($now | length) as $i ({left: $was, took: []};
+              $now[$i] as $n | ([.left | to_entries[] | select(.value as $o | $n | same($o) and .piece == $o.piece) | .key][0]) as $k
+              | if $k == null then . else .took[$i] = .left[$k] | del(.left[$k]) end)
+          | reduce range($now | length) as $i (.;
+              $now[$i] as $n | ([.left | to_entries[] | select(.value as $o | $n | same($o)
+                and (.piece == null or $o.piece == null)) | .key][0]) as $k
+              | if .took[$i] != null or $k == null then . else .took[$i] = .left[$k] | del(.left[$k]) end)) as $m
+        # A chat’s list speaks for what it lacks only if it is fresh and every agent in it readable.
+        | ([($chats[0] // [])[] | {session, ok: (.agents != null and now - .at <= 1500
+              and all(.agents[]; .start != null and .type != "unknown"))}]) as $read
+        | [range($now | length) as $i | $now[$i] | .piece //= $m.took[$i].piece | . + {finished: false}]
+          + [$m.left[] | .session as $s
+              | [$read[] | select(.session == $s) | .ok] as $ok
+              | if $c != null and all($ok[]; .) then .finished = true else . end]) }' >"$tmp/out.json" || die "can't put the output together"
 
 if [ -z "$out" ]; then
   cat "$tmp/out.json"
 else
-  cp "$tmp/out.json" "$tmp/write" && mv -- "$tmp/write" "$out" || die "can't write $out"
+  # mktemp: readable by its owner alone.
+  beside=$(mktemp "$(part XXXXXX)") || die "can't write beside $out"
+  private_path "$beside"
+  cp "$tmp/out.json" "$beside" && mv -- "$beside" "$out" || die "can't write $out"
 fi

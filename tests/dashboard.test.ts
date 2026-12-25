@@ -6,7 +6,9 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -449,5 +451,154 @@ describe('dashboard.sh', () => {
     const dir = checkout(file(join(root, '.claude', 'dashboard.json')));
     serve(dir, world());
     expect(dashboard(dir).status).toBe(0);
+  });
+
+  // Linux refuses a single argument over 128 KiB.
+  it('takes a history longer than one argument may be', () => {
+    const done = Array.from({ length: 1500 }, (_, i) => ({
+      number: 1000 + i,
+      title: 'A made-up title that is about as long as a real one is, more or less',
+      url: `https://github.com/Made/Up/pull/${1000 + i}`,
+      merged_at: '2030-01-01T00:00:00Z',
+      day: '2030-01-01',
+    }));
+    const history = outside();
+    writeFileSync(history, JSON.stringify({ history: { done, chats: [], agents: [] } }));
+    const dir = checkout();
+    serve(dir, world());
+    const out = dashboard(dir, '--history', history);
+    expect(out.status, out.stderr).toBe(0);
+    expect(JSON.parse(out.stdout).history.done).toHaveLength(1501);
+  });
+
+  const twice = (...reports: Answers[]) => {
+    const dir = checkout();
+    const out = outside();
+    for (const answers of reports) {
+      serve(dir, answers);
+      const ran = dashboard(dir, '-o', out, '--history', out);
+      expect(ran.status, ran.stderr).toBe(0);
+    }
+    return file(out);
+  };
+  const reporting = (...agents: object[]) =>
+    world({ 'contents/pulse.json?ref=claude/pulse-10': pulse(agents) });
+
+  it.each([
+    ['on two pieces', 11, 12],
+    ['whose pieces aren’t known', null, null],
+  ])('keeps two agents of one type started in the same second, %s', (_, a, b) => {
+    const start = ago(30);
+    const both = reporting(agent({ start, piece: a }), agent({ start, piece: b }));
+    expect(twice(both).history.agents).toHaveLength(2);
+    expect(twice(both, both).history.agents).toHaveLength(2);
+  });
+
+  it('counts an agent once when its piece gets known, or is lost again', () => {
+    const start = ago(30);
+    const unknown = reporting(agent({ start, piece: null }));
+    const known = reporting(agent({ start }));
+    expect(twice(unknown, known).history.agents).toMatchObject([{ piece: 11, finished: false }]);
+    expect(twice(known, unknown).history.agents).toMatchObject([{ piece: 11, finished: false }]);
+  });
+
+  it.each<[string, Answers]>([
+    [
+      'no pulse at all',
+      {
+        'matching-refs/heads/claude/pulse-': [],
+        'contents/pulse.json?ref=claude/pulse-10': undefined,
+      },
+    ],
+    ['a pulse that can’t be read', { 'contents/pulse.json?ref=claude/pulse-10': undefined }],
+    [
+      'an agent that can’t be read',
+      {
+        'contents/pulse.json?ref=claude/pulse-10': pulse([
+          { type: 'unknown', piece: null, start: null, last: null, changed: null, tokens: null },
+        ]),
+      },
+    ],
+  ])('ends nothing in the history on %s', (_, missing) => {
+    const data = twice(world(), world(missing));
+    expect(data.chats).toMatchObject([{ number: 10, state: 'silent' }]);
+    expect(data.history.chats).toMatchObject([{ number: 10, ended: false }]);
+    expect(data.history.agents).toMatchObject([{ finished: false }]);
+  });
+
+  it('says why a chat is silent when there is no pulse at all', () => {
+    const { data } = read(
+      world({
+        'matching-refs/heads/claude/pulse-': [],
+        'contents/pulse.json?ref=claude/pulse-10': undefined,
+      }),
+    );
+    expect(data.chats).toMatchObject([{ number: 10, state: 'silent', why: 'no report' }]);
+    expect(data.sources.chats).toMatchObject({ ok: true, empty: 'no pulses' });
+  });
+
+  it('refuses to write when git can’t tell whether the folder is in a repository', () => {
+    const dir = checkout();
+    serve(dir, world());
+    const git = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+    writeFileSync(
+      join(dir, 'git'),
+      `#!/bin/sh\ncase "$*" in *--is-inside-work-tree*) echo "fatal: detected dubious ownership in repository" >&2; exit 128 ;; esac\nexec ${git} "$@"\n`,
+    );
+    chmodSync(join(dir, 'git'), 0o755);
+    const out = outside();
+    const ran = dashboard(dir, '-o', out);
+    expect([ran.status, existsSync(out)]).toEqual([2, false]);
+    expect(ran.stderr).toContain('dubious ownership');
+  });
+
+  it.each(['file', 'folder'])('refuses -o through a symlinked %s into the repo', (what) => {
+    const dir = checkout();
+    serve(dir, world());
+    const link = join(mkdtempSync(join(tmp, 'link-')), 'link');
+    symlinkSync(what === 'file' ? join(dir, 'out.json') : dir, link);
+    const ran = dashboard(dir, '-o', what === 'file' ? link : join(link, 'out.json'));
+    expect(ran.status).toBe(2);
+    expect(ran.stderr).toContain('not ignored');
+    expect(existsSync(join(dir, 'out.json'))).toBe(false);
+  });
+
+  it.each([
+    ['running long', agent({ type: 'tester', start: ago(100) }), 'running long'],
+    ['no real change', agent({ start: ago(60), changed: ago(50) }), 'no real change'],
+  ])('shows an agent stuck: %s', (_, one, why) => {
+    const { data } = read(reporting(one));
+    expect(data.chats).toMatchObject([{ state: 'stuck', agents: [{ state: 'stuck', why }] }]);
+  });
+
+  it('writes by a file beside the target, and leaves the old one whole if that fails', () => {
+    const dir = checkout();
+    serve(dir, world());
+    const out = outside();
+    const folder = join(out, '..');
+    writeFileSync(out, 'old');
+    // A rename from another folder may cross disks, and then isn’t one step.
+    writeFileSync(
+      join(dir, 'mv'),
+      `#!/bin/sh\nfor last; do from=$to; to=$last; done\necho "$from" >"${dir}/moved"\nexit 1\n`,
+    );
+    chmodSync(join(dir, 'mv'), 0o755);
+    expect(dashboard(dir, '-o', out).status).toBe(2);
+    expect(join(readFileSync(join(dir, 'moved'), 'utf8').trim(), '..')).toBe(folder);
+    expect(readFileSync(out, 'utf8')).toBe('old');
+    expect(readdirSync(folder)).toEqual(['out.json']);
+  });
+
+  it('refuses a target whose temporary file git wouldn’t ignore', () => {
+    const dir = checkout();
+    serve(dir, world());
+    writeFileSync(join(dir, '.gitignore'), '/out.json\n');
+    expect(dashboard(dir, '-o', 'out.json').status).toBe(2);
+    expect(existsSync(join(dir, 'out.json'))).toBe(false);
+  });
+
+  it('names the folder that is no checkout', () => {
+    const out = dashboard(checkout(), '--project', '/nowhere/at/all');
+    expect(out.stderr).toBe('dashboard: not a git checkout: /nowhere/at/all\n');
   });
 });
