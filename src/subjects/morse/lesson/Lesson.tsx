@@ -34,7 +34,7 @@ const KOCH = MORSE_CHARS.map((c) => c.char);
 
 type Stage =
   | { kind: 'start' }
-  | { kind: 'meet'; char: string; step: 'listen' | 'drill' }
+  | { kind: 'meet'; char: string; step: 'listen' | 'drill'; answered?: boolean }
   | { kind: 'run'; warmup: boolean }
   | { kind: 'result'; score: RunScore; passed: boolean; warmup: boolean; rung: number | null };
 
@@ -54,6 +54,9 @@ export function KochLesson({ api }: { api: SubjectApi }) {
   const [saveFailed, setSaveFailed] = useState(false);
   const [due, setDue] = useState<Set<string>>(new Set());
   const [stage, setStage] = useState<Stage>({ kind: 'start' });
+  // A letter being met is saved when done: before its first answer there is nothing to lose.
+  const inRound = stage.kind === 'run' || (stage.kind === 'meet' && !!stage.answered);
+  useEffect(() => (inRound ? api.holdRound() : undefined), [api, inRound]);
 
   useEffect(() => {
     let live = true;
@@ -164,6 +167,7 @@ export function KochLesson({ api }: { api: SubjectApi }) {
           player={player}
           charWpm={speed.charWpm}
           onListened={() => setStage({ ...stage, step: 'drill' })}
+          onAnswer={() => setStage({ ...stage, answered: true })}
           onDone={() => doneMeeting(stage.char)}
         />
       )}
@@ -282,6 +286,7 @@ function Meet({
   player,
   charWpm,
   onListened,
+  onAnswer,
   onDone,
 }: {
   char: string;
@@ -290,6 +295,7 @@ function Meet({
   player: MorsePlayer;
   charWpm: number;
   onListened: () => void;
+  onAnswer: () => void;
   onDone: () => void;
 }) {
   const hear = useCallback(
@@ -317,18 +323,20 @@ function Meet({
       </div>
     );
   }
-  return <Drill char={char} known={known} hear={hear} onDone={onDone} />;
+  return <Drill char={char} known={known} hear={hear} onAnswer={onAnswer} onDone={onDone} />;
 }
 
 function Drill({
   char,
   known,
   hear,
+  onAnswer,
   onDone,
 }: {
   char: string;
   known: string[];
   hear: (text: string) => Promise<unknown>;
+  onAnswer: () => void;
   onDone: () => void;
 }) {
   const choices = useMemo(() => [char, ...known.slice(-2)].sort(), [char, known]);
@@ -346,6 +354,7 @@ function Drill({
 
   const choose = (c: string) => {
     if (feedback) return;
+    onAnswer();
     const right = c === answer;
     setFeedback(right ? 'right' : 'wrong');
     setPicked(c);

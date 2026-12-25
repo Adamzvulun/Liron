@@ -17,7 +17,7 @@ import { forgetLinkError } from './auth/linkError.ts';
 import { PageNotice } from './auth/PageNotice.tsx';
 import { inviteCode, supabaseInvites } from './auth/invites.ts';
 import { PlacePicture } from './places/PlacePicture.tsx';
-import { missingConfig, supabase } from './auth/supabase.ts';
+import { missingConfig, supabase, waitingLink } from './auth/supabase.ts';
 import { useAuth } from './auth/useAuth.ts';
 import { passwordRefused } from './auth/password.ts';
 import { City } from './city/City.tsx';
@@ -331,7 +331,21 @@ export function App() {
         {({ NotConfiguredScreen }) => <NotConfiguredScreen missing={missingConfig} />}
       </AtTheGate>
     );
-  return <AuthGate />;
+  return waitingLink ? <LinkGate /> : <AuthGate />;
+}
+
+/** An emailed link for another account, not taken in until it is known to lose nothing (#1431). */
+function LinkGate() {
+  const [open, setOpen] = useState(false);
+  const onOpen = useCallback(() => setOpen(true), []);
+  if (open) return <AuthGate />;
+  return (
+    <AtTheGate>
+      {({ WaitingLinkScreen }) => (
+        <WaitingLinkScreen link={waitingLink} wait={<LoadingScene />} onOpen={onOpen} />
+      )}
+    </AtTheGate>
+  );
 }
 
 /** An invite link's code, read once as the page opens (ADR 0052). */
