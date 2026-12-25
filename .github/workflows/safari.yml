@@ -49,12 +49,7 @@ jobs:
           timeout -k 10 300 npx playwright install --with-deps webkit ||
           timeout -k 10 300 npx playwright install --with-deps webkit
       - run: nproc; free -h
-      - name: the square's taps, alone
+      - name: the square's taps, as written and after the view is drawn
         run: >-
-          npx playwright test square-signs.spec -g "a tap on each sign opens"
-          --repeat-each 8 --workers 1 --retries 0 --global-timeout 420000 --reporter=list || true
-      - name: the five samples, three workers as in the whole run
-        run: >-
-          npx playwright test samples.spec -g "a keeper tries on sample gear|sample furniture is the keeper|Decorate left open drops sample|two quick saves on a slow network|a keeper climbs to a sample roof without"
-          --repeat-each 4 --workers 3 --retries 0 --global-timeout 420000
-          --reporter=list,./tests/e2e/slow-reporter.mjs || true
+          npx playwright test zz-square.spec --repeat-each 8 --workers 1 --retries 0
+          --global-timeout 480000 --reporter=list || true

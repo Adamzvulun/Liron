@@ -62,6 +62,15 @@ export async function watch(context: BrowserContext, info: TestInfo) {
       }
       if (says() !== said) log.push(`${now()} ${location.pathname} Nour: ${(said = says())}`);
     }).observe(document, { subtree: true, childList: true, attributeFilter: ['data-cut'] });
+    const real = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (this: Element, arg?: boolean | ScrollIntoViewOptions) {
+      const view = document.querySelector('.city__view');
+      const state = () =>
+        `left=${view?.scrollLeft} view=${view?.clientHeight} drawn=${document.querySelector<HTMLElement>('.city__sizer')?.style.height}`;
+      const before = state();
+      real.call(this, arg);
+      if (view) log.push(`${now()} scrollIntoView ${/--(\w+)/.exec(this.className)?.[1]}: ${before} -> ${state()}`);
+    };
     for (const type of ['click', 'popstate'])
       addEventListener(type, () => log.push(`${now()} ${type} ${location.pathname}`), true);
   });
@@ -88,7 +97,7 @@ export async function watch(context: BrowserContext, info: TestInfo) {
     clearInterval(timer);
     // The passing runs' logs too, to set beside a failing one.
     for (const page of context.pages()) {
-      if (!info.title.startsWith('a tap on each') || info.status !== info.expectedStatus) break;
+      if (!info.title.startsWith('a tap on each sign opens, drawn') || info.status !== info.expectedStatus) break;
       if (info.repeatEachIndex > 1) break;
       const sq = await within(3000, page.evaluate(square).catch(() => ''));
       if (sq?.value) console.log(`${at()} PASSED SQUARE ${sq.value}`);
