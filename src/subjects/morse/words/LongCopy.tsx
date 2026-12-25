@@ -94,10 +94,10 @@ export function LongCopy({
         <p className="lesson__score">
           {Math.round(score * 100)}%<Xp>{xpForLong(score)}</Xp>
         </p>
-        <p className="lesson__note">
+        <p className="lesson__note words__best">
           {answers
             ? `${line.questions.filter((q, i) => answers[i] === q.answer).length} of ${line.questions.length} right`
-            : 'of the words right'}
+            : 'Scored on the words you copied right'}
           {again && ' · half credit for hearing it twice'}
         </p>
         <p className="words__played">{line.text}</p>

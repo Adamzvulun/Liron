@@ -78,7 +78,7 @@ test.describe('The Long Copy in the Codebook (#509)', () => {
     await expect(page.getByText(/finish/)).toBeVisible({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByText('You copied: CQ DE QN4IL')).toBeVisible();
-    await expect(page.getByText('of the words right')).toBeVisible();
+    await expect(page.getByText('Scored on the words you copied right')).toBeVisible();
     await expect.poll(() => calls.filter((c) => c.rpc === 'record_result').length).toBe(1);
     expect(calls.find((c) => c.rpc === 'record_result')?.args).toMatchObject({
       p_skill: 'head-copy',
