@@ -117,11 +117,14 @@ describe('record', () => {
     comments?: object[];
     slow?: boolean;
     part?: string;
+    theirs?: object[];
+    noDelete?: boolean;
   };
   /** A `gh` that answers from a file, and writes down what it was asked to post. */
   const github = (world: World | 'down') => {
     writeFileSync(at('world.json'), JSON.stringify(world));
     writeFileSync(at('posts'), '');
+    writeFileSync(at('deletes'), '');
     writeFileSync(
       at('gh'),
       `#!/usr/bin/env node
@@ -137,22 +140,34 @@ const page = (x) => {
   const n = Number((/[?&]page=(\\d+)/.exec(path) || [0, 1])[1]);
   return (x || []).slice((n - 1) * 100, n * 100);
 };
+// As a real job: Playwright's own note of the failed try comes first, ours after it.
+const annotations = (notes) => [{ title: 'a.spec.ts:7', annotation_level: 'failure', message: 'x' },
+  ...(notes || []).map((message) => (
+    { title: ${JSON.stringify(TITLE)}, annotation_level: 'warning', message }))];
 const job = (id, notes) => ({ id, name: 'full / browser (' + (world.part || '2 of 8') + ')',
-  html_url: 'https://github.com/x/runs/' + id, output: { annotations_count: notes ? 3 : 1 } });
-if (args.includes('POST')) {
+  html_url: 'https://github.com/x/runs/' + id,
+  output: { annotations_count: annotations(notes).length } });
+const posted = () => fs.readFileSync(${JSON.stringify(at('posts'))}, 'utf8').split('\\n')
+  .filter((l) => l.includes('/comments')).map((l, n) => ({ id: 100 + n,
+    body: JSON.parse(l).at(-1).slice(5), author_association: 'OWNER', user: { type: 'User' } }));
+if (args.includes('DELETE')) {
+  if (world.noDelete) process.exit(1);
+  fs.appendFileSync(${JSON.stringify(at('deletes'))}, path + '\\n');
+} else if (args.includes('POST')) {
   fs.appendFileSync(${JSON.stringify(at('posts'))}, JSON.stringify(args) + '\\n');
-  out({ number: 9 });
+  out(path.endsWith('/comments') ? posted().at(-1) : { number: 9 });
 } else if (path.includes('/workflows/checkpoint.yml/')) out({ workflow_runs: [{ head_sha: 'dddd' }] });
 else if (path.includes('/check-runs?')) {
   const jobs = path.includes('/dddd/') ? [job(5, world.notes)]
     : path.includes('/eeee/') && path.includes('filter=all') ? [job(6, world.prNotes)] : [];
   out({ check_runs: page(jobs) });
 } else if (path.includes('/annotations'))
-  out(page(((path.includes('/6/') ? world.prNotes : world.notes) || []).map((message) => (
-    { title: ${JSON.stringify(TITLE)}, annotation_level: 'warning', message }))));
-else if (path.includes('/comments')) out(page(path.includes('/issues/4/') ? world.comments : []));
-else out(page(path.includes('state=all') ? world.issues
-  : (world.issues || []).filter((i) => i.state === 'open')));
+  out(page(annotations(path.includes('/6/') ? world.prNotes : world.notes)));
+// What another merge wrote shows up only once this one has posted.
+else if (path.includes('/comments')) out(page(path.includes('/issues/4/')
+  ? [...(world.comments || []), ...(posted().length ? [...(world.theirs || []), ...posted()] : [])]
+  : []));
+else out(page((world.issues || []).filter((i) => !(i.relabeled && path.includes('labels=')))));
 `,
     );
     chmodSync(at('gh'), 0o755);
@@ -162,6 +177,7 @@ else out(page(path.includes('state=all') ? world.issues
       .split('\n')
       .filter(Boolean)
       .map((l) => JSON.parse(l) as string[]);
+  const deletes = () => readFileSync(at('deletes'), 'utf8').split('\n').filter(Boolean);
   const own = { author_association: 'OWNER', user: { type: 'User' } };
   const issue = { number: 4, state: 'open', title: ISSUE, body: '', ...own };
 
@@ -200,6 +216,48 @@ else out(page(path.includes('state=all') ? world.issues
     });
     run(['record', 'aaaa']);
     expect(posts()).toHaveLength(2);
+  });
+
+  it.each(['open', 'closed'])('finds its %s issue after the label was changed', (state) => {
+    github({ notes: [flaky()], issues: [{ ...issue, state, relabeled: true }] });
+    expect(run(['record', 'aaaa']).status).toBe(0);
+    const titles = posts().filter((p) => p.includes(`title=${ISSUE}`));
+    // A closed one is still followed by a new one, as when its label is left alone.
+    expect(titles).toHaveLength(state === 'open' ? 0 : 1);
+    if (state === 'open') expect(posts()[0]?.join(' ')).toContain('/issues/4/comments ');
+    const comments = [{ body: recorded(), ...own }];
+    github({ notes: [flaky()], issues: [{ ...issue, state, relabeled: true }], comments });
+    run(['record', 'aaaa']);
+    expect(posts()).toEqual([]);
+  });
+
+  it('takes back its comment when another merge wrote the same one first, not after', () => {
+    github({ notes: [flaky()], issues: [issue] });
+    run(['record', 'aaaa']);
+    const body = recorded();
+    github({ notes: [flaky()], issues: [issue], theirs: [{ id: 50, body, ...own }] });
+    expect(run(['record', 'aaaa']).status).toBe(0);
+    expect(deletes()).toEqual(['repos/Adamzvulun/Liron/issues/comments/100']);
+    const stranger = { author_association: 'NONE', user: { type: 'User' } };
+    for (const theirs of [
+      { id: 500, body, ...own },
+      { id: 50, body, ...stranger },
+    ]) {
+      github({ notes: [flaky()], issues: [issue], theirs: [theirs] });
+      run(['record', 'aaaa']);
+      expect([posts().length, deletes()]).toEqual([1, []]);
+    }
+  });
+
+  it('says a double may be left, not that nothing was recorded, when it can’t take it back', () => {
+    github({ notes: [flaky()], issues: [issue] });
+    run(['record', 'aaaa']);
+    const theirs = [{ id: 50, body: recorded(), ...own }];
+    github({ notes: [flaky()], issues: [issue], theirs, noDelete: true });
+    const done = run(['record', 'aaaa']);
+    expect(done.status).toBe(0);
+    expect(done.stdout).toContain('Second tries: a double may be left');
+    expect(done.stdout).not.toContain('NOT RECORDED');
   });
 
   it('keeps a hostile title and error inside a code span', () => {
