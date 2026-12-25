@@ -903,32 +903,16 @@ test.describe('leaving a note says in sight what became of it', () => {
     });
   }
 
-  for (const size of [PHONE, { width: 320, height: 568, text: 200 }]) {
-    test(`an earlier answer leaves no empty room in the list, at ${size.width}x${size.height}, ${size.text}% text`, async ({
-      page,
-    }) => {
-      const { box, phrases } = await letterboxAt(page, size, (route) =>
-        route.fulfill({ json: null }),
-      );
-      for (const i of [1, 3]) {
-        await phrases.nth(i).click();
-        await seenAt(box, phrases.nth(i), SENT);
-      }
-      // Under the phrase pressed first: what is neither the phrase nor words in sight.
-      const hole = () =>
-        phrases.nth(1).evaluate((button) => {
-          const item = button.parentElement as HTMLElement;
-          let foot = button.getBoundingClientRect().bottom;
-          for (const el of item.querySelectorAll('*')) {
-            if (button.contains(el) || el.children.length || !el.textContent) continue;
-            if (!el.checkVisibility({ visibilityProperty: true })) continue;
-            foot = Math.max(foot, el.getBoundingClientRect().bottom);
-          }
-          return Math.round(item.getBoundingClientRect().bottom - foot);
-        });
-      await expect.poll(hole).toBeLessThan(8);
+  test('a double tap on one phrase sends it once', async ({ page, hasTouch }) => {
+    const sent: unknown[] = [];
+    const { box, phrases } = await letterboxAt(page, PHONE, (route) => {
+      sent.push(route.request().postDataJSON().p_note);
+      return route.fulfill({ json: null });
     });
-  }
+    await doublePress(page, phrases.first(), hasTouch);
+    await expect(box.getByRole('status')).toHaveText(SENT);
+    expect(sent).toHaveLength(1);
+  });
 
   test('the status line is there to be heard before a note is pressed', async ({ page }) => {
     let release = () => {};

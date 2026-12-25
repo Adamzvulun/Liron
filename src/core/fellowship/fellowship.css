@@ -238,9 +238,6 @@
 .notes__said {
   margin: 0;
 }
-.notes__said:empty {
-  display: none;
-}
 .notes__said,
 .notes__answer {
   font-weight: 700;
@@ -249,7 +246,8 @@
 .notes__answer {
   display: grid;
   margin: 6px 0 0;
-  scroll-margin-block-end: 8px;
+  /* Clear of the way back stuck at the top: the panel’s padding, then the button’s height. */
+  scroll-margin-block: calc(16px + max(46px, 16px + 1.25rem)) 8px;
 }
 .notes__answer > * {
   grid-area: 1 / 1;
@@ -295,6 +293,12 @@
 .notes__pick[aria-pressed='true'] {
   outline: 3px solid var(--brass);
   outline-offset: 2px;
+}
+/* Focus on the pressed phrase: the brass moves in, and the app’s ring goes round it (WCAG 2.4.7). */
+.notes__pick[aria-pressed='true']:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 5px;
+  box-shadow: 0 0 0 3px var(--brass);
 }
 .notes__pick[aria-disabled='true'] {
   cursor: default;

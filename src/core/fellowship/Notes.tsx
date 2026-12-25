@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { NOTES, noteById, type Note } from '../home/notes.ts';
 import { dayLabel, type FellowshipSource, type LetterNote } from './fellowship.ts';
 import { isSample } from './samples.ts';
@@ -29,6 +29,57 @@ const FAILED = 'Couldn’t reach the letterbox just now. Try again in a moment.'
 const SILENT = 'Your note may not have been sent. Check your connection and try again.';
 const NO_ANSWER_MS = 10_000;
 
+interface Shown {
+  left: string | null;
+  said: string;
+  busy: boolean;
+  /** The phrase the answer stands under: a new one at every press, the same phrase or not. */
+  at: { id: string } | null;
+  /** The “Today you left…” line as it stood at the first press: its room stays. */
+  held: string;
+  // Each pressed phrase keeps its line’s room, so nothing shrinks and no phrase shifts. With it,
+  // the older tries then unanswered: one that lands late is told there too.
+  lined: ReadonlyMap<string, string[]>;
+}
+
+const UNPRESSED = { said: '', at: null, held: '', lined: new Map<string, string[]>() };
+
+/** One friend’s letterbox. It outlives the screen (as lostLook.ts does), so a send does too. */
+function newPost() {
+  let shown: Shown = { left: null, busy: false, ...UNPRESSED };
+  const showing = new Set<() => void>();
+  return {
+    /** The tries the database hasn’t answered, and the newest it has. */
+    unanswered: new Map<number, string>(),
+    settled: 0,
+    latest: 0,
+    timer: undefined as ReturnType<typeof setTimeout> | undefined,
+    get: () => shown,
+    set(next: Partial<Shown>) {
+      shown = { ...shown, ...next };
+      showing.forEach((look) => look());
+    },
+    /** Opened again with nothing on its way: it starts unpressed. Called before anyone watches. */
+    rest() {
+      if (!shown.busy) shown = { ...shown, ...UNPRESSED };
+    },
+    watch(look: () => void) {
+      showing.add(look);
+      return () => void showing.delete(look);
+    },
+  };
+}
+
+const posts = new WeakMap<FellowshipSource, Map<string, ReturnType<typeof newPost>>>();
+
+function postOf(source: FellowshipSource, friend: string) {
+  const mine = posts.get(source) ?? new Map<string, ReturnType<typeof newPost>>();
+  posts.set(source, mine);
+  const post = mine.get(friend) ?? newPost();
+  mine.set(friend, post);
+  return post;
+}
+
 /**
  * The letterbox in a friend's room (task 8.1, #469; the-home.md §13): pick one note from the set
  * to leave them. One a day; picking again today replaces it. Only they and you read it.
@@ -42,32 +93,27 @@ export function LeaveNote({
   name: string;
   source: FellowshipSource;
 }) {
-  const [left, setLeft] = useState<string | null>(null);
-  const [said, setSaid] = useState('');
-  const [busy, setBusy] = useState(false);
-  /** The phrase the answer stands under: a new one at every press, the same phrase or not. */
-  const [at, setAt] = useState<{ id: string } | null>(null);
-  // Each pressed phrase keeps its line’s room, so nothing shrinks and no phrase shifts. With it,
-  // the older tries then unanswered: one that lands late is told there too.
-  const [lined, setLined] = useState<ReadonlyMap<string, string[]>>(new Map());
-  /** The tries the database hasn’t answered, and the newest it has. */
-  const unanswered = useRef(new Map<number, string>());
-  const settled = useRef(0);
+  const post = postOf(source, friend);
+  // Once, as it opens.
+  useState(() => postOf(source, friend).rest());
+  const { left, said, busy, at, held, lined } = useSyncExternalStore(
+    post.watch,
+    post.get,
+    post.get,
+  );
   const line = useRef<HTMLParagraphElement>(null);
-  const latest = useRef(0);
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     let live = true;
+    const before = post.settled;
     source.noteFor(friend).then(
       // A note left meanwhile is newer than what this read.
-      (n) => live && setLeft((now) => now ?? n),
+      (n) => live && post.set({ left: post.settled === before ? n : (post.get().left ?? n) }),
       () => undefined,
     );
     return () => {
       live = false;
     };
-  }, [friend, source]);
+  }, [friend, source, post]);
   // The line is brought into sight. The list gap is its scroll margin (fellowship.css), so what
   // comes after it stays below the window: a second tap can’t land on another phrase.
   // Braces: Chromium’s scrollIntoView returns a promise, which is no cleanup.
@@ -82,51 +128,58 @@ export function LeaveNote({
   };
 
   const leave = (n: Note) => {
-    if (busy) return;
-    const mine = ++latest.current;
+    // Asked for again: what outlives the screen is not this render’s to change (the lint rule).
+    const kept = postOf(source, friend);
+    const now = kept.get();
+    if (now.busy) return;
+    const mine = ++kept.latest;
     const answer = (words: string) => {
-      clearTimeout(timer.current);
-      setSaid(words);
-      setBusy(false);
+      clearTimeout(kept.timer);
+      kept.set({ said: words, busy: false });
     };
-    setBusy(true);
-    setSaid(SENDING);
-    setAt({ id: n.id });
-    const older = [...unanswered.current.values()];
-    setLined((all) => new Map(all).set(n.id, [...new Set([...(all.get(n.id) ?? []), ...older])]));
-    unanswered.current.set(mine, n.id);
-    timer.current = setTimeout(() => answer(SILENT), NO_ANSWER_MS);
+    const older = [...kept.unanswered.values()];
+    kept.set({
+      busy: true,
+      said: SENDING,
+      at: { id: n.id },
+      held: now.at ? now.held : todays(now.left),
+      lined: new Map(now.lined).set(n.id, [...new Set([...(now.lined.get(n.id) ?? []), ...older])]),
+    });
+    kept.unanswered.set(mine, n.id);
+    kept.timer = setTimeout(() => answer(SILENT), NO_ANSWER_MS);
     source.leaveNote(friend, n.id).then(
       () => {
-        unanswered.current.delete(mine);
-        if (mine === latest.current) {
-          settled.current = mine;
-          setLeft(n.id);
+        kept.unanswered.delete(mine);
+        if (mine === kept.latest) {
+          kept.settled = mine;
+          kept.set({ left: n.id });
           answer(sent);
           return;
         }
         // An earlier try landed after all, maybe over a later one: ask which note is there.
         // shortcut: answers out of the database’s order can say “sent” over an older note; re-read then.
-        const before = settled.current;
+        const before = kept.settled;
         source.noteFor(friend).then(
-          (now) => {
+          (there) => {
             // A newer try answered while this was read: it is older news.
-            if (settled.current !== before) return;
-            setLeft(now);
+            if (kept.settled !== before) return;
+            kept.set({ left: there });
             // A newer try still on its way keeps its own words.
-            if (settled.current === latest.current) setSaid(todays(now));
+            if (kept.settled === kept.latest) kept.set({ said: todays(there) });
           },
           () => undefined,
         );
       },
       () => {
-        unanswered.current.delete(mine);
-        if (mine !== latest.current) return;
-        settled.current = mine;
+        kept.unanswered.delete(mine);
+        if (mine !== kept.latest) return;
+        kept.settled = mine;
         answer(FAILED);
       },
     );
   };
+
+  const words = at ? said : todays(left);
 
   return (
     <div className="notes">
@@ -144,7 +197,8 @@ export function LeaveNote({
               aria-pressed={left === n.id}
               // Not `disabled`: the pressed phrase keeps the focus.
               aria-disabled={busy}
-              onClick={() => leave(n)}
+              // The second tap of a double tap is no second choice: what is under it may have moved.
+              onClick={(e) => e.detail < 2 && leave(n)}
             >
               <NoteText note={n} />
             </button>
@@ -167,9 +221,17 @@ export function LeaveNote({
           </li>
         ))}
       </ul>
-      <p className={at ? 'notes__said notes__said--unseen' : 'notes__said'} role="status">
-        {at ? said : todays(left)}
+      {/* Seen until the first press, and never `display: none`: a screen reader must have it
+          before it changes. */}
+      <p className={at || !words ? 'notes__said notes__said--unseen' : 'notes__said'} role="status">
+        {words}
       </p>
+      {/* The room of the line that was in sight, so nothing slides under a second tap. */}
+      {at && held && (
+        <p className="notes__said notes__room" aria-hidden="true">
+          {held}
+        </p>
+      )}
     </div>
   );
 }
