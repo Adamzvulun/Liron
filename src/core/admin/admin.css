@@ -538,6 +538,11 @@
   border-top: 1px solid var(--ink);
 }
 
+.tool__ask {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+
 .tool__step {
   flex: 1 1 10ch;
   overflow-wrap: anywhere;
@@ -744,6 +749,21 @@
 .admin-card__ask {
   flex-basis: 100%;
   font-weight: 700;
+}
+
+.admin-card .admin-card__answer:not(:empty) {
+  margin-top: 8px;
+  font-weight: 700;
+}
+
+.admin-card h3:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+.admin-fold {
+  width: 100%;
+  margin-top: 12px;
 }
 
 .admin__tab--primary {
@@ -1137,4 +1157,41 @@
   .admin-roads__bar::-moz-progress-bar {
     background: Highlight;
   }
+}
+
+/* The way back where there is no room's head to hold it: on parchment, the dark wood behind its
+   cream words is named, as the drawn face can't be read. */
+.admin__panel .admin-players__back {
+  background-color: var(--wood);
+  background-clip: padding-box;
+}
+
+/* In the room's head: a chevron and plain gold words, as approved (player-phone.png). */
+.keeper__back .admin-players__back {
+  --btn-art: none;
+  --btn-words: var(--lamplight);
+  border-width: 0;
+  margin-left: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  /* The picture’s 20px is between two steps of the scale: the title’s, whose place this takes. */
+  font-size: var(--text-xl);
+}
+
+/* Drawn, at the picture’s size: the letter is kept for the button’s name. */
+.keeper__back .admin-players__chevron {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-inline: 8px 1px;
+  overflow: hidden;
+  color: transparent;
+  border-left: 2.5px solid var(--btn-words);
+  border-bottom: 2.5px solid var(--btn-words);
+  rotate: 45deg;
+}
+
+.keeper__back .admin-players__back:focus-visible {
+  outline: 3px solid var(--lamplight);
+  outline-offset: 3px;
+  box-shadow: none;
 }

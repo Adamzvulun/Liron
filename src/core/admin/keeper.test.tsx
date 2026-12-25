@@ -56,9 +56,7 @@ describe('the keeper button in the purse', () => {
 
 describe('the sheet', () => {
   it('is a modal dialog with a named close button that takes focus first', () => {
-    const html = renderToStaticMarkup(
-      <KeeperSheet client={null} lost={<p>Lost?</p>} onClose={() => {}} />,
-    );
+    const html = renderToStaticMarkup(<KeeperSheet client={null} lost={<p>Lost?</p>} />);
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');
     expect(html).toMatch(/<button[^>]*aria-label="Close the keeper’s room"[^>]*data-autofocus/);

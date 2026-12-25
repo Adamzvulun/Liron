@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { BackLink } from '../ui/BackLink.tsx';
+import { useHistoryState } from '../router.ts';
+import { openPlayer, playerOf, RoomContext } from './room.ts';
 import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
 import { dayText, initials, searchPlayers, type Player } from './players.ts';
@@ -8,25 +12,22 @@ import { playerRoads, type ProgressRow } from './progress.ts';
 
 type Roads = Awaited<ReturnType<typeof playerRoads>> | 'loading' | 'error';
 
+/** The elements around `el`, one of which scrolls it. */
+const above = (el: Element | null): Element[] =>
+  el?.parentElement ? [el.parentElement, ...above(el.parentElement)] : [];
+
 /** The searchable list; `state` null is loading. */
 export function PlayerList({
   state,
   query,
   onQuery,
   onOpen,
-  focusSearch = false,
 }: {
   state: Player[] | null | 'error';
   query: string;
   onQuery: (q: string) => void;
   onOpen: (p: Player) => void;
-  /** Hand focus to the search box on arrival (coming back from a player's page). */
-  focusSearch?: boolean;
 }) {
-  const search = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (focusSearch) search.current?.focus();
-  }, [focusSearch, state]);
   if (state === null) return <p role="status">Loading players…</p>;
   if (state === 'error') return <p role="alert">Couldn’t load the players. Try again later.</p>;
   const shown = searchPlayers(state, query);
@@ -35,7 +36,6 @@ export function PlayerList({
       <label className="admin-players__search">
         <span className="visually-hidden">Search by name or email</span>
         <input
-          ref={search}
           type="search"
           placeholder="Search by name or email"
           value={query}
@@ -55,7 +55,12 @@ export function PlayerList({
                 <span className="admin-card__av" aria-hidden="true">
                   {initials(p.name)}
                 </span>
-                <button type="button" className="admin-card__open" onClick={() => onOpen(p)}>
+                <button
+                  type="button"
+                  className="admin-card__open"
+                  data-player={p.id}
+                  onClick={() => onOpen(p)}
+                >
                   <b>{p.name || '(no name)'}</b>
                   <small>{p.email}</small>
                   <small>
@@ -83,7 +88,12 @@ export function PlayerList({
               {shown.map((p) => (
                 <tr key={p.id}>
                   <th scope="row">
-                    <button type="button" className="admin__link" onClick={() => onOpen(p)}>
+                    <button
+                      type="button"
+                      className="admin__link"
+                      data-player={p.id}
+                      onClick={() => onOpen(p)}
+                    >
                       {p.name || '(no name)'}
                     </button>
                   </th>
@@ -108,20 +118,30 @@ export function PlayerPage({
   onBack,
   onManaged,
   onGifted,
+  active = true,
 }: {
   player: Player;
   roads: Roads;
   onBack: () => void;
+  /** Whether People is the section shown: only then is the way back in the room's head. */
+  active?: boolean;
   onManaged?: (action: 'ban' | 'unban' | 'delete') => void;
   onGifted?: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  useEffect(() => {
+    for (const el of above(heading.current)) el.scrollTop = 0;
+    heading.current?.focus();
+  }, []);
+  const back = (
+    <BackLink className="admin-players__back" onClick={onBack}>
+      <span className="admin-players__chevron">‹</span> People
+    </BackLink>
+  );
+  const head = typeof document === 'undefined' ? null : document.getElementById('keeper-back');
   return (
     <div className="admin-players">
-      <button type="button" className="admin__link" onClick={onBack}>
-        Back to players
-      </button>
+      {head && active ? createPortal(back, head) : back}
       <section className="admin-card admin-head" aria-labelledby="player-name">
         <span className="admin-card__av" aria-hidden="true">
           {initials(player.name)}
@@ -159,13 +179,24 @@ export function PlayerPage({
   );
 }
 
-export function Players() {
+export function Players({ active = true }: { active?: boolean }) {
   const [list, setList] = useState<Player[] | null | 'error'>(supabase ? null : 'error');
   const [query, setQuery] = useState('');
+  // Who is open is the history entry's (room.ts); `open` is them as last seen, for a deleted one.
+  const id = playerOf(useHistoryState());
   const [open, setOpen] = useState<Player | null>(null);
-  const [back, setBack] = useState(false);
-  const [roads, setRoads] = useState<Roads>('loading');
+  const [roads, setRoads] = useState<{ id: string; roads: Roads } | null>(null);
   const [gifts, setGifts] = useState(0);
+  const room = useContext(RoomContext);
+  // Leaving their page forgets them: Forward must not bring a deleted player back.
+  const [opened, setOpened] = useState(id);
+  if (opened !== id) {
+    setOpened(id);
+    if (!id) setOpen(null);
+  }
+  const shown =
+    (Array.isArray(list) ? list.find((p) => p.id === id) : undefined) ??
+    (open?.id === id ? open : null);
   // Asked again after each gift. A list already shown outlives a failed ask.
   useEffect(() => {
     if (!supabase) return;
@@ -179,56 +210,82 @@ export function Players() {
       live = false;
     };
   }, [gifts]);
-  const id = open?.id;
   useEffect(() => {
     if (!supabase || !id) return;
     let live = true;
+    const got = (r: Roads) => live && setRoads({ id, roads: r });
     void Promise.resolve(supabase.rpc('admin_player_progress', { p_id: id }))
       .then(({ data, error }) => {
         if (error || !data) throw new Error('no roads');
         return playerRoads(data as ProgressRow[], subjects);
       })
-      .then(
-        (r) => live && setRoads(r),
-        () => live && setRoads('error'),
-      );
+      .then(got, () => got('error'));
     return () => {
       live = false;
     };
   }, [id]);
-  return open ? (
-    <PlayerPage
-      player={(Array.isArray(list) && list.find((p) => p.id === open.id)) || open}
-      roads={roads}
-      onGifted={() => setGifts((n) => n + 1)}
-      onBack={() => {
-        setBack(true);
-        setOpen(null);
-      }}
-      onManaged={(action) => {
-        // Keep the list true without a reload: a deleted player leaves it, a switch flips its flag.
-        const id = open.id;
-        if (action !== 'delete') setOpen({ ...open, banned: action === 'ban' });
-        setList((l) =>
-          Array.isArray(l)
-            ? action === 'delete'
-              ? l.filter((p) => p.id !== id)
-              : l.map((p) => (p.id === id ? { ...p, banned: action === 'ban' } : p))
-            : l,
-        );
-      }}
-    />
-  ) : (
-    <PlayerList
-      state={list}
-      focusSearch={back}
-      query={query}
-      onQuery={setQuery}
-      onOpen={(p) => {
-        setRoads('loading');
-        setBack(false);
-        setOpen(p);
-      }}
-    />
+  // An entry for someone who isn't there (gone since, or the list didn't load): step off it.
+  const nobody = !!id && !shown && list !== null;
+  useEffect(() => {
+    if (nobody) window.history.back();
+  }, [nobody]);
+  // Back to the same place in the list, on the player who was open.
+  const root = useRef<HTMLDivElement>(null);
+  const last = useRef<string | undefined>(undefined);
+  const was = useRef<{ el: Element; top: number } | null>(null);
+  useEffect(() => {
+    if (id) {
+      last.current = id;
+      return;
+    }
+    if (!last.current || !active || !Array.isArray(list)) return;
+    if (was.current) was.current.el.scrollTop = was.current.top;
+    // A card and a table row each have a button; one of the two is shown.
+    const row = [...(root.current?.querySelectorAll<HTMLElement>('[data-player]') ?? [])].find(
+      (b) => b.dataset.player === last.current && b.getClientRects().length > 0,
+    );
+    (row ?? root.current?.querySelector('input'))?.focus({ preventScroll: true });
+    row?.scrollIntoView({ block: 'nearest' });
+    last.current = undefined;
+    was.current = null;
+  }, [id, active, list]);
+  return (
+    <div ref={root}>
+      {id && shown ? (
+        <PlayerPage
+          key={id}
+          player={shown}
+          active={active}
+          roads={roads?.id === id ? roads.roads : 'loading'}
+          onGifted={() => setGifts((n) => n + 1)}
+          onBack={() => (room ? room.ask(1) : window.history.back())}
+          onManaged={(action) => {
+            // Keep the list true without a reload: a deleted player leaves it, a switch flips its flag.
+            const banned = action === 'ban';
+            setOpen(action === 'delete' ? shown : { ...shown, banned });
+            setList((l) =>
+              Array.isArray(l)
+                ? action === 'delete'
+                  ? l.filter((p) => p.id !== id)
+                  : l.map((p) => (p.id === id ? { ...p, banned } : p))
+                : l,
+            );
+          }}
+        />
+      ) : (
+        <PlayerList
+          state={list}
+          query={query}
+          onQuery={setQuery}
+          onOpen={(p) => {
+            // The panel scrolls on a computer, the sheet on a phone.
+            const el = above(root.current).find((a) => a.scrollTop > 0);
+            was.current = el ? { el, top: el.scrollTop } : null;
+            setOpen(p);
+            openPlayer(p.id);
+          }}
+        />
+      )}
+    </div>
   );
 }
