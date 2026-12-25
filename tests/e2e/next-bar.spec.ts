@@ -715,6 +715,11 @@ for (const [width, height] of [
   [915, 412],
   // Over 500 px tall the bar is not trimmed.
   [1024, 560],
+  // Narrow small computer windows: the bar is narrow too, and a long line climbs highest (#1478).
+  [501, 501],
+  [540, 520],
+  [640, 501],
+  [711, 501],
 ] as const) {
   test(`at ${width}x${height} no step line lifts the bar onto a friend’s name`, async ({
     page,
@@ -903,6 +908,8 @@ for (const [width, height] of [
   [700, 560],
   [800, 600],
   [890, 660],
+  [501, 501],
+  [540, 520],
 ] as const) {
   test(`at ${width}x${height} a tap on a friend’s body goes to that friend`, async ({ page }) => {
     test.skip(onPhone(), 'the size is set here; one run is enough');
@@ -916,6 +923,22 @@ for (const [width, height] of [
     await expect(page.locator('.city__friend')).toHaveCount(4);
     await expect(page.locator('.city__nour svg path').first()).toBeAttached();
     await page.evaluate(() => document.fonts.ready);
+    await expect(goIn(page)).toBeVisible();
+    // With the line that lifts the bar highest.
+    await page.evaluate(
+      (lines) => {
+        const bar = document.querySelector('.square-next') as HTMLElement;
+        const line = bar.querySelector('.hall-next__line') as HTMLElement;
+        let [longest, top] = ['', Infinity];
+        for (const text of lines) {
+          line.textContent = text;
+          const y = bar.getBoundingClientRect().top;
+          if (y < top) [longest, top] = [text, y];
+        }
+        line.textContent = longest;
+      },
+      await stepLines(),
+    );
     const wrong = await page.locator('.city__friend').evaluateAll((friends) =>
       friends.flatMap((friend, i) => {
         const goesHere = (x: number, y: number) =>
@@ -1519,6 +1542,35 @@ const underBar = (page: Page) =>
       })
       .map((el) => `${el.closest('a')?.getAttribute('href')} ${el.classList[0]}`);
   });
+
+// The wider bar of a narrow window is for ordinary text only: at 200% it would reach the Market (#1478).
+for (const [width, height] of [
+  [501, 501],
+  [700, 520],
+] as const) {
+  test(`at ${width}x${height} with 200% text no step line puts the bar on the Market’s sign`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the sizes are set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] });
+    const cdp = await page.context().newCDPSession(page);
+    await page.goto('/');
+    await expect(goIn(page)).toBeVisible();
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    await page.evaluate(() => document.fonts.ready);
+    for (const text of await stepLines()) {
+      await page.locator('.square-next .hall-next__line').evaluate((el, t) => {
+        el.textContent = t;
+      }, text);
+      const under = await underBar(page);
+      expect(
+        under.filter((s) => s.startsWith('/market ')),
+        text,
+      ).toEqual([]);
+    }
+  });
+}
 
 /** What Supabase puts on the address when an emailed link has run out. */
 const EXPIRED = '/#error=access_denied&error_code=otp_expired&error_description=expired';

@@ -31,9 +31,10 @@ The look is [redrawn-v0](README.md), unchanged. This page says only where things
 - **Upright spots** (#1472) are two beside you on the circle (870 and 1340, at 850), three on its front rim (at 1060) and three below (at 1270), each row at 1160, 920 and 1400.
 
 ## 3. The bar
-Its design and place stay. Two widths change:
+Its design and place stay. Three widths change:
 - sideways: `max(46vw, 17rem)`, and never past the window less 8 px a side (#1327). Only 568 px wide gains: the longest line is 66 px high instead of 83 and leaves the names free.
 - computer, 501 to 600 px tall: `min(46vw, 100vh)`, for very wide, low windows.
+- narrow computer windows (600 px wide or less and 600 tall or less, or 720 and 540): 19rem, never past the window less 8 px a side. At 46vw a long line made the bar climb over the friends’ names (#1478). With large browser text (the window under 31em tall, so at 200% always) it stays at 46vw, where the Market’s sign is clear.
 
 ## 4. The top
 Dark boards as approved (`wood.svg`, `wood-mid.svg` for the gear): the plate, the purse, the gear.
@@ -77,7 +78,6 @@ The view shows **1400** stage pixels across (`UPRIGHT_SHOWN`), over a taller pic
 
 ## Not at zero
 Measured before the camera stood back (#1472), except where a point says otherwise.
-- **Friends in windows narrower than 568 px** (#1478): at 501 × 650 the outer left friend’s name covers about 17 × 17 px of the Notice Board’s board; its badge still opens it.
 - **Names over a friend’s figure** (#1478): a name may cross the edge of another friend’s figure, never its middle or face.
 - **1050 × 300** (#1478): with the longest line in the bar, the first friend’s name touches the bar by under 1 px.
 - **The warning about unsaved work** (a press on Reload while the roads can't be read) takes the place of the line over it, beside the buttons where there is room, everywhere but an upright phone: at 1280 × 800 it covers no part of your figure (#1296), and no sign is under the bar at 740 × 300, 667 × 320 or 640 × 360. With both halls named the bar is 75 px high at 740 × 300 and 92 px at the other two, against 52 with a step. A notice to the whole page lies over the top bar there until it is closed, so the square keeps its height.

@@ -225,7 +225,7 @@ export const STRIP = '(max-height: 500px) and (min-aspect-ratio: 7/2)';
 export const STRIP_FRIEND_SPOTS = outerLeft(780, 820);
 /** A small computer window: the Notice Board’s sign is wider against the picture and names are
  * wider too, so the outer left one stands 21 further from you than sideways, the name ending
- * before the first one’s face and under the board. */
+ * before the first one’s face and above the board. */
 export const SMALL_FRIEND_SPOTS = outerLeft(772, 775);
 /** In a window drawn smaller than this the two rows stand closer than a name is tall (12 px): only
  * four are seated, further apart. City marks it `city--small` for the CSS. */
