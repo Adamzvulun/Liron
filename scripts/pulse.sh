@@ -348,7 +348,14 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
   | def isopen: $open["\(.)"] != null;
   [$w.owners[].name | split("#")[-1] | tonumber] as $never
   | [$w.owners[] | . as $o | $w.pulse["\($o.name)"] as $p
-    | { name, session: (.session | if test("^session_[A-Za-z0-9]+$") then . else null end), at: ($p.at // 0) } +
+    | { name, session: (.session | if test("^session_[A-Za-z0-9]+$") then . else null end), at: ($p.at // 0),
+      compacted: $p.compacted,
+      # For dashboard.sh: each agent by the same rules as the reason. An old report says nothing of now.
+      agents: (if $p.agents == null then null else [$p.agents[] | {type, piece, start, last}
+        + if .type == "unknown" or .start == null or .last == null then {state: "silent", why: "can’t be read"}
+          elif now - $p.at > 1500 then {state: "silent", why: "old report"}
+          else ([trouble($p.at)][0].step) as $t | {why: $t, state: (if $t == null then "working"
+            elif $t | startswith("silent") then "silent" else "stuck" end)} end] end) } +
     if .session == "" or .session == "none" then {reason: "NOCHAT", facts: [], items: []}
     elif $p == null then silent("no report"; "no report that can be read")
     elif now - $p.at > 1500 then silent("old report"; "its last report is \(now - $p.at | mins) min old")
@@ -585,6 +592,9 @@ watch() {
     sleep "${PULSE_EVERY:-300}"
   done
 }
+
+# Sourced (scripts/dashboard.sh): the functions above only.
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
 case ${1:-} in
 send) send "${2:-}" ;;
