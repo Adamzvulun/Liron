@@ -1894,6 +1894,52 @@ test.describe('Back from Decorate', () => {
     return { answer, asked };
   }
 
+  test('no answer doesn’t pull the focus from the way to the square', async ({ page }) => {
+    await page.clock.install();
+    await fromSquare(page);
+    await moveChest(page);
+    const answer = await holdSave(page);
+    await button(page, 'Done').click();
+    await expect(button(page, 'Saving…')).toBeVisible();
+    await toSquare(page).focus();
+    await page.clock.runFor(10_000);
+    await expect(page.locator('.deco__say')).toHaveText(UNSURE);
+    await expect(toSquare(page)).toBeFocused();
+    await answer(true);
+  });
+
+  for (const name of ['Done', 'Cancel']) {
+    test(`a double tap on ${name} closes Decorate and does nothing in the room`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await fromSquare(page);
+      await moveChest(page);
+      const box = await button(page, name).boundingBox();
+      if (!box) throw new Error('no button');
+      // Two clicks that each count as one, as WebKit sends a touch double tap (#981).
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+      await page.mouse.click(x, y);
+      await closed(page);
+      await page.mouse.click(x, y);
+      await expect(scene(page)).not.toHaveAttribute('data-walking', /.*/, { timeout: 0 });
+      await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+      await expect(scene(page)).toHaveAttribute('data-at', '0,4');
+    });
+
+    test(`a held Enter on ${name} doesn’t open Decorate again`, async ({ page }) => {
+      await fromSquare(page);
+      await moveChest(page);
+      await button(page, name).focus();
+      await page.keyboard.down('Enter');
+      await expect(button(page, 'Decorate')).toBeFocused();
+      // Held down: the key repeats.
+      await page.keyboard.down('Enter');
+      await page.keyboard.up('Enter');
+      await expect(editing(page)).toHaveCount(0);
+    });
+  }
+
   test('a save with no answer gives the buttons back; answered late, it closes if nothing was done since', async ({
     page,
   }) => {
@@ -2123,6 +2169,46 @@ test.describe('a save that outlasts its Decorate', () => {
     await page.clock.runFor(2_000);
     await expect(lost).toBeVisible();
   });
+
+  const LOOK = 'Your new look couldn’t be saved.';
+  for (const first of ['look', 'room'] as const)
+    test(`a lost look and a lost room are each told once, the ${first} first`, async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      const answer = await sendChest(page);
+      // After signing in, or the stand-in answers first.
+      let failLook = () => {};
+      await page.route('**/rest/v1/profiles**', async (route) => {
+        if (route.request().method() !== 'PATCH') return route.fallback();
+        await new Promise<void>((done) => (failLook = done));
+        await route.fulfill({ status: 500, json: { message: 'no' } });
+      });
+      await leaveDecorate(page);
+      await button(page, 'In this room').click();
+      await button(page, 'Cupboard: open the wardrobe').click();
+      const panel = page.getByRole('dialog', { name: 'Wardrobe' });
+      await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+      await panel.locator('label', { hasText: 'Curls' }).first().click();
+      await panel.getByRole('button', { name: 'Save my look' }).click();
+      await expect(panel.getByRole('button', { name: 'Saving…' })).toBeVisible();
+      await panel.getByRole('button', { name: '← Back to the room' }).click();
+      await expect(panel).toBeHidden();
+      const lines = await linesSaid(page, '.corner__said');
+      const line = page.locator('.corner__said');
+      const fail = { look: async () => failLook(), room: () => answer(false) };
+      const words = { look: LOOK, room: 'Your last changes to the room couldn’t be saved.' };
+      const second = first === 'look' ? 'room' : 'look';
+      await fail[first]();
+      await expect(line).toContainText(words[first]);
+      await fail[second]();
+      await expect(line).toContainText(words[second]);
+      await expect(line).toContainText(words[first]);
+      // Each is added once: a line put back is read again.
+      for (const word of Object.values(words))
+        expect((await lines()).filter((l) => l.includes(word))).toHaveLength(1);
+      // Whole on a small phone.
+      await expect(line).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: `test-results/lost-both-${first}.png` });
+    });
 
   test('a save that lands while you are at a friend’s leaves their room as it is', async ({
     page,

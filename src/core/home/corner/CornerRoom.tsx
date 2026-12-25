@@ -432,7 +432,9 @@ export function CornerRoom({
   const holding = useRef(false);
   const { open, openPanel, closePanel } = usePanels(panels);
   const [say, setSay] = useState('');
-  const [noted, hushNoted] = useTold([cozier, note].filter(Boolean).join(' '), decorating);
+  // Apart, so a line that comes second leaves the first as it is, and it isn't read again.
+  const [lostRoom, hushRoom] = useTold(cozier, decorating);
+  const [noted, hushNoted] = useTold(note ?? '', decorating);
   const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(hush.current), []);
   const tell = (line: string) => {
@@ -462,6 +464,7 @@ export function CornerRoom({
     sit(null);
     if (path.length) {
       turned.current = null;
+      hushRoom();
       hushNoted();
     }
     setTo(cell);
@@ -1138,15 +1141,17 @@ export function CornerRoom({
               !lost &&
               !unread &&
               failed(cramped ? 'place__loading corner__failed' : 'corner__friend-lost', fitLine)}
-            <p className="corner__said" role="status">
-              {/* Under the room’s own failure line, the roof’s would only move it. */}
-              {say ||
-                (unreadHere && noted === UNREAD_ROOF
-                  ? ''
-                  : // “Decorate it” only where there is a Decorate to press.
-                    canDecorate
-                    ? noted
-                    : noted.replace(ROOF_OPENED, ROOF_YOURS))}
+            <p className="corner__said" role="status" aria-atomic={false}>
+              {say || (
+                <>
+                  {lostRoom && <span>{lostRoom}</span>}{' '}
+                  {/* Under the room’s own failure line, the roof’s would only move it. */}
+                  {noted && !(unreadHere && noted === UNREAD_ROOF) && (
+                    // “Decorate it” only where there is a Decorate to press.
+                    <span>{canDecorate ? noted : noted.replace(ROOF_OPENED, ROOF_YOURS)}</span>
+                  )}
+                </>
+              )}
             </p>
             {/* Nothing set out on a sample roof counts, so it takes the coziness line's place. */}
             {sampleRoof ? (

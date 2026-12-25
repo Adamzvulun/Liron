@@ -252,7 +252,9 @@ export function CornerDecorate({
     const to = next.current;
     next.current = null;
     if (to === 'cell') diamond(cursor)?.focus();
-    if (to === 'done') doneButton.current?.focus({ preventScroll: true });
+    // Only focus that dropped: an Enter meant for the way out mustn't send again.
+    if (to === 'done' && document.activeElement === document.body)
+      doneButton.current?.focus({ preventScroll: true });
     const now = [d.said, held];
     if (now.some((v, i) => v !== shown.current[i])) {
       shown.current = now;
@@ -502,14 +504,18 @@ export function CornerDecorate({
     onCancel();
     return false;
   });
+  /** A press that closes Decorate, held or doubled, takes nothing in the room it opens on. */
+  const closing = () => {
+    guardPage();
+    guardTap();
+  };
   const toSquare = (e: MouseEvent) => {
     // Another tab or window leaves this one as it is.
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     // Staying or leaving, a double tap or a held key is one press: Link’s own guard is skipped
     // here, and a second step back would pass the square.
-    guardPage();
-    guardTap();
+    closing();
     if (stays()) return;
     dropBackStep(() => navigate('/'));
   };
@@ -754,7 +760,9 @@ export function CornerDecorate({
               disabled={saving}
               onClick={(e) => {
                 const done = first(e) && d.finish();
-                if (done) void save(done);
+                if (!done) return;
+                closing();
+                void save(done);
               }}
             >
               {saving ? 'Saving…' : 'Done'}
@@ -764,6 +772,7 @@ export function CornerDecorate({
               disabled={saving}
               onClick={(e) => {
                 if (!first(e)) return;
+                closing();
                 dropBackStep();
                 onCancel();
               }}

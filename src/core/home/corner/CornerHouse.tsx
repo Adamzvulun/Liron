@@ -1,6 +1,7 @@
 // Your own house in the corner view: the room and the roof over it (#1027), and the friends who
 // come by (#1026, the-home.md §17).
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useLookLost } from '../../avatar/lostLook.ts';
 import { Button } from '../../ui/Button.tsx';
 import { Panel } from '../../ui/Panel.tsx';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
@@ -38,6 +39,7 @@ export function CornerHouse({
 }) {
   const [guests, move] = useCompany(live, company);
   const roofs = useRoof(onLoad, onOpenRoof, gems);
+  const lookLost = useLookLost();
   // Read once: a climb starts the room afresh.
   const extras = useExtras(room.onHeld, room.onNotes, room.onTrophies);
   const { where, roof, asking, setAsking, climb } = roofs;
@@ -157,7 +159,7 @@ export function CornerHouse({
       onMove={where === 'roof' && roofs.sample ? undefined : move}
       whoIsHome={companyLine(guests, where)}
       news={news}
-      note={roofs.said}
+      note={[lookLost, roofs.said].filter(Boolean).join(' ')}
       sampleRoof={where === 'roof' && roofs.sample}
       onDecorate={roofs.hush}
       more={

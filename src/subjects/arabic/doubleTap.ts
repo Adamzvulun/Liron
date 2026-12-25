@@ -29,7 +29,8 @@ export function useNoDoubleTap() {
       // A click from the keyboard has no taps to count.
       if (e.detail === 0 || !(e.target instanceof Element)) return;
       const answer = !!e.target.closest('.arabic__choice, [data-answers]');
-      if (answer && isSecondTap(e)) {
+      // “Skip it” is held back too: a double tap would leave two questions out (#1373).
+      if ((answer || e.target.closest('[data-skip]')) && isSecondTap(e)) {
         e.preventDefault();
         e.stopPropagation();
         return;
