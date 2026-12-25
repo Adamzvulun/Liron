@@ -27,7 +27,8 @@
 
 .admin-stats__tiles {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  /* At most two, and one where big text leaves no room for two. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(6rem, 40%)), 1fr));
   gap: 8px;
   margin: 0;
 }
@@ -177,8 +178,14 @@
   white-space: nowrap;
 }
 
+/* Where big text leaves no room beside its name, the figure goes under it. */
+.admin-usage__label > :first-child {
+  flex: 1 1 4rem;
+}
+
 .admin-usage__label {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
   font-size: 0.9rem;
@@ -965,6 +972,8 @@
 .admin-head {
   display: grid;
   grid-template-columns: auto 1fr;
+  /* A long name with no space in it breaks, rather than widen the page. */
+  overflow-wrap: anywhere;
   gap: 4px 12px;
   align-items: center;
   margin: 12px 0;
