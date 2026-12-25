@@ -8,6 +8,24 @@ const MOST_HEIGHT = 1250;
 
 export type Box = readonly [x: number, y: number, width: number, height: number];
 
+/** An upright phone's one distance (#1473), in stage px to a screen px: 1,100 across 390 px. */
+export const UPRIGHT = 1100 / 390;
+
+/**
+ * The height that view shows on a screen of `width` × `height`: farther than `UPRIGHT` only where
+ * `room` wouldn't otherwise fit between the buttons at `top` and `bottom` (screen px), and never
+ * farther than its whole width. Where they take nearly all the screen, as if they left 30%.
+ */
+export function uprightHeight(
+  room: Box,
+  width: number,
+  height: number,
+  { top = 0, bottom = 0 } = {},
+) {
+  const space = Math.max(height - top - bottom, 0.3 * height);
+  return height * Math.min(Math.max(UPRIGHT, room[3] / space), room[2] / width);
+}
+
 // Along one side: a room smaller than the view sits in its middle, else the view follows the
 // focus and stops at the room's edges.
 const along = (focus: number, view: number, start: number, size: number) =>
@@ -30,7 +48,7 @@ export function viewBoxFor(
   width: number,
   height: number,
   room: Box,
-  { top = 0, bottom = 0, kept = 0, fill = false, floorEnd = NaN } = {},
+  { top = 0, bottom = 0, kept = 0, fill = false, floorEnd = NaN, shows = 0 } = {},
 ): Box {
   const sized = width > 0 && height > 0;
   const aspect = sized ? width / height : 16 / 9;
@@ -39,7 +57,8 @@ export function viewBoxFor(
   const under = Math.max(bottom, kept);
   const clear =
     fill && under > 0 && floorEnd ? ((room[1] + room[3] - floorEnd) * height) / under : Infinity;
-  const step = Math.max(VIEW_HEIGHT, Math.min(MOST_HEIGHT, 2 * height, clear));
+  // `shows` asks for a height of its own.
+  const step = shows || Math.max(VIEW_HEIGHT, Math.min(MOST_HEIGHT, 2 * height, clear));
   const h = fill ? Math.min(step, room[2] / aspect, room[3]) : step;
   const w = sized ? (h * width) / height : h * aspect;
   // Stage px to a screen px; the buttons never count for more than 0.85 of the screen.
@@ -47,4 +66,10 @@ export function viewBoxFor(
   const y = along(focus[1], h - (top + bottom) * px, room[1], room[3]) - top * px;
   const down = fill ? Math.min(y, room[1] + room[3] - h) : y;
   return [along(focus[0], w, room[0], room[2]), down, w, h];
+}
+
+/** The middle of what the buttons leave of a view `viewBoxFor` gave, on the stage. */
+export function middleOf([x, y, w, h]: Box, height: number, { top = 0, bottom = 0 } = {}): Pt {
+  const px = height > 0 ? Math.min(h / height, (0.85 * h) / (top + bottom)) : 0;
+  return [x + w / 2, y + top * px + (h - (top + bottom) * px) / 2];
 }

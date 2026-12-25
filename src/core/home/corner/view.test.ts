@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import listing from '../../../assets/corner/roof.json';
-import { VIEW_HEIGHT, viewBoxFor, type Box } from './view.ts';
+import { middleOf, uprightHeight, VIEW_HEIGHT, viewBoxFor, type Box } from './view.ts';
 
 const ROOM: Box = [220, 0, 1400, 1300];
 
@@ -108,5 +108,40 @@ describe('a view that never shows past its picture (#1027)', () => {
     expect(viewBoxFor([0, 0], 3000, 1000, ROOF, { fill: true })[3]).toBe(800);
     // The house's view keeps the whole height, however wide.
     expect(viewBoxFor([0, 0], 3000, 1000, ROOF)[3]).toBe(1250);
+  });
+});
+
+describe('an upright phone’s one distance (#1473)', () => {
+  const ROOM: Box = [54, 0, 1786, 1203];
+
+  it.each([
+    // 1,100 across 390.
+    [390, 844, 1100],
+    [430, 932, (1100 / 390) * 430],
+    // A tablet never shows past the room’s width.
+    [768, 1024, 1786],
+  ])('on %i × %i shows %i stage px across', (width, height, across) => {
+    const h = uprightHeight(ROOM, width, height, { top: 130, bottom: 140 });
+    expect((h * width) / height).toBeCloseTo(across);
+  });
+
+  it('steps back where the room’s height wouldn’t fit between the buttons', () => {
+    const h = uprightHeight(ROOM, 320, 568, { top: 130, bottom: 150 });
+    // 288 px are left, and the room’s 1,203 take them.
+    expect((1203 / h) * 568).toBeCloseTo(288);
+    // Very large text: no farther than as if 30% were left, nor than the room’s width.
+    expect(uprightHeight(ROOM, 320, 568, { top: 300, bottom: 260 })).toBeCloseTo(
+      (568 * 1786) / 320,
+    );
+  });
+
+  it('stands a lower room in the middle of what the buttons leave, and finds that middle', () => {
+    const covered = { top: 100, bottom: 200 };
+    const shows = uprightHeight(ROOM, 390, 844, covered);
+    const view = viewBoxFor([900, 600], 390, 844, ROOM, { ...covered, shows });
+    expect(view[2]).toBeCloseTo(1100);
+    const [x, y] = middleOf(view, 844, covered);
+    expect(x).toBeCloseTo(900);
+    expect(y).toBeCloseTo(ROOM[1] + ROOM[3] / 2);
   });
 });

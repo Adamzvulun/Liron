@@ -21,6 +21,11 @@
   user-select: none;
 }
 
+/* One finger is the room’s own there, a drag looks around it (#1473); two still zoom the page. */
+.corner__scene[data-drag] {
+  touch-action: pinch-zoom;
+}
+
 /* The ring is gold with a dark line inside it: gold alone is lost on the light walls and floor.
    Drawn over the scene, which would hide a shadow of the room’s own. */
 .corner__room:focus-visible {

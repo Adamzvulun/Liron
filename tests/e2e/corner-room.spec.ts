@@ -66,21 +66,17 @@ test('the figure walks where you tap, and the view follows it on a phone', async
 });
 
 // The plan's camera (#1294): the view is max(1000, min(1250, 2 × the screen's height)) high, so a
-// phone upright and a computer see a step farther, and a square stays big enough for a finger.
+// computer sees a step farther, and a square stays big enough for a finger. An upright phone sees
+// it from farther still (#1473, corner-phone.spec.ts).
 test('the camera is a step back, in the house and on the roof, and a square stays 24 px high', async ({
   page,
   isMobile,
 }) => {
+  test.skip(isMobile, 'a computer’s screen');
   await signedIn(page, [], [], null, [], { roof: ROOF_STARTER });
   await page.goto('/house?view=corner');
   await expect(scene(page)).toHaveAttribute('data-at', '0,4');
-  const sizes: [number, number][] = isMobile
-    ? [
-        [393, 852],
-        [375, 667],
-        [320, 568],
-      ]
-    : [[1280, 800]];
+  const sizes: [number, number][] = [[1280, 800]];
   for (const place of ['home', 'roof']) {
     if (place === 'roof') await page.getByRole('button', { name: 'Up to the roof' }).click();
     await expect(scene(page)).toHaveAttribute('data-room', place);
@@ -474,6 +470,8 @@ test('a turned screen gets the view in its new shape, and a tap still finds its 
       return w / h;
     })
     .toBeCloseTo(height / width);
+  // The bar takes its new shape a frame later, and the view is set again.
+  await viewSet(page);
   const { x, y, w, h } = await view(page);
   // A square near the door, in sight on either shape.
   const spot = floorPoint(2.5, 5.5);

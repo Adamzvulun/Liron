@@ -40,7 +40,7 @@ import { cellAt, floorPoint, HALF_H, HALF_W, type Pt } from './grid.ts';
 import { saveLost } from './lostSave.ts';
 import { artOf, pieceAt } from './hit.ts';
 import { roomScene, TOP, type Drawn } from './pictures.ts';
-import { PLACES } from './places.ts';
+import { PLACES, type Place } from './places.ts';
 import { WALL_PLACES } from './walls.ts';
 import './decorate.css';
 
@@ -164,12 +164,15 @@ export function CornerDecorate({
   onCancel,
   samples = [],
   sampleRoof,
+  tall,
 }: {
   where: RoomId;
   /** The keeper's samples among what is owned, to mark them (#1249). */
   samples?: readonly string[];
   /** On the keeper's sample of a roof that isn't open: nothing set out is saved. */
   sampleRoof?: boolean;
+  /** The walking room's taller picture, where it draws that one (#1473). */
+  tall?: Place['tall'];
   layout: Layout;
   owned: readonly string[];
   elsewhere: readonly string[];
@@ -186,7 +189,8 @@ export function CornerDecorate({
 }) {
   const place = PLACES[where];
   const { cols, rows } = place.grid;
-  const [boxX, boxY, boxW, boxH] = place.box;
+  const box = tall?.box ?? place.box;
+  const [boxX, boxY, boxW, boxH] = box;
   const [spanX, spanY, spanW, spanH] = place.span;
   const across = (x: number) => `${((x - boxX) / boxW) * 100}%`;
   const down = (y: number) => `${((y - boxY) / boxH) * 100}%`;
@@ -586,9 +590,8 @@ export function CornerDecorate({
   const picture = ({ id, href, box: [x, y, width, height] }: Drawn) => (
     <image key={id} data-piece={id} {...load(href)} x={x} y={y} width={width} height={height} />
   );
-  const lost = [...place.backs(scene), ...drawn.map((p) => p.href)].some(
-    (href) => pictures[href] === false,
-  );
+  const backs = tall ? [tall.href] : place.backs(scene);
+  const lost = [...backs, ...drawn.map((p) => p.href)].some((href) => pictures[href] === false);
 
   return (
     <main
@@ -638,8 +641,8 @@ export function CornerDecorate({
             }
           >
             <div className="deco__plane">
-              <svg className="corner__scene" viewBox={place.box.join(' ')} aria-hidden="true">
-                {place.backs(scene).map((href) => (
+              <svg className="corner__scene" viewBox={box.join(' ')} aria-hidden="true">
+                {backs.map((href) => (
                   <image key={href} {...load(href)} x={boxX} y={boxY} width={boxW} height={boxH} />
                 ))}
                 <clipPath id="deco-floor">
