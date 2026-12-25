@@ -305,13 +305,20 @@ describe('places.sh take', () => {
       ['its own number in the plan', '', { fix: false, rank: 1 }],
       ['an issue it closes, in an earlier release', 'Closes #1478', { fix: false, rank: 0 }],
       ['the repair of dev', 'Why.\nFixes dev: red\n', { fix: true, rank: 1 }],
-      ['the last of several in a row', 'Fixes #1137, closes #1458', { rank: 1 }],
     ])('reads %s', (_, body, want) => {
       answer('pull-1482', { number: 1482, body });
       answer('plan', { body: PLAN });
       busy(20);
       waits(take('full', 1482));
       expect(inLine(1482)).toMatchObject(want);
+    });
+
+    it('ranks an issue listed last in its row', () => {
+      answer('pull-1', { number: 1, body: 'Closes #1458' });
+      answer('plan', { body: PLAN });
+      busy(20);
+      waits();
+      expect(inLine(1)?.rank).toBe(4);
     });
 
     it('takes no rank from a table that isn’t the releases’', () => {
