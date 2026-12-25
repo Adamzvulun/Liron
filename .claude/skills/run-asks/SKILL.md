@@ -87,7 +87,7 @@ A message from the front desk that quotes Adam carries his words, but your limit
 
 ## The hourly check (front desk)
 
-A scheduled task wakes the front desk every hour while an ask is open. On each wake:
+A scheduled task wakes the front desk every hour. On each wake:
 
 1. `scripts/asks.sh check` and `front`, and find the work session (*Open a work session*). There is none: open one.
 2. Is it alive, whatever the ask's `Session` line says? `get_session`, and `list_events` with `limit` 1 for its newest event (`updated_at` stands still during a long turn). It is not when it failed (`status_bucket`), when it was stopped (`session_status` is `IDLE`, and `turn` has `stopped_by` or the newest event is a `result` with `is_error` true), or when that event is over an hour old, even if it says it is working. Then `send_message` it to go on from `Next`. `stopped_by` something other than `session` may be Adam: ask him first. If the next check finds it so again, with no work done since your message, replace it: open another, write that one's id in the `Session` line, and only then tell the old one to stop. Either way, then run `scripts/pulse.sh report` and act on it as under *The watcher*.
@@ -95,17 +95,17 @@ A scheduled task wakes the front desk every hour while an ask is open. On each w
 4. The session that has the ask is alive (one with a part has had its look in 3). A `Session` line that names any other chat is old, in whichever ask: set it to `none`, or nobody can claim that ask. It has the front ask: nothing. Nobody has the front ask: send it there. It is on a later one: tell it to finish the step in hand, push, write `Next`, set that ask's `Session` to `none`, take `ask:working` off, and claim the front one.
 5. Archive any `waymark` chat that no open ask or part names in its `Session` line and no `Next` names in an `on the old machine` mark, once it is idle and has nothing unpushed.
 6. Refresh Adam's dashboard (below).
-7. No ask is in line: delete the scheduled task (`delete_trigger`). Saving a new ask starts it again.
+7. The scheduled task stays when no ask is open: step 6 is then the whole check, for it alone keeps the page fresh and reads Adam's ideas.
 
-**Adam's dashboard** is a private page: the newest `Team dashboard` that `list_artifacts` shows as `mine`. Its data, costs, tokens, link and other projects' names never reach GitHub. Five steps, about six calls and one more for each chat that changed; when one fails, stop there: the last good page stays up, and your report says what failed.
+**Adam's dashboard** is a private page: the newest `Team dashboard` that `list_artifacts` shows as `mine`. Its data, costs, tokens, link and other projects' names never reach GitHub. Five steps, about nine calls and one more for each chat step 2 names. When one fails, stop there: the last good page stays up, and your report says what failed. His ideas are saved all the same.
 
 1. Together: `list_sessions` (`limit` 20), `list_files` of the page (for its paths and version), and `db_query` of its collection `ideas` where `status` is `received`. Then `read_file` with all its paths: they land in one folder on this machine, `<page>`.
 2. `scripts/dashboard-refresh.sh which <page>` names the chats to read.
 3. Together: `get_session` of each of those, and a file in the scratchpad: `{"summary": {"done": "…", "now": "…", "stuck": "…", "next": "…", "you": "…"}}`, one plain sentence or two each, as you would tell Adam, without issue numbers; leave out a line that has nothing.
-4. `scripts/dashboard-refresh.sh run <page> --words <file>` gathers, builds and checks (over two minutes: run it in the background), and prints what to publish and what to remove.
+4. `scripts/dashboard-refresh.sh run <page> --words <file>` gathers, builds and checks (over two minutes: run it in the background), and prints what to publish and what to remove. Your report names each thing it prints as `not read`.
 5. `publish_files` with exactly that, and the version from step 1 as `base_version`. Refused because the version moved: start again at 1, once.
 
-**His ideas:** each one from step 1 is an ask in his words (*Save an ask*). Before you create it, look for an open ask that already quotes it: the last check may have stopped halfway. Then `db_write` `update` with its `ifVersion`: `status` `saved`, `issue` (a number) and `title`; leave `text` and `at` as they are. Tell him its place in line in your next report.
+**His ideas:** each one from step 1 is an ask in his words (*Save an ask*). He typed it on a private page and an ask is public: put `[left out: private]` in place of any cost, token count, link to the page or other project's name, in the title too, and tell him so. Before you create it, look for an open ask that already quotes it: the last check may have stopped halfway. Then `db_write` `update` with its `ifVersion`: `status` `saved`, `issue` (a number) and `title`; leave `text` and `at` as they are. Tell him its place in line in your next report.
 
 **The watcher:** `scripts/pulse.sh watch` in the background (`run_in_background`, `timeout` 7200000), restarted when it ends and at any check that finds it gone. Before acting on its facts, look at that chat (`get_session`, newest event); a free place is no reason to tell it to start something. `FINISHED`: check the pieces really are, then deal new ones in the plan's order, or close the part. `WAITING`: nothing while what it waits for moves, else go to that. `FORGOT`: ask the chat what holds the piece, naming the missing step. `STUCK`: ask what the agent did since; still so next look: have it stopped, its work pushed, and a fresh agent start the piece. `SILENT`: step 2; if the chat is alive, ask it to start its loop again. `OVER` (compacted more than twice): tell it to do step 3 of *Work an ask* now, and open the next when it says it is ready; on a chat you have just opened it is the old chat's count. `UNKNOWN`: find out what couldn’t be read.
 
