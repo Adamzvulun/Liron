@@ -26,7 +26,7 @@ When the brief asks for a whole-app audit after a big feature, use the `ponytail
 
 Read the source and tests first. If you couldn't read every changed file in the area you were given, it isn't a PASS: name the ones left. A release PR is reviewed for what `docs/process/DEPLOY.md` (Releasing) lists, not file by file.
 
-A fault that needs timing a person can hardly hit, or a phone or connection dying at that very moment, goes in the report and is left: no extra round, and it holds up no piece (Adam, #1328). This does not cover double taps, slow connections, anything players do in earnest, or data lost in normal use.
+A player’s rare accident (timing a person can hardly hit, or a phone or connection dying at that very moment) goes in the report and is left: no extra round, and it holds up no piece (Adam, #1328). Not covered, so still counted: double taps, slow connections, anything players do in earnest, data lost in normal use, security, money, and calls someone can script.
 
 Report at most 10 findings, the worst first, each `path:line — problem — fix`, and what you didn't check. The last line is exactly one of these, with the full 40-character sha you reviewed:
 
