@@ -5,6 +5,7 @@
 # `overlap` compares open pull requests into dev, drafts too; not branches without a pull request.
 # Titles and bodies are untrusted text: printed, never run. Other people's are ignored.
 #
+# `check` wants an owner for every open pull request, drafts too, but not a "Trial, never merge" one.
 # Usage: parts.sh check | overlap | progress [hours]
 # Exit 0 fine, 1 `check` found faults, 2 GitHub couldn't be read.
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/asks.sh" || exit 2
@@ -73,7 +74,7 @@ check)
     | ([$o[] | .name as $who | .pieces[] | {n, $who}] | group_by(.n)[] | select(length > 1)
         | "#\(.[0].n) has two owners: \(map(.who) | join(", "))"),
       (select(any($o[]; .part)) | [$o[].pieces[].n] as $owned
-        | $r[] | select((.draft | not) and (.number | IN($owned[]) | not))
+        | $r[] | select((.title | startswith("Trial, never merge") | not) and (.number | IN($owned[]) | not))
         | "pull request #\(.number) has no owner"),
       ($o[] | select(.part)
         | (select(.next == "") | "\(.name) has no Next line"),
