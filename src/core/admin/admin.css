@@ -1220,7 +1220,8 @@
 
 /* Big text on a phone (#1459): measured in the text’s own size, so at the usual size nothing here
    applies, down to a 320 px screen. */
-.admin__panel {
+/* Not the code step: its width comes from its content, which containment would take away. */
+.admin__panel:not(.admin-mfa) {
   container-type: inline-size;
 }
 
@@ -1280,10 +1281,12 @@
 
   /* Read out from the column’s heading already, so empty for a screen reader. */
   .admin-progress .admin-progress__table td:nth-of-type(1):not([colspan])::before {
+    content: 'Players: ';
     content: 'Players: ' / '';
   }
 
   .admin-progress .admin-progress__table td:nth-of-type(2)::before {
+    content: 'Stalled: ';
     content: 'Stalled: ' / '';
   }
 }
