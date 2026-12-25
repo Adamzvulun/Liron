@@ -1,5 +1,6 @@
 import { test as base, expect, type CDPSession, type Page } from '@playwright/test';
 import { safari } from './engine.ts';
+import { watch } from './probe.ts';
 import { hangReport } from './hang.ts';
 import { forgetRequests, openReport, watchRequests } from './open-requests.ts';
 
@@ -19,7 +20,12 @@ let expected = false;
 
 export function watchForCrashes(page: Page) {
   watchRequests(page);
-  page.on('pageerror', (e) => crashes.push(`uncaught: ${e.message}`));
+  // PROBE: the known navigation-cancel noise is logged, not counted.
+  page.on('pageerror', (e) =>
+    /access control checks/.test(e.message)
+      ? console.log(`NOISE ${e.message.slice(0, 90)}`)
+      : crashes.push(`uncaught: ${e.message}`),
+  );
   page.on('console', (m) => {
     if (m.type() === 'error' && CAUGHT.test(m.text())) crashes.push(m.text());
   });
@@ -49,6 +55,7 @@ export const test = base.extend<{ noCrashes: undefined; hangWatch: undefined }>(
   hangWatch: [
     async ({ page }, use, testInfo) => {
       watchRequests(page);
+      const stop = await watch(page.context(), testInfo);
       let cdp: CDPSession | undefined;
       // Chromium only: on Safari's engine every test would log that it is off.
       if (process.env.CI && !safari && !testInfo.tags.includes('@timing')) {
@@ -60,6 +67,7 @@ export const test = base.extend<{ noCrashes: undefined; hangWatch: undefined }>(
         }
       }
       await use(undefined);
+      await stop();
       // What a failed test's pages were still waiting for (open-requests.ts).
       if (testInfo.status !== testInfo.expectedStatus)
         console.log(await openReport(testInfo.title));

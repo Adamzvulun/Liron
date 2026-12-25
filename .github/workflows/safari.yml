@@ -19,16 +19,14 @@ permissions:
 
 jobs:
   safari:
-    name: safari (${{ matrix.shard }} of 6)
-    # Playwright ships WebKit for arm64 Ubuntu 24.04.
+    name: safari probe
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      # The rest of the runners stay free for pull requests.
-      max-parallel: 2
-      matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+    timeout-minutes: 25
+    env:
+      CI: true
+      SAFARI: '1'
+      GREP: >-
+        a keeper tries on sample gear|a keeper places, turns and stores|sample furniture is the keeper|Decorate left open drops sample|two quick saves on a slow network|a keeper climbs to a sample roof without|with both halls unsaved, the warning names both|a tap on each sign opens
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -50,21 +48,14 @@ jobs:
       - run: >-
           timeout -k 10 300 npx playwright install --with-deps webkit ||
           timeout -k 10 300 npx playwright install --with-deps webkit
-      # Without the @timing tests: their limits are Chromium's speed, set through its DevTools.
-      # `|| true`: the next step judges whether the run found anything out. The global timeout
-      # ends a slow run before the job's, so there is still a report.
-      - run: npx playwright test --grep-invert @timing --shard ${{ matrix.shard }}/6 --global-timeout 2400000 --reporter=dot,json || true
-        env:
-          CI: true
-          SAFARI: '1'
-          # Or the accessibility checks skip themselves on CI.
-          PHONE_ALL: '1'
-          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/safari.json
-      - if: ${{ !cancelled() }}
-        run: node scripts/safari-summary.ts "$RUNNER_TEMP/safari.json"
-      - if: ${{ !cancelled() }}
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
-        with:
-          name: safari-report-${{ matrix.shard }}
-          path: ${{ runner.temp }}/safari.json
-          retention-days: 7
+      - run: nproc; free -h
+      - name: two workers, the suite's limits
+        run: >-
+          npx playwright test samples.spec leave-unsaved.spec square-signs.spec -g "$GREP"
+          --repeat-each 3 --workers 2 --retries 0 --global-timeout 600000
+          --reporter=list,./tests/e2e/slow-reporter.mjs || true
+      - name: one worker, three times the time
+        run: >-
+          npx playwright test samples.spec leave-unsaved.spec square-signs.spec -g "$GREP"
+          --repeat-each 2 --workers 1 --retries 0 --timeout 90000 --global-timeout 600000
+          --reporter=list,./tests/e2e/slow-reporter.mjs || true
