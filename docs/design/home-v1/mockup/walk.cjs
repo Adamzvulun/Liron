@@ -1,6 +1,0 @@
-const {chromium}=require('playwright');const fs=require('fs');(async()=>{const b=await chromium.launch();fs.mkdirSync('clip',{recursive:true});
-await Promise.all([['desk',1280,720],['phone',390,844]].map(async([n,w,h])=>{const p=await b.newPage({viewport:{width:w,height:h},deviceScaleFactor:n=='desk'?1:1.5});await p.goto('http://localhost:4199/index.html');await p.waitForFunction('window.ready');await p.waitForTimeout(600);const T=await p.evaluate('window.total');
-const N=Math.round((T+.4)*15);for(let i=0;i<N;i++){await p.evaluate(t=>window.at(Math.min(t,window.total)),i/15);await p.screenshot({path:`clip/${n}-${String(i).padStart(3,'0')}.png`})}}));
-const p=await b.newPage({viewport:{width:1280,height:720},deviceScaleFactor:2});await p.goto('http://localhost:4199/index.html');await p.waitForFunction('window.ready');await p.waitForTimeout(500);
-for(let i=0;i<8;i++){await p.evaluate(t=>window.at(t),3.0+i*.0625);const r=await p.evaluate(()=>{const r=document.getElementById('f').getBoundingClientRect();return [r.x,r.y,r.width,r.height]});if(i==0)var B=r;await p.screenshot({path:`clip/z-${i}.png`,clip:{x:B[0]-30,y:B[1]-10,width:B[2]+130,height:B[3]+60}})}
-await p.evaluate('window.at(3.3)');await p.screenshot({path:'desk.png'});await b.close()})()
