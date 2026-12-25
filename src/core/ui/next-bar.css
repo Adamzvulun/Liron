@@ -311,8 +311,9 @@
 }
 
 /* Reload comes by itself, maybe under a tap on its way to Go or the quests (#1402): for its first
-   moment it takes no tap or click; keys work at once. `!important`: reduced motion keeps it. */
-.square-next__again {
+   moment it takes no tap or click; keys work at once. `!important`, and `.city` to outweigh
+   city.css’s `.city *`: reduced motion keeps it. */
+.city .square-next__again {
   animation: square-next-settle 0.4s step-end !important;
 }
 

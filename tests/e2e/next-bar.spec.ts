@@ -1102,6 +1102,9 @@ for (const meant of ['Go', 'the quests'] as const) {
       await page.setViewportSize({ width: 900, height: 600 });
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    } else {
+      // The first moment is no motion: it stays (the quests’ test runs with motion).
+      await page.emulateMedia({ reducedMotion: 'reduce' });
     }
     await player(page, { morse: { unlocked: 3, runs: 2 } });
     await page.clock.setFixedTime(new Date('2026-11-02T12:00:00'));
@@ -1113,7 +1116,7 @@ for (const meant of ['Go', 'the quests'] as const) {
     page.on('request', (r) => void (r.isNavigationRequest() && loads++));
     // Its first moment made long, so that a slow machine’s press still falls inside it.
     const slow = await page.addStyleTag({
-      content: '.square-next__again { animation-duration: 600s !important; }',
+      content: '.city .square-next__again { animation-duration: 600s !important; }',
     });
     let down = true;
     await page.route(`${FAKE_SUPABASE_URL}/rest/v1/**`, async (r) => {
@@ -1140,6 +1143,8 @@ for (const meant of ['Go', 'the quests'] as const) {
     expect(await early).toBe('stayed');
     down = false;
     await slow.evaluate((style) => (style as Element).remove());
+    // The real one: long enough to catch that press, short enough not to be in the way.
+    await expect(page.locator('.square-next__again')).toHaveCSS('animation-duration', '0.4s');
     await again.click();
     await expect(goIn(page)).toBeVisible();
     expect(loads, 'page loads: the deliberate press’s alone').toBe(1);
