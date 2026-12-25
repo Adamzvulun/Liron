@@ -553,13 +553,16 @@ export function CornerRoom({
 
   // The pet is painted apart from the figure, a square behind, once its shapes are in; a failed
   // file is asked for again, as the figure's are.
-  // It goes by the look the figure is drawn in, which keeps the old one until the new is whole.
+  // Asks for every file of the look, the pet's and the held piece's among them.
+  const tried = useShapes(shapesOf(look));
+  // The look that is drawn, by Avatar's own rule: the old one until the new is whole, and a first
+  // one without a piece that failed. The figure is given it, so the pet goes by what is seen.
   const [worn, setWorn] = useState<Look>();
+  const whole = shapes.ready(shapesOf(look)) || (tried && !worn);
+  if (worn !== look && whole && shapes.figure(look)) setWorn(look);
   const dressed = worn ?? look;
   const petId = dressed.gear.pet;
   const handId = dressed.gear.hand;
-  // Asks for every file of the look, the pet's and the held piece's among them.
-  const tried = useShapes(shapesOf(look));
   // And for what is held by itself: the pet moves as it comes, whatever else is still missing.
   useShapes(look.gear.hand ? [look.gear.hand] : []);
   const handPiece = handId ? shapes.piece(handId) : undefined;
@@ -1042,7 +1045,7 @@ export function CornerRoom({
                     data-behind={fromBehind || undefined}
                     visibility={ready ? undefined : 'hidden'}
                   >
-                    <Figure look={look} facing={seen.facing} sit={!!seated} onDrawn={setWorn} />
+                    <Figure look={dressed} facing={seen.facing} sit={!!seated} />
                   </g>
                 );
               })}

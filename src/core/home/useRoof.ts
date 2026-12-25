@@ -5,6 +5,8 @@ import { sampleRoofs } from '../fellowship/samples.ts';
 import { parseLayout, ROOF_PRICE, type Layout, type RoomId } from './layout.ts';
 
 export const UNREAD_ROOF = 'Couldn’t read your roof. Reload the page to try again.';
+/** Here, not in player.ts: the first load has no room for it. */
+export const UNREAD_PURSE = 'Your records couldn’t be read. Check your connection.';
 export const ROOF_YOURS = 'The roof is yours.';
 export const ROOF_OPENED = `${ROOF_YOURS} Decorate it with anything you own.`;
 
@@ -128,7 +130,9 @@ export function useRoof(
     // The same refusal twice is still news the second time.
     setSaid('');
     const left = gone();
-    const why = await onOpenRoof();
+    const no = await onOpenRoof();
+    // '' is a lost answer with the gems unread too (player.ts).
+    const why = no === '' ? UNREAD_PURSE : no;
     // The offer stays, and stays busy, until the new roof is read: it can't be bought again. Read
     // after a failure too: the roof may be paid for, and only the answer lost.
     let unread = false;

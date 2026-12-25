@@ -1,6 +1,7 @@
 // What the roof is, its price and the choice to open it (task 8.4): both views of your house.
 import type { ReactNode } from 'react';
 import { ROOF_PRICE } from './layout.ts';
+import { UNREAD_PURSE } from './useRoof.ts';
 
 export function RoofOffer({
   gems,
@@ -38,9 +39,7 @@ export function RoofOffer({
         true,
       )}
       {press({ children: 'Not now', onClick: onLater }, false)}
-      {unread && (
-        <p className="room-cozy__more">Your records couldn’t be read. Check your connection.</p>
-      )}
+      {unread && <p className="room-cozy__more">{UNREAD_PURSE}</p>}
       {gems !== null && gems < ROOF_PRICE && (
         <p className="room-cozy__more">
           {ROOF_PRICE - gems} more {ROOF_PRICE - gems === 1 ? 'gem' : 'gems'} to go. Achievements

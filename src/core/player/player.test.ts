@@ -589,7 +589,8 @@ describe('opening the roof with no connection (#1283)', () => {
     expect(await player.openRoof()).toMatch(/^We couldn’t reach Waymark/);
     expect(player.getSnapshot().wallet?.gems).toBe(5);
     offline = true;
-    expect(await player.openRoof()).toBe('Your records couldn’t be read. Check your connection.');
+    // '': the roof’s offer then shows no number (useRoof.ts; the journey in corner-roof.spec.ts).
+    expect(await player.openRoof()).toBe('');
   });
 
   it('already open: shows the purse as it is now, after a reread that failed', async () => {

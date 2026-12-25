@@ -10,14 +10,14 @@ export function savesFirst() {
   return {
     save<T>(send: () => Promise<T>) {
       const sent = saving.then(send);
-      saving = sent.catch(() => undefined);
+      saving = sent.catch(String);
       return sent;
     },
     async read<T>(read: () => T) {
       let timer: ReturnType<typeof setTimeout> | undefined;
       // Refused, not read anyway: the server may not have the change yet.
       const late = new Promise<never>((_, reject) => {
-        timer = setTimeout(reject, SAVE_WAIT_MS, new StillSaving('a save has no answer yet'));
+        timer = setTimeout(reject, SAVE_WAIT_MS, new StillSaving());
       });
       await Promise.race([saving, late]).finally(() => clearTimeout(timer));
       return read();

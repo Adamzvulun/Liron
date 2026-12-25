@@ -230,12 +230,10 @@ const forRooms = ({ owned, sample }: { owned: string[]; sample?: { home: string[
 const marksFor = ({ owned, sample }: { owned: string[]; sample?: { home: string[] } }) =>
   sample?.home.filter((id) => !owned.includes(id));
 const readNotes = fellowship ? () => fellowship.notes() : undefined;
-const saveHome = (layout: Layout, where: RoomId) => {
-  const to = mine;
-  return rooms.save(() =>
-    to ? to.saveHome(layout, where) : Promise.reject(new Error('not signed in')),
-  );
-};
+// No store, no player, no house.
+const saveHome = mine
+  ? (layout: Layout, where: RoomId) => rooms.save(() => mine.saveHome(layout, where))
+  : undefined;
 
 const sharing = fellowship
   ? {

@@ -19,9 +19,6 @@ import { reportError } from '../errorReport.ts';
 import { plaques, type MyAchievements } from '../achievements/achievements.ts';
 
 /** What the level-up card shows. Several level-ups before it's dismissed merge into one. */
-/** The gems shown are from before a lost answer: the roof’s offer says this and no number. */
-export const UNREAD_PURSE = 'Your records couldn’t be read. Check your connection.';
-
 export type LevelUpInfo = Pick<
   Award,
   'level' | 'levelBefore' | 'xpEarned' | 'goldEarned' | 'gemsEarned'
@@ -297,9 +294,10 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         console.warn('openRoof', e);
         if (e instanceof Unreachable) {
           // It may have been done: show the purse as it is now before another try.
+          // '' when the purse couldn’t be read either: the gems shown are old (useRoof.ts).
           return (await reread())
             ? 'We couldn’t reach Waymark. Check your connection and try again.'
-            : UNREAD_PURSE;
+            : '';
         }
         reportError(e);
         return 'Your roof couldn’t be opened. Try again in a moment.';
