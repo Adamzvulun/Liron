@@ -159,6 +159,8 @@ const CALLABLE: Record<string, string> = {
   'save_subject_state(p_subject text, p_state jsonb)': 'the caller’s own state',
   'set_daily_goal(p_minutes integer)': 'the caller’s own goal, from a fixed list',
   'set_time_zone(p_zone text)': 'the caller’s own profile',
+  'set_subject(p_subject text, p_on boolean)':
+    'the caller’s own stories and unpaid contracts; never the last story off (#1486)',
   'set_title(p_title text)': 'the caller’s own title, from what they earned',
   'guide_mark(p_ids text[])': 'appends ids to the caller’s own guide_seen (#407)',
   // The home (task 7.3, homes.test.ts).
