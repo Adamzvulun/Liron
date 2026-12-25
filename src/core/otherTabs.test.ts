@@ -21,6 +21,11 @@ beforeEach(async () => {
     location: { assign: vi.fn() },
     addEventListener: (type: string, run: () => void) =>
       events.set(type, [...(events.get(type) ?? []), run]),
+    removeEventListener: (type: string, run: () => void) =>
+      events.set(
+        type,
+        (events.get(type) ?? []).filter((r) => r !== run),
+      ),
   });
   vi.stubGlobal('navigator', {
     onLine: true,
@@ -174,3 +179,38 @@ for (const [how, request] of [
     said.mockRestore();
   });
 }
+
+// An emailed link also asks about a round under way, for the account stored on the device (#1431).
+it('tells a link of a round under way, which signing out doesn’t ask about', async () => {
+  const end = tab.holdRound?.('Signal Tower');
+  await later();
+  expect(locks).toEqual([expect.stringMatching(/^waymark:round:adam:\w+:Signal Tower$/)]);
+  end?.();
+  await later();
+  expect(locks).toEqual([]);
+  // Another tab's: this one's own never count.
+  locks = ['waymark:round:adam:other:Signal Tower', 'waymark:unsaved:adam:other:Caravanserai'];
+  expect(await tab.workElsewhere?.('adam')).toEqual(['Signal Tower', 'Caravanserai']);
+  expect(await tab.workElsewhere?.('bea')).toEqual([]);
+  expect(await tab.unsentElsewhere?.()).toEqual(['Caravanserai']);
+});
+
+it('keeps what it last saw for a link while the browser can’t say', async () => {
+  const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+  broken = true;
+  expect(await tab.workElsewhere?.('adam', ['Signal Tower'])).toEqual(['Signal Tower']);
+  expect(said).toHaveBeenCalledOnce();
+  said.mockRestore();
+});
+
+it('leaves no listener behind once a round has ended', async () => {
+  const listening = () =>
+    (events.get('pagehide')?.length ?? 0) + (events.get('pageshow')?.length ?? 0);
+  const before = listening();
+  for (let i = 0; i < 3; i++) {
+    const end = tab.holdRound?.('Signal Tower');
+    end?.();
+  }
+  await later();
+  expect(listening()).toBe(before);
+});

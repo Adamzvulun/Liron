@@ -38,14 +38,15 @@ import {
   tapCell,
   holding,
   wordsAsAdded,
+  aMoment,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
 import { overFigure, roundTheRoof, SMALL_PHONES, viewSet } from './over-figure.ts';
 import { wireRelay } from './fake-realtime.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
-// The roof seen from the corner (#1027), at /house?view=corner#roof: what home.spec.ts checks of
-// today's roof (#472), walking and sitting on its own squares, and decorating up there. The
+// The roof seen from the corner (#1027), at /house?view=corner#roof: the roof’s own
+// things (#472), walking and sitting on its own squares, and decorating up there. The
 // walk, the pet, the panels and the seats themselves are corner-walk's and corner-use's; friends
 // live on the roof are visiting-live's; what Decorate does in either place is corner-decorate's.
 // Done in Decorate saves; Cancel and leaving send nothing.
@@ -222,7 +223,7 @@ test.describe('up there and back', () => {
     await expect(heading(page, 'Your roof')).toBeFocused();
     await standsAt(page, [0, 4]);
     await expect(button(page, 'Down to your room')).toBeVisible();
-    // As today's room, which lists nothing when there is nothing to use.
+    // Nothing to use, so nothing is listed.
     await expect(button(page, 'In this room')).toHaveCount(0);
     await expect(page.locator('.corner .btn--main')).toHaveCount(0);
   });
@@ -330,6 +331,56 @@ test.describe('opening the roof', () => {
         await expect(button(page, 'Open the roof for 15 gems')).toBeEnabled();
       }
     });
+
+  const UNREAD = 'Couldn’t read your roof. Reload the page to try again.';
+  const RECORDS = 'Your records couldn’t be read. Check your connection.';
+
+  test('paid, the answer lost and the roof unread: it says to reload, by no dead button (#1387)', async ({
+    page,
+  }) => {
+    const account: Extras = { owned: OWNED, gems: 20 };
+    await signedIn(page, [], [], null, [], account);
+    await page.goto('/house?view=corner');
+    await arrivedIn(page, 'home');
+    await page.route('**/rest/v1/rpc/open_roof', async (route) => {
+      Object.assign(account, { gems: 5, roof: ROOF_STARTER });
+      await page.route('**/rest/v1/rpc/my_home', (r) => r.abort());
+      await route.abort();
+    });
+    await button(page, 'The roof…').click();
+    await button(page, 'Open the roof for 15 gems').click();
+    await expect(said(page, UNREAD)).toBeVisible();
+    await expect(button(page, 'The roof…')).toHaveCount(0);
+    await expect(page.getByText('try again.', { exact: false })).toHaveCount(1);
+  });
+
+  test('with the gems unread too, the offer says so instead of an old number (#1387)', async ({
+    page,
+  }) => {
+    await open(page, { gems: 20 });
+    await arrivedIn(page, 'home');
+    await page.route('**/rest/v1/rpc/open_roof', async (route) => {
+      await page.route('**/rest/v1/**', (r) => r.abort());
+      await route.abort();
+    });
+    await button(page, 'The roof…').click();
+    await button(page, 'Open the roof for 15 gems').click();
+    await expect(said(page, RECORDS)).toBeVisible();
+    await button(page, 'The roof…').click();
+    await expect(ask(page)).toContainText(RECORDS);
+    await expect(ask(page)).not.toContainText('you have 20');
+  });
+
+  test('“Decorate it” isn’t said where there is no Decorate (#1387)', async ({ page }) => {
+    await page.route(/\/assets\/roof-[\w-]{8}\.avif$/, (route) => route.abort());
+    await open(page, { gems: 20 });
+    await arrivedIn(page, 'home');
+    await button(page, 'The roof…').click();
+    await button(page, 'Open the roof for 15 gems').click();
+    await expect(page.getByRole('alert')).toContainText('The roof’s pictures couldn’t be loaded.');
+    await expect(button(page, 'Decorate')).toHaveCount(0);
+    await expect(said(page, 'The roof is yours.')).toHaveText('The roof is yours.');
+  });
 
   test('waits, with how many gems are missing, and Not now closes the offer', async ({ page }) => {
     await open(page, { gems: 2 });
@@ -1004,6 +1055,8 @@ async function leaveBy(page: Page, how: 'Done' | 'Cancel') {
   await expect(diamonds(page)).toHaveCount(0);
   await expect(region(page)).toHaveCount(0);
   await expect(button(page, 'Decorate')).toBeFocused();
+  // Decorate lies where Done was, on a wide screen: pressed this soon it’s the same tap.
+  await aMoment(page);
 }
 async function climbUp(page: Page) {
   await button(page, 'Up to the roof').click();
@@ -1305,7 +1358,7 @@ test.describe('Decorate up there', () => {
     await setDown(page, 'plant');
   });
 
-  test('refuses in today’s words: the way up, a piece, the wall, and cutting one off', async ({
+  test('says why it refuses: the way up, a piece, the wall, and cutting one off', async ({
     page,
     isMobile,
   }) => {
@@ -1528,4 +1581,37 @@ test.describe('Decorate up there', () => {
     await arrivedIn(page, 'roof');
     await expect(button(page, 'Decorate')).toBeVisible();
   });
+});
+
+test('on the roof with downstairs unread, nothing is listed or counted while it loads (#1387)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'the same on both');
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  // Something up there to list.
+  const cushion = { id: 'home-cushion', at: [4, 4] as [number, number], facing: 'right' as const };
+  await signedIn(page, [], [], null, [], {
+    owned: OWNED,
+    roof: { ...ROOF_STARTER, pieces: [cushion] },
+  });
+  await page.route(/\/assets\/roof-.*\.avif/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.route('**/rest/v1/rpc/my_home', (route) =>
+    (route.request().postDataJSON() as { p_room?: string }).p_room === 'home'
+      ? route.fulfill({ status: 500, json: {} })
+      : route.fallback(),
+  );
+  const counted = page.waitForResponse('**/rest/v1/rpc/my_home_held');
+  await page.goto('/house?view=corner#roof');
+  await expect(page.getByRole('alert')).toContainText('so the roof can’t be decorated');
+  await (await counted).finished();
+  const list = page.getByRole('button', { name: 'In this room', exact: true });
+  await expect(list).toHaveCount(0);
+  await expect(page.getByText(/^Coziness:/)).toHaveCount(0);
+  arrive();
+  await expect(list).toBeVisible();
 });

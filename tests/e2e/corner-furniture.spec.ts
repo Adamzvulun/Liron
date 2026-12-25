@@ -563,6 +563,8 @@ const FAILURES = [
   {
     what: 'a failed picture',
     says: 'couldn’t be loaded',
+    // The list’s button and coziness, at least.
+    under: 2,
     // What the roof’s read, the last to answer, puts on the finished screen.
     last: (page: Page) => page.getByRole('button', { name: 'The roof…' }),
     fail: (page: Page) => page.route('**/assets/walls-*.avif', (route) => route.abort()),
@@ -570,6 +572,8 @@ const FAILURES = [
   {
     what: 'a room that can’t be read',
     says: 'couldn’t be loaded',
+    // Only the list’s button: an unread room claims no coziness (#1387).
+    under: 1,
     // Its read fails with the room’s, and says nothing under this line: no more is to come.
     last: (page: Page) => page.getByRole('alert'),
     fail: (page: Page) =>
@@ -606,7 +610,7 @@ async function taken(page: Page) {
 }
 
 /** The line and the way back are outside the scene, and the figure is all in it. */
-async function uncovered(page: Page, height: number) {
+async function uncovered(page: Page, height: number, parts: number) {
   await expect(figure(page).locator('path').first()).toBeAttached();
   // All in one go in the page, so nothing can move between two reads.
   const { body, said, seen, back, under } = await figure(page).evaluate((drawn) => {
@@ -657,7 +661,7 @@ async function uncovered(page: Page, height: number) {
   expect(body.right).toBeLessThanOrEqual(seen.x + seen.width);
   expect(body.bottom).toBeLessThanOrEqual(seen.y + seen.height);
   expect(await taken(page), 'squares the line covers').toEqual([]);
-  expect(under.length, 'the list’s button and coziness, at least').toBeGreaterThan(1);
+  expect(under.length, 'what stands under the room').toBeGreaterThanOrEqual(parts);
   const overlap = (a: typeof body, b: typeof body) =>
     Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
     Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
@@ -723,7 +727,7 @@ async function tapAboveStrip(page: Page) {
   await expect(scene(page)).toHaveAttribute('data-at', square);
 }
 
-for (const { what, says, last, fail } of FAILURES)
+for (const { what, says, last, fail, under } of FAILURES)
   for (const { name, width, height, text } of SCREENS) {
     test(`on ${name}, text at ${text}%, the line about ${what} covers nothing`, async ({
       page,
@@ -735,10 +739,11 @@ for (const { what, says, last, fail } of FAILURES)
       await page.goto('/house?view=corner');
       await expect(page.getByRole('alert')).toContainText(says);
       await expect(last(page)).toBeAttached();
+      if (under === 1) await expect(page.getByText(/coziness/i)).toHaveCount(0);
       if (text > 100)
         await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
       await expect(scene(page)).toHaveAttribute('data-at', DOOR);
-      await uncovered(page, height);
+      await uncovered(page, height, under);
       // To the front corner's square.
       await press(
         page,
@@ -746,7 +751,7 @@ for (const { what, says, last, fail } of FAILURES)
         ...Array<string>(COLS - 1).fill('Right'),
       );
       await expect(scene(page)).toHaveAttribute('data-at', `${COLS - 1},${ROWS - 1}`);
-      await uncovered(page, height);
+      await uncovered(page, height, under);
       await tapAboveStrip(page);
       await expect(page.getByRole('button', { name: 'Reload' })).toBeInViewport({ ratio: 1 });
       await page.getByRole('button', { name: 'Reload' }).click({ trial: true });

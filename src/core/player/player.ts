@@ -294,8 +294,10 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         console.warn('openRoof', e);
         if (e instanceof Unreachable) {
           // It may have been done: show the purse as it is now before another try.
-          await reread();
-          return 'We couldn’t reach Waymark. Check your connection and try again.';
+          // '' when the purse couldn’t be read either: the gems shown are old (useRoof.ts).
+          return (await reread())
+            ? 'We couldn’t reach Waymark. Check your connection and try again.'
+            : '';
         }
         reportError(e);
         return 'Your roof couldn’t be opened. Try again in a moment.';

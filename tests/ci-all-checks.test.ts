@@ -26,6 +26,12 @@ const checkNames = ([id, body]: [string, string]) => {
   return id === 'browser' ? fullParts.map((p) => name.replace('${{ matrix.part }}', p)) : [name];
 };
 
+/** A list of check names that merge-when-green.sh takes for a full set. */
+const script = readFileSync('scripts/merge-when-green.sh', 'utf8');
+const scriptList = (name: string) =>
+  (JSON.parse(new RegExp(`^${name}='(.*)'$`, 'm').exec(script)?.[1] ?? '[]') as string[]).sort();
+const unsplit = (list: string[]) => list.filter((n) => !/ of \d+\)$/.test(n));
+
 describe('the `all checks` job', () => {
   it('needs every other job', () => {
     const needs = /^ {4}needs: \[(.*)\]$/m.exec(gate)?.[1]?.split(', ') ?? [];
@@ -85,7 +91,11 @@ describe('a draft pull request (#1393)', () => {
   it('makes no browser job but the changed specs', () => {
     expect(jobs.get('browser')).toContain('fromJSON(github.event.pull_request.draft &&');
     expect(draftParts).toEqual(['changed specs']);
-    expect(fullParts).toEqual(['1 of 4', '2 of 4', '3 of 4', '4 of 4', 'timing', 'changed specs']);
+    expect(fullParts).toEqual([
+      ...Array.from({ length: 8 }, (_, i) => `${i + 1} of 8`),
+      'timing',
+      'changed specs',
+    ]);
   });
 
   // Marking ready must not cancel the draft's run on the same commit: cancelled reads as red.
@@ -97,10 +107,13 @@ describe('a draft pull request (#1393)', () => {
   });
 
   it('is judged by the merge script on every check a full run makes', () => {
-    const script = readFileSync('scripts/merge-when-green.sh', 'utf8');
-    const list = JSON.parse(/^full='(.*)'$/m.exec(script)?.[1] ?? '[]') as string[];
     const made = [...jobs].filter(([id]) => id !== 'all-checks').flatMap(checkNames);
-    expect(list.sort(), 'Keep `full` in merge-when-green.sh like ci.yml.').toEqual(made.sort());
+    expect(
+      [scriptList('full'), scriptList('four')],
+      'Keep `full` or `four` in merge-when-green.sh like ci.yml.',
+    ).toContainEqual(made.sort());
+    // The two differ in the browser parts alone.
+    expect(unsplit(scriptList('four'))).toEqual(unsplit(scriptList('full')));
   });
 });
 
@@ -109,5 +122,22 @@ describe('the browser tests’ parts', () => {
     const shards = [...yml.matchAll(/--shard (\d+\/\d+)/g)].map((m) => m[1]);
     expect(shards.length).toBeGreaterThan(0);
     expect(shards).toEqual(shards.map((_, i) => `${i + 1}/${shards.length}`));
+  });
+
+  // Their number is written in more than ci.yml's matrix: a change must not miss one.
+  it('are as many in the merge script, the summary and the job’s outputs', () => {
+    const parts = fullParts.filter((p) => / of \d+$/.test(p));
+    const count = parts.length;
+    expect(scriptList('full').filter((n) => / of \d+\)$/.test(n))).toEqual(
+      parts.map((p) => `browser (${p})`).sort(),
+    );
+    const read = (file: string) => readFileSync(file, 'utf8');
+    expect(read('scripts/proof-summary.ts')).toContain(`const PARTS = ${count};`);
+    expect(read('scripts/merge-when-green.sh')).toContain(`"$(of ${count})"`);
+    expect(yml).toContain(`endsWith(matrix.part, 'of ${count}')`);
+    const outputs = [...yml.matchAll(/^ {6}second(\d+): .*matrix\.part == '(\d+) of (\d+)'/gm)];
+    expect(outputs.map((m) => m.slice(1).join(' '))).toEqual(
+      Array.from({ length: count }, (_, i) => `${i + 1} ${i + 1} ${count}`),
+    );
   });
 });

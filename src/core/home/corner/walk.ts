@@ -3,8 +3,7 @@
 // puts the pose on the page.
 import type { LimbName, Side } from '../../avatar/figure.ts';
 import type { Cell } from '../path.ts';
-import type { Pt } from '../projection.ts';
-import { floorPoint } from './grid.ts';
+import { floorPoint, type Pt } from './grid.ts';
 
 /** The figure's size on the stage, in `AVATAR_BOX` units. */
 export const FIGURE = 0.75;

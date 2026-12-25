@@ -17,7 +17,7 @@ import { forgetLinkError } from './auth/linkError.ts';
 import { PageNotice } from './auth/PageNotice.tsx';
 import { inviteCode, supabaseInvites } from './auth/invites.ts';
 import { PlacePicture } from './places/PlacePicture.tsx';
-import { missingConfig, supabase } from './auth/supabase.ts';
+import { missingConfig, supabase, waitingLink } from './auth/supabase.ts';
 import { useAuth } from './auth/useAuth.ts';
 import { passwordRefused } from './auth/password.ts';
 import { City } from './city/City.tsx';
@@ -27,7 +27,7 @@ import type { Rounds } from './fellowship/Arena.tsx';
 import { PlaceScreen } from './city/PlaceScreen.tsx';
 import { ErrorBoundary, PlaceBoundary, QuietBoundary } from './ErrorBoundary.tsx';
 import { Link } from './Link.tsx';
-import { navigate, usePath } from './router.ts';
+import { navigate, useHistoryState, usePath } from './router.ts';
 import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
@@ -51,6 +51,8 @@ import {
 import { loadLedger, type LedgerSources } from './player/ledger.ts';
 import { firstPageClosed } from './player/firstPage.ts';
 import { ADMIN_PATH } from './admin/path.ts';
+import { guardButtons } from './player/useDialogFocus.ts';
+import { levelOf, openRoom } from './admin/room.ts';
 import { SETTINGS_PATH } from './player/path.ts';
 import { KeeperSheet } from './admin/KeeperSheet.tsx';
 import { useAdminListed } from './admin/keeper.ts';
@@ -72,7 +74,7 @@ import { functionPartner } from './partner.ts';
 import { useTitle } from './useTitle.ts';
 import { supabaseFellowship, type FriendCard } from './fellowship/fellowship.ts';
 import { lazySampleStore, samplesFor, watchSamples } from './fellowship/samples.ts';
-import { supabaseChallenges, takeOn } from './fellowship/challenges.ts';
+import { supabaseChallenges } from './fellowship/challenges.ts';
 import { giftProblem, supabaseTogether } from './fellowship/together.ts';
 import { laterLive, laterWire } from './fellowship/liveLinks.ts';
 import type { Giving } from './fellowship/GiftOffer.tsx';
@@ -230,10 +232,10 @@ const forRooms = ({ owned, sample }: { owned: string[]; sample?: { home: string[
 const marksFor = ({ owned, sample }: { owned: string[]; sample?: { home: string[] } }) =>
   sample?.home.filter((id) => !owned.includes(id));
 const readNotes = fellowship ? () => fellowship.notes() : undefined;
-const saveHome = (layout: Layout, where: RoomId) => {
-  const sent = mine ? mine.saveHome(layout, where) : Promise.reject(new Error('not signed in'));
-  return rooms.save(sent);
-};
+// No store, no player, no house.
+const saveHome = mine
+  ? (layout: Layout, where: RoomId) => rooms.save(() => mine.saveHome(layout, where))
+  : undefined;
 
 const sharing = fellowship
   ? {
@@ -331,7 +333,21 @@ export function App() {
         {({ NotConfiguredScreen }) => <NotConfiguredScreen missing={missingConfig} />}
       </AtTheGate>
     );
-  return <AuthGate />;
+  return waitingLink ? <LinkGate /> : <AuthGate />;
+}
+
+/** An emailed link for another account, not taken in until it is known to lose nothing (#1431). */
+function LinkGate() {
+  const [open, setOpen] = useState(false);
+  const onOpen = useCallback(() => setOpen(true), []);
+  if (open) return <AuthGate />;
+  return (
+    <AtTheGate>
+      {({ WaitingLinkScreen }) => (
+        <WaitingLinkScreen link={waitingLink} wait={<LoadingScene />} onOpen={onOpen} />
+      )}
+    </AtTheGate>
+  );
 }
 
 /** An invite link's code, read once as the page opens (ADR 0052). */
@@ -459,10 +475,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             supabase,
             userId,
             () => myName,
-            () => {
-              takeOn(null); // a challenge taken on belongs to the account that took it
-              return browserPackStore.clear();
-            },
+            () => browserPackStore.clear(),
             (to) => window.location.assign(to),
           )
         : undefined,
@@ -471,8 +484,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   const path = usePath();
   // Asked once a session (ADR 0067); /admin opens the sheet for a listed account only.
   const listed = useAdminListed(supabase);
-  const [keeperOpened, setKeeperOpened] = useState(false);
-  const keeperOpen = listed === true && (keeperOpened || path === ADMIN_PATH);
+  const keeperOpen = levelOf(useHistoryState(), path) > 0 && listed === true;
   const [facts, setFacts] = useState<RoadFacts>(ASSUMED_FACTS);
   // Again on each move: a kept answer comes back at once, and one the site couldn't give is
   // asked once more (road/facts.ts).
@@ -682,8 +694,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     () => seen && { userId, seen, mark: (id: string) => void player.markGuideSeen([id]) },
     [userId, seen, player],
   );
+  // While the records are unread Nour waits to be asked: what she points at isn’t there.
+  const unread = state.error !== null;
   const welcomeDue = Boolean(
-    seen && !seen.has(GUIDE_IDS.welcome) && (closed || roads.some((r) => r.started)),
+    !unread && seen && !seen.has(GUIDE_IDS.welcome) && (closed || roads.some((r) => r.started)),
   );
   // One voice at a time (the-guide.md R9, #408): a celebration, then the first page, then the
   // guide, which speaks only on the square and waits a visit once something else has spoken.
@@ -692,7 +706,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   // and Nour says one line about it, at most once a visit (Got it, or the welcome, hushes Nour
   // until the player leaves the square).
   const intro =
-    seen && state.wallet && state.profile
+    !unread && seen && state.wallet && state.profile
       ? nextIntroduction(
           {
             gold: state.wallet.gold,
@@ -798,7 +812,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       </>
     );
   }
-  /** What opens over a room of Your House, in either view of it. */
+  /** What opens over a room of Your House. */
   const housePanels = (profile: NonNullable<typeof state.profile>) => ({
     wardrobe: (
       <Wardrobe
@@ -1060,7 +1074,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     return (
       <ErrorBoundary key="admin" inApp>
         <Suspense fallback={null}>
-          <Admin client={supabase ?? null} lost={<Lost />} services={services} />
+          {/* The room without its sheet: the same guard against a double tap. */}
+          <div style={{ display: 'contents' }} onClickCapture={guardButtons}>
+            <Admin client={supabase ?? null} lost={<Lost />} services={services} />
+          </div>
         </Suspense>
       </ErrorBoundary>
     );
@@ -1069,16 +1086,16 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   const square = (
     <City
       bar={
-        !state.error && (
-          <SquareNext
-            today={state.today}
-            subjects={subjects}
-            compass={compass}
-            contracts={state.contracts}
-            failed={roadsFailed}
-            loading={read === null}
-          />
-        )
+        // Progress that can’t load is said here too, once, with no step or quests to go stale.
+        // `today` stays: the emptied quests keep their room, so Reload doesn’t come up in it.
+        <SquareNext
+          today={state.today}
+          subjects={subjects}
+          compass={unread ? NO_LINES : compass}
+          contracts={unread ? null : state.contracts}
+          failed={unread || roadsFailed}
+          loading={!unread && read === null}
+        />
       }
       subjects={subjects}
       look={state.profile?.avatar}
@@ -1105,17 +1122,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             listed
               ? {
                   open: keeperOpen,
-                  onOpen: () => setKeeperOpened(true),
+                  onOpen: openRoom,
                   sheet: (
-                    <KeeperSheet
-                      client={supabase ?? null}
-                      lost={<Lost />}
-                      services={services}
-                      onClose={() => {
-                        setKeeperOpened(false);
-                        if (path === ADMIN_PATH) navigate('/');
-                      }}
-                    />
+                    <KeeperSheet client={supabase ?? null} lost={<Lost />} services={services} />
                   ),
                 }
               : undefined

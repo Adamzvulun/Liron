@@ -177,8 +177,8 @@ function measureLayout(): Finding[] {
     );
     add('sideways', `the page, by ${over}px: ${wide.slice(0, 3).map(name).join('; ')}`);
   }
-  // The city, the two halls and the rooms are panned on purpose.
-  const pans = '.city__view, .tower__view, .room--pan';
+  // The city and the halls are panned on purpose.
+  const pans = '.city__view, .tower__view';
   for (const el of [root, ...root.querySelectorAll('*')]) {
     if (el === document.body || el.matches(pans)) continue;
     if (!/auto|scroll/.test(style(el).overflowX) || !seen(el)) continue;

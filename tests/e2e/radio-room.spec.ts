@@ -269,4 +269,34 @@ test.describe('The Radio Room on the air (E16)', () => {
     expect(radio.notes).toEqual({ marta: ['CAT CAUGHT A MOUSE'] });
     expect(radio.told).toEqual({ marta: [heard] });
   });
+
+  for (const width of [390, 320])
+    test(`a long town to key breaks between letters at ${width} px (#1374)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const radio = {
+        call: 'MI2RK',
+        name: 'ADAM',
+        qth: 'LLANFAIRPG',
+        contacts: 0,
+        cleanFast: false,
+        log: [],
+      };
+      await signedIn(page, [], [], { ...operator, radio });
+      await page.goto('/signal-tower?open=radio');
+      await page.getByRole('button', { name: 'Answer MARTA' }).click();
+      await page.getByLabel('Their call').fill('qm2rta');
+      await page.getByRole('button', { name: 'Over' }).click();
+      await keyOnce(page);
+      await keyOnce(page);
+      await page.getByLabel('Signal report (RST)').fill('579');
+      await page.getByLabel('Their name').fill('MARTA');
+      await page.getByLabel('Their town (QTH)').fill('PORTO');
+      await page.getByRole('button', { name: 'Over' }).click();
+      await expect(page.getByText(/Turn 4 of 8/)).toBeVisible();
+      await expect(page.locator('.send__target')).toHaveAttribute('aria-label', /LLANFAIRPG/);
+      const wider = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(wider).toBe(0);
+    });
 });

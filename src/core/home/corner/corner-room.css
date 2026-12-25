@@ -407,7 +407,8 @@
 }
 
 /* Who has come and gone is only heard. A friend's name over a small screen: below. */
-.corner__news {
+.corner__news,
+.deco__unseen {
   position: absolute;
   width: 1px;
   height: 1px;

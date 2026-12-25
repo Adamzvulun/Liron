@@ -4,7 +4,8 @@ import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { SubjectApi } from '../../core/subject.ts';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Courtyard, type CourtyardDoor } from './hall/Courtyard.tsx';
-import { HOME, pictureOf, roomOf, type RoomId } from './hall/rooms.ts';
+import { HOME, pictureOf, roomOf } from './hall/rooms.ts';
+import { useStation } from '../../core/station.ts';
 import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { ScriptLesson } from './lesson/ScriptLesson.tsx';
 import { Trial } from './lesson/Trial.tsx';
@@ -41,8 +42,7 @@ const roadReader =
 const beat = (words: string): ReactNode => <ArabicText text={words} />;
 
 type View = 'hall' | CourtyardDoor;
-const VIEWS: readonly View[] = [
-  'hall',
+const DOORS: readonly CourtyardDoor[] = [
   'lesson',
   'listen',
   'read',
@@ -56,6 +56,7 @@ const VIEWS: readonly View[] = [
   'song',
   'gate',
 ];
+const VIEWS: readonly View[] = ['hall', ...DOORS];
 
 /**
  * Inside the Caravanserai: the hall's two rooms (#1008), and behind its stations the script
@@ -71,13 +72,8 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
   const [opening] = useState(() =>
     typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('open'),
   );
-  const [view, setView] = useState<View>(() => VIEWS.find((v) => v === opening) ?? 'hall');
-  // Kept here, above the hall, so the way back from a station is to its own room.
-  const [room, setRoom] = useState<RoomId | null>(() => roomOf(view) ?? null);
-  const show = useCallback((door: View) => {
-    setView(door);
-    setRoom((was) => roomOf(door) ?? was);
-  }, []);
+  const [opened] = useState<View>(() => VIEWS.find((v) => v === opening) ?? 'hall');
+  const { view, show, room, setRoom, left } = useStation(opened, DOORS, roomOf);
   // The admin check runs once, and only when a level is asked for; the doors wait for it.
   const [asked] = useState(() =>
     typeof location === 'undefined' ? undefined : parseLevel(location.search, opening),
@@ -99,10 +95,7 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
   );
   const facts = useRoadFacts();
   const readRoad = useMemo(() => roadReader(facts), [facts]);
-  const toHall = useCallback(() => setView('hall'), []);
-  // The station last open: its sign takes the focus on the way back.
-  const [left, setLeft] = useState(view);
-  if (view !== 'hall' && view !== left) setLeft(view);
+  const toHall = useCallback(() => show('hall'), [show]);
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')

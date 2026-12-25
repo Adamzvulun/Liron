@@ -144,6 +144,8 @@ describe('sound pairs (#193)', () => {
     expect(first.heard).toBeNull();
     expect(first.next.sessions).toBe(1);
     expect(first.next.echo).toEqual({ heard: [], streak: 10, rounds: 1, shadowed: 0 });
+    // A round with too many skipped isn't counted as a round.
+    expect(applyRound(NEW_PROGRESS, right, false).next.echo.rounds).toBe(0);
     // A wrong answer resets it; one about another pair doesn't count.
     const reset = applyRound(first.next, [
       { question: q(), right: false },
