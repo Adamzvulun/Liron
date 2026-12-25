@@ -7,6 +7,7 @@
 
 .ir__status {
   display: flex;
+  flex-wrap: wrap; /* large text: the time goes under the score, each still on one line */
   justify-content: space-between;
   font-size: var(--text-lg);
   font-weight: 700;
@@ -17,6 +18,10 @@
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-size: var(--text-2xl);
+}
+
+.ir__status > span {
+  white-space: nowrap;
 }
 
 .ir__status strong {
