@@ -1,5 +1,5 @@
 import places from '../../assets/places/places.json';
-import { SHORT, UPRIGHT_SHOWN, WIDE_SHOWN } from '../city/layout.ts';
+import { SHORT, WIDE_SHOWN } from '../city/layout.ts';
 
 export type PlaceId = keyof typeof places;
 
@@ -7,16 +7,14 @@ export type PlaceId = keyof typeof places;
 export const PORTRAIT = '(orientation: portrait)';
 /** Windows taller than wide (city/useStage.ts): they get the square's tall picture (#1472). */
 export const TALLER = '(max-aspect-ratio: 999/1000)';
+/** An upright tablet or computer window, from 600 px wide: it takes the square's 1440 × 2400. */
+export const TALLER_BIG = `${TALLER} and (min-width: 600px)`;
 /** How wide `object-fit: cover` draws a 16:9 picture that fills the screen. */
 export const SIZES = 'max(100vw, 177.78vh)';
 /** The square is drawn further back (city/layout.ts, `wideFit`): `box` wide, not 16:9. */
 const [, , boxWide = 0, boxHigh = 1] = places.square.box;
 const percent = (share: number) => `${(share * 100).toFixed(2)}`;
 const SQUARE_SIZES = `max(${percent(boxWide / WIDE_SHOWN)}vw, ${percent(boxWide / boxHigh)}vh)`;
-
-const [, , tallWide = 0, tallHigh = 1] = places.square.tall.box;
-/** Upright, how wide the square's tall picture is drawn, so a small screen takes the smaller file. */
-const TALL_SIZES = `max(${percent(tallWide / UPRIGHT_SHOWN)}vw, ${percent(tallWide / tallHigh)}vh)`;
 
 const files = import.meta.glob<string>('../../assets/places/*.avif', {
   eager: true,
@@ -44,10 +42,9 @@ export function pictureSources(place: PlaceId) {
     sizes: back ? SQUARE_SIZES : SIZES,
     src: wide.map(url)[0],
     srcSet: wide.map((p) => `${url(p)} ${p.width}w`).join(', '),
-    tall: back
-      ? [back.tallSmall, back.tall].map((p) => `${url(p)} ${p.width}w`).join(', ')
-      : tall && url(tall),
-    tallSizes: back && TALL_SIZES,
+    // An upright phone takes the smaller file, however dense its screen: memory again.
+    tall: back ? url(back.tallSmall) : tall && url(tall),
+    tallBig: back && url(back.tall),
   };
 }
 
@@ -79,14 +76,11 @@ function fetchPicture(id: PlaceId) {
   if (id === 'square')
     for (const place of Object.values(places.square.stage.places))
       if ('lit' in place) new Image().src = fileUrl(place.lit.file);
-  const { srcSet, sizes, tall, tallSizes, short, media } = pictureSources(id);
+  const { srcSet, sizes, tall, tallBig, short, media } = pictureSources(id);
   const img = new Image();
-  if (tall && window.matchMedia(media).matches) {
-    if (tallSizes) {
-      img.sizes = tallSizes;
-      img.srcset = tall;
-    } else img.src = tall;
-  } else if (short && window.matchMedia(SHORT).matches) img.src = short;
+  if (tall && window.matchMedia(media).matches)
+    img.src = tallBig && window.matchMedia(TALLER_BIG).matches ? tallBig : tall;
+  else if (short && window.matchMedia(SHORT).matches) img.src = short;
   else {
     img.sizes = sizes;
     img.srcset = srcSet;

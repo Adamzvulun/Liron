@@ -533,7 +533,8 @@ for (const [width, height, dense, file] of [
   [896, 414, 2, '1700'],
   [852, 393, 3, '1700'],
   [360, 640, 1.5, 'tall-1080'],
-  [393, 852, 3, 'tall'],
+  [393, 852, 3, 'tall-1080'],
+  [600, 960, 2, 'tall'],
 ] as const) {
   test.describe(`at ${width}x${height} @${dense}`, () => {
     test.use({ viewport: { width, height }, deviceScaleFactor: dense });
