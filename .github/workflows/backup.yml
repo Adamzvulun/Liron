@@ -15,7 +15,7 @@ on:
   # A change to the backup itself runs it, so a broken change shows the same day.
   # Every release's notes change the last line here, so their merge into dev takes a fresh backup
   # (sessions can't start a run by hand).
-  # Last release: 2.0.0
+  # Last release: 2.0.1
   push:
     branches: [dev]
     paths:
