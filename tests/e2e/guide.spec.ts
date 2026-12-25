@@ -60,6 +60,9 @@ async function walk(page: import('@playwright/test').Page) {
   expect(await point(page)).toBeNull();
 }
 
+/** A hand reads the page before it turns again; sooner than half a second is a double tap (#1458). */
+const nextPress = (page: import('@playwright/test').Page) => page.waitForTimeout(600);
+
 test.describe('Nour’s welcome', () => {
   test('after "Look around the square first", four steps meet Nour and point the way, then it is saved', async ({
     page,
@@ -556,10 +559,13 @@ test.describe('the Guidebook', () => {
       await expect(keeper).toBeHidden();
     }
     await expect(turn.getByRole('button')).toHaveText([/The Market/, /The Fellowship/]);
+    await nextPress(page);
     await turn.getByRole('button', { name: 'After: The Fellowship' }).click();
     await reading('The Fellowship');
+    await nextPress(page);
     await turn.getByRole('button', { name: 'Before: Your House' }).click();
     await reading('Your House');
+    await nextPress(page);
     await turn.getByRole('button', { name: 'Before: The Market' }).click();
     await reading('The Market');
     if (phone) {
@@ -611,6 +617,7 @@ test.describe('the Guidebook', () => {
         ).toBeVisible();
       if (!phone)
         await expect(contents.locator('[aria-current="page"]')).toHaveText([starts(name)]);
+      await nextPress(page);
       if (after) await turn.getByRole('button', { name: `After: ${after}`, exact: true }).click();
     }
     // Finished: from the last page, back to the contents at its entry.
@@ -1010,10 +1017,12 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
       ['arena', 'The Arena'],
       ['guild-morse', 'The Signal Tower'],
     ] as const) {
+      await nextPress(page);
       await turn.getByRole('button', { name: `After: ${name}`, exact: true }).click();
       await onPage(page, id, name);
       await expect(title(name)).toBeFocused();
     }
+    await nextPress(page);
     await turn.getByRole('button', { name: 'Before: The Arena' }).click();
     await onPage(page, 'arena', 'The Arena');
     // Wide, the contents beside the page turn it too.
@@ -1039,6 +1048,7 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
     // Chosen at the foot of the contents, read back to a page listed well above it.
     await entry('Your data, and leaving').click();
     for (const name of PAGES.slice(PAGES.indexOf('The Market'), -1).reverse()) {
+      await nextPress(page);
       await turn.getByRole('button', { name: `Before: ${name}`, exact: true }).click();
       await expect(title(name)).toBeFocused();
     }
