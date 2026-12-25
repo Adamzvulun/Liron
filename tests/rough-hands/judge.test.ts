@@ -33,10 +33,22 @@ describe('the rough hands’ judge (#1449)', () => {
     expect(differs(end, { ...end, sent: ['POST /a ', 'POST /a '] })).toBe('having sent POST /a ');
     expect(differs(end, { ...end, shows: ['Back'] })).toBe('without “Remove”');
   });
-  it('takes only a named function for a read, never one that writes or a new one', () => {
+  it('lets only a named function pass as a read, never one that writes or a new one', () => {
     expect(isRead('/rest/v1/rpc/my_home')).toBe(true);
     for (const write of ['new_friend_code', 'make_invite', 'delete_my_account', 'added_later'])
       expect(isRead(`/rest/v1/rpc/${write}`)).toBe(false);
     expect(isRead('/api/my_home')).toBe(false);
+  });
+
+  it('says nothing of a listed call asked twice, and still reports a write or a new one', () => {
+    const twice = (fn: string) => {
+      const path = `/rest/v1/rpc/${fn}`;
+      const sent = isRead(path) ? [] : [shape('POST', path, '{}')];
+      return sentTwice([...sent, ...sent], sent);
+    };
+    for (const fn of ['set_time_zone', 'todays_contracts', 'today_status', 'fellowship'])
+      expect(twice(fn), fn).toEqual([]);
+    for (const fn of ['make_invite', 'collect_league_reward', 'added_later'])
+      expect(twice(fn), fn).toHaveLength(1);
   });
 });

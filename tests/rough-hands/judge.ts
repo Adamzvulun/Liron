@@ -24,20 +24,26 @@ export function judge(first: Press, next: Press): 'same' | 'other' | 'unsure' {
 }
 
 /**
- * The database functions that only look. Every other call, also one added later, is taken for a
- * write. What writes when first asked (today_status, todays_contracts, my_friend_code, my_notes,
- * fellowship_feed, my_achievements) is not here.
+ * The database functions that change nothing on a repeat: they only look, or they write only when
+ * first asked (the reason beside each). Every other call, also one added later, is taken for a write.
  */
-const READS = new Set(
-  `admin_actions_list admin_error_stack admin_errors admin_listed admin_overview
+const UNCHANGED_BY_REPEAT = new Set([
+  ...`admin_actions_list admin_error_stack admin_errors admin_listed admin_overview
   admin_player_progress admin_players admin_progress admin_requests admin_usage can_invite
-  fellowship_league fellowship_quest fellowship_requests home_of is_admin is_content_licensee
-  market_today my_challenges my_gifts my_home my_home_held my_note_for my_records
-  my_song_fixes`.split(/\s+/),
-);
+  fellowship fellowship_league fellowship_quest fellowship_requests home_of is_admin
+  is_content_licensee market_today my_challenges my_gifts my_home my_home_held my_note_for
+  my_records my_song_fixes`.split(/\s+/),
+  'set_time_zone', // the same zone (the body is compared) is already saved
+  'today_status', // a missed day takes its streak shield once
+  'todays_contracts', // each contract, chest and milestone is paid once
+  'my_friend_code', // the code is made once
+  'my_notes', // old notes are already gone
+  'fellowship_feed', // old lines and notes are already gone
+  'my_achievements', // each achievement and its gems are given once
+]);
 
 export const isRead = (path: string) =>
-  path.startsWith('/rest/v1/rpc/') && READS.has(path.slice('/rest/v1/rpc/'.length));
+  path.startsWith('/rest/v1/rpc/') && UNCHANGED_BY_REPEAT.has(path.slice('/rest/v1/rpc/'.length));
 
 /** A request without what differs between two goes at the same thing: ids and times. */
 export const shape = (method: string, path: string, body: string) =>
