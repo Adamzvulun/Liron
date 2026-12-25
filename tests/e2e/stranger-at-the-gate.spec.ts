@@ -121,6 +121,30 @@ async function tell(page: Page, n: number) {
   }
 }
 
+/** A table whose first judge calls answer `failures` in turn, then pass the story. */
+async function failingJudge(page: Page, failures: { status?: number; json: object }[]) {
+  const asked: Ask[] = [];
+  await page.route('**/api/partner', async (route) => {
+    const ask = route.request().postDataJSON() as Ask;
+    asked.push(ask);
+    if (ask.kind !== 'inn-judge')
+      return route.fulfill({ json: { text: 'حلو! وبعدين؟', left: 50 } });
+    return route.fulfill(failures.shift() ?? { json: { text: JSON.stringify(PASS), left: 50 } });
+  });
+  return asked;
+}
+
+/** Through the book and the slate, then `n` lines told. */
+async function toStory(page: Page, n: number) {
+  await signedIn(page, [], [], storyteller);
+  await page.goto('/caravanserai?open=gate');
+  await page.getByRole('button', { name: 'Go to the gate' }).click();
+  await readBook(page);
+  await writeName(page, 'نور');
+  await page.getByRole('button', { name: 'Write it in the book' }).click();
+  await tell(page, n);
+}
+
 test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
@@ -299,14 +323,81 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     await page.getByLabel('Your line, in Arabic').fill('وبعدين رحت على السوق');
     await page.getByRole('button', { name: 'Say it' }).click();
     await expect(
-      page.getByText(
-        'You’ve used today’s lines at the inn. The table will hear your story tomorrow.',
-      ),
+      page.getByText('You’ve used today’s lines at the inn. Come back tomorrow and tell it again.'),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Back to the gate' }).click();
     await expect(page.getByRole('button', { name: 'Go to the gate' })).toBeVisible();
     expect(sent).toHaveLength(0);
   });
+
+  const lost = [
+    {
+      name: 'can’t be fetched',
+      failure: { status: 502, json: { error: 'failed' } },
+      said: 'The table couldn’t be asked. You can ask again.',
+      lines: 6,
+      bubbles: 13,
+    },
+    {
+      // The eighth line sends the story to the table by itself.
+      name: 'can’t be read',
+      failure: { json: { text: 'Well told!', left: 50 } },
+      said: 'The table’s answer couldn’t be understood. You can ask again.',
+      lines: 8,
+      bubbles: 16,
+    },
+  ];
+  for (const { name, failure, said, lines, bubbles } of lost) {
+    test(`a verdict that ${name} keeps the story, to ask again (#1410)`, async ({ page }) => {
+      test.setTimeout(90_000);
+      const sent = saves(page);
+      const asked = await failingJudge(page, [failure, failure]);
+      await toStory(page, Math.min(lines, 7));
+      if (lines === 8) {
+        await page.getByLabel('Your line, in Arabic').fill('وبعدين رحت على السوق');
+        await page.getByRole('button', { name: 'Say it' }).click();
+      }
+      const finish = page.getByRole('button', { name: 'That’s my story' });
+      // The eighth line has asked already.
+      if (lines < 8) await finish.press('Enter');
+      const line = page.getByText(said);
+      await expect(line).toBeVisible();
+      // The pressed button is gone: the focus is on what happened, which reads it out.
+      await expect(line).toBeFocused();
+      await expect(page.locator('.arabic__bubble')).toHaveCount(bubbles);
+      // Fails again, asks again.
+      await finish.press('Enter');
+      await expect.poll(() => asked.filter((a) => a.kind === 'inn-judge').length).toBe(2);
+      await expect(line).toBeFocused();
+      await expect(page.locator('.arabic__bubble')).toHaveCount(bubbles);
+      expect(sent).toHaveLength(0);
+      await finish.press('Enter');
+      await expect(page.getByRole('img', { name: /The full table at night/ })).toBeVisible();
+      const judged = asked.filter((a) => a.kind === 'inn-judge');
+      expect(judged).toHaveLength(3);
+      expect(judged[2]?.turns).toEqual(judged[0]?.turns);
+      await expect.poll(() => sent.length).toBe(1);
+    });
+  }
+
+  const shut = [
+    ['daily-limit', 'You’ve used today’s lines at the inn. Come back tomorrow and tell it again.'],
+    ['not-set-up', 'The table can’t hear stories on this site right now.'],
+  ] as const;
+  for (const [error, said] of shut) {
+    test(`a verdict refused (${error}) says so, with no asking again (#1410)`, async ({ page }) => {
+      test.setTimeout(90_000);
+      const sent = saves(page);
+      await failingJudge(page, [{ status: 429, json: { error } }]);
+      await toStory(page, 6);
+      await page.getByRole('button', { name: 'That’s my story' }).click();
+      await expect(page.getByText(said)).toBeVisible();
+      await expect(page.locator('.arabic__bubble')).toHaveCount(13);
+      await expect(page.getByRole('button', { name: 'Back to the gate' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'That’s my story' })).toHaveCount(0);
+      expect(sent).toHaveLength(0);
+    });
+  }
 
   // At the browser's own size, on each project: the list has a scroll of its own (#1217).
   test('a word too long for its bubble fits in the story chat at 200% text (#1217)', async ({
