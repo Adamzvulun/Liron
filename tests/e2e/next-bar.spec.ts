@@ -8,6 +8,7 @@ import { QUESTS_BUTTON } from './quests.ts';
 import { REGULARS } from '../../src/subjects/arabic/questline.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import { MORSE_ROAD, morseRoad, morseSeed } from '../../src/subjects/morse/road.ts';
+import { WELCOME } from '../../src/core/guide/words.ts';
 
 /*
  * The square's Next bar (#1010). Names assumed:
@@ -1038,28 +1039,75 @@ for (const how of ['the server answers 500', 'offline'] as const) {
   }
 }
 
-test('progress that fails on a new day’s return takes the step, the quests and Nour’s tour with it', async ({
+for (const size of [null, { width: 844, height: 390 }]) {
+  const where = size ? `at ${size.width}x${size.height}, ` : '';
+  test(`${where}progress that fails on a new day’s return takes the step and the quests, and Nour’s tour waits to be asked`, async ({
+    page,
+  }) => {
+    test.skip(size !== null && onPhone(), 'the size is set here; one run is enough');
+    if (size) await page.setViewportSize(size);
+    await player(page, { morse: { unlocked: 3, runs: 2 } }, { guideSeen: [] });
+    await page.clock.setFixedTime(new Date('2026-11-02T12:00:00'));
+    await page.goto('/');
+    const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
+    await expect(nour).toBeVisible();
+    // The step is in; on a phone her card lies over it.
+    await expect(page.locator('.square-next .hall-next__go')).toBeAttached();
+    let quests;
+    if (!onPhone()) {
+      await questsButton(page).focus();
+      quests = await box(questsButton(page));
+    }
+    await page.route(`${FAKE_SUPABASE_URL}/rest/v1/**`, (r) =>
+      r.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await page.clock.setFixedTime(new Date('2026-11-03T12:00:00'));
+    await page.evaluate(() => dispatchEvent(new Event('focus')));
+    await expect(page.locator('.square-next')).toContainText(FAILED);
+    await expect(goIn(page)).toHaveCount(0);
+    await expect(questsButton(page)).toHaveCount(0);
+    await expect(nour).toHaveCount(0);
+    if (quests) {
+      // A click meant for the quests doesn’t reload, and the keyboard goes on to Reload.
+      const again = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+      const now = await box(again);
+      expect(
+        now.x >= quests.right ||
+          now.right <= quests.x ||
+          now.y >= quests.bottom ||
+          now.bottom <= quests.y,
+        'Reload came up where the quests button was',
+      ).toBe(true);
+      await expect(again).toBeFocused();
+      await expect(page.locator('.square-quests--none .btn')).toHaveText('0 quests');
+    }
+    // Tapping her still answers: with the Guidebook, which needs no records.
+    await page.getByRole('button', { name: /^Nour, the lamplighter/ }).click();
+    await expect(page).toHaveURL(/\/guidebook$/);
+    await press(page.getByRole('button', { name: 'Show me around again' }));
+    await expect(page).toHaveURL(/\/$/);
+    await expect(nour).toBeVisible();
+  });
+}
+
+test('“Show me around again” is answered when progress never loaded, to its end', async ({
   page,
 }) => {
-  await player(page, { morse: { unlocked: 3, runs: 2 } }, { guideSeen: [] });
-  await page.clock.setFixedTime(new Date('2026-11-02T12:00:00'));
-  await page.goto('/');
-  const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
-  await expect(nour).toBeVisible();
-  // The step is in; on a phone her card lies over it.
-  await expect(page.locator('.square-next .hall-next__go')).toBeAttached();
+  await player(page);
   await page.route(`${FAKE_SUPABASE_URL}/rest/v1/**`, (r) =>
     r.fulfill({ status: 500, json: { message: 'down' } }),
   );
-  await page.clock.setFixedTime(new Date('2026-11-03T12:00:00'));
-  await page.evaluate(() => dispatchEvent(new Event('focus')));
-  await expect(page.locator('.square-next')).toContainText(FAILED);
-  await expect(goIn(page)).toHaveCount(0);
-  await expect(questsButton(page)).toHaveCount(0);
+  await page.goto('/guidebook');
+  await press(page.getByRole('button', { name: 'Show me around again' }));
+  const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
+  await expect(nour).toBeVisible();
+  await nour.getByRole('button', { name: WELCOME.begin }).press('Enter');
+  for (let i = 2; i < WELCOME.lines.length; i++) {
+    await nour.getByRole('button', { name: WELCOME.next }).press('Enter');
+  }
+  await nour.getByRole('button', { name: WELCOME.done }).press('Enter');
   await expect(nour).toHaveCount(0);
-  // Tapping her still answers: with the Guidebook, which needs no records.
-  await page.getByRole('button', { name: /^Nour, the lamplighter/ }).click();
-  await expect(page).toHaveURL(/\/guidebook$/);
+  await expect(page.getByText(FAILED)).toBeVisible();
 });
 
 for (const [width, height] of [
