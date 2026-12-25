@@ -4,6 +4,7 @@ import { Button, ButtonLink } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { FlameIcon } from '../player/icons.tsx';
 import { wareName } from '../player/market.ts';
+import { guardButtons } from '../player/useDialogFocus.ts';
 import { LetterNotes } from './Notes.tsx';
 import { isSample } from './samples.ts';
 import type { Gift } from './together.ts';
@@ -113,78 +114,83 @@ export function Fellowship({
   };
 
   return (
-    <Panel title="Fellowship" className="fellowship">
-      {state === 'loading' && <p className="fellowship__note">Reading the guest book…</p>}
-      {state === 'failed' && (
-        <p className="fellowship__note" role="status">
-          Your Fellowship couldn’t be read.{' '}
-          <Button
-            kind="plain"
-            onClick={() => {
-              setState('loading');
-              void load();
-            }}
-          >
-            Try again
-          </Button>
-        </p>
-      )}
-      {typeof state === 'object' && (
-        <>
-          <Requests
-            requests={state.requests}
-            onAnswer={(r, yes) =>
-              act(
-                () => source.answer(r.id, yes),
-                yes ? `${r.name} joined your Fellowship.` : `You declined ${r.name}.`,
-              )
-            }
-          />
-          <LetterNotes notes={notes} today={today} />
-          {received.length > 0 && (
-            <>
-              <h3 className="fellowship__subheading">Gifts for you</h3>
-              <ul className="fellowship__gifts">
-                {received.map((g) => (
-                  <li key={g.id}>
-                    {g.name} sent you the {wareName({ id: g.item })}
-                    {today && g.day ? ` · ${dayLabel(g.day, today)}` : ''}.{' '}
-                    {isSample(g.from)
-                      ? 'It’s only a sample, so it isn’t in your wardrobe.'
-                      : 'It’s in your wardrobe.'}
-                  </li>
-                ))}
-              </ul>
-            </>
-          )}
-          <Friends
-            friends={state.cards.filter((c) => !c.me)}
-            onRemove={(f) => act(() => source.remove(f.id), `${f.name} has left your Fellowship.`)}
-          />
-          {!named && (
-            <p className="fellowship__note">
-              Friends see you as “A traveler” until you give yourself a name: Settings, the gear at
-              the top, then Your name.
-            </p>
-          )}
-          <Codes
-            code={state.code}
-            onAsk={(code) =>
-              act(
-                () => source.ask(code),
-                'Sent. If that code is right, they’ll see your request, and you’ll be friends when they accept.',
-              )
-            }
-            onNewCode={() =>
-              act(() => source.newCode(), 'You have a new code. The old one no longer works.')
-            }
-          />
-          <p className="fellowship__said" role="status">
-            {said}
+    // Its buttons swap in place (Remove, “Make a new code”): a double tap presses once (#1456).
+    <div style={{ display: 'contents' }} onClickCapture={guardButtons}>
+      <Panel title="Fellowship" className="fellowship">
+        {state === 'loading' && <p className="fellowship__note">Reading the guest book…</p>}
+        {state === 'failed' && (
+          <p className="fellowship__note" role="status">
+            Your Fellowship couldn’t be read.{' '}
+            <Button
+              kind="plain"
+              onClick={() => {
+                setState('loading');
+                void load();
+              }}
+            >
+              Try again
+            </Button>
           </p>
-        </>
-      )}
-    </Panel>
+        )}
+        {typeof state === 'object' && (
+          <>
+            <Requests
+              requests={state.requests}
+              onAnswer={(r, yes) =>
+                act(
+                  () => source.answer(r.id, yes),
+                  yes ? `${r.name} joined your Fellowship.` : `You declined ${r.name}.`,
+                )
+              }
+            />
+            <LetterNotes notes={notes} today={today} />
+            {received.length > 0 && (
+              <>
+                <h3 className="fellowship__subheading">Gifts for you</h3>
+                <ul className="fellowship__gifts">
+                  {received.map((g) => (
+                    <li key={g.id}>
+                      {g.name} sent you the {wareName({ id: g.item })}
+                      {today && g.day ? ` · ${dayLabel(g.day, today)}` : ''}.{' '}
+                      {isSample(g.from)
+                        ? 'It’s only a sample, so it isn’t in your wardrobe.'
+                        : 'It’s in your wardrobe.'}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <Friends
+              friends={state.cards.filter((c) => !c.me)}
+              onRemove={(f) =>
+                act(() => source.remove(f.id), `${f.name} has left your Fellowship.`)
+              }
+            />
+            {!named && (
+              <p className="fellowship__note">
+                Friends see you as “A traveler” until you give yourself a name: Settings, the gear
+                at the top, then Your name.
+              </p>
+            )}
+            <Codes
+              code={state.code}
+              onAsk={(code) =>
+                act(
+                  () => source.ask(code),
+                  'Sent. If that code is right, they’ll see your request, and you’ll be friends when they accept.',
+                )
+              }
+              onNewCode={() =>
+                act(() => source.newCode(), 'You have a new code. The old one no longer works.')
+              }
+            />
+            <p className="fellowship__said" role="status">
+              {said}
+            </p>
+          </>
+        )}
+      </Panel>
+    </div>
   );
 }
 
