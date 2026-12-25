@@ -1137,6 +1137,13 @@
     grid-template-columns: auto 1fr auto;
   }
 
+  /* Beside the figures, the name keeps a column as wide as its longest word, as far as a share of
+     the screen: with every letter a place to break, the figures took the room. */
+  .admin-head h2 {
+    max-width: 45vw;
+    overflow-wrap: break-word;
+  }
+
   .admin-roads {
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   }

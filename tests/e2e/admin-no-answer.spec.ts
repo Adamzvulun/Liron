@@ -349,3 +349,43 @@ test('signed out, a gift offers to sign in again under its words', async ({ page
   await panel.getByRole('button', { name: 'Give', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Sign in again' })).toBeVisible();
 });
+
+// With three columns (900 px up) the name’s column kept shrinking to a letter at 200% (#1459).
+test('at 900 px and 200% text an opened player’s name stays in whole words', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 700 });
+  await listed(page, true);
+  await page.route('**/rest/v1/rpc/admin_players', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: '2',
+          name: 'Noa Bartholomew',
+          email: 'noa.bartholomew@example.com',
+          created_at: '2027-03-01T10:00:00Z',
+          last_day: '2027-03-04',
+          level: 42,
+          gold: 125000,
+          gems: 1200,
+          banned: false,
+        },
+      ],
+    }),
+  );
+  await page.route('**/rest/v1/rpc/admin_player_progress', (route) => route.fulfill({ json: [] }));
+  const people = await open(page, 'People');
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await people.getByRole('button', { name: /^Noa/ }).click();
+  const name = people.getByRole('heading', { name: 'Noa Bartholomew' });
+  await expect(name).toBeVisible();
+  // One line box for each of its two words, at most.
+  expect(
+    await name.evaluate((el) => {
+      const all = document.createRange();
+      all.selectNodeContents(el);
+      return all.getClientRects().length;
+    }),
+  ).toBeLessThanOrEqual(2);
+  await expect
+    .poll(() => people.evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeLessThanOrEqual(0);
+});
