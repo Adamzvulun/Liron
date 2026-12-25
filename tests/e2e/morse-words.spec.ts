@@ -297,6 +297,6 @@ test.describe('the keys hold still at the first letter typed (#1374)', () => {
           const cut = await page
             .locator('.lesson__copied')
             .evaluate((box) => box.scrollHeight - box.clientHeight);
-          if (name !== 'Koch run') expect(cut).toBeLessThanOrEqual(0);
+          expect(cut).toBeLessThanOrEqual(0);
         });
 });

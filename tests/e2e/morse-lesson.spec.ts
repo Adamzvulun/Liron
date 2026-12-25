@@ -92,7 +92,7 @@ test.describe('a Koch run with many letters, on a phone', () => {
   for (const [count, sizes] of [
     [41, PHONES],
     [16, [...PHONES, { width: 360, height: 740 }, { width: 375, height: 812 }]],
-    [8, PHONES.slice(1, 2)],
+    [8, [...PHONES, { width: 360, height: 740 }]],
   ] as const)
     for (const size of sizes)
       test(`${count} letters: the keys, a long copy, Skip and Delete are in view at ${size.width}x${size.height} (#1374)`, async ({
@@ -124,6 +124,32 @@ test.describe('a Koch run with many letters, on a phone', () => {
         });
         expect(cut).toEqual({ newest: false, half: false });
       });
+
+  for (const [open, start, count] of [
+    ['koch', /^(Begin|Start)/, 2],
+    ['koch', /^(Begin|Start)/, 16],
+    ['words', 'Start a round', 16],
+    ['', 'Start round', 16],
+  ] as const)
+    test(`${open || 'recognition'}, ${count} letters at 360x800: what fits keeps its size (#1374)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 360, height: 800 });
+      const met = all.slice(0, count);
+      const played = open ? { runs: 9, trials: [1, 2] } : {};
+      await signedIn(page, [], [], { unlocked: count, met, ...played });
+      await page.goto(`/signal-tower${open && `?open=${open}`}`);
+      if (!open) await page.getByRole('button', { name: /Instant Recognition/ }).click();
+      await page.getByRole('button', { name: start }).first().click();
+      await expect(page.locator('.lesson__pad .lesson__key').first()).toBeVisible();
+      const low = await page.evaluate(() =>
+        [...document.querySelectorAll('.lesson__pad button, .lesson__aux button, .ir__lamp')]
+          .concat([...document.querySelectorAll('.lesson__actions button')])
+          .filter((el) => el.getBoundingClientRect().height < (el.matches('.ir__lamp') ? 120 : 72))
+          .map((el) => el.textContent),
+      );
+      expect(low).toEqual([]);
+    });
 
   test('the copy box grows with the text in it, and cuts no letter (#1374)', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });

@@ -556,7 +556,7 @@
   }
 }
 
-@media (max-width: 760px) and (max-height: 820px), (max-height: 500px) and (pointer: coarse) {
+@media (max-width: 760px) and (max-height: 700px), (max-height: 500px) and (pointer: coarse) {
   .lesson__pad:has(> :nth-child(9)) {
     grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
     gap: 4px;
@@ -580,7 +580,7 @@
   }
 
   /* Only while the keys are up: an answer card keeps its room. */
-  .lesson__run:has(.lesson__pad) {
+  .lesson__run:has(.lesson__pad > :nth-child(9)) {
     gap: 8px;
 
     .lesson__progress {
@@ -609,6 +609,65 @@
       overflow: hidden;
       clip-path: inset(50%);
       white-space: nowrap;
+    }
+  }
+}
+
+/* Sixteen keys in a Koch run are four rows of big ones: on a phone up to 820 px high they stay
+   big, and the room comes from the space around them and one row of the copy. */
+@media (max-width: 760px) and (max-height: 820px) {
+  .lesson__run:has(.lesson__progress):has(.lesson__pad > :nth-child(13)) {
+    gap: 8px;
+
+    .lesson__progress,
+    .lesson__kicker {
+      margin-bottom: 4px;
+    }
+
+    .lesson__copied {
+      height: calc(1.35em + 6px);
+      padding-inline: 10px;
+    }
+
+    .lesson__hint {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    /* On the shortest of those, Skip and Delete give up a little too. */
+    @media (max-height: 760px) {
+      .lesson__aux .lesson__key {
+        min-height: 52px;
+      }
+    }
+  }
+}
+
+/* A second row of big keys in a Koch run pushes Skip and Delete off the smallest phones. */
+@media (max-width: 760px) and (max-height: 600px) {
+  .lesson__run:has(.lesson__progress):has(.lesson__pad > :nth-child(5)) .lesson__aux .lesson__key {
+    min-height: 44px;
+    line-height: 1;
+  }
+}
+
+/* Sideways, one row of them does. */
+@media (max-height: 500px) and (pointer: coarse) {
+  .lesson__run:has(.lesson__progress) {
+    gap: 8px;
+
+    .lesson__progress,
+    .lesson__kicker {
+      margin-bottom: 4px;
+    }
+
+    .lesson__aux .lesson__key {
+      min-height: 44px;
+      line-height: 1;
     }
   }
 }
