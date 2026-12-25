@@ -472,4 +472,32 @@ describe('calls that lock the same rows don’t deadlock', () => {
     expect(answers).toEqual(['ok', 'ok']);
     expect(waited).toBe(true);
   });
+
+  it.each([
+    ['a player’s 6th message', 4, 0],
+    ['the site’s 101st message', 0, 99],
+  ])('%s, beside the one before it, is not written', async (_, own, others) => {
+    await rows(`delete from player_messages`);
+    const uid = await player();
+    const other = await player();
+    const fill = (who: string, n: number) =>
+      rows(
+        `insert into player_messages (id, player_id, kind, body, place, version, user_agent, screen)
+         select gen_random_uuid(), $1, 'bug', 'x', '', '', '', '' from generate_series(1, $2::int)`,
+        [who, n],
+      );
+    await fill(uid, own);
+    await fill(other, others);
+    const send = `select send_message($1, 'bug', 'x', '', '', '', '')`;
+    const a = await as(uid);
+    // The player's cap takes the same player twice; the site's, one with room of their own.
+    const b = await as(own ? uid : await player());
+    await a.query('begin');
+    await a.query(send, [randomUUID()]);
+    const call = await start(b, send, [randomUUID()]);
+    await a.query('commit');
+    expect(call.waited).toBe(true);
+    expect(await call.result).toBe('ok');
+    expect(await one(`select count(*)::int from player_messages`)).toBe(own + others + 1);
+  });
 });
