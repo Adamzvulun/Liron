@@ -17,7 +17,7 @@ Supabase's built-in email sends at most **2 emails per hour**, and only to the p
 - **Sign-ups off** in both Supabase projects. People are invited from the dashboard.
 - **Login screen:** email + password. "First time, or forgot your password? Email me a link" sends Supabase's reset email. It always answers the same way, so it doesn't reveal which emails have accounts.
 - **Invite and reset links** open a "Choose a password" screen (at least 8 characters), then the lobby.
-- **Sessions persist** in the browser and refresh themselves (supabase-js defaults, checked in its source), so you log in once per device. **Sign out** ends the session on that device.
+- **Sessions persist** in the browser and refresh themselves (supabase-js defaults, checked in its source), so you log in once per device. **Sign out** ends the session on that device: the login on this device goes first, whatever the network does, and the service is told after (#1448).
 - Client: the parts of `@supabase/supabase-js` ([ADR 0072](0072-the-database-library-in-parts.md)), configured by `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` per Vercel environment ([SUPABASE](../process/SUPABASE.md)).
 
 ## Consequences
