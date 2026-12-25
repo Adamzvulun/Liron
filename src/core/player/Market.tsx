@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { WarePicture } from '../home/corner/WarePicture.tsx';
 import type { Look } from '../avatar/looks.ts';
-import type { MarketStall, Ware } from '../progress/store.ts';
+import { NO_ANSWER, type MarketStall, type Ware } from '../progress/store.ts';
 import { Link } from '../Link.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { LATE_AFTER_MS, PlaceWait } from '../ui/PlaceWait.tsx';
 import { CoinIcon, ShieldIcon } from './icons.tsx';
-import { READING_HOME, UNREAD_HOME, wareName, wareNote } from './market.ts';
+import { READING_HOME, UNREAD_HOME, wareName, wareNote, whereIs } from './market.ts';
 import { TryOn, type Home } from './TryOn.tsx';
 import { useBackTidy } from '../ui/backStep.ts';
 import { parseLayout, STARTER, type RoomId } from '../home/layout.ts';
@@ -85,9 +85,31 @@ export function Market({
   const wares = useRef<HTMLUListElement>(null);
   // When a press last moved the wares, or was ignored.
   const moved = useRef(-Infinity);
+  // The newest press to buy: an older one that fails late says nothing (#1418).
+  const tries = useRef(0);
+  // Why a gift couldn't go, for when its ware has left the stall.
+  const [unsent, setUnsent] = useState<{ id: string; text: string } | null>(null);
+  // Words about a ware that is no longer on the stall are said over the wares (#1418).
+  const offStall = (of: { id: string; text: string } | null) =>
+    of && stall && !stall.wares.some((w) => w.id === of.id) ? of.text : '';
+  const gone = offStall(unsent) || offStall(said);
+  const goneLine = useRef<HTMLParagraphElement>(null);
+  const board = stall?.wares.map((w) => w.id).join();
+  const boardWas = useRef(board);
+  useLayoutEffect(() => {
+    // New wares under a finger: a second tap buys nothing.
+    if (boardWas.current && boardWas.current !== board) moved.current = performance.now();
+    boardWas.current = board;
+  }, [board]);
+  useLayoutEffect(() => {
+    if (!gone) return;
+    moved.current = performance.now();
+    // The pressed button went with its ware.
+    if (document.activeElement === document.body) goneLine.current?.focus();
+  }, [gone]);
   // Once bought, the Buy button goes or turns off: the keyboard stays on its ware.
   useLayoutEffect(() => {
-    if (!said?.ok) return;
+    if (!said) return;
     const price = wares.current?.querySelector<HTMLElement>(`[data-price="${said.id}"]`);
     const at = document.activeElement;
     if (at === document.body || (price?.contains(at) && at?.matches(':disabled')))
@@ -196,13 +218,36 @@ export function Market({
     );
   }
   const buy = async (w: Ware, pointer: boolean) => {
+    const mine = ++tries.current;
     setBuying(w.id);
+    setUnsent(null);
+    // Cleared, so the same words are said again for this press.
+    setSaid((s) => (s?.id === w.id ? null : s));
+    // No answer yet: the buttons work again, and a late answer still counts (#1418).
+    const late = setTimeout(() => {
+      moved.current = performance.now();
+      setBuying(null);
+      setSaid({ id: w.id, text: NO_ANSWER, ok: false });
+    }, LATE_AFTER_MS);
     const problem = await onBuy(w.id);
+    clearTimeout(late);
     // A second tap right after the answer isn't the next buy (#1305).
     if (pointer) moved.current = performance.now();
-    setBuying(null);
+    if (mine === tries.current) setBuying(null);
+    else if (problem !== null) return;
     setSaid({ id: w.id, text: problem ?? `${wareName(w)} is yours.`, ok: problem === null });
   };
+  const offer: Giving | null = giving
+    ? {
+        friends: giving.friends,
+        give: async (friend, item) => {
+          setUnsent(null);
+          const problem = await giving.give(friend, item);
+          if (problem) setUnsent({ id: item, text: problem });
+          return problem;
+        },
+      }
+    : null;
   return (
     <>
       <Panel
@@ -217,6 +262,9 @@ export function Market({
         }
       >
         <p className="panel__note">Five wares a day. Gold only, earned by learning.</p>
+        <p ref={goneLine} className="market__said" role="status" tabIndex={-1}>
+          {gone}
+        </p>
         {/* In the page before it has words, so they are said as they come. */}
         {needsHome && (
           <p className="market__lost" role="status">
@@ -312,7 +360,7 @@ export function Market({
                   )}
                   {said?.id === w.id && said.ok && forHome(w) && (
                     <Link className="market__try" href="/house">
-                      Place it in your room
+                      {w.kind === 'style' ? 'Choose it in your room' : 'Place it in your room'}
                     </Link>
                   )}
                   {said?.id === w.id && said.ok && (w.kind === 'gear' || w.kind === 'color') && (
@@ -320,13 +368,16 @@ export function Market({
                       Try it on at your house
                     </Link>
                   )}
-                  {giving && giving.friends.length > 0 && w.kind !== 'functional' && (
+                  {said?.id === w.id && said.ok && w.kind !== 'functional' && (
+                    <span className="panel__note market__how">{whereIs(w)}</span>
+                  )}
+                  {offer && offer.friends.length > 0 && w.kind !== 'functional' && (
                     <GiftOffer
                       item={w.id}
                       name={wareName(w)}
                       price={w.price}
                       affordable={affordable}
-                      giving={giving}
+                      giving={offer}
                       onMoved={(at) => (moved.current = at)}
                     />
                   )}

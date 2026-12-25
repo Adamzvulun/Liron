@@ -189,6 +189,9 @@ export class Unreachable extends Error {}
 export const MARKET_UNREACHED =
   'We couldn’t reach the Market. Check your connection and try again.';
 
+/** What a buy or a gift says when its answer is late or lost (#1418). */
+export const NO_ANSWER = 'No answer came. It may still have gone through.';
+
 /** Where progress is kept. Supabase in the app, memory in tests. Not used by subjects directly. */
 export interface ProgressStore {
   /** Adds XP and minutes to a subject, to today and to the wallet; pays gold, gems, chests. */

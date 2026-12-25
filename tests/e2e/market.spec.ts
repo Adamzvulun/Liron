@@ -826,7 +826,7 @@ test.describe('the Market (#49)', () => {
     await pastFirstMoment(page);
     await ware.getByRole('button', { name: 'Basma' }).click();
     await expect(
-      ware.getByText('We couldn’t reach the Market. Check your connection and try again.'),
+      ware.getByText('No answer came. The gold in your purse shows whether it was paid.'),
     ).toBeVisible();
     // The purse was read again before another try is offered.
     await expect(page.getByText('440 gold', { exact: true })).toBeVisible();

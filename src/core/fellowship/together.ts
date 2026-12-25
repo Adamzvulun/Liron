@@ -3,7 +3,7 @@
 // makes the words.
 
 import type { Db } from '../auth/db.ts';
-import { MARKET_UNREACHED, Unreachable } from '../progress/store.ts';
+import { NO_ANSWER, Unreachable } from '../progress/store.ts';
 
 /** This week's quest for you and your friends together. */
 export interface FellowshipQuest {
@@ -210,8 +210,12 @@ export function supabaseTogether(client: Db): TogetherSource {
 }
 
 /** What to say when a gift couldn't be given. */
-export function giftProblem(e: unknown, friend: string): string {
-  if (e instanceof Unreachable) return MARKET_UNREACHED;
+export function giftProblem(e: unknown, friend: string, purseRead = false): string {
+  // No list of gifts sent can be read, so only the purse can say whether it was paid (#1418).
+  if (e instanceof Unreachable)
+    return purseRead
+      ? 'No answer came. The gold in your purse shows whether it was paid.'
+      : NO_ANSWER;
   const p = e instanceof TogetherError ? e.problem : 'failed';
   switch (p) {
     case 'sample':

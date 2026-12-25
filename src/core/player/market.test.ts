@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Ware } from '../progress/store.ts';
-import { isFurniture, READING_HOME, UNREAD_HOME, wareName, wareNote } from './market.ts';
+import { isFurniture, READING_HOME, UNREAD_HOME, wareName, wareNote, whereIs } from './market.ts';
 
 const ware = (over: Partial<Ware>): Ware =>
   ({
@@ -64,6 +64,24 @@ describe('the Market’s labels', () => {
     expect(READING_HOME).toBe('Reading your room…');
     expect(UNREAD_HOME).toBe(
       'Your room couldn’t be read, so these are the starting walls and floor. Check your connection.',
+    );
+  });
+});
+
+describe('where a bought ware is found (#1418)', () => {
+  const of = (id: string, kind: Ware['kind'], slot: string | null = null) =>
+    whereIs({ id, kind, slot, rarity: 'common', price: 1, owned: true, affordable: true });
+
+  it('names the heading each screen shows', () => {
+    expect(of('tarboosh', 'gear', 'head')).toBe('In the Wardrobe, look under Gear, then Head.');
+    expect(of('sand-cat', 'gear', 'pet')).toBe('In the Wardrobe, look under Gear, then Companion.');
+    expect(of('indigo', 'color')).toBe('In the Wardrobe, look under Gear, then Tunic dye.');
+    expect(of('chair', 'furniture')).toBe('Press Decorate there, and find it under “In the tray”.');
+    expect(of('floor-terracotta', 'style')).toBe(
+      'Press Decorate there, and choose it under Floor.',
+    );
+    expect(of('wallpaper-zellige', 'style')).toBe(
+      'Press Decorate there, and choose it under Wallpaper.',
     );
   });
 });

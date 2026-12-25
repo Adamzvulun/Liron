@@ -4,7 +4,7 @@ import { chestName, type ShelfChest } from './chests.ts';
 import { lootOf, type Loot } from './loot.ts';
 import { Button } from '../ui/Button.tsx';
 import { DialogPanel, Panel } from '../ui/Panel.tsx';
-import { CoinIcon, GearIcon, GemIcon, ShieldIcon } from './icons.tsx';
+import { CoinIcon, GemIcon, ShieldIcon } from './icons.tsx';
 import './chests.css';
 
 /**
@@ -129,10 +129,9 @@ export function ChestShelf({
   );
 }
 
-const ICONS: Record<Loot['icon'], () => React.JSX.Element> = {
+const ICONS: Record<NonNullable<Loot['icon']>, () => React.JSX.Element> = {
   coin: CoinIcon,
   gem: GemIcon,
-  gear: GearIcon,
   shield: ShieldIcon,
 };
 
@@ -155,10 +154,10 @@ export function ChestOpening({
       <ChestArt kind={contents.kind} open />
       <ul className="dialog__rewards chestopen__loot" aria-label="Inside">
         {lootOf(contents).map((l, i) => {
-          const Icon = ICONS[l.icon];
+          const Icon = l.icon && ICONS[l.icon];
           return (
             <li key={l.key} className={`chestopen__item chestopen__item--${i + 1}`}>
-              <Icon />
+              {Icon && <Icon />}
               {l.text}
             </li>
           );

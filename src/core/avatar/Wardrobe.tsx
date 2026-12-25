@@ -10,6 +10,7 @@ import { LockIcon } from '../player/icons.tsx';
 import { Button } from '../ui/Button.tsx';
 import { CloseGuardContext } from '../ui/closeGuard.ts';
 import { Panel } from '../ui/Panel.tsx';
+import { LATE_AFTER_MS } from '../ui/PlaceWait.tsx';
 import { useMedia } from '../useMedia.ts';
 import { Avatar } from './Avatar.tsx';
 import {
@@ -59,7 +60,9 @@ export function Wardrobe({
   const isSample = (id?: string) => !!id && samples.includes(id) && !ownedIds.includes(id);
   const wearsSample = [...Object.values(look.gear), look.dye].some(isSample);
   // 'leaving': told once that closing drops the look.
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed' | 'leaving'>('idle');
+  const [status, setStatus] = useState<'idle' | 'saving' | 'late' | 'saved' | 'failed' | 'leaving'>(
+    'idle',
+  );
   // A piece that is no longer yours to wear (the samples were taken away while this was open)
   // goes back to what is saved. Other choices stay, and so does the focus on them.
   const stale = (id: string | undefined, kept?: string) =>
@@ -135,7 +138,10 @@ export function Wardrobe({
     // Also set here: a look changed because samples went away wasn't chosen through `choose`.
     const sent = (current.current = look);
     setStatus('saving');
+    // No answer yet: say so, and let Save be pressed again (#1418).
+    const late = setTimeout(() => current.current === sent && setStatus('late'), LATE_AFTER_MS);
     const ok = await onSave(sent);
+    clearTimeout(late);
     // A later save that lands clears what an earlier one said.
     setLookLost(!ok && !here.current);
     if (current.current === sent) setStatus(ok ? 'saved' : 'failed');
@@ -151,7 +157,11 @@ export function Wardrobe({
         </div>
 
         <div className="wardrobe__actions">
-          <Button busy={status === 'saving'} disabled={!changed} onClick={() => void save()}>
+          <Button
+            busy={status === 'saving'}
+            disabled={!changed && status !== 'late'}
+            onClick={() => void save()}
+          >
             {status === 'saving' ? 'Saving…' : 'Save my look'}
           </Button>
           <Button kind="plain" disabled={!changed} onClick={() => choose(saved)}>
@@ -165,6 +175,7 @@ export function Wardrobe({
               (wearsSample
                 ? 'Saved. Samples aren’t sent, so friends don’t see them.'
                 : 'Saved. The city sees your new look.')}
+            {status === 'late' && 'No answer came. Your new look may still have been saved.'}
             {status === 'failed' && 'Couldn’t save your look. Try again.'}
           </p>
         </div>

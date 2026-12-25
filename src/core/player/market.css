@@ -118,7 +118,7 @@
   font-size: var(--text-md);
 }
 
-.market__more > :is(.market__said, .market__try),
+.market__more > :is(.market__said, .market__try, .market__how),
 .market__more > .gift:has(.gift__friends, .market__said:not(:empty)) {
   flex-basis: 100%;
 }
@@ -316,7 +316,7 @@
     grid-column: auto;
   }
 
-  .market__more > :is(.market__said, .market__try),
+  .market__more > :is(.market__said, .market__try, .market__how),
   .market__more > .gift:has(.gift__friends, .market__said:not(:empty)) {
     flex-basis: auto;
   }
