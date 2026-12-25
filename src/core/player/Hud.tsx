@@ -40,13 +40,10 @@ export interface HudActions {
  * purse, and the gear with the keeper's key.
  */
 export function Hud({ state, ...actions }: { state: PlayerState } & HudActions) {
-  // A failed load keeps the gear: Settings is the way out.
+  // A failed load keeps the gear: Settings is the way out. The bar at the foot says what happened.
   if (state.error) {
     return (
       <div className="hud">
-        <p className="hud__error" role="status">
-          Couldn’t load your progress. Try reloading the page.
-        </p>
         <Tools {...actions} />
       </div>
     );
