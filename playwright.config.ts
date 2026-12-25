@@ -56,6 +56,7 @@ export const PHONE_SPECS = [
   'hall-phone',
   'inn-chat',
   'journey',
+  'replay',
   'leave-unsaved',
   'link-other-account',
   'ledger',

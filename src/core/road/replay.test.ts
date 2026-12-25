@@ -42,6 +42,7 @@ describe('playing again (#1532)', () => {
       const { store, api, writes, record, saved } = await played();
       const before = await saved();
       const replay = replayApi(api, { unlocked: 3 });
+      expect(replay).toHaveProperty('saveSession');
       expect(await replay.loadState()).toEqual({ unlocked: 3 });
       await replay.saveState({ unlocked: 4 });
       await replay.awardXP(10);
