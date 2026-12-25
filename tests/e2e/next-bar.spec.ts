@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs';
 import type { Locator, Page } from '@playwright/test';
 import { expect, expectCrash, press, test, pastDoubleTap } from './fixtures.ts';
-import { friendCard, type Extras } from './fake-supabase.ts';
+import { FAKE_SUPABASE_URL, friendCard, type Extras } from './fake-supabase.ts';
+import { pixels, ratio } from './contrast.ts';
 import { box, player } from './square.ts';
 import { QUESTS_BUTTON } from './quests.ts';
 import { REGULARS } from '../../src/subjects/arabic/questline.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import { MORSE_ROAD, morseRoad, morseSeed } from '../../src/subjects/morse/road.ts';
+import { WELCOME } from '../../src/core/guide/words.ts';
 
 /*
  * The square's Next bar (#1010). Names assumed:
@@ -973,6 +975,202 @@ for (const [width, height] of [
   });
 }
 
+/** The lowest contrast of an element’s text against any pixel drawn behind it. */
+const contrast = async (el: Locator) => {
+  const ink = await el.evaluate((e) => getComputedStyle(e).color.match(/[\d.]+/g) ?? []);
+  await el.evaluate((e) => {
+    e.style.color = 'transparent';
+    e.style.textShadow = 'none';
+  });
+  const { data } = await pixels(el);
+  await el.evaluate((e) => e.removeAttribute('style'));
+  let least = 21;
+  for (let i = 0; i < data.length; i += 4) {
+    least = Math.min(least, ratio(ink.slice(0, 3).map(Number), data.slice(i, i + 3)));
+  }
+  return least;
+};
+
+for (const how of ['the server answers 500', 'offline'] as const) {
+  for (const [width, height] of [
+    [320, 640],
+    [390, 844],
+    [844, 390],
+    [1280, 800],
+  ] as const) {
+    test(`at ${width}x${height}, ${how}: progress that can’t load is said in the bar, with Reload`, async ({
+      page,
+    }) => {
+      test.skip(onPhone(), 'the sizes are set here; one run is enough');
+      await page.setViewportSize({ width, height });
+      await player(page);
+      let down = true;
+      await page.route(`${FAKE_SUPABASE_URL}/rest/v1/**`, async (route) => {
+        if (!down) await route.fallback();
+        else if (how === 'offline') await route.abort('internetdisconnected');
+        else await route.fulfill({ status: 500, json: { message: 'down' } });
+      });
+      await page.goto('/');
+      const words = page.getByText(FAILED);
+      await expect(words).toBeInViewport({ ratio: 1 });
+      await expect(words).toHaveCount(1);
+      await expect(page.getByText(/couldn’t (load|be read)/i)).toHaveCount(2); // the words and their announcement
+      await expect(page.getByRole('alert')).toHaveCount(1);
+      await expect(goIn(page)).toHaveCount(0);
+      await expect(questsButton(page)).toHaveCount(0);
+      expect(await contrast(words)).toBeGreaterThanOrEqual(4.5);
+      const again = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+      await expect(again).toBeInViewport({ ratio: 1 });
+      await thumbSized(again);
+      // The gear is where it always is: at the right, and it works.
+      const gear = page.getByRole('link', { name: 'Settings' });
+      const at = await box(gear);
+      expect(width - at.right).toBeLessThanOrEqual(20);
+      await gear.click();
+      await expect(page).toHaveURL(/\/settings$/);
+      await page.goBack();
+      down = false;
+      await again.click();
+      await expect(goIn(page)).toBeVisible();
+      await expect(page.getByRole('img', { name: /^Gold: \d/ })).toBeVisible();
+      await expect(page.getByRole('progressbar', { name: /^Level/ })).toBeVisible();
+      await expect(words).toHaveCount(0);
+    });
+  }
+}
+
+for (const size of [null, { width: 844, height: 390 }]) {
+  const where = size ? `at ${size.width}x${size.height}, ` : '';
+  test(`${where}progress that fails on a new day’s return takes the step and the quests, and Nour’s tour waits to be asked`, async ({
+    page,
+  }) => {
+    test.skip(size !== null && onPhone(), 'the size is set here; one run is enough');
+    if (size) await page.setViewportSize(size);
+    await player(page, { morse: { unlocked: 3, runs: 2 } }, { guideSeen: [] });
+    await page.clock.setFixedTime(new Date('2026-11-02T12:00:00'));
+    await page.goto('/');
+    const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
+    await expect(nour).toBeVisible();
+    // The step is in; on a phone her card lies over it.
+    await expect(page.locator('.square-next .hall-next__go')).toBeAttached();
+    let quests;
+    if (!onPhone()) {
+      await questsButton(page).focus();
+      quests = await box(questsButton(page));
+    }
+    await page.route(`${FAKE_SUPABASE_URL}/rest/v1/**`, (r) =>
+      r.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await page.clock.setFixedTime(new Date('2026-11-03T12:00:00'));
+    await page.evaluate(() => dispatchEvent(new Event('focus')));
+    await expect(page.locator('.square-next')).toContainText(FAILED);
+    await expect(goIn(page)).toHaveCount(0);
+    await expect(questsButton(page)).toHaveCount(0);
+    await expect(nour).toHaveCount(0);
+    if (quests) {
+      // A click meant for the quests doesn’t reload, and the keyboard goes on to Reload.
+      const again = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+      const now = await box(again);
+      expect(
+        now.x >= quests.right ||
+          now.right <= quests.x ||
+          now.y >= quests.bottom ||
+          now.bottom <= quests.y,
+        'Reload came up where the quests button was',
+      ).toBe(true);
+      await expect(again).toBeFocused();
+      await expect(page.locator('.square-quests--none .btn')).toHaveText('0 quests');
+    }
+    // Tapping her still answers: with the Guidebook, which needs no records.
+    await page.getByRole('button', { name: /^Nour, the lamplighter/ }).click();
+    await expect(page).toHaveURL(/\/guidebook$/);
+    await press(page.getByRole('button', { name: 'Show me around again' }));
+    await expect(page).toHaveURL(/\/$/);
+    await expect(nour).toBeVisible();
+  });
+}
+
+// Reload comes by itself, under a tap already on its way to what stood there.
+for (const meant of ['Go', 'the quests'] as const) {
+  test(`a press meant for ${meant} as the later failure comes doesn’t reload, a later one does`, async ({
+    page,
+    isMobile,
+  }) => {
+    if (meant === 'the quests') {
+      test.skip(onPhone(), 'a phone has the dock’s Quests');
+      // A small window at 200% text: the bar takes another flow as it fails.
+      await page.setViewportSize({ width: 900, height: 600 });
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    } else {
+      // The first moment is no motion: it stays (the quests’ test runs with motion).
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+    }
+    await player(page, { morse: { unlocked: 3, runs: 2 } });
+    await page.clock.setFixedTime(new Date('2026-11-02T12:00:00'));
+    await page.goto('/');
+    await expect(goIn(page)).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const was = await box(meant === 'Go' ? goIn(page) : questsButton(page));
+    let loads = 0;
+    page.on('request', (r) => void (r.isNavigationRequest() && loads++));
+    // Its first moment made long, so that a slow machine’s press still falls inside it.
+    const slow = await page.addStyleTag({
+      content: '.city .square-next__again { animation-duration: 600s !important; }',
+    });
+    let down = true;
+    await page.route(`${FAKE_SUPABASE_URL}/rest/v1/**`, async (r) => {
+      if (down) await r.fulfill({ status: 500, json: { message: 'down' } });
+      else await r.fallback();
+    });
+    await page.clock.setFixedTime(new Date('2026-11-03T12:00:00'));
+    await page.evaluate(() => dispatchEvent(new Event('focus')));
+    await expect(page.locator('.square-next')).toContainText(FAILED);
+    const again = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+    const early = page
+      .waitForRequest((r) => r.isNavigationRequest(), { timeout: 1000 })
+      .then(
+        () => 'reloaded',
+        () => 'stayed',
+      );
+    // Where it was, and squarely on Reload, wherever this window has it.
+    for (const spot of [was, await box(again)]) {
+      const x = spot.x + spot.width / 2;
+      const y = spot.y + spot.height / 2;
+      if (isMobile) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+    }
+    expect(await early).toBe('stayed');
+    down = false;
+    await slow.evaluate((style) => (style as Element).remove());
+    // The real one: long enough to catch that press, short enough not to be in the way.
+    await expect(page.locator('.square-next__again')).toHaveCSS('animation-duration', '0.4s');
+    await again.click();
+    await expect(goIn(page)).toBeVisible();
+    expect(loads, 'page loads: the deliberate press’s alone').toBe(1);
+  });
+}
+
+test('“Show me around again” is answered when progress never loaded, to its end', async ({
+  page,
+}) => {
+  await player(page);
+  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/**`, (r) =>
+    r.fulfill({ status: 500, json: { message: 'down' } }),
+  );
+  await page.goto('/guidebook');
+  await press(page.getByRole('button', { name: 'Show me around again' }));
+  const nour = page.getByRole('region', { name: 'Nour, the lamplighter' });
+  await expect(nour).toBeVisible();
+  await nour.getByRole('button', { name: WELCOME.begin }).press('Enter');
+  for (let i = 2; i < WELCOME.lines.length; i++) {
+    await nour.getByRole('button', { name: WELCOME.next }).press('Enter');
+  }
+  await nour.getByRole('button', { name: WELCOME.done }).press('Enter');
+  await expect(nour).toHaveCount(0);
+  await expect(page.getByText(FAILED)).toBeVisible();
+});
+
 for (const [width, height] of [
   [667, 320],
   [740, 300],
@@ -1247,6 +1445,8 @@ async function unsavedOnTheSquare(page: Page, beforePress?: () => Promise<void>)
   const reload = page.locator('.square-next').getByRole('button', { name: 'Reload' });
   await expect(reload).toBeVisible();
   await beforePress?.();
+  // Past its first moment (#1402): a click that has to retry scrolls the square.
+  await expect(reload).toHaveCSS('pointer-events', 'auto');
   await reload.click();
   await expect(page.locator('.square-next')).toContainText('a reload would lose it');
 }
