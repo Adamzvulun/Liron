@@ -4,6 +4,8 @@ import { OpenRow } from '../player/SettingsRows.tsx';
 import { Button } from '../ui/Button.tsx';
 import '../ui/panel.css';
 import {
+  answeredLine,
+  day,
   MAX_WORDS,
   myMessages,
   sender,
@@ -25,17 +27,6 @@ const WORDS = {
 type News = Outcome | 'blank' | 'sending' | '';
 const said = (news: News) => (news === '' || news === 'sending' ? '' : WORDS[news]);
 
-const day = (at: string) =>
-  new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-
-/** The closed row's line when Adam has answered the message he closed last. */
-export function answeredLine(messages: readonly Message[]) {
-  let last: Message | undefined;
-  for (const m of messages)
-    if (m.closed_at && !(last?.closed_at && last.closed_at > m.closed_at)) last = m;
-  return last?.answer && last.closed_at ? `Adam answered on ${day(last.closed_at)}` : '';
-}
-
 /** "Report a problem or send an idea" in Settings (#1515); nothing with no database. */
 export function Report({ client = supabase }: { client?: Client | null }) {
   return client && <ReportRow client={client} />;
@@ -54,10 +45,13 @@ function ReportRow({ client }: { client: Client }) {
 
   const read = useCallback(() => {
     const mine = ++reads.current;
-    setUnread(false);
     myMessages(client).then(
-      // An older read that answers late must not take a newer one's place.
-      (all) => mine === reads.current && setMessages(all),
+      (all) => {
+        // An older read that answers late must not take a newer one's place.
+        if (mine !== reads.current) return;
+        setMessages(all);
+        setUnread(false);
+      },
       (e: unknown) => {
         console.warn('messages: list', e);
         if (mine === reads.current) setUnread(true);
@@ -92,9 +86,12 @@ function ReportRow({ client }: { client: Client }) {
       note={answeredLine(messages) || 'Only Adam reads it'}
       closedNote={news === 'sending' ? 'Sending…' : said(news)}
       onToggle={(open) => {
-        if (open) read();
-        // Closing a part that has said it was sent starts it over.
-        else if (news === 'sent') setNews('');
+        if (open) {
+          // Emptied first, so a second failure is read out too.
+          setUnread(false);
+          read();
+          // Closing a part that has said it was sent starts it over.
+        } else if (news === 'sent') setNews('');
       }}
     >
       <form

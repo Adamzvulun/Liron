@@ -14,6 +14,17 @@ export interface Message {
   answer: string | null;
 }
 
+export const day = (at: string) =>
+  new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+/** The closed row's line when Adam has answered the message he closed last. */
+export function answeredLine(messages: readonly Message[]) {
+  let last: Message | undefined;
+  for (const m of messages)
+    if (m.closed_at && !(last?.closed_at && last.closed_at > m.closed_at)) last = m;
+  return last?.answer && last.closed_at ? `Adam answered on ${day(last.closed_at)}` : '';
+}
+
 /** One of the database's functions; an error throws, and so does no answer in time. */
 async function ask(client: Client, fn: string, args?: Record<string, unknown>): Promise<unknown> {
   const signal = waiting();
@@ -26,8 +37,7 @@ async function ask(client: Client, fn: string, args?: Record<string, unknown>): 
   return data as unknown;
 }
 
-export const myMessages = async (client: Client) =>
-  (await ask(client, 'my_messages')) as Message[];
+export const myMessages = async (client: Client) => (await ask(client, 'my_messages')) as Message[];
 
 export type Outcome = 'sent' | 'limit' | 'full' | 'failed';
 

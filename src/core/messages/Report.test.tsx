@@ -1,8 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WAIT_MS } from '../admin/noAnswer.ts';
-import { sender, type Client, type Message } from './api.ts';
-import { answeredLine, Report, Sent } from './Report.tsx';
+import { answeredLine, sender, type Client, type Message } from './api.ts';
+import { Report, Sent } from './Report.tsx';
 
 beforeEach(() => {
   vi.stubGlobal('__APP_VERSION__', '9.9.9');
@@ -18,7 +18,7 @@ afterEach(() => {
 type Answer = { data: unknown; error: { message: string } | null };
 const ok = (data: unknown): Answer => ({ data, error: null });
 function fake(...answers: (Answer | 'silent')[]) {
-  const rpc = vi.fn((_fn: string, _args: Record<string, unknown>) => {
+  const rpc = vi.fn<(fn: string, args: Record<string, unknown>) => object>(() => {
     const next = answers.shift() ?? ok('ok');
     return {
       abortSignal: () => (next === 'silent' ? new Promise(() => {}) : Promise.resolve(next)),
