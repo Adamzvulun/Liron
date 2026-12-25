@@ -350,7 +350,7 @@ export function Keying({
   // is over, so a letter still being keyed isn't read early and then taken back.
   const read = (now?: number) =>
     free
-      ? { ...decode(marks, { startDitMs, now }), slots: [], next: 0 }
+      ? { ...decode(marks, { startDitMs, now }), slots: [], next: 0, current: undefined }
       : readAsked(marks, text, { startDitMs, now });
   const decoded = read(downAt ?? now);
 
@@ -389,12 +389,7 @@ export function Keying({
               {sendable(group).map((c, k) => {
                 const at = i++;
                 const slot = decoded.slots[at];
-                const cls =
-                  slot !== 'right' && at === decoded.next
-                    ? ' is-current'
-                    : slot
-                      ? ` is-${slot}`
-                      : '';
+                const cls = at === decoded.current ? ' is-current' : slot ? ` is-${slot}` : '';
                 return (
                   <span key={k} className={`send__char${cls}`}>
                     {c}

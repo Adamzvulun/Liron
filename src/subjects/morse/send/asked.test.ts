@@ -143,6 +143,66 @@ describe('reading a line that is on the screen (#1556)', () => {
     expect(readAsked(held, 'MKE').ditMs).toBeCloseTo(100);
   });
 
+  it('is not thrown by a press too long to be a dah, at the start, middle or end', () => {
+    const line = 'KMR KMR';
+    const clean = key(line, trained(100, 0), 1);
+    const places = [0, clean.ends[2] ?? 0, clean.marks.length];
+    for (const held of [1000, 3000]) {
+      for (const wait of [500, 2000, 5000]) {
+        for (const at of places) {
+          const from = at ? (clean.marks[at - 1]?.up ?? 0) + wait : 0;
+          const after = (m: Mark) => ({
+            down: m.down + held + 2 * wait,
+            up: m.up + held + 2 * wait,
+          });
+          const marks = [
+            ...clean.marks.slice(0, at),
+            { down: from, up: from + held },
+            ...clean.marks.slice(at).map(after),
+          ];
+          const read = readAsked(marks, line);
+          const where = `${held} ms, ${wait} ms away, before press ${at}`;
+          expect(read.slots, where).toEqual(Array(6).fill('right'));
+          expect(read.ditMs, where).toBeCloseTo(100);
+        }
+      }
+    }
+  });
+
+  it('recovers from a first press that taught a slow speed', () => {
+    const rest = key('KMR KMR', trained(100, 0), 1).marks;
+    const marks = [
+      { down: 0, up: 900 },
+      ...rest.map((m) => ({ down: m.down + 2900, up: m.up + 2900 })),
+    ];
+    const read = readAsked(marks, 'KMR KMR');
+    expect(read.slots.slice(2)).toEqual(Array(4).fill('right'));
+  });
+
+  it('never moves back for a letter that matches nothing, and waits at a wrong last one', () => {
+    const after = (keyed: string) => readAsked(key(keyed, trained(100, 0), 1).marks, 'MKA');
+    for (const keyed of ['M N N', 'N N N', 'M K N', 'M N N N']) {
+      expect(after(keyed).slots[2], keyed).toBe('wrong');
+      expect(after(keyed).next, keyed).toBe(2);
+    }
+    expect(after('M N N A')).toMatchObject({ next: 3 });
+    expect(after('M N N A').slots[2]).toBe('right');
+    // A letter that matches an earlier wrong slot goes back to it.
+    expect(after('M N K').slots).toEqual(['right', 'right', undefined]);
+    expect(after('M N K').next).toBe(2);
+    // The highlight gives way to the verdict at the last letter only.
+    expect(after('M N N').current).toBeUndefined();
+    expect(after('M N').current).toBe(2);
+  });
+
+  it('does not tell a new player who keys I for M that it was right', () => {
+    const read = readAsked(marksOf(150, 150, 150), 'M');
+    expect(read.text).toBe('I');
+    expect(read.slots).toEqual(['wrong']);
+    // The very fast first letters still read, and a single first press can't be told.
+    expect(readAsked(marksOf(170, 60, 170), 'M').text).toBe('M');
+  });
+
   it('has nothing to say before the first press', () => {
     expect(readAsked([], 'MK', { startDitMs: 80 })).toMatchObject({
       text: '',
@@ -191,40 +251,55 @@ describe('reading a line that is on the screen (#1556)', () => {
   });
 
   it('lets a slipped letter through rarely, and it spoils no other', () => {
-    const slips = [
-      (c: string) => c.slice(1) || `${c}.`,
-      (c: string) => `${c}.`,
-      (c: string) => (c[0] === '.' ? '-' : '.') + c.slice(1),
-    ];
+    const slips = {
+      'first element dropped': (c: string) => c.slice(1) || `${c}.`,
+      // N for K: what is keyed is the beginning of what was asked, so the reader waits longest.
+      'last element dropped': (c: string) => c.slice(0, -1) || `${c}.`,
+      'element added': (c: string) => `${c}.`,
+      'first element flipped': (c: string) => (c[0] === '.' ? '-' : '.') + c.slice(1),
+    };
     for (const [name, limit] of [
       ['clean 30 wpm', 0],
       ['clean 20 wpm', 0],
       ['clean 12 wpm', 0],
       ['beginner 0.3', 0.05],
     ] as const) {
+      // Let through: counted over all the slips. For the beginner they run from 1% (dropped)
+      // to 6% (added: a 300 ms gap splits it off as a letter of its own).
+      let tried = 0;
       let passed = 0;
-      let spoiled = 0;
-      let others = 0;
-      for (let seed = 1; seed <= 120; seed++) {
-        const text = drill(seed);
-        const line = units(text);
-        const at = seed % line.length;
-        const slip = slips[seed % slips.length];
-        let meant = true;
-        const { marks } = key(text, HANDS[name] as Hand, seed, (code, i) => {
-          if (i !== at) return code;
-          const made = slip?.(code) ?? code;
-          meant = made === code;
-          return made;
-        });
-        if (meant) continue;
-        const read = readAsked(marks, text);
-        if (read.slots[at] === 'right') passed++;
-        spoiled += read.slots.filter((s, i) => i !== at && s !== 'right').length;
-        others += line.length - 1;
+      for (const [kind, slip] of Object.entries(slips)) {
+        let spoiled = 0;
+        let others = 0;
+        // The beginner's figures are near their limits: a small sample swings by half.
+        const drills = name.startsWith('beginner') ? 600 : 120;
+        for (let seed = 1; seed <= drills; seed++) {
+          const text = drill(seed);
+          const line = units(text);
+          const at = seed % line.length;
+          let meant = true;
+          const { marks } = key(text, HANDS[name] as Hand, seed, (code, i) => {
+            if (i !== at) return code;
+            const made = slip(code);
+            meant = made === code;
+            return made;
+          });
+          if (meant) continue;
+          tried++;
+          const read = readAsked(marks, text);
+          // The one slip that can't be told that early: N, a letter gap, then T is K.
+          const early = at < 2 && kind === 'last element dropped';
+          if (read.slots[at] === 'right' && !early) passed++;
+          // Limit: until two letters have been read there is no gap between letters to go by,
+          // and a beginner's 300 ms gap inside a letter looks like a clean one between two. A
+          // slip that early may take the next letter with it.
+          const excused = (i: number) => i === at || (at < 2 && i === at + 1);
+          spoiled += read.slots.filter((s, i) => !excused(i) && s !== 'right').length;
+          others += line.length - 1;
+        }
+        expect(spoiled / others, `${name}, ${kind}`).toBeLessThan(0.01);
       }
-      expect(passed / 120, name).toBeLessThanOrEqual(limit);
-      expect(spoiled / others, name).toBeLessThan(0.01);
+      expect(passed / tried, name).toBeLessThanOrEqual(limit);
     }
   });
 });
