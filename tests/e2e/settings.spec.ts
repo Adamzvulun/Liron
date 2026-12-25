@@ -79,8 +79,8 @@ for (const width of [320, 412, 640, 1280])
         .locator('.settings__row', { hasText: 'Movement on the square' })
         .evaluateAll((rows) => rows.reduce((h, row) => h + row.getBoundingClientRect().height, 0));
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
-      // “Your stories” (#1487) added a heading and two switch rows: 1,398 px now.
-      expect(height - extra).toBeLessThan(1450);
+      // With “Your stories” (#1487), Report a problem (#1515) and What’s new (#1511): 1,518 measured.
+      expect(height - extra).toBeLessThan(1532);
     }
     for (const row of await page.locator('.settings__row').all())
       expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
