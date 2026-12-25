@@ -715,6 +715,11 @@ for (const [width, height] of [
   [915, 412],
   // Over 500 px tall the bar is not trimmed.
   [1024, 560],
+  // Narrow small computer windows: the bar is narrow too, and a long line climbs highest (#1478).
+  [501, 501],
+  [540, 520],
+  [640, 501],
+  [711, 501],
 ] as const) {
   test(`at ${width}x${height} no step line lifts the bar onto a friend’s name`, async ({
     page,
@@ -769,38 +774,201 @@ for (const [width, height] of [
   });
 }
 
-for (const [width, height] of [[844, 390]] as const) {
+/** Four friends of ordinary names, on the square. */
+async function ordinary(page: Page, width: number, height: number, extras: Extras = {}) {
+  await page.setViewportSize({ width, height });
+  const friends = ['Benjamin', 'Isabella', 'Samantha', 'Jonathan'].map((name, i) =>
+    friendCard(`00000000-0000-0000-0000-0000000000f${i}`, name),
+  );
+  await player(
+    page,
+    { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
+    { ...extras, fellowship: { friends } },
+  );
+  await page.goto('/');
+  await expect(page.locator('.city__friend-name')).toHaveCount(4);
+  await expect(page.locator('.city__avatar path').first()).toBeAttached();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** The names cut short or with under 2 px to spare (another machine draws letters a hair wider),
+ * and each pair lying on one another. */
+const nameFaults = (page: Page) =>
+  page.locator('.city__friend-name').evaluateAll((tags) =>
+    tags.flatMap((tag, i) => {
+      const a = tag.getBoundingClientRect();
+      const met = tags.slice(i + 1).filter((other) => {
+        const b = other.getBoundingClientRect();
+        return a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y;
+      });
+      const style = (tag as HTMLElement).style;
+      const cut = tag.scrollWidth > tag.clientWidth;
+      style.maxWidth = 'none';
+      const whole = tag.getBoundingClientRect().width;
+      style.maxWidth = '';
+      // Screen px for each of the tag’s own: the camera’s scale and the name’s.
+      const zoom = a.width / (tag as HTMLElement).offsetWidth;
+      const room = parseFloat(getComputedStyle(tag).maxWidth) * zoom - whole;
+      return [
+        ...(cut ? [`${tag.textContent} is cut`] : []),
+        ...(room < 2 ? [`${tag.textContent} has ${room.toFixed(1)} px to spare`] : []),
+        ...met.map((other) => `${tag.textContent} is on ${other.textContent}`),
+      ];
+    }),
+  );
+
+for (const [width, height] of [
+  [640, 501],
+  [640, 520],
+  [700, 560],
+  [800, 600],
+  [844, 390],
+] as const) {
   test(`at ${width}x${height} four ordinary names stand whole, none on another`, async ({
     page,
   }) => {
     test.skip(onPhone(), 'the size is set here; one run is enough');
+    await ordinary(page, width, height);
+    await expect.poll(() => nameFaults(page)).toEqual([]);
+  });
+}
+
+// As many as before the camera stood back (#1478): one of the four.
+test('at 640x400 no ordinary name but Samantha’s is cut', async ({ page }) => {
+  test.skip(onPhone(), 'the size is set here; one run is enough');
+  await ordinary(page, 640, 400);
+  await expect
+    .poll(async () => (await nameFaults(page)).filter((f) => !/^Samantha (is cut|has)/.test(f)))
+    .toEqual([]);
+});
+
+// The figure as drawn, part by part, with the pet and what stands out furthest beside it. A part's
+// box is at least as large as the part, so no overlap here means none on screen.
+for (const [width, height] of [
+  [568, 320],
+  [640, 360],
+  [640, 400],
+  [667, 375],
+  [740, 360],
+  [844, 390],
+  [932, 430],
+  [640, 501],
+  [700, 560],
+] as const) {
+  test(`at ${width}x${height} your figure hides no letter of a friend’s name`, async ({ page }) => {
+    test.skip(onPhone(), 'the size is set here; one run is enough');
+    await ordinary(page, width, height, {
+      owned: ['lamp', 'fennec', 'oud'],
+      avatar: {
+        build: 'broad',
+        skin: 'sand',
+        face: 'cheerful',
+        hair: 'crop',
+        hairColour: 'brown',
+        beard: 'none',
+        gear: { torso: 'tunic', back: 'oud', hand: 'lamp', pet: 'fennec' },
+      },
+    });
+    await expect(page.locator('.city__avatar [data-wear="fennec"]')).toBeAttached();
+    const hidden = await page.evaluate(() => {
+      const parts = [...document.querySelectorAll('.city__avatar :is(path, ellipse)')].map((e) =>
+        e.getBoundingClientRect(),
+      );
+      return [...document.querySelectorAll('.city__friend-name')].flatMap((tag) => {
+        const words = document.createRange();
+        words.selectNodeContents(tag);
+        const [w, t] = [words.getBoundingClientRect(), tag.getBoundingClientRect()];
+        const [left, right] = [Math.max(w.left, t.left), Math.min(w.right, t.right)];
+        const under = parts.map((p) =>
+          Math.min(p.bottom, w.bottom) > Math.max(p.top, w.top)
+            ? Math.min(p.right, right) - Math.max(p.left, left)
+            : 0,
+        );
+        const most = Math.max(0, ...under);
+        return most > 0 ? [`${tag.textContent}: ${most.toFixed(1)} px`] : [];
+      });
+    });
+    expect(hidden).toEqual([]);
+  });
+}
+
+/** Each friend whose body doesn’t go to them, or with no 24 px square of their own to tap. */
+const friendsHardToTap = (page: Page) =>
+  page.locator('.city__friend').evaluateAll((friends) =>
+    friends.flatMap((friend, i) => {
+      const goesHere = (x: number, y: number) =>
+        document.elementFromPoint(x, y)?.closest('.city__friend') === friend;
+      const svg = (friend.querySelector('svg') as Element).getBoundingClientRect();
+      const tag = (friend.querySelector('.city__friend-name') as Element).getBoundingClientRect();
+      const missed = [0.5, 0.6, 0.7]
+        .filter((down) => !goesHere(svg.left + svg.width / 2, svg.top + svg.height * down))
+        .map((down) => `friend ${i}: a tap ${down * 100}% down goes elsewhere`);
+      // The largest square of screen px that is all theirs (WCAG 2.2 AA asks 24).
+      const left = Math.floor(Math.min(svg.left, tag.left));
+      const wide = Math.ceil(Math.max(svg.right, tag.right)) - left;
+      let above = new Array<number>(wide + 1).fill(0);
+      let most = 0;
+      for (let y = Math.floor(svg.top); y < Math.max(svg.bottom, tag.bottom); y++) {
+        const row = new Array<number>(wide + 1).fill(0);
+        for (let x = 0; x < wide; x++) {
+          if (!goesHere(left + x + 0.5, y + 0.5)) continue;
+          row[x + 1] = 1 + Math.min(row[x] ?? 0, above[x] ?? 0, above[x + 1] ?? 0);
+          most = Math.max(most, row[x + 1] ?? 0);
+        }
+        above = row;
+      }
+      return most < 24 ? [...missed, `friend ${i}: only ${most} px is clear`] : missed;
+    }),
+  );
+
+// A friend is a way to their house: the name, and the figure above it. With the widest names, which
+// reach furthest over a neighbor (#1478).
+for (const [width, height] of [
+  [568, 320],
+  [640, 360],
+  [640, 400],
+  [667, 375],
+  [740, 360],
+  [844, 390],
+  [932, 430],
+  [1920, 455],
+  [640, 501],
+  [640, 520],
+  [700, 560],
+  [800, 600],
+  [890, 660],
+  [501, 501],
+  [540, 520],
+] as const) {
+  test(`at ${width}x${height} a tap on a friend’s body goes to that friend`, async ({ page }) => {
+    test.skip(onPhone(), 'the size is set here; one run is enough');
     await page.setViewportSize({ width, height });
-    const friends = ['Isabella', 'Samantha', 'Benjamin', 'Jonathan'].map((name, i) =>
-      friendCard(`00000000-0000-0000-0000-0000000000f${i}`, name),
-    );
     await player(
       page,
       { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
-      { fellowship: { friends } },
+      { fellowship: { friends: eightFriends().map((f) => ({ ...f, name: 'W'.repeat(12) })) } },
     );
     await page.goto('/');
-    await expect(page.locator('.city__friend-name')).toHaveCount(4);
+    await expect(page.locator('.city__friend')).toHaveCount(4);
+    await expect(page.locator('.city__nour svg path').first()).toBeAttached();
     await page.evaluate(() => document.fonts.ready);
-    const faults = () =>
-      page.locator('.city__friend-name').evaluateAll((tags) =>
-        tags.flatMap((tag, i) => {
-          const a = tag.getBoundingClientRect();
-          const met = tags.slice(i + 1).filter((other) => {
-            const b = other.getBoundingClientRect();
-            return a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y;
-          });
-          return [
-            ...(tag.scrollWidth > tag.clientWidth ? [`${tag.textContent} is cut`] : []),
-            ...met.map((other) => `${tag.textContent} is on ${other.textContent}`),
-          ];
-        }),
-      );
-    await expect.poll(faults).toEqual([]);
+    await expect(goIn(page)).toBeVisible();
+    // With the line that lifts the bar highest.
+    await page.evaluate(
+      (lines) => {
+        const bar = document.querySelector('.square-next') as HTMLElement;
+        const line = bar.querySelector('.hall-next__line') as HTMLElement;
+        let [longest, top] = ['', Infinity];
+        for (const text of lines) {
+          line.textContent = text;
+          const y = bar.getBoundingClientRect().top;
+          if (y < top) [longest, top] = [text, y];
+        }
+        line.textContent = longest;
+      },
+      await stepLines(),
+    );
+    expect(await friendsHardToTap(page)).toEqual([]);
   });
 }
 
@@ -1377,6 +1545,55 @@ const underBar = (page: Page) =>
       })
       .map((el) => `${el.closest('a')?.getAttribute('href')} ${el.classList[0]}`);
   });
+
+// The wider bar of a narrow window is for ordinary text only: at 200% it would reach the Market (#1478).
+for (const [width, height] of [
+  [501, 501],
+  [700, 520],
+] as const) {
+  test(`at ${width}x${height} with 200% text no step line puts the bar on the Market’s sign`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the sizes are set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] });
+    const cdp = await page.context().newCDPSession(page);
+    await page.goto('/');
+    await expect(goIn(page)).toBeVisible();
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    await page.evaluate(() => document.fonts.ready);
+    for (const text of await stepLines()) {
+      await page.locator('.square-next .hall-next__line').evaluate((el, t) => {
+        el.textContent = t;
+      }, text);
+      const under = await underBar(page);
+      expect(
+        under.filter((s) => s.startsWith('/market ')),
+        text,
+      ).toEqual([]);
+    }
+  });
+}
+
+// Large text makes the bar taller: a small window then seats its friends as before #1478.
+test('at 600x600 with 200% text every friend can be tapped', async ({ page }) => {
+  test.skip(onPhone(), 'the size is set here; one run is enough');
+  await page.setViewportSize({ width: 600, height: 600 });
+  await player(
+    page,
+    { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
+    { fellowship: { friends: eightFriends() } },
+  );
+  const cdp = await page.context().newCDPSession(page);
+  // Set before the page opens: a change made this way tells no open page’s scripts.
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+  await page.goto('/');
+  await expect(goIn(page)).toBeVisible();
+  await expect(page.locator('.city__friend')).toHaveCount(4);
+  await expect(page.locator('.city__nour svg path').first()).toBeAttached();
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(() => friendsHardToTap(page)).toEqual([]);
+});
 
 /** What Supabase puts on the address when an emailed link has run out. */
 const EXPIRED = '/#error=access_denied&error_code=otp_expired&error_description=expired';
