@@ -268,6 +268,11 @@ describe('merge gate', () => {
     // What GitHub answers, poll by poll: each run's name and conclusion (null: not finished).
     // An array is several runs on one commit, each its own check suite.
     type Runs = Record<string, string | null>;
+    const split = (n: number) => Array.from({ length: n }, (_, i) => `${i + 1} of ${n}`);
+    // ci.yml as far as the script reads it: the lines of its matrix.
+    const workflow = (parts: string[]) =>
+      parts.map((p) => `          {"part":"${p}","args":"x"},\n`).join('');
+    const CI = '.github/workflows/ci.yml';
     // Everything but the gate, as a pull request that isn't a draft makes it.
     const done: Runs = Object.fromEntries(
       [
@@ -275,9 +280,7 @@ describe('merge gate', () => {
         'planted bugs',
         'races',
         'proof',
-        ...['1 of 4', '2 of 4', '3 of 4', '4 of 4', 'timing', 'changed specs'].map(
-          (part) => `browser (${part})`,
-        ),
+        ...[...split(8), 'timing', 'changed specs'].map((part) => `browser (${part})`),
       ].map((name) => [name, 'success']),
     );
     const green: Runs = { ...done, 'all checks': 'success' };
@@ -351,6 +354,10 @@ describe('merge gate', () => {
     const merged = () => / \S*\/merge /.test(readFileSync(calls, 'utf8'));
 
     beforeEach(() => {
+      // dev has this ci.yml, and the branch starts there.
+      git('checkout', '-q', 'dev');
+      commit(CI, workflow(split(8)));
+      git('checkout', '-qB', 'feature');
       sha = commit('docs/a.md');
       for (const name of ['merge-when-green.sh', 'verdict-ok.sh']) {
         mkdirSync(join(repo, 'scripts'), { recursive: true });
@@ -496,13 +503,13 @@ describe('merge gate', () => {
       };
 
       it.each(['skipped', 'neutral'])('refuses a browser part that ended %s', (conclusion) => {
-        github({ ...green, 'browser (3 of 4)': conclusion });
-        refused(`NOT MERGED: the full checks didn't run: browser (3 of 4) (${conclusion})`);
+        github({ ...green, 'browser (3 of 8)': conclusion });
+        refused(`NOT MERGED: the full checks didn't run: browser (3 of 8) (${conclusion})`);
       });
 
       it('refuses a missing browser part, and names it', () => {
-        github(without('browser (4 of 4)'));
-        refused("NOT MERGED: the full checks didn't run: browser (4 of 4) (missing)");
+        github(without('browser (8 of 8)'));
+        refused("NOT MERGED: the full checks didn't run: browser (8 of 8) (missing)");
       });
 
       it('refuses a cancelled browser part', () => {
@@ -521,13 +528,102 @@ describe('merge gate', () => {
       });
 
       it('refuses a browser part that is green only in another run', () => {
-        github([{ 'browser (2 of 4)': 'success' }, without('browser (2 of 4)')]);
-        refused("NOT MERGED: the full checks didn't run: browser (2 of 4) (missing)");
+        github([{ 'browser (2 of 8)': 'success' }, without('browser (2 of 8)')]);
+        refused("NOT MERGED: the full checks didn't run: browser (2 of 8) (missing)");
       });
 
       it('merges two full green runs on one commit', () => {
         github([green, green]);
         expect(merge()).toContain('merged: true');
+      });
+
+      // The change from four parts to eight: which set is full goes by the commit's own ci.yml.
+      describe('and the number of parts', () => {
+        const four: Runs = {
+          ...Object.fromEntries(Object.entries(green).filter(([n]) => !n.endsWith(' of 8)'))),
+          ...Object.fromEntries(split(4).map((p) => [`browser (${p})`, 'success'])),
+        };
+        const judge = (next: string) => {
+          sha = next;
+          verdict(sha);
+        };
+        /** A branch from before the eight parts, and dev as it was then. */
+        const before = () => {
+          git('checkout', '-q', 'dev');
+          commit(CI, workflow(split(4)));
+          git('checkout', '-qB', 'feature');
+          judge(commit('docs/a.md', 'from before\n'));
+        };
+        const unfit = `NOT MERGED: ${CI} of `;
+
+        it('refuses four green parts on a commit whose ci.yml makes eight', () => {
+          github(four);
+          refused("NOT MERGED: the full checks didn't run: browser (1 of 4) (from another split)");
+          expect(merge()).toContain('browser (8 of 8) (missing)');
+        });
+
+        it('refuses a pull request that cuts its own ci.yml to four', () => {
+          judge(commit(CI, workflow(split(4))));
+          github(four);
+          refused(unfit);
+        });
+
+        it('refuses a commit from before whose branch edited ci.yml', () => {
+          before();
+          judge(commit(CI, `${workflow(split(4))}# edited\n`));
+          github(four);
+          refused(unfit);
+        });
+
+        it.each([
+          ['another number', split(2)],
+          ['a mix', [...split(4), ...split(8)]],
+          ['one missing', split(8).slice(1)],
+          ['none', []],
+        ])('refuses a ci.yml with %s, even one dev has too', (_, parts) => {
+          git('checkout', '-q', 'dev');
+          commit(CI, workflow(parts));
+          git('checkout', '-qB', 'feature');
+          judge(commit('docs/a.md', 'again\n'));
+          github(green);
+          refused(unfit);
+        });
+
+        it('refuses a commit with no ci.yml to read', () => {
+          git('rm', '-q', CI);
+          git('commit', '-qm', 'gone');
+          judge(git('rev-parse', 'HEAD'));
+          refused(`NOT MERGED: couldn't read ${CI}`);
+        });
+
+        it('refuses both splits in one run', () => {
+          github({ ...green, 'browser (1 of 4)': 'success' });
+          refused('browser (1 of 4) (from another split)');
+          before();
+          github({ ...four, 'browser (1 of 2)': 'success' });
+          refused('browser (1 of 2) (from another split)');
+        });
+
+        it('refuses a commit from before with one of its four parts not run', () => {
+          before();
+          github({ ...four, 'browser (3 of 4)': 'skipped' });
+          refused("NOT MERGED: the full checks didn't run: browser (3 of 4) (skipped)");
+        });
+
+        it('merges a commit from before on its four green parts', () => {
+          before();
+          github(four);
+          expect(merge()).toContain('merged: true');
+        });
+
+        // Its run tested the merge with today's dev, so it made eight.
+        it('holds a commit from before to all eight when its run made any of them', () => {
+          before();
+          github(without('browser (8 of 8)'));
+          refused('browser (8 of 8) (missing)');
+          github(green);
+          expect(merge()).toContain('merged: true');
+        });
       });
 
       // Only a clear `false` goes on.

@@ -26,6 +26,23 @@ cd "$(dirname "$0")/.."
 git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base" \
   "+refs/heads/$head:refs/remotes/origin/$head" || { echo "NOT MERGED: couldn't fetch $base and $head"; exit 1; }
 scripts/verdict-ok.sh "$sha" "origin/$base"
+# Which parts of the browser tests make a full set, by the ci.yml of this very commit: eight, or the
+# four of a commit from before, but only if the branch left ci.yml alone, so that no pull request
+# gets fewer parts for itself. Anything else is refused.
+# shortcut: `four` can go once no open pull request's ci.yml has four parts.
+ci=.github/workflows/ci.yml
+of() { seq -s, -f "%g of $1" 1 "$1"; }
+parts=$(git show "$sha:$ci" | sed -nE 's/.*\{"part":"([0-9]+ of [0-9]+)".*/\1/p' | paste -sd,) ||
+  { echo "NOT MERGED: couldn't read $ci of $sha"; exit 1; }
+if [ "$parts" = "$(of 8)" ]; then
+  old=false
+elif [ "$parts" = "$(of 4)" ] && fork=$(git merge-base "$sha" "origin/$base") &&
+  git diff --quiet "$fork" "$sha" -- "$ci"; then
+  old=true
+else
+  echo "NOT MERGED: $ci of $sha doesn't make the eight parts of the browser tests (it says: ${parts:-none}); merge $base into the branch"
+  exit 1
+fi
 # On the way out from here on, merged or not (not from the refusals above): browser tests that passed
 # only on a second try go into their issue (docs/process/CI.md). It never changes what was decided.
 # Also removes the branch of a merge's test.
@@ -47,7 +64,8 @@ trap finish EXIT
 # (tests/ci-all-checks.test.ts keeps the two alike). Each must have run and ended in success, in the
 # same run as `all checks`: GitHub counts a skipped check as passed, and one commit can hold a
 # draft's run too (#1393).
-full='["check","planted bugs","races","proof","browser (1 of 4)","browser (2 of 4)","browser (3 of 4)","browser (4 of 4)","browser (timing)","browser (changed specs)"]'
+full='["check","planted bugs","races","proof","browser (timing)","browser (changed specs)","browser (1 of 8)","browser (2 of 8)","browser (3 of 8)","browser (4 of 8)","browser (5 of 8)","browser (6 of 8)","browser (7 of 8)","browser (8 of 8)"]'
+four='["check","planted bugs","races","proof","browser (timing)","browser (changed specs)","browser (1 of 4)","browser (2 of 4)","browser (3 of 4)","browser (4 of 4)"]'
 idle=0
 while :; do
   verdict=$(api 'if .total_count > (.check_runs | length) then "unseen: \(.total_count)"
@@ -60,10 +78,16 @@ while :; do
         elif any(.check_runs[]; .name == "all checks") | not then "nogate"
         else .check_runs as $runs
           | [ ($runs[] | select(.name == "all checks") | .check_suite.id) as $suite
-              | ('"$full"')[] as $name
-              | [$runs[] | select(.check_suite.id == $suite and .name == $name) | .conclusion] as $ends
-              | select($ends == [] or any($ends[]; . != "success"))
-              | $name + " (" + (if $ends == [] then "missing" else $ends | join(", ") end) + ")" ]
+              | [$runs[] | select(.check_suite.id == $suite)] as $mine
+              # The eight parts when its run made any of them: its ci.yml is the merge with the base.
+              | (if '"$old"' and (any($mine[]; .name | test("^browser \\(\\d+ of 8\\)$")) | not)
+                  then '"$four"' else '"$full"' end) as $want
+              | ($want[] as $name
+                  | [$mine[] | select(.name == $name) | .conclusion] as $ends
+                  | select($ends == [] or any($ends[]; . != "success"))
+                  | $name + " (" + (if $ends == [] then "missing" else $ends | join(", ") end) + ")"),
+                ($mine[].name | select(test("^browser \\(\\d+ of \\d+\\)$"))
+                  | select(. as $n | $want | index($n) | not) | . + " (from another split)") ]
           | if length > 0 then "unrun: " + (unique | join(", ")) else "green" end
         end
     end') || verdict=wait
