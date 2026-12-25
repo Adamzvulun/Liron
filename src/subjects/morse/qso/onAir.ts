@@ -3,7 +3,7 @@
 // turns, its result and the logbook. The screen is RadioRoom.tsx; the sound is band.ts.
 // Design: docs/game/radio-qso.md.
 
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import pack from '../../../../content/morse/operators.json' with { type: 'json' };
 import type { SubjectApi } from '../../../core/subject.ts';
 import { MORSE_CHARS } from '../code.ts';
@@ -16,27 +16,31 @@ import { LOG_KEEP, type Radio } from './radio.ts';
 export { LOG_KEEP, type Radio };
 
 const Operator = z.object({
-  name: z.string().regex(/^[A-Z]+$/),
+  name: z.string().check(z.regex(/^[A-Z]+$/)),
   who: z.string(),
   about: z.string(),
-  call: z.string().regex(/^Q[A-Z0-9]+$/),
-  qth: z.string().regex(/^[A-Z]+$/),
-  wpm: z.number().int().min(10).max(30),
-  opensAt: z.number().int().min(0),
-  terse: z.boolean().optional(),
-  fist: z.object({ weight: z.number(), swing: z.number(), jitter: z.number().min(0).max(0.3) }),
-  band: z.object({
-    noise: z.number().min(0).max(1),
-    qsb: z.number().min(0).max(1),
-    qrm: z.number().min(0).max(1),
+  call: z.string().check(z.regex(/^Q[A-Z0-9]+$/)),
+  qth: z.string().check(z.regex(/^[A-Z]+$/)),
+  wpm: z.number().check(z.int(), z.minimum(10), z.maximum(30)),
+  opensAt: z.number().check(z.int(), z.minimum(0)),
+  terse: z.optional(z.boolean()),
+  fist: z.object({
+    weight: z.number(),
+    swing: z.number(),
+    jitter: z.number().check(z.minimum(0), z.maximum(0.3)),
   }),
-  rst: z.array(z.string().regex(/^[1-5][1-9N][1-9N]$/)).min(1),
-  temps: z.array(z.string().regex(/^\d+$/)).min(1),
+  band: z.object({
+    noise: z.number().check(z.minimum(0), z.maximum(1)),
+    qsb: z.number().check(z.minimum(0), z.maximum(1)),
+    qrm: z.number().check(z.minimum(0), z.maximum(1)),
+  }),
+  rst: z.array(z.string().check(z.regex(/^[1-5][1-9N][1-9N]$/))).check(z.minLength(1)),
+  temps: z.array(z.string().check(z.regex(/^\d+$/))).check(z.minLength(1)),
   greet: z.string(),
   greetAgain: z.string(),
   chat: z.string(),
-  agn: z.string().min(1),
-  sign: z.string().min(1),
+  agn: z.string().check(z.minLength(1)),
+  sign: z.string().check(z.minLength(1)),
 });
 
 export type Operator = z.infer<typeof Operator> & { id: string };
