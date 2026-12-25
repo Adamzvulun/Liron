@@ -235,6 +235,46 @@ test('switches that couldn’t be read are read again, and the keyboard keeps it
   await expect(services.getByRole('alert')).toHaveCount(0);
 });
 
+test('a tap that follows “Try again” at once flips nothing', async ({ page }) => {
+  const { flips } = await keeper(page);
+  let readable = false;
+  await page.route('**/rest/v1/rpc/admin_service_switches', (r) =>
+    readable ? r.fallback() : r.fulfill({ status: 500, json: { message: 'boom' } }),
+  );
+  const services = await health(page);
+  const again = services.getByRole('button', { name: 'Try again' });
+  await expect(again).toBeVisible();
+  // When the switches came and when the first press landed, by the page's own clock.
+  await page.evaluate(() => {
+    const at = window as never as { came?: number; pressed?: number };
+    new MutationObserver(() => {
+      if (document.querySelector('.admin-switch')) at.came ??= performance.now();
+    }).observe(document.body, { subtree: true, childList: true });
+    addEventListener(
+      'click',
+      (e) => {
+        if ((e.target as Element).matches('[role=switch]')) at.pressed ??= e.timeStamp;
+      },
+      true,
+    );
+  });
+  readable = true;
+  await again.click();
+  const songs = toggle(services, 'Songs');
+  await songs.click();
+  const gap = await page.evaluate(() => {
+    const at = window as never as { came: number; pressed: number };
+    return at.pressed - at.came;
+  });
+  expect(gap).toBeLessThan(500);
+  await page.waitForTimeout(600);
+  expect(flips).toEqual([]);
+  await shows(services, 'Songs', true);
+  await songs.click();
+  await shows(services, 'Songs', false);
+  expect(flips).toEqual([{ p_service: 'songs', p_resting: true }]);
+});
+
 test('signed out during a flip, only that is said', async ({ page }) => {
   await keeper(page);
   const services = await health(page);
@@ -356,7 +396,7 @@ test('while songs rest, a new one is told so, and the songbook still opens and p
   let resting = true;
   await page.route('**/api/song', (route) => {
     const { op, video } = route.request().postDataJSON() as { op: string; video: string };
-    // A saved song's lookup is answered even while songs rest, as api/song.ts does.
+    // A finished song's lookup is answered even while songs rest, as api/song.ts does.
     if (op === 'lookup' && video === KEPT)
       return route.fulfill({ json: saved as Record<string, unknown> });
     if (resting) return rests(route);
