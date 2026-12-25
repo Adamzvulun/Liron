@@ -4,7 +4,8 @@ import { Fragment, useCallback, useMemo, useState } from 'react';
 import type { SubjectApi } from '../../core/subject.ts';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Hall, type HallDoor } from './hall/Hall.tsx';
-import { HOME, pictureOf, roomOf, type RoomId } from './hall/rooms.ts';
+import { HOME, pictureOf, roomOf } from './hall/rooms.ts';
+import { useStation } from '../../core/station.ts';
 import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { KochLesson } from './lesson/Lesson.tsx';
 import { Recognition } from './recognition/Recognition.tsx';
@@ -62,15 +63,10 @@ export function TowerHall({ api }: { api: SubjectApi }) {
     typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('open'),
   );
   // ?open=rush (a challenge taken on in the Arena, task 3.4) opens the Codebook into a rush.
-  const [view, setView] = useState<'hall' | HallDoor>(() =>
+  const [opened] = useState<'hall' | HallDoor>(() =>
     opening === 'rush' ? 'words' : (DOORS.find((d) => d === opening) ?? 'hall'),
   );
-  // Kept here, above the hall, so the way back from a station is to its own room.
-  const [room, setRoom] = useState<RoomId | null>(() => roomOf(view) ?? null);
-  const show = useCallback((door: 'hall' | HallDoor) => {
-    setView(door);
-    setRoom((was) => roomOf(door) ?? was);
-  }, []);
+  const { view, show, room, setRoom, left } = useStation(opened, DOORS, roomOf);
   // Counts doors opened from a result screen, so the same door opens afresh.
   const [round, setRound] = useState(0);
   // The admin check runs once, and only when a level is asked for; the doors wait for it.
@@ -90,10 +86,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
     },
     [show],
   );
-  const toHall = useCallback(() => setView('hall'), []);
-  // The station last open: its sign takes the focus on the way back.
-  const [left, setLeft] = useState(view);
-  if (view !== 'hall' && view !== left) setLeft(view);
+  const toHall = useCallback(() => show('hall'), [show]);
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
@@ -133,7 +126,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
             {view === 'far' && <FarStation api={api} onRoom={() => show('radio')} />}
             {view === 'radio' && <RadioRoom api={api} onFar={() => show('far')} />}
             {view === 'beacon' && <FortyWinters api={api} onRoom={() => go('radio')} />}
-            {view === 'trial' && <Trial api={levelApi} onLeave={() => setView('hall')} />}
+            {view === 'trial' && <Trial api={levelApi} onLeave={toHall} />}
           </Fragment>
         </RoadGuide>
       </RetryBoundary>

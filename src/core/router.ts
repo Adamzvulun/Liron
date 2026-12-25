@@ -13,8 +13,8 @@ function subscribe(onChange: () => void) {
   };
 }
 
-/** The path left by the last `navigate`: null on a page just loaded. */
-export let cameFrom: string | null = null;
+/** The path left by the last `navigate`: `undefined` on a page that hasn’t moved yet. */
+export let cameFrom: string | null | undefined;
 let holding: (() => boolean) | null = null;
 // Registered as the app loads, so ahead of every other listener: each of those may redraw the page.
 if (typeof window !== 'undefined')

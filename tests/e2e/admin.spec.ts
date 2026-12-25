@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
-import { expect, test, fadesDone } from './fixtures.ts';
+import { expect, test, fadesDone, pastDoubleTap } from './fixtures.ts';
 import { fakeSession, signedIn, type SubjectCall } from './fake-supabase.ts';
 import { asking, listed, markLive } from './keeper.ts';
 
@@ -1849,4 +1849,31 @@ test('leaving after a lost gift says it may have gone through', async ({ page })
   await why.fill('another day');
   await sheet.getByRole('button', { name: '‹ People' }).click();
   await expect(ask).toContainText('hasn’t been sent');
+});
+
+// The room's history beside a hall's (#1385): an open station is an entry of its own.
+test('after the room’s Back and its question, a station’s Back still goes to the hall', async ({
+  page,
+}) => {
+  const { sheet, gold } = await atNoa(page);
+  await gold.fill('100');
+  // Back over something typed: the step forward brings up the question.
+  await page.goBack();
+  await page.getByRole('button', { name: 'Discard it' }).click();
+  await expect(sheet.getByRole('button', { name: 'Noa' })).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole('heading', { name: 'Signal Tower' }).click();
+  await pastDoubleTap(page);
+  await page.getByRole('tab', { name: /^Lamp room/ }).click();
+  await page
+    .getByRole('tabpanel')
+    .getByRole('button', { name: /^Sending\b/ })
+    .click();
+  const wayBack = page.getByRole('button', { name: '← Tower hall' });
+  await expect(wayBack).toBeVisible();
+  await page.goBack();
+  await expect(wayBack).toHaveCount(0);
+  await expect(page).toHaveURL(/\/signal-tower$/);
+  await expect(sheet).toHaveCount(0);
 });
