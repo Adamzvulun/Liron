@@ -175,7 +175,12 @@ test.describe('the way in and back', () => {
     await stands(page, 'home:chest', [9, 3]);
     await enter(page);
     await moveChest();
-    await page.getByRole('link', { name: '← Back to the square' }).click();
+    const toSquare = page.getByRole('link', { name: '← Back to the square' });
+    // With changes, the first press stays and says so (#1387); by key the second, as a click on
+    // the same spot this soon is a double tap’s.
+    await toSquare.click();
+    await expect(page.locator('.deco__say')).toContainText('Your changes aren’t saved.');
+    await toSquare.press('Enter');
     await expect(page).toHaveURL(/\/$/);
     await page.goBack();
     await furnished(page, STARTER);
