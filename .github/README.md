@@ -11,7 +11,7 @@ One road per subject, and the next step is always on screen.
 
 ---
 
-Waymark is a game for one learner and a few friends. Each subject is a guild hall off the city square, with two rooms and a story you walk through one step at a time. You earn gold, gear and ranks by learning, and only the database hands them out.
+Waymark is a learning hub that plays like a game, for one learner and a few friends. Each subject is a guild hall off the city square, with two rooms and a story you walk through one step at a time. You earn gold, gear and ranks by learning, and only the database hands them out.
 
 ## Two roads
 
@@ -71,7 +71,7 @@ The square is home. Your level, gold, gems, streak and today’s minutes run alo
 
 ### On a phone
 
-The same city, sized for a thumb. The next step stays at the foot of the screen, a row of buttons opens each place, and in a hall you tap the things themselves.
+The same city, sized for a thumb. The next step stays at the foot of the screen. Held upright, a row of buttons opens each place, and in a hall you tap the things themselves.
 
 **With friends:** swap friend codes, visit each other’s house, challenge a friend in the Arena, or key Morse to them live on the wire. Friends are invited by hand.
 
@@ -123,6 +123,7 @@ Then open the address it prints (usually http://localhost:5173). For the login t
 | `npm run typecheck` | TypeScript only |
 | `npm test` | Unit tests (Vitest): `*.test.ts(x)` files in `src/`, `tests/` and `supabase/tests/` |
 | `npm run test:watch` | The unit tests, rerun on every change |
+| `npm run test:races` | Tests of calls that overlap (`supabase/races/`), on a real Postgres you can throw away: set `RACES_DATABASE_URL` to it, as a superuser ([CI](../docs/process/CI.md#races-two-calls-at-once-1091-adr-0075)) |
 | `npm run coverage` | The unit tests with a coverage report (to read, not a gate; ADR 0030) |
 | `npm run e2e` | Browser tests (Playwright, `tests/e2e/`) at desktop and phone sizes, against a production build with a fake Supabase (`tests/e2e/fake-supabase.ts`) |
 
@@ -152,7 +153,7 @@ Dependencies are pinned to exact versions (`.npmrc` has `save-exact=true`). `@pl
 | [`docs/vision.md`](../docs/vision.md) | North star: what we are building |
 | [`docs/game/`](../docs/game/) | Game rules and numbers: [economy](../docs/game/economy.md), [the Road](../docs/game/the-road.md) (both stories, step by step) and [the tale](../docs/game/the-tale.md) |
 | [`docs/decisions/`](../docs/decisions/) | Architecture and product decision records (ADRs) |
-| [`docs/design/`](../docs/design/) | Visual concepts and the city generator |
+| [`docs/design/`](../docs/design/) | Visual concepts |
 | [`docs/discovery/`](../docs/discovery/), [`docs/research/`](../docs/research/) | Brainstorms, research on methods, apps and sources, and the spikes that answered one question each |
 | [`sources/`](../sources/) | What each raw source is (READMEs only): the files themselves are never committed |
 | [`.claude/`](../.claude/CLAUDE.md) | The team charter (roles, conventions), and Claude Code’s skills and settings |
@@ -161,4 +162,4 @@ Dependencies are pinned to exact versions (`.npmrc` has `save-exact=true`). `@pl
 
 ## Credits
 
-Designed and directed by Adam, and built with [Claude Code](https://claude.com/claude-code). The Arabic words come from a Lingualism deck, used under its buyer’s license and shown only to signed-in, invited players. More words come from [Maknuune](https://sites.google.com/nyu.edu/palestine-lexicon), an open Palestinian Arabic dictionary ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); [what was changed](../public/audio/words/README.md)); their recordings, and a few phrases’, are a generated voice. Fonts: Rakkas, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew (SIL Open Font License). Skills in `.claude/skills/` come from [jeffallan/claude-skills](https://github.com/jeffallan/claude-skills) (MIT).
+Designed and directed by Adam, and built with [Claude Code](https://claude.com/claude-code). The Arabic words come from a Lingualism deck, used under its buyer’s license and shown only to signed-in, invited players. More words come from [Maknuune](https://sites.google.com/nyu.edu/palestine-lexicon), an open Palestinian Arabic dictionary ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/); [what was changed](../public/audio/words/README.md)); their recordings, and a few phrases’, are a generated voice. Fonts: Rakkas, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew (SIL Open Font License). Skills in `.claude/skills/` come from [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (MIT) and [Graphify-Labs/graphify](https://github.com/Graphify-Labs/graphify) (Apache 2.0); `run-asks` is our own.
