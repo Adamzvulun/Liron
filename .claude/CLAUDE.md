@@ -40,6 +40,7 @@ A step he must do himself is checked against today's code and pages first, then 
 | `builder` | code with its tests; one per issue that can start | sonnet |
 | `tester` | the player's journeys, written before the code, played in the real app | sonnet |
 | `reviewer` | the gate: every change, with fresh eyes | sonnet |
+| `release-planner` | what goes in which release, and by when ([the plan](https://github.com/Adamzvulun/Liron/issues/1508)); the front desk runs it | sonnet |
 
 - **You plan, the agents build.** A hook refuses your edits outside `docs/` and `.claude/`. Do yourself what takes a handful of tool calls: planning, decisions, GitHub, merging. The hardest design questions are yours too.
 - **Brief them like colleagues:** the goal, the issue's text, the files and callers that matter, what is already known, what done looks like. Size a task to one area with its tests.
@@ -51,7 +52,7 @@ A step he must do himself is checked against today's code and pages first, then 
 
 1. An issue says why, what, and done when; it stands alone. Branch from `dev`.
 2. For what players see, `tester` writes the journeys first.
-3. `builder` builds. Open the PR into `dev` as a [draft](../docs/process/CI.md#a-draft-runs-less-1393), with `Closes #N`. When the builder is done and the checks in [CI](../docs/process/CI.md#locally) pass, `scripts/ready.sh` marks it ready: GitHub then runs everything.
+3. `builder` builds. Open the PR into `dev` as a [draft](../docs/process/CI.md#a-draft-runs-less-1393), with `Closes #N`. When the builder is done and the checks in [CI](../docs/process/CI.md#locally) pass, `scripts/places.sh push` pushes it and `scripts/ready.sh` marks it ready: GitHub then runs everything.
 4. A ready piece whose `check` is green on GitHub is reviewed first, then played once, on the commit that has the review's fixes. Several can be in review and play side by side, within the four, each in a clean worktree detached at its exact commit, which stays put until the verdicts are in. `reviewer` passes that exact commit; `tester` plays it if players see it. With several reviewers, their areas together cover every changed file, and all have answered before the merge.
 5. `scripts/merge-when-green.sh` merges it; it refuses without the verdicts and green checks. Never work around it.
 6. Check in Vercel that the dev site took it, give Adam the link in your report, then update STATUS and the ask. Sessions can't open the dev site; the tester plays the same build locally.

@@ -4,10 +4,11 @@
 #   send    on a work chat's machine, in its backup loop: the running agents, the review and play
 #           verdicts, how often the chat was compacted, and what the lead and each agent of the
 #           session used (tokens, time, waiting), as one small file on
-#           claude/pulse-<its ask or part>. The repo is public: numbers, agent types, commit ids
+#           claude/pulse-<its ask or part> (branches, labels and check names: asks.sh’s settings). The repo is public: numbers, agent types, commit ids
 #           and times only.
 #   report  at the front desk: each work chat's reason (FINISHED, WAITING, FORGOT, STUCK, SILENT,
-#           UNKNOWN or WORKING) with the facts behind it; OVER: compacted more than twice.
+#           UNKNOWN or WORKING) with the facts behind it; OVER: compacted more than twice. A piece
+#           standing in line for GitHub's places (places.sh) is PAUSED, not forgotten or stuck.
 #   watch   at the front desk, in the background: ends with the report when something is newly wrong
 #           with a chat on two sends in a row, when dev's checkpoint is red, or when it can't look
 #           (three times in a row). STUCK, SILENT, FORGOT, OVER and a red dev again each hour they last.
@@ -181,10 +182,10 @@ send() {
     commits='' at=0
     for ref in "refs/remotes/origin/$branch" "refs/heads/$branch" "$sha"; do
       [ -n "$branch" ] && git -C "$root" cat-file -e "$ref^{commit}" 2>/dev/null || continue
-      commits+=$(git -C "$root" rev-list "origin/dev..$ref" 2>/dev/null)$'\n'
+      commits+=$(git -C "$root" rev-list "origin/$dev_branch..$ref" 2>/dev/null)$'\n'
     done
     # The last real change: the branch, or the copy of its unfinished work (backup-work.sh).
-    for ref in "refs/remotes/origin/$branch" "refs/heads/$branch" "refs/remotes/origin/claude/backup-${branch#claude/}"; do
+    for ref in "refs/remotes/origin/$branch" "refs/heads/$branch" "refs/remotes/origin/${branch_prefix}backup-${branch#"$branch_prefix"}"; do
       [ -n "$branch" ] && out=$(git -C "$root" log -1 --format=%ct "$ref" -- 2>/dev/null) || continue
       [ "${out:-0}" -le "$at" ] || at=$out
     done
@@ -201,7 +202,7 @@ send() {
     if [ -n "$branch" ] && [ -n "$sha" ]; then
       # The rule the merge uses, so "reviewed" and "played" mean the same here.
       need=null
-      if out=$(cd "$root" && scripts/verdict-ok.sh "$sha" origin/dev 2>/dev/null); then need='"none"'
+      if out=$(cd "$root" && scripts/verdict-ok.sh "$sha" "origin/$dev_branch" 2>/dev/null); then need='"none"'
       else
         case $out in
         *'asked for changes'*) need='"fix"' ;;
@@ -267,7 +268,7 @@ send() {
         | { type: (.type | kind), piece: piece, seconds, waiting, input, cache_read, cache_write, output }] end) }') ||
     die "couldn't put the report together"
 
-  ref_to=refs/heads/claude/pulse-$name
+  ref_to=refs/heads/${branch_prefix}pulse-$name
   held=$(git -C "$root" ls-remote origin "$ref_to") || die "can't reach GitHub"
   held=${held%%[[:space:]]*}
   blob=$(git -C "$root" hash-object -w --stdin <<<"$out") || die "can't write the file"
@@ -277,7 +278,7 @@ send() {
       git -C "$root" mktree) &&
     commit=$(git -C "$root" commit-tree "$tree" -m pulse) || die "can't write the commit"
   git -C "$root" push -q --force-with-lease="$ref_to:$held" origin "$commit:$ref_to" || die "can't push"
-  echo "pulse: sent $(jq -r '.agents | if . == null then "unknown" else length end' <<<"$out") running agents to claude/pulse-$name"
+  echo "pulse: sent $(jq -r '.agents | if . == null then "unknown" else length end' <<<"$out") running agents to ${branch_prefix}pulse-$name"
 }
 
 # ---------------------------------------------------------------- report
@@ -377,6 +378,9 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
               back: ([$p.verdicts[] | select((.pass | not) and (.piece as $n | $u.ids | index($n))) | .sha]
                 | unique | length),
               # Its present head has passed: earlier rounds are over.
+              # Its place in line, from 1: paused, so nobody is missing from it.
+              place: ([$w.line | to_entries[] | select(.value.pr as $n | $u.ids | index($n))
+                | {n: (.key + 1), since: .value.joined}][0]),
               passed: (($u.sha // $w.refs["refs/heads/" + $u.branch]) as $head | any($p.pieces[];
                 .sha == $head and (.need | IN("none", "play")) and (.piece as $n | $u.ids | index($n)))) }] as $left
       | [$left[] | select(.manned | not) | . as $u
@@ -389,12 +393,13 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           | ($w.refs["refs/heads/" + .branch] // null) as $tip
           | ([$p.pieces[] | select(.sha == ($u.sha // $tip) and (.piece as $n | $u.ids | index($n)))][0].need) as $need
           | (if .pr then $w.checks[$u.sha // ""] // {} else {} end) as $c
-          | (if $c.state == "unread" then ["UNKNOWN", "can’t be read, nobody on it"]
+          | (if .place then ["PAUSED", "\(.place.n | nth) in line, since \(.place.since | clock)"]
+             elif $c.state == "unread" then ["UNKNOWN", "can’t be read, nobody on it"]
              elif $deps != [] then ["WAITING", "waits for \($deps | map("#\(.)") | join(", "))"]
-             elif any($u.ids[]; $open["\(.)"].labels // [] | any(.name == "ask:waiting"))
+             elif any($u.ids[]; $open["\(.)"].labels // [] | any(.name == $w.waiting))
                or any($says[]; test("waits? for Adam"; "i")) then ["WAITING", "waits for Adam"]
              elif .draft then ["FORGOT", "draft, no builder"]
-             elif $c.dirty then ["FORGOT", "conflicts with dev, nobody on it"]
+             elif $c.dirty then ["FORGOT", "conflicts with \($w.devBranch), nobody on it"]
              elif $need == "fix" then ["FORGOT", "sent back, no builder"]
              elif $c.state == "red" then ["FORGOT", "checks red, nobody on it"]
              elif $held then ["WAITING", "waits for \($held.on | map("#\(.)") | join(", "))"]
@@ -402,21 +407,21 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
              elif $c.state == "wait" then ["WAITING", "checks still running"]
              elif .pr and $c.state != "green" then ["FORGOT", "checks unknown, nobody on it"]
              elif (.pr | not) and $tip == null then
-               ["FORGOT", if $w.refs["refs/heads/claude/backup-" + (.branch | ltrimstr("claude/"))]
+               ["FORGOT", if $w.refs["refs/heads/\($w.prefix)backup-\(.branch | ltrimstr($w.prefix))"]
                   then "started, not pushed, nobody on it" else "not started" end]
              elif $need == "review" then ["FORGOT", "built, not reviewed"]
              elif $need == "play" then ["FORGOT", "reviewed, not played"]
              elif .pr and $need == "none" and ($w.dev | startswith("red")) and (.repair | not)
-               then ["WAITING", "waits for dev to be green"]
+               then ["WAITING", "waits for \($w.devBranch) to be green"]
              elif $need == "none" then ["FORGOT", "passed and green, not merged"]
              else ["FORGOT", "review state unknown, nobody on it"] end) as [$kind, $step]
           | {id: $u.id, $kind, $step, says: (if $kind == "FORGOT" then $says[0:2]
               elif $held and $deps == [] and ($step | startswith("waits for #")) then [$held.s]
               elif $step == "on the old machine" then [$kept] else [] end)}] as $idle
-      | ([$known[] | trouble($at)] + [$left[] | select(.back >= 3 and (.passed | not))
+      | ([$known[] | trouble($at)] + [$left[] | select(.back >= 3 and (.passed or .place != null | not))
           | {kind: "STUCK", who: "#\(.id)", step: "sent back \(.back) times",
               line: "  STUCK: #\(.id) was sent back \(.back) times"}]
-        + [$left[] | select(.stale) | {kind: "STUCK", who: "#\(.id)", step: "no change for an hour",
+        + [$left[] | select(.stale and .place == null) | {kind: "STUCK", who: "#\(.id)", step: "no change for an hour",
               line: "  STUCK: #\(.id) has an agent and no real change for over 60 min"}]) as $stuck
       | ($p.agents | length) as $running
       | (if $stuck != [] then "STUCK"
@@ -443,7 +448,7 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
               + [$stuck[] | del(.line)]
               + (if $running >= 4 then []
                  elif $reason == "WORKING" then [item("WORKING"; "free places, all its pieces manned")]
-                 else [$idle[] | select(.kind != "WAITING" or $reason == "WAITING")
+                 else [$idle[] | select(.kind != "PAUSED" and (.kind != "WAITING" or $reason == "WAITING"))
                    | {kind, who: "#\(.id)", step}] end) end) }
     end
     | if .reason != "NOCHAT" and $p != null and now - $p.at <= 1500 and $p.compacted != null then
@@ -456,12 +461,12 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
         .used = (if $p.usage == null then ["  used: unknown"] else [$p.usage[] | used] end)
       else . end]'
 
-# The newest checkpoint on dev with a result, by the rules of checkpoint() in merge-when-green.sh:
+# The newest checkpoint on the development branch with a result, by the rules of checkpoint() in merge-when-green.sh:
 # "green", "red <id>", or "unknown" when none has one. Change the two together.
 checkpoint() {
   local runs list run id conclusion attempt jobs job failed
-  runs=$(get "actions/runs?branch=dev&event=push&per_page=100" '.workflow_runs | type == "array"') || return 1
-  list=$(jq -r '.workflow_runs[] | select(.path | startswith(".github/workflows/checkpoint.yml"))
+  runs=$(get "actions/runs?branch=$dev_branch&event=push&per_page=100" '.workflow_runs | type == "array"') || return 1
+  list=$(jq -r --arg file "$checkpoint_file" '.workflow_runs[] | select(.path | startswith(".github/workflows/\($file)"))
     | "\(.id):\(.conclusion):\(.run_attempt)"' <<<"$runs") || return 1
   for run in $list; do
     IFS=: read -r id conclusion attempt <<<"$run"
@@ -471,7 +476,7 @@ checkpoint() {
     else
       # The run's own conclusion can be `cancelled` over a failed job.
       jobs=$(get "actions/runs/$id/jobs?filter=all&per_page=100" '.jobs | type == "array"') || return 1
-      jobs=$(jq -r '([.jobs[] | select(.name == "checkpoint")] | max_by(.run_attempt) | .conclusion // "none")
+      jobs=$(jq -r --arg job "$checkpoint_job" '([.jobs[] | select(.name == $job)] | max_by(.run_attempt) | .conclusion // "none")
         + ":" + (any(.jobs[]; .conclusion == "failure" or .conclusion == "timed_out") | tostring)' <<<"$jobs") ||
         return 1
       IFS=: read -r job failed <<<"$jobs"
@@ -488,13 +493,13 @@ checkpoint() {
 
 # {dev, chats: [{name, session, reason, facts, items}]}
 look() {
-  local o r open refs='[]' dev name sha n json file pulse='{}' checks='{}' dirty state
+  local o r open refs='[]' dev name sha n json file pulse='{}' checks='{}' dirty state line=''
   o=$(owners) || die "can't read the asks and parts"
   r=$(prs) || die "can't read the pull requests"
   open=$(pages "issues?state=open&") || die "can't read the issues"
-  json=$(get "git/matching-refs/heads/claude" 'type == "array"') || die "can't read the branches"
+  json=$(get "git/matching-refs/heads/${branch_prefix%/}" 'type == "array"') || die "can't read the branches"
   refs=$(jq -c 'map({key: .ref, value: .object.sha}) | from_entries' <<<"$json") || die "can't read the branches"
-  dev=$(checkpoint) || die "can't read dev's checkpoint"
+  dev=$(checkpoint) || die "can't read $dev_branch's checkpoint"
   o=$( { echo "$o"; echo "$open"; } | jq -cs --slurpfile r <(echo "$r") "$UNITS"'
     .[1] as $open | [.[0][].name | split("#")[-1] | tonumber] as $never
     | [.[0][] | . as $o | . + {units: (.pieces | units($r[0]; $never)),
@@ -503,13 +508,19 @@ look() {
 
   while read -r n name; do
     file=''
-    if json=$(get "contents/pulse.json?ref=claude/pulse-$n" '.content | type == "string"' 2>/dev/null); then
+    if json=$(get "contents/pulse.json?ref=${branch_prefix}pulse-$n" '.content | type == "string"' 2>/dev/null); then
       # Exactly one value: more would break the reading of every chat's file.
       file=$(jq -r .content <<<"$json" | base64 -d 2>/dev/null | head -c 100000 |
         jq -cse "select(length == 1) | .[0] | select($SHAPE)" 2>/dev/null) || file=''
     fi
     [ -z "$file" ] || pulse=$(printf '%s\n' "$pulse" "$file" | jq -cs --arg name "$name" '.[0] + {($name): .[1]}')
   done < <(jq -r '.[] | select(.session != "" and .session != "none") | "\(.name | split("#")[-1]) \(.name)"' <<<"$o")
+
+  # Who stands in line for GitHub's places. No file, or one that can't be read: nobody.
+  if json=$(get "contents/places.json?ref=${branch_prefix}places" '.content | type == "string"' 2>/dev/null); then
+    line=$(jq -r .content <<<"$json" | base64 -d 2>/dev/null |
+      jq -c "$PLACES select(shape) | in_line(now)" 2>/dev/null) || line=''
+  fi
 
   # Checks and conflicts, only of the pull requests nobody is on.
   while read -r n sha; do
@@ -529,14 +540,16 @@ look() {
       | select(.pr and all((.ids + .also)[]; . as $n | $on | index($n) | not)) | "\(.id) \(.sha)"] | unique | .[]' <<<"$o")
 
   # Through stdin: these grow past what an argument holds.
-  printf '%s\n' "$o" "$open" "$pulse" "$checks" "$refs" | jq -cs --arg login "$owner" --arg dev "$dev" \
-    "{owners: .[0], open: .[1], pulse: .[2], checks: .[3], refs: .[4], \$login, \$dev} | {dev: \$dev, chats: ($WHY)}" ||
+  printf '%s\n' "$o" "$open" "$pulse" "$checks" "$refs" "${line:-[]}" | jq -cs --arg login "$owner" --arg dev "$dev" --arg devBranch "$dev_branch" \
+    --arg prefix "$branch_prefix" --arg waiting "$ask_label:waiting" \
+    "$PLACES {owners: .[0], open: .[1], pulse: .[2], checks: .[3], refs: .[4], line: .[5], \$login, \$dev, \$devBranch, \$prefix, \$waiting}
+      | {dev: \$dev, chats: ($WHY)}" ||
     die "couldn't work out the reasons"
 }
 
 # $2: `.used` for the usage lines too (`report`).
 show() {
-  jq -r '"dev checkpoint: \(.dev)", (.chats[]
+  jq -r --arg branch "$dev_branch" '"\($branch) checkpoint: \(.dev)", (.chats[]
     | "\n\(.name): \(if .reason == "NOCHAT" then "no chat has it" else .reason end)"
       + (if .session then " (\(.session))" else "" end), .facts[], ('"${2:-empty}"')[]?)' <<<"$1"
 }
@@ -552,23 +565,23 @@ watch() {
     if seen=$(look 2>"$memory.err"); then
       failed=0
       # Each thing with the time of the chat's report it was seen in.
-      now=$(jq -c '([.chats[] | .name as $chat | .at as $at | .items[]
+      now=$(jq -c --arg branch "$dev_branch" '([.chats[] | .name as $chat | .at as $at | .items[]
           | {key: ("\($chat) \(.kind)" + (if .who == "" then "" else " \(.who)" end)
               + (if .step == "" then "" else ": \(.step)" end)), value: $at}]
-        + [select(.dev | startswith("red")) | {key: "dev \(.dev)", value: 0}]) | from_entries' <<<"$seen")
+        + [select(.dev | startswith("red")) | {key: "\($branch) \(.dev)", value: 0}]) | from_entries' <<<"$seen")
       told=$(jq -ce 'select(type == "object")' "$memory" 2>/dev/null) || told='{}'
       # What has gone is forgotten, and new if it comes back. A send-back happened: it isn't retold.
       told=$(jq -c --argjson now "$now" 'with_entries(select($now[.key] != null or (.key | test(": sent back "))))
         | reduce ($now | keys[]) as $k (.; .[$k] //= {since: (now | floor), n: 0})' <<<"$told")
       # On two looks, the second from a newer report (dev and SILENT: any). Free places and waiting: after an hour.
       # STUCK, SILENT, FORGOT, OVER and a red dev are told again each hour they last.
-      news=$(jq -nc --argjson now "$now" --argjson before "$before" --argjson told "$told" '
+      news=$(jq -nc --arg red "$dev_branch red" --argjson now "$now" --argjson before "$before" --argjson told "$told" '
         [$now | to_entries[] | .key as $k | .value as $at | $told[$k] as $t
-          | select(($k | startswith("dev ")) or ($before[$k] != null
+          | select(($k | startswith($red)) or ($before[$k] != null
               and (($k | test(" SILENT\\b")) or $at > $before[$k])))
           | if $t.n == 0 then
               select(($k | test(" (WORKING|WAITING)\\b") | not) or now - $t.since >= 3600) | {$k, word: "NEW", n: 1}
-            elif $t.n >= 1 and now - $t.at >= 3600 and ($k | test(" (STUCK|SILENT|FORGOT|OVER)\\b|^dev "))
+            elif $t.n >= 1 and now - $t.at >= 3600 and (($k | test(" (STUCK|SILENT|FORGOT|OVER)\\b")) or ($k | startswith($red)))
               and ($k | test(": sent back ") | not) then {$k, word: "STILL", n: 2}
             else empty end]')
       next=$(jq -c --argjson news "$news" 'reduce $news[] as $x (.; .[$x.k] += {at: (now | floor), n: $x.n})' <<<"$told") &&

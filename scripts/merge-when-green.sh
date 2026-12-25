@@ -2,7 +2,8 @@
 # Merges a PR whose head commit was passed by review (scripts/verdict-ok.sh), once every check
 # on it has finished green, unless the last checkpoint on dev is red, and, when the base has moved
 # since those checks, once the tests pass on the two together (docs/process/CI.md). Never a draft,
-# nor a commit on which a full check didn't run.
+# nor a commit on which a full check didn't run. The test of the two together takes a place among
+# GitHub's jobs first (places.sh, #1538).
 # usage: scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>" ["<message>"]
 # Cloud sessions reach GitHub only through `gh api` REST. Run it in the background: it waits.
 set -euo pipefail
@@ -147,6 +148,12 @@ had_by_own_run() {
 }
 test_merge() {
   local tree merge found id='' status='' conclusion='' polls=0 failed=0
+  # A place among GitHub's jobs first (#1538): dev may move during the wait, so it is read after.
+  scripts/places.sh take "$pr" merge || {
+    echo "NOT MERGED: stopped while waiting for a place"
+    exit 1
+  }
+  look
   tree=$(git merge-tree --write-tree "$tip" "$sha") &&
     merge=$(git commit-tree "$tree" -p "$tip" -p "$sha" -m "premerge: #$pr into $base") || {
     echo "NOT MERGED: couldn't merge $sha into today's $base; merge $base into the branch"

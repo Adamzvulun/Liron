@@ -31,6 +31,7 @@ const pull = (more: object = {}) =>
   answer('pull', {
     state: 'open',
     draft: true,
+    mergeable: true,
     head: { sha, ref: 'claude/x' },
     created_at: '2026-12-25T10:00:00Z',
     ...more,
@@ -40,6 +41,17 @@ const checks = (...runs: Check[]) =>
   answer('checks', {
     total_count: runs.length,
     check_runs: runs.map(([name, conclusion], id) => ({
+      id,
+      name,
+      conclusion,
+      status: conclusion ? 'completed' : 'in_progress',
+    })),
+  });
+
+/** The `all checks` runs of the commit once it is marked ready. */
+const full = (...runs: [name: string, conclusion: string | null, id: number][]) =>
+  answer('full', {
+    check_runs: runs.map(([name, conclusion, id]) => ({
       id,
       name,
       conclusion,
@@ -88,6 +100,17 @@ beforeEach(() => {
     copyFileSync(resolve('scripts', name), join(repo, 'scripts', name));
   chmodSync(join(repo, 'scripts', 'ready.sh'), 0o755);
   writeFileSync(join(repo, SPEC), '');
+  // The line for GitHub's places has its own tests (places.test.ts); here it says what it was asked.
+  writeFileSync(
+    join(repo, 'scripts', 'places.sh'),
+    `#!/bin/sh
+echo "$*" >>"${at('placed')}"
+[ "$1" = take ] || exit 0
+[ ! -f "${at('waited')}" ] || cp "${at('waited')}" "${at('pull')}"
+[ ! -f "${at('reddens')}" ] || cp "${at('reddens')}" "${at('log')}"
+`,
+    { mode: 0o755 },
+  );
   git('init', '-qb', 'claude/x');
   git('config', 'user.name', 'Test');
   git('config', 'user.email', 'test@example.invalid');
@@ -97,16 +120,25 @@ beforeEach(() => {
   pull();
   checks(['check', 'success'], ['draft checks', 'success']);
   answer('runs', { workflow_runs: [] });
+  full(['all checks', 'success', 100]);
   // As GitHub: the checks of this commit only.
   tool(
     'gh',
     `cd "${fake}"
 for filter; do :; done
+# After the place is taken, as many calls that match the flaky pattern fail as are left.
+if [ -f left ] && [ -f placed ] && [ "$(cat left)" -gt 0 ] && echo "$*" | grep -qe "$(cat flaky)"; then
+  echo $(($(cat left) - 1)) >left
+  exit 1
+fi
 case "$*" in
 *ready_for_review*) echo "$*" >>marked ;;
 */logs) cat log ;;
 */jobs\\?*) cat jobs ;;
 *workflows/ci.yml/runs*) cat runs ;;
+*actions/runs\\?head_sha=*) jq -r "$filter" commit-runs ;;
+*check_name=all*) # the full run's checks are there once it is marked ready
+  if [ -f marked ] || [ -f commit-runs ]; then jq -r "$filter" full; else jq -r "$filter" older 2>/dev/null || echo 0; fi ;;
 *commits/$(git -C "${repo}" rev-parse HEAD)/check-runs*) jq -r "$filter" checks ;;
 *check-runs*) echo '{"total_count":0,"check_runs":[]}' | jq -r "$filter" ;;
 *pulls/1*) jq -r "$filter" pull ;;
@@ -152,6 +184,102 @@ describe('ready.sh', () => {
     expect(read('played')).toBe('');
   });
 
+  it('takes a place before it marks ready, and ends with the full run’s result', () => {
+    const done = ready();
+    expect(read('placed')).toBe('take 1 full\n');
+    expect(done.said.trim().split('\n').slice(-2)).toEqual([
+      `READY: #1 at ${sha}`,
+      `FULL RUN GREEN: #1 at ${sha}`,
+    ]);
+  });
+
+  it('marks nothing ready when the head moved while it waited for a place', () => {
+    pull({ head: { sha: 'b'.repeat(40), ref: 'claude/x' } });
+    copyFileSync(at('pull'), at('waited'));
+    pull();
+    expect(ready()).toEqual(refused('the head moved'));
+    expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+  });
+
+  it('marks nothing ready when a spec turns red while it waits for a place', () => {
+    earlier('failure', TESTS, summary(SPEC));
+    answer('reddens', summary('tests/e2e/other.spec.ts'));
+    expect(ready()).toEqual(refused('gone red meanwhile'));
+    expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+  });
+
+  /** The pull request as it is once the place is taken. */
+  const afterTheWait = (more: object) => {
+    pull(more);
+    copyFileSync(at('pull'), at('waited'));
+    pull();
+  };
+
+  it('refuses when the branch conflicts with its base after the wait', () => {
+    afterTheWait({ mergeable: false, mergeable_state: 'draft' });
+    expect(ready()).toEqual(refused('conflicts with its base'));
+    expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+  });
+
+  it('asks again while GitHub hasn’t worked out whether it conflicts', () => {
+    pull({ mergeable: false });
+    copyFileSync(at('pull'), at('known'));
+    afterTheWait({ mergeable: null, mergeable_state: 'unknown' });
+    tool('sleep', `cp "${at('known')}" "${at('pull')}"`);
+    expect(ready()).toEqual(refused('conflicts with its base'));
+  });
+
+  it('goes on when GitHub never works it out', () => {
+    afterTheWait({ mergeable: null });
+    expect(ready()).toMatchObject({ ok: true, marked: true });
+  });
+
+  const flaky = (call: string, times: number) => {
+    answer('flaky', call);
+    answer('left', String(times));
+  };
+
+  it.each([
+    ['the pull request', 'pulls/1 ', "couldn't read #1"],
+    ['the red specs', 'ci.yml/runs', 'NOT READY'],
+    ['the checks before marking', 'check_name=all', "couldn't read the checks"],
+  ])('keeps its turn over a few failed reads of %s after the wait', (_, call, why) => {
+    flaky(call, 3);
+    expect(ready()).toMatchObject({ ok: true, marked: true });
+    expect(read('placed')).toBe('take 1 full\n');
+    rmSync(at('placed'));
+    rmSync(at('marked'));
+    flaky(call, 99);
+    expect(ready()).toEqual(refused(why));
+    expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+  });
+
+  it('takes no place for a draft it refuses', () => {
+    checks(['draft checks', 'failure']);
+    expect(ready()).toEqual(refused('not green'));
+    expect(read('placed')).toBe('');
+  });
+
+  it.each<[string, () => void, string]>([
+    ['red', () => full(['all checks', 'failure', 100]), 'failure'],
+    ['still going after 90 minutes', () => full(['all checks', null, 100]), 'not finished'],
+    [
+      'only an earlier ready’s green one',
+      () => {
+        answer('older', { check_runs: [{ id: 100 }] });
+        full(['all checks', 'success', 100]);
+      },
+      'not finished',
+    ],
+    ['unreadable', () => answer('full', 'not json'), 'can’t be read'],
+  ])('ends non-zero when the full run is %s', (_, set, why) => {
+    set();
+    const done = ready();
+    expect(done).toMatchObject({ ok: false, marked: true });
+    expect(done.said.trim().split('\n').at(-1)).toContain(`FULL RUN NOT GREEN`);
+    expect(done.said).toContain(why);
+  });
+
   it.each<[string, () => void, string]>([
     ['red', () => checks(['check', 'failure'], ['draft checks', 'failure']), 'not green: failure'],
     ['cancelled', () => checks(['draft checks', 'cancelled']), 'not green: cancelled'],
@@ -178,8 +306,8 @@ describe('ready.sh', () => {
     expect(ready()).toEqual(refused('no draft run'));
   });
 
-  it('refuses a pull request that is not an open draft', () => {
-    pull({ draft: false });
+  it('refuses a pull request that is not open', () => {
+    pull({ state: 'closed', draft: false });
     expect(ready()).toEqual(refused("isn't an open draft"));
     pull({ state: 'closed' });
     expect(ready()).toEqual(refused("isn't an open draft"));
@@ -213,6 +341,76 @@ describe('ready.sh', () => {
     earlier('failure', TESTS, summary(SPEC));
     tool('npx', `cd "${repo}" && ${change}`);
     expect(ready()).toEqual(refused(why));
+  });
+
+  describe('run again on a pull request that is ready already', () => {
+    type Run = [id: number, status: string, suite: number];
+    const runsOf = (...list: Run[]) =>
+      answer('commit-runs', {
+        workflow_runs: list.map(([id, status, check_suite_id]) => ({
+          ...{ id, status, check_suite_id },
+          path: '.github/workflows/ci.yml',
+        })),
+      });
+    const gates = (...list: [suite: number, conclusion: string][]) =>
+      answer('full', {
+        check_runs: list.map(([suite, conclusion], id) => ({
+          ...{ id, name: 'all checks', conclusion, status: 'completed' },
+          check_suite: { id: suite },
+        })),
+      });
+    beforeEach(() => pull({ draft: false }));
+    const last = (said: string) => said.trim().split('\n').at(-1);
+
+    it.each([
+      ['success', true, `FULL RUN GREEN: #1 at `],
+      ['failure', false, `FULL RUN NOT GREEN (failure): #1 at `],
+    ])('reports a result that is there at once: %s', (conclusion, ok, line) => {
+      runsOf([8, 'completed', 80], [7, 'completed', 70]);
+      gates([80, conclusion]);
+      tool('sleep', 'exit 1');
+      const done = ready();
+      expect(done).toMatchObject({ ok, marked: false });
+      expect(last(done.said)).toBe(line + sha);
+      expect(read('placed')).toBe('');
+      expect(read('played')).toBe('');
+    });
+
+    it('waits for a run still going, and takes none of an earlier ready’s results', () => {
+      // While it waits, the newest run ends, and its green gate with it turns red.
+      runsOf([9, 'completed', 90], [7, 'completed', 70]);
+      gates([70, 'success'], [90, 'failure']);
+      copyFileSync(at('commit-runs'), at('ended'));
+      copyFileSync(at('full'), at('red-gate'));
+      runsOf([9, 'in_progress', 90], [7, 'completed', 70]);
+      gates([70, 'success'], [90, 'success']);
+      tool(
+        'sleep',
+        `cp "${at('ended')}" "${at('commit-runs')}"; cp "${at('red-gate')}" "${at('full')}"`,
+      );
+      expect(last(ready().said)).toBe(`FULL RUN NOT GREEN (failure): #1 at ${sha}`);
+    });
+
+    it.each<[string, () => void]>([
+      ['only the draft’s run', () => runsOf([5, 'completed', 50])],
+      ['no run', () => runsOf()],
+    ])('takes nothing for green with %s', (_, set) => {
+      set();
+      gates([70, 'success']);
+      const done = ready();
+      expect(done).toMatchObject({ ok: false, marked: false });
+      expect(last(done.said)).toContain('FULL RUN NOT GREEN (unknown, not finished');
+    });
+
+    it('ends non-zero when the runs can’t be read', () => {
+      answer('commit-runs', 'not json');
+      expect(ready().said).toContain('can’t be read');
+    });
+
+    it('refuses a checkout at another commit', () => {
+      git('commit', '-qm', 'local', '--allow-empty');
+      expect(ready()).toEqual(refused("isn't at"));
+    });
   });
 
   it('refuses a tree that isn’t clean, or a checkout at another commit', () => {

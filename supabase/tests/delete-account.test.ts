@@ -117,6 +117,20 @@ describe('delete_my_account (#500)', () => {
     ).toBe(1);
   });
 
+  it('takes the player’s messages with it; another’s stay (#1514)', async () => {
+    await expect(
+      db.query(
+        `insert into player_messages (id, player_id, kind, body, place, version, user_agent, screen)
+         select gen_random_uuid(), id, 'bug', 'x', '', '', '', '' from auth.users where id in ($1, $2)`,
+        [B, C],
+      ),
+    ).resolves.toMatchObject({ affectedRows: 2 });
+    await as(B, 'select delete_my_account()');
+    expect((await db.query('select player_id from player_messages')).rows).toEqual([
+      { player_id: C },
+    ]);
+  });
+
   it('is only for a signed-in player: no one else’s account, no anonymous call', async () => {
     await expect(as(null, 'select delete_my_account()')).rejects.toThrow(/not signed in/);
     await db.exec('savepoint anon');

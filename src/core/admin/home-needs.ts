@@ -31,12 +31,13 @@ export type Need = {
   tone: 'gold' | 'ember';
 };
 
-/** What waits for the keeper: requests, errors in the last day, and any limit past 80%. */
+/** What waits for the keeper: requests, open messages, errors in the last day, and any limit past 80%. */
 export function needs(
   waiting: number,
   errors: ErrorGroup[] | null,
   usage: Usage | null,
   now = Date.now(),
+  messages = 0,
 ): Need[] {
   const out: Need[] = [];
   if (waiting > 0)
@@ -45,6 +46,15 @@ export function needs(
       n: String(waiting),
       title: waiting === 1 ? 'Request waiting' : 'Requests waiting',
       sub: waiting === 1 ? 'Someone wants to join' : 'People want to join',
+      tab: 'People',
+      tone: 'gold',
+    });
+  if (messages > 0)
+    out.push({
+      key: 'messages',
+      n: String(messages),
+      title: messages === 1 ? 'Message waiting' : 'Messages waiting',
+      sub: messages === 1 ? 'A player wrote to you' : 'Players wrote to you',
       tab: 'People',
       tone: 'gold',
     });
