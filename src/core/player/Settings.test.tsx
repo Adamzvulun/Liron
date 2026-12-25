@@ -3,9 +3,10 @@ import { expect, it, vi } from 'vitest';
 import { SettingsPage } from './Settings.tsx';
 
 // There is no DOM here: the page is called as a function, with its hooks kept by hand.
+const set = vi.hoisted(() => vi.fn());
 vi.mock('react', async (real) => ({
   ...(await real<typeof import('react')>()),
-  useState: (first: unknown) => [first, () => {}],
+  useState: (first: unknown) => [first, set],
   useRef: (first: unknown) => ({ current: first }),
   useEffect: () => {},
   useLayoutEffect: () => {},
@@ -39,5 +40,52 @@ it('signs out once when pressed again while the other tabs are being asked', asy
   await new Promise((done) => setTimeout(done));
   expect(onSignOut.mock.calls).toHaveLength(1);
   expect(query).toHaveBeenCalledOnce();
+  vi.unstubAllGlobals();
+});
+
+/** What a part of the page draws: the element of that name, called as the page is. */
+function part(node: ReactNode, name: string): ReactNode {
+  if (Array.isArray(node)) return node.map((n) => part(n, name)).find(Boolean);
+  const el = node as ReactElement<Props> | null;
+  if (!el?.props) return undefined;
+  if (typeof el.type === 'function' && el.type.name === name)
+    return (el.type as (props: Props) => ReactNode)(el.props);
+  return part(el.props.children, name);
+}
+
+it('forgets and deletes nothing while a way out is being looked into (#1425)', async () => {
+  let answer = () => {};
+  const query = vi.fn(() => new Promise((done) => (answer = () => done({ held: [] }))));
+  vi.stubGlobal('navigator', { locks: { query } });
+  const switching = {
+    other: () => ({ name: 'Keeper' }),
+    watch: () => () => {},
+    held: () => false,
+    said: () => '',
+    forget: vi.fn(),
+    switchTo: vi.fn(async () => null),
+    addAnother: vi.fn(async () => null),
+  };
+  const page = SettingsPage({
+    state: { profile: null } as Parameters<typeof SettingsPage>[0]['state'],
+    onNameChange: async () => true,
+    onSignOut: () => {},
+    switching,
+    account: {} as Parameters<typeof SettingsPage>[0]['account'],
+  });
+  const accounts = part(page, 'SwitchRows');
+  row(accounts, 'Switch to Keeper')?.onClick?.();
+  expect(query).toHaveBeenCalledOnce();
+  set.mockClear();
+  row(accounts, 'Forget Keeper')?.onClick?.();
+  row(part(page, 'DeleteRow'), 'Delete my account')?.onClick?.();
+  expect(switching.forget).not.toHaveBeenCalled();
+  expect(set).not.toHaveBeenCalled();
+  answer();
+  await new Promise((done) => setTimeout(done));
+  expect(switching.switchTo).toHaveBeenCalledOnce();
+  // Once the answer is in, the row below takes a press again.
+  row(accounts, 'Forget Keeper')?.onClick?.();
+  expect(switching.forget).toHaveBeenCalledOnce();
   vi.unstubAllGlobals();
 });
