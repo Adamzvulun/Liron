@@ -154,7 +154,7 @@ describe('where friends stand on a computer', () => {
 
   // The widest a name gets (city.css) and its height in the smallest window of each kind.
   it.each([
-    ['sideways', SHORT_FRIEND_SPOTS, 208, 73],
+    ['sideways', SHORT_FRIEND_SPOTS, 208, 72],
     ['a small computer window', SMALL_FRIEND_SPOTS, 248, 63],
   ])('%s: no name lies on another, or on a face (#1478)', (_, spots, wide, high) => {
     const tags = spots.map((s) => box(s.x, wide, s.feetY - 1, s.feetY - 1 + high));

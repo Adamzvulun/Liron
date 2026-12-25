@@ -208,15 +208,15 @@ export const SHORT = '(max-height: 500px)';
 export const SHORT_FRIEND_SPOTS = [
   // Each side at two heights, so neighbors’ names have room to be whole. The first stands low
   // enough for their name to pass under your feet (#1478).
-  { x: 920, feetY: 880 },
+  { x: 920, feetY: 887 },
   { x: 1220, feetY: 900 },
-  { x: 793, feetY: 800 },
+  { x: 836, feetY: 815 },
   { x: 1470, feetY: 800 },
 ];
 /** A small computer window: as sideways, but its names are wider and the Notice Board’s sign too,
  * so the outer left one stands further in, the name under the first one’s face (#1478). */
 export const SMALL_FRIEND_SPOTS = SHORT_FRIEND_SPOTS.map((spot, i) =>
-  i === 2 ? { x: 820, feetY: 810 } : spot,
+  i === 2 ? { x: 820, feetY: 815 } : spot,
 );
 /** In a window drawn smaller than this the two rows stand closer than a name is tall (12 px): only
  * four are seated, further apart. City marks it `city--small` for the CSS. */
