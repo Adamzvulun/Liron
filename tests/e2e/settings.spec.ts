@@ -29,7 +29,7 @@ test('the groups come in their order, and what Adam can see is in plain view', a
   ]);
   await expect(
     page.getByText(
-      'Your name, email, progress and activity, never your notes, recordings or pasted lyrics.',
+      'Your name, email, progress, activity and the messages you send Adam, never your notes, recordings or pasted lyrics.',
     ),
   ).toBeVisible();
 });
@@ -78,7 +78,8 @@ for (const width of [320, 412, 640, 1280])
         .locator('.settings__row', { hasText: 'Movement on the square' })
         .evaluateAll((rows) => rows.reduce((h, row) => h + row.getBoundingClientRect().height, 0));
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
-      expect(height - extra).toBeLessThan(1250);
+      // 1,250 until #1515: its closed row is 51 px, and the privacy sentence's new line 18 px.
+      expect(height - extra).toBeLessThan(1319);
     }
     for (const row of await page.locator('.settings__row').all())
       expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
