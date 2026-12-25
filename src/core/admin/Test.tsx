@@ -15,12 +15,14 @@ const buttonOf = (a: Exclude<Asking, null>) =>
 function Confirm({ text, onYes, onKeep }: { text: string; onYes: () => void; onKeep: () => void }) {
   return (
     <>
-      <span role="status">{text}</span>
-      <button id="test-yes" type="button" className="admin__tab" onClick={onYes}>
-        Yes, do it
-      </button>
-      <button type="button" className="admin__tab" onClick={onKeep}>
+      <span role="status" className="tool__ask">
+        {text}
+      </span>
+      <button id="test-keep" type="button" className="admin__tab" onClick={onKeep}>
         Keep
+      </button>
+      <button type="button" className="admin__tab" onClick={onYes}>
+        Yes, do it
       </button>
     </>
   );
@@ -90,8 +92,8 @@ export function TestView({
           <Confirm
             text={
               asking === 'all'
-                ? 'Finish every step of every road? Sample friends, challenges, achievements, titles, gear, furniture, wallpapers, floors and the roof will show too, for you only.'
-                : `Send ${s.place} back to the very start?`
+                ? 'Finish every step of every road? This replaces your own saved progress in every place and can’t be undone. Sample friends, challenges, achievements, titles, gear, furniture, wallpapers, floors and the roof will show too, for you only.'
+                : `Send ${s.place} back to the very start? This replaces your own saved progress there and can’t be undone.`
             }
             onYes={() => onDo(asking === 'all' ? 'all' : 0)}
             onKeep={() => onAsk(null)}
@@ -170,7 +172,7 @@ export function TestView({
                       <span className="tool__step">{step.title}</span>
                       {asking === i ? (
                         <Confirm
-                          text={`Put ${s.place} at “${step.title}”?`}
+                          text={`Put ${s.place} at “${step.title}”? This replaces your own saved progress there and can’t be undone.`}
                           onYes={() => onDo(i)}
                           onKeep={() => onAsk(null)}
                         />
@@ -253,8 +255,8 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
   const shownDoor = doors.includes(door) ? door : (doors[0] ?? '');
 
   const ask = (a: Asking) => {
-    // Confirm takes focus; Keep hands it back to the button that asked.
-    setFocus(a === null ? (asking === null ? null : buttonOf(asking)) : 'test-yes');
+    // The safe answer takes focus; Keep hands it back to the button that asked.
+    setFocus(a === null ? (asking === null ? null : buttonOf(asking)) : 'test-keep');
     setAsking(a);
   };
   const run = async (n: number | 'all') => {

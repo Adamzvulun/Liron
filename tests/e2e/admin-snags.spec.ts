@@ -330,8 +330,10 @@ const pressAccept = async (page: Page, n: number) => {
 /** How many times a screen reader is told: alerts, and statuses that were there before. */
 const timesHeard = (page: Page, words: RegExp) =>
   page.evaluate((source) => {
-    const live = [...document.querySelectorAll('[role="alert"], [data-was-there]')].filter((el) =>
-      new RegExp(source, 'i').test(el.textContent ?? ''),
+    const live = [...document.querySelectorAll('[role="alert"], [data-was-there]')].filter(
+      (el) =>
+        // What a hidden section holds is never read out.
+        el.checkVisibility() && new RegExp(source, 'i').test(el.textContent ?? ''),
     );
     return live.filter((el) => !live.some((other) => other !== el && other.contains(el))).length;
   }, words.source);

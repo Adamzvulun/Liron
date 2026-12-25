@@ -297,7 +297,7 @@ test('the Players tab searches, opens a player’s roads, and axe is clean', asy
   await expect(page.getByRole('heading', { name: 'Noa' })).toBeFocused();
   await expect(page.getByRole('progressbar', { name: 'Morse road' })).toBeVisible();
   expect(asked).toEqual({ p_id: '2' });
-  await page.getByRole('button', { name: 'Back to players' }).click();
+  await page.getByRole('button', { name: '‹ People' }).click();
   await expect(page.getByRole('searchbox')).toBeFocused();
   await expect(page.getByRole('searchbox')).toHaveValue('NOA@');
   const { violations } = await new AxeBuilder({ page })
@@ -357,7 +357,7 @@ test('the Test tab puts the admin at a step, asking first, for the signed-in use
     .getByRole('button', { name: /^Put me here:/ })
     .nth(3)
     .click();
-  await expect(page.getByRole('button', { name: 'Yes, do it' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Keep', exact: true })).toBeFocused();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -669,7 +669,7 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
   expect(sent().p_key).not.toBe(failed);
 });
 
-test('Accept sends only the id, drops the row, and handles already, a failure and a gone row', async ({
+test('Accept sends only the id, answers on its card, and handles already, a failure and a gone row', async ({
   page,
 }) => {
   await asking(page, true);
@@ -705,10 +705,14 @@ test('Accept sends only the id, drops the row, and handles already, a failure an
   await page.goto('/admin');
   await page.getByRole('tab', { name: 'People' }).click();
   await expect(page.getByRole('heading', { name: '4 waiting' })).toBeVisible();
+  await page.getByRole('button', { name: 'Show all 4' }).click();
+  const card = (email: string) => page.getByRole('listitem').filter({ hasText: email });
 
   await page.getByRole('button', { name: 'Accept Dana' }).click();
-  await expect(page.getByRole('heading', { name: '3 waiting' })).toBeFocused();
-  await expect(page.getByText('dana@example.com')).toHaveCount(0);
+  await expect(card('dana@example.com').getByText('Invite sent.')).toBeVisible();
+  await expect(card('dana@example.com').getByRole('heading', { name: 'Dana' })).toBeFocused();
+  await expect(card('dana@example.com').getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '3 waiting' })).toBeVisible();
   expect(sent[0]?.body).toEqual({ action: 'accept', id: 'r1' });
   expect(sent[0]?.auth).toMatch(/^Bearer \S+$/);
 
@@ -717,14 +721,19 @@ test('Accept sends only the id, drops the row, and handles already, a failure an
   await expect(page.getByRole('heading', { name: '2 waiting' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Accept Kim' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'Couldn’t do that one' })).toBeVisible();
-  await expect(page.getByText('kim@example.com')).toBeVisible();
+  await expect(card('kim@example.com').getByRole('status')).toHaveText(
+    'Couldn’t send the invite. Try again.',
+  );
   await expect(page.getByRole('button', { name: 'Accept Kim' })).toBeFocused();
 
   const before = loads;
   await page.getByRole('button', { name: 'Accept Sam' }).click();
   await expect(page.getByRole('heading', { name: '1 waiting' })).toBeVisible();
   expect(loads).toBeGreaterThan(before);
+  await expect(page.getByText('sam@example.com')).toHaveCount(0);
+  // Reading the list again keeps the answered cards.
+  await expect(card('dana@example.com').getByText('Invite sent.')).toBeVisible();
+  await expect(card('lee@example.com').getByText('Already a player')).toBeVisible();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -788,7 +797,7 @@ test('a player’s page switches access off and deletes after the name is typed'
   expect(sent).toHaveLength(2);
   expect(sent[1]?.body).toBe('{"action":"delete","user":"22222222-2222-2222-2222-222222222222"}');
   // Back on the list, the deleted player is gone without a reload.
-  await panel.getByRole('button', { name: 'Back to players' }).click();
+  await page.getByRole('button', { name: '‹ People' }).click();
   await expect(panel.getByText('No players yet.')).toBeVisible();
 });
 
@@ -985,7 +994,7 @@ test('each section opens from the purse, axe is clean, and nothing spills sidewa
       await sheet.getByRole('tab', { name }).click();
       await expect(sheet.getByRole('tabpanel', { name })).toBeVisible();
       if (name === 'People') {
-        const back = sheet.getByRole('button', { name: 'Back to players' });
+        const back = sheet.getByRole('button', { name: '‹ People' });
         if (await back.isVisible()) await back.click();
         await expect(sheet.getByText('2 players').filter({ visible: true }).first()).toBeVisible();
       }
@@ -1230,7 +1239,7 @@ test('a gift that works says so beside Give, read out, and is gone on the way ba
   await expect(done).toBeVisible();
   await besideGive(done, give);
   expect(await readOut(done), 'a screen reader hears it').toBe(true);
-  await sheet.getByRole('button', { name: 'Back to players' }).click();
+  await sheet.getByRole('button', { name: '‹ People' }).click();
   await sheet.getByRole('button', { name: 'Noa' }).click();
   await expect(give).toBeVisible();
   await expect(sheet.getByText('Gave 100 gold')).toHaveCount(0);
@@ -1389,7 +1398,7 @@ test('a gift with no answer yet keeps its key when the player’s page is left',
   await gold.fill('100');
   await why.fill('lost a day');
   await again(give, keys, 1);
-  await sheet.getByRole('button', { name: 'Back to players' }).click();
+  await sheet.getByRole('button', { name: '‹ People' }).click();
   await sheet.getByRole('button', { name: 'Noa' }).click();
   await gold.fill('100');
   await why.fill('lost a day');
@@ -1543,8 +1552,7 @@ for (const how of ['left the page', 'closed the keeper’s room'] as const)
     const { keys, answer } = await heldGift(page);
     await fillGift(gold, why);
     await again(give, keys, 1);
-    if (how === 'left the page')
-      await sheet.getByRole('button', { name: 'Back to players' }).click();
+    if (how === 'left the page') await sheet.getByRole('button', { name: '‹ People' }).click();
     else await sheet.getByRole('button', { name: 'Close' }).click();
     const done = page.waitForResponse('**/rest/v1/rpc/admin_gift');
     answer();

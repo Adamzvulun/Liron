@@ -64,6 +64,13 @@ describe('the Test tab view', () => {
     // The first step is asked about as index 0, not mistaken for "no question".
     expect(view({ asking: 0 })).toContain('Put MORSE at “First lamp”?');
   });
+  it('each question says it replaces your own progress, with the safe answer first', () => {
+    for (const asking of [0, 'start', 'all'] as const) {
+      const html = view({ asking });
+      expect(html).toMatch(/replaces your own saved progress.*can’t be undone/);
+      expect(html.indexOf('>Keep<')).toBeLessThan(html.indexOf('>Yes, do it<'));
+    }
+  });
   it('speaks in a status region and shows errors as alerts', () => {
     expect(view({ said: 'Done: you’re at it.' })).toContain('role="status">Done: you’re at it.');
     expect(view({ failed: 'Couldn’t save morse: boom' })).toContain(

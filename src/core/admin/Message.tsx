@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import { send } from './messageApi.ts';
+import { useDraft } from './room.ts';
 
 export const MAX_TEXT = 280;
 export const MAX_DAYS = 30;
@@ -103,6 +104,7 @@ export function Message({ client = supabase }: { client?: Client | null }) {
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState(false);
+  useDraft('message', !busy && text.trim() !== '');
   // Clear and its confirm swap places, so focus follows: to Keep, and back to Clear.
   const [focus, setFocus] = useState<string | null>(null);
   useEffect(() => {

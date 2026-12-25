@@ -12,6 +12,8 @@ import { Log } from './Log.tsx';
 import { Requests } from './Requests.tsx';
 import { Home } from './Home.tsx';
 import { Test } from './Test.tsx';
+import { useHistoryState } from '../router.ts';
+import { playerOf } from './room.ts';
 import './admin.css';
 
 const ICONS: Record<(typeof TABS)[number], string> = {
@@ -24,7 +26,15 @@ const ICONS: Record<(typeof TABS)[number], string> = {
 
 /** Sections per the WAI-ARIA tabs pattern: arrows, Home and End move; only the chosen tab is in the tab order. A bar at the bottom on a phone, a rail at the side from 900 px (admin.css). */
 function AdminTabs({ services }: { services?: ServicesSource }) {
-  const [at, setAt] = useState(0);
+  // An opened player, from the history entry (room.ts): People shows them alone.
+  const player = playerOf(useHistoryState());
+  const [at, setAt] = useState(() => (player ? 1 : 0));
+  // Back or Forward can change who is open from another section: show it, or nothing seems to happen.
+  const [was, setWas] = useState(player);
+  if (was !== player) {
+    setWas(player);
+    setAt(1);
+  }
   // Requests waiting, reported by the Requests panel's own load (no second fetch); null until it lands.
   const [waiting, setWaiting] = useState<number | 'error' | null>(null);
   const badge = (name: string) => (name === 'People' && typeof waiting === 'number' ? waiting : 0);
@@ -88,8 +98,11 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
             />
           ) : name === 'People' ? (
             <>
-              <Requests onCount={setWaiting} />
-              <Players />
+              {/* Hidden, not gone: a card keeps the answer to its Accept. */}
+              <div hidden={!!player}>
+                <Requests onCount={setWaiting} />
+              </div>
+              <Players active={i === at} />
             </>
           ) : name === 'Health' ? (
             <>

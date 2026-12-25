@@ -538,6 +538,11 @@
   border-top: 1px solid var(--ink);
 }
 
+.tool__ask {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+
 .tool__step {
   flex: 1 1 10ch;
   overflow-wrap: anywhere;
@@ -744,6 +749,21 @@
 .admin-card__ask {
   flex-basis: 100%;
   font-weight: 700;
+}
+
+.admin-card .admin-card__answer:not(:empty) {
+  margin-top: 8px;
+  font-weight: 700;
+}
+
+.admin-card h3:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+.admin-fold {
+  width: 100%;
+  margin-top: 12px;
 }
 
 .admin__tab--primary {
