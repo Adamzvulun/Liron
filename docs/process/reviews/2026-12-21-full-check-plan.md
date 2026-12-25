@@ -1,6 +1,6 @@
 # The full QA, UX and UI check: plan (2026-12-21)
 
-**Status:** planned, not run. Adam asked for "a full qa/ux/ui check on the site"; the wider plan is [guide-settings-qa-2026-12-21.md](../../research/guide-settings-qa-2026-12-21.md).
+**Status:** done on 2026-12-24, but for Adam's iPhone (#984): [what it found](2026-12-25-full-check.md). Adam asked for "a full qa/ux/ui check on the site"; the wider plan is [guide-settings-qa-2026-12-21.md](../../research/guide-settings-qa-2026-12-21.md).
 
 **The question it answers:** what would stop, confuse or annoy a player, or Adam as keeper, on any screen, and how badly?
 
