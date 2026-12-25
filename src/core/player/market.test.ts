@@ -76,12 +76,14 @@ describe('where a bought ware is found (#1418)', () => {
     expect(of('tarboosh', 'gear', 'head')).toBe('In the Wardrobe, look under Gear, then Head.');
     expect(of('sand-cat', 'gear', 'pet')).toBe('In the Wardrobe, look under Gear, then Companion.');
     expect(of('indigo', 'color')).toBe('In the Wardrobe, look under Gear, then Tunic dye.');
-    expect(of('chair', 'furniture')).toBe('Press Decorate there, and find it under “In the tray”.');
+    expect(of('chair', 'furniture')).toBe(
+      'At your house, press Decorate. It’s under “In the tray”.',
+    );
     expect(of('floor-terracotta', 'style')).toBe(
-      'Press Decorate there, and choose it under Floor.',
+      'At your house, press Decorate, then choose it under Floor.',
     );
     expect(of('wallpaper-zellige', 'style')).toBe(
-      'Press Decorate there, and choose it under Wallpaper.',
+      'At your house, press Decorate, then choose it under Wallpaper.',
     );
   });
 });

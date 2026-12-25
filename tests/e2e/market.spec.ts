@@ -883,6 +883,103 @@ test.describe('the Market (#49)', () => {
     await expect(page.getByText('500 gold', { exact: true })).toBeVisible();
   });
 
+  test('a buy with no answer says so after 10 s, and a late answer counts (#1418)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await signedIn(page, [], [], null, [], { gold: 500 });
+    const spent = spending(page);
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/buy_item', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+    const other = page.getByRole('button', { name: 'Buy Indigo dye for 60 gold' });
+    await ware.getByRole('button', { name: /^Buy/ }).click();
+    await expect(other).toBeDisabled();
+    await page.clock.fastForward(10_000);
+    await expect(ware.getByRole('status')).toHaveText(
+      'No answer came. It may still have gone through.',
+    );
+    await expect(other).toBeEnabled();
+    // A second press joins the first: one buy, and the words come again.
+    await page.clock.fastForward(500);
+    await ware.getByRole('button', { name: /^Buy/ }).click();
+    await expect(other).toBeDisabled();
+    await page.clock.fastForward(10_000);
+    await expect(other).toBeEnabled();
+    answer();
+    await expect(ware.getByText('Red tarboosh is yours.')).toBeVisible();
+    await expect(ware.getByText('In the Wardrobe, look under Gear, then Head.')).toBeVisible();
+    expect(spent).toHaveLength(1);
+  });
+
+  test('a gift with no answer says so after 10 s, and the list can close (#1418)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/give_item', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/market');
+    const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+    await ware.getByRole('button', { name: 'Give to a friend' }).click();
+    await page.clock.fastForward(500);
+    await ware.getByRole('button', { name: 'Basma' }).click();
+    await page.clock.fastForward(10_000);
+    await expect(ware.getByText('No answer came. It may still have gone through.')).toBeVisible();
+    await page.clock.fastForward(500);
+    await ware.getByRole('button', { name: 'Cancel' }).click();
+    await expect(ware.getByRole('group')).toHaveCount(0);
+    answer();
+    await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+    await expect(page.getByText('440 gold', { exact: true })).toBeVisible();
+  });
+
+  test('when the stall has changed, the new wares come and the words stay (#1418)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], null, [], { gold: 500 });
+    let gone = false;
+    await page.route('**/rest/v1/rpc/buy_item', (route) => {
+      gone = true;
+      return route.fulfill({ status: 400, json: { message: 'not for sale today' } });
+    });
+    await page.route('**/rest/v1/rpc/market_today', async (route) => {
+      if (!gone) return route.fallback();
+      return route.fulfill({
+        json: {
+          day: '2026-11-10',
+          wares: [
+            {
+              id: 'indigo',
+              kind: 'color',
+              slot: null,
+              rarity: 'common',
+              price: 60,
+              owned: false,
+              affordable: true,
+            },
+          ],
+        },
+      });
+    });
+    await page.goto('/market');
+    await page.getByRole('button', { name: 'Buy Red tarboosh for 60 gold' }).focus();
+    await page.keyboard.press('Enter');
+    const words = page.getByText('That’s gone; the stall has new wares today.');
+    await expect(words).toBeVisible();
+    await expect(words).toBeFocused();
+    await expect(page.getByRole('listitem').filter({ hasText: 'Red tarboosh' })).toHaveCount(0);
+  });
+
   test('what you own says so instead of a price', async ({ page }) => {
     await signedIn(page, [], [], null, [], {
       gold: 500,

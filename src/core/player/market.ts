@@ -41,10 +41,10 @@ export function wareNote(w: Ware): string {
 
 /** Where a ware just bought is found, in the words of the screen that holds it (#1418). */
 export function whereIs(w: Ware): string {
-  if (w.kind === 'furniture') return 'Press Decorate there, and find it under “In the tray”.';
+  if (w.kind === 'furniture') return 'At your house, press Decorate. It’s under “In the tray”.';
   if (w.kind === 'style') {
     const under = w.id.startsWith('floor-') ? 'Floor' : 'Wallpaper';
-    return `Press Decorate there, and choose it under ${under}.`;
+    return `At your house, press Decorate, then choose it under ${under}.`;
   }
   const under = w.kind === 'color' ? 'Tunic dye' : SLOTS.find((s) => s.id === w.slot)?.label;
   return `In the Wardrobe, look under Gear, then ${under}.`;

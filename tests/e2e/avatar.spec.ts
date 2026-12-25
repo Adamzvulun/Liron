@@ -801,3 +801,17 @@ test('at 844×390 the buttons’ row has a ground of its own (#1398)', async ({ 
     'rgba(0, 0, 0, 0)',
   );
 });
+
+test('a save that gets no answer says so, and can be pressed again (#1418)', async ({ page }) => {
+  await page.clock.install();
+  await signedIn(page);
+  await page.route('**/rest/v1/profiles**', (route) =>
+    route.request().method() === 'PATCH' ? undefined : route.fallback(),
+  );
+  const { panel, save, pick } = await openWardrobe(page);
+  await pick('Curls');
+  await save.click();
+  await page.clock.fastForward(10_000);
+  await expect(panel.getByText(/No answer came/)).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Save my look' })).toBeEnabled();
+});

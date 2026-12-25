@@ -316,7 +316,12 @@ export function Market({
                 />
                 <div className="market__words">
                   <span className="market__name">{wareName(w)}</span>
-                  <span className="panel__note">{wareNote(w)}</span>
+                  {/* Once bought, where to find it, in the note’s place: the board has no line to spare. */}
+                  <span className="panel__note">
+                    {said?.id === w.id && said.ok && w.kind !== 'functional'
+                      ? whereIs(w)
+                      : wareNote(w)}
+                  </span>
                 </div>
                 <div className="market__price" data-price={w.id} tabIndex={-1}>
                   {w.owned ? (
@@ -367,9 +372,6 @@ export function Market({
                     <Link className="market__try" href="/house#wardrobe">
                       Try it on at your house
                     </Link>
-                  )}
-                  {said?.id === w.id && said.ok && w.kind !== 'functional' && (
-                    <span className="panel__note market__how">{whereIs(w)}</span>
                   )}
                   {offer && offer.friends.length > 0 && w.kind !== 'functional' && (
                     <GiftOffer
