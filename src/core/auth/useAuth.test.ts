@@ -15,6 +15,7 @@ vi.mock('./pageAccount.ts', () => ({
   leftBehind: () => page.behind,
 }));
 vi.mock('./supabase.ts', () => ({
+  waitingLink: '',
   supabase: {
     auth: {
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),

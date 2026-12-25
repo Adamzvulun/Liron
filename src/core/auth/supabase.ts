@@ -5,9 +5,19 @@ import { reloadIfStale } from '../staleTab.ts';
 import { deviceStorage } from './accounts.ts';
 import { readSupabaseConfig, type SupabaseConfig } from './config.ts';
 import type { Db } from './db.ts';
-import { isOwn, ownSession, pageFetch } from './pageAccount.ts';
+import { isOwn, linkForAnother, ownSession, pageFetch } from './pageAccount.ts';
 
 const result = readSupabaseConfig(import.meta.env);
+
+/**
+ * The account of an emailed link that waits to be taken in, '' for none (#1431): another account's,
+ * in a browser that can say whether a tab would lose work to it. `supabase.auth.initialize()` then
+ * takes it in.
+ */
+export const waitingLink =
+  globalThis.navigator && 'locks' in navigator
+    ? linkForAnother(globalThis.window?.location.hash ?? '')
+    : '';
 
 /** A part loaded when first asked for, and shared from then on. A failed load isn't kept here. */
 function later<T>(load: () => Promise<T>, failed?: (e: unknown) => void): () => Promise<T> {
@@ -38,6 +48,7 @@ function connect({ url, publishableKey: key }: SupabaseConfig): Db {
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: true,
+    skipAutoInitialize: waitingLink !== '',
     flowType: 'implicit',
     fetch: pageFetch,
   });

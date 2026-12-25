@@ -6,7 +6,7 @@ export const reloadWarning = (lesson: string) =>
   `Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish ${lesson} to save it.`;
 
 /** What would save it, “a lesson in the A and one in the B”; empty with nothing unsaved. */
-const toSave = (places = unsentPlaces()) =>
+export const toSave = (places = unsentPlaces()) =>
   places
     .map((place, i) => `${i ? 'one' : 'a lesson'} in the ${place}`)
     .join(', ')

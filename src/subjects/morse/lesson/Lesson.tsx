@@ -54,6 +54,8 @@ export function KochLesson({ api }: { api: SubjectApi }) {
   const [saveFailed, setSaveFailed] = useState(false);
   const [due, setDue] = useState<Set<string>>(new Set());
   const [stage, setStage] = useState<Stage>({ kind: 'start' });
+  const inRound = stage.kind === 'meet' || stage.kind === 'run';
+  useEffect(() => (inRound ? api.holdRound() : undefined), [api, inRound]);
 
   useEffect(() => {
     let live = true;

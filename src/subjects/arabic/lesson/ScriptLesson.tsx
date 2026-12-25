@@ -74,6 +74,8 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage | null>(null);
+  const inRound = stage?.kind === 'meet' || stage?.kind === 'practice';
+  useEffect(() => (inRound ? api.holdRound() : undefined), [api, inRound]);
   const play = useAudio(api, stage?.kind === 'practice' ? sessionAudio(stage.questions) : []);
 
   useEffect(() => {

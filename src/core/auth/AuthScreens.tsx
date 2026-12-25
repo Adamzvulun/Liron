@@ -1,7 +1,17 @@
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
+import { workElsewhere } from '../staleTab.ts';
+import { toSave } from '../ui/useSaveFirst.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
-import { endKept, savePassword } from './accounts.ts';
+import { endKept, savePassword, signedInId } from './accounts.ts';
 import { supabase } from './supabase.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { useTitle } from '../useTitle.ts';
@@ -21,10 +31,12 @@ import './auth.css';
 function Gate({
   title,
   open = false,
+  titleRef,
   children,
 }: {
   title: string;
   open?: boolean;
+  titleRef?: Ref<HTMLHeadingElement>;
   children: ReactNode;
 }) {
   useTitle(title);
@@ -32,10 +44,98 @@ function Gate({
     <main className="auth behind-window">
       <PlacePicture place={open ? 'gate-open' : 'gate'} />
       <p className="auth__brand wood-board">Waymark</p>
-      <Panel as="h1" title={title} className="auth__panel">
+      <Panel as="h1" title={title} titleRef={titleRef} className="auth__panel">
         {children}
       </Panel>
     </main>
+  );
+}
+
+/**
+ * In front of an emailed link for another account than the one signed in (#1431): taking it in
+ * reloads that account's other tabs, so with work in one of them it asks first, and goes on by
+ * itself once that is saved. Until then nothing is stored or sent.
+ */
+export function WaitingLinkScreen({
+  link,
+  wait,
+  onOpen,
+}: {
+  link: string;
+  wait: ReactNode;
+  onOpen: () => void;
+}) {
+  const [places, setPlaces] = useState<string[] | null>(null);
+  const [opening, setOpening] = useState<'' | 'busy' | 'failed'>('');
+  const going = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const asks = places !== null;
+
+  useEffect(() => {
+    let live = true;
+    let timer: ReturnType<typeof setTimeout>;
+    let seen: string[] = [];
+    const look = async () => {
+      const here = signedInId();
+      // A browser that doesn't answer: the first time as if nothing is held, later as last seen.
+      seen = here && here !== link ? await workElsewhere(here, seen) : [];
+      if (!live || going.current) return;
+      if (!seen.length) {
+        void supabase?.auth.initialize();
+        onOpen();
+        return;
+      }
+      setPlaces(seen);
+      timer = setTimeout(() => void look(), 1000);
+    };
+    void look();
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [link, onOpen]);
+
+  useEffect(() => {
+    if (asks) heading.current?.focus();
+  }, [asks]);
+
+  if (!places) return wait;
+
+  async function anyway() {
+    going.current = true;
+    setOpening('busy');
+    // The player's own press: should the link fail, the old account's screens must not follow.
+    const answer = await supabase?.auth.initialize();
+    if (answer?.error) {
+      console.error('Waymark: an emailed link couldn’t be opened', answer.error);
+      setOpening('failed');
+    } else onOpen();
+  }
+
+  return (
+    <Gate title="Before you go on" titleRef={heading}>
+      <p className="auth__text">
+        This link is for a different account than the one signed in on this device.
+      </p>
+      {opening === 'failed' ? (
+        <>
+          <p className="auth__message auth__message--error" role="alert">
+            The link couldn’t be opened. Check your connection and try again.
+          </p>
+          <Button onClick={() => window.location.reload()}>Try again</Button>
+        </>
+      ) : (
+        <>
+          <p className="auth__text" role="alert">
+            Your progress in another tab isn’t all saved yet, and opening this link now would lose
+            it. Finish {toSave(places)} there to save it. This page then goes on by itself.
+          </p>
+          <Button busy={opening === 'busy'} onClick={() => void anyway()}>
+            Open the link anyway
+          </Button>
+        </>
+      )}
+    </Gate>
   );
 }
 
