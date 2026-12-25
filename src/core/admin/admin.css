@@ -1165,3 +1165,31 @@
   background-color: var(--wood);
   background-clip: padding-box;
 }
+
+/* In the room's head: a chevron and plain gold words, as approved (player-phone.png). */
+.keeper__back .admin-players__back {
+  --btn-art: none;
+  --btn-words: var(--lamplight);
+  border-width: 0;
+  margin-left: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+}
+
+/* Drawn, at the picture’s size: the letter is kept for the button’s name. */
+.keeper__back .admin-players__chevron {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-inline: 3px 0;
+  overflow: hidden;
+  color: transparent;
+  border-left: 2.5px solid var(--btn-words);
+  border-bottom: 2.5px solid var(--btn-words);
+  rotate: 45deg;
+}
+
+.keeper__back .admin-players__back:focus-visible {
+  outline: 3px solid var(--lamplight);
+  outline-offset: 3px;
+  box-shadow: none;
+}

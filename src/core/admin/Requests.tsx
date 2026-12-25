@@ -22,6 +22,15 @@ const waitingIn = (rows: SignUp[], answers: Partial<Record<string, Answer>>) =>
   rows.filter((r) => !isDone(answers[r.id])).length;
 /** How many cards show before “Show all” (the approved picture). */
 const FOLDED = 2;
+/** Folded: the first two still waiting, and the answered cards already in sight, where they are. */
+function foldedRows(
+  rows: SignUp[],
+  answers: Partial<Record<string, Answer>>,
+  dropped?: ReadonlySet<string>,
+) {
+  let waiting = 0;
+  return rows.filter((r) => (isDone(answers[r.id]) ? !dropped?.has(r.id) : waiting++ < FOLDED));
+}
 const ACCEPT_WAIT_MS = 15_000;
 
 /** The list read again, keeping the cards whose Accept is under way or answered. */
@@ -41,6 +50,7 @@ export function RequestsView({
   failed,
   answers = {},
   all = false,
+  dropped,
   onAll,
   onAsk,
   onAccept,
@@ -53,6 +63,8 @@ export function RequestsView({
   answers?: Partial<Record<string, Answer>>;
   /** Whether every card shows, or only the first two. */
   all?: boolean;
+  /** Answered cards that “Show fewer” put away. */
+  dropped?: ReadonlySet<string>;
   onAll?: () => void;
   /** `back`: the row to hand focus to when asking is cancelled. */
   onAsk: (id: string | null, back?: string) => void;
@@ -61,17 +73,19 @@ export function RequestsView({
 }) {
   if (rows === null) return <p className="place__loading">Loading requests…</p>;
   if (rows === 'error') return <p role="alert">Couldn’t load the requests. Try again later.</p>;
+  const waiting = waitingIn(rows, answers);
+  const shown = all ? rows : foldedRows(rows, answers, dropped);
   return (
     <>
       <h2 id="req-heading" tabIndex={-1}>
-        {waitingIn(rows, answers)} waiting
+        {waiting} waiting
       </h2>
       {failed && <p role="alert">Couldn’t do that one. Try again.</p>}
-      {rows.length === 0 ? (
+      {shown.length === 0 && waiting === 0 ? (
         <p>No one is waiting.</p>
       ) : (
         <ul className="admin-cards">
-          {(all ? rows : rows.slice(0, FOLDED)).map((r) => (
+          {shown.map((r) => (
             <li key={r.id} className="admin-card">
               <div className="admin-card__top">
                 <span className="admin-card__av" aria-hidden="true">
@@ -146,9 +160,15 @@ export function RequestsView({
           ))}
         </ul>
       )}
-      {rows.length > FOLDED && (
-        <button type="button" className="admin__tab admin-fold" aria-expanded={all} onClick={onAll}>
-          {all ? 'Show fewer' : `Show all ${rows.length}`}
+      {(all ? rows.length : waiting) > FOLDED && (
+        <button
+          id="req-fold"
+          type="button"
+          className="admin__tab admin-fold"
+          aria-expanded={all}
+          onClick={onAll}
+        >
+          {all ? 'Show fewer' : `Show all ${waiting}`}
         </button>
       )}
     </>
@@ -167,13 +187,14 @@ export function Requests({
   const [asking, setAsking] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [all, setAll] = useState(false);
+  const [dropped, setDropped] = useState<ReadonlySet<string>>(new Set());
   const [answers, setAnswers] = useState<Partial<Record<string, Answer>>>({});
   // The same, for an answer that arrives renders later.
   const latest = useRef<Partial<Record<string, Answer>>>({});
   /** Each card's last press, so an earlier one's late failure doesn't speak for it. */
   const tries = useRef<Record<string, number>>({});
   // What to focus once the view has drawn: a clicked button unmounts, and focus must not fall to <body>.
-  const [focus, setFocus] = useState<{ id: string } | null>(null);
+  const [focus, setFocus] = useState<{ id: string; center?: boolean } | null>(null);
   useEffect(() => {
     if (!client) return;
     let live = true;
@@ -189,12 +210,26 @@ export function Requests({
     else if (rows === 'error') onCount?.('error');
   }, [rows, answers, onCount]);
   useEffect(() => {
-    if (focus) document.getElementById(focus.id)?.focus();
+    if (!focus) return;
+    const el = document.getElementById(focus.id);
+    el?.focus();
+    // The list just shrank above it: bring it back into sight, with the cards over it.
+    if (focus.center) el?.scrollIntoView({ block: 'center' });
   }, [focus]);
   const put = (id: string, a: Answer | undefined) => {
     const next = { ...latest.current, [id]: a };
     latest.current = next;
     setAnswers(next);
+  };
+  /** A card pressed again is in sight again. */
+  const keep = (id: string) => setDropped((d) => new Set([...d].filter((x) => x !== id)));
+  const fold = () => {
+    setAll(!all);
+    if (!all || !Array.isArray(rows)) return;
+    const stay = foldedRows(rows, answers).filter((r) => !isDone(answers[r.id]));
+    setDropped(new Set(rows.filter((r) => !stay.includes(r)).map((r) => r.id)));
+    const button = waitingIn(rows, answers) > FOLDED;
+    setFocus({ id: button ? 'req-fold' : 'req-heading', center: true });
   };
   /** Whether focus is on this card's buttons, which may be about to go. */
   const onCard = (id: string) =>
@@ -226,6 +261,7 @@ export function Requests({
         if (!(e instanceof Error && e.message.includes('no such request'))) setFailed(true);
         // An unanswered Accept cleared it: say so, or the card would be kept as still waiting.
         else if (latest.current[id] === 'silent') {
+          keep(id);
           put(id, 'gone');
           setFocus({ id: `req-name-${id}` });
           // Declined elsewhere: show what is really there.
@@ -237,6 +273,7 @@ export function Requests({
     if (!client || before === 'sending' || isDone(before)) return; // a double tap sends once
     const press = (tries.current[id] ?? 0) + 1;
     tries.current[id] = press;
+    keep(id);
     put(id, 'sending');
     setFailed(false);
     const settle = (a: Answer) => {
@@ -279,7 +316,8 @@ export function Requests({
       failed={failed}
       answers={answers}
       all={all}
-      onAll={() => setAll((a) => !a)}
+      dropped={dropped}
+      onAll={fold}
       onAsk={ask}
       onAccept={accept}
       onDecline={decline}

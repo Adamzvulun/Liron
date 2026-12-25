@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useDialogFocus } from '../player/useDialogFocus.ts';
 import { holdBack } from '../router.ts';
 import { Button } from '../ui/Button.tsx';
-import { hasDraft } from './draft.ts';
+import { hasDraft, maybeSent } from './draft.ts';
 import { levelOf, RoomContext, type Room } from './room.ts';
 import '../ui/panel.css';
 
@@ -12,6 +12,8 @@ function LeaveQuestion({ onKeep, onDrop }: { onKeep: () => void; onDrop: () => v
   const title = useId();
   const words = useId();
   const keep = useDialogFocus();
+  // Only a lost gift can be both: typed here, and perhaps paid.
+  const [maybe] = useState(maybeSent);
   return (
     <div
       className="dialog"
@@ -29,9 +31,13 @@ function LeaveQuestion({ onKeep, onDrop }: { onKeep: () => void; onDrop: () => v
         aria-describedby={words}
       >
         <h2 id={title} className="dialog__title">
-          Leave it unsent?
+          {maybe ? 'Leave this page?' : 'Leave it unsent?'}
         </h2>
-        <p id={words}>What you’ve typed hasn’t been sent. Leaving now throws it away.</p>
+        <p id={words}>
+          {maybe
+            ? 'Your gift may or may not have gone through. Leaving now clears what you’ve typed.'
+            : 'What you’ve typed hasn’t been sent. Leaving now throws it away.'}
+        </p>
         <div className="dialog__foot dialog__foot--two">
           <Button ref={keep} className="dialog__go" onClick={onKeep}>
             Keep writing

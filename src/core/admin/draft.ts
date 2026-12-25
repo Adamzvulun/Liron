@@ -1,16 +1,19 @@
 import { useEffect } from 'react';
 
 type Draft = 'gift' | 'message';
-const drafts = new Set<{ kind: Draft }>();
+const drafts = new Set<{ kind: Draft; maybe: boolean }>();
 
 /** Something half-written that leaving would drop. */
 export const hasDraft = (kind?: Draft) => [...drafts].some((d) => !kind || d.kind === kind);
 
+/** One of those may already have gone through (a gift whose answer was lost). */
+export const maybeSent = () => [...drafts].some((d) => d.maybe);
+
 /** Says so while `dirty`: the room asks first, and the browser does where the page is left. */
-export function useDraft(kind: Draft, dirty: boolean) {
+export function useDraft(kind: Draft, dirty: boolean, maybe = false) {
   useEffect(() => {
     if (!dirty) return;
-    const draft = { kind };
+    const draft = { kind, maybe };
     drafts.add(draft);
     const ask = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', ask);
@@ -18,5 +21,5 @@ export function useDraft(kind: Draft, dirty: boolean) {
       drafts.delete(draft);
       window.removeEventListener('beforeunload', ask);
     };
-  }, [kind, dirty]);
+  }, [kind, dirty, maybe]);
 }

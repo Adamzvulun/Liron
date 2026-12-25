@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { Db } from '../auth/db.ts';
+import { guardTap } from '../player/useDialogFocus.ts';
 import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
 import { PLACE_PATHS } from '../city/layout.ts';
@@ -263,6 +264,8 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
 
   const ask = (a: Asking) => {
     // The safe answer takes focus; Keep hands it back to the button that asked.
+    // The buttons move under the finger: a double tap’s second presses nothing.
+    guardTap();
     setFocus(a === null ? (asking === null ? null : buttonOf(asking)) : 'test-keep');
     setAsking(a);
   };

@@ -135,7 +135,7 @@ export function PlayerPage({
   }, []);
   const back = (
     <BackLink className="admin-players__back" onClick={onBack}>
-      ‹ People
+      <span className="admin-players__chevron">‹</span> People
     </BackLink>
   );
   const head = typeof document === 'undefined' ? null : document.getElementById('keeper-back');

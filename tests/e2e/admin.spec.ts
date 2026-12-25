@@ -1728,3 +1728,125 @@ test('a waiting “Yes, delete” stays red, and fades like other disabled butto
   await expect(yes).toHaveCSS('background-color', 'rgb(154, 63, 31)');
   await expect(yes).toHaveCSS('opacity', '0.7');
 });
+
+// What playing the room showed (#1400).
+/** The room with 25 sign-ups and 40 players; an Accept is answered at once. */
+const crowded = async (page: Page, requests = 25) => {
+  await asking(page, true);
+  await page.route('**/rest/v1/rpc/admin_requests', (route) =>
+    route.fulfill({
+      json: Array.from({ length: requests }, (_, i) => ({
+        id: `r${i + 1}`,
+        name: `Asker ${i + 1}`,
+        email: `asker${i + 1}@example.com`,
+        learn: null,
+        created_at: '2027-03-01T10:00:00Z',
+      })),
+    }),
+  );
+  await page.route('**/rest/v1/rpc/admin_players', (route) =>
+    route.fulfill({
+      json: Array.from({ length: 40 }, (_, i) => ({
+        id: String(i),
+        name: `Player ${i + 1}`,
+        email: `p${i}@x.com`,
+        created_at: '2027-03-01T10:00:00Z',
+        last_day: null,
+        level: 3,
+        gold: 5,
+        gems: 1,
+        banned: false,
+      })),
+    }),
+  );
+  await page.route('**/api/admin', (route) => route.fulfill({ json: { ok: true } }));
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'People' }).click();
+  await expect(page.getByRole('heading', { name: `${requests} waiting` })).toBeVisible();
+};
+const accept = (page: Page, n: number) =>
+  page.getByRole('button', { name: `Accept Asker ${n}`, exact: true });
+
+test('“Show fewer” keeps its button in sight, with the requests above it', async ({ page }) => {
+  await crowded(page);
+  await page.getByRole('button', { name: 'Show all 25' }).click();
+  const fold = page.getByRole('button', { name: 'Show fewer' });
+  await page.getByText('p39@x.com').filter({ visible: true }).scrollIntoViewIfNeeded();
+  await fold.evaluate((el: HTMLElement) => el.click());
+  const all = page.getByRole('button', { name: 'Show all 25' });
+  await expect(all).toBeFocused();
+  await expect(all).toBeInViewport({ ratio: 1 });
+  await expect(accept(page, 2)).toBeInViewport();
+});
+
+test('folded, the answered cards stay and the next two waiting are there', async ({ page }) => {
+  await crowded(page);
+  await accept(page, 1).click();
+  await accept(page, 2).click();
+  await expect(page.getByRole('heading', { name: '23 waiting' })).toBeVisible();
+  for (const n of [3, 4]) await expect(accept(page, n)).toBeVisible();
+  await expect(accept(page, 5)).toHaveCount(0);
+  await expect(page.getByText('Invite sent.')).toHaveCount(2);
+  // “Show fewer” puts the answered ones away.
+  await page.getByRole('button', { name: 'Show all 23' }).click();
+  await page.getByRole('button', { name: 'Show fewer' }).click();
+  await expect(page.getByText('Invite sent.')).toHaveCount(0);
+  await expect(accept(page, 3)).toBeVisible();
+});
+
+test('with every card answered there is nothing to show all of', async ({ page }) => {
+  await crowded(page, 3);
+  for (const n of [1, 2, 3]) await accept(page, n).click();
+  await expect(page.getByRole('heading', { name: '0 waiting' })).toBeVisible();
+  await expect(page.getByText('Invite sent.')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: /^Show / })).toHaveCount(0);
+});
+
+// A double tap on a button that asks: the second lands where the page has moved.
+for (const ask of ['Back to the start', 'Unlock everything', 'Put me here'])
+  test(`a double tap on “${ask}” asks, and does no more`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    // In the room, as from the purse: a sheet with a tab bar under it.
+    await listed(page, true);
+    await page.goto('/admin');
+    await page.getByRole('tab', { name: 'Tools' }).click();
+    const button =
+      ask === 'Put me here'
+        ? page.getByRole('button', { name: /^Put me here:/ }).nth(6)
+        : page.getByRole('button', { name: ask });
+    const step = (await button.getAttribute('aria-label'))?.split(': ')[1];
+    // As low as it can be tapped, just above the tab bar.
+    await button.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    const at = await button.boundingBox();
+    if (!at) throw new Error('no button');
+    const spot = [at.x + at.width / 2, at.y + at.height - 4] as const;
+    await page.mouse.click(...spot);
+    await page.waitForTimeout(150);
+    await page.mouse.click(...spot);
+    const keep = page.getByRole('button', { name: 'Keep', exact: true });
+    await expect(keep).toBeFocused();
+    await expect(keep).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#test-ask')).toBeInViewport({ ratio: 1 });
+    if (step) await expect(page.locator('#test-ask')).toContainText(`“${step}”`);
+    await expect(page.getByRole('dialog', { name: 'Keeper’s room' })).toBeVisible();
+    // Still in the room, not in a lesson.
+    expect(new URL(page.url()).pathname).toBe('/admin');
+  });
+
+test('leaving after a lost gift says it may have gone through', async ({ page }) => {
+  const { sheet, give, gold, why } = await atNoa(page);
+  await gifts(page, lost);
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await press(give);
+  await expect(sheet.getByRole('alert')).not.toBeEmpty();
+  await sheet.getByRole('button', { name: '‹ People' }).click();
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText('may or may not have gone through');
+  await expect(ask).not.toContainText('hasn’t been sent');
+  // Typed anew, it is only unsent.
+  await ask.getByRole('button', { name: 'Keep writing' }).click();
+  await why.fill('another day');
+  await sheet.getByRole('button', { name: '‹ People' }).click();
+  await expect(ask).toContainText('hasn’t been sent');
+});
