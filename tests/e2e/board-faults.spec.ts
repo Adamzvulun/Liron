@@ -256,16 +256,27 @@ test.describe('the Notice Board’s own lines bring the chests into sight (finds
     await expect(opens).toHaveCount(1);
   });
 
-  test('Ctrl or Cmd click on the chests line opens a tab and moves nothing here', async ({
+  // No wait for the tab itself: headless Chromium now and then opens none, with a bare link on a
+  // page with no script too (4 of 150). Our part is to leave the click to the browser.
+  test('Ctrl or Cmd click on the chests line is left to the browser and moves nothing here', async ({
     page,
-    context,
   }) => {
     await oneWaiting(page);
     const { opens, waiting } = board(page);
-    const tab = context.waitForEvent('page', { timeout: 5000 });
+    const heard = () => page.evaluate(() => (window as { heard?: unknown }).heard);
+    // On the window, so it hears the click after the app has.
+    await waiting.evaluate((line) =>
+      window.addEventListener('click', (e) => {
+        (window as { heard?: unknown }).heard = {
+          onLine: line.contains(e.target as Node),
+          forUs: e.defaultPrevented,
+        };
+      }),
+    );
     await waiting.click({ modifiers: ['ControlOrMeta'] });
-    await (await tab).close();
+    await expect.poll(heard).toEqual({ onLine: true, forUs: false });
     await expect(opens).not.toBeFocused();
+    await expect(page).toHaveURL(/\/notice-board$/);
   });
 
   test('pressed before the shelf has loaded, the chests line does no harm', async ({ page }) => {
@@ -538,6 +549,10 @@ test.describe('the Arena’s words with no challenge yet (find 96)', () => {
     await way.click();
     await expect(page).toHaveURL(/\/house#fellowship$/);
     await expect(page.getByLabel(/Your friend code/)).toBeVisible();
+    // The Fellowship is a window over the room: the first Back shuts it (#1407).
+    await page.goBack();
+    await expect(page.getByLabel(/Your friend code/)).toBeHidden();
+    await expect(page).toHaveURL(/\/house#fellowship$/);
     await page.goBack();
     await expect(page).toHaveURL(/\/arena$/);
     await told();

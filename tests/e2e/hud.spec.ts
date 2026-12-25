@@ -103,8 +103,9 @@ test('the HUD shows your name and today’s quests, which lead to their places',
   const quests = page.getByRole('region', { name: 'Quests' });
   await expect(quests).toBeVisible();
   // Two subjects, then the contracts: a summary on the square; on the Notice Board (where the
-  // phone's Quests button leads) each contract, and the daily goal.
-  await expect(quests.getByRole('link')).toHaveCount(onPhone() ? 6 : 3);
+  // phone's Quests button leads) each contract, and the daily goal, which is words.
+  await expect(quests.getByRole('link')).toHaveCount(onPhone() ? 5 : 3);
+  if (onPhone()) await expect(quests.getByText('Practice 15 minutes today')).toBeVisible();
   // A guild's line is its compass: the next step of its road, and a link straight to its door.
   await quests.getByRole('link', { name: /Hear your first two sounds, K and M/ }).click();
   await expect(page).toHaveURL(/\/signal-tower\?open=koch$/);
@@ -196,8 +197,13 @@ test('the keyboard’s ring stands out around every quest on the Notice Board (#
 }) => {
   await signedIn(page);
   await page.goto('/notice-board');
-  const quests = page.locator('.hud__quest');
+  const quests = page.locator('a.hud__quest');
   await expect(quests.filter({ hasText: 'contract' })).toHaveCount(3);
+  // Two guilds and three contracts are links; “Daily goal” alone is words (#1414).
+  await expect(quests).toHaveCount(5);
+  const words = page.locator('.hud__quest:not(a)');
+  await expect(words).toHaveCount(1);
+  await expect(words).toContainText('Daily goal');
   // One contract paid, so a done card is on the board too.
   await page.evaluate(
     (url) =>
