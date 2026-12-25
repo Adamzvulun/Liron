@@ -12,11 +12,10 @@ import { workElsewhere } from '../staleTab.ts';
 import { toSave } from '../ui/useSaveFirst.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
-import { isAuthRetryableFetchError } from '@supabase/auth-js';
+import { isAuthApiError, isAuthRetryableFetchError } from '@supabase/auth-js';
 import { endKept, savePassword, signedInId } from './accounts.ts';
-import { readSupabaseConfig } from './config.ts';
 import { EXPIRED } from './linkError.ts';
-import { supabase } from './supabase.ts';
+import { settings, supabase } from './supabase.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { useTitle } from '../useTitle.ts';
 import { MIN_PASSWORD, passwordProblem, passwordRefused } from './password.ts';
@@ -60,12 +59,14 @@ type LinkFailure = 'offline' | 'expired';
 /** How long the sign-in service has to answer about a link. */
 const CHECK_MS = 10_000;
 
+/** An answer that says nothing against the link: too many asks, or the service is down. */
+const passing = (status: number) => status === 429 || status >= 500;
+
 /**
  * Asks the sign-in service about the link's token before auth-js does: refused as
  * `session_not_found`, auth-js removes the *stored* session, somebody else's here (#1431).
  */
 async function linkFailure(): Promise<LinkFailure | null> {
-  const settings = readSupabaseConfig(import.meta.env);
   if (!settings.ok) return null;
   const { url, publishableKey } = settings.config;
   const token = new URLSearchParams(window.location.hash.slice(1)).get('access_token');
@@ -76,7 +77,7 @@ async function linkFailure(): Promise<LinkFailure | null> {
     });
     if (ok) return null;
     console.error('Waymark: an emailed link was refused', status);
-    return status === 429 || status >= 500 ? 'offline' : 'expired';
+    return passing(status) ? 'offline' : 'expired';
   } catch (e) {
     console.error('Waymark: an emailed link couldn’t be checked', e);
     return 'offline';
@@ -116,9 +117,10 @@ export function WaitingLinkScreen({
       const answer = await supabase?.auth.initialize();
       if (answer?.error) {
         console.error('Waymark: an emailed link couldn’t be opened', answer.error);
-        if (other()) {
-          failure = isAuthRetryableFetchError(answer.error) ? 'offline' : 'expired';
-        }
+        const e = answer.error;
+        // Not by status alone: auth-js gives a link it can't read a 500.
+        const later = isAuthRetryableFetchError(e) || (isAuthApiError(e) && passing(e.status));
+        if (other()) failure = later ? 'offline' : 'expired';
       }
     }
     if (failure) setFailed(failure);
@@ -152,16 +154,14 @@ export function WaitingLinkScreen({
   if (!places && !failed) return wait;
 
   return (
-    <Gate title="Before you go on" titleRef={heading}>
+    <Gate title={failed ? 'This link didn’t open' : 'Before you go on'} titleRef={heading}>
       <p className="auth__text">
         This link is for a different account than the one signed in on this device.
       </p>
       {failed ? (
         <div className="auth__form">
           <p className="auth__message auth__message--error" role="alert">
-            {failed === 'expired'
-              ? EXPIRED
-              : 'The link couldn’t be opened. Check your connection and try again.'}
+            {failed === 'expired' ? EXPIRED : 'Check your connection and try again.'}
           </p>
           {failed === 'offline' && (
             <Button onClick={() => window.location.reload()}>Try again</Button>

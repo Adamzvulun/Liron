@@ -20,6 +20,8 @@ const warning = (page: Page, place: string) =>
     `Your progress in another tab isn’t all saved yet, and opening this link now would lose it. Finish a lesson in the ${place} there to save it. This page then goes on by itself.`,
   );
 const setPassword = (page: Page) => page.getByRole('heading', { name: 'Set your password' });
+const didntOpen = (page: Page) => page.getByRole('heading', { name: 'This link didn’t open' });
+const offline = (page: Page) => page.getByText('Check your connection and try again.');
 
 /** Signed in as Adam in `page`; returns a second tab of the same browser, not yet anywhere. */
 async function twoTabs(page: Page, stored: object | null = played) {
@@ -170,7 +172,7 @@ test('a letter being met is nothing to ask about until one is answered', async (
   // A link that would fail, so that nothing is signed in and the first tab stays for the next one.
   await quiet.route('**/auth/v1/user', (route) => route.abort());
   await quiet.goto(link('recovery'));
-  await expect(quiet.getByText(/The link couldn’t be opened/)).toBeVisible();
+  await expect(offline(quiet)).toBeVisible();
   await quiet.close();
 
   await page.getByRole('button', { name: 'K', exact: true }).click();
@@ -213,7 +215,8 @@ test('a link that can’t be checked leaves everything as it was', async ({ page
   await other.route('**/auth/v1/user', (route) => route.abort());
   await other.goto(link('recovery'));
   await button(other, 'Open the link anyway').click();
-  await expect(other.getByText(/The link couldn’t be opened/)).toBeVisible();
+  await expect(offline(other)).toBeVisible();
+  await expect(didntOpen(other)).toBeFocused();
   await expect(button(other, 'Stay signed in')).toBeVisible();
   if (process.env.SHOT && testInfo.project.name === 'phone') {
     await other.setViewportSize({ width: 390, height: 844 });
@@ -253,7 +256,7 @@ for (const code of ['bad_jwt', 'session_not_found']) {
     await other.goto(link('recovery'));
     await button(other, 'Open the link anyway').click();
     await expect(expired(other)).toBeVisible();
-    await expect(heading(other)).toBeFocused();
+    await expect(didntOpen(other)).toBeFocused();
     await expect(button(other, 'Try again')).toHaveCount(0);
     await expect(setPassword(other)).toHaveCount(0);
     expect(await device(other)).toEqual(before);
@@ -293,6 +296,43 @@ test('a refused link with nothing unsaved never asks for a password', async ({ p
   expect(await device(other)).toEqual(before);
   expect(await stayed(page)).toBe(true);
 });
+
+// The service takes the token and auth-js still refuses the link: here, half of one.
+test('a link that only auth-js refuses never asks for a password', async ({ page }) => {
+  const other = await twoTabs(page);
+  await mark(page);
+  const before = await device(page);
+  await other.goto(link('recovery').replace('&refresh_token=r', ''));
+  await expect(expired(other)).toBeVisible();
+  await expect(setPassword(other)).toHaveCount(0);
+  expect(await device(other)).toEqual(before);
+  expect(await stayed(page)).toBe(true);
+});
+
+// Too many asks, or the service down: the link may still be good. The first ask is ours, the
+// second auth-js’s.
+for (const [status, nth] of [
+  [503, 1],
+  [429, 2],
+] as const) {
+  test(`a ${status} at ask ${nth} about a link offers to try again`, async ({ page }) => {
+    const other = await twoTabs(page);
+    await mark(page);
+    const before = await device(page);
+    let asked = 0;
+    await other.route('**/auth/v1/user', (route) =>
+      ++asked === nth
+        ? route.fulfill({ status, json: { code: 'over_request_rate_limit' } })
+        : route.fallback(),
+    );
+    await other.goto(link('recovery'));
+    await expect(offline(other)).toBeVisible();
+    await expect(expired(other)).toHaveCount(0);
+    expect(await device(other)).toEqual(before);
+    await button(other, 'Try again').click();
+    await wentOn(page, other);
+  });
+}
 
 test('the question fits a narrow phone with large text', async ({ page }, testInfo) => {
   const other = await twoTabs(page);

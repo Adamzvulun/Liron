@@ -462,9 +462,21 @@ test('Sign out in a tab that hasn’t heard of a switch leaves the other account
   expect(await held(page)).toEqual([KEEPER_ID, ADAM]);
 });
 
-// Another account's emailed link, opened where Adam is signed in (#1142).
-for (const type of ['invite', 'recovery'] as const) {
-  test(`another account’s ${type} link asks for its password beside Adam’s open tab`, async ({
+// Another account's emailed link, opened where Adam is signed in (#1142). With Web Locks it waits to
+// be asked about (#1431); without them auth-js takes it as the page opens. Both ways are played.
+const BROWSERS = [
+  { how: '', locks: true },
+  { how: ', without Web Locks', locks: false },
+];
+const without = (page: Page, locks: boolean) =>
+  locks
+    ? Promise.resolve()
+    : page.addInitScript(() => void Reflect.deleteProperty(Navigator.prototype, 'locks'));
+
+for (const { type, how, locks } of BROWSERS.flatMap((b) =>
+  (['invite', 'recovery'] as const).map((type) => ({ type, ...b })),
+)) {
+  test(`another account’s ${type} link asks for its password beside Adam’s open tab${how}`, async ({
     page,
   }) => {
     await signedIn(page);
@@ -472,6 +484,7 @@ for (const type of ['invite', 'recovery'] as const) {
     await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
     const link = await page.context().newPage();
     await signedIn(link);
+    await without(link, locks);
     const saved: (string | undefined)[] = [];
     link.on('request', (r) => {
       if (r.method() === 'PUT' && r.url().includes('/auth/v1/user'))
@@ -495,35 +508,38 @@ for (const type of ['invite', 'recovery'] as const) {
 }
 
 // While the link is still being checked, Adam's tab can tell of Adam again.
-test('another account’s link keeps its password step when Adam’s tab speaks first', async ({
-  page,
-}) => {
-  await signedIn(page);
-  await page.goto('/');
-  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
-  const link = await page.context().newPage();
-  await signedIn(link);
-  let answer = () => {};
-  const waits = new Promise<void>((done) => (answer = done));
-  let asked = false;
-  await link.route('**/auth/v1/user', async (route) => {
-    asked = true;
-    await waits;
-    await route.fallback();
+for (const { how, locks } of BROWSERS) {
+  test(`another account’s link keeps its password step when Adam’s tab speaks first${how}`, async ({
+    page,
+  }) => {
+    await signedIn(page);
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
+    const link = await page.context().newPage();
+    await signedIn(link);
+    await without(link, locks);
+    let answer = () => {};
+    const waits = new Promise<void>((done) => (answer = done));
+    let asked = false;
+    await link.route('**/auth/v1/user', async (route) => {
+      asked = true;
+      await waits;
+      await route.fallback();
+    });
+    await link.goto(`/${emailLinkFragment('recovery', KEEPER_ID)}`);
+    await expect.poll(() => asked).toBe(true);
+    await page.bringToFront();
+    await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await page.waitForTimeout(500); // nothing on the screen shows that it was heard
+    await link.bringToFront();
+    // Nobody is shown until the link has answered: Adam must not be asked for a password.
+    await expect(link.getByRole('heading', { name: 'Set your password' })).toHaveCount(0);
+    answer();
+    await expect.poll(() => held(link).catch(() => null)).toEqual([KEEPER_ID, null]);
+    await link.waitForTimeout(500); // a page that started afresh would have dropped the step
+    await expect(link.getByRole('heading', { name: 'Set your password' })).toBeVisible();
   });
-  await link.goto(`/${emailLinkFragment('recovery', KEEPER_ID)}`);
-  await expect.poll(() => asked).toBe(true);
-  await page.bringToFront();
-  await page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
-  await page.waitForTimeout(500); // nothing on the screen shows that it was heard
-  await link.bringToFront();
-  // Nobody is shown until the link has answered: Adam must not be asked for a password.
-  await expect(link.getByRole('heading', { name: 'Set your password' })).toHaveCount(0);
-  answer();
-  await expect.poll(() => held(link).catch(() => null)).toEqual([KEEPER_ID, null]);
-  await link.waitForTimeout(500); // a page that started afresh would have dropped the step
-  await expect(link.getByRole('heading', { name: 'Set your password' })).toBeVisible();
-});
+}
 
 test('after signing out, someone else signs in on the same tab', async ({ page }) => {
   await signedIn(page);

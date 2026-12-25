@@ -7,7 +7,7 @@ import { readSupabaseConfig, type SupabaseConfig } from './config.ts';
 import type { Db } from './db.ts';
 import { isOwn, linkForAnother, ownSession, pageFetch } from './pageAccount.ts';
 
-const result = readSupabaseConfig(import.meta.env);
+export const settings = readSupabaseConfig(import.meta.env);
 
 /**
  * The account of an emailed link that waits to be taken in, '' for none (#1431): another account's,
@@ -97,6 +97,6 @@ function connect({ url, publishableKey: key }: SupabaseConfig): Db {
  * session persists in localStorage, tokens refresh automatically, and links from emails are read
  * from the URL.
  */
-export const supabase: Db | null = result.ok ? connect(result.config) : null;
+export const supabase: Db | null = settings.ok ? connect(settings.config) : null;
 
-export const missingConfig: string[] = result.ok ? [] : result.missing;
+export const missingConfig: string[] = settings.ok ? [] : settings.missing;

@@ -32,7 +32,7 @@ const ROUNDS = 'waymark:round:';
 const thisTab = Math.random().toString(36).slice(2);
 
 /** Takes or drops this tab's lock for one subject; to be called whenever `busy` may have changed. */
-function tellOtherTabs(busy: () => boolean, place: string, kind = LOCKS, until?: AbortSignal) {
+function tellOtherTabs(busy: () => boolean, place: string, kind = LOCKS, over?: AbortSignal) {
   let drop: (() => void) | null = null;
   const tell = (hold = busy()) => {
     if (!('locks' in navigator) || hold === (drop !== null)) return;
@@ -54,7 +54,7 @@ function tellOtherTabs(busy: () => boolean, place: string, kind = LOCKS, until?:
   const show = () => tell();
   globalThis.window?.addEventListener?.('pagehide', hide);
   globalThis.window?.addEventListener?.('pageshow', show);
-  until?.addEventListener('abort', () => {
+  over?.addEventListener('abort', () => {
     tell(false);
     globalThis.window?.removeEventListener?.('pagehide', hide);
     globalThis.window?.removeEventListener?.('pageshow', show);
