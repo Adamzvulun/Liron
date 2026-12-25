@@ -2,7 +2,7 @@ import { lazy } from 'react';
 import { loadAgain } from '../../core/loadAgain.ts';
 import type { SubjectInfo } from '../../core/subject.ts';
 // The hall loads when you enter it, so the square doesn't wait for it (#124).
-const loadHall = loadAgain(() => import('./Caravanserai.tsx'));
+const loadHall = loadAgain(() => import('./Caravanserai.tsx'), true);
 const Caravanserai = lazy(() => loadHall().then((m) => ({ default: m.Caravanserai })));
 const loadRoad = loadAgain(() => import('./road.ts'));
 

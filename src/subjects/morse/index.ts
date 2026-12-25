@@ -2,7 +2,7 @@ import { lazy } from 'react';
 import { loadAgain } from '../../core/loadAgain.ts';
 import type { SubjectInfo } from '../../core/subject.ts';
 // The hall loads when you enter it, so the square doesn't wait for it (#124).
-const loadHall = loadAgain(() => import('./TowerHall.tsx'));
+const loadHall = loadAgain(() => import('./TowerHall.tsx'), true);
 const TowerHall = lazy(() => loadHall().then((m) => ({ default: m.TowerHall })));
 
 // The Arena asks it for its rounds behind a “Try again” card (#1311).

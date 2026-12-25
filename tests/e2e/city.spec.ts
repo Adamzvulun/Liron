@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import places from '../../src/assets/places/places.json' with { type: 'json' };
 import type { Page } from '@playwright/test';
-import { expect, test, fadesDone } from './fixtures.ts';
+import { expect, expectCrash, removedByRelease, test, fadesDone } from './fixtures.ts';
 import { CONTRACTS, fakeSupabase, signedIn, TODAY } from './fake-supabase.ts';
 
 const PLACES = [
@@ -501,10 +501,34 @@ test.describe('what is asked for ahead (#137)', () => {
 
   test('signed out, no picture of the square is asked for ahead', async ({ page }) => {
     await fakeSupabase(page);
-    await page.goto('/login');
+    // With the goodbye to show, a signed-out visit stays at `/`, where a signed-in one is asked.
+    await page.addInitScript(() => sessionStorage.setItem('waymark:goodbye', '1'));
+    await page.goto('/');
     await expect(page.locator('link[data-sign-in]').first()).toBeAttached();
     await expect(page.locator('link[rel="preload"][as="image"]')).toHaveCount(0);
   });
+
+  for (const kind of ['css', 'js']) {
+    test(`a release that took a hall’s ${kind} before it was asked for early still reloads once (#990)`, async ({
+      page,
+    }) => {
+      expectCrash();
+      await signedIn(page);
+      await page.goto('/');
+      await expect(bar(page)).toBeVisible();
+      // Under a new address too, as a release takes the file whatever follows its name.
+      const seen = await removedByRelease(page, new RegExp(`/assets/TowerHall-.*\\.${kind}`));
+      seen.loads = 1; // the load above
+      const door = page.locator('a.city__place[href="/signal-tower"]');
+      await door.focus();
+      await expect.poll(() => seen.missed).toBeGreaterThan(0);
+      await page.waitForTimeout(500); // the second early try
+      expect(seen.loads).toBe(1);
+      await page.keyboard.press('Enter');
+      await expect(page.getByText('Chapter 1: Embers', { exact: true })).toBeVisible();
+      expect(seen.loads).toBe(2);
+    });
+  }
 
   test('an early fetch that failed leaves the hall opening later, with its styles', async ({
     page,

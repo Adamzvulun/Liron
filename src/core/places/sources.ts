@@ -36,10 +36,7 @@ export function sourcesOf(place: PlaceId, fileUrl: (file: string) => string) {
   const tallBig = back && url(back.tall);
   return {
     ground,
-    media,
-    short,
     tall,
-    tallBig,
     /** `[media query, file]`: the first that matches wins; none does, then `srcSet` and `sizes`. */
     sources: [
       [TALLER_BIG, tallBig],

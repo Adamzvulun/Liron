@@ -19,22 +19,32 @@ function watchStyles() {
     true,
   );
 }
+// Shared while it runs: a second caller must not open its screen ahead of the sheet.
+let dressing: Promise<unknown> | undefined;
 const dressAgain = () =>
-  Promise.all(
+  (dressing ??= Promise.all(
     [...bare].map(
       (old) =>
         new Promise<void>((done, failed) => {
           const link = old.cloneNode() as HTMLLinkElement;
           link.onload = () => done();
-          link.onerror = () => failed(new Error(`Unable to preload CSS for ${link.href}`));
+          link.onerror = () => {
+            const payload = new Error(`Unable to preload CSS for ${link.href}`);
+            // Said as Vite says it, so a tab left open across a release reloads (staleTab.ts).
+            window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload }));
+            failed(payload);
+          };
           bare.delete(old);
           old.replaceWith(link);
         }),
     ),
-  );
+  ).finally(() => (dressing = undefined)));
 
-/** A file loaded by `import()` that can be asked for again after it failed (#1311). */
-export function loadAgain<T>(load: () => Promise<T>): () => Promise<T> {
+/**
+ * A file loaded by `import()` that can be asked for again after it failed (#1311). `screen`: it
+ * draws one, so a failed stylesheet is asked for again with it. Others load whatever is missing.
+ */
+export function loadAgain<T>(load: () => Promise<T>, screen = false): () => Promise<T> {
   let got: T | undefined;
   let lost = '';
   let tries = 0;
@@ -51,6 +61,9 @@ export function loadAgain<T>(load: () => Promise<T>): () => Promise<T> {
   // Both, so a stylesheet still failing doesn’t keep the script’s failure from being named.
   return async () => {
     watchStyles();
-    return (got ??= bare.size ? (await Promise.all([ask(), dressAgain()]))[0] : await ask());
+    return (got ??=
+      screen && (bare.size || dressing)
+        ? (await Promise.all([ask(), dressAgain()]))[0]
+        : await ask());
   };
 }

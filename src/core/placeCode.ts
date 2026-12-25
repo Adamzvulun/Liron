@@ -6,7 +6,7 @@ import { savesData } from './places/pictures.ts';
 import type { SubjectInfo } from './subject.ts';
 
 /** The house, the market, the board and the Arena load when you go there, not with the square. */
-export const views = loadAgain(() => import('./placeViews.tsx'));
+export const views = loadAgain(() => import('./placeViews.tsx'), true);
 
 const asked = new Set<() => Promise<unknown>>();
 /**
