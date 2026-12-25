@@ -135,7 +135,9 @@ function Loaded({
   useEffect(() => {
     if (isPlaying || left) return;
     guardPage();
-    if (isLost(document.activeElement)) moveFocus(title.current);
+    // The panel it was opened from, closing, leaves the focus on the hall’s name.
+    const at = document.activeElement;
+    if (isLost(at) || at?.matches('h1')) moveFocus(title.current);
     const spot = root.current?.querySelector('[aria-current="step"]');
     const box = spot?.getBoundingClientRect();
     if (box && (box.bottom > window.innerHeight || box.top < 0))
@@ -230,7 +232,7 @@ function Loaded({
   const allDone = (n: number) => (
     <>
       <span aria-hidden="true">✓ </span>
-      {n === 1 ? '1 step done' : `All ${n} steps done`}
+      {n === 1 ? 'The one step done' : `All ${n} steps done`}
     </>
   );
 
@@ -267,6 +269,8 @@ function Loaded({
     onVisit(s.door);
   };
 
+  const words = (way: Again) => (way === 'visit' ? 'Visit again' : 'Play again');
+
   const walked = (s: RoadStep) => {
     const way = s.kind === 'rank' ? null : again(s);
     return (
@@ -276,8 +280,14 @@ function Loaded({
           {s.beat && <span className="road__beat">{text(s.beat)}</span>}
         </div>
         {way && (
-          <Button kind="plain" onClick={() => (way === 'visit' ? visit(s) : play(s.id))}>
-            {way === 'visit' ? 'Visit again' : 'Play again'}
+          <Button
+            kind="plain"
+            // The hidden words end the name (the layout); read from them alone, a browser puts a
+            // space before the colon, so the name is said outright too.
+            aria-label={`${words(way)}: ${s.title}`}
+            onClick={() => (way === 'visit' ? visit(s) : play(s.id))}
+          >
+            {words(way)}
             <span className="visually-hidden">: {s.title}</span>
           </Button>
         )}
