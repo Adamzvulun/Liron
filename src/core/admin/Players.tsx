@@ -188,6 +188,12 @@ export function Players({ active = true }: { active?: boolean }) {
   const [roads, setRoads] = useState<{ id: string; roads: Roads } | null>(null);
   const [gifts, setGifts] = useState(0);
   const room = useContext(RoomContext);
+  // Leaving their page forgets them: Forward must not bring a deleted player back.
+  const [opened, setOpened] = useState(id);
+  if (opened !== id) {
+    setOpened(id);
+    if (!id) setOpen(null);
+  }
   const shown =
     (Array.isArray(list) ? list.find((p) => p.id === id) : undefined) ??
     (open?.id === id ? open : null);

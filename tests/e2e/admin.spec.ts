@@ -358,6 +358,12 @@ test('the Test tab puts the admin at a step, asking first, for the signed-in use
     .nth(3)
     .click();
   await expect(page.getByRole('button', { name: 'Keep', exact: true })).toBeFocused();
+  // The words are read with each answer, and only there.
+  for (const name of ['Keep', 'Yes, do it'])
+    await expect(page.getByRole('button', { name, exact: true })).toHaveAccessibleDescription(
+      /replaces your own saved progress.*can’t be undone/,
+    );
+  await expect(page.getByRole('status').filter({ hasText: 'can’t be undone' })).toHaveCount(0);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -740,11 +746,10 @@ test('Accept sends only the id, answers on its card, and handles already, a fail
   expect(violations.map((v) => v.id)).toEqual([]);
 });
 
-test('an Accept with no answer can be pressed again, and a late success still counts', async ({
+test('an Accept with no answer can be pressed again, and a row already gone is said', async ({
   page,
 }) => {
   await asking(page, true);
-  await page.clock.install();
   const rows = ['Dana', 'Lee'].map((name, i) => ({
     id: `r${i}`,
     name,
@@ -773,38 +778,44 @@ test('an Accept with no answer can be pressed again, and a late success still co
   await expect(answer('Lee')).toHaveText(
     'This request is already cleared. The invite may have gone out.',
   );
-
-  await page.getByRole('button', { name: 'Accept Dana' }).click();
-  await expect.poll(() => open.length).toBe(3);
-  await page.clock.runFor(16_000);
-  await expect(answer('Dana')).toHaveText('No answer yet. The invite may have gone out.');
-  await open[2]?.fulfill({ json: { ok: true } });
-  await expect(answer('Dana')).toHaveText('Invite sent.');
-  await expect(page.getByRole('heading', { name: '0 waiting' })).toBeVisible();
 });
 
-test('a reload on a player comes back to them, and Back goes to the list', async ({ page }) => {
+test('a Decline on an unanswered card whose request is already cleared says so', async ({
+  page,
+}) => {
   await asking(page, true);
-  await page.route('**/rest/v1/rpc/admin_listed', (route) => route.fulfill({ json: true }));
-  const noa = { id: '2', name: 'Noa', email: 'noa@x.com', created_at: '2027-03-01T10:00:00Z' };
-  await page.route('**/rest/v1/rpc/admin_players', (route) =>
-    route.fulfill({
-      json: [{ ...noa, last_day: null, level: 1, gold: 0, gems: 0, banned: false }],
-    }),
+  const dana = {
+    id: 'r1',
+    name: 'Dana',
+    email: 'dana@example.com',
+    learn: null,
+    created_at: '2027-03-01T10:00:00Z',
+  };
+  let cleared = false;
+  await page.route('**/rest/v1/rpc/admin_requests', (route) =>
+    route.fulfill({ json: cleared ? [] : [dana] }),
   );
-  await page.route('**/rest/v1/rpc/admin_player_progress', (route) => route.fulfill({ json: [] }));
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Keeper’s room' }).click();
+  await page.route('**/rest/v1/rpc/admin_decline_request', (route) =>
+    route.fulfill({ status: 404, json: { code: 'P0002', message: 'no such request' } }),
+  );
+  // The invite went out and the row is gone, but the answer says only that none came.
+  await page.route('**/api/admin', (route) => {
+    cleared = true;
+    return route.fulfill({ status: 504, json: { error: 'timeout' } });
+  });
+  await page.goto('/admin');
   await page.getByRole('tab', { name: 'People' }).click();
-  await page.getByRole('button', { name: /Noa/ }).click();
-  await expect(page.getByRole('heading', { name: 'Noa' })).toBeFocused();
-  expect(new URL(page.url()).pathname).toBe('/');
-  await page.reload();
-  await expect(page.getByRole('heading', { name: 'Noa' })).toBeVisible();
-  await page.goBack();
-  await expect(page.getByRole('searchbox')).toBeVisible();
-  await page.goBack();
-  await expect(page.getByRole('dialog', { name: 'Keeper’s room' })).toHaveCount(0);
+  const card = page.getByRole('listitem').filter({ hasText: 'dana@example.com' });
+  await page.getByRole('button', { name: 'Accept Dana' }).click();
+  await expect(card.getByRole('status')).toContainText('No answer yet.');
+  await page.getByRole('button', { name: 'Decline Dana' }).click();
+  await page.getByRole('button', { name: 'Yes, decline' }).click();
+  await expect(card.getByRole('status')).toHaveText(
+    'This request is already cleared. The invite may have gone out.',
+  );
+  await expect(card.getByRole('button')).toHaveCount(0);
+  await expect(card.getByRole('heading', { name: 'Dana' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: '0 waiting' })).toBeVisible();
 });
 
 test('a player’s page switches access off and deletes after the name is typed', async ({
@@ -866,6 +877,15 @@ test('a player’s page switches access off and deletes after the name is typed'
   // Back on the list, the deleted player is gone without a reload.
   await page.getByRole('button', { name: '‹ People' }).click();
   await expect(panel.getByText('No players yet.')).toBeVisible();
+  // Forward steps off the deleted player again: nothing of theirs comes back.
+  await page.goForward();
+  await expect
+    .poll(() =>
+      page.evaluate(() => (history.state as { keeper?: { player?: string } })?.keeper?.player),
+    )
+    .toBeUndefined();
+  await expect(panel.getByText('No players yet.')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Delete account' })).toHaveCount(0);
 });
 
 // The first page is painted under the sheet and follows it in the page, so it must wait (#1184).

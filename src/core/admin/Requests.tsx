@@ -223,9 +223,13 @@ export function Requests({
         setRows((r) => (Array.isArray(r) ? r.filter((x) => x.id !== id) : r));
       })
       .catch((e: unknown) => {
-        // Declined elsewhere: show what is really there.
-        if (e instanceof Error && e.message.includes('no such request')) refresh();
-        else setFailed(true);
+        if (!(e instanceof Error && e.message.includes('no such request'))) setFailed(true);
+        // An unanswered Accept cleared it: say so, or the card would be kept as still waiting.
+        else if (latest.current[id] === 'silent') {
+          put(id, 'gone');
+          setFocus({ id: `req-name-${id}` });
+          // Declined elsewhere: show what is really there.
+        } else refresh();
       });
   };
   const accept = (id: string) => {

@@ -393,15 +393,7 @@ test('no answer in 15 seconds is said on the card, without claiming it failed', 
   page,
 }) => {
   await page.clock.install();
-  // AbortSignal.timeout runs on a timer the clock can't move; this one it can.
-  await page.addInitScript(() => {
-    AbortSignal.timeout = (ms) => {
-      const c = new AbortController();
-      setTimeout(() => c.abort(new DOMException('signal timed out', 'TimeoutError')), ms);
-      return c.signal;
-    };
-  });
-  const { asked } = await atRequests(page, 2);
+  const { asked, answer } = await atRequests(page, 2);
   await pressAccept(page, 1);
   await expect(card(page, 1).getByText(SENDING)).toBeVisible();
   await expect.poll(() => asked).toEqual(['r1']);
@@ -412,6 +404,10 @@ test('no answer in 15 seconds is said on the card, without claiming it failed', 
   await answered(page, 1, NO_ANSWER);
   await expect(card(page, 1)).not.toContainText(FAILED);
   await focusIsInTheRoom(page);
+  // The answer comes late, and still counts.
+  await answer(1);
+  await expect(card(page, 1).getByRole('status')).toHaveText('Invite sent.');
+  await expect(people(page).getByRole('heading', { name: /1 waiting/ })).toBeVisible();
 });
 
 test('while one Accept waits, another card can be pressed, and each has its own state', async ({
@@ -522,19 +518,20 @@ test('reloading on a player breaks nothing, and Back still works', async ({ page
   await fromTheSquare(page);
   await openTab(page, 'People');
   await inList(page, 2).click();
-  await expect(nameOf(page, 2)).toBeVisible();
+  await expect(nameOf(page, 2)).toBeFocused();
+  // No player in the address.
+  expect(new URL(page.url()).pathname).toBe('/');
   await page.reload();
-  // The builder's choice: back in the room, or on the square with the key.
-  await expect(room(page).or(purseKey(page)).first()).toBeVisible();
-  if (!(await room(page).isVisible())) await openRoom(page);
-  await openTab(page, 'People');
-  await expect(search(page).or(nameOf(page, 2))).toBeVisible();
-  if (await nameOf(page, 2).isVisible()) await wayBack(page).click();
+  await expect(nameOf(page, 2)).toBeVisible();
+  await page.goBack();
+  await expect(search(page)).toBeVisible();
   await inList(page, 3).click();
   await expect(nameOf(page, 3)).toBeVisible();
   await page.goBack();
   await expect(search(page)).toBeVisible();
   await expect(inList(page, 3)).toBeFocused();
+  await page.goBack();
+  await onTheSquare(page);
 });
 
 // ---------------------------------------------------------------------------------------------

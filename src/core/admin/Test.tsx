@@ -15,13 +15,20 @@ const buttonOf = (a: Exclude<Asking, null>) =>
 function Confirm({ text, onYes, onKeep }: { text: string; onYes: () => void; onKeep: () => void }) {
   return (
     <>
-      <span role="status" className="tool__ask">
+      {/* The buttons' description, so it is read as focus lands; a status filled on arrival isn't. */}
+      <span id="test-ask" className="tool__ask">
         {text}
       </span>
-      <button id="test-keep" type="button" className="admin__tab" onClick={onKeep}>
+      <button
+        id="test-keep"
+        type="button"
+        className="admin__tab"
+        aria-describedby="test-ask"
+        onClick={onKeep}
+      >
         Keep
       </button>
-      <button type="button" className="admin__tab" onClick={onYes}>
+      <button type="button" className="admin__tab" aria-describedby="test-ask" onClick={onYes}>
         Yes, do it
       </button>
     </>

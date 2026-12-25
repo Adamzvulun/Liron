@@ -68,6 +68,7 @@ describe('the Test tab view', () => {
     for (const asking of [0, 'start', 'all'] as const) {
       const html = view({ asking });
       expect(html).toMatch(/replaces your own saved progress.*can’t be undone/);
+      expect(html.match(/aria-describedby="test-ask"/g)).toHaveLength(2);
       expect(html.indexOf('>Keep<')).toBeLessThan(html.indexOf('>Yes, do it<'));
     }
   });
