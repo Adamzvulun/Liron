@@ -25,7 +25,12 @@ it('gives a failed browser test no second try by its settings, on CI either', as
 const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
 
 it('gives one second try to the four browser parts and to nothing else', () => {
-  const parts = [...ci.matchAll(/- part: (.+)\n(?: +args: (.+)\n)?/g)].map((m) => [m[1], m[2]]);
+  // The matrix as a full run makes it: the second of its two lists (a draft's is the first).
+  const written = /\|\| '(\[[^']*\])'/.exec(ci)?.[1] ?? '[]';
+  const parts = (JSON.parse(written) as { part: string; args?: string }[]).map((p) => [
+    p.part,
+    p.args,
+  ]);
   expect(parts).toEqual([
     ...[1, 2, 3, 4].map((n) => [`${n} of 4`, `--grep-invert @timing --shard ${n}/4 --retries 1`]),
     ['timing', '--grep @timing --workers 1'],
