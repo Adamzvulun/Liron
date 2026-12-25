@@ -5,6 +5,12 @@
   gap: var(--space-3);
 }
 
+/* The still-shut card takes the focus from a board line (#1414). */
+.chests__item:focus-visible {
+  outline: 3px solid var(--lamplight);
+  outline-offset: 3px;
+}
+
 .chests__item .chest {
   flex: none;
 }
