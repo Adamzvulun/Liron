@@ -224,7 +224,8 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
     ...UPRIGHT.map(([w = 0, h = 0]) => ({
       w,
       h,
-      scale: stepBack(w, h - 140, UPRIGHT_SHOWN).scale,
+      // Worked out in the test: a call here would stop the whole file on code without it.
+      scale: undefined,
       mode: 'upright',
     })),
     ...SIDEWAYS.map(([w = 0, h = 0]) => ({ w, h, scale: stageFit(w, h).scale, mode: 'sideways' })),
@@ -247,7 +248,8 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
     bottom: feetY - 135 * size,
   });
 
-  it.each(windows)('at $w × $h no sign meets another, or a face', ({ scale, mode }) => {
+  it.each(windows)('at $w × $h no sign meets another, or a face', ({ w, h, scale: fit, mode }) => {
+    const scale = fit ?? stepBack(w, h - 140, UPRIGHT_SHOWN).scale;
     const k = signScale(scale);
     const set =
       mode === 'upright' ? UPRIGHT_SIGN_SPOTS : SIGN_SPOTS[mode === 'computer' ? 'wide' : 'small'];
