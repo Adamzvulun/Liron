@@ -255,7 +255,7 @@ export function Karaoke({
       if (!heard) return;
       const { answer, attempt } = heard;
       if (answer.state === 'failed')
-        return setPhase({ say: FAILURES[answer.failure ?? ''] ?? PROBLEM_TEXT.failed });
+        return setPhase({ say: FAILURES[answer.failure ?? ''] ?? PROBLEM_TEXT.server });
       setSong(answer);
       setPhase('ready');
       // A song heard by ear is settled once, then every line is explained.

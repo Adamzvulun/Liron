@@ -229,6 +229,39 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
     expect(saved.p_state).toMatchObject({ lesson: 1, streak: 1, only: { listen: 1, read: 0 } });
   });
 
+  test('a storyteller round under 90% promises no letters below, as it lists none (#1412)', async ({
+    page,
+  }) => {
+    await signedIn(
+      page,
+      [],
+      [],
+      { lesson: 4, streak: 0, met: [], done: false, sessions: 4 },
+      WORDS,
+    );
+    await page.goto('/caravanserai');
+    await openStation(page, 'Common room', /The storyteller/);
+    await page.getByRole('button', { name: 'Begin' }).click();
+    for (let i = 0; i < 20; i++) {
+      if (await page.getByText('Session done').isVisible()) break;
+      // Every answer a miss: say so where the word is read aloud, else pick a wrong choice.
+      const hear = page.getByRole('button', { name: '▶ Hear it' });
+      const choices = page.getByRole('group', { name: /^(Choices|Recordings)$/ });
+      await expect(hear.or(choices)).toBeVisible();
+      if (await hear.isVisible()) {
+        await hear.click();
+        await page.getByRole('button', { name: 'Not yet' }).click();
+      } else await answerFirst(page);
+      await page.getByRole('button', { name: 'Next' }).click();
+    }
+    await expect(page.getByText('Session done')).toBeVisible();
+    const pct = Number((await page.locator('.arabic__pct').innerText()).replace('%', ''));
+    expect(pct).toBeLessThan(90);
+    await expect(page.getByText(/^Good practice\./)).toHaveText(
+      'Good practice. Another session will sharpen it.',
+    );
+  });
+
   test('a new learner is sent to meet letters before the fountain or the storyteller (review, 2026-11-15)', async ({
     page,
   }) => {

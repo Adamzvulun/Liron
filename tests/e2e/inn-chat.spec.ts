@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { deckWord, pathWord, signedIn, type SubjectCall } from './fake-supabase.ts';
 import { ECHO_POOL } from '../../src/subjects/arabic/words.ts';
@@ -391,6 +392,131 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await page.getByRole('button', { name: /Salim the carter/ }).click();
     await expect(page.getByText('The inn is full tonight', { exact: false })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Back to the table' })).toBeVisible();
+  });
+
+  /** Salim's chat with three lines said and ended, and the Coach answering as `coach` says. */
+  async function chatted(page: Page, coach: () => { status?: number; json: object }) {
+    await page.route('**/api/partner', (route) => {
+      const ask = route.request().postDataJSON() as InnAsk;
+      return route.fulfill(
+        ask.kind === 'inn-coach' ? coach() : { json: { text: 'أهلا!', left: 50 } },
+      );
+    });
+    await signedIn(page, [], [], {
+      ...GUEST,
+      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+    });
+    await page.goto('/caravanserai?open=chat');
+    await page.getByRole('button', { name: /Salim the carter/ }).click();
+    await page.getByLabel('Your line, in Arabic').fill('منيح');
+    await page.getByRole('button', { name: 'Say it' }).click();
+    await page.getByRole('button', { name: 'Leave the table' }).click();
+    await page.getByRole('button', { name: 'Ask the Coach' }).click();
+  }
+
+  test('a Coach that fails can be asked again, and this chat keeps its tips (#1412)', async ({
+    page,
+  }) => {
+    let asks = 0;
+    const tip = { said: 'منيح', better: 'منيح كتير', why: 'Warmer.' };
+    await chatted(page, () =>
+      ++asks === 1
+        ? { status: 502, json: { error: 'failed' } }
+        : { json: { text: JSON.stringify({ tips: [tip] }), left: 40 } },
+    );
+    await expect(
+      page.getByText('The Coach couldn’t look at this chat. You can ask again.'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Ask the Coach' }).click();
+    await expect(page.getByLabel('The Coach').getByText('Warmer.')).toBeVisible();
+    expect(asks).toBe(2);
+  });
+
+  test('a Coach refused for the day says why, with no asking again (#1412)', async ({ page }) => {
+    await chatted(page, () => ({ status: 429, json: { error: 'daily-limit' } }));
+    await expect(
+      page.getByText(
+        'The Coach couldn’t look at this chat. That’s enough talk for one day. The regulars will be here tomorrow.',
+      ),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ask the Coach' })).toHaveCount(0);
+  });
+
+  /** The partner, unreachable while `down` (a route answers even with the browser offline). */
+  async function partner(page: Page, down: () => boolean, line: () => string) {
+    await page.route('**/api/partner', (route) =>
+      down() ? route.abort() : route.fulfill({ json: { text: line(), left: 50 } }),
+    );
+  }
+
+  test('a line said offline names the connection, and goes again once it is back (#1412)', async ({
+    page,
+    context,
+  }) => {
+    let n = 0;
+    let down = false;
+    await partner(
+      page,
+      () => down,
+      () => `أهلا ${++n}`,
+    );
+    await signedIn(page, [], [], {
+      ...GUEST,
+      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+    });
+    await page.goto('/caravanserai?open=chat');
+    await page.getByRole('button', { name: /Salim the carter/ }).click();
+    await expect(page.getByText('أهلا 1')).toBeVisible();
+    down = true;
+    await context.setOffline(true);
+    await page.getByLabel('Your line, in Arabic').fill('منيح');
+    await page.getByRole('button', { name: 'Say it' }).click();
+    const said = page.getByText(
+      'You’re offline, so Salim the carter can’t hear you. Check your connection, then try again.',
+    );
+    await expect(said).toBeVisible();
+    await expect(page.getByText('has to serve a customer', { exact: false })).toHaveCount(0);
+    // Still offline: the chat stays.
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(said).toBeVisible();
+    for (const width of [320, 375]) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.screenshot({ path: test.info().outputPath(`offline-${width}.png`) });
+    }
+    down = false;
+    await context.setOffline(false);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByText('أهلا 2')).toBeVisible();
+    await expect(page.getByLabel('Your line, in Arabic')).toBeVisible();
+    await expect(page.getByText('1 of 8', { exact: false })).toBeVisible();
+  });
+
+  test('a chat left while offline is still kept (#1412)', async ({ page, context }) => {
+    let down = false;
+    await partner(
+      page,
+      () => down,
+      () => 'أهلا!',
+    );
+    const calls: SubjectCall[] = [];
+    await signedIn(page, [], calls, {
+      ...GUEST,
+      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+    });
+    await page.goto('/caravanserai?open=chat');
+    await page.getByRole('button', { name: /Salim the carter/ }).click();
+    await expect(page.getByText('أهلا!')).toBeVisible();
+    down = true;
+    await context.setOffline(true);
+    await page.getByLabel('Your line, in Arabic').fill('منيح');
+    await page.getByRole('button', { name: 'Say it' }).click();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    // Out of the station with the connection back, without leaving the table first.
+    down = false;
+    await context.setOffline(false);
+    expect(calls.filter((c) => c.rpc === 'save_subject_state')).toHaveLength(0);
+    await page.getByRole('button', { name: '← Caravanserai' }).click();
+    await expect.poll(() => calls.filter((c) => c.rpc === 'save_subject_state').length).toBe(1);
   });
 
   test('a reply that fails after you have left does not touch the next chat', async ({ page }) => {

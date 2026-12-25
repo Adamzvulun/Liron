@@ -45,6 +45,8 @@ type Stage =
       regular: Regular;
       turns: InnTurn[];
       waiting: boolean;
+      /** The connection dropped: the chat stays open, to send again. */
+      offline?: boolean;
       /** Why the chat ended, once it has. */
       ended?: string;
       started: number;
@@ -61,6 +63,16 @@ function endLine(r: Regular, e: unknown): string {
   if (e instanceof PartnerError && e.problem === 'site-limit')
     return 'The inn is full tonight: everyone’s talk has used up the day. Come back tomorrow.';
   return `${r.who} has to serve a customer. Come back in a while.`;
+}
+
+/** A limit would refuse the Coach the same way again, so only other failures can be asked anew. */
+function coachFailure(r: Regular, e: unknown): 'failed' | { over: string } {
+  const over =
+    e instanceof PartnerError && ['daily-limit', 'site-limit', 'not-set-up'].includes(e.problem);
+  if (!over) return 'failed';
+  return {
+    over: e.problem === 'not-set-up' ? 'It isn’t set up on this site yet.' : endLine(r, e),
+  };
 }
 
 /** "Hear it" (ADR 0064): fetched on press only; a played line's audio is kept in `urls`. */
@@ -151,7 +163,10 @@ export function InnChat({ api }: { api: SubjectApi }) {
   const [everyone, setEveryone] = useState(false);
   const [shown, setShown] = useState<ReadonlySet<number>>(new Set());
   /** The Coach after a chat (ADR 0007): not asked, asking, the tips, or no answer. */
-  const [coach, setCoach] = useState<'idle' | 'asking' | 'failed' | CoachTip[]>('idle');
+  // A string is why the Coach can't be asked again (a limit, or no Coach on this site).
+  const [coach, setCoach] = useState<'idle' | 'asking' | 'failed' | { over: string } | CoachTip[]>(
+    'idle',
+  );
   /** Whether the Coach's tips are saved: only then does it say so. */
   const [kept, setKept] = useState(false);
   /** Review items due now (only the Coach's `tip:` ones matter here). */
@@ -173,6 +188,9 @@ export function InnChat({ api }: { api: SubjectApi }) {
     if (el && (count || waiting)) el.scrollTop = el.scrollHeight;
   }, [count, waiting]);
   const live = useRef(true);
+  /** Saves a chat held open with no connection, if the screen is left before it is over. */
+  const held = useRef<(() => void) | null>(null);
+  useEffect(() => () => held.current?.(), []);
 
   useEffect(() => {
     const kept = urls.current;
@@ -261,17 +279,34 @@ export function InnChat({ api }: { api: SubjectApi }) {
       (reply) => {
         if (!live.current) return;
         setLeft(reply.left);
+        held.current = null;
         const them: InnTurn[] = [...turns, { who: 'them', text: reply.text }];
-        setStage((now) => (same(now) ? { ...s, turns: them, waiting: false } : now));
+        setStage((now) =>
+          same(now) ? { ...s, turns: them, waiting: false, offline: false } : now,
+        );
       },
       (e: unknown) => {
         if (!live.current) return;
         // A chat you've already left (and maybe replaced) was saved then; don't save it again.
         if (open.current !== s.started) return;
+        // With no connection the chat isn't over: it stays, and the same lines go again.
+        const offline = !navigator.onLine;
         setStage((now) =>
-          same(now) ? { ...s, turns, waiting: false, ended: endLine(s.regular, e) } : now,
+          same(now)
+            ? {
+                ...s,
+                turns,
+                waiting: false,
+                offline,
+                ended: offline ? undefined : endLine(s.regular, e),
+              }
+            : now,
         );
-        save(s, turns, Date.now(), p);
+        if (offline) held.current = () => save(s, turns, Date.now(), p);
+        else {
+          held.current = null;
+          save(s, turns, Date.now(), p);
+        }
       },
     );
   };
@@ -371,6 +406,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
     ask(s, turns, progress);
   };
   const leave = (now: number) => {
+    held.current = null;
     setStage({ ...s, ended: 'You leave the table.' });
     save(s, s.turns, now, progress);
   };
@@ -402,7 +438,8 @@ export function InnChat({ api }: { api: SubjectApi }) {
             () => setSaveFailed(true),
           );
       },
-      () => live.current && open.current === s.started && setCoach('failed'),
+      (e: unknown) =>
+        live.current && open.current === s.started && setCoach(coachFailure(s.regular, e)),
     );
   };
   const toggle = (i: number) =>
@@ -496,12 +533,17 @@ export function InnChat({ api }: { api: SubjectApi }) {
               </div>
             )}
             {coach === 'failed' && (
-              <p className="arabic__note">
-                The Coach couldn’t look at this chat. Try another time.
+              <p className="arabic__note" role="status">
+                The Coach couldn’t look at this chat. You can ask again.
+              </p>
+            )}
+            {typeof coach === 'object' && 'over' in coach && (
+              <p className="arabic__note" role="status">
+                The Coach couldn’t look at this chat. {coach.over}
               </p>
             )}
             <div className="lesson__actions">
-              {mine > 0 && (coach === 'idle' || coach === 'asking') && (
+              {mine > 0 && (coach === 'idle' || coach === 'asking' || coach === 'failed') && (
                 <Button kind="plain" busy={coach === 'asking'} onClick={askCoach}>
                   {coach === 'asking' ? 'The Coach is reading…' : 'Ask the Coach'}
                 </Button>
@@ -519,14 +561,33 @@ export function InnChat({ api }: { api: SubjectApi }) {
           </>
         ) : (
           <>
-            <LineInput
-              api={api}
-              hebrew={hebrew}
-              onHebrew={setHebrew}
-              disabled={s.waiting}
-              onSay={(text) => send(text, Date.now())}
-            />
+            {s.offline ? (
+              <p className="arabic__note" role="status">
+                You’re offline, so {s.regular.who} can’t hear you. Check your connection, then try
+                again.
+              </p>
+            ) : (
+              <LineInput
+                api={api}
+                hebrew={hebrew}
+                onHebrew={setHebrew}
+                disabled={s.waiting}
+                onSay={(text) => send(text, Date.now())}
+              />
+            )}
             <div className="lesson__actions">
+              {s.offline && (
+                <Button
+                  busy={s.waiting}
+                  onClick={() => {
+                    // The button goes when the reply comes: the focus waits on the lines.
+                    moveFocus(lines.current);
+                    ask(s, s.turns, progress);
+                  }}
+                >
+                  Try again
+                </Button>
+              )}
               <Button kind="plain" onClick={() => leave(Date.now())}>
                 Leave the table
               </Button>

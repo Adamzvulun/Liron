@@ -17,6 +17,7 @@ export type SongProblem =
   | 'too-many-fixes'
   | 'too-many-pastes'
   | 'bad-word'
+  | 'server'
   | 'failed';
 
 export class SongError extends Error {
@@ -30,6 +31,7 @@ export class SongError extends Error {
 export const PROBLEM_TEXT: Record<SongProblem, string> = {
   'signed-out': 'The singer needs a connection and your sign-in. Check yours and try again.',
   failed: 'The singer needs a connection. Check yours and try again.',
+  server: 'Something went wrong on our side. Try again in a moment.',
   'not-set-up': 'The singer isn’t set up here yet.',
   'bad-request': 'The singer couldn’t read that request.',
   'bad-link': 'That isn’t a YouTube video link.',
@@ -114,7 +116,9 @@ export function functionSong(
       const json = (await res.json().catch(() => null)) as
         (SongAnswer & { error?: unknown }) | null;
       if (!res.ok || !json || typeof json !== 'object') {
-        throw new SongError(KNOWN.find((p) => p === json?.error) ?? 'failed');
+        // The server answered, so the player's connection isn't to blame.
+        const known = KNOWN.find((p) => p === json?.error);
+        throw new SongError(known && known !== 'failed' ? known : 'server');
       }
       return json;
     },
