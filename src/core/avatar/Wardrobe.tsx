@@ -1,6 +1,14 @@
-import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react';
 import { LockIcon } from '../player/icons.tsx';
 import { Button } from '../ui/Button.tsx';
+import { CloseGuardContext } from '../ui/closeGuard.ts';
 import { Panel } from '../ui/Panel.tsx';
 import { useMedia } from '../useMedia.ts';
 import { Avatar } from './Avatar.tsx';
@@ -21,6 +29,7 @@ import {
   type Look,
   type SlotId,
 } from './looks.ts';
+import { setLookLost } from './lostLook.ts';
 import './wardrobe.css';
 
 type Part = 'build' | 'skin' | 'face' | 'hair' | 'hairColour' | 'beard';
@@ -49,7 +58,8 @@ export function Wardrobe({
   const owned = new Set([...ownedIds, ...samples]);
   const isSample = (id?: string) => !!id && samples.includes(id) && !ownedIds.includes(id);
   const wearsSample = [...Object.values(look.gear), look.dye].some(isSample);
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  // 'leaving': told once that closing drops the look.
+  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed' | 'leaving'>('idle');
   // A piece that is no longer yours to wear (the samples were taken away while this was open)
   // goes back to what is saved. Other choices stay, and so does the focus on them.
   const stale = (id: string | undefined, kept?: string) =>
@@ -87,11 +97,47 @@ export function Wardrobe({
   };
   const wear = (slot: SlotId, item?: string) =>
     choose({ ...look, gear: { ...look.gear, [slot]: item } });
+  // Closing with a look that isn’t saved says so first, and the next press closes. One within
+  // half a second is the second tap of a double tap (#1398).
+  const closingRef = useContext(CloseGuardContext);
+  const asked = useRef(0);
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!closingRef) return;
+    closingRef.current = (at) => {
+      if (!changed) return true;
+      // Each press starts the half second again, so quick taps never add up to leaving.
+      const soon = at - asked.current < 500;
+      asked.current = at;
+      if (status === 'leaving') return !soon;
+      setStatus('leaving');
+      return false;
+    };
+    return () => {
+      closingRef.current = null;
+    };
+  });
+  // Whatever the line answers with comes into sight: with large text it starts under the fold.
+  useEffect(() => {
+    if (status !== 'idle' && status !== 'saving')
+      line.current?.scrollIntoView({ block: 'nearest' });
+  }, [status]);
+  // Still open? Back here, what was told of a lost save is over.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    setLookLost(false);
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const save = async () => {
     // Also set here: a look changed because samples went away wasn't chosen through `choose`.
     const sent = (current.current = look);
     setStatus('saving');
     const ok = await onSave(sent);
+    // A later save that lands clears what an earlier one said.
+    setLookLost(!ok && !here.current);
     if (current.current === sent) setStatus(ok ? 'saved' : 'failed');
   };
 
@@ -111,7 +157,10 @@ export function Wardrobe({
           <Button kind="plain" disabled={!changed} onClick={() => choose(saved)}>
             Undo changes
           </Button>
-          <p className="wardrobe__status" role="status">
+          <p ref={line} className="wardrobe__status" role="status">
+            {status === 'leaving' &&
+              changed &&
+              'Your new look isn’t saved. Press Save my look to keep it, or go back again to leave without it.'}
             {status === 'saved' &&
               (wearsSample
                 ? 'Saved. Samples aren’t sent, so friends don’t see them.'
