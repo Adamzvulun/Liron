@@ -179,38 +179,107 @@ for (const width of [320, 390])
   }) => {
     await page.setViewportSize({ width, height: 700 });
     await listed(page, true);
+    // Numbers the size of a real month: with tiny ones nothing here is ever too wide.
     const days = Array.from({ length: 30 }, (_, i) => ({
       day: `2027-03-${String(i + 1).padStart(2, '0')}`,
-      active: i % 5,
-      minutes: i,
-      joined: 0,
-      errors: 0,
+      active: 40 + ((i * 7) % 31),
+      minutes: 900 + i * 37,
+      joined: i % 6,
+      errors: i % 3,
     }));
     await page.route('**/rest/v1/rpc/admin_overview', (route) =>
       route.fulfill({
         json: {
-          players: 9,
-          joined_7d: 0,
-          active_today: 0,
-          active_7d: 0,
-          active_30d: 0,
-          minutes_7d: 0,
+          players: 1284,
+          joined_7d: 37,
+          active_today: 212,
+          active_7d: 640,
+          active_30d: 903,
+          minutes_7d: 18250,
           days,
         },
       }),
     );
+    await page.route('**/rest/v1/rpc/admin_usage', (route) =>
+      route.fulfill({
+        json: {
+          songs_spent_micro: 2500000,
+          groq_used: 1240,
+          groq_cap: 1500,
+          speech_at_cap: 1,
+          speech_cap: 100,
+          song_at_cap: 0,
+          song_cap: 30,
+          testing_requests: 2,
+          testing_cap: 50,
+          db_bytes: 104857600,
+          db_cap_bytes: 524288000,
+        },
+      }),
+    );
+    const name = 'Bartholomew Worthingtonfeatherstonehaugh';
+    await page.route('**/rest/v1/rpc/admin_players', (route) =>
+      route.fulfill({
+        json: [
+          {
+            id: '2',
+            name,
+            email: 'bartholomew.worthingtonfeatherstonehaugh@example.com',
+            created_at: '2027-03-01T10:00:00Z',
+            last_day: '2027-03-04',
+            level: 42,
+            gold: 125000,
+            gems: 1200,
+            banned: false,
+          },
+        ],
+      }),
+    );
+    await page.route('**/rest/v1/rpc/admin_player_progress', (route) =>
+      route.fulfill({ json: [] }),
+    );
     await page.goto('/admin');
     const panel = page.getByRole('tabpanel', { name: 'Home' });
     await expect(panel.getByRole('img', { name: /Active players a day/ })).toBeVisible();
+    // At the usual text size each figure stays on the line of its name.
+    const health = page.getByRole('tabpanel', { name: 'Health' });
+    await page.getByRole('tab', { name: 'Health' }).click();
+    await expect(health.getByRole('meter', { name: 'Database size' })).toBeVisible();
+    const apart = await health.locator('.admin-usage__label').evaluateAll((rows) =>
+      rows.map((row) => {
+        const [first, last] = [...row.children].map((c) => c.getBoundingClientRect().top);
+        return Math.abs((first ?? 0) - (last ?? 1));
+      }),
+    );
+    expect(apart).toEqual([0, 0, 0, 0]);
+    await page.getByRole('tab', { name: 'Home' }).click();
     // The root is 112.5% of the browser's size, so twice that is 225%.
     await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
     // Still read out, though not seen.
     await expect(panel.getByRole('table', { name: /Active players a day/ })).toHaveCount(1);
-    await expect
-      .poll(() => panel.evaluate((el) => el.scrollWidth - el.clientWidth))
-      .toBeLessThanOrEqual(0);
-    for (const name of ['Home', 'People', 'Health', 'Tools'])
-      await expect(page.getByRole('tab', { name })).toBeInViewport({ ratio: 1 });
+    const dragged = (of: import('@playwright/test').Locator) =>
+      of.evaluate((el) => el.scrollWidth - el.clientWidth);
+    await expect.poll(() => dragged(panel)).toBeLessThanOrEqual(0);
+    // Nor is anything, seen or not, wider than the room itself: the chart’s hidden table was.
+    const room = page.getByRole('dialog', { name: 'Keeper’s room' });
+    await expect.poll(() => dragged(room)).toBeLessThanOrEqual(0);
+    await page.getByRole('tab', { name: 'Health' }).click();
+    await expect.poll(() => dragged(health)).toBeLessThanOrEqual(0);
+    // A figure with no room beside its name goes under it, whole, rather than in a thin column.
+    expect(
+      await health.locator('.admin-usage__label', { hasText: 'Database size' }).evaluate((row) => {
+        const [first, last] = [...row.children].map((c) => c.getBoundingClientRect());
+        return (last?.top ?? 0) >= (first?.bottom ?? 1);
+      }),
+    ).toBe(true);
+    for (const tab of ['Home', 'People', 'Health', 'Tools'])
+      await expect(page.getByRole('tab', { name: tab })).toBeInViewport({ ratio: 1 });
+    // An opened player with a long name.
+    await page.getByRole('tab', { name: 'People' }).click();
+    const people = page.getByRole('tabpanel', { name: 'People' });
+    await people.getByRole('button', { name: /^Bartholomew/ }).click();
+    await expect(people.getByRole('heading', { name })).toBeVisible();
+    await expect.poll(() => dragged(people)).toBeLessThanOrEqual(0);
   });
 
 for (const [ask, yes, call, words] of [
