@@ -1195,6 +1195,9 @@ test('on an upright phone the notice stands above the square, its words whole', 
   await player(page);
   await page.goto(EXPIRED);
   await expect(notice(page)).toBeVisible();
+  // The two are measured one after the other: a web font arriving between them moves both.
+  await expect(goIn(page)).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
   const [said, city] = [await box(notice(page)), await box(page.locator('.city'))];
   expect(said.y).toBeLessThanOrEqual(1);
   expect(said.bottom).toBeLessThanOrEqual(city.y + 1);

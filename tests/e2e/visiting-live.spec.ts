@@ -983,9 +983,14 @@ test.describe('the corner room before the switch (#1332)', () => {
     const heard = host.getByRole('log').locator('span');
     await visit(guest);
     await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 10_000 });
-    // His line drops and comes back: nothing more is said.
+    // His line drops and comes back: nothing more is said. Only her side hears the goodbye, and
+    // nothing of his gets through until she has been seen without him: else what he says 3 s after
+    // joining brings him back before the look. He beats to her once he has heard her.
+    await expect(guest.getByText('Basma is home.')).toBeVisible();
+    const mend = relay.cut(guest);
     relay.say(`visit:${ADAM}:${BASMA}`, 'bye', {});
     await expect(host.getByText('Adam is here.')).toBeHidden();
+    mend();
     await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 15_000 });
     await expect(heard).toHaveText(['Adam is here now.']);
     // Your own climbs are not their moves, in your house or in theirs.
