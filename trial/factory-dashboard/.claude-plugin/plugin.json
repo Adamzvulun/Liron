@@ -1,0 +1,21 @@
+{
+  "name": "factory-dashboard",
+  "version": "0.1.0",
+  "description": "A pane with an AI team's work: what waits for you, who is working, limits, the queue, what is done, cost and finish date.",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "command": {
+      "type": "string",
+      "multiple": true,
+      "title": "Numbers command",
+      "description": "Program and arguments, one per entry, printing the numbers as JSON (for a file: cat, then the path). Empty: the sample in scripts/.",
+      "default": []
+    },
+    "refreshMinutes": {
+      "type": "number",
+      "title": "Refresh every (minutes)",
+      "description": "How often the numbers are read again. At least 1.",
+      "default": 5
+    }
+  }
+}
