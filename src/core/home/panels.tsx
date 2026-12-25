@@ -1,6 +1,7 @@
 // A panel over a room of Your House (§5), and the room's coziness line.
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useDialogFocus } from '../player/useDialogFocus.ts';
+import { useBackStep } from '../ui/backStep.ts';
 import { BackLink } from '../ui/BackLink.tsx';
 import { CloseGuardContext } from '../ui/closeGuard.ts';
 import { coziness, toSetOut } from './cozy.ts';
@@ -26,9 +27,14 @@ export function PanelDialog({
   }, []);
   // What is in the panel may hold it open for one more press (the Wardrobe, #1398).
   const guard = useRef<((at: number) => boolean) | null>(null);
+  /** True when the panel stays open. */
   const leave = (at: number) => {
-    if (guard.current?.(at) ?? true) onClose();
+    const may = guard.current?.(at) ?? true;
+    if (may) onClose();
+    return !may;
   };
+  // The browser’s Back is the same way out (#1407).
+  useBackStep(leave);
   return (
     <div
       className={opening ? 'room-panel room-panel--opening' : 'room-panel'}
