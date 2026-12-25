@@ -131,9 +131,10 @@ export function MessagesView({
         </p>
         <SignInAgain after={words} />
         <div className="admin-card__btns">
-          {asking === m.id ? (
+          {/* A delete under way keeps its question, though another card asks meanwhile. */}
+          {asking === m.id || note === 'deleting' ? (
             <>
-              <span role="status" className="admin-card__ask">
+              <span id={`mail-warn-${m.id}`} role="status" className="admin-card__ask">
                 Delete this message? The player loses it too. A copy stays in the locked weekly
                 backup for up to 90 days.
               </span>
@@ -141,13 +142,20 @@ export function MessagesView({
                 id={`mail-yes-${m.id}`}
                 type="button"
                 className="admin__tab"
+                // Focus lands here as the warning appears: a screen reader may miss it otherwise.
+                aria-describedby={`mail-warn-${m.id}`}
                 // Not `disabled`: that would drop the keyboard's place while it waits.
                 aria-disabled={busy(note) || undefined}
                 onClick={() => onDelete?.(m.id)}
               >
                 {note === 'deleting' ? 'Deleting…' : 'Yes, delete'}
               </button>
-              <button type="button" className="admin__tab" onClick={() => onAsk?.(null, m.id)}>
+              <button
+                type="button"
+                className="admin__tab"
+                aria-disabled={note === 'deleting' || undefined}
+                onClick={() => onAsk?.(null, m.id)}
+              >
                 Keep
               </button>
             </>
@@ -313,6 +321,8 @@ export function Messages({
       'Message deleted.',
     );
   const ask = (id: string | null, back?: string) => {
+    // Under way: “Keep” would claim what it can’t do, and a question would take the button’s place.
+    if (sending.current.has(id ?? back ?? '')) return;
     setAsking(id);
     if (id) setFocus({ id: `mail-yes-${id}` });
     else if (back) setFocus({ id: `mail-delete-${back}` });

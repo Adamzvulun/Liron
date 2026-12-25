@@ -1,6 +1,7 @@
+import type { ComponentProps, ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
-import { MessagesView } from './Messages.tsx';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Messages, MessagesView } from './Messages.tsx';
 import {
   browserOf,
   closeMessage,
@@ -8,6 +9,33 @@ import {
   loadMessages,
   type PlayerMessage,
 } from './messagesApi.ts';
+
+// No DOM here: the panel is called as a function, with its hooks kept by hand between calls.
+const hooks = vi.hoisted(() => ({
+  slots: [] as unknown[],
+  at: 0,
+  effects: [] as (() => void)[],
+  draft: vi.fn(),
+}));
+vi.mock('react', async (real) => {
+  const slot = (first: unknown) => {
+    const i = hooks.at++;
+    if (!(i in hooks.slots)) hooks.slots[i] = first;
+    return i;
+  };
+  return {
+    ...(await real<typeof import('react')>()),
+    useState: (first: unknown) => {
+      const i = slot(first);
+      const set = (next: unknown) =>
+        (hooks.slots[i] = typeof next === 'function' ? next(hooks.slots[i]) : next);
+      return [hooks.slots[i], set];
+    },
+    useRef: (first: unknown) => hooks.slots[slot({ current: first })],
+    useEffect: (effect: () => void) => void hooks.effects.push(effect),
+  };
+});
+vi.mock('./draft.ts', () => ({ useDraft: hooks.draft }));
 
 const message = (over: Partial<PlayerMessage>): PlayerMessage => ({
   id: 'm1',
@@ -87,9 +115,12 @@ describe('the Messages panel', () => {
     expect(sending).toContain('aria-disabled="true"');
   });
   it('asks before deleting, and says where a copy stays', () => {
-    expect(draw([message({})], { asking: 'm1' })).toMatch(
+    const html = draw([message({})], { asking: 'm1' });
+    expect(html).toMatch(
       /Delete this message\? The player loses it too\. A copy stays in the locked weekly\s+backup for up to 90 days\./,
     );
+    expect(html).toContain('id="mail-warn-m1"');
+    expect(html).toContain('aria-describedby="mail-warn-m1"');
   });
   it('calls the three functions, and an error from any throws', async () => {
     const calls: unknown[][] = [];
@@ -124,5 +155,75 @@ describe('the Messages panel', () => {
       ['something else', 'something else'],
     ] as const)
       expect(browserOf(ua)).toBe(name);
+  });
+});
+
+/** The panel with one message loaded; `now()` is what it hands the view at this moment. */
+async function panel(answer: () => Promise<{ error: null }>) {
+  hooks.slots = [];
+  const sent: string[] = [];
+  const client = {
+    rpc: (fn: string) => {
+      if (fn === 'admin_messages') return Promise.resolve({ data: [message({})], error: null });
+      sent.push(fn);
+      const call = answer();
+      return Object.assign(call, { abortSignal: () => call });
+    },
+  } as never;
+  const now = () => {
+    hooks.at = 0;
+    hooks.effects = [];
+    return (Messages({ client }) as ReactElement<ComponentProps<typeof MessagesView>>).props;
+  };
+  now();
+  hooks.effects[0]?.(); // the load
+  await vi.waitFor(() => expect(now().rows).toHaveLength(1));
+  return { now, sent };
+}
+const never = () => new Promise<never>(() => {});
+
+describe('the Messages panel while it works', () => {
+  afterEach(() => void vi.restoreAllMocks());
+
+  it('keeps the question up while the delete is under way, whatever else is pressed', async () => {
+    const { now, sent } = await panel(never);
+    now().onAsk?.('m1');
+    now().onDelete?.('m1');
+    now().onDelete?.('m1');
+    now().onAsk?.(null, 'm1'); // Keep
+    expect(now().asking).toBe('m1');
+    expect(sent).toEqual(['admin_delete_message']);
+    const html = renderToStaticMarkup(<MessagesView {...now()} />);
+    expect(html).toContain('aria-disabled="true">Keep</button>');
+    // Another card’s Delete moves `asking`, and this card still says what it is doing.
+    now().onAsk?.('m2');
+    expect(renderToStaticMarkup(<MessagesView {...now()} />)).toContain('Deleting…');
+  });
+  it('asks nothing while a close is under way, and sends it once', async () => {
+    const { now, sent } = await panel(never);
+    now().onClose?.('m1');
+    now().onClose?.('m1');
+    now().onAsk?.('m1');
+    expect(now().asking).toBe(null);
+    expect(sent).toEqual(['admin_close_message']);
+  });
+  it('says when no answer came, since it may have gone through', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { now } = await panel(() => Promise.reject(new Error('Failed to fetch')));
+    now().onClose?.('m1');
+    await vi.waitFor(() => expect(now().notes?.m1).toBe('silent'));
+    expect(renderToStaticMarkup(<MessagesView {...now()} />)).toContain(
+      'No answer yet. It may have gone through. You can try again.',
+    );
+  });
+  it('holds a typed answer as a draft, so leaving asks first', async () => {
+    const { now } = await panel(never);
+    expect(hooks.draft).toHaveBeenLastCalledWith('message', false);
+    now().onDraft?.('m1', '   ');
+    now();
+    expect(hooks.draft).toHaveBeenLastCalledWith('message', false);
+    now().onDraft?.('m1', 'On it');
+    now();
+    expect(hooks.draft).toHaveBeenLastCalledWith('message', true);
   });
 });
