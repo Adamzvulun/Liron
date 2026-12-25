@@ -22,15 +22,18 @@ const waitingIn = (rows: SignUp[], answers: Partial<Record<string, Answer>>) =>
   rows.filter((r) => !isDone(answers[r.id])).length;
 /** How many cards show before “Show all” (the approved picture). */
 const FOLDED = 2;
-/** Folded: the first two still waiting, and the answered cards already in sight, where they are. */
+/** Folded: every card whose Accept is under way or answered, and the first two of the rest. */
 function foldedRows(
   rows: SignUp[],
   answers: Partial<Record<string, Answer>>,
   dropped?: ReadonlySet<string>,
 ) {
-  let waiting = 0;
-  return rows.filter((r) => (isDone(answers[r.id]) ? !dropped?.has(r.id) : waiting++ < FOLDED));
+  let rest = 0;
+  return rows.filter((r) => (answers[r.id] ? !dropped?.has(r.id) : rest++ < FOLDED));
 }
+/** Whether folding hides a card still waiting. */
+const hides = (rows: SignUp[], answers: Partial<Record<string, Answer>>, shown: SignUp[]) =>
+  rows.some((r) => !isDone(answers[r.id]) && !shown.includes(r));
 const ACCEPT_WAIT_MS = 15_000;
 
 /** The list read again, keeping the cards whose Accept is under way or answered. */
@@ -42,6 +45,11 @@ function readAgain(old: SignUp[], fresh: SignUp[], answers: Partial<Record<strin
   });
   return next;
 }
+
+/** The fold button can go with what an answer brings: its focus moves to the heading. */
+const left = (el: HTMLButtonElement | null) => () => {
+  if (el === document.activeElement) document.getElementById('req-heading')?.focus();
+};
 
 /** null: still loading; 'error': the load failed. */
 export function RequestsView({
@@ -160,9 +168,10 @@ export function RequestsView({
           ))}
         </ul>
       )}
-      {(all ? rows.length : waiting) > FOLDED && (
+      {(all ? rows.length > FOLDED : hides(rows, answers, shown)) && (
         <button
           id="req-fold"
+          ref={left}
           type="button"
           className="admin__tab admin-fold"
           aria-expanded={all}
@@ -221,14 +230,13 @@ export function Requests({
     latest.current = next;
     setAnswers(next);
   };
-  /** A card pressed again is in sight again. */
-  const keep = (id: string) => setDropped((d) => new Set([...d].filter((x) => x !== id)));
   const fold = () => {
     setAll(!all);
     if (!all || !Array.isArray(rows)) return;
-    const stay = foldedRows(rows, answers).filter((r) => !isDone(answers[r.id]));
-    setDropped(new Set(rows.filter((r) => !stay.includes(r)).map((r) => r.id)));
-    const button = waitingIn(rows, answers) > FOLDED;
+    // Only what is done by now is put away: a late answer must have somewhere to show.
+    const done = new Set(rows.filter((r) => isDone(answers[r.id])).map((r) => r.id));
+    setDropped(done);
+    const button = hides(rows, answers, foldedRows(rows, answers, done));
     setFocus({ id: button ? 'req-fold' : 'req-heading', center: true });
   };
   /** Whether focus is on this card's buttons, which may be about to go. */
@@ -261,7 +269,6 @@ export function Requests({
         if (!(e instanceof Error && e.message.includes('no such request'))) setFailed(true);
         // An unanswered Accept cleared it: say so, or the card would be kept as still waiting.
         else if (latest.current[id] === 'silent') {
-          keep(id);
           put(id, 'gone');
           setFocus({ id: `req-name-${id}` });
           // Declined elsewhere: show what is really there.
@@ -273,7 +280,6 @@ export function Requests({
     if (!client || before === 'sending' || isDone(before)) return; // a double tap sends once
     const press = (tries.current[id] ?? 0) + 1;
     tries.current[id] = press;
-    keep(id);
     put(id, 'sending');
     setFailed(false);
     const settle = (a: Answer) => {

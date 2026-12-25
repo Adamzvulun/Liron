@@ -1771,8 +1771,9 @@ test('“Show fewer” keeps its button in sight, with the requests above it', a
   await crowded(page);
   await page.getByRole('button', { name: 'Show all 25' }).click();
   const fold = page.getByRole('button', { name: 'Show fewer' });
-  await page.getByText('p39@x.com').filter({ visible: true }).scrollIntoViewIfNeeded();
-  await fold.evaluate((el: HTMLElement) => el.click());
+  // Down past the last request card, then a real press, which gives the button the focus.
+  await page.getByText('asker25@example.com').scrollIntoViewIfNeeded();
+  await fold.click();
   const all = page.getByRole('button', { name: 'Show all 25' });
   await expect(all).toBeFocused();
   await expect(all).toBeInViewport({ ratio: 1 });
@@ -1844,6 +1845,13 @@ test('leaving after a lost gift says it may have gone through', async ({ page })
   const ask = page.getByRole('alertdialog');
   await expect(ask).toContainText('may or may not have gone through');
   await expect(ask).not.toContainText('hasn’t been sent');
+  // The same gift, typed again after Discard or with a space more, may still be paid.
+  await ask.getByRole('button', { name: 'Discard it' }).click();
+  await sheet.getByRole('button', { name: 'Noa' }).click();
+  await gold.fill('100');
+  await why.fill('lost a day ');
+  await sheet.getByRole('button', { name: '‹ People' }).click();
+  await expect(ask).toContainText('may or may not have gone through');
   // Typed anew, it is only unsent.
   await ask.getByRole('button', { name: 'Keep writing' }).click();
   await why.fill('another day');
@@ -1876,4 +1884,58 @@ test('after the room’s Back and its question, a station’s Back still goes to
   await expect(wayBack).toHaveCount(0);
   await expect(page).toHaveURL(/\/signal-tower$/);
   await expect(sheet).toHaveCount(0);
+});
+
+/** Show all, Accept #3 with no answer yet, Show fewer. */
+const underWay = async (page: Page) => {
+  await crowded(page);
+  const open: Route[] = [];
+  await page.route('**/api/admin', (route) => void open.push(route));
+  await page.route('**/rest/v1/rpc/admin_decline_request', (route) =>
+    route.fulfill({ status: 204, body: '' }),
+  );
+  await page.getByRole('button', { name: 'Show all 25' }).click();
+  await accept(page, 3).click();
+  await expect.poll(() => open.length).toBe(1);
+  await page.getByRole('button', { name: 'Show fewer' }).click();
+  return {
+    card: page.getByRole('listitem').filter({ hasText: 'asker3@example.com' }),
+    answer: (status: number) => open[0]?.fulfill({ status, json: { ok: true } }),
+  };
+};
+
+test('a card folded away while its invite is sending still says it was sent', async ({ page }) => {
+  const { card, answer } = await underWay(page);
+  await page.getByRole('button', { name: 'Decline Asker 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Yes, decline' }).click();
+  await expect(page.getByRole('heading', { name: '24 waiting' })).toBeFocused();
+  await answer(200);
+  await expect(card.getByRole('status')).toHaveText('Invite sent.');
+  await expect(page.getByRole('heading', { name: '23 waiting' })).toBeVisible();
+});
+
+test('a card folded away still says its invite failed', async ({ page }) => {
+  const { card, answer } = await underWay(page);
+  await answer(502);
+  await expect(card.getByRole('status')).toHaveText('Couldn’t send the invite. Try again.');
+});
+
+test('a card folded away still says there is no answer after 15 seconds', async ({ page }) => {
+  await page.clock.install();
+  const { card } = await underWay(page);
+  await page.clock.runFor(16_000);
+  await expect(card.getByRole('status')).toContainText('No answer yet.');
+});
+
+test('a fold button that an answer takes away hands its focus on', async ({ page }) => {
+  await crowded(page, 5);
+  const open: Route[] = [];
+  await page.route('**/api/admin', (route) => void open.push(route));
+  await accept(page, 1).click();
+  await expect.poll(() => open.length).toBe(1);
+  await page.getByRole('button', { name: 'Show all 5' }).focus();
+  await page.route('**/rest/v1/rpc/admin_requests', (route) => route.fulfill({ json: [] }));
+  await open[0]?.fulfill({ status: 404, json: { error: 'no-request' } });
+  await expect(page.getByRole('button', { name: /^Show all/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '0 waiting' })).toBeFocused();
 });

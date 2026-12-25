@@ -11,6 +11,7 @@ import {
   giftFor,
   giftPaid,
   giftRefusal,
+  maybePaid,
   notPaid,
   refusalText,
 } from './playerGift.ts';
@@ -306,14 +307,12 @@ export function PlayerActions({
     watch.observe(answer.current);
     return () => watch.disconnect();
   }, []);
-  /** What was typed for a gift that may have gone through. */
-  const [lost, setLost] = useState<typeof form | null>(null);
+  const args = giftArgs(player, form.gold, form.gems, form.note);
   useDraft(
     'gift',
     !gone && !giving && !!(form.gold || form.gems || form.note),
-    lost?.gold === form.gold && lost.gems === form.gems && lost.note === form.note,
+    !!args && maybePaid(args),
   );
-  const args = giftArgs(player, form.gold, form.gems, form.note);
   const manage = (action: 'ban' | 'unban' | 'delete', ok: string, after?: () => void) => {
     if (!client || busy) return; // a double tap sends once
     setBusy(true);
@@ -380,7 +379,6 @@ export function PlayerActions({
     setBusy(true);
     setGiving(true);
     setGiftResult(null);
-    setLost(null);
     send(client, 'admin_gift', { ...args, p_key: sent.key }, AbortSignal.timeout(GIFT_WAIT_MS))
       .then(() => {
         // Nobody to see it (the page left, or its tab hidden): the key stays, to say so next time.
@@ -401,7 +399,6 @@ export function PlayerActions({
       .catch((e: unknown) => {
         const message = e instanceof Error ? e.message : '';
         if (notPaid(message)) sent.tries--;
-        if (sent.tries > 0) setLost(was);
         setGiftResult({ ok: false, text: giftRefusal(message, gift, sent.tries > 0) });
       })
       .finally(() => {
