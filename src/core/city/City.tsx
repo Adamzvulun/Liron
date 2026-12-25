@@ -308,7 +308,7 @@ export function City({
               transform: `translate(${x}px, ${y}px) scale(${scale})`,
               ...({
                 '--k': k,
-                '--kn': nameScale(scale),
+                '--kn': nameScale(scale, pan ? 12 : 11),
                 '--km': markScale(scale),
                 ...tall,
               } as CSSProperties),

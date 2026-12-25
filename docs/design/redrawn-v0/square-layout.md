@@ -47,7 +47,7 @@ Upright each sign stands by its own middle (middle and foot 0), by its building:
 **The painted signs leave the picture.** Without that, a moved sign leaves its painted twin behind. Taking the `sign()` call out of `art/scene.py` and redrawing gives a clean square in a minute (199 and 277 kB; today 203 and 283).
 
 ## 2. Names under friends
-- 18 stage pixels, at least **11 px** on the screen: `kn = max(1, 11 / (18 × scale))`, scaled from the tag's top middle. Today they are about 5 px on the smallest phones, held either way.
+- 18 stage pixels, at least **11 px** on the screen: `kn = max(1, 11 / (18 × scale))`, scaled from the tag's top middle; **12 px** on an upright phone (#1472). Today they are about 5 px on the smallest phones, held either way.
 - At most 146 stage pixels wide on the screen's scale (`max-width: calc(146px / kn)`), 230 upright, then "…". The spots are far enough apart that neighbors can't meet, whatever the name. The whole name stays in the link's label.
 - Tag: `top: calc(100% - 17px)`, line height 1.2, no padding above or below, 8 / kn at the sides, paper `#F9E9C4`.
 - **Upright spots** (#1472) are two beside you on the circle (870 and 1340, at 850), three on its front rim (at 1060) and three below (at 1270), each row at 1160, 920 and 1400.

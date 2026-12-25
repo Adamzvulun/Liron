@@ -129,7 +129,7 @@ const faults = (page: Page) =>
     const faces = [...others, you].map((f) => f.face);
     const names = [...document.querySelectorAll<HTMLElement>('.city__friend-name')].map((n) => {
       const size = px(n) * zoom(n);
-      if (size < 10.9) out.push(`the name “${n.textContent}” is ${size.toFixed(1)} px`);
+      if (size < (upright ? 11.9 : 10.9)) out.push(`the name “${n.textContent}” is ${size.toFixed(1)} px`);
       return rect(`the name “${n.textContent}”`, n);
     });
     const plots = [...document.querySelectorAll<SVGPolygonElement>('.city__plot polygon')].map(

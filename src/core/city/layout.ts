@@ -132,8 +132,8 @@ export const UPRIGHT_SIGN_SPOTS: (typeof SIGN_SPOTS)['small'] = {
 export const signScale = (scale: number) => Math.max(1, 14 / (27 * scale));
 /** Past this a sign is its badge alone: not on a phone from 320 px (k 2.3, #1472). */
 export const TINY = 2.5;
-/** A friend's name (18) stays at least 11 px. */
-export const nameScale = (scale: number) => Math.max(1, 11 / (18 * scale));
+/** A friend's name (18) stays at least 11 px, 12 on an upright phone (`px`, #1472). */
+export const nameScale = (scale: number, px = 11) => Math.max(1, px / (18 * scale));
 /** The “New” mark (16) on a sign stays at least 12 px. */
 export const markScale = (scale: number) => Math.max(1, 12 / (16 * scale * signScale(scale)));
 
