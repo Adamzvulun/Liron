@@ -575,7 +575,13 @@ export function InnChat({ api }: { api: SubjectApi }) {
         ) : (
           <>
             <p className="visually-hidden" role="status">
-              {s.offline && (s.waiting ? 'Trying again…' : s.still ? 'Still no connection.' : '')}
+              {/* The greeting too: the focus is already in the chat, so only this says it (WCAG 4.1.3). */}
+              {s.offline &&
+                (s.waiting
+                  ? 'Trying again…'
+                  : s.still
+                    ? 'Still no connection.'
+                    : 'The connection dropped.')}
             </p>
             {s.offline ? (
               // The same words while it tries: a row that moved could put Leave under a finger.

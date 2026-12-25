@@ -493,6 +493,30 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await expect(page.getByText('1 of 8', { exact: false })).toBeVisible();
   });
 
+  test('a greeting that fails with no connection is said aloud (#1412)', async ({
+    page,
+    context,
+  }) => {
+    await partner(
+      page,
+      () => true,
+      () => '',
+    );
+    await signedIn(page, [], [], {
+      ...GUEST,
+      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+    });
+    await page.goto('/caravanserai?open=chat');
+    const salim = page.getByRole('button', { name: /Salim the carter/ });
+    await expect(salim).toBeEnabled();
+    await context.setOffline(true);
+    await salim.click();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'The connection dropped.' }),
+    ).toHaveCount(1);
+  });
+
   test('a double tap on Say it with no connection leaves you at the table (#1412)', async ({
     page,
     context,
