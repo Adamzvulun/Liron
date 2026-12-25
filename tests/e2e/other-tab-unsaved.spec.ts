@@ -113,12 +113,14 @@ test('a second tap while the other tabs are being asked doesn’t forget the oth
 }) => {
   await page.clock.install();
   await besideKeeperInHall(page);
+  // On the prototype: Safari's engine doesn't keep a method put on `navigator.locks` itself (#1453).
   await page.addInitScript(() => {
-    const real = navigator.locks.query.bind(navigator.locks);
-    navigator.locks.query = () =>
-      new Promise((done) =>
-        Object.assign(window, { answer: () => void real().then((now) => done(now)) }),
+    const real = LockManager.prototype.query;
+    LockManager.prototype.query = function (this: LockManager) {
+      return new Promise((done) =>
+        Object.assign(window, { answer: () => void real.call(this).then(done) }),
       );
+    };
   });
   await toSettings(page);
   // The clock stands still, so the wait for the answer doesn't run out by itself (#1425).
