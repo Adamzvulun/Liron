@@ -241,6 +241,11 @@
     min-height: 44px;
     padding-block: 0;
   }
+
+  /* The warning's four lines a little closer: the bar stops under the Notice Board's sign (#1472). */
+  .city.city--short .square-next__again:has(.square-next__unsaved) {
+    line-height: 1.1;
+  }
 }
 
 /* Large text in a small, low window: the warning stops under the halls' signs, its words scroll,
