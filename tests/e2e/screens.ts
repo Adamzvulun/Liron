@@ -585,12 +585,14 @@ const table: [name: string, open: Open][] = [
   ['far-tuned', morse('far', /hear it again/, KEYER, 'Tune in')],
   ['wire', morse('wire', /Open a line to Basma/, MORSE)],
   ['beacon', morse('beacon', 'Listen', GHOST)],
+  ['journey-tower', morse('journey', 'You are here', MORSE)],
   ['morse-trial', morse('trial', 'Face the trial', MORSE)],
 
   // The Caravanserai: the courtyard, every view in VIEWS with its content, then a step inside.
   ['courtyard', at('/caravanserai', /scribe’s table/, { state: null })],
   ['courtyard-done', at('/caravanserai', /Every letter learned/, { state: GUEST })],
   ['courtyard-no-deck', at('/caravanserai', /scribe’s table/, { state: null, licensee: false })],
+  ['journey-courtyard', at('/caravanserai?open=journey', 'You are here', { state: GUEST })],
   [
     'courtyard-common-room',
     inRoom('/caravanserai', 'Common room', /innkeeper’s table/, { state: GUEST }),
