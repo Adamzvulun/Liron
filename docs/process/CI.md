@@ -15,9 +15,11 @@
 | `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in every listed rule file | runs |
 | `races` | the [race tests](#races-two-calls-at-once-1091-adr-0075) on a Postgres service, when the PR touches `supabase/`, `vitest.races.config.ts`, `ci.yml` or `package-lock.json`; else its steps are skipped and it ends in `success` | runs its steps only under the paths on the left |
 | `proof` | one short [summary of what the others found](#the-proof-written-by-ci-1092) | runs |
-| `all checks` | runs last, whatever happened before, and fails unless every job above ended in `success`; a new job goes into its `needs` and into `full` in `scripts/merge-when-green.sh` (`tests/ci-all-checks.test.ts`) | runs |
+| `all checks` | runs last, whatever happened before, and fails unless every job above ended in `success`; a new job goes into its `needs` and into `full` and `four` in `scripts/merge-when-green.sh` (`tests/ci-all-checks.test.ts`) | runs |
 
 “Skipped” means the job’s steps: every job still ends in `success`, so `all checks` passes.
+
+`merge-when-green.sh` takes eight browser parts or four as a full set, by what the commit’s own `ci.yml` makes. Four only while the base’s `ci.yml` makes four too, or for a branch that didn’t edit `ci.yml`. A run that made any of eight needs all eight.
 
 ## A draft runs less (#1393)
 A piece still being changed is a **draft** pull request (`gh api … -F draft=true`). When the builder is done and `scripts/before-push.sh` passed, mark it ready: `gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review`. For a round with more than small changes, back to draft: the same with `convert_to_draft`.
@@ -106,7 +108,7 @@ The job `proof` puts one table in the run’s summary (open the run from the pul
 
 ## Cost
 - **Free since 2026-11-22: the repo is public** ([ADR 0054](../decisions/0054-the-repo-goes-public.md)). GitHub's standard hosted runners, the arm64 Linux one CI uses among them, cost nothing on a public repo.
-- So the browser tests run in eight parts (two until 2026-11-22, three and then four until 2026-12-25; a shorter wait, no cost). Eight, because with four one part was cut off at its 15 minutes (e5c1858e): the parts’ tests added up to 41 to 51 minutes in seven full runs on 2026-12-24, the slowest up to 1.17 times the average, so six parts would still pass 10 minutes and eight should stay near 9. A run now has up to 13 jobs at once, so two runs side by side may queue (GitHub runs 20 at once on its Free plan, 40 on Pro). Until no open pull request is from before, `merge-when-green.sh` also takes four green parts, only for a commit whose `ci.yml` makes four and whose branch didn’t edit it. And and the old rule to push as rarely as possible is gone. Small PRs are fine.
+- So the browser tests run in eight parts (two until 2026-11-22, three and then four until 2026-12-25; a shorter wait, no cost). Eight, because with four one part was cut off at its 15 minutes (e5c1858e): the parts’ tests added up to 41 to 51 minutes in seven full runs on 2026-12-24, the slowest up to 1.17 times the average, so six parts would still pass 10 minutes and eight should stay near 9. A run now has up to 13 jobs at once, so two runs side by side may queue (GitHub runs 20 at once on its Free plan, 40 on Pro). And and the old rule to push as rarely as possible is gone. Small PRs are fine.
 - Still kept, because they make CI faster: Chromium only (but for [Safari’s engine](#safaris-engine-981)), the phone suite in full only on release PRs and checkpoints, PRs that can't reach the app skip the browser, and a newer push to a pull request cancels its older run of the same kind, draft or ready (a checkpoint on `dev` is never cancelled halfway).
 - *Before (2026-11-02 to 2026-11-22, private):* GitHub Free gave $12 of Actions compute a month, about 2,400 arm64 minutes; a run cost about $0.08. On 2026-11-22 runs were refused ("recent account payments have failed or your spending limit needs to be increased"), which is why the repo went public.
 

@@ -26,21 +26,22 @@ cd "$(dirname "$0")/.."
 git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base" \
   "+refs/heads/$head:refs/remotes/origin/$head" || { echo "NOT MERGED: couldn't fetch $base and $head"; exit 1; }
 scripts/verdict-ok.sh "$sha" "origin/$base"
-# Which parts of the browser tests make a full set, by the ci.yml of this very commit: eight, or the
-# four of a commit from before, but only if the branch left ci.yml alone, so that no pull request
-# gets fewer parts for itself. Anything else is refused.
-# shortcut: `four` can go once no open pull request's ci.yml has four parts.
+# Which parts of the browser tests make a full set, by the ci.yml of this very commit: eight, or
+# four. Four only while the base's ci.yml makes four too, or from a branch that left ci.yml alone
+# (a commit from before), so that no pull request gets fewer parts for itself once the base has
+# eight. Anything else is refused.
+# shortcut: `four` can go once dev and every open pull request make eight.
 ci=.github/workflows/ci.yml
 of() { seq -s, -f "%g of $1" 1 "$1"; }
-parts=$(git show "$sha:$ci" | sed -nE 's/.*\{"part":"([0-9]+ of [0-9]+)".*/\1/p' | paste -sd,) ||
-  { echo "NOT MERGED: couldn't read $ci of $sha"; exit 1; }
-if [ "$parts" = "$(of 8)" ]; then
+parts() { git show "$1:$ci" | sed -nE 's/.*\{"part":"([0-9]+ of [0-9]+)".*/\1/p' | paste -sd,; }
+ours=$(parts "$sha") || { echo "NOT MERGED: couldn't read $ci of $sha"; exit 1; }
+if [ "$ours" = "$(of 8)" ]; then
   old=false
-elif [ "$parts" = "$(of 4)" ] && fork=$(git merge-base "$sha" "origin/$base") &&
-  git diff --quiet "$fork" "$sha" -- "$ci"; then
+elif [ "$ours" = "$(of 4)" ] && { [ "$(parts "origin/$base")" = "$ours" ] ||
+  { fork=$(git merge-base "$sha" "origin/$base") && git diff --quiet "$fork" "$sha" -- "$ci"; }; }; then
   old=true
 else
-  echo "NOT MERGED: $ci of $sha doesn't make the eight parts of the browser tests (it says: ${parts:-none}); merge $base into the branch"
+  echo "NOT MERGED: $ci of $sha doesn't make a full set of the browser tests' parts (it says: ${ours:-none}); merge $base into the branch"
   exit 1
 fi
 # On the way out from here on, merged or not (not from the refusals above): browser tests that passed
@@ -79,7 +80,7 @@ while :; do
         else .check_runs as $runs
           | [ ($runs[] | select(.name == "all checks") | .check_suite.id) as $suite
               | [$runs[] | select(.check_suite.id == $suite)] as $mine
-              # The eight parts when its run made any of them: its ci.yml is the merge with the base.
+              # All eight when its run made any of them: its ci.yml is the merge with the base.
               | (if '"$old"' and (any($mine[]; .name | test("^browser \\(\\d+ of 8\\)$")) | not)
                   then '"$four"' else '"$full"' end) as $want
               | ($want[] as $name

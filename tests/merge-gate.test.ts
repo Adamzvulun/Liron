@@ -556,6 +556,40 @@ describe('merge gate', () => {
         };
         const unfit = `NOT MERGED: ${CI} of `;
 
+        // dev before the change: its own pull requests, one that edits ci.yml included.
+        it.each(['docs/b.md', CI])('merges four parts while dev makes four (%s edited)', (path) => {
+          before();
+          judge(commit(path, `${workflow(split(4))}# edited\n`));
+          github(four);
+          expect(merge()).toContain('merged: true');
+        });
+
+        it('takes a pull request that makes eight on a dev of four, with all eight only', () => {
+          before();
+          judge(commit(CI, workflow(split(8))));
+          github(four);
+          refused('browser (8 of 8) (missing)');
+          github(without('browser (7 of 8)'));
+          refused("NOT MERGED: the full checks didn't run: browser (7 of 8) (missing)");
+          github(green);
+          expect(merge()).toContain('merged: true');
+        });
+
+        /** Eight parts merged into dev after the branch's run. */
+        const dev = () => onBase(CI, workflow(split(8)));
+
+        it('tests the two together for a commit of four once dev makes eight', () => {
+          before();
+          dev();
+          answer('own', {
+            workflow_runs: [{ path: CI, created_at: '2000-01-01T00:00:00Z' }],
+          });
+          github(four);
+          const said = merge();
+          expect(said).toContain('testing the two together');
+          expect(said).toContain('merged: true');
+        });
+
         it('refuses four green parts on a commit whose ci.yml makes eight', () => {
           github(four);
           refused("NOT MERGED: the full checks didn't run: browser (1 of 4) (from another split)");
@@ -568,9 +602,10 @@ describe('merge gate', () => {
           refused(unfit);
         });
 
-        it('refuses a commit from before whose branch edited ci.yml', () => {
+        it('refuses a commit from before whose branch edited ci.yml, once dev makes eight', () => {
           before();
           judge(commit(CI, `${workflow(split(4))}# edited\n`));
+          dev();
           github(four);
           refused(unfit);
         });
