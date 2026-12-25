@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 // scripts/pulse.sh: a fake `gh` serves GitHub's answers from files; `send` reads made-up agent
 // files and pushes to a local bare repo.
@@ -22,10 +22,23 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-const now = () => Math.floor(Date.now() / 1000);
+// Every test starts scripts, some a dozen times over: on a busy machine that passes 5 seconds (#1480).
+vi.setConfig({ testTimeout: 30_000 });
+
+// Read once: the lines of a fake chat must not move apart as a second ticks over (#1480). The
+// scripts read the real clock, but nothing here comes near their limits while this file runs.
+const read = Math.floor(Date.now() / 1000);
+const now = () => read;
 const ago = (minutes: number) => now() - minutes * 60;
 const iso = (minutes: number) => new Date(ago(minutes) * 1000).toISOString();
 const sha = (n: number) => n.toString(16).padStart(40, '0');
+
+it('gives two lines of a fake chat the same clock, though a second passes between', () => {
+  const first = iso(10);
+  onTestFinished(() => void vi.restoreAllMocks());
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
+  expect(iso(10)).toBe(first);
+});
 
 const issue = (number: number, body = '', labels: string[] = [], extra: object = {}) => ({
   number,
@@ -930,7 +943,7 @@ describe('pulse.sh send', () => {
     expect(usage(text)[1]).toMatchObject({ input: 1, cache_read: 2, cache_write: 3, output: 4 });
     // Finished: counted, and not at work.
     expect((JSON.parse(text) as { agents: object[] }).agents).toEqual([]);
-  }, 30_000);
+  });
 
   it('doesn’t count the gap before a resumed agent was woken', () => {
     const chat = workChat();
@@ -944,7 +957,7 @@ describe('pulse.sh send', () => {
       said(4, 'm3', [1, 1, 1, 1]),
     ]);
     expect(usage(chat.sent())).toMatchObject([{ seconds: (4 + 2 + 1) * 60 }]);
-  }, 30_000);
+  });
 
   it('counts as waiting only the calls that wait, and sends no word of them', () => {
     const chat = workChat();
@@ -967,26 +980,22 @@ describe('pulse.sh send', () => {
     const text = chat.sent();
     expect(usage(text)).toMatchObject([{ piece: 9, seconds: 21 * 60, waiting: 7 * 60 }]);
     expect(text).not.toMatch(/private|Secret|sleep|vitest|home|\//);
-  }, 30_000);
+  });
 
   it.each<[string, number, number, number]>([
     ['one after the other', 4, 8, 8],
     ['at the same time', 10, 10, 10],
-  ])(
-    'counts two waits of one message once, run %s',
-    (_, first, second, waited) => {
-      const chat = workChat();
-      const nap = (id: string) => call(id, 'Bash', { command: 'sleep 240' });
-      chat.add('a', { agentType: 'builder', description: '#9' }, [
-        brief(30, 'go'),
-        said(20, 'm1', [1, 1, 1, 1], [nap('one'), nap('two')]),
-        back(20 - first, 'one'),
-        back(20 - second, 'two'),
-      ]);
-      expect(usage(chat.sent())).toMatchObject([{ waiting: waited * 60 }]);
-    },
-    30_000,
-  );
+  ])('counts two waits of one message once, run %s', (_, first, second, waited) => {
+    const chat = workChat();
+    const nap = (id: string) => call(id, 'Bash', { command: 'sleep 240' });
+    chat.add('a', { agentType: 'builder', description: '#9' }, [
+      brief(30, 'go'),
+      said(20, 'm1', [1, 1, 1, 1], [nap('one'), nap('two')]),
+      back(20 - first, 'one'),
+      back(20 - second, 'two'),
+    ]);
+    expect(usage(chat.sent())).toMatchObject([{ waiting: waited * 60 }]);
+  });
 
   it('counts a merge it waits for, and not a script it only reads', () => {
     const chat = workChat();
@@ -999,7 +1008,7 @@ describe('pulse.sh send', () => {
       back(10, 'c'),
     ]);
     expect(usage(chat.sent())).toMatchObject([{ waiting: 9 * 60 }]);
-  }, 30_000);
+  });
 
   it('doesn’t count the gap after a turn cut off by an API error', () => {
     const chat = workChat();
@@ -1010,7 +1019,7 @@ describe('pulse.sh send', () => {
       said(4, 'm1', [1, 1, 1, 1]),
     ]);
     expect(usage(chat.sent())).toMatchObject([{ seconds: 3 * 60 }]);
-  }, 30_000);
+  });
 
   it('says unknown, never zero, of a log it can’t read, and keeps the others', () => {
     const chat = workChat();
@@ -1031,7 +1040,7 @@ describe('pulse.sh send', () => {
       { type: 'tester', ...nothing },
       { ...nothing, type: 'builder', piece: 9, seconds: 0, waiting: 0 },
     ]);
-  }, 30_000);
+  });
 
   it('sends how often this session was compacted, from the hook’s count', () => {
     const chat = workChat();
@@ -1040,7 +1049,7 @@ describe('pulse.sh send', () => {
     mkdirSync(join(chat.dir, '.git', 'waymark-session'), { recursive: true });
     writeFileSync(join(chat.dir, '.git', 'waymark-session', 'compactions-sid-1'), '3\n');
     expect(count()).toBe(3);
-  }, 30_000);
+  });
 
   it('publishes the running agents and verdicts, in numbers only', () => {
     const chat = workChat();
@@ -1142,7 +1151,7 @@ describe('pulse.sh send', () => {
     chat.git('branch', 'claude/7-thing', 'dev');
     chat.add('a', { agentType: 'builder', description: '#7' }, [brief(5, 'go')]);
     const { agents } = JSON.parse(chat.sent()) as { agents: { changed: number }[] };
-    expect(now() - agents[0].changed).toBeLessThan(60);
+    expect(Date.now() / 1000 - agents[0].changed).toBeLessThan(60);
   });
 
   // As on 2026-12-23: #1192 was built on #974’s commits (merged since, as #1163) and on #1162’s.

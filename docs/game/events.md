@@ -20,7 +20,7 @@ The calendar is data, in `content/core/events.json`, and the database holds the 
 
 ## Rules
 
-- **Fair:** an event's contract is offered only for a guild the player has started, and only if nothing else locks it. If the player hasn't started that guild, the board is an ordinary one.
+- **Fair:** an event's contract is offered only for a guild the player has started and not switched off, and only if nothing else locks it. If the player hasn't started that guild, the board is an ordinary one.
 - **Missing an event loses nothing:** the chest is a bonus in place of the wooden one, worth a little more (30–70 gold, a 30% chance of a gem). Nothing earned before is taken away, and no gear is limited to an event.
 - **The square stays fast:** the bunting is one small SVG drawn in the page, and it never catches a tap. The speed budget (CI.md) runs on an ordinary day.
 - **If two events ever overlap,** the one that starts first in the year wins, in the browser and in the database alike.

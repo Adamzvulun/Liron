@@ -1268,7 +1268,8 @@ describe('daily contracts (ADR 0032)', () => {
   });
 
   it('counts the drills’ events toward their contracts', async () => {
-    await setBoard(['morse-words', 'morse-rush-fast']);
+    // Three places, as a board has; the minutes contract is never met here.
+    await setBoard(['morse-words', 'morse-rush-fast', 'habit-minutes']);
     await save('morse', [{ kind: 'words-round' }, { kind: 'rush-fast', count: 2 }]);
     expect((await save('morse', [{ kind: 'words-round' }])).contracts_paid).toEqual([
       'morse-words',
