@@ -1478,7 +1478,10 @@ async function dispatch(
     if (resting) {
       // A saved song still opens: the corner gets its lines from `lookup`, and nothing is asked.
       const row = body.op === 'lookup' ? await songRow(c, video) : undefined;
-      return row?.state === 'ready' ? answer(row) : fail('resting');
+      if (row?.state !== 'ready') return fail('resting');
+      // For a ready song the claim only puts it in the player's songbook, which keeping needs.
+      const got = await claimed(c, video, String(row.title), Number(row.duration_s));
+      return got instanceof Response ? got : fail('failed');
     }
     switch (body.op) {
       case 'lookup':

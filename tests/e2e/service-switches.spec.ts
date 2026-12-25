@@ -176,6 +176,25 @@ test('switches that can’t be read or flipped say so, and show what the server 
   await expect(toggle(services, 'Say it')).not.toHaveAttribute('aria-disabled', 'true');
 });
 
+test('with neither the flip nor the read answered, one thing is said', async ({ page }) => {
+  await keeper(page);
+  await page.clock.install();
+  const services = await health(page);
+  await shows(services, 'Songs', true);
+  // Neither call is ever answered.
+  await page.route('**/rest/v1/rpc/admin_set_service', () => {});
+  await page.route('**/rest/v1/rpc/admin_service_switches', () => {});
+  const flipped = page.waitForRequest('**/rpc/admin_set_service');
+  await toggle(services, 'Songs').click();
+  await flipped;
+  const read = page.waitForRequest('**/rpc/admin_service_switches');
+  await page.clock.runFor(16_000);
+  await read;
+  await page.clock.runFor(16_000);
+  await expect(services.getByRole('alert')).toHaveText(/^Couldn’t read the switches\./);
+  await expect(services.getByText(/switch shows/)).toHaveCount(0);
+});
+
 test('the switches pass axe, and fit a 320 px screen at 200% text', async ({ page }) => {
   await keeper(page, { songs: true });
   const services = await health(page);

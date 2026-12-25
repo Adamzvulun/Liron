@@ -73,7 +73,8 @@ export function ServiceSwitches({ client = supabase }: { client?: Client | null 
     setState((s) =>
       now && typeof s === 'object' ? { ...s, [service]: now[service] } : (now ?? 'error'),
     );
-    if (why) setFailed(FAILED[why]);
+    // With nothing read back there is no switch to point at: the line above says so alone.
+    if (why) setFailed(why === 'noAnswer' && !now ? '' : FAILED[why]);
     setBusy((b) => new Set([...b].filter((x) => x !== service)));
   };
 

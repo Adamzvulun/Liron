@@ -530,11 +530,27 @@ describe('handle', () => {
       }
     });
 
-    it('still answers the lookup of a song that is ready, with no claim', async () => {
-      const w = world({ resting: true, song: READY });
+    it('still opens a ready song, into the songbook, and asks nothing outside', async () => {
+      const w = world({ resting: true, claim: 'ready', song: READY });
       const res = await w.call({ op: 'lookup', duration: 60 });
+      expect(asked(w.calls)).toEqual(['claim_song']);
       expect([res.status, await res.json()]).toEqual([200, READY]);
-      expect(asked(w.calls)).toEqual([]);
+      expect(w.calls.join()).not.toMatch(/generativelanguage|youtube|lrclib/);
+    });
+
+    it('claims nothing for a song that isn’t ready, and a failed claim fails as ever', async () => {
+      const w = world({ resting: true, song: { ...READY, state: 'listening' } });
+      expect(await (await w.call({ op: 'lookup', duration: 60 })).json()).toEqual({
+        error: 'resting',
+      });
+      expect(w.calls).not.toContain('claim_song');
+      const broken = world({
+        resting: true,
+        song: READY,
+        rpc: { claim_song: { status: 500, body: {} } },
+      });
+      const res = await broken.call({ op: 'lookup', duration: 60 });
+      expect([res.status, await res.json()]).toEqual([502, { error: 'failed' }]);
     });
 
     it('refuses when the switch can’t be read, and says signed out to the signed out', async () => {
