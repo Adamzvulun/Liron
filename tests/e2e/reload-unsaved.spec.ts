@@ -671,11 +671,31 @@ for (const [width, height] of [
       .getByRole('navigation', { name: 'In this room' })
       .getByRole('button')
       .first();
+    // An unread room lists only its openers, and a two-line one (106px) is taller than the strip at
+    // 320 wide: it starts in sight with every word whole, and where it fits it is whole (#1387).
+    const firstInSight = async () => {
+      await expect
+        .poll(() =>
+          first.evaluate((item) => {
+            const strip = (item.closest('.corner__foot') as HTMLElement).getBoundingClientRect();
+            const words = document.createRange();
+            words.selectNodeContents(item);
+            // Pixels above or below the strip that scrolls.
+            return Math.max(
+              0,
+              strip.top - item.getBoundingClientRect().top,
+              words.getBoundingClientRect().bottom - strip.bottom,
+            );
+          }),
+        )
+        .toBeLessThan(1);
+      if (width > height) await expect(first).toBeInViewport({ ratio: 1 });
+    };
     await (isMobile ? list.tap() : list.click());
-    await expect(first).toBeInViewport({ ratio: 1 });
+    await firstInSight();
     if (process.env.SHOT)
       await page.screenshot({ path: `${process.env.SHOT}-list-${width}x${height}.png` });
     await (isMobile ? list.tap() : list.click());
     await list.press('Enter');
-    await expect(first).toBeInViewport({ ratio: 1 });
+    await firstInSight();
   });
