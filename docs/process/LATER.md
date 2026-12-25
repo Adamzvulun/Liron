@@ -22,6 +22,14 @@ Checked against the code on 2026-11-17; issue numbers added 2026-11-29 (all park
 | **Kill switches for songs and speech** in the admin dashboard (#862) | [ADR 0066](../decisions/0066-the-admin-dashboard.md), Adam's extras, 2026-12-13 | Adam left them out of the dashboard's first version. | Adam bringing it forward, or a spend spike. |
 | **A combo bonus in the other activities** (#570; letters and word sessions have it, #787, and Instant Recognition, #822) | [economy.md](../game/economy.md) | Planned since E6. The end-of-activity screens came first, and the contracts and chests now carry the daily rhythm. | Adam wanting it after playing v3.0. |
 
+## After release 2.0 (Adam, 2026-12-25)
+
+| Item | What he asked | What un-parks it |
+|---|---|---|
+| **A picture of the whole software factory** (#1476) | One illustrated graph of the agents and the whole workflow, from Adam dropping a thought to the code being live. | 2.0 being live; then its place in the asks. |
+| **The README** (#1477) | Update it. | The same. |
+| **Clean up the branches** (#1477) | There are over 900. First research which ones a project like this keeps; Adam sees the list before anything is deleted. | The same. |
+
 ## Not on this list
 
 Things that were once "later" and are now built are ticked in the [old plan](../archive/PLAN.md) and their design docs. Examples: world events, the city's sounds, the Fellowship, both finales, the long evenings, and friends learning from the deck (v1.1.0, [ADR 0050](../decisions/0050-friends-learn-from-the-deck.md)).
