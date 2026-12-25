@@ -21,6 +21,8 @@ import type { Look } from '../../avatar/looks.ts';
 import { AVATAR_BOX } from '../../avatar/paint.ts';
 import { shapes, shapesOf, useShapes } from '../../avatar/shapes.ts';
 import { useTitle } from '../../useTitle.ts';
+import { PLAQUES } from '../../city/layout.ts';
+import { stoodIn } from '../../messages/lastPlace.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { Reload } from '../../ui/Reload.tsx';
@@ -286,6 +288,8 @@ export function CornerRoom({
     title.current?.focus();
   }, []);
   useTitle(heading);
+  const theirs = !!visiting;
+  useEffect(() => stoodIn(theirs ? 'A friend’s house' : PLAQUES.house.title), [theirs]);
 
   const svg = useRef<SVGSVGElement>(null);
   const bar = useRef<HTMLDivElement>(null);
