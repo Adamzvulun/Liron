@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useId,
   useRef,
@@ -11,7 +12,10 @@ import { workElsewhere } from '../staleTab.ts';
 import { toSave } from '../ui/useSaveFirst.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
+import { isAuthRetryableFetchError } from '@supabase/auth-js';
 import { endKept, savePassword, signedInId } from './accounts.ts';
+import { readSupabaseConfig } from './config.ts';
+import { EXPIRED } from './linkError.ts';
 import { supabase } from './supabase.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { useTitle } from '../useTitle.ts';
@@ -51,6 +55,34 @@ function Gate({
   );
 }
 
+type LinkFailure = 'offline' | 'expired';
+
+/** How long the sign-in service has to answer about a link. */
+const CHECK_MS = 10_000;
+
+/**
+ * Asks the sign-in service about the link's token before auth-js does: refused as
+ * `session_not_found`, auth-js removes the *stored* session, somebody else's here (#1431).
+ */
+async function linkFailure(): Promise<LinkFailure | null> {
+  const settings = readSupabaseConfig(import.meta.env);
+  if (!settings.ok) return null;
+  const { url, publishableKey } = settings.config;
+  const token = new URLSearchParams(window.location.hash.slice(1)).get('access_token');
+  try {
+    const { ok, status } = await fetch(`${url.replace(/\/$/, '')}/auth/v1/user`, {
+      headers: { apikey: publishableKey, Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(CHECK_MS),
+    });
+    if (ok) return null;
+    console.error('Waymark: an emailed link was refused', status);
+    return status === 429 || status >= 500 ? 'offline' : 'expired';
+  } catch (e) {
+    console.error('Waymark: an emailed link couldn’t be checked', e);
+    return 'offline';
+  }
+}
+
 /**
  * In front of an emailed link for another account than the one signed in (#1431): taking it in
  * reloads that account's other tabs, so with work in one of them it asks first, and goes on by
@@ -66,10 +98,32 @@ export function WaitingLinkScreen({
   onOpen: () => void;
 }) {
   const [places, setPlaces] = useState<string[] | null>(null);
-  const [opening, setOpening] = useState<'' | 'busy' | 'failed'>('');
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState<LinkFailure | null>(null);
   const going = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const asks = places !== null;
+
+  // The one way in, pressed or by itself. A link that fails must not show the screens of the
+  // account still signed in: it was one to set a password, and would set theirs.
+  const open = useCallback(async () => {
+    if (going.current) return;
+    going.current = true;
+    setBusy(true);
+    const other = () => !['', link].includes(signedInId());
+    let failure = other() ? await linkFailure() : null;
+    if (!failure) {
+      const answer = await supabase?.auth.initialize();
+      if (answer?.error) {
+        console.error('Waymark: an emailed link couldn’t be opened', answer.error);
+        if (other()) {
+          failure = isAuthRetryableFetchError(answer.error) ? 'offline' : 'expired';
+        }
+      }
+    }
+    if (failure) setFailed(failure);
+    else onOpen();
+  }, [link, onOpen]);
 
   useEffect(() => {
     let live = true;
@@ -80,11 +134,7 @@ export function WaitingLinkScreen({
       // A browser that doesn't answer: the first time as if nothing is held, later as last seen.
       seen = here && here !== link ? await workElsewhere(here, seen) : [];
       if (!live || going.current) return;
-      if (!seen.length) {
-        void supabase?.auth.initialize();
-        onOpen();
-        return;
-      }
+      if (!seen.length) return void open();
       setPlaces(seen);
       timer = setTimeout(() => void look(), 1000);
     };
@@ -93,44 +143,41 @@ export function WaitingLinkScreen({
       live = false;
       clearTimeout(timer);
     };
-  }, [link, onOpen]);
+  }, [link, open]);
 
   useEffect(() => {
-    if (asks) heading.current?.focus();
-  }, [asks]);
+    if (asks || failed) heading.current?.focus();
+  }, [asks, failed]);
 
-  if (!places) return wait;
-
-  async function anyway() {
-    going.current = true;
-    setOpening('busy');
-    // The player's own press: should the link fail, the old account's screens must not follow.
-    const answer = await supabase?.auth.initialize();
-    if (answer?.error) {
-      console.error('Waymark: an emailed link couldn’t be opened', answer.error);
-      setOpening('failed');
-    } else onOpen();
-  }
+  if (!places && !failed) return wait;
 
   return (
     <Gate title="Before you go on" titleRef={heading}>
       <p className="auth__text">
         This link is for a different account than the one signed in on this device.
       </p>
-      {opening === 'failed' ? (
-        <>
+      {failed ? (
+        <div className="auth__form">
           <p className="auth__message auth__message--error" role="alert">
-            The link couldn’t be opened. Check your connection and try again.
+            {failed === 'expired'
+              ? EXPIRED
+              : 'The link couldn’t be opened. Check your connection and try again.'}
           </p>
-          <Button onClick={() => window.location.reload()}>Try again</Button>
-        </>
+          {failed === 'offline' && (
+            <Button onClick={() => window.location.reload()}>Try again</Button>
+          )}
+          {/* Replaced, so the link's token leaves the address and Back. */}
+          <Button kind="quiet" onClick={() => window.location.replace('/')}>
+            Stay signed in
+          </Button>
+        </div>
       ) : (
         <>
           <p className="auth__text" role="alert">
             Your progress in another tab isn’t all saved yet, and opening this link now would lose
-            it. Finish {toSave(places)} there to save it. This page then goes on by itself.
+            it. Finish {toSave(places ?? [])} there to save it. This page then goes on by itself.
           </p>
-          <Button busy={opening === 'busy'} onClick={() => void anyway()}>
+          <Button busy={busy} onClick={() => void open()}>
             Open the link anyway
           </Button>
         </>

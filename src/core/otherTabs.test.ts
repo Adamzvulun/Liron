@@ -21,6 +21,11 @@ beforeEach(async () => {
     location: { assign: vi.fn() },
     addEventListener: (type: string, run: () => void) =>
       events.set(type, [...(events.get(type) ?? []), run]),
+    removeEventListener: (type: string, run: () => void) =>
+      events.set(
+        type,
+        (events.get(type) ?? []).filter((r) => r !== run),
+      ),
   });
   vi.stubGlobal('navigator', {
     onLine: true,
@@ -196,4 +201,16 @@ it('keeps what it last saw for a link while the browser can’t say', async () =
   expect(await tab.workElsewhere?.('adam', ['Signal Tower'])).toEqual(['Signal Tower']);
   expect(said).toHaveBeenCalledOnce();
   said.mockRestore();
+});
+
+it('leaves no listener behind once a round has ended', async () => {
+  const listening = () =>
+    (events.get('pagehide')?.length ?? 0) + (events.get('pageshow')?.length ?? 0);
+  const before = listening();
+  for (let i = 0; i < 3; i++) {
+    const end = tab.holdRound?.('Signal Tower');
+    end?.();
+  }
+  await later();
+  expect(listening()).toBe(before);
 });

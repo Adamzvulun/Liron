@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test, watchForCrashes } from './fixtures.ts';
 import { fakeSession, fakeSupabase, KEEPER_ID, signedIn } from './fake-supabase.ts';
 import { go } from './play-lesson.ts';
-import { ADAM, CURRENT, playArabic, startArabic, startMorse, who, WORDS } from './two-accounts.ts';
+import { ADAM, CURRENT, KEPT, playArabic, startArabic, who, WORDS } from './two-accounts.ts';
 
 // An emailed link for another account, opened while another tab holds unsaved work, asks before it
 // signs anyone in (#1431). Signing in reloads that tab (#1142), and its work would be gone.
@@ -144,14 +144,46 @@ test('it asks about a half-done Morse run, and goes on once that is finished', a
 test('it asks about a half-done Arabic lesson', async ({ page }) => {
   const other = await twoTabs(page, null);
   await startArabic(page);
+  await page.getByRole('button', { name: 'Next' }).click();
   await mark(page);
   await other.goto(link('recovery'));
   await asks(page, other, 'Caravanserai');
 });
 
+test('the scribe’s table only just opened is nothing to ask about', async ({ page }) => {
+  const other = await twoTabs(page, null);
+  await startArabic(page);
+  await mark(page);
+  await other.goto(link('recovery'));
+  await wentOn(page, other);
+});
+
+test('a letter being met is nothing to ask about until one is answered', async ({ page }) => {
+  const other = await twoTabs(page, null);
+  await go(page, '/signal-tower?open=koch&run=short');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'I’ve got it' }).click();
+  await expect(page.getByText('Which one was it? 1 / 10')).toBeVisible();
+  const quiet = await page.context().newPage();
+  watchForCrashes(quiet);
+  await fakeSupabase(quiet, [], [], [], null, WORDS);
+  // A link that would fail, so that nothing is signed in and the first tab stays for the next one.
+  await quiet.route('**/auth/v1/user', (route) => route.abort());
+  await quiet.goto(link('recovery'));
+  await expect(quiet.getByText(/The link couldn’t be opened/)).toBeVisible();
+  await quiet.close();
+
+  await page.getByRole('button', { name: 'K', exact: true }).click();
+  await mark(page);
+  await other.goto(link('recovery'));
+  await asks(page, other, 'Signal Tower');
+});
+
 test('a run left half done is nothing to ask about', async ({ page }) => {
   const other = await twoTabs(page);
-  await startMorse(page).catch(() => {});
+  await go(page, '/signal-tower?open=koch&run=short');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.locator('.lesson__key', { hasText: /^K$/ }).click();
   await go(page, '/');
   await other.goto(link('recovery'));
   await expect(setPassword(other)).toBeVisible();
@@ -174,7 +206,7 @@ test('a link for the same account is not asked about', async ({ page }) => {
   expect(await stayed(page)).toBe(true);
 });
 
-test('a link that can’t be checked leaves everything as it was', async ({ page }) => {
+test('a link that can’t be checked leaves everything as it was', async ({ page }, testInfo) => {
   const other = await twoTabs(page);
   await unsavedRun(page);
   await mark(page);
@@ -182,6 +214,11 @@ test('a link that can’t be checked leaves everything as it was', async ({ page
   await other.goto(link('recovery'));
   await button(other, 'Open the link anyway').click();
   await expect(other.getByText(/The link couldn’t be opened/)).toBeVisible();
+  await expect(button(other, 'Stay signed in')).toBeVisible();
+  if (process.env.SHOT && testInfo.project.name === 'phone') {
+    await other.setViewportSize({ width: 390, height: 844 });
+    await other.screenshot({ path: `${process.env.SHOT}/failed-offline-390.png` });
+  }
   expect(await who(other)).toBe(ADAM);
   expect(await stayed(page)).toBe(true);
   // Loading the page again asks again, and with the line back it goes on.
@@ -189,6 +226,72 @@ test('a link that can’t be checked leaves everything as it was', async ({ page
   await button(other, 'Try again').click();
   await button(other, 'Open the link anyway').click();
   await wentOn(page, other);
+});
+
+const KEPT_SESSION = [CURRENT, KEPT] as const;
+/** What the device holds: the signed-in session and the kept account, as written. */
+const device = (page: Page) =>
+  page.evaluate((keys) => keys.map((k) => localStorage.getItem(k)), KEPT_SESSION);
+
+/** The sign-in service says no to the link’s token. */
+const refuse = (other: Page, code: string) =>
+  other.route('**/auth/v1/user', (route) =>
+    route.fulfill({ status: 403, json: { code, error_code: code, msg: code } }),
+  );
+
+const expired = (page: Page) => page.getByText('That email link has expired. Ask for a new one.');
+
+for (const code of ['bad_jwt', 'session_not_found']) {
+  test(`a link refused as ${code} leaves the signed-in account as it was`, async ({
+    page,
+  }, testInfo) => {
+    const other = await twoTabs(page);
+    await unsavedRun(page);
+    await mark(page);
+    const before = await device(page);
+    await refuse(other, code);
+    await other.goto(link('recovery'));
+    await button(other, 'Open the link anyway').click();
+    await expect(expired(other)).toBeVisible();
+    await expect(heading(other)).toBeFocused();
+    await expect(button(other, 'Try again')).toHaveCount(0);
+    await expect(setPassword(other)).toHaveCount(0);
+    expect(await device(other)).toEqual(before);
+    expect(await stayed(page)).toBe(true);
+    if (process.env.SHOT && testInfo.project.name === 'phone') {
+      await other.setViewportSize({ width: 390, height: 844 });
+      await other.screenshot({ path: `${process.env.SHOT}/failed-expired-390.png` });
+    }
+    await button(other, 'Stay signed in').click();
+    await expect(other).toHaveURL(/\/$/);
+    await expect(other.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
+    expect(await who(other)).toBe(ADAM);
+  });
+}
+
+test('a refused link that goes on by itself never asks for a password', async ({ page }) => {
+  const other = await twoTabs(page);
+  await unsavedRun(page);
+  const before = await device(page);
+  await refuse(other, 'bad_jwt');
+  await other.goto(link('recovery'));
+  await expect(heading(other)).toBeVisible();
+  await page.close();
+  await expect(expired(other)).toBeVisible();
+  await expect(setPassword(other)).toHaveCount(0);
+  expect(await device(other)).toEqual(before);
+});
+
+test('a refused link with nothing unsaved never asks for a password', async ({ page }) => {
+  const other = await twoTabs(page);
+  await mark(page);
+  const before = await device(page);
+  await refuse(other, 'bad_jwt');
+  await other.goto(link('recovery'));
+  await expect(expired(other)).toBeVisible();
+  await expect(setPassword(other)).toHaveCount(0);
+  expect(await device(other)).toEqual(before);
+  expect(await stayed(page)).toBe(true);
 });
 
 test('the question fits a narrow phone with large text', async ({ page }, testInfo) => {

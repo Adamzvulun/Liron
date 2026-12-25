@@ -32,7 +32,7 @@ const ROUNDS = 'waymark:round:';
 const thisTab = Math.random().toString(36).slice(2);
 
 /** Takes or drops this tab's lock for one subject; to be called whenever `busy` may have changed. */
-function tellOtherTabs(busy: () => boolean, place: string, kind = LOCKS): () => void {
+function tellOtherTabs(busy: () => boolean, place: string, kind = LOCKS, until?: AbortSignal) {
   let drop: (() => void) | null = null;
   const tell = (hold = busy()) => {
     if (!('locks' in navigator) || hold === (drop !== null)) return;
@@ -50,20 +50,23 @@ function tellOtherTabs(busy: () => boolean, place: string, kind = LOCKS): () => 
     );
   };
   // A page kept for the Back button isn't an open tab, and a held lock would stop it being kept.
-  globalThis.window?.addEventListener?.('pagehide', () => tell(false));
-  globalThis.window?.addEventListener?.('pageshow', () => tell());
+  const hide = () => tell(false);
+  const show = () => tell();
+  globalThis.window?.addEventListener?.('pagehide', hide);
+  globalThis.window?.addEventListener?.('pageshow', show);
+  until?.addEventListener('abort', () => {
+    tell(false);
+    globalThis.window?.removeEventListener?.('pagehide', hide);
+    globalThis.window?.removeEventListener?.('pageshow', show);
+  });
   return () => tell();
 }
 
 /** Marks a round under way in this tab, until the returned function is called. */
 export function holdRound(place: string): () => void {
-  let running = true;
-  const tell = tellOtherTabs(() => running, place, ROUNDS);
-  tell();
-  return () => {
-    running = false;
-    tell();
-  };
+  const round = new AbortController();
+  tellOtherTabs(() => true, place, ROUNDS, round.signal)();
+  return () => round.abort();
 }
 
 /** How long a way out waits to hear about other tabs: it may never be answered. */
