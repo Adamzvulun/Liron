@@ -296,7 +296,7 @@
   height: 18px;
   padding: 0 3px;
   border-width: 1px;
-  font-size: 12px;
+  font-size: var(--text-xs);
   letter-spacing: 0;
   line-height: 16px;
   text-align: center;
