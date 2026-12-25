@@ -27,7 +27,7 @@ States are labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` 
 
 **The front desk's notes** are the open issue labeled `front-desk`, with a line `- **Session:** <your id>`: what only its chat knows (who works on what, what Adam answered and what waits for him, what to tell him next). The repo is public: leave out personal data and secrets, as in an ask. Rewrite its body when one of those changes, not at the end: after a compaction or a `/clear` the session hook prints it, and that is all the chat has then. Adam's answers go into the ask too, in his words with the question, before any work session acts on them.
 
-**The release plan** is issue #1508, and `release-planner` owns it: nobody else changes it. Run that agent when Adam drops a new ask, when a release goes out, and at each two-hour evaluation, and tell it what is new. It counts within your four. Its question for Adam goes to him as yours, and when a piece moves to another release, tell the session that has it.
+**The release plan** is issue #1508, and `release-planner` owns it: nobody else changes it. Run that agent when Adam drops a new ask, when a release goes out, and at each two-hour evaluation (#1393, a scheduled task of the front desk), and tell it what is new. It counts within your four. Its question for Adam goes to him as yours, and when a piece moves to another release, tell the session that has it.
 
 ## Open a work session (front desk)
 
