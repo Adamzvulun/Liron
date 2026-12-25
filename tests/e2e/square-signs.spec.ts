@@ -444,6 +444,13 @@ for (const [width, height, name, file] of [
   });
 }
 
+/** Stage px across and any bare side, once the view has followed the window to `across`. */
+async function follows(page: Page, across: number) {
+  await expect.poll(async () => (await framed(page)).across).toBeGreaterThanOrEqual(across - 5);
+  await expect.poll(async () => (await framed(page)).across).toBeLessThanOrEqual(across + 5);
+  await expect.poll(async () => (await framed(page)).bare).toEqual([]);
+}
+
 test('the window resized, the picture still fills it and the signs stand clear', async ({
   page,
 }) => {
@@ -451,18 +458,33 @@ test('the window resized, the picture still fills it and the signs stand clear',
   await player(page);
   await page.goto('/');
   await settled(page);
-  for (const [width, height] of [
-    [1920, 1080],
-    [2560, 1080],
-    [1024, 768],
-    [700, 900],
-    [1024, 1366],
-    [1280, 720],
+  // Each with the stage px it shows across: a wider upright window sees the tall picture's 1920.
+  for (const [width, height, across] of [
+    [1920, 1080, 2400],
+    [2560, 1080, 2400],
+    [1024, 768, 2400],
+    [1024, 1366, 1920],
+    [1280, 720, 2400],
   ] as const) {
     await page.setViewportSize({ width, height });
-    await expect.poll(async () => (await framed(page)).bare).toEqual([]);
-    if (width >= 900) await expect.poll(() => faults(page)).toEqual([]);
+    await follows(page, across);
+    await expect.poll(() => faults(page)).toEqual([]);
   }
+  await sign(page, 'market').click();
+  await expect(page).toHaveURL(/\/market$/);
+});
+
+test('a phone turned to its side follows, and a tap goes where it points', async ({ page }) => {
+  test.skip(!onPhone(), 'a phone is turned');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await player(page);
+  await page.goto('/');
+  await settled(page);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await follows(page, 2400);
+  await expect.poll(() => faults(page)).toEqual([]);
+  await sign(page, 'market').tap();
+  await expect(page).toHaveURL(/\/market$/);
 });
 
 test('a tap on each sign opens its place, and back again', async ({ page }) => {
