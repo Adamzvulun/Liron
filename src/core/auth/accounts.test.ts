@@ -765,7 +765,9 @@ describe('signing out of this device (#1448)', () => {
   const client = (told = async () => ({ error: null as Error | null })) => {
     const calls: string[] = [];
     const signOut = vi.fn(async () => void calls.push('signOut'));
-    const revoke = vi.fn((_token: string, _scope: string) => (calls.push('told'), told()));
+    const revoke = vi.fn<(token: string, scope: string) => ReturnType<typeof told>>(
+      () => (calls.push('told'), told()),
+    );
     return {
       calls,
       signOut,
