@@ -220,6 +220,8 @@ const outerLeft = (x: number, feetY: number) =>
   SHORT_FRIEND_SPOTS.map((spot, i) => (i === 2 ? { x, feetY } : spot));
 /** A very wide, low window, where city.css moves the Signal Tower’s sign 57 down. */
 export const STRIP = '(max-height: 500px) and (min-aspect-ratio: 7/2)';
+/** A window over 31 of the browser’s text ems tall: `next-bar.css` uses the same limit. */
+export const ROOMY = '(min-height: 31.01em)';
 /** There the outer left one stands 26 lower, their head under that sign, and 13 further from you:
  * clear of its post (803 to 813) and the name well off the middle of the first one. */
 export const STRIP_FRIEND_SPOTS = outerLeft(780, 820);
@@ -229,8 +231,13 @@ export const STRIP_FRIEND_SPOTS = outerLeft(780, 820);
 export const SMALL_FRIEND_SPOTS = outerLeft(772, 775);
 /** In a window drawn smaller than this the two rows stand closer than a name is tall (12 px): only
  * four are seated, further apart. City marks it `city--small` for the CSS. */
-export const computerSeats = (scale: number) =>
-  scale < 0.372 ? SMALL_FRIEND_SPOTS : WIDE_FRIEND_SPOTS;
+export const computerSeats = (scale: number, roomy = true) =>
+  scale >= 0.372
+    ? WIDE_FRIEND_SPOTS
+    : roomy
+      ? SMALL_FRIEND_SPOTS
+      : // With large browser text the next-step bar stands higher: the back row, clear of it.
+        WIDE_FRIEND_SPOTS.slice(4);
 export const FRIEND_SCALE = 0.54;
 
 /** Where Nour, the lamplighter, stands (the-guide.md §2, #406): beside the player. */

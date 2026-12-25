@@ -145,6 +145,9 @@ describe('where friends stand on a computer', () => {
   it('seats four of their own where a name is taller than the rows are apart (#1472)', () => {
     expect(computerSeats(wideFit(700, 560).scale)).toEqual(SMALL_FRIEND_SPOTS);
     expect(computerSeats(wideFit(900, 600).scale)).toEqual(WIDE_FRIEND_SPOTS);
+    // With large browser text, the back row of four: clear of the taller bar (#1478).
+    expect(computerSeats(wideFit(700, 560).scale, false)).toEqual(WIDE_FRIEND_SPOTS.slice(4));
+    expect(computerSeats(wideFit(900, 600).scale, false)).toEqual(WIDE_FRIEND_SPOTS);
   });
 
   it('seats four on a sideways phone, two each side of you', () => {

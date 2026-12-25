@@ -892,6 +892,35 @@ for (const [width, height] of [
   });
 }
 
+/** Each friend whose body doesn’t go to them, or with no 24 px square of their own to tap. */
+const friendsHardToTap = (page: Page) =>
+  page.locator('.city__friend').evaluateAll((friends) =>
+    friends.flatMap((friend, i) => {
+      const goesHere = (x: number, y: number) =>
+        document.elementFromPoint(x, y)?.closest('.city__friend') === friend;
+      const svg = (friend.querySelector('svg') as Element).getBoundingClientRect();
+      const tag = (friend.querySelector('.city__friend-name') as Element).getBoundingClientRect();
+      const missed = [0.5, 0.6, 0.7]
+        .filter((down) => !goesHere(svg.left + svg.width / 2, svg.top + svg.height * down))
+        .map((down) => `friend ${i}: a tap ${down * 100}% down goes elsewhere`);
+      // The largest square of screen px that is all theirs (WCAG 2.2 AA asks 24).
+      const left = Math.floor(Math.min(svg.left, tag.left));
+      const wide = Math.ceil(Math.max(svg.right, tag.right)) - left;
+      let above = new Array<number>(wide + 1).fill(0);
+      let most = 0;
+      for (let y = Math.floor(svg.top); y < Math.max(svg.bottom, tag.bottom); y++) {
+        const row = new Array<number>(wide + 1).fill(0);
+        for (let x = 0; x < wide; x++) {
+          if (!goesHere(left + x + 0.5, y + 0.5)) continue;
+          row[x + 1] = 1 + Math.min(row[x] ?? 0, above[x] ?? 0, above[x + 1] ?? 0);
+          most = Math.max(most, row[x + 1] ?? 0);
+        }
+        above = row;
+      }
+      return most < 24 ? [...missed, `friend ${i}: only ${most} px is clear`] : missed;
+    }),
+  );
+
 // A friend is a way to their house: the name, and the figure above it. With the widest names, which
 // reach furthest over a neighbor (#1478).
 for (const [width, height] of [
@@ -939,33 +968,7 @@ for (const [width, height] of [
       },
       await stepLines(),
     );
-    const wrong = await page.locator('.city__friend').evaluateAll((friends) =>
-      friends.flatMap((friend, i) => {
-        const goesHere = (x: number, y: number) =>
-          document.elementFromPoint(x, y)?.closest('.city__friend') === friend;
-        const svg = (friend.querySelector('svg') as Element).getBoundingClientRect();
-        const tag = (friend.querySelector('.city__friend-name') as Element).getBoundingClientRect();
-        const missed = [0.5, 0.6, 0.7]
-          .filter((down) => !goesHere(svg.left + svg.width / 2, svg.top + svg.height * down))
-          .map((down) => `friend ${i}: a tap ${down * 100}% down goes elsewhere`);
-        // The largest square of screen px that is all theirs (WCAG 2.2 AA asks 24).
-        const left = Math.floor(Math.min(svg.left, tag.left));
-        const wide = Math.ceil(Math.max(svg.right, tag.right)) - left;
-        let above = new Array<number>(wide + 1).fill(0);
-        let most = 0;
-        for (let y = Math.floor(svg.top); y < Math.max(svg.bottom, tag.bottom); y++) {
-          const row = new Array<number>(wide + 1).fill(0);
-          for (let x = 0; x < wide; x++) {
-            if (!goesHere(left + x + 0.5, y + 0.5)) continue;
-            row[x + 1] = 1 + Math.min(row[x] ?? 0, above[x] ?? 0, above[x + 1] ?? 0);
-            most = Math.max(most, row[x + 1] ?? 0);
-          }
-          above = row;
-        }
-        return most < 24 ? [...missed, `friend ${i}: only ${most} px is clear`] : missed;
-      }),
-    );
-    expect(wrong).toEqual([]);
+    expect(await friendsHardToTap(page)).toEqual([]);
   });
 }
 
@@ -1571,6 +1574,26 @@ for (const [width, height] of [
     }
   });
 }
+
+// Large text makes the bar taller: a small window then seats its friends as before #1478.
+test('at 600x600 with 200% text every friend can be tapped', async ({ page }) => {
+  test.skip(onPhone(), 'the size is set here; one run is enough');
+  await page.setViewportSize({ width: 600, height: 600 });
+  await player(
+    page,
+    { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
+    { fellowship: { friends: eightFriends() } },
+  );
+  const cdp = await page.context().newCDPSession(page);
+  // Set before the page opens: a change made this way tells no open page’s scripts.
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+  await page.goto('/');
+  await expect(goIn(page)).toBeVisible();
+  await expect(page.locator('.city__friend')).toHaveCount(4);
+  await expect(page.locator('.city__nour svg path').first()).toBeAttached();
+  await page.evaluate(() => document.fonts.ready);
+  await expect.poll(() => friendsHardToTap(page)).toEqual([]);
+});
 
 /** What Supabase puts on the address when an emailed link has run out. */
 const EXPIRED = '/#error=access_denied&error_code=otp_expired&error_description=expired';
