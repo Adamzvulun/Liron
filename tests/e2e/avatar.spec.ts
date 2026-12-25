@@ -681,3 +681,89 @@ test('a tall window with large text keeps Save under the mirror (#1398)', async 
   expect(button.x + button.width).toBeLessThanOrEqual(options.x);
   await expect(panel.locator('.wardrobe__side')).toHaveCSS('position', 'sticky');
 });
+
+// A column that stays while the page scrolls can't be taller than the window: what it says
+// would never come into sight (#1398).
+for (const [width, height, text = 16] of [
+  [1280, 600],
+  [1280, 800, 32],
+] as const) {
+  test(`at ${width}×${height}, ${text} px text, the unsaved line is all in sight (#1398)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: text } });
+    await signedIn(page);
+    const { back, save, undo, line, pick } = await openWardrobe(page);
+    await pick('Curls');
+    await back.click();
+    for (const part of [line, save, undo]) await expect(part).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test('at 1280×600, a save that fails says so in sight (#1398)', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await signedIn(page);
+  await page.route('**/rest/v1/profiles**', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 500, json: { message: 'no' } })
+      : route.fallback(),
+  );
+  const { panel, save, pick } = await openWardrobe(page);
+  await pick('Curls');
+  await save.click();
+  const line = panel.getByRole('status').filter({ hasText: 'Couldn’t save your look' });
+  await expect(line).toBeInViewport({ ratio: 1 });
+});
+
+for (const [width, height] of [
+  [320, 568],
+  [360, 640],
+] as const) {
+  test(`at ${width}×${height} with the line up, no focused choice goes under the buttons (#1398)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await signedIn(page);
+    const { back, line, pick } = await openWardrobe(page);
+    await pick('Curls');
+    await back.click();
+    await expect(line).toBeVisible();
+    for (const key of ['Tab', 'Shift+Tab']) {
+      await back.focus();
+      const { under, cut } = await walk(page, key);
+      expect(under).toEqual([]);
+      expect(cut).toEqual([]);
+    }
+  });
+}
+
+for (const [width, height, figureAtLeast] of [
+  [568, 320, 70],
+  [640, 290, 45],
+] as const) {
+  test(`at ${width}×${height} the line leaves you and a whole choice (#1398)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await signedIn(page);
+    const { panel, back, line, pick } = await openWardrobe(page);
+    await pick('Curls');
+    await back.click();
+    await expect(line).toBeInViewport({ ratio: 1 });
+    const figure = await panel.locator('.wardrobe__figure').boundingBox();
+    expect(figure?.height).toBeGreaterThanOrEqual(figureAtLeast);
+    const room = await panel.locator('.wardrobe__options').evaluate((e) => e.clientHeight);
+    const tile = await panel.locator('label', { hasText: 'Curls' }).boundingBox();
+    expect(room).toBeGreaterThanOrEqual(tile?.height ?? Infinity);
+  });
+}
+
+test('at 844×390 the buttons’ row has a ground of its own (#1398)', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await signedIn(page);
+  const { panel } = await openWardrobe(page);
+  await expect(panel.locator('.wardrobe__actions')).not.toHaveCSS(
+    'background-color',
+    'rgba(0, 0, 0, 0)',
+  );
+});

@@ -315,6 +315,18 @@
   scroll-margin: 4.5rem 0 12px;
 }
 
+/* A computer: a column taller than the window would stick with its end out of sight for good,
+   so there the mirror alone shrinks (#1398). The 6rem is the way back and the room around it. */
+@media (min-width: 761px) {
+  .wardrobe__side {
+    max-height: calc(100dvh - 6rem);
+  }
+
+  .wardrobe__side .wardrobe__figure {
+    min-height: 0;
+  }
+}
+
 /* Phone: mirror on top, options under it, buttons last. */
 @media (max-width: 760px) {
   .wardrobe {
@@ -426,15 +438,22 @@
   .wardrobe__tofind summary {
     scroll-margin: calc(16vh + 60px) 0 6rem;
   }
+
+  /* The line makes the row taller. */
+  .wardrobe:has(.wardrobe__status:not(:empty)) :is(input, summary) {
+    scroll-margin-bottom: 10rem;
+  }
 }
 
 /* A low window, such as a phone on its side: the mirror on the left, the choices beside it, which
-   alone scroll, and Save and Undo along the bottom, in sight (#1398). Larger text (em follows it)
-   leaves too little for that: an ordinary page, where nothing sticks over what it covers. Also in
-   px, or large text would count a tall window as low. */
-@media (max-height: 34em) and (max-height: 544px) and (min-width: 761px) {
+   alone scroll, and Save and Undo along the bottom, in sight (#1398). Bounded in px too, or large
+   text would count a tall window as low. Larger text (em follows it)
+   leaves too little for that: an ordinary page, and with too little even for a shrunken mirror
+   the column doesn’t stick. */
+@media (max-height: 18em) and (min-width: 761px) {
   .wardrobe__side {
     position: static;
+    max-height: none;
   }
 }
 
@@ -498,12 +517,20 @@
   .wardrobe__actions {
     grid-area: 2 / 1 / auto / -1;
     padding: 8px 0 0;
+    background: var(--ground);
     border-top: 3px solid var(--board-edge);
   }
 
+  .wardrobe__actions > .btn {
+    padding-inline: var(--space-2);
+  }
+
+  /* Beside the buttons, or it takes its height from you and the choices. */
   .wardrobe__status {
-    flex: 1 1 14rem;
+    flex: 1 1 12rem;
     min-height: 0;
+    font-size: var(--text-sm);
+    line-height: 1.2;
   }
 
   .wardrobe__option input,
