@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { leftBehind } from '../../../core/auth/pageAccount.ts';
 import { MEDIA_LINK_SECONDS } from '../../../core/content/privateContent.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 
@@ -10,6 +11,13 @@ const isOwnAudio = (path: string) => path.startsWith('/audio/');
 
 /** At most this many links are asked for in one request. */
 const BATCH = 100;
+
+// A link a page left behind can't have is named as such: told as a failure it would blame the
+// connection (#1146, #1373).
+const named = (e: unknown): never => {
+  if (!leftBehind()) throw e;
+  throw new DOMException('This page is for another account', 'PageLeftError');
+};
 
 /**
  * Keeps signed links per path, renewing them before they expire (security review L1).
@@ -30,7 +38,7 @@ export function linkCache(
     if (isOwnAudio(path)) return Promise.resolve(path);
     const hit = fresh(path);
     if (hit) return hit.url;
-    const url = fetch(path);
+    const url = fetch(path).catch(named);
     url.catch(() => links.delete(path));
     links.set(path, { url, at: now() });
     return url;
@@ -44,14 +52,44 @@ export function linkCache(
       const many = fetchMany(batch);
       for (const path of batch) {
         // A path the batch didn't sign is asked for on its own.
-        const url = many.then((m) => m.get(path) ?? fetch(path));
+        const url = many.then((m) => m.get(path) ?? fetch(path)).catch(named);
         url.catch(() => links.delete(path));
         links.set(path, { url, at });
       }
     }
   };
+  /** A link whose recording wouldn't load: the next play asks for a new one. */
+  one.forget = (path: string) => void links.delete(path);
   return one;
 }
+
+/** A recording with no result after this long is treated as one that couldn't play. */
+export const STALL_MS = 10_000;
+
+/**
+ * The wait before `STALL_MS` is said runs from a card’s first try until something is heard,
+ * however often Play is pressed meanwhile. `reset` once it has been said or settled.
+ */
+export function stallClock() {
+  let since: { of: unknown; at: number } | null = null;
+  return {
+    wait(of: unknown, stall: () => void) {
+      // A count that ran out with nothing said (its play was settled) is over too.
+      if (!since || since.of !== of || Date.now() - since.at >= STALL_MS)
+        since = { of, at: Date.now() };
+      return setTimeout(stall, since.at + STALL_MS - Date.now());
+    },
+    reset() {
+      since = null;
+    },
+  };
+}
+
+/**
+ * `overtaken`: a newer play took its turn, or the screen closed. `unsaved`: the page belongs to
+ * another account and can save nothing, so it holds nothing back either. Neither is a failure.
+ */
+export type PlayResult = 'played' | 'failed' | 'blocked' | 'overtaken' | 'unsaved';
 
 /**
  * Plays the deck's recordings by path: one at a time, the newest asked for, and none once the
@@ -78,6 +116,9 @@ export function useAudio(api: SubjectApi, upcoming: readonly string[] = []) {
   // Each play takes a turn; a play whose link arrives after a newer play, or after the screen
   // has closed, stays silent (review, 2026-11-15).
   const turn = useRef(0);
+  /** The card whose play is still waiting to sound. */
+  const pending = useRef<unknown>(null);
+  const clock = useRef(stallClock());
   useEffect(
     () => () => {
       turn.current += 1;
@@ -86,20 +127,52 @@ export function useAudio(api: SubjectApi, upcoming: readonly string[] = []) {
     },
     [],
   );
-  return useCallback(
-    async (path: string) => {
+  const play = useCallback(
+    async (path: string, onStall?: () => void, card: unknown = path): Promise<PlayResult> => {
       const mine = ++turn.current;
+      pending.current = card;
+      const stall = clock.current.wait(card, () => {
+        if (mine !== turn.current) return;
+        clock.current.reset();
+        // “Try again” asks for a new link instead of waiting on this one.
+        links().forget(path);
+        onStall?.();
+      });
       try {
         const url = await links()(path);
-        if (mine !== turn.current) return;
+        if (mine !== turn.current) return 'overtaken';
         const audio = new Audio(url);
         playing.current?.pause();
         playing.current = audio;
         await audio.play();
-      } catch {
-        // No sound (offline, or the browser refused): the word is still on screen.
+        if (mine !== turn.current) return 'overtaken';
+        clock.current.reset();
+        return 'played';
+      } catch (e) {
+        const name = e instanceof Error || e instanceof DOMException ? e.name : '';
+        if (mine !== turn.current || name === 'AbortError') return 'overtaken';
+        clock.current.reset();
+        if (name === 'PageLeftError') return 'unsaved';
+        // The browser wants a tap first: nothing is wrong with the recording or the connection.
+        if (name === 'NotAllowedError') return 'blocked';
+        console.warn(`Couldn’t play ${path}`, e);
+        links().forget(path);
+        return 'failed';
+      } finally {
+        clearTimeout(stall);
+        if (mine === turn.current) pending.current = null;
       }
     },
     [links],
   );
+  /** A card that goes takes its waiting play with it; one already sounding plays on. */
+  const drop = useCallback((card: unknown) => {
+    if (pending.current !== card) return;
+    turn.current += 1;
+    pending.current = null;
+    playing.current?.pause();
+  }, []);
+  // Neither is called while rendering: the rule can’t tell attaching one to the other from calling it.
+  // eslint-disable-next-line react-hooks/refs
+  return useMemo(() => Object.assign(play, { drop }), [play, drop]);
 }

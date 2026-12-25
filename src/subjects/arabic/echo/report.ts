@@ -4,6 +4,7 @@
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { ArabicProgress } from '../progress.ts';
 import { XP_PER_RIGHT, type PairQuestion, type SoundPair } from './pairs.ts';
+import { enoughAnswered } from '../progress.ts';
 import { gradeHear, hearEvents, hearScore, type HearSentence } from './hear.ts';
 import { GRADE, XP_PER_SENTENCE, type Judgement, type ShadowLine } from './shadow.ts';
 
@@ -22,6 +23,8 @@ export async function reportRound(
   heard: SoundPair | null,
   seconds: number,
   at = new Date(),
+  /** False when too many were skipped: no daily contract counts the round. */
+  counts = true,
 ): Promise<void> {
   await api.saveSession({
     state: next,
@@ -32,7 +35,11 @@ export async function reportRound(
     })),
     xp: xpOfRound(answers),
     minutes: seconds / 60,
-    events: [{ kind: 'pairs-round' }, ...(heard ? [{ kind: `heard-${heard.id}` }] : [])],
+    // A pair heard is earned by right answers, however many were skipped.
+    events: [
+      ...(counts ? [{ kind: 'pairs-round' }] : []),
+      ...(heard ? [{ kind: `heard-${heard.id}` }] : []),
+    ],
     at,
   });
 }
@@ -69,6 +76,8 @@ export async function reportHear(
   answers: readonly { sentence: HearSentence; meaning: boolean; order: boolean }[],
   seconds: number,
   at = new Date(),
+  /** Sentences in the round: the events need enough of them answered. */
+  asked = answers.length,
 ): Promise<void> {
   await api.saveSession({
     reviews: answers.map((a) => ({
@@ -84,7 +93,7 @@ export async function reportHear(
     ),
     xp: answers.length * XP_PER_SENTENCE,
     minutes: seconds / 60,
-    events: hearEvents(hearScore(answers)),
+    events: enoughAnswered(answers.length, asked) ? hearEvents(hearScore(answers)) : [],
     at,
   });
 }

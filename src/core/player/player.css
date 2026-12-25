@@ -241,8 +241,8 @@
   gap: 6px;
 }
 
-/* A failed load: the words take the plate's and the purse's room. */
-.hud__error + .hud__tools {
+/* A failed load: the tools stand alone, in their usual place. */
+.hud__tools:only-child {
   margin-left: auto;
 }
 
@@ -558,12 +558,6 @@
   font-size: 14px;
   font-weight: 600;
   color: #c9b48e;
-}
-
-.hud__error {
-  margin: 0;
-  color: var(--lamplight);
-  font-weight: 700;
 }
 
 @media (prefers-reduced-motion: reduce) {

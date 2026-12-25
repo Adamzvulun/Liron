@@ -1093,6 +1093,8 @@ test('a panel ignores a press just as it opens, but not the keyboard’s', async
     await expect(page.locator('.room-panel--opening')).toHaveCount(0);
     await page.mouse.click(...there);
     await expect(umber).toBeChecked();
+    // A look that isn’t saved would be asked about first (#1398).
+    await page.getByRole('button', { name: 'Undo changes' }).click();
     await back(page, 'Wardrobe').click();
     await open();
     await page.clock.runFor(499);
