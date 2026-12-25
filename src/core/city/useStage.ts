@@ -3,7 +3,7 @@ import { stageFit, stepBack, TALL_BOX, UPRIGHT_SHOWN, WIDE_SHOWN } from './layou
 
 /** On a phone held upright the camera stands back and the view pans sideways (#27, #1472). The
  * same shapes as `UPRIGHT` in places/pictures.ts, which picks the tall picture. */
-const panning = (el: Element) => el.clientWidth < 900 && el.clientHeight >= el.clientWidth;
+const panning = (el: Element) => el.clientWidth < 900 && el.clientHeight > el.clientWidth;
 
 /**
  * Scale and position for the painted stage (the city) inside the element the returned ref is put

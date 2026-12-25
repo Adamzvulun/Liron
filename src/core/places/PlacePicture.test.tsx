@@ -25,7 +25,7 @@ describe('a place shown as a picture (#1037)', () => {
   it('offers the square in its two widths, and its tall picture to an upright phone alone', () => {
     const html = renderToStaticMarkup(<PlacePicture place="square" />);
     expect(html).toMatch(
-      /<source media="\(orientation: portrait\) and \(max-width: 899\.98px\)" srcSet="[^" ]*square-tall[^" ]*"/,
+      /<source media="\(max-aspect-ratio: 999\/1000\) and \(max-width: 899\.98px\)" srcSet="[^" ]*square-tall[^" ]*"/,
     );
     expect(html).toMatch(/srcSet="[^" ]*square-1920[^" ]* 1920w, [^" ]*square-2560[^" ]* 2560w"/);
   });

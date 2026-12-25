@@ -5,7 +5,7 @@ export type PlaceId = keyof typeof places;
 /** The screens that get a place's tall picture (780 × 1688), where it has one (ADR 0071). */
 export const PORTRAIT = '(orientation: portrait)';
 /** The shapes that pan the square (city/useStage.ts): they get its tall picture (#1472). */
-export const UPRIGHT = '(orientation: portrait) and (max-width: 899.98px)';
+export const UPRIGHT = '(max-aspect-ratio: 999/1000) and (max-width: 899.98px)';
 /** How wide `object-fit: cover` draws a 16:9 picture that fills the screen. */
 export const SIZES = 'max(100vw, 177.78vh)';
 

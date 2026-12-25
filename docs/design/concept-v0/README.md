@@ -12,7 +12,7 @@
 
 **Text on parchment** uses darker "ink" versions of the guild hues and ember (`--guild-morse-ink`, `--guild-arabic-ink`, `--ember-ink` in `src/core/theme.css`), at least 4.5:1 (WCAG AA). The bright hues are for fills, bars and borders.
 
-Design resolution is 1920×1080 (ADR 0006, amendment 2). The Signal Tower interior here is still the v1 layout; the app shows the tower's two rooms as pictures (`art/`, [ADR 0071](../../decisions/0071-the-city-in-pictures.md)). The real build is responsive. **Phone layout (#27, approved by Adam 2026-11-03):** held upright, the scene fills the height between a slim HUD and a dock of places and pans sideways from the compass; turned sideways it fills the screen like a desktop.
+Design resolution is 1920×1080 (ADR 0006, amendment 2). The Signal Tower interior here is still the v1 layout; the app shows the tower's two rooms as pictures (`art/`, [ADR 0071](../../decisions/0071-the-city-in-pictures.md)). The real build is responsive. **Phone layout (#27, approved by Adam 2026-11-03):** held upright, the scene fills the view between a slim HUD and a dock of places and pans sideways (how far back the camera stands: [the square's layout](../redrawn-v0/square-layout.md), rule 7); turned sideways it fills the screen like a desktop.
 
 ## How the city is made (v3)
 
