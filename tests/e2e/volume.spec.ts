@@ -565,7 +565,15 @@ const TONES: {
       await page.goto('/settings');
       const credits = page.getByRole('button', { name: 'Credits', exact: true });
       await expect(credits).toBeVisible();
-      return peakOf(page, () => credits.click(), silent);
+      // One press's peak is one of two values 7% apart, by where it falls on the audio clock
+      // (measured with every slider the same): the loudest of several is steady.
+      const presses = async () => {
+        for (let i = 0; i < 8; i++) {
+          await credits.click();
+          await page.waitForTimeout(120);
+        }
+      };
+      return peakOf(page, presses, silent);
     },
   },
   {
