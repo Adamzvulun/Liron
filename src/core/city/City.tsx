@@ -233,6 +233,7 @@ export function City({
   speaking,
   next,
   onNour,
+  chests = 0,
 }: {
   subjects: readonly SubjectInfo[];
   /** The player's avatar; the default traveller until the profile loads. */
@@ -254,6 +255,8 @@ export function City({
   next?: PlaceId | undefined;
   /** Tapping Nour, who stands by the compass (the-guide.md §2, #406); no Nour without it. */
   onNour?: (() => void) | undefined;
+  /** Unopened chests at the Notice Board: the dock's Quests button says how many (#1403). */
+  chests?: number;
 }) {
   // The avatar walks a few steps toward the door before the place opens (task 4.6).
   const [walk, setWalk] = useState<{ dx: number; dy: number } | null>(null);
@@ -521,13 +524,15 @@ export function City({
         <nav className="city__dock" aria-label="Places">
           {DOCK.map((id) => {
             const [word, rest] = DOCK_NAMES[id];
+            const waiting = id === 'board' ? chests : 0;
+            const told = waiting ? `, ${waiting} chest${waiting > 1 ? 's' : ''} waiting` : '';
             return (
               <Link
                 key={id}
                 href={PLACE_PATHS[id]}
                 {...headingTo(id)}
                 className={`city__dockitem city__dockitem--${id}`}
-                aria-label={`${word}${rest}${fresh === id ? ', new' : ''}`}
+                aria-label={`${word}${rest}${fresh === id ? ', new' : ''}${told}`}
               >
                 <span className="city__badge">
                   <svg
@@ -541,6 +546,11 @@ export function City({
                 </span>
                 {word}
                 {fresh === id && <NewMark />}
+                {waiting > 0 && (
+                  <span className="city__slot">
+                    <span className="city__count">{waiting}</span>
+                  </span>
+                )}
               </Link>
             );
           })}

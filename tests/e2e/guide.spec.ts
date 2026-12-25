@@ -9,6 +9,7 @@ import {
   TODAY,
   WALLET,
 } from './fake-supabase.ts';
+import { doublePress, heldEnter } from './second-tap.ts';
 import { cardId, GUIDE_IDS } from '../../src/core/guide/seen.ts';
 import { PLACE_CARDS } from '../../src/core/guide/words.ts';
 import { CARD_KEYS as MORSE_CARDS } from '../../src/subjects/morse/guide.ts';
@@ -455,6 +456,34 @@ test.describe('the Guidebook', () => {
     await expect(page).toHaveURL(/\/$/);
     await walk(page);
   });
+
+  // The square comes under the finger: the second press landed on Skip, or on a place (#1457).
+  for (const how of ['a double press on', 'Enter held on']) {
+    test(`${how} “Show me around again” leaves the tour on its first step`, async ({
+      page,
+      hasTouch,
+    }, info) => {
+      await page.setViewportSize(
+        info.project.name === 'phone' ? { width: 360, height: 640 } : { width: 1280, height: 800 },
+      );
+      await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+      await page.goto('/guidebook');
+      // The guilds' pages are in, so the button has stopped moving.
+      await expect(page.getByRole('button', { name: 'The Signal Tower' })).toBeVisible();
+      const again = page.getByRole('button', { name: 'Show me around again' });
+      if (how === 'a double press on') await doublePress(page, again, hasTouch);
+      else await heldEnter(page, again);
+      await expect(page).toHaveURL(/\/$/);
+      const card = nour(page);
+      await expect(card.getByRole('status')).toHaveText(MEET);
+      await expect(card.getByRole('button')).toHaveText(['Skip', 'Show me around']);
+      expect(await point(page)).toBe('nour');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      // And the next press, one of its own, goes on.
+      await press(card.getByRole('button', { name: 'Show me around' }));
+      await expect(card.getByRole('status')).toHaveText(STEPS[1].text);
+    });
+  }
 
   test('the contents: Nour keeps the book, and every page is under one of four headings', async ({
     page,

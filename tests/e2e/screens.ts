@@ -535,7 +535,7 @@ const table: [name: string, open: Open][] = [
       },
     }),
   ],
-  ['arena-empty', at('/arena', /Add a friend with your friend code/, { fellowship: {} })],
+  ['arena-empty', at('/arena', /send them your friend code/, { fellowship: {} })],
   ['guidebook', at('/guidebook', /Guidebook/)],
   ...GUIDE_PAGES.map(([id, title]): [string, Open] => [`guidebook-${id}`, guidePage(id, title)]),
   ['settings', settings(false)],

@@ -67,7 +67,7 @@ import { subjectApi } from './progress/subjectApi.ts';
 import { supabaseStore } from './progress/supabaseStore.ts';
 import { Unreachable } from './progress/store.ts';
 import { savesFirst } from './home/savesFirst.ts';
-import { endKept, savePassword, switcher } from './auth/accounts.ts';
+import { savePassword, signedInId, signOutHere, switcher } from './auth/accounts.ts';
 import { browserPackStore, cachedContent } from './content/packCache.ts';
 import { privatePackVersion, supabaseContent } from './content/privateContent.ts';
 import { functionPartner } from './partner.ts';
@@ -607,10 +607,12 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   const read = useCompass(subjects, compassSources, state.today?.day, unpaid ?? [], path);
   const roads = read ?? NO_LINES;
   const roadsFailed = read?.length === 0 && subjects.some((s) => s.road && s.building);
+  // Unopened chests, once the wallet and profile are read.
+  const chests = state.wallet && state.profile ? state.chests.length : null;
   // The guilds' lines, then the city's own errands (the-road.md §7).
   const compass = [
     ...roads,
-    ...(state.wallet && state.profile ? cityErrands({ chests: state.chests.length }) : []),
+    ...(chests === null ? [] : cityErrands({ chests })),
     ...(offerCheck ? [milestoneErrand()] : []),
   ];
   // Back on the square after a step: that guild's building lights up, with a bell (task 4.6).
@@ -1061,12 +1063,13 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     switching,
     onSignOut: () => {
       // AuthGate wipes the kept deck (#124) and starts the page afresh.
-      // signOut drops the stored session first: not one another tab has put there (#1142).
-      void supabase?.auth.getSession().then(({ data: { session } }) => {
-        if (session && !isPageAccount(session.user.id)) return;
-        endKept(userId); // at once: another tab's switch may hold useAuth back
-        return supabase?.auth.signOut({ scope: 'local' });
-      });
+      // Another tab may have put someone else on the device: then this page starts afresh (#1142).
+      const here = signedInId();
+      if (here && !isPageAccount(here)) return;
+      if (supabase)
+        void signOutHere(supabase, userId).catch((e: unknown) =>
+          console.error('Waymark: signing out failed', e),
+        );
     },
   };
   if (path === SETTINGS_PATH) {
@@ -1115,6 +1118,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       event={event}
       friends={friends}
       fresh={intro?.spot}
+      chests={chests ?? 0}
       speaking={voice === 'guide' && !welcomeDue && asked !== 'welcome' ? intro?.spot : undefined}
       next={nextBuilding(compass, subjects)}
       onNour={

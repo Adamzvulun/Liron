@@ -38,7 +38,8 @@ const unlock = async (page: Page) => {
   await expect(page.getByRole('status').filter({ hasText: 'for you only' })).toBeVisible();
 };
 
-const emptyArena = (page: Page) => page.getByText('Add a friend with your friend code first.');
+const emptyArena = (page: Page) =>
+  page.getByText('Add a friend first: send them your friend code, or type in theirs.');
 
 test('a keeper with no friends unlocks everything, finds the Arena full, and empties it again', async ({
   page,

@@ -5,6 +5,7 @@ import { shapes, shapesOf, useShapes } from '../avatar/shapes.ts';
 import { WarePicture } from '../home/corner/WarePicture.tsx';
 import { STARTER, type Layout } from '../home/layout.ts';
 import type { Ware } from '../progress/store.ts';
+import { useBackStep } from '../ui/backStep.ts';
 import { Button } from '../ui/Button.tsx';
 import { DialogPanel } from '../ui/Panel.tsx';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
@@ -171,6 +172,10 @@ export function TryOn({
   onClose: () => void;
 }) {
   const promise = useId();
+  useBackStep(() => {
+    onClose();
+    return false;
+  });
   const name = wareName(ware);
   const pet = ware.slot === 'pet';
   const atHome = ware.kind === 'furniture' || ware.kind === 'style';

@@ -1,7 +1,16 @@
-import { useEffect, useId, useRef, useState, type ReactNode, type CSSProperties } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type CSSProperties,
+  type MouseEvent,
+} from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { Link } from '../Link.tsx';
+import { guardPage, guardTap } from './useDialogFocus.ts';
 import { SETTINGS_PATH } from './path.ts';
 import { DAILY_GOAL_CHOICES, levelProgress, titleForLevel } from '../progress/economy.ts';
 import {
@@ -418,6 +427,21 @@ function GoalPanel({
   );
 }
 
+/** Brings the Notice Board's chests into sight, at the first Open. */
+function toChests(e: MouseEvent) {
+  // A click for a new tab or window stays the browser's.
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  const to = document.querySelector<HTMLElement>('.chests__open');
+  // Still loading: the shelf isn't drawn yet.
+  if (!to) return;
+  to.scrollIntoView({ block: 'center' });
+  to.focus({ preventScroll: true });
+  // A held Enter or a double tap must not go on to open the chest it arrived at.
+  guardPage();
+  guardTap();
+}
+
 /** Today's quests: the square's panel, and in full, with the daily goal, on the Notice Board. */
 export function QuestTracker({
   today,
@@ -473,13 +497,13 @@ export function QuestTracker({
         </p>
       )}
       <ul className="hud__questlist">
-        {questRows(subjects, today.goalMinutes, compass, contracts, full).map((q) => (
-          <li key={q.key ?? q.giver}>
-            <Link
-              className={`hud__quest${q.done ? ' is-done' : ''}${q.quiet ? ' is-quiet' : ''}`}
-              href={q.href}
-              style={{ borderLeftColor: q.color }}
-            >
+        {questRows(subjects, today.goalMinutes, compass, contracts, full).map((q) => {
+          const line = {
+            className: `hud__quest${q.done ? ' is-done' : ''}${q.quiet ? ' is-quiet' : ''}`,
+            style: { borderLeftColor: q.color },
+          };
+          const words = (
+            <>
               <span className="hud__questgiver" style={{ '--giver': q.color } as CSSProperties}>
                 {q.giver}
               </span>
@@ -497,9 +521,26 @@ export function QuestTracker({
               {q.progress && <span className="hud__questprogress">{q.progress}</span>}
               {q.note && <span className="hud__questnote">{q.note}</span>}
               {q.reward && <span className="hud__questreward">{q.reward}</span>}
-            </Link>
-          </li>
-        ))}
+            </>
+          );
+          return (
+            <li key={q.key ?? q.giver}>
+              {q.giver === 'Daily goal' ? (
+                // Only the board draws it, and its chest is paid by itself: nothing to press.
+                <div {...line}>{words}</div>
+              ) : full && q.key === 'errand:chest' ? (
+                // On the board it would lead where the player already is.
+                <a {...line} href="#chests" onClick={toChests}>
+                  {words}
+                </a>
+              ) : (
+                <Link {...line} href={q.href}>
+                  {words}
+                </Link>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </section>
   );

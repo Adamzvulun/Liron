@@ -86,7 +86,7 @@ One place: **over the roofs, right under the top.** It is absolute, so nothing m
 - Opened, the button never scrolls away (sticky, on the card’s own color). Sideways the opened card is broad, `min(440px, 100% - 16px)`, and may lie over signs and the bar. On a very low window it keeps at least 10rem. Under 320 px wide upright, opened or with Close at once, the words take the full width and the button a row of its own.
 
 ## 6. The dock
-A 32 px badge over a 13 px name on one line, 62 px in all: **Tower, Khan, Quests, House, Market**, as approved. "Caravanserai" is 72 px wide at 13 px and a fifth of a 320 px screen is 64. The label read out holds both ("Khan, the Caravanserai").
+A 32 px badge over a 13 px name on one line, 62 px in all: **Tower, Khan, Quests, House, Market**, as approved. "Caravanserai" is 72 px wide at 13 px and a fifth of a 320 px screen is 64. The label read out holds both ("Khan, the Caravanserai"). While a chest waits, Quests wears a small gold round number on its picture’s right shoulder (the left one beside the New mark), and the label ends "1 chest waiting" (#1403).
 
 ## 7. Three stops, upright
 Stops are the stage x in the middle of the view: **602** (house, Notice Board, Arena, tower), **970** (tower, Caravanserai, you and Nour) and **1600** (Market). CSS scroll snap, `proximity`, so dragging stays free. With reduced motion it jumps.

@@ -1,6 +1,6 @@
 import { ownSession } from '../auth/pageAccount.ts';
 import type { Db } from '../auth/db.ts';
-import { asOwner, endKept } from '../auth/accounts.ts';
+import { asOwner, signOutHere } from '../auth/accounts.ts';
 import { signInRefused } from '../auth/signIn.ts';
 import { GOODBYE_KEY } from './goodbye.ts';
 
@@ -132,7 +132,6 @@ export async function deleteAccount(client: Db, password: string): Promise<strin
     if (error) return 'Couldn’t delete your account. Nothing was removed. Try again.';
     // The account is gone: whatever fails now must not say otherwise.
     try {
-      endKept(user.id); // at once: another tab's switch may hold useAuth back
       // Read by the page that follows, which says goodbye. With site data blocked it throws, and
       // signing out must still follow (#1210).
       try {
@@ -140,7 +139,7 @@ export async function deleteAccount(client: Db, password: string): Promise<strin
       } catch (e) {
         console.error('Waymark: keeping the goodbye note failed', e);
       }
-      await client.auth.signOut({ scope: 'local' });
+      await signOutHere(client, user.id);
     } catch {
       // The login is already deleted; the next page load finds no session.
     }
