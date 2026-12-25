@@ -3,7 +3,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { FinalePicture } from '../../../core/places/FinalePicture.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { parseProgress, type MorseProgress } from '../lesson/progress.ts';
-import { decode, START_DIT_MS } from '../send/decoder.ts';
+import { START_DIT_MS } from '../send/decoder.ts';
 import { useDeskAudio, type Audio } from '../send/deskAudio.ts';
 import { Ask } from './Ask.tsx';
 import { Keying } from '../send/SendDrill.tsx';
@@ -137,12 +137,7 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
             text={stage.message.reply}
             startDitMs={progress.sending.ditMs ?? START_DIT_MS}
             audio={audio}
-            onDone={(marks) => {
-              const read = decode(marks, {
-                startDitMs: progress.sending.ditMs ?? START_DIT_MS,
-              });
-              finish(stage, read.text, read.ditMs);
-            }}
+            onDone={(read) => finish(stage, read.text, read.ditMs)}
           />
         </div>
       )}

@@ -113,11 +113,10 @@ Built overnight on 2026-11-03 while Adam was away (his instruction: keep going a
   - Hold the space bar on a computer. Auto-repeat is ignored, and leaving the window lets the key go.
   - On a phone, hold the big brass key. It doesn't scroll, zoom or open a menu while you key.
   - The sidetone's oscillator runs the whole time and only its volume switches, with a ~5 ms edge. That's the shortest path from press to sound in the browser. Times come from the input events' own timestamps.
-- **The decoder** (#36, `send/decoder.ts`) reads every key-down as a dit or a dah, and every gap as an element, letter or word gap:
-  - It judges each one against your own dit, with gap cut-offs at 2 and 5 dits, between the standard 1:3:7.
-  - It re-reads the whole drill on every press. It sorts your key-downs into a short and a long group (two-means on their log lengths), so it finds your speed from the first dah and copes with dahs only twice a dit. Decoders that learn one element at a time can lock onto a wrong speed: a slow sender's first dit, read as a dah, teaches them a speed that's too fast.
-  - Until you've keyed both kinds, it uses your speed from the last drill (12 wpm the first time).
-  - Codes we don't teach read as "?".
+- **The decoder** (#36, #1556) reads every key-down as a dit or a dah, and every gap as inside a letter, between letters or between words. Both are judged against your own, never against fixed speeds.
+  - **A line is on the screen** (the drill, the Lamp Signal, the contacts, the finale; `send/asked.ts`): it is read from the first press on, never looking ahead, so a letter once read never changes. A press or gap that could honestly be read two ways is read as the letter asked for; one that couldn't stands as keyed (H for S, N for A, a missing dah). Spaces come from the line, so a pause never makes a space or an error. Keying a letter again after a wrong one counts as the same letter, unless it is what the screen now asks for. The drill ends when the last letter is in and the key has rested for seven dits, or at Done. A code that is no letter reads as "–".
+  - **Free keying** (your own news, the wire; `send/decoder.ts`): it re-reads everything on every press, sorting your key-downs into a short and a long group (two-means on their log lengths). Letters part where your gaps fall into two groups (between 1.6 and 4.5 dits), or at 2 dits until they do; words part at 5 dits, or wider if your letter gaps run over 4. Codes we don't teach read as "?".
+  - Until you've keyed both a dit and a dah, it leans on your speed from the last drill (12 wpm the first time).
 - **Scoring:** the letters you keyed against what the tower read, with spaces ignored and the same alignment as the Koch runs. Each letter gets a **send** rating (Glicko, ADR 0010). XP is about 10 a minute.
 - **Your fist** (#37, `send/fist.ts`):
   - Five measures, each drawn as a gauge against its ideal: dah ÷ dit (ideal 3, fine 2.5–3.6), gaps inside letters (1 dit, fine 0.6–1.7), between letters (3, fine 2.3–4.5), between words (7, fine 5–10), and steadiness (how alike your dits and dahs are).

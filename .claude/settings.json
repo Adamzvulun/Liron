@@ -38,7 +38,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*(merge_pull_request|enable_pr_auto_merge)",
+        "matcher": "mcp__.*(merge_pull_request|enable_pr_auto_merge|actions_run_trigger|run_workflow)",
         "hooks": [
           {
             "type": "command",

@@ -110,6 +110,19 @@ asks() {
 front='[.[] | select(.state == "open" or .state == "working")]
   | (map(select(.first)) + .)[0]'
 
+# The line for GitHub's places (scripts/places.sh writes it, pulse.sh reads it): a public branch, so
+# anything but this shape is not read. `in_line`: who waits, in the order they go.
+PLACES='def n: type == "number" and . == floor and . >= 0 and . < 1e12;
+  def shape: .v == 1 and (.line | type) == "array" and (.held | type) == "array"
+    and all((.line[], .held[]); (.pr | n) and (.jobs | n) and (.kind | IN("draft", "full", "merge"))
+      and (.sid | type == "string" and test("^[A-Za-z0-9_]{0,80}$")))
+    and all(.line[]; (.joined | n) and (.beat | n) and (.rank | n) and (.fix | type) == "boolean" and (.left | type) == "boolean")
+    and all(.held[]; .at | n);
+  def in_line($now): [.line[] | select((.left | not) and $now - .beat < 900)]
+    | sort_by((.fix | not), .kind != "merge", .rank, .joined, .pr);
+  def nth: "\(.)" + if . % 100 | IN(11, 12, 13) then "th" else {"1": "st", "2": "nd", "3": "rd"}["\(. % 10)"] // "th" end;
+  def clock: strftime("%H:%M UTC");'
+
 # Sourced (scripts/parts.sh): the functions above only.
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
