@@ -2,7 +2,7 @@
 
 How an idea becomes live software when AI agents do the building, and a person decides what to build and when it goes live.
 
-![The software factory, in three rows. Ask: a person has an idea, a front desk agent saves it, it waits in a queue, a lead agent plans it. Build: a team of agents makes a draft, a script marks it ready, automated checks, a reviewer and a tester each pass it or send it back, and a merge gate asks whether all passed. Ship: a test site, a report, and the person decides on the release: yes makes it live, not right sends it back with a new rule or check. Below: the factory watches its agents every hour, compares work with usage every two hours, and tries one change to itself a day.](factory.png)
+![The software factory, in three rows. Ask: a person has an idea, a front desk agent saves it, it waits in a queue, a lead agent plans it. Build: a team of agents makes a draft, a script marks it ready, automated checks, a reviewer and a tester each pass it or send it back, and a merge gate asks whether all passed, and sends it back if not. Ship: a test site, a report, and the person decides on the release: yes makes it live, not right sends it back with a new rule or check. Below: the factory watches its agents every hour, compares work with usage every two hours, and tries one change to itself a day.](factory.png)
 
 - `factory.mmd` is the source, in [Mermaid](https://mermaid.js.org/syntax/flowchart.html): plain text, edited by hand. GitHub draws it when you open the file.
 - `factory.png` is for sending and for slides. `factory.svg` stays sharp at any size; open it in a browser.
