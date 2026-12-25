@@ -4,31 +4,33 @@
 
 ## For Adam
 
-**124 finds.** Each was rated twice, the second time without seeing the first number. By the higher of the two:
+**126 finds.** Each was rated twice, the second time without seeing the first number, but for three late ones (73, 120, 122) that only have the second. By the higher number:
 
 | 4: can't go on, or loses something | 3: a big problem | 2: small | 1: looks only |
 |---|---|---|---|
-| 2 | 18 | 77 | 27 |
+| 2 | 18 | 79 | 27 |
 
 **The two 4s**
 - Signing out in one tab lost a round another tab couldn't save. **Fixed**, on `dev` ([#1376](https://github.com/Adamzvulun/Liron/issues/1376)).
 - At the end of the Arabic road, if the table's verdict doesn't come, your story is lost, though the screen says it is still yours ([#1410](https://github.com/Adamzvulun/Liron/issues/1410)). The ratings were 2 and 4, the only pair two apart; the code shows the loss is real, and it is rare. **For you to say:** 4, or less because it is rare. My advice: fix it as a 3.
 
 **The 3s, by what they do to a player**
-- *Something is lost without a word:* an answer to a challenge ([#1377](https://github.com/Adamzvulun/Liron/issues/1377)); the round you're in, when you press Back in a hall ([#1385](https://github.com/Adamzvulun/Liron/issues/1385)); a picked look ([#1398](https://github.com/Adamzvulun/Liron/issues/1398), [#1407](https://github.com/Adamzvulun/Liron/issues/1407)); changes to your room ([#1387](https://github.com/Adamzvulun/Liron/issues/1387)); the keeper's own progress by a test button ([#1400](https://github.com/Adamzvulun/Liron/issues/1400)).
-- *Something isn't said:* that a recording can't play, while your guess counts ([#1373](https://github.com/Adamzvulun/Liron/issues/1373)); whether a note was sent ([#1397](https://github.com/Adamzvulun/Liron/issues/1397)); that a chest waits, on an upright phone ([#1403](https://github.com/Adamzvulun/Liron/issues/1403)); why the square is empty when it can't load ([#1402](https://github.com/Adamzvulun/Liron/issues/1402)); what the gold button does after a failed Morse run ([#1404](https://github.com/Adamzvulun/Liron/issues/1404)).
+- *Something is lost without a word:* an answer to a challenge (**fixed**, on `dev`, [#1377](https://github.com/Adamzvulun/Liron/issues/1377)); the round you're in, when you press Back in a hall ([#1385](https://github.com/Adamzvulun/Liron/issues/1385)); a picked look ([#1398](https://github.com/Adamzvulun/Liron/issues/1398), [#1407](https://github.com/Adamzvulun/Liron/issues/1407)); changes to your room ([#1387](https://github.com/Adamzvulun/Liron/issues/1387)); the keeper's own progress by a test button, and a half-written message when the keeper presses Back ([#1400](https://github.com/Adamzvulun/Liron/issues/1400)).
+- *Something isn't said:* that a recording can't play, while your guess counts ([#1373](https://github.com/Adamzvulun/Liron/issues/1373)); whether a note was sent ([#1397](https://github.com/Adamzvulun/Liron/issues/1397)); that a chest waits, on an upright phone ([#1403](https://github.com/Adamzvulun/Liron/issues/1403)); that your progress can't load: the words on the square can hardly be read, and there is no button ([#1402](https://github.com/Adamzvulun/Liron/issues/1402)); what the gold button does after a failed Morse run ([#1404](https://github.com/Adamzvulun/Liron/issues/1404)).
 - *Something doesn't fit a phone:* letters in timed rounds, and a long town in the Radio Room ([#1374](https://github.com/Adamzvulun/Liron/issues/1374)).
 - *The keeper's room:* the search and the answers to requests are far off the screen ([#1400](https://github.com/Adamzvulun/Liron/issues/1400)).
 
-**The order to fix things:** the 3s, those that lose something first; then the small finds in [#1411](https://github.com/Adamzvulun/Liron/issues/1411), one issue a place: Your House and the Market, the Tower, the Khan, both halls, the accounts and boards, Safari, the keeper's room last.
+**The order to fix things:** the lost story ([#1410](https://github.com/Adamzvulun/Liron/issues/1410)); the 3s, those that lose something first; then the small finds in [#1411](https://github.com/Adamzvulun/Liron/issues/1411), one issue a place: Your House and the Market, the Tower, the Khan, both halls, the accounts and boards, Safari, the keeper's room last.
 
 **Not checked:** a real phone, Safari by hand, a real screen reader, high contrast on Windows, the real database. `waymarrk.com` was looked at signed out as it was before 2.0, and needs another look after the release. Both ratings are by Claude, so your own look at the 4s and 3s is the third.
+
+**Issues:** a 3 has its own issue, except where one fix or one screen takes several: the keeper's room has four in [#1400](https://github.com/Adamzvulun/Liron/issues/1400), and [#1374](https://github.com/Adamzvulun/Liron/issues/1374) two.
 
 **How to read the tables:** the number before a find is its own; "3 / 2" is the first and the second rating. The [plan](2026-12-21-full-check-plan.md) says how the check works and what the numbers mean. A find without an issue beside it is in [#1411](https://github.com/Adamzvulun/Liron/issues/1411), under its number.
 
 ## The sweep
 
-69 screens at seven sizes, 483 pictures and lines, none missing, no console error, nothing scrolling sideways and no text cut off by its measure. Four finds, all by axe: three real (the labels on a Koch result, a far station and the send key, in the table for Morse) and one false (the contrast of the Arena's Try again, 7.8 to 1 on the picture).
+69 screens at seven sizes, 483 pictures and lines, none missing, no console error, nothing scrolling sideways and no text cut off by its measure. Four finds, all by axe: three real (the labels on a Koch result, a far station and the send key, find 125, in the table for Morse) and one false (the contrast of the Arena's Try again, 7.8 to 1 on the picture).
 
 ## Arabic stations
 
@@ -39,7 +41,7 @@ On `dev` 489f0545 (c28d07e6 in the worktree). Every `arabic-*` screen at seven s
 | 1. Every quiz by ear | The recording can't load: silence, no word about it, and the guess is graded | Say so, offer Try again, don't grade: **[#1373](https://github.com/Adamzvulun/Liron/issues/1373)** | 3 / 3 |
 | 2. Storyteller, result under 90% | "The letters you missed are below." Nothing is below (`ScriptLesson.tsx`, about line 853) | List them, or don't say it | 2 / 2 |
 | 3. The stranger, the name on the slate | تين is taken for نور (بنت and a scribble are refused) | Refuse another word | 2 / 2 |
-| 4. The stranger, the judge fails | "Your story is still yours", but Try again starts all three parts over | Keep what was written | 2 / 4 |
+| 4. The stranger, the judge fails | "Your story is still yours", but Try again starts all three parts over: **[#1410](https://github.com/Adamzvulun/Liron/issues/1410)** | Keep what was written | 2 / 4 |
 | 5. A chat, the Coach fails | "Try another time", and the button is gone: this chat's corrections are lost (the chat and XP are kept) | Keep the button | 2 / 2 |
 | 6. A chat, offline | "Salim the carter has to serve a customer": the rest of the chat is lost, and nothing names the connection | Say it's the connection | 2 / 2 |
 | 7. The end of a chat with Salim | The story card "Three Lines" says "You say three things to Samira" (`road.json`, about line 556); the repeat wasn't noted | Fit whoever you sat with | 2 / 1 |
@@ -65,7 +67,7 @@ On `dev` 489f0545 (c28d07e6 in the worktree). By hand mostly at 390x844 and 320x
 |---|---|---|---|
 | 16. Radio Room, turn 4, phone | A long town (LLANFAIRPG, JERUSALEM) runs off the screen; the page scrolls sideways by 18 to 128 px. Holds at 200% text too (old note) | The word wraps: **[#1374](https://github.com/Adamzvulun/Liron/issues/1374)** | 3 / 2 |
 | 17. Instant Recognition and Codebook, phone, all letters learned | 17 of 41 letters below the fold at 390x844 and 33 at 320x568, in a timed round; the Codebook 11 and 27 of 39 | All in view: **[#1374](https://github.com/Adamzvulun/Liron/issues/1374)** | 3 / 3 |
-| 18. Koch result, not passed | "Next: Light the next lamp: learn U" and "Next run" both only start another run | One button, and no promise of U | 2 / 2 |
+| 18. Koch result, not passed | "Next: Light the next lamp: learn U" and "Next run" both only start another run: **[#1404](https://github.com/Adamzvulun/Liron/issues/1404)** | One button, and no promise of U | 2 / 2 |
 | 19. The Wire, friends couldn't be read | "The wire is for friends. Add one…", no Try again (old note, holds) | Say it failed, offer Try again | 2 / 2 |
 | 20. Level-up, then the daily goal | Two clicks 100 to 120 ms apart close both (old note, holds) | The second is seen | 2 / 2 |
 | 21. Koch by keyboard | Focus falls to the page after meeting K; a white ring round the whole lesson and result (old note: seen on Koch, not on the Codebook's word screen) | Focus stays in the lesson, on something small | 2 / 2 |
@@ -75,7 +77,7 @@ On `dev` 489f0545 (c28d07e6 in the worktree). By hand mostly at 390x844 and 320x
 | 25. Radio Room result, 200% text | Values break in the middle of a word (old note, holds; the temperature label did not collide) | Break between words | 2 / 1 |
 | 26. `<BT>` | Sticks out of its box by 22 px (old note, holds) | | 1 / 1 |
 | 27. Main buttons | A press on the top 1 px is lost (old note, holds) | | 1 / 1 |
-| Screen readers | AGN, the send key, `.lesson__gate` (the sweep's three, all real) | | 1 |
+| 125. Screen readers | AGN, the send key, `.lesson__gate` (the sweep's three, all real) | | 1 / 2 |
 | 28. Results | The story praises a score of 0 | | 1 / 2 |
 | 29. After a reload | A white box round a title or the drill | | 1 / 1 |
 | 30. Long Copy | Its buttons float outside the card | | 1 / 1 |
@@ -169,7 +171,7 @@ On `dev` 02ddc701, by hand at 390x844, 320x568, 844x390 and 1280x800, 200% text 
 | 64. A friend's letterbox, leave a note | Sent, failed and offline are all said below the screen: **[#1397](https://github.com/Adamzvulun/Liron/issues/1397)** | 3 / 2 |
 | 65. Wardrobe, phone on its side | Save is out of sight, and going back drops the look: **[#1398](https://github.com/Adamzvulun/Liron/issues/1398)** | 3 / 2 |
 | 66. Decorate, "Back to the square" | Drops unsaved changes without asking (goes into [#1387](https://github.com/Adamzvulun/Liron/issues/1387)'s first pull request) | 3 / 3 |
-| 67. Decorate, a save with no answer | "Saving…" for good, Done and Cancel dead (45 s; same pull request) | 2 / 3 |
+| 67. Decorate, a save with no answer | "Saving…" for good, Done and Cancel dead (45 s; same pull request): **[#1387](https://github.com/Adamzvulun/Liron/issues/1387)** | 2 / 3 |
 | 68. Your room, only the roof slow to read | Decorate and the roof's button are missing, with no word | 2 / 2 |
 | 69. A friend's house that fails to load | "Try again in a moment", but no Try again button | 2 / 2 |
 | 70. Wardrobe, 320x568 | About a quarter of the height is left for the choices (in [#1398](https://github.com/Adamzvulun/Liron/issues/1398)) | 2 / 2 |
@@ -236,7 +238,7 @@ On `dev` ab299832, mostly at 390x844, then 320x568, 844x390, 1280x800, 200% text
 
 **Nothing found:** the front page (FAQ, no JavaScript, slow line), signing in, joining with a good, expired or unchecked invite, the first page, Nour's welcome, tour and card, the square mid-road, with friends, goal done and loading, meeting a letter, the coffee corner, the Market with no gold, the Notice Board and its chest, the daily goal, Settings' top part, every Guidebook page read at 390, keyboard through welcome, tour, square and Guidebook.
 
-**The sweep:** these screens at 320, 390, sideways, 1280 and zoom, 155 pictures, none missing. One find by axe: a list on the Guidebook's page for Your House isn't built as one (1).
+**The sweep:** these screens at 320, 390, sideways, 1280 and zoom, 155 pictures, none missing. One find by axe: a list on the Guidebook's page for Your House isn't built as one (find 126, rated 1 / 2).
 
 **Journey 1, invite to first lesson done.** Signal Tower: invite, account, first page, lesson card, K, M, a run of about two minutes, result, hall, square. Snags: the "–" key and the gold button. Caravanserai: invite, account, first page, eight cards, 17 questions, result, hall, square. Snags: the sound signs, and a gold button to the next station after 12%.
 **Journey 2, a first full day** (from a player who had met K and M): next step, two runs, coffee corner, three contracts, chest, goal. Snags: the gold button, contracts paid without a word, no sign of the chest on the square.
