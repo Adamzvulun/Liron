@@ -168,7 +168,6 @@ test(
     await start($, clock);
     await $.command.run({ command: 'team-dashboard', args: '' } as never);
     const ui = await $.ui.mount({ ...PANE, surface: 'mobile' });
-    await ui.press({ key: 'refresh' });
     await clock.advance(60 * 60_000);
     expect(runs).toEqual([]);
     expect(await ui.find({ type: 'Link' })).toBeUndefined();

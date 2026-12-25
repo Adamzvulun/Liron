@@ -89,7 +89,7 @@ export const register: Register = (on) => {
   });
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
-    const { Box, Text, Button, Progress } = $.ui.resolve(e);
+    const { Box, Text, Progress } = $.ui.resolve(e);
     const reading = await read($, limits);
     await read($, tick);
     const now = await $.clock.now();
@@ -135,9 +135,6 @@ export const register: Register = (on) => {
             </Text>
           </Box>
         )}
-        <Button key="refresh" onPress={() => readLimits($)}>
-          Refresh
-        </Button>
       </Box>
     );
   });
