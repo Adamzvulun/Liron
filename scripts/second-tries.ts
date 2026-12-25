@@ -167,8 +167,9 @@ function record(shas: string[]) {
       (answer) => (answer as { check_runs: Run[] }).check_runs,
     );
     for (const job of jobs) {
+      // Any number of parts: a commit may be from before the number changed.
       // A part with a flaky test has Playwright's own notes beside ours, so one alone is not it.
-      if (!/browser \([1-4] of 4\)$/.test(job.name) || job.output.annotations_count < 2) continue;
+      if (!/browser \(\d+ of \d+\)$/.test(job.name) || job.output.annotations_count < 2) continue;
       const notes = pages<{ title: string | null; annotation_level: string; message: string }>(
         `check-runs/${job.id}/annotations?`,
       );
