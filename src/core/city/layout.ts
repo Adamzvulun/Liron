@@ -93,8 +93,8 @@ export const SIGN_SPOTS: Record<'wide' | 'small', Record<PlaceId | 'arena', Sign
   wide: {
     ...shared,
     arena: { x: 608, y: 405, mid: -63 },
-    house: { x: 330, y: 880, mid: 0, foot: 0 },
-    board: { x: 545, y: 985, mid: 0, foot: 0 },
+    house: { x: 312, y: 880, mid: 0, foot: 0 },
+    board: { x: 530, y: 985, mid: 0, foot: 0 },
     market: { x: 1715, y: 1025, mid: 0, foot: 0 },
   },
   small: {

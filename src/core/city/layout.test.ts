@@ -186,8 +186,8 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
     expect(at('wide')).toEqual({
       ...shared,
       arena: [608, 405, -63, undefined],
-      house: [330, 880, 0, 0],
-      board: [545, 985, 0, 0],
+      house: [312, 880, 0, 0],
+      board: [530, 985, 0, 0],
       market: [1715, 1025, 0, 0],
     });
     expect(at('small')).toEqual({
