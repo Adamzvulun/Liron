@@ -286,26 +286,47 @@
   line-height: 1;
 }
 
-/* The waiting chests, a round number on the shoulder of the Quests picture (#1403). */
-.city__dockitem .city__count {
+/* The waiting chests, a round number on the shoulder of the Quests picture (#1403). Its slot runs
+   across the button, 2 px short of the far edge (a finger 1 px inside that opens the next one):
+   the space before the number gives way when a wide one needs the room, whatever its digits. */
+.city__slot {
+  position: absolute;
   top: -3px; /* as high as the dock lets it, like the mark above */
-  right: auto;
-  left: calc(50% + 6px);
+  right: 2px;
+  left: 0;
+  display: flex;
+  pointer-events: none;
+}
+
+.city__slot::before {
+  content: '';
+  flex: 0 1 calc(50% + 7px); /* 6 px right of the button’s middle */
+}
+
+.city__dockitem .city__count {
+  position: static;
+  flex: none;
   box-sizing: border-box;
-  min-width: 18px;
-  height: 18px;
+  /* 18 px, growing with the text only as far as its digits need gold around them. */
+  min-width: calc(var(--text-xs) * 7 / 12 + 11px);
+  height: calc(var(--text-xs) * 7 / 12 + 11px);
   padding: 0 3px;
   border-width: 1px;
   font-size: var(--text-xs);
   letter-spacing: 0;
-  line-height: 16px;
+  line-height: calc(var(--text-xs) * 7 / 12 + 9px);
   text-align: center;
+  pointer-events: auto; /* part of the button: a tap on it opens Quests */
 }
 
 /* Both at once: the number takes the left shoulder. */
-.city__dockitem .city__new ~ .city__count {
-  right: calc(50% + 6px);
-  left: auto;
+.city__dockitem .city__new ~ .city__slot {
+  right: 0;
+  flex-direction: row-reverse;
+}
+
+.city__dockitem .city__new ~ .city__slot::before {
+  flex-basis: calc(50% + 6px);
 }
 
 /* It breathes only with a mouse: a touch screen's square holds still (HANDOFF item 143). */
@@ -437,7 +458,7 @@
 
 .city__dockitem:focus-visible {
   outline: 3px solid var(--lamplight);
-  outline-offset: 2px;
+  outline-offset: -1px; /* within the dock’s padding: the dock scrolls, so it clips the rest */
 }
 
 /* High contrast paints a plate behind the letters, taller than their line: the mark takes more
