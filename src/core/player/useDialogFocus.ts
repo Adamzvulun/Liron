@@ -43,13 +43,14 @@ if (typeof document !== 'undefined') {
   document.addEventListener('pointerdown', () => (lastKey = ''), true);
 }
 /** The last click of a finger or mouse, and the one a dialog closed by. */
-type Tap = { at: number; x: number; y: number };
+type Tap = { at: number; x: number; y: number; again?: true };
 let lastTap: Tap | null = null;
 let closedBy: Tap | null = null;
 /**
  * The second tap of a double tap on a dialog's way back presses nothing on what lay under it,
- * another dialog included (#1194): soon after, on the same spot. A tap elsewhere or later, and the
- * keyboard, are untouched.
+ * another dialog included (#1194): soon after, on the same spot. The first tap swallowed starts the
+ * time again, so a third presses nothing either (#1463); only the first, so whoever taps on quickly
+ * isn’t held for as long as they tap. A tap elsewhere or later, and the keyboard, are untouched.
  */
 function tapped(e: MouseEvent) {
   // A click from the keyboard or a script is no tap.
@@ -65,6 +66,7 @@ function tapped(e: MouseEvent) {
     // Cancelled at mousedown too, so nothing there takes the focus.
     e.preventDefault();
     e.stopPropagation();
+    if (!closedBy.again) closedBy = { ...closedBy, at: e.timeStamp, again: true };
   } else if (e.type === 'click') {
     // One that gets through ends the double tap: after it, the first spot is a fresh one.
     closedBy = null;

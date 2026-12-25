@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test, fadesDone, pastDoubleTap } from './fixtures.ts';
 import { fakeSession, signedIn, type SubjectCall } from './fake-supabase.ts';
-import { asking, listed, markLive } from './keeper.ts';
+import { asking, listed, markLive, atAal1 } from './keeper.ts';
 
 // The admin page (#840): the database's is_admin() decides (#839); the page asks nothing else.
 test('a player who is not an admin sees the lost page', async ({ page }) => {
@@ -442,37 +442,6 @@ test('a failed save shows an alert, and a retry works', async ({ page }) => {
   await expect(page.getByRole('alert').filter({ hasText: 'Couldn’t save' })).toHaveCount(0);
   expect(calls.length).toBeGreaterThanOrEqual(2);
 });
-
-// A JWT-shaped token: supabase-js reads the assurance level from the token's own claims.
-const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
-const jwt = (aal: string) =>
-  `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ aal, sub: fakeSession().user.id, exp: 4102444800 })}.c2ln`;
-
-const atAal1 = async (page: import('@playwright/test').Page, factors: object[]) => {
-  await asking(page, false);
-  await page.route('**/rest/v1/rpc/admin_listed', (route) => route.fulfill({ json: true }));
-  // The stored session's user carries the factors that getAuthenticatorAssuranceLevel reads.
-  await page.addInitScript(
-    ([token, list]) => {
-      const key = 'sb-127-auth-token';
-      const s = JSON.parse(localStorage.getItem(key) ?? '{}');
-      s.access_token = token;
-      s.user.factors = list;
-      localStorage.setItem(key, JSON.stringify(s));
-    },
-    [jwt('aal1'), factors] as const,
-  );
-  await page.route('**/auth/v1/user', (route) =>
-    route.fulfill({
-      json: {
-        id: '00000000-0000-0000-0000-000000000001',
-        aud: 'authenticated',
-        email: 'adam@example.com',
-        factors,
-      },
-    }),
-  );
-};
 
 test('an admin with an authenticator is asked for the code; a wrong one says so, and axe is clean', async ({
   page,

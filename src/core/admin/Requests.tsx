@@ -3,15 +3,18 @@ import { ownSession } from '../auth/pageAccount.ts';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import { initials } from './players.ts';
+import { SIGNED_OUT, trouble } from './noAnswer.ts';
+import { SignInAgain } from './SignInAgain.tsx';
 import { acceptRequest, declineRequest, loadRequests, type SignUp } from './requests.ts';
 
 /** How a card's Accept went; 'silent' is no answer yet, 'gone' a request already cleared. */
-export type Answer = 'sending' | 'silent' | 'failed' | 'sent' | 'already' | 'gone';
+export type Answer = 'sending' | 'silent' | 'failed' | 'out' | 'sent' | 'already' | 'gone';
 
 const WORDS: Record<Answer, string> = {
   sending: '', // the button says it
   silent: 'No answer yet. The invite may have gone out.',
   failed: 'Couldn’t send the invite. Try again.',
+  out: `${SIGNED_OUT}, so no invite was sent.`,
   sent: 'Invite sent.',
   already: 'Already a player: no new invite was sent, and the request is cleared.',
   gone: 'This request is already cleared. The invite may have gone out.',
@@ -66,7 +69,8 @@ export function RequestsView({
 }: {
   rows: SignUp[] | null | 'error';
   asking: string | null;
-  failed: boolean;
+  /** A decline that didn’t go through; 'out' when the sign-in ran out. */
+  failed: boolean | 'out';
   /** How each card's Accept went. */
   answers?: Partial<Record<string, Answer>>;
   /** Whether every card shows, or only the first two. */
@@ -88,7 +92,15 @@ export function RequestsView({
       <h2 id="req-heading" tabIndex={-1}>
         {waiting} waiting
       </h2>
-      {failed && <p role="alert">Couldn’t do that one. Try again.</p>}
+      {failed && (
+        <p role="alert">
+          {failed === 'out'
+            ? `${SIGNED_OUT}, so nothing was declined.`
+            : 'Couldn’t do that one. Try again.'}
+        </p>
+      )}
+      <SignInAgain after={failed === 'out' ? SIGNED_OUT : ''} />
+
       {shown.length === 0 && waiting === 0 ? (
         <p>No one is waiting.</p>
       ) : (
@@ -122,6 +134,7 @@ export function RequestsView({
               <p role="status" className="admin-card__answer">
                 {WORDS[answers[r.id] ?? 'sending']}
               </p>
+              <SignInAgain after={WORDS[answers[r.id] ?? 'sending']} />
               {isDone(answers[r.id]) ? null : asking === r.id ? (
                 <div className="admin-card__btns">
                   <span role="status" className="admin-card__ask">
@@ -194,7 +207,7 @@ export function Requests({
 }) {
   const [rows, setRows] = useState<SignUp[] | null | 'error'>(null);
   const [asking, setAsking] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<boolean | 'out'>(false);
   const [all, setAll] = useState(false);
   const [dropped, setDropped] = useState<ReadonlySet<string>>(new Set());
   const [answers, setAnswers] = useState<Partial<Record<string, Answer>>>({});
@@ -266,7 +279,9 @@ export function Requests({
         setRows((r) => (Array.isArray(r) ? r.filter((x) => x.id !== id) : r));
       })
       .catch((e: unknown) => {
-        if (!(e instanceof Error && e.message.includes('no such request'))) setFailed(true);
+        const message = e instanceof Error ? e.message : '';
+        if (!message.includes('no such request'))
+          setFailed(trouble(message) === 'signedOut' ? 'out' : true);
         // An unanswered Accept cleared it: say so, or the card would be kept as still waiting.
         else if (latest.current[id] === 'silent') {
           put(id, 'gone');
@@ -313,7 +328,9 @@ export function Requests({
           put(id, undefined);
           refresh();
           // Sent, with no answer to show for it (the network, or 504): don't say it failed.
-        } else settle(asked && (!status || status === '504') ? 'silent' : 'failed');
+        } else if (status === '401' || (e instanceof Error && e.message === 'signed out'))
+          settle('out');
+        else settle(asked && (!status || status === '504') ? 'silent' : 'failed');
       })
       .finally(() => clearTimeout(wait));
   };
