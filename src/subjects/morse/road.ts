@@ -2,7 +2,7 @@
 // of the Signal Tower as one ordered list of steps, each with a check on the saved progress.
 // The words are content (content/morse/road.json, and the lamps and trials of questline.json);
 // the checks are here. Loaded lazily by index.ts, so the square stays small.
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import pack from '../../../content/morse/road.json' with { type: 'json' };
 import {
   answer,
@@ -62,20 +62,23 @@ const KOCH = MORSE_CHARS.map((c) => c.char);
 const ALL = KOCH.length;
 
 const StepData = z.object({
-  chapter: z.number().int().positive(),
+  chapter: z.number().check(z.int(), z.positive()),
   kind: z.enum(['lesson', 'visit', 'practice', 'trial', 'rank', 'finale']),
   door: z.enum(MORSE_DOORS),
-  title: z.string().min(1),
-  invite: z.string().min(1),
-  beat: z.string().optional(),
+  title: z.string().check(z.minLength(1)),
+  invite: z.string().check(z.minLength(1)),
+  beat: z.optional(z.string()),
 });
-const LampsData = z.object({ chapter: z.number().int().positive(), chars: z.array(z.string()) });
-const TrialData = z.object({ chapter: z.number().int().positive() });
+const LampsData = z.object({
+  chapter: z.number().check(z.int(), z.positive()),
+  chars: z.array(z.string()),
+});
+const TrialData = z.object({ chapter: z.number().check(z.int(), z.positive()) });
 const ChapterData = z.object({
-  number: z.number().int().positive(),
-  title: z.string().min(1),
-  intro: z.string().optional(),
-  outro: z.string().optional(),
+  number: z.number().check(z.int(), z.positive()),
+  title: z.string().check(z.minLength(1)),
+  intro: z.optional(z.string()),
+  outro: z.optional(z.string()),
 });
 
 const slug = (id: string) => id.replace(/^road:/, '');

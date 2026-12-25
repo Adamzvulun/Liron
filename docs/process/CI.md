@@ -9,15 +9,17 @@
 | Job | What | PR that [can’t reach the app](#what-skips-the-browser-1109) |
 |---|---|---|
 | `check` | `npm audit` on what ships (a high or critical advisory fails it; [RUNNING](RUNNING.md#updating-dependencies)), lint, typecheck, unit and database tests, then the PR's new tests on the old code ([below](#new-tests-fail-on-the-old-code-first-1088); not on a release PR), then a build and the [first load's script limit](#the-speed-budget-137-315-set-2026-11-16) | runs |
-| `browser (1 of 4)` to `browser (4 of 4)` | the browser tests except `@timing`, split in four (`--shard`, with `fullyParallel` so each part gets an even share; two parts until 2026-11-22, three until 2026-12-24); a failed test gets [one more try](#no-hidden-retries-1087) | skipped |
+| `browser (1 of 8)` to `browser (8 of 8)` | the browser tests except `@timing`, split in eight (`--shard`, with `fullyParallel` so each part gets an even number of tests; [why eight](#cost)); a failed test gets [one more try](#no-hidden-retries-1087) | skipped |
 | `browser (timing)` | the `@timing` tests alone on one worker | skipped |
 | `browser (changed specs)` | the spec files the PR added or changed, five times each, on their usual projects ([below](#no-hidden-retries-1087)); nothing to do when none changed, or on a release PR | skipped |
 | `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in every listed rule file | runs |
 | `races` | the [race tests](#races-two-calls-at-once-1091-adr-0075) on a Postgres service, when the PR touches `supabase/`, `vitest.races.config.ts`, `ci.yml` or `package-lock.json`; else its steps are skipped and it ends in `success` | runs its steps only under the paths on the left |
 | `proof` | one short [summary of what the others found](#the-proof-written-by-ci-1092) | runs |
-| `all checks` | runs last, whatever happened before, and fails unless every job above ended in `success`; a new job goes into its `needs` and into `full` in `scripts/merge-when-green.sh` (`tests/ci-all-checks.test.ts`) | runs |
+| `all checks` | runs last, whatever happened before, and fails unless every job above ended in `success`; a new job goes into its `needs` and into `full` and `four` in `scripts/merge-when-green.sh` (`tests/ci-all-checks.test.ts`) | runs |
 
 “Skipped” means the job’s steps: every job still ends in `success`, so `all checks` passes.
+
+`merge-when-green.sh` takes eight browser parts or four as a full set, by what the commit’s own `ci.yml` makes. Four only while the base’s `ci.yml` makes four too, or for a branch that didn’t edit `ci.yml`. A run that made any of eight needs all eight.
 
 ## A draft runs less (#1393)
 A piece still being changed is a **draft** pull request (`gh api … -F draft=true`). When the builder is done and `scripts/before-push.sh` passed, mark it ready: `gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/ready_for_review`. For a round with more than small changes, back to draft: the same with `convert_to_draft`.
@@ -67,14 +69,14 @@ Two pull requests that are each fine can break together. So `.github/workflows/c
 
 **The full check’s sweep (#979).** Neither CI nor `npm run e2e` runs it. `SWEEP=1 npx playwright test sweep.spec --project=desktop --workers=1 --trace off` takes a picture and writes the findings for every screen in `tests/e2e/screens.ts` at every size into `reports/sweep/` (delete that folder before a new sweep). The sizes are 320, 390, 412 and `side` (a phone on its side) with touch, 768, 1280, and `zoom` (200% at 1280). Run it in parts with `--shard=1/4`, `SWEEP_SCREENS=<regex>` or `SWEEP_SIZES=320,1280,zoom`; then `SWEEP=report`, with the same `SWEEP_SCREENS` and `SWEEP_SIZES` and without `--shard`, writes `summary.txt` and fails if a picture or line is missing or is of another commit. Findings never fail it; a screen it can’t reach does. (`sweep.spec`, not `sweep`: the word alone also matches any folder named like it.)
 
-**Why this costs about the same:** each job pays its own set-up (about a minute with the caches), but the browser tests are the same work split four ways, and the phone half of a dev PR is about a third smaller. The wait is the longest job's, not the sum.
+**Why this costs about the same:** each job pays its own set-up (about a minute with the caches), but the browser tests are the same work split eight ways, and the phone half of a dev PR is about a third smaller. The wait is the longest job's, not the sum.
 
 **Measured (#370, the first run, 2026-11-18, every cache cold):** 6 minutes from start to the last job, against 16 before. `check` 2.2 min; `browser (1 of 2)` 6.0 (its tests 4.7, 160 passed); `browser (2 of 2)` 4.7 (tests 3.4); `browser (timing)` 3.4 (tests 2.0). Nothing retried. Billed: about 16 runner minutes, about $0.08 at $0.005, the same as the one long job. With warm caches each job saves about a minute of `npm ci` and the browser download. The split is uneven (the first half has the slow Morse specs): a third browser job would bring the wait to about 4.5 minutes for about a cent more a run. It was added once the repo went public and runs became free (2026-11-22).
 
 The release PR for v1.1.0 (#371), which runs every spec on the phone too, took 7.7 minutes, all green.
 
 ## No hidden retries (#1087)
-- **In the four parts of the browser tests, a failed test gets one more try on the same code** (#1370). Failed twice is red. Failed once, then passed, is green and named: a warning on the run titled `Passed only on a second try` and a list in the job's summary, with project, file and line, title and first error line, the count in [the proof](#the-proof-written-by-ci-1092), and the traces of the second try uploaded. Playwright's own `github` reporter also marks the failed try with a red annotation. The price: a fault a player would meet now and then can get onto `dev` with a warning only, which is why each is recorded.
+- **In the eight parts of the browser tests, a failed test gets one more try on the same code** (#1370). Failed twice is red. Failed once, then passed, is green and named: a warning on the run titled `Passed only on a second try` and a list in the job's summary, with project, file and line, title and first error line, the count in [the proof](#the-proof-written-by-ci-1092), and the traces of the second try uploaded. Playwright's own `github` reporter also marks the failed try with a red annotation. The price: a fault a player would meet now and then can get onto `dev` with a warning only, which is why each is recorded.
 - **Recording them.** Once the pull request has passed the first refusals (a conflict, a missing verdict), then on the way out, merged or not, `scripts/merge-when-green.sh` runs `scripts/second-tries.ts record`: it reads the warnings on the runs of the pull request’s last 20 commits and of the last 20 finished checkpoints on `dev`, and adds one comment for each new test and run to the open issue “Browser tests that passed only on a second try”, which it makes if there is none. What a closed one already holds is not written again. It gives up after 2 minutes, and says so. A failure to record is printed and changes nothing about the merge. A checkpoint is recorded at a later merge, so the last one waits for the next. To read one by hand: `gh api repos/Adamzvulun/Liron/check-runs/<job>/annotations`.
 - **No second try anywhere else:** `playwright.config.ts` has `retries: 0`, so none locally, in `browser (timing)`, in `browser (changed specs)`, or in the unit, race and planted-bug checks. Until 2026-12-22 CI ran a failure once more and counted a pass without naming it, so a flaky test went unseen.
 - **A changed spec runs 5 times** (`--repeat-each 5`), its `@timing` tests apart on one worker, so a new or edited test that only passes sometimes fails on its own PR. A change to a helper (`fixtures.ts`, the fakes) repeats nothing.
@@ -92,7 +94,7 @@ A test that also passes without the change proves nothing. `check` runs `scripts
 
 ## The proof, written by CI (#1092)
 The job `proof` puts one table in the run’s summary (open the run from the pull request’s checks, then **Summary**), made by `scripts/proof-summary.ts` from the other jobs’ outputs: new tests on the old code, unit tests, random cases, planted bugs, races, browser tests and which changed specs ran 5 times, and every changed test, CI file, hook, script or check setting (`vercel.json`’s security headers and `.npmrc` too), deletions first.
-- **“Second tries”** adds up what the four parts of the browser tests counted in their reports: how many tests passed only on a second try, or none. A part with no count reads `no result`, never none.
+- **“Second tries”** adds up what the eight parts of the browser tests counted in their reports: how many tests passed only on a second try, or none. A part with no count reads `no result`, never none.
 - **A job that failed, was cancelled or gave no output** reads so (`FAILED`, `no result`), never as a pass.
 - **It judges nothing:** `all checks` still reads each job itself. A crash of the script is a red `proof`.
 - **What can’t be checked there says so:** a release PR runs no old code and repeats no spec; a checkpoint also lists no changes.
@@ -106,7 +108,7 @@ The job `proof` puts one table in the run’s summary (open the run from the pul
 
 ## Cost
 - **Free since 2026-11-22: the repo is public** ([ADR 0054](../decisions/0054-the-repo-goes-public.md)). GitHub's standard hosted runners, the arm64 Linux one CI uses among them, cost nothing on a public repo.
-- So the browser tests run in four parts (two until 2026-11-22, three until 2026-12-24; a shorter wait, no cost), and the old rule to push as rarely as possible is gone. Small PRs are fine.
+- So the browser tests run in eight parts (two until 2026-11-22, three and then four until 2026-12-25; a shorter wait, no cost). Eight, because with four one part was cut off at its 15 minutes (e5c1858e): the parts’ tests added up to 41 to 51 minutes in seven full runs on 2026-12-24, the slowest up to 1.17 times the average, so six parts would still pass 10 minutes and eight should stay near 9. A run now has up to 13 jobs at once, so two runs side by side may queue (GitHub runs 20 at once on its Free plan, 40 on Pro). And the old rule to push as rarely as possible is gone. Small PRs are fine.
 - Still kept, because they make CI faster: Chromium only (but for [Safari’s engine](#safaris-engine-981)), the phone suite in full only on release PRs and checkpoints, PRs that can't reach the app skip the browser, and a newer push to a pull request cancels its older run of the same kind, draft or ready (a checkpoint on `dev` is never cancelled halfway).
 - *Before (2026-11-02 to 2026-11-22, private):* GitHub Free gave $12 of Actions compute a month, about 2,400 arm64 minutes; a run cost about $0.08. On 2026-11-22 runs were refused ("recent account payments have failed or your spending limit needs to be increased"), which is why the repo went public.
 
@@ -159,13 +161,14 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 
 | What | Measured | Ceiling |
 |---|---|---|
-| Script the first load downloads: the entry and what `index.html` preloads (gzipped) | 175.6 kB | 184 kB (plus 5%) |
+| Script the first load downloads: the entry and what `index.html` preloads (gzipped) | 176.3 kB | 184 kB |
 | Everything the first visit to the signed-in square downloads, desktop | 829.0 kB | 870 kB (plus 5%) |
 | The same on a phone (it takes the larger picture) | 843.5 kB | 885 kB (plus 5%) |
 | The square is drawn and a place can be clicked, first visit | about 1.0 s | 3× the yardstick |
 | The same on a later visit (the code is cached) | about 0.7–0.8 s | 3× the yardstick |
 | Back to the square from a hall | about 0.6 s | 2.6× the yardstick |
 
+- **176.3 kB on 2026-12-25** (from 184.0): the code that loads later uses `zod/mini` too, because the full `zod` shares its core with the first load, which then downloaded everything the full one needed (#1428; ESLint refuses the full one in `src/`).
 - **If the first load is over:** `check` says by how much. Here: `npx vite build && node scripts/first-load.ts`. CI builds with the two `VITE_` values in `playwright.config.ts`.
 - **What the whole visit counts:** every file the page asks our own site for until it goes quiet: text gzipped, pictures and fonts as they are. Left out: the database and its service, the headers, the tab icons (the browser asks for them itself) and anything asked for after the page is quiet. The log line `first visit …` lists each file with its size.
 - **The yardstick** is a fixed piece of work (sorting 200,000 numbers) timed on the same page in the same minutes: about 350 ms here at its best. A shared runner can be slow for a whole test, so times are compared with it, not with a stopwatch. Each figure is the best of four rounds. Over four runs on 2026-11-17 the square read 1.9–2.2× and the way back 1.6–1.9×.

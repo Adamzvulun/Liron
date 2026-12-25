@@ -614,8 +614,7 @@ function Result({
                       ? 'One more run at 90% lights the next lamp.'
                       : 'Keep going: two runs in a row at 90% light the next lamp.'}
             </p>
-            <NextStep onHere={onAgain} />
-            <Button onClick={onAgain}>Next run</Button>
+            <NextStep onHere={onAgain} again="Next run" />
           </>
         )}
       </div>

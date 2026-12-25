@@ -2,7 +2,7 @@
 // binyan, from content/arabic/verb-shapes.json. Only the four clean pairs are named: the doubled
 // middle (form II) is piʿel, t- with it (form V) is hitpaʿel, in- (form VII) is nifʿal, and a-
 // (form IV) is hifʿil. See docs/research/verb-shapes.md. Only deck ids: the deck stays private.
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import pack from '../../../../content/arabic/verb-shapes.json' with { type: 'json' };
 
 export const BINYANIM = ['piel', 'hitpael', 'nifal', 'hifil'] as const;
