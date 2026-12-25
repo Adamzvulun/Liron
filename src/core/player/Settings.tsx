@@ -77,6 +77,13 @@ function useWayOut(held: boolean) {
         if (may) go();
       });
     },
+    /**
+     * For what else leaves, forgets or deletes an account: nothing while a way out is looking, or
+     * a quick second tap lands on the row below (#1425). Not disabled, which would flicker.
+     */
+    unlessLooking: (run: () => void) => () => {
+      if (!looking.current) run();
+    },
     /** Takes the warning away: before going on anyway, which may fail and warn again. */
     drop: () => setAsked(null),
   };
@@ -152,15 +159,15 @@ export function SettingsPage({
                   out.warned === 'out'
                     ? {
                         label: 'Sign out anyway',
-                        onPress: () => {
+                        onPress: out.unlessLooking(() => {
                           out.drop();
                           onSignOut();
-                        },
+                        }),
                       }
                     : undefined
                 }
               />
-              {account && <DeleteRow source={account} held={held} />}
+              {account && <DeleteRow source={account} held={held} out={out} />}
             </Group>
           </div>
         </div>
@@ -418,10 +425,10 @@ function SwitchRows({ switching, held, out }: { switching: Switcher; held: boole
               out.warned === 'switch'
                 ? {
                     label: 'Switch anyway',
-                    onPress: () => {
+                    onPress: out.unlessLooking(() => {
                       out.drop();
                       switchNow();
-                    },
+                    }),
                   }
                 : undefined
             }
@@ -430,11 +437,11 @@ function SwitchRows({ switching, held, out }: { switching: Switcher; held: boole
             title={`Forget ${other || 'the other account'}`}
             note="Takes it off this device"
             disabled={held}
-            onClick={() => {
+            onClick={out.unlessLooking(() => {
               out.drop();
               switching.forget();
               setGone((n) => n + 1);
-            }}
+            })}
           />
         </>
       ) : (
@@ -459,10 +466,10 @@ function SwitchRows({ switching, held, out }: { switching: Switcher; held: boole
             <div className="settings__anyway" ref={intoSight}>
               <Anyway
                 back={addButton}
-                onPress={() => {
+                onPress={out.unlessLooking(() => {
                   out.drop();
                   addNow();
-                }}
+                })}
               >
                 Go on anyway
               </Anyway>
@@ -496,11 +503,16 @@ function DownloadRow({ source }: { source: AccountSource }) {
 }
 
 /** Deleting the account (#500), which is final: the dialog asks for the password and a word. */
-function DeleteRow({ source, held }: { source: AccountSource; held: boolean }) {
+function DeleteRow({ source, held, out }: { source: AccountSource; held: boolean; out: WayOut }) {
   const [asking, setAsking] = useState(false);
   return (
     <>
-      <ActionRow title="Delete my account" danger disabled={held} onClick={() => setAsking(true)} />
+      <ActionRow
+        title="Delete my account"
+        danger
+        disabled={held}
+        onClick={out.unlessLooking(() => setAsking(true))}
+      />
       {asking && <DeleteDialog source={source} onClose={() => setAsking(false)} />}
     </>
   );
