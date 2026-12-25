@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Look } from '../avatar/looks.ts';
 import { PlaceScreen } from '../city/PlaceScreen.tsx';
 import { Button } from '../ui/Button.tsx';
@@ -53,6 +53,20 @@ export function FriendHouse({
 }) {
   const [visit, setVisit] = useState<Visit | null | 'loading' | 'failed'>('loading');
   const [where, setWhere] = useState<RoomId>('home');
+  // Bumped by “Try again”: the effect below drops the last read and starts one.
+  const [tries, setTries] = useState(0);
+  const retry = useRef<HTMLButtonElement>(null);
+  const again = () => {
+    // The button goes while it reads: the keyboard waits on the title.
+    document.querySelector<HTMLElement>('h1[tabindex]')?.focus();
+    setVisit('loading');
+    setTries((n) => n + 1);
+  };
+  useEffect(() => {
+    // Failed once more: back on the button, unless the player has gone elsewhere meanwhile.
+    if (tries && visit === 'failed' && document.activeElement?.matches('h1[tabindex]'))
+      retry.current?.focus();
+  }, [visit, tries]);
   useEffect(() => {
     let live = true;
     // The route takes an id in any case; the database's ids are lowercase.
@@ -82,7 +96,7 @@ export function FriendHouse({
     return () => {
       live = false;
     };
-  }, [id, source]);
+  }, [id, source, tries]);
 
   const card = typeof visit === 'object' && visit ? visit.card : null;
   const friend = card?.id ?? null;
@@ -172,10 +186,20 @@ export function FriendHouse({
           Knocking at the door…
         </PlaceWait>
       )}
+      {/* Always here, so a second failure is read out too. */}
+      <p className="friend-house__note" role="status">
+        {visit === 'failed' && 'Couldn’t reach this house just now.'}
+      </p>
       {visit === 'failed' && (
-        <p className="friend-house__note" role="status">
-          Couldn’t reach this house just now. Try again in a moment.
-        </p>
+        <Button
+          ref={retry}
+          kind="plain"
+          // A held Enter is one press, and so is a double tap.
+          onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
+          onClick={(e) => e.detail < 2 && again()}
+        >
+          Try again
+        </Button>
       )}
       {visit === null && (
         <p className="friend-house__note" role="status">

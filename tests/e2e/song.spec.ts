@@ -376,7 +376,7 @@ test('pasted lyrics that can’t be saved say why, and are kept', async ({ page 
 
   // Errors keep the form open, with the text kept for another try.
   for (const [lyrics, says] of [
-    ['other', 'The lyrics couldn’t be saved. Check your connection and try again.'],
+    ['other', 'Something went wrong on our side. Try again in a moment.'],
     ['limit', 'That’s 3 pastes in 2 days. Try again later.'],
   ] as const) {
     await box.fill(lyrics);
@@ -467,10 +467,10 @@ const REFUSALS: Record<string, [string, number, object, string][]> = {
     ['lookup', 503, { error: 'not-set-up' }, 'The singer isn’t set up here yet.'],
     ['lookup', 400, { error: 'bad-request' }, 'The singer couldn’t read that request.'],
     ['lookup', 400, { error: 'bad-link' }, 'That isn’t a YouTube video link.'],
-    ['lookup', 502, { error: 'failed' }, 'The singer needs a connection. Check yours'],
+    ['lookup', 502, { error: 'failed' }, 'Something went wrong on our side.'],
     ['lookup', 401, { error: 'signed-out' }, 'needs a connection and your sign-in'],
-    // A code the corner doesn't know (a newer function, a proxy's page) reads as a lost connection.
-    ['lookup', 502, { error: 'bad-gateway' }, 'The singer needs a connection. Check yours'],
+    // A code the corner doesn't know (a newer function, a proxy's page) is the server's too.
+    ['lookup', 502, { error: 'bad-gateway' }, 'Something went wrong on our side.'],
   ],
   'a song with nothing to hear': [
     ['listen', 200, { state: 'failed', failure: 'no-singing' }, 'No singing in this one.'],
@@ -690,7 +690,7 @@ test('a review that can’t save says a lesson in the Caravanserai saves it, and
   };
   const warning = page.getByRole('alert');
   const notSaved =
-    'Your review isn’t saved yet. Check your connection, then finish a lesson in the Caravanserai to save it. Don’t close or reload this page first.';
+    'Your review isn’t saved yet. Finish a lesson in the Caravanserai to save it. Don’t close or reload this page first.';
   await sing();
   await expect(warning).toHaveText(notSaved);
 
@@ -772,6 +772,51 @@ test('after a review that can’t save, the Caravanserai’s “Try again” kee
   expect(received[0]?.p_session).toBe(tried[0]?.p_session);
   expect(received[0]?.p_reviews).toMatchObject([{ item: `song:${ID}:1` }]);
   expect(received[1]?.p_session).not.toBe(tried[0]?.p_session);
+});
+
+test('with no song opened yet, there are no kept lines to offer (#1412)', async ({ page }) => {
+  await setup(page);
+  await page.goto('/caravanserai?open=song');
+  await expect(page.getByText('No songs yet. Paste a link above.')).toBeVisible();
+  const review = page.getByRole('button', { name: 'Sing back your kept lines' });
+  await expect(review).toHaveCount(0);
+  // A song opened now can have a line kept, before the list is read again.
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await expect(review).toBeVisible();
+});
+
+test('a server error on a kept line doesn’t blame your connection (#1412)', async ({ page }) => {
+  const { song, asked } = await setup(page);
+  for (const rpc of ['keep_song_line', 'unkeep_song_line'])
+    await page.route(`**/rest/v1/rpc/${rpc}`, (r) =>
+      r.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+  await heard(page, asked);
+  await page.getByRole('button', { name: 'Keep this line' }).first().click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'That line couldn’t be kept. Try again in a moment.',
+  );
+  // A line kept on another day, for a card to remove.
+  song.songbook_lines.push({ video_id: ID, line: 1 });
+  await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
+  await page.getByRole('button', { name: 'Remove this line' }).click();
+  await page.getByRole('button', { name: 'Yes, remove it' }).click();
+  await expect(page.getByRole('alert')).toHaveText(
+    'The line couldn’t be removed. Try again in a moment.',
+  );
+  await page.route('**/rest/v1/songbook_lines*', (r) =>
+    r.fulfill({ status: 500, json: { message: 'down' } }),
+  );
+  await page.getByRole('button', { name: 'Back to the songbook' }).click();
+  await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
+  // The database library asks again for a few seconds before it gives up: skip them.
+  await expect
+    .poll(async () => {
+      await page.clock.runFor(5_000);
+      return page.getByRole('alert').textContent();
+    })
+    .toBe('Your kept lines couldn’t be loaded. Go back and try again in a moment.');
 });
 
 test('a kept line can be removed from its card, after a confirm', async ({ page }) => {

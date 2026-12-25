@@ -173,10 +173,12 @@ export function subjectApi<State extends object>(
   // The reviews of saves still on their way. `saving` would tell too, but no round may wait for it.
   const onItsWay = new Set<Checked['reviews']>();
   const unsavedReviews = () => [...onItsWay, ...held.map((h) => h.report.reviews)].flat();
+  // What a screen holds open and hasn't sent yet (a chat with no connection, InnChat).
+  let open = 0;
   // A page left behind can save nothing, so a reload costs it nothing.
-  // Every change to what is unsaved happens inside a save, so `settle` tells the other tabs.
+  // Every change to what is unsaved happens inside a save or `holdUnsaved`, which tell the other tabs.
   const tellOtherTabs = holdReloadWhile(
-    () => !leftBehind() && (onTheWay || unsaved !== null || held.length > 0),
+    () => !leftBehind() && (onTheWay || unsaved !== null || held.length > 0 || open > 0),
     subject.place ?? id, // only tests build one without a place
   );
   const HOLD_AT_MOST = 20;
@@ -354,6 +356,17 @@ export function subjectApi<State extends object>(
   return {
     subjectId: id,
     holdRound: () => holdRound(subject.place ?? id),
+    holdUnsaved() {
+      open++;
+      tellOtherTabs();
+      let released = false;
+      return () => {
+        if (released) return; // a second call would free another screen's hold
+        released = true;
+        open--;
+        tellOtherTabs();
+      };
+    },
     async awardXP(amount) {
       if (!Number.isInteger(amount) || amount < 1 || amount > MAX_XP) {
         throw new RangeError(`awardXP: expected a whole number from 1 to ${MAX_XP}, got ${amount}`);

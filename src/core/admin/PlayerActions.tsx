@@ -19,6 +19,8 @@ import { NAMES } from './players.ts';
 import { send } from './messageApi.ts';
 import { manageUser } from './requests.ts';
 import { useDraft } from './draft.ts';
+import { SIGNED_OUT, trouble, waiting } from './noAnswer.ts';
+import { SignInAgain } from './SignInAgain.tsx';
 
 type Client = Pick<Db, 'rpc' | 'auth'>;
 /** What must be typed to delete: the player’s name, or “delete” when they have none. */
@@ -33,6 +35,7 @@ function Answer({ id, result, ref }: { id: string; result: Result; ref?: Ref<HTM
     <div id={id} ref={ref} className="admin-act__answer">
       <p role="status">{result?.ok ? result.text : ''}</p>
       {result && !result.ok && <p role="alert">{result.text}</p>}
+      <SignInAgain after={result?.text} />
     </div>
   );
 }
@@ -330,14 +333,20 @@ export function PlayerActions({
       })
       .catch((e: unknown) => {
         const text = e instanceof Error ? e.message : '';
+        const why = trouble(text);
         setResult({
           card,
           ok: false,
-          text: text.endsWith(' 403')
-            ? 'Couldn’t do that: this is an admin, or you.'
-            : text.endsWith(' 404')
-              ? 'That account no longer exists.'
-              : 'Couldn’t do that. Try again later.',
+          text:
+            why === 'signedOut'
+              ? `${SIGNED_OUT}, so nothing was changed.`
+              : why === 'noAnswer'
+                ? 'No answer. That may have gone through.'
+                : text.endsWith(' 403')
+                  ? 'Couldn’t do that: this is an admin, or you.'
+                  : text.endsWith(' 404')
+                    ? 'That account no longer exists.'
+                    : 'Couldn’t do that. Try again later.',
         });
       })
       .finally(() => setBusy(false));
@@ -346,17 +355,25 @@ export function PlayerActions({
     if (!client || busy) return; // a double tap sends once
     setBusy(true);
     setResult(null);
-    send(client, fn, a)
+    send(client, fn, a, waiting())
       .then(() => {
         setResult({ card: 'reset', ok: true, text: ok });
       })
-      .catch((e: unknown) =>
+      .catch((e: unknown) => {
+        console.warn('player: reset', e);
+        const message = e instanceof Error ? e.message : '';
+        const why = trouble(message);
         setResult({
           card: 'reset',
           ok: false,
-          text: refusalText(e instanceof Error ? e.message : ''),
-        }),
-      )
+          text:
+            why === 'signedOut'
+              ? `${SIGNED_OUT}, so nothing was reset.`
+              : why === 'noAnswer'
+                ? 'No answer. The road may have been reset.'
+                : refusalText(message),
+        });
+      })
       .finally(() => setBusy(false));
   };
   const give = () => {

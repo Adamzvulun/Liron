@@ -421,7 +421,11 @@ export function City({
                 type="button"
                 className="city__nour"
                 aria-label={`${NOUR}, the lamplighter: hear what ${NOUR} has to say`}
-                onClick={onNour}
+                onClick={() => {
+                  // The Guidebook comes under the finger: a double tap’s second opens no page (#1458).
+                  guardTap();
+                  onNour();
+                }}
                 style={{
                   left: NOUR_SPOT.x - (AVATAR_BOX.width / 2) * NOUR_SPOT.scale,
                   top: NOUR_SPOT.feetY - AVATAR_BOX.feetY * NOUR_SPOT.scale,
