@@ -45,10 +45,14 @@ export function LeaveNote({
   const [left, setLeft] = useState<string | null>(null);
   const [said, setSaid] = useState('');
   const [busy, setBusy] = useState(false);
-  /** The phrase the answer stands under. */
-  const [at, setAt] = useState('');
-  // Each pressed phrase keeps its line’s room, so nothing shrinks and no phrase shifts.
-  const [lined, setLined] = useState<ReadonlySet<string>>(new Set());
+  /** The phrase the answer stands under: a new one at every press, the same phrase or not. */
+  const [at, setAt] = useState<{ id: string } | null>(null);
+  // Each pressed phrase keeps its line’s room, so nothing shrinks and no phrase shifts. With it,
+  // the older tries then unanswered: one that lands late is told there too.
+  const [lined, setLined] = useState<ReadonlyMap<string, string[]>>(new Map());
+  /** The tries the database hasn’t answered, and the newest it has. */
+  const unanswered = useRef(new Map<number, string>());
+  const settled = useRef(0);
   const line = useRef<HTMLParagraphElement>(null);
   const latest = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -87,27 +91,38 @@ export function LeaveNote({
     };
     setBusy(true);
     setSaid(SENDING);
-    setAt(n.id);
-    setLined((all) => new Set(all).add(n.id));
+    setAt({ id: n.id });
+    const older = [...unanswered.current.values()];
+    setLined((all) => new Map(all).set(n.id, [...new Set([...(all.get(n.id) ?? []), ...older])]));
+    unanswered.current.set(mine, n.id);
     timer.current = setTimeout(() => answer(SILENT), NO_ANSWER_MS);
     source.leaveNote(friend, n.id).then(
       () => {
+        unanswered.current.delete(mine);
         if (mine === latest.current) {
+          settled.current = mine;
           setLeft(n.id);
           answer(sent);
           return;
         }
         // An earlier try landed after all, maybe over a later one: ask which note is there.
+        const before = settled.current;
         source.noteFor(friend).then(
           (now) => {
+            // A newer try answered while this was read: it is older news.
+            if (settled.current !== before) return;
             setLeft(now);
-            setSaid(todays(now));
+            // A newer try still on its way keeps its own words.
+            if (settled.current === latest.current) setSaid(todays(now));
           },
           () => undefined,
         );
       },
       () => {
-        if (mine === latest.current) answer(FAILED);
+        unanswered.current.delete(mine);
+        if (mine !== latest.current) return;
+        settled.current = mine;
+        answer(FAILED);
       },
     );
   };
@@ -134,14 +149,18 @@ export function LeaveNote({
             </button>
             {lined.has(n.id) && (
               // For the eye; the status below says it to a screen reader.
-              <p ref={at === n.id ? line : undefined} className="notes__answer" aria-hidden="true">
+              <p
+                ref={at?.id === n.id ? line : undefined}
+                className="notes__answer"
+                aria-hidden="true"
+              >
                 {/* Unseen, each answer holds its room, so none that comes moves the list. */}
-                {[sent, FAILED, SILENT].map((words) => (
+                {[sent, FAILED, SILENT, ...(lined.get(n.id) ?? []).map(todays)].map((words) => (
                   <span key={words} className="notes__room">
                     {words}
                   </span>
                 ))}
-                {at === n.id && <span>{said}</span>}
+                {at?.id === n.id && <span>{said}</span>}
               </p>
             )}
           </li>

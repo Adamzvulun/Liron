@@ -399,9 +399,10 @@ test.describe('leaving a note says in sight what became of it', () => {
     page: Page,
     size: (typeof SIZES)[number],
     answer: (route: Route) => unknown,
+    name = 'Basma',
   ) {
     await page.clock.install();
-    const extras = withFellowship({ friends: [friendCard(BASMA, 'Basma')] });
+    const extras = withFellowship({ friends: [friendCard(BASMA, name)] });
     await signedIn(page, [], [], undefined, [], extras);
     await page.route('**/rest/v1/rpc/leave_note', answer);
     await page.setViewportSize(size);
@@ -412,7 +413,7 @@ test.describe('leaving a note says in sight what became of it', () => {
     }
     await page.getByRole('button', { name: 'In this room', exact: true }).click();
     await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
-    const box = page.getByRole('dialog', { name: 'Basma’s letterbox' });
+    const box = page.getByRole('dialog', { name: `${name}’s letterbox` });
     // Just opened, it takes no press for half a second (panels.tsx).
     await expect(box.locator('.notes__pick').first()).toBeVisible();
     await expect(page.locator('.room-panel--opening')).toHaveCount(0);
@@ -524,6 +525,94 @@ test.describe('leaving a note says in sight what became of it', () => {
     await seenAt(box, last, 'Today you left Basma a note: The tea is very hot.');
     await expect(first).toHaveAttribute('aria-pressed', 'true');
     await expect(last).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('an old try that lands while a newer one is on its way leaves its words', async ({
+    page,
+  }) => {
+    const held: Route[] = [];
+    const { box, phrases } = await letterboxAt(page, PHONE, (route) => void held.push(route));
+    const [first, last] = [phrases.first(), phrases.last()];
+    await first.click();
+    await page.clock.fastForward(10_000);
+    await last.click();
+    await expect.poll(() => held.length).toBe(2);
+    await nth(held, 0).fallback();
+    // What was saved has been read: the old phrase is marked.
+    await expect(first).toHaveAttribute('aria-pressed', 'true');
+    await seenAt(box, last, SENDING);
+    await nth(held, 1).fallback();
+    await seenAt(box, last, SENT);
+    await expect(last).toHaveAttribute('aria-pressed', 'true');
+    await expect(first).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  for (const size of SIZES) {
+    test(`the long words of an old try that lands move nothing, at ${size.width}x${size.height}`, async ({
+      page,
+    }) => {
+      const name = 'Wilhelmina Featherstonehaugh-Cholmondley'; // 40, the longest a name can be
+      const held: Route[] = [];
+      const { box, phrases } = await letterboxAt(
+        page,
+        size,
+        (route) => void held.push(route),
+        name,
+      );
+      const long = phrases.filter({ hasText: 'I sat a while by your window.' });
+      const last = phrases.last();
+      await long.click();
+      await page.clock.fastForward(10_000);
+      await last.click();
+      await expect.poll(() => held.length).toBe(2);
+      await nth(held, 1).fallback();
+      const sent = `Your note is in ${name}’s letterbox.`;
+      await expect(box.getByRole('status')).toHaveText(sent);
+      const tops = () =>
+        phrases.evaluateAll((all) => all.map((el) => el.getBoundingClientRect().y));
+      const before = await tops();
+      const height = () => box.locator('.notes__list').evaluate((el) => el.scrollHeight);
+      const tall = await height();
+      await nth(held, 0).fallback();
+      await seenAt(box, last, `Today you left ${name} a note: I sat a while by your window.`);
+      expect(await tops()).toEqual(before);
+      expect(await height()).toBe(tall);
+    });
+  }
+
+  test('the same phrase pressed again is answered in sight', async ({ page }) => {
+    let release = () => {};
+    const { box, phrases } = await letterboxAt(page, PHONE, async (route) => {
+      await new Promise<void>((r) => (release = r));
+      await route.fulfill({ status: 500, json: {} });
+    });
+    const phrase = phrases.nth(5);
+    await phrase.click();
+    await seenAt(box, phrase, SENDING);
+    release();
+    await seenAt(box, phrase, FAILED);
+    // Scrolled away, then back until only its top shows at the foot.
+    await phrase.evaluate((el) => {
+      el.scrollIntoView({ block: 'end' });
+      const panel = el.closest('.room-panel');
+      if (panel) panel.scrollTop -= el.getBoundingClientRect().height - 16;
+    });
+    const at = await rect(phrase);
+    const [x, y] = [at.x + at.width / 2, at.y + 8];
+    await page.mouse.click(x, y);
+    await seenAt(box, phrase, SENDING);
+    // What is under the finger now is never another phrase.
+    expect(
+      await phrase.evaluate(
+        (el, [px, py]) => {
+          const under = document.elementFromPoint(px, py)?.closest('.notes__pick');
+          return !under || under === el;
+        },
+        [x, y] as const,
+      ),
+    ).toBe(true);
+    release();
+    await seenAt(box, phrase, FAILED);
   });
 
   for (const size of SIZES) {
