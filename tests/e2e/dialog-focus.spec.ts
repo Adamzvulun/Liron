@@ -1,5 +1,6 @@
 import type { Browser, Locator, Page } from '@playwright/test';
 import { expect, roundOver, test } from './fixtures.ts';
+import { safari } from './engine.ts';
 import { FAKE_SUPABASE_URL, signedIn, TODAY, WALLET } from './fake-supabase.ts';
 
 // A dialog's focus and keys (#1194, #1209 point 2).
@@ -723,8 +724,9 @@ async function twice(
   await page.evaluate(() => {
     const at: number[] = [];
     Object.assign(window, { at });
-    // On the window, where the guard doesn't stop it: both presses have arrived.
-    addEventListener('mousedown', (e) => at.push(e.timeStamp), true);
+    // On the window, where the guard doesn't stop it: both presses have arrived. A pointerdown,
+    // for Chromium sends a disabled button no mousedown (#1080: a price the second tap lay on).
+    addEventListener('pointerdown', (e) => at.push(e.timeStamp), true);
   });
   const at = () => page.evaluate(() => (window as unknown as { at: number[] }).at);
   await press();
@@ -925,6 +927,67 @@ for (const [url, step] of [
     });
   });
 }
+
+// With gold for the price under the finger, the button is live. CDP stamps the taps, and the guard
+// reads the stamp: the second comes 400 ms (then 700 ms) on, however slow the machine (#1080).
+test('a double tap on the Market’s sign buys nothing, a later tap on the price does', async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch || safari, 'a finger, stamped through Chromium’s own protocol');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedIn(page, [], [], null, [], { gold: 900 });
+  let buys = 0;
+  page.on('request', (request) => {
+    if (request.url().endsWith('/rpc/buy_item')) buys++;
+  });
+  const cdp = await page.context().newCDPSession(page);
+  for (const [gap, guarded] of [
+    [400, true],
+    [700, false],
+  ] as const) {
+    await page.goto('/');
+    const link = page.locator('a.city__place--market .city__plaque');
+    await link.scrollIntoViewIfNeeded();
+    await link.click({ trial: true });
+    const box = await link.boundingBox();
+    if (!box) throw new Error('no link');
+    const spot = [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }];
+    await page.evaluate(() => {
+      const clicks: [boolean, boolean][] = [];
+      Object.assign(window, { clicks });
+      // Heard after the guard, which cancels what it stops.
+      addEventListener(
+        'click',
+        (e) => clicks.push([!!(e.target as Element).closest('.market__buy'), e.defaultPrevented]),
+        true,
+      );
+    });
+    const clicks = () =>
+      page.evaluate(() => (window as unknown as { clicks: [boolean, boolean][] }).clicks);
+    const tap = async (at: number) => {
+      const timestamp = at / 1000;
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: spot,
+        timestamp,
+      });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp });
+    };
+    const first = Date.now();
+    await tap(first);
+    await expect(page.locator('.market__buy').first()).toBeEnabled();
+    await tap(first + gap);
+    // The second click was on a price, and the guard stopped it or let it be.
+    await expect.poll(async () => (await clicks())[1]).toEqual([true, guarded]);
+    if (guarded) {
+      expect(buys).toBe(0);
+      await expect(page.getByText('900 gold', { exact: true })).toBeVisible();
+    } else {
+      await expect.poll(() => buys).toBe(1);
+    }
+  }
+});
 
 for (const what of ['a tap elsewhere', 'a key press'] as const)
   test(`${what} ends a double tap: the next on the first spot arrives`, async ({
