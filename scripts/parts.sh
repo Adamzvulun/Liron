@@ -12,48 +12,32 @@ source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/asks.sh" || exit 2
 die() { echo "parts: $*" >&2; exit 2; }
 ASKS_TIMEOUT=${ASKS_TIMEOUT:-30}
 
-# One GET, failing unless the answer passes the jq test.
-get() {
-  local json
-  json=$(api "repos/$repo/$1") && jq -e "$2" >/dev/null 2>&1 <<<"$json" && printf '%s\n' "$json"
-}
-# Every item of a list. Through stdin: a page of changed files is too long for an argument.
-pages() {
-  local page=1 json all=''
-  while :; do
-    json=$(get "$1per_page=100&page=$page" 'type == "array"') || return 1
-    all+=$json$'\n'
-    [ "$(jq length <<<"$json")" -eq 100 ] || break
-    page=$((page + 1))
-  done
-  jq -cs add <<<"$all"
-}
 # [{name, part, next, session, line, pieces: [{n, branch}]}]
 owners() {
   local a p
   a=$(asks) || return 1
-  p=$(asks part) || return 1
-  jq -cs '(.[0] | map(.number)) as $asks
+  p=$(asks "$part_label") || return 1
+  jq -cs --arg prefix "$branch_prefix" '(.[0] | map(.number)) as $asks
     | [(.[0][] | select(.state == "working") | . + {part: false}),
        (.[1][] | select(.number | IN($asks[]) | not) | . + {part: true})]
     | map({ name: ((if .part then "part #" else "#" end) + (.number | tostring)), part, next,
         session: (.session | split(" ")[0] // "" | sub("^cse_"; "session_")), line: .pieces,
         pieces: ([.pieces | split(",")[]
-          | ([scan("claude/[A-Za-z0-9._/-]*[A-Za-z0-9_]")
-              | select(startswith("claude/backup-") | not)][0] // "") as $branch
+          | ([scan("[A-Za-z0-9._/-]*[A-Za-z0-9_]") | . as $word | index($prefix) | select(. != null) | $word[.:]
+              | select(length > ($prefix | length) and (startswith($prefix + "backup-") | not))][0] // "") as $branch
           | scan("#([0-9]+)")[0] | {n: tonumber, $branch}] | unique_by(.n)) })' <<<"$a"$'\n'"$p"
 }
-# The owner's open pull requests into dev, drafts too.
+# The owner's open pull requests into the development branch, drafts too.
 prs() {
   local all
-  all=$(pages "pulls?state=open&base=dev&") || return 1
-  jq -c --arg owner "$owner" '[.[] | select((.user.login | ascii_downcase) == $owner)
+  all=$(pages "pulls?state=open&base=$dev_branch&") || return 1
+  jq -c --arg owner "$owner" --arg dev "$dev_branch" '[.[] | select((.user.login | ascii_downcase) == $owner)
     | {number, draft, title, sha: .head.sha, ref: .head.ref,
         closes: ([(.body // "") | scan("(?i)\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):? +#([0-9]+)")[0]
           | tonumber] | unique),
         # "(#1005)" in the title: the issue it is a part of. "Fixes dev:" may merge while dev is red.
         named: [(.title // "") | scan("\\((#[0-9]+(?:, *#[0-9]+)*)\\)")[0] | scan("#([0-9]+)")[0] | tonumber],
-        repair: ((.body // "") | test("(^|\n)Fixes dev:"))}] | sort_by(.number)' <<<"$all"
+        repair: ((.body // "") | split("\n") | any(startswith("Fixes \($dev):")))}] | sort_by(.number)' <<<"$all"
 }
 
 # Sourced (scripts/pulse.sh): the functions above only.
@@ -109,7 +93,7 @@ overlap)
 progress)
   refs='[]'
   if jq -e 'any(.[]; .pieces != [])' >/dev/null <<<"$o"; then
-    refs=$(get "git/matching-refs/heads/claude" 'type == "array"') || die "can't read the branches"
+    refs=$(get "git/matching-refs/heads/${branch_prefix%/}" 'type == "array"') || die "can't read the branches"
   fi
   summary=''
   while IFS= read -r one; do
@@ -144,8 +128,8 @@ progress)
       fi
       if [ -z "$done_as" ]; then
         # The branch's tip, and the copy of its unfinished work (scripts/backup-work.sh).
-        tips=$(jq -r --arg name "${branch#claude/}" '.[]
-          | select(.ref == "refs/heads/claude/\($name)" or .ref == "refs/heads/claude/backup-\($name)")
+        tips=$(jq -r --arg name "${branch#"$branch_prefix"}" --arg heads "refs/heads/$branch_prefix" '.[]
+          | select(.ref == $heads + $name or .ref == $heads + "backup-" + $name)
           | .object.sha' <<<"$refs")
         for commit in $(printf '%s\n' $sha $tips | sort -u); do
           date=$(get "commits/$commit" '.commit.committer.date' | jq -r .commit.committer.date) &&
