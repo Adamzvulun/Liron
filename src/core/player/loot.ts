@@ -6,7 +6,8 @@ import type { ChestContents } from '../progress/store.ts';
 /** One thing that came out of a chest, in the order they rise. */
 export interface Loot {
   key: string;
-  icon: 'coin' | 'gem' | 'gear' | 'shield';
+  /** None for something to wear or for your room: no icon here says that. */
+  icon?: 'coin' | 'gem' | 'shield';
   text: string;
 }
 
@@ -21,7 +22,7 @@ export function lootOf(c: ChestContents): Loot[] {
     loot.push(
       c.itemGold
         ? { key: 'item', icon: 'coin', text: `${name}, already yours: +${c.itemGold} gold` }
-        : { key: 'item', icon: 'gear', text: `${name}, new ${home ? 'for your room' : 'to wear'}` },
+        : { key: 'item', text: `${name}, new ${home ? 'for your room' : 'to wear'}` },
     );
   }
   if (c.shield) {

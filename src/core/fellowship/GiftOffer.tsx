@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { NO_ANSWER } from '../progress/store.ts';
 import { Button } from '../ui/Button.tsx';
+import { LATE_AFTER_MS } from '../ui/PlaceWait.tsx';
 import { giftProblem } from './together.ts';
 import './together.css';
 
@@ -38,6 +40,9 @@ export function GiftOffer({
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
   const [given, setGiven] = useState<string[]>([]);
+  // The newest try, and who a gift has reached: an older try’s failure says nothing.
+  const tries = useRef(0);
+  const reached = useRef(new Set<string>());
 
   // The browser scrolls to hold on to what is below, moving the pressed place away: put the page
   // back, as far as its length allows. A gift's late answer keeps the browser's way.
@@ -67,18 +72,32 @@ export function GiftOffer({
 
   const give = (f: { id: string; name: string }, e: { detail: number; timeStamp: number }) => {
     if (e.detail > 0) onMoved(e.timeStamp);
+    const mine = ++tries.current;
     // The answer adds a line, or takes gold another ware then lacks: that moves things too.
-    const answered = () => {
+    const free = () => {
       if (e.detail > 0) onMoved(performance.now());
-      setBusy(false);
+      if (mine === tries.current) setBusy(false);
+    };
+    // No answer yet: the buttons work again, and a late answer still counts (#1418).
+    const late = setTimeout(() => {
+      free();
+      setSaid(NO_ANSWER);
+    }, LATE_AFTER_MS);
+    const answered = () => {
+      clearTimeout(late);
+      free();
+    };
+    const failed = (problem: string) => {
+      if (mine === tries.current && !reached.current.has(f.id)) setSaid(problem);
     };
     setBusy(true);
     setSaid(null);
     giving.give(f, item).then(
       (problem) => {
         answered();
-        if (problem) setSaid(problem);
+        if (problem) failed(problem);
         else {
+          reached.current.add(f.id);
           setGiven((g) => [...g, f.id]);
           setSaid(`${name} is on its way to ${f.name}.`);
         }
@@ -86,7 +105,7 @@ export function GiftOffer({
       // Not meant to happen (give says its problems), but a button must never stay dead.
       (error: unknown) => {
         answered();
-        setSaid(giftProblem(error, f.name));
+        failed(giftProblem(error, f.name));
       },
     );
   };

@@ -163,12 +163,18 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         return MARKET_UNREACHED;
       }
       const m = (e as Error).message;
-      if (/too little gold/.test(m)) return 'Not enough gold yet.';
-      if (/already owned/.test(m)) {
+      const why = /too little gold/.test(m)
+        ? 'Not enough gold yet.'
+        : /already owned/.test(m)
+          ? 'You already have this.'
+          : /not for sale today/.test(m)
+            ? 'That’s gone; the stall has new wares today.'
+            : null;
+      if (why) {
+        // The purse or the stall moved elsewhere: show them as they are (#1418).
         await reread();
-        return 'You already have this.';
+        return why;
       }
-      if (/not for sale today/.test(m)) return 'That’s gone; the stall has new wares today.';
       reportError(e);
       return 'The Market couldn’t do that. Try again in a moment.';
     }

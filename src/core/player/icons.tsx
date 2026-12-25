@@ -60,7 +60,6 @@ export function KeyIcon() {
 export function GearIcon() {
   return (
     <svg
-      className="gear-icon"
       aria-hidden="true"
       width="26"
       height="26"

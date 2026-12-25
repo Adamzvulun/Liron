@@ -120,14 +120,6 @@ h1.panel__title {
   flex-shrink: 0;
 }
 
-/* High contrast draws the board white in a light scheme (theme.css): a cream drawing takes the
-   system's words color, or it would vanish. */
-@media (forced-colors: active) {
-  .dialog__board .gear-icon {
-    stroke: CanvasText;
-  }
-}
-
 .dialog__board p {
   margin: 0;
 }

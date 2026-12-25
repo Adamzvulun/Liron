@@ -74,9 +74,11 @@ describe('a gift whose answer was lost (#1305)', () => {
     const source = supabaseTogether({ rpc } as never);
     const error = await source.give('f', 'tarboosh').catch((e: unknown) => e);
     expect(error).toBeInstanceOf(Unreachable);
-    expect(giftProblem(error, 'Basma')).toBe(
-      'We couldn’t reach the Market. Check your connection and try again.',
+    expect(giftProblem(error, 'Basma', true)).toBe(
+      'No answer came. The gold in your purse shows whether it was paid.',
     );
+    // The purse couldn’t be read either: nothing is claimed of it (#1418).
+    expect(giftProblem(error, 'Basma')).toBe('No answer came. It may still have gone through.');
   });
 });
 

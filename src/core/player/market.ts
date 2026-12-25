@@ -39,6 +39,17 @@ export function wareNote(w: Ware): string {
   return `${rarity} · ${slot}`;
 }
 
+/** Where a ware just bought is found, in the words of the screen that holds it (#1418). */
+export function whereIs(w: Ware): string {
+  if (w.kind === 'furniture') return 'At your house, press Decorate. It’s under “In the tray”.';
+  if (w.kind === 'style') {
+    const under = w.id.startsWith('floor-') ? 'Floor' : 'Wallpaper';
+    return `At your house, press Decorate, then choose it under ${under}.`;
+  }
+  const under = w.kind === 'color' ? 'Tunic dye' : SLOTS.find((s) => s.id === w.slot)?.label;
+  return `In the Wardrobe, look under Gear, then ${under}.`;
+}
+
 /** Said while another go at them is on its way. */
 export const READING_HOME = 'Reading your room…';
 
