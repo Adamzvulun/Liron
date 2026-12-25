@@ -25,7 +25,7 @@ Checked in Vercel's docs (2026-11-02), for the free Hobby plan:
 **Flow**
 1. Branch from `dev`, then open a PR into `dev` (`Closes #N`). CI must be green, and Adam merges. Squash merges are fine here.
 2. Adam checks the live dev site.
-3. **Release:** a PR from `dev` into `main`, titled `Release vX.Y.Z` with a short changelog. CI must be green, and Adam merges with a **merge commit** (never squash, or `dev` and `main` drift apart). Then tag `main` with `vX.Y.Z`.
+3. **Release:** a PR from `dev` into `main`, titled `Release vX.Y.Z` with a short changelog. CI must be green, and Adam merges with a **merge commit** (never squash, or `dev` and `main` drift apart). Then tag `main` with `vX.Y.Z`. *(One exception, Adam, 2026-12-25: 2.0.0 went into `main` from `claude/release-2-0-notes` (#1475), the branch that held its last piece. The same commit was on `dev` first, with the same files. [His ok](https://github.com/Adamzvulun/Liron/issues/1328#issuecomment-8072239323) was for that release only.)*
 4. **Hotfix** (only if the live site is broken): branch from `main`, PR into `main`, then merge `main` back into `dev`.
 
 **Versions:** `v0.x.y` until the first real release to other users. Bump *minor* for a release with new features and *patch* for fixes only.
