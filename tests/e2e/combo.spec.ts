@@ -161,14 +161,16 @@ test('the coffee corner: the mark by ear, the XP with the round', async ({ page 
     const path = (await played(page)).at(-1);
     const meaning = phrases.find((p) => p.audio === path)?.meaning;
     expect(meaning, `a phrase for ${path}`).toBeTruthy();
-    // Six right, then the rest wrong: one combo, and the set isn't passed.
+    // Right, a miss, five right, then the rest wrong: one combo after the miss, and the set
+    // isn't passed.
+    const right = i < 7 && i !== 1;
     const offered = await choices.allTextContents();
-    const pick = i < 6 ? meaning : offered.find((c) => c !== meaning);
+    const pick = right ? meaning : offered.find((c) => c !== meaning);
     // Exactly: “Peace” is inside another choice too.
     const choice = page.getByRole('group', { name: 'Choices' });
     await press(choice.getByRole('button', { name: pick, exact: true }));
-    await expect(page.getByText(i < 6 ? 'Right!' : /^Not quite/)).toBeVisible();
-    await mark(page, i === 4);
+    await expect(page.getByText(right ? 'Right!' : /^Not quite/)).toBeVisible();
+    await mark(page, i === 6);
     await next(page);
   }
   for (let i = 0; i < count; i++) {

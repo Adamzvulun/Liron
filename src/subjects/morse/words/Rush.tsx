@@ -131,17 +131,18 @@ export function Rush({
           )}
         </div>
         {/* The mark sits beside the line, so the keys don’t move under a finger. */}
-        <div className="words__last" aria-live="polite">
+        <div className="words__last">
           {flash && (
-            <>
-              <p className={`words__flash ${rushRight(flash) ? 'is-right' : 'is-wrong'}`}>
-                {rushRight(flash)
-                  ? `${flash.call} ✓ faster`
-                  : `${flash.call}: you copied ${flash.typed} · slower`}
-              </p>
-              {rushRight(flash) && <ComboMark before={calls.slice(0, -1).map(rushRight)} />}
-            </>
+            <p className={`words__flash ${rushRight(flash) ? 'is-right' : 'is-wrong'}`}>
+              {rushRight(flash)
+                ? `${flash.call} ✓ faster`
+                : `${flash.call}: you copied ${flash.typed} · slower`}
+            </p>
           )}
+          {/* Only the mark is read out: the line would talk over the next call. */}
+          <div aria-live="polite">
+            {flash && rushRight(flash) && <ComboMark before={calls.slice(0, -1).map(rushRight)} />}
+          </div>
         </div>
         <p className="lesson__keys">On a keyboard: type it · Enter to answer</p>
       </div>
