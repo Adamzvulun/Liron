@@ -553,7 +553,7 @@
         "door": "chat",
         "title": "Three Lines",
         "invite": "Say three lines to a regular at the inn.",
-        "beat": "You say three things to Samira in a row, and she answers each one as if it were ordinary. It is.",
+        "beat": "You say three things to a regular in a row, and each one is answered as if it were ordinary. It is.",
         "needs": "partner"
       }
     },

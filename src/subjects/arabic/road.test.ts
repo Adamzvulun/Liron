@@ -117,6 +117,13 @@ function upTo(id?: string): ArabicProgress {
 }
 
 describe('The Long Road In as a road', () => {
+  it('names no regular in a chat card: any of them can be at the table (#1412)', () => {
+    const names = REGULARS.map((r) => r.who.split(/[ ,]/)[0] ?? '');
+    const said = ARABIC_ROAD.filter((s) => s.title === 'Three Lines').map((s) => s.beat ?? '');
+    expect(said).toHaveLength(1);
+    expect(names.filter((n) => said[0]?.includes(n))).toEqual([]);
+  });
+
   it('has a check for every written step, and a step for every check', () => {
     const written = pack.items.filter((i) => i.type === 'road-step').map((i) => i.id.slice(5));
     expect([...written].sort()).toEqual(Object.keys(ARABIC_CHECKS).sort());
