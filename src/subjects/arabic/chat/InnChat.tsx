@@ -47,6 +47,8 @@ type Stage =
       waiting: boolean;
       /** The connection dropped: the chat stays open, to send again. */
       offline?: boolean;
+      /** A try again found it still down: said aloud. */
+      still?: boolean;
       /** Why the chat ended, once it has. */
       ended?: string;
       started: number;
@@ -191,6 +193,15 @@ export function InnChat({ api }: { api: SubjectApi }) {
   /** Saves a chat held open with no connection, if the screen is left before it is over. */
   const held = useRef<(() => void) | null>(null);
   useEffect(() => () => held.current?.(), []);
+  // The line box and Try again take each other's place: a focus lost with one goes to the other.
+  const offline = stage.kind === 'chat' && Boolean(stage.offline) && !stage.ended;
+  const wasOffline = useRef(false);
+  const retry = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (offline === wasOffline.current) return;
+    wasOffline.current = offline;
+    if (isLost(document.activeElement)) moveFocus(offline ? retry.current : lines.current);
+  }, [offline]);
 
   useEffect(() => {
     const kept = urls.current;
@@ -279,7 +290,8 @@ export function InnChat({ api }: { api: SubjectApi }) {
       (reply) => {
         if (!live.current) return;
         setLeft(reply.left);
-        held.current = null;
+        // A late reply from a chat you left must not drop the new one's pending save.
+        if (open.current === s.started) held.current = null;
         const them: InnTurn[] = [...turns, { who: 'them', text: reply.text }];
         setStage((now) =>
           same(now) ? { ...s, turns: them, waiting: false, offline: false } : now,
@@ -298,6 +310,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
                 turns,
                 waiting: false,
                 offline,
+                still: offline && s.offline,
                 ended: offline ? undefined : endLine(s.regular, e),
               }
             : now,
@@ -561,10 +574,14 @@ export function InnChat({ api }: { api: SubjectApi }) {
           </>
         ) : (
           <>
+            <p className="visually-hidden" role="status">
+              {s.offline && (s.waiting ? 'Trying again…' : s.still ? 'Still no connection.' : '')}
+            </p>
             {s.offline ? (
-              <p className="arabic__note" role="status">
-                You’re offline, so {s.regular.who} can’t hear you. Check your connection, then try
-                again.
+              // The same words while it tries: a row that moved could put Leave under a finger.
+              <p className="arabic__note" id="chat-offline">
+                The connection dropped before {s.regular.who} could answer. Try again once you’re
+                connected.
               </p>
             ) : (
               <LineInput
@@ -575,15 +592,14 @@ export function InnChat({ api }: { api: SubjectApi }) {
                 onSay={(text) => send(text, Date.now())}
               />
             )}
-            <div className="lesson__actions">
+            {/* Held: a double tap on Say it must not press what takes its place. */}
+            <div className="lesson__actions" data-held>
               {s.offline && (
                 <Button
+                  ref={retry}
+                  aria-describedby="chat-offline"
                   busy={s.waiting}
-                  onClick={() => {
-                    // The button goes when the reply comes: the focus waits on the lines.
-                    moveFocus(lines.current);
-                    ask(s, s.turns, progress);
-                  }}
+                  onClick={() => ask(s, s.turns, progress)}
                 >
                   Try again
                 </Button>

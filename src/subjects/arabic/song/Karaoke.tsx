@@ -395,9 +395,9 @@ export function Karaoke({
       setPasteSaid({
         bad: true,
         text:
-          problem === 'too-many-pastes'
-            ? PROBLEM_TEXT[problem]
-            : 'The lyrics couldn’t be saved. Check your connection and try again.',
+          problem === 'failed'
+            ? 'The lyrics couldn’t be saved. Check your connection and try again.'
+            : PROBLEM_TEXT[problem],
       });
     }
     setPasteBusy(false);
@@ -580,7 +580,7 @@ export function Karaoke({
           )}
           {keepError && (
             <p className="lesson__warning" role="alert">
-              That line couldn’t be kept. Check your connection and try again.
+              That line couldn’t be kept. Try again in a moment.
             </p>
           )}
           <ol className="song__list">
