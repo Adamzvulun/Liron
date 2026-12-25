@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { MfaClient } from './mfa.ts';
 import type { ServicesSource } from '../services.ts';
-import { guardPage, useDoublePress } from '../player/useDialogFocus.ts';
+import { guardButtons, guardPage, useDoublePress } from '../player/useDialogFocus.ts';
 import { navigate, useHistoryState, usePath } from '../router.ts';
 import { ADMIN_PATH } from './path.ts';
 import { levelOf, RoomContext, type Room } from './room.ts';
@@ -95,6 +95,8 @@ export function KeeperSheet({
       tabIndex={-1}
       onKeyDown={onKey}
       onKeyUp={guard.onKeyUp}
+      // Portals too: the way back and the leaving question.
+      onClickCapture={guardButtons}
     >
       <div className="keeper__head">
         {/* An opened player's way back stands here, in the title's place (Players.tsx). */}

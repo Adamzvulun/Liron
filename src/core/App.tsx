@@ -51,6 +51,7 @@ import {
 import { loadLedger, type LedgerSources } from './player/ledger.ts';
 import { firstPageClosed } from './player/firstPage.ts';
 import { ADMIN_PATH } from './admin/path.ts';
+import { guardButtons } from './player/useDialogFocus.ts';
 import { levelOf, openRoom } from './admin/room.ts';
 import { SETTINGS_PATH } from './player/path.ts';
 import { KeeperSheet } from './admin/KeeperSheet.tsx';
@@ -1059,7 +1060,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     return (
       <ErrorBoundary key="admin" inApp>
         <Suspense fallback={null}>
-          <Admin client={supabase ?? null} lost={<Lost />} services={services} />
+          {/* The room without its sheet: the same guard against a double tap. */}
+          <div style={{ display: 'contents' }} onClickCapture={guardButtons}>
+            <Admin client={supabase ?? null} lost={<Lost />} services={services} />
+          </div>
         </Suspense>
       </ErrorBoundary>
     );

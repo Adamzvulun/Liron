@@ -308,6 +308,8 @@ export function Requests({
           // Gone already: an unanswered press before this one may be why.
           if (before === 'silent') return settle('gone');
           if (onCard(id)) setFocus({ id: 'req-heading' });
+          // Out first: with no answer it would take a waiting card's place until the list is read.
+          setRows((r) => (Array.isArray(r) ? r.filter((x) => x.id !== id) : r));
           put(id, undefined);
           refresh();
           // Sent, with no answer to show for it (the network, or 504): don't say it failed.

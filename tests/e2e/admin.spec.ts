@@ -223,10 +223,13 @@ test('the Requests tab lists sign-ups, asks before declining, and axe is clean',
   await page.getByRole('button', { name: 'Decline Dana' }).click();
   await expect(page.getByText('Decline Dana?')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Yes, decline' })).toBeFocused();
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Keep', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Decline Dana' })).toBeFocused();
   await expect(page.getByRole('heading', { name: '2 waiting' })).toBeVisible();
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Decline Dana' }).click();
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Yes, decline' }).click();
   await expect(page.getByRole('heading', { name: '1 waiting' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '1 waiting' })).toBeFocused();
@@ -627,10 +630,12 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
   await panel.getByRole('button', { name: 'Reset Morse road' }).click();
   await expect(panel.getByText('Reset Morse road for this player?')).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Keep', exact: true })).toBeFocused();
+  await pastDoubleTap(page);
   await panel.getByRole('button', { name: 'Keep', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Reset Morse road' })).toBeFocused();
   expect(calls).toEqual([]);
   await panel.getByRole('button', { name: 'Reset Morse road' }).click();
+  await pastDoubleTap(page);
   await panel.getByRole('button', { name: 'Yes, reset' }).click();
   await expect(panel.getByRole('status').filter({ hasText: 'Reset Morse road.' })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Reset Morse road' })).toBeFocused();
@@ -638,6 +643,7 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
   await expect(panel.getByRole('button', { name: 'Give' })).toBeDisabled();
   await panel.getByLabel(/^Gold/).fill('100');
   await panel.getByLabel(/^Why/).fill('lost a day');
+  await pastDoubleTap(page);
   await panel.getByRole('button', { name: 'Give' }).click();
   await expect(
     panel.getByRole('status').filter({ hasText: 'Gave 100 gold and 0 gems.' }),
@@ -661,15 +667,18 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
   fail = true;
   await panel.getByLabel(/^Gems/).fill('2');
   await panel.getByLabel(/^Why/).fill('again');
+  await pastDoubleTap(page);
   await panel.getByRole('button', { name: 'Give' }).click();
   await expect(panel.getByRole('alert').filter({ hasText: 'hasn’t started' })).toBeVisible();
   // A second try of the same form keeps its key; a changed form gets a new one.
   const failed = sent().p_key;
   expect(failed).not.toBe(first.p_key);
+  await pastDoubleTap(page);
   await panel.getByRole('button', { name: 'Give' }).click();
   await expect.poll(() => calls.length).toBe(4);
   expect(sent().p_key).toBe(failed);
   await panel.getByLabel(/^Gems/).fill('3');
+  await pastDoubleTap(page);
   await panel.getByRole('button', { name: 'Give' }).click();
   await expect.poll(() => calls.length).toBe(5);
   expect(sent().p_key).not.toBe(failed);
@@ -772,6 +781,7 @@ test('an Accept with no answer can be pressed again, and a row already gone is s
   await open[0]?.fulfill({ status: 504, json: { error: 'timeout' } });
   await expect(answer('Lee')).toHaveText('No answer yet. The invite may have gone out.');
   // Pressed again, and the row is gone: the first press got through.
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Accept Lee' }).click();
   await expect.poll(() => open.length).toBe(2);
   await open[1]?.fulfill({ status: 404, json: { error: 'no-request' } });
@@ -1189,6 +1199,7 @@ test('Health says which services are switched on, asked once; Settings has no su
 
   // Closing the room and coming back doesn't ask again, and neither does Settings, which has no list.
   await page.getByRole('button', { name: 'Close the keeper’s room' }).click();
+  await pastDoubleTap(page);
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await expect(page.getByText(/Services|Sit and talk|Radio operators/)).toHaveCount(0);
@@ -1279,6 +1290,7 @@ const lost = (route: Route) => route.abort('connectionreset');
 
 /** The keeper has Give in the middle of the screen, and presses it. */
 const press = async (give: Locator) => {
+  await pastDoubleTap(give.page());
   await give.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await give.click();
 };
@@ -1514,12 +1526,14 @@ test('while a gift is on its way, Yes, reset waits, and focus stays where the ke
   await sheet.getByRole('button', { name: 'Reset Morse road' }).click();
   const yes = sheet.getByRole('button', { name: 'Yes, reset' });
   await expect(yes).toBeDisabled();
+  await pastDoubleTap(page);
   await yes.click({ force: true });
   await expect(yes).toBeVisible();
   expect(resets).toBe(0);
   answer();
   await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
   await expect(yes).toBeFocused();
+  await pastDoubleTap(page);
   await yes.click();
   await expect.poll(() => resets).toBe(1);
 });
@@ -1588,6 +1602,7 @@ test('reset, switch off and switch on answer in their own card, in view', async 
   await page.route('**/api/admin', (route) => route.fulfill({ json: {} }));
   const reset = sheet.getByRole('region', { name: 'Reset a road' });
   await reset.getByRole('button', { name: 'Reset Morse road' }).click();
+  await pastDoubleTap(page);
   await reset.getByRole('button', { name: 'Yes, reset' }).click();
   await expect(reset.getByText('Reset Morse road.')).toBeInViewport({ ratio: 1 });
   const access = sheet.getByRole('region', { name: 'Access and account' });
@@ -1597,6 +1612,7 @@ test('reset, switch off and switch on answer in their own card, in view', async 
   ] as const) {
     const button = access.getByRole('button', { name: press });
     await button.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    await pastDoubleTap(page);
     await button.click();
     await expect(access.getByText(says)).toBeInViewport({ ratio: 1 });
     await expect(button).toBeFocused();
@@ -1731,8 +1747,9 @@ test('a waiting “Yes, delete” stays red, and fades like other disabled butto
 
 // What playing the room showed (#1400).
 /** The room with 25 sign-ups and 40 players; an Accept is answered at once. */
-const crowded = async (page: Page, requests = 25) => {
-  await asking(page, true);
+const crowded = async (page: Page, requests = 25, inRoom = false) => {
+  // In the room's sheet, or the room on a page of its own (an account not listed).
+  await (inRoom ? listed(page, true) : asking(page, true));
   await page.route('**/rest/v1/rpc/admin_requests', (route) =>
     route.fulfill({
       json: Array.from({ length: requests }, (_, i) => ({
@@ -1773,6 +1790,7 @@ test('“Show fewer” keeps its button in sight, with the requests above it', a
   const fold = page.getByRole('button', { name: 'Show fewer' });
   // Down past the last request card, then a real press, which gives the button the focus.
   await page.getByText('asker25@example.com').scrollIntoViewIfNeeded();
+  await pastDoubleTap(page);
   await fold.click();
   const all = page.getByRole('button', { name: 'Show all 25' });
   await expect(all).toBeFocused();
@@ -1790,6 +1808,7 @@ test('folded, the answered cards stay and the next two waiting are there', async
   await expect(page.getByText('Invite sent.')).toHaveCount(2);
   // “Show fewer” puts the answered ones away.
   await page.getByRole('button', { name: 'Show all 23' }).click();
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Show fewer' }).click();
   await expect(page.getByText('Invite sent.')).toHaveCount(0);
   await expect(accept(page, 3)).toBeVisible();
@@ -1897,6 +1916,7 @@ const underWay = async (page: Page) => {
   await page.getByRole('button', { name: 'Show all 25' }).click();
   await accept(page, 3).click();
   await expect.poll(() => open.length).toBe(1);
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Show fewer' }).click();
   return {
     card: page.getByRole('listitem').filter({ hasText: 'asker3@example.com' }),
@@ -1938,4 +1958,112 @@ test('a fold button that an answer takes away hands its focus on', async ({ page
   await open[0]?.fulfill({ status: 404, json: { error: 'no-request' } });
   await expect(page.getByRole('button', { name: /^Show all/ })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: '0 waiting' })).toBeFocused();
+});
+
+// One guard for the whole room: the second of a double tap presses nothing more.
+const twoTaps = async (page: Page, button: Locator, across = 0.5) => {
+  const at = await button.boundingBox();
+  if (!at) throw new Error('nothing to tap');
+  const spot = [at.x + at.width * across, at.y + at.height / 2] as const;
+  await page.mouse.click(...spot);
+  await page.waitForTimeout(150);
+  await page.mouse.click(...spot);
+};
+/** Scrolls the room until the button’s middle is at this height. */
+const atHeight = (button: Locator, y: number) =>
+  button.evaluate((el, y) => {
+    // The sheet’s body scrolls on a phone, the panel on a computer.
+    const scrolls = (e: Element) =>
+      e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY);
+    let scroller = el.parentElement;
+    while (scroller && !scrolls(scroller)) scroller = scroller.parentElement;
+    const box = el.getBoundingClientRect();
+    if (scroller) scroller.scrollTop += box.top + box.height / 2 - y;
+  }, y);
+
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+])
+  test(`a double tap on “Show fewer” sends no invite, at ${size.width} wide`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await crowded(page, 25, true);
+    const sent: string[] = [];
+    await page.route('**/api/admin', (route) => {
+      sent.push(route.request().postData() ?? '');
+      return route.fulfill({ json: { ok: true } });
+    });
+    await page.getByRole('button', { name: 'Show all 25' }).click();
+    const fold = page.getByRole('button', { name: 'Show fewer' });
+    await atHeight(fold, 360);
+    expect(Math.abs(((await fold.boundingBox())?.y ?? 0) + 22 - 360)).toBeLessThan(40);
+    // Toward its left end: an Accept is the left half of a card’s two.
+    await twoTaps(page, fold, 0.15);
+    await page.waitForTimeout(300);
+    expect(sent).toEqual([]);
+    await expect(page.getByRole('button', { name: 'Show all 25' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Yes, decline' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '‹ People' })).toHaveCount(0);
+  });
+
+test('a double tap on “Yes, do it” opens no other question', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await listed(page, true);
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Tools' }).click();
+  await page
+    .getByRole('button', { name: /^Put me here:/ })
+    .nth(6)
+    .click();
+  const yes = page.getByRole('button', { name: 'Yes, do it' });
+  await yes.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  await twoTaps(page, yes);
+  await expect(page.getByRole('status').filter({ hasText: /^Done:/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Keep', exact: true })).toHaveCount(0);
+});
+
+test('a double tap on the room’s × opens nothing underneath', async ({ page }) => {
+  await listed(page, true);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Keeper’s room' }).click();
+  await pastDoubleTap(page);
+  await twoTaps(page, page.getByRole('button', { name: 'Close the keeper’s room' }));
+  await expect(page.getByRole('dialog', { name: 'Keeper’s room' })).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(new URL(page.url()).pathname).toBe('/');
+});
+
+test('the guard leaves two quick Accepts and a double click in a field alone', async ({ page }) => {
+  await crowded(page, 25, true);
+  const sent: string[] = [];
+  await page.route('**/api/admin', (route) => {
+    sent.push(route.request().postData() ?? '');
+    return route.fulfill({ json: { ok: true } });
+  });
+  // The way back is drawn in the head, outside the panel: its double tap is held too.
+  await page
+    .getByRole('button', { name: /^Player 1\b/ })
+    .filter({ visible: true })
+    .click();
+  await pastDoubleTap(page);
+  await page.evaluate(() => {
+    const seen = window as unknown as { clicks: number };
+    seen.clicks = 0;
+    document.addEventListener('click', () => seen.clicks++);
+  });
+  await twoTaps(page, page.getByRole('button', { name: '‹ People' }));
+  expect(await page.evaluate(() => (window as unknown as { clicks: number }).clicks)).toBe(1);
+  await pastDoubleTap(page);
+  await accept(page, 1).click();
+  await accept(page, 2).click();
+  await expect.poll(() => sent.length).toBe(2);
+  await page.getByRole('tab', { name: 'Tools' }).click();
+  const field = page.getByRole('textbox').first();
+  await field.fill('hello there');
+  await field.dblclick({ position: { x: 20, y: 15 } });
+  expect(
+    await field.evaluate((el: HTMLTextAreaElement) =>
+      el.value.slice(el.selectionStart, el.selectionEnd).trim(),
+    ),
+  ).toBe('hello');
 });

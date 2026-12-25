@@ -115,6 +115,14 @@ export const guardTap = () => {
 };
 
 /**
+ * For a screen whose buttons move what is under the finger, on its `onClickCapture`: the second of
+ * a double tap on any of its buttons or links presses nothing. Fields keep their double click.
+ */
+export function guardButtons(e: { target: EventTarget }) {
+  if (e.target instanceof Element && e.target.closest('button, a')) guardTap();
+}
+
+/**
  * After a dialog closed, or a key changed the screen: that press, held or doubled, takes nothing
  * on the page.
  */

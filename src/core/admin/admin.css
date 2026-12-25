@@ -1173,6 +1173,8 @@
   border-width: 0;
   margin-left: calc(-1 * var(--space-2));
   padding: 0 var(--space-2);
+  /* The picture’s 20px is between two steps of the scale: the title’s, whose place this takes. */
+  font-size: var(--text-xl);
 }
 
 /* Drawn, at the picture’s size: the letter is kept for the button’s name. */
@@ -1180,7 +1182,7 @@
   flex: none;
   width: 10px;
   height: 10px;
-  margin-inline: 3px 0;
+  margin-inline: 8px 1px;
   overflow: hidden;
   color: transparent;
   border-left: 2.5px solid var(--btn-words);
