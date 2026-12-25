@@ -136,7 +136,7 @@ describe('record', () => {
 const fs = require('fs');
 const world = JSON.parse(fs.readFileSync(${JSON.stringify(at('world.json'))}));
 if (world === 'down') process.exit(1);
-if (world.slow) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000);
+if (world.slow) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60_000);
 const args = process.argv.slice(3);
 const path = args.find((a) => a.startsWith('repos/'));
 const out = (x) => process.stdout.write(JSON.stringify(x));
@@ -350,6 +350,7 @@ else out(page([...(world.issues || []), ...(posted().length ? world.lateIssues |
     expect(recorded()).toContain('`closes`');
   });
 
+  // The fake waits past the test’s limit: a script that doesn’t cut it off fails here (#1480).
   it('gives up as a whole, loudly, when GitHub is too slow', () => {
     github({ slow: true });
     const done = run(['record', 'aaaa'], { SECOND_TRIES_LIMIT_MS: '500' });
