@@ -2,10 +2,11 @@
 # The facts of a project’s work, chats and releases as one JSON object, for its owner’s private page.
 # Read-only: GET requests only, through asks.sh, parts.sh and pulse.sh beside this script.
 # The project is the current directory’s (or --project), its GitHub repository the one `origin`
-# names. .claude/dashboard.json there, optional, every key a string: repository ("owner/name"),
-# owner (the login whose asks count), devBranch (dev), liveBranch (main), timeZone (UTC), liveUrl,
-# testUrl. The sibling scripts still read `dev` for open pull requests and the checkpoint; `limits`
-# says so for another devBranch.
+# names. .claude/dashboard.json there, optional, every key a string, read by load_settings in
+# asks.sh: repository ("owner/name"), owner (the login whose asks count), devBranch (dev), liveBranch
+# (main), timeZone (UTC), liveUrl, testUrl, askLabel (ask; its states are `<askLabel>:working` and so
+# on), partLabel (part), frontDeskLabel (front-desk), branchPrefix (claude/, so claude/backup- and
+# claude/pulse-), checkpointWorkflow (checkpoint.yml) and checkpointJob (checkpoint).
 # Every time is UTC; `day` is the day in the time zone. A source that couldn't be read says so in
 # `sources` and its field is null, never an empty list; one with nothing to read says `empty`.
 # GitHub's text is only ever data to jq.
@@ -18,6 +19,7 @@
 #
 # Usage: dashboard.sh [--project <dir>] [-o <file>] [--private <file>] [--history <file>] [--tz <zone>]
 # Exit 0 written, 2 nothing could be read or written.
+settings_by_caller=1 # the project is known only below
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/pulse.sh" || exit 2
 die() { echo "dashboard: $*" >&2; exit 2; }
 usage='usage: dashboard.sh [--project <dir>] [-o <file>] [--private <file>] [--history <file>] [--tz <zone>]'
@@ -36,37 +38,24 @@ while [ $# -gt 0 ]; do
   esac
   shift 2
 done
-top=$(git -C "$project" rev-parse --show-toplevel 2>/dev/null) || die "not a git checkout: $project"
+# git, deaf to what the caller has set about which repository, index or settings it reads.
+own_git() (
+  # shellcheck disable=SC2046 # one variable name per line
+  unset $(git rev-parse --local-env-vars) GIT_CEILING_DIRECTORIES
+  LC_ALL=C GIT_DISCOVERY_ACROSS_FILESYSTEM=1 git "$@"
+)
+top=$(own_git -C "$project" rev-parse --show-toplevel 2>/dev/null) || die "not a git checkout: $project"
 project=$top
-config=$project/.claude/dashboard.json
-settings='{}'
-if [ -e "$config" ]; then
-  settings=$(jq -ces 'if length != 1 or (.[0] | type) != "object" then error("it must be one JSON object") else .[0] end
-    | {repository: "^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", owner: "^[A-Za-z0-9-]+$", devBranch: "^[A-Za-z0-9._/-]+$",
-       liveBranch: "^[A-Za-z0-9._/-]+$", timeZone: "^[A-Za-z0-9_+/-]+$", liveUrl: "^https://", testUrl: "^https://"} as $keys
-    | . as $all
-    | [to_entries[] as $e
-    | if $keys[$e.key] == null then error("unknown key \($e.key)")
-      elif ($e.value | type) != "string" then error("\($e.key) must be a string")
-      elif $e.value | test($keys[$e.key]) | not then error("\($e.key) has a value it can’t have")
-      else empty end] | $all' "$config" 2>&1) || die "$config: ${settings##*: }"
-fi
-setting() { jq -r --arg key "$1" '.[$key] // empty' <<<"$settings"; }
-# The sibling scripts read these two.
-repo=$(setting repository)
+load_settings "$project"
 if [ -z "$repo" ]; then
-  origin=$(git -C "$project" remote get-url origin 2>/dev/null) || die "no origin remote: set repository in $config"
-  [[ ${origin%/} =~ [/:]([A-Za-z0-9-]+)/([A-Za-z0-9._-]+)$ ]] || die "can't read a repository from origin: set repository in $config"
+  ask="set repository in $project/.claude/dashboard.json"
+  origin=$(own_git -C "$project" remote get-url origin 2>/dev/null) || die "no origin remote: $ask"
+  [[ ${origin%/} =~ [/:]([A-Za-z0-9-]+)/([A-Za-z0-9._-]+)$ ]] || die "can't read a repository from origin: $ask"
   repo=${BASH_REMATCH[1]}/${BASH_REMATCH[2]%.git}
 fi
-owner=$(setting owner)
 owner=${owner:-${repo%/*}}
 owner=${owner,,}
-dev_branch=$(setting devBranch)
-dev_branch=${dev_branch:-dev}
-live_branch=$(setting liveBranch)
-live_branch=${live_branch:-main}
-[ -n "$zone" ] || zone=$(setting timeZone)
+[ -n "$zone" ] || zone=$time_zone
 zone=${zone:-UTC}
 url=https://github.com/$repo
 # An unknown zone would silently count as UTC.
@@ -75,12 +64,6 @@ tmp='' beside=''
 trap 'rm -rf ${tmp:+"$tmp"} ${beside:+"$beside"}' EXIT
 tmp=$(mktemp -d) || die "no temporary directory"
 
-# git, deaf to what the caller has set about which repository, index or settings it reads.
-own_git() (
-  # shellcheck disable=SC2046 # one variable name per line
-  unset $(git rev-parse --local-env-vars) GIT_CEILING_DIRECTORIES
-  LC_ALL=C GIT_DISCOVERY_ACROSS_FILESYSTEM=1 git "$@"
-)
 # Dies unless git says the path is in no repository, is outside any worktree, or is ignored. Only its
 # answer counts, never what it prints beside it; any other answer or failure refuses.
 private_path() {
@@ -137,7 +120,7 @@ read_work() {
 
 read_chats() {
   local branches
-  branches=$(get "git/matching-refs/heads/claude/pulse-" 'type == "array"') || return 1
+  branches=$(get "git/matching-refs/heads/${branch_prefix}pulse-" 'type == "array"') || return 1
   # The chats are still listed, each silent with no report.
   [ "$branches" != '[]' ] || empty chats "no pulses"
   look | jq -c .chats
@@ -210,18 +193,13 @@ read_ahead() {
 # shortcut: by each run’s own conclusion within the last 100, so a longer streak reads as shorter.
 read_dev() {
   local state runs
-  if [ "$dev_branch" != dev ]; then
-    empty dev "the checkpoint is only read on dev"
-    echo null
-    return
-  fi
   state=$(checkpoint) || return 1
   # Asked for only with a result: a project without the workflow has no such address.
   runs='{"workflow_runs": []}'
   if [ "$state" = unknown ]; then
     empty dev "no checkpoint result"
   else
-    runs=$(get "actions/workflows/checkpoint.yml/runs?branch=dev&event=push&per_page=100" '.workflow_runs | type == "array"') ||
+    runs=$(get "actions/workflows/$checkpoint_file/runs?branch=$dev_branch&event=push&per_page=100" '.workflow_runs | type == "array"') ||
       return 1
   fi
   jq -c --arg state "$state" '($state | split(" ")) as [$word, $id]
@@ -275,11 +253,9 @@ fi
 
 about=$(jq -nc --argjson s "$settings" --arg repository "$repo" --arg dev "$dev_branch" --arg live "$live_branch" \
   '{$repository, devBranch: $dev, liveBranch: $live, liveUrl: $s.liveUrl, testUrl: $s.testUrl}') || die "can't describe the project"
-limits='[]'
-[ "$dev_branch" = dev ] || limits='["open pull requests and the pieces’ states are read for dev, not the configured branch"]'
 
 TZ=$zone jq -n --arg at "$(stamp)" --arg zone "$zone" --arg url "$url" --arg login "$owner" \
-  --argjson project "$about" --argjson limits "$limits" \
+  --argjson project "$about" \
   --argjson sources "$sources" --slurpfile old "$tmp/old.json" \
   --slurpfile asks "$tmp/asks.json" --slurpfile work "$tmp/work.json" --slurpfile chats "$tmp/chats.json" \
   --slurpfile done "$tmp/done.json" --slurpfile live "$tmp/live.json" --slurpfile ahead "$tmp/ahead.json" \
@@ -304,7 +280,7 @@ TZ=$zone jq -n --arg at "$(stamp)" --arg zone "$zone" --arg url "$url" --arg log
           compacted,
           agents: (if .agents == null then null
                    else [.agents[] | .start |= utc | .last |= utc] end) }] end) as $c
-  | { v: 1, $at, $zone, $project, $limits, $sources,
+  | { v: 1, $at, $zone, $project, limits: [], $sources,
       waiting: (if $a == null then null else [$a[] | select(.state == "waiting")
         | {number, title, url: link(.number), question: (if .waits == "" then null else .waits end)}] end),
       line: (if $a == null then null else [$a | sort_by((.first | not), .number)[]

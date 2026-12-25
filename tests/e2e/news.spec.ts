@@ -52,7 +52,12 @@ test('Settings, Help has the row between Guidebook and Credits; a tap opens the 
   const help = page.locator('.settings__group', {
     has: page.getByRole('heading', { name: 'Help' }),
   });
-  await expect(help.locator('.settings__press')).toHaveText(['Guidebook', 'What’s new', 'Credits']);
+  await expect(help.locator('.settings__press')).toHaveText([
+    'Guidebook',
+    'What’s new',
+    'Report a problem or send an idea',
+    'Credits',
+  ]);
   await expect(row(page)).toHaveAccessibleDescription('The latest changes, and what’s planned');
   for (let visit = 1; visit <= 2; visit++) {
     await pastDoubleTap(page); // sooner on the same spot is a double tap (#1194)
