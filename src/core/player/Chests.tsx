@@ -65,14 +65,19 @@ export function ChestShelf({
   const [opened, setOpened] = useState<ChestContents | null>(null);
   const [stuck, setStuck] = useState(false);
   const rows = useRef<HTMLUListElement>(null);
+  /** Where the opened chest hung, and whether it has been collected. */
+  const from = useRef(0);
   const collected = useRef(false);
-  // After Collect, on to the next chest. An effect: the dialog gives its own focus back first.
+  // After Collect, on to the chest that followed it (the last one when none did). An effect: the
+  // dialog gives its own focus back first.
   useEffect(() => {
     if (opened || !collected.current) return;
     collected.current = false;
-    rows.current?.querySelector<HTMLElement>('.chests__open')?.focus();
+    const opens = rows.current?.querySelectorAll<HTMLElement>('.chests__open');
+    if (opens?.length) opens[Math.min(from.current, opens.length - 1)]?.focus();
   }, [opened]);
   const open = async (id: string) => {
+    from.current = shelf.findIndex((c) => c.id === id);
     setOpening(id);
     setStuck(false);
     const contents = await onOpen(id);

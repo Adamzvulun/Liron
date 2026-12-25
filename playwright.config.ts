@@ -20,6 +20,7 @@ export const PHONE_SPECS = [
   'arabic-words',
   'avatar',
   'back-to-hall',
+  'board-faults',
   'challenge-answer',
   'challenges',
   'city-speed',
