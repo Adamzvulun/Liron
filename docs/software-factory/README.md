@@ -17,14 +17,14 @@ How an idea becomes live software when AI agents do the building, and a person d
 | 5 Checks | Automatic: code, database, browser. The lead marks the draft ready, then what the change needs runs. | Green or red | The code checks are green |
 | 6 Review | The reviewer reads that exact version with fresh eyes. | A pass, or a list of findings | It is a pass |
 | 7 Play | The tester plays it in the real app, on a phone and a computer screen, if users see the change. | A pass, or what broke | It is a pass |
-| 8 Merge gate | A script the lead runs: did review, play and checks all pass on it? If the shared code has moved, tests run on both together. | The change is in the shared code | The answer is yes |
+| 8 Merge gate | A script the lead runs: did review, play and checks all pass on it? If the shared code has moved, code tests run on both together. | The change is in the shared code | The answer is yes |
 | 9 Test site | Automatic: the full checks run again on the shared code. When they are red, only a repair may merge. | The front desk's report, with a link to try | The checks are green |
 | 10 Release? | Nothing is released without the owner's word. | A yes, or "not right" | The owner says yes |
 | 11 Live | The live site, with its own database. First the release gets every test, a review and a play once more. | Released to users | Done: it is live |
 
 A fault in steps 5 to 9 goes back to Build. If the owner says "not right", it goes back to be fixed, and the correction becomes a new rule or check.
 
-**The architecture.** The owner talks to one front desk chat. It opens and watches the work chats: three now, each on its own machine, each with one lead and at most four agents at once. More can join if needed; the owner sets how many. Today it is three chats and twelve agents. Chats share no machine: they meet on GitHub (requests, code, checks) and message each other. From GitHub the code goes to the test site, and from there to the live site, each with its own database.
+**The architecture.** The owner talks to one front desk chat. It opens and watches the work chats: three now, each on its own machine, each with one lead and at most four agents at once. More can join if needed; the owner sets how many. Today it is three chats and up to twelve agents. Chats share no machine: they meet on GitHub (requests, code, checks) and message each other. From GitHub the code goes to the test site, and from there to the live site, each with its own database.
 
 **The agents.**
 

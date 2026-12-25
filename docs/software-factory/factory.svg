@@ -169,8 +169,8 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <text x="1223.2" y="323" class="b">Did review, play and</text>
 <text x="1223.2" y="341" class="b">checks all pass on it?</text>
 <text x="1223.2" y="359" class="b">If the shared code has</text>
-<text x="1223.2" y="377" class="b">moved, tests run on</text>
-<text x="1223.2" y="395" class="b">both together.</text>
+<text x="1223.2" y="377" class="b">moved, code tests run</text>
+<text x="1223.2" y="395" class="b">on both together.</text>
 <text x="1223.2" y="463" class="b">the change is in</text>
 <text x="1223.2" y="481" class="b">the shared code</text>
 <text x="1223.2" y="563" class="b">the answer is yes</text>
@@ -305,7 +305,7 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <text x="434" y="913" class="sm">they meet on GitHub</text>
 <text x="434" y="930" class="sm">and message each other.</text>
 <text x="64" y="950" class="b">Each chat: one lead and at most four agents at once. Today: three</text>
-<text x="64" y="968" class="b">chats, twelve agents. More can join if needed; the owner sets how many.</text>
+<text x="64" y="968" class="b">chats, up to twelve agents. More if needed; the owner sets how many.</text>
 
 <!-- The agents -->
 <rect x="640" y="610" width="534" height="380" rx="6" class="zone"/>
