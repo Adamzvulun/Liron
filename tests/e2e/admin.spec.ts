@@ -1840,6 +1840,8 @@ test('leaving after a lost gift says it may have gone through', async ({ page })
   await expect(ask).not.toContainText('hasn’t been sent');
   // The same gift, typed again after Discard or with a space more, may still be paid.
   await ask.getByRole('button', { name: 'Discard it' }).click();
+  // “Discard it” was where the name is now: a tap there so soon is a double tap’s second.
+  await pastDoubleTap(page);
   await sheet.getByRole('button', { name: 'Noa' }).click();
   await gold.fill('100');
   await why.fill('lost a day ');
