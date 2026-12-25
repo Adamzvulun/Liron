@@ -1,12 +1,12 @@
 // A subject's first-visit cards (the-guide.md §3.4, R13; #411), read from its own guide.json:
 // one item per hall or station, `guide-card-<key>`, typed `guide-card`. The subject passes its
 // pack and gets the words back by key; the platform names no subject.
-import { z } from 'zod';
+import * as z from 'zod/mini';
 
 const Card = z.object({
-  title: z.string().min(1),
-  text: z.string().min(1),
-  speaker: z.string().min(1).optional(),
+  title: z.string().check(z.minLength(1)),
+  text: z.string().check(z.minLength(1)),
+  speaker: z.optional(z.string().check(z.minLength(1))),
 });
 export type CardWords = z.infer<typeof Card>;
 

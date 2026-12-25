@@ -4,7 +4,7 @@
 // 15 wpm or faster. The story and the six messages are content (content/morse/finale.json); the
 // rules are here, the screen in FortyWinters.tsx. Design: docs/game/the-road.md §4, step 75.
 
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import pack from '../../../../content/morse/finale.json' with { type: 'json' };
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { MorseProgress } from '../lesson/progress.ts';
@@ -20,22 +20,22 @@ export const REPLY_DIT_MS = KEYER_DIT_MS;
 export const FINALE_XP = { pass: 120, try: 10 };
 
 const Question = z.object({
-  ask: z.string().min(1),
-  answer: z.string().min(1),
-  wrong: z.array(z.string().min(1)).min(2),
+  ask: z.string().check(z.minLength(1)),
+  answer: z.string().check(z.minLength(1)),
+  wrong: z.array(z.string().check(z.minLength(1))).check(z.minLength(2)),
 });
 const Message = z.object({
-  text: z.string().min(1),
-  questions: z.array(Question).length(3),
-  reply: z.string().min(1),
+  text: z.string().check(z.minLength(1)),
+  questions: z.array(Question).check(z.length(3)),
+  reply: z.string().check(z.minLength(1)),
 });
 const Story = z.object({
-  title: z.string().min(1),
-  intro: z.string().min(1),
-  rules: z.string().min(1),
-  screen: z.string().min(1),
-  epilogue: z.string().min(1),
-  missed: z.string().min(1),
+  title: z.string().check(z.minLength(1)),
+  intro: z.string().check(z.minLength(1)),
+  rules: z.string().check(z.minLength(1)),
+  screen: z.string().check(z.minLength(1)),
+  epilogue: z.string().check(z.minLength(1)),
+  missed: z.string().check(z.minLength(1)),
 });
 
 export type FinaleQuestion = z.infer<typeof Question>;
