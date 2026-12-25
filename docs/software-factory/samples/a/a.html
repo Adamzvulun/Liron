@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Our software factory</title>
+<style>
+  :root {
+    --ink: #1d1420; --soft: #5a5060; --page: #fff; --rule: #ddd7e0;
+    --person: #ff7a59; --agent: #43194f; --auto: #d8d4dc; --live: #ffd35c;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--page); color: var(--ink); font: 500 14px/1.32 Inter, system-ui, sans-serif; }
+  main { max-width: 390px; margin: auto; padding: 24px 16px; }
+  h1, h2, h3, .n { font-family: "Inter Display", Inter, system-ui, sans-serif; font-weight: 700; letter-spacing: -.02em; line-height: 1.05; }
+  svg { display: block; fill: currentColor; }
+  p, h2 { text-wrap: balance; }
+  ol, ul { list-style: none; }
+
+  h1 { font-size: 36px; letter-spacing: -.035em; }
+  .sub { font-size: 16px; margin-top: 8px; }
+
+  /* The line: one ribbon, colored by who does the step */
+  .line { display: grid; grid-template-columns: 1fr 78px; row-gap: 4px; margin: 18px 0 24px; }
+  .step {
+    --c: var(--agent); position: relative; grid-column: 1 / 3; background: var(--c); color: #fff;
+    display: grid; grid-template-columns: 30px 1fr 64px; align-items: center; padding: 11px 8px 11px 14px; min-height: 70px;
+  }
+  .step:nth-of-type(n+3):nth-of-type(-n+5) { grid-column: 1; }
+  .step:first-of-type { border-radius: 14px 14px 0 0; }
+  .live { border-radius: 0 0 14px 14px; }
+  .person { --c: var(--person); color: var(--ink); }
+  .auto { --c: var(--auto); color: var(--ink); }
+  .live { --c: var(--live); color: var(--ink); }
+  /* the tab that points into the next step */
+  .step:not(.live)::before, .step:not(.live)::after {
+    content: ""; position: absolute; z-index: 1; left: 13px; top: calc(100% - 1px); width: 20px; height: 10px;
+    background: var(--c); clip-path: polygon(0 0, 100% 0, 50% 100%);
+  }
+  .step:not(.live)::before { background: var(--page); top: 100%; left: 8px; width: 30px; height: 14px; }
+  .n { font-size: 26px; }
+  .step h2 { font-size: 21px; margin-bottom: 3px; }
+  .who { display: grid; justify-items: center; gap: 3px; font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; }
+  .who span { display: flex; gap: 3px; }
+  .who svg { width: 27px; height: 27px; }
+
+  /* The one way back */
+  .back { grid-column: 2; grid-row: 3 / 6; position: relative; margin: 34px 34px 34px 14px; border: solid var(--ink); border-width: 4px 4px 4px 0; border-radius: 0 16px 16px 0; }
+  .back svg { position: absolute; left: -10px; top: -12px; width: 14px; height: 20px; }
+  .back::after { content: ""; position: absolute; left: -8px; bottom: -4px; width: 9px; height: 4px; background: var(--ink); }
+  .back p { position: absolute; right: -36px; top: 50%; transform: translateY(-50%); width: 70px; padding: 6px 0; background: var(--page); text-align: center; font-size: 13px; font-weight: 700; line-height: 1.2; }
+
+  .learn h2, .team h2 { font-size: 21px; }
+  .learn p { margin-top: 4px; font-size: 15px; }
+  .team { border-top: 2px solid var(--ink); margin-top: 18px; padding-top: 16px; }
+  .model { margin-top: 12px; }
+  .model h3 { font-size: 17px; letter-spacing: -.01em; padding-bottom: 5px; border-bottom: 1px solid var(--rule); }
+  .model li { display: grid; grid-template-columns: 90px 1fr; padding-top: 6px; }
+  .model b { font-weight: 700; }
+
+  @media (min-width: 1200px) {
+    body { font-size: 25px; line-height: 1.28; }
+    main { max-width: none; width: 1920px; height: 1080px; padding: 60px 80px 0; display: grid; grid-template-columns: 400px 1fr; column-gap: 80px; align-content: start; }
+    header, .line { grid-column: 1 / 3; }
+    header { display: flex; justify-content: space-between; align-items: end; }
+    h1 { font-size: 100px; }
+    .sub { font-size: 30px; margin: 0; }
+    .sub span { display: block; }
+
+    .line { grid-template-columns: 232px 226px 248px 236px 352px 248px 1fr; grid-template-rows: 104px 404px; column-gap: 6px; row-gap: 6px; margin: 30px 0 56px; }
+    .step, .step:nth-of-type(n+3):nth-of-type(-n+5) { grid-column: auto; grid-row: 2; display: flex; flex-direction: column; align-items: start; padding: 26px 14px 26px 28px; }
+    .step:first-of-type { border-radius: 28px 0 0 28px; }
+    .live { border-radius: 0 28px 28px 0; }
+    .step:not(.live)::after { left: calc(100% - 1px); top: 46px; width: 19px; height: 40px; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+    .step:not(.live)::before { left: 100%; top: 36px; width: 27px; height: 60px; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+    .n { font-size: 76px; line-height: .9; }
+    .step h2 { font-size: 42px; margin: 18px 0 8px; white-space: nowrap; }
+    .who { margin-top: auto; grid-auto-flow: column; align-items: center; gap: 12px; font-size: 25px; }
+    .who svg { width: 46px; height: 46px; }
+
+    .back { grid-column: 3 / 6; grid-row: 1; margin: 26px 176px 20px 124px; border-width: 8px 8px 0 8px; border-radius: 28px 28px 0 0; }
+    .back svg { left: -22px; top: auto; bottom: -22px; width: 36px; height: 26px; transform: none; }
+    .back::after { left: auto; right: -8px; bottom: -21px; width: 8px; height: 22px; }
+    .back p { left: 50%; right: auto; top: -4px; transform: translate(-50%, -50%); width: max-content; padding: 0 18px; font-size: 28px; }
+
+    .learn h2, .team h2 { font-size: 36px; white-space: nowrap; }
+    .learn p { font-size: 25px; margin-top: 14px; }
+    .team { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; column-gap: 60px; }
+    .team h2 { grid-column: 1 / 3; }
+    .model { margin-top: 14px; }
+    .model h3 { font-size: 28px; padding-bottom: 8px; border-width: 2px; }
+    .model li { grid-template-columns: 162px 1fr; padding-top: 8px; white-space: nowrap; }
+  }
+  .down { display: none; }
+  @media (min-width: 1200px) { .down { display: block; } .left { display: none; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="person" viewBox="0 0 24 24"><circle cx="12" cy="7" r="5"/><path d="M2.5 22a9.5 8.5 0 0 1 19 0z"/></symbol>
+  <symbol id="agent" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M11 2h2v4h5a4 4 0 0 1 4 4v7a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4v-7a4 4 0 0 1 4-4h5zM8.2 11a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4zm7.6 0a2.2 2.2 0 1 0 0 4.4 2.2 2.2 0 0 0 0-4.4z"/><circle cx="12" cy="2.6" r="2"/></symbol>
+  <symbol id="auto" viewBox="0 0 24 24"><g fill="none" stroke="currentColor"><circle cx="12" cy="12" r="6" stroke-width="4"/><circle cx="12" cy="12" r="9.5" stroke-width="4" pathLength="80" stroke-dasharray="5 5" stroke-dashoffset="2.5"/></g></symbol>
+  <symbol id="live" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 1a11 11 0 1 0 0 22 11 11 0 0 0 0-22zm5.9 8.3-7.2 7.6-4.6-4.5 1.9-2 2.6 2.6 5.3-5.6z"/></symbol>
+</svg>
+<main>
+  <header>
+    <h1>Our software factory</h1>
+    <p class="sub"><span>A person has the idea.</span> <span>AI agents build it and check it.</span> <span>The person says yes.</span></p>
+  </header>
+
+  <ol class="line">
+    <li class="step person"><p class="n">1</p><div><h2>Idea</h2><p>A person has an idea and says it.</p></div><p class="who"><span><svg><use href="#person"/></svg></span>Person</p></li>
+    <li class="step"><p class="n">2</p><div><h2>Plan</h2><p>The lead plans it and splits it up.</p></div><p class="who"><span><svg><use href="#agent"/></svg></span>AI agent</p></li>
+    <li class="step"><p class="n">3</p><div><h2>Build</h2><p>Builders write the code and its tests.</p></div><p class="who"><span><svg><use href="#agent"/></svg></span>AI agents</p></li>
+    <li class="step auto"><p class="n">4</p><div><h2>Check</h2><p>The checks run by themselves.</p></div><p class="who"><span><svg><use href="#auto"/></svg></span>Automatic</p></li>
+    <li class="step"><p class="n">5</p><div><h2>Review and try</h2><p>One agent reads it,<br>another tries it<br>like a real user.</p></div><p class="who"><span><svg><use href="#agent"/></svg><svg><use href="#agent"/></svg></span>AI agents</p></li>
+    <li class="step person"><p class="n">6</p><div><h2>Release</h2><p>It goes to a test site, and the person says yes.</p></div><p class="who"><span><svg><use href="#person"/></svg></span>Person</p></li>
+    <li class="step live"><p class="n">7</p><div><h2>Live</h2><p>People can use it.</p></div><p class="who"><span><svg><use href="#live"/></svg></span>Done</p></li>
+    <li class="back"><svg class="left" viewBox="0 0 14 20" aria-hidden="true"><path d="M14 0v20L0 10z"/></svg><svg class="down" viewBox="0 0 36 26" aria-hidden="true"><path d="M0 0h36L18 26z"/></svg><p>What fails goes back to Build</p></li>
+  </ol>
+
+  <section class="learn">
+    <h2>Mistakes become rules</h2>
+    <p>Every correction from the person becomes a new rule or check, so the mistake can’t happen twice.</p>
+  </section>
+
+  <section class="team">
+    <h2>The team: seven AI roles</h2>
+    <div class="model"><h3>Model: Opus</h3><ul>
+      <li><b>Front desk</b>Saves each idea in line</li>
+      <li><b>Lead</b>Plans the work and splits it</li>
+      <li><b>Designer</b>Draws it first, if people will see it</li>
+    </ul></div>
+    <div class="model"><h3>Model: Sonnet</h3><ul>
+      <li><b>Researcher</b>Checks the facts</li>
+      <li><b>Builder</b>Writes the code and its tests</li>
+      <li><b>Reviewer</b>Reads every change with fresh eyes</li>
+      <li><b>Tester</b>Tries it like a real user</li>
+    </ul></div>
+  </section>
+</main>
+</body>
+</html>
