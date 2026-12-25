@@ -770,15 +770,16 @@ describe('unsent work a screen holds (#1412)', () => {
       expect(locks).toEqual([]);
     };
     await free();
-    const first = api.holdUnsaved();
+    // Called with `?.`, so on code without it an assertion fails, not the call (CI.md).
+    const first = api.holdUnsaved?.();
     await held();
-    const second = api.holdUnsaved();
-    first();
-    first(); // twice: the other hold stays
+    const second = api.holdUnsaved?.();
+    first?.();
+    first?.(); // twice: the other hold stays
     await held();
-    second();
+    second?.();
     await free();
-    api.holdUnsaved();
+    api.holdUnsaved?.();
     await held(); // the count didn't drop below what is held
     vi.unstubAllGlobals();
   });
