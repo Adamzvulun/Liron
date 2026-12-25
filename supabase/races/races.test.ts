@@ -163,21 +163,24 @@ describe('two calls at once', () => {
     expect(b.waited).toBe(true);
   });
 
-  it('a board picked again beside a payment keeps the paid contract', async () => {
+  it('a story switched off beside a payment keeps the paid contract', async () => {
     const uid = await player();
-    const b = await as(uid);
-    await b.query('select todays_contracts()'); // no subject started: one habit contract
     await rows(`insert into subject_progress (user_id, subject_id, xp) values ($1, 'morse', 10)`, [
       uid,
     ]);
+    const b = await as(uid);
+    await b.query('select todays_contracts()');
     // A plain payment, with no wallet lock: only the delete’s own guard protects the row.
     const a = await connect(url());
     open.push(a);
     const call = await overlap(
       a,
-      [`update daily_contracts set paid_gold = 10, paid_at = now() where user_id = $1`, [uid]],
+      [
+        `update daily_contracts set paid_gold = 10, paid_at = now() where user_id = $1 and slot = 2`,
+        [uid],
+      ],
       b,
-      ['select todays_contracts()'],
+      [`select set_subject('morse', false)`],
     );
     expect(call.answer).toBe('ok');
     expect(
@@ -406,6 +409,65 @@ describe('calls that lock the same rows don’t deadlock', () => {
       ['select my_achievements()'],
       await as(uid),
       save,
+    );
+    expect(answers).toEqual(['ok', 'ok']);
+    expect(waited).toBe(true);
+  });
+
+  it('two stories switched off at once: one is refused, so one stays on', async () => {
+    const uid = await player();
+    const b = await overlap(await as(uid), [`select set_subject('morse', false)`], await as(uid), [
+      `select set_subject('arabic', false)`,
+    ]);
+    expect(b.answer).toBe('at least one story stays on');
+    expect(await one(`select subjects_off from profiles where id = $1`, [uid])).toEqual(['morse']);
+    expect(b.waited).toBe(true);
+  });
+
+  it('a story switched off beside a save that pays one of its contracts', async () => {
+    const uid = await player();
+    await rows(`insert into subject_progress (user_id, subject_id, xp) values ($1, 'morse', 10)`, [
+      uid,
+    ]);
+    const b = await as(uid);
+    await b.query('select todays_contracts()');
+    await rows(
+      `insert into subject_events (user_id, day, subject_id, kind, count)
+       select $1, $2, 'morse', t.kind, 100 from contract_templates t
+       where t.subject_id = 'morse' group by t.kind`,
+      [uid, await today(uid)],
+    );
+    const { waited, answers } = await paused(
+      'daily_contracts',
+      'update on daily_contracts for each row',
+      await as(uid),
+      save,
+      b,
+      [`select set_subject('morse', false)`],
+    );
+    expect(answers).toEqual(['ok', 'ok']);
+    expect(
+      await one(
+        `select count(*)::int from daily_contracts where user_id = $1 and paid_gold is not null`,
+        [uid],
+      ),
+    ).toBe(2);
+    expect(waited).toBe(true);
+  });
+
+  it('a new goal that pays the daily chest beside a story switched off', async () => {
+    const uid = await player();
+    await rows(`insert into daily_activity (user_id, day, minutes) values ($1, $2, 30)`, [
+      uid,
+      await today(uid),
+    ]);
+    const { waited, answers } = await paused(
+      'profiles',
+      'update of daily_goal_minutes on profiles for each row',
+      await as(uid),
+      ['select set_daily_goal(5)'],
+      await as(uid),
+      [`select set_subject('morse', false)`],
     );
     expect(answers).toEqual(['ok', 'ok']);
     expect(waited).toBe(true);
