@@ -1,8 +1,132 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ChangeEvent, type ReactNode } from 'react';
+import type { Db } from '../auth/db.ts';
+import { supabase } from '../auth/supabase.ts';
 import { serviceLines, type Services, type ServicesSource } from '../services.ts';
+import { SIGNED_OUT, trouble, waiting } from './noAnswer.ts';
+import { SignInAgain } from './SignInAgain.tsx';
+// The switch's look is Settings' own.
+import '../player/settings.css';
+
+type Client = Pick<Db, 'rpc'>;
+const SWITCHES = { songs: 'Songs', say: 'Say it', sing: 'Sing it back' } as const;
+type Service = keyof typeof SWITCHES;
+/** True is resting. */
+type Resting = Record<Service, boolean>;
+
+/** What the server holds, or null when it can't be read. */
+async function readSwitches(client: Client): Promise<Resting | null> {
+  try {
+    const { data, error } = await client.rpc('admin_service_switches').abortSignal(waiting());
+    if (error) return null;
+    const rows = (data ?? []) as { service: string; resting: unknown }[];
+    const out: Partial<Resting> = {};
+    for (const service of Object.keys(SWITCHES) as Service[]) {
+      const resting = rows.find((r) => r.service === service)?.resting;
+      if (typeof resting !== 'boolean') return null;
+      out[service] = resting;
+    }
+    return out as Resting;
+  } catch {
+    return null;
+  }
+}
+
+/** Why the flip has no clean answer, or null when the database took it. */
+async function setService(client: Client, service: Service, resting: boolean) {
+  try {
+    const { error } = await client
+      .rpc('admin_set_service', { p_service: service, p_resting: resting })
+      .abortSignal(waiting());
+    return error ? trouble(error.message) : null;
+  } catch (e) {
+    return trouble(String(e));
+  }
+}
+
+const FAILED = {
+  signedOut: `${SIGNED_OUT}, so the switch can’t be changed.`,
+  noAnswer: 'No answer. The switch shows what the site holds now.',
+  refused: 'That switch didn’t change. Try again.',
+};
+
+/** The keeper's switches for the paid services (#862). */
+export function ServiceSwitches({ client = supabase }: { client?: Client | null }) {
+  const [state, setState] = useState<Resting | 'loading' | 'error'>(client ? 'loading' : 'error');
+  const [busy, setBusy] = useState<ReadonlySet<Service>>(new Set());
+  const [failed, setFailed] = useState('');
+  useEffect(() => {
+    if (!client) return;
+    let live = true;
+    void readSwitches(client).then((s) => live && setState(s ?? 'error'));
+    return () => {
+      live = false;
+    };
+  }, [client]);
+
+  const flip = async (service: Service, resting: boolean) => {
+    if (!client) return;
+    setBusy((b) => new Set(b).add(service));
+    setFailed('');
+    const why = await setService(client, service, resting);
+    // Read again whatever the answer: a lost one may have been done.
+    const now = await readSwitches(client);
+    setState((s) =>
+      now && typeof s === 'object' ? { ...s, [service]: now[service] } : (now ?? 'error'),
+    );
+    if (why) setFailed(FAILED[why]);
+    setBusy((b) => new Set([...b].filter((x) => x !== service)));
+  };
+
+  const onFlip = (service: Service, e: ChangeEvent<HTMLInputElement>) => {
+    const press = e.nativeEvent as MouseEvent;
+    // A double tap's second tap would flip it straight back; keys (detail 0) work at once.
+    if (press.detail > 0) {
+      if (press.timeStamp - Number(e.target.dataset.at) < 500) return;
+      e.target.dataset.at = String(press.timeStamp);
+    }
+    if (!busy.has(service)) void flip(service, !e.target.checked);
+  };
+
+  return (
+    <>
+      <p className="admin__hint">
+        Switch one off to rest it for every player, until you switch it back on.
+      </p>
+      {state === 'loading' ? (
+        <p role="status">Reading the switches…</p>
+      ) : state === 'error' ? (
+        <p role="alert">Couldn’t read the switches. Try again later.</p>
+      ) : (
+        (Object.keys(SWITCHES) as Service[]).map((service) => (
+          <div key={service} className="admin-switch">
+            <span id={`switch-${service}`}>{SWITCHES[service]}</span>
+            <span>{state[service] ? 'Resting' : 'On'}</span>
+            <input
+              className="settings__switch"
+              type="checkbox"
+              role="switch"
+              aria-labelledby={`switch-${service}`}
+              checked={!state[service]}
+              {...(busy.has(service) && { 'aria-busy': true, 'aria-disabled': true })}
+              onChange={(e) => onFlip(service, e)}
+            />
+          </div>
+        ))
+      )}
+      {failed && <p role="alert">{failed}</p>}
+      <SignInAgain after={failed} />
+    </>
+  );
+}
 
 /** Which of the site's AI services have a key (#316): the keeper can act on it, a player can't (#969). */
-export function ServicesView({ data }: { data: Services | null | 'error' }) {
+export function ServicesView({
+  data,
+  children,
+}: {
+  data: Services | null | 'error';
+  children?: ReactNode;
+}) {
   return (
     // Usage's box above, so the two headings match.
     <section className="admin-usage" aria-labelledby="admin-services-h">
@@ -20,6 +144,7 @@ export function ServicesView({ data }: { data: Services | null | 'error' }) {
           ))}
         </ul>
       )}
+      {children}
     </section>
   );
 }
@@ -33,5 +158,9 @@ export function ServicesPanel({ source }: { source?: ServicesSource }) {
       live = false;
     };
   }, [source]);
-  return <ServicesView data={data} />;
+  return (
+    <ServicesView data={data}>
+      <ServiceSwitches />
+    </ServicesView>
+  );
 }

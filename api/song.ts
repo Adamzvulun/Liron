@@ -5,7 +5,8 @@
  *
  * Ops: `lookup` (title, LRCLIB's rough timing), `listen` (Gemini hears the video), `settle` (a
  * second listen and Claude settle a song heard by ear), `explain` (meanings, Latin, glosses),
- * `fix` and `undo` (a player's word fix). Each call makes at most one upstream AI attempt per
+ * `fix` and `undo` (a player's word fix). While the keeper rests Songs (#862), every op is refused
+ * except `lookup` of a song already `ready`. Each call makes at most one upstream AI attempt per
  * step; the corner's retries drive the next (so no call outlives Vercel's time limit).
  * The songbook lives in Supabase, written only here through the secret key after the player's
  * token is checked.
@@ -45,6 +46,7 @@ export type Failure =
   | 'too-many-fixes'
   | 'too-many-pastes'
   | 'bad-word'
+  | 'resting'
   | 'failed';
 
 const STATUS: Record<Failure, number> = {
@@ -61,6 +63,7 @@ const STATUS: Record<Failure, number> = {
   'too-many-fixes': 429,
   'too-many-pastes': 429,
   'bad-word': 422,
+  resting: 503,
   failed: 502,
 };
 
@@ -1383,9 +1386,27 @@ export async function handle(request: Request, env: Env, fetchFn: F = fetch): Pr
   if (!isVideoId(body.video)) return fail('bad-link');
   const video = body.video;
 
-  const user = await signedInUser(fetchFn, url, pub, token);
+  const c = songCtx(env, fetchFn, '', url, secret);
+  const [user, resting] = await Promise.all([
+    signedInUser(fetchFn, url, pub, token),
+    songsResting(c),
+  ]);
   if (user === 'signed-out' || user === 'failed') return fail(user);
-  return dispatch(songCtx(env, fetchFn, user, url, secret), video, body);
+  // Unread, it refuses: the switch guards spending.
+  if (resting === null) return fail('failed');
+  return dispatch({ ...c, user }, video, body, resting);
+}
+
+/** The keeper's switch for songs (#862), or null when it can't be read. */
+async function songsResting(c: Ctx): Promise<boolean | null> {
+  try {
+    const [row] = await c.rows('service_switches?service=eq.songs&select=resting');
+    if (typeof row?.resting === 'boolean') return row.resting;
+    console.error('song: no switch row for songs');
+  } catch (e) {
+    console.error('song: the songs switch could not be read', e);
+  }
+  return null;
 }
 
 /** The caller's user id from Supabase Auth, or why there is none. */
@@ -1445,10 +1466,20 @@ function songCtx(env: Env, fetchFn: F, user: string, url: string, secret: string
 }
 
 /** One op of a signed-in call; a refusal from Postgres becomes its failure code. */
-async function dispatch(c: Ctx, video: string, body: Record<string, unknown>): Promise<Response> {
+async function dispatch(
+  c: Ctx,
+  video: string,
+  body: Record<string, unknown>,
+  resting: boolean,
+): Promise<Response> {
   const user = c.user;
   const duration = int(body.duration, 1, 36_000);
   try {
+    if (resting) {
+      // A saved song still opens: the corner gets its lines from `lookup`, and nothing is asked.
+      const row = body.op === 'lookup' ? await songRow(c, video) : undefined;
+      return row?.state === 'ready' ? answer(row) : fail('resting');
+    }
     switch (body.op) {
       case 'lookup':
         return duration ? await lookup(c, video, duration) : fail('bad-request');

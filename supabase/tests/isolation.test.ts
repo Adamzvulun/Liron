@@ -90,6 +90,7 @@ const SHARED_TABLES = [
   'inviters',
   'items',
   'round_kinds',
+  'service_switches',
   'site_usage',
   'subject_event_kinds',
   'subjects',
@@ -119,6 +120,9 @@ const CALLABLE: Record<string, string> = {
   'admin_errors(p_days integer)': 'admins only (aal2); error counts by message, no player ids',
   'admin_mark_error_fixed(p_message text, p_version text)':
     'admins only (aal2); marks one error group fixed, it must exist in error_log, logged (#937)',
+  'admin_service_switches()': 'admins only (aal2); which paid services rest, no names (#862)',
+  'admin_set_service(p_service text, p_resting boolean)':
+    'admins only (aal2); rests or wakes one service, a real change logged (#862)',
   'admin_error_stack(p_id bigint)': 'admins only (aal2); one error row’s stack',
   'admin_actions_list(p_limit integer)':
     'admins only (aal2); the action log with the target’s name, no ids',

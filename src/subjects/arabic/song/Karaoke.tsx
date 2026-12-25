@@ -565,7 +565,8 @@ export function Karaoke({
           <p className="arabic__sr-only" aria-live="polite" lang="ar" dir="rtl">
             {announce ? (lines[lit.line]?.ar ?? '') : ''}
           </p>
-          {explainFailed && (
+          {/* Nothing to say when every line has its meaning: a resting call failed for nothing. */}
+          {explainFailed && lines.some((_, i) => !explained[i]) && (
             <p className="song__small">
               The meanings couldn’t be written yet. They’ll fill in later.
             </p>

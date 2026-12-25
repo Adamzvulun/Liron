@@ -363,6 +363,8 @@ interface World {
   /** An RPC's answer, by name: a value, or {status, body} for an error. */
   rpc?: Record<string, unknown>;
   auth?: number;
+  /** The keeper's switch for songs (#862); a status is a failed read. */
+  resting?: boolean | number;
   fix?: { line: number }[];
   /** Tarab's Storage file: its bytes, or a status for a failed download. */
   tarab?: Buffer | number | (() => Promise<Response>);
@@ -396,6 +398,10 @@ function world(w: World) {
           ? new Response(new Uint8Array(w.tarab))
           : new Response('', { status: w.tarab ?? 404 });
     if (url.includes('/auth/v1/user')) return json({ id: 'u1' }, w.auth ?? 200);
+    if (url.includes('/rest/v1/service_switches'))
+      return typeof w.resting === 'number'
+        ? json({}, w.resting)
+        : json([{ resting: w.resting ?? false }]);
     if (url.includes('oembed'))
       return w.oembed ? new Response('', { status: w.oembed }) : json({ title: 'Some Song' });
     const over = rpc ? w.rpc?.[rpc] : undefined;
@@ -492,6 +498,55 @@ describe('handle', () => {
     expect(await out.json()).toEqual({ error: 'signed-out' });
     expect(await (await call({ op: 'lookup', duration: 100 }, {})).json()).toEqual({
       error: 'not-set-up',
+    });
+  });
+
+  describe('while the keeper rests songs (#862)', () => {
+    // The sign-in check and the switch are all that was asked.
+    const asked = (calls: string[]) => calls.filter((c) => c !== 'p.supabase.co');
+
+    it('refuses every op before anything else is called', async () => {
+      for (const body of [
+        { op: 'lookup', duration: 60 },
+        { op: 'listen', attempt: 0 },
+        { op: 'settle', attempt: 0 },
+        { op: 'explain' },
+        { op: 'fix', line: 0, word: 0, after: A },
+        { op: 'undo', fix: '11111111-1111-1111-1111-111111111111' },
+        { op: 'paste', lyrics: A },
+      ]) {
+        const w = world({ resting: true, song: { ...READY, state: 'listening' } });
+        const res = await w.call(body);
+        expect([body.op, res.status, await res.json()]).toEqual([
+          body.op,
+          503,
+          { error: 'resting' },
+        ]);
+        expect(asked(w.calls)).toEqual([]);
+        const urls = w.f.mock.calls.map((c) => String(c[0]));
+        expect(
+          urls.filter((u) => !/auth\/v1\/user|service_switches|rest\/v1\/songs\?/.test(u)),
+        ).toEqual([]);
+      }
+    });
+
+    it('still answers the lookup of a song that is ready, with no claim', async () => {
+      const w = world({ resting: true, song: READY });
+      const res = await w.call({ op: 'lookup', duration: 60 });
+      expect([res.status, await res.json()]).toEqual([200, READY]);
+      expect(asked(w.calls)).toEqual([]);
+    });
+
+    it('refuses when the switch can’t be read, and says signed out to the signed out', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const w = world({ resting: 500, song: READY });
+      const res = await w.call({ op: 'lookup', duration: 60 });
+      expect([res.status, await res.json()]).toEqual([502, { error: 'failed' }]);
+      expect(log).toHaveBeenCalled();
+      log.mockRestore();
+      expect(asked(w.calls)).toEqual([]);
+      const out = await world({ resting: true, auth: 401 }).call({ op: 'explain' });
+      expect(await out.json()).toEqual({ error: 'signed-out' });
     });
   });
 

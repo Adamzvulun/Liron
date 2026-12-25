@@ -173,6 +173,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 | Over 20 word fixes in a day (`too-many-fixes`) | Under the fix: “That’s 20 fixes today. Come back tomorrow.” |
 | A fix that isn't one Arabic word of at most 30 letters (`bad-word`) | Under the fix: “A fix is one Arabic word of at most 30 letters.” |
 | Over 3 pastes in 2 days (`too-many-pastes`, requirement 18a) | Under the paste: “That’s 3 pastes in 2 days. Try again later.” |
+| The keeper rests Songs (`resting`, #862): every request but opening a ready song | “Songs are resting for now: no new ones and no changes. Your songbook still plays.” |
 | Signed out (`signed-out`) | “The singer needs a connection and your sign-in. Check yours and try again.” |
 | Offline (`failed`) | “The singer needs a connection. Check yours and try again.” |
 | The server answered with a failure or a code the corner doesn't know (`server`) | “Something went wrong on our side. Try again in a moment.” |

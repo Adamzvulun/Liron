@@ -385,6 +385,11 @@ const keeper =
           per_day: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 1, 1],
         },
       ],
+      admin_service_switches: ['songs', 'say', 'sing'].map((service) => ({
+        service,
+        resting: service === 'say',
+      })),
+      admin_set_service: null,
       admin_actions_list: [
         {
           at: '2027-03-05T10:00:00Z',
