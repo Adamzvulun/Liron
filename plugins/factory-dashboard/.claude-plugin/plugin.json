@@ -1,0 +1,27 @@
+{
+  "name": "factory-dashboard",
+  "version": "0.1.0",
+  "description": "A small panel with your usage limits and, once connected, a team’s work: what waits for you, who is working, the queue, what is done and the finish date.",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "command": {
+      "type": "string",
+      "multiple": true,
+      "title": "Numbers command",
+      "description": "Program and arguments, one per entry, printing the numbers as JSON (for a file: cat, then the path). Empty: no command is run.",
+      "default": []
+    },
+    "refreshMinutes": {
+      "type": "number",
+      "title": "Refresh every (minutes)",
+      "description": "How often the numbers are read again. At least 1.",
+      "default": 5
+    },
+    "pageUrl": {
+      "type": "string",
+      "title": "Full dashboard address",
+      "description": "An https address, shown as a link. Anything else is ignored.",
+      "default": ""
+    }
+  }
+}
