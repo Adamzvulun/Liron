@@ -20,6 +20,8 @@ export function GoalReached({ day, onDone }: { day: DayResult; onDone: () => voi
       }
       go="Continue"
       onClose={onDone}
+      // It can open where a level-up just closed: a double click must not close both (#1413).
+      settle
     >
       <p>
         {day.streak === 1

@@ -3,7 +3,7 @@ import { expect, roundOver, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, signedIn, TODAY, WALLET } from './fake-supabase.ts';
 
 /** One Tower round, on a page already in the app, whose save crosses into level 5. */
-async function roundThatLevelsUp(page: Page) {
+async function roundThatLevelsUp(page: Page, today: object = {}, realTime = false) {
   await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session`, (route) =>
     route.fulfill({
       json: {
@@ -18,7 +18,7 @@ async function roundThatLevelsUp(page: Page) {
           gems_earned: 1,
           level_before: 4,
           level: 5,
-          today: { ...TODAY, minutes: TODAY.minutes + 1 },
+          today: { ...TODAY, minutes: TODAY.minutes + 1, ...today },
         },
       },
     }),
@@ -30,7 +30,7 @@ async function roundThatLevelsUp(page: Page) {
   const keys = page.getByRole('group', { name: 'Letter keys' }).or(page.getByLabel('Letter keys'));
   await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
   await keys.getByRole('button', { name: 'K', exact: true }).click();
-  await roundOver(page);
+  if (!realTime) await roundOver(page);
   const dialog = page.getByRole('dialog', { name: 'Level 5' });
   await expect(dialog).toBeVisible({ timeout: 20_000 });
   return dialog;
@@ -99,6 +99,29 @@ for (const [path, name] of [
     await expect(title).toBeFocused();
   });
 }
+
+test('a double click on a level-up leaves the daily goal behind it open (#1413)', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  // On the real clock: a held one and a click’s own time don’t agree.
+  await signedIn(page);
+  await page.goto('/signal-tower?run=short');
+  const dialog = await roundThatLevelsUp(
+    page,
+    { goal_reached: true, goal_reached_now: true, streak: 3, chest_gold: 20, chest_gems: 0 },
+    true,
+  );
+  await dialog.getByRole('button', { name: 'Continue' }).click();
+  const goal = page.getByRole('dialog', { name: '3 days' });
+  const onward = goal.getByRole('button', { name: 'Continue' });
+  // Sent straight to it: waiting for the panel to stop moving would outlast the pair.
+  await onward.dispatchEvent('click', { detail: 1 });
+  await expect(goal).toBeVisible();
+  await page.waitForTimeout(500);
+  await onward.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
 
 test('a level-up closed on the square leaves focus on its title', async ({ page }) => {
   test.setTimeout(60_000);

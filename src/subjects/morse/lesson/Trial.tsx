@@ -142,7 +142,7 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
                   ? 'every lamp in the tower is lit'
                   : 'a new chapter begins'}
               </p>
-              <NextStep />
+              <NextStep told={chapter.outro} />
               <Button onClick={onLeave}>Back to the tower hall</Button>
             </>
           ) : (
