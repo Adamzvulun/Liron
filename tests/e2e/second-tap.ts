@@ -35,15 +35,16 @@ export async function doublePress(
   const box = await on.boundingBox();
   if (!box) throw new Error('nothing to press');
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  if (!touch) await page.mouse.move(x, y);
+  // Each press is sent at its time, its answer awaited at the end: the answer waits for the page,
+  // and a slow one (drawing what the first press opened) would stretch the gap past a double tap.
+  const sent: Promise<unknown>[] = [];
   for (let clickCount = 1; clickCount <= times; clickCount++) {
     if (clickCount > 1) await page.waitForTimeout(gap);
-    if (touch) await page.touchscreen.tap(x, y);
-    else {
-      await page.mouse.move(x, y);
-      await page.mouse.down({ clickCount });
-      await page.mouse.up({ clickCount });
-    }
+    if (touch) sent.push(page.touchscreen.tap(x, y));
+    else sent.push(page.mouse.down({ clickCount }), page.mouse.up({ clickCount }));
   }
+  await Promise.all(sent);
   // Long enough for what a later press did to show, or to be sent.
   await page.waitForTimeout(600);
 }
