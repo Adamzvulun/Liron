@@ -1,6 +1,7 @@
 // The first button at the end of every session, trial and round (docs/game/the-road.md §6):
 // "Next: ⟨the road's next step⟩", going straight to that step's door, under the title and the
-// line of story of any step this session finished. Outside a hall it shows nothing.
+// line of story of any step this session finished. Outside a hall it shows nothing, or only the
+// screen’s own button if it was given that one (`again`).
 import {
   useCallback,
   useContext,
@@ -83,8 +84,12 @@ export function RoadGuide({
 /**
  * Put it just before a result screen's own first button. `onHere` starts this screen's next
  * round, for when the road's next step is the screen the player is already on.
+ *
+ * With `again` (the words of the screen's own button) it draws that button too, and for that
+ * step on this screen draws it alone: a second one, naming the step, promised what the round
+ * doesn't give yet (#1404).
  */
-export function NextStep({ onHere }: { onHere?: () => void }) {
+export function NextStep({ onHere, again }: { onHere?: () => void; again?: string }) {
   const here = useContext(RoadHereContext);
   const [now, setNow] = useState<RoadReading | null>(null);
   /** The steps this screen announces, fixed when it reads the road (it tells the hall, below). */
@@ -125,20 +130,13 @@ export function NextStep({ onHere }: { onHere?: () => void }) {
       clearTimeout(wait);
     };
   }, [loadState, read]);
-  if (!here || !now) return null;
-  const { answer } = now;
-  const door = answer.now.kind === 'step' ? answer.now.step.door : answer.now.door;
-  const words = answer.now.kind === 'step' ? answer.now.step.invite : answer.now.line;
-  const text = here.text ?? ((w: string) => w);
-  return (
-    <>
-      {(finished ?? []).map((s) => (
-        <div key={s.id} className="road-next__done">
-          <p className="road-next__kicker">A step of your road</p>
-          <p className="road-next__title">{s.title}</p>
-          {s.beat && <p className="road-next__beat">{text(s.beat)}</p>}
-        </div>
-      ))}
+  const next = () => {
+    if (!here || !now) return null;
+    const { answer } = now;
+    const door = answer.now.kind === 'step' ? answer.now.step.door : answer.now.door;
+    if (again && door === here.view) return null;
+    const words = answer.now.kind === 'step' ? answer.now.step.invite : answer.now.line;
+    return (
       <Button
         className="road-next__go"
         onClick={() => {
@@ -149,6 +147,30 @@ export function NextStep({ onHere }: { onHere?: () => void }) {
       >
         Next: {door === HALL_DOOR ? words : words.replace(/\.$/, '')}
       </Button>
+    );
+  };
+  const text = here?.text ?? ((w: string) => w);
+  // Each in its own place, so the screen's button stays the same one when the road arrives.
+  return (
+    <>
+      {(finished ?? []).map((s) => (
+        <div key={s.id} className="road-next__done">
+          <p className="road-next__kicker">A step of your road</p>
+          <p className="road-next__title">{s.title}</p>
+          {s.beat && <p className="road-next__beat">{text(s.beat)}</p>}
+        </div>
+      ))}
+      {next()}
+      {again && (
+        <Button
+          onClick={() => {
+            onHere?.();
+            here?.again();
+          }}
+        >
+          {again}
+        </Button>
+      )}
     </>
   );
 }

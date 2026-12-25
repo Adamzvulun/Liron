@@ -70,7 +70,7 @@ const green = {
   races: { result: 'success', outputs: { run: 'true' } },
   browser: {
     result: 'success',
-    outputs: { second1: '0', second2: '0', second3: '0', second4: '0' },
+    outputs: Object.fromEntries(Array.from({ length: 8 }, (_, i) => [`second${i + 1}`, '0'])),
   },
 };
 const report = (assertionResults: object[], name = '/r/src/a.test.ts') => ({
@@ -260,21 +260,23 @@ describe('scripts/proof-summary.ts', () => {
     expect(row(md, 'Random made-up cases')).toContain('2 passed (seed 0)');
   });
 
-  it('says how many tests needed a second try, and “none” only when all four parts said so', () => {
+  it('says how many tests needed a second try, and “none” only when all eight parts said so', () => {
     pull(() => write('src/a.ts'));
     const said = (outputs?: Record<string, string>, result = 'success') =>
       row(summary({ ...green, browser: { result, outputs } }), 'Second tries for browser tests');
     const zero = green.browser.outputs;
-    expect(said({ ...zero, second2: '2', second4: '1' })).toContain(
+    expect(said({ ...zero, second2: '2', second8: '1' })).toContain(
       '| 3 tests passed only on a second try',
     );
     expect(said({ ...zero, second3: '1' }, 'failure')).toContain('| 1 test passed only');
-    expect(said({ ...zero, second3: '' })).toContain('| no result from part 3 of 4 |');
+    expect(said({ ...zero, second3: '' })).toContain('| no result from part 3 of 8 |');
     expect(said({ second1: '1' }, 'failure')).toContain(
-      '| no result from part 2, 3, 4 of 4; in the rest 1 test passed only',
+      '| no result from part 2, 3, 4, 5, 6, 7, 8 of 8; in the rest 1 test passed only',
     );
-    expect(said(undefined, 'cancelled')).toContain('| no result from part 1, 2, 3, 4 of 4 |');
-    expect(said({ ...zero, second1: 'x | passed' })).toContain('| no result from part 1 of 4 |');
+    expect(said(undefined, 'cancelled')).toContain(
+      '| no result from part 1, 2, 3, 4, 5, 6, 7, 8 of 8 |',
+    );
+    expect(said({ ...zero, second1: 'x | passed' })).toContain('| no result from part 1 of 8 |');
   });
 
   it('claims nothing of second tries when the browser tests did not run', () => {

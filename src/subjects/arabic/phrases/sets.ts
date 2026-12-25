@@ -2,32 +2,33 @@
 // a first week of daily life (content/arabic/phrases.json lists the deck ids, plus our own four
 // under `own`; the deck's phrases stay private, ADR 0011). Each phrase carries its recording, its Arabic, the deck's
 // Latin, the Hebrew bridge made from that Latin, and its meaning.
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Item } from '../../../core/content/schema.ts';
 import pack from '../../../../content/arabic/phrases.json' with { type: 'json' };
 import { dropGroups, latinToHebrew } from './hebrew.ts';
 
 const PhraseSet = z.object({
-  order: z.number().int().positive(),
+  order: z.number().check(z.int(), z.positive()),
   title: z.string(),
   intro: z.string(),
-  items: z.array(z.string()).min(4),
+  items: z.array(z.string()).check(z.minLength(4)),
   /** Our own meaning where the deck's needs context: who it's said to, what it's for (#125). */
-  glosses: z.record(z.string(), z.string()).default({}),
+  glosses: z._default(z.record(z.string(), z.string()), {}),
   /** Our own Latin where the deck's gives two forms ("laʔ/lā"). */
-  latin: z.record(z.string(), z.string()).default({}),
+  latin: z._default(z.record(z.string(), z.string()), {}),
   /** Our own phrases the deck lacks (#566): ids `own:…`, recorded with a made voice, served from /audio/. */
-  own: z
-    .record(
-      z.string().startsWith('own:'),
+  own: z._default(
+    z.record(
+      z.string().check(z.startsWith('own:')),
       z.object({
         arabic: z.string(),
         latin: z.string(),
         meaning: z.string(),
-        audio: z.string().startsWith('/audio/'),
+        audio: z.string().check(z.startsWith('/audio/')),
       }),
-    )
-    .default({}),
+    ),
+    {},
+  ),
 });
 export type PhraseSet = z.infer<typeof PhraseSet>;
 
