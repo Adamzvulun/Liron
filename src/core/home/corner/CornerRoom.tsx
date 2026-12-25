@@ -23,7 +23,7 @@ import { useTitle } from '../../useTitle.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { Reload } from '../../ui/Reload.tsx';
-import { SAVE_WAIT_MS, StillSaving } from '../savesFirst.ts';
+import { StillSaving } from '../savesFirst.ts';
 import { useMedia } from '../../useMedia.ts';
 import { reloadWarning } from '../../ui/useSaveFirst.ts';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
@@ -42,7 +42,7 @@ import { isPanel, TITLES, usePanels, type Panel } from '../usePanels.ts';
 import { cellKey, findPath, type Cell, type Open } from '../path.ts';
 import { DEFS, OPEN_AFTER_MS, STEPS, thingName, USES, VISITING } from '../uses.ts';
 import type { Standing } from '../liveLink.ts';
-import { meantForDialog } from '../../player/useDialogFocus.ts';
+import { guardPage, guardTap, meantForDialog } from '../../player/useDialogFocus.ts';
 import { Figure } from './Figure.tsx';
 import { onSeat } from './friends.ts';
 import { useFriends, type Friend } from './useFriends.ts';
@@ -71,7 +71,7 @@ import { besideIn, seatOn, standsFor } from './use.ts';
 import { artOf, pieceAt } from './hit.ts';
 import { CornerDecorate } from './CornerDecorate.tsx';
 import { cellName } from './decorate.ts';
-import { saveLanded, useLostSave } from './lostSave.ts';
+import { pendingSave, sendRoom, useLanded, useLostSave } from './lostSave.ts';
 import { ROOF_OPENED, ROOF_YOURS, UNREAD_ROOF, useTold } from '../useRoof.ts';
 import { useCornerDecorate } from './useCornerDecorate.ts';
 import './corner-room.css';
@@ -645,28 +645,20 @@ export function CornerRoom({
     };
   }, []);
 
-  useLostSave(where, !!layout && !decorating, () =>
+  useLostSave(where, !visiting && !!layout && !decorating, () =>
     setCozier(`Your last changes to the ${place.word} couldn’t be saved.`),
   );
-  // Left by Back with the save under way.
-  const saving = useRef(false);
-  const save = async (room: Layout) => {
-    saving.current = true;
-    // Past this wait the player may go on: a later save is sent after this one (savesFirst).
-    const free = setTimeout(() => (saving.current = false), SAVE_WAIT_MS);
-    try {
-      await onSave?.(room, where);
-      saveLanded(where);
-    } finally {
-      clearTimeout(free);
-      saving.current = false;
-    }
-  };
+  const save = (room: Layout) => sendRoom(where, room, async () => onSave?.(room, where));
+  // What Decorate starts from, when that is a save still unanswered and not the room shown.
+  const [from, setFrom] = useState<Layout>();
 
   /** Decorate takes the room's place: a walk under way ends first, with nothing left to do. */
   const startDecorating = () => {
-    // Not over a room about to change: the next save would undo this one.
-    if (saving.current) return tell(`Your ${place.word} is still being saved.`);
+    // Not over a room about to change: the next save would undo this one. With no answer for too
+    // long, from what was sent: never from anything older.
+    const coming = pendingSave(where);
+    if (coming && !coming.late) return tell(`Your ${place.word} is still being saved.`);
+    setFrom(coming?.room);
     stop();
     then.current = null;
     walk.current = arrive(walk.current);
@@ -698,6 +690,13 @@ export function CornerRoom({
     const [x, y] = walk.current.route.cells.at(-1) ?? door;
     if (!walkable(room, grid)(x, y)) toDoor();
   };
+  // Sent from a room that has since gone (a climb, a Back): this one takes it too.
+  useLanded(where, (room) => {
+    if (!wasRead.current) return;
+    setLayout(room);
+    const [x, y] = walk.current.route.cells.at(-1) ?? door;
+    if (!walkable(room, grid)(x, y)) toDoor();
+  });
   const decorated = (room: Layout) => {
     landed(room);
     toDoor();
@@ -741,7 +740,7 @@ export function CornerRoom({
     if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
       e.preventDefault();
       // A key held or doubled on a panel’s way back arrives here too: it uses nothing.
-      if (!meantForDialog(e.nativeEvent) && !seen.moving && beside) press(beside);
+      if (!e.repeat && !meantForDialog(e.nativeEvent) && !seen.moving && beside) press(beside);
       return;
     }
     const d = STEPS[e.key.length === 1 ? e.key.toLowerCase() : e.key];
@@ -831,7 +830,7 @@ export function CornerRoom({
       ));
   const strip = lost || unread || cramped;
   // Nothing is listed or counted until there is a room to speak of.
-  const loading = !layout || (!ready && !lost && !unread);
+  const loading = !layout || (!ready && !lost && !unreadHere);
   const canDecorate = !visiting && !!layout && !!elsewhere && !unread && !lost;
   // Upright, the guide’s card has a strip of its own; wider, it lies over the room.
   const upright = useMedia('(orientation: portrait)');
@@ -906,7 +905,7 @@ export function CornerRoom({
     return (
       <CornerDecorate
         where={where}
-        layout={layout}
+        layout={from ?? layout}
         owned={owned}
         samples={samples}
         sampleRoof={sampleRoof}
@@ -1161,6 +1160,9 @@ export function CornerRoom({
                   onClick={() => {
                     setListed(false);
                     press(near.id);
+                    // Sit down, get up: a double tap, or a held key, is one press.
+                    guardTap();
+                    guardPage();
                   }}
                 >
                   {named(near)}

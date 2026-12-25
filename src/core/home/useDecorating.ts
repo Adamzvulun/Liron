@@ -74,10 +74,17 @@ export function useDecorating({
     say: atOpen?.why === 'cut-off' ? noWay(atOpen.id) : '',
     heard: '',
     said: 0,
+    same: 0,
   });
-  const { say, heard, said } = line;
+  const { say, heard, said, same } = line;
   const setSay = (say: string, heard = '') =>
-    setLine((was) => ({ say, heard, said: was.said + 1 }));
+    setLine((was) => ({
+      say,
+      heard,
+      said: was.said + 1,
+      // Unmoved while only the verdict after it is news, so the words aren’t read again.
+      same: heard && say === was.say ? was.same : was.said + 1,
+    }));
 
   // What may be used can shrink while this is open (the samples taken away, in another tab): the
   // changes to your own pieces stay, and Decorate stays open.
@@ -228,6 +235,7 @@ export function useDecorating({
     say,
     heard,
     said,
+    same,
     setSay,
     refusal,
     verdict,

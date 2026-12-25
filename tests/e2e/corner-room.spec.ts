@@ -143,6 +143,9 @@ test('a room that can’t be read says so, with no starter room or coziness, its
   await (await kept).finished();
   await expect(page.getByRole('alert')).toContainText('Your room couldn’t be loaded');
   await viewSet(page);
+  const images = scene(page).locator('> image');
+  await expect(images.nth(0)).toHaveAttribute('href', /floor-planks/);
+  await expect(images.nth(1)).toHaveAttribute('href', /walls-plaster/);
   await expect(scene(page).locator('image[data-piece]')).toHaveCount(0);
   await expect(coziness(page)).toHaveCount(0);
   // Nothing else on the screen leads to what opens, so the list keeps those four.

@@ -1420,3 +1420,38 @@ test('the second tap of a double tap on the way back presses nothing beneath', a
     expect(await clicks()).toBe(before + 2);
   }
 });
+
+test('a double tap or a held key on the gold button, or a held Enter, gets you up once (#1387)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'the same on both');
+  const layout = room(at('home-chair', 2, 2, 'left'), ...MUST);
+  await open(page, layout);
+  const news = await newsOf(page);
+  const sit = async () => {
+    await pick(page, 'Chair: sit down');
+    await expect(gold(page)).toHaveText('Chair: get up');
+    await expect(scene(page)).toHaveAttribute('data-seated', /.*/);
+  };
+  const down = 'You sit down on the chair.';
+  await sit();
+  // Two clicks that each count as one, as WebKit sends a touch double tap (#981).
+  const box = await gold(page).boundingBox();
+  if (!box) throw new Error('no button');
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.click(x, y);
+  await page.mouse.click(x, y);
+  await expect(gold(page)).toHaveText('Chair: sit down');
+  await expect.poll(news).toEqual([down, 'You get up.']);
+  // The button last: a key it was pressed with is guarded against for a moment after.
+  for (const target of [walkGroup(page), gold(page)]) {
+    await sit();
+    const before = (await news()).length;
+    await target.focus();
+    for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(gold(page)).toHaveText('Chair: sit down');
+    await expect.poll(async () => (await news()).slice(before)).toEqual(['You get up.']);
+  }
+});

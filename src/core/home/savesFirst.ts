@@ -8,6 +8,8 @@ export const SAVE_WAIT_MS = 10_000;
 export function savesFirst() {
   let saving: Promise<unknown> = Promise.resolve();
   return {
+    // shortcut: a save that never answers holds the ones after it until the browser gives it up;
+    // give the request a time limit of its own when that is seen.
     save<T>(send: () => Promise<T>) {
       const sent = saving.then(send);
       saving = sent.catch(String);

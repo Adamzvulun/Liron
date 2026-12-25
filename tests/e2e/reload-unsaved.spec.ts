@@ -689,7 +689,8 @@ for (const [width, height] of [
           }),
         )
         .toBeLessThan(1);
-      if (width > height) await expect(first).toBeInViewport({ ratio: 1 });
+      // Narrower, the strip itself must be on the screen: most of the item is.
+      await expect(first).toBeInViewport({ ratio: width > height ? 1 : 0.8 });
     };
     await (isMobile ? list.tap() : list.click());
     await firstInSight();

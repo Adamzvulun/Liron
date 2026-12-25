@@ -1,7 +1,44 @@
-// A save that fails after you have left Decorate (#1387): the room says it when it next shows, at
+// Saves that outlast their Decorate (#1387): a climb or a Back mounts another room, so what is on its
+// way is kept here, and a save that fails once you have left is told when the room next shows, at
 // once if it is on screen. Kept in the page alone, so a reload forgets it.
 import { useEffect, useRef } from 'react';
-import type { RoomId } from '../layout.ts';
+import type { Layout, RoomId } from '../layout.ts';
+import { SAVE_WAIT_MS } from '../savesFirst.ts';
+
+/** The newest arrangement on its way for a room; `late` once it has had no answer for too long. */
+const sent = new Map<RoomId, { room: Layout; late: boolean }>();
+const arriving = new Set<(where: RoomId, room: Layout) => void>();
+export const pendingSave = (where: RoomId) => sent.get(where);
+
+/** Sends a room. Saves go one after another (savesFirst), so the newest answers last. */
+export async function sendRoom(where: RoomId, room: Layout, send: () => Promise<unknown>) {
+  const mine = { room, late: false };
+  sent.set(where, mine);
+  const wait = setTimeout(() => (mine.late = true), SAVE_WAIT_MS);
+  try {
+    await send();
+    saveLanded(where);
+    arriving.forEach((take) => take(where, room));
+  } finally {
+    clearTimeout(wait);
+    if (sent.get(where) === mine) sent.delete(where);
+  }
+}
+
+/** Hands `take` each arrangement of this room as it lands, whoever sent it. */
+export function useLanded(where: RoomId, take: (room: Layout) => void) {
+  const latest = useRef(take);
+  useEffect(() => {
+    latest.current = take;
+  });
+  useEffect(() => {
+    const look = (of: RoomId, room: Layout) => {
+      if (of === where) latest.current(room);
+    };
+    arriving.add(look);
+    return () => void arriving.delete(look);
+  }, [where]);
+}
 
 const waiting = new Set<RoomId>();
 const showing = new Set<() => void>();

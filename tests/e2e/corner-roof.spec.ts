@@ -1579,3 +1579,36 @@ test.describe('Decorate up there', () => {
     await expect(button(page, 'Decorate')).toBeVisible();
   });
 });
+
+test('on the roof with downstairs unread, nothing is listed or counted while it loads (#1387)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'the same on both');
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  // Something up there to list.
+  const cushion = { id: 'home-cushion', at: [4, 4] as [number, number], facing: 'right' as const };
+  await signedIn(page, [], [], null, [], {
+    owned: OWNED,
+    roof: { ...ROOF_STARTER, pieces: [cushion] },
+  });
+  await page.route(/\/assets\/roof-.*\.avif/, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.route('**/rest/v1/rpc/my_home', (route) =>
+    (route.request().postDataJSON() as { p_room?: string }).p_room === 'home'
+      ? route.fulfill({ status: 500, json: {} })
+      : route.fallback(),
+  );
+  const counted = page.waitForResponse('**/rest/v1/rpc/my_home_held');
+  await page.goto('/house?view=corner#roof');
+  await expect(page.getByRole('alert')).toContainText('so the roof can’t be decorated');
+  await (await counted).finished();
+  const list = page.getByRole('button', { name: 'In this room', exact: true });
+  await expect(list).toHaveCount(0);
+  await expect(page.getByText(/^Coziness:/)).toHaveCount(0);
+  arrive();
+  await expect(list).toBeVisible();
+});

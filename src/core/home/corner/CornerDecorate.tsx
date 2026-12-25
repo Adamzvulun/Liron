@@ -482,9 +482,10 @@ export function CornerDecorate({
   }, []);
   // The room as it would be saved now, for a late answer to look at.
   const now = roomKey(held?.was ? { ...draft, pieces: [...draft.pieces, held.was] } : draft);
+  // A piece in the hand counts as something done.
   const latest = useRef(now);
   useEffect(() => {
-    latest.current = now;
+    latest.current = held ? '' : now;
   });
   // What leaving has already asked about: the room as it was then, or that it is still saving.
   const asked = useRef('');
@@ -505,12 +506,11 @@ export function CornerDecorate({
     // Another tab or window leaves this one as it is.
     if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    if (stays()) {
-      // The link stays put: a double tap, or a held key, is one press.
-      guardPage();
-      guardTap();
-      return;
-    }
+    // Staying or leaving, a double tap or a held key is one press: Link’s own guard is skipped
+    // here, and a second step back would pass the square.
+    guardPage();
+    guardTap();
+    if (stays()) return;
     dropBackStep(() => navigate('/'));
   };
   // Which press of Done is the latest.
@@ -526,9 +526,7 @@ export function CornerDecorate({
       setSaving(false);
       // Done was disabled meanwhile, which drops its focus.
       next.current = 'done';
-      tell(
-        `Your ${place.word} may not be saved yet. Check your connection, then press Done to try again.`,
-      );
+      tell(`Your ${place.word} may not be saved yet. Check your connection.`);
     }, SAVE_WAIT_MS);
     try {
       await onSave(room);
@@ -796,15 +794,20 @@ export function CornerDecorate({
               </Button>
             )}
           </div>
-          <p ref={line} className="deco__say" role="status">
+          <p ref={line} className="deco__say" role="status" aria-atomic="false">
             {/* Put in afresh each time, or the same words again aren't read. */}
-            <span key={d.said}>
+            <span key={d.same}>
               {/* Only in place of the holding line: a refusal or another answer is still heard. */}
               {full && d.say === onTheWall(wallHeld)
                 ? TAKEN
                 : d.say || (!held && 'Tap a piece to pick it up.')}
-              {d.heard && <span className="deco__unseen"> {d.heard}</span>}
             </span>
+            {d.heard && (
+              <span key={-d.said} className="deco__unseen">
+                {' '}
+                {d.heard}
+              </span>
+            )}
           </p>
           {/* Scrolls by itself, so the tray keeps its place while the line above is shown. */}
           <div className="deco__more">
