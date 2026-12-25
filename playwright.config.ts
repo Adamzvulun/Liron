@@ -21,6 +21,7 @@ export const PHONE_SPECS = [
   'avatar',
   'back-closes-window',
   'back-to-hall',
+  'board-faults',
   'challenge-answer',
   'challenges',
   'city-speed',

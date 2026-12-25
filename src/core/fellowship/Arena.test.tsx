@@ -27,7 +27,7 @@ describe('the Arena with nothing yet (#1000)', () => {
     const html = view(0, 2);
     expect(html).toContain('href="/signal-tower?open=words"');
     expect(html.match(/class="btn /g)).toHaveLength(1);
-    expect(html).toContain('Nobody wins or loses');
+    expect(html).toContain('Both scores stand side by side');
     expect(html).not.toContain('the boards');
   });
 
@@ -43,7 +43,8 @@ describe('the Arena with nothing yet (#1000)', () => {
     const html = view(0, 0);
     expect(html).toContain('href="/house#fellowship"');
     expect(html.match(/class="btn /g)).toHaveLength(1);
-    expect(html).toContain('nobody wins or loses');
+    expect(html).toContain('send them your friend code, or type in theirs');
+    expect(html).not.toContain('wins or loses');
   });
 
   it('with challenges, shows them and no empty state, friends or not', () => {

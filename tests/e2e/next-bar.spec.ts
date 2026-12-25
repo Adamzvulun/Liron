@@ -197,7 +197,10 @@ test('every quest and note from before is still reachable, and the daily goal sh
   await expect(panel(page).getByText('A streak shield saved your 2-day streak')).toBeVisible();
   if (onPhone()) {
     // The board keeps its full list, the goal and each contract.
-    await expect(rows.filter({ hasText: 'Daily goal' })).toBeVisible();
+    // The goal's line is words: its chest is paid by itself (#1414).
+    await expect(panel(page).getByText('Daily goal', { exact: true })).toHaveCount(1);
+    await expect(panel(page).getByText('Daily goal', { exact: true })).toBeVisible();
+    await expect(rows.filter({ hasText: 'Daily goal' })).toHaveCount(0);
     await expect(panel(page).getByRole('link', { name: /contract/i })).toHaveCount(3);
     await expect(page.getByRole('region', { name: 'Chests' })).toBeVisible();
   } else {
