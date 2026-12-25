@@ -105,6 +105,17 @@
   border: 2px solid var(--coral);
 }
 
+/* A recording that couldn’t play (#1373). */
+.arabic__sound-note {
+  margin-block: var(--space-3);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.arabic__sound-note ~ .arabic__choices :disabled:not(.is-right, .is-wrong) {
+  opacity: 0.5;
+}
+
 .arabic__loading {
   color: var(--cream);
   font-weight: 700;

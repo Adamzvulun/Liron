@@ -64,4 +64,29 @@ test.describe('The echo well (#193)', () => {
     expect(right).toBe(5);
     await expect(page.getByText('+5 XP')).toBeVisible();
   });
+
+  test('a mostly skipped round says it was only practice (#1373)', async ({ page }) => {
+    await signedIn(page, [], [], { lesson: 2 }, ROWS);
+    // The first recording plays; after it, none does.
+    let broken = false;
+    await page.route('**/storage/v1/object/sign/private-media/**', (route) =>
+      broken && route.request().method() === 'GET' ? route.abort() : route.fallback(),
+    );
+    await page.goto('/caravanserai?open=echo');
+    await page.getByRole('button', { name: 'Listen' }).click();
+    const choices = page.getByRole('group', { name: 'Choices' }).getByRole('button');
+    await expect(choices.first()).toBeEnabled();
+    broken = true;
+    await choices.first().click();
+    await page.getByRole('button', { name: 'Next' }).click();
+    for (let i = 2; i <= 10; i++) {
+      await expect(page.getByText(`Which sound? · ${i} of 10`)).toBeVisible();
+      // By the keyboard: taps this fast would be a double tap's second half.
+      await page.getByRole('button', { name: 'Skip it' }).press('Enter');
+    }
+    await expect(page.getByText('Round done')).toBeVisible();
+    await expect(
+      page.getByText('More than half were skipped, so this round counts only as practice.'),
+    ).toBeVisible();
+  });
 });

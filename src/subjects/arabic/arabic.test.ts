@@ -536,5 +536,10 @@ describe('reporting a session', () => {
         events: [{ kind: 'letters-session' }, { kind: 'letters-90' }, { kind: 'trial-1' }],
       }),
     ]);
+    reports.length = 0;
+    // A round with more than half skipped sends nothing a contract or gear counts.
+    const guest = { ...NEW_PROGRESS, guest: true };
+    await reportSession(api, guest, answers.slice(0, 1), 0, 60, undefined, false);
+    expect(reports).toEqual([expect.objectContaining({ events: [] })]);
   });
 });
