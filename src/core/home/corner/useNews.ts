@@ -10,6 +10,18 @@ export interface News {
   text: string;
 }
 
+/** Lines for a screen reader, put in a live region. */
+export function useSaid() {
+  const [said, setSaid] = useState<readonly News[]>([]);
+  const count = useRef(0);
+  // Added to, never replaced: two said at once are both read. Only the last few are kept.
+  const say = useCallback((text: string) => {
+    const key = ++count.current;
+    setSaid((all) => [...all.slice(-3), { key, text }]);
+  }, []);
+  return [said, say] as const;
+}
+
 /**
  * `words` is the sentence for where a friend is; said when they are new or have changed floor. Your
  * own climb changes the words and not where they are.
@@ -17,16 +29,10 @@ export interface News {
 export function useNews(
   people: readonly { id: string; name: string; room: RoomId; words: string }[],
 ): readonly News[] {
-  const [news, setNews] = useState<readonly News[]>([]);
+  const [news, say] = useSaid();
   const known = useRef(
     new Map<string, { name: string; room: RoomId; going?: ReturnType<typeof setTimeout> }>(),
   );
-  const count = useRef(0);
-  // Added to, never replaced: two said at once are both read. Only the last few are kept.
-  const say = useCallback((text: string) => {
-    const key = ++count.current;
-    setNews((all) => [...all.slice(-3), { key, text }]);
-  }, []);
   const key = JSON.stringify(people);
   useEffect(() => {
     const here = JSON.parse(key) as typeof people;

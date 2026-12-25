@@ -633,7 +633,11 @@ test('two quick saves on a slow network end with the last, and name no sample', 
   await expect.poll(() => saves.length).toBe(1);
 
   // Out and back while it is still on its way: the room waits for it, then another change.
-  await page.getByRole('link', { name: /Back to the square/ }).click();
+  const out = page.getByRole('link', { name: /Back to the square/ });
+  await out.click();
+  // Still saving, so the first press says so; by key the second, or it's a double tap's (#1387).
+  await expect(page.locator('.deco__say')).toContainText('is still being saved');
+  await out.press('Enter');
   await expect(page).toHaveURL(/\/$/);
   await page.goBack();
   await expect(page.getByText('Opening the doors…')).toBeVisible();

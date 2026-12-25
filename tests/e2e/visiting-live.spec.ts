@@ -3,7 +3,7 @@ import type { Browser, Page } from '@playwright/test';
 import { CORNER, floorPoint, GRIDS, HALF_H, HALF_W } from '../../src/core/home/corner/grid.ts';
 import { ROOF_STARTER, STARTER, STARTER_PIECES, type Layout } from '../../src/core/home/layout.ts';
 import { expect, test } from './fixtures.ts';
-import { at } from './decorating.ts';
+import { at, linesSaid } from './decorating.ts';
 import { wireRelay } from './fake-realtime.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
 import { overFigure, roundTheRoof, SMALL_PHONES, viewSet } from './over-figure.ts';
@@ -378,8 +378,17 @@ test('each sees the other sit and get up, and no seat’s point goes over the li
   await visit(guest);
   await expect(scene(guest)).toHaveAttribute('data-host', 'live:0,4', { timeout: 10_000 });
   await expect(scene(host)).toHaveAttribute('data-guests', 'Adam:0,4');
+  const [hostNews, guestNews] = [
+    await linesSaid(host, '.corner__news'),
+    await linesSaid(guest, '.corner__news'),
+  ];
+  const about = async (heard: typeof hostNews, name: string) =>
+    (await heard()).filter((line) => line.startsWith(name));
   await sit(host);
   await sit(guest);
+  // Each is told the other sat down, by name.
+  await expect.poll(() => about(guestNews, 'Basma')).toEqual(['Basma sits down.']);
+  await expect.poll(() => about(hostNews, 'Adam')).toEqual(['Adam sits down.']);
   // A friend in your chair is drawn just as you are in it, turned the same way.
   for (const [page, name] of [
     [guest, 'Basma'],
@@ -395,6 +404,13 @@ test('each sees the other sit and get up, and no seat’s point goes over the li
   await press(myRoom(host), 'ArrowLeft');
   await expect.poll(async () => (await drawn(friend(guest, 'Basma'))).at).not.toBe(seat.at);
   await expect(guest.getByText('Basma is home.')).toBeVisible();
+  await expect.poll(() => about(guestNews, 'Basma')).toContain('Basma gets up.');
+  // Said once: the next beat (one every 5 s) still finds her up, and adds nothing.
+  const beats = () => relay.sent.filter((m) => (m.payload as { u?: string }).u === BASMA).length;
+  const then = beats();
+  await expect.poll(beats, { timeout: 15_000 }).toBeGreaterThanOrEqual(then + 2);
+  expect(await about(guestNews, 'Basma')).toEqual(['Basma sits down.', 'Basma gets up.']);
+  expect(await about(hostNews, 'Adam')).toEqual(['Adam sits down.']);
   // Whose house, the room, the square, who and when; on a seat its square and facing. No point.
   const keys = relay.sent
     .filter((m) => m.topic.endsWith(`visit:${ADAM}:${BASMA}`))
@@ -404,6 +420,25 @@ test('each sees the other sit and get up, and no seat’s point goes over the li
         .join(' '),
     );
   expect([...new Set(keys)].sort()).toEqual(['c f h q r t u', 'c h r t u']);
+  await guest.context().close();
+  await host.context().close();
+});
+
+test('a friend who sat before you came isn’t said to sit, only to get up (#1387)', async ({
+  browser,
+}) => {
+  test.setTimeout(60_000);
+  const { guest, host } = await pair(browser, CHAIR);
+  await home(host);
+  await sit(host);
+  await visit(guest);
+  await expect
+    .poll(() => drawn(friend(guest, 'Basma')), { timeout: 10_000 })
+    .toEqual(await drawn(me(host)));
+  const heard = guest.getByRole('log').locator('span');
+  await expect(heard).toHaveText(['Basma is home now.']);
+  await press(myRoom(host), 'ArrowLeft');
+  await expect(heard).toHaveText(['Basma is home now.', 'Basma gets up.']);
   await guest.context().close();
   await host.context().close();
 });
@@ -1060,9 +1095,10 @@ test.describe('the corner room before the switch (#1332)', () => {
     await host.route(/\/assets\/broad-[\w-]{8}\.json$/, (route) => route.abort());
     await home(host);
     await visit(guest);
-    await expect(host.getByRole('alert')).toContainText('The room’s pictures couldn’t be loaded.', {
-      timeout: 10_000,
-    });
+    await expect(host.getByRole('alert')).toContainText(
+      'Adam’s figure couldn’t be loaded. Check your connection.',
+      { timeout: 10_000 },
+    );
     await expect(host.getByRole('button', { name: 'Reload' })).toBeVisible();
     // Your own room is fine: it stays as it was, Decorate and all, and nothing lies over you.
     await expect(host.getByRole('button', { name: 'Decorate' })).toBeVisible();

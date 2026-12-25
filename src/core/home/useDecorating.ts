@@ -46,8 +46,11 @@ export function useDecorating({
   where = 'home',
   elsewhere = NONE,
   roofUnread,
+  placeWords,
 }: {
   layout: Layout;
+  /** Words for where a piece was set down, for a screen reader. */
+  placeWords?: (room: Layout, at: Placed) => string;
   /** The item ids the player owns: the furniture among them can be placed. */
   owned: readonly string[];
   /** Which room is being decorated: the house, or the roof (task 8.4, §16). */
@@ -66,7 +69,22 @@ export function useDecorating({
   // A saved room is never rewritten, so one may open with a piece that can’t be reached.
   const [atOpen] = useState(() => checkLayout(layout, mine, room, styles, away));
   const stuck = atOpen?.why === 'cut-off';
-  const [say, setSay] = useState(atOpen?.why === 'cut-off' ? noWay(atOpen.id) : '');
+  // `heard` follows the line out of sight; `said` counts, so the same words again are still news.
+  const [line, setLine] = useState({
+    say: atOpen?.why === 'cut-off' ? noWay(atOpen.id) : '',
+    heard: '',
+    said: 0,
+    same: 0,
+  });
+  const { say, heard, said, same } = line;
+  const setSay = (say: string, heard = '') =>
+    setLine((was) => ({
+      say,
+      heard,
+      said: was.said + 1,
+      // Unmoved while only the verdict after it is news, so the words aren’t read again.
+      same: heard && say === was.say ? was.same : was.said + 1,
+    }));
 
   // What may be used can shrink while this is open (the samples taken away, in another tab): the
   // changes to your own pieces stay, and Decorate stays open.
@@ -102,6 +120,11 @@ export function useDecorating({
   const refusal = (at: Placed) => {
     const no = check(with_(at));
     return stuck && no?.why === 'cut-off' ? null : no;
+  };
+  /** Whether the held piece fits at `at`, in words. */
+  const verdict = (at: Placed) => {
+    const no = refusal(at);
+    return no ? refusalText(no, ALL, where) : 'It fits here.';
   };
   const tray = [...mine.values()].filter(
     (d) => d.id !== held?.def.id && !away.has(d.id) && !draft.pieces.some((p) => p.id === d.id),
@@ -149,7 +172,7 @@ export function useDecorating({
     setHeld(null);
     const still = stuck ? check(with_(at)) : null;
     const line = still?.why === 'cut-off' ? ` ${noWay(still.id)}` : '';
-    setSay(`Set down ${the(held.def)}.${line}`);
+    setSay(`Set down ${the(held.def)}.${line}`, placeWords?.(with_(at), at));
   };
 
   // Turn the held piece (task 8.3, §15): only one that turns, and only once it is on the floor.
@@ -210,8 +233,12 @@ export function useDecorating({
     held,
     setHeld,
     say,
+    heard,
+    said,
+    same,
     setSay,
     refusal,
+    verdict,
     /** The room with the held piece where it would go, to draw it there. */
     shown: held?.at ? with_(held.at) : draft,
     tray,

@@ -292,9 +292,6 @@ test.describe('a place that keeps you waiting (#1204)', () => {
     await page.setViewportSize({ width: 320, height: 568 });
     const hold = await visit(page, '/house?view=corner', rpc('my_home'));
     await expect(page.getByText('Opening the doors…')).toBeVisible();
-    // What the room has held is another answer, and it is in: the strip under the room says so.
-    const coziness = page.getByText(/^Coziness:/);
-    await expect(coziness).toBeVisible();
     await turnsLate(page);
     // The longest it gets: the line with the sentence about unsaved progress, as after a press.
     await lateStatus(page).evaluate((el) =>

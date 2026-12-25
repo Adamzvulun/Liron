@@ -570,6 +570,29 @@ describe('opening the roof with no connection (#1283)', () => {
     expect(reportError).not.toHaveBeenCalled();
   });
 
+  it('paid with the answer lost: shows the gems as they are, or says they can’t be read (#1387)', async () => {
+    let gems = 20;
+    let offline = false;
+    const store = {
+      ...memoryStore(),
+      wallet: async () => {
+        if (offline) throw new Unreachable('Couldn’t read your wallet: TypeError: Load failed');
+        return { xp: 0, gold: 0, gems };
+      },
+      openRoof: async () => {
+        gems -= 15;
+        throw new Unreachable('Couldn’t open your roof: TypeError: Load failed');
+      },
+    };
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    expect(await player.openRoof()).toMatch(/^We couldn’t reach Waymark/);
+    expect(player.getSnapshot().wallet?.gems).toBe(5);
+    offline = true;
+    // '': the roof’s offer then shows no number (useRoof.ts; the journey in corner-roof.spec.ts).
+    expect(await player.openRoof()).toBe('');
+  });
+
   it('already open: shows the purse as it is now, after a reread that failed', async () => {
     const base = memoryStore();
     let gems = 20;
