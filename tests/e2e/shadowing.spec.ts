@@ -153,6 +153,14 @@ test('Stop and ten seconds both end a take still waiting for its link', async ({
   await signedIn(page, [], [], { words: { chapter: 3 } }, ROWS);
   // Neither the link nor the recording ever answers.
   await page.route('**/object/sign/private-media**', () => {});
+  // Says when the microphone has answered and the take is recording; nothing on screen does.
+  await page.addInitScript(() => {
+    const start = MediaRecorder.prototype.start;
+    MediaRecorder.prototype.start = function (this: MediaRecorder, slice?: number) {
+      start.call(this, slice);
+      document.body.dataset.recording = 'yes';
+    };
+  });
   await page.clock.install();
   await page.goto('/caravanserai?open=echo');
   await page
@@ -162,6 +170,8 @@ test('Stop and ten seconds both end a take still waiting for its link', async ({
   const shadow = page.getByRole('button', { name: /^● Shadow at/ });
   const stop = page.getByRole('button', { name: '■ Stop' });
   await shadow.click();
+  // “■ Stop” shows sooner, and until the take has started there is nothing for it to end (#1412).
+  await expect(page.locator('body[data-recording]')).toBeAttached();
   await stop.click();
   await expect(shadow).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
