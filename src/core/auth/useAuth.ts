@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/auth-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { endKept, isBehind, isSwitching, switched } from './accounts.ts';
+import { endKept, isBehind, isSwitching, readOther, switched } from './accounts.ts';
 import { needsNewPassword } from './config.ts';
 import { isPageAccount, leftBehind } from './pageAccount.ts';
 import { supabase, waitingLink } from './supabase.ts';
@@ -10,6 +10,10 @@ export type AuthState =
   | { status: 'signedOut' }
   | { status: 'setPassword'; session: Session }
   | { status: 'signedIn'; session: Session };
+
+/** The looks for a login after hearing of a sign-out, and the ms between them: about a second. */
+const LOOKS = 20;
+const BETWEEN = 50;
 
 /** Tracks the login state. Links from invite or reset emails lead to the "Set your password" step. */
 export function useAuth(): [AuthState, () => void] {
@@ -36,13 +40,26 @@ export function useAuth(): [AuthState, () => void] {
     };
 
     const client = supabase;
+    let live = true;
+    // Safari's engine can tell of a sign-out some ms before its storage shows it (#1453).
     const signedOut = async () => {
       const gone = last;
-      // Another tab's switch may put the session straight back: then this was no sign-out.
-      await switched();
-      if ((await client.auth.getSession()).data.session) return;
-      endKept(gone);
-      apply(null);
+      // One kept after this was heard (“Sign in to another account”) isn't what it ends.
+      const kept = readOther()?.refresh_token;
+      for (let look = 0; look < LOOKS; look++) {
+        // Another tab's switch may put the session straight back: then this was no sign-out.
+        await switched();
+        if (!live || isSwitching()) return;
+        const { session } = (await client.auth.getSession()).data;
+        if (!session) {
+          if (readOther()?.refresh_token === kept) endKept(gone);
+          apply(null);
+          return;
+        }
+        // Someone else is in: a switch, not a sign-out.
+        if (session.user.id !== gone) return;
+        await new Promise((done) => setTimeout(done, BETWEEN));
+      }
     };
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (session) last = session.user.id;
@@ -77,6 +94,7 @@ export function useAuth(): [AuthState, () => void] {
     };
     window.addEventListener('pageshow', restored);
     return () => {
+      live = false;
       data.subscription.unsubscribe();
       window.removeEventListener('pageshow', restored);
     };

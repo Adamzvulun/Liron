@@ -6,17 +6,24 @@ const set = vi.fn();
 vi.mock('react', () => ({
   useState: (start: unknown) => [start, set],
   useRef: (current: unknown) => ({ current }),
-  useEffect: (effect: () => void) => void effect(),
+  useEffect: (effect: () => () => void) => void (page.unmount = effect()),
   useCallback: (f: unknown) => f,
 }));
 const page = vi.hoisted(() => ({
   behind: false,
   waiting: '',
+  switching: false,
+  hear: (() => {}) as (event: string, session: unknown) => void,
+  unmount: () => {},
   getSession: (): Promise<unknown> => Promise.reject(new Error('storage is gone')),
 }));
 vi.mock('./pageAccount.ts', () => ({
   isPageAccount: () => true,
   leftBehind: () => page.behind,
+}));
+vi.mock('./accounts.ts', async (original) => ({
+  ...(await original<typeof import('./accounts.ts')>()),
+  isSwitching: () => page.switching,
 }));
 vi.mock('./supabase.ts', () => ({
   get waitingLink() {
@@ -24,13 +31,20 @@ vi.mock('./supabase.ts', () => ({
   },
   supabase: {
     auth: {
-      onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+      onAuthStateChange: (hear: typeof page.hear) => {
+        page.hear = hear;
+        return { data: { subscription: { unsubscribe: () => {} } } };
+      },
       getSession: () => page.getSession(),
     },
   },
 }));
 
 afterEach(() => {
+  page.switching = false;
+  page.waiting = '';
+  set.mockClear();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -79,4 +93,115 @@ it('a link that waited still leads to “Set your password”', async () => {
   page.getSession = async () => ({ data: { session } });
   useAuth();
   await vi.waitFor(() => expect(set).toHaveBeenCalledWith({ status: 'setPassword', session }));
+});
+
+const KEPT = 'waymark-other-account';
+const entry = (userId: string, token = 'r', from = '') =>
+  JSON.stringify({ userId, name: '', access_token: 'a', refresh_token: token, from });
+const signedOut = { status: 'signedOut' };
+
+// Under another name: this is no component, so the hook rules don’t apply.
+const mount = useAuth;
+
+/** A tab signed in as A, which then hears of a sign-out while its storage still shows the login. */
+async function heard(kept?: string) {
+  vi.useFakeTimers();
+  vi.stubGlobal('window', {
+    location: { hash: '' },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  const device = new Map(kept ? [[KEPT, kept]] : []);
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => device.get(k) ?? null,
+    setItem: (k: string, v: string) => void device.set(k, v),
+    removeItem: (k: string) => void device.delete(k),
+  });
+  // The lock a switching tab holds: asking for it waits until that tab lets go.
+  let held = Promise.resolve();
+  vi.stubGlobal('navigator', {
+    locks: { request: (_: string, run: () => Promise<void>) => held.then(run) },
+  });
+  const tab = {
+    device,
+    in: 'A' as string | null,
+    looks: 0,
+    lock() {
+      let let_go = () => {};
+      held = new Promise<void>((done) => (let_go = done));
+      return let_go;
+    },
+    wait: (ms = 2000) => vi.advanceTimersByTimeAsync(ms),
+  };
+  page.getSession = async () => {
+    tab.looks++;
+    return { data: { session: tab.in && { user: { id: tab.in } } } };
+  };
+  mount();
+  await tab.wait(0);
+  set.mockClear();
+  tab.looks = 0;
+  page.hear('SIGNED_OUT', null);
+  await tab.wait(0);
+  return tab;
+}
+
+it('a sign-out the storage shows late still ends this tab (#1453)', async () => {
+  const tab = await heard(entry('A'));
+  expect(set).not.toHaveBeenCalled();
+  await tab.wait(500);
+  tab.in = null;
+  await tab.wait();
+  expect(set.mock.calls).toEqual([[signedOut]]);
+  expect(tab.device.has(KEPT)).toBe(false);
+});
+
+it('a login that stays is no sign-out, and the looking ends after about a second', async () => {
+  const tab = await heard();
+  await tab.wait(900);
+  const soFar = tab.looks;
+  await tab.wait(300);
+  expect(tab.looks).toBeGreaterThan(soFar);
+  const all = tab.looks;
+  await tab.wait();
+  expect(tab.looks).toBe(all);
+  expect(set).not.toHaveBeenCalled();
+});
+
+it('another tab’s refused switch during the looking is waited out, every time', async () => {
+  const tab = await heard(entry('B'));
+  const letGo = tab.lock();
+  await tab.wait(10);
+  tab.in = null; // the switch ends the session for a moment
+  await tab.wait();
+  expect(set).not.toHaveBeenCalled();
+  tab.in = 'A'; // and puts it back
+  letGo();
+  await tab.wait();
+  expect(set).not.toHaveBeenCalled();
+  expect(tab.device.get(KEPT)).toBe(entry('B'));
+});
+
+it('this account, kept after the sign-out was heard, is not forgotten', async () => {
+  const tab = await heard();
+  tab.device.set(KEPT, entry('A')); // “Sign in to another account” in a third tab
+  tab.in = null;
+  await tab.wait();
+  expect(set.mock.calls).toEqual([[signedOut]]);
+  expect(tab.device.get(KEPT)).toBe(entry('A'));
+});
+
+it.each([
+  ['another account is found', (tab: { in: string | null }) => (tab.in = 'B')],
+  ['the page lets go of the hook', () => page.unmount()],
+  ['this page starts a switch', () => (page.switching = true)],
+])('the looking stops when %s', async (_, change) => {
+  const tab = await heard();
+  change(tab);
+  await tab.wait(60);
+  const all = tab.looks;
+  tab.in = null;
+  await tab.wait();
+  expect(tab.looks).toBe(all);
+  expect(set).not.toHaveBeenCalled();
 });
