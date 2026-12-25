@@ -341,14 +341,14 @@ test.describe('the city square (#24)', () => {
     await page.goto('/');
     await page.getByText('Adam', { exact: true }).waitFor();
     const view = page.locator('.city__view');
-    // 1400 stage px across (#1472), opening with x = 1090 of 1920 in the middle.
+    // 1400 stage px across (#1472), opening with x = 1085 of 1920 in the middle.
     await expect
       .poll(() => view.evaluate((el) => (el.clientWidth / el.scrollWidth) * 1920))
       .toBeCloseTo(1400, -1);
     const centre = await view.evaluate(
       (el) => (el.scrollLeft + el.clientWidth / 2) / (el.scrollWidth / 1920),
     );
-    expect(Math.abs(centre - 1090)).toBeLessThan(5);
+    expect(Math.abs(centre - 1085)).toBeLessThan(5);
     // No sideways page scroll: only the view pans.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       412,
