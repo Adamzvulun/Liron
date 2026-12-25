@@ -142,13 +142,14 @@ function serve(dir: string, answers: Answers) {
   );
   chmodSync(join(dir, 'gh'), 0o755);
 }
-const dashboard = (dir: string, ...args: string[]) =>
+const dashboardIn = (env: Record<string, string>, dir: string, ...args: string[]) =>
   spawnSync(join(dir, 'scripts', 'dashboard.sh'), args, {
     cwd: dir,
-    env: { PATH: `${dir}:${process.env.PATH}`, HOME: dir },
+    env: { PATH: `${dir}:${process.env.PATH}`, HOME: dir, ...env },
     encoding: 'utf8',
     timeout: 30_000,
   });
+const dashboard = (dir: string, ...args: string[]) => dashboardIn({}, dir, ...args);
 function read(answers: Answers, ...args: string[]) {
   const dir = checkout();
   serve(dir, answers);
@@ -600,5 +601,74 @@ describe('dashboard.sh', () => {
   it('names the folder that is no checkout', () => {
     const out = dashboard(checkout(), '--project', '/nowhere/at/all');
     expect(out.stderr).toBe('dashboard: not a git checkout: /nowhere/at/all\n');
+  });
+
+  // Whatever git prints beside its answer, or the caller has set, the repo stays closed.
+  const refuses = (dir: string, env: Record<string, string>, to = 'out.json') => {
+    const ran = dashboardIn(env, dir, '-o', to);
+    expect(ran.stderr).toContain('not ignored');
+    expect([ran.status, existsSync(join(dir, to))]).toEqual([2, false]);
+  };
+
+  it('refuses when git also prints a warning', () => {
+    const dir = checkout();
+    serve(dir, world());
+    const git = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+    writeFileSync(
+      join(dir, 'git'),
+      `#!/bin/sh\ncase "$*" in *--is-inside-work-tree*) echo "warning: something" >&2; echo true; exit 0 ;; esac\nexec ${git} "$@"\n`,
+    );
+    chmodSync(join(dir, 'git'), 0o755);
+    refuses(dir, {});
+  });
+
+  it('refuses when git traces what it does, and still writes outside', () => {
+    const dir = checkout();
+    serve(dir, world());
+    refuses(dir, { GIT_TRACE: '1' });
+    expect(dashboardIn({ GIT_TRACE: '1' }, dir, '-o', outside()).status).toBe(0);
+  });
+
+  it.each<[string, (dir: string) => Record<string, string>]>([
+    ['the search stops at the repo root', (dir) => ({ GIT_CEILING_DIRECTORIES: dir })],
+    [
+      'git is pointed at another repository',
+      () => {
+        const other = checkout();
+        return { GIT_DIR: join(other, '.git'), GIT_WORK_TREE: other };
+      },
+    ],
+  ])('refuses when %s', (_, env) => {
+    const dir = checkout();
+    serve(dir, world());
+    mkdirSync(join(dir, 'sub'));
+    refuses(dir, env(dir), join('sub', 'out.json'));
+  });
+
+  it('refuses a tracked file though another index doesn’t hold it', () => {
+    const dir = checkout();
+    serve(dir, world());
+    writeFileSync(join(dir, '.gitignore'), '*.json\n');
+    writeFileSync(join(dir, 'out.json'), 'old');
+    execFileSync('git', ['-C', dir, 'add', '-f', 'out.json']);
+    const ran = dashboardIn({ GIT_INDEX_FILE: join(dir, 'empty-index') }, dir, '-o', 'out.json');
+    expect([ran.status, readFileSync(join(dir, 'out.json'), 'utf8')]).toEqual([2, 'old']);
+  });
+
+  it('writes nothing over a history of two values', () => {
+    const dir = checkout();
+    serve(dir, world());
+    const out = outside();
+    const two = '{"history":{"done":[],"chats":[],"agents":[]}}\n'.repeat(2);
+    writeFileSync(out, two);
+    expect(dashboard(dir, '-o', out, '--history', out).status).toBe(2);
+    expect(readFileSync(out, 'utf8')).toBe(two);
+  });
+
+  it('doesn’t take a private file of two values', () => {
+    const usage = outside();
+    writeFileSync(usage, '{"made_up":1}\n{"made_up":2}\n');
+    const { data } = read(world(), '--private', usage);
+    expect([data.usage, data.sources.usage.ok]).toEqual([null, false]);
   });
 });

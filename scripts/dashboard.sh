@@ -12,7 +12,9 @@
 # `history` is what has been seen: give the last output as --history and it keeps merged pull
 # requests, chats and agents that GitHub no longer shows, each once, with the dates first given.
 # --private <file>: a JSON object kept outside the repo, carried into `usage` as it is.
-# The output is private: -o refuses a path in a git worktree that git doesn't ignore.
+# The output is private: -o refuses a path in a git worktree that git doesn't ignore. It also refuses
+# when the temporary file beside the target (.part-*.<name>) isn't ignored, so ignoring only the
+# file's own name isn't enough.
 #
 # Usage: dashboard.sh [--project <dir>] [-o <file>] [--private <file>] [--history <file>] [--tz <zone>]
 # Exit 0 written, 2 nothing could be read or written.
@@ -71,17 +73,23 @@ url=https://github.com/$repo
 [[ $zone != *..* ]] && [ -f "/usr/share/zoneinfo/$zone" ] || die "no such time zone: $zone"
 tmp='' beside=''
 trap 'rm -rf ${tmp:+"$tmp"} ${beside:+"$beside"}' EXIT
+tmp=$(mktemp -d) || die "no temporary directory"
 
-# Dies unless git says the path is in no repository, or is in one that ignores it. Any other answer,
-# a repository git won’t open among them, refuses. The settings that move git’s search are dropped.
+# git, deaf to what the caller has set about which repository, index or settings it reads.
+own_git() (
+  # shellcheck disable=SC2046 # one variable name per line
+  unset $(git rev-parse --local-env-vars) GIT_CEILING_DIRECTORIES
+  LC_ALL=C GIT_DISCOVERY_ACROSS_FILESYSTEM=1 git "$@"
+)
+# Dies unless git says the path is in no repository, is outside any worktree, or is ignored. Only its
+# answer counts, never what it prints beside it; any other answer or failure refuses.
 private_path() {
   local inside
-  if inside=$(unset GIT_DIR GIT_WORK_TREE GIT_CEILING_DIRECTORIES
-    LC_ALL=C GIT_DISCOVERY_ACROSS_FILESYSTEM=1 git -C "${1%/*}/" rev-parse --is-inside-work-tree 2>&1); then
-    [ "$inside" != true ] || (unset GIT_DIR GIT_WORK_TREE && git -C "${1%/*}/" check-ignore -q -- "$1") ||
+  if inside=$(own_git -C "${1%/*}/" rev-parse --is-inside-work-tree 2>"$tmp/git.err"); then
+    [ "$inside" = false ] || own_git -C "${1%/*}/" check-ignore -q -- "$1" ||
       die "$1 is in a git worktree and not ignored: this output is private and the repo is public"
-  elif [[ $inside != 'fatal: not a git repository (or any '* ]]; then
-    die "can't tell whether $1 is in a repository: ${inside%%$'\n'*}"
+  elif ! grep -q '^fatal: not a git repository (or any ' "$tmp/git.err"; then
+    die "can't tell whether $1 is in a repository: $(grep -m 1 '^fatal' "$tmp/git.err")"
   fi
 }
 # The file written beside the target, so that the last step is a rename on one disk.
@@ -93,7 +101,6 @@ if [ -n "$out" ]; then
   private_path "$(part XXXXXX)"
 fi
 
-tmp=$(mktemp -d) || die "no temporary directory"
 stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 # Read before anything else: a history that can't be read must not be written over. To a file,
