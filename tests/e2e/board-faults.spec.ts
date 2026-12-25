@@ -226,6 +226,8 @@ test.describe('the Notice Board’s own lines bring the chests into sight (finds
     await page.keyboard.down('Enter');
     await page.keyboard.up('Enter');
     await expect(opens).toBeFocused();
+    // The press would have opened it by now.
+    await pastDoubleTap(page);
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
@@ -307,6 +309,13 @@ test.describe('the Notice Board’s own lines bring the chests into sight (finds
     await expect(page.locator('.hud__quest.is-done')).toHaveCount(3);
     const words = quests(page).getByText('Practice 15 minutes today');
     await expect(words).toBeVisible();
+    // Past the roads and the shelf’s code: before that, a chests line or a shelf couldn’t show yet.
+    await expect(
+      quests(page)
+        .getByText(/Step 1 of/)
+        .first(),
+    ).toBeVisible();
+    await expect(page.getByText('Reading the notices…')).toHaveCount(0);
     await expect(goal).toHaveCount(0);
     await expect(shelf).toHaveCount(0);
     await expect(waiting).toHaveCount(0);
