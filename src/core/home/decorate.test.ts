@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL, floorAt, ownedPieces, pieceAt, placeFor, turn, wallAt, without } from './decorate.ts';
+import { ALL, floorAt, ownedPieces, pieceAt, turn, wallAt, without } from './decorate.ts';
 import { cellName, placeAt } from './corner/decorate.ts';
 import { PLACES } from './corner/places.ts';
 import {
@@ -44,15 +44,6 @@ describe('placing a piece', () => {
     expect(wallAt(def('home:shelf'), 1)).toEqual({ id: 'home:shelf', slot: 0 });
     expect(wallAt(def('home:lantern'), 4)).toEqual({ id: 'home:lantern', slot: 4 });
   });
-
-  it('hangs a wall piece from the slot above a tapped cell, and a floor piece never on the wall', () => {
-    expect(placeFor(def('home:lantern'), { cell: [10, 2] })).toEqual({
-      id: 'home:lantern',
-      slot: 4,
-    });
-    expect(placeFor(def('home:lantern'), { cell: [6, 2] })).toBeNull();
-    expect(placeFor(def('home:chest'), { slot: 2 })).toBeNull();
-  });
 });
 
 describe('picking a piece up', () => {
@@ -95,7 +86,6 @@ describe('turning a piece (task 8.3)', () => {
     if (!chair) throw new Error('no chair');
     expect(floorAt(chair, [9, 2], 'away').facing).toBe('away');
     expect(floorAt(chair, [9, 2], 'right').facing).toBe('left');
-    expect(placeFor(chair, { cell: [9, 2] }, 'to-left')).toMatchObject({ facing: 'to-left' });
   });
 
   it('turns only what can: the window seat two ways, the bench and the bed not at all', () => {

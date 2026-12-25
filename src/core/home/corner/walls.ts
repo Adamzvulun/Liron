@@ -2,7 +2,7 @@
 // the three left of the window on the left wall, the three right of it on the right wall, each
 // keeping its number. The window and the door are in the walls' pictures (art/corner/draw.py).
 import { ROOM, type Room } from '../layout.ts';
-import type { Pt } from '../projection.ts';
+import type { Pt } from './grid.ts';
 import { floorPoint } from './grid.ts';
 
 /** Each wall place by its number: the room's own (content/core/home.json). */
