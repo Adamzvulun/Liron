@@ -214,16 +214,23 @@ test.describe('removing a friend and making a new code take a press of their own
     });
 
   for (const { ask, yes, sends, done } of ASKS) {
-    test(`a double press on ${ask} only asks`, async ({ page, hasTouch }) => {
-      const { panel, button, sent } = await open(page);
-      await doublePress(page, button(ask), hasTouch);
-      expect(sent(sends), 'the second press answered the question').toBe(0);
-      await expect(button(yes)).toBeVisible();
-      await expect(button(KEEP)).toBeVisible();
-      await (hasTouch ? button(yes).tap() : button(yes).click());
-      await expect(panel.getByRole('status').last()).toHaveText(done);
-      expect(sent(sends)).toBe(1);
-    });
+    // The third of three comes half a second after the question opened (#1463).
+    for (const [how, presses] of [
+      ['a double press', {}],
+      ['three presses 250 ms apart', { times: 3, gap: 250 }],
+    ] as const) {
+      test(`${how} on ${ask}: only the question`, async ({ page, hasTouch }) => {
+        const { panel, button, sent } = await open(page);
+        await doublePress(page, button(ask), hasTouch, presses);
+        expect(sent(sends), 'a later press answered the question').toBe(0);
+        await expect(button(yes)).toBeVisible();
+        await expect(button(KEEP)).toBeVisible();
+        // A press of its own, over half a second later, still answers.
+        await (hasTouch ? button(yes).tap() : button(yes).click());
+        await expect(panel.getByRole('status').last()).toHaveText(done);
+        expect(sent(sends)).toBe(1);
+      });
+    }
 
     for (const how of ['held down', 'pressed twice fast']) {
       test(`Enter ${how} on ${ask} only asks`, async ({ page }) => {
