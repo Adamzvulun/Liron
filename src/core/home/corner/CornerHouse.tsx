@@ -159,7 +159,7 @@ export function CornerHouse({
       onMove={where === 'roof' && roofs.sample ? undefined : move}
       whoIsHome={companyLine(guests, where)}
       news={news}
-      note={lookLost || roofs.said}
+      note={[lookLost, roofs.said].filter(Boolean).join(' ')}
       sampleRoof={where === 'roof' && roofs.sample}
       onDecorate={roofs.hush}
       more={

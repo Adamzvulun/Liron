@@ -106,8 +106,10 @@ export function Wardrobe({
     if (!closingRef) return;
     closingRef.current = (at) => {
       if (!changed) return true;
-      if (status === 'leaving') return at - asked.current >= 500;
+      // Each press starts the half second again, so quick taps never add up to leaving.
+      const soon = at - asked.current < 500;
       asked.current = at;
+      if (status === 'leaving') return !soon;
       setStatus('leaving');
       return false;
     };
@@ -134,7 +136,8 @@ export function Wardrobe({
     const sent = (current.current = look);
     setStatus('saving');
     const ok = await onSave(sent);
-    if (!ok && !here.current) setLookLost(true);
+    // A later save that lands clears what an earlier one said.
+    setLookLost(!ok && !here.current);
     if (current.current === sent) setStatus(ok ? 'saved' : 'failed');
   };
 

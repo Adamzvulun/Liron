@@ -402,8 +402,8 @@
   }
 }
 
-/* A small upright phone: a smaller figure and the two buttons side by side leave the choices room
-   (#1398). */
+/* A small upright phone (up to 360 wide, 544 to 640 tall at the usual text size): a smaller
+   figure and the two buttons side by side leave the choices room (#1398). */
 @media (max-width: 360px) and (min-height: 34em) and (max-height: 40em) {
   .wardrobe__figure {
     height: 16vh;
@@ -430,14 +430,15 @@
 
 /* A low window, such as a phone on its side: the mirror on the left, the choices beside it, which
    alone scroll, and Save and Undo along the bottom, in sight (#1398). Larger text (em follows it)
-   leaves too little for that: an ordinary page, where nothing sticks over what it covers. */
-@media (max-height: 34em) and (min-width: 761px) {
+   leaves too little for that: an ordinary page, where nothing sticks over what it covers. Also in
+   px, or large text would count a tall window as low. */
+@media (max-height: 34em) and (max-height: 544px) and (min-width: 761px) {
   .wardrobe__side {
     position: static;
   }
 }
 
-@media (min-width: 560px) and (max-height: 34em) and (min-height: 18em) {
+@media (min-width: 560px) and (max-height: 34em) and (max-height: 544px) and (min-height: 18em) {
   .room-panel:has(.wardrobe) .room-panel__sheet {
     display: flex;
     flex-direction: column;

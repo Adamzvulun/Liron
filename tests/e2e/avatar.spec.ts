@@ -587,3 +587,97 @@ test('a save that fails after you have left is told in the room, each time (#139
     }
   }
 });
+
+test('a look saved after all is not told as lost (#1398)', async ({ page }) => {
+  await signedIn(page);
+  let fail = () => {};
+  let patches = 0;
+  await page.route('**/rest/v1/profiles**', async (route) => {
+    if (route.request().method() !== 'PATCH' || ++patches > 1) return route.fallback();
+    await new Promise<void>((done) => (fail = done));
+    await route.fulfill({ status: 500, json: { message: 'no' } });
+  });
+  const open = await openWardrobe(page);
+  await open.pick('Curls');
+  await open.save.click();
+  await expect(open.panel.getByRole('button', { name: 'Saving…' })).toBeVisible();
+  await open.back.click();
+  await expect(open.panel).toBeHidden();
+  await page.getByRole('button', { name: 'In this room', exact: true }).click();
+  await page.getByRole('button', { name: 'Cupboard: open the wardrobe' }).click();
+  await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+  fail();
+  // The first save’s failure puts the saved look back, so this one is there to save again.
+  await expect(open.save).toBeEnabled();
+  await open.save.click();
+  await expect(open.panel.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+  await open.back.click();
+  await expect(open.panel).toBeHidden();
+  // Past the wait before the room says a line (useTold).
+  await aMoment(page);
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Your new look couldn’t be saved.' }),
+  ).toHaveCount(0);
+});
+
+test('a lost look hides no line about the roof (#1398)', async ({ page }) => {
+  await signedIn(page, [], [], null, [], { gems: 20 });
+  await page.route('**/rest/v1/profiles**', (route) =>
+    route.request().method() === 'PATCH'
+      ? new Promise<void>((done) => (fail = done)).then(() =>
+          route.fulfill({ status: 500, json: { message: 'no' } }),
+        )
+      : route.fallback(),
+  );
+  await page.route('**/rest/v1/rpc/open_roof', (route) =>
+    route.fulfill({ status: 400, json: { message: 'too few gems' } }),
+  );
+  let fail = () => {};
+  const open = await openWardrobe(page);
+  await open.pick('Curls');
+  await open.save.click();
+  await expect(open.panel.getByRole('button', { name: 'Saving…' })).toBeVisible();
+  await open.back.click();
+  await expect(open.panel).toBeHidden();
+  fail();
+  const said = page.getByRole('status').filter({ hasText: 'Your new look couldn’t be saved.' });
+  await expect(said).toBeVisible();
+  await page.getByRole('button', { name: 'The roof…' }).click();
+  await page.getByRole('button', { name: 'Open the roof for 15 gems' }).click();
+  await expect(said).toContainText('Not enough gems yet.');
+});
+
+// A tap swallowed as doubled starts the half second again, so taps never add up to leaving.
+test('taps in quick succession are one press, however many (#1398)', async ({ page }) => {
+  await signedIn(page);
+  const { panel, back, pick } = await openWardrobe(page);
+  await pick('Curls');
+  // Taps with their times set, so a slow machine changes nothing.
+  const tapAt = (at: number) =>
+    back.evaluate((button, t) => {
+      const tap = new MouseEvent('click', { bubbles: true, detail: 1 });
+      Object.defineProperty(tap, 'timeStamp', { value: t });
+      button.dispatchEvent(tap);
+    }, at);
+  for (const at of [100_000, 100_300, 100_600]) await tapAt(at);
+  await aMoment(page);
+  await expect(panel).toBeVisible();
+  await tapAt(101_200);
+  await expect(panel).toBeHidden();
+});
+
+// At 200% text these are low in em only: they keep the column under the mirror.
+test('a tall window with large text keeps Save under the mirror (#1398)', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+  await signedIn(page);
+  const { panel, save } = await openWardrobe(page);
+  const mirror = await panel.locator('.wardrobe__mirror').boundingBox();
+  const options = await panel.locator('.wardrobe__options').boundingBox();
+  const button = await save.boundingBox();
+  if (!mirror || !options || !button) throw new Error('not drawn');
+  expect(button.y).toBeGreaterThan(mirror.y + mirror.height);
+  expect(button.x + button.width).toBeLessThanOrEqual(options.x);
+  await expect(panel.locator('.wardrobe__side')).toHaveCSS('position', 'sticky');
+});
