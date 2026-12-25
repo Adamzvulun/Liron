@@ -427,14 +427,14 @@ function GoalPanel({
   );
 }
 
-/** Brings the Notice Board's chests into sight: the first Open, else the card still shut. */
+/** Brings the Notice Board's chests into sight, at the first Open. */
 function toChests(e: MouseEvent) {
-  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  // A click for a new tab or window stays the browser's.
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  const to = document.querySelector<HTMLElement>('.chests__open, .chests__item.is-locked');
+  const to = document.querySelector<HTMLElement>('.chests__open');
   // Still loading: the shelf isn't drawn yet.
   if (!to) return;
-  if (!to.matches('button')) to.tabIndex = -1;
   to.scrollIntoView({ block: 'center' });
   to.focus({ preventScroll: true });
   // A held Enter or a double tap must not go on to open the chest it arrived at.
@@ -449,7 +449,6 @@ export function QuestTracker({
   compass,
   contracts = null,
   full = false,
-  chests = false,
 }: {
   today: NonNullable<PlayerState['today']>;
   subjects: readonly SubjectInfo[];
@@ -459,8 +458,6 @@ export function QuestTracker({
   contracts?: PlayerState['contracts'];
   /** On the Notice Board: the daily goal, and every contract rather than how many are done. */
   full?: boolean;
-  /** A chest shows on the Notice Board (`full`). */
-  chests?: boolean;
 }) {
   const shown = Math.min(today.minutes, today.goalMinutes);
   const note = shieldNote(today);
@@ -526,20 +523,20 @@ export function QuestTracker({
               {q.reward && <span className="hud__questreward">{q.reward}</span>}
             </>
           );
-          // On the board, a line about its own chests would lead where the player already is.
-          const here = full && (q.key === 'errand:chest' || q.giver === 'Daily goal');
           return (
             <li key={q.key ?? q.giver}>
-              {!here ? (
-                <Link {...line} href={q.href}>
-                  {words}
-                </Link>
-              ) : chests ? (
+              {q.giver === 'Daily goal' ? (
+                // Only the board draws it, and its chest is paid by itself: nothing to press.
+                <div {...line}>{words}</div>
+              ) : full && q.key === 'errand:chest' ? (
+                // On the board it would lead where the player already is.
                 <a {...line} href="#chests" onClick={toChests}>
                   {words}
                 </a>
               ) : (
-                <div {...line}>{words}</div>
+                <Link {...line} href={q.href}>
+                  {words}
+                </Link>
               )}
             </li>
           );

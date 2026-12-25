@@ -72,9 +72,8 @@ export function ChestShelf({
   // dialog gives its own focus back first.
   useEffect(() => {
     if (opened || !collected.current) return;
-    collected.current = false;
     const opens = rows.current?.querySelectorAll<HTMLElement>('.chests__open');
-    if (opens?.length) opens[Math.min(from.current, opens.length - 1)]?.focus();
+    opens?.[Math.min(from.current, opens.length - 1)]?.focus();
   }, [opened]);
   const open = async (id: string) => {
     from.current = shelf.findIndex((c) => c.id === id);

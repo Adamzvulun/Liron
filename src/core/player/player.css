@@ -501,7 +501,7 @@
   flex-basis: 100%;
 }
 
-a.hud__quest:hover .hud__questtext {
+.hud__quest:where(a):hover .hud__questtext {
   color: var(--lamplight);
 }
 
@@ -662,7 +662,7 @@ a.hud__quest:hover .hud__questtext {
   filter: none;
 }
 
-.notice-board a.hud__quest:hover .hud__questtext {
+.notice-board .hud__quest:where(a):hover .hud__questtext {
   color: var(--ink); /* the dark HUD's hover color can't be read on paper */
   text-decoration: underline;
 }

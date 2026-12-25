@@ -173,7 +173,7 @@ describe('dark wood', () => {
       '.arabic__big',
       '.arabic__bar span',
       '.song__dots',
-      '.notice-board a.hud__quest:hover .hud__questtext',
+      '.notice-board .hud__quest:where(a):hover .hud__questtext',
       '.admin-card__av',
       '.admin-need h2',
     ]) {

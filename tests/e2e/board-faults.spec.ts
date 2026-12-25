@@ -40,16 +40,16 @@ const contractsDone = (page: Page) =>
     }),
   );
 
+const quests = (page: Page) => page.getByRole('region', { name: 'Quests' });
+
 function board(page: Page) {
-  const quests = page.getByRole('region', { name: 'Quests' });
   const shelf = page.getByRole('region', { name: 'Chests' });
-  // A link today; it may become a button.
-  const line = (words: string | RegExp) => quests.locator('a, button').filter({ hasText: words });
+  // Something to press, a link or a button.
+  const line = (words: string | RegExp) =>
+    quests(page).locator('a, button').filter({ hasText: words });
   return {
-    quests,
     shelf,
     opens: shelf.getByRole('button', { name: 'Open' }),
-    lockedCard: shelf.getByRole('listitem').filter({ hasText: LOCKED }),
     waiting: line(/chests? (is|are) waiting/),
     goal: line('Practice 15 minutes today'),
     title: page.getByRole('heading', { name: 'Notice Board', level: 1 }),
@@ -172,7 +172,7 @@ test.describe('the Notice Board’s own lines bring the chests into sight (finds
     }) => {
       await signedIn(page, [], [], null, [], { chests: CHESTS.slice(0, count) });
       await page.goto('/');
-      const { opens, waiting, goal, lockedCard, shelf } = board(page);
+      const { opens, waiting, goal } = board(page);
       await openQuests(page);
       // On a computer the square's own list has the line, and it leads here as it did.
       if (!onPhone()) await press(waiting);
@@ -186,6 +186,11 @@ test.describe('the Notice Board’s own lines bring the chests into sight (finds
         await expect(opens.first()).toBeFocused();
         await inSight(opens.first());
         await expect(page).toHaveURL(/\/notice-board/);
+        // A button takes the focus by itself: it is given no tabindex.
+        await expect(opens.first()).not.toHaveAttribute('tabindex');
+        // What the line names is there, for a click that opens it elsewhere.
+        const href = await waiting.getAttribute('href');
+        await expect(page.locator(href ?? 'none')).toBeVisible();
       });
 
       await test.step('again, by Enter', async () => {
@@ -193,24 +198,9 @@ test.describe('the Notice Board’s own lines bring the chests into sight (finds
         await hasKeyboard(opens.first());
       });
 
-      await test.step('“Daily goal” brings the chests too, by tap and by Enter', async () => {
-        for (const how of ['press', 'enter'] as const) {
-          await toTop(page);
-          if (how === 'press') await press(goal);
-          else await enter(page, goal);
-          // The first Open, or the daily chest's own card, which is the one still shut.
-          await expect
-            .poll(() =>
-              shelf.evaluate((el) => {
-                const at = document.activeElement;
-                const first = el.querySelector('button.chests__open');
-                return at === first || !!at?.closest('.chests__item.is-locked');
-              }),
-            )
-            .toBe(true);
-          const onOpen = await opens.first().evaluate((el) => el === document.activeElement);
-          await inSight(onOpen ? opens.first() : lockedCard);
-        }
+      await test.step('“Daily goal” is words: its chest is paid by itself', async () => {
+        await expect(quests(page).getByText('Practice 15 minutes today')).toBeVisible();
+        await expect(goal).toHaveCount(0);
       });
 
       await test.step('one Back, and the square: the presses added no steps', async () => {
@@ -219,45 +209,92 @@ test.describe('the Notice Board’s own lines bring the chests into sight (finds
       });
     });
 
-  test('only today’s shut chest: “Daily goal” lands on its card, also after the last one is opened', async ({
-    page,
-  }) => {
+  /** The chests line with one chest, on the board, scrolled to the top. */
+  const oneWaiting = async (page: Page) => {
     await signedIn(page, [], [], null, [], { chests: CHESTS.slice(0, 1) });
     await page.goto('/notice-board');
-    const { opens, waiting, goal, lockedCard } = board(page);
-    await openAndCollect(page, opens);
-    await expect(waiting).toHaveCount(0);
-    await expect(opens).toHaveCount(0);
-    const onCard = () =>
-      expect
-        .poll(() => lockedCard.evaluate((el) => el.contains(document.activeElement)))
-        .toBe(true);
-    for (const reload of [false, true]) {
-      if (reload) await page.reload();
-      await expect(lockedCard).toBeVisible();
-      await toTop(page);
-      await press(goal);
-      await onCard();
-      await inSight(lockedCard);
-      await enter(page, goal);
-      await onCard();
-      await inSight(lockedCard);
-      const ring = await page.evaluate(() => {
-        const s = getComputedStyle(document.activeElement as Element);
-        return s.outlineStyle !== 'none' || s.boxShadow !== 'none';
-      });
-      expect(ring, 'a ring shows where the keyboard is').toBe(true);
-      expect(await ringFaults(page), 'the card’s ring is whole').toEqual([]);
-    }
+    await expect(board(page).opens).toHaveCount(1);
+  };
+
+  test('a held Enter on the chests line arrives at the Open and opens nothing', async ({
+    page,
+  }) => {
+    await oneWaiting(page);
+    const { opens, waiting } = board(page);
+    await waiting.focus();
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(opens).toBeFocused();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
-  test('no chest at all: “Daily goal” is words, not something to press', async ({ page }) => {
+  test('a double tap on the chests line opens no chest that lands under it', async ({ page }) => {
+    // Short, so the line can be scrolled to where the Open will come to lie.
+    await page.setViewportSize({ width: 390, height: 500 });
+    await oneWaiting(page);
+    const { opens, waiting } = board(page);
+    const middle = (target: Locator) =>
+      target.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      });
+    await opens.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const spot = await middle(opens);
+    const line = await middle(waiting);
+    await page.evaluate((by) => window.scrollBy(0, by), line.y - spot.y);
+    await page.mouse.click(spot.x, spot.y);
+    await expect(opens).toBeFocused();
+    expect(
+      await opens.evaluate((el, at) => el.contains(document.elementFromPoint(at.x, at.y)), spot),
+      'the Open now lies where the line was tapped',
+    ).toBe(true);
+    await page.mouse.click(spot.x, spot.y);
+    // The press would have opened it by now.
+    await pastDoubleTap(page);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(opens).toHaveCount(1);
+  });
+
+  test('Ctrl or Cmd click on the chests line opens a tab and moves nothing here', async ({
+    page,
+    context,
+  }) => {
+    await oneWaiting(page);
+    const { opens, waiting } = board(page);
+    const tab = context.waitForEvent('page', { timeout: 5000 });
+    await waiting.click({ modifiers: ['ControlOrMeta'] });
+    await (await tab).close();
+    await expect(opens).not.toBeFocused();
+  });
+
+  test('pressed before the shelf has loaded, the chests line does no harm', async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route('**/assets/placeViews-*.js', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    const broke: Error[] = [];
+    page.on('pageerror', (e) => broke.push(e));
+    await signedIn(page, [], [], null, [], { chests: CHESTS.slice(0, 1) });
+    await page.goto('/notice-board', { waitUntil: 'commit' });
+    const { opens, waiting } = board(page);
+    await waiting.click();
+    await expect(opens).toHaveCount(0);
+    release();
+    await expect(opens).toHaveCount(1);
+    await expect(page).toHaveURL(/\/notice-board$/);
+    expect(broke).toEqual([]);
+  });
+
+  test('no chest at all: no chests line, and “Daily goal” is words', async ({ page }) => {
     await signedIn(page);
     await contractsDone(page);
     await page.goto('/notice-board');
-    const { quests, shelf, waiting, goal } = board(page);
+    const { shelf, waiting, goal } = board(page);
     await expect(page.locator('.hud__quest.is-done')).toHaveCount(3);
-    const words = quests.getByText('Practice 15 minutes today');
+    const words = quests(page).getByText('Practice 15 minutes today');
     await expect(words).toBeVisible();
     await expect(goal).toHaveCount(0);
     await expect(shelf).toHaveCount(0);
