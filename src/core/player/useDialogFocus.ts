@@ -143,12 +143,14 @@ function dialogGuard() {
         e.preventDefault();
         changedAt = now();
         // The dialog may be gone by the release (the Keeper’s room shuts a moment after its key).
-        if (e.key === ' ') spaceHeldBack = true;
+        if (e.key === ' ' && !e.repeat) spaceHeldBack = true;
       }
       if (e.key === ' ' && !e.repeat) spaceDown = !swallow;
     },
     up(e: KeyboardEvent, dialog: Element | null) {
       if (e.key !== ' ') return;
+      // Still open at the release, so the dialog answers for it.
+      if (dialog) spaceHeldBack = false;
       const button = e.target instanceof Element ? e.target.closest('button') : null;
       if (!spaceDown && button && dialog?.contains(button)) e.preventDefault();
       spaceDown = false;

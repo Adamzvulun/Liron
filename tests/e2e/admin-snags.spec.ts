@@ -1,7 +1,7 @@
 // The keeper's room's four snags (#1400), played on a phone and a computer.
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
-import { expect, pastDoubleTap, test } from './fixtures.ts';
+import { expect, fadesDone, pastDoubleTap, test } from './fixtures.ts';
 import { listed, markLive } from './keeper.ts';
 
 const SCREEN = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } };
@@ -97,6 +97,7 @@ const onTheSquare = async (page: Page) => {
 };
 
 const axeClean = async (page: Page) => {
+  await fadesDone(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
