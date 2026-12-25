@@ -47,6 +47,17 @@ const checks = (...runs: Check[]) =>
     })),
   });
 
+/** The `all checks` runs of the commit once it is marked ready. */
+const full = (...runs: [name: string, conclusion: string | null, id: number][]) =>
+  answer('full', {
+    check_runs: runs.map(([name, conclusion, id]) => ({
+      id,
+      name,
+      conclusion,
+      status: conclusion ? 'completed' : 'in_progress',
+    })),
+  });
+
 const TESTS = 'Run npx playwright test --shard 1/8';
 const END = 'T Cleaning up orphan processes\n';
 const summary = (spec: string) =>
@@ -88,6 +99,15 @@ beforeEach(() => {
     copyFileSync(resolve('scripts', name), join(repo, 'scripts', name));
   chmodSync(join(repo, 'scripts', 'ready.sh'), 0o755);
   writeFileSync(join(repo, SPEC), '');
+  // The line for GitHub's places has its own tests (places.test.ts); here it says what it was asked.
+  writeFileSync(
+    join(repo, 'scripts', 'places.sh'),
+    `#!/bin/sh
+echo "$*" >>"${at('placed')}"
+[ ! -f "${at('waited')}" ] || cp "${at('waited')}" "${at('pull')}"
+`,
+    { mode: 0o755 },
+  );
   git('init', '-qb', 'claude/x');
   git('config', 'user.name', 'Test');
   git('config', 'user.email', 'test@example.invalid');
@@ -97,6 +117,7 @@ beforeEach(() => {
   pull();
   checks(['check', 'success'], ['draft checks', 'success']);
   answer('runs', { workflow_runs: [] });
+  full(['all checks', 'success', 100]);
   // As GitHub: the checks of this commit only.
   tool(
     'gh',
@@ -107,6 +128,8 @@ case "$*" in
 */logs) cat log ;;
 */jobs\\?*) cat jobs ;;
 *workflows/ci.yml/runs*) cat runs ;;
+*check_name=all*) # the full run's checks are there once it is marked ready
+  if [ -f marked ]; then jq -r "$filter" full; else jq -r "$filter" older 2>/dev/null || echo 0; fi ;;
 *commits/$(git -C "${repo}" rev-parse HEAD)/check-runs*) jq -r "$filter" checks ;;
 *check-runs*) echo '{"total_count":0,"check_runs":[]}' | jq -r "$filter" ;;
 *pulls/1*) jq -r "$filter" pull ;;
@@ -150,6 +173,49 @@ describe('ready.sh', () => {
   it('marks a green draft with no earlier red run ready, with no browser run', () => {
     expect(ready()).toMatchObject({ ok: true, marked: true });
     expect(read('played')).toBe('');
+  });
+
+  it('takes a place before it marks ready, and ends with the full run’s result', () => {
+    const done = ready();
+    expect(read('placed')).toBe('take 1 full\n');
+    expect(done.said.trim().split('\n').slice(-2)).toEqual([
+      `READY: #1 at ${sha}`,
+      `FULL RUN GREEN: #1 at ${sha}`,
+    ]);
+  });
+
+  it('marks nothing ready when the head moved while it waited for a place', () => {
+    pull({ head: { sha: 'b'.repeat(40), ref: 'claude/x' } });
+    copyFileSync(at('pull'), at('waited'));
+    pull();
+    expect(ready()).toEqual(refused('the head moved'));
+    expect(read('placed')).toBe('take 1 full\n');
+  });
+
+  it('takes no place for a draft it refuses', () => {
+    checks(['draft checks', 'failure']);
+    expect(ready()).toEqual(refused('not green'));
+    expect(read('placed')).toBe('');
+  });
+
+  it.each<[string, () => void, string]>([
+    ['red', () => full(['all checks', 'failure', 100]), 'failure'],
+    ['still going after 90 minutes', () => full(['all checks', null, 100]), 'not finished'],
+    [
+      'only an earlier ready’s green one',
+      () => {
+        answer('older', { check_runs: [{ id: 100 }] });
+        full(['all checks', 'success', 100]);
+      },
+      'not finished',
+    ],
+    ['unreadable', () => answer('full', 'not json'), 'can’t be read'],
+  ])('ends non-zero when the full run is %s', (_, set, why) => {
+    set();
+    const done = ready();
+    expect(done).toMatchObject({ ok: false, marked: true });
+    expect(done.said.trim().split('\n').at(-1)).toContain(`FULL RUN NOT GREEN`);
+    expect(done.said).toContain(why);
   });
 
   it.each<[string, () => void, string]>([

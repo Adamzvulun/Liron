@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # The only way a draft pull request is marked ready (#1488, docs/process/CI.md): its draft run is
 # green on the exact head commit, and every browser spec that went red on an earlier run of it
-# passes here. Run it in the PR's worktree, in the background: it waits.
+# passes here. Then it takes a place among GitHub's jobs (places.sh), marks it ready, and waits for
+# the full run: the last line is its result, and the exit is non-zero unless green (#1538). Run it in
+# the PR's worktree, in the background: it waits.
 # usage: [E2E_PORT=...] [E2E_LOCK=<lane's lock>] scripts/ready.sh <pr>
 set -euo pipefail
 pr=${1:?usage: ready.sh <pr>}
@@ -89,5 +91,31 @@ later=$(red_specs 2>/dev/null) || no "$later"
 [ "$later" = "$specs" ] || no "another spec has gone red meanwhile; run this again"
 look
 [ "$now" = "$sha" ] || no "the head moved from $sha to $now; run this again"
+scripts/places.sh take "$pr" full || no "stopped while waiting for a place"
+# The wait can be long: looked at again.
+look
+[ "$now" = "$sha" ] || no "the head moved from $sha to $now; run this again"
+# An `all checks` from before (ready, back to draft, ready) is not this run's.
+gate() {
+  gh api "repos/$repo/commits/$sha/check-runs?check_name=all%20checks&per_page=100" --jq "$1"
+}
+before=$(gate '[.check_runs[].id] | max // 0') || no "couldn't read the checks of $sha"
 gh api -X POST "repos/$repo/pulls/$pr/ccr/ready_for_review" >/dev/null || no "GitHub refused to mark #$pr ready"
 echo "READY: #$pr at $sha"
+
+failed=0 polls=0
+while :; do
+  if end=$(gate "[.check_runs[] | select(.id > $before)] | max_by(.id)
+    | if .status == \"completed\" then .conclusion else \"wait\" end"); then
+    failed=0
+  else
+    failed=$((failed + 1)) end=wait
+    [ "$failed" -lt 5 ] || { end='unknown, its checks can’t be read' && break; }
+  fi
+  [ "$end" = wait ] || break
+  polls=$((polls + 1))
+  [ "$polls" -lt 270 ] || { end='unknown, not finished after 90 minutes' && break; }
+  sleep 20
+done
+[ "$end" = success ] || { echo "FULL RUN NOT GREEN ($end): #$pr at $sha" && exit 1; }
+echo "FULL RUN GREEN: #$pr at $sha"

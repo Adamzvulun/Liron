@@ -364,6 +364,16 @@ describe('merge gate', () => {
         copyFileSync(join(root, 'scripts', name), join(repo, 'scripts', name));
         chmodSync(join(repo, 'scripts', name), 0o755);
       }
+      // The line for GitHub's places has its own tests (places.test.ts); here it says what it was
+      // asked, and `waited` happens to dev while it waits.
+      writeFileSync(
+        join(repo, 'scripts', 'places.sh'),
+        `#!/bin/sh
+echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
+[ ! -f "${join(repo, '.git', 'waited')}" ] || sh "${join(repo, '.git', 'waited')}"
+`,
+        { mode: 0o755 },
+      );
       git('remote', 'add', 'origin', repo);
       // So that a later commit on dev doesn't take the copied scripts with it.
       put('.git/info/exclude', 'scripts/\n');
@@ -974,6 +984,27 @@ describe('merge gate', () => {
         ran(BEFORE);
         expect(merge()).toContain("NOT MERGED: couldn't merge");
         expect(merged()).toBe(false);
+      });
+
+      it('takes a place only for the test of the two, and tests what dev is after the wait', () => {
+        ran(AFTER);
+        expect(merge()).toContain('merged: true');
+        expect(readFileSync(calls, 'utf8')).not.toContain('places');
+        other('docs/base.md');
+        const tree = join(repo, '.git', 'late');
+        git('worktree', 'add', '-q', '--detach', tree, 'dev');
+        // Once: dev gets one more commit while the piece stands in line.
+        put(
+          '.git/waited',
+          `rm "${join(repo, '.git', 'waited')}"
+git -C "${tree}" commit -qm while-waiting --allow-empty && git -C "${tree}" update-ref refs/heads/dev HEAD`,
+        );
+        expect(merge()).toContain('merged: true');
+        const log = readFileSync(calls, 'utf8');
+        expect(log.match(/^places take 1 merge$/gm)).toHaveLength(1);
+        expect(log.indexOf('places take')).toBeLessThan(log.search(/head_sha=\w+&event=push/));
+        expect(git('log', '-1', '--format=%s', 'dev')).toBe('while-waiting');
+        expect(pushed()).toEqual([expect.stringContaining(`${git('rev-parse', 'dev')} ${sha}`)]);
       });
 
       it('refuses when the merge can’t be pushed', () => {
