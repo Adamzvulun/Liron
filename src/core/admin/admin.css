@@ -1217,3 +1217,81 @@
   outline-offset: 3px;
   box-shadow: none;
 }
+
+/* Big text on a phone (#1459): measured in the text’s own size, so at the usual size nothing here
+   applies, down to a 320 px screen. */
+.admin-progress,
+.admin-players,
+.admin-cards {
+  container-type: inline-size;
+}
+
+@container (max-width: 11em) {
+  /* The initials’ circle grows with them, and a button is never narrower than its words. */
+  .admin-card__av {
+    width: 2.4em;
+    height: 2.4em;
+  }
+
+  .admin-card__btns .admin__tab {
+    flex: 1 0 auto;
+  }
+
+  /* The name has the card’s whole width, under the initials. */
+  .admin-head {
+    padding-inline: 6px;
+  }
+
+  .admin-head > div {
+    grid-column: 1 / -1;
+  }
+
+  .admin-card--row,
+  .admin-card__top {
+    flex-wrap: wrap;
+  }
+
+  .admin-card__open,
+  .admin-card__top > div {
+    flex-basis: 100%;
+  }
+
+  /* Three columns don’t fit: each step, then its figures under it. */
+  .admin-progress .admin-progress__table,
+  .admin-progress .admin-progress__table :is(caption, tbody, tr, th, td) {
+    display: block;
+  }
+
+  .admin-progress .admin-progress__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .admin-progress .admin-progress__table tbody tr {
+    border-bottom: 1px solid var(--ink);
+  }
+
+  .admin-progress .admin-progress__table tbody :is(th, td) {
+    padding-block: 2px;
+    border-bottom: 0;
+  }
+
+  /* Read out from the column’s heading already, so empty for a screen reader. */
+  .admin-progress .admin-progress__table td:nth-of-type(1):not([colspan])::before {
+    content: 'Players: ' / '';
+  }
+
+  .admin-progress .admin-progress__table td:nth-of-type(2)::before {
+    content: 'Stalled: ' / '';
+  }
+}
+
+/* A name from the public sign-up form may be one long word: it breaks, rather than widen the page. */
+.admin-card__ask,
+.admin-act__fields label {
+  overflow-wrap: anywhere;
+}

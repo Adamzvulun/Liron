@@ -1,8 +1,8 @@
 // The keeper's room says true words when a call gets no answer, offline or signed out (#1415),
 // and holds together at 200% text (#1459).
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { expect, pastDoubleTap, test } from './fixtures.ts';
-import { atAal1, listed } from './keeper.ts';
+import { atAal1, keeperAnswers, listed } from './keeper.ts';
 
 const expired = (route: Route) =>
   route.fulfill({ status: 401, json: { code: 'PGRST303', message: 'JWT expired' } });
@@ -173,10 +173,60 @@ test('the keeper’s code entered offline blames the connection', async ({ page 
   );
 });
 
-for (const width of [320, 390])
-  test(`at ${width} px and 200% text the room has whole tab names and no sideways scroll`, async ({
+/**
+ * Words broken over two lines though they would fit on one of their own: each card (a table, a
+ * form) measures its own. A word wider than all of it may break.
+ */
+const broken = (of: Locator) =>
+  of.evaluateAll((els) =>
+    els.flatMap((el) => {
+      const card = el.closest('.admin-card, .admin-danger, table') ?? el;
+      const css = getComputedStyle(card);
+      const room =
+        card.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) + 1;
+      const words: string[] = [];
+      const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node = walk.nextNode(); node; node = walk.nextNode())
+        for (const word of (node.textContent ?? '').matchAll(/[^\s-]+-?/g)) {
+          const range = document.createRange();
+          range.setStart(node, word.index);
+          range.setEnd(node, word.index + word[0].length);
+          const parts = [...range.getClientRects()];
+          const width = parts.reduce((sum, part) => sum + part.width, 0);
+          if (new Set(parts.map((part) => Math.round(part.top))).size > 1 && width <= room)
+            words.push(word[0]);
+        }
+      return words;
+    }),
+  );
+
+const dragged = (of: Locator) => of.evaluate((el) => el.scrollWidth - el.clientWidth);
+
+/** Buttons and round initials whose own words stick out of them. */
+const spilled = (panel: Locator) =>
+  panel
+    .locator('button, .admin-card__av')
+    .evaluateAll((all) =>
+      all
+        .filter((el) => el.clientWidth > 0 && el.scrollWidth > el.clientWidth)
+        .map((el) => el.textContent),
+    );
+
+/** The section shows its own things, not that it couldn’t get them, and nothing slides sideways. */
+const holds = async (page: Page, panel: Locator, where: string) => {
+  await expect(panel.getByText(/Couldn’t|Loading|Counting|Checking/), where).toHaveCount(0);
+  await expect.soft.poll(() => dragged(panel), { message: where }).toBeLessThanOrEqual(0);
+  expect.soft(await spilled(panel), where).toEqual([]);
+  const room = page.getByRole('dialog', { name: 'Keeper’s room' });
+  await expect.soft.poll(() => dragged(room), { message: where }).toBeLessThanOrEqual(0);
+};
+
+for (const width of [320, 390, 412])
+  test(`at ${width} px and 200% text every section of the room holds together`, async ({
     page,
   }) => {
+    // Every tab and three players in one room.
+    test.slow();
     await page.setViewportSize({ width, height: 700 });
     await listed(page, true);
     // Numbers the size of a real month: with tiny ones nothing here is ever too wide.
@@ -187,60 +237,54 @@ for (const width of [320, 390])
       joined: i % 6,
       errors: i % 3,
     }));
-    await page.route('**/rest/v1/rpc/admin_overview', (route) =>
-      route.fulfill({
-        json: {
-          players: 1284,
-          joined_7d: 37,
-          active_today: 212,
-          active_7d: 640,
-          active_30d: 903,
-          minutes_7d: 18250,
-          days,
-        },
-      }),
+    const long = 'Bartholomew Worthingtonfeatherstonehaugh';
+    const names = [long, 'Noa Bartholomew', 'Muhammad Abdul-Rahman al-Khwarizmi'];
+    const who = names.map((name, i) => ({
+      id: String(i + 1),
+      name,
+      email: 'bartholomew.worthingtonfeatherstonehaugh@example.com',
+      created_at: '2027-03-01T10:00:00Z',
+      learn: 'Arabic',
+    }));
+    const answers = {
+      ...keeperAnswers(days, { ...who[0] }),
+      admin_error_stack: 'TypeError: x\n    at render (/assets/index.js:1:123456)',
+      admin_overview: {
+        players: 1284,
+        joined_7d: 37,
+        active_today: 212,
+        active_7d: 640,
+        active_30d: 903,
+        minutes_7d: 18250,
+        days,
+      },
+      // Players on the Morse road, and none on the other.
+      admin_progress: Array.from({ length: 140 }, (_, i) => ({
+        subject_id: 'morse',
+        state: {},
+        last_day: i % 2 ? '2020-01-01' : '2027-03-04',
+      })),
+      admin_requests: who,
+      admin_players: who.map((p) => ({
+        ...p,
+        last_day: '2027-03-04',
+        level: 42,
+        gold: 125000,
+        gems: 1200,
+        banned: false,
+      })),
+    };
+    for (const [fn, json] of Object.entries(answers))
+      await page.route(`**/rest/v1/rpc/${fn}`, (route) => route.fulfill({ json }));
+    await page.route('**/api/services', (route) =>
+      route.fulfill({ json: { say: true, talk: false, radio: false, voice: false } }),
     );
-    await page.route('**/rest/v1/rpc/admin_usage', (route) =>
-      route.fulfill({
-        json: {
-          songs_spent_micro: 2500000,
-          groq_used: 1240,
-          groq_cap: 1500,
-          speech_at_cap: 1,
-          speech_cap: 100,
-          song_at_cap: 0,
-          song_cap: 30,
-          testing_requests: 2,
-          testing_cap: 50,
-          db_bytes: 104857600,
-          db_cap_bytes: 524288000,
-        },
-      }),
-    );
-    const name = 'Bartholomew Worthingtonfeatherstonehaugh';
-    await page.route('**/rest/v1/rpc/admin_players', (route) =>
-      route.fulfill({
-        json: [
-          {
-            id: '2',
-            name,
-            email: 'bartholomew.worthingtonfeatherstonehaugh@example.com',
-            created_at: '2027-03-01T10:00:00Z',
-            last_day: '2027-03-04',
-            level: 42,
-            gold: 125000,
-            gems: 1200,
-            banned: false,
-          },
-        ],
-      }),
-    );
-    await page.route('**/rest/v1/rpc/admin_player_progress', (route) =>
-      route.fulfill({ json: [] }),
-    );
+    await page.route('**/rest/v1/announcements*', (route) => route.fulfill({ json: [] }));
+    const refused: string[] = [];
+    page.on('response', (r) => void (r.status() >= 400 && refused.push(r.url())));
     await page.goto('/admin');
-    const panel = page.getByRole('tabpanel', { name: 'Home' });
-    await expect(panel.getByRole('img', { name: /Active players a day/ })).toBeVisible();
+    const home = page.getByRole('tabpanel', { name: 'Home' });
+    await expect(home.getByRole('img', { name: /Active players a day/ })).toBeVisible();
     // At the usual text size each figure stays on the line of its name.
     const health = page.getByRole('tabpanel', { name: 'Health' });
     await page.getByRole('tab', { name: 'Health' }).click();
@@ -256,15 +300,22 @@ for (const width of [320, 390])
     // The root is 112.5% of the browser's size, so twice that is 225%.
     await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
     // Still read out, though not seen.
-    await expect(panel.getByRole('table', { name: /Active players a day/ })).toHaveCount(1);
-    const dragged = (of: import('@playwright/test').Locator) =>
-      of.evaluate((el) => el.scrollWidth - el.clientWidth);
-    await expect.poll(() => dragged(panel)).toBeLessThanOrEqual(0);
-    // Nor is anything, seen or not, wider than the room itself: the chart’s hidden table was.
-    const room = page.getByRole('dialog', { name: 'Keeper’s room' });
-    await expect.poll(() => dragged(room)).toBeLessThanOrEqual(0);
+    await expect(home.getByRole('table', { name: /Active players a day/ })).toHaveCount(1);
+
+    // Home: the roads are still tables to a screen reader, their words and figures whole.
+    const road = home.getByRole('table', { name: /Morse road/ });
+    await expect(road.getByRole('columnheader')).toHaveText(['Step', 'Players', 'Stalled']);
+    await expect(road.getByRole('rowheader').first()).toBeVisible();
+    await expect(road.getByRole('cell', { name: '140', exact: true })).toBeAttached();
+    expect.soft(await broken(home.locator('.admin-progress__table'))).toEqual([]);
+    await holds(page, home, 'Home');
+
     await page.getByRole('tab', { name: 'Health' }).click();
-    await expect.poll(() => dragged(health)).toBeLessThanOrEqual(0);
+    await expect(health.getByText(/somethingVeryLong/)).toBeVisible();
+    // The stack is asked for as it is opened.
+    await health.getByRole('button', { name: 'Show stack' }).click();
+    await expect(health.getByText(/TypeError: x/)).toBeVisible();
+    await holds(page, health, 'Health');
     // A figure with no room beside its name goes under it, whole, rather than in a thin column.
     expect(
       await health.locator('.admin-usage__label', { hasText: 'Database size' }).evaluate((row) => {
@@ -272,30 +323,66 @@ for (const width of [320, 390])
         return (last?.top ?? 0) >= (first?.bottom ?? 1);
       }),
     ).toBe(true);
-    for (const tab of ['Home', 'People', 'Health', 'Tools'])
-      await expect(page.getByRole('tab', { name: tab })).toBeInViewport({ ratio: 1 });
+
     const tools = page.getByRole('tabpanel', { name: 'Tools' });
     await page.getByRole('tab', { name: 'Tools' }).click();
     await expect(tools.getByLabel('Message', { exact: true })).toBeVisible();
-    await expect.poll(() => dragged(tools)).toBeLessThanOrEqual(0);
-    await expect.poll(() => dragged(room)).toBeLessThanOrEqual(0);
-    // The list of players, then an opened one with a long name.
+    await holds(page, tools, 'Tools');
+    for (const tab of ['Home', 'People', 'Health', 'Tools'])
+      await expect(page.getByRole('tab', { name: tab })).toBeInViewport({ ratio: 1 });
+
+    // People: the list and the requests, then a request being declined.
     await page.getByRole('tab', { name: 'People' }).click();
     const people = page.getByRole('tabpanel', { name: 'People' });
-    await expect(people.getByRole('button', { name: /^Bartholomew/ })).toBeVisible();
-    await expect.poll(() => dragged(people)).toBeLessThanOrEqual(0);
-    await expect.poll(() => dragged(room)).toBeLessThanOrEqual(0);
-    await people.getByRole('button', { name: /^Bartholomew/ }).click();
-    await expect(people.getByRole('heading', { name })).toBeVisible();
-    await expect.poll(() => dragged(people)).toBeLessThanOrEqual(0);
-    // The initials in the round picture stay on one line.
-    expect(
-      await people.locator('.admin-head .admin-card__av').evaluate((el) => {
-        const all = document.createRange();
-        all.selectNodeContents(el);
-        return all.getClientRects().length;
-      }),
-    ).toBe(1);
+    await expect(people.getByRole('button', { name: `Decline ${long}` })).toBeVisible();
+    const listedNames = people.locator('.admin-card__open b, .admin-card h3');
+    // Three players, and the two requests shown before “Show all”.
+    await expect(listedNames).toHaveCount(5);
+    expect.soft(await broken(listedNames), 'names in the lists').toEqual([]);
+    await holds(page, people, 'People');
+    await people.getByRole('button', { name: `Decline ${long}` }).click();
+    await expect(people.getByText(`Decline ${long}?`)).toBeVisible();
+    await holds(page, people, 'Decline');
+
+    // Each player opened: ordinary names in whole words, under the initials.
+    for (const name of names) {
+      // Longer than a double tap: the card may sit where the last tap was.
+      await page.waitForTimeout(600);
+      await people.locator('.admin-card__open', { hasText: name }).click();
+      // The player’s own heading: a request’s card has the same name.
+      const heading = people.locator('#player-name');
+      await expect(heading).toHaveText(name);
+      expect.soft(await broken(heading), name).toEqual([]);
+      // From 390 px an ordinary long word has the room: “Noa” and “Bartholomew”, two lines.
+      if (name === 'Noa Bartholomew' && width >= 390)
+        expect
+          .soft(
+            await heading.evaluate(
+              (el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight),
+            ),
+          )
+          .toBeLessThan(2.5);
+      await holds(page, people, name);
+      // The initials in the round picture stay on one line.
+      expect(
+        await people.locator('.admin-head .admin-card__av').evaluate((el) => {
+          const all = document.createRange();
+          all.selectNodeContents(el);
+          return all.getClientRects().length;
+        }),
+      ).toBe(1);
+      if (name === long) {
+        await people.getByRole('button', { name: 'Delete account' }).click();
+        const label = people.locator('label[for="delete-name"]');
+        await expect(label).toBeVisible();
+        expect.soft(await broken(label), 'Delete account').toEqual([]);
+        await holds(page, people, 'Delete account');
+      }
+      const back = page.locator('.admin-players__back');
+      await back.click();
+      await expect(back).toHaveCount(0);
+    }
+    expect(refused).toEqual([]);
   });
 
 for (const [ask, yes, call, words] of [
