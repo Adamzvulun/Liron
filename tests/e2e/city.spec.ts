@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import places from '../../src/assets/places/places.json' with { type: 'json' };
 import type { Page } from '@playwright/test';
 import { expect, test, fadesDone } from './fixtures.ts';
-import { CONTRACTS, signedIn, TODAY } from './fake-supabase.ts';
+import { CONTRACTS, fakeSupabase, signedIn, TODAY } from './fake-supabase.ts';
 
 const PLACES = [
   ['arena', '/arena'],
@@ -399,5 +399,141 @@ test.describe('the message to all players (#853)', () => {
     await expect(page.getByRole('complementary', { name: 'A message from Waymark' })).toHaveCount(
       0,
     );
+  });
+});
+
+test.describe('what is asked for ahead (#137)', () => {
+  /** The paths under /assets the page asks for, in order. */
+  const assets = (page: Page) => {
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      const { pathname } = new URL(r.url());
+      if (pathname.startsWith('/assets/')) asked.push(pathname.slice('/assets/'.length));
+    });
+    return asked;
+  };
+  const code = (asked: string[], name: string) =>
+    asked.filter((f) => f.startsWith(`${name}-`) && f.endsWith('.js'));
+  const bar = (page: Page) => page.getByRole('navigation', { name: 'Next on your road' });
+  /** The hall the road points to, and the other one. */
+  const halls = async (page: Page) => {
+    const to = await bar(page).getByRole('link', { name: 'Go' }).getAttribute('href');
+    const tower = { name: 'TowerHall', href: '/signal-tower' };
+    const khan = { name: 'Caravanserai', href: '/caravanserai' };
+    return to?.startsWith(tower.href)
+      ? { pointed: tower, other: khan }
+      : { pointed: khan, other: tower };
+  };
+
+  for (const [screen, size] of [
+    ['a phone', { width: 390, height: 844 }],
+    ['a tablet', { width: 820, height: 1180 }],
+    ['a phone on its side', { width: 844, height: 390 }],
+    ['a computer', { width: 1440, height: 900 }],
+  ] as const) {
+    test(`on ${screen}, the square’s picture is asked for before the app runs, and once`, async ({
+      page,
+    }) => {
+      test.skip(test.info().project.name === 'phone', 'sets its own sizes; one run is enough');
+      await page.setViewportSize(size);
+      await signedIn(page);
+      const asked = assets(page);
+      let run = () => {};
+      const held = new Promise<void>((done) => (run = done));
+      await page.route(/\/assets\/main-.*\.js/, async (route) => {
+        await held;
+        await route.continue();
+      });
+      await page.goto('/', { waitUntil: 'commit' });
+      const pictures = () => asked.filter((f) => /^square-(?!lit).*\.avif$/.test(f));
+      await expect.poll(() => pictures().length).toBe(1);
+      run();
+      await page.locator('.city__stage .place-picture--in').waitFor();
+      await page.waitForLoadState('networkidle');
+      expect(pictures()).toHaveLength(1);
+      expect(asked.filter((f, i) => asked.indexOf(f) !== i)).toEqual([]);
+    });
+  }
+
+  test('a hall’s code is asked for at the tap, before the walk ends', async ({ page }) => {
+    await signedIn(page);
+    await page.clock.install();
+    const asked = assets(page);
+    await page.goto('/');
+    await expect(bar(page)).toBeVisible();
+    const { other } = await halls(page);
+    await page.clock.pauseAt(Date.now() + 60_000);
+    expect(code(asked, other.name)).toEqual([]);
+    // No pointer and no focus: the click alone.
+    await page
+      .locator(`a.city__place[href="${other.href}"]`)
+      .evaluate((a: HTMLElement) => a.click());
+    await expect.poll(() => code(asked, other.name).length).toBe(1);
+    expect(new URL(page.url()).pathname).toBe('/');
+  });
+
+  test('once the square is quiet, the road’s hall is asked for, and no other', async ({ page }) => {
+    await signedIn(page);
+    const asked = assets(page);
+    await page.goto('/');
+    await expect(bar(page)).toBeVisible();
+    const { pointed, other } = await halls(page);
+    await expect.poll(() => code(asked, pointed.name).length, { timeout: 10_000 }).toBe(1);
+    expect(code(asked, other.name)).toEqual([]);
+  });
+
+  test('with save data on, only the square’s picture comes ahead of a tap', async ({ page }) => {
+    await page.addInitScript(() =>
+      Object.defineProperty(navigator, 'connection', { value: { saveData: true } }),
+    );
+    await signedIn(page);
+    const asked = assets(page);
+    await page.goto('/');
+    await expect(bar(page)).toBeVisible();
+    await expect(page.locator('link[rel="preload"][as="image"]')).toHaveCount(1);
+    const { other } = await halls(page);
+    await page.locator(`a.city__place[href="${other.href}"]`).focus();
+    await bar(page).getByRole('link', { name: 'Go' }).focus();
+    await page.waitForTimeout(4000); // past the quiet moment
+    expect(code(asked, 'TowerHall')).toEqual([]);
+    expect(code(asked, 'Caravanserai')).toEqual([]);
+  });
+
+  test('signed out, no picture of the square is asked for ahead', async ({ page }) => {
+    await fakeSupabase(page);
+    await page.goto('/login');
+    await expect(page.locator('link[data-sign-in]').first()).toBeAttached();
+    await expect(page.locator('link[rel="preload"][as="image"]')).toHaveCount(0);
+  });
+
+  test('an early fetch that failed leaves the hall opening later, with its styles', async ({
+    page,
+  }) => {
+    await signedIn(page);
+    await page.goto('/');
+    await expect(bar(page)).toBeVisible();
+    const { other } = await halls(page);
+    const files = new RegExp(`/assets/${other.name}-.*\\.(js|css)$`);
+    let failed = 0;
+    await page.route(files, (route) => {
+      failed += 1;
+      return route.abort();
+    });
+    await page.locator(`a.city__place[href="${other.href}"]`).focus();
+    await expect.poll(() => failed).toBeGreaterThan(0);
+    await page.evaluate(() => Object.assign(window, { stayed: true }));
+    await page.unroute(files);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(new RegExp(`${other.href}$`));
+    await expect(page.locator('.hall-next, .hall-sign').first()).toBeVisible();
+    const bare = await page.evaluate(
+      (name) =>
+        [...document.querySelectorAll<HTMLLinkElement>('link[rel="stylesheet"]')].filter(
+          (l) => l.href.includes(`/${name}-`) && !l.sheet,
+        ).length,
+      other.name,
+    );
+    expect(bare).toBe(0);
+    expect(await page.evaluate(() => 'stayed' in window)).toBe(true);
   });
 });

@@ -1,9 +1,10 @@
 import { lazy } from 'react';
+import { loadAgain } from '../../core/loadAgain.ts';
 import type { SubjectInfo } from '../../core/subject.ts';
 // The hall loads when you enter it, so the square doesn't wait for it (#124).
-const Caravanserai = lazy(() =>
-  import('./Caravanserai.tsx').then((m) => ({ default: m.Caravanserai })),
-);
+const loadHall = loadAgain(() => import('./Caravanserai.tsx'));
+const Caravanserai = lazy(() => loadHall().then((m) => ({ default: m.Caravanserai })));
+const loadRoad = loadAgain(() => import('./road.ts'));
 
 export const arabic: SubjectInfo = {
   id: 'arabic',
@@ -16,9 +17,9 @@ export const arabic: SubjectInfo = {
     script: { text: 'ا ب ت ن ي', lang: 'ar', dir: 'rtl' },
   },
   welcome: 'Sit down at the Caravanserai',
-  road: (state, ctx) => import('./road.ts').then((m) => m.arabicRoad(state, ctx)),
+  road: (state, ctx) => loadRoad().then((m) => m.arabicRoad(state, ctx)),
   testRoad: async () => {
-    const [r, l] = await Promise.all([import('./road.ts'), import('./level.ts')]);
+    const [r, l] = await Promise.all([loadRoad(), import('./level.ts')]);
     return {
       steps: r.ARABIC_ROAD,
       chapters: r.ARABIC_ROAD_CHAPTERS,
@@ -32,4 +33,6 @@ export const arabic: SubjectInfo = {
   skills: ['listen', 'read', 'write', 'speak'],
   hallPlaces: ['court', 'common'],
   Hall: Caravanserai,
+  fetchHall: loadHall,
+  fetchRoad: loadRoad,
 };
