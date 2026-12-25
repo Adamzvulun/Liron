@@ -30,7 +30,7 @@ test('the groups come in their order, and what Adam can see is in plain view', a
   ]);
   await expect(
     page.getByText(
-      'Your name, email, progress and activity, never your notes, recordings or pasted lyrics.',
+      'Your name, email, progress, activity and the messages you send Adam, never your notes, recordings or pasted lyrics.',
     ),
   ).toBeVisible();
 });

@@ -62,6 +62,7 @@ export const PHONE_SPECS = [
   'load-budget',
   'market',
   'market-try',
+  'messages',
   'milestone-check',
   'morse-hall',
   'morse-large-text',
