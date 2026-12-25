@@ -1,6 +1,6 @@
 # 0069 — Your House seen from the corner, with a figure that walks
 
-- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Built in `src/core/home/corner/`: the only view of a house, yours or a friend’s (#1029). The old view’s files go in a later pull request (step 3 of #1029).
+- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Built in `src/core/home/corner/`: the only view of a house, yours or a friend’s (#1029). The old view’s files are deleted (#1366).
 - **Date:** 2026-12-21
 - **Look:** [home-v1](../design/home-v1/README.md), pictures and two clips.
 - **Replaces:** the *Perspective* choice and the room's size in [0055](0055-a-walkable-home-drawn-in-the-page.md). Keeps its *Drawing* and *Storing* choices.

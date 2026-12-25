@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/auth-js';
-import { isDropped, isSwitching, type AccountClient } from './accounts.ts';
+import { isDropped, isSwitching, signedInId, type AccountClient } from './accounts.ts';
+import { needsNewPassword } from './config.ts';
 
 // A page is for one account for as long as it lives (#1142). What it has read, and what waits to
 // be saved, is that account's, so under another one it sends nothing and starts afresh.
@@ -50,10 +51,10 @@ export async function ownSession(client: AccountClient): Promise<Session | null>
   return session && isOwn(session.user.id) ? session : null;
 }
 
-/** The account a request is signed for; '' for a key that names none. */
-function signedFor(headers: HeadersInit | undefined): string {
+/** The account a token names; '' for one that names none. */
+function accountOf(token: string): string {
   try {
-    const part = new Headers(headers).get('Authorization')?.split('.')[1] ?? '';
+    const part = token.split('.')[1] ?? '';
     const { sub } = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/'))) as {
       sub?: unknown;
     };
@@ -61,6 +62,21 @@ function signedFor(headers: HeadersInit | undefined): string {
   } catch {
     return '';
   }
+}
+
+/** The account a request is signed for; '' for a key that names none. */
+const signedFor = (headers: HeadersInit | undefined) =>
+  accountOf(new Headers(headers).get('Authorization') ?? '');
+
+/**
+ * The account of an emailed link for somebody other than the one signed in on this device, which
+ * may have to wait (#1431); '' for any other address.
+ */
+export function linkForAnother(hash: string): string {
+  if (!needsNewPassword(hash)) return '';
+  const link = accountOf(new URLSearchParams(hash.slice(1)).get('access_token') ?? '');
+  const here = signedInId();
+  return here && link !== here ? link : '';
 }
 
 /**

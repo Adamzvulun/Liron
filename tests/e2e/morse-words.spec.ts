@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn, type SubjectCall } from './fake-supabase.ts';
+import { hiddenKeys, PHONES } from './phone-keys.ts';
 
 /** Presses `key` the moment `words` are first drawn, before anything that runs after painting. */
 const pressAsItAppears = (page: Page, words: string, key: string) =>
@@ -198,4 +199,104 @@ test.describe('the Codebook in the Signal Tower (#154)', () => {
     await expect(page.getByText(/Opens with your first digit/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Start the rush' })).toHaveCount(0);
   });
+
+  test.describe('with many letters, on a phone', () => {
+    test.use({ hasTouch: true, isMobile: true });
+    for (const size of PHONES)
+      test(`all the keys and Answer are in view at ${size.width}x${size.height} (#1374)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        const met = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
+        await signedIn(page, [], [], { unlocked: met.length, met, trials: [1, 2, 3, 4, 5] });
+        await page.goto('/signal-tower?open=words');
+        await page.getByRole('button', { name: 'Start a round' }).click();
+        await expect(page.getByText('Word 1 of 10 · type what you heard')).toBeVisible({
+          timeout: 10_000,
+        });
+        expect(await hiddenKeys(page, ['.words__typed', '.words__send'])).toEqual([]);
+      });
+
+    test('Rush, sideways: all the keys and Answer are in view (#1374)', async ({ page }) => {
+      await page.setViewportSize({ width: 844, height: 390 });
+      const met = [...'KMURESNAPTLWI.JZ=FOY,VG5'];
+      await signedIn(page, [], [], { unlocked: met.length, met, trials: [1, 2] });
+      await page.goto('/signal-tower?open=words');
+      await page.getByRole('button', { name: 'Start the rush' }).click();
+      await expect(page.getByRole('button', { name: 'Answer' })).toBeVisible();
+      expect(await hiddenKeys(page, ['.lesson__kicker', '.words__send'])).toEqual([]);
+    });
+    for (const size of PHONES.slice(1))
+      test(`16 letters and Answer are in view at ${size.width}x${size.height} (#1374)`, async ({
+        page,
+      }) => {
+        await page.setViewportSize(size);
+        const met = [...'KMURESNAPTLWI.JZ'];
+        await signedIn(page, [], [], { unlocked: met.length, met, trials: [1] });
+        await page.goto('/signal-tower?open=words');
+        await page.getByRole('button', { name: 'Start a round' }).click();
+        await expect(page.getByText('Word 1 of 10 · type what you heard')).toBeVisible({
+          timeout: 10_000,
+        });
+        expect(await hiddenKeys(page, ['.words__typed', '.words__send'])).toEqual([]);
+      });
+
+    test('Rush, upright: the line about the last call keeps Answer in view (#1374)', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      const met = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
+      await signedIn(page, [], [], { unlocked: met.length, met, trials: [1, 2, 3, 4, 5] });
+      await page.goto('/signal-tower?open=words');
+      await page.getByRole('button', { name: 'Start the rush' }).click();
+      const key = page.locator('.lesson__pad').getByRole('button', { name: 'K', exact: true });
+      await expect(key).toBeEnabled({ timeout: 10_000 });
+      await key.click();
+      await page.getByRole('button', { name: 'Answer' }).click();
+      await expect(page.locator('.words__flash')).toBeVisible();
+      expect(await hiddenKeys(page, ['.words__flash', '.words__send'])).toEqual([]);
+    });
+  });
+});
+
+test.describe('the keys hold still at the first letter typed (#1374)', () => {
+  test.use({ hasTouch: true, isMobile: true });
+  const met = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
+  const rounds = {
+    Codebook: ['words', 'Start a round'],
+    Rush: ['words', 'Start the rush'],
+    'Koch run': ['koch', /^(Begin|Start)/],
+  } as const;
+  for (const [name, [open, start]] of Object.entries(rounds))
+    for (const size of [...PHONES, { width: 360, height: 740 }])
+      for (const text of [100, 200])
+        test(`${name} at ${size.width}x${size.height}, ${text}% text`, async ({ page }) => {
+          await page.setViewportSize(size);
+          await signedIn(page, [], [], {
+            unlocked: met.length,
+            met,
+            trials: [1, 2, 3, 4, 5],
+            runs: 9,
+          });
+          await page.goto(`/signal-tower?open=${open}`);
+          await page.getByRole('button', { name: start }).first().click();
+          if (text === 200)
+            await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+          const key = page.locator('.lesson__pad').getByRole('button', { name: 'K', exact: true });
+          await expect(key).toBeEnabled({ timeout: 10_000 });
+          await page.evaluate(() => document.fonts.ready);
+          // Where the key is on the page, however far the page is scrolled.
+          const place = () =>
+            key.evaluate((el) => Math.round(el.getBoundingClientRect().top + window.scrollY));
+          const before = await place();
+          await page.keyboard.press('k');
+          await expect(page.getByTestId('copied')).toHaveText('K');
+          expect(await place()).toBe(before);
+          // Nor are the empty box's words cut: whole, or out of sight.
+          await page.keyboard.press('Backspace');
+          const cut = await page
+            .locator('.lesson__copied')
+            .evaluate((box) => box.scrollHeight - box.clientHeight);
+          expect(cut).toBeLessThanOrEqual(0);
+        });
 });

@@ -1,19 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Route } from '@playwright/test';
-import { expect, test, fadesDone } from './fixtures.ts';
+import { expect, test, fadesDone, pastDoubleTap } from './fixtures.ts';
 import { fakeSession, signedIn, type SubjectCall } from './fake-supabase.ts';
+import { asking, listed, markLive } from './keeper.ts';
 
 // The admin page (#840): the database's is_admin() decides (#839); the page asks nothing else.
-const asking = async (page: import('@playwright/test').Page, answer: boolean | 'error') => {
-  await signedIn(page);
-  // Registered after the fake database's, so it answers first.
-  await page.route('**/rest/v1/rpc/is_admin', (route) =>
-    answer === 'error'
-      ? route.fulfill({ status: 500, json: { message: 'boom' } })
-      : route.fulfill({ json: answer }),
-  );
-};
-
 test('a player who is not an admin sees the lost page', async ({ page }) => {
   await asking(page, false);
   await page.goto('/admin');
@@ -232,10 +223,13 @@ test('the Requests tab lists sign-ups, asks before declining, and axe is clean',
   await page.getByRole('button', { name: 'Decline Dana' }).click();
   await expect(page.getByText('Decline Dana?')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Yes, decline' })).toBeFocused();
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Keep', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Decline Dana' })).toBeFocused();
   await expect(page.getByRole('heading', { name: '2 waiting' })).toBeVisible();
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Decline Dana' }).click();
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Yes, decline' }).click();
   await expect(page.getByRole('heading', { name: '1 waiting' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '1 waiting' })).toBeFocused();
@@ -306,8 +300,8 @@ test('the Players tab searches, opens a player’s roads, and axe is clean', asy
   await expect(page.getByRole('heading', { name: 'Noa' })).toBeFocused();
   await expect(page.getByRole('progressbar', { name: 'Morse road' })).toBeVisible();
   expect(asked).toEqual({ p_id: '2' });
-  await page.getByRole('button', { name: 'Back to players' }).click();
-  await expect(page.getByRole('searchbox')).toBeFocused();
+  await page.getByRole('button', { name: '‹ People' }).click();
+  await expect(page.getByRole('button', { name: 'Noa' })).toBeFocused();
   await expect(page.getByRole('searchbox')).toHaveValue('NOA@');
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -366,7 +360,13 @@ test('the Test tab puts the admin at a step, asking first, for the signed-in use
     .getByRole('button', { name: /^Put me here:/ })
     .nth(3)
     .click();
-  await expect(page.getByRole('button', { name: 'Yes, do it' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Keep', exact: true })).toBeFocused();
+  // The words are read with each answer, and only there.
+  for (const name of ['Keep', 'Yes, do it'])
+    await expect(page.getByRole('button', { name, exact: true })).toHaveAccessibleDescription(
+      /replaces your own saved progress.*can’t be undone/,
+    );
+  await expect(page.getByRole('status').filter({ hasText: 'can’t be undone' })).toHaveCount(0);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -630,10 +630,12 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
   await panel.getByRole('button', { name: 'Reset Morse road' }).click();
   await expect(panel.getByText('Reset Morse road for this player?')).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Keep', exact: true })).toBeFocused();
+  await pastDoubleTap(page);
   await panel.getByRole('button', { name: 'Keep', exact: true }).click();
   await expect(panel.getByRole('button', { name: 'Reset Morse road' })).toBeFocused();
   expect(calls).toEqual([]);
   await panel.getByRole('button', { name: 'Reset Morse road' }).click();
+  await pastDoubleTap(page);
   await panel.getByRole('button', { name: 'Yes, reset' }).click();
   await expect(panel.getByRole('status').filter({ hasText: 'Reset Morse road.' })).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Reset Morse road' })).toBeFocused();
@@ -641,6 +643,7 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
   await expect(panel.getByRole('button', { name: 'Give' })).toBeDisabled();
   await panel.getByLabel(/^Gold/).fill('100');
   await panel.getByLabel(/^Why/).fill('lost a day');
+  await pastDoubleTap(page);
   await panel.getByRole('button', { name: 'Give' }).click();
   await expect(
     panel.getByRole('status').filter({ hasText: 'Gave 100 gold and 0 gems.' }),
@@ -664,21 +667,24 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
   fail = true;
   await panel.getByLabel(/^Gems/).fill('2');
   await panel.getByLabel(/^Why/).fill('again');
+  await pastDoubleTap(page);
   await panel.getByRole('button', { name: 'Give' }).click();
   await expect(panel.getByRole('alert').filter({ hasText: 'hasn’t started' })).toBeVisible();
   // A second try of the same form keeps its key; a changed form gets a new one.
   const failed = sent().p_key;
   expect(failed).not.toBe(first.p_key);
+  await pastDoubleTap(page);
   await panel.getByRole('button', { name: 'Give' }).click();
   await expect.poll(() => calls.length).toBe(4);
   expect(sent().p_key).toBe(failed);
   await panel.getByLabel(/^Gems/).fill('3');
+  await pastDoubleTap(page);
   await panel.getByRole('button', { name: 'Give' }).click();
   await expect.poll(() => calls.length).toBe(5);
   expect(sent().p_key).not.toBe(failed);
 });
 
-test('Accept sends only the id, drops the row, and handles already, a failure and a gone row', async ({
+test('Accept sends only the id, answers on its card, and handles already, a failure and a gone row', async ({
   page,
 }) => {
   await asking(page, true);
@@ -714,10 +720,14 @@ test('Accept sends only the id, drops the row, and handles already, a failure an
   await page.goto('/admin');
   await page.getByRole('tab', { name: 'People' }).click();
   await expect(page.getByRole('heading', { name: '4 waiting' })).toBeVisible();
+  await page.getByRole('button', { name: 'Show all 4' }).click();
+  const card = (email: string) => page.getByRole('listitem').filter({ hasText: email });
 
   await page.getByRole('button', { name: 'Accept Dana' }).click();
-  await expect(page.getByRole('heading', { name: '3 waiting' })).toBeFocused();
-  await expect(page.getByText('dana@example.com')).toHaveCount(0);
+  await expect(card('dana@example.com').getByText('Invite sent.')).toBeVisible();
+  await expect(card('dana@example.com').getByRole('heading', { name: 'Dana' })).toBeFocused();
+  await expect(card('dana@example.com').getByRole('button')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '3 waiting' })).toBeVisible();
   expect(sent[0]?.body).toEqual({ action: 'accept', id: 'r1' });
   expect(sent[0]?.auth).toMatch(/^Bearer \S+$/);
 
@@ -726,18 +736,96 @@ test('Accept sends only the id, drops the row, and handles already, a failure an
   await expect(page.getByRole('heading', { name: '2 waiting' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Accept Kim' }).click();
-  await expect(page.getByRole('alert').filter({ hasText: 'Couldn’t do that one' })).toBeVisible();
-  await expect(page.getByText('kim@example.com')).toBeVisible();
+  await expect(card('kim@example.com').getByRole('status')).toHaveText(
+    'Couldn’t send the invite. Try again.',
+  );
   await expect(page.getByRole('button', { name: 'Accept Kim' })).toBeFocused();
 
   const before = loads;
   await page.getByRole('button', { name: 'Accept Sam' }).click();
   await expect(page.getByRole('heading', { name: '1 waiting' })).toBeVisible();
   expect(loads).toBeGreaterThan(before);
+  await expect(page.getByText('sam@example.com')).toHaveCount(0);
+  // Reading the list again keeps the answered cards.
+  await expect(card('dana@example.com').getByText('Invite sent.')).toBeVisible();
+  await expect(card('lee@example.com').getByText('Already a player')).toBeVisible();
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
+});
+
+test('an Accept with no answer can be pressed again, and a row already gone is said', async ({
+  page,
+}) => {
+  await asking(page, true);
+  const rows = ['Dana', 'Lee'].map((name, i) => ({
+    id: `r${i}`,
+    name,
+    email: `${name.toLowerCase()}@example.com`,
+    learn: null,
+    created_at: '2027-03-01T10:00:00Z',
+  }));
+  await page.route('**/rest/v1/rpc/admin_requests', (route) => route.fulfill({ json: rows }));
+  const open: Route[] = [];
+  await page.route('**/api/admin', (route) => void open.push(route));
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'People' }).click();
+  const card = (name: string) =>
+    page.getByRole('listitem').filter({ hasText: `${name.toLowerCase()}@example.com` });
+  const answer = (name: string) => card(name).getByRole('status');
+
+  // The server's own "no answer" from the mail call is none here either.
+  await page.getByRole('button', { name: 'Accept Lee' }).click();
+  await expect.poll(() => open.length).toBe(1);
+  await open[0]?.fulfill({ status: 504, json: { error: 'timeout' } });
+  await expect(answer('Lee')).toHaveText('No answer yet. The invite may have gone out.');
+  // Pressed again, and the row is gone: the first press got through.
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: 'Accept Lee' }).click();
+  await expect.poll(() => open.length).toBe(2);
+  await open[1]?.fulfill({ status: 404, json: { error: 'no-request' } });
+  await expect(answer('Lee')).toHaveText(
+    'This request is already cleared. The invite may have gone out.',
+  );
+});
+
+test('a Decline on an unanswered card whose request is already cleared says so', async ({
+  page,
+}) => {
+  await asking(page, true);
+  const dana = {
+    id: 'r1',
+    name: 'Dana',
+    email: 'dana@example.com',
+    learn: null,
+    created_at: '2027-03-01T10:00:00Z',
+  };
+  let cleared = false;
+  await page.route('**/rest/v1/rpc/admin_requests', (route) =>
+    route.fulfill({ json: cleared ? [] : [dana] }),
+  );
+  await page.route('**/rest/v1/rpc/admin_decline_request', (route) =>
+    route.fulfill({ status: 404, json: { code: 'P0002', message: 'no such request' } }),
+  );
+  // The invite went out and the row is gone, but the answer says only that none came.
+  await page.route('**/api/admin', (route) => {
+    cleared = true;
+    return route.fulfill({ status: 504, json: { error: 'timeout' } });
+  });
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'People' }).click();
+  const card = page.getByRole('listitem').filter({ hasText: 'dana@example.com' });
+  await page.getByRole('button', { name: 'Accept Dana' }).click();
+  await expect(card.getByRole('status')).toContainText('No answer yet.');
+  await page.getByRole('button', { name: 'Decline Dana' }).click();
+  await page.getByRole('button', { name: 'Yes, decline' }).click();
+  await expect(card.getByRole('status')).toHaveText(
+    'This request is already cleared. The invite may have gone out.',
+  );
+  await expect(card.getByRole('button')).toHaveCount(0);
+  await expect(card.getByRole('heading', { name: 'Dana' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: '0 waiting' })).toBeVisible();
 });
 
 test('a player’s page switches access off and deletes after the name is typed', async ({
@@ -797,8 +885,17 @@ test('a player’s page switches access off and deletes after the name is typed'
   expect(sent).toHaveLength(2);
   expect(sent[1]?.body).toBe('{"action":"delete","user":"22222222-2222-2222-2222-222222222222"}');
   // Back on the list, the deleted player is gone without a reload.
-  await panel.getByRole('button', { name: 'Back to players' }).click();
+  await page.getByRole('button', { name: '‹ People' }).click();
   await expect(panel.getByText('No players yet.')).toBeVisible();
+  // Forward steps off the deleted player again: nothing of theirs comes back.
+  await page.goForward();
+  await expect
+    .poll(() =>
+      page.evaluate(() => (history.state as { keeper?: { player?: string } })?.keeper?.player),
+    )
+    .toBeUndefined();
+  await expect(panel.getByText('No players yet.')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Delete account' })).toHaveCount(0);
 });
 
 // The first page is painted under the sheet and follows it in the page, so it must wait (#1184).
@@ -830,15 +927,6 @@ test('a first page that comes due under the keeper’s room waits for it to clos
 });
 
 // The keeper's room (#911, ADR 0067): a sheet over the city, opened from the purse.
-const listed = async (page: import('@playwright/test').Page, answer: boolean | 'error') => {
-  await asking(page, true);
-  await page.route('**/rest/v1/rpc/admin_listed', (route) =>
-    answer === 'error'
-      ? route.fulfill({ status: 500, json: { message: 'boom' } })
-      : route.fulfill({ json: answer }),
-  );
-};
-
 test('the lost page in the keeper’s room leaves its close button free (#1047)', async ({
   page,
 }) => {
@@ -1003,7 +1091,7 @@ test('each section opens from the purse, axe is clean, and nothing spills sidewa
       await sheet.getByRole('tab', { name }).click();
       await expect(sheet.getByRole('tabpanel', { name })).toBeVisible();
       if (name === 'People') {
-        const back = sheet.getByRole('button', { name: 'Back to players' });
+        const back = sheet.getByRole('button', { name: '‹ People' });
         if (await back.isVisible()) await back.click();
         await expect(sheet.getByText('2 players').filter({ visible: true }).first()).toBeVisible();
       }
@@ -1111,6 +1199,7 @@ test('Health says which services are switched on, asked once; Settings has no su
 
   // Closing the room and coming back doesn't ask again, and neither does Settings, which has no list.
   await page.getByRole('button', { name: 'Close the keeper’s room' }).click();
+  await pastDoubleTap(page);
   await page.getByRole('link', { name: 'Settings' }).click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
   await expect(page.getByText(/Services|Sit and talk|Radio operators/)).toHaveCount(0);
@@ -1201,6 +1290,7 @@ const lost = (route: Route) => route.abort('connectionreset');
 
 /** The keeper has Give in the middle of the screen, and presses it. */
 const press = async (give: Locator) => {
+  await pastDoubleTap(give.page());
   await give.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   await give.click();
 };
@@ -1215,12 +1305,6 @@ const besideGive = async (message: Locator, give: Locator) => {
   expect(gap, 'pixels between Give and its message').toBeLessThanOrEqual(96);
 };
 
-// A screen reader reads an alert as it appears, but a status only if it was on the page before
-// its words were: mark those there now.
-const markLive = (page: Page) =>
-  page
-    .locator('[role="status"], [aria-live="polite"], [aria-live="assertive"]')
-    .evaluateAll((els) => els.forEach((el) => el.setAttribute('data-was-there', '')));
 const readOut = (message: Locator) =>
   message.evaluate((el) => !!el.closest('[role="alert"], [data-was-there]'));
 
@@ -1254,7 +1338,7 @@ test('a gift that works says so beside Give, read out, and is gone on the way ba
   await expect(done).toBeVisible();
   await besideGive(done, give);
   expect(await readOut(done), 'a screen reader hears it').toBe(true);
-  await sheet.getByRole('button', { name: 'Back to players' }).click();
+  await sheet.getByRole('button', { name: '‹ People' }).click();
   await sheet.getByRole('button', { name: 'Noa' }).click();
   await expect(give).toBeVisible();
   await expect(sheet.getByText('Gave 100 gold')).toHaveCount(0);
@@ -1336,7 +1420,11 @@ test('while a gift with no answer is on its way, Give looks busy and sends no ot
   await page.mouse.move(0, 0);
   await expect.poll(() => keys.length).toBe(1);
   await expect.poll(() => look(give), 'sending, against ready').not.toBe(ready);
+  // Later than a double tap, so it is Give that has to say no, not the room.
+  await pastDoubleTap(page);
   await give.click({ force: true });
+  // Time for a second gift to reach the database, were one sent.
+  await page.waitForTimeout(500);
   expect(keys).toHaveLength(1);
 });
 
@@ -1413,7 +1501,7 @@ test('a gift with no answer yet keeps its key when the player’s page is left',
   await gold.fill('100');
   await why.fill('lost a day');
   await again(give, keys, 1);
-  await sheet.getByRole('button', { name: 'Back to players' }).click();
+  await sheet.getByRole('button', { name: '‹ People' }).click();
   await sheet.getByRole('button', { name: 'Noa' }).click();
   await gold.fill('100');
   await why.fill('lost a day');
@@ -1442,12 +1530,14 @@ test('while a gift is on its way, Yes, reset waits, and focus stays where the ke
   await sheet.getByRole('button', { name: 'Reset Morse road' }).click();
   const yes = sheet.getByRole('button', { name: 'Yes, reset' });
   await expect(yes).toBeDisabled();
+  await pastDoubleTap(page);
   await yes.click({ force: true });
   await expect(yes).toBeVisible();
   expect(resets).toBe(0);
   answer();
   await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
   await expect(yes).toBeFocused();
+  await pastDoubleTap(page);
   await yes.click();
   await expect.poll(() => resets).toBe(1);
 });
@@ -1516,6 +1606,7 @@ test('reset, switch off and switch on answer in their own card, in view', async 
   await page.route('**/api/admin', (route) => route.fulfill({ json: {} }));
   const reset = sheet.getByRole('region', { name: 'Reset a road' });
   await reset.getByRole('button', { name: 'Reset Morse road' }).click();
+  await pastDoubleTap(page);
   await reset.getByRole('button', { name: 'Yes, reset' }).click();
   await expect(reset.getByText('Reset Morse road.')).toBeInViewport({ ratio: 1 });
   const access = sheet.getByRole('region', { name: 'Access and account' });
@@ -1525,6 +1616,7 @@ test('reset, switch off and switch on answer in their own card, in view', async 
   ] as const) {
     const button = access.getByRole('button', { name: press });
     await button.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    await pastDoubleTap(page);
     await button.click();
     await expect(access.getByText(says)).toBeInViewport({ ratio: 1 });
     await expect(button).toBeFocused();
@@ -1567,8 +1659,7 @@ for (const how of ['left the page', 'closed the keeper’s room'] as const)
     const { keys, answer } = await heldGift(page);
     await fillGift(gold, why);
     await again(give, keys, 1);
-    if (how === 'left the page')
-      await sheet.getByRole('button', { name: 'Back to players' }).click();
+    if (how === 'left the page') await sheet.getByRole('button', { name: '‹ People' }).click();
     else await sheet.getByRole('button', { name: 'Close' }).click();
     const done = page.waitForResponse('**/rest/v1/rpc/admin_gift');
     answer();
@@ -1581,7 +1672,8 @@ for (const how of ['left the page', 'closed the keeper’s room'] as const)
     await fillGift(gold, why);
     await press(give);
     await expect(sheet.getByText(/had already gone through/)).toBeVisible();
-    // A second tap finds an empty form.
+    // A second tap finds an empty form: a later one than the room’s guard stops.
+    await pastDoubleTap(page);
     await give.click({ force: true });
     expect(keys).toHaveLength(1);
     // Typed again, it is a second gift, and is paid.
@@ -1656,4 +1748,327 @@ test('a waiting “Yes, delete” stays red, and fades like other disabled butto
   await expect(yes).toBeDisabled();
   await expect(yes).toHaveCSS('background-color', 'rgb(154, 63, 31)');
   await expect(yes).toHaveCSS('opacity', '0.7');
+});
+
+// What playing the room showed (#1400).
+/** The room with 25 sign-ups and 40 players; an Accept is answered at once. */
+const crowded = async (page: Page, requests = 25, inRoom = false) => {
+  // In the room's sheet, or the room on a page of its own (an account not listed).
+  await (inRoom ? listed(page, true) : asking(page, true));
+  await page.route('**/rest/v1/rpc/admin_requests', (route) =>
+    route.fulfill({
+      json: Array.from({ length: requests }, (_, i) => ({
+        id: `r${i + 1}`,
+        name: `Asker ${i + 1}`,
+        email: `asker${i + 1}@example.com`,
+        learn: null,
+        created_at: '2027-03-01T10:00:00Z',
+      })),
+    }),
+  );
+  await page.route('**/rest/v1/rpc/admin_players', (route) =>
+    route.fulfill({
+      json: Array.from({ length: 40 }, (_, i) => ({
+        id: String(i),
+        name: `Player ${i + 1}`,
+        email: `p${i}@x.com`,
+        created_at: '2027-03-01T10:00:00Z',
+        last_day: null,
+        level: 3,
+        gold: 5,
+        gems: 1,
+        banned: false,
+      })),
+    }),
+  );
+  await page.route('**/api/admin', (route) => route.fulfill({ json: { ok: true } }));
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'People' }).click();
+  await expect(page.getByRole('heading', { name: `${requests} waiting` })).toBeVisible();
+};
+const accept = (page: Page, n: number) =>
+  page.getByRole('button', { name: `Accept Asker ${n}`, exact: true });
+
+test('“Show fewer” keeps its button in sight, with the requests above it', async ({ page }) => {
+  await crowded(page);
+  await page.getByRole('button', { name: 'Show all 25' }).click();
+  const fold = page.getByRole('button', { name: 'Show fewer' });
+  // Down past the last request card, then a real press, which gives the button the focus.
+  await page.getByText('asker25@example.com').scrollIntoViewIfNeeded();
+  await pastDoubleTap(page);
+  await fold.click();
+  const all = page.getByRole('button', { name: 'Show all 25' });
+  await expect(all).toBeFocused();
+  await expect(all).toBeInViewport({ ratio: 1 });
+  await expect(accept(page, 2)).toBeInViewport();
+});
+
+test('folded, the answered cards stay and the next two waiting are there', async ({ page }) => {
+  await crowded(page);
+  await accept(page, 1).click();
+  await accept(page, 2).click();
+  await expect(page.getByRole('heading', { name: '23 waiting' })).toBeVisible();
+  for (const n of [3, 4]) await expect(accept(page, n)).toBeVisible();
+  await expect(accept(page, 5)).toHaveCount(0);
+  await expect(page.getByText('Invite sent.')).toHaveCount(2);
+  // “Show fewer” puts the answered ones away.
+  await page.getByRole('button', { name: 'Show all 23' }).click();
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: 'Show fewer' }).click();
+  await expect(page.getByText('Invite sent.')).toHaveCount(0);
+  await expect(accept(page, 3)).toBeVisible();
+});
+
+test('with every card answered there is nothing to show all of', async ({ page }) => {
+  await crowded(page, 3);
+  for (const n of [1, 2, 3]) await accept(page, n).click();
+  await expect(page.getByRole('heading', { name: '0 waiting' })).toBeVisible();
+  await expect(page.getByText('Invite sent.')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: /^Show / })).toHaveCount(0);
+});
+
+// A double tap on a button that asks: the second lands where the page has moved.
+for (const ask of ['Back to the start', 'Unlock everything', 'Put me here'])
+  test(`a double tap on “${ask}” asks, and does no more`, async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    // In the room, as from the purse: a sheet with a tab bar under it.
+    await listed(page, true);
+    await page.goto('/admin');
+    await page.getByRole('tab', { name: 'Tools' }).click();
+    const button =
+      ask === 'Put me here'
+        ? page.getByRole('button', { name: /^Put me here:/ }).nth(6)
+        : page.getByRole('button', { name: ask });
+    const step = (await button.getAttribute('aria-label'))?.split(': ')[1];
+    // As low as it can be tapped, just above the tab bar.
+    await button.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    const at = await button.boundingBox();
+    if (!at) throw new Error('no button');
+    const spot = [at.x + at.width / 2, at.y + at.height - 4] as const;
+    await page.mouse.click(...spot);
+    await page.waitForTimeout(150);
+    await page.mouse.click(...spot);
+    const keep = page.getByRole('button', { name: 'Keep', exact: true });
+    await expect(keep).toBeFocused();
+    await expect(keep).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('#test-ask')).toBeInViewport({ ratio: 1 });
+    if (step) await expect(page.locator('#test-ask')).toContainText(`“${step}”`);
+    await expect(page.getByRole('dialog', { name: 'Keeper’s room' })).toBeVisible();
+    // Still in the room, not in a lesson.
+    expect(new URL(page.url()).pathname).toBe('/admin');
+  });
+
+test('leaving after a lost gift says it may have gone through', async ({ page }) => {
+  const { sheet, give, gold, why } = await atNoa(page);
+  await gifts(page, lost);
+  await gold.fill('100');
+  await why.fill('lost a day');
+  await press(give);
+  await expect(sheet.getByRole('alert')).not.toBeEmpty();
+  await sheet.getByRole('button', { name: '‹ People' }).click();
+  const ask = page.getByRole('alertdialog');
+  await expect(ask).toContainText('may or may not have gone through');
+  await expect(ask).not.toContainText('hasn’t been sent');
+  // The same gift, typed again after Discard or with a space more, may still be paid.
+  await ask.getByRole('button', { name: 'Discard it' }).click();
+  await sheet.getByRole('button', { name: 'Noa' }).click();
+  await gold.fill('100');
+  await why.fill('lost a day ');
+  await sheet.getByRole('button', { name: '‹ People' }).click();
+  await expect(ask).toContainText('may or may not have gone through');
+  // Typed anew, it is only unsent.
+  await ask.getByRole('button', { name: 'Keep writing' }).click();
+  await why.fill('another day');
+  await sheet.getByRole('button', { name: '‹ People' }).click();
+  await expect(ask).toContainText('hasn’t been sent');
+});
+
+// The room's history beside a hall's (#1385): an open station is an entry of its own.
+test('after the room’s Back and its question, a station’s Back still goes to the hall', async ({
+  page,
+}) => {
+  const { sheet, gold } = await atNoa(page);
+  await gold.fill('100');
+  // Back over something typed: the step forward brings up the question.
+  await page.goBack();
+  await page.getByRole('button', { name: 'Discard it' }).click();
+  await expect(sheet.getByRole('button', { name: 'Noa' })).toBeVisible();
+  await page.goBack();
+  await expect(sheet).toHaveCount(0);
+  await page.getByRole('heading', { name: 'Signal Tower' }).click();
+  await pastDoubleTap(page);
+  await page.getByRole('tab', { name: /^Lamp room/ }).click();
+  await page
+    .getByRole('tabpanel')
+    .getByRole('button', { name: /^Sending\b/ })
+    .click();
+  const wayBack = page.getByRole('button', { name: '← Tower hall' });
+  await expect(wayBack).toBeVisible();
+  await page.goBack();
+  await expect(wayBack).toHaveCount(0);
+  await expect(page).toHaveURL(/\/signal-tower$/);
+  await expect(sheet).toHaveCount(0);
+});
+
+/** Show all, Accept #3 with no answer yet, Show fewer. */
+const underWay = async (page: Page) => {
+  await crowded(page);
+  const open: Route[] = [];
+  await page.route('**/api/admin', (route) => void open.push(route));
+  await page.route('**/rest/v1/rpc/admin_decline_request', (route) =>
+    route.fulfill({ status: 204, body: '' }),
+  );
+  await page.getByRole('button', { name: 'Show all 25' }).click();
+  await accept(page, 3).click();
+  await expect.poll(() => open.length).toBe(1);
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: 'Show fewer' }).click();
+  return {
+    card: page.getByRole('listitem').filter({ hasText: 'asker3@example.com' }),
+    answer: (status: number) => open[0]?.fulfill({ status, json: { ok: true } }),
+  };
+};
+
+test('a card folded away while its invite is sending still says it was sent', async ({ page }) => {
+  const { card, answer } = await underWay(page);
+  await page.getByRole('button', { name: 'Decline Asker 1', exact: true }).click();
+  await page.getByRole('button', { name: 'Yes, decline' }).click();
+  await expect(page.getByRole('heading', { name: '24 waiting' })).toBeFocused();
+  await answer(200);
+  await expect(card.getByRole('status')).toHaveText('Invite sent.');
+  await expect(page.getByRole('heading', { name: '23 waiting' })).toBeVisible();
+});
+
+test('a card folded away still says its invite failed', async ({ page }) => {
+  const { card, answer } = await underWay(page);
+  await answer(502);
+  await expect(card.getByRole('status')).toHaveText('Couldn’t send the invite. Try again.');
+});
+
+test('a card folded away still says there is no answer after 15 seconds', async ({ page }) => {
+  await page.clock.install();
+  const { card } = await underWay(page);
+  await page.clock.runFor(16_000);
+  await expect(card.getByRole('status')).toContainText('No answer yet.');
+});
+
+test('a fold button that an answer takes away hands its focus on', async ({ page }) => {
+  await crowded(page, 5);
+  const open: Route[] = [];
+  await page.route('**/api/admin', (route) => void open.push(route));
+  await accept(page, 1).click();
+  await expect.poll(() => open.length).toBe(1);
+  await page.getByRole('button', { name: 'Show all 5' }).focus();
+  await page.route('**/rest/v1/rpc/admin_requests', (route) => route.fulfill({ json: [] }));
+  await open[0]?.fulfill({ status: 404, json: { error: 'no-request' } });
+  await expect(page.getByRole('button', { name: /^Show all/ })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: '0 waiting' })).toBeFocused();
+});
+
+// One guard for the whole room: the second of a double tap presses nothing more.
+const twoTaps = async (page: Page, button: Locator, across = 0.5) => {
+  const at = await button.boundingBox();
+  if (!at) throw new Error('nothing to tap');
+  const spot = [at.x + at.width * across, at.y + at.height / 2] as const;
+  await page.mouse.click(...spot);
+  await page.waitForTimeout(150);
+  await page.mouse.click(...spot);
+};
+/** Scrolls the room until the button’s middle is at this height. */
+const atHeight = (button: Locator, y: number) =>
+  button.evaluate((el, y) => {
+    // The sheet’s body scrolls on a phone, the panel on a computer.
+    const scrolls = (e: Element) =>
+      e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(e).overflowY);
+    let scroller = el.parentElement;
+    while (scroller && !scrolls(scroller)) scroller = scroller.parentElement;
+    const box = el.getBoundingClientRect();
+    if (scroller) scroller.scrollTop += box.top + box.height / 2 - y;
+  }, y);
+
+for (const size of [
+  { width: 390, height: 844 },
+  { width: 1280, height: 800 },
+])
+  test(`a double tap on “Show fewer” sends no invite, at ${size.width} wide`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await crowded(page, 25, true);
+    const sent: string[] = [];
+    await page.route('**/api/admin', (route) => {
+      sent.push(route.request().postData() ?? '');
+      return route.fulfill({ json: { ok: true } });
+    });
+    await page.getByRole('button', { name: 'Show all 25' }).click();
+    const fold = page.getByRole('button', { name: 'Show fewer' });
+    await atHeight(fold, 360);
+    expect(Math.abs(((await fold.boundingBox())?.y ?? 0) + 22 - 360)).toBeLessThan(40);
+    // Toward its left end: an Accept is the left half of a card’s two.
+    await twoTaps(page, fold, 0.15);
+    await page.waitForTimeout(300);
+    expect(sent).toEqual([]);
+    await expect(page.getByRole('button', { name: 'Show all 25' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Yes, decline' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: '‹ People' })).toHaveCount(0);
+  });
+
+test('a double tap on “Yes, do it” opens no other question', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await listed(page, true);
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'Tools' }).click();
+  await page
+    .getByRole('button', { name: /^Put me here:/ })
+    .nth(6)
+    .click();
+  const yes = page.getByRole('button', { name: 'Yes, do it' });
+  await yes.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  await twoTaps(page, yes);
+  await expect(page.getByRole('status').filter({ hasText: /^Done:/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Keep', exact: true })).toHaveCount(0);
+});
+
+test('a double tap on the room’s × opens nothing underneath', async ({ page }) => {
+  await listed(page, true);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Keeper’s room' }).click();
+  await pastDoubleTap(page);
+  await twoTaps(page, page.getByRole('button', { name: 'Close the keeper’s room' }));
+  await expect(page.getByRole('dialog', { name: 'Keeper’s room' })).toHaveCount(0);
+  await page.waitForTimeout(300);
+  expect(new URL(page.url()).pathname).toBe('/');
+});
+
+test('the guard leaves two quick Accepts and a double click in a field alone', async ({ page }) => {
+  await crowded(page, 25, true);
+  const sent: string[] = [];
+  await page.route('**/api/admin', (route) => {
+    sent.push(route.request().postData() ?? '');
+    return route.fulfill({ json: { ok: true } });
+  });
+  // The way back is drawn in the head, outside the panel: its double tap is held too.
+  await page
+    .getByRole('button', { name: /^Player 1\b/ })
+    .filter({ visible: true })
+    .click();
+  await pastDoubleTap(page);
+  await page.evaluate(() => {
+    const seen = window as unknown as { clicks: number };
+    seen.clicks = 0;
+    document.addEventListener('click', () => seen.clicks++);
+  });
+  await twoTaps(page, page.getByRole('button', { name: '‹ People' }));
+  expect(await page.evaluate(() => (window as unknown as { clicks: number }).clicks)).toBe(1);
+  await pastDoubleTap(page);
+  await accept(page, 1).click();
+  await accept(page, 2).click();
+  await expect.poll(() => sent.length).toBe(2);
+  await page.getByRole('tab', { name: 'Tools' }).click();
+  const field = page.getByRole('textbox').first();
+  await field.fill('hello there');
+  await field.dblclick({ position: { x: 20, y: 15 } });
+  expect(
+    await field.evaluate((el: HTMLTextAreaElement) =>
+      el.value.slice(el.selectionStart, el.selectionEnd).trim(),
+    ),
+  ).toBe('hello');
 });

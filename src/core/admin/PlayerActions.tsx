@@ -11,12 +11,14 @@ import {
   giftFor,
   giftPaid,
   giftRefusal,
+  maybePaid,
   notPaid,
   refusalText,
 } from './playerGift.ts';
 import { NAMES } from './players.ts';
 import { send } from './messageApi.ts';
 import { manageUser } from './requests.ts';
+import { useDraft } from './draft.ts';
 
 type Client = Pick<Db, 'rpc' | 'auth'>;
 /** What must be typed to delete: the player’s name, or “delete” when they have none. */
@@ -306,6 +308,11 @@ export function PlayerActions({
     return () => watch.disconnect();
   }, []);
   const args = giftArgs(player, form.gold, form.gems, form.note);
+  useDraft(
+    'gift',
+    !gone && !giving && !!(form.gold || form.gems || form.note),
+    !!args && maybePaid(args),
+  );
   const manage = (action: 'ban' | 'unban' | 'delete', ok: string, after?: () => void) => {
     if (!client || busy) return; // a double tap sends once
     setBusy(true);

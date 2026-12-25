@@ -55,3 +55,17 @@
   flex-direction: column;
   min-height: 0;
 }
+
+.keeper__back:empty {
+  display: none;
+}
+
+/* With the way back there, the title is for screen readers only: it still names the window. */
+.keeper__back:not(:empty) + .keeper__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

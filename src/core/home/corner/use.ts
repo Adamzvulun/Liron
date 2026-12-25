@@ -10,9 +10,8 @@ import {
   type Placed,
 } from '../layout.ts';
 import { cellKey, type Cell } from '../path.ts';
-import type { Pt } from '../projection.ts';
 import { DEFS, faced } from '../uses.ts';
-import { floorPoint, GRIDS } from './grid.ts';
+import { floorPoint, GRIDS, type Pt } from './grid.ts';
 import { UNIT } from './walk.ts';
 import { WALL_PLACES } from './walls.ts';
 

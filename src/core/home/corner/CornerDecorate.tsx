@@ -1,4 +1,4 @@
-// Decorating from the corner (#1025, #1027): today's Decorate (useDecorating) on the floor of
+// Decorating from the corner (#1025, #1027): Decorate (useDecorating) on the floor of
 // diamonds of the room or the roof (places.ts). A diamond is a button; a drag moves the view and never sets a piece down.
 // Done saves the room, and Decorate stays open until the save has landed.
 import {
@@ -12,6 +12,8 @@ import {
   type SVGProps,
   type UIEvent,
 } from 'react';
+import { guardPage, guardTap } from '../../player/useDialogFocus.ts';
+import { navigate } from '../../router.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { Panel } from '../../ui/Panel.tsx';
@@ -27,17 +29,19 @@ import {
   type RoomId,
 } from '../layout.ts';
 import type { Cell } from '../path.ts';
-import type { Pt } from '../projection.ts';
 import { SampleMark, SampleNote } from '../sampleMark.tsx';
 import { StylePickers } from '../StylePickers.tsx';
+import { SAVE_WAIT_MS } from '../savesFirst.ts';
 import { cap, holding, the, useDecorating } from '../useDecorating.ts';
 import { DEFS, STEPS } from '../uses.ts';
-import { cellName, cellsUnder, footOf, placeAt, wallName } from './decorate.ts';
-import { cellAt, floorPoint, HALF_H, HALF_W } from './grid.ts';
+import { cellName, cellsUnder, footOf, placeAt, roomKey, wallName } from './decorate.ts';
+import { cellAt, floorPoint, HALF_H, HALF_W, type Pt } from './grid.ts';
+import { saveLost } from './lostSave.ts';
 import { artOf, pieceAt } from './hit.ts';
 import { roomScene, TOP, type Drawn } from './pictures.ts';
 import { PLACES } from './places.ts';
 import { WALL_PLACES } from './walls.ts';
+import { dropBackStep, useBackStep } from './useCornerDecorate.ts';
 import './decorate.css';
 
 /** A wall place’s panel, from and to, above the floor: over the wainscot, under the top. */
@@ -93,6 +97,8 @@ const onTheWall = (def: PieceDef) =>
 const notThere = (def: PieceDef) =>
   `${cap(the(def))} goes on the wall. Tap a marked place, or use the arrow keys and Enter.`;
 
+const UNSAVED =
+  'Your changes aren’t saved. Press Done to keep them, or go back again to leave without them.';
 const TAKEN = 'Every wall place is taken. Put it back, then store one from the wall.';
 
 /** Whether all of `el` is seen: inside the window and each box that scrolls it. */
@@ -154,6 +160,7 @@ export function CornerDecorate({
   picture: load,
   onSave,
   onDone,
+  onLanded,
   onCancel,
   samples = [],
   sampleRoof,
@@ -173,6 +180,8 @@ export function CornerDecorate({
   /** Saves the room (§6); it rejects when it couldn’t. */
   onSave: (layout: Layout) => Promise<void>;
   onDone: (layout: Layout) => void;
+  /** A save answered too late to close anything: the room under it is this one now. */
+  onLanded: (layout: Layout) => void;
   onCancel: () => void;
 }) {
   const place = PLACES[where];
@@ -191,6 +200,8 @@ export function CornerDecorate({
     where,
     elsewhere,
     roofUnread,
+    placeWords: (room, at) =>
+      isFloor(at) ? cellName(room, at.at, place.room.door) : wallName(room, at.slot),
   });
   const { held, draft } = d;
   const [saving, setSaving] = useState(false);
@@ -220,18 +231,14 @@ export function CornerDecorate({
     room.current?.querySelector<HTMLElement>(`[data-cell="${c},${r}"]`);
 
   const fits = (at: Placed) => !d.refusal(at);
-  // Said again, the same words are still brought into view.
-  const [told, setTold] = useState(0);
-  const tell = (words: string) => {
-    d.setSay(words);
-    setTold((n) => n + 1);
-  };
+  const tell = d.setSay;
 
   // Where the focus goes once a control it was on is gone: the diamond, a piece in the tray, or
   // a wall place the held piece can go to.
   const next = useRef<'cell' | 'place' | 'done' | { tray: string; finger?: boolean } | null>(null);
   const line = useRef<HTMLParagraphElement>(null);
-  const shown = useRef<readonly unknown[]>([d.say, held, told]);
+  // Said again, the same words are still brought into view.
+  const shown = useRef<readonly unknown[]>([d.said, held]);
   /** Scrolls the controls from their top to the line: the buttons above it stay where they fit. */
   const showLine = () => {
     const el = line.current;
@@ -245,8 +252,10 @@ export function CornerDecorate({
     const to = next.current;
     next.current = null;
     if (to === 'cell') diamond(cursor)?.focus();
-    if (to === 'done') doneButton.current?.focus({ preventScroll: true });
-    const now = [d.say, held, told];
+    // Only focus that dropped: an Enter meant for the way out mustn't send again.
+    if (to === 'done' && document.activeElement === document.body)
+      doneButton.current?.focus({ preventScroll: true });
+    const now = [d.said, held];
     if (now.some((v, i) => v !== shown.current[i])) {
       shown.current = now;
       showLine();
@@ -409,7 +418,7 @@ export function CornerDecorate({
     const foot = footOf(slot);
     if (foot) setCursor(foot);
     d.setHeld({ ...held, at: wallAt(held.def, slot), cell: null });
-    tell(onTheWall(held.def));
+    tell(onTheWall(held.def), d.verdict(wallAt(held.def, slot)));
     room.current?.querySelector<HTMLElement>(`[data-slot="${slot}"]`)?.focus();
   };
 
@@ -436,7 +445,10 @@ export function CornerDecorate({
     if (!from) {
       const to = go(step);
       const at = placeAt(held.def, to, undefined, place.room);
-      if (at) d.setHeld({ ...held, at, cell: to });
+      if (at) {
+        d.setHeld({ ...held, at, cell: to });
+        tell(holding(held.def), d.verdict(at));
+      }
       return;
     }
     // A square from where the piece is, whichever of its squares holds the focus: `placeAt` is
@@ -449,7 +461,7 @@ export function CornerDecorate({
     const moved: Cell = [at.at[0] - from.at[0], at.at[1] - from.at[1]];
     if (!moved[0] && !moved[1]) return tell(`${cap(the(held.def))} can’t go any farther that way.`);
     d.setHeld({ ...held, at, cell: go(moved) });
-    tell(holding(held.def));
+    tell(holding(held.def), d.verdict(at));
   };
 
   const putBack = () => {
@@ -462,19 +474,88 @@ export function CornerDecorate({
     next.current = { tray: held.def.id, finger };
     d.store();
   };
+  // Gone before the save answers: by a second Back, or by leaving the house.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  // The room as it would be saved now, for a late answer to look at.
+  const now = roomKey(held?.was ? { ...draft, pieces: [...draft.pieces, held.was] } : draft);
+  // A piece in the hand counts as something done.
+  const latest = useRef(now);
+  useEffect(() => {
+    latest.current = held ? '' : now;
+  });
+  // What leaving has already asked about: the room as it was then, or that it is still saving.
+  const asked = useRef('');
+  /** Back, or the way to the square: true keeps you here, and says why. */
+  const stays = () => {
+    const about = saving ? 'saving' : now;
+    if (about === asked.current || (!saving && now === roomKey(layout))) return false;
+    asked.current = about;
+    tell(saving ? `Your ${place.word} is still being saved. Go back again to leave.` : UNSAVED);
+    return true;
+  };
+  useBackStep(() => {
+    if (stays()) return true;
+    onCancel();
+    return false;
+  });
+  /** A press that closes Decorate, held or doubled, takes nothing in the room it opens on. */
+  const closing = () => {
+    guardPage();
+    guardTap();
+  };
+  const toSquare = (e: MouseEvent) => {
+    // Another tab or window leaves this one as it is.
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    // Staying or leaving, a double tap or a held key is one press: Link’s own guard is skipped
+    // here, and a second step back would pass the square.
+    closing();
+    if (stays()) return;
+    dropBackStep(() => navigate('/'));
+  };
+  // Which press of Done is the latest.
+  const attempt = useRef(0);
   const save = async (room: Layout) => {
     setSaving(true);
+    asked.current = '';
+    const turn = ++attempt.current;
+    let late = false;
+    const unanswered = setTimeout(() => {
+      late = true;
+      if (!here.current) return;
+      setSaving(false);
+      // Done was disabled meanwhile, which drops its focus.
+      next.current = 'done';
+      tell(`Your ${place.word} may not be saved yet. Check your connection.`);
+    }, SAVE_WAIT_MS);
     try {
       await onSave(room);
     } catch (error) {
       console.warn('The room couldn’t be saved.', error);
+      // A newer press has its own answer to come.
+      if (turn !== attempt.current) return;
+      if (!here.current) return saveLost(where);
       setSaving(false);
-      // Done was disabled meanwhile, which drops its focus.
-      next.current = 'done';
+      if (!late) next.current = 'done';
       tell(`Couldn’t save your ${place.word}. Try again in a moment.`);
       return;
+    } finally {
+      clearTimeout(unanswered);
     }
-    onDone(room);
+    // Late, it closes Decorate only if nothing was done since.
+    const untouched = !late || (turn === attempt.current && latest.current === roomKey(room));
+    if (here.current && untouched) {
+      // Here, not at the press: after a failed save, the next Done is a real one.
+      closing();
+      dropBackStep();
+      onDone(room);
+    } else onLanded(room);
   };
   const marked = held?.at ? cellsUnder(held.at, held.def) : [];
   // The wall places under a held wall piece, drawn stronger.
@@ -518,7 +599,9 @@ export function CornerDecorate({
       }}
     >
       <div className="deco__head">
-        <BackLink href="/">← Back to the square</BackLink>
+        <BackLink href="/" onClick={toSquare}>
+          ← Back to the square
+        </BackLink>
         <h1 className="deco__title">{place.title}</h1>
       </div>
       <div className="deco__body">
@@ -684,7 +767,16 @@ export function CornerDecorate({
             >
               {saving ? 'Saving…' : 'Done'}
             </Button>
-            <Button kind="plain" disabled={saving} onClick={(e) => first(e) && onCancel()}>
+            <Button
+              kind="plain"
+              disabled={saving}
+              onClick={(e) => {
+                if (!first(e)) return;
+                closing();
+                dropBackStep();
+                onCancel();
+              }}
+            >
               Cancel
             </Button>
           </div>
@@ -711,11 +803,20 @@ export function CornerDecorate({
               </Button>
             )}
           </div>
-          <p ref={line} className="deco__say" role="status">
-            {/* Only in place of the holding line: a refusal or another answer is still heard. */}
-            {full && d.say === onTheWall(wallHeld)
-              ? TAKEN
-              : d.say || (!held && 'Tap a piece to pick it up.')}
+          <p ref={line} className="deco__say" role="status" aria-atomic="false">
+            {/* Put in afresh each time, or the same words again aren't read. */}
+            <span key={d.same}>
+              {/* Only in place of the holding line: a refusal or another answer is still heard. */}
+              {full && d.say === onTheWall(wallHeld)
+                ? TAKEN
+                : d.say || (!held && 'Tap a piece to pick it up.')}
+            </span>
+            {d.heard && (
+              <span key={-d.said} className="deco__unseen">
+                {' '}
+                {d.heard}
+              </span>
+            )}
           </p>
           {/* Scrolls by itself, so the tray keeps its place while the line above is shown. */}
           <div className="deco__more">

@@ -20,6 +20,8 @@ export async function reportWords(
   passed: boolean,
   seconds: number,
   at = new Date(),
+  /** False when more than half was skipped: no daily contract counts it. */
+  counts = true,
 ): Promise<void> {
   await api.saveSession({
     state: next,
@@ -31,10 +33,12 @@ export async function reportWords(
     })),
     xp: wordXp(answers, passed),
     minutes: seconds / 60,
-    events: [
-      { kind: 'word-session' },
-      ...(scoreOfWords(answers) >= PASS_SCORE ? [{ kind: 'word-90' }] : []),
-    ],
+    events: counts
+      ? [
+          { kind: 'word-session' },
+          ...(scoreOfWords(answers) >= PASS_SCORE ? [{ kind: 'word-90' }] : []),
+        ]
+      : [],
     at,
   });
 }

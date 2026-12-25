@@ -153,6 +153,15 @@ const onDevice = (): Session | null => {
   return JSON.parse((key && localStorage.getItem(key)) || 'null') as Session | null;
 };
 
+/** The account signed in on this device; '' for none, or one that can't be read. */
+export function signedInId(): string {
+  try {
+    return onDevice()?.user.id ?? '';
+  } catch {
+    return '';
+  }
+}
+
 /**
  * Set while a switch calls setSession: whether the sign-in client may store `next` on the device,
  * or with null take the stored session away. An answer can come very late, when somebody else

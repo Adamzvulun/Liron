@@ -311,6 +311,20 @@
   margin: 0;
   min-height: 1.4em;
   font-weight: 700;
+  /* Brought into sight clear of the way back. */
+  scroll-margin: 4.5rem 0 12px;
+}
+
+/* A computer: a column taller than the window would stick with its end out of sight for good,
+   so there the mirror alone shrinks (#1398). The 6rem is the way back and the room around it. */
+@media (min-width: 761px) {
+  .wardrobe__side {
+    max-height: calc(100dvh - 6rem);
+  }
+
+  .wardrobe__side .wardrobe__figure {
+    min-height: 0;
+  }
 }
 
 /* Phone: mirror on top, options under it, buttons last. */
@@ -397,5 +411,133 @@
   .wardrobe__option input,
   .wardrobe__tofind summary {
     scroll-margin: calc(24vh + 60px) 0 10rem; /* 10rem: the buttons, stacked on the narrowest */
+  }
+}
+
+/* A small upright phone (up to 360 wide, 544 to 640 tall at the usual text size): a smaller
+   figure and the two buttons side by side leave the choices room (#1398). */
+@media (max-width: 360px) and (min-height: 34em) and (max-height: 40em) {
+  .wardrobe__figure {
+    height: 16vh;
+  }
+
+  .wardrobe__actions {
+    gap: 6px 8px;
+  }
+
+  .wardrobe__actions > .btn {
+    flex: 1 1 0;
+    padding-inline: 4px;
+  }
+
+  .wardrobe__status {
+    min-height: 0;
+  }
+
+  .wardrobe__option input,
+  .wardrobe__tofind summary {
+    scroll-margin: calc(16vh + 60px) 0 6rem;
+  }
+
+  /* The line makes the row taller. */
+  .wardrobe:has(.wardrobe__status:not(:empty)) :is(input, summary) {
+    scroll-margin-bottom: 10rem;
+  }
+}
+
+/* A low window, such as a phone on its side: the mirror on the left, the choices beside it, which
+   alone scroll, and Save and Undo along the bottom, in sight (#1398). Bounded in px too, or large
+   text would count a tall window as low. Larger text (em follows it)
+   leaves too little for that: an ordinary page. */
+
+/* Where a column stuck to the window can’t hold the mirror, the buttons and the line, it scrolls
+   with the page. In em, so larger text reaches it in taller windows: under 25em the mirror would
+   get less than 80px (measured). */
+@media (max-height: 24.9em) and (min-width: 761px) {
+  .wardrobe__side {
+    position: static;
+    max-height: none;
+  }
+}
+
+@media (min-width: 560px) and (max-height: 34em) and (max-height: 544px) and (min-height: 18em) {
+  .room-panel:has(.wardrobe) .room-panel__sheet {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .room-panel:has(.wardrobe) .room-panel__close {
+    align-self: flex-start;
+  }
+
+  .wardrobe {
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: minmax(150px, 28%) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 8px 16px;
+    align-items: stretch;
+  }
+
+  .wardrobe__side {
+    display: contents;
+  }
+
+  .wardrobe__mirror:not(:where(.tryon__mirror)) {
+    grid-area: 1 / 1;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 0;
+    gap: 4px;
+    padding: 8px 8px 6px;
+  }
+
+  /* Scoped, or the Market’s try-on figure would shrink with it. */
+  .wardrobe .wardrobe__figure {
+    flex: 1;
+    width: 100%;
+    height: 0;
+    min-height: 0;
+  }
+
+  .wardrobe__name {
+    align-self: center;
+    margin: 0;
+  }
+
+  .wardrobe__options {
+    grid-area: 1 / 2;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    grid-auto-rows: max-content;
+    /* Room for a focus ring at either edge, which a box that scrolls would cut off. */
+    margin-inline: -6px;
+    padding-inline: 6px;
+  }
+
+  .wardrobe__actions {
+    grid-area: 2 / 1 / auto / -1;
+    padding: 8px 0 0;
+    background: var(--ground);
+    border-top: 3px solid var(--board-edge);
+  }
+
+  .wardrobe__actions > .btn {
+    padding-inline: var(--space-2);
+  }
+
+  /* Beside the buttons, or it takes its height from you and the choices. */
+  .wardrobe__status {
+    flex: 1 1 12rem;
+    min-height: 0;
+    font-size: var(--text-sm);
+    line-height: 1.2;
+  }
+
+  .wardrobe__option input,
+  .wardrobe__tofind summary {
+    scroll-margin: 12px 0;
   }
 }

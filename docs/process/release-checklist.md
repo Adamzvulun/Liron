@@ -2,8 +2,6 @@
 
 What Adam looks at on the **dev site** (https://dev.waymarrk.com) before 2.0.0 goes live ([#1328](https://github.com/Adamzvulun/Liron/issues/1328)). About 35 minutes, on a phone or a computer; both if there is time. Tick a line, or write under it what is wrong: Claude fixes it, with a test, before the release. What each thing should be is in [the notes](releases/v2.0.0.md). A later X.0 rewrites this page.
 
-**DRAFT:** lines marked **OPEN** wait for a piece that isn't on `dev` yet.
-
 ## 1. The city (10 minutes)
 
 - [ ] **The front page,** signed out. Good: the redrawn city, and nothing from the old look. Your House's picture is the new one.

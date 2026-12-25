@@ -17,7 +17,7 @@ import { forgetLinkError } from './auth/linkError.ts';
 import { PageNotice } from './auth/PageNotice.tsx';
 import { inviteCode, supabaseInvites } from './auth/invites.ts';
 import { PlacePicture } from './places/PlacePicture.tsx';
-import { missingConfig, supabase } from './auth/supabase.ts';
+import { missingConfig, supabase, waitingLink } from './auth/supabase.ts';
 import { useAuth } from './auth/useAuth.ts';
 import { passwordRefused } from './auth/password.ts';
 import { City } from './city/City.tsx';
@@ -27,7 +27,7 @@ import type { Rounds } from './fellowship/Arena.tsx';
 import { PlaceScreen } from './city/PlaceScreen.tsx';
 import { ErrorBoundary, PlaceBoundary, QuietBoundary } from './ErrorBoundary.tsx';
 import { Link } from './Link.tsx';
-import { navigate, usePath } from './router.ts';
+import { navigate, useHistoryState, usePath } from './router.ts';
 import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
@@ -51,6 +51,8 @@ import {
 import { loadLedger, type LedgerSources } from './player/ledger.ts';
 import { firstPageClosed } from './player/firstPage.ts';
 import { ADMIN_PATH } from './admin/path.ts';
+import { guardButtons } from './player/useDialogFocus.ts';
+import { levelOf, openRoom } from './admin/room.ts';
 import { SETTINGS_PATH } from './player/path.ts';
 import { KeeperSheet } from './admin/KeeperSheet.tsx';
 import { useAdminListed } from './admin/keeper.ts';
@@ -230,10 +232,10 @@ const forRooms = ({ owned, sample }: { owned: string[]; sample?: { home: string[
 const marksFor = ({ owned, sample }: { owned: string[]; sample?: { home: string[] } }) =>
   sample?.home.filter((id) => !owned.includes(id));
 const readNotes = fellowship ? () => fellowship.notes() : undefined;
-const saveHome = (layout: Layout, where: RoomId) => {
-  const sent = mine ? mine.saveHome(layout, where) : Promise.reject(new Error('not signed in'));
-  return rooms.save(sent);
-};
+// No store, no player, no house.
+const saveHome = mine
+  ? (layout: Layout, where: RoomId) => rooms.save(() => mine.saveHome(layout, where))
+  : undefined;
 
 const sharing = fellowship
   ? {
@@ -331,7 +333,21 @@ export function App() {
         {({ NotConfiguredScreen }) => <NotConfiguredScreen missing={missingConfig} />}
       </AtTheGate>
     );
-  return <AuthGate />;
+  return waitingLink ? <LinkGate /> : <AuthGate />;
+}
+
+/** An emailed link for another account, not taken in until it is known to lose nothing (#1431). */
+function LinkGate() {
+  const [open, setOpen] = useState(false);
+  const onOpen = useCallback(() => setOpen(true), []);
+  if (open) return <AuthGate />;
+  return (
+    <AtTheGate>
+      {({ WaitingLinkScreen }) => (
+        <WaitingLinkScreen link={waitingLink} wait={<LoadingScene />} onOpen={onOpen} />
+      )}
+    </AtTheGate>
+  );
 }
 
 /** An invite link's code, read once as the page opens (ADR 0052). */
@@ -388,8 +404,17 @@ function AtTheGate({ children }: { children: (screens: GateScreens) => ReactNode
   return screens ? children(screens) : <LoadingScene />;
 }
 
+/** How long a page that is leaving waits for the trip to `/`, before it offers sign-in itself. */
+const LEAVING_MS = 10_000;
+
 function AuthGate() {
   const [auth, passwordChosen] = useAuth();
+  // 'in': this page has had an account, so signed out it is on its way to `/`, where loading the
+  // sign-in screens would be dropped and reload the page over the trip (#1445). 'stayed': the
+  // trip didn't happen, so it offers sign-in here, also at `/`.
+  const [account, setAccount] = useState<'none' | 'in' | 'stayed'>('none');
+  if (account !== 'in' && (auth.status === 'signedIn' || auth.status === 'setPassword'))
+    setAccount('in');
   // Leaving an account, however it happens (the button, an expired login, another tab), starts
   // the page afresh: the subjects' unsaved progress and in-memory deck and the player's purse
   // are per account and mustn't reach the next one to sign in here. Signed out, the kept deck
@@ -404,6 +429,9 @@ function AuthGate() {
     const wiped = browserPackStore.clear().catch(() => {});
     if (before === 'signedIn' || before === 'setPassword') {
       void wiped.then(() => window.location.assign('/'));
+      // Offline or stopped, the trip may never happen.
+      const stayed = setTimeout(() => setAccount('stayed'), LEAVING_MS);
+      return () => clearTimeout(stayed);
     } else if (toLanding()) {
       // After the wipe: leaving the page would cut the clearing short.
       void wiped.then(() => window.location.replace('/welcome/'));
@@ -414,7 +442,7 @@ function AuthGate() {
       // Usually gone before it shows; on a slow line, a word instead of an empty screen.
       return <LoadingScene />;
     case 'signedOut':
-      if (toLanding()) return <LoadingScene />;
+      if (account === 'in' || (account === 'none' && toLanding())) return <LoadingScene />;
       return (
         <AtTheGate>
           {({ GoodbyeScreen, JoinScreen, LoginScreen }) => {
@@ -468,8 +496,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   const path = usePath();
   // Asked once a session (ADR 0067); /admin opens the sheet for a listed account only.
   const listed = useAdminListed(supabase);
-  const [keeperOpened, setKeeperOpened] = useState(false);
-  const keeperOpen = listed === true && (keeperOpened || path === ADMIN_PATH);
+  const keeperOpen = levelOf(useHistoryState(), path) > 0 && listed === true;
   const [facts, setFacts] = useState<RoadFacts>(ASSUMED_FACTS);
   // Again on each move: a kept answer comes back at once, and one the site couldn't give is
   // asked once more (road/facts.ts).
@@ -679,8 +706,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     () => seen && { userId, seen, mark: (id: string) => void player.markGuideSeen([id]) },
     [userId, seen, player],
   );
+  // While the records are unread Nour waits to be asked: what she points at isn’t there.
+  const unread = state.error !== null;
   const welcomeDue = Boolean(
-    seen && !seen.has(GUIDE_IDS.welcome) && (closed || roads.some((r) => r.started)),
+    !unread && seen && !seen.has(GUIDE_IDS.welcome) && (closed || roads.some((r) => r.started)),
   );
   // One voice at a time (the-guide.md R9, #408): a celebration, then the first page, then the
   // guide, which speaks only on the square and waits a visit once something else has spoken.
@@ -689,7 +718,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   // and Nour says one line about it, at most once a visit (Got it, or the welcome, hushes Nour
   // until the player leaves the square).
   const intro =
-    seen && state.wallet && state.profile
+    !unread && seen && state.wallet && state.profile
       ? nextIntroduction(
           {
             gold: state.wallet.gold,
@@ -795,7 +824,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       </>
     );
   }
-  /** What opens over a room of Your House, in either view of it. */
+  /** What opens over a room of Your House. */
   const housePanels = (profile: NonNullable<typeof state.profile>) => ({
     wardrobe: (
       <Wardrobe
@@ -1057,7 +1086,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     return (
       <ErrorBoundary key="admin" inApp>
         <Suspense fallback={null}>
-          <Admin client={supabase ?? null} lost={<Lost />} services={services} />
+          {/* The room without its sheet: the same guard against a double tap. */}
+          <div style={{ display: 'contents' }} onClickCapture={guardButtons}>
+            <Admin client={supabase ?? null} lost={<Lost />} services={services} />
+          </div>
         </Suspense>
       </ErrorBoundary>
     );
@@ -1066,16 +1098,16 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   const square = (
     <City
       bar={
-        !state.error && (
-          <SquareNext
-            today={state.today}
-            subjects={subjects}
-            compass={compass}
-            contracts={state.contracts}
-            failed={roadsFailed}
-            loading={read === null}
-          />
-        )
+        // Progress that can’t load is said here too, once, with no step or quests to go stale.
+        // `today` stays: the emptied quests keep their room, so Reload doesn’t come up in it.
+        <SquareNext
+          today={state.today}
+          subjects={subjects}
+          compass={unread ? NO_LINES : compass}
+          contracts={unread ? null : state.contracts}
+          failed={unread || roadsFailed}
+          loading={!unread && read === null}
+        />
       }
       subjects={subjects}
       look={state.profile?.avatar}
@@ -1102,17 +1134,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             listed
               ? {
                   open: keeperOpen,
-                  onOpen: () => setKeeperOpened(true),
+                  onOpen: openRoom,
                   sheet: (
-                    <KeeperSheet
-                      client={supabase ?? null}
-                      lost={<Lost />}
-                      services={services}
-                      onClose={() => {
-                        setKeeperOpened(false);
-                        if (path === ADMIN_PATH) navigate('/');
-                      }}
-                    />
+                    <KeeperSheet client={supabase ?? null} lost={<Lost />} services={services} />
                   ),
                 }
               : undefined

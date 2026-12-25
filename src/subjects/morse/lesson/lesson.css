@@ -138,6 +138,23 @@
   color: var(--cream-soft);
 }
 
+/* A card's small line that is also its heading, for the focus and a screen reader. */
+h2.lesson__kicker {
+  margin: 0 0 12px;
+  font-family: var(--font-ui);
+  line-height: inherit;
+}
+
+/* Close in, so the ring clears the run's bar above it. */
+.lesson h2.lesson__kicker:focus-visible {
+  outline-offset: 0;
+}
+
+/* Here the line is only as wide as its words: room inside the ring. */
+.lesson__score h2.lesson__kicker {
+  padding-inline: var(--space-1);
+}
+
 .lesson__note {
   font-weight: 700;
   color: var(--cream-soft);
@@ -506,6 +523,201 @@
 
   .lesson__aux {
     max-width: none;
+  }
+}
+
+/* Many letters on a phone (#1374): smaller keys, so a timed round shows them all. Upright, four
+   to a row holds 16; on a short or sideways phone it holds only 8. */
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  .lesson__pad:has(> :nth-child(17)) {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    gap: 4px;
+
+    .lesson__key {
+      min-height: max(40px, 5.6vh);
+      padding: 0;
+      line-height: 1;
+    }
+  }
+
+  .lesson:has(.lesson__run .lesson__pad > :nth-child(17)) {
+    /* The strip over a run says what the keys do: out of sight, still there to be read out. */
+    .lesson__top {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* A long copy must not push the keys down, nor the first letter move them: the copy box has one
+     height from the start, shows its newest rows whole, and grows with its own letters. */
+  .lesson__run .lesson__copied {
+    height: calc(2.7em + 12px); /* two rows and their gap */
+    min-height: 0;
+    align-content: flex-end;
+    overflow: hidden;
+    row-gap: 8px;
+    padding-block: 0;
+    line-height: 1.35;
+
+    &:has(.lesson__hint) {
+      align-content: center;
+    }
+
+    .lesson__hint {
+      line-height: 1.2; /* two lines of it fit at 200% text */
+    }
+  }
+}
+
+/* On a short phone held upright, up to 16 letters stay four to a row, a little lower. */
+@media (max-width: 760px) and (max-height: 700px) and (orientation: portrait) {
+  .lesson__pad:has(> :nth-child(9)):not(:has(> :nth-child(17))) .lesson__key {
+    min-height: 64px;
+  }
+}
+
+/* Sideways there is no height for that. */
+@media (max-width: 760px) and (max-height: 700px) and (orientation: landscape),
+  (max-height: 500px) and (pointer: coarse) {
+  .lesson__pad:has(> :nth-child(9)) {
+    grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+    gap: 4px;
+
+    .lesson__key {
+      min-height: max(40px, 5.6vh);
+      padding: 0;
+      line-height: 1;
+    }
+  }
+}
+
+@media (max-width: 760px) and (max-height: 700px), (max-height: 500px) and (pointer: coarse) {
+  .lesson:has(.lesson__run .lesson__pad > :nth-child(9)) {
+    .lesson__top {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
+  /* Only while the keys are up: an answer card keeps its room. */
+  .lesson__run:has(.lesson__pad > :nth-child(9)) {
+    gap: 8px;
+
+    .lesson__progress {
+      margin-bottom: 4px;
+    }
+
+    .lesson__kicker {
+      margin-bottom: 4px;
+    }
+
+    .lesson__aux .lesson__key {
+      min-height: 44px;
+      line-height: 1;
+    }
+  }
+
+  .lesson__run .lesson__copied {
+    height: calc(1.35em + 6px); /* one row */
+    padding-inline: 10px;
+
+    /* No room for the empty box's words here: out of sight, still there to be read out. */
+    .lesson__hint {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+}
+
+/* Twelve keys and the strip's second row of letters are 12 px too tall at 741, and fit from 754:
+   Skip and Delete give up that much, and nothing else does (#1413). */
+@media (max-width: 760px) and (min-height: 741px) and (max-height: 753px) {
+  .lesson__run:has(.lesson__progress):has(.lesson__pad > :nth-child(9)) .lesson__aux .lesson__key {
+    min-height: 56px;
+  }
+}
+
+/* Sixteen keys in a Koch run are four rows of big ones: on a phone up to 820 px high they stay
+   big, and the room comes from the space around them and one row of the copy. */
+@media (max-width: 760px) and (min-height: 701px) and (max-height: 820px) {
+  .lesson__run:has(.lesson__progress):has(.lesson__pad > :nth-child(13)) {
+    gap: 8px;
+
+    .lesson__progress,
+    .lesson__kicker {
+      margin-bottom: 4px;
+    }
+
+    .lesson__copied {
+      height: calc(1.35em + 6px);
+      padding-inline: 10px;
+    }
+
+    .lesson__hint {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    /* On the shortest of those, Skip and Delete give up a little too. */
+    @media (max-height: 760px) {
+      .lesson__aux .lesson__key {
+        min-height: 52px;
+      }
+    }
+  }
+}
+
+/* Up to 740 px high (360x720 and its like) that is not enough for Skip and Delete (#1413): the
+   strip over the run goes too, as on a shorter phone. */
+@media (max-width: 760px) and (min-height: 701px) and (max-height: 740px) {
+  .lesson:has(.lesson__run .lesson__pad > :nth-child(9)) .lesson__top {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* A second row of big keys in a Koch run pushes Skip and Delete off the smallest phones. */
+@media (max-width: 760px) and (max-height: 600px) {
+  .lesson__run:has(.lesson__progress):has(.lesson__pad > :nth-child(5)) .lesson__aux .lesson__key {
+    min-height: 44px;
+    line-height: 1;
+  }
+}
+
+/* Sideways, one row of them does. */
+@media (max-height: 500px) and (pointer: coarse) {
+  .lesson__run:has(.lesson__progress) {
+    gap: 8px;
+
+    .lesson__progress,
+    .lesson__kicker {
+      margin-bottom: 4px;
+    }
+
+    .lesson__aux .lesson__key {
+      min-height: 44px;
+      line-height: 1;
+    }
   }
 }
 

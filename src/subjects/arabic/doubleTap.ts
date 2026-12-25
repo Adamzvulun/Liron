@@ -17,10 +17,13 @@ export const isSecondTap = (e: { timeStamp: number; clientX: number; clientY: nu
 
 /**
  * The second half of a double tap on "Next" answers nothing (#1217): "Next" goes away under the
- * finger and a new question's answer stands where it was. Only an answer is held back, and only on
- * the same spot right after a press on a button that was no answer and is gone: quick answers in a
- * row ("Close enough"), quick paging with "Next" and the keyboard are not. A button that answers is
- * an `.arabic__choice` or stands in `[data-answers]`.
+ * finger and a new question's answer stands where it was. Only an answer, "Skip it" (`[data-skip]`)
+ * and a button in `[data-held]` are held back, and only on the same spot right after a press on a
+ * button that was no answer and is gone: quick answers in a row ("Close enough"), quick paging with
+ * "Next" and the keyboard are not. A button that answers is an `.arabic__choice` or stands in
+ * `[data-answers]`. The other two are no answers, so the second tap after their own press is held
+ * too: `[data-held]` is for a row that comes back under the finger when asking again fails at once
+ * (#1410).
  * `event.detail` can't say this: on a touch screen it doesn't count taps reliably.
  */
 export function useNoDoubleTap() {
@@ -29,7 +32,8 @@ export function useNoDoubleTap() {
       // A click from the keyboard has no taps to count.
       if (e.detail === 0 || !(e.target instanceof Element)) return;
       const answer = !!e.target.closest('.arabic__choice, [data-answers]');
-      if (answer && isSecondTap(e)) {
+      // “Skip it” is held back too: a double tap would leave two questions out (#1373).
+      if ((answer || e.target.closest('[data-skip], [data-held]')) && isSecondTap(e)) {
         e.preventDefault();
         e.stopPropagation();
         return;

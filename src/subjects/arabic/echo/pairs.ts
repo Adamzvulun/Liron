@@ -1,7 +1,7 @@
 // Hear the difference (#193, E14): ear training on the sounds a Hebrew speaker mixes up, at the
 // echo well. The pairs and their order are ours (content/arabic/sound-pairs.json); the words
 // and recordings are the private deck's (ADR 0011). Design: docs/game/mic-practice.md §2.
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Item } from '../../../core/content/schema.ts';
 import pack from '../../../../content/arabic/sound-pairs.json' with { type: 'json' };
 import { line, shuffle, type DeckLine } from '../core/coreWords.ts';
@@ -15,13 +15,13 @@ export type Side = 'a' | 'b';
 const SideData = z.object({
   letter: z.string(),
   /** The word's first written letter must be one of these (ء is mostly written as alif). */
-  written: z.array(z.string()).min(1),
+  written: z.array(z.string()).check(z.minLength(1)),
   /** …and the deck's romanization must start with one of these, so the sound is really there. */
-  sounds: z.array(z.string()).min(1),
+  sounds: z.array(z.string()).check(z.minLength(1)),
   label: z.string(),
 });
 const PairData = z.object({
-  order: z.number().int().positive(),
+  order: z.number().check(z.int(), z.positive()),
   title: z.string(),
   tip: z.string(),
   a: SideData,
@@ -222,6 +222,8 @@ export function roundQuestions(
 export function applyRound(
   p: ArabicProgress,
   answers: readonly { question: PairQuestion; right: boolean }[],
+  /** False when too many were skipped: the round isn’t counted. */
+  counts = true,
 ): { next: ArabicProgress; heard: SoundPair | null } {
   const current = currentPair(p);
   let streak = p.echo.streak;
@@ -240,7 +242,7 @@ export function applyRound(
         ...p.echo,
         streak: heard ? 0 : streak,
         heard: heard ? [...p.echo.heard, heard.id] : p.echo.heard,
-        rounds: p.echo.rounds + 1,
+        rounds: p.echo.rounds + (counts ? 1 : 0),
       },
     },
   };

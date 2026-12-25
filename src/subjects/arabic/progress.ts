@@ -1,7 +1,7 @@
 // The Arabic subject's saved state (#38, #39): which script lesson you're on and how close you
 // are to passing it. A lesson is passed at 90% in two sessions in a row, the second on a later
 // day than the first (Adam, 2026-11-04: spaced, not massed; see docs/game/arabic-script-lessons.md).
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { LESSON_COUNT } from './letters.ts';
 
 export const PASS_SCORE = 0.9;
@@ -12,58 +12,61 @@ export const TOLD_KEPT = 3;
 
 const Progress = z.object({
   /** The lesson you're working on (all earlier ones are passed). */
-  lesson: z.number().int().min(1).max(LESSON_COUNT).catch(1),
+  lesson: z.catch(z.number().check(z.int(), z.minimum(1), z.maximum(LESSON_COUNT)), 1),
   /** Sessions in a row at 90% or better in this lesson. */
-  streak: z.number().int().min(0).max(PASSES_NEEDED).catch(0),
+  streak: z.catch(z.number().check(z.int(), z.minimum(0), z.maximum(PASSES_NEEDED)), 0),
   /** The day (YYYY-MM-DD, local) the streak's first good session was on. */
-  passDay: z.string().nullable().catch(null),
+  passDay: z.catch(z.nullable(z.string()), null),
   /** Letters you've met (their introduction cards), by id. */
-  met: z.array(z.string()).catch([]),
+  met: z.catch(z.array(z.string()), []),
   /** Every script lesson passed. */
-  done: z.boolean().catch(false),
-  sessions: z.number().int().min(0).catch(0),
+  done: z.catch(z.boolean(), false),
+  sessions: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
   /** Passed the Painted Sign (#43): a guest of the house. */
-  guest: z.boolean().catch(false),
+  guest: z.catch(z.boolean(), false),
   /** The coffee corner's phrase set you're on (#45); earlier sets are passed. */
-  phraseSet: z.number().int().min(1).catch(1),
+  phraseSet: z.catch(z.number().check(z.int(), z.minimum(1)), 1),
   /** Phrases you've met (deck ids). */
-  phrasesMet: z.array(z.string()).catch([]),
+  phrasesMet: z.catch(z.array(z.string()), []),
   /** Read choices for well-known words: recordings, or Latin letters if you prefer them. */
-  knownChoices: z.enum(['sound', 'latin']).catch('sound'),
+  knownChoices: z.catch(z.enum(['sound', 'latin']), 'sound'),
   /** Letters written from memory on the slate at least once (#174, the Traveler rank). */
-  written: z.array(z.string()).catch([]),
+  written: z.catch(z.array(z.string()), []),
   /** House ranks you've taken (#174): their rank-up card is seen and their event sent. */
-  ranks: z.array(z.string()).catch([]),
+  ranks: z.catch(z.array(z.string()), []),
   /** The finale, The Stranger at the Gate (task 4.2), is passed: Keeper of the Table. */
-  finale: z.boolean().catch(false),
+  finale: z.catch(z.boolean(), false),
   /**
    * Rounds finished at the fountain (listen only) and with the storyteller (read only), so a
    * first visit to each can be a step on the road (docs/game/the-road.md, break 5).
    */
-  only: z
-    .object({
-      listen: z.number().int().min(0).catch(0),
-      read: z.number().int().min(0).catch(0),
-    })
-    .catch({ listen: 0, read: 0 }),
+  only: z.catch(
+    z.object({
+      listen: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+      read: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+    }),
+    { listen: 0, read: 0 },
+  ),
   /** The word path (#160): your chapter, passes towards it, and the words you've met (deck ids). */
-  words: z
-    .object({
-      chapter: z.number().int().min(1).catch(1),
-      streak: z.number().int().min(0).max(PASSES_NEEDED).catch(0),
-      passDay: z.string().nullable().catch(null),
-      met: z.array(z.string()).catch([]),
-      /** Every chapter passed: sessions are practice. */
-      done: z.boolean().catch(false),
-      sessions: z.number().int().min(0).catch(0),
-      /** Grammar cards you've read (#162), e.g. `grammar:no-is`. */
-      cards: z.array(z.string()).catch([]),
-      /** The regulars' trials you've passed (#161), by road chapter number (2–11). */
-      trials: z.array(z.number().int()).catch([]),
-    })
-    // #779 added chapters after the deck's 113: a path finished there goes on to 114.
-    .transform((w) => (w.done && w.chapter === 113 ? { ...w, done: false, chapter: 114 } : w))
-    .catch({
+  words: z.catch(
+    z.pipe(
+      z.object({
+        chapter: z.catch(z.number().check(z.int(), z.minimum(1)), 1),
+        streak: z.catch(z.number().check(z.int(), z.minimum(0), z.maximum(PASSES_NEEDED)), 0),
+        passDay: z.catch(z.nullable(z.string()), null),
+        met: z.catch(z.array(z.string()), []),
+        /** Every chapter passed: sessions are practice. */
+        done: z.catch(z.boolean(), false),
+        sessions: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+        /** Grammar cards you've read (#162), e.g. `grammar:no-is`. */
+        cards: z.catch(z.array(z.string()), []),
+        /** The regulars' trials you've passed (#161), by road chapter number (2–11). */
+        trials: z.catch(z.array(z.number().check(z.int())), []),
+      }),
+      // #779 added chapters after the deck's 113: a path finished there goes on to 114.
+      z.transform((w) => (w.done && w.chapter === 113 ? { ...w, done: false, chapter: 114 } : w)),
+    ),
+    {
       chapter: 1,
       streak: 0,
       passDay: null,
@@ -72,48 +75,59 @@ const Progress = z.object({
       sessions: 0,
       cards: [],
       trials: [],
-    }),
+    },
+  ),
   /** The echo well's ear training (#193): the pairs heard, and right answers in a row on the next. */
-  echo: z
-    .object({
-      heard: z.array(z.string()).catch([]),
-      streak: z.number().int().min(0).catch(0),
-      rounds: z.number().int().min(0).catch(0),
+  echo: z.catch(
+    z.object({
+      heard: z.catch(z.array(z.string()), []),
+      streak: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+      rounds: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
       /** Sentences shadowed (#194), for the "Echo" achievement. */
-      shadowed: z.number().int().min(0).catch(0),
-    })
-    .catch({ heard: [], streak: 0, rounds: 0, shadowed: 0 }),
+      shadowed: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+    }),
+    { heard: [], streak: 0, rounds: 0, shadowed: 0 },
+  ),
   /**
    * Chats with the regulars at the inn (E17, ADR 0038): the name they know you by, the last 3
    * things you said to each (by road chapter number), and how many chats you've had.
    */
-  chat: z
-    .object({
-      name: z.string().max(24).catch(''),
-      told: z.record(z.string(), z.array(z.string().max(160)).max(TOLD_KEPT)).catch({}),
-      chats: z.number().int().min(0).catch(0),
+  chat: z.catch(
+    z.object({
+      name: z.catch(z.string().check(z.maxLength(24)), ''),
+      told: z.catch(
+        z.record(
+          z.string(),
+          z.array(z.string().check(z.maxLength(160))).check(z.maxLength(TOLD_KEPT)),
+        ),
+        {},
+      ),
+      chats: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
       /** The most of your lines in one chat (the house's ranks, 2026-11-15). */
-      best: z.number().int().min(0).max(99).catch(0),
+      best: z.catch(z.number().check(z.int(), z.minimum(0), z.maximum(99)), 0),
       /** Chats with each regular, by road chapter number: their reputation (E17). */
-      met: z.record(z.string(), z.number().int().min(0)).catch({}),
+      met: z.catch(z.record(z.string(), z.number().check(z.int(), z.minimum(0))), {}),
       /** You type in Hebrew letters, read as Arabic (E17). `null`: never chosen (see `typesHebrew`). */
-      hebrew: z.boolean().nullable().catch(null),
+      hebrew: z.catch(z.nullable(z.boolean()), null),
       /** The Coach's tips you keep, newest last, each a spaced-repetition item (`tip:…`). */
-      tips: z
-        .array(
-          z.object({
-            id: z.string().max(40),
-            said: z.string().max(160),
-            better: z.string().max(160),
-            why: z.string().max(140),
-          }),
-        )
-        .max(30)
-        .catch([]),
-    })
-    .catch({ name: '', told: {}, chats: 0, best: 0, met: {}, hebrew: null, tips: [] }),
+      tips: z.catch(
+        z
+          .array(
+            z.object({
+              id: z.string().check(z.maxLength(40)),
+              said: z.string().check(z.maxLength(160)),
+              better: z.string().check(z.maxLength(160)),
+              why: z.string().check(z.maxLength(140)),
+            }),
+          )
+          .check(z.maxLength(30)),
+        [],
+      ),
+    }),
+    { name: '', told: {}, chats: 0, best: 0, met: {}, hebrew: null, tips: [] },
+  ),
   /** *Spell it* rounds passed at 80% or better (docs/game/arabic-spelling.md, EARS 6). */
-  spelled: z.number().int().min(0).catch(0),
+  spelled: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
 });
 export type ArabicProgress = z.infer<typeof Progress>;
 
@@ -168,7 +182,13 @@ export function applySession(
   score: number,
   met: readonly string[],
   day: string = localDay(),
+  /** False when too much was skipped: the session is kept, the pass stays as it was. */
+  counts = true,
 ): { next: ArabicProgress; passed: boolean; sameDay: boolean } {
+  if (!counts) {
+    const next = { ...p, met: [...new Set([...p.met, ...met])], sessions: p.sessions + 1 };
+    return { next, passed: false, sameDay: false };
+  }
   const good = score >= PASS_SCORE;
   const sameDay = good && p.streak > 0 && p.passDay === day;
   // Kept at most PASSES_NEEDED, as the saved state holds it: more is reset to 0 on loading.
@@ -190,6 +210,19 @@ export function applySession(
     },
   };
 }
+
+/**
+ * A question whose recording couldn't play may be skipped (#1373). A round with fewer than half
+ * of its questions answered doesn't move a pass either way.
+ */
+export const enoughAnswered = (answered: number, asked: number) => answered * 2 >= asked;
+
+/** A listen-only or read-only round: it counts for its road step only when enough was answered. */
+export const applyOnly = (p: ArabicProgress, only: 'listen' | 'read', counts: boolean) => ({
+  ...p,
+  sessions: p.sessions + 1,
+  only: { ...p.only, [only]: p.only[only] + (counts ? 1 : 0) },
+});
 
 /** After the Painted Sign: passing makes you a guest (once; trying again later is practice). */
 export function applyTrial(
@@ -245,8 +278,13 @@ export function applyWordSession(
   chapters: number,
   day: string = localDay(),
   allMet = true,
+  counts = true,
 ): { next: ArabicProgress; passed: boolean; sameDay: boolean } {
   const w = p.words;
+  if (!counts) {
+    const words = { ...w, met: [...new Set([...w.met, ...met])] };
+    return { next: { ...p, sessions: p.sessions + 1, words }, passed: false, sameDay: false };
+  }
   const good = score >= PASS_SCORE;
   const sameDay = good && w.streak > 0 && w.passDay === day;
   const streak = !good ? 0 : sameDay ? w.streak : Math.min(PASSES_NEEDED, w.streak + 1);
