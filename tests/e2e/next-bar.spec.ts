@@ -715,6 +715,11 @@ for (const [width, height] of [
   [915, 412],
   // Over 500 px tall the bar is not trimmed.
   [1024, 560],
+  // Narrow small computer windows: the bar is narrow too, and a long line climbs highest (#1478).
+  [501, 501],
+  [540, 520],
+  [640, 501],
+  [711, 501],
 ] as const) {
   test(`at ${width}x${height} no step line lifts the bar onto a friend’s name`, async ({
     page,
@@ -903,6 +908,8 @@ for (const [width, height] of [
   [700, 560],
   [800, 600],
   [890, 660],
+  [501, 501],
+  [540, 520],
 ] as const) {
   test(`at ${width}x${height} a tap on a friend’s body goes to that friend`, async ({ page }) => {
     test.skip(onPhone(), 'the size is set here; one run is enough');
@@ -916,6 +923,21 @@ for (const [width, height] of [
     await expect(page.locator('.city__friend')).toHaveCount(4);
     await expect(page.locator('.city__nour svg path').first()).toBeAttached();
     await page.evaluate(() => document.fonts.ready);
+    // With the line that lifts the bar highest.
+    await page.evaluate(
+      (lines) => {
+        const bar = document.querySelector('.square-next') as HTMLElement;
+        const line = bar.querySelector('.hall-next__line') as HTMLElement;
+        let [longest, top] = ['', Infinity];
+        for (const text of lines) {
+          line.textContent = text;
+          const y = bar.getBoundingClientRect().top;
+          if (y < top) [longest, top] = [text, y];
+        }
+        line.textContent = longest;
+      },
+      await stepLines(),
+    );
     const wrong = await page.locator('.city__friend').evaluateAll((friends) =>
       friends.flatMap((friend, i) => {
         const goesHere = (x: number, y: number) =>

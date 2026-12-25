@@ -157,6 +157,13 @@
   visibility: hidden;
 }
 
+/* A narrow small computer window (#1478): a long line made the bar climb over the friends’ names. Only where it did. */
+@media (max-height: 600px) and (max-width: 600px), (max-height: 540px) and (max-width: 720px) {
+  .city:not(.city--pan):not(.city--short) .square-next {
+    width: min(19rem, 100% - 16px);
+  }
+}
+
 /* A sideways phone (SHORT in city/layout.ts): the bar stays under the friends’ names with every road’s longest line. The
    step has the room; the chapter and the word “quests” are still read out. */
 .city.city--short .square-next {
