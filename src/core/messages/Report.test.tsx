@@ -101,10 +101,15 @@ describe('the row', () => {
   });
 
   it('tells of an answer only when the message closed last has one', () => {
-    const answered = message({ closed_at: '2026-12-26T12:00:00Z', answer: 'Done' });
+    const answered = message({
+      closed_at: new Date(2026, 11, 26, 12).toISOString(),
+      answer: 'Done',
+    });
     expect(answeredLine([])).toBe('');
     expect(answeredLine([message({}), answered])).toBe('Adam answered on Dec 26');
-    expect(answeredLine([message({ closed_at: '2026-12-27T12:00:00Z' }), answered])).toBe('');
+    expect(
+      answeredLine([message({ closed_at: new Date(2026, 11, 27, 12).toISOString() }), answered]),
+    ).toBe('');
   });
 
   it('shows the words as letters', () => {
