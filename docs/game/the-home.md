@@ -24,6 +24,7 @@ Today Your House is a painted picture with panels stacked over it: the wardrobe,
   - You use what hangs there from the first free square straight out from it, in the app and in `save_home`.
 - **The starter room.** Every player starts with the bed, the cupboard (column 13), the chest, the lantern, the rug, the shelf and the picture over the bed, a **writing desk** (the ledger) and a **letterbox** (the fellowship). A room saved earlier is never rewritten.
 - **The Market** shows what is for your house with this view’s own walls, floor and pieces, on your walls and floor; “See it at home” has your figure in it (#1365). The first view (one vanishing point, 12 × 5) was deleted in #1366.
+- **The browser’s Back** closes what is open over your room, a friend’s or the Market (a panel, the roof’s offer, a try-on), as its own way out does; the next Back leaves the place (#1407, `src/core/ui/backStep.ts`).
 
 ### What you see
 

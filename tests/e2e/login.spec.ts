@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures.ts';
+import { expect, leaving, test } from './fixtures.ts';
 import {
   emailLinkFragment,
   FAKE_SUPABASE_URL,
@@ -181,6 +181,66 @@ test('signing out returns to the landing page and stays there after a reload', a
     .click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
+
+// The page that signed out is on its way to `/`: what it loads meanwhile is dropped, and a
+// missing file would reload the page over the trip (#1445).
+test('signing out never draws the sign-in form on the way to the front page', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  const { drawn } = await leaving(page);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/welcome\/$/);
+  expect(await drawn()).toBeNull();
+});
+
+test('a sign-out in another tab takes this one to the front page the same way', async ({
+  page,
+  context,
+}) => {
+  const other = await context.newPage();
+  for (const tab of [page, other]) {
+    await signedIn(tab);
+    await tab.goto('/login');
+    await tab.getByRole('link', { name: 'Settings' }).click();
+    await expect(tab.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  }
+  const { drawn } = await leaving(other);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(other).toHaveURL(/\/welcome\/$/);
+  expect(await drawn()).toBeNull();
+});
+
+// Offline on an iPhone, or Stop: the page stays, so it must still offer a way back in.
+for (const from of ['/settings', '/']) {
+  test(`signed out with no way to leave ${from}, the sign-in form comes`, async ({
+    page,
+    context,
+  }) => {
+    await page.clock.install();
+    const other = await context.newPage();
+    await signedIn(page);
+    await signedIn(other);
+    await page.goto('/login');
+    await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
+    if (from === '/settings') await page.getByRole('link', { name: 'Settings' }).click();
+    await other.goto('/login');
+    await other.getByRole('link', { name: 'Settings' }).click();
+    let tried = false;
+    await page.route(
+      (url) => url.pathname === '/',
+      (route) => {
+        tried = true;
+        return route.abort('aborted');
+      },
+    );
+    await other.getByRole('button', { name: 'Sign out' }).click();
+    await expect.poll(() => tried).toBe(true);
+    await expect(page.getByText('Opening the gates…')).toBeVisible();
+    await page.clock.fastForward(10_000);
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  });
+}
 
 for (const type of ['invite', 'recovery'] as const) {
   test(`a ${type} email link asks for a new password twice, then opens the lobby`, async ({

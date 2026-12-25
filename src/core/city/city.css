@@ -225,8 +225,9 @@
 }
 
 /* The new mark (the-guide.md §3.3, #410): a small lit lamp-gold tag on the plaque, the dock
-   button of the one place Nour is introducing. */
-.city__new {
+   button of the one place Nour is introducing. The dock's count of waiting chests looks the same. */
+.city__new,
+.city__count {
   position: absolute;
   top: -18px;
   right: -14px;
@@ -283,6 +284,28 @@
   font-size: 12px;
   letter-spacing: 0;
   line-height: 1;
+}
+
+/* The waiting chests, a round number on the shoulder of the Quests picture (#1403). */
+.city__dockitem .city__count {
+  top: -3px; /* as high as the dock lets it, like the mark above */
+  right: auto;
+  left: calc(50% + 6px);
+  box-sizing: border-box;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 3px;
+  border-width: 1px;
+  font-size: var(--text-xs);
+  letter-spacing: 0;
+  line-height: 16px;
+  text-align: center;
+}
+
+/* Both at once: the number takes the left shoulder. */
+.city__dockitem .city__new ~ .city__count {
+  right: calc(50% + 6px);
+  left: auto;
 }
 
 /* It breathes only with a mouse: a touch screen's square holds still (HANDOFF item 143). */
@@ -427,6 +450,15 @@
   .city__dockitem .city__new {
     top: -6px;
     padding-bottom: 3px;
+  }
+
+  /* No plate behind the digits: on the round number it cut the ring. */
+  .city__dockitem .city__count {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+    box-shadow: none;
+    color: CanvasText;
   }
 
   /* A sign's mark has no edge to clip it: it grows upward to hold its plate, and keeps its foot. */

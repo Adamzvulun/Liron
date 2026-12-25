@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, press, test } from './fixtures.ts';
 import type { Extras } from './fake-supabase.ts';
 import { box, player, type Seed } from './square.ts';
+import { QUESTS_BUTTON } from './quests.ts';
 import { arabicSeed } from '../../src/subjects/arabic/road.ts';
 
 /*
@@ -683,6 +684,197 @@ for (const [width, height] of [
     await expect(page).toHaveURL(/\/caravanserai$/);
     await page.goBack();
     await expect(dock(page).getByRole('link')).toHaveCount(5);
+  });
+}
+
+// ---------------------------------------------------------------- a waiting chest (#1403)
+
+const quests = (page: Page) => dock(page).getByRole('link', { name: /^Quests/ });
+const chestCount = (page: Page) => page.locator('.city__count');
+
+/** The number on Quests: in the dock and on the screen whole, under nothing, off the name. */
+async function numberShows(page: Page, n: string) {
+  const number = quests(page).locator('.city__count');
+  await expect(number).toHaveText(n);
+  await expect(number).toBeVisible();
+  await expect(chestCount(page)).toHaveCount(1);
+  await page.evaluate(() => document.fonts.ready);
+  const wrong = await number.evaluate((el) => {
+    const link = el.closest('a') as HTMLElement;
+    const nav = link.closest('nav') as HTMLElement;
+    const r = el.getBoundingClientRect();
+    const n = nav.getBoundingClientRect();
+    // The dock scrolls sideways, so it clips at its border, upward too.
+    const top = n.top + nav.clientTop;
+    const word = document.createRange();
+    word.selectNodeContents([...link.childNodes].find((c) => c.textContent === 'Quests') as Node);
+    const w = word.getBoundingClientRect();
+    const out: string[] = [];
+    if (r.top < top - 0.5 || r.bottom > n.bottom + 0.5) out.push('clipped by the dock');
+    if (r.left < Math.max(0, n.left) - 0.5 || r.right > Math.min(innerWidth, n.right) + 0.5)
+      out.push('off the side');
+    if (r.bottom > innerHeight + 0.5) out.push('off the screen');
+    if (
+      Math.min(r.right, w.right) - Math.max(r.left, w.left) > 0.5 &&
+      Math.min(r.bottom, w.bottom) - Math.max(r.top, w.top) > 0.5
+    )
+      out.push('over the name');
+    for (const [x, y] of [
+      [0.5, 0.5],
+      [0.5, 0.2],
+      [0.5, 0.8],
+      [0.2, 0.5],
+      [0.8, 0.5],
+    ] as const) {
+      const hit = document.elementFromPoint(r.x + r.width * x, r.y + r.height * y);
+      // The bar itself shows through where the number takes no press; another button may not.
+      if (hit !== nav && !link.contains(hit)) out.push(`covered at ${x},${y}`);
+    }
+    return out;
+  });
+  expect(wrong).toEqual([]);
+}
+
+/** Loads the square and waits until the chests have been read: without one, nothing shows it. */
+async function arrive(page: Page, load: () => Promise<unknown>) {
+  const read = page.waitForResponse('**/rest/v1/chests*');
+  await load();
+  await read;
+  await settled(page);
+}
+
+for (const [width, height] of [
+  [390, 844],
+  [320, 568],
+] as const) {
+  test(`at ${width}x${height} a waiting chest is a number on Quests, seen and heard`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'a phone has the dock');
+    await page.setViewportSize({ width, height });
+    await player(page, {}, { chests: [CHEST] });
+    await arrive(page, () => page.goto('/'));
+    await expect
+      .soft(quests(page))
+      .toHaveAccessibleName('Quests, the Notice Board, 1 chest waiting');
+    await numberShows(page, '1');
+  });
+
+  test(`at ${width}x${height} with no waiting chest Quests has no number`, async ({ page }) => {
+    test.skip(!onPhone(), 'a phone has the dock');
+    await page.setViewportSize({ width, height });
+    await player(page);
+    await arrive(page, () => page.goto('/'));
+    await expect(quests(page)).toHaveAccessibleName('Quests, the Notice Board');
+    await expect(chestCount(page)).toHaveCount(0);
+  });
+}
+
+test('each collected waiting chest comes off the number, until none is left', async ({ page }) => {
+  test.skip(!onPhone(), 'a phone has the dock');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const second = { id: 'c2', kind: 'wooden', source: 'contracts', source_key: '2026-11-02' };
+  await player(page, {}, { chests: [CHEST, second] });
+  await arrive(page, () => page.goto('/'));
+  // Gone after any reload: the number must change without one.
+  await page.evaluate(() => Object.assign(window, { sameVisit: true }));
+
+  const open = page.getByRole('region', { name: 'Chests' }).getByRole('button', { name: 'Open' });
+  const toBoard = async () => {
+    await quests(page).click();
+    await expect(page).toHaveURL(/\/notice-board$/);
+  };
+  const toSquare = async () => {
+    await page.getByRole('link', { name: 'Back to the square' }).click();
+    await settled(page);
+  };
+  const collect = async (left: number) => {
+    await open.first().click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Collect' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(open).toHaveCount(left);
+  };
+  const places = () =>
+    dock(page)
+      .getByRole('link')
+      .evaluateAll((links) => links.map((l) => JSON.stringify(l.getBoundingClientRect())));
+  const two = async () => {
+    await expect(quests(page)).toHaveAccessibleName('Quests, the Notice Board, 2 chests waiting');
+    await numberShows(page, '2');
+  };
+
+  await two();
+  const before = await places();
+  // A look at the board that takes nothing leaves the number.
+  await toBoard();
+  await expect(open).toHaveCount(2);
+  await toSquare();
+  await two();
+
+  await toBoard();
+  await collect(1);
+  await toSquare();
+  await expect(quests(page)).toHaveAccessibleName('Quests, the Notice Board, 1 chest waiting');
+  await numberShows(page, '1');
+
+  await toBoard();
+  await collect(0);
+  await toSquare();
+  await expect(quests(page)).toHaveAccessibleName('Quests, the Notice Board');
+  await expect(chestCount(page)).toHaveCount(0);
+  expect(await places(), 'the bar is as it was').toEqual(before);
+  expect(await page.evaluate(() => 'sameVisit' in window), 'no reload').toBe(true);
+
+  await arrive(page, () => page.reload());
+  await expect(quests(page)).toHaveAccessibleName('Quests, the Notice Board');
+  await expect(chestCount(page)).toHaveCount(0);
+});
+
+for (const [width, height] of [
+  [390, 844],
+  [320, 568],
+] as const) {
+  test(`at ${width}x${height} a waiting chest’s number keeps clear of the New mark`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'a phone has the dock');
+    await page.setViewportSize({ width, height });
+    await player(page, {}, { guideSeen: ['welcome'], chests: [CHEST] });
+    await page.goto('/');
+    await press(card(page).getByRole('button', { name: 'Got it' }));
+    const mark = quests(page).locator('.city__new');
+    await expect(mark).toBeVisible();
+    await expect
+      .soft(quests(page))
+      .toHaveAccessibleName('Quests, the Notice Board, new, 1 chest waiting');
+    await numberShows(page, '1');
+    const [n, m, link] = await Promise.all(
+      [quests(page).locator('.city__count'), mark, quests(page)].map(box),
+    );
+    expect(meet(n as Box, m as Box), 'the number is on the New mark').toBe(false);
+    expect(n?.x, 'the number is on the left shoulder').toBeLessThan(
+      (link?.x ?? 0) + (link?.width ?? 0) / 2,
+    );
+    expect(n?.right, 'the number is left of the mark').toBeLessThanOrEqual((m?.x ?? 0) + 0.5);
+  });
+}
+
+for (const [width, height] of [
+  [844, 390],
+  [1280, 720],
+] as const) {
+  test(`at ${width}x${height} a waiting chest puts no number on the square`, async ({ page }) => {
+    test.skip(onPhone() !== height < 500, 'each size on its own device');
+    await page.setViewportSize({ width, height });
+    await player(page, {}, { chests: [CHEST] });
+    await arrive(page, () => page.goto('/'));
+    await expect(dock(page)).toHaveCount(0);
+    // The chest is known here: the list says so.
+    await page.getByRole('button', { name: QUESTS_BUTTON }).click();
+    await expect(page.getByRole('region', { name: 'Quests' })).toContainText(
+      'A chest is waiting at the Notice Board.',
+    );
+    await expect(chestCount(page)).toHaveCount(0);
   });
 }
 

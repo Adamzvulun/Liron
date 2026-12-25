@@ -25,7 +25,7 @@ const MAY_BE_LIGHT: Record<string, RegExp> = {
   'a brass pin, dot or rope':
     /^\.(notice-board \.hud__quest::before|ledger__place::before|together__rope > span)$/,
   'how full a meter is': /^\.hud__fill(--done)?$/,
-  'the square’s small signs (#1041)': /^\.city__(new|friend)(?![a-z])/,
+  'the square’s small signs (#1041)': /^\.city__(new|friend|count)(?![a-z])/,
   'behind a face, a room or a color to pick':
     /^\.(guidebook__face|fellowship__face|market__room|wardrobe__swatch--teal)$/,
 };
