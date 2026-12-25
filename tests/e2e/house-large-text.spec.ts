@@ -54,6 +54,8 @@ test('a friend’s house that failed to load opens on “Try again” (#1417)', 
   const again = page.getByRole('button', { name: 'Try again' });
   const line = page.getByRole('status').filter({ hasText: 'Couldn’t reach this house' });
   await expect(line).toBeVisible();
+  // The first failure leaves the keyboard on the title.
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   // Failed again: the same words, and the keyboard back on the button.
   await again.press('Enter');
   await expect.poll(() => reads).toBe(2);

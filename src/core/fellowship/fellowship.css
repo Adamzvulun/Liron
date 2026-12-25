@@ -182,6 +182,11 @@
   margin: 0;
 }
 
+/* “Try again” under a house that couldn’t be reached. */
+.friend-house__note + .btn {
+  margin-top: var(--space-3);
+}
+
 .friend-house__trophies {
   margin: 0;
   padding-left: var(--space-5);

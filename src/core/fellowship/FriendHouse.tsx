@@ -64,9 +64,9 @@ export function FriendHouse({
   };
   useEffect(() => {
     // Failed once more: back on the button, unless the player has gone elsewhere meanwhile.
-    if (visit === 'failed' && document.activeElement?.matches('h1[tabindex]'))
+    if (tries && visit === 'failed' && document.activeElement?.matches('h1[tabindex]'))
       retry.current?.focus();
-  }, [visit]);
+  }, [visit, tries]);
   useEffect(() => {
     let live = true;
     // The route takes an id in any case; the database's ids are lowercase.
