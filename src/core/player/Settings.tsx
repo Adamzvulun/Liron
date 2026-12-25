@@ -498,7 +498,7 @@ function DownloadRow({ source }: { source: AccountSource }) {
   return (
     <ActionRow
       title="Download my data"
-      note={note || 'One file with your progress, reviews, room and notes, yours to keep'}
+      note={note || 'One file with your progress, reviews, room, notes and messages, yours to keep'}
       busy={busy}
       onClick={() => void download()}
     />
