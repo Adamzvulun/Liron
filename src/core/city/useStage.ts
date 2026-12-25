@@ -1,40 +1,61 @@
 import { useLayoutEffect, useRef, useState } from 'react';
-import { stageFit, stepBack, TALL_BOX, UPRIGHT_SHOWN, WIDE_SHOWN } from './layout.ts';
+import {
+  STAGE,
+  stepBack,
+  TALL_BOX,
+  UPRIGHT_SHOWN,
+  WIDE_BOX,
+  wideFit,
+  wordScale,
+} from './layout.ts';
 
-/** On a phone held upright the camera stands back and the view pans sideways (#27, #1472). The
- * same shapes as `UPRIGHT` in places/pictures.ts, which picks the tall picture. */
+/** On a phone held upright the camera stands back and the view pans sideways (#27, #1472). */
 const panning = (el: Element) => el.clientWidth < 900 && el.clientHeight >= el.clientWidth;
 
 /**
  * Scale and position for the painted stage (the city) inside the element the returned ref is put
- * on. Wide windows are filled (`stageFit`); upright phones see `UPRIGHT_SHOWN` of it across and
- * scroll sideways over the tall picture (`stepBack`), starting with `startX` (a stage x) in the
- * middle. When panning, `x` is where the stage's origin lies in the scrolled content.
- *
+ * on. The camera stands back from the stage and a picture that reaches past it fills the view
+ * (`box`: what that picture covers). Upright phones see `UPRIGHT_SHOWN` across and scroll sideways,
+ * starting with `startX` (a stage x) in the middle; a wider upright window sees the whole width of
+ * the tall picture; every other window gets the wide one (`wideFit`). When panning, `x` is where the
+ * stage's origin lies in the scrolled content. *
  * `frame` is the element whose shape picks the layout, the view itself by default. A view whose
  * size depends on the layout needs another, or each choice undoes itself (#1132).
  */
 export function useStage(startX: number, frame?: Element) {
   const ref = useRef<HTMLDivElement>(null);
-  const [view, setView] = useState({ scale: 1, x: 0, y: 0, pan: false, size: '' });
+  const [view, setView] = useState({
+    scale: 1,
+    x: 0,
+    y: 0,
+    pan: false,
+    size: '',
+    box: WIDE_BOX,
+    words: 1,
+  });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const resize = () => {
       const pan = panning(frame ?? el);
       const [w, h] = [el.clientWidth, el.clientHeight];
-      const shown = pan ? UPRIGHT_SHOWN : WIDE_SHOWN;
-      const fit = shown ? stepBack(w, h, shown) : stageFit(w, h);
+      // As the pictures' `media` asks it (places/pictures.ts).
+      const upright = (frame ?? el).clientHeight >= (frame ?? el).clientWidth;
+      const box = upright ? TALL_BOX : WIDE_BOX;
+      const fit = upright ? stepBack(w, h, pan ? UPRIGHT_SHOWN : STAGE.width) : wideFit(w, h);
+      const words = pan ? fit.scale : wordScale(w, h);
       const next = pan
         ? // A new size re-places the view, and listens for scrolls at that size.
-          { ...fit, x: -(TALL_BOX[0] ?? 0) * fit.scale, pan, size: `${w}x${h}` }
-        : { ...fit, pan, size: '' };
+          { ...fit, x: -(TALL_BOX[0] ?? 0) * fit.scale, pan, size: `${w}x${h}`, box, words }
+        : { ...fit, pan, size: '', box, words };
       // The same view again draws nothing new: a fresh object would redraw the whole stage on every resize note.
       setView((v) =>
         v.scale === next.scale &&
         v.x === next.x &&
         v.y === next.y &&
         v.pan === next.pan &&
+        v.box === next.box &&
+        v.words === next.words &&
         v.size === next.size
           ? v
           : next,

@@ -129,7 +129,9 @@ const faults = (page: Page) =>
     const faces = [...others, you].map((f) => f.face);
     const names = [...document.querySelectorAll<HTMLElement>('.city__friend-name')].map((n) => {
       const size = px(n) * zoom(n);
-      if (size < 10.9) out.push(`the name “${n.textContent}” is ${size.toFixed(1)} px`);
+      // Upright 11 px; anywhere else 12 (#1472).
+      if (size < (upright ? 10.9 : 11.9))
+        out.push(`the name “${n.textContent}” is ${size.toFixed(1)} px`);
       return rect(`the name “${n.textContent}”`, n);
     });
     const plots = [...document.querySelectorAll<SVGPolygonElement>('.city__plot polygon')].map(
@@ -283,10 +285,16 @@ for (const [width, height, mode] of [
   [844, 340, 'sideways'],
   [863, 360, 'sideways'],
   [844, 390, 'sideways'],
+  [640, 400, 'sideways'],
+  [900, 600, 'computer'],
   [900, 700, 'computer'],
+  [960, 540, 'computer'],
   [1024, 768, 'computer'],
   [1280, 720, 'computer'],
+  [1440, 900, 'computer'],
   [1920, 1080, 'computer'],
+  [2560, 1080, 'computer'],
+  [3440, 1440, 'computer'],
 ] as const) {
   test(`at ${width}x${height} every sign and name reads, and stands clear`, async ({ page }) => {
     test.skip(onPhone() === (mode === 'computer'), 'each size on its own device');
@@ -380,6 +388,82 @@ for (const [width, height] of [
     await expect.poll(() => faults(page)).toEqual([]);
   });
 }
+
+/** How the square stands: stage px across the view, the Tower's name, and any bare side. */
+const framed = (page: Page) =>
+  page.evaluate(() => {
+    const view = (document.querySelector('.city__view') as Element).getBoundingClientRect();
+    const stage = (document.querySelector('.city__stage') as Element).getBoundingClientRect();
+    const picture = document.querySelector('.city__stage .place-picture img') as Element;
+    const p = picture.getBoundingClientRect();
+    const name = document.querySelector('.city__plaque--tower .city__board') as HTMLElement;
+    return {
+      across: Math.round((view.width * 1920) / stage.width),
+      name:
+        (parseFloat(getComputedStyle(name).fontSize) * name.getBoundingClientRect().width) /
+        name.offsetWidth,
+      bare: [
+        p.left > view.left + 0.5 && 'left',
+        p.top > view.top + 0.5 && 'top',
+        p.right < view.right - 0.5 && 'right',
+        p.bottom < view.bottom - 0.5 && 'bottom',
+      ].filter(Boolean),
+    };
+  });
+
+/*
+ * The camera further back on a computer and a phone on its side (#1472): 2400 of the stage across,
+ * filled to every side, the names the size they were before, and one file of the picture asked for.
+ */
+for (const [width, height, name, file] of [
+  [1280, 720, 18, 'square-1920'],
+  [1440, 900, 22.5, 'square-1920'],
+  [1920, 1080, 27, 'square-2560'],
+  [1024, 768, 17.55, 'square-1920'],
+  [844, 390, 14, 'square-1920'],
+] as const) {
+  test(`at ${width}x${height} the square stands back, filled, its words as large`, async ({
+    page,
+  }) => {
+    const phone = height <= 500;
+    test.skip(onPhone() !== phone, 'each size on its own device');
+    await page.setViewportSize({ width, height });
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      const found = /square-(tall|1920|2560)[^/]*\.avif/.exec(r.url())?.[1];
+      if (found) asked.push(`square-${found}`);
+    });
+    await player(page);
+    await page.goto('/');
+    await settled(page);
+    const now = await framed(page);
+    expect(now.across).toBeCloseTo(2400, -1);
+    expect(now.bare).toEqual([]);
+    expect(now.name).toBeCloseTo(name, 0);
+    expect(asked).toEqual([file]);
+  });
+}
+
+test('the window resized, the picture still fills it and the signs stand clear', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'a window that is dragged');
+  await player(page);
+  await page.goto('/');
+  await settled(page);
+  for (const [width, height] of [
+    [1920, 1080],
+    [2560, 1080],
+    [1024, 768],
+    [700, 900],
+    [1024, 1366],
+    [1280, 720],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await expect.poll(async () => (await framed(page)).bare).toEqual([]);
+    if (width >= 900) await expect.poll(() => faults(page)).toEqual([]);
+  }
+});
 
 test('a tap on each sign opens its place, and back again', async ({ page }) => {
   test.skip(!onPhone(), 'a finger');

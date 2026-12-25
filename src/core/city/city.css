@@ -8,8 +8,7 @@
   overflow: hidden;
   /* The quests list measures the square's height (next-bar.css). */
   container-type: size;
-  /* Windows taller than 16:9 show a beam above the painting and the street's cobbles below
-     it, never the page or a plain color (docs/design/grounds.md). */
+  /* Under the picture, which fills every window (#1472): never the page. */
   background: linear-gradient(#3a2416, #2a1a10 50%, #4a3c33 50%, #352a24);
 }
 
@@ -22,11 +21,19 @@
   position: absolute;
   left: 0;
   top: 0;
-  overflow: hidden;
   transform-origin: top left;
   font-family: var(--font-ui);
   color: #24160e;
   isolation: isolate;
+}
+
+/* The camera stands back (#1472): the picture reaches past the stage on every side. */
+.city__stage .place-picture {
+  inset: auto;
+  left: var(--pic-x);
+  top: var(--pic-y);
+  width: var(--pic-w);
+  height: var(--pic-h);
 }
 
 .city__figure {
@@ -405,19 +412,6 @@
   overflow: clip;
 }
 
-/* The camera further back (#1472): the tall picture reaches past the stage on every side. */
-.city--back .city__stage {
-  overflow: visible;
-}
-
-.city--back .city__stage .place-picture {
-  inset: auto;
-  left: var(--tall-x);
-  top: var(--tall-y);
-  width: var(--tall-w);
-  height: var(--tall-h);
-}
-
 .city__dock {
   grid-area: 3 / 1;
   display: grid;
@@ -596,8 +590,8 @@
   overflow: visible;
 }
 
-/* At least 11 px on the screen (--kn) and never over 146 of the stage, so neighbors can't meet;
-   the whole name stays in the link's label. */
+/* At least 11 or 12 px on the screen (--kn) and never over 170 of the stage, so neighbors can't
+   meet; the whole name stays in the link's label. */
 .city__friend-name {
   position: absolute;
   z-index: 1; /* over Nour’s button, drawn later: a tap on a name goes to that name */
@@ -606,7 +600,7 @@
   translate: -50% 0;
   scale: var(--kn, 1);
   transform-origin: top center;
-  max-width: calc(146px / var(--kn, 1));
+  max-width: calc(170px / var(--kn, 1));
   padding: 0 calc(8px / var(--kn, 1));
   border: 2px solid var(--ink);
   border-radius: 6px;
@@ -620,7 +614,11 @@
   text-overflow: ellipsis;
 }
 
-/* Upright the seats stand further apart (#1472). */
+/* Upright and sideways the seats stand further apart (#1472). */
+.city--short .city__friend-name {
+  max-width: calc(195px / var(--kn, 1));
+}
+
 .city--pan .city__friend-name {
   max-width: calc(230px / var(--kn, 1));
 }

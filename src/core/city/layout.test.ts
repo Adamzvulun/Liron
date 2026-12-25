@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   AVATAR_SPOT,
+  SQUARE,
   FRIEND_SCALE,
   FRIEND_SPOTS,
   NOUR_SPOT,
   placeAt,
-  stageFit,
   WIDE_FRIEND_SPOTS,
   SHORT_FRIEND_SPOTS,
   nameScale,
@@ -17,42 +17,60 @@ import {
   stepBack,
   TINY,
   UPRIGHT_SHOWN,
+  WIDE_BOX,
+  WIDE_SHOWN,
+  wideFit,
+  wordScale,
 } from './layout.ts';
 
-const visible = (w: number, h: number) => {
-  const { scale, x, y } = stageFit(w, h);
-  return { scale, x, y, right: x + 1920 * scale, bottom: y + 1080 * scale };
-};
+describe('the camera further back on a computer and a phone on its side (#1472)', () => {
+  const sizes = [
+    [640, 360],
+    [640, 400],
+    [844, 390],
+    [900, 600],
+    [1024, 768],
+    [1280, 720],
+    [1440, 900],
+    [1920, 1080],
+    [2560, 1080],
+    [3440, 1440],
+  ] as const;
+  // The circle, and every place’s way in, in stage coordinates.
+  const places: [number, number][] = [
+    [1010, 858],
+    ...Object.values(SQUARE.places).map((p) => p.path.at(-1) as [number, number]),
+  ];
 
-describe('stageFit', () => {
-  it('fits a 16:9 window exactly', () => {
-    const v = visible(1920, 1080);
-    expect([v.scale, v.x + 0, v.y + 0, v.right, v.bottom]).toEqual([1, 0, 0, 1920, 1080]);
+  it.each(sizes)('at %i × %i the picture fills the window, the places in it', (width, height) => {
+    const { scale, x, y } = wideFit(width, height);
+    const [bx = 0, by = 0, bw = 0, bh = 0] = WIDE_BOX;
+    expect(x + bx * scale).toBeLessThanOrEqual(0.001);
+    expect(x + (bx + bw) * scale).toBeGreaterThanOrEqual(width - 0.001);
+    expect(y + by * scale).toBeLessThanOrEqual(0.001);
+    expect(y + (by + bh) * scale).toBeGreaterThanOrEqual(height - 0.001);
+    expect(width / scale).toBeCloseTo(WIDE_SHOWN);
+    for (const [px, py] of places) {
+      expect(x + px * scale).toBeGreaterThan(0);
+      expect(x + px * scale).toBeLessThan(width);
+      expect(y + py * scale).toBeGreaterThan(0);
+      expect(y + py * scale).toBeLessThan(height);
+    }
   });
 
-  it('fills a wider window, cutting mostly sky off the top', () => {
-    const v = visible(1866, 935); // Adam's browser window
-    expect(v.x).toBeCloseTo(0, 6);
-    expect(v.right).toBeCloseTo(1866, 6);
-    expect(v.y).toBeLessThan(0);
-    expect(v.bottom).toBeGreaterThan(935);
-    expect(-v.y).toBeGreaterThan(2 * (v.bottom - 935)); // more off the top than the bottom
+  it('shows a quarter more than the window used to, or better', () => {
+    // Before: the 1920 wide stage on 16:9, and 1728 of it at 16:10.
+    expect(1280 / wideFit(1280, 720).scale / 1920).toBeGreaterThanOrEqual(1.25);
+    expect(1440 / wideFit(1440, 900).scale / 1728).toBeGreaterThanOrEqual(1.25);
   });
 
-  it('fills a squarer window by trimming the sides a little', () => {
-    const v = visible(1600, 1000);
-    expect(v.y).toBeCloseTo(0, 6);
-    expect(v.bottom).toBeCloseTo(1000, 6);
-    expect(v.x).toBeCloseTo(-(v.right - 1600), 6); // the same off each side
-  });
-
-  it('never cuts more than 18% of an edge; beyond that it leaves room around', () => {
-    const v = visible(1280, 1024); // 5:4
-    expect((v.right - v.x - 1280) / (v.right - v.x)).toBeCloseTo(0.18, 6);
-    expect(v.y).toBeGreaterThan(0);
-    const wide = visible(3440, 1440); // ultrawide
-    expect((wide.bottom - wide.y - 1440) / (wide.bottom - wide.y)).toBeCloseTo(0.18, 6);
-    expect(wide.x).toBeGreaterThan(0);
+  it('keeps every friend’s name over the Next bar, which takes 110 px at most', () => {
+    for (const [width, height] of sizes.filter(([, h]) => h > 500)) {
+      const { scale, y } = wideFit(width, height);
+      const tall = 26 * nameScale(scale, 12);
+      const lowest = Math.max(...WIDE_FRIEND_SPOTS.map((s) => s.feetY)) + 5 + tall;
+      expect(y + lowest * scale).toBeLessThanOrEqual(height - 110);
+    }
   });
 });
 
@@ -109,10 +127,6 @@ describe('where friends stand on a computer', () => {
     expect(WIDE_FRIEND_SPOTS).toHaveLength(FRIEND_SPOTS.length);
   });
 
-  it('keeps every name above the Next bar, which starts no higher than 850', () => {
-    expect(Math.max(...names().map((n) => n.bottom))).toBeLessThanOrEqual(850);
-  });
-
   it('keeps every name clear of the others, of you, of Nour and of whoever is painted later', () => {
     const you = box(AVATAR_SPOT.x, 70, AVATAR_SPOT.feetY - 155, AVATAR_SPOT.feetY);
     const nour = box(NOUR_SPOT.x, 70, NOUR_SPOT.feetY - 145, NOUR_SPOT.feetY);
@@ -128,7 +142,12 @@ describe('where friends stand on a computer', () => {
     expect(SHORT_FRIEND_SPOTS).toHaveLength(4);
     const spots = SHORT_FRIEND_SPOTS ?? [];
     expect(spots.filter((s) => s.x < AVATAR_SPOT.x)).toHaveLength(2);
-    expect(spots.map((s) => s.feetY)).toEqual([770, 770, 770, 770]);
+    expect(spots.map((s) => s.feetY)).toEqual([900, 900, 900, 900]);
+    // Sideways names are up to 195 wide (city.css).
+    const across = spots.map((s) => s.x).sort((a, b) => a - b);
+    for (let i = 1; i < across.length; i++) {
+      expect((across[i] ?? 0) - (across[i - 1] ?? 0)).toBeGreaterThanOrEqual(190);
+    }
   });
 });
 
@@ -138,6 +157,19 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
     expect(27 * 0.3 * signScale(0.3)).toBeCloseTo(14);
     expect(nameScale(1)).toBe(1);
     expect(18 * 0.3 * nameScale(0.3)).toBeCloseTo(11);
+  });
+
+  it('keeps a computer’s words the size they were before the camera stood back (#1472)', () => {
+    for (const [w, h, was] of [
+      [1280, 720, 18],
+      [1440, 900, 22.5],
+      [1920, 1080, 27],
+      [1024, 768, 17.55],
+    ] as const) {
+      const { scale } = wideFit(w, h);
+      expect(27 * scale * signScale(scale, wordScale(w, h))).toBeCloseTo(was, 1);
+      expect(18 * scale * nameScale(scale, 12)).toBeGreaterThanOrEqual(11.99);
+    }
   });
 
   it('grows the New mark only to keep it at 12 px on a sign', () => {
@@ -150,22 +182,20 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
       Object.fromEntries(
         Object.entries(SIGN_SPOTS?.[set] ?? {}).map(([id, s]) => [id, [s.x, s.y, s.mid, s.foot]]),
       );
-    const shared = {
-      arena: [608, 405, -63, undefined],
-      tower: [808, 648, 0, 0],
-      caravanserai: [808, 650, 182, 0],
-    };
+    const shared = { tower: [808, 648, 0, 0], caravanserai: [808, 650, 182, 0] };
     expect(at('wide')).toEqual({
       ...shared,
-      house: [398, 924, 0, 0],
-      board: [398, 1050, 0, 0],
-      market: [1502, 1038, 0, 0],
+      arena: [608, 405, -63, undefined],
+      house: [330, 880, 0, 0],
+      board: [530, 985, 0, 0],
+      market: [1715, 1025, 0, 0],
     });
     expect(at('small')).toEqual({
       ...shared,
-      house: [478, 897, -101, 0],
-      board: [558, 806, 0, 0],
-      market: [1490, 960, 52, 32],
+      arena: [593, 405, -63, undefined],
+      house: [230, 853, 0, 0],
+      board: [495, 957, 0, 0],
+      market: [1675, 1045, 0, 0],
     });
     expect(Object.values(UPRIGHT_SIGN_SPOTS).map((s) => [s.mid, s.foot])).toEqual(
       Array(6).fill([0, 0]),
@@ -211,13 +241,18 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
     [932, 430],
   ];
   const COMPUTER = [
+    [900, 600],
     [900, 700],
+    [960, 540],
     [1024, 768],
     [1280, 500],
     [1280, 720],
     [1280, 800],
     [1366, 768],
+    [1440, 900],
     [1920, 1080],
+    [2560, 1080],
+    [3440, 1440],
   ];
   const windows = [
     // Upright, the view is the window less the bar and the dock.
@@ -225,13 +260,21 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
       w,
       h,
       scale: stepBack(w, h - 140, UPRIGHT_SHOWN).scale,
+      words: 0,
       mode: 'upright',
     })),
-    ...SIDEWAYS.map(([w = 0, h = 0]) => ({ w, h, scale: stageFit(w, h).scale, mode: 'sideways' })),
+    ...SIDEWAYS.map(([w = 0, h = 0]) => ({
+      w,
+      h,
+      scale: wideFit(w, h).scale,
+      words: wordScale(w, h),
+      mode: 'sideways',
+    })),
     ...COMPUTER.map(([w = 0, h = 0]) => ({
       w,
       h,
-      scale: stageFit(w, h).scale,
+      scale: wideFit(w, h).scale,
+      words: wordScale(w, h),
       mode: h <= 500 ? 'sideways' : 'computer',
     })),
   ];
@@ -247,8 +290,8 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
     bottom: feetY - 135 * size,
   });
 
-  it.each(windows)('at $w × $h no sign meets another, or a face', ({ scale, mode }) => {
-    const k = signScale(scale);
+  it.each(windows)('at $w × $h no sign meets another, or a face', ({ scale, words, mode }) => {
+    const k = signScale(scale, words);
     const set =
       mode === 'upright' ? UPRIGHT_SIGN_SPOTS : SIGN_SPOTS[mode === 'computer' ? 'wide' : 'small'];
     // A sign is three boxes: its badge, its board and its post.

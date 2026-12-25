@@ -1,13 +1,16 @@
 import places from '../../assets/places/places.json';
+import { SHORT, WIDE_SHOWN } from '../city/layout.ts';
 
 export type PlaceId = keyof typeof places;
 
 /** The screens that get a place's tall picture (780 × 1688), where it has one (ADR 0071). */
 export const PORTRAIT = '(orientation: portrait)';
-/** The shapes that pan the square (city/useStage.ts): they get its tall picture (#1472). */
-export const UPRIGHT = '(orientation: portrait) and (max-width: 899.98px)';
 /** How wide `object-fit: cover` draws a 16:9 picture that fills the screen. */
 export const SIZES = 'max(100vw, 177.78vh)';
+/** The square is drawn further back (city/layout.ts, `wideFit`): `box` wide, not 16:9. */
+const [, , boxWide = 0, boxHigh = 1] = places.square.box;
+const percent = (share: number) => `${(share * 100).toFixed(2)}`;
+const SQUARE_SIZES = `max(${percent(boxWide / WIDE_SHOWN)}vw, ${percent(boxWide / boxHigh)}vh)`;
 
 const files = import.meta.glob<string>('../../assets/places/*.avif', {
   eager: true,
@@ -28,7 +31,10 @@ export function pictureSources(place: PlaceId) {
   const back = place === 'square' ? places.square.tall : undefined;
   return {
     ground,
-    media: back ? UPRIGHT : PORTRAIT,
+    // A phone on its side takes the smaller of the square's files, however dense its screen: the
+    // larger costs 8 MB more once opened, and memory crashed it once (#958).
+    short: back ? wide.map(url)[0] : undefined,
+    sizes: back ? SQUARE_SIZES : SIZES,
     src: wide.map(url)[0],
     srcSet: wide.map((p) => `${url(p)} ${p.width}w`).join(', '),
     tall: back ? url(back) : tall && url(tall),
@@ -63,11 +69,12 @@ function fetchPicture(id: PlaceId) {
   if (id === 'square')
     for (const place of Object.values(places.square.stage.places))
       if ('lit' in place) new Image().src = fileUrl(place.lit.file);
-  const { srcSet, tall, media } = pictureSources(id);
+  const { srcSet, sizes, tall, short } = pictureSources(id);
   const img = new Image();
-  if (tall && window.matchMedia(media).matches) img.src = tall;
+  if (tall && window.matchMedia(PORTRAIT).matches) img.src = tall;
+  else if (short && window.matchMedia(SHORT).matches) img.src = short;
   else {
-    img.sizes = SIZES;
+    img.sizes = sizes;
     img.srcset = srcSet;
   }
   return img;

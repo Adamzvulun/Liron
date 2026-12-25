@@ -12,33 +12,14 @@ export const SQUARE = places.square.stage;
 
 export const STAGE = { width: 1920, height: 1080 } as const;
 
-/** At most this share of the stage's width or height may be cut off to fill the window. */
-const MAX_CROP = 0.18;
-/** When height is cut off, this share of it comes off the top (sky), the rest off the bottom. */
-const CROP_FROM_TOP = 0.7;
-
-/**
- * Scale and position for the 1920×1080 stage: it fills the window without distortion, cutting
- * off at most 18% of an edge (mostly sky); windows further from 16:9 show the scene's sky and
- * ground colours around it.
- */
-export function stageFit(width: number, height: number) {
-  const sx = width / STAGE.width;
-  const sy = height / STAGE.height;
-  const scale = Math.min(Math.max(sx, sy), sx / (1 - MAX_CROP), sy / (1 - MAX_CROP));
-  const overX = STAGE.width * scale - width;
-  const overY = STAGE.height * scale - height;
-  return {
-    scale,
-    x: -overX / 2,
-    y: overY > 0 ? -overY * CROP_FROM_TOP : -overY / 2,
-  };
-}
-
 /** How many stage px an upright phone shows across (#1472). */
 export const UPRIGHT_SHOWN = 1400;
-/** A computer and a phone on its side step back too with a number here (asked of Adam, #1472). */
-export const WIDE_SHOWN: number | null = null;
+/** And how many a computer and a phone on its side see, over the wide picture's `box` (#1472). */
+export const WIDE_SHOWN = 2400;
+/** The stage y in the middle of such a view: rooftops over the places, street under them. */
+const WIDE_MIDDLE = 580;
+/** A phone on its side looks a little lower, so the Notice Board stands clear of the next-step bar. */
+const SHORT_MIDDLE = 660;
 /** Where the compass comes down the view: low enough that a message under the top covers no sign. */
 const COMPASS_AT = 0.62;
 /** A short view (large text) moves the compass to keep the highest sign under the top bar and,
@@ -46,33 +27,47 @@ const COMPASS_AT = 0.62;
 const TOP_BAR = 96;
 const HIGHEST = 350;
 const LOWEST = 1365;
-/** What the tall picture covers, in stage coordinates: left, top, width, height. */
+/** What each picture covers, in stage coordinates: left, top, width, height. */
 export const TALL_BOX = places.square.tall.box;
+export const WIDE_BOX = places.square.box;
 
 /**
- * The camera further back: `shown` stage px across, over the tall picture. Its edges never show: a
- * picture too short or narrow for the view is drawn a little larger.
+ * The camera further back: `shown` stage px across, over a picture that reaches past the stage. Its
+ * edges never show: a picture too short or narrow for the view is drawn a little larger. `top` says
+ * where the stage's top edge would best lie in the view.
  */
-export function stepBack(width: number, height: number, shown: number, box = TALL_BOX) {
+export function stepBack(
+  width: number,
+  height: number,
+  shown: number,
+  box = TALL_BOX,
+  top = compassLow,
+) {
   const [bx = 0, by = 0, bw = 0, bh = 0] = box;
   const scale = Math.max(width / shown, height / bh, width / bw);
-  const compass = SQUARE.you[1] ?? 0;
   const within = (want: number, size: number, from: number, span: number) =>
     Math.min(Math.max(want, size - (from + span) * scale), -from * scale);
   return {
     scale,
     x: within(width / 2 - (STAGE.width / 2) * scale, width, bx, bw),
-    y: within(
-      Math.min(
-        Math.max(height * COMPASS_AT - compass * scale, TOP_BAR - HIGHEST * scale),
-        height - LOWEST * scale,
-      ),
-      height,
-      by,
-      bh,
-    ),
+    y: within(top(height, scale), height, by, bh),
   };
 }
+
+/** Over the tall picture: the compass low, every sign clear of the top bar and the view's foot. */
+function compassLow(height: number, scale: number) {
+  const compass = SQUARE.you[1] ?? 0;
+  return Math.min(
+    Math.max(height * COMPASS_AT - compass * scale, TOP_BAR - HIGHEST * scale),
+    height - LOWEST * scale,
+  );
+}
+
+/** A computer and a phone on its side: the wide picture fills the window, whatever its shape. */
+export const wideFit = (width: number, height: number) =>
+  stepBack(width, height, WIDE_SHOWN, WIDE_BOX, (h, scale) => {
+    return h / 2 - (h <= 500 ? SHORT_MIDDLE : WIDE_MIDDLE) * scale;
+  });
 
 /**
  * Where a place's sign stands (docs/design/redrawn-v0/square-layout.md). `x, y` is the anchor,
@@ -86,7 +81,6 @@ export interface SignSpot {
   foot?: number;
 }
 const shared = {
-  arena: { x: 608, y: 405, mid: -63 },
   tower: { x: 808, y: 648, mid: 0, foot: 0 },
   caravanserai: { x: 808, y: 650, mid: 182, foot: 0 },
 };
@@ -94,15 +88,17 @@ const shared = {
 export const SIGN_SPOTS: Record<'wide' | 'small', Record<PlaceId | 'arena', SignSpot>> = {
   wide: {
     ...shared,
-    house: { x: 398, y: 924, mid: 0, foot: 0 },
-    board: { x: 398, y: 1050, mid: 0, foot: 0 },
-    market: { x: 1502, y: 1038, mid: 0, foot: 0 },
+    arena: { x: 608, y: 405, mid: -63 },
+    house: { x: 330, y: 880, mid: 0, foot: 0 },
+    board: { x: 530, y: 985, mid: 0, foot: 0 },
+    market: { x: 1715, y: 1025, mid: 0, foot: 0 },
   },
   small: {
     ...shared,
-    house: { x: 478, y: 897, mid: -101, foot: 0 },
-    board: { x: 558, y: 806, mid: 0, foot: 0 },
-    market: { x: 1490, y: 960, mid: 52, foot: 32 },
+    arena: { x: 593, y: 405, mid: -63 },
+    house: { x: 230, y: 853, mid: 0, foot: 0 },
+    board: { x: 495, y: 957, mid: 0, foot: 0 },
+    market: { x: 1675, y: 1045, mid: 0, foot: 0 },
   },
 };
 /** Upright, seen from further back (#1472): signs are large against the picture, so each stands
@@ -116,14 +112,25 @@ export const UPRIGHT_SIGN_SPOTS: (typeof SIGN_SPOTS)['small'] = {
   market: { x: 1650, y: 1260, mid: 0, foot: 0 },
 };
 
-/** A sign is drawn at the approved size (name 27) and grows only to keep its name at 14 px. */
-export const signScale = (scale: number) => Math.max(1, 14 / (27 * scale));
+/**
+ * The words don’t step back with the camera (#1472): on a computer and a sideways phone they stay
+ * the size they had when the stage filled the window, at most 18% of an edge cut off.
+ */
+export const wordScale = (width: number, height: number) => {
+  const [sx, sy] = [width / STAGE.width, height / STAGE.height];
+  return Math.min(Math.max(sx, sy), sx / 0.82, sy / 0.82);
+};
+/** A sign is drawn at the approved size (name 27) and grows to keep its name at 14 px, or at the
+ * size `words` would give it. */
+export const signScale = (scale: number, words = scale) =>
+  Math.max(1, 14 / (27 * scale), words / scale);
 /** Past this a sign is its badge alone: not on a phone from 320 px (k 2.3, #1472). */
 export const TINY = 2.5;
-/** A friend's name (18) stays at least 11 px. */
-export const nameScale = (scale: number) => Math.max(1, 11 / (18 * scale));
+/** A friend's name (18) stays at least `least` px: 11 on an upright phone, 12 anywhere else. */
+export const nameScale = (scale: number, least = 11) => Math.max(1, least / (18 * scale));
 /** The “New” mark (16) on a sign stays at least 12 px. */
-export const markScale = (scale: number) => Math.max(1, 12 / (16 * scale * signScale(scale)));
+export const markScale = (scale: number, k = signScale(scale)) =>
+  Math.max(1, 12 / (16 * scale * k));
 
 /** Name shown on a place's sign when no subject lives there. */
 export const PLAQUES: Record<PlaceId, { title: string }> = {
@@ -178,15 +185,15 @@ export const FRIEND_SPOTS = [
  * so the back row is painted after it and no name is hidden. The picture has nobody in it.
  */
 export const WIDE_FRIEND_SPOTS = [
-  ...[830, 1337, 680, 1487].map((x) => ({ x, feetY: 808 })),
-  ...[905, 1262, 755, 1412].map((x) => ({ x, feetY: 770 })),
+  ...[830, 1336, 658, 1507].map((x) => ({ x, feetY: 816 })),
+  ...[891, 1270, 721, 1440].map((x) => ({ x, feetY: 770 })),
 ];
 /**
  * A computer's layout this short is a phone held sideways (or a window like it): there the bar
- * reaches the front row, so only the back one is seated. City marks it `city--short` for the CSS.
+ * reaches the front row, so only four are seated, at the back and further apart (#1472). City marks it `city--short` for the CSS.
  */
 export const SHORT = '(max-height: 500px)';
-export const SHORT_FRIEND_SPOTS = WIDE_FRIEND_SPOTS.slice(4);
+export const SHORT_FRIEND_SPOTS = [941, 1220, 747, 1433].map((x) => ({ x, feetY: 900 }));
 export const FRIEND_SCALE = 0.54;
 
 /** Where Nour, the lamplighter, stands (the-guide.md §2, #406): beside the player. */

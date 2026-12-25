@@ -22,11 +22,13 @@ describe('a place shown as a picture (#1037)', () => {
     expect(html).toContain('alt=""');
   });
 
-  it('offers the square in its two widths, and its tall picture to an upright phone alone', () => {
+  it('offers the square’s tall picture to an upright screen, its smaller one to a sideways phone', () => {
     const html = renderToStaticMarkup(<PlacePicture place="square" />);
     expect(html).toMatch(
-      /<source media="\(orientation: portrait\) and \(max-width: 899\.98px\)" srcSet="[^" ]*square-tall[^" ]*"/,
+      /<source media="\(orientation: portrait\)" srcSet="[^" ]*square-tall[^" ]*"\/><source media="\(max-height: 500px\)" srcSet="[^" ]*square-1920[^" ]*"\/>/,
     );
+    // Drawn 2560 of the 2400 across the view, or as tall as the window: not 16:9 (#1472).
+    expect(html).toContain('sizes="max(106.67vw, 142.22vh)"');
     expect(html).toMatch(/srcSet="[^" ]*square-1920[^" ]* 1920w, [^" ]*square-2560[^" ]* 2560w"/);
   });
 
@@ -47,9 +49,10 @@ describe('a place shown as a picture (#1037)', () => {
   });
 
   it('shows a picture that is already here at once, and waits for one that isn’t', () => {
-    const [, img] = PlacePicture({ place: 'square' }).props.children as ReactElement<{
+    const children = PlacePicture({ place: 'square' }).props.children as ReactElement<{
       ref: (img: object | null) => void;
     }>[];
+    const img = children.at(-1);
     const add = vi.fn();
     img?.props.ref({ complete: false, naturalWidth: 0, classList: { add } });
     // Done loading with no picture: it failed.
@@ -85,7 +88,7 @@ describe('fetching pictures ahead (#1037)', () => {
   });
 
   /** Every Image made, on a screen of this shape. */
-  function screen({ portrait = false, saveData = false } = {}) {
+  function screen({ portrait = false, short = false, saveData = false } = {}) {
     vi.useFakeTimers();
     const asked: { src?: string; srcset?: string }[] = [];
     vi.stubGlobal('Image', function () {
@@ -93,7 +96,9 @@ describe('fetching pictures ahead (#1037)', () => {
       asked.push(img);
       return img;
     });
-    const win: Record<string, unknown> = { matchMedia: () => ({ matches: portrait }) };
+    const win: Record<string, unknown> = {
+      matchMedia: (media: string) => ({ matches: media === PORTRAIT ? portrait : short }),
+    };
     vi.stubGlobal('window', win);
     vi.stubGlobal('navigator', { connection: { saveData } });
     return { asked, win };
@@ -119,6 +124,15 @@ describe('fetching pictures ahead (#1037)', () => {
     const { asked } = screen({ portrait: true });
     fetchPicturesAhead(['square']);
     expect(asked.at(-1)?.src).toMatch(/square-tall/);
+  });
+
+  it('asks a phone on its side for the one smaller file, as the picture does (#1472)', () => {
+    const { asked } = screen({ short: true });
+    // Not fetchPicturesAhead: it asks for each place once, and another test has asked already.
+    fetchPicturesWhenIdle(['square']);
+    vi.runAllTimers();
+    expect(asked.at(-1)?.src).toMatch(/square-1920/);
+    expect(asked.at(-1)?.srcset).toBeUndefined();
   });
 
   it('asks a wide screen for the wide picture', () => {

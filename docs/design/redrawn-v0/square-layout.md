@@ -1,6 +1,6 @@
 # The square's layout at every window size (#1011, #1012)
 
-The look is [redrawn-v0](README.md), unchanged. This page says only where things go and how big they are. All positions are stage pixels (1920 × 1080) unless they say px, which is a pixel on the screen.
+The look is [redrawn-v0](README.md), unchanged. This page says only where things go and how big they are. **Since #1472 the camera stands further back** and the picture reaches past the stage (`city/layout.ts`, `stepBack` and `wideFit`): upright 1400 across, computers and sideways phones 2400, with the words kept the size they were (`wordScale`). The anchors, friends’ spots and sizes are `layout.ts`’s; the table and numbers below are the 2026-12-23 ones. All positions are stage pixels (1920 × 1080) unless they say px, which is a pixel on the screen.
 
 **Measured** on 2026-12-23 in the app itself, in Chromium, with this layout laid over it: 21 windows from 320 × 568 to 1920 × 1080, eight friends with names of 14 to 18 and of 40 letters, a world event, the longest line in the bar, a message from the keeper, a 40-letter player, 999,999 gold. **No sign, name, face, bar or plot overlaps another**, at any stop. What is left is under [Not at zero](#not-at-zero).
 
@@ -116,7 +116,6 @@ It opens at 970 for a step in either hall, so the player is always in the first 
   - "Up top": sideways, her card is at the foot and covers the House's and the Market's signs, and at most sizes part of two names and Nour's feet. At 320 × 568 it covers 14 px of the Market's sign.
 - **360 × 400** and **320 × 256** (half a phone's screen, or large zoom): boards go and badges stay, and the Notice Board's moves 28 px down so that each badge has its 44 px. Today's top covers some badges upright, and a message covers them until it is closed. At 320 × 256 the picture's edge cuts 4 px off the House's badge, and the name plate is squeezed behind the purse.
 - At the edges of an upright view a friend or a name can be cut by the screen, as in the approved picture. A drag shows them.
-- Dark bands beside or above the picture in very wide or nearly square windows are today's and stay.
 
 ## For the builder
 **#1011, the signs**

@@ -40,8 +40,6 @@ import {
   SQUARE,
   STAGE,
   START_X,
-  TALL_BOX,
-  WIDE_SHOWN,
   type PlaceId,
 } from './layout.ts';
 import { useStage } from './useStage.ts';
@@ -207,7 +205,10 @@ export function City({
   useEffect(() => () => clearTimeout(walking.current), []);
   // The window picks the layout: the phone's bar and dock change the view's own height. The root
   // element's box, unlike innerHeight, holds while a phone's address bar or keyboard comes and goes.
-  const [ref, { scale, x, y, pan }, center] = useStage(START_X, document.documentElement);
+  const [ref, { scale, x, y, pan, box: covers, words }, center] = useStage(
+    START_X,
+    document.documentElement,
+  );
   const short = useMedia(SHORT) && !pan;
   const narrow = useMedia('(max-width: 899px)');
   const seats = pan ? FRIEND_SPOTS : short ? SHORT_FRIEND_SPOTS : WIDE_FRIEND_SPOTS;
@@ -255,17 +256,10 @@ export function City({
       signs.forEach((sign) => sign.removeAttribute('data-cut'));
     };
   }, [pan, ref]);
-  // The tall picture and where it lies on the stage (places.json).
-  const back = pan || WIDE_SHOWN !== null;
-  const [left, top, width, height] = TALL_BOX;
-  const tall = back && {
-    '--tall-x': `${left}px`,
-    '--tall-y': `${top}px`,
-    '--tall-w': `${width}px`,
-    '--tall-h': `${height}px`,
-  };
+  // Where the picture lies on the stage (places.json).
+  const [left, top, width, height] = covers;
   const signs = pan ? UPRIGHT_SIGN_SPOTS : SIGN_SPOTS[short ? 'small' : 'wide'];
-  const k = signScale(scale);
+  const k = signScale(scale, words);
   const residents = residentsOf(subjects);
   // The pointer over a place's way in, a press or the keyboard's focus: its rooms are wanted now.
   // Not fetched from the idle square: the first visit's load limit (ADR 0071). A move, not an
@@ -278,7 +272,7 @@ export function City({
     <main
       ref={city}
       // So large against the picture, a sign is its badge alone (under an ordinary phone’s width).
-      className={`city${pan ? ' city--pan' : ''}${short ? ' city--short' : ''}${k > TINY ? ' city--tiny' : ''}${back ? ' city--back' : ''}${pan || short || narrow ? ' city--slim' : ''}`}
+      className={`city${pan ? ' city--pan' : ''}${short ? ' city--short' : ''}${k > TINY ? ' city--tiny' : ''}${pan || short || narrow ? ' city--slim' : ''}`}
     >
       {/* Focusable for a dialog that closes with nowhere to go back to (useDialogFocus). */}
       <h1 ref={heading} className="visually-hidden" tabIndex={-1}>
@@ -295,9 +289,12 @@ export function City({
               transform: `translate(${x}px, ${y}px) scale(${scale})`,
               ...({
                 '--k': k,
-                '--kn': nameScale(scale),
-                '--km': markScale(scale),
-                ...tall,
+                '--kn': nameScale(scale, pan ? 11 : 12),
+                '--km': markScale(scale, k),
+                '--pic-x': `${left}px`,
+                '--pic-y': `${top}px`,
+                '--pic-w': `${width}px`,
+                '--pic-h': `${height}px`,
               } as CSSProperties),
             }}
           >
