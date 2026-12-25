@@ -1,5 +1,5 @@
 // The history entries behind open windows (#1407), on a history kept by hand.
-import { beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 let entries: { state: unknown; path: string }[];
 let at: number;
@@ -16,6 +16,11 @@ const goBy = (n: number, timeStamp = 0) => {
 };
 const land = () => asked.splice(0).forEach((n) => goBy(n));
 const settle = () => new Promise((done) => setTimeout(done));
+
+// A test that fails mustn't leave its fake timers to the next.
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 beforeEach(async () => {
   vi.resetModules();
@@ -97,13 +102,32 @@ it('a late step back is not asked for twice, and a window opened meanwhile keeps
   close();
   await vi.advanceTimersByTimeAsync(0);
   await giveUp();
+  // Another change on the page doesn't ask for it again.
+  steps.openStep(() => false)();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(asked).toEqual([-1]);
   const stays = vi.fn(() => false);
   steps.openStep(stays);
   await vi.advanceTimersByTimeAsync(0);
   land();
   await vi.advanceTimersByTimeAsync(0);
   expect([at, asked, stays.mock.calls.length]).toEqual([2, [], 0]);
-  vi.useRealTimers();
+});
+
+it('a late step back that leaves a window open is known for ours', async () => {
+  vi.useFakeTimers();
+  steps.openStep(() => false);
+  const close = steps.openStep(() => false);
+  await vi.advanceTimersByTimeAsync(0);
+  close();
+  await vi.advanceTimersByTimeAsync(0);
+  await giveUp();
+  const stays = vi.fn(() => false);
+  steps.openStep(stays);
+  await vi.advanceTimersByTimeAsync(0);
+  land();
+  // Not the player’s Back: the new window isn’t asked, and gets its entry.
+  expect([at, asked, stays.mock.calls.length]).toEqual([3, [], 0]);
 });
 
 it('a late step forward does no harm, though the window closed meanwhile', async () => {
@@ -121,7 +145,6 @@ it('a late step forward does no harm, though the window closed meanwhile', async
   expect(asked).toEqual([-1]);
   land();
   expect([at, asked]).toEqual([1, []]);
-  vi.useRealTimers();
 });
 
 it('leaving on a slow step gets there once, when it lands', async () => {
@@ -137,22 +160,24 @@ it('leaving on a slow step gets there once, when it lands', async () => {
   await vi.advanceTimersByTimeAsync(0);
   // Both presses are told; going to the same address twice is once.
   expect([at, asked, after.mock.calls.length]).toEqual([1, [], 2]);
-  vi.useRealTimers();
 });
 
 it('the player’s own Back, before a late step, drops the way out that waited', async () => {
   vi.useFakeTimers();
-  steps.openStep(() => false);
-  steps.openStep(() => false);
+  const closers = [steps.openStep(() => false), steps.openStep(() => false)];
   await vi.advanceTimersByTimeAsync(0);
   const after = vi.fn();
   steps.dropBackStep(after);
   await giveUp();
   goBy(-1);
+  asked.length = 0;
+  // Nothing is late any more: windows closing step back again.
+  closers.forEach((close) => close());
+  await vi.advanceTimersByTimeAsync(0);
+  expect(asked).toEqual([-1]);
   land();
   await vi.advanceTimersByTimeAsync(0);
   expect(after).not.toHaveBeenCalled();
-  vi.useRealTimers();
 });
 
 it('closed some other way, its entry goes, and only once', async () => {
