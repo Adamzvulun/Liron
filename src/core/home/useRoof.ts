@@ -12,7 +12,7 @@ export const ROOF_OPENED = `${ROOF_YOURS} Decorate it with anything you own.`;
 
 /**
  * Watches, until called, for the player going on to something else than the offer: any press or
- * key but Tab outside it, or one of its ways to close it. `data-roof` marks the button that
+ * key but Tab outside it, one of its ways to close it, or the browser’s Back. `data-roof` marks the button that
  * opens it: pressed again after that, the player is back.
  */
 function gone() {
@@ -30,9 +30,12 @@ function gone() {
     )
       went = true;
   };
+  const stepped = () => (went = true);
+  window.addEventListener?.('popstate', stepped);
   document.addEventListener('click', look, true);
   document.addEventListener('keydown', look, true);
   return () => {
+    window.removeEventListener?.('popstate', stepped);
     document.removeEventListener('click', look, true);
     document.removeEventListener('keydown', look, true);
     return went;

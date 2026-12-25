@@ -9,6 +9,7 @@ import { LATE_AFTER_MS, PlaceWait } from '../ui/PlaceWait.tsx';
 import { CoinIcon, ShieldIcon } from './icons.tsx';
 import { READING_HOME, UNREAD_HOME, wareName, wareNote } from './market.ts';
 import { TryOn, type Home } from './TryOn.tsx';
+import { useBackTidy } from '../ui/backStep.ts';
 import { parseLayout, STARTER, type RoomId } from '../home/layout.ts';
 import { GiftOffer, type Giving } from '../fellowship/GiftOffer.tsx';
 import { DyeCloth, WareThing } from './WareThing.tsx';
@@ -75,6 +76,8 @@ export function Market({
   /** Gifts for friends (task 3.5); absent for a player with no friend. */
   giving?: Giving | null;
 }) {
+  // A reload with a ware open leaves its history entry behind (#1407).
+  useBackTidy();
   const [buying, setBuying] = useState<string | null>(null);
   const [said, setSaid] = useState<{ id: string; text: string; ok: boolean } | null>(null);
   const [failed, setFailed] = useState(false);

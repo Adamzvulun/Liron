@@ -13,6 +13,7 @@ import {
   type UIEvent,
 } from 'react';
 import { guardPage, guardTap } from '../../player/useDialogFocus.ts';
+import { dropBackStep, useBackStep } from '../../ui/backStep.ts';
 import { navigate } from '../../router.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
@@ -41,7 +42,6 @@ import { artOf, pieceAt } from './hit.ts';
 import { roomScene, TOP, type Drawn } from './pictures.ts';
 import { PLACES } from './places.ts';
 import { WALL_PLACES } from './walls.ts';
-import { dropBackStep, useBackStep } from './useCornerDecorate.ts';
 import './decorate.css';
 
 /** A wall place’s panel, from and to, above the floor: over the wainscot, under the top. */
@@ -553,7 +553,6 @@ export function CornerDecorate({
     if (here.current && untouched) {
       // Here, not at the press: after a failed save, the next Done is a real one.
       closing();
-      dropBackStep();
       onDone(room);
     } else onLanded(room);
   };
@@ -773,7 +772,6 @@ export function CornerDecorate({
               onClick={(e) => {
                 if (!first(e)) return;
                 closing();
-                dropBackStep();
                 onCancel();
               }}
             >
