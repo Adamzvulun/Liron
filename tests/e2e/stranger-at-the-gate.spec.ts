@@ -410,28 +410,68 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
       }) => {
         test.setTimeout(90_000);
         await page.setViewportSize({ width, height });
-        const failure = { status: 502, json: { error: 'failed' } };
-        const asked = await failingJudge(page, [failure, failure]);
-        const judged = () => asked.filter((a) => a.kind === 'inn-judge').length;
+        await failingJudge(page, []);
         await toStory(page, 6);
+        // The first two verdicts fail inside the page, with no trip to the test: the guard's half
+        // second runs from the first tap, and the lost verdict has to be drawn within it.
+        await page.evaluate(() => {
+          const real = window.fetch.bind(window);
+          let judged = 0;
+          window.fetch = (input, init) => {
+            if (typeof init?.body !== 'string' || !init.body.includes('"inn-judge"'))
+              return real(input, init);
+            document.body.dataset.judged = String(++judged);
+            return judged > 2
+              ? real(input, init)
+              : Promise.resolve(Response.json({ error: 'failed' }, { status: 502 }));
+          };
+        });
+        const judged = page.locator('body');
         const finish = page.getByRole('button', { name: 'That’s my story' });
         const line = page.getByText('No verdict came. You can ask again.');
         const doubleTap = async () => {
           await finish.scrollIntoViewIfNeeded();
           const at = await finish.boundingBox();
           if (!at) throw new Error('no button');
-          const tap = () => page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
-          await tap();
-          await expect(line).toBeVisible();
-          await tap();
+          const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+          // The second tap is made in the page, on whatever button the lost verdict draws under
+          // that spot, as soon as it is drawn (#1394).
+          await page.evaluate(
+            ([x, y]) => {
+              delete document.body.dataset.tappedAgain;
+              const first = document.elementFromPoint(x, y)?.closest('button');
+              new MutationObserver((_, watch) => {
+                const under = document.elementFromPoint(x, y)?.closest('button');
+                const card = document.querySelector('.arabic__chat');
+                if (!under?.closest('.lesson__actions') || under === first) return;
+                if (!card?.textContent.includes('No verdict came')) return;
+                watch.disconnect();
+                document.body.dataset.tappedAgain = 'yes';
+                const tap = {
+                  bubbles: true,
+                  cancelable: true,
+                  detail: 1,
+                  clientX: x,
+                  clientY: y,
+                };
+                for (const type of ['mousedown', 'mouseup', 'click'])
+                  under.dispatchEvent(new MouseEvent(type, tap));
+              }).observe(document.body, { childList: true, subtree: true });
+            },
+            [x, y] as const,
+          );
+          await page.touchscreen.tap(x, y);
+          await expect(page.locator('body')).toHaveAttribute('data-tapped-again', 'yes');
           // A deliberate tap comes later than a double tap's half second.
           await page.waitForTimeout(600);
         };
         // From the story as it is told, then from the lost verdict's own button.
         for (const round of [1, 2]) {
           await doubleTap();
+          // A second ask would show the table talking first: wait for what it ends in.
+          await expect(line).toBeVisible();
           await expect(page.locator('.arabic__bubble')).toHaveCount(13);
-          expect(judged()).toBe(round);
+          await expect(judged).toHaveAttribute('data-judged', String(round));
         }
         await finish.tap();
         await expect(page.getByRole('img', { name: /The full table at night/ })).toBeVisible();
