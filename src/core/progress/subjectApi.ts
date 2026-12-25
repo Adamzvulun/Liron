@@ -359,7 +359,10 @@ export function subjectApi<State extends object>(
     holdUnsaved() {
       open++;
       tellOtherTabs();
+      let released = false;
       return () => {
+        if (released) return; // a second call would free another screen's hold
+        released = true;
         open--;
         tellOtherTabs();
       };

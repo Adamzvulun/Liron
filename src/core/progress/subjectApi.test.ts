@@ -741,3 +741,45 @@ describe('a page left behind by a switch (#1146)', () => {
     vi.unstubAllGlobals();
   });
 });
+
+describe('unsent work a screen holds (#1412)', () => {
+  it('counts as unsaved, and other tabs are told, until every hold is released once', async () => {
+    vi.resetModules();
+    const locks: string[] = [];
+    vi.stubGlobal('navigator', {
+      locks: {
+        request: async (name: string, _: unknown, run: () => Promise<void>) => {
+          locks.push(name);
+          await run();
+          locks.splice(locks.indexOf(name), 1);
+        },
+      },
+    });
+    const { subjectApi: fresh } = await import('./subjectApi.ts');
+    const { unsentPlaces } = await import('../staleTab.ts');
+    const api = fresh({ id: 'arabic', place: 'Caravanserai' }, memoryStore());
+    const told = () => new Promise((done) => setTimeout(done));
+    const held = async () => {
+      await told();
+      expect(unsentPlaces()).toEqual(['Caravanserai']);
+      expect(locks).toEqual([expect.stringMatching(/^waymark:unsaved:.*:Caravanserai$/)]);
+    };
+    const free = async () => {
+      await told();
+      expect(unsentPlaces()).toEqual([]);
+      expect(locks).toEqual([]);
+    };
+    await free();
+    const first = api.holdUnsaved();
+    await held();
+    const second = api.holdUnsaved();
+    first();
+    first(); // twice: the other hold stays
+    await held();
+    second();
+    await free();
+    api.holdUnsaved();
+    await held(); // the count didn't drop below what is held
+    vi.unstubAllGlobals();
+  });
+});

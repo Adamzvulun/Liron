@@ -74,7 +74,8 @@ function coachFailure(r: Regular, e: unknown): 'failed' | { over: string } {
   if (problem === 'daily-limit' || problem === 'site-limit') return { over: endLine(r, e) };
   if (problem === 'not-set-up') return { over: 'It isn’t set up on this site yet.' };
   // Another account's page gets no token (#1142). Otherwise "signed-out" may only be a lapsed token
-  // that couldn't be renewed (offline): a real sign-out leaves this screen by itself (useAuth.ts).
+  // that couldn't be renewed (offline). A sign-out leaves this screen by itself (useAuth.ts), but
+  // "Add another account" in another tab ends the session unheard (accounts.ts), until a reload.
   if (problem === 'signed-out' && leftBehind())
     return { over: 'This device switched to another account. Reload the page to go on.' };
   return 'failed';
