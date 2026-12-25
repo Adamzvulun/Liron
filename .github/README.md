@@ -97,7 +97,7 @@ Content is data, not code. Letters, Morse characters, lessons and the road itsel
 
 Adam says what to build and when it goes live. A team of AI agents plans it, builds it, checks it and tests it.
 
-<a href="../docs/software-factory/README.md"><img src="../docs/software-factory/factory.png" alt="A graph of how Waymark is made, in three rows. Ask: an idea is saved, queued and planned. Build: agents make a draft, which goes through automated checks, a review, a test and a merge gate, and is sent back if it doesn’t pass. Ship: it goes to a test site, a report follows, and a person decides on the release. Below, the factory watches itself and tries changes to how it works" width="100%"></a>
+<a href="../docs/software-factory/README.md"><img src="../docs/software-factory/factory.png" alt="A graph of the software factory. Eleven steps take an idea to live software: it is saved, planned, built, checked, reviewed, played, merged, tried on a test site and released only on the owner’s word, and what fails or isn’t right goes back to be fixed. Below are the architecture (the owner, a front desk chat, work chats, GitHub, a test site and a live site), the AI agents and their models, the monitor that watches the work, and the rules" width="100%"></a>
 
 <details>
 <summary><b>Run it locally</b></summary>
