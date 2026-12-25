@@ -2041,3 +2041,200 @@ test('the guard leaves two quick Accepts and a double click in a field alone', a
     ),
   ).toBe('hello');
 });
+
+// Players’ messages (#1516).
+const mail = (id: string, name: string, body: string, over: object = {}) => ({
+  id,
+  name,
+  kind: 'bug',
+  body,
+  place: '/caravanserai',
+  version: '2.1.0',
+  user_agent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36',
+  screen: '390x844',
+  created_at: '2027-03-01T10:00:00Z',
+  closed_at: null,
+  answer: null,
+  ...over,
+});
+const mailRoom = async (page: Page, rows: object[]) => {
+  await asking(page, true);
+  await page.route('**/rest/v1/rpc/admin_requests', (route) => route.fulfill({ json: [] }));
+  const zero = { players: 1, joined_7d: 0, active_today: 0, active_7d: 0, active_30d: 0 };
+  await page.route('**/rest/v1/rpc/admin_overview', (route) =>
+    route.fulfill({ json: { ...zero, minutes_7d: 0, days: [] } }),
+  );
+  const seen = { loads: 0 };
+  await page.route('**/rest/v1/rpc/admin_messages', (route) => {
+    seen.loads += 1;
+    return route.fulfill({ json: rows });
+  });
+  return seen;
+};
+const mailAxe = async (page: Page) => {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+};
+
+test('a message is read, answered and closed by keyboard; the badge and Home follow', async ({
+  page,
+}) => {
+  const seen = await mailRoom(page, [
+    mail('m1', 'Dana', 'It froze.\nTwice.'),
+    mail('m2', 'Lee', '<img src=x onerror="window.pwned=1"> https://example.com'),
+  ]);
+  const closes: unknown[] = [];
+  await page.route('**/rest/v1/rpc/admin_close_message', (route) => {
+    closes.push(route.request().postDataJSON());
+    return route.fulfill({ status: 204, body: '' });
+  });
+  await page.goto('/admin');
+  await expect(page.getByRole('tab', { name: 'People 2 waiting' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Messages waiting/ })).toBeVisible();
+  await page.getByRole('tab', { name: 'People 2 waiting' }).click();
+  await expect(page.getByRole('heading', { name: 'Messages: 2 open' })).toBeVisible();
+  const card = page.getByRole('listitem').filter({ hasText: 'It froze.' });
+  await expect(card.getByRole('heading', { name: 'Something is broken' })).toBeVisible();
+  await expect(card).toContainText('Dana · Mar 1, 2027');
+  await expect(card).toContainText(
+    'Place: /caravanserai · Version 2.1.0 · Chrome on Windows · Window 390x844',
+  );
+  await expect(card.getByText('It froze.')).toHaveCSS('white-space', 'pre-wrap');
+  // A player’s words are letters: no picture, no link, nothing run.
+  await expect(page.getByText('<img src=x onerror="window.pwned=1">')).toBeVisible();
+  await expect(page.getByRole('tabpanel').locator('img, a[href*="example.com"]')).toHaveCount(0);
+  expect(await page.evaluate(() => 'pwned' in window)).toBe(false);
+  await mailAxe(page);
+
+  await card.getByRole('textbox', { name: 'Answer (optional)' }).focus();
+  await page.keyboard.type('Fixed in the next one.');
+  await page.keyboard.press('Tab');
+  await expect(card.getByRole('button', { name: 'Close message from Dana' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const heading = page.getByRole('heading', { name: 'Messages: 1 open' });
+  await expect(heading).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: 'Message closed.' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'People 1 waiting' })).toBeVisible();
+  expect(closes).toEqual([{ p_id: 'm1', p_answer: 'Fixed in the next one.' }]);
+  await expect(card).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show closed (1)' }).press('Enter');
+  await expect(card).toContainText('Fixed in the next one.');
+  await mailAxe(page);
+  await page.getByRole('tab', { name: 'Home' }).click();
+  await expect(page.getByRole('button', { name: /Message waiting/ })).toBeVisible();
+  expect(seen.loads).toBe(1);
+});
+
+test('a close that fails keeps the answer; signed out says so; a double tap sends once', async ({
+  page,
+}) => {
+  await mailRoom(page, [mail('m1', 'Dana', 'It froze.')]);
+  const open: Route[] = [];
+  await page.route('**/rest/v1/rpc/admin_close_message', (route) => void open.push(route));
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: /^People/ }).click();
+  const answer = page.getByRole('textbox', { name: 'Answer (optional)' });
+  await answer.fill('On it');
+  const close = page.getByRole('button', { name: /^Clos(e message|ing)/ });
+  await close.click();
+  await pastDoubleTap(page);
+  await close.press('Enter');
+  await expect.poll(() => open.length).toBe(1);
+  await open[0]?.fulfill({ status: 500, json: { message: 'boom' } });
+  const card = page.getByRole('listitem').filter({ hasText: 'It froze.' });
+  await expect(card.getByRole('status')).toHaveText('Couldn’t do that. Try again.');
+  await expect(answer).toHaveValue('On it');
+  await expect(close).toBeFocused();
+  expect(open).toHaveLength(1);
+  await pastDoubleTap(page);
+  await close.click();
+  await expect.poll(() => open.length).toBe(2);
+  await open[1]?.fulfill({ status: 401, json: { message: 'JWT expired' } });
+  await expect(card.getByRole('status')).toHaveText(
+    'You’re no longer signed in, so nothing was changed.',
+  );
+  await expect(card.getByRole('button', { name: 'Sign in again' })).toBeVisible();
+  await expect(answer).toHaveValue('On it');
+});
+
+test('Delete asks first; a failure keeps the message; one already gone says so and goes', async ({
+  page,
+}) => {
+  await mailRoom(page, [mail('m1', 'Dana', 'First.'), mail('m2', 'Lee', 'Second.')]);
+  let deletes = 0;
+  await page.route('**/rest/v1/rpc/admin_delete_message', (route) => {
+    deletes += 1;
+    if (deletes === 1) return route.fulfill({ status: 500, json: { message: 'boom' } });
+    if (deletes === 2) return route.fulfill({ status: 204, body: '' });
+    return route.fulfill({ status: 404, json: { code: 'P0002', message: 'no such message' } });
+  });
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: /^People/ }).click();
+  const ask = page.getByRole('button', { name: 'Delete message from Dana' });
+  const yes = page.getByRole('button', { name: 'Yes, delete' });
+  await ask.press('Enter');
+  await expect(yes).toBeFocused();
+  await expect(
+    page.getByText(
+      'The player loses it too. A copy stays in the locked weekly backup for up to 90 days.',
+    ),
+  ).toBeVisible();
+  expect(deletes).toBe(0);
+  await mailAxe(page);
+  await page.getByRole('button', { name: 'Keep', exact: true }).press('Enter');
+  await expect(ask).toBeFocused();
+  await ask.press('Enter');
+  await yes.press('Enter');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'Couldn’t do that. Try again.' }),
+  ).toBeVisible();
+  await expect(ask).toBeFocused();
+  await expect(page.getByText('First.')).toBeVisible();
+  await pastDoubleTap(page);
+  await ask.press('Enter');
+  await yes.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Messages: 1 open' })).toBeFocused();
+  await expect(page.getByText('First.')).toHaveCount(0);
+  await expect(page.getByRole('tab', { name: 'People 1 waiting' })).toBeVisible();
+  await page.getByRole('button', { name: 'Delete message from Lee' }).press('Enter');
+  await yes.press('Enter');
+  await expect(
+    page.getByRole('status').filter({ hasText: 'That message was already deleted.' }),
+  ).toBeVisible();
+  await expect(page.getByText('Second.')).toHaveCount(0);
+  await expect(page.getByText('No messages yet.')).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'People', exact: true })).toBeVisible();
+});
+
+test('a failed load of the messages is said on People and on Home', async ({ page }) => {
+  await mailRoom(page, []);
+  await page.route('**/rest/v1/rpc/admin_messages', (route) =>
+    route.fulfill({ status: 500, json: { message: 'boom' } }),
+  );
+  await page.goto('/admin');
+  await expect(page.getByText('Couldn’t check messages.')).toBeVisible();
+  await page.getByRole('tab', { name: 'People' }).click();
+  await expect(page.getByText('Couldn’t load the messages.')).toBeVisible();
+});
+
+for (const width of [320, 390])
+  test(`at ${width} px and 200% text a message slides nothing sideways`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await mailRoom(page, [
+      mail('m1', 'Bartholomew-Maximilian Featherstonehaugh', 'x'.repeat(300), {
+        place: 'a'.repeat(60),
+        user_agent: 'b'.repeat(300),
+      }),
+    ]);
+    await page.goto('/admin');
+    await page.getByRole('tab', { name: /^People/ }).click();
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await page.getByRole('button', { name: /^Delete message/ }).click();
+    await expect(page.getByRole('button', { name: 'Yes, delete' })).toBeVisible();
+    const panel = page.getByRole('tabpanel', { name: 'People' });
+    await expect
+      .poll(() => panel.evaluate((el) => el.scrollWidth - el.clientWidth))
+      .toBeLessThanOrEqual(0);
+  });

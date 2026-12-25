@@ -107,21 +107,23 @@ export function MessagesView({
             <p className="admin-message__label">Closed with no answer</p>
           )
         ) : (
-          <div className="tool__field">
-            <label htmlFor={`mail-answer-${m.id}`}>Answer (optional)</label>
-            <textarea
-              id={`mail-answer-${m.id}`}
-              rows={3}
-              maxLength={MAX_ANSWER}
-              value={draft}
-              readOnly={busy(note)}
-              aria-describedby={`mail-hint-${m.id}`}
-              onChange={(e) => onDraft?.(m.id, e.target.value)}
-            />
+          <>
+            <div className="tool__field">
+              <label htmlFor={`mail-answer-${m.id}`}>Answer (optional)</label>
+              <textarea
+                id={`mail-answer-${m.id}`}
+                rows={3}
+                maxLength={MAX_ANSWER}
+                value={draft}
+                readOnly={busy(note)}
+                aria-describedby={`mail-hint-${m.id}`}
+                onChange={(e) => onDraft?.(m.id, e.target.value)}
+              />
+            </div>
             <p id={`mail-hint-${m.id}`} className="tool__count">
               The player reads this in Settings. {draft.length} of {MAX_ANSWER} characters.
             </p>
-          </div>
+          </>
         )}
         {/* Always there, so a screen reader hears it fill. */}
         <p role="status" className="admin-card__answer">
