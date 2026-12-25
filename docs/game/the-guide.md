@@ -154,7 +154,7 @@ The first time the player opens a place (the Notice Board, the Market, Your Hous
 | A content id in `guide_seen` no longer exists | Ignored. |
 | A subject registers a station without a card or page | The unit test fails in CI (R15). At runtime the station simply has no card. |
 | Storage refused (private browsing) | Irrelevant: nothing is kept in the browser. |
-| The square is panned so the highlighted thing is off screen (upright phone) | The view opens with every sign in it and does not move for Nour. A player who slid away keeps their place. |
+| The square is panned so the highlighted thing is off screen (upright phone) | The view opens with every sign in it and does not slide sideways for Nour (at very large text it slides down, so the meeting card leaves them clear). A player who slid away keeps their place. |
 
 ## 9. Measuring it
 
