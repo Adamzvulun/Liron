@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Browser tests that passed only on a second try (#1370): scripts/second-tries.ts.
 const script = resolve('scripts/second-tries.ts');
@@ -34,6 +34,9 @@ const run = (args: string[], env: Record<string, string> = {}) => {
     summary: readFileSync(at('summary'), 'utf8'),
   };
 };
+
+// Each test starts node and its fake GitHub: on a busy machine that passes 5 seconds (#1480).
+vi.setConfig({ testTimeout: 30_000 });
 
 describe('report', () => {
   const spec = (title: string, status: string, message = 'Error: boom') => ({

@@ -11,7 +11,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 // scripts/pulse.sh: a fake `gh` serves GitHub's answers from files; `send` reads made-up agent
 // files and pushes to a local bare repo.
@@ -22,10 +22,23 @@ beforeAll(() => {
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-const now = () => Math.floor(Date.now() / 1000);
+// Every test starts scripts, some a dozen times over: on a busy machine that passes 5 seconds (#1480).
+vi.setConfig({ testTimeout: 30_000 });
+
+// Read once: the lines of a fake chat must not move apart as a second ticks over (#1480). The
+// scripts read the real clock, but nothing here comes near their limits while this file runs.
+const read = Math.floor(Date.now() / 1000);
+const now = () => read;
 const ago = (minutes: number) => now() - minutes * 60;
 const iso = (minutes: number) => new Date(ago(minutes) * 1000).toISOString();
 const sha = (n: number) => n.toString(16).padStart(40, '0');
+
+it('gives two lines of a fake chat the same clock, though a second passes between', () => {
+  const first = iso(10);
+  vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 1000);
+  expect(iso(10)).toBe(first);
+  vi.restoreAllMocks();
+});
 
 const issue = (number: number, body = '', labels: string[] = [], extra: object = {}) => ({
   number,
@@ -1142,7 +1155,7 @@ describe('pulse.sh send', () => {
     chat.git('branch', 'claude/7-thing', 'dev');
     chat.add('a', { agentType: 'builder', description: '#7' }, [brief(5, 'go')]);
     const { agents } = JSON.parse(chat.sent()) as { agents: { changed: number }[] };
-    expect(now() - agents[0].changed).toBeLessThan(60);
+    expect(Date.now() / 1000 - agents[0].changed).toBeLessThan(60);
   });
 
   // As on 2026-12-23: #1192 was built on #974’s commits (merged since, as #1163) and on #1162’s.
