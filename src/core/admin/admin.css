@@ -311,6 +311,8 @@
 .admin__nav {
   order: 2;
   display: flex;
+  /* Big text: a tab that no longer fits goes under the others, whole. */
+  flex-wrap: wrap;
   margin: auto -16px 0;
   background: #2a170c;
   border-top: 2px solid rgb(138 90 51 / 70%);
@@ -390,6 +392,7 @@
 
   .admin__nav {
     order: 0;
+    flex-wrap: nowrap;
     flex-direction: column;
     flex: 0 0 200px;
     align-self: flex-start;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { startEnroll, verifyCode, type Enrollment, type MfaClient } from './mfa.ts';
 
+const NO_ANSWER = 'No answer. Check your connection and try again.';
 const WRONG = 'That code didn’t work. Check the code in your app and try again.';
 
 export function CodeForm({
@@ -116,9 +117,9 @@ export function MfaStep({
     setMessage(null);
     const ok = await verifyCode(client, id, code);
     setBusy(false);
-    if (ok) onDone();
-    else setMessage(WRONG);
-    return ok;
+    if (ok === true) onDone();
+    else setMessage(ok === 'noAnswer' ? NO_ANSWER : WRONG);
+    return ok === true;
   };
   return (
     <main className="place-screen admin" data-ground="cobble">
