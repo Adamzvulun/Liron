@@ -255,7 +255,7 @@ export function Karaoke({
       if (!heard) return;
       const { answer, attempt } = heard;
       if (answer.state === 'failed')
-        return setPhase({ say: FAILURES[answer.failure ?? ''] ?? PROBLEM_TEXT.failed });
+        return setPhase({ say: FAILURES[answer.failure ?? ''] ?? PROBLEM_TEXT.server });
       setSong(answer);
       setPhase('ready');
       // A song heard by ear is settled once, then every line is explained.
@@ -395,9 +395,9 @@ export function Karaoke({
       setPasteSaid({
         bad: true,
         text:
-          problem === 'too-many-pastes'
-            ? PROBLEM_TEXT[problem]
-            : 'The lyrics couldn’t be saved. Check your connection and try again.',
+          problem === 'failed'
+            ? 'The lyrics couldn’t be saved. Check your connection and try again.'
+            : PROBLEM_TEXT[problem],
       });
     }
     setPasteBusy(false);
@@ -580,7 +580,7 @@ export function Karaoke({
           )}
           {keepError && (
             <p className="lesson__warning" role="alert">
-              That line couldn’t be kept. Check your connection and try again.
+              That line couldn’t be kept. Try again in a moment.
             </p>
           )}
           <ol className="song__list">

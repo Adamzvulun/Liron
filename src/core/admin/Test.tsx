@@ -4,6 +4,7 @@ import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
 import { PLACE_PATHS } from '../city/layout.ts';
 import { samplesShown, setSamples } from '../fellowship/samples.ts';
+import { SignInAgain } from './SignInAgain.tsx';
 import { practiceHref, putAt, unlockAll, type TestSubject } from './test.ts';
 
 /** What is being asked to confirm: the index of a step, the start or everything. */
@@ -94,6 +95,7 @@ export function TestView({
       </label>
       <div role="status">{said}</div>
       {failed && <p role="alert">{failed}</p>}
+      <SignInAgain after={failed} />
       <div className="tool__actions">
         {asking === 'all' || asking === 'start' ? (
           <Confirm

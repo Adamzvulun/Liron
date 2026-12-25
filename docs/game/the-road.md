@@ -344,7 +344,7 @@ It carries the first chapter's title on purpose.
 | Ch 8 · Today and Tomorrow | Learn today and tomorrow at the coffee corner. | Leila will finish the portrait tomorrow, she says. Or the day after. You learn the words for both. |
 | Ch 9 · In Hassan’s Voice | Shadow 5 sentences at the echo well. | Hassan says a whole sentence and has you say it along with him, on top of him, the way he learned to sell. By the fifth one, the well can’t tell you apart. |
 | Ch 11 · Rank: Traveler | Take your rank in the courtyard. | The innkeeper ties the keffiyeh herself. مسافر: traveler. “You could leave tomorrow and get by,” she says. “Don’t.” |
-| Ch 12 · Three Lines | Say three lines to a regular at the inn. | You say three things to Samira in a row, and she answers each one as if it were ordinary. It is. |
+| Ch 12 · Three Lines | Say three lines to a regular at the inn. | You say three things to a regular in a row, and each one is answered as if it were ordinary. It is. |
 | Ch 12 · Rank: Neighbor | Take your rank in the courtyard. | A sprig of olive for your collar. جار: neighbor. The night watchman stops asking who you are. |
 | Ch 35 · A Thousand Words | Meet 1,000 words on the word path. | A thousand words. You stopped counting some time ago. The innkeeper didn’t. |
 | Ch 35 · Twenty Evenings | Have 20 chats at the inn. | Twenty evenings of talk at this table. Somebody has started saving your seat. |

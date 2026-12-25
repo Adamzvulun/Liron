@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { guardTap } from './useDialogFocus.ts';
 import { DeleteDialog, type AccountSource } from '../account/DeleteDialog.tsx';
 import type { Switcher } from '../auth/accounts.ts';
 import { setMovement, useLively, useMovement } from '../city/movement.ts';
@@ -636,7 +637,17 @@ function Invite({ source }: { source: InviteSource }) {
           </Button>
         )}
         {ready && (
-          <Button kind="plain" busy={busy} onClick={() => void create()}>
+          <Button
+            kind="plain"
+            busy={busy}
+            // One link a press (#1458): a held Enter repeats after the answer is in, and so may a
+            // double tap’s second.
+            onKeyDown={(e) => e.repeat && e.key === 'Enter' && e.preventDefault()}
+            onClick={() => {
+              guardTap();
+              void create();
+            }}
+          >
             {busy ? 'Creating…' : link ? 'Create another link' : 'Create invite link'}
           </Button>
         )}

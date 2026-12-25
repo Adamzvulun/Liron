@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
+import { doublePress, heldEnter } from './second-tap.ts';
 
 // Settings' rows (#964, ADR 0068): five groups, and a long part opens under its row.
 
@@ -461,4 +462,48 @@ test('a tap flashes no blue, and what is pressed still looks pressed', async ({ 
     await page.mouse.up();
     await expect(row).toHaveCSS('opacity', '1');
   }
+});
+
+// Each open link counts toward the 20 a player may have, and only the newest is shown (#1463).
+test.describe('“Create another link” makes one link at a time', () => {
+  for (const away of [0, 150])
+    for (const how of ['a double press', 'Enter held 1.2 s']) {
+      test(`${how}, the answer ${away} ms away`, async ({ page, hasTouch }, info) => {
+        await page.setViewportSize(
+          info.project.name === 'phone'
+            ? { width: 360, height: 640 }
+            : { width: 1280, height: 800 },
+        );
+        const made: string[] = [];
+        await page.route('**/rest/v1/rpc/make_invite', async (route) => {
+          const code = String(made.length + 1).padStart(64, 'c');
+          made.push(code);
+          // The line’s own delay.
+          await new Promise((resolve) => setTimeout(resolve, away));
+          await route.fulfill({ json: code });
+        });
+        await page.getByRole('button', { name: 'Invite a friend' }).click();
+        await page.getByRole('button', { name: 'Create invite link' }).click();
+        const link = page.getByLabel('Invite link');
+        const another = page.getByRole('button', { name: 'Create another link' });
+        await expect(another).toBeVisible();
+        /** The newest link is the one shown, and there are `count`. */
+        const links = async (count: number) => {
+          await expect.poll(() => made.length).toBe(count);
+          await expect(link).toHaveValue(new RegExp(`/join#${made[count - 1]}$`));
+          await expect(another).toBeVisible();
+        };
+
+        // A second since the last press: this one is meant.
+        await page.waitForTimeout(1000);
+        // 250 ms between the two, so the first answer is in before the second.
+        if (how === 'a double press') await doublePress(page, another, hasTouch, { gap: 250 });
+        else await heldEnter(page, another, 21);
+        await links(2);
+
+        await page.waitForTimeout(1000);
+        await (hasTouch ? another.tap() : another.click());
+        await links(3);
+      });
+    }
 });

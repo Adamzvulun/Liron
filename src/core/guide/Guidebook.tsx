@@ -14,7 +14,7 @@ import { Button, ButtonLink } from '../ui/Button.tsx';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
 import { PLACE_PATHS } from '../city/layout.ts';
 import { cameFrom, navigate, useSearch } from '../router.ts';
-import { guardTap } from '../player/useDialogFocus.ts';
+import { guardButtons, guardTap } from '../player/useDialogFocus.ts';
 import { isLost, moveFocus } from '../ui/screenFocus.ts';
 import type { GuideChapter, SubjectInfo } from '../subject.ts';
 import { NOUR_LOOK } from './nour.ts';
@@ -332,6 +332,8 @@ export function Guidebook({
             ref={article}
             className="guidebook__leaf guidebook__page"
             aria-labelledby="guidebook-page-title"
+            // Its links change the page under the finger: a double tap turns one (#1458).
+            onClickCapture={guardButtons}
           >
             <Button kind="quiet" className="guidebook__all" onClick={() => toContents()}>
               ← All pages

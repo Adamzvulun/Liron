@@ -174,7 +174,8 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 | A fix that isn't one Arabic word of at most 30 letters (`bad-word`) | Under the fix: “A fix is one Arabic word of at most 30 letters.” |
 | Over 3 pastes in 2 days (`too-many-pastes`, requirement 18a) | Under the paste: “That’s 3 pastes in 2 days. Try again later.” |
 | Signed out (`signed-out`) | “The singer needs a connection and your sign-in. Check yours and try again.” |
-| Offline, a failed call (`failed`), or a code the corner doesn't know | “The singer needs a connection. Check yours and try again.” |
+| Offline (`failed`) | “The singer needs a connection. Check yours and try again.” |
+| The server answered with a failure or a code the corner doesn't know (`server`) | “Something went wrong on our side. Try again in a moment.” |
 | The player itself can't play the video (any other player error) | “The player couldn’t play this video.” |
 | The songbook won't load | “Your songbook couldn’t be opened. Check your connection.” and “Try again” |
 | The corner can't start (no Supabase, or its first load fails) | “The singer’s corner couldn’t open. Check your connection.” and “Try again” |
