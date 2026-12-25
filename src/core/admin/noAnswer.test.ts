@@ -33,6 +33,10 @@ describe('Post with no answer', () => {
     expect(await post(k.client, 'hi', 7, maybe)).toBe('up');
     expect(k.rpc).toHaveBeenCalledTimes(1);
   });
+  it('knows its own text with a line break at the end, which the server keeps', async () => {
+    const k = fake([LOST], ['hi\n']);
+    expect(await post(k.client, 'hi\n', 7, { current: '' })).toBe('up');
+  });
   it('sends again only once the board is read without it', async () => {
     const k = fake([LOST, null], ['old', '']);
     const maybe = { current: '' };

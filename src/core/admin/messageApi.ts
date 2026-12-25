@@ -42,7 +42,7 @@ export async function post(
   const said = text.trim();
   const look = () =>
     onBoard(client, waiting()).then(
-      (on) => (on === said ? 'up' : 'notUp'),
+      (on) => (on.trim() === said ? 'up' : 'notUp'),
       (e: unknown) => {
         console.warn('message: reading the board', e);
         return 'maybeUp' as const;
