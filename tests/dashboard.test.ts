@@ -414,12 +414,7 @@ describe('dashboard.sh', () => {
     expect(data.zone).toBe('UTC');
     expect(data.done).toMatchObject([{ day: '2031-06-01', pulls: [{ number: 5 }] }]);
     expect(data.ahead).toMatchObject({ exact: true, count: 0 });
-    // What the sibling scripts read for `dev` alone says so.
-    expect([data.dev, data.sources.dev.empty, data.limits.length]).toEqual([
-      null,
-      expect.any(String),
-      1,
-    ]);
+    expect([data.dev?.state, data.limits]).toEqual(['red', []]);
   });
 
   it('runs from another folder, on the project it is given', () => {
