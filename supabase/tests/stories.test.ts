@@ -199,8 +199,12 @@ describe('today’s contracts when a story is switched', () => {
        ($1, $2, 'habit-subjects', 1), ($1, $2, 'morse-runs', 2), ($1, $2, 'arabic-slate', 3)`,
       [A, await today()],
     );
+    // The same row, not just the same id: a deleted one can be picked straight back.
+    const row = () =>
+      rows(`select ctid::text from daily_contracts where template_id = 'habit-subjects'`);
+    const before = await row();
     await set('morse', false);
-    expect((await board()).map((c) => c.id)).toContain('habit-subjects');
+    expect(await row()).toEqual(before);
   });
 
   it('the only started story off leaves the habit; starting the other fills the board', async () => {
