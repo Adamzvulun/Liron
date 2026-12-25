@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, press, test } from './fixtures.ts';
 import type { Extras } from './fake-supabase.ts';
 import { box, player, type Seed } from './square.ts';
+import { pixels } from './contrast.ts';
 import { QUESTS_BUTTON } from './quests.ts';
 import { arabicSeed } from '../../src/subjects/arabic/road.ts';
 
@@ -876,6 +877,234 @@ for (const [width, height] of [
     );
     await expect(chestCount(page)).toHaveCount(0);
   });
+}
+
+// ---------------------------------------------------------------- ring, tap and digits (#1454)
+
+const PHONES = [
+  [320, 568],
+  [390, 844],
+] as const;
+const waitingChests = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({
+    ...CHEST,
+    id: `c${i}`,
+    source_key: `2026-11-02:${i + 7}`,
+  }));
+// 200% text: the root is 112.5% of the browser's size, so twice that is 225%.
+const doubleText = async (page: Page) => {
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await page.evaluate(() => document.fonts.ready);
+};
+
+for (const [width, height] of PHONES) {
+  test(`at ${width}x${height} Tab shows each dock item’s focus ring whole`, async ({ page }) => {
+    test.skip(!onPhone(), 'a phone has the dock');
+    await page.setViewportSize({ width, height });
+    await player(page, {}, { chests: [CHEST] });
+    await arrive(page, () => page.goto('/'));
+    await numberShows(page, '1');
+
+    // The bar and a little over it, where a ring would stand: first with no focus on it.
+    const d = await box(dock(page));
+    const clip = { x: 0, y: Math.floor(d.y) - 8, width, height: height - Math.floor(d.y) + 8 };
+    const before = await pixels(dock(page), clip);
+    const links = dock(page).getByRole('link');
+    const first = links.first();
+    await page.getByRole('heading', { name: 'Waymark', level: 1 }).focus();
+    for (let i = 0; i < 30 && !(await first.evaluate((a) => a === document.activeElement)); i++)
+      await page.keyboard.press('Tab');
+
+    for (let i = 0; i < 5; i++) {
+      const link = links.nth(i);
+      if (i) await page.keyboard.press('Tab');
+      await expect(link).toBeFocused();
+      const after = await pixels(dock(page), clip);
+      const scale = after.width / clip.width;
+      // The number and the New mark may lie on a short stretch of it.
+      const marks = await Promise.all(
+        (await page.locator('.city__dock :is(.city__count, .city__new)').all()).map(box),
+      );
+      const changed = (x: number, y: number) => {
+        const at = 4 * (y * after.width + x);
+        return (
+          [0, 1, 2].reduce(
+            (sum, c) => sum + Math.abs((after.data[at + c] ?? 0) - (before.data[at + c] ?? 0)),
+            0,
+          ) > 60
+        );
+      };
+      let [left, top, right, bottom] = [Infinity, Infinity, -1, -1];
+      for (let y = 0; y < after.height; y++)
+        for (let x = 0; x < after.width; x++)
+          if (changed(x, y)) {
+            [left, top] = [Math.min(left, x), Math.min(top, y)];
+            [right, bottom] = [Math.max(right, x), Math.max(bottom, y)];
+          }
+      const name = await link.getAttribute('aria-label');
+      expect((right - left) / scale, `${name}: focus draws a ring`).toBeGreaterThan(30);
+
+      // Each side away from its corners: how many px of ring stand at its thinnest, inward
+      // from the outermost pixel that focus changed.
+      const thin: Record<string, number> = {};
+      for (const side of ['top', 'bottom', 'left', 'right'] as const) {
+        const across = side === 'top' || side === 'bottom';
+        const [from, to] = across ? [left, right] : [top, bottom];
+        const edge = { top, bottom, left, right }[side];
+        const inward = side === 'top' || side === 'left' ? 1 : -1;
+        let least = Infinity;
+        let read = 0;
+        for (let a = Math.ceil(from + (to - from) * 0.2); a <= from + (to - from) * 0.8; a += 1) {
+          const point = (deep: number) =>
+            across ? [a, edge + inward * deep] : [edge + inward * deep, a];
+          const [px = 0, py = 0] = point(2);
+          const [cx, cy] = [px / scale + clip.x, py / scale + clip.y];
+          if (
+            marks.some((m) => cx > m.x - 2 && cx < m.right + 2 && cy > m.y - 2 && cy < m.bottom + 2)
+          )
+            continue;
+          const lit = (deep: number) => {
+            const [x = 0, y = 0] = point(deep);
+            return changed(x, y);
+          };
+          // One soft pixel may stand before the ring.
+          let deep = lit(0) ? 0 : 1;
+          let thick = 0;
+          while (thick < 20 && lit(deep++)) thick += 1;
+          least = Math.min(least, thick / scale);
+          read += 1;
+        }
+        expect(read, `${name}: ${side} has a stretch clear of the marks`).toBeGreaterThan(10);
+        if (least < 1.75) thin[side] = Math.round(least * 10) / 10;
+      }
+      expect.soft(thin, `${name}: px of ring left on its cut sides`).toEqual({});
+    }
+  });
+}
+
+for (const [width, height] of PHONES) {
+  for (const [n, big, isNew] of [
+    [1, false, false],
+    [12, true, false],
+    [1, false, true],
+    [12, true, true],
+  ] as const) {
+    const how = `${big ? ' and text at 200%' : ''}${isNew ? ', beside the New mark,' : ''}`;
+    test(`at ${width}x${height}${how} a tap anywhere on the number ${n} opens the Notice Board`, async ({
+      page,
+    }) => {
+      test.skip(!onPhone(), 'a finger');
+      await page.setViewportSize({ width, height });
+      await player(
+        page,
+        {},
+        { chests: waitingChests(n), ...(isNew && { guideSeen: ['welcome'] }) },
+      );
+      await page.goto('/');
+      if (isNew) {
+        await press(card(page).getByRole('button', { name: 'Got it' }));
+        await expect(quests(page).locator('.city__new')).toBeVisible();
+      }
+      await settled(page);
+      const number = quests(page).locator('.city__count');
+      await expect(number).toHaveText(String(n));
+      if (big) await doubleText(page);
+      const b = await box(number);
+      const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+      // What takes a press at its middle and just inside each of its four ends.
+      const taken = await page.evaluate(
+        (points) =>
+          Object.fromEntries(
+            Object.entries(points).map(([where, [px = 0, py = 0]]) => [
+              where,
+              document.elementFromPoint(px, py)?.closest('a')?.getAttribute('href') ?? 'no button',
+            ]),
+          ),
+        {
+          middle: [x, y],
+          left: [b.x + 1, y],
+          right: [b.right - 1, y],
+          top: [x, b.y + 1],
+          foot: [x, b.bottom - 1],
+        },
+      );
+      const board = '/notice-board';
+      expect(taken).toEqual({ middle: board, left: board, right: board, top: board, foot: board });
+      // A real finger at the far end: the left one beside the New mark, else the right.
+      await page.touchscreen.tap(isNew ? b.x + 1 : b.right - 1, y);
+      await expect(page).toHaveURL(/\/notice-board$/);
+    });
+  }
+
+  for (const n of [1, 12]) {
+    test(`at ${width}x${height} and text at 200% the number ${n} has gold all round its digits`, async ({
+      page,
+    }) => {
+      test.skip(!onPhone(), 'a phone has the dock');
+      await page.setViewportSize({ width, height });
+      await player(page, {}, { chests: waitingChests(n) });
+      await arrive(page, () => page.goto('/'));
+      await doubleText(page);
+      const number = quests(page).locator('.city__count');
+      await expect(number).toHaveText(String(n));
+      // Room round it, for digits that spill over.
+      const b = await box(number);
+      const clip = {
+        x: Math.floor(b.x) - 6,
+        y: Math.floor(b.y) - 6,
+        width: Math.ceil(b.width) + 12,
+        height: Math.ceil(b.height) + 12,
+      };
+      const inked = await pixels(number, clip);
+      await page.addStyleTag({
+        content: '.city__count, .city__count * { -webkit-text-fill-color: transparent !important }',
+      });
+      const bare = await pixels(number, clip);
+      const scale = bare.width / clip.width;
+      const reach = Math.floor(scale); // 1 px, in the screen's own pixels
+      const rgb = (of: typeof bare, x: number, y: number) =>
+        of.data.slice(4 * (y * of.width + x), 4 * (y * of.width + x) + 3);
+      const gold = ([r = 0, g = 0]: number[]) => r > 180 && g > 130;
+      let ink = 0;
+      let crowded = 0;
+      for (let y = reach; y < bare.height - reach; y++)
+        for (let x = reach; x < bare.width - reach; x++) {
+          const [a, z] = [rgb(inked, x, y), rgb(bare, x, y)];
+          // A pixel the digits darken by more than their soft edge does.
+          if (a.reduce((sum, v, c) => sum + Math.abs(v - (z[c] ?? 0)), 0) <= 150) continue;
+          ink += 1;
+          let clear = true;
+          for (let j = -reach; j <= reach; j++)
+            for (let i = -reach; i <= reach; i++)
+              if (i * i + j * j <= reach * reach && !gold(rgb(bare, x + i, y + j))) clear = false;
+          if (!clear) crowded += 1;
+        }
+      expect(ink, 'the digits are drawn').toBeGreaterThan(20);
+      expect.soft(crowded, `of ${ink} pixels of digit, on or within 1 px of the ring`).toBe(0);
+      // Inside the dock, under nothing and off the word below.
+      await numberShows(page, String(n));
+    });
+
+    test(`at ${width}x${height} and normal text the bar and the number ${n} keep their sizes`, async ({
+      page,
+    }) => {
+      test.skip(!onPhone(), 'a phone has the dock');
+      await page.setViewportSize({ width, height });
+      await player(page, {}, { chests: waitingChests(n) });
+      await arrive(page, () => page.goto('/'));
+      await numberShows(page, String(n));
+      const size = async (l: Locator) => {
+        const b = await box(l);
+        return [Math.round(b.width), Math.round(b.height)];
+      };
+      const number = await box(quests(page).locator('.city__count'));
+      expect(number.width).toBeCloseTo(n === 1 ? 18 : 18.6, 0);
+      expect(number.height).toBeCloseTo(18, 0);
+      expect(await size(dock(page))).toEqual([width, 62]);
+      for (const link of await dock(page).getByRole('link').all())
+        expect(await size(link)).toEqual([Math.round((width - 4) / 5), 53]);
+    });
+  }
 }
 
 // ---------------------------------------------------------------- three stops (rule 7)
