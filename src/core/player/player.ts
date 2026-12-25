@@ -44,6 +44,14 @@ export interface PlayerState {
   achievements: MyAchievements | null;
 }
 
+const ANSWER_WAIT_MS = 10_000;
+/** `asked`’s answer, or 'late' when none comes: a dead connection may never give one. */
+export const inTime = <T>(asked: Promise<T>) =>
+  Promise.race([
+    asked,
+    new Promise<'late'>((late) => setTimeout(late, ANSWER_WAIT_MS, 'late' as const)),
+  ]);
+
 /** The browser's time zone, e.g. "Asia/Jerusalem". */
 export const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -179,6 +187,27 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       return 'The Market couldn’t do that. Try again in a moment.';
     }
   };
+  /**
+   * Loads today's contracts; finished ones are paid on the way, so the purse follows. A
+   * failure leaves the board as it was: contracts never block the rest of the game.
+   */
+  async function loadContracts() {
+    const ticket = ++purseTicket;
+    try {
+      const contracts = await store.todaysContracts();
+      const newer = newerPurse(ticket, contracts.gold);
+      set({
+        contracts,
+        wallet: state.wallet && newer ? { ...state.wallet, gold: contracts.gold } : state.wallet,
+      });
+      // Claiming contracts also grants any chests now earned (ADR 0033).
+      set({ chests: await store.chests() });
+    } catch {
+      // Shown again on the next move.
+    }
+  }
+  // The newest switch of a story: an older one's answer, coming late, is dropped.
+  let storyTicket = 0;
   return {
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -205,25 +234,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         fail(e);
       }
     },
-    /**
-     * Loads today's contracts; finished ones are paid on the way, so the purse follows. A
-     * failure leaves the board as it was: contracts never block the rest of the game.
-     */
-    async loadContracts() {
-      const ticket = ++purseTicket;
-      try {
-        const contracts = await store.todaysContracts();
-        const newer = newerPurse(ticket, contracts.gold);
-        set({
-          contracts,
-          wallet: state.wallet && newer ? { ...state.wallet, gold: contracts.gold } : state.wallet,
-        });
-        // Claiming contracts also grants any chests now earned (ADR 0033).
-        set({ chests: await store.chests() });
-      } catch {
-        // Shown again on the next move.
-      }
-    },
+    loadContracts,
     /**
      * Opens a chest: the database rolls and pays it. The purse, shields and wardrobe follow,
      * and the chest leaves the shelf. Returns what it held, or null if it couldn't be opened.
@@ -357,7 +368,13 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       names.push(mine);
       set({
         profile: {
-          ...(before ?? { avatar: DEFAULT_LOOK, owned: [], title: '', guideSeen: [] }),
+          ...(before ?? {
+            avatar: DEFAULT_LOOK,
+            owned: [],
+            title: '',
+            guideSeen: [],
+            subjectsOff: [],
+          }),
           displayName: clean,
         },
       });
@@ -424,13 +441,51 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         // Kept in memory; the next visit may show it again.
       }
     },
+    /**
+     * Switches a subject's story off or on (#1487), then reads the contracts again: one already met
+     * is paid there. Resolves false, leaving the choice as the server has it, if it was refused or
+     * no answer came in 10 s.
+     */
+    async setSubject(subjectId: string, on: boolean): Promise<boolean> {
+      const ticket = ++storyTicket;
+      const show = (subjectsOff: string[]) => {
+        if (ticket !== storyTicket || !state.profile) return;
+        set({ profile: { ...state.profile, subjectsOff } });
+        void loadContracts();
+      };
+      // An answer that comes after the wait still counts.
+      const write = store.setSubject(subjectId, on).then(
+        (off) => {
+          show(off);
+          return off;
+        },
+        (e: unknown) => {
+          console.warn('stories: not saved', e);
+          return null;
+        },
+      );
+      if (Array.isArray(await inTime(write))) return true;
+      // Only the answer may be lost, or another device moved on: ask what is held.
+      const held = await inTime(
+        store.profile().then(
+          (p) => p.subjectsOff,
+          (e: unknown) => {
+            console.warn('stories: couldn’t read them back', e);
+            return null;
+          },
+        ),
+      );
+      if (!Array.isArray(held)) return false;
+      show(held);
+      return held.includes(subjectId) !== on;
+    },
     /** Saves the avatar's look (#29). Returns false, keeping the old look, if it couldn't. */
     async setAvatar(look: Look): Promise<boolean> {
       const before = state.profile;
       const ticket = ++lookTicket;
       set({
         profile: {
-          ...(before ?? { displayName: '', owned: [], title: '', guideSeen: [] }),
+          ...(before ?? { displayName: '', owned: [], title: '', guideSeen: [], subjectsOff: [] }),
           avatar: look,
         },
       });

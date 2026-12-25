@@ -1,4 +1,4 @@
-/* Settings (#967, #968, ADR 0068): five groups of rows on one board, in two columns where there is
+/* Settings (#967, #968, ADR 0068): six groups of rows on one board, in two columns where there is
    room. The columns are fixed, so a row that opens moves only what is under it. */
 .settings {
   margin-top: var(--space-4);
@@ -21,6 +21,11 @@
   font-size: var(--text-xl);
   font-weight: 400;
   line-height: 1.2;
+}
+
+/* Focus lands here from the quests list’s link; as the page’s title, it draws no ring. */
+.settings__heading:focus {
+  outline: none;
 }
 
 .settings__badge {
@@ -193,6 +198,11 @@
 
 .settings__switch[aria-disabled='true'] {
   cursor: wait;
+}
+
+/* The last story on: nothing to wait for. */
+.settings__switch[aria-disabled='true']:not([aria-busy]) {
+  cursor: default;
 }
 
 .settings__switch:checked {

@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 import { subjects } from '../subjects/index.ts';
+import type { SubjectInfo } from './subject.ts';
 import { GOODBYE_KEY } from './account/goodbye.ts';
 import { isPageAccount, ownSession } from './auth/pageAccount.ts';
 import { forgetLinkError } from './auth/linkError.ts';
@@ -33,6 +34,7 @@ import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
 import { Hud, QuestTracker } from './player/Hud.tsx';
 import { SquareNext } from './player/SquareNext.tsx';
+import { useStoriesOn } from './player/stories.ts';
 import { LevelUp } from './player/LevelUp.tsx';
 import { createPlayer, usePlayer, type Player } from './player/player.ts';
 import {
@@ -44,12 +46,13 @@ import {
 } from './player/compass.ts';
 import {
   milestoneDue,
+  offersCheck,
   milestoneErrand,
   offeredOn,
   rememberOffered,
 } from './milestone/milestone.ts';
 import { loadLedger, type LedgerSources } from './player/ledger.ts';
-import { firstPageClosed } from './player/firstPage.ts';
+import { firstPageClosed, firstPageDue } from './player/firstPage.ts';
 import { ADMIN_PATH } from './admin/path.ts';
 import { guardButtons } from './player/useDialogFocus.ts';
 import { levelOf, openRoom } from './admin/room.ts';
@@ -266,6 +269,12 @@ const challengeRounds = async (): Promise<Rounds> => {
     ),
   );
   return Object.fromEntries(each.flat());
+};
+
+/** The hall the challenge rounds are played in, when no story with rounds is on (#1487). */
+const roundsOff = (on: readonly SubjectInfo[] | null) => {
+  const rounds = subjects.filter((s) => s.challenges);
+  return on && !rounds.some((s) => on.includes(s)) ? rounds[0]?.place : undefined;
 };
 
 /** Settings' Password row (#324): null when saved, else what to tell the player. */
@@ -541,6 +550,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     moved.current = true;
   }, [player, path]);
   const today = state.today?.day;
+  // The subjects whose story is on (#1487): what asks for the player reads this, what was earned
+  // (names, hall signs, the chest shelf, the Arena's locks) the full list.
+  const off = state.profile?.subjectsOff;
+  const on = useStoriesOn(subjects, off);
   // Bumped when a milestone check is saved, so the ledger reads its new point.
   const [checked, setChecked] = useState(0);
   const readLedger = useCallback(
@@ -564,7 +577,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       ([done, days]) => {
         const anchor = done.at(-1)?.day ?? days[0]?.day ?? null;
         if (!milestoneDue({ today, anchor, offeredOn: offeredOn() })) return;
-        rememberOffered(today);
         setOfferCheck(true);
       },
       () => undefined,
@@ -603,16 +615,25 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   }, [player]);
   // Read again on every move, so coming back from a hall shows the step just done.
   const unpaid = state.contracts?.contracts.flatMap((c) => (c.paid || !c.subject ? [] : c.subject));
-  const read = useCompass(subjects, compassSources, state.today?.day, unpaid ?? [], path);
-  const roads = read ?? NO_LINES;
-  const roadsFailed = read?.length === 0 && subjects.some((s) => s.road && s.building);
+  const read = useCompass(subjects, compassSources, state.today?.day, unpaid ?? [], path, on);
+  const roads = useMemo(
+    () => read?.filter((r) => on?.some((s) => s.id === r.subject)) ?? NO_LINES,
+    [read, on],
+  );
+  const roadsFailed =
+    read !== null && roads.length === 0 && !!on?.some((s) => s.road && s.building);
+  // Once it shows, not again for 7 days.
+  const offering = offersCheck(offerCheck, roads);
+  useEffect(() => {
+    if (offering && today) rememberOffered(today);
+  }, [offering, today]);
   // Unopened chests, once the wallet and profile are read.
   const chests = state.wallet && state.profile ? state.chests.length : null;
   // The guilds' lines, then the city's own errands (the-road.md §7).
   const compass = [
     ...roads,
     ...(chests === null ? [] : cityErrands({ chests })),
-    ...(offerCheck ? [milestoneErrand()] : []),
+    ...(offering ? [milestoneErrand()] : []),
   ];
   // Back on the square after a step: that guild's building lights up, with a bell (task 4.6).
   const [lit, setLit] = useState<PlaceId[]>([]);
@@ -691,7 +712,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   };
   // The first page (§8): for a player with no step done anywhere, until closed on this device.
   const [closed, setClosed] = useState(firstPageClosed);
-  const welcome = !closed && roads.length > 0 && roads.every((r) => !r.started);
+  const welcome = firstPageDue(closed, off, roads);
   // Nour's welcome (the-guide.md §3.2, #409): after the first step, or after "Look around the
   // square first", once, on any device (guide_seen on the account).
   const profile = state.profile;
@@ -816,7 +837,15 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
               }
             >
               <ArenaBackdrop />
-              <Arena source={challenges} today={today ?? localDay()} rounds={challengeRounds} />
+              {/* Not before the choice is read: an empty board would send to an off hall. */}
+              {(on || state.error) && (
+                <Arena
+                  source={challenges}
+                  today={today ?? localDay()}
+                  rounds={challengeRounds}
+                  off={roundsOff(on)}
+                />
+              )}
             </Suspense>
           </PlaceBoundary>
         </PlaceScreen>
@@ -838,7 +867,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     ledger: today && (
       <Ledger
         onLoad={readLedger}
-        roads={roads}
+        // Every road: the ledger keeps what was earned in a story that is off.
+        roads={read ?? NO_LINES}
         check={
           <Suspense fallback={null}>
             <MilestoneCheck
@@ -975,6 +1005,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   <QuestTracker
                     today={state.today}
                     subjects={subjects}
+                    on={on ?? []}
                     compass={read === null ? undefined : compass}
                     contracts={state.contracts}
                     full
@@ -1055,6 +1086,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   }
   const settingsActions = {
     onNameChange: player.setDisplayName,
+    onSubjectChange: player.setSubject,
     onPasswordChange: changePassword,
     sharing,
     invites,
@@ -1075,7 +1107,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       <>
         <ErrorBoundary key="settings" inApp>
           <Suspense fallback={null}>
-            <SettingsPage state={state} {...settingsActions} />
+            <SettingsPage state={state} subjects={subjects} {...settingsActions} />
           </Suspense>
         </ErrorBoundary>
         {celebrations}
@@ -1104,6 +1136,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
         <SquareNext
           today={state.today}
           subjects={subjects}
+          on={on ?? []}
           compass={unread ? NO_LINES : compass}
           contracts={unread ? null : state.contracts}
           failed={unread || roadsFailed}

@@ -11,8 +11,8 @@ import { arabicSeed } from '../../src/subjects/arabic/road.ts';
  *
  * Assumed, and answered here by `play` until the fake server has it:
  * - the profile row has `subjects_off: string[]`;
- * - `rpc/set_subject` takes `{ p_subject, p_on }`, answers nothing, and refuses (400, P0001) to
- *   switch the last story off;
+ * - `rpc/set_subject` takes `{ p_subject, p_on }`, answers what is off now, and refuses (400,
+ *   P0001, hint `last-story`) to switch the last story off;
  * - `rpc/todays_contracts` then deals three contracts without the off story; switching one on
  *   again leaves today's board as it is.
  * Names assumed:
@@ -147,11 +147,12 @@ async function play(
     const off = server.off.filter((id) => id !== call.p_subject);
     if (!call.p_on) off.push(call.p_subject);
     if (off.length > 1) {
-      return route.fulfill({ status: 400, json: { code: 'P0001', message: 'one stays on' } });
+      const json = { code: 'P0001', hint: 'last-story', message: 'one stays on' };
+      return route.fulfill({ status: 400, json });
     }
     server.off = off;
     if (!call.p_on) server.board = deal(off);
-    return route.fulfill({ json: null });
+    return route.fulfill({ json: off });
   });
 }
 
@@ -734,12 +735,13 @@ test('by keyboard alone: off in Settings, back to the square, followed again in 
 });
 
 /** Stands whole across a 320 px screen: not off a side, no words cut, and nothing lies over it. */
-async function whole(page: Page, target: Locator) {
+async function whole(page: Page, target: Locator, words: Locator[] = [target]) {
   await target.scrollIntoViewIfNeeded();
   const at = await box(target);
   expect(at.x).toBeGreaterThanOrEqual(0);
   expect(at.right).toBeLessThanOrEqual(320);
-  expect(await target.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
+  for (const part of words)
+    expect(await part.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await target.click({ trial: true });
 }
@@ -759,12 +761,12 @@ for (const size of ['100', '225'])
     await page.goto('/settings');
     await expect(stories(page)).toBeVisible();
     await enlarge();
-    for (const story of [MORSE, ARABIC]) {
-      const row = page.locator('.settings__row', { has: toggle(page, story) });
-      await whole(page, row);
-    }
-    // The last one on says why, in words that fit.
-    await whole(page, page.getByText(WHY).first());
+    // A row’s press layer is wider than it by design (settings.css), so its words are measured.
+    const row = (story: Story) => page.locator('.settings__row', { has: toggle(page, story) });
+    for (const story of [MORSE, ARABIC])
+      await whole(page, row(story), await row(story).locator(':scope > :visible').all());
+    // The last one on says why.
+    await expect(row(ARABIC).getByText(WHY)).toBeVisible();
 
     await page.goto('/signal-tower');
     await expect(follow(page)).toBeVisible();

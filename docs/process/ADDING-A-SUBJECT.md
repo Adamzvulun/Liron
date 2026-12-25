@@ -15,6 +15,7 @@ How to add a third guild to Waymark, written from the subject contract ([ADR 001
 
 - Copy `src/subjects/example/` to `src/subjects/<id>/`. The id is lowercase, stable forever, and used in URLs and storage keys.
 - Fill in its `SubjectInfo` (`src/core/subject.ts`): `id`, `place`, `tagline`, `guildColor`, `building`, `quest`, `welcome`, and later `road`, `ledger`, `skills` and `Hall`.
+- A subject with a `building` gets its switch in Settings, “Your stories”, by itself, and is on for everyone (#1487). Switching it off needs contract templates (§5): the database counts a story by them.
 - List it in `src/subjects/index.ts`. `defineSubjects` refuses a bad or repeated id, place or building.
 - **Rules the tests enforce** (`tests/boundaries.test.ts`): a subject imports nothing from another subject, `src/core/` imports no subject, only the scheduler imports ts-fsrs, and site code never imports `sources/` or `scripts/`. Shared code moves to `src/core/`. For example, the finale card's CSS moved to `core/city/finale.css` when both halls needed it.
 
