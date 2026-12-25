@@ -118,6 +118,9 @@ async function tell(page: Page, n: number) {
     await line.fill('أنا من حيفا وبحب البحر');
     await page.getByRole('button', { name: 'Say it' }).click();
     await expect(page.getByText(`${i + 1} of 8`, { exact: false })).toBeVisible();
+    // The count shows before the reply: until it is in, “That’s my story” is busy, and a key or
+    // a tap sent to it is lost.
+    await expect(page.locator('.arabic__typing')).toHaveCount(0);
   }
 }
 
