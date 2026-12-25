@@ -572,6 +572,7 @@ describe('dashboard-refresh.sh run', () => {
   });
   it.each([
     ['is not there', 'gh: Not Found (HTTP 404)', 0],
+    ['was deleted', 'gh: This issue was deleted (HTTP 410)', 0],
     ['can’t be read', 'gh: Bad Gateway (HTTP 502)', 1],
   ])('when an issue a merged title names %s', (_, said, status) => {
     const t = setup(

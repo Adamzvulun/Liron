@@ -20,7 +20,7 @@ def kind(t):
     for n in re.findall(r'#(\d+)',t):
         try: l={x['name'] for x in gh(f'{R}/issues/{n}')['labels']}
         except subprocess.CalledProcessError as e:
-            if 'HTTP 404' not in e.stderr: raise   # a fault must not write a wrong kind
+            if not re.search(r'HTTP 4(04|10)\b',e.stderr): raise   # a fault must not write a wrong kind
             continue
         if l&{'type:feature','type:design','type:content'}: return 'new'
         if l&{'type:bug','bug'}: return 'fix'
