@@ -9,6 +9,8 @@ ART=Path(__file__).resolve().parents[1]; ROOT=ART.parent; OUT=ROOT/'src/assets/c
 # high as it looks on a phone with large text from the back corner, as low as whoever stands at the
 # front needs to be above the buttons there, and wide enough for a screen 2.4 times as wide as high
 BOX=(-250,-455,2400,2050); K=1.28   # pixels of the picture to a stage unit
+# the same scene in a taller window, for a phone held upright that sees the whole floor (#1473)
+TALL=(-60,-1500,2010,4500); KT=1280/TALL[2]
 COLS,ROWS=18,13   # grid.ts's: the floor grows away from the back corner, so what is set out keeps its place
 U=.87; SUN=(-.30,-.52,.80)   # a square; the light, as indoors
 PPU=1920/21.4   # stage units to a unit of the model
@@ -36,11 +38,12 @@ def on_grid(col,row):
     hw=U*math.sqrt(.5)*PPU
     return (CORNER[0]+(col-row)*hw, CORNER[1]+(col+row)*hw/2)
 
-def build(part):
+def build(part,tall=False):
     """one layer of the picture, shot to out.exr; runs in a process of its own. `behind` is the
     ground and the city beyond our house, `house` our roof, the walls and the Tower, `front` the
     city nearer than us. The house writes seen.json: what the app needs to know, read off the camera"""
     os.environ['SIZE']=f'{BOX[2]}x{BOX[3]}'; sys.path.insert(0,str(ART))
+    import toon
     from toon import at,box,plate,arch,rect,ball,tube,cyl,lathe,add,newid,tint,mixc,Cam
     door=tuple(roof_room()['door'])
     W,D=ROWS*U,COLS*U
@@ -185,9 +188,27 @@ def build(part):
                     v=[(sx*e,y0,hh-.1),(sx*e,y1,hh-.1),(0,y1,hh+rise),(0,y0,hh+rise)]
                     add(v if sx>0 else v[::-1],[(0,1,2,3)],roofed,.4)
             if q.random()<.6: plate(q.choice((-.22,.22))*w,-d/2-.04,hh*.3,arch(0,0,.26,.4,.1),[],.03,GLASS,.4)
+    # the tall picture's two streets below the old one's foot, along the houses: where they are at `px` on the stage
+    STREETS=(lambda px:2350+(px-1150)/2,lambda px:2350-(px-1150)/2)
+    def streets():
+        for at_ in STREETS:
+            for grow,z,color in((56,-.012,'#9C7068'),(44,-.006,'#C99C88')):
+                a,b=TALL[0]-80,TALL[0]+TALL[2]+80
+                add([(*G(px,at_(px)+d,GROUND+z),GROUND+z) for px,d in((a,grow),(b,grow),(b,-grow),(a,-grow))],[(0,1,2,3)],color,.4 if grow<50 else 0)
+            for i,px in enumerate(range(-20,1960,150)):
+                if abs(px-1150)<170 or at_(px)<1980: continue   # the old picture's houses stand there
+                x,y=G(px,at_(px)-66,GROUND)
+                with at(x,y,GROUND):
+                    if i%2: tube([(0,0,0),(0,0,.85)],.03,'#5E3F3A',lw=.4); ball(0,0,.95,.12,'#FFD27A',em=1.2,lw=.4)
+                    else: tube([(0,0,0),(0,0,.5)],.06,'#7A5148',lw=.4); ball(0,0,.85,.45,('#7F7A5E','#8A8062')[i%4//2],lw=.4)
+        x,y=G(1150,2350,GROUND)
+        with at(x,y,GROUND):   # where they cross, a round place with a tree
+            cyl(0,0,-.01,2.0,.02,'#C99C88',n=60,lw=.4); cyl(0,0,.01,.75,.1,'#B08373',n=40,lw=.4); tube([(0,0,0),(0,0,.8)],.09,'#7A5148',lw=.4); ball(0,0,1.25,.68,'#7F7A5E',lw=.4)
+    def on_street(px,py): return py>1860 and (any(-125<py-at_(px)<235 for at_ in STREETS) or math.hypot(px-1150,(py-2410)*1.4)<330)
     def city(front):
         """blocks of houses with calm ground between them, the most of it around our house"""
-        far_y=G(0,HORIZON,GROUND)[1]; near_y=G(0,BOX[1]+BOX[3]+40,GROUND)[1]; x0,x1=G(BOX[0]-60,0)[0],G(BOX[0]+BOX[2]+60,0)[0]
+        foot=TALL[1]+TALL[3] if tall else BOX[1]+BOX[3]
+        far_y=G(0,HORIZON,GROUND)[1]; near_y=G(0,foot+40,GROUND)[1]; x0,x1=G(BOX[0]-60,0)[0],G(BOX[0]+BOX[2]+60,0)[0]
         if not front: add([(x0,near_y-3,GROUND-.02),(x1,near_y-3,GROUND-.02),(x1,far_y,GROUND-.02),(x0,far_y,GROUND-.02)],[(0,1,2,3)],'#B4877A',0)
         # the floor's lower edge on the stage: a house in front of ours stays under it
         edge=[on_grid(-.4,hi+OUTER+.2),on_grid(lo+OUTER+.2,hi+OUTER+.2),on_grid(lo+OUTER+.2,-1.8)]
@@ -197,7 +218,7 @@ def build(part):
             return None
         p=random.Random(11)   # where the blocks stand, the same in both layers
         row=0; py=HORIZON+16
-        while py<BOX[1]+BOX[3]+260:
+        while py<foot+260:
             px=BOX[0]-60+(row%2)*180
             while px<BOX[0]+BOX[2]+120:
                 gx,gy=px+p.uniform(-40,40),py+p.uniform(-20,20); px+=420 if row>1 else 270
@@ -213,6 +234,7 @@ def build(part):
                     if -near<col<lo+out and -near<rr<hi+out: continue
                     sx,sy=c.px((x,y,GROUND)); sx+=BOX[0]; sy+=BOX[1]
                     if front and any((e:=under(sx+dx)) is not None and sy-235<e+12 for dx in(-105,0,105)): continue
+                    if tall and on_street(sx,sy): continue
                     townhouse(x,y,far)
             row+=1; py+=172 if row>1 else 100
 
@@ -220,6 +242,10 @@ def build(part):
         tower(1150,580)
         with home(): house(); neighbors(); hatch()
     else: city(part=='front')
+    if tall and part=='front': streets()
+    if tall:   # the same model, moved: toon.py's camera looks at the window's middle
+        x,y,w,h_=TALL; dx,dy,_=(*G(x+w/2,y+h_/2),0); toon.V[:]=[(a-dx,b-dy,z) for a,b,z in toon.V]
+        toon.W,toon.H,c.o=w,h_,21.4*w/1920; return c.shoot(str(Path.cwd()/'out.exr'),SUN,2*KT)
     c.shoot(str(Path.cwd()/'out.exr'),SUN,2*K)
     if part!='house': return
     slots={}
@@ -228,7 +254,8 @@ def build(part):
     Path('seen.json').write_text(json.dumps(dict(floor=[stage(0,0),stage(COLS,0),stage(COLS,ROWS),stage(0,ROWS)],
         hatch=dict(at=list(door),middle=stage(door[0]+.5,door[1]+.5)),slots=slots)))
 
-def sky(size,s):
+HIGH=((80,-560),(610,-540),(840,-690),(1190,-610),(1430,-560),(1790,-590),(30,-790),(480,-850),(700,-980),(1270,-930),(1560,-880),(1850,-960),(330,-1120),(880,-1100),(1080,-1230),(1680,-1180),(60,-1250),(440,-1330),(790,-1400),(1230,-1370),(1530,-1420))   # more stars, for the tall sky (TALL)
+def sky(size,s,BOX):
     """the dusk behind the city, in flat bands: no gradient, and no blue"""
     from PIL import Image,ImageChops,ImageDraw
     ss=3; img=Image.new('RGB',(size[0]*ss,size[1]*ss),TOP); d=ImageDraw.Draw(img); q=random.Random(3)
@@ -236,6 +263,8 @@ def sky(size,s):
     def band(y,wave,color,phase):
         pts=[P(x,y+wave*math.sin(x/260+phase)+wave*.4*math.sin(x/97+phase*2)) for x in range(BOX[0],BOX[0]+BOX[2]+40,20)]
         d.polygon(pts+[P(BOX[0]+BOX[2]+40,HORIZON+200),P(BOX[0],HORIZON+200)],fill=color)
+    if BOX==TALL:   # higher up, the evening is further on
+        img.paste('#38202F',(0,0,*img.size)); band(-1230,16,'#432538',2.6); band(-960,20,'#4E2A3F',.9); band(-600,15,TOP,4.4)
     band(-330,14,'#743F59',5.2); band(-150,18,'#8D4F6C',3.1); band(5,16,'#AE5E6E',.4); band(80,13,'#D27A6A',2.1); band(150,9,'#EC9C64',4.0); band(205,6,'#F6BE76',1.2)
     def cloud(x,y,w,color):
         parts=[(x-w*.5,y-7,x+w*.5,y+11),(x-w*.28,y-21,x+w*.04,y+7),(x-w*.06,y-15,x+w*.3,y+7)]
@@ -243,33 +272,46 @@ def sky(size,s):
             for a,b,c_,e in parts:
                 (x0,y0),(x1,y1)=P(a,b),P(c_,e); d.ellipse((x0-grow,y0-grow,x1+grow,y1+grow),fill=col)
     for x,y,w in((60,38,190),(690,-25,150),(1330,62,220),(1880,0,170),(2110,115,130),(380,128,140),(230,-235,200),(1130,-290,170),(1500,-215,210),(900,-400,140),(1450,-395,150),(-120,-390,130)): cloud(x,y,w,'#F3B98C' if y>-150 else '#B8757C')   # the high ones out of the last sun
+    if BOX==TALL:
+        for x,y,w in((330,-640,210),(1620,-700,190),(980,-820,150),(120,-1010,170),(1380,-1090,220),(620,-1200,180),(1800,-1310,150),(260,-1390,140)): cloud(x,y,w,'#96606C' if y>-960 else '#7A4E5E')
     # a young moon and the first stars. High up on the right the sky is bare: on a computer the title stands there
     def disc(x,y,r):
         m=Image.new('L',img.size); a,b=P(x,y); r*=s*ss; ImageDraw.Draw(m).ellipse((a-r,b-r,a+r,b+r),fill=255); return m
     for inset,col in((0,ink),(1.6,'#FFEFC0')):   # a crescent cut out of its own shape, so the sky's bands run behind it
         img.paste(col,mask=ImageChops.subtract(disc(1475,-12,40-inset),disc(1494,-24,36+inset)))
-    for x,y in((-90,-40),(170,-80),(350,-5),(540,-70),(900,-90),(1010,-20),(1240,-60),(1650,-85),(1760,15),(2060,-55),(640,60),(1580,40),(-150,-170),(60,-300),(430,-360),(560,-210),(780,-300),(980,-180),(1330,-220),(1390,-330),(1590,-300)):
+    for x,y in((-90,-40),(170,-80),(350,-5),(540,-70),(900,-90),(1010,-20),(1240,-60),(1650,-85),(1760,15),(2060,-55),(640,60),(1580,40),(-150,-170),(60,-300),(430,-360),(560,-210),(780,-300),(980,-180),(1330,-220),(1390,-330),(1590,-300),*(HIGH if BOX==TALL else ())):
         r=q.uniform(7,11); d.polygon([P(x,y-r),P(x+r*.28,y-r*.28),P(x+r,y),P(x+r*.28,y+r*.28),P(x,y+r),P(x-r*.28,y+r*.28),P(x-r,y),P(x-r*.28,y-r*.28)],fill='#FFEFC0')
     return img.resize(size,Image.LANCZOS).convert('RGBA')
 
-def main():
-    sys.path.insert(0,str(ART))
+def draw(box,k,tall=False):
+    """the picture of `box` at `k` pixels to a stage unit, and what the app needs to know of it"""
     import ink
+    import numpy as np
     from PIL import Image
-    stamp=scripts_hash()   # before the render: an edit made during it must show
-    OUT.mkdir(parents=True,exist_ok=True); size=(round(BOX[2]*K),round(BOX[3]*K))
-    out=sky(size,K); dark=ink.h2
+    size=(round(box[2]*k),round(box[3]*k)); out=sky(size,k,box); dark=ink.h2; seen=None
     with tempfile.TemporaryDirectory() as tmp:
         for part in('behind','house','front'):
-            subprocess.run([sys.executable,__file__,part],cwd=tmp,check=True)
+            subprocess.run([sys.executable,__file__,part,*(['tall'] if tall else [])],cwd=tmp,check=True)
             # the city's lines are softer than the house's
             ink.h2=dark if part=='house' else lambda _:dark('#7C504C')
-            out.alpha_composite(ink.picture(str(Path(tmp,'out.exr')),True,2*K,vignette=False).resize(size,Image.LANCZOS))
-        seen=json.loads(Path(tmp,'seen.json').read_text())
-    out.convert('RGB').save(OUT/'roof.avif',quality=60)
-    listing=dict(box=BOX,picture='roof.avif',**seen,hash=stamp)
+            out.alpha_composite(ink.picture(str(Path(tmp,'out.exr')),True,2*k,vignette=False).resize(size,Image.LANCZOS))
+        ink.h2=dark
+        if not tall: seen=json.loads(Path(tmp,'seen.json').read_text())
+    out=out.convert('RGB')
+    if tall:   # night falls on the streets further down, so the eye stays on the roof
+        y=box[1]+np.arange(size[1])/k; t=np.clip((y-1500)/1300,0,1)[:,None,None]
+        out=Image.fromarray((np.asarray(out,'f')*(1-t*(1-np.array([.62,.52,.60],'f')))+.5).astype('uint8'))
+    return out,seen
+
+def main():
+    sys.path.insert(0,str(ART))
+    stamp=scripts_hash()   # before the render: an edit made during it must show
+    OUT.mkdir(parents=True,exist_ok=True)
+    out,seen=draw(BOX,K); out.save(OUT/'roof.avif',quality=60)
+    high,_=draw(TALL,KT,True); high.save(OUT/'roof-tall.avif',quality=58)
+    listing=dict(box=BOX,picture='roof.avif',tall=dict(file='roof-tall.avif',width=high.width,height=high.height,box=TALL),**seen,hash=stamp)
     (OUT/'roof.json').write_text(json.dumps(listing,indent=2)+'\n')
 
 if __name__=='__main__':
-    if len(sys.argv)==2: build(sys.argv[1])
+    if len(sys.argv)>1: build(sys.argv[1],len(sys.argv)==3)
     else: main()

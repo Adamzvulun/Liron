@@ -13,6 +13,7 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent,
   type ReactNode,
 } from 'react';
 import { paintPet, petSide } from '../../avatar/figure.ts';
@@ -46,12 +47,12 @@ import { guardPage, guardTap, meantForDialog } from '../../player/useDialogFocus
 import { Figure } from './Figure.tsx';
 import { onSeat } from './friends.ts';
 import { useFriends, type Friend } from './useFriends.ts';
-import { cellAt, floorPoint } from './grid.ts';
+import { cellAt, floorPoint, HALF_H, HALF_W } from './grid.ts';
 import { GLOW, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
 import { PLACES } from './places.ts';
 import { useExtras, type Extras } from './useExtras.ts';
 import { useSaid, type News } from './useNews.ts';
-import { viewBoxFor } from './view.ts';
+import { middleOf, uprightHeight, viewBoxFor, type Box } from './view.ts';
 import {
   advance,
   ahead,
@@ -66,15 +67,24 @@ import {
   walkTo,
   type Pose,
   type Walk,
+  TOP,
 } from './walk.ts';
 import { besideIn, seatOn, standsFor } from './use.ts';
-import { artOf, pieceAt } from './hit.ts';
+import { artOf, pieceAt, REACH, SMALL, SMALL_REACH, within } from './hit.ts';
 import { CornerDecorate } from './CornerDecorate.tsx';
 import { cellName } from './decorate.ts';
 import { pendingSave, sendRoom, useLanded, useLostSave } from './lostSave.ts';
 import { ROOF_OPENED, ROOF_YOURS, UNREAD_ROOF, useTold } from '../useRoof.ts';
 import { useCornerDecorate } from './useCornerDecorate.ts';
 import './corner-room.css';
+
+/** Where the room is seen from farther and dragged by finger: an upright phone or tablet. */
+const UPRIGHT_BY_FINGER = '(orientation: portrait) and (pointer: coarse)';
+/** A finger that has moved this far, screen px, is dragging, not tapping. */
+const DRAG = 8;
+
+/** As fast as a walk moves the view, stage px a ms. */
+const PACE = (TOP * Math.hypot(HALF_W, HALF_H)) / 1000;
 
 /** The most the view moves in a frame, on the stage: what following a walk takes. */
 const GLIDE = 8;
@@ -293,6 +303,17 @@ export function CornerRoom({
   // How far the view looks from your square, onto the seat, and the frame that takes it there.
   const aside = useRef<readonly [number, number]>([0, 0]);
   const glide = useRef(0);
+  // Upright (#1473), `dragTo` is where a finger has slid the view, until the next walk; `middle`
+  // is what it shows now.
+  const byFinger = useMedia(UPRIGHT_BY_FINGER);
+  const uprightNow = useRef(byFinger);
+  const dragTo = useRef<readonly [number, number] | null>(null);
+  const middle = useRef<readonly [number, number]>([0, 0]);
+  // Where `middle` is when the view follows the figure, and the frame that takes it back there.
+  const home = useRef<readonly [number, number]>([0, 0]);
+  const back = useRef(0);
+  // When and where the last tap of a finger was.
+  const lastTap = useRef<readonly [number, number, number]>([-Infinity, 0, 0]);
   // The square you are on, or walking to.
   const [to, setTo] = useState<Cell>(door);
   // What of the walk React draws: the squares the figure and the pet are on now, for what they go
@@ -320,9 +341,9 @@ export function CornerRoom({
     // A bar across the middle of the room (small screens) lies over it, as the buttons at the top
     // then do: the figure is kept between them. In a corner, or under the room, it covers none.
     const under = bar.current?.getBoundingClientRect();
-    const middle = left + width / 2;
+    const halfway = left + width / 2;
     const covered =
-      under && under.left < middle && under.right > middle && under.top < bottom
+      under && under.left < halfway && under.right > halfway && under.top < bottom
         ? {
             bottom: bottom - under.top,
             kept: bottom - under.top + unshown(bar.current),
@@ -338,17 +359,33 @@ export function CornerRoom({
     const part = far <= GLIDE || reducedMotion() ? 1 : GLIDE / far;
     aside.current = [ax + dx * part, ay + dy * part];
     const [fx, fy] = [x + aside.current[0], y + aside.current[1]];
-    // A walk's own frames carry it on; standing, it asks for its own.
-    cancelAnimationFrame(glide.current);
-    if (part < 1 && !p.moving) glide.current = requestAnimationFrame(show);
-    el.setAttribute(
-      'viewBox',
-      viewBoxFor([fx, fy - 100], width, height, box, {
+    const byHand = uprightNow.current;
+    // By finger, the view is held to the room itself, so a drag stays on it. The gold button's
+    // place is counted in the distance while it isn't there, so that stays.
+    const upright = (focus: readonly [number, number]) =>
+      viewBoxFor(focus, width, height, place.span, {
+        ...covered,
+        shows: uprightHeight(place.span, width, height, {
+          top: covered.top,
+          bottom: covered.kept,
+        }),
+      });
+    let view: Box;
+    if (byHand) {
+      const own = upright([fx, fy - 100]);
+      home.current = middleOf(own, height, covered);
+      view = dragTo.current ? upright(dragTo.current) : own;
+      middle.current = middleOf(view, height, covered);
+    } else
+      view = viewBoxFor([fx, fy - 100], width, height, box, {
         ...covered,
         fill: place.fill,
         floorEnd: floorPoint(grid.cols, grid.rows)[1],
-      }).join(' '),
-    );
+      });
+    el.setAttribute('viewBox', view.join(' '));
+    // A walk's own frames carry it on; standing, it asks for its own.
+    cancelAnimationFrame(glide.current);
+    if (part < 1 && !p.moving) glide.current = requestAnimationFrame(show);
     el.toggleAttribute('data-walking', p.moving);
     figure.current?.setAttribute(
       'transform',
@@ -374,6 +411,34 @@ export function CornerRoom({
       setSeen(next);
     }
     return p.moving;
+  };
+
+  const viewNow = () =>
+    (svg.current?.getAttribute('viewBox') ?? '0 0 0 0').split(' ').map(Number) as unknown as Box;
+  useLayoutEffect(() => {
+    uprightNow.current = byFinger;
+    show();
+    // `show` reads refs alone, so this render's will do.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [byFinger]);
+
+  /** The view goes back from where a finger left it, no faster than a walk moves it (#1473). */
+  const comeBack = () => {
+    let before: number | null = null;
+    const step = (now: number) => {
+      const by = PACE * (before === null ? 0 : Math.min(now - before, 100));
+      before = now;
+      const [mx, my] = middle.current;
+      const [hx, hy] = home.current;
+      const far = Math.hypot(hx - mx, hy - my);
+      // Not let go mid-walk: the step it takes over at would be two in one.
+      const there = !uprightNow.current || (far <= by && !pose(walk.current).moving);
+      const part = far > by ? by / far : 1;
+      dragTo.current = there ? null : [mx + (hx - mx) * part, my + (hy - my) * part];
+      show();
+      back.current = there ? 0 : requestAnimationFrame(step);
+    };
+    back.current = requestAnimationFrame(step);
   };
 
   const arrived = () => {
@@ -419,6 +484,12 @@ export function CornerRoom({
       resized.disconnect();
       document.removeEventListener('visibilitychange', shownOrHidden);
       stop();
+      // Cut short, the view follows the figure again.
+      if (back.current) {
+        cancelAnimationFrame(back.current);
+        back.current = 0;
+        dragTo.current = null;
+      }
     };
     // `show`, `run` and `stop` read refs alone, so those of the first render with a room serve.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -468,6 +539,10 @@ export function CornerRoom({
       hushNoted();
     }
     setTo(cell);
+    // A walk brings a slid view back to the figure: at once only with reduced motion.
+    cancelAnimationFrame(back.current);
+    if (dragTo.current && uprightNow.current && !reducedMotion()) comeBack();
+    else dragTo.current = null;
     walk.current = walkTo(walk.current, path);
     if (reducedMotion()) {
       walk.current = arrive(walk.current);
@@ -714,15 +789,103 @@ export function CornerRoom({
     setDecorating(false);
   };
 
+  // The fingers on the room, and what they have done: a drag never walks, nor do two fingers.
+  const fingers = useRef(new Map<number, readonly [number, number]>());
+  const pressed = useRef<readonly [number, number]>([0, 0]);
+  const dragged = useRef(false);
+  /** The point of the stage under a point of the screen. */
+  const onStage = (el: SVGSVGElement, cx: number, cy: number) => {
+    const box = el.getBoundingClientRect();
+    const [x, y, w, h] = viewNow();
+    const scale = w / box.width;
+    return [x + (cx - box.left) * scale, y + ((cy - box.top) / box.height) * h, scale] as const;
+  };
+  const down = (e: PointerEvent<SVGSVGElement>) => {
+    // Cleared first: turned on its side, a phone must not keep a slide’s “that was no tap”.
+    if (e.isPrimary) {
+      fingers.current.clear();
+      dragged.current = false;
+    }
+    if (!byFinger) return;
+    fingers.current.set(e.pointerId, [e.clientX, e.clientY]);
+    pressed.current = [e.clientX, e.clientY];
+    // Two fingers are never a tap.
+    if (fingers.current.size > 1) dragged.current = true;
+  };
+  const move = (e: PointerEvent<SVGSVGElement>) => {
+    const from = fingers.current.get(e.pointerId);
+    if (!from) return;
+    fingers.current.set(e.pointerId, [e.clientX, e.clientY]);
+    // Nor do they drag.
+    if (fingers.current.size > 1) return;
+    const [px, py] = pressed.current;
+    if (!dragged.current && Math.hypot(e.clientX - px, e.clientY - py) < DRAG) {
+      // Kept where it was pressed, so the drag starts from there.
+      fingers.current.set(e.pointerId, from);
+      return;
+    }
+    // Held, so a drag that leaves the room is still heard to its end.
+    if (!dragged.current) e.currentTarget.setPointerCapture?.(e.pointerId);
+    dragged.current = true;
+    cancelAnimationFrame(back.current);
+    back.current = 0;
+    const [, , scale] = onStage(e.currentTarget, 0, 0);
+    const [mx, my] = middle.current;
+    dragTo.current = [mx - (e.clientX - from[0]) * scale, my - (e.clientY - from[1]) * scale];
+    show();
+  };
+  const lift = (e: PointerEvent<SVGSVGElement>) => fingers.current.delete(e.pointerId);
+
+  /** On the middle half of a square: that square is meant, whatever small thing is beside it. */
+  const onMiddle = ([x, y]: readonly [number, number], [c, r]: Cell) => {
+    const [mx, my] = floorPoint(c + 0.5, r + 0.5);
+    return Math.abs(x - mx) / HALF_W + Math.abs(y - my) / HALF_H <= 0.5;
+  };
+  /**
+   * A tap that met no piece. The square under it is walked to. Upright, where that can't be, and
+   * beside a small piece, what is within a finger's reach is meant (#1473).
+   */
+  const tapFloor = (at: readonly [number, number], cell: Cell | null, scale: number) => {
+    const pieces = scene ? [...scene.hung, ...scene.standing] : [];
+    const walked = (to: Cell | null) => {
+      if (!to || !go(to)) return false;
+      setUsed(null);
+      return true;
+    };
+    if (byFinger) {
+      const small = pieces.filter((p) => Math.min(p.box[2], p.box[3]) < SMALL * scale);
+      const id =
+        !(cell && onMiddle(at, cell)) &&
+        within(...at, SMALL_REACH * scale, (x, y) => pieceAt(small, x, y));
+      if (id) return visit(id);
+    }
+    if (walked(cell)) return;
+    if (!byFinger) {
+      if (cell) tell('Can’t get there.');
+      return;
+    }
+    const met = within(...at, REACH * scale, (x, y) => {
+      const id = pieceAt(pieces, x, y);
+      if (id) {
+        visit(id);
+        return true;
+      }
+      return walked(cellAt(x, y, grid));
+    });
+    if (!met && cell) tell('Can’t get there.');
+  };
+
   const tap = (e: MouseEvent<SVGSVGElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    const [x = 0, y = 0, w = 0, h = 0] = (e.currentTarget.getAttribute('viewBox') ?? '')
-      .split(' ')
-      .map(Number);
-    const at = [
-      x + ((e.clientX - box.left) / box.width) * w,
-      y + ((e.clientY - box.top) / box.height) * h,
-    ] as const;
+    if (dragged.current) return;
+    // A double tap is one tap: the view may have moved the square from under the second.
+    if (byFinger) {
+      const [when, wasX, wasY] = lastTap.current;
+      lastTap.current = [e.timeStamp, e.clientX, e.clientY];
+      const near = Math.hypot(e.clientX - wasX, e.clientY - wasY) < 12;
+      if (e.timeStamp - when < 350 && near) return;
+    }
+    const [x, y, scale] = onStage(e.currentTarget, e.clientX, e.clientY);
+    const at = [x, y] as const;
     setListed(false);
     const cell = cellAt(...at, grid);
     const id =
@@ -740,10 +903,7 @@ export function CornerRoom({
       const away = friends.some((f) => f.name === friend && f.still);
       tell(away ? `${friend} is glad you came by.` : `${friend} waves.`);
     } else if (id) visit(id);
-    else if (cell) {
-      setUsed(null);
-      if (!go(cell)) tell('Can’t get there.');
-    }
+    else tapFloor(at, cell, scale);
   };
 
   const key = (e: KeyboardEvent) => {
@@ -829,7 +989,9 @@ export function CornerRoom({
     onError: () => setPictures((all) => ({ ...all, [href]: false })),
   });
   // The figure waits for the walls and the floor, so it never stands in the dark.
-  const backs = scene ? place.backs(scene) : [];
+  const tall = byFinger ? place.tall : undefined;
+  const backs = !scene ? [] : tall ? [tall.href] : place.backs(scene);
+  const [backX, backY, backW, backH] = tall?.box ?? box;
   const ready = !!scene && backs.every((href) => href in pictures);
   const shown = !!scene && backs.every((href) => pictures[href]);
   // Your own room has failed. A friend’s missing figure is only said, and changes nothing of it.
@@ -859,7 +1021,6 @@ export function CornerRoom({
       <Reload warning={warning} />
     </p>
   );
-  const [boxX, boxY, boxW, boxH] = box;
   const piece = ({ id, href, box: [x, y, width, height], state }: Drawn) => (
     <image
       key={id}
@@ -919,6 +1080,7 @@ export function CornerRoom({
         layout={from ?? layout}
         owned={owned}
         samples={samples}
+        tall={byFinger ? place.tall : undefined}
         sampleRoof={sampleRoof}
         elsewhere={elsewhere}
         roofUnread={roofUnread}
@@ -979,7 +1141,12 @@ export function CornerRoom({
                   .map((f) => `${f.name}:${cellKey(f.at)}`)
                   .join(' ') || undefined
               }
+              data-drag={byFinger || undefined}
               onClick={tap}
+              onPointerDown={down}
+              onPointerMove={move}
+              onPointerUp={lift}
+              onPointerCancel={lift}
               aria-hidden="true"
             >
               {place.outline && (
@@ -987,11 +1154,25 @@ export function CornerRoom({
                   <polygon points={place.outline} />
                 </clipPath>
               )}
+              {/* Very large text can step an upright phone's view past the picture's top. */}
               {place.sky && shown && (
-                <rect x={boxX} y={boxY - boxH} width={boxW} height={boxH} fill={place.sky} />
+                <rect
+                  x={backX}
+                  y={backY - backH}
+                  width={backW}
+                  height={backH}
+                  fill={tall?.sky ?? place.sky}
+                />
               )}
               {backs.map((href) => (
-                <image key={href} {...picture(href)} x={boxX} y={boxY} width={boxW} height={boxH} />
+                <image
+                  key={href}
+                  {...picture(href)}
+                  x={backX}
+                  y={backY}
+                  width={backW}
+                  height={backH}
+                />
               ))}
               <image
                 {...picture(GLOW)}

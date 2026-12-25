@@ -11,7 +11,7 @@ export const FIGURE = 0.75;
 export const UNIT = FIGURE * 0.7;
 
 /** Top speed, squares a second: the longest way, 22 squares, takes about 4 s. */
-const TOP = 5.5;
+export const TOP = 5.5;
 /** Squares a second, each second. 64 keeps one square at 0.25 s, as before. */
 const PULL = 64;
 /** The slice of time the walk is worked out in, so frame lengths don't change it. */

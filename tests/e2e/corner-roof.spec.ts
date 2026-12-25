@@ -372,7 +372,7 @@ test.describe('opening the roof', () => {
   });
 
   test('“Decorate it” isn’t said where there is no Decorate (#1387)', async ({ page }) => {
-    await page.route(/\/assets\/roof-[\w-]{8}\.avif$/, (route) => route.abort());
+    await page.route(/\/assets\/roof-[\w-]+\.avif$/, (route) => route.abort());
     await open(page, { gems: 20 });
     await arrivedIn(page, 'home');
     await button(page, 'The roof…').click();
