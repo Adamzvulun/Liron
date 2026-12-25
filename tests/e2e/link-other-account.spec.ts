@@ -244,8 +244,9 @@ const refuse = (other: Page, code: string) =>
 
 const expired = (page: Page) => page.getByText('That email link has expired. Ask for a new one.');
 
+// The check only reads who the token is, so asking it first spends nothing (#1440).
 for (const code of ['bad_jwt', 'session_not_found']) {
-  test(`a link refused as ${code} leaves the signed-in account as it was`, async ({
+  test(`a link refused as ${code} says so before asking for a lesson`, async ({
     page,
   }, testInfo) => {
     const other = await twoTabs(page);
@@ -254,9 +255,10 @@ for (const code of ['bad_jwt', 'session_not_found']) {
     const before = await device(page);
     await refuse(other, code);
     await other.goto(link('recovery'));
-    await button(other, 'Open the link anyway').click();
     await expect(expired(other)).toBeVisible();
     await expect(didntOpen(other)).toBeFocused();
+    await expect(heading(other)).toHaveCount(0);
+    await expect(button(other, 'Open the link anyway')).toHaveCount(0);
     await expect(button(other, 'Try again')).toHaveCount(0);
     await expect(setPassword(other)).toHaveCount(0);
     expect(await device(other)).toEqual(before);
@@ -272,13 +274,28 @@ for (const code of ['bad_jwt', 'session_not_found']) {
   });
 }
 
+test('a link that expires while the question waits says so when pressed', async ({ page }) => {
+  const other = await twoTabs(page);
+  await unsavedRun(page);
+  await mark(page);
+  const before = await device(page);
+  await other.goto(link('recovery'));
+  await expect(heading(other)).toBeVisible();
+  await refuse(other, 'session_not_found');
+  await button(other, 'Open the link anyway').click();
+  await expect(expired(other)).toBeVisible();
+  await expect(setPassword(other)).toHaveCount(0);
+  expect(await device(other)).toEqual(before);
+  expect(await stayed(page)).toBe(true);
+});
+
 test('a refused link that goes on by itself never asks for a password', async ({ page }) => {
   const other = await twoTabs(page);
   await unsavedRun(page);
   const before = await device(page);
-  await refuse(other, 'bad_jwt');
   await other.goto(link('recovery'));
   await expect(heading(other)).toBeVisible();
+  await refuse(other, 'bad_jwt');
   await page.close();
   await expect(expired(other)).toBeVisible();
   await expect(setPassword(other)).toHaveCount(0);
@@ -309,13 +326,16 @@ test('a link that only auth-js refuses never asks for a password', async ({ page
   expect(await stayed(page)).toBe(true);
 });
 
-// Too many asks, or the service down: the link may still be good. The first ask is ours, the
-// second auth-js’s.
+// Too many asks, or the service down: the link may still be good, and the player’s connection is
+// (#1440). The first ask is ours, the second auth-js’s.
 for (const [status, nth] of [
   [503, 1],
   [429, 2],
+  [503, 2],
 ] as const) {
-  test(`a ${status} at ask ${nth} about a link offers to try again`, async ({ page }) => {
+  test(`a ${status} at ask ${nth} about a link offers to try again, and blames no connection`, async ({
+    page,
+  }) => {
     const other = await twoTabs(page);
     await mark(page);
     const before = await device(page);
@@ -326,13 +346,134 @@ for (const [status, nth] of [
         : route.fallback(),
     );
     await other.goto(link('recovery'));
-    await expect(offline(other)).toBeVisible();
+    await expect(didntOpen(other)).toBeFocused();
+    await expect(other.getByRole('alert')).toBeVisible();
+    await expect(offline(other)).toHaveCount(0);
     await expect(expired(other)).toHaveCount(0);
     expect(await device(other)).toEqual(before);
     await button(other, 'Try again').click();
     await wentOn(page, other);
   });
 }
+
+test('a connection that drops between the two asks about a link says to check it', async ({
+  page,
+}) => {
+  const other = await twoTabs(page);
+  await mark(page);
+  const before = await device(page);
+  let asked = 0;
+  await other.route('**/auth/v1/user', (route) =>
+    ++asked === 2 ? route.abort() : route.fallback(),
+  );
+  await other.goto(link('recovery'));
+  await expect(offline(other)).toBeVisible();
+  await expect(expired(other)).toHaveCount(0);
+  expect(await device(other)).toEqual(before);
+  await button(other, 'Try again').click();
+  await wentOn(page, other);
+});
+
+const THIRD = '00000000-0000-0000-0000-0000000000ff';
+
+/**
+ * A third tab, waiting behind an invite for a third account. Its timers of half a second and more
+ * are held until `holdsItsLink` lets them go: it looks again after the other link has opened, never
+ * beside it. (`page.clock` would stop every tab’s timers.)
+ */
+async function secondLink(page: Page) {
+  const third = await page.context().newPage();
+  watchForCrashes(third);
+  await fakeSupabase(third, [], [], [], played, WORDS);
+  await third.addInitScript(() => {
+    const real = window.setTimeout.bind(window);
+    Object.assign(window, {
+      setTimeout: (run: () => void, ms = 0) => {
+        if (ms < 500) return real(run, ms);
+        const wait = () => ('letGo' in window ? run() : real(wait, 100));
+        return real(wait, ms);
+      },
+    });
+  });
+  await third.goto(link('invite', THIRD));
+  await expect(warning(third, 'Signal Tower')).toBeVisible();
+  return third;
+}
+
+/** `waiting` holds its link and says something true, until the player decides. */
+async function holdsItsLink(opened: Page, waiting: Page) {
+  await waiting.evaluate(() => Object.assign(window, { letGo: true }));
+  // No longer so: the tab with the unsaved run is gone.
+  await expect(warning(waiting, 'Signal Tower')).toHaveCount(0);
+  expect(await who(opened)).toBe(KEEPER_ID);
+  await expect(setPassword(opened)).toBeVisible();
+  await expect(heading(waiting)).toBeVisible();
+  await expect(waiting.getByRole('alert')).toBeVisible();
+  await button(waiting, 'Open the link anyway').click();
+  await expect(setPassword(waiting)).toBeVisible();
+  expect(await who(waiting)).toBe(THIRD);
+}
+
+test('a second waiting link doesn’t take over by itself once one is opened', async ({ page }) => {
+  const other = await twoTabs(page);
+  await unsavedRun(page);
+  await other.goto(link('recovery'));
+  await expect(warning(other, 'Signal Tower')).toBeVisible();
+  const third = await secondLink(page);
+  await button(other, 'Open the link anyway').click();
+  await expect(setPassword(other)).toBeVisible();
+  await holdsItsLink(other, third);
+});
+
+test('a second waiting link doesn’t take over by itself once the run is saved', async ({
+  page,
+}) => {
+  const other = await twoTabs(page);
+  const net = await unsavedRun(page);
+  await other.goto(link('recovery'));
+  await expect(warning(other, 'Signal Tower')).toBeVisible();
+  const third = await secondLink(page);
+  net.up = true;
+  await go(page, '/');
+  await playShortRound(page);
+  await expect(setPassword(other)).toBeVisible({ timeout: 20_000 });
+  await holdsItsLink(other, third);
+});
+
+/** The password is chosen in the link’s tab, which then goes into the app. */
+async function choosePassword(tab: Page) {
+  await tab.getByLabel('New password', { exact: true }).fill('a new long password');
+  await tab.getByLabel('Confirm password', { exact: true }).fill('a new long password');
+  await button(tab, 'Save new password').click();
+  await expect(setPassword(tab)).toHaveCount(0);
+}
+
+// The same account, so nothing is asked: the first tab is left where it was (#1440).
+test('a link for the same account leaves a half-done round in the first tab', async ({ page }) => {
+  const other = await twoTabs(page);
+  await go(page, '/signal-tower?open=koch&run=short');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.locator('.lesson__key', { hasText: /^K$/ }).click();
+  await other.goto(link('recovery', ADAM));
+  await expect(setPassword(other)).toBeVisible();
+  await choosePassword(other);
+  await expect(setPassword(page)).toHaveCount(0);
+  for (const c of 'MKMKK')
+    await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
+  await expect(page.locator('.lesson__pct')).toBeVisible({ timeout: 20_000 });
+});
+
+test('a link for the same account never asks the first tab for a password', async ({ page }) => {
+  const other = await twoTabs(page);
+  await unsavedRun(page);
+  await mark(page);
+  await other.goto(link('recovery', ADAM));
+  await expect(setPassword(other)).toBeVisible();
+  await choosePassword(other);
+  await expect(setPassword(page)).toHaveCount(0);
+  await expect(page.getByText('It will be kept with the next one that saves.')).toBeVisible();
+  expect(await stayed(page)).toBe(true);
+});
 
 test('the question fits a narrow phone with large text', async ({ page }, testInfo) => {
   const other = await twoTabs(page);
