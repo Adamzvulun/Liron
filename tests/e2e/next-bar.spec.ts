@@ -1090,6 +1090,62 @@ for (const size of [null, { width: 844, height: 390 }]) {
   });
 }
 
+// Reload comes by itself, under a tap already on its way to what stood there.
+for (const meant of ['Go', 'the quests'] as const) {
+  test(`a press meant for ${meant} as the later failure comes doesn’t reload, a later one does`, async ({
+    page,
+    isMobile,
+  }) => {
+    if (meant === 'the quests') {
+      test.skip(onPhone(), 'a phone has the dock’s Quests');
+      // A small window at 200% text: the bar takes another flow as it fails.
+      await page.setViewportSize({ width: 900, height: 600 });
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    }
+    await player(page, { morse: { unlocked: 3, runs: 2 } });
+    await page.clock.setFixedTime(new Date('2026-11-02T12:00:00'));
+    await page.goto('/');
+    await expect(goIn(page)).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const was = await box(meant === 'Go' ? goIn(page) : questsButton(page));
+    let loads = 0;
+    page.on('request', (r) => void (r.isNavigationRequest() && loads++));
+    // Its first moment made long, so that a slow machine’s press still falls inside it.
+    const slow = await page.addStyleTag({
+      content: '.square-next__again { animation-duration: 600s !important; }',
+    });
+    let down = true;
+    await page.route(`${FAKE_SUPABASE_URL}/rest/v1/**`, async (r) => {
+      if (down) await r.fulfill({ status: 500, json: { message: 'down' } });
+      else await r.fallback();
+    });
+    await page.clock.setFixedTime(new Date('2026-11-03T12:00:00'));
+    await page.evaluate(() => dispatchEvent(new Event('focus')));
+    await expect(page.locator('.square-next')).toContainText(FAILED);
+    const again = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+    const early = page
+      .waitForRequest((r) => r.isNavigationRequest(), { timeout: 1000 })
+      .then(
+        () => 'reloaded',
+        () => 'stayed',
+      );
+    // Where it was, and squarely on Reload, wherever this window has it.
+    for (const spot of [was, await box(again)]) {
+      const x = spot.x + spot.width / 2;
+      const y = spot.y + spot.height / 2;
+      if (isMobile) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+    }
+    expect(await early).toBe('stayed');
+    down = false;
+    await slow.evaluate((style) => (style as Element).remove());
+    await again.click();
+    await expect(goIn(page)).toBeVisible();
+    expect(loads, 'page loads: the deliberate press’s alone').toBe(1);
+  });
+}
+
 test('“Show me around again” is answered when progress never loaded, to its end', async ({
   page,
 }) => {
@@ -1384,6 +1440,8 @@ async function unsavedOnTheSquare(page: Page, beforePress?: () => Promise<void>)
   const reload = page.locator('.square-next').getByRole('button', { name: 'Reload' });
   await expect(reload).toBeVisible();
   await beforePress?.();
+  // Past its first moment (#1402): a click that has to retry scrolls the square.
+  await expect(reload).toHaveCSS('pointer-events', 'auto');
   await reload.click();
   await expect(page.locator('.square-next')).toContainText('a reload would lose it');
 }
