@@ -77,6 +77,24 @@ test('the page’s own link goes back to the square', async ({ page, hasTouch })
   await expect(page).toHaveTitle('Waymark');
 });
 
+for (const [width, height] of [
+  [1440, 900],
+  [844, 390],
+] as const)
+  test(`at ${width}x${height} “Back to the square” starts at the panel’s edge, as on Settings`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await openNews(page);
+    await fadesDone(page);
+    const apart = () =>
+      page.evaluate(() => {
+        const left = (s: string) => document.querySelector(s)?.getBoundingClientRect().x ?? NaN;
+        return Math.abs(left('main > .back') - left('main > .panel'));
+      });
+    expect(await apart()).toBeLessThan(1);
+  });
+
 test('by keyboard: Tab to the row, Enter, and back by the browser and by the page’s link', async ({
   page,
 }) => {

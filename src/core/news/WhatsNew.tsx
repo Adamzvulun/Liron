@@ -14,7 +14,7 @@ export function WhatsNew() {
   useTitle('What’s new');
   const { minor, releases } = latest(NEWS.releases);
   return (
-    <main className="place-screen place-screen--wide" data-ground="wood">
+    <main className="place-screen whats-new-screen" data-ground="wood">
       <BackLink href="/">← Back to the square</BackLink>
       <Panel title="What’s new" as="h1" titleRef={title} className="settings whats-new">
         <section className="settings__group">

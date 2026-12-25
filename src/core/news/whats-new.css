@@ -1,8 +1,11 @@
-/* A page of reading: a line short enough to follow, and lists that don't give up a narrow
-   phone's width to their indent. */
+/* A page of reading: a column with a line short enough to follow (the screen holds it, so the way
+   back starts at the board's edge, as on Settings), and lists that don't give up a narrow phone's
+   width to their indent. */
+.whats-new-screen {
+  max-width: calc(62ch + 32px);
+}
+
 .whats-new {
-  max-width: 62ch;
-  margin-inline: auto;
   overflow-wrap: break-word;
 }
 
