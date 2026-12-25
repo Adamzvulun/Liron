@@ -7,6 +7,7 @@ import { InviteError, inviteLink, type InviteSource } from '../auth/invites.ts';
 import { MIN_PASSWORD, passwordProblem } from '../auth/password.ts';
 import { PasswordField } from '../auth/PasswordField.tsx';
 import { GUIDEBOOK_PATH } from '../guide/context.ts';
+import { NEWS_PATH } from '../news/path.ts';
 import { Report } from '../messages/Report.tsx';
 import { MAX_NAME_LENGTH } from '../progress/store.ts';
 import { sample, setVolume, useVolumes, volumeLocked, type Volume } from '../sound/sound.ts';
@@ -148,10 +149,15 @@ export function SettingsPage({
                 note="What everything in the city is for"
                 href={GUIDEBOOK_PATH}
               />
+              <LinkRow
+                title="What’s new"
+                note="The latest changes, and what’s planned"
+                href={NEWS_PATH}
+              />
+              <Report />
               <OpenRow title="Credits" note="Where our words come from">
                 <Credits />
               </OpenRow>
-              <Report />
             </Group>
             <Group title="Account" icon="lock">
               {onPasswordChange && <PasswordRow onPasswordChange={onPasswordChange} held={held} />}

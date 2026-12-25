@@ -20,9 +20,10 @@ const load = (path: string) => JSON.parse(readFileSync(path, 'utf8')) as unknown
 const pack = (path: string) => ContentPack.parse(load(join(CONTENT, path)));
 
 describe('content/', () => {
-  // The Maknuune word list and chapter titles are not packs; they have their own checks (ADR 0065, #814).
+  // The Maknuune word list, chapter titles and What’s new are not packs; they have their own checks
+  // (ADR 0065, #814; src/core/news/releases.ts, #1511).
   const files = jsonFiles(CONTENT).filter(
-    (f) => !/maknuune-(words|voiced|chapters)\.json$/.test(f),
+    (f) => !/maknuune-(words|voiced|chapters)\.json$|core[\\/]news\.json$/.test(f),
   );
 
   it('is all valid public packs, each in the right folder', () => {

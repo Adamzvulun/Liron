@@ -7,7 +7,8 @@
 #           claude/pulse-<its ask or part> (branches, labels and check names: asks.sh’s settings). The repo is public: numbers, agent types, commit ids
 #           and times only.
 #   report  at the front desk: each work chat's reason (FINISHED, WAITING, FORGOT, STUCK, SILENT,
-#           UNKNOWN or WORKING) with the facts behind it; OVER: compacted more than twice.
+#           UNKNOWN or WORKING) with the facts behind it; OVER: compacted more than twice. A piece
+#           standing in line for GitHub's places (places.sh) is PAUSED, not forgotten or stuck.
 #   watch   at the front desk, in the background: ends with the report when something is newly wrong
 #           with a chat on two sends in a row, when dev's checkpoint is red, or when it can't look
 #           (three times in a row). STUCK, SILENT, FORGOT, OVER and a red dev again each hour they last.
@@ -377,6 +378,9 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
               back: ([$p.verdicts[] | select((.pass | not) and (.piece as $n | $u.ids | index($n))) | .sha]
                 | unique | length),
               # Its present head has passed: earlier rounds are over.
+              # Its place in line, from 1: paused, so nobody is missing from it.
+              place: ([$w.line | to_entries[] | select(.value.pr as $n | $u.ids | index($n))
+                | {n: (.key + 1), since: .value.joined}][0]),
               passed: (($u.sha // $w.refs["refs/heads/" + $u.branch]) as $head | any($p.pieces[];
                 .sha == $head and (.need | IN("none", "play")) and (.piece as $n | $u.ids | index($n)))) }] as $left
       | [$left[] | select(.manned | not) | . as $u
@@ -389,7 +393,8 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           | ($w.refs["refs/heads/" + .branch] // null) as $tip
           | ([$p.pieces[] | select(.sha == ($u.sha // $tip) and (.piece as $n | $u.ids | index($n)))][0].need) as $need
           | (if .pr then $w.checks[$u.sha // ""] // {} else {} end) as $c
-          | (if $c.state == "unread" then ["UNKNOWN", "can’t be read, nobody on it"]
+          | (if .place then ["PAUSED", "\(.place.n | nth) in line, since \(.place.since | clock)"]
+             elif $c.state == "unread" then ["UNKNOWN", "can’t be read, nobody on it"]
              elif $deps != [] then ["WAITING", "waits for \($deps | map("#\(.)") | join(", "))"]
              elif any($u.ids[]; $open["\(.)"].labels // [] | any(.name == $w.waiting))
                or any($says[]; test("waits? for Adam"; "i")) then ["WAITING", "waits for Adam"]
@@ -413,10 +418,10 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           | {id: $u.id, $kind, $step, says: (if $kind == "FORGOT" then $says[0:2]
               elif $held and $deps == [] and ($step | startswith("waits for #")) then [$held.s]
               elif $step == "on the old machine" then [$kept] else [] end)}] as $idle
-      | ([$known[] | trouble($at)] + [$left[] | select(.back >= 3 and (.passed | not))
+      | ([$known[] | trouble($at)] + [$left[] | select(.back >= 3 and (.passed or .place != null | not))
           | {kind: "STUCK", who: "#\(.id)", step: "sent back \(.back) times",
               line: "  STUCK: #\(.id) was sent back \(.back) times"}]
-        + [$left[] | select(.stale) | {kind: "STUCK", who: "#\(.id)", step: "no change for an hour",
+        + [$left[] | select(.stale and .place == null) | {kind: "STUCK", who: "#\(.id)", step: "no change for an hour",
               line: "  STUCK: #\(.id) has an agent and no real change for over 60 min"}]) as $stuck
       | ($p.agents | length) as $running
       | (if $stuck != [] then "STUCK"
@@ -443,7 +448,7 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
               + [$stuck[] | del(.line)]
               + (if $running >= 4 then []
                  elif $reason == "WORKING" then [item("WORKING"; "free places, all its pieces manned")]
-                 else [$idle[] | select(.kind != "WAITING" or $reason == "WAITING")
+                 else [$idle[] | select(.kind != "PAUSED" and (.kind != "WAITING" or $reason == "WAITING"))
                    | {kind, who: "#\(.id)", step}] end) end) }
     end
     | if .reason != "NOCHAT" and $p != null and now - $p.at <= 1500 and $p.compacted != null then
@@ -488,7 +493,7 @@ checkpoint() {
 
 # {dev, chats: [{name, session, reason, facts, items}]}
 look() {
-  local o r open refs='[]' dev name sha n json file pulse='{}' checks='{}' dirty state
+  local o r open refs='[]' dev name sha n json file pulse='{}' checks='{}' dirty state line=''
   o=$(owners) || die "can't read the asks and parts"
   r=$(prs) || die "can't read the pull requests"
   open=$(pages "issues?state=open&") || die "can't read the issues"
@@ -511,6 +516,12 @@ look() {
     [ -z "$file" ] || pulse=$(printf '%s\n' "$pulse" "$file" | jq -cs --arg name "$name" '.[0] + {($name): .[1]}')
   done < <(jq -r '.[] | select(.session != "" and .session != "none") | "\(.name | split("#")[-1]) \(.name)"' <<<"$o")
 
+  # Who stands in line for GitHub's places. No file, or one that can't be read: nobody.
+  if json=$(get "contents/places.json?ref=${branch_prefix}places" '.content | type == "string"' 2>/dev/null); then
+    line=$(jq -r .content <<<"$json" | base64 -d 2>/dev/null |
+      jq -c "$PLACES select(shape) | in_line(now)" 2>/dev/null) || line=''
+  fi
+
   # Checks and conflicts, only of the pull requests nobody is on.
   while read -r n sha; do
     if json=$(get "pulls/$n" '.mergeable_state') && dirty=$(jq '.mergeable_state == "dirty"' <<<"$json") &&
@@ -529,9 +540,9 @@ look() {
       | select(.pr and all((.ids + .also)[]; . as $n | $on | index($n) | not)) | "\(.id) \(.sha)"] | unique | .[]' <<<"$o")
 
   # Through stdin: these grow past what an argument holds.
-  printf '%s\n' "$o" "$open" "$pulse" "$checks" "$refs" | jq -cs --arg login "$owner" --arg dev "$dev" --arg devBranch "$dev_branch" \
+  printf '%s\n' "$o" "$open" "$pulse" "$checks" "$refs" "${line:-[]}" | jq -cs --arg login "$owner" --arg dev "$dev" --arg devBranch "$dev_branch" \
     --arg prefix "$branch_prefix" --arg waiting "$ask_label:waiting" \
-    "{owners: .[0], open: .[1], pulse: .[2], checks: .[3], refs: .[4], \$login, \$dev, \$devBranch, \$prefix, \$waiting}
+    "$PLACES {owners: .[0], open: .[1], pulse: .[2], checks: .[3], refs: .[4], line: .[5], \$login, \$dev, \$devBranch, \$prefix, \$waiting}
       | {dev: \$dev, chats: ($WHY)}" ||
     die "couldn't work out the reasons"
 }

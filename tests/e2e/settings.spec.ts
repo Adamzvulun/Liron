@@ -81,8 +81,9 @@ for (const width of [320, 412, 640, 1280])
         .evaluateAll((rows) => rows.reduce((h, row) => h + row.getBoundingClientRect().height, 0));
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       // 1,250 until #1515: its closed row is 51 px, and the privacy sentence's new line 18 px.
-      // +217 for #1531: two switch rows (101 px) became four slider rows (317 px on a phone).
-      expect(height - extra).toBeLessThan(1536);
+      // +51 for #1511's What's new row, and +216 for #1531: two switch rows (101 px on a phone)
+      // became four slider rows (317 px). 1,572 measured.
+      expect(height - extra).toBeLessThan(1586);
     }
     for (const row of await page.locator('.settings__row').all())
       expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);

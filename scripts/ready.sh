@@ -1,21 +1,41 @@
 #!/usr/bin/env bash
 # The only way a draft pull request is marked ready (#1488, docs/process/CI.md): its draft run is
 # green on the exact head commit, and every browser spec that went red on an earlier run of it
-# passes here. Run it in the PR's worktree, in the background: it waits.
+# passes here. Then it takes a place among GitHub's jobs (places.sh), marks it ready, and waits for
+# the full run: the last line is its result, and the exit is non-zero unless green (#1538). Run it in
+# the PR's worktree, in the background: it waits.
+# Run again on a pull request that is ready already (it was stopped while waiting), it marks nothing,
+# takes no place, and only waits for that run's result.
 # usage: [E2E_PORT=...] [E2E_LOCK=<lane's lock>] scripts/ready.sh <pr>
 set -euo pipefail
 pr=${1:?usage: ready.sh <pr>}
 repo=Adamzvulun/Liron
 cd "$(dirname "$0")/.."
+taken=''
 no() {
+  # A place that won't be used goes back; if that fails, it is forgotten in 5 minutes.
+  [ -z "$taken" ] || scripts/places.sh drop "$pr" >&2 || true
   echo "NOT READY: $*"
   exit 1
 }
-look() {
+# A read that fails is asked for again: after the wait, giving up at once would cost the turn.
+tried() {
+  local out n=1
+  until out=$("$@"); do
+    [ "$n" -lt 4 ] || { echo "$out" && return 1; }
+    n=$((n + 1))
+    sleep 10
+  done
+  echo "$out"
+}
+read_pr() {
   local found
-  found=$(gh api "repos/$repo/pulls/$pr" \
-    --jq '"\(.state) \(.draft) \(.head.sha) \(.head.ref) \(.created_at)"') || no "couldn't read #$pr"
-  read -r state draft now branch since <<<"$found"
+  found=$(tried gh api "repos/$repo/pulls/$pr" \
+    --jq '"\(.state) \(.draft) \(.head.sha) \(.head.ref) \(.created_at) \(.mergeable)"') || no "couldn't read #$pr"
+  read -r state draft now branch since mergeable <<<"$found"
+}
+look() {
+  read_pr
   [ "$state $draft" = 'open true' ] || no "#$pr isn't an open draft (state $state, draft $draft)"
 }
 red_specs() { node scripts/second-tries.ts red "$branch" "$since"; }
@@ -56,6 +76,52 @@ draft_run() {
   done
 }
 
+# The `all checks` runs of the commit, through $1.
+gate() {
+  gh api "repos/$repo/commits/$sha/check-runs?check_name=all%20checks&per_page=100" --jq "$1"
+}
+# Waits until `$1` says other than "wait", prints the last line and ends.
+outcome() {
+  local failed=0 polls=0 end
+  while :; do
+    if end=$("$1"); then
+      failed=0
+    else
+      failed=$((failed + 1)) end=wait
+      [ "$failed" -lt 5 ] || { end='unknown, its checks can’t be read' && break; }
+    fi
+    [ "$end" = wait ] || break
+    polls=$((polls + 1))
+    [ "$polls" -lt 270 ] || { end='unknown, not finished after 90 minutes' && break; }
+    sleep 20
+  done
+  [ "$end" = success ] || { echo "FULL RUN NOT GREEN ($end): #$pr at $sha" && exit 1; }
+  echo "FULL RUN GREEN: #$pr at $sha"
+  exit 0
+}
+# Ready already: the `all checks` of the newest CI run on the commit, once that whole run is done.
+# An earlier ready's run is older; a draft's run has none, so it is waited past.
+newest_run() {
+  local suite
+  suite=$(gh api "repos/$repo/actions/runs?head_sha=$sha&event=pull_request&per_page=100" --jq '
+    [.workflow_runs[] | select(.path | startswith(".github/workflows/ci.yml"))] | max_by(.id)
+    | if . == null or .status != "completed" then 0 else .check_suite_id end') || return 1
+  gate "[.check_runs[] | select(.check_suite.id == $suite)] | max_by(.id)
+    | if .status == \"completed\" then .conclusion else \"wait\" end"
+}
+# Only those made since it was marked ready here: $before is the last from before.
+since_marked() {
+  gate "[.check_runs[] | select(.id > $before)] | max_by(.id)
+    | if .status == \"completed\" then .conclusion else \"wait\" end"
+}
+
+read_pr
+if [ "$state $draft" = 'open false' ]; then
+  sha=$now
+  [ "$(git rev-parse HEAD)" = "$sha" ] || no "#$pr is ready, and this checkout isn't at $sha, its head"
+  echo "READY: #$pr at $sha (it was ready already)"
+  outcome newest_run
+fi
 look
 sha=$now
 specs=$(red_specs) || no "$specs"
@@ -84,10 +150,30 @@ else
 fi
 
 wait "$waiting" || exit 1
-# A run that was still going may have turned red meanwhile.
-later=$(red_specs 2>/dev/null) || no "$later"
-[ "$later" = "$specs" ] || no "another spec has gone red meanwhile; run this again"
-look
+# A run that was still going may have turned red meanwhile, and the head may have moved.
+unchanged() {
+  later=$(tried red_specs 2>/dev/null) || no "$later"
+  [ "$later" = "$specs" ] || no "another spec has gone red meanwhile; run this again"
+  look
+  [ "$now" = "$sha" ] || no "the head moved from $sha to $now; run this again"
+}
+unchanged
+scripts/places.sh take "$pr" full || no "stopped while waiting for a place"
+taken=yes
+# The wait can be long: looked at again.
+unchanged
+# GitHub works it out only when asked (null meanwhile), as merge-when-green.sh waits for it.
+for _ in 1 2 3 4 5 6; do
+  [ "$mergeable" = null ] || break
+  sleep 10
+  look
+done
 [ "$now" = "$sha" ] || no "the head moved from $sha to $now; run this again"
+[ "$mergeable" != false ] || no "#$pr conflicts with its base, so no run would start; merge the base in"
+# An `all checks` from before (ready, back to draft, ready) is not this run's.
+before=$(tried gate '[.check_runs[].id] | max // 0') || no "couldn't read the checks of $sha"
 gh api -X POST "repos/$repo/pulls/$pr/ccr/ready_for_review" >/dev/null || no "GitHub refused to mark #$pr ready"
+taken=''
 echo "READY: #$pr at $sha"
+
+outcome since_marked

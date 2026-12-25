@@ -1,0 +1,24 @@
+/* A page of reading: a column with a line short enough to follow (the screen holds it, so the way
+   back starts at the board's edge, as on Settings), and lists that don't give up a narrow phone's
+   width to their indent. */
+.whats-new-screen {
+  max-width: calc(62ch + 32px);
+}
+
+.whats-new {
+  overflow-wrap: break-word;
+}
+
+.whats-new h3 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-md);
+}
+
+.whats-new ul {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.whats-new li + li {
+  margin-top: var(--space-2);
+}
