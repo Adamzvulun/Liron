@@ -359,6 +359,21 @@ const keeper =
       },
       admin_progress: [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }],
       admin_requests: [{ id: 'r1', learn: 'Arabic', ...who }],
+      admin_messages: [
+        {
+          id: 'm1',
+          name: 'Dana',
+          kind: 'bug',
+          body: 'The lantern stays dark.\nhttps://example.com/a-very-long-address-with-no-break-in-it-at-all',
+          place: '/caravanserai',
+          version: '2.1.0',
+          user_agent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36',
+          screen: '390x844',
+          created_at: '2027-03-01T10:00:00Z',
+          closed_at: null,
+          answer: null,
+        },
+      ],
       admin_players: [{ id: '1', last_day: '2027-03-04', level: 3, gold: 5, gems: 1, ...who }],
       admin_player_progress: [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }],
       admin_usage: {
