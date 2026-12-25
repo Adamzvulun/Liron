@@ -317,8 +317,8 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
         top: top + from * k,
         bottom: top + to * k,
       });
-      const down = id === 'board' ? 29 : id === 'arena' ? 30 : id === 'house' ? -28 : 0;
-      const aside = (id === 'arena' ? 50 : id === 'board' ? -72 : 0) * k;
+      const down = id === 'board' ? 27 : id === 'arena' ? 30 : id === 'house' ? -25 : 0;
+      const aside = (id === 'arena' ? 56 : id === 'board' ? -72 : id === 'house' ? 9 : 0) * k;
       const badge = () => {
         const at = part(54, down, down + 54);
         return { ...at, left: at.left + aside, right: at.right + aside };

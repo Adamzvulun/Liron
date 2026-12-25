@@ -218,15 +218,15 @@
 /* Badges alone, the Arena’s, the House’s and the Notice Board’s 44 px would meet: each moves
    aside (in --k stage px, so by the same share of its own size). Upright they stand far apart. */
 .city--tiny:not(.city--pan) .city__plaque--arena {
-  margin: calc(var(--k) * 30px) 0 0 calc(var(--k) * 50px);
+  margin: calc(var(--k) * 30px) 0 0 calc(var(--k) * 56px);
 }
 
 .city--tiny:not(.city--pan) .city__plaque--board {
-  margin: calc(var(--k) * 29px) 0 0 calc(var(--k) * -72px);
+  margin: calc(var(--k) * 27px) 0 0 calc(var(--k) * -72px);
 }
 
 .city--tiny:not(.city--pan) .city__plaque--house {
-  margin-top: calc(var(--k) * -28px);
+  margin: calc(var(--k) * -25px) 0 0 calc(var(--k) * 9px);
 }
 
 /* The hidden board's box, and the air beside it, would take the next badge's taps. */

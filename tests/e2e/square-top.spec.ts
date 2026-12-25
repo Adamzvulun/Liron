@@ -1117,7 +1117,7 @@ for (const [width, height] of PHONES) {
 // ---------------------------------------------------------------- the camera, upright (rule 7)
 
 /** The stage x an upright view opens with in its middle, and the width it shows (layout.ts). */
-const START = 1090;
+const START = 1085;
 const SHOWN = 1400;
 
 /** What the view shows, in stage pixels, and how far the picture falls short of its edges. */

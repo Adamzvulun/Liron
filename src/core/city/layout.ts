@@ -113,7 +113,7 @@ export const SIGN_SPOTS: Record<'wide' | 'small', Record<PlaceId | 'arena', Sign
 /** Upright, seen from further back (#1472): signs are large against the picture, so each stands
  * by its own middle (`mid` 0), by its building and whole at the start (`START_X`). */
 export const UPRIGHT_SIGN_SPOTS: (typeof SIGN_SPOTS)['small'] = {
-  arena: { x: 551, y: 580, mid: 0, foot: 0 },
+  arena: { x: 555, y: 580, mid: 0, foot: 0 },
   house: { x: 580, y: 880, mid: 0, foot: 0 },
   board: { x: 590, y: 1200, mid: 0, foot: 0 },
   tower: { x: 931, y: 630, mid: 0, foot: 0 },
@@ -174,7 +174,7 @@ const stands = ([x = 0, feetY = 0]: readonly number[]) => ({ x, feetY });
 
 /** The stage x an upright view opens with in its middle: every sign and the Market's stall are
  * whole (square-layout.md, rule 7). */
-export const START_X = 1090;
+export const START_X = 1085;
 
 /** Where the player's avatar stands: on the compass. The scale sizes today's figures to the
  * picture, about 165 stage pixels tall. */
