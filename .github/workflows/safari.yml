@@ -53,9 +53,7 @@ jobs:
       # Without the @timing tests: their limits are Chromium's speed, set through its DevTools.
       # `|| true`: the next step judges whether the run found anything out. The global timeout
       # ends a slow run before the job's, so there is still a report.
-      - run: |
-          npx playwright test probe-tabs --repeat-each=20 --global-timeout 1500000 --reporter=line || true
-          npx playwright test other-tab-unsaved.spec.ts login.spec.ts --grep "a second tap|signed out with no|sign-out in another tab" --repeat-each=20 --global-timeout 900000 --reporter=line || true
+      - run: npx playwright test probe-tabs --repeat-each=120 --global-timeout 1800000 --reporter=line || true
         env:
           CI: true
           SAFARI: '1'
