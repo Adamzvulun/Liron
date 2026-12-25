@@ -1158,3 +1158,10 @@
     background: Highlight;
   }
 }
+
+/* The way back where there is no room's head to hold it: on parchment, the dark wood behind its
+   cream words is named, as the drawn face can't be read. */
+.admin__panel .admin-players__back {
+  background-color: var(--wood);
+  background-clip: padding-box;
+}

@@ -298,7 +298,7 @@ test('the Players tab searches, opens a player’s roads, and axe is clean', asy
   await expect(page.getByRole('progressbar', { name: 'Morse road' })).toBeVisible();
   expect(asked).toEqual({ p_id: '2' });
   await page.getByRole('button', { name: '‹ People' }).click();
-  await expect(page.getByRole('searchbox')).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Noa' })).toBeFocused();
   await expect(page.getByRole('searchbox')).toHaveValue('NOA@');
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -738,6 +738,73 @@ test('Accept sends only the id, answers on its card, and handles already, a fail
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
+});
+
+test('an Accept with no answer can be pressed again, and a late success still counts', async ({
+  page,
+}) => {
+  await asking(page, true);
+  await page.clock.install();
+  const rows = ['Dana', 'Lee'].map((name, i) => ({
+    id: `r${i}`,
+    name,
+    email: `${name.toLowerCase()}@example.com`,
+    learn: null,
+    created_at: '2027-03-01T10:00:00Z',
+  }));
+  await page.route('**/rest/v1/rpc/admin_requests', (route) => route.fulfill({ json: rows }));
+  const open: Route[] = [];
+  await page.route('**/api/admin', (route) => void open.push(route));
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: 'People' }).click();
+  const card = (name: string) =>
+    page.getByRole('listitem').filter({ hasText: `${name.toLowerCase()}@example.com` });
+  const answer = (name: string) => card(name).getByRole('status');
+
+  // The server's own "no answer" from the mail call is none here either.
+  await page.getByRole('button', { name: 'Accept Lee' }).click();
+  await expect.poll(() => open.length).toBe(1);
+  await open[0]?.fulfill({ status: 504, json: { error: 'timeout' } });
+  await expect(answer('Lee')).toHaveText('No answer yet. The invite may have gone out.');
+  // Pressed again, and the row is gone: the first press got through.
+  await page.getByRole('button', { name: 'Accept Lee' }).click();
+  await expect.poll(() => open.length).toBe(2);
+  await open[1]?.fulfill({ status: 404, json: { error: 'no-request' } });
+  await expect(answer('Lee')).toHaveText(
+    'This request is already cleared. The invite may have gone out.',
+  );
+
+  await page.getByRole('button', { name: 'Accept Dana' }).click();
+  await expect.poll(() => open.length).toBe(3);
+  await page.clock.runFor(16_000);
+  await expect(answer('Dana')).toHaveText('No answer yet. The invite may have gone out.');
+  await open[2]?.fulfill({ json: { ok: true } });
+  await expect(answer('Dana')).toHaveText('Invite sent.');
+  await expect(page.getByRole('heading', { name: '0 waiting' })).toBeVisible();
+});
+
+test('a reload on a player comes back to them, and Back goes to the list', async ({ page }) => {
+  await asking(page, true);
+  await page.route('**/rest/v1/rpc/admin_listed', (route) => route.fulfill({ json: true }));
+  const noa = { id: '2', name: 'Noa', email: 'noa@x.com', created_at: '2027-03-01T10:00:00Z' };
+  await page.route('**/rest/v1/rpc/admin_players', (route) =>
+    route.fulfill({
+      json: [{ ...noa, last_day: null, level: 1, gold: 0, gems: 0, banned: false }],
+    }),
+  );
+  await page.route('**/rest/v1/rpc/admin_player_progress', (route) => route.fulfill({ json: [] }));
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Keeper’s room' }).click();
+  await page.getByRole('tab', { name: 'People' }).click();
+  await page.getByRole('button', { name: /Noa/ }).click();
+  await expect(page.getByRole('heading', { name: 'Noa' })).toBeFocused();
+  expect(new URL(page.url()).pathname).toBe('/');
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Noa' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('searchbox')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('dialog', { name: 'Keeper’s room' })).toHaveCount(0);
 });
 
 test('a player’s page switches access off and deletes after the name is typed', async ({
