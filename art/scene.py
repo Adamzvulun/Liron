@@ -41,9 +41,8 @@ def route(c,pts,col,w=.62):
         cuts=(-w,-.12+.1*(k%3),w) if k%2 else (-w,-w/3-.05,w/3+.08,w)
         for a,b in zip(cuts,cuts[1:]): strip(k*g+.03,(k+1)*g-.03,a+.03,b-.03,.035,q.choice(('#D69A66','#CB8C5A','#DDA673','#D1935F')),.6)
 def disc(x,y,z,r,d,cc,lw=1): plate(x,y,0,[(r*math.cos(R(a)),z+r*math.sin(R(a))) for a in range(0,360,12)],[],d,cc,lw)
-# where people stand, as the approved picture has them (A3): feet, friends nearest first
+# where people stand, as the approved picture has them (A3): feet
 YOU=(1010,858); NOUR=(1150,822)
-FRIENDS=[(905,770),(1262,770),(755,770),(1412,770),(700,1000),(1320,1000),(890,1000),(1130,1000)]
 def outline(c,v0):
     """the ring round everything modeled since vertex v0, cut to the stage"""
     p=np.array([c.px(v) for v in V[v0:]]); ring=p[ConvexHull(p).vertices]
@@ -187,7 +186,7 @@ def square(further=''):
     for n in ROUTES:
         places['caravanserai' if n=='khan' else n]['path']=[list(YOU)]+[list(q_) for q_ in ROUTES[n][0][::-1]]
     strings=[(ties['house'],ties['tower'][0],36),(ties['tower'][1],ties['caravanserai'][0],44),(ties['caravanserai'][1],ties['market'],30)]
-    stage=dict(width=1920,height=1080,places=places,plots=plots,you=YOU,nour=NOUR,friends=FRIENDS,smoke=smoke,bunting=[{'from':a,'to':b,'sag':d} for a,b,d in strings])
+    stage=dict(width=1920,height=1080,places=places,plots=plots,you=YOU,nour=NOUR,smoke=smoke,bunting=[{'from':a,'to':b,'sag':d} for a,b,d in strings])
     return c,(-.62,-.42,.66),dict(stage=stage,faces=faces)
 if __name__=='__main__':
     os.makedirs('out',exist_ok=True); k=sys.argv[1]; c,sv,S=square(k[7:]); print(k,len(F),'faces'); json.dump(S,open(f'out/{k}.json','w'))
