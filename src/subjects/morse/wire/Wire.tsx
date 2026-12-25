@@ -4,6 +4,7 @@ import { Link } from '../../../core/Link.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { WireLink, WireState } from '../../../core/fellowship/wire.ts';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { decode, START_DIT_MS, type Mark } from '../send/decoder.ts';
 import { useDeskAudio, type Audio } from '../send/deskAudio.ts';
 import { Keying, Strip } from '../send/SendDrill.tsx';
@@ -26,6 +27,7 @@ export function Wire({ api }: { api: SubjectApi }) {
   const audio = useDeskAudio();
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [friend, setFriend] = useState<Friend | null>(null);
+  const [failed, setFailed] = useState(false);
   /** Counts lines opened, so "Try again" opens a fresh one. */
   const [attempt, setAttempt] = useState(0);
 
@@ -33,13 +35,14 @@ export function Wire({ api }: { api: SubjectApi }) {
     let live = true;
     api.wire.friends().then(
       (f) => live && setFriends(f),
-      () => live && setFriends([]),
+      () => live && setFailed(true),
     );
     return () => {
       live = false;
     };
   }, [api]);
 
+  if (failed) return <FailedCard>Your friends couldn’t be read.</FailedCard>;
   if (!friends) return <p className="lesson__loading">Checking the lines…</p>;
 
   if (friend) {

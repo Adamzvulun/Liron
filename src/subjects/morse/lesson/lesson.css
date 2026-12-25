@@ -138,6 +138,23 @@
   color: var(--cream-soft);
 }
 
+/* A card's small line that is also its heading, for the focus and a screen reader. */
+h2.lesson__kicker {
+  margin: 0 0 12px;
+  font-family: var(--font-ui);
+  line-height: inherit;
+}
+
+/* Close in, so the ring clears the run's bar above it. */
+.lesson h2.lesson__kicker:focus-visible {
+  outline-offset: 0;
+}
+
+/* Here the line is only as wide as its words: room inside the ring. */
+.lesson__score h2.lesson__kicker {
+  padding-inline: var(--space-1);
+}
+
 .lesson__note {
   font-weight: 700;
   color: var(--cream-soft);
@@ -624,6 +641,14 @@
   }
 }
 
+/* Twelve keys and the strip's second row of letters are 12 px too tall at 741, and fit from 754:
+   Skip and Delete give up that much, and nothing else does (#1413). */
+@media (max-width: 760px) and (min-height: 741px) and (max-height: 753px) {
+  .lesson__run:has(.lesson__progress):has(.lesson__pad > :nth-child(9)) .lesson__aux .lesson__key {
+    min-height: 56px;
+  }
+}
+
 /* Sixteen keys in a Koch run are four rows of big ones: on a phone up to 820 px high they stay
    big, and the room comes from the space around them and one row of the copy. */
 @media (max-width: 760px) and (min-height: 701px) and (max-height: 820px) {
@@ -655,6 +680,19 @@
         min-height: 52px;
       }
     }
+  }
+}
+
+/* Up to 740 px high (360x720 and its like) that is not enough for Skip and Delete (#1413): the
+   strip over the run goes too, as on a shorter phone. */
+@media (max-width: 760px) and (min-height: 701px) and (max-height: 740px) {
+  .lesson:has(.lesson__run .lesson__pad > :nth-child(9)) .lesson__top {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 

@@ -88,8 +88,18 @@ export function RoadGuide({
  * With `again` (the words of the screen's own button) it draws that button too, and for that
  * step on this screen draws it alone: a second one, naming the step, promised what the round
  * doesn't give yet (#1404).
+ *
+ * `told` is a paragraph the screen has already shown: a finished step doesn't say it twice.
  */
-export function NextStep({ onHere, again }: { onHere?: () => void; again?: string }) {
+export function NextStep({
+  onHere,
+  again,
+  told,
+}: {
+  onHere?: () => void;
+  again?: string;
+  told?: string;
+}) {
   const here = useContext(RoadHereContext);
   const [now, setNow] = useState<RoadReading | null>(null);
   /** The steps this screen announces, fixed when it reads the road (it tells the hall, below). */
@@ -157,7 +167,7 @@ export function NextStep({ onHere, again }: { onHere?: () => void; again?: strin
         <div key={s.id} className="road-next__done">
           <p className="road-next__kicker">A step of your road</p>
           <p className="road-next__title">{s.title}</p>
-          {s.beat && <p className="road-next__beat">{text(s.beat)}</p>}
+          {s.beat && s.beat !== told && <p className="road-next__beat">{text(s.beat)}</p>}
         </div>
       ))}
       {next()}
