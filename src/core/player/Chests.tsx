@@ -90,7 +90,7 @@ export function ChestShelf({
     setOpened(null);
   };
   const scene = opened && <ChestOpening contents={opened} onDone={done} />;
-  if (!shelf.length) return scene || null;
+  if (!shelf.length && scene) return scene;
   return (
     <Panel title="Chests">
       <ul id="chests" className="panel__rows" ref={rows}>
