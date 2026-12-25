@@ -16,13 +16,23 @@ function subscribe(onChange: () => void) {
 /** The path left by the last `navigate`: `undefined` on a page that hasn’t moved yet. */
 export let cameFrom: string | null | undefined;
 let holding: (() => boolean) | null = null;
+let first: ((e: PopStateEvent) => void) | null = null;
 // Registered as the app loads, so ahead of every other listener: each of those may redraw the page.
 if (typeof window !== 'undefined')
   window.addEventListener?.('popstate', (e) => {
     if (holding?.()) return e.stopImmediatePropagation();
     // The browser's Back or Forward: where that left from isn't known.
     cameFrom = null;
+    first?.(e);
   });
+
+/**
+ * `hear` gets every Back and Forward before any listener that redraws the page, though its file
+ * loads later: microtasks run between two listeners, so a redraw’s effects would come first.
+ */
+export function hearFirst(hear: (e: PopStateEvent) => void) {
+  first = hear;
+}
 
 /** Asks `hold` about every Back and Forward first: true, and the app never hears of it. */
 export function holdBack(hold: () => boolean) {

@@ -7,6 +7,8 @@ let heard: (e: { timeStamp: number }) => void;
 /** Steps asked for and not yet landed: the browser answers later. */
 let asked: number[];
 let steps: typeof import('./backStep.ts');
+// The router's way in, ahead of the page's own listeners (the friend's house journey plays it).
+vi.mock('../router.ts', () => ({ hearFirst: (hear: typeof heard) => (heard = hear) }));
 
 const goBy = (n: number, timeStamp = 0) => {
   at += n;
@@ -24,7 +26,6 @@ beforeEach(async () => {
   at = 1;
   asked = [];
   vi.stubGlobal('window', {
-    addEventListener: (_: string, hear: typeof heard) => (heard = hear),
     location: {
       get pathname() {
         return entries[at]?.path;
@@ -118,6 +119,7 @@ it('leaving twice steps back once, and both are told after', async () => {
   expect(asked).toEqual([-1]);
   expect(first).not.toHaveBeenCalled();
   land();
+  await settle();
   expect(first).toHaveBeenCalledOnce();
   expect(second).toHaveBeenCalledOnce();
   // The window is still counted until the page it was on goes: nothing is stepped for it.

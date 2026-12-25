@@ -3,6 +3,7 @@
 // is brought to as many of those entries as there are windows open. So a window closed any other
 // way, a reload, or a Forward onto a left entry leaves no dead step.
 import { useEffect, useLayoutEffect, useRef } from 'react';
+import { hearFirst } from '../router.ts';
 
 const MARK = 'wmStep';
 const depth = () => Number((window.history.state as Record<string, unknown> | null)?.[MARK]) || 0;
@@ -32,22 +33,22 @@ function sync() {
 // After the whole change on the page: one window for another, or mounted twice (StrictMode).
 const soon = () => void Promise.resolve().then(sync);
 
-if (typeof window !== 'undefined')
-  window.addEventListener?.('popstate', (e) => {
-    if (moving) {
-      moving = false;
-      // Leaving: whoever left closes by its `after`, so nothing is stepped for it again.
-      if (!leaving.length) sync();
-      else if (depth()) back(depth());
-      else leaving.splice(0).forEach((after) => after());
-      return;
-    }
-    const top = open.at(-1);
-    if (top && depth() < open.length) {
-      // A window that agrees to close is gone after this, and `soon` settles the rest.
-      if (page() === top.at && top.stays(e.timeStamp)) sync();
-    } else if (depth() > open.length) sync();
-  });
+hearFirst((e) => {
+  if (moving) {
+    moving = false;
+    // Leaving: whoever left closes by its `after`, so nothing is stepped for it again.
+    if (!leaving.length) sync();
+    else if (depth()) back(depth());
+    // A task later, so that this event is over before `after` goes on to another page.
+    else setTimeout(() => leaving.splice(0).forEach((after) => after()));
+    return;
+  }
+  const top = open.at(-1);
+  if (top && depth() < open.length) {
+    // A window that agrees to close is gone after this, and `soon` settles the rest.
+    if (page() === top.at && top.stays(e.timeStamp)) sync();
+  } else if (depth() > open.length) sync();
+});
 
 /** Counts a window as open until the returned call. */
 export function openStep(stays: Stays) {
