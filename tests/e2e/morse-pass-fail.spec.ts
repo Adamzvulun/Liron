@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, lineEndsSoon, test } from './fixtures.ts';
 import characters from '../../content/morse/characters.json' with { type: 'json' };
 import { listenForMorse, morseRuns, signedIn, type SubjectCall } from './fake-supabase.ts';
+import { MORSE_ROAD, morseSeed } from '../../src/subjects/morse/road.ts';
 
 // Review item 7, Morse half: copy each run right or wrong on purpose, reading what played from
 // the tones the page schedules, and check the gate (two runs in a row at 90%) end to end.
@@ -73,6 +74,10 @@ test.describe('the Koch gate: passing and failing (review item 7)', () => {
     await expect.poll(() => lastState(calls)?.unlocked).toBe(3);
     expect(lastState(calls)?.recent).toEqual([]);
 
+    // Now the letter is really open, and its button leads to it.
+    await page.getByRole('button', { name: 'Meet U' }).click();
+    await expect(page.getByRole('heading', { name: 'Add U' })).toBeVisible();
+
     // Reloaded, the lesson opens on the new letter.
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Add U' })).toBeVisible();
@@ -126,4 +131,38 @@ test('a second day at 90% opens the 22 wpm rung, which the next lessons play at 
   // The dial now offers 22, and the next run plays at it (a dah at 22 wpm is shorter than at 20).
   await page.getByRole('button', { name: 'Next run' }).click();
   await expect(page.getByText('22 wpm letters', { exact: false })).toBeVisible();
+});
+
+// #1404: while the next lamp is shut the road’s step is this very run, so a second button for it
+// (“Next: Light the next lamp: learn U”) promised a letter it didn’t teach.
+for (const right of [false, true])
+  test(`a first run ${right ? 'passed' : 'failed'}: one gold button, “Next run”, and it starts one`, async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await readyToRun(page);
+    await signedIn(page, [], [], LESSON_1);
+    await page.goto('/signal-tower?open=koch&run=short');
+    await run(page, 'Begin', right);
+    // The first run finishes a step: its announcement says the road has been read.
+    await expect(page.getByText('A step of your road')).toBeVisible();
+    const gold = page.locator('.lesson__score .btn--main');
+    await expect(gold).toHaveText(['Next run']);
+    await expect(page.getByRole('button', { name: /learn U/ })).toHaveCount(0);
+    await gold.click();
+    await expect(page.getByLabel('Run')).toBeVisible();
+    await expect(page.getByRole('region', { name: /^Koch lesson/ })).toBeFocused();
+  });
+
+test('the road’s step behind another door: “Next:” in gold first, “Next run” under it', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const trial = MORSE_ROAD.findIndex((s) => s.id === 'trial:1');
+  const met = characters.items.map((i) => i.data.char);
+  await signedIn(page, [], [], { ...(morseSeed(trial) as object), met });
+  await page.goto('/signal-tower?open=koch&run=short');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  const buttons = page.locator('.lesson__score .btn--main');
+  await expect(buttons).toHaveText([/^Next: Face /, 'Next run'], { timeout: 30_000 });
 });

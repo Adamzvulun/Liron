@@ -108,6 +108,28 @@ for (const way of WAYS) {
   });
 }
 
+test('a second tap while the other tabs are being asked doesn’t forget the other account', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await besideKeeperInHall(page);
+  await page.addInitScript(() => {
+    const real = navigator.locks.query.bind(navigator.locks);
+    navigator.locks.query = () =>
+      new Promise((done) =>
+        Object.assign(window, { answer: () => void real().then((now) => done(now)) }),
+      );
+  });
+  await toSettings(page);
+  // The clock stands still, so the wait for the answer doesn't run out by itself (#1425).
+  await page.clock.pauseAt(Date.now() + 60_000);
+  await button(page, 'Switch to Keeper').click();
+  await button(page, 'Forget Keeper').click();
+  expect(await held(page)).toEqual([ADAM, KEEPER_ID]);
+  await page.evaluate(() => (window as unknown as { answer: () => void }).answer());
+  await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
+});
+
 test('“Sign out anyway” goes on despite the other tab', async ({ page }) => {
   const settings = await twoTabs(page, false);
   await playUnsaved(page);
