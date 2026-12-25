@@ -27,6 +27,8 @@ States are labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` 
 
 **The front desk's notes** are the open issue labeled `front-desk`, with a line `- **Session:** <your id>`: what only its chat knows (who works on what, what Adam answered and what waits for him, what to tell him next). The repo is public: leave out personal data and secrets, as in an ask. Rewrite its body when one of those changes, not at the end: after a compaction or a `/clear` the session hook prints it, and that is all the chat has then. Adam's answers go into the ask too, in his words with the question, before any work session acts on them.
 
+**The release plan** is issue #1508, and `release-planner` owns it: nobody else changes it. Run that agent when Adam drops a new ask, when a release goes out, and at each two-hour evaluation, and tell it what is new. It counts within your four. Its question for Adam goes to him as yours, and when a piece moves to another release, tell the session that has it.
+
 ## Open a work session (front desk)
 
 **The work session** is the chat the front ask's `Session` line names; if that is `none` or archived, the newest one `list_sessions` shows with the tag `waymark` and no tag `part-<n>`, not archived, other than you. Adam's list shows you, that one, and one for each open part (*More work sessions*). It goes on from ask to ask by itself, and an idle one is sent on: `send_message` `Ask <n> is next: claim it and go on.` Open a new one only when there is none, when it said `ready for the next session`, or when it is replaced (the hourly check). The front desk opens every one itself: sessions that open each other stop after eight.
@@ -37,7 +39,7 @@ States are labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` 
    ```
    You are a work session for Waymark. Your ask is issue #<n>. The front desk is session <front desk id>.
 
-   1. Check your setup: a "Session setup:" line is in your context, and the Agent tool offers builder, designer, tester, reviewer and researcher. If anything is missing, send the front desk what is missing (send_message) and stop.
+   1. Check your setup: a "Session setup:" line is in your context, and the Agent tool offers builder, designer, tester, reviewer, researcher and release-planner. If anything is missing, send the front desk what is missing (send_message) and stop.
    2. Run git pull origin dev, then scripts/asks.sh claim <n>.
    3. Read .claude/CLAUDE.md, docs/process/STATUS.md, the skill run-asks (Work an ask), and the issue: Adam's words, Decided for you, Next, and its epics.
    4. Send the front desk two lines: the setup line, and what you do first. Then go on without waiting. After that, message it only when a piece is on dev, something needs Adam, you are blocked, you hand over, or the skill run-asks says to tell it.

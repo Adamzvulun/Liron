@@ -40,6 +40,7 @@ A step he must do himself is checked against today's code and pages first, then 
 | `builder` | code with its tests; one per issue that can start | sonnet |
 | `tester` | the player's journeys, written before the code, played in the real app | sonnet |
 | `reviewer` | the gate: every change, with fresh eyes | sonnet |
+| `release-planner` | what goes in which release, and by when ([the plan](https://github.com/Adamzvulun/Liron/issues/1508)); the front desk runs it | sonnet |
 
 - **You plan, the agents build.** A hook refuses your edits outside `docs/` and `.claude/`. Do yourself what takes a handful of tool calls: planning, decisions, GitHub, merging. The hardest design questions are yours too.
 - **Brief them like colleagues:** the goal, the issue's text, the files and callers that matter, what is already known, what done looks like. Size a task to one area with its tests.
