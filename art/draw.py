@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 from ink import picture
-from tall import BOX, tall_picture
+from tall import BOX, WIDE, tall_picture
 from lit import lit, gate_and_milestone, gate_and_lamps, light_spark_and_door, beacon_light
 
 ART=Path(__file__).resolve().parent; OUT=ART.parent/'src/assets/places'
@@ -22,6 +22,7 @@ OWN=dict(court='inn_rooms.py',common='inn_rooms.py',ground='tower_rooms.py',lamp
 CUTS=dict(court=gate_and_milestone,ground=gate_and_lamps,lamp=light_spark_and_door,beacon=beacon_light)
 # a place shown whole on a card has sizes of its own; the rest are 1920 x 1080 and 780 x 1688
 SIZES={'beacon':(('w',1200,800),('p',640,800)),'stranger-table':(('w',1200,800),('p',640,640))}
+QUALITY={'square':44}   # AVIF; the rest are 60. The square is the first download, and shows more than the others
 
 PEOPLE=('beacon','stranger-table')   # places with people in them: their hash covers the people's scripts too
 
@@ -40,12 +41,12 @@ def draw(place,tmp,extra):
     """each picture of a place: (image, its stations in its own pixels, what else its entry holds). The square also fills
     `extra` with its stage, and writes what lights up there"""
     if place=='square':
-        # one render for both sizes, twice the larger one's pixels
+        # one render for both sizes, twice the larger one's pixels, and the bare stage for what lights up
+        exr,_=shoot(tmp,'square-wide','1920x1080','scene.py','square-wide')
+        img=tall_picture(exr,WIDE,WIDE[2:]); extra['box']=WIDE
+        for w in(1920,2560): yield img.resize((w,w*WIDE[3]//WIDE[2]),Image.LANCZOS),{},{}
         exr,out=shoot(tmp,'square','1920x1080','scene.py','square',str(8/3))
         extra['stage']=out['stage']
-        img=picture(exr,False,8/3)
-        for w,h in((1920,1080),(2560,1440)):
-            yield img.resize((w,h),Image.LANCZOS),{},{}
         for name,(img,box) in lit(exr,out['faces'],8/3).items():
             file=f'square-lit-{name}.avif'; img.save(OUT/file,quality=60)
             extra['stage']['places'][name]['lit']=dict(file=file,**box)
@@ -80,7 +81,7 @@ def main(place):
         if place=='wares': return wares(tmp)
         OUT.mkdir(parents=True,exist_ok=True); pictures=[]; grounds=[]; extra={}
         for img,stations,more in draw(place,tmp,extra):
-            file=f'{place}-{img.width}.avif'; img=img.convert('RGB'); img.save(OUT/file,quality=60)
+            file=f'{place}-{img.width}.avif'; img=img.convert('RGB'); img.save(OUT/file,quality=QUALITY.get(place,60))
             pictures.append(dict(file=file,width=img.width,height=img.height,stations=stations,**more))
             grounds.append(np.median(np.asarray(img).reshape(-1,3),0))
     listing=OUT/'places.json'; places=json.loads(listing.read_text()) if listing.exists() else {}

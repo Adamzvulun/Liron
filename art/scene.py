@@ -62,24 +62,30 @@ def bed(px,py,r,c,seed):
     for i in range(int(r*5)):
         a,d=z.uniform(0,6.283),(r-.7)*z.random()**.5; X,Y=x+d*math.cos(a),y+d*math.sin(a)
         for j in range(3): ball(X+.17*j,Y+.1*(j%2),.24,.1,('#E2553F','#F7D05A','#F3E3EE')[i%3] if j<2 else '#6B9443',lw=.4,n=10)
-def beyond(c,o):
-    """for the tall picture only: the town goes on to the horizon behind the square, and in front of it. Nothing in front
-    stands or throws its shadow higher than the stage's lower edge. Drawn after all the rest: the dice before it stay as they fell"""
-    roofs=['#C8453A','#D0703A','#2A8C96','#7A5A9C','#D0703A','#D0703A']
-    # behind: the rows go on from the square's last, each smaller and closer to the next, its lines thinner
+ROOFS=['#C8453A','#D0703A','#2A8C96','#7A5A9C','#D0703A','#D0703A']
+QUIET=('#A9744F','#5E8785','#84708F','#B08055')   # and duller ones, for the houses nearer than the square: nobody's to visit
+def quiet(o): return dict(o,plaster='#E3CDA0',beam='#7A543A',glass='#EDB65A')
+def rows_behind(c,o,q,sides=False):
+    """the rows go on from the square's last, each smaller and closer to the next, its lines thinner; `sides` draws only what
+    lies left and right of the others"""
     py,k,row=-119,1,0
     while True:
         py-=83*k; k*=.885; row+=1
         if py<tall.HORIZON+12: break
-        px=-120+165*k*(row%2)
-        while px<2060:
+        first=px=-120+165*k*(row%2); at_=[]
+        while px<2060: at_.append(px); px+=330*k
+        if sides: at_=[first-330*k*i for i in range(1,20) if first-330*k*i>-480]+[px+330*k*i for i in range(20) if px+330*k*i<2400]
+        for px in at_:
             f=len(F); u=q.random()
             with c.at(px+q.uniform(-14,14)*k,py,0,k):
                 if u<.09: cypress(q.uniform(2.6,3.6))
                 else:
-                    with at(rz=q.choice((45,-45))): cottage(o,q.choice(roofs),q.uniform(2.7,3.3),q.uniform(2.8,3.4),q.uniform(2,3.4),q.uniform(1.4,1.9),q.random()<.27)
+                    with at(rz=q.choice((45,-45))): cottage(o,q.choice(ROOFS),q.uniform(2.7,3.3),q.uniform(2.8,3.4),q.uniform(2,3.4),q.uniform(1.4,1.9),q.random()<.27)
             FL[f:]=[w*(k if k>.7 else .55) for w in FL[f:]]
-            px+=330*k
+def beyond(c,o):
+    """for the tall and the wide picture: the town goes on to the horizon behind the square, and in front of it. Nothing in front
+    stands or throws its shadow higher than the stage's lower edge. Drawn after all the rest: the dice before it stay as they fell"""
+    rows_behind(c,o,q)
     # the skyline: the city's wall and its towers, as at the gate (gate.py), small and pale against the sky
     f=len(F); far=tall.HORIZON+30
     with c.at(960,far-6,0,.45): plate(0,0,0,rect(0,0,90,3.4),[],.4,o['sand']); [box(-44.5+1.1*i,0,3.4,.6,.4,.5,o['sand']) for i in range(82)]
@@ -96,13 +102,13 @@ def beyond(c,o):
     with c.at(1790,1400,0,.85): palm(4.6)
     with c.at(130,1420,0,.8): palm(4.2)
     for a in((1340,1665),(690,1665)): pot(*a,c)
-    calm=dict(o,plaster='#E3CDA0',beam='#7A543A',glass='#EDB65A')   # quiet colors: these are nobody's to visit
+    calm=quiet(o)
     for n in range(-24,-14):
         for m in range(-12,13):
             if (n+m)%2: continue
             X,Y=m*3.1,n*3.1+3; px,py=c.px((X,Y,0))
             if not(-150<px<2070 and py<2230) or abs(px-975)<max(290,560-(py-1700)*1.1): continue
-            with at(X,Y,0,q.choice((45,-45)),q.uniform(.86,1)): cottage(calm,q.choice(('#A9744F','#5E8785','#84708F','#B08055')),q.uniform(2.7,3.2),q.uniform(2.8,3.3),q.uniform(1.9,2.9),q.uniform(1.4,1.8),q.random()<.25)
+            with at(X,Y,0,q.choice((45,-45)),q.uniform(.86,1)): cottage(calm,q.choice(QUIET),q.uniform(2.7,3.2),q.uniform(2.8,3.3),q.uniform(1.9,2.9),q.uniform(1.4,1.8),q.random()<.25)
     for i in range(250):
         px,py=q.uniform(0,1920),q.uniform(1085,1950)
         for j in range(q.choice((2,3,4))):
@@ -110,10 +116,31 @@ def beyond(c,o):
             if not(near(x,y,88) or math.hypot((x-520)/310,(y-1345)/162)<1 or math.hypot((x-1500)/283,(y-1370)/149)<1): slab(*c.G(x,y),.4,.33,'#D9B27A',i*9+j)
     del ROUTES['gate']   # it is no place's path
     y0,y1=c.G(0,2300)[1],c.G(0,tall.HORIZON)[1]; add([(-70,y0,0),(70,y0,0),(70,y1,0),(-70,y1,0)],[(0,1,2,3)],'#E2BF88',-1)
+def aside(c,o):
+    """for the wide picture only: the town goes on left and right. The light comes from the left, so what stands there is
+    low or far enough out to throw no shadow to speak of on the stage. It has dice of its own"""
+    q=random.Random(14); calm=quiet(o); rows_behind(c,o,q,True)
+    for n in range(7,-11,-1):
+        for m in(-8,-7,7,8):
+            X,Y=m*3.1,n*3.1+3; px,py=c.px((X,Y,0))
+            if (n+m)%2 or (m==-7 and py>100) or (m==7 and py>600) or (py>1000 and m!=-8) or 700<py<1200 and m==-8: continue
+            with at(X,Y,0,q.choice((45,-45)),q.uniform(.86,1)):
+                cottage(calm if py>600 else o,q.choice(QUIET if py>600 else ROOFS),q.uniform(2.7,3.2),q.uniform(2.8,3.3),q.uniform(1.9,2.9),q.uniform(1.4,1.8),q.random()<.25)
+    beds=((-195,1010,2.9),(2125,1185,3.3))
+    for i,b in enumerate(beds): bed(*b,c,i+6)
+    for t in((-255,1000,1.0,6),(-170,1030,.75,7),(2060,1170,1.0,8),(2185,1195,.85,9)): tree(*t[:3],c,t[3])
+    with c.at(-255,790,0,.75): palm(4.2)
+    lamp(-120,870,c); lamp(2030,900,c); pot(2165,760,c)
+    for a in((2150,985),(2190,1000)): barrel(*c.G(*a),1)
+    for i in range(130):
+        px=q.choice((q.uniform(-360,-140),q.uniform(1930,2250))); py=q.uniform(490,1330)
+        for j in range(q.choice((2,3,4))):
+            x,y=px+45*j,py-13*(j%2)
+            if not(-15<x<1930) and not any(math.hypot((x-a)/(b_*26.7+30),(y-b)/(b_*13.3+20))<1 for a,b,b_ in beds): slab(*c.G(x,y),.4,.33,'#D9B27A',i*7+j)
 def shoot_box(c,out,sunv,box=tall.BOX,ss=tall.scale()):
     """the same camera on a window of another size: the model moves, for toon.py's camera looks at its middle"""
     x,y,w,h=box; dx,dy=c.G(x+w/2,y+h/2); V[:]=[(a-dx,b-dy,z) for a,b,z in V]; c.o*=w/toon.W; toon.W,toon.H=w,h; c.shoot(out,sunv,ss)
-def square(further=False):
+def square(further=''):
     """A, spaced out: buildings around the rim, an open round plaza in the middle, nobody in it"""
     c=Cam(p=30,ortho=36); o=dict(warm,side=1,house=(4.3,4.3,2.3,2.2,2.3,.45),tower=(1.55,1.25,7.2,1.05),tprof=[(1.62,0),(.95,.95),(.1,2.7)],khan=(9.4,5.2,4.5,3.9,5.3,2.2,3.7),domes=(1.45,.8),rows=6)
     places={}; faces={}; plots=[]; ties={}; smoke=[]
@@ -152,7 +179,9 @@ def square(further=False):
         X,Y=c.G(px,py)
         for k in range(q.choice((2,3,4))): slab(X+.84*k,Y+.5*(k%2),.4,.33,'#D9B27A',i*9+k)
     for px,py,r in((0,1065,1.7),(1915,1060,1.8)): x,y=c.G(px,py); bush(x,y,0,r,seed=3)
-    if further: beyond(c,o)
+    if further:
+        beyond(c,o)
+        if further=='wide': aside(c,o)
     else: add([(-70,-40,0),(70,-40,0),(70,110,0),(-70,110,0)],[(0,1,2,3)],'#E2BF88',-1)
     # what the app lays over the picture, in stage pixels (art/README.md)
     for n in ROUTES:
@@ -161,6 +190,6 @@ def square(further=False):
     stage=dict(width=1920,height=1080,places=places,plots=plots,you=YOU,nour=NOUR,friends=FRIENDS,smoke=smoke,bunting=[{'from':a,'to':b,'sag':d} for a,b,d in strings])
     return c,(-.62,-.42,.66),dict(stage=stage,faces=faces)
 if __name__=='__main__':
-    os.makedirs('out',exist_ok=True); k=sys.argv[1]; c,sv,S=square(k=='square-tall'); print(k,len(F),'faces'); json.dump(S,open(f'out/{k}.json','w'))
-    if k=='square-tall': shoot_box(c,f'out/{k}.exr',sv)
-    else: c.shoot(f'out/{k}.exr',sv,float(sys.argv[2]))
+    os.makedirs('out',exist_ok=True); k=sys.argv[1]; c,sv,S=square(k[7:]); print(k,len(F),'faces'); json.dump(S,open(f'out/{k}.json','w'))
+    if k=='square': c.shoot(f'out/{k}.exr',sv,float(sys.argv[2]))
+    else: shoot_box(c,f'out/{k}.exr',sv,*((tall.WIDE,2) if k=='square-wide' else ()))

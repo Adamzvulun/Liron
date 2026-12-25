@@ -1,11 +1,12 @@
-"""the square's third picture, for a phone held upright (#1472): the same scene seen further up and down. What it covers,
-and how it is colored so that the 1920 x 1080 the other two show looks the same in it. The town itself is scene.py's"""
+"""the square seen from further back (#1472): what its pictures cover, one for a phone held upright and one for wide screens,
+and how they are colored so that the 1920 x 1080 stage looks as Adam approved it. The town itself is scene.py's"""
 import math, types
 import numpy as np
 from PIL import Image, ImageDraw
 import ink
 
 BOX=(0,-1250,1920,3200); SIZE=(1440,2400)   # what of the stage it covers, and its own pixels
+WIDE=(-320,-480,2560,1800)                  # the same for wide screens: a pixel of its larger file to a stage pixel
 HORIZON=-600                                # where the ground ends and the sky begins
 
 def scale(box=BOX,size=SIZE): return 2*size[0]/box[2]   # the render's pixels to one stage pixel

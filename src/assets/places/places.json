@@ -1,7 +1,7 @@
 {
   "arena": {
     "ground": "#dbbe90",
-    "hash": "5b35d6bfbd68164d42072df92e8c271376b17addd0b892eb00412b27a779ca58",
+    "hash": "1e9264d66db361bf54c67a945e0e10f025c407553b64ccb0e953ace6cdc0f26c",
     "pictures": [
       {
         "file": "arena-1920.avif",
@@ -19,7 +19,7 @@
   },
   "beacon": {
     "ground": "#512e24",
-    "hash": "9aeb5059f07dbf07c9c74b2fad1c0813a0440f5c030327582b8c734b8dba70cf",
+    "hash": "aa89316f175ad4e04c0ebb902318dbb12974f107d9dca34a0b504d7b6f2e5f87",
     "pictures": [
       {
         "boxes": {
@@ -97,7 +97,7 @@
   },
   "common": {
     "ground": "#b17544",
-    "hash": "5b35d6bfbd68164d42072df92e8c271376b17addd0b892eb00412b27a779ca58",
+    "hash": "1e9264d66db361bf54c67a945e0e10f025c407553b64ccb0e953ace6cdc0f26c",
     "pictures": [
       {
         "boxes": {
@@ -209,7 +209,7 @@
   },
   "court": {
     "ground": "#d6b280",
-    "hash": "5b35d6bfbd68164d42072df92e8c271376b17addd0b892eb00412b27a779ca58",
+    "hash": "1e9264d66db361bf54c67a945e0e10f025c407553b64ccb0e953ace6cdc0f26c",
     "pictures": [
       {
         "boxes": {
@@ -513,7 +513,7 @@
   },
   "desk": {
     "ground": "#a87349",
-    "hash": "5b35d6bfbd68164d42072df92e8c271376b17addd0b892eb00412b27a779ca58",
+    "hash": "1e9264d66db361bf54c67a945e0e10f025c407553b64ccb0e953ace6cdc0f26c",
     "pictures": [
       {
         "file": "desk-1920.avif",
@@ -531,7 +531,7 @@
   },
   "gate": {
     "ground": "#c9a480",
-    "hash": "5b35d6bfbd68164d42072df92e8c271376b17addd0b892eb00412b27a779ca58",
+    "hash": "1e9264d66db361bf54c67a945e0e10f025c407553b64ccb0e953ace6cdc0f26c",
     "pictures": [
       {
         "file": "gate-1920.avif",
@@ -549,7 +549,7 @@
   },
   "gate-open": {
     "ground": "#cca682",
-    "hash": "5b35d6bfbd68164d42072df92e8c271376b17addd0b892eb00412b27a779ca58",
+    "hash": "1e9264d66db361bf54c67a945e0e10f025c407553b64ccb0e953ace6cdc0f26c",
     "pictures": [
       {
         "file": "gate-open-1920.avif",
@@ -567,7 +567,7 @@
   },
   "ground": {
     "ground": "#9f7e77",
-    "hash": "5b35d6bfbd68164d42072df92e8c271376b17addd0b892eb00412b27a779ca58",
+    "hash": "1e9264d66db361bf54c67a945e0e10f025c407553b64ccb0e953ace6cdc0f26c",
     "pictures": [
       {
         "boxes": {
@@ -873,7 +873,7 @@
   },
   "inn-table": {
     "ground": "#b0733e",
-    "hash": "5b35d6bfbd68164d42072df92e8c271376b17addd0b892eb00412b27a779ca58",
+    "hash": "1e9264d66db361bf54c67a945e0e10f025c407553b64ccb0e953ace6cdc0f26c",
     "pictures": [
       {
         "file": "inn-table-1920.avif",
@@ -891,7 +891,7 @@
   },
   "lamp": {
     "ground": "#9b714b",
-    "hash": "5b35d6bfbd68164d42072df92e8c271376b17addd0b892eb00412b27a779ca58",
+    "hash": "1e9264d66db361bf54c67a945e0e10f025c407553b64ccb0e953ace6cdc0f26c",
     "pictures": [
       {
         "boxes": {
@@ -1057,7 +1057,7 @@
   },
   "market": {
     "ground": "#e4c28e",
-    "hash": "5b35d6bfbd68164d42072df92e8c271376b17addd0b892eb00412b27a779ca58",
+    "hash": "1e9264d66db361bf54c67a945e0e10f025c407553b64ccb0e953ace6cdc0f26c",
     "pictures": [
       {
         "file": "market-1920.avif",
@@ -1075,7 +1075,7 @@
   },
   "notices": {
     "ground": "#c0855e",
-    "hash": "5b35d6bfbd68164d42072df92e8c271376b17addd0b892eb00412b27a779ca58",
+    "hash": "1e9264d66db361bf54c67a945e0e10f025c407553b64ccb0e953ace6cdc0f26c",
     "pictures": [
       {
         "file": "notices-1920.avif",
@@ -1093,7 +1093,7 @@
   },
   "radio": {
     "ground": "#9e734c",
-    "hash": "5b35d6bfbd68164d42072df92e8c271376b17addd0b892eb00412b27a779ca58",
+    "hash": "1e9264d66db361bf54c67a945e0e10f025c407553b64ccb0e953ace6cdc0f26c",
     "pictures": [
       {
         "boxes": {
@@ -1138,18 +1138,24 @@
     ]
   },
   "square": {
-    "ground": "#cfac84",
-    "hash": "5b35d6bfbd68164d42072df92e8c271376b17addd0b892eb00412b27a779ca58",
+    "box": [
+      -320,
+      -480,
+      2560,
+      1800
+    ],
+    "ground": "#caa57b",
+    "hash": "1e9264d66db361bf54c67a945e0e10f025c407553b64ccb0e953ace6cdc0f26c",
     "pictures": [
       {
         "file": "square-1920.avif",
-        "height": 1080,
+        "height": 1350,
         "stations": {},
         "width": 1920
       },
       {
         "file": "square-2560.avif",
-        "height": 1440,
+        "height": 1800,
         "stations": {},
         "width": 2560
       }
@@ -2079,7 +2085,7 @@
   },
   "stranger-table": {
     "ground": "#aa6d3e",
-    "hash": "9aeb5059f07dbf07c9c74b2fad1c0813a0440f5c030327582b8c734b8dba70cf",
+    "hash": "aa89316f175ad4e04c0ebb902318dbb12974f107d9dca34a0b504d7b6f2e5f87",
     "pictures": [
       {
         "file": "stranger-table-1200.avif",

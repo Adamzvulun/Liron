@@ -16,8 +16,11 @@ ASSETS = Path(__file__).resolve().parents[2] / 'src' / 'assets'
 OUT = ASSETS / 'guide'
 SIZES = ((360, 216), (720, 432))
 SQUARE = 'places/square-2560.avif'
+# Where it lies on the 1920 x 1080 stage: x, y, width, height.
+SQUARE_BOX = json.loads((ASSETS / 'places/places.json').read_text())['square']['box']
 
-# name: (source, box). A box is 5:3, in pixels of a 1920 x 1080 picture, whatever the file's size.
+# name: (source, box). A box is 5:3, in pixels of a 1920 x 1080 picture, whatever the file's size;
+# on the square, of its stage.
 # A city page is named by its id; a building on the square by the building (SubjectInfo.building).
 CROPS = {
     'way': (SQUARE, (790, 701, 1230, 965)),  # the compass
@@ -113,8 +116,10 @@ def main():
                 picture = letterbox(width, height)
             else:
                 whole = Image.open(ASSETS / source).convert('RGB')
-                scale = whole.width / 1920
-                picture = whole.resize((width, height), Image.LANCZOS, tuple(v * scale for v in box))
+                left, top, across, _ = SQUARE_BOX if source == SQUARE else (0, 0, 1920, 1080)
+                scale = whole.width / across
+                part = tuple((v - o) * scale for v, o in zip(box, (left, top) * 2))
+                picture = whole.resize((width, height), Image.LANCZOS, part)
             picture.save(OUT / f'{name}-{width}.avif', quality=60)
         sources[name] = stamp(source)
     sources['crop.py'] = stamp('../../art/guidebook/crop.py')
