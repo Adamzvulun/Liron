@@ -9,17 +9,23 @@ vi.mock('react', () => ({
   useEffect: (effect: () => void) => void effect(),
   useCallback: (f: unknown) => f,
 }));
-const page = vi.hoisted(() => ({ behind: false }));
+const page = vi.hoisted(() => ({
+  behind: false,
+  waiting: '',
+  getSession: (): Promise<unknown> => Promise.reject(new Error('storage is gone')),
+}));
 vi.mock('./pageAccount.ts', () => ({
   isPageAccount: () => true,
   leftBehind: () => page.behind,
 }));
 vi.mock('./supabase.ts', () => ({
-  waitingLink: '',
+  get waitingLink() {
+    return page.waiting;
+  },
   supabase: {
     auth: {
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
-      getSession: () => Promise.reject(new Error('storage is gone')),
+      getSession: () => page.getSession(),
     },
   },
 }));
@@ -58,4 +64,19 @@ it('a page left behind starts afresh when Back brings it out of memory (#1146)',
   page.behind = true;
   show({ persisted: true });
   expect(reload).toHaveBeenCalledOnce();
+});
+
+// Taken in before this mounts, the link's fragment is already cleared (#1431).
+it('a link that waited still leads to “Set your password”', async () => {
+  vi.stubGlobal('window', {
+    location: { hash: '' },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  vi.stubGlobal('localStorage', { getItem: () => null });
+  const session = { user: { id: 'B' } };
+  page.waiting = 'B';
+  page.getSession = async () => ({ data: { session } });
+  useAuth();
+  await vi.waitFor(() => expect(set).toHaveBeenCalledWith({ status: 'setPassword', session }));
 });
