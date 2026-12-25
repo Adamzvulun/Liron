@@ -684,18 +684,29 @@ export function CornerRoom({
     setUsed(null);
     setTo(door);
   };
-  /** A save that answers after you have gone on: your walk is left alone, if it still can be. */
+  /**
+   * The room has changed under you: your walk is left alone, if it still can be. Off a seat, or a
+   * walk to one, that moved or went: you’d sit in the air.
+   */
+  const settle = (room: Layout) => {
+    const id = seat.current?.id ?? (then.current && used);
+    const where = (l: Layout | null) => JSON.stringify(l?.pieces.find((p) => p.id === id));
+    const moved = !!id && where(room) !== where(layout);
+    if (moved) then.current = null;
+    const [x, y] = walk.current.route.cells.at(-1) ?? door;
+    if (moved || !walkable(room, grid)(x, y)) toDoor();
+  };
+  /** A save that answers after you have gone on. */
   const lateRoom = (room: Layout) => {
     landed(room);
-    const [x, y] = walk.current.route.cells.at(-1) ?? door;
-    if (!walkable(room, grid)(x, y)) toDoor();
+    settle(room);
   };
   // Sent from a room that has since gone (a climb, a Back): this one takes it too.
   useLanded(where, (room) => {
-    if (!wasRead.current) return;
+    // Never your furniture in a friend’s house.
+    if (visiting || !wasRead.current) return;
     setLayout(room);
-    const [x, y] = walk.current.route.cells.at(-1) ?? door;
-    if (!walkable(room, grid)(x, y)) toDoor();
+    settle(room);
   });
   const decorated = (room: Layout) => {
     landed(room);

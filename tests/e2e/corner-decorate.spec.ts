@@ -2124,6 +2124,56 @@ test.describe('a save that outlasts its Decorate', () => {
     await expect(lost).toBeVisible();
   });
 
+  test('a save that lands while you are at a friend’s leaves their room as it is', async ({
+    page,
+  }) => {
+    const answer = await sendChest(page, {
+      fellowship: { friends: [friendCard(BASMA, 'Basma')] },
+    });
+    await leaveDecorate(page);
+    // Within the page, as the app's own links go.
+    const go = (path: string) =>
+      page.evaluate((path) => {
+        history.pushState(null, '', path);
+        dispatchEvent(new PopStateEvent('popstate'));
+      }, path);
+    await go(`/house/visit/${BASMA}`);
+    await expect(page.getByRole('group', { name: /^Basma’s room/ })).toBeVisible();
+    await stands(page, 'home:chest', [9, 3]);
+    await answer(true);
+    // A turn of the page after the answer, so what it would draw is drawn.
+    await page.getByRole('button', { name: 'In this room', exact: true }).click();
+    await stands(page, 'home:chest', [9, 3]);
+    await go('/house?view=corner');
+    await stands(page, 'home:chest', [6, 6]);
+  });
+
+  test('a save that lands and moves your seat gets you up, at the door', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { owned: OWNED, home: CHAIR });
+    await page.goto('/');
+    await page.goto('/house?view=corner');
+    await furnished(page, CHAIR);
+    await enter(page);
+    await lift(page, true, CHAIR, 'home-chair');
+    await tapCell(page, true, [6, 7]);
+    await expect(said(page, 'Set down the chair.')).toBeVisible();
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/save_home', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await button(page, 'Done').click();
+    await leaveDecorate(page);
+    await button(page, 'In this room').click();
+    await button(page, 'Chair: sit down').click();
+    await expect(scene(page)).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
+    answer();
+    await stands(page, 'home-chair', [6, 7]);
+    await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+    await expect(scene(page)).toHaveAttribute('data-at', '0,4');
+  });
+
   test('a double tap on the way to the square, with nothing changed, is one press', async ({
     page,
   }) => {
