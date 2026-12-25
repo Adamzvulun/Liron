@@ -97,8 +97,9 @@ describe('asks.sh claim of a part', () => {
 });
 
 describe('parts.sh check', () => {
-  it('is silent when every pull request has one owner; strangers and drafts don’t count', () => {
-    const prs = [pr(1), pr(2), pr(3, { draft: true }), pr(4, { user: { login: 'stranger' } })];
+  it('is silent when every pull request has one owner; strangers and trials don’t count', () => {
+    const trial = pr(3, { draft: true, title: 'Trial, never merge: a probe' });
+    const prs = [pr(1), pr(2), trial, pr(4, { user: { login: 'stranger' } })];
     const out = world([ask('#1')], [part(9, '#2')], prs).run('parts.sh', 'check');
     expect(out).toMatchObject({ status: 0, stdout: '' });
   });
@@ -106,6 +107,12 @@ describe('parts.sh check', () => {
   it('asks for no owners before there is a part', () => {
     const out = world([ask('')], [], [pr(1)]).run('parts.sh', 'check');
     expect(out).toMatchObject({ status: 0, stdout: '' });
+  });
+
+  it('wants an owner for a draft too', () => {
+    const prs = [pr(1), pr(3, { draft: true })];
+    const out = world([ask('#1')], [part(9, '#2')], prs).run('parts.sh', 'check');
+    expect([out.stdout, out.status]).toEqual(['pull request #3 has no owner\n', 1]);
   });
 
   it('names each fault', () => {
