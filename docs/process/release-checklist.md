@@ -46,4 +46,4 @@ Claude's:
 
 Adam's:
 - [ ] Sign in on the live site. Good: your own level, gold and room.
-- [ ] The keeper account on the live site ([#923](https://github.com/Adamzvulun/Liron/issues/923)); Claude writes out the steps then.
+- [x] The keeper account on the live site ([#923](https://github.com/Adamzvulun/Liron/issues/923)), made 2026-12-25.

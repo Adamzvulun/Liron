@@ -31,9 +31,6 @@ These waited only for 2.0, which is live. Each is an ask now; [the release plan]
 | **The README** (#1477) | Update it. |
 | **Clean up the branches** (#1477) | There are over 900. First research which ones a project like this keeps; Adam sees the list before anything is deleted. |
 | **A dashboard for Adam** (#1481) | Work done, to do and in progress; what each agent does now and did before; usage as a slice of the limit and at API prices. |
-| **Choose your story** (#1482) | A player picks which stories to follow, so someone who only wants Arabic isn't bothered with Morse quests and messages. |
-| **Report a bug or suggest something** (#1495) | A player can report a bug, or send a suggestion, a fix or a complaint. |
-| **What’s new and what’s planned** (#1496) | A player sees a summary of the latest release and of what is planned. |
 
 ## Not on this list
 

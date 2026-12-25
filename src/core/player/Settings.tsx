@@ -7,6 +7,8 @@ import { InviteError, inviteLink, type InviteSource } from '../auth/invites.ts';
 import { MIN_PASSWORD, passwordProblem } from '../auth/password.ts';
 import { PasswordField } from '../auth/PasswordField.tsx';
 import { GUIDEBOOK_PATH } from '../guide/context.ts';
+import { NEWS_PATH } from '../news/path.ts';
+import { Report } from '../messages/Report.tsx';
 import { MAX_NAME_LENGTH } from '../progress/store.ts';
 import { setSound, useSoundSettings } from '../sound/sound.ts';
 import { BackLink } from '../ui/BackLink.tsx';
@@ -139,6 +141,12 @@ export function SettingsPage({
                 note="What everything in the city is for"
                 href={GUIDEBOOK_PATH}
               />
+              <LinkRow
+                title="What’s new"
+                note="The latest changes, and what’s planned"
+                href={NEWS_PATH}
+              />
+              <Report />
               <OpenRow title="Credits" note="Where our words come from">
                 <Credits />
               </OpenRow>
@@ -148,7 +156,7 @@ export function SettingsPage({
               {switching && <SwitchRows switching={switching} held={held} out={out} />}
               <PlainRow
                 title="What Adam, who runs Waymark, can see"
-                note="Your name, email, progress and activity, never your notes, recordings or pasted lyrics."
+                note="Your name, email, progress, activity and the messages you send Adam, never your notes, recordings or pasted lyrics."
               />
               {account && <DownloadRow source={account} />}
               <ActionRow
@@ -496,7 +504,7 @@ function DownloadRow({ source }: { source: AccountSource }) {
   return (
     <ActionRow
       title="Download my data"
-      note={note || 'One file with your progress, reviews, room and notes, yours to keep'}
+      note={note || 'One file with your progress, reviews, room, notes and messages, yours to keep'}
       busy={busy}
       onClick={() => void download()}
     />

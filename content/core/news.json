@@ -1,0 +1,87 @@
+{
+  "releases": [
+    {
+      "version": "2.1.0",
+      "groups": [
+        {
+          "title": "Your stories",
+          "lines": [
+            "Follow Arabic, Morse, or both. Choose in Settings, under Your stories.",
+            "A story you switch off stops asking for you. What you earned stays, and you can follow it again any time."
+          ]
+        },
+        {
+          "title": "A word to Adam",
+          "lines": [
+            "Report a problem or send an idea from Settings, under Help. If Adam answers, you read it there.",
+            "Adam, who runs Waymark, reads the messages you send."
+          ]
+        },
+        {
+          "title": "What’s new",
+          "lines": [
+            "This page is new. It tells what the latest release brought, and what is planned."
+          ]
+        },
+        {
+          "title": "On the square",
+          "lines": [
+            "Your friends’ names are easier to read on a phone held sideways and in small computer windows."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "2.0.0",
+      "groups": [
+        {
+          "title": "The city",
+          "lines": [
+            "The square and its places are redrawn, and so are the travelers, clothes and pets.",
+            "A bar at the bottom of the square says what to do next.",
+            "Each guild hall now has two rooms.",
+            "You can try wares on, or see them at home, before you buy."
+          ]
+        },
+        {
+          "title": "Your House",
+          "lines": [
+            "A larger house and roof, seen from the corner. Walk around, sit down and decorate."
+          ]
+        },
+        {
+          "title": "Finding your way",
+          "lines": [
+            "Meet Nour, the lamplighter, who shows you around.",
+            "The Guidebook is now a book with pictures.",
+            "Settings has a page of its own."
+          ]
+        },
+        {
+          "title": "Learning",
+          "lines": [
+            "Eleven new regulars at the inn, and example sentences for 162 of the newest words.",
+            "Five right in a row in Instant Recognition earns 2 extra XP, up to three times a round."
+          ]
+        },
+        {
+          "title": "Easier and safer",
+          "lines": [
+            "Many fixes for large text, small screens, keyboards and quick double taps.",
+            "You can keep two accounts on one device and switch between them.",
+            "Adam, who runs Waymark, can see your name, email, progress and activity, never your notes, recordings or pasted lyrics."
+          ]
+        }
+      ]
+    }
+  ],
+  "planned": [
+    "See your journey of lessons, and play any of them again.",
+    "Volume sliders for voices, Morse and the city’s sounds.",
+    "Combo bonuses in more activities.",
+    "A faster site.",
+    "Sing along with a song, and see how you did.",
+    "Recordings for the phrases that don’t have one yet.",
+    "More Arabic words."
+  ]
+}

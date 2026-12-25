@@ -11,6 +11,12 @@ export type LogEntry = {
 };
 type State = LogEntry[] | 'loading' | 'error';
 
+/** Plain words for an action; one not listed shows its own name. */
+const WORDS: Partial<Record<string, string>> = {
+  close_message: 'Closed a message',
+  delete_message: 'Deleted a message',
+};
+
 const dayTitle = (at: string) =>
   new Date(at).toLocaleDateString([], {
     weekday: 'long',
@@ -38,7 +44,8 @@ export function LogList({ state }: { state: State }) {
             {g.entries.map((e, i) => (
               <li key={`${e.at}-${i}`} className="admin__entry">
                 <p>
-                  <time dateTime={e.at}>{timeOf(e.at)}</time> · <strong>{e.action}</strong>
+                  <time dateTime={e.at}>{timeOf(e.at)}</time> ·{' '}
+                  <strong>{WORDS[e.action] ?? e.action}</strong>
                 </p>
                 {e.target_name && <p>Player: {e.target_name}</p>}
                 {e.note && <p>{e.note}</p>}
