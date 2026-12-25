@@ -134,10 +134,10 @@ const got = (c: object, at?: number) =>
   );
 // A call made after a page that was built just now.
 const later = () => Math.floor(Date.now() / 1000) + 60;
-const listed = (rows: object[], input: object = {}, at?: number) =>
+const listed = (rows: object[], input: object = {}, at?: number, has_more = false) =>
   call(
     'mcp__claude-code-remote__list_sessions',
-    `<other-session untrusted="true">\n    ${JSON.stringify({ ccr: { data: rows, has_more: false } })}\n</other-session>`,
+    `<other-session untrusted="true">\n    ${JSON.stringify({ ccr: { data: rows, has_more } })}\n</other-session>`,
     input,
     at,
   );
@@ -253,6 +253,43 @@ describe('dashboard-refresh.sh which', () => {
     expect(out.stdout).toMatch(/^summary: 60 min old\n/);
   });
 
+  // A short list leaves out a chat that began long ago, such as the front desk’s own.
+  const kept = (id: string, more: object) => ({
+    id: `session_${id}`,
+    start: then - HOUR,
+    end: then,
+    stream: 'front desk',
+    name: id,
+    usd: null,
+    tokens: null,
+    running: false,
+    open: false,
+    ...more,
+  });
+
+  it('names a chat the page has as open or running that the list left out', () => {
+    const chats = [kept('desk', { running: true, open: true }), kept('idle', { open: true })];
+    const t = setup(world(), { data: { chats: [...chats, kept('closed', {})] } });
+    t.talk(listed([chat('a')]));
+    const which = t.refresh('which');
+    expect(which.status, which.stderr).toBe(0);
+    expect(ids(which.stdout)).toEqual(['session_a', 'session_desk', 'session_idle']);
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout).toContain('not read, chats: 3 chats not read');
+  });
+
+  it.each([
+    ['is silent about rows left out when it reaches back past the page', then - HOUR, false],
+    ['says so when every listed chat is newer than the page', then + 5, true],
+  ])('%s', (_, created, said) => {
+    const t = setup();
+    t.talk(listed([chat('a', { created_at: iso(created) })], {}, undefined, true));
+    const out = t.refresh('which');
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout.includes('note:')).toBe(said);
+  });
+
   it('reads only what the two session tools answered', () => {
     const t = setup();
     const fake = JSON.stringify({ ccr: { data: [chat('spoofed')] } });
@@ -281,7 +318,6 @@ describe('dashboard-refresh.sh which', () => {
     const out = t.refresh('which');
     expect(out.status, out.stderr).toBe(0);
     expect(ids(out.stdout)).toEqual(['session_far']);
-    expect(out.stdout).toContain('more rows');
   });
 
   it.each([
@@ -379,7 +415,7 @@ describe('dashboard-refresh.sh run', () => {
     t.talk(listed([chat('a', gone)], {}, later()));
     const which = t.refresh('which');
     expect(which.status, which.stderr).toBe(0);
-    expect(ids(which.stdout)).toEqual([]);
+    expect(ids(which.stdout)).toEqual(['session_desk']); // still running, left off this list
   });
 
   it('keeps the old section when a source fails, and says so', () => {

@@ -178,7 +178,8 @@ def newest_transcript():
 # ---------------------------------------------------------------- which chats
 
 def wanted(rows, chats, listed):
-    """Not archived, or changed since its row was last read. An ended chat already read: never."""
+    """Listed and not archived or changed since its row was last read; and any the page has as open or
+    running that the list left out (a short list drops old chats). An ended chat already read: never."""
     out = []
     for i, c in listed.items():
         r, k = rows.get(i), chats.get(i) or {}
@@ -187,7 +188,8 @@ def wanted(rows, chats, listed):
         if (c['status'] != ARCHIVED or not r or not (r.get('read') or r.get('known')) or not r.get('updated')
                 or ts(c['updated']) > ts(r['updated']) or k.get('running') or k.get('open')):
             out.append(i)
-    return out
+    return out + [i for i, k in chats.items() if i not in listed and (k.get('running') or k.get('open'))
+                  and not rows.get(i, {}).get('ended')]
 
 
 def gather(rows, full, since):
@@ -325,8 +327,9 @@ def which(a):
     gather(rows, full, data['at'])   # an ended chat answered already needs no second call
     for i in wanted(rows, {c['id']: c for c in data['chats']}, listed):
         print(i)
-    if more:
-        print('note: the list had more rows than it showed')
+    # A list that reaches back past the page has every chat begun since.
+    if more and all(ts(c['created']) > data['at'] for c in listed.values()):
+        print('note: every listed chat is newer than the page and there are more: list again with a higher limit')
 
 
 def run(a):
