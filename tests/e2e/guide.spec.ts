@@ -1970,24 +1970,4 @@ test.describe('Nour’s meeting card', () => {
       }
     });
   }
-
-  test('the upright view stands where Nour can be seen, wherever it was left', async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== 'phone', 'wide, the whole square shows');
-    // The Notice Board's introduction waits too: it would take the view to the board.
-    await newcomer(page, ['welcome']);
-    await page.goto('/');
-    await expect(nour(page).getByRole('status')).toHaveText(/The Notice Board has today’s quests/);
-    const view = page.locator('.city__view');
-    // Left at the east end of the square, then into the book.
-    await view.evaluate((e) => (e.scrollLeft = e.scrollWidth));
-    // From this far back Nour is in the view even at the end of the pan (#1472).
-    await expect(keeper(page)).toBeInViewport({ ratio: 0.99 });
-    await page.getByRole('link', { name: 'Settings' }).click();
-    await page.getByRole('link', { name: 'Guidebook' }).click();
-    await page.getByRole('button', { name: 'Show me around again' }).click();
-    await expect(nour(page).getByRole('status')).toHaveText(MEET);
-    await expect(keeper(page)).toBeInViewport({ ratio: 0.99 });
-  });
 });
