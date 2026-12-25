@@ -414,7 +414,7 @@ describe('dashboard.sh', () => {
     expect(data.zone).toBe('UTC');
     expect(data.done).toMatchObject([{ day: '2031-06-01', pulls: [{ number: 5 }] }]);
     expect(data.ahead).toMatchObject({ exact: true, count: 0 });
-    expect([data.dev.state, data.limits]).toEqual(['red', []]);
+    expect([data.dev?.state, data.limits]).toEqual(['red', []]);
   });
 
   it('runs from another folder, on the project it is given', () => {
