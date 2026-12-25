@@ -18,10 +18,20 @@ no() {
   echo "NOT READY: $*"
   exit 1
 }
+# A read that fails is asked for again: after the wait, giving up at once would cost the turn.
+tried() {
+  local out n=1
+  until out=$("$@"); do
+    [ "$n" -lt 4 ] || { echo "$out" && return 1; }
+    n=$((n + 1))
+    sleep 10
+  done
+  echo "$out"
+}
 read_pr() {
   local found
-  found=$(gh api "repos/$repo/pulls/$pr" \
-    --jq '"\(.state) \(.draft) \(.head.sha) \(.head.ref) \(.created_at) \(.mergeable_state)"') || no "couldn't read #$pr"
+  found=$(tried gh api "repos/$repo/pulls/$pr" \
+    --jq '"\(.state) \(.draft) \(.head.sha) \(.head.ref) \(.created_at) \(.mergeable)"') || no "couldn't read #$pr"
   read -r state draft now branch since mergeable <<<"$found"
 }
 look() {
@@ -142,7 +152,7 @@ fi
 wait "$waiting" || exit 1
 # A run that was still going may have turned red meanwhile, and the head may have moved.
 unchanged() {
-  later=$(red_specs 2>/dev/null) || no "$later"
+  later=$(tried red_specs 2>/dev/null) || no "$later"
   [ "$later" = "$specs" ] || no "another spec has gone red meanwhile; run this again"
   look
   [ "$now" = "$sha" ] || no "the head moved from $sha to $now; run this again"
@@ -152,9 +162,16 @@ scripts/places.sh take "$pr" full || no "stopped while waiting for a place"
 taken=yes
 # The wait can be long: looked at again.
 unchanged
-[ "$mergeable" != dirty ] || no "#$pr conflicts with its base, so no run would start; merge the base in"
+# GitHub works it out only when asked (null meanwhile), as merge-when-green.sh waits for it.
+for _ in 1 2 3 4 5 6; do
+  [ "$mergeable" = null ] || break
+  sleep 10
+  look
+done
+[ "$now" = "$sha" ] || no "the head moved from $sha to $now; run this again"
+[ "$mergeable" != false ] || no "#$pr conflicts with its base, so no run would start; merge the base in"
 # An `all checks` from before (ready, back to draft, ready) is not this run's.
-before=$(gate '[.check_runs[].id] | max // 0') || no "couldn't read the checks of $sha"
+before=$(tried gate '[.check_runs[].id] | max // 0') || no "couldn't read the checks of $sha"
 gh api -X POST "repos/$repo/pulls/$pr/ccr/ready_for_review" >/dev/null || no "GitHub refused to mark #$pr ready"
 taken=''
 echo "READY: #$pr at $sha"

@@ -282,41 +282,49 @@ describe('places.sh take', () => {
   });
 
   describe('the order', () => {
-    // The shapes of #1508: several issues in a row, a release with no date, and another table below.
-    const PLAN = [
-      "| Release | What it holds | Deadline (Adam's time) |",
-      '|---|---|---|',
-      "| **2.0.1**, fixes | Friends' names on the square on small screens (#50) | Sat 26 Dec, 00:30 |",
-      "| **2.1.0**, new | Choose your story (#1); large text in the keeper's room (#60) | Sat 26 Dec, 00:45 |",
-      '| **3.0.0**, a big step | Waits for Adam: what the big step is (#70) | set when he has chosen |',
-      '',
-      '| Size of a piece (lines changed) | Fastest seen | Cut by a quarter |',
-      '|---|---|---|',
-      '| Small, under 200 | #80: 12 minutes (next: #2, 15) | 9 minutes |',
-    ].join('\n');
+    // The table rows of #1508, the release plan, word for word as they were on 2026-12-25.
+    const PLAN = String.raw`| Release | What it holds | Deadline (Adam's time) |
+|---|---|---|
+| **2.0.1**, fixes | Friends' names on the square on small screens (#1478) | Sat 26 Dec, 00:30 |
+| **2.1.0**, new | Choose your story (#1482); large text in the keeper's room (#1459) | Sat 26 Dec, 00:45 |
+| **2.2.0**, new | Report a bug or suggest something (#1495); what's new and what's planned (#1496) | Sat 26 Dec, 01:45 |
+| **2.3.0**, new | On/off switches for songs and speech (#862); a combo bonus in more activities (#570); a faster site (#137) | Sat 26 Dec, 02:45 |
+| **2.3.1**, fixes | The small finds (#1411), with the ones left in #1369, #1387 and #1458 | Sat 26 Dec, 03:30 |
+| **2.4.0**, new | Volume sliders (#1524); your journey of lessons, and back to any of them (#1525) | Sat 26 Dec, 05:00 |
+| **2.5.0**, new | For the keeper: a player's profile and history (#1523); a number for every lesson, and a jump straight to it (#1526). The Market's countdown to new goods (#1528) | Sat 26 Dec, 06:15 |
+| **3.0.0**, a big step | Waits for Adam: what the big step is | set when he has chosen |
+
+| Size of a piece (lines changed) | Fastest seen | Cut by a quarter |
+|---|---|---|
+| Small, under 200 | #1405: 12 minutes (next: #1361, 15) | 9 minutes |
+| Middle, 300 to 800 | #1520: 29 minutes (next: #1469 and #1470, 45) | 22 minutes (34 in the keeper's room) |
+| Large, about 1,000, with screens | #1351: 118 minutes | 89 minutes |
+| Very large, about 2,000 | #1434 and #1353: 320 minutes | 240 minutes |`;
 
     it.each<[string, string, object]>([
       ['its own number in the plan', '', { fix: false, rank: 1 }],
-      ['an issue it closes, in an earlier release', 'Closes #50', { fix: false, rank: 0 }],
+      ['an issue it closes, in an earlier release', 'Closes #1478', { fix: false, rank: 0 }],
       ['the repair of dev', 'Why.\nFixes dev: red\n', { fix: true, rank: 1 }],
-      ['a release with no date', 'Fixes #70, closes #90', { rank: 1 }],
+      ['the last of several in a row', 'Fixes #1137, closes #1458', { rank: 1 }],
     ])('reads %s', (_, body, want) => {
-      answer('pull-1', { number: 1, body });
+      answer('pull-1482', { number: 1482, body });
       answer('plan', { body: PLAN });
       busy(20);
-      waits();
-      expect(inLine(1)).toMatchObject(want);
+      waits(take('full', 1482));
+      expect(inLine(1482)).toMatchObject(want);
     });
 
     it('takes no rank from a table that isn’t the releases’', () => {
       answer('plan', { body: PLAN });
+      // #1405 is in the table of sizes alone.
+      answer('pull-1405', { number: 1405, body: '' });
       busy(20);
-      waits(take('full', 2));
-      expect(inLine(2)?.rank).toBe(999);
+      waits(take('full', 1405));
+      expect(inLine(1405)?.rank).toBe(999);
     });
 
     it('reads again, while it waits, what GitHub didn’t answer the first time', () => {
-      answer('pull-1', { number: 1, body: 'Fixes dev: red' });
+      answer('pull-1', { number: 1, body: 'Closes #1482\nFixes dev: red' });
       answer('plan', { body: PLAN });
       busy(20);
       answer('kept', read('pull-1'));

@@ -31,6 +31,7 @@ const pull = (more: object = {}) =>
   answer('pull', {
     state: 'open',
     draft: true,
+    mergeable: true,
     head: { sha, ref: 'claude/x' },
     created_at: '2026-12-25T10:00:00Z',
     ...more,
@@ -125,6 +126,11 @@ echo "$*" >>"${at('placed')}"
     'gh',
     `cd "${fake}"
 for filter; do :; done
+# After the place is taken, as many calls that match the flaky pattern fail as are left.
+if [ -f left ] && [ -f placed ] && [ "$(cat left)" -gt 0 ] && echo "$*" | grep -qe "$(cat flaky)"; then
+  echo $(($(cat left) - 1)) >left
+  exit 1
+fi
 case "$*" in
 *ready_for_review*) echo "$*" >>marked ;;
 */logs) cat log ;;
@@ -202,11 +208,49 @@ describe('ready.sh', () => {
     expect(read('placed')).toBe('take 1 full\ndrop 1\n');
   });
 
-  it('refuses at once when the branch conflicts with its base after the wait', () => {
-    pull({ mergeable_state: 'dirty' });
+  /** The pull request as it is once the place is taken. */
+  const afterTheWait = (more: object) => {
+    pull(more);
     copyFileSync(at('pull'), at('waited'));
     pull();
+  };
+
+  it('refuses when the branch conflicts with its base after the wait', () => {
+    afterTheWait({ mergeable: false, mergeable_state: 'draft' });
     expect(ready()).toEqual(refused('conflicts with its base'));
+    expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+  });
+
+  it('asks again while GitHub hasn’t worked out whether it conflicts', () => {
+    pull({ mergeable: false });
+    copyFileSync(at('pull'), at('known'));
+    afterTheWait({ mergeable: null, mergeable_state: 'unknown' });
+    tool('sleep', `cp "${at('known')}" "${at('pull')}"`);
+    expect(ready()).toEqual(refused('conflicts with its base'));
+  });
+
+  it('goes on when GitHub never works it out', () => {
+    afterTheWait({ mergeable: null });
+    expect(ready()).toMatchObject({ ok: true, marked: true });
+  });
+
+  const flaky = (call: string, times: number) => {
+    answer('flaky', call);
+    answer('left', String(times));
+  };
+
+  it.each([
+    ['the pull request', 'pulls/1 ', "couldn't read #1"],
+    ['the red specs', 'ci.yml/runs', 'NOT READY'],
+    ['the checks before marking', 'check_name=all', "couldn't read the checks"],
+  ])('keeps its turn over a few failed reads of %s after the wait', (_, call, why) => {
+    flaky(call, 3);
+    expect(ready()).toMatchObject({ ok: true, marked: true });
+    expect(read('placed')).toBe('take 1 full\n');
+    rmSync(at('placed'));
+    rmSync(at('marked'));
+    flaky(call, 99);
+    expect(ready()).toEqual(refused(why));
     expect(read('placed')).toBe('take 1 full\ndrop 1\n');
   });
 
