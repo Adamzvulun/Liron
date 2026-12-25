@@ -206,16 +206,22 @@ export const WIDE_FRIEND_SPOTS = [
  */
 export const SHORT = '(max-height: 500px)';
 export const SHORT_FRIEND_SPOTS = [
-  // Each side at two heights, so neighbors’ names have room to be whole.
-  { x: 920, feetY: 810 },
+  // Each side at two heights, so neighbors’ names have room to be whole. The first stands low
+  // enough for their name to pass under your feet (#1478).
+  { x: 920, feetY: 880 },
   { x: 1220, feetY: 900 },
-  { x: 795, feetY: 915 },
+  { x: 793, feetY: 800 },
   { x: 1470, feetY: 800 },
 ];
+/** A small computer window: as sideways, but its names are wider and the Notice Board’s sign too,
+ * so the outer left one stands further in, the name under the first one’s face (#1478). */
+export const SMALL_FRIEND_SPOTS = SHORT_FRIEND_SPOTS.map((spot, i) =>
+  i === 2 ? { x: 820, feetY: 810 } : spot,
+);
 /** In a window drawn smaller than this the two rows stand closer than a name is tall (12 px): only
- * the back row of four is seated, clear of each other and of the Notice Board’s sign. */
+ * four are seated, further apart. City marks it `city--small` for the CSS. */
 export const computerSeats = (scale: number) =>
-  scale < 0.372 ? WIDE_FRIEND_SPOTS.slice(4) : WIDE_FRIEND_SPOTS;
+  scale < 0.372 ? SMALL_FRIEND_SPOTS : WIDE_FRIEND_SPOTS;
 export const FRIEND_SCALE = 0.54;
 
 /** Where Nour, the lamplighter, stands (the-guide.md §2, #406): beside the player. */

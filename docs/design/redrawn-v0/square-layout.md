@@ -8,8 +8,8 @@ The look is [redrawn-v0](README.md), unchanged. This page says only where things
 | Mode | When | Signs | Friends | Top |
 |---|---|---|---|---|
 | **Upright** | `city--pan` | upright set | eight, `FRIEND_SPOTS` | two rows |
-| **Sideways** | `city--short` (500 px tall or less) | small set | four, `SHORT_FRIEND_SPOTS` | one row, 44 px |
-| **Computer** | the rest | wide set | eight, `WIDE_FRIEND_SPOTS` | one row, 60 px |
+| **Sideways** | `city--short` (500 px tall or less) | small set | four, `SHORT_FRIEND_SPOTS`, two each side of you (#1478) | one row, 44 px |
+| **Computer** | the rest | wide set | eight, `WIDE_FRIEND_SPOTS`; a small window (stage scale under 0.372: under 893 px wide and 670 px tall) seats four, `SMALL_FRIEND_SPOTS`, `city--small` | one row, 60 px |
 
 ## 1. Signs
 **Size:** a sign is drawn in stage pixels at the approved size (name 27) and grows to keep its name at 14 px, or, on a computer and a sideways phone, at the size it had before the camera stood back: `signScale` and `wordScale` in `city/layout.ts`. Past `TINY` (upright) or `TINY_WIDE` a sign is its badge alone.
@@ -26,7 +26,7 @@ The look is [redrawn-v0](README.md), unchanged. This page says only where things
 
 ## 2. Names under friends
 - 18 stage pixels, at least **12 px** on the screen (#1472): `kn = max(1, 12 / (18 × scale))`, scaled from the tag's top middle. Today they are about 5 px on the smallest phones, held either way.
-- At most 170 stage pixels wide (`max-width: calc(170px / kn)`), 146 sideways, 230 upright, then "…". The spots are far enough apart that neighbors can't meet, whatever the name. The whole name stays in the link's label.
+- At most 170 stage pixels wide (`max-width: calc(170px / kn)`), 208 sideways, 248 in a small computer window, 230 upright, then "…". The spots are far enough apart that neighbors can't meet, whatever the name, and on computers and sideways the names pass under your feet (#1478). The whole name stays in the link's label.
 - Tag: `top: calc(100% - 17px)`, line height 1.2, no padding above or below, 8 / kn at the sides, paper `#F9E9C4`.
 - **Upright spots** (#1472) are two beside you on the circle (870 and 1340, at 850), three on its front rim (at 1060) and three below (at 1270), each row at 1160, 920 and 1400.
 

@@ -769,38 +769,111 @@ for (const [width, height] of [
   });
 }
 
-for (const [width, height] of [[844, 390]] as const) {
+/** Four friends of ordinary names, on the square. */
+async function ordinary(page: Page, width: number, height: number, extras: Extras = {}) {
+  await page.setViewportSize({ width, height });
+  const friends = ['Benjamin', 'Isabella', 'Samantha', 'Jonathan'].map((name, i) =>
+    friendCard(`00000000-0000-0000-0000-0000000000f${i}`, name),
+  );
+  await player(
+    page,
+    { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
+    { ...extras, fellowship: { friends } },
+  );
+  await page.goto('/');
+  await expect(page.locator('.city__friend-name')).toHaveCount(4);
+  await expect(page.locator('.city__avatar path').first()).toBeAttached();
+  await page.evaluate(() => document.fonts.ready);
+}
+
+/** The names cut short, and each pair lying on one another. */
+const nameFaults = (page: Page) =>
+  page.locator('.city__friend-name').evaluateAll((tags) =>
+    tags.flatMap((tag, i) => {
+      const a = tag.getBoundingClientRect();
+      const met = tags.slice(i + 1).filter((other) => {
+        const b = other.getBoundingClientRect();
+        return a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y;
+      });
+      return [
+        ...(tag.scrollWidth > tag.clientWidth ? [`${tag.textContent} is cut`] : []),
+        ...met.map((other) => `${tag.textContent} is on ${other.textContent}`),
+      ];
+    }),
+  );
+
+for (const [width, height] of [
+  [640, 501],
+  [640, 520],
+  [700, 560],
+  [800, 600],
+  [844, 390],
+] as const) {
   test(`at ${width}x${height} four ordinary names stand whole, none on another`, async ({
     page,
   }) => {
     test.skip(onPhone(), 'the size is set here; one run is enough');
-    await page.setViewportSize({ width, height });
-    const friends = ['Isabella', 'Samantha', 'Benjamin', 'Jonathan'].map((name, i) =>
-      friendCard(`00000000-0000-0000-0000-0000000000f${i}`, name),
-    );
-    await player(
-      page,
-      { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
-      { fellowship: { friends } },
-    );
-    await page.goto('/');
-    await expect(page.locator('.city__friend-name')).toHaveCount(4);
-    await page.evaluate(() => document.fonts.ready);
-    const faults = () =>
-      page.locator('.city__friend-name').evaluateAll((tags) =>
-        tags.flatMap((tag, i) => {
-          const a = tag.getBoundingClientRect();
-          const met = tags.slice(i + 1).filter((other) => {
-            const b = other.getBoundingClientRect();
-            return a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y;
-          });
-          return [
-            ...(tag.scrollWidth > tag.clientWidth ? [`${tag.textContent} is cut`] : []),
-            ...met.map((other) => `${tag.textContent} is on ${other.textContent}`),
-          ];
-        }),
+    await ordinary(page, width, height);
+    await expect.poll(() => nameFaults(page)).toEqual([]);
+  });
+}
+
+// As many as before the camera stood back (#1478): one of the four.
+test('at 640x400 no ordinary name but Samantha’s is cut', async ({ page }) => {
+  test.skip(onPhone(), 'the size is set here; one run is enough');
+  await ordinary(page, 640, 400);
+  await expect
+    .poll(async () => (await nameFaults(page)).filter((f) => f !== 'Samantha is cut'))
+    .toEqual([]);
+});
+
+// The figure as drawn, part by part, with the pet and what stands out furthest beside it. A part's
+// box is at least as large as the part, so no overlap here means none on screen.
+for (const [width, height] of [
+  [568, 320],
+  [640, 360],
+  [640, 400],
+  [667, 375],
+  [740, 360],
+  [844, 390],
+  [932, 430],
+  [640, 501],
+  [700, 560],
+] as const) {
+  test(`at ${width}x${height} your figure hides no letter of a friend’s name`, async ({ page }) => {
+    test.skip(onPhone(), 'the size is set here; one run is enough');
+    await ordinary(page, width, height, {
+      owned: ['lamp', 'fennec', 'oud'],
+      avatar: {
+        build: 'broad',
+        skin: 'sand',
+        face: 'cheerful',
+        hair: 'crop',
+        hairColour: 'brown',
+        beard: 'none',
+        gear: { torso: 'tunic', back: 'oud', hand: 'lamp', pet: 'fennec' },
+      },
+    });
+    await expect(page.locator('.city__avatar [data-wear="fennec"]')).toBeAttached();
+    const hidden = await page.evaluate(() => {
+      const parts = [...document.querySelectorAll('.city__avatar :is(path, ellipse)')].map((e) =>
+        e.getBoundingClientRect(),
       );
-    await expect.poll(faults).toEqual([]);
+      return [...document.querySelectorAll('.city__friend-name')].flatMap((tag) => {
+        const words = document.createRange();
+        words.selectNodeContents(tag);
+        const [w, t] = [words.getBoundingClientRect(), tag.getBoundingClientRect()];
+        const [left, right] = [Math.max(w.left, t.left), Math.min(w.right, t.right)];
+        const under = parts.map((p) =>
+          Math.min(p.bottom, w.bottom) > Math.max(p.top, w.top)
+            ? Math.min(p.right, right) - Math.max(p.left, left)
+            : 0,
+        );
+        const most = Math.max(0, ...under);
+        return most > 0 ? [`${tag.textContent}: ${most.toFixed(1)} px`] : [];
+      });
+    });
+    expect(hidden).toEqual([]);
   });
 }
 

@@ -635,9 +635,13 @@
   text-overflow: ellipsis;
 }
 
-/* Upright and sideways the seats stand further apart (#1472). */
+/* Where four or upright eight are seated they stand further apart (#1472, #1478). */
 .city--short .city__friend-name {
-  max-width: calc(200px / var(--kn, 1));
+  max-width: calc(208px / var(--kn, 1));
+}
+
+.city--small .city__friend-name {
+  max-width: calc(248px / var(--kn, 1));
 }
 
 .city--pan .city__friend-name {
