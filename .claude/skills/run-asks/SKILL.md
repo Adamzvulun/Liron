@@ -95,7 +95,7 @@ A scheduled task wakes the front desk every hour. On each wake:
 4. The session that has the ask is alive (one with a part has had its look in 3). A `Session` line that names any other chat is old, in whichever ask: set it to `none`, or nobody can claim that ask. It has the front ask: nothing. Nobody has the front ask: send it there. It is on a later one: tell it to finish the step in hand, push, write `Next`, set that ask's `Session` to `none`, take `ask:working` off, and claim the front one.
 5. Archive any `waymark` chat that no open ask or part names in its `Session` line and no `Next` names in an `on the old machine` mark, once it is idle and has nothing unpushed.
 6. Refresh Adam's dashboard (below).
-7. The scheduled task stays when no ask is open: step 6 is then the whole check, for it alone keeps the page fresh and reads Adam's ideas.
+7. The scheduled task stays when no ask is open: steps 5 and 6 are then the whole check, for nothing else closes the last chats, keeps the page fresh and reads Adam's ideas.
 
 **Adam's dashboard** is a private page: the newest `Team dashboard` that `list_artifacts` shows as `mine`. Its data, costs, tokens, link and other projects' names never reach GitHub. Five steps, about nine calls and one more for each chat step 2 names. When one fails, stop there: the last good page stays up, and your report says what failed. His ideas are saved all the same.
 
