@@ -283,8 +283,8 @@ exec '${realGit}' "$@"`,
 });
 
 describe('delete-branches.yml', () => {
-  const yml = readFileSync('.github/workflows/delete-branches.yml', 'utf8');
   it('is started only by hand, by the owner, from dev, with one permission', () => {
+    const yml = readFileSync('.github/workflows/delete-branches.yml', 'utf8');
     expect(yml).toMatch(/^on:\n {2}workflow_dispatch:\n/m);
     expect(yml).not.toMatch(/^ {2}(push|schedule|pull_request|workflow_run):/m);
     expect(yml).toContain('github.actor == github.repository_owner &&');
