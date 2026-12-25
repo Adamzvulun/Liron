@@ -17,7 +17,7 @@ export type Ambient = 'square' | 'house' | 'market' | 'board';
  * keyed tones and their noise. `clicks`: presses and chimes. `places`: each place's bed.
  */
 export type Volume = 'voices' | 'tones' | 'clicks' | 'places';
-export const DEFAULT_VOLUMES: Record<Volume, number> = {
+const DEFAULT_VOLUMES: Record<Volume, number> = {
   voices: 100,
   tones: 100,
   clicks: 100,

@@ -1,13 +1,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { apply, BEDS, CUES, cue, playing, resetForTests, start, TAP } from './citySound.ts';
+import { apply, BEDS, CUES, cue, playing, resetForTests, sample, start, TAP } from './citySound.ts';
 import { setVolume } from './sound.ts';
 
 // The city's synthesizer (task 4.6): what each cue and bed schedules on a stand-in context.
+
+interface FakeNode {
+  gain: { linearRampToValueAtTime: unknown };
+  stop: unknown;
+  disconnect: unknown;
+  [other: string]: unknown;
+}
 
 function fakeContext() {
   const made: string[] = [];
   const started: number[] = [];
   const peaks: number[] = [];
+  const nodes: FakeNode[] = [];
   const param = () => ({
     value: 0,
     setValueAtTime: vi.fn(),
@@ -15,9 +23,9 @@ function fakeContext() {
     exponentialRampToValueAtTime: vi.fn(),
     cancelScheduledValues: vi.fn(),
   });
-  const node = (kind: string) => {
+  function node(kind: string) {
     made.push(kind);
-    return {
+    const it: FakeNode = {
       gain: param(),
       frequency: param(),
       Q: param(),
@@ -30,7 +38,9 @@ function fakeContext() {
       stop: vi.fn(),
       onended: null,
     };
-  };
+    nodes.push(it);
+    return it;
+  }
   const ctx = {
     currentTime: 5,
     sampleRate: 8000,
@@ -41,7 +51,7 @@ function fakeContext() {
     createBufferSource: () => node('noise'),
     createBuffer: (_c: number, n: number) => ({ getChannelData: () => new Float32Array(n) }),
   };
-  return { ctx: ctx as unknown as BaseAudioContext, made, started, peaks };
+  return { ctx: ctx as unknown as BaseAudioContext, made, started, peaks, nodes };
 }
 
 afterEach(() => resetForTests());
@@ -75,6 +85,20 @@ describe('cues', () => {
     const all = [TAP.gain, ...Object.values(CUES).flatMap((ns) => ns.map((n) => n.gain))];
     expect(Math.max(...all)).toBeLessThanOrEqual(0.1);
     expect(Math.max(...Object.values(BEDS).map((b) => b.gain))).toBeLessThanOrEqual(0.05);
+  });
+});
+
+describe('a Morse sample', () => {
+  it('cuts the one before by ramping it down, never by pulling it out', () => {
+    const f = fakeContext();
+    start(f.ctx);
+    const before = f.nodes.length;
+    sample('tones');
+    const [osc, key] = f.nodes.slice(before);
+    sample('tones');
+    expect(key?.gain.linearRampToValueAtTime).toHaveBeenLastCalledWith(0, 5.005);
+    expect(osc?.stop).toHaveBeenLastCalledWith(5.005);
+    expect(key?.disconnect).not.toHaveBeenCalled();
   });
 });
 

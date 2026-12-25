@@ -471,6 +471,10 @@ test.describe('a phone whose volume a page can’t set', () => {
     if (!line || !morse || !heading) throw new Error('not drawn');
     expect(line.y).toBeGreaterThan(heading.y);
     expect(line.y).toBeLessThan(morse.y);
+    // It is a row like the others: nothing stands between it and the next one.
+    const next = await row(page, 'Morse').boundingBox();
+    if (!next) throw new Error('not drawn');
+    expect(Math.abs(line.y + line.height - next.y)).toBeLessThan(1);
     await fadesDone(page);
     expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   });
@@ -788,7 +792,7 @@ window.YT = { Player: class {
   getCurrentTime() { return 0; }
   getDuration() { return 200; }
   seekTo() {}
-  playVideo() {}
+  playVideo() { this.played = true; }
   pauseVideo() {}
   destroy() {}
 } };
@@ -819,16 +823,36 @@ window.onYouTubeIframeAPIReady();`,
       );
     const players = () =>
       page.evaluate(() => (window as unknown as { __players: unknown[] }).__players.length);
-    for (const [set, share] of VOICES) {
-      await choose(page, set);
+    const open = async () => {
       await page.goto('/caravanserai?open=song');
       await page.getByLabel('A YouTube link to a song in Arabic').fill(`https://youtu.be/${ID}`);
       await page.getByRole('button', { name: 'Sing it' }).click();
       await expect(page.getByText('بيت كبير جدا')).toBeVisible();
-      await expect.poll(volume).toBe(share * 100);
+    };
+    const review = async () => {
       const before = await players();
       await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
       await expect.poll(players).toBeGreaterThan(before);
+    };
+    // Voices never moved: YouTube keeps its own volume, so neither player is told one.
+    const told = () =>
+      page.evaluate(() =>
+        (window as unknown as { __players: { volume?: number }[] }).__players.map((p) => p.volume),
+      );
+    await open();
+    await review();
+    // Playing comes after the point where a volume would be set.
+    await page.waitForFunction(() =>
+      Boolean(
+        (window as unknown as { __players: { played?: boolean }[] }).__players.at(-1)?.played,
+      ),
+    );
+    await expect.poll(told).toEqual([undefined, undefined]);
+    for (const [set, share] of VOICES) {
+      await choose(page, set);
+      await open();
+      await expect.poll(volume).toBe(share * 100);
+      await review();
       await expect.poll(volume).toBe(share * 100);
     }
   });

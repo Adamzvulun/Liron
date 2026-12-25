@@ -207,7 +207,8 @@ export function apply(place: Ambient | null) {
 /** A keyed tone, short then long, at the lessons' own pitch and level. */
 function keyed() {
   if (!ctx || !out) return null;
-  const osc = ctx.createOscillator();
+  const c = ctx;
+  const osc = c.createOscillator();
   const key = ctx.createGain();
   osc.frequency.value = 600;
   const t0 = ctx.currentTime + 0.05;
@@ -226,7 +227,14 @@ function keyed() {
   osc.start(t0);
   osc.stop(t0 + 0.45);
   osc.onended = () => key.disconnect();
-  return () => key.disconnect();
+  // Cut short as the lessons are, over 5 ms: a disconnect pops.
+  return () => {
+    const t = c.currentTime;
+    key.gain.cancelScheduledValues(t);
+    key.gain.setValueAtTime(key.gain.value, t);
+    key.gain.linearRampToValueAtTime(0, t + 0.005);
+    osc.stop(t + 0.005);
+  };
 }
 
 /** Seconds the sample of a place's bed holds before it fades. */

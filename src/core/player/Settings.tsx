@@ -288,9 +288,9 @@ function SoundGroup() {
     <Group title={lively ? 'Sound and movement' : 'Sound'} icon="sound">
       {VOLUMES.map(([kind, title]) =>
         kind === 'voices' && locked ? (
-          <p key={kind} className="settings__row settings__note">
+          <div key={kind} className="settings__row settings__note">
             Voices: use your phone’s volume buttons.
-          </p>
+          </div>
         ) : (
           <SliderRow
             key={kind}
