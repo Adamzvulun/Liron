@@ -268,8 +268,24 @@ test(`“${switchTo.anyway}” ignores a double tap’s second tap, then takes a
   await toSettings(page, switchTo);
   await expect(button(page, switchTo.anyway)).toHaveCount(0);
   expect(await boxOf(button(page, switchTo.press))).toEqual(first);
+  // The second tap is made in the page, as the button is drawn: inside its first moment on any
+  // machine. A tap sent before that hits “Forget Keeper”, which is at that spot until then (#1425).
+  await page.evaluate(
+    ({ x, y, name }) => {
+      new MutationObserver((_, watch) => {
+        const under = document.elementFromPoint(x, y)?.closest('button');
+        if (under?.textContent !== name) return;
+        watch.disconnect();
+        Object.assign(window, { tappedAgain: true });
+        const tap = { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: y };
+        for (const type of ['mousedown', 'mouseup', 'click'])
+          under.dispatchEvent(new MouseEvent(type, tap));
+      }).observe(document.body, { childList: true, subtree: true });
+    },
+    { x: second.x + second.width / 2, y: second.y + second.height / 2, name: switchTo.anyway },
+  );
   await press(first);
-  await press(second);
+  await page.waitForFunction(() => 'tappedAgain' in window);
   await expect(button(page, switchTo.anyway)).toBeVisible();
   await nothingLeft(page, switchTo, auth);
   await press(second);
