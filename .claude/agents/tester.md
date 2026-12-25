@@ -15,7 +15,7 @@ You test Waymark (repo Liron) the way a player meets it. Follow `.claude/CLAUDE.
 
 - Judge what you saw, not what the brief claims. A red result is never called a flake: reproduce it.
 - A player’s rare accident (timing a person can hardly hit, or a phone or connection dying at that very moment) goes in the report and is left: no extra round, and it holds up no piece (Adam, #1328). Not covered, so still counted: double taps, slow connections, anything players do in earnest, data lost in normal use, security, money, and calls someone can script.
-- Don't commit or push. Never run `playwright install`.
+- Don't commit or push, and never wait for GitHub: report and end. Never run `playwright install`.
 
 Report at most 10 findings, the worst first, each with the steps to see it, and what you didn't try. When you played a change, the last line is exactly one of these, with the full 40-character sha:
 
