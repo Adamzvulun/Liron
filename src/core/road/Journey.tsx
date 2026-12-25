@@ -1,0 +1,401 @@
+// A hall's road as a screen of its own (#1532, docs/design/journey.md): the chapters, each step
+// done, where you stand and the next three. It is a station of the hall (useStation); a step
+// played again (replay.ts) is one more history entry on top of it, so Back returns here.
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { StepBack } from '../city/PlaceScreen.tsx';
+import { StationPicture } from '../places/StationPicture.tsx';
+import type { PlaceId } from '../places/pictures.ts';
+import { guardButtons, guardPage } from '../player/useDialogFocus.ts';
+import type { SubjectApi } from '../subject.ts';
+import { Button } from '../ui/Button.tsx';
+import { FailedCard } from '../ui/FailedCard.tsx';
+import { Panel } from '../ui/Panel.tsx';
+import { focusStation, isLost, moveFocus } from '../ui/screenFocus.ts';
+import { journeyRows, type JourneyChapter } from './journey.ts';
+import { PlayingAgainContext, replayApi, type Again, type Replay } from './replay.ts';
+import { HALL_DOOR, type RoadAnswer, type RoadChapter, type RoadStep } from './road.ts';
+import '../player/settings.css';
+import './road.css';
+
+/** What a subject's saved state says for its journey. */
+export interface JourneyData {
+  answer: RoadAnswer;
+  steps: readonly RoadStep[];
+  chapters: readonly RoadChapter[];
+  done: (step: RoadStep) => boolean;
+  /** Asked only of a finished step. */
+  again: (step: RoadStep) => Again;
+}
+
+export interface JourneyProps {
+  api: SubjectApi;
+  /** Keeps its identity until the facts it reads with change. */
+  read: (state: unknown) => JourneyData;
+  /** The hall's name on the way back. */
+  hall: string;
+  place: PlaceId;
+  onBack: () => void;
+  /** Opens a door of the hall, or the hall itself. */
+  onOpen: (door: string) => void;
+  /** Opens a door on top of the journey: Back returns here. */
+  onVisit: (door: string) => void;
+  loading: string;
+  failed: string;
+  /** Shows a beat; a subject with its own script marks it up here. */
+  text?: (words: string) => ReactNode;
+}
+
+/** What the journey keeps in its history entry: how it was left, and the step played on top. */
+const entry = () =>
+  (window.history.state ?? {}) as { open?: string[]; at?: string; replay?: string };
+const replayed = () => entry().replay;
+
+export function Journey({ api, read, loading, failed, ...rest }: JourneyProps) {
+  const [loaded, setLoaded] = useState<{ state: unknown } | 'failed' | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.loadState().then(
+      (state) => live && setLoaded({ state }),
+      (error: unknown) => {
+        console.error(error);
+        if (live) setLoaded('failed');
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [api]);
+  const data = useMemo(
+    () => (loaded && loaded !== 'failed' ? read(loaded.state) : null),
+    [loaded, read],
+  );
+  if (data) return <Loaded api={api} data={data} {...rest} />;
+  return (
+    <>
+      <StationPicture place={rest.place} />
+      <StepBack to={rest.hall} onBack={rest.onBack} />
+      {loaded === 'failed' ? (
+        <FailedCard>{failed}</FailedCard>
+      ) : (
+        <p className="lesson__loading">{loading}</p>
+      )}
+    </>
+  );
+}
+
+function Loaded({
+  api,
+  data,
+  hall,
+  place,
+  onBack,
+  onOpen,
+  onVisit,
+  text = (w) => w,
+}: Omit<JourneyProps, 'read' | 'loading' | 'failed'> & { data: JourneyData }) {
+  const { answer, steps, chapters, done, again } = data;
+  const here = answer.position?.index ?? -1;
+  const journey = journeyRows(steps, chapters, done, here);
+  const id = useId();
+  const root = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  /** Rows pressed: each is the other way round from how it started. */
+  const [pressed, setPressed] = useState<ReadonlySet<string>>(() => new Set(entry().open));
+  const [playing, setPlaying] = useState(replayed);
+  const [round, setRound] = useState(0);
+  const leaving = useRef(false);
+  /** The step whose button takes the focus as the list shows again. */
+  const [left] = useState(() => entry().at);
+  const from = useRef(left);
+
+  useEffect(() => {
+    const onPop = () => {
+      leaving.current = false;
+      setPlaying(replayed());
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const step = playing ? steps.find((s) => s.id === playing) : undefined;
+  const found = step && done(step) ? again(step) : null;
+  const replay = found === 'visit' ? null : found;
+  const isPlaying = replay !== null;
+
+  // It opens where you stand: the title has the focus, and your step is brought into sight.
+  useEffect(() => {
+    if (isPlaying || left) return;
+    guardPage();
+    if (isLost(document.activeElement)) moveFocus(title.current);
+    const spot = root.current?.querySelector('[aria-current="step"]');
+    const box = spot?.getBoundingClientRect();
+    if (box && (box.bottom > window.innerHeight || box.top < 0))
+      spot?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    // Once, as the list first shows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Back from a step’s room, or from playing it again: the same rows open, its button focused.
+  useLayoutEffect(() => {
+    if (isPlaying || !from.current) return;
+    const button = root.current?.querySelector<HTMLElement>(`[data-step="${from.current}"] button`);
+    from.current = undefined;
+    guardPage();
+    button?.focus({ preventScroll: true });
+    button?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [isPlaying]);
+  useEffect(() => {
+    if (isPlaying) from.current = playing;
+  }, [isPlaying, playing]);
+
+  const back = useCallback(() => {
+    // Pressed twice before the first lands, it would leave the hall's journey too.
+    if (leaving.current || !replayed()) return;
+    leaving.current = true;
+    window.history.back();
+  }, []);
+  const restart = useCallback(() => setRound((n) => n + 1), []);
+  const play = (stepId: string) => {
+    if (replayed()) return;
+    window.history.pushState({ ...(window.history.state as object), replay: stepId }, '');
+    setRound((n) => n + 1);
+    setPlaying(stepId);
+  };
+
+  if (replay)
+    return (
+      <Playing
+        key={`${playing}:${round}`}
+        api={api}
+        replay={replay}
+        place={replay.place ?? place}
+        back={back}
+        again={restart}
+      />
+    );
+
+  const press = (key: string) =>
+    setPressed((was) => {
+      const now = new Set(was);
+      if (!now.delete(key)) now.add(key);
+      return now;
+    });
+
+  /** A row that opens in place (the look of Settings' rows). */
+  const row = (
+    key: string,
+    Title: 'h3' | 'h4',
+    name: string,
+    note: ReactNode,
+    startsOpen: boolean,
+    part: () => ReactNode,
+  ) => {
+    const open = pressed.has(key) !== startsOpen;
+    return (
+      <div key={key}>
+        <div className={`settings__row${open ? ' is-open' : ''}`}>
+          <Title className="journey__chapter">
+            <button
+              type="button"
+              className="settings__press"
+              aria-expanded={open}
+              aria-controls={`${id}-${key}`}
+              aria-describedby={`${id}-${key}-note`}
+              onClick={() => press(key)}
+            >
+              {name}
+            </button>
+          </Title>
+          <small id={`${id}-${key}-note`} className="settings__note">
+            {note}
+          </small>
+          <svg className="settings__arrow" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 5l7 7-7 7" />
+          </svg>
+        </div>
+        {open && <div id={`${id}-${key}`}>{part()}</div>}
+      </div>
+    );
+  };
+
+  const count = (n: number) => (n === 1 ? 'step' : 'steps');
+  const allDone = (n: number) => (
+    <>
+      <span aria-hidden="true">✓ </span>
+      {n === 1 ? '1 step done' : `All ${n} steps done`}
+    </>
+  );
+
+  const current = (s: RoadStep) => {
+    const { now, waiting } = answer;
+    const line = now.kind === 'step' ? now.step.invite : now.line;
+    const door = now.kind === 'step' ? now.step.door : now.door;
+    const ready = now.kind === 'step' && now.step.id === s.id;
+    const held =
+      waiting?.step.id === s.id
+        ? waiting.line
+        : now.kind === 'meanwhile' && now.why === 'closed'
+          ? now.line
+          : s.invite;
+    return (
+      <div className="road-next__done">
+        <p className="road-next__kicker">You are here</p>
+        <p className="road-next__title">{s.title}</p>
+        <p className="road-next__beat">{text(ready ? s.invite : held)}</p>
+        {ready ? (
+          <Button onClick={() => onOpen(s.door)}>Go</Button>
+        ) : (
+          // With the road closed and only the hall to go to, the line above has said it all.
+          !(now.kind === 'meanwhile' && now.why === 'closed' && door === HALL_DOOR) && (
+            <Button onClick={() => onOpen(door)}>Next: {text(line.replace(/\.$/, ''))}</Button>
+          )
+        )}
+      </div>
+    );
+  };
+
+  const visit = (s: RoadStep) => {
+    window.history.replaceState({ ...entry(), open: [...pressed], at: s.id }, '');
+    onVisit(s.door);
+  };
+
+  const walked = (s: RoadStep) => {
+    const way = s.kind === 'rank' ? null : again(s);
+    return (
+      <div className="journey__step">
+        <div>
+          <span className="road__step">{s.title}</span>
+          {s.beat && <span className="road__beat">{text(s.beat)}</span>}
+        </div>
+        {way && (
+          <Button kind="plain" onClick={() => (way === 'visit' ? visit(s) : play(s.id))}>
+            {way === 'visit' ? 'Visit again' : 'Play again'}
+            <span className="visually-hidden">: {s.title}</span>
+          </Button>
+        )}
+      </div>
+    );
+  };
+
+  const chapter = (c: JourneyChapter, Title: 'h3' | 'h4') =>
+    row(
+      `c${c.number}`,
+      Title,
+      `Chapter ${c.number}: ${c.title}`,
+      c.here
+        ? `${c.done} of ${c.of} ${count(c.of)} done · you are here`
+        : c.done === c.of
+          ? allDone(c.of)
+          : `${c.done} of ${c.of} ${count(c.of)} done early`,
+      c.here,
+      () => (
+        <ol className="journey__steps">
+          {c.list.map((i) => {
+            const s = steps[i];
+            if (!s) return null;
+            return (
+              <li
+                key={s.id}
+                value={i + 1}
+                data-step={s.id}
+                aria-current={i === here ? 'step' : undefined}
+              >
+                {i === here ? current(s) : walked(s)}
+              </li>
+            );
+          })}
+        </ol>
+      ),
+    );
+
+  return (
+    <>
+      <StationPicture place={place} />
+      <StepBack to={hall} onBack={onBack} />
+      {/* A double tap's second presses nothing that moved under the finger. */}
+      <div ref={root} onClickCapture={guardButtons}>
+        <Panel title="Your journey" className="settings journey" titleRef={title}>
+          <p className="panel__note">
+            {answer.questline} ·{' '}
+            {here < 0
+              ? `all ${steps.length} steps done`
+              : `step ${here + 1} of ${steps.length} · chapter ${journey.chapter} of ${journey.chapters}`}
+          </p>
+          <div className="journey__rows">
+            {journey.rows.map((r) => {
+              if (!('chapters' in r)) return chapter(r, 'h3');
+              const [first, last] = [r.chapters[0]?.number, r.chapters.at(-1)?.number];
+              return row(
+                `t${first}`,
+                'h3',
+                `Chapters ${first} to ${last}`,
+                allDone(r.steps),
+                false,
+                () => <div className="journey__ten">{r.chapters.map((c) => chapter(c, 'h4'))}</div>,
+              );
+            })}
+          </div>
+          {journey.next.length > 0 && (
+            <>
+              <h3 className="road__part">Ahead</h3>
+              <ol className="journey__steps journey__steps--ahead">
+                {journey.next.map((i) => (
+                  <li key={i} value={i + 1}>
+                    {steps[i]?.title}
+                  </li>
+                ))}
+              </ol>
+              {journey.more > 0 && (
+                <p className="road__more">
+                  and {journey.more} more {count(journey.more)}
+                </p>
+              )}
+            </>
+          )}
+          {here < 0 && <p className="panel__note">You have walked the whole road.</p>}
+        </Panel>
+      </div>
+    </>
+  );
+}
+
+/** A finished step played again: the lesson on the guard, under the line that says so. */
+function Playing({
+  api,
+  replay,
+  place,
+  back,
+  again,
+}: {
+  api: SubjectApi;
+  replay: Replay;
+  place: PlaceId;
+  back: () => void;
+  again: () => void;
+}) {
+  // Both fixed as it opens: a lesson reads its api once.
+  const [guarded] = useState(() => replayApi(api, replay.state));
+  const [lesson] = useState(() => replay.render);
+  const value = useMemo(() => ({ back, again }), [back, again]);
+  useEffect(() => {
+    // A key that opened this, held or doubled, takes nothing in it.
+    guardPage();
+    return focusStation();
+  }, []);
+  return (
+    <>
+      <StationPicture place={place} />
+      <StepBack to="Your journey" onBack={back} />
+      <p className="playing-again">Playing again: your road stays where it is.</p>
+      <PlayingAgainContext value={value}>{lesson(guarded)}</PlayingAgainContext>
+    </>
+  );
+}
