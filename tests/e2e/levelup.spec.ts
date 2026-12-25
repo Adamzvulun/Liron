@@ -23,7 +23,9 @@ async function roundThatLevelsUp(page: Page) {
       },
     }),
   );
-  await page.getByRole('button', { name: /Instant Recognition/ }).click();
+  if (!page.url().includes('open=')) {
+    await page.getByRole('button', { name: /Instant Recognition/ }).click();
+  }
   await page.getByRole('button', { name: 'Start round' }).click();
   const keys = page.getByRole('group', { name: 'Letter keys' }).or(page.getByLabel('Letter keys'));
   await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
@@ -33,6 +35,9 @@ async function roundThatLevelsUp(page: Page) {
   await expect(dialog).toBeVisible({ timeout: 20_000 });
   return dialog;
 }
+
+/** Opened by its address, so one Back leads to the page before (#1385). */
+const STATION = '/signal-tower?open=recognition&run=short';
 
 /** A move made in the app, as its own links make it. */
 const go = (page: Page, to: string) =>
@@ -77,7 +82,7 @@ for (const [path, name] of [
     await page.goto('/');
     await go(page, path);
     await expect(page.getByRole('heading', { level: 1, name })).toBeFocused();
-    await go(page, '/signal-tower?run=short');
+    await go(page, STATION);
     const dialog = await roundThatLevelsUp(page);
     await page.goBack();
     const title = page.getByRole('heading', { level: 1, name });
@@ -144,7 +149,7 @@ for (const [what, path, under, button, state] of [
     await go(page, path);
     const below = page.getByRole('dialog', { name: under });
     await expect(below.getByRole('button', { name: button })).toBeFocused();
-    await go(page, '/signal-tower?run=short');
+    await go(page, STATION);
     const dialog = await roundThatLevelsUp(page);
     await page.goBack();
     await expect(below).toBeVisible();
@@ -183,7 +188,7 @@ test('Back to a Guidebook page under a level-up: focus stays in the dialog', asy
   await page.goto('/guidebook?page=market');
   const title = page.getByRole('heading', { name: 'The Market', exact: true });
   await expect(title).toBeVisible();
-  await go(page, '/signal-tower?run=short');
+  await go(page, STATION);
   const dialog = await roundThatLevelsUp(page);
   await page.goBack();
   await expect(title).toBeVisible();
@@ -194,4 +199,21 @@ test('Back to a Guidebook page under a level-up: focus stays in the dialog', asy
   await button.click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(title).toBeVisible();
+});
+
+// Back from a station is the hall (#1385), whose sign takes nothing from the dialog.
+test('Back to the hall under a level-up: focus stays in the dialog', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.clock.install();
+  await signedIn(page);
+  await page.goto('/signal-tower?run=short');
+  const dialog = await roundThatLevelsUp(page);
+  await page.goBack();
+  await expect(page.getByRole('tablist', { name: 'Rooms', includeHidden: true })).toBeAttached();
+  const button = dialog.getByRole('button', { name: 'Continue' });
+  await expect(button).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(button).toBeFocused();
+  await button.click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
