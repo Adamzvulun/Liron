@@ -488,6 +488,7 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await context.setOffline(false);
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByText('أهلا 2')).toBeVisible();
+    await expect(page.locator('.arabic__chat-lines')).toBeFocused();
     await expect(page.getByLabel('Your line, in Arabic')).toBeVisible();
     await expect(page.getByText('1 of 8', { exact: false })).toBeVisible();
   });
