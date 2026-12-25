@@ -1,7 +1,7 @@
 // "The Long Road In", the Caravanserai's main questline (#43, discovery 04): chapter I has one
 // milestone per script lesson and ends with a trial, the Painted Sign, that makes you ضيف
 // (Guest). The text is content data in content/arabic/questline.json.
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import questline from '../../../content/arabic/questline.json' with { type: 'json' };
 import type { ArabicProgress } from './progress.ts';
 import { WORD_CHAPTERS } from './core/wordChapters.ts';
@@ -9,22 +9,22 @@ import { WORD_CHAPTERS } from './core/wordChapters.ts';
 const Trial = z.object({
   name: z.string(),
   text: z.string(),
-  words: z.number().int().positive(),
-  accuracy: z.number().min(0).max(1),
-  xp: z.number().int().positive(),
+  words: z.number().check(z.int(), z.positive()),
+  accuracy: z.number().check(z.minimum(0), z.maximum(1)),
+  xp: z.number().check(z.int(), z.positive()),
 });
 
 const Chapter = z.object({
   questline: z.string(),
-  number: z.number().int().positive(),
+  number: z.number().check(z.int(), z.positive()),
   title: z.string(),
-  lessons: z.number().int().positive(),
+  lessons: z.number().check(z.int(), z.positive()),
   intro: z.string(),
   trial: Trial,
   outro: z.string(),
 });
 
-const Milestone = z.object({ lesson: z.number().int().positive(), text: z.string() });
+const Milestone = z.object({ lesson: z.number().check(z.int(), z.positive()), text: z.string() });
 
 export type Chapter = z.infer<typeof Chapter> & { milestones: string[] };
 
@@ -43,18 +43,18 @@ export const CHAPTER: Chapter = (() => {
 })();
 
 const Regular = z.object({
-  number: z.number().int().min(2),
+  number: z.number().check(z.int(), z.minimum(2)),
   /** The word chapter this regular comes with. */
-  wordChapter: z.number().int().positive(),
+  wordChapter: z.number().check(z.int(), z.positive()),
   title: z.string(),
   who: z.string(),
   intro: z.string(),
   /** Beats at 10, 20 and 30 of the chapter's words met. */
-  milestones: z.array(z.string()).length(3),
+  milestones: z.array(z.string()).check(z.length(3)),
   trial: Trial,
   outro: z.string(),
   /** The one who speaks is a woman (ADR 0038: the chat's grammar of gender). */
-  she: z.boolean().optional(),
+  she: z.optional(z.boolean()),
 });
 export type Regular = z.infer<typeof Regular>;
 
