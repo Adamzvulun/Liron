@@ -1,3 +1,4 @@
+import { comboBonus } from '../../../core/progress/combo.ts';
 import { enoughAnswered } from '../progress.ts';
 // The coffee corner's survival phrases (#45): small sets of the deck's own phrases, picked for
 // a first week of daily life (content/arabic/phrases.json lists the deck ids, plus our own four
@@ -115,8 +116,8 @@ export function understandQuestions(
 /** XP for passing a set, on top of 2 per phrase understood and 2 per phrase said. */
 export const SET_BONUS = 20;
 /** About 10 XP a minute over a 6–8 minute round (2026-11-04 review). */
-export const coffeeXp = (understood: number, said: number, passed: boolean) =>
-  2 * understood + 2 * said + (passed ? SET_BONUS : 0);
+export const coffeeXp = (byEar: readonly boolean[], said: number, passed: boolean) =>
+  2 * byEar.filter(Boolean).length + comboBonus(byEar) + 2 * said + (passed ? SET_BONUS : 0);
 
 /** A round's daily contract and event: none when too few of the set's phrases were answered. */
 export const coffeeEvents = (counts: boolean) => (counts ? [{ kind: 'coffee' }] : []);

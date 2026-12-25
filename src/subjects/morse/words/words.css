@@ -152,6 +152,18 @@
   font-weight: 800;
 }
 
+.words__last {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  column-gap: var(--space-2);
+}
+
+.lesson__copy .combo-mark {
+  margin: 8px 0 0;
+}
+
 .words__flash.is-wrong {
   color: var(--coral);
 }
