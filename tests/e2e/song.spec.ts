@@ -780,7 +780,7 @@ test('with no song opened yet, there are no kept lines to offer (#1412)', async 
   await expect(page.getByText('No songs yet. Paste a link above.')).toBeVisible();
   const review = page.getByRole('button', { name: 'Sing back your kept lines' });
   await expect(review).toHaveCount(0);
-  for (const width of [320, 375]) {
+  for (const width of [320, 375, 1280]) {
     await page.setViewportSize({ width, height: 700 });
     await page.screenshot({ path: test.info().outputPath(`songbook-${width}.png`) });
   }

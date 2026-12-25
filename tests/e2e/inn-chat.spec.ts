@@ -479,7 +479,7 @@ test.describe('Sit and talk at the inn (E17)', () => {
     // Still offline: the chat stays.
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(said).toBeVisible();
-    for (const width of [320, 375]) {
+    for (const width of [320, 375, 1280]) {
       await page.setViewportSize({ width, height: 700 });
       await page.screenshot({ path: test.info().outputPath(`offline-${width}.png`) });
     }
