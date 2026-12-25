@@ -54,7 +54,30 @@ function Gate({
   );
 }
 
-type LinkFailure = 'offline' | 'expired';
+/** 'busy': the sign-in service answered, but not about the link. */
+type LinkFailure = 'offline' | 'busy' | 'expired';
+
+const FAILED: Record<LinkFailure, string> = {
+  offline: 'Check your connection and try again.',
+  busy: 'Signing in isn’t working just now. Wait a minute, then try again.',
+  expired: EXPIRED,
+};
+
+/** The browser lock a tab holds while it takes a link in. */
+const LINK = 'waymark:link';
+
+/**
+ * Runs `run` in one tab at a time, so a second waiting link sees what the first did (#1440).
+ * A browser that refuses the lock runs it anyway.
+ */
+async function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await navigator.locks.request(LINK, run);
+  } catch (e) {
+    console.error('Waymark: no lock for an emailed link', e);
+    return run();
+  }
+}
 
 /** How long the sign-in service has to answer about a link. */
 const CHECK_MS = 10_000;
@@ -77,7 +100,7 @@ async function linkFailure(): Promise<LinkFailure | null> {
     });
     if (ok) return null;
     console.error('Waymark: an emailed link was refused', status);
-    return passing(status) ? 'offline' : 'expired';
+    return passing(status) ? 'busy' : 'expired';
   } catch (e) {
     console.error('Waymark: an emailed link couldn’t be checked', e);
     return 'offline';
@@ -87,7 +110,8 @@ async function linkFailure(): Promise<LinkFailure | null> {
 /**
  * In front of an emailed link for another account than the one signed in (#1431): taking it in
  * reloads that account's other tabs, so with work in one of them it asks first, and goes on by
- * itself once that is saved. Until then nothing is stored or sent.
+ * itself once that is saved. Until then nothing is stored, and the link's token is only asked about.
+ * Once another account has signed in since it began to wait, only a press opens it (#1440).
  */
 export function WaitingLinkScreen({
   link,
@@ -101,42 +125,72 @@ export function WaitingLinkScreen({
   const [places, setPlaces] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<LinkFailure | null>(null);
+  const [moved, setMoved] = useState(false);
+  /** The account signed in as this page began to wait. */
+  const [behind] = useState(signedInId);
   const going = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const asks = places !== null;
 
-  // The one way in, pressed or by itself. A link that fails must not show the screens of the
-  // account still signed in: it was one to set a password, and would set theirs.
-  const open = useCallback(async () => {
-    if (going.current) return;
-    going.current = true;
-    setBusy(true);
-    const other = () => !['', link].includes(signedInId());
-    let failure = other() ? await linkFailure() : null;
-    if (!failure) {
-      const answer = await supabase?.auth.initialize();
-      if (answer?.error) {
+  // Another account than this link's and the one it waited behind: the player hasn't been asked.
+  const since = useCallback(() => !['', link, behind].includes(signedInId()), [link, behind]);
+
+  // The one way in, pressed or by itself; `told` once the screen says what it costs since another
+  // account signed in. A link that fails must not show the screens of the account still signed in:
+  // it was one to set a password, and would set theirs.
+  const open = useCallback(
+    async (told = false) => {
+      if (going.current) return;
+      going.current = true;
+      setBusy(true);
+      const other = () => !['', link].includes(signedInId());
+      const failure = await inTurn(async () => {
+        if (!told && since()) return 'moved';
+        const refused = other() ? await linkFailure() : null;
+        if (refused) return refused;
+        const answer = await supabase?.auth.initialize();
+        if (!answer?.error) return null;
         console.error('Waymark: an emailed link couldn’t be opened', answer.error);
         const e = answer.error;
-        // Not by status alone: auth-js gives a link it can't read a 500.
-        const later = isAuthRetryableFetchError(e) || (isAuthApiError(e) && passing(e.status));
-        if (other()) failure = later ? 'offline' : 'expired';
-      }
-    }
-    if (failure) setFailed(failure);
-    else onOpen();
-  }, [link, onOpen]);
+        if (!other()) return null;
+        // No status, no answer: the connection. Not by status alone: auth-js gives a link it
+        // can't read a 500.
+        if (isAuthRetryableFetchError(e)) return e.status ? 'busy' : 'offline';
+        return isAuthApiError(e) && passing(e.status) ? 'busy' : 'expired';
+      });
+      if (failure === 'moved') {
+        going.current = false;
+        setBusy(false);
+        setMoved(true);
+      } else if (failure) setFailed(failure);
+      else onOpen();
+    },
+    [link, onOpen, since],
+  );
 
   useEffect(() => {
     let live = true;
     let timer: ReturnType<typeof setTimeout>;
     let seen: string[] = [];
+    let checked = false;
     const look = async () => {
+      if (since()) return setMoved(true);
       const here = signedInId();
       // A browser that doesn't answer: the first time as if nothing is held, later as last seen.
       seen = here && here !== link ? await workElsewhere(here, seen) : [];
       if (!live || going.current) return;
       if (!seen.length) return void open();
+      if (!checked) {
+        // An expired link says so before the player finishes anything for it (#1440). Any other
+        // failure may pass by the time it is opened.
+        const refused = await linkFailure();
+        if (!live || going.current) return;
+        checked = true;
+        if (refused === 'expired') {
+          going.current = true;
+          return setFailed(refused);
+        }
+      }
       setPlaces(seen);
       timer = setTimeout(() => void look(), 1000);
     };
@@ -145,13 +199,14 @@ export function WaitingLinkScreen({
       live = false;
       clearTimeout(timer);
     };
-  }, [link, open]);
+  }, [link, open, since]);
 
+  const shown = asks || moved;
   useEffect(() => {
-    if (asks || failed) heading.current?.focus();
-  }, [asks, failed]);
+    if (shown || failed) heading.current?.focus();
+  }, [shown, failed]);
 
-  if (!places && !failed) return wait;
+  if (!shown && !failed) return wait;
 
   return (
     <Gate title={failed ? 'This link didn’t open' : 'Before you go on'} titleRef={heading}>
@@ -161,9 +216,9 @@ export function WaitingLinkScreen({
       {failed ? (
         <div className="auth__form">
           <p className="auth__message auth__message--error" role="alert">
-            {failed === 'expired' ? EXPIRED : 'Check your connection and try again.'}
+            {FAILED[failed]}
           </p>
-          {failed === 'offline' && (
+          {failed !== 'expired' && (
             <Button onClick={() => window.location.reload()}>Try again</Button>
           )}
           {/* Replaced, so the link's token leaves the address and Back. */}
@@ -174,10 +229,21 @@ export function WaitingLinkScreen({
       ) : (
         <>
           <p className="auth__text" role="alert">
-            Your progress in another tab isn’t all saved yet, and opening this link now would lose
-            it. Finish {toSave(places ?? [])} there to save it. This page then goes on by itself.
+            {moved ? (
+              <>
+                A different account has signed in on this device while this page waited. Opening
+                this link now signs that account out, and anything not saved yet in its tabs is
+                lost, such as a new password.
+              </>
+            ) : (
+              <>
+                Your progress in another tab isn’t all saved yet, and opening this link now would
+                lose it. Finish {toSave(places ?? [])} there to save it. This page then goes on by
+                itself.
+              </>
+            )}
           </p>
-          <Button busy={busy} onClick={() => void open()}>
+          <Button busy={busy} onClick={() => void open(moved)}>
             Open the link anyway
           </Button>
         </>
