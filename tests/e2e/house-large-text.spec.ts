@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
+import { doublePress, heldEnter } from './second-tap.ts';
 
 // The Ledger and the Fellowship on a small phone with large text (#1459).
 
@@ -35,7 +36,10 @@ const faults = (page: Page, board: string) =>
     return found;
   });
 
-test('a friend’s house that failed to load opens on “Try again” (#1417)', async ({ page }) => {
+test('a friend’s house that failed to load opens on “Try again” (#1417)', async ({
+  page,
+  hasTouch,
+}) => {
   const id = '00000000-0000-0000-0000-0000000000b2';
   await signedIn(page, [], [], undefined, [], {
     fellowship: { friends: [friendCard(id, 'Basma')] },
@@ -60,6 +64,11 @@ test('a friend’s house that failed to load opens on “Try again” (#1417)', 
   await again.press('Enter');
   await expect.poll(() => reads).toBe(2);
   await expect(again).toBeFocused();
+  // One read each, though the button is back under the finger or key at once.
+  await doublePress(page, again, hasTouch);
+  expect(reads).toBe(3);
+  await heldEnter(page, again);
+  expect(reads).toBe(4);
   down = false;
   await again.press('Enter');
   await expect(page.getByText('Knocking at the door…')).toBeVisible();
@@ -69,7 +78,7 @@ test('a friend’s house that failed to load opens on “Try again” (#1417)', 
   await expect(page.getByRole('group', { name: /^Basma’s room/ })).toBeVisible();
   await expect(page.locator('body:focus')).toHaveCount(0);
   expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe('BODY');
-  expect(reads).toBe(3);
+  expect(reads).toBe(5);
 });
 
 const morse = {
