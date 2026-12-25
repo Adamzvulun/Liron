@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { differs, judge, sentTwice, shape } from './judge.ts';
+import { differs, isRead, judge, sentTwice, shape } from './judge.ts';
 
 const press = { node: 'a', name: 'Next', what: 'BUTTON ', url: '/x' };
 
@@ -32,5 +32,11 @@ describe('the rough hands’ judge (#1449)', () => {
     expect(differs(end, { ...end, url: '/' })).toBe('at /, not /x');
     expect(differs(end, { ...end, sent: ['POST /a ', 'POST /a '] })).toBe('having sent POST /a ');
     expect(differs(end, { ...end, shows: ['Back'] })).toBe('without “Remove”');
+  });
+  it('takes only a named function for a read, never one that writes or a new one', () => {
+    expect(isRead('/rest/v1/rpc/my_home')).toBe(true);
+    for (const write of ['new_friend_code', 'make_invite', 'delete_my_account', 'added_later'])
+      expect(isRead(`/rest/v1/rpc/${write}`)).toBe(false);
+    expect(isRead('/api/my_home')).toBe(false);
   });
 });

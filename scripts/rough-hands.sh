@@ -8,5 +8,5 @@ cd "$(dirname "$0")/.."
 [ $# -gt 0 ] || { echo "name the screens: the first word of each line of the table in tests/e2e/screens.ts" >&2; exit 2; }
 names=()
 while [ $# -gt 0 ] && [[ $1 != -* ]]; do names+=("$1"); shift; done
-joined=$(IFS='|'; echo "${names[*]}")
-ROUGH="^($joined)\$" exec npx playwright test -c tests/rough-hands/playwright.config.ts --trace off "$@"
+joined=$(IFS=,; echo "${names[*]}")
+ROUGH="$joined" exec npx playwright test -c tests/rough-hands/playwright.config.ts --trace off "$@"

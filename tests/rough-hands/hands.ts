@@ -2,15 +2,18 @@ import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
 import { expect, fadesDone, test } from '../e2e/fixtures.ts';
 import { SCREENS_AND_STATES } from '../e2e/screens.ts';
 import { settle } from '../e2e/sweep-measure.ts';
-import { differs, judge, sentTwice, shape, type End, type Press } from './judge.ts';
+import { differs, isRead, judge, sentTwice, shape, type End, type Press } from './judge.ts';
 
 // The rough hands (#1449): what review and play kept finding one at a time, tried on every
 // button and link of a screen. A screen is a line of tests/e2e/screens.ts; one that isn't there
 // yet gets a line. It adds to the tests, the review and the play, and stands in for none.
 
-const only = new RegExp(process.env.ROUGH ?? '^$');
-const screens = SCREENS_AND_STATES.filter((s) => only.test(s.name));
-if (!screens.length) throw new Error(`no screen in tests/e2e/screens.ts matches ${only}`);
+// Each name is checked: a misspelled one must not pass for tried.
+const names = (process.env.ROUGH ?? '').split(',');
+const wrong = names.filter((n) => !SCREENS_AND_STATES.some((s) => s.name === n));
+if (wrong.length)
+  throw new Error(`no screen in tests/e2e/screens.ts is named “${wrong.join('”, “')}”`);
+const screens = SCREENS_AND_STATES.filter((s) => names.includes(s.name));
 
 const phone = (width: number, height: number): BrowserContextOptions => ({
   viewport: { width, height },
@@ -92,12 +95,11 @@ async function onScreen(
   // What opening the screen pressed is not ours.
   presses.length = 0;
   page.on('request', (r) => {
-    const { pathname } = new URL(r.url());
-    if (/^(GET|HEAD|OPTIONS)$/.test(r.method()) || pathname.startsWith('/auth/')) return;
-    const body = r.postData() ?? '';
-    // A function asked with nothing to say is a read: no save to double.
-    if (pathname.startsWith('/rest/v1/rpc/') && (body === '' || body === '{}')) return;
-    sent.push(shape(r.method(), pathname, body));
+    const { pathname, searchParams } = new URL(r.url());
+    if (/^(GET|HEAD|OPTIONS)$/.test(r.method()) || isRead(pathname)) return;
+    // The sign-in renewing itself is no press’s doing.
+    if (searchParams.get('grant_type') === 'refresh_token') return;
+    sent.push(shape(r.method(), pathname, r.postData() ?? ''));
   });
   return { context, page, presses, sent };
 }
@@ -136,8 +138,10 @@ const doubleTap =
       return e.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
     });
     if (!spot) return false;
-    for (let i = 0; i < times; i++) {
+    // One press or two, the end is looked at the same time after the first.
+    for (let i = 0; i < 2; i++) {
       if (i) await page.waitForTimeout(120);
+      if (i >= times) continue;
       if (touch) await page.touchscreen.tap(spot.x, spot.y);
       else {
         // As a real double click comes: the second press counts 2, which a window may ignore.
@@ -148,6 +152,9 @@ const doubleTap =
     }
     return true;
   };
+
+/** How long Enter is held, and how long a plain press is waited after, to be looked at alike. */
+const HELD_MS = 400 + 7 * 80;
 
 /** Enter held for about a second, repeating as a real key does. */
 const holdEnter =
@@ -160,6 +167,7 @@ const holdEnter =
       await page.keyboard.down('Enter');
     }
     await page.keyboard.up('Enter');
+    if (!repeats) await page.waitForTimeout(HELD_MS);
     return true;
   };
 
@@ -172,7 +180,7 @@ async function rough(
   go: Go,
   plain: Go,
 ) {
-  const note = (type: 'broke' | 'skipped', description: string) =>
+  const note = (type: 'broke' | 'skipped' | 'count', description: string) =>
     test.info().annotations.push({ type, description });
   const where = `${screen.name}, ${device}`;
   const skip = (name: string, why: string) => note('skipped', JSON.stringify([where, why, name]));
@@ -181,6 +189,7 @@ async function rough(
   await first.context.close();
   const alike = new Map<string, number>();
   let broke = 0;
+  let tried = 0;
 
   for (const [i, { name, kind, folds }] of list.entries()) {
     const seen = (alike.get(kind) ?? 0) + 1;
@@ -219,18 +228,23 @@ async function rough(
         if (verdict === 'other') others.add(`“${b.name.slice(0, 40)}”`);
         if (verdict === 'unsure') skip(label, 'it changed its name and was pressed again');
       }
+      const unsure = rest.some((b) => judge(a, b) === 'unsure');
       let repeated = new Set(run.end.sent).size < run.end.sent.length;
       // What opens and shuts asks again each time it opens: not a save sent twice.
       if (repeated && folds) {
         skip(label, 'it opens and shuts, so its requests');
         repeated = false;
       }
-      if (!others.size && !repeated) continue;
+      if (!others.size && !repeated) {
+        if (!unsure) tried++;
+        continue;
+      }
       const once = await press(plain);
       if (!once) {
         skip(label, 'no plain press to compare with');
         continue;
       }
+      tried++;
       const twice = repeated ? sentTwice(run.end.sent, once.end.sent) : [];
       const end = differs(once.end, run.end);
       if (!(others.size && end) && !twice.length) continue;
@@ -245,7 +259,10 @@ async function rough(
       skip(label, String(error).split('\n')[0] ?? '');
     }
   }
+  note('count', JSON.stringify([where, tried, list.length - tried]));
   expect(broke, 'see the BROKE lines').toBe(0);
+  // A go that judged nothing has not passed.
+  expect(tried, list.length ? 'none of its buttons was judged' : 'no button to try').not.toBe(0);
 }
 
 for (const screen of screens) {

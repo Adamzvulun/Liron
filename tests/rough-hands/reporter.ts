@@ -6,10 +6,17 @@ export default class implements Reporter {
   private failed: string[] = [];
   /** By screen, device and reason: the names. */
   private skipped = new Map<string, Set<string>>();
-  private ran = 0;
+  private counts: string[] = [];
+  private tried = 0;
+  private left = 0;
 
   onTestEnd(test: TestCase, result: TestResult) {
-    this.ran++;
+    for (const a of result.annotations.filter((a) => a.type === 'count')) {
+      const [where, tried, left] = JSON.parse(a.description ?? '[]') as [string, number, number];
+      this.tried += tried;
+      this.left += left;
+      this.counts.push(`  ${where}: ${tried} buttons tried, ${left} left out`);
+    }
     const found = result.annotations.filter((a) => a.type === 'broke');
     this.broke.push(...found.map((a) => `BROKE: ${a.description ?? ''}`));
     for (const a of result.annotations.filter((a) => a.type === 'skipped')) {
@@ -33,7 +40,9 @@ export default class implements Reporter {
       const some = [...names].slice(0, 3).join(' ');
       return `  not judged, ${key}: ${some}${names.size > 3 ? ` +${names.size - 3}` : ''}`;
     });
-    console.log([...this.broke, ...this.failed, ...notes].join('\n'));
-    console.log(`${this.broke.length} broke, ${this.ran} goes run, ${result.status}.`);
+    console.log([...this.broke, ...this.failed, ...this.counts, ...notes].join('\n'));
+    console.log(
+      `${this.broke.length} broke, ${this.tried} buttons tried, ${this.left} left out, ${result.status}.`,
+    );
   }
 }
