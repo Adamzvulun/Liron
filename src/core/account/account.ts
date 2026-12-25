@@ -44,6 +44,7 @@ const MY_CALLS = [
   'my_song_fixes',
   'fellowship',
   'my_records',
+  'my_messages',
 ] as const;
 /**
  * Player tables left out of the file, and why. supabase/tests/isolation.test.ts checks that every
@@ -69,6 +70,7 @@ export const NOT_INCLUDED: Record<string, string> = {
   friendships: 'in the file as fellowship',
   song_claims: 'a daily counter',
   song_pastes: 'a counter: no one can read it',
+  player_messages: 'in the file as my_messages',
   error_log: 'our own crash log: no one can read it, and it holds nothing you typed',
 };
 const PAGE = 1000;
