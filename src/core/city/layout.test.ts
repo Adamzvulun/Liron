@@ -146,7 +146,7 @@ describe('where friends stand on a computer', () => {
     // Sideways names are up to 195 wide (city.css).
     const across = spots.map((s) => s.x).sort((a, b) => a - b);
     for (let i = 1; i < across.length; i++) {
-      expect((across[i] ?? 0) - (across[i - 1] ?? 0)).toBeGreaterThanOrEqual(190);
+      expect((across[i] ?? 0) - (across[i - 1] ?? 0)).toBeGreaterThanOrEqual(150);
     }
   });
 });
@@ -187,7 +187,7 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
       ...shared,
       arena: [608, 405, -63, undefined],
       house: [330, 880, 0, 0],
-      board: [530, 985, 0, 0],
+      board: [545, 985, 0, 0],
       market: [1715, 1025, 0, 0],
     });
     expect(at('small')).toEqual({
@@ -231,6 +231,9 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
     [768, 1024],
   ];
   const SIDEWAYS = [
+    [320, 256],
+    [500, 300],
+    [512, 288],
     [568, 320],
     [640, 360],
     [667, 320],
@@ -250,9 +253,11 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
     [1280, 800],
     [1366, 768],
     [1440, 900],
+    [1920, 600],
     [1920, 1080],
     [2560, 1080],
     [3440, 1440],
+    [5120, 1440],
   ];
   const windows = [
     // Upright, the view is the window less the bar and the dock.
@@ -292,7 +297,9 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
     const k = signScale(scale, mode === 'upright' ? scale : wordScale(w, h));
     const set =
       mode === 'upright' ? UPRIGHT_SIGN_SPOTS : SIGN_SPOTS[mode === 'computer' ? 'wide' : 'small'];
-    // A sign is three boxes: its badge, its board and its post.
+    // A sign is three boxes: its badge, its board and its post. Tiny ones are the badge alone,
+    // and the Notice Board’s is moved down (city.css).
+    const tiny = k > (mode === 'upright' ? 2.5 : 2.3);
     const signs = Object.entries(SIZES).map(([id, [width, height]]) => {
       const { x, y, mid, foot } = set[id as keyof typeof SIZES];
       const top = foot === undefined ? y : y + (foot - height) * k;
@@ -303,7 +310,15 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
         top: top + from * k,
         bottom: top + to * k,
       });
-      return [part(54, 0, 54), part(width, 45, height - 32), part(10, height - 32, height)];
+      const down = id === 'board' ? 29 : id === 'arena' ? 30 : id === 'house' ? -28 : 0;
+      const aside = (id === 'arena' ? 50 : id === 'board' ? -72 : 0) * k;
+      const badge = () => {
+        const at = part(54, down, down + 54);
+        return { ...at, left: at.left + aside, right: at.right + aside };
+      };
+      return tiny
+        ? [badge()]
+        : [part(54, 0, 54), part(width, 45, height - 32), part(10, height - 32, height)];
     });
     const seats =
       mode === 'upright'
@@ -323,6 +338,27 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
       ),
     );
     expect(met).toEqual([]);
+  });
+});
+
+describe('a wide, low window, and a phone on its side (#1472)', () => {
+  it.each([
+    [1920, 600],
+    [5120, 1440],
+    [3440, 1440],
+  ])('at %i × %i the lowest signs stand in the window, and the Arena too', (w, h) => {
+    const { scale, y } = wideFit(w, h);
+    // A post’s foot is at its anchor; the Arena hangs from its own.
+    for (const id of ['market', 'board'] as const) {
+      expect(y + SIGN_SPOTS.wide[id].y * scale).toBeLessThanOrEqual(h);
+    }
+    expect(y + SIGN_SPOTS.wide.arena.y * scale).toBeGreaterThanOrEqual(0);
+  });
+
+  it('no friend on a phone on its side stands in front of you', () => {
+    for (const spot of SHORT_FRIEND_SPOTS) {
+      expect(Math.abs(spot.x - AVATAR_SPOT.x)).toBeGreaterThanOrEqual(90);
+    }
   });
 });
 

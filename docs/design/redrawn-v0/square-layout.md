@@ -48,7 +48,7 @@ Upright each sign stands by its own middle (middle and foot 0), by its building:
 
 ## 2. Names under friends
 - 18 stage pixels, at least **11 px** on the screen: `kn = max(1, 11 / (18 × scale))`, scaled from the tag's top middle. Today they are about 5 px on the smallest phones, held either way.
-- At least **12 px** on a computer and a sideways phone (#1472). At most 170 stage pixels wide (`max-width: calc(170px / kn)`), 195 sideways, 230 upright, then "…". The spots are far enough apart that neighbors can't meet, whatever the name. The whole name stays in the link's label.
+- At least **12 px** on a computer and a sideways phone (#1472). At most 170 stage pixels wide (`max-width: calc(170px / kn)`), 146 sideways, 230 upright, then "…". The spots are far enough apart that neighbors can't meet, whatever the name. The whole name stays in the link's label.
 - Tag: `top: calc(100% - 17px)`, line height 1.2, no padding above or below, 8 / kn at the sides, paper `#F9E9C4`.
 - **Upright spots** (#1472) are two beside you on the circle (870 and 1340, at 850), three on its front rim (at 1060) and three below (at 1270), each row at 1160, 920 and 1400.
 

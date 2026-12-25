@@ -47,11 +47,15 @@ test.describe('the city square (#24)', () => {
       expect(box).not.toBeNull();
       if (!box) return;
       expect(box.width / box.height).toBeCloseTo(1920 / 1080, 2);
-      // Covers the whole window: no empty bands.
-      expect(box.x).toBeLessThanOrEqual(0.5);
-      expect(box.y).toBeLessThanOrEqual(0.5);
-      expect(box.x + box.width).toBeGreaterThanOrEqual(size.width - 0.5);
-      expect(box.y + box.height).toBeGreaterThanOrEqual(size.height - 0.5);
+      // The camera stands back (#1472): the wider picture, not the stage, covers the window.
+      const picture = await page.locator('.city__stage .place-picture').boundingBox();
+      expect(picture).not.toBeNull();
+      if (!picture) return;
+      expect(picture.width / picture.height).toBeCloseTo(2560 / 1800, 2);
+      expect(picture.x).toBeLessThanOrEqual(0.5);
+      expect(picture.y).toBeLessThanOrEqual(0.5);
+      expect(picture.x + picture.width).toBeGreaterThanOrEqual(size.width - 0.5);
+      expect(picture.y + picture.height).toBeGreaterThanOrEqual(size.height - 0.5);
       // Wide screens have no dock (the square is loaded once the name shows).
       await page.getByText('Adam', { exact: true }).waitFor();
       await expect(

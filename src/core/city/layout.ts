@@ -20,6 +20,8 @@ export const WIDE_SHOWN = 2400;
 const WIDE_MIDDLE = 580;
 /** A phone on its side looks a little lower, so the Notice Board stands clear of the next-step bar. */
 const SHORT_MIDDLE = 660;
+/** The stage y that no wide window cuts: the lowest sign’s foot and a little. */
+const LOWEST_WIDE = 1060;
 /** Where the compass comes down the view: low enough that a message under the top covers no sign. */
 const COMPASS_AT = 0.62;
 /** A short view (large text) moves the compass to keep the highest sign under the top bar and,
@@ -66,7 +68,9 @@ function compassLow(height: number, scale: number) {
 /** A computer and a phone on its side: the wide picture fills the window, whatever its shape. */
 export const wideFit = (width: number, height: number) =>
   stepBack(width, height, WIDE_SHOWN, WIDE_BOX, (h, scale) => {
-    return h / 2 - (h <= 500 ? SHORT_MIDDLE : WIDE_MIDDLE) * scale;
+    const middle = h / 2 - (h <= 500 ? SHORT_MIDDLE : WIDE_MIDDLE) * scale;
+    // A wide, low window shows less height: the lowest signs stay in it.
+    return Math.min(middle, h - LOWEST_WIDE * scale);
   });
 
 /**
@@ -90,7 +94,7 @@ export const SIGN_SPOTS: Record<'wide' | 'small', Record<PlaceId | 'arena', Sign
     ...shared,
     arena: { x: 608, y: 405, mid: -63 },
     house: { x: 330, y: 880, mid: 0, foot: 0 },
-    board: { x: 530, y: 985, mid: 0, foot: 0 },
+    board: { x: 545, y: 985, mid: 0, foot: 0 },
     market: { x: 1715, y: 1025, mid: 0, foot: 0 },
   },
   small: {
@@ -126,6 +130,8 @@ export const signScale = (scale: number, words = scale) =>
   Math.max(1, 14 / (27 * scale), words / scale);
 /** Past this a sign is its badge alone: not on a phone from 320 px (k 2.3, #1472). */
 export const TINY = 2.5;
+/** The same for the wide picture: full signs meet each other from here (320 to 512 px windows). */
+export const TINY_WIDE = 2.3;
 /** A friend's name (18) stays at least `least` px: 11 on an upright phone, 12 anywhere else. */
 export const nameScale = (scale: number, least = 11) => Math.max(1, least / (18 * scale));
 /** The “New” mark (16) on a sign stays at least 12 px. */
@@ -193,7 +199,7 @@ export const WIDE_FRIEND_SPOTS = [
  * reaches the front row, so only four are seated, at the back and further apart (#1472). City marks it `city--short` for the CSS.
  */
 export const SHORT = '(max-height: 500px)';
-export const SHORT_FRIEND_SPOTS = [941, 1220, 747, 1433].map((x) => ({ x, feetY: 900 }));
+export const SHORT_FRIEND_SPOTS = [900, 1220, 750, 1433].map((x) => ({ x, feetY: 900 }));
 export const FRIEND_SCALE = 0.54;
 
 /** Where Nour, the lamplighter, stands (the-guide.md §2, #406): beside the player. */

@@ -295,6 +295,10 @@ for (const [width, height, mode] of [
   [1920, 1080, 'computer'],
   [2560, 1080, 'computer'],
   [3440, 1440, 'computer'],
+  [1920, 600, 'computer'],
+  [5120, 1440, 'computer'],
+  [1920, 540, 'computer'],
+  [1920, 455, 'sideways'],
 ] as const) {
   test(`at ${width}x${height} every sign and name reads, and stands clear`, async ({ page }) => {
     test.skip(onPhone() === (mode === 'computer'), 'each size on its own device');
@@ -613,6 +617,10 @@ test('with the picture blocked every sign still reads on its board', async ({ pa
 for (const [width, height] of [
   [280, 480],
   [256, 420],
+  // A computer's window at 400% zoom and near it: the small set, badges alone.
+  [320, 256],
+  [500, 300],
+  [512, 288],
 ] as const) {
   test(`at ${width}x${height} a badge takes its whole 44 px tap, with no board over it`, async ({
     page,
@@ -656,6 +664,17 @@ for (const [width, height] of [
     }
   });
 }
+
+test('the square never scrolls under a drag or a focus', async ({ page }) => {
+  await player(page);
+  await page.goto('/');
+  await settled(page);
+  const top = await page.locator('.city').evaluate((e) => {
+    e.scrollTop = 999;
+    return e.scrollTop;
+  });
+  expect(top).toBe(0);
+});
 
 test('a keyboard sees where a cut sign is', async ({ page }) => {
   test.skip(!onPhone(), 'only an upright view pans');

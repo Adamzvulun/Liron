@@ -37,6 +37,7 @@ import {
   markScale,
   signScale,
   TINY,
+  TINY_WIDE,
   SQUARE,
   STAGE,
   START_X,
@@ -272,7 +273,7 @@ export function City({
     <main
       ref={city}
       // So large against the picture, a sign is its badge alone (under an ordinary phone’s width).
-      className={`city${pan ? ' city--pan' : ''}${short ? ' city--short' : ''}${k > TINY ? ' city--tiny' : ''}${pan || short || narrow ? ' city--slim' : ''}`}
+      className={`city${pan ? ' city--pan' : ''}${short ? ' city--short' : ''}${k > (pan ? TINY : TINY_WIDE) ? ' city--tiny' : ''}${pan || short || narrow ? ' city--slim' : ''}`}
     >
       {/* Focusable for a dialog that closes with nowhere to go back to (useDialogFocus). */}
       <h1 ref={heading} className="visually-hidden" tabIndex={-1}>
