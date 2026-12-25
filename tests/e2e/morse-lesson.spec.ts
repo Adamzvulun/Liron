@@ -127,7 +127,7 @@ test.describe('a Koch run with many letters, on a phone', () => {
   for (const [count, sizes] of [
     [41, PHONES],
     [16, [...PHONES, ...[700, 701, 720, 740, 741].map(tall360), { width: 375, height: 812 }]],
-    [12, [700, 701, 720, 740, 741].map(tall360)],
+    [12, [700, 701, 720, 740, 741, 750, 753, 754].map(tall360)],
     [9, [700, 701, 720, 740, 741].map(tall360)],
     [8, [...PHONES, { width: 360, height: 740 }]],
   ] as const)
@@ -186,6 +186,25 @@ test.describe('a Koch run with many letters, on a phone', () => {
           .map((el) => el.textContent),
       );
       expect(low).toEqual([]);
+    });
+
+  for (const [count, width, height] of [
+    [9, 360, 720],
+    [12, 360, 741],
+    [12, 375, 812],
+  ] as const)
+    test(`${count} letters at ${width}x${height}: the empty copy box keeps its words (#1413)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await signedIn(page, [], [], { unlocked: count, met: all.slice(0, count), runs: 9 });
+      await page.goto('/signal-tower?open=koch');
+      await page
+        .getByRole('button', { name: /^(Begin|Start)/ })
+        .first()
+        .click();
+      const hint = await page.getByText('Your copy appears here').boundingBox();
+      expect(hint?.width).toBeGreaterThan(100);
     });
 
   for (const count of [9, 16])

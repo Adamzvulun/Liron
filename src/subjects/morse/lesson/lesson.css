@@ -641,10 +641,18 @@ h2.lesson__kicker {
   }
 }
 
-/* Nine to sixteen keys in a Koch run are three or four rows of big ones: on a phone up to 820 px
-   high they stay big, and the room comes from the space around them and one row of the copy. */
+/* Twelve keys and the strip's second row of letters are 12 px too tall at 741, and fit from 754:
+   Skip and Delete give up that much, and nothing else does (#1413). */
+@media (max-width: 760px) and (min-height: 741px) and (max-height: 753px) {
+  .lesson__run:has(.lesson__progress):has(.lesson__pad > :nth-child(9)) .lesson__aux .lesson__key {
+    min-height: 56px;
+  }
+}
+
+/* Sixteen keys in a Koch run are four rows of big ones: on a phone up to 820 px high they stay
+   big, and the room comes from the space around them and one row of the copy. */
 @media (max-width: 760px) and (min-height: 701px) and (max-height: 820px) {
-  .lesson__run:has(.lesson__progress):has(.lesson__pad > :nth-child(9)) {
+  .lesson__run:has(.lesson__progress):has(.lesson__pad > :nth-child(13)) {
     gap: 8px;
 
     .lesson__progress,
