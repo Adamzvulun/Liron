@@ -49,6 +49,7 @@ export const PHONE_SPECS = [
   'hall-phone',
   'inn-chat',
   'leave-unsaved',
+  'link-other-account',
   'ledger',
   'levelup',
   'load-budget',

@@ -27,10 +27,12 @@ export function holdReloadWhile(busy: () => boolean, place: string): () => void 
 // closes. A question over BroadcastChannel would get no answer from a sleeping tab.
 // shortcut: a browser without Web Locks asks about its own tab only.
 const LOCKS = 'waymark:unsaved:';
+// A round under way is kept apart: only an emailed link asks about it (#1431).
+const ROUNDS = 'waymark:round:';
 const thisTab = Math.random().toString(36).slice(2);
 
 /** Takes or drops this tab's lock for one subject; to be called whenever `busy` may have changed. */
-function tellOtherTabs(busy: () => boolean, place: string): () => void {
+function tellOtherTabs(busy: () => boolean, place: string, kind = LOCKS, over?: AbortSignal) {
   let drop: (() => void) | null = null;
   const tell = (hold = busy()) => {
     if (!('locks' in navigator) || hold === (drop !== null)) return;
@@ -40,7 +42,7 @@ function tellOtherTabs(busy: () => boolean, place: string): () => void {
       return;
     }
     const until = new Promise<void>((done) => (drop = done));
-    const name = `${LOCKS}${pageOwner()}:${thisTab}:${place}`;
+    const name = `${kind}${pageOwner()}:${thisTab}:${place}`;
     // Async, so a browser that throws on asking rejects like one that refuses: the save goes on.
     const ask = async () => navigator.locks.request(name, { mode: 'shared' }, () => until);
     ask().catch((e: unknown) =>
@@ -48,16 +50,30 @@ function tellOtherTabs(busy: () => boolean, place: string): () => void {
     );
   };
   // A page kept for the Back button isn't an open tab, and a held lock would stop it being kept.
-  globalThis.window?.addEventListener?.('pagehide', () => tell(false));
-  globalThis.window?.addEventListener?.('pageshow', () => tell());
+  const hide = () => tell(false);
+  const show = () => tell();
+  globalThis.window?.addEventListener?.('pagehide', hide);
+  globalThis.window?.addEventListener?.('pageshow', show);
+  over?.addEventListener('abort', () => {
+    tell(false);
+    globalThis.window?.removeEventListener?.('pagehide', hide);
+    globalThis.window?.removeEventListener?.('pageshow', show);
+  });
   return () => tell();
+}
+
+/** Marks a round under way in this tab, until the returned function is called. */
+export function holdRound(place: string): () => void {
+  const round = new AbortController();
+  tellOtherTabs(() => true, place, ROUNDS, round.signal)();
+  return () => round.abort();
 }
 
 /** How long a way out waits to hear about other tabs: it may never be answered. */
 const ASK_MS = 1000;
 
-/** The places where other open tabs of this account hold something unsaved. */
-export async function unsentElsewhere(): Promise<string[]> {
+/** The places where other tabs hold one of `kinds` for `owner`; `unanswered` if the browser can't say. */
+async function elsewhere(owner: string, kinds: string[], unanswered: string[]): Promise<string[]> {
   if (!('locks' in navigator)) return [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -67,20 +83,32 @@ export async function unsentElsewhere(): Promise<string[]> {
         done({});
       }, ASK_MS);
     });
-    const { held = [] } = await Promise.race([navigator.locks.query(), late]);
-    const ours = `${LOCKS}${pageOwner()}:`;
+    const { held } = await Promise.race([navigator.locks.query(), late]);
+    if (!held) return unanswered;
+    const ours = kinds.map((kind) => `${kind}${owner}:`);
     const places = held.flatMap(({ name = '' }) => {
-      const [tab, place] = name.startsWith(ours) ? name.slice(ours.length).split(':') : [];
+      const start = ours.find((o) => name.startsWith(o));
+      const [tab, place] = start ? name.slice(start.length).split(':') : [];
       return place && tab !== thisTab ? [place] : [];
     });
     return [...new Set(places)];
   } catch (e) {
     console.error('Waymark: couldn’t ask about other tabs', e);
-    return [];
+    return unanswered;
   } finally {
     clearTimeout(timer);
   }
 }
+
+/** The places where other open tabs of this account hold something unsaved. */
+export const unsentElsewhere = () => elsewhere(pageOwner(), [LOCKS], []);
+
+/**
+ * What an emailed link for another account would lose of `owner`'s (#1431): unsaved work and
+ * rounds under way. `unanswered` is returned when the browser can't say.
+ */
+export const workElsewhere = (owner: string, unanswered: string[] = []) =>
+  elsewhere(owner, [LOCKS, ROUNDS], unanswered);
 
 /** The places where a reload now would lose something. */
 export const unsentPlaces = () => [...unsent].filter(([busy]) => busy()).map(([, place]) => place);

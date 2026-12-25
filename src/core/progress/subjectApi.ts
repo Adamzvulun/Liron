@@ -31,7 +31,7 @@ import { NO_ROUNDS, type RoundsApi } from '../fellowship/challenges.ts';
 import type { WireApi } from '../fellowship/wire.ts';
 import { NO_WIRE } from '../fellowship/liveLinks.ts';
 import { SpeechError, type SpeechSource } from '../speech.ts';
-import { holdReloadWhile } from '../staleTab.ts';
+import { holdReloadWhile, holdRound } from '../staleTab.ts';
 import { ContentPack, Media } from '../content/schema.ts';
 
 const MAX_XP = 10_000; // per call; the same limits are enforced again in the database
@@ -353,6 +353,7 @@ export function subjectApi<State extends object>(
 
   return {
     subjectId: id,
+    holdRound: () => holdRound(subject.place ?? id),
     async awardXP(amount) {
       if (!Number.isInteger(amount) || amount < 1 || amount > MAX_XP) {
         throw new RangeError(`awardXP: expected a whole number from 1 to ${MAX_XP}, got ${amount}`);

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { endKept, isBehind, isSwitching, switched } from './accounts.ts';
 import { needsNewPassword } from './config.ts';
 import { isPageAccount, leftBehind } from './pageAccount.ts';
-import { supabase } from './supabase.ts';
+import { supabase, waitingLink } from './supabase.ts';
 
 export type AuthState =
   | { status: 'loading' }
@@ -15,7 +15,8 @@ export type AuthState =
 export function useAuth(): [AuthState, () => void] {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
   // Read once at start-up, before auth-js clears the token fragment from the URL.
-  const wantsPassword = useRef(needsNewPassword(window.location.hash));
+  // A link that waited (#1431) may be taken in before this mounts: it was one of those.
+  const wantsPassword = useRef(waitingLink !== '' || needsNewPassword(window.location.hash));
 
   useEffect(() => {
     if (!supabase) return;

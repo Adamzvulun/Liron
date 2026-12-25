@@ -219,6 +219,11 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
   /** Replaces the subject's saved state. */
   saveState(state: State): Promise<void>;
   /**
+   * Says a round is under way, with answers not saved yet, until the returned function is called:
+   * an emailed link for another account asks before it would end it (#1431).
+   */
+  holdRound(): () => void;
+  /**
    * Spaced repetition (ADR 0022). Records how well the learner knew an item (any stable id the
    * subject chooses, up to 128 characters) and returns when it's due again.
    */
