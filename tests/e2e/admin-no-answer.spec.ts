@@ -212,6 +212,13 @@ const spilled = (panel: Locator) =>
         .map((el) => el.textContent),
     );
 
+/** A tap, and another if nothing opened: the app holds back a second tap on the spot of the last. */
+const tap = (button: Locator, opens: Locator) =>
+  expect(async () => {
+    if (!(await opens.isVisible())) await button.click({ timeout: 1000 });
+    await expect(opens).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+
 /** The section shows its own things, not that it couldn’t get them, and nothing slides sideways. */
 const holds = async (page: Page, panel: Locator, where: string) => {
   await expect(panel.getByText(/Couldn’t|Loading|Counting|Checking/), where).toHaveCount(0);
@@ -346,11 +353,9 @@ for (const width of [320, 390, 412])
 
     // Each player opened: ordinary names in whole words, under the initials.
     for (const name of names) {
-      // Longer than a double tap: the card may sit where the last tap was.
-      await page.waitForTimeout(600);
-      await people.locator('.admin-card__open', { hasText: name }).click();
       // The player’s own heading: a request’s card has the same name.
       const heading = people.locator('#player-name');
+      await tap(people.locator('.admin-card__open', { hasText: name }), heading);
       await expect(heading).toHaveText(name);
       expect.soft(await broken(heading), name).toEqual([]);
       // From 390 px an ordinary long word has the room: “Noa” and “Bartholomew”, two lines.
@@ -372,8 +377,8 @@ for (const width of [320, 390, 412])
         }),
       ).toBe(1);
       if (name === long) {
-        await people.getByRole('button', { name: 'Delete account' }).click();
         const label = people.locator('label[for="delete-name"]');
+        await tap(people.getByRole('button', { name: 'Delete account' }), label);
         await expect(label).toBeVisible();
         expect.soft(await broken(label), 'Delete account').toEqual([]);
         await holds(page, people, 'Delete account');
