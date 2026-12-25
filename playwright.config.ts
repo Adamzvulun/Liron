@@ -31,6 +31,7 @@ export const PHONE_SPECS = [
   'corner-room',
   'corner-use',
   'corner-walk',
+  'device-first',
   'dialog-focus',
   'dialogs-short',
   'far-station',
