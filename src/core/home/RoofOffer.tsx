@@ -1,5 +1,6 @@
 // What the roof is, its price and the choice to open it (task 8.4).
 import type { ReactNode } from 'react';
+import { useBackStep } from '../ui/backStep.ts';
 import { ROOF_PRICE } from './layout.ts';
 import { UNREAD_PURSE } from './useRoof.ts';
 
@@ -23,6 +24,11 @@ export function RoofOffer({
     main: boolean,
   ) => ReactNode;
 }) {
+  // The browser’s Back is “Not now” (#1407).
+  useBackStep(() => {
+    onLater();
+    return false;
+  });
   return (
     <div className="room-cozy__ask" role="group" aria-label="Open the roof">
       <p>

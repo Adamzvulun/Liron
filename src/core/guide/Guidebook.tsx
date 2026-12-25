@@ -314,7 +314,14 @@ export function Guidebook({
                 )
               );
             })}
-            <Button className="guidebook__tour" onClick={() => toContents(onTour)}>
+            <Button
+              className="guidebook__tour"
+              onClick={() => {
+                // The square comes under the finger: a double tap’s second presses nothing (#1457).
+                guardTap();
+                toContents(onTour);
+              }}
+            >
               {GUIDEBOOK.tour}
             </Button>
           </nav>

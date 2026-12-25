@@ -607,10 +607,12 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   const read = useCompass(subjects, compassSources, state.today?.day, unpaid ?? [], path);
   const roads = read ?? NO_LINES;
   const roadsFailed = read?.length === 0 && subjects.some((s) => s.road && s.building);
+  // Unopened chests, once the wallet and profile are read.
+  const chests = state.wallet && state.profile ? state.chests.length : null;
   // The guilds' lines, then the city's own errands (the-road.md §7).
   const compass = [
     ...roads,
-    ...(state.wallet && state.profile ? cityErrands({ chests: state.chests.length }) : []),
+    ...(chests === null ? [] : cityErrands({ chests })),
     ...(offerCheck ? [milestoneErrand()] : []),
   ];
   // Back on the square after a step: that guild's building lights up, with a bell (task 4.6).
@@ -1116,6 +1118,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       event={event}
       friends={friends}
       fresh={intro?.spot}
+      chests={chests ?? 0}
       speaking={voice === 'guide' && !welcomeDue && asked !== 'welcome' ? intro?.spot : undefined}
       next={nextBuilding(compass, subjects)}
       onNour={
