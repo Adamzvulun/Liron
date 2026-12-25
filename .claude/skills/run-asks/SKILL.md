@@ -100,7 +100,7 @@ A scheduled task wakes the front desk every hour. On each wake:
 **Adam's dashboard** is a private page: the newest `Team dashboard` that `list_artifacts` shows as `mine`. Its data, costs, tokens, link and other projects' names never reach GitHub. Five steps, about nine calls and one more for each chat step 2 names. When one fails, stop there: the last good page stays up, and your report says what failed. His ideas are saved all the same.
 
 1. Together: `list_sessions` (`limit` 20), `list_files` of the page (for its paths and version), and `db_query` of its collection `ideas` where `status` is `received`. Then `read_file` with all its paths: they land in one folder on this machine, `<page>`.
-2. `scripts/dashboard-refresh.sh which <page>` names the chats to read.
+2. `scripts/dashboard-refresh.sh which <page>` names the chats to read. If it prints a `note:` to list again, do that once (`limit` 100) and run it again.
 3. Together: `get_session` of each of those, and a file in the scratchpad: `{"summary": {"done": "…", "now": "…", "stuck": "…", "next": "…", "you": "…"}}`, one plain sentence or two each, as you would tell Adam, without issue numbers; leave out a line that has nothing.
 4. `scripts/dashboard-refresh.sh run <page> --words <file>` gathers, builds and checks (over two minutes: run it in the background), and prints what to publish and what to remove. Your report names each thing it prints as `not read`.
 5. `publish_files` with exactly that, and the version from step 1 as `base_version`. Refused because the version moved: start again at 1, once.
