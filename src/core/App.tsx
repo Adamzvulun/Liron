@@ -404,8 +404,17 @@ function AtTheGate({ children }: { children: (screens: GateScreens) => ReactNode
   return screens ? children(screens) : <LoadingScene />;
 }
 
+/** How long a page that is leaving waits for the trip to `/`, before it offers sign-in itself. */
+const LEAVING_MS = 10_000;
+
 function AuthGate() {
   const [auth, passwordChosen] = useAuth();
+  // 'in': this page has had an account, so signed out it is on its way to `/`, where loading the
+  // sign-in screens would be dropped and reload the page over the trip (#1445). 'stayed': the
+  // trip didn't happen, so it offers sign-in here, also at `/`.
+  const [account, setAccount] = useState<'none' | 'in' | 'stayed'>('none');
+  if (account !== 'in' && (auth.status === 'signedIn' || auth.status === 'setPassword'))
+    setAccount('in');
   // Leaving an account, however it happens (the button, an expired login, another tab), starts
   // the page afresh: the subjects' unsaved progress and in-memory deck and the player's purse
   // are per account and mustn't reach the next one to sign in here. Signed out, the kept deck
@@ -420,6 +429,9 @@ function AuthGate() {
     const wiped = browserPackStore.clear().catch(() => {});
     if (before === 'signedIn' || before === 'setPassword') {
       void wiped.then(() => window.location.assign('/'));
+      // Offline or stopped, the trip may never happen.
+      const stayed = setTimeout(() => setAccount('stayed'), LEAVING_MS);
+      return () => clearTimeout(stayed);
     } else if (toLanding()) {
       // After the wipe: leaving the page would cut the clearing short.
       void wiped.then(() => window.location.replace('/welcome/'));
@@ -430,7 +442,7 @@ function AuthGate() {
       // Usually gone before it shows; on a slow line, a word instead of an empty screen.
       return <LoadingScene />;
     case 'signedOut':
-      if (toLanding()) return <LoadingScene />;
+      if (account === 'in' || (account === 'none' && toLanding())) return <LoadingScene />;
       return (
         <AtTheGate>
           {({ GoodbyeScreen, JoinScreen, LoginScreen }) => {

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { expect, test } from './fixtures.ts';
+import { expect, leaving, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, PASSWORD, signedIn } from './fake-supabase.ts';
 
 // Take your data and leave (task 10.2, #500).
@@ -59,6 +59,18 @@ test('deleting needs the password and the word, says it is final, then says good
   expect(deleteCalls).toEqual(['delete_my_account']);
   await page.getByRole('button', { name: 'Back to the gates' }).click();
   await expect(page).toHaveURL(/\/welcome\/$/);
+});
+
+// As for Sign out (#1445): the page that deleted the account draws no sign-in form on its way.
+test('after deleting, the goodbye comes with no sign-in form on the way', async ({ page }) => {
+  await page.getByRole('button', { name: 'Delete my account' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
+  await dialog.getByLabel('Your password', { exact: true }).fill(PASSWORD);
+  await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
+  const { drawn } = await leaving(page);
+  await dialog.getByRole('button', { name: 'Delete my account for good' }).click();
+  await expect(page.getByRole('heading', { name: 'Goodbye' })).toBeVisible();
+  expect(await drawn()).toBeNull();
 });
 
 test('Keep my account closes the dialog and deletes nothing', async ({ page }) => {
