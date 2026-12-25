@@ -189,11 +189,15 @@ async function lastWordTyped(page: Page) {
 
 test('a double tap on the last Answer leaves its answer card (#1251)', async ({ page }) => {
   await lastWordTyped(page);
+  // A little shorter, so the next button and Answer share a spot once the card is up.
+  await page.setViewportSize({ width: 320, height: 556 });
   const answer = page.getByRole('button', { name: 'Answer' });
-  await answer.scrollIntoViewIfNeeded();
+  // Scrolled to the end, as a thumb leaves it: there the next button comes up under Answer.
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const at = await answer.evaluate((el): [number, number] => {
     const box = el.getBoundingClientRect();
-    return [box.x + box.width / 2, box.y + box.height / 2];
+    // Low on the button: the spot that a desk browser and a phone both give the next one.
+    return [box.x + box.width / 2, box.y + box.height * 0.8];
   });
   // Two clicks of count 1: a phone does not always say that the second tap is a second one.
   await page.mouse.click(...at);
@@ -218,4 +222,49 @@ test('the keyboard goes to the round at once after the last Answer (#1251)', asy
   await page.getByRole('button', { name: 'Answer' }).click();
   await page.getByRole('button', { name: 'See the round' }).press('Enter');
   await expect(page.getByText('Round finished')).toBeVisible();
+});
+
+test('a long run with no word gap stays on a 320 px screen at 200% text (#1374)', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 320, height: 839 });
+  await signedIn(page, [], [], { unlocked: 4, met: [...'KMUR'] });
+  await page.goto('/signal-tower?open=sending');
+  await page.getByRole('button', { name: 'Sit at the key' }).click();
+  await doubled(page);
+  await expect(page.getByRole('button', { name: /Morse key/ })).toBeVisible();
+  const sideways = () =>
+    page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+  // Twenty dahs, a letter apart: one unbroken word.
+  // The space bar keys wherever the desk has moved to. Each press is stamped with its planned
+  // time, as in forty-winters.spec.ts, so a slow machine can't stretch a gap.
+  const cdp = await page.context().newCDPSession(page);
+  const send = async (type: 'keyDown' | 'keyUp', at: number) => {
+    const wait = at - Date.now();
+    if (wait > 0) await page.waitForTimeout(wait);
+    await cdp.send('Input.dispatchKeyEvent', {
+      type,
+      key: ' ',
+      code: 'Space',
+      windowsVirtualKeyCode: 32,
+      ...(type === 'keyDown' ? { text: ' ' } : {}),
+      timestamp: at / 1000,
+    });
+  };
+  let at = Date.now() + 100;
+  for (let i = 0; i < 20; i++) {
+    await send('keyDown', at);
+    at += 240;
+    await send('keyUp', at);
+    at += 300;
+  }
+  await expect(page.locator('.send__read-text')).toHaveText(/^T{16,}/);
+  expect(await sideways()).toBe(0);
+  const done = page.getByRole('button', { name: 'Done' });
+  if (await done.isVisible()) await done.click();
+  await expect(page.locator('.send__compare')).toContainText(/T{16,}/);
+  expect(await sideways()).toBe(0);
 });

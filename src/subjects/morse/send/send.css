@@ -15,6 +15,7 @@
 
 .send__group {
   display: flex;
+  flex-wrap: wrap; /* a long town breaks between letters instead of widening the page (#1374) */
   gap: 4px;
 }
 
@@ -76,6 +77,8 @@
 }
 
 .send__read-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;
@@ -224,6 +227,8 @@ kbd {
 }
 
 .send__compare dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;

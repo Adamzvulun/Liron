@@ -299,13 +299,15 @@ function Round({
           {feedback ? feedback.char : ''}
         </span>
         <p className="ir__feedback">
-          {feedback
-            ? feedback.right
-              ? `${feedback.ms} ms`
-              : `It was ${feedback.char}`
-            : current
-              ? 'Which letter?'
-              : ' '}
+          <span>
+            {feedback
+              ? feedback.right
+                ? `${feedback.ms} ms`
+                : `It was ${feedback.char}`
+              : current
+                ? 'Which letter?'
+                : ' '}
+          </span>
         </p>
         <ComboLine feedback={feedback} />
       </div>
