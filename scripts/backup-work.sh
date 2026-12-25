@@ -11,9 +11,17 @@
 #
 # Usage: backup-work.sh
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-# Without asks.sh beside it the prefix is the usual one.
-[ ! -f "$root/scripts/asks.sh" ] || source "$root/scripts/asks.sh" || exit 1
-prefix=${branch_prefix:-claude/}
+# Without asks.sh beside it the prefix is the usual one. Read in a subshell: a bad settings file
+# ends it (asks.sh exits), and the work is still backed up.
+prefix=claude/
+if [ -f "$root/scripts/asks.sh" ]; then
+  # shellcheck disable=SC2154 # asks.sh sets it
+  if named=$(source "$root/scripts/asks.sh" && echo "$branch_prefix"); then
+    prefix=$named
+  else
+    echo "backup-work: the settings couldn’t be read; copying branches under $prefix" >&2
+  fi
+fi
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "${tmp:?}"' EXIT
 

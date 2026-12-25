@@ -242,6 +242,109 @@ describe('a made-up project’s settings', () => {
     );
   });
 
+  it('pulse.sh send reads its development branch and the backup under its prefix', () => {
+    const dir = project();
+    copyFileSync(join(root, 'scripts', 'verdict-ok.sh'), join(dir, 'scripts', 'verdict-ok.sh'));
+    chmodSync(join(dir, 'scripts', 'verdict-ok.sh'), 0o755);
+    const origin = mkdtempSync(join(tmp, 'origin-'));
+    execFileSync('git', ['init', '-q', '--bare', origin]);
+    git(dir, 'remote', 'add', 'origin', origin);
+    // A commit dated `at`; the branches themselves are made now.
+    const commit = (at: number) =>
+      execFileSync(
+        'git',
+        ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t'].concat([
+          'commit',
+          '-qm',
+          `at ${at}`,
+          '--allow-empty',
+        ]),
+        { env: { ...process.env, GIT_COMMITTER_DATE: `@${at} +0000` } },
+      );
+    commit(1_000_000_000);
+    git(dir, 'push', '-q', 'origin', 'trunk');
+    git(dir, 'checkout', '-qb', 'bot.v2/c');
+    commit(1_100_000_000);
+    git(dir, 'push', '-q', 'origin', 'bot.v2/c');
+    const tip = git(dir, 'rev-parse', 'HEAD');
+    commit(1_200_000_000);
+    git(dir, 'push', '-q', 'origin', 'HEAD:refs/heads/bot.v2/backup-c');
+    git(dir, 'reset', '-q', '--hard', tip);
+    mkdirSync(join(dir, '.git', 'waymark-verdicts'));
+    writeFileSync(join(dir, '.git', 'waymark-verdicts', `${tip}.reviewer`), 'PASS\n');
+    const subagents = join(dir, '.claude', 'projects', 'p', 's1', 'subagents');
+    mkdirSync(subagents, { recursive: true });
+    const line = {
+      type: 'assistant',
+      timestamp: new Date().toISOString(),
+      message: { content: [] },
+    };
+    writeFileSync(join(subagents, 'agent-a.jsonl'), `${JSON.stringify(line)}\n`);
+    writeFileSync(
+      join(subagents, 'agent-a.meta.json'),
+      JSON.stringify({ agentType: 'builder', description: '#14' }),
+    );
+    serve(dir, world());
+    ok(dir, 'pulse.sh', ['send'], { CLAUDE_CODE_SESSION_ID: 's1' });
+    const sent = JSON.parse(git(origin, 'show', 'bot.v2/pulse-10:pulse.json'));
+    expect(sent.pieces).toContainEqual({ piece: 14, sha: tip, need: 'none' });
+    // The backup’s date: not the branch’s, nor the day the branch was made.
+    expect(sent.agents).toMatchObject([{ piece: 14, changed: 1_200_000_000 }]);
+  });
+
+  it('pulse.sh report waits for the user on a piece with its waiting label', () => {
+    const dir = project();
+    serve(dir, {
+      ...world(),
+      ...list('issues?state=open&', [mine, waiting, chunk, issue(14, ['job:waiting'])]),
+    });
+    expect(ok(dir, 'pulse.sh', ['report'])).toContain('WAITING #14: waits for Adam');
+  });
+
+  it('pulse.sh watch names its development branch when the checkpoint is red', () => {
+    const dir = project();
+    serve(dir, world());
+    // With nothing to tell, the watch would sleep and look again: end it there.
+    writeFileSync(join(dir, 'sleep'), '#!/bin/sh\nkill $PPID\n');
+    chmodSync(join(dir, 'sleep'), 0o755);
+    expect(exec(dir, 'pulse.sh', ['watch']).stdout).toContain('NEW: trunk red 7');
+  });
+
+  it('parts.sh progress finds a branch and its backup under its prefix', () => {
+    const dir = project();
+    const at = (minutes: number) => ({
+      commit: {
+        committer: {
+          date: new Date((now() - minutes * 60) * 1000).toISOString().replace(/\.\d+Z$/, 'Z'),
+        },
+      },
+    });
+    serve(dir, {
+      ...world(),
+      'issues/14': issue(14, []),
+      'issues/31': issue(31, []),
+      [`commits/${sha(12)}`]: at(300),
+      [`commits/${sha(13)}`]: at(300),
+      [`commits/${sha(99)}`]: at(12),
+    });
+    expect(ok(dir, 'parts.sh', ['progress'])).toMatch(/· #14 Title 14 · 1\d min\n/);
+  });
+
+  it('backup-work.sh still backs up, under claude/, when the settings can’t be read', () => {
+    const dir = project({ branchPrefix: '-x' });
+    const origin = mkdtempSync(join(tmp, 'origin-'));
+    execFileSync('git', ['init', '-q', '--bare', origin]);
+    git(dir, 'remote', 'add', 'origin', origin);
+    git(dir, 'commit', '-qm', 'a', '--allow-empty');
+    git(dir, 'checkout', '-qb', 'claude/one');
+    const out = exec(dir, 'backup-work.sh', []);
+    expect([out.status, git(origin, 'for-each-ref', '--format=%(refname:short)')]).toEqual([
+      0,
+      'claude/backup-one',
+    ]);
+    expect(out.stderr).toContain('the settings couldn’t be read');
+  });
+
   it.each([
     ['asks', 101, 0],
     ['parts', 1, 101],
