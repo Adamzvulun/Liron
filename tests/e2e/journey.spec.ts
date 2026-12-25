@@ -17,14 +17,14 @@ const WORDS = ['بيت', 'تين', 'أنا', 'بنت', 'نبي', 'يابا', 'ت
 
 const TOWER = {
   path: '/signal-tower',
-  title: 'The Signal Tower',
+  title: 'Signal Tower',
   wayBack: '← Tower hall',
   story: 'The Silent Beacon',
   failed: 'The tower’s records couldn’t be read.',
 };
 const INN = {
   path: '/caravanserai',
-  title: 'The Caravanserai',
+  title: 'Caravanserai',
   wayBack: '← Caravanserai',
   story: 'The Long Road In',
   failed: 'The inn’s ledger couldn’t be read.',
