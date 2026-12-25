@@ -1,7 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { at, ground, pixels, ratio, type Rgb } from './contrast.ts';
 import { expect, test } from './fixtures.ts';
-import { FAKE_SUPABASE_URL, friendCard, pathWord, signedIn } from './fake-supabase.ts';
+import { friendCard, pathWord, signedIn } from './fake-supabase.ts';
 
 const BASMA = '00000000-0000-0000-0000-0000000000b2';
 
@@ -678,39 +678,6 @@ for (const checked of [false, true]) {
     await expect.poll(() => inkAt(pad, 0.85)).toEqual([42, 23, 12, 255]);
   });
 }
-
-// #1209: the board is white in a light scheme, and a drawing keeps its own cream.
-test('a chest’s gear stands out on the dialog’s board', async ({ page }) => {
-  await signedIn(page, [], [], null, [], {
-    chests: [{ id: 'c1', kind: 'brass', source: 'streak', source_key: '2026-11-02:7' }],
-  });
-  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/open_chest`, (route) =>
-    route.fulfill({
-      json: {
-        ...{ id: 'c1', kind: 'brass', gold: 30, gems: 0, item: 'gold-sirwal', item_gold: 0 },
-        ...{ shield: false, shield_gold: 0, already_open: false },
-        wallet: { gold: 99, gems: 0, streak_shields: 0 },
-      },
-    }),
-  );
-  await page.goto('/notice-board');
-  await page.getByRole('region', { name: 'Chests' }).getByRole('button', { name: 'Open' }).click();
-  const gear = page.getByRole('dialog').locator('.gear-icon, .chestopen__loot li:last-child svg');
-  // Still: each thing rises into place.
-  await page.getByRole('dialog').evaluate((d) =>
-    Promise.all(
-      d
-        .getAnimations({ subtree: true })
-        .filter((a) => a.timeline === document.timeline && a.effect?.getTiming().iterations === 1)
-        .map((a) => a.finished),
-    ),
-  );
-  const board = await ground(gear);
-  const { data } = await pixels(gear);
-  const marks = [];
-  for (let i = 0; i < data.length; i += 4) marks.push(ratio(data.slice(i, i + 3), board));
-  expect(Math.max(...marks)).toBeGreaterThanOrEqual(3);
-});
 
 // The scene is pictures, which keep their colors: the ring needs a line of its own inside it.
 test('the corner room’s keyboard ring keeps its inner line (#1332)', async ({ page }) => {

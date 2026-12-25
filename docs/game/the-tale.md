@@ -260,7 +260,7 @@ An old man with a walking stick takes the cushion nearest the lamp. Jamil was a 
 
 Just when the table seemed full, the gate opens again: a caravan from the coast, its people dusty and loud. First down is Samira, a tailor with pins in her collar and a tape measure around her neck. She looks at your shirt and sighs. “Who sewed this? Sit. Tell me what you wear, and in what colors.”
 
-59. **Three Lines.** You say three things to Samira in a row, and she answers each one as if it were ordinary. It is.
+59. **Three Lines.** You say three things to a regular in a row, and each one is answered as if it were ordinary. It is.
 60. **Rank: Neighbor.** A sprig of olive for your collar. جار: neighbor. The night watchman stops asking who you are.
 61. **The Tailor’s Fitting.** You tell Samira your shirt is dirty, and she laughs. “Clean, then. Wash it, and I’ll mend the sleeve.”
 62. **Trial: Samira’s Fitting.** Samira pins a new collar on your old shirt. “Now you look like you live here.” She keeps a chair for you by her sewing basket.

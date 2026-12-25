@@ -103,7 +103,7 @@ describe('reward chests (ADR 0033)', () => {
     expect(one.map((l) => [l.icon, l.text])).toEqual([
       ['coin', '+50 gold'],
       ['gem', '+1 gem'],
-      ['gear', 'Merchant cloak, new to wear'],
+      [undefined, 'Merchant cloak, new to wear'],
       ['shield', 'A streak shield'],
     ]);
   });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { Button, ButtonLink } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
@@ -337,7 +337,15 @@ function Codes({
           className="fellowship__plate"
           aria-label={`Your friend code: ${code.split('').join(' ')}`}
         >
-          {showCode(code)}
+          {/* On a line too narrow for it, a code breaks at its hyphen and nowhere else. */}
+          {showCode(code)
+            .split('-')
+            .map((half, i) => (
+              <Fragment key={i}>
+                {i > 0 && <wbr />}
+                <span>{i > 0 ? half : `${half}-`}</span>
+              </Fragment>
+            ))}
         </p>
         <p className="panel__note">Give it only to people you want in your Fellowship.</p>
         {renewing ? (

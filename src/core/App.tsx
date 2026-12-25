@@ -65,7 +65,6 @@ import { eventOn } from './events.ts';
 import { stepWatcher } from './player/stepsDone.ts';
 import { subjectApi } from './progress/subjectApi.ts';
 import { supabaseStore } from './progress/supabaseStore.ts';
-import { Unreachable } from './progress/store.ts';
 import { savesFirst } from './home/savesFirst.ts';
 import { savePassword, signedInId, signOutHere, switcher } from './auth/accounts.ts';
 import { browserPackStore, cachedContent } from './content/packCache.ts';
@@ -684,9 +683,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           return null;
         },
         async (e: unknown) => {
-          // No answer: show the purse as it is before another try (#1305).
-          if (e instanceof Unreachable) await player.reread();
-          return giftProblem(e, friend.name);
+          // Show the purse and the stall as they are before another try (#1305, #1418).
+          return giftProblem(e, friend.name, !!(await player.reread()));
         },
       );
     },

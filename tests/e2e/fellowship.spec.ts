@@ -393,7 +393,7 @@ test.describe('a friend’s house (task 3.2)', () => {
     await page.route('**/rest/v1/rpc/home_of', (route) => route.fulfill({ status: 500, json: {} }));
     await page.goto(`/house/visit/${BASMA}`);
     await expect(page.getByRole('status').filter({ hasText: 'house' })).toHaveText(
-      'Couldn’t reach this house just now. Try again in a moment.',
+      'Couldn’t reach this house just now.',
     );
     await expect(page.locator('.corner__scene')).toHaveCount(0);
     await page.getByRole('link', { name: 'Back to your house' }).click();

@@ -328,6 +328,31 @@ describe('the Market (#49)', () => {
     expect(player.getSnapshot().profile?.owned).toEqual([]);
   });
 
+  it.each([
+    ['too little gold', 'Not enough gold yet.'],
+    ['not for sale today', 'That’s gone; the stall has new wares today.'],
+  ])('reads the purse and the stall again after “%s” (#1418)', async (why, says) => {
+    let moved = false;
+    const base = memoryStore();
+    const player = createPlayer(
+      {
+        ...base,
+        market: async () => ({ ...stall, day: moved ? '2026-11-10' : stall.day }),
+        wallet: async () => ({ xp: 0, gold: moved ? 10 : 500, gems: 0 }),
+        buyItem: async () => {
+          moved = true;
+          throw new Error(`Couldn’t buy it: ${why}`);
+        },
+      },
+      () => 'UTC',
+    );
+    await player.load();
+    await player.loadMarket();
+    expect(await player.buy('tarboosh')).toBe(says);
+    expect(player.getSnapshot().wallet?.gold).toBe(10);
+    expect(player.getSnapshot().market?.day).toBe('2026-11-10');
+  });
+
   describe('a buy whose answer is lost (#1305)', () => {
     const lost = 'We couldn’t reach the Market. Check your connection and try again.';
     const wares = stall.wares

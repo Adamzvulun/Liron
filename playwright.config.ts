@@ -43,6 +43,7 @@ export const PHONE_SPECS = [
   'forty-winters',
   'grounds',
   'guide',
+  'house-large-text',
   'guidebook-pictures',
   'hall-focus',
   'hall-frame',
