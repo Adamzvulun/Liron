@@ -14,6 +14,7 @@ import {
   needsSignIn,
   readOther,
   savePassword,
+  signOutHere,
   switched,
   switcher,
   TRY_AGAIN,
@@ -745,5 +746,117 @@ describe('switching accounts (#925)', () => {
     expect(await m.s.switchTo()).toBeNull();
     expect(readOther()).toMatchObject({ userId: 'B', refresh_token: 'r-B' });
     expect(m.reload).toHaveBeenCalledWith('/login');
+  });
+});
+
+describe('signing out of this device (#1448)', () => {
+  const DEVICE = 'sb-x-auth-token';
+  const ENDED = 'waymark-signed-out';
+  const part = (o: object) => btoa(JSON.stringify(o));
+  /** A login as the service issues it: a renewal keeps `session_id`, a new sign-in doesn't. */
+  const login = (id: string, sessionId: string, n = 1): Session =>
+    ({
+      access_token: `${part({})}.${part({ sub: id, session_id: sessionId, n })}.s`,
+      refresh_token: `r-${id}-${n}`,
+      user: { id },
+    }) as Session;
+  const put = (s: Session) => localStorage.setItem(DEVICE, JSON.stringify(s));
+
+  const client = (told = async () => ({ error: null as Error | null })) => {
+    const calls: string[] = [];
+    const signOut = vi.fn(async () => void calls.push('signOut'));
+    const revoke = vi.fn((_token: string, _scope: string) => (calls.push('told'), told()));
+    return {
+      calls,
+      signOut,
+      revoke,
+      c: { auth: { signOut, admin: { signOut: revoke } } } as never,
+    };
+  };
+
+  it('removes the login before anything is waited for, then tells the service once', async () => {
+    put(login('A', 's1'));
+    const k = client(() => new Promise(() => {})); // never answered
+    const done = signOutHere(k.c, 'A');
+    expect(localStorage.getItem(DEVICE)).toBeNull(); // nothing awaited yet
+    await done;
+    await signOutHere(k.c, 'A'); // a second tap
+    expect(k.revoke.mock.calls).toEqual([[login('A', 's1').access_token, 'local']]);
+    expect(k.calls).toEqual(['told', 'signOut', 'signOut']);
+  });
+
+  it('leaves a login that is another account’s', async () => {
+    put(login('B', 's2'));
+    const k = client();
+    await signOutHere(k.c, 'A');
+    expect(JSON.parse(localStorage.getItem(DEVICE) ?? 'null')).toEqual(login('B', 's2'));
+    expect(k.calls).toEqual([]);
+  });
+
+  it('ends the kept copy of the account signed out, and keeps the other', async () => {
+    put(login('A', 's1'));
+    keptB();
+    await signOutHere(client().c, 'A');
+    expect(readOther()?.userId).toBe('B');
+    put(login('B', 's2'));
+    await signOutHere(client().c, 'B');
+    expect(readOther()).toBeNull();
+  });
+
+  it('never stores or reads a renewal of the login signed out', async () => {
+    put(login('A', 's1'));
+    const storage = deviceStorage();
+    await signOutHere(client().c, 'A');
+    const late = JSON.stringify(login('A', 's1', 2));
+    expect(() => storage?.setItem(DEVICE, late)).toThrow('changed');
+    expect(localStorage.getItem(DEVICE)).toBeNull();
+    // A tab that hadn't heard of the sign-out yet wrote it all the same.
+    localStorage.setItem(DEVICE, late);
+    expect(storage?.getItem(DEVICE)).toBeNull();
+    expect(localStorage.getItem(DEVICE)).toBeNull();
+    // A new sign-in of the same account is stored and read as ever.
+    const fresh = JSON.stringify(login('A', 's3'));
+    storage?.setItem(DEVICE, fresh);
+    expect(storage?.getItem(DEVICE)).toBe(fresh);
+  });
+
+  it.each([
+    ['refuses', async () => ({ error: new Error('no') })],
+    ['can’t be reached', async () => Promise.reject(new Error('offline'))],
+  ])('logs when the service %s, and signs out all the same', async (_, told) => {
+    put(login('A', 's1'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const k = client(told);
+    await expect(signOutHere(k.c, 'A')).resolves.toBeUndefined();
+    await vi.waitFor(() => expect(log).toHaveBeenCalledOnce());
+    expect(k.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    log.mockRestore();
+  });
+
+  it('removes the login when there is no room to note the sign-out', async () => {
+    put(login('A', 's1'));
+    const set = localStorage.setItem;
+    localStorage.setItem = (k: string, v: string) => {
+      if (k === ENDED) throw new Error('full');
+      set(k, v);
+    };
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await signOutHere(client().c, 'A');
+    expect(localStorage.getItem(DEVICE)).toBeNull();
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
+  });
+
+  it('still signs out when site data is blocked', async () => {
+    vi.stubGlobal('localStorage', {
+      get length(): number {
+        throw new Error('blocked');
+      },
+    });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const k = client();
+    await signOutHere(k.c, 'A');
+    expect(k.calls).toEqual(['signOut']);
+    log.mockRestore();
   });
 });

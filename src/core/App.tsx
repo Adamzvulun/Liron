@@ -67,7 +67,7 @@ import { subjectApi } from './progress/subjectApi.ts';
 import { supabaseStore } from './progress/supabaseStore.ts';
 import { Unreachable } from './progress/store.ts';
 import { savesFirst } from './home/savesFirst.ts';
-import { endKept, savePassword, switcher } from './auth/accounts.ts';
+import { savePassword, signedInId, signOutHere, switcher } from './auth/accounts.ts';
 import { browserPackStore, cachedContent } from './content/packCache.ts';
 import { privatePackVersion, supabaseContent } from './content/privateContent.ts';
 import { functionPartner } from './partner.ts';
@@ -1061,12 +1061,13 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     switching,
     onSignOut: () => {
       // AuthGate wipes the kept deck (#124) and starts the page afresh.
-      // signOut drops the stored session first: not one another tab has put there (#1142).
-      void supabase?.auth.getSession().then(({ data: { session } }) => {
-        if (session && !isPageAccount(session.user.id)) return;
-        endKept(userId); // at once: another tab's switch may hold useAuth back
-        return supabase?.auth.signOut({ scope: 'local' });
-      });
+      // Another tab may have put someone else on the device: then this page starts afresh (#1142).
+      const here = signedInId();
+      if (here && !isPageAccount(here)) return;
+      if (supabase)
+        void signOutHere(supabase, userId).catch((e: unknown) =>
+          console.error('Waymark: signing out failed', e),
+        );
     },
   };
   if (path === SETTINGS_PATH) {
