@@ -193,7 +193,7 @@ for name in "${go[@]}"; do
 done
 say "Of $count listed: ${#done_[@]} deleted," \
   "$((count - ${#done_[@]} - ${#failed[@]})) skipped, ${#failed[@]} failed."
-section "FAILED, still to delete (run this again)" "${failed[@]}"
+section "FAILED, still to delete (start a new run for these)" "${failed[@]}"
 skips
 section "Deleted" "${done_[@]}"
 [ "${#failed[@]}" = 0 ]

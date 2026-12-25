@@ -222,7 +222,7 @@ exec '${realGit}' "$@"`,
     const out = repo.run(PHRASE);
     expect(out.status).toBe(1);
     expect(out.text).toContain('2 deleted, 913 skipped, 1 failed');
-    expect(out.text).toContain('run this again) (1):\n  claude/b');
+    expect(out.text).toContain('start a new run for these) (1):\n  claude/b');
     expect(repo.heads()).toEqual([...KEPT, 'claude/b'].sort());
 
     rmSync(hook);
@@ -289,7 +289,8 @@ describe('delete-branches.yml', () => {
     expect(yml).not.toMatch(/^ {2}(push|schedule|pull_request|workflow_run):/m);
     expect(yml).toContain('github.actor == github.repository_owner &&');
     expect(yml).toContain('github.triggering_actor == github.repository_owner &&');
-    expect(yml).toContain("github.ref == 'refs/heads/dev'");
+    expect(yml).toContain("github.ref == 'refs/heads/dev' &&");
+    expect(yml).toContain('github.run_attempt == 1\n');
     expect(yml).toContain('permissions: {}');
     expect(yml.match(/: write/g)).toEqual([': write']);
     // The typed text reaches the script through the environment only.

@@ -1,7 +1,8 @@
 # Deletes the old branches listed in docs/archive/branches-2026-12-25.md (#1477), started only by
 # hand, by the repository's owner, from dev. Leave the box empty for a dry run. The rules are in
 # scripts/delete-branches.sh: a branch goes only at its listed commit, and only while the archive
-# branch holds every listed commit. A second run finishes one that stopped halfway.
+# branch holds every listed commit. To finish a run that stopped halfway, start a new one ("Run
+# workflow"): "Re-run" does nothing here, so every delete has the phrase typed again.
 name: Delete old branches
 
 on:
@@ -26,7 +27,8 @@ jobs:
     if: >-
       github.actor == github.repository_owner &&
       github.triggering_actor == github.repository_owner &&
-      github.ref == 'refs/heads/dev'
+      github.ref == 'refs/heads/dev' &&
+      github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
