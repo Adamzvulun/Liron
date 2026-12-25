@@ -2,7 +2,7 @@
 // entry of its own at the same address, marked with how deep it lies; after any change the history
 // is brought to as many of those entries as there are windows open. So a window closed any other
 // way, a reload, or a Forward onto a left entry leaves no dead step.
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 
 const MARK = 'wmStep';
 const depth = () => Number((window.history.state as Record<string, unknown> | null)?.[MARK]) || 0;
@@ -75,7 +75,8 @@ export function useBackStep(stays: Stays) {
   useEffect(() => {
     latest.current = stays;
   });
-  useEffect(() => openStep((at) => latest.current(at)), []);
+  // Layout: counted as the page changes, not after it is drawn, so a step back is asked for at once.
+  useLayoutEffect(() => openStep((at) => latest.current(at)), []);
 }
 
 /** For a page that can hold windows: an entry left by a reload is taken out as it shows. */
