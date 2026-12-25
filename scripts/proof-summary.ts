@@ -84,6 +84,8 @@ function summary() {
   const event = process.env.GITHUB_EVENT_NAME;
   const release = event === 'pull_request' && process.env.GITHUB_BASE_REF === 'main';
   const intoDev = event === 'pull_request' && !release;
+  // A draft's run (#1393): of the browser tests, only the changed spec files.
+  const draft = process.env.DRAFT === 'true';
 
   const out = <T>(job: string, name: string): T | undefined => {
     const text = needs[job]?.outputs?.[name];
@@ -194,6 +196,11 @@ function summary() {
         ? 'passed: on a computer, and on a phone only those that check the phone. The accessibility ' +
           'checks and most phone runs wait for the test of dev after the merge'
         : 'passed: all on a computer and on a phone';
+  const unfinished = 'the full browser tests have NOT run: this is a draft';
+  if (draft)
+    browser =
+      `${unfinished}. Only the changed spec files run` +
+      (ended('browser') === 'passed' ? '' : ` (${ended('browser')})`);
   rows.push(['Browser tests', browser]);
 
   const repeated = intoDev ? ask('changed-specs.sh', 'HEAD^1') : [];
@@ -207,7 +214,9 @@ function summary() {
         ? 'none changed'
         : `${ended('browser') === 'passed' ? 'passed' : `${ended('browser')} (browser jobs)`}: ` +
           repeated.map((f) => markdown(oneLine(f))).join(', ') +
-          (once > 0 ? `. ${some(once, 'more file')} ran only once (over the limit)` : '') +
+          (once > 0
+            ? `. ${some(once, 'more file')} ${draft ? 'did not run' : 'ran only once'} (over the limit)`
+            : '') +
           // Its tests skip on a pull request into dev (ADR 0051), so five runs of it ran nothing.
           (repeated.includes('tests/e2e/accessibility.spec.ts')
             ? '. The accessibility checks skip themselves here'
@@ -220,13 +229,15 @@ function summary() {
   const named = `${some(twice, 'test')} passed only on a second try, named in this run’s warnings`;
   rows.push([
     'Second tries for browser tests',
-    !reaches
-      ? 'not run: nothing in this change reaches the app'
-      : silent.length
-        ? `no result from part ${silent.join(', ')} of 4${twice ? `; in the rest ${named}` : ''}`
-        : twice
-          ? named
-          : 'none needed one',
+    draft
+      ? 'not run: this is a draft'
+      : !reaches
+        ? 'not run: nothing in this change reaches the app'
+        : silent.length
+          ? `no result from part ${silent.join(', ')} of 4${twice ? `; in the rest ${named}` : ''}`
+          : twice
+            ? named
+            : 'none needed one',
   ]);
 
   if (event !== 'pull_request')

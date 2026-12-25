@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
-import { unsentPlaces } from '../staleTab.ts';
+import { unsentElsewhere, unsentPlaces } from '../staleTab.ts';
 
 /** Said where the app still runs: the player can play on, which sends the save again. */
 export const reloadWarning = (lesson: string) =>
   `Your progress isn’t all saved yet, and reloading now would lose it. Go back to the square and finish ${lesson} to save it.`;
 
 /** What would save it, “a lesson in the A and one in the B”; empty with nothing unsaved. */
-const toSave = () =>
-  unsentPlaces()
+const toSave = (places = unsentPlaces()) =>
+  places
     .map((place, i) => `${i ? 'one' : 'a lesson'} in the ${place}`)
     .join(', ')
     .replace(/, (?=[^,]*$)/, ' and ');
@@ -34,6 +34,38 @@ export function useSaveFirst() {
     const lesson = toSave();
     if (lesson) setUnsaved(lesson);
     return !lesson;
+  };
+  return { unsaved, mayLeave };
+}
+
+/** What would save this tab's progress and what would save other tabs'; '' for nothing unsaved. */
+export type Unsaved = { here: string; there: string };
+
+const inEveryTab = async (): Promise<Unsaved | null> => {
+  const there = toSave(await unsentElsewhere());
+  const here = toSave();
+  return here || there ? { here, there } : null;
+};
+
+/** `useSaveFirst` for signing out, which loses what every open tab holds (#1376). */
+export function useSaveFirstInEveryTab() {
+  const [unsaved, setUnsaved] = useState<Unsaved | null>(null);
+  const warned = unsaved !== null;
+  useEffect(() => {
+    if (!warned) return;
+    let live = true;
+    const look = setInterval(() => {
+      void inEveryTab().then((now) => live && setUnsaved(now));
+    }, 1000);
+    return () => {
+      live = false;
+      clearInterval(look);
+    };
+  }, [warned]);
+  const mayLeave = async () => {
+    const now = await inEveryTab();
+    setUnsaved(now);
+    return !now;
   };
   return { unsaved, mayLeave };
 }

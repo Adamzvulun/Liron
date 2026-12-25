@@ -46,7 +46,7 @@ A wallpaper or floor is described as "A room with: Dark oak floor". The title is
 ## Sizes in the dialog
 
 - **Mirror:** 280 px wide, top corners 140 px, padding 20 10 8. The figure's height is `max(24vh, min(40vh, 72vh - 12rem, 360px))`, so large text still leaves it on the screen.
-- **Room:** the board's width, 4 by 3, 2 px `--plank-edge`, `--radius-small`. It shows 840 stage px across for floor pieces, 600 for wall pieces, 1080 for a wallpaper or floor.
+- **Room:** the board's width, 4 by 3, 2 px `--plank-edge`, `--radius-small`, on `--ground` as under the corner room. Since #1365 it is the corner room (`WarePicture.tsx`): a piece by a wall with your figure beside it, at least 640 stage px across; a wallpaper or floor is the whole room.
 - **On its side** (`max-height: 32em`, landscape): two equal columns, the picture on the left, the words and the button on the right. Mirror 230 px, figure `100dvh - 118px`.
 
 ![Small phone, large text, loading, a companion](build/1280-small-and-large-text.jpg)
@@ -60,25 +60,23 @@ A wallpaper or floor is described as "A room with: Dark oak floor". The title is
 | Try it on, coming from the square | nothing: your traveler is already there | 0 |
 | Try it on, on a page opened at the Market | your traveler's shapes | 27 to 34 kB in two looks tried |
 | A dye, when you don't wear the tunic | the tunic | 7.5 kB |
-| See it at home | one read of your room (`my_home`); the picture is drawn by code already there | under 0.1 kB |
-| The same, after #1029 | the corner room's walls, floor and the piece | 80 to 150 kB |
+| Opening a Market with a ware for the house | your room (`my_home`), its walls and floor and each such piece | about 80 kB with one piece |
 
 ## What the builder reuses
 
-- **New:** `src/core/player/TryOn.tsx`. **Changed:** `Market.tsx`, `market.css`, `FurniturePicture.tsx` (takes your room's style and a wider view), `Panel.tsx`, `App.tsx` (passes `() => readHome('home')`).
 - **As they are:** `Avatar`, `.wardrobe__mirror` and `.wardrobe__room`, `parseLayout`, `wareName`, `PlaceWait`.
-- **The picture waits for every shape** (`useShapes`, `shapes.ready`), with `PlaceWait` in a box of the same size until then. `Avatar` alone would show you without a ware that failed to load. After 10 seconds `PlaceWait` offers "Try again".
-- **If your room can't be read,** the picture has the plain walls and floor, and its description says "A room with: Chair".
+- **The picture waits for its files.** “See it at home” waits for the walls, the floor and the piece, but not for your figure, which steps in when its shapes arrive (and is left out if they can’t). The try-on mirror waits for every shape (`useShapes`, `shapes.ready`), as `Avatar` alone would show you without a ware that failed to load. A file that fails is said at once, "The picture couldn’t be loaded. Check your connection.", and "Try again" asks for it again with the window open. A slow one keeps waiting, with `PlaceWait`’s "Try again" after 10 seconds.
+- **On the board,** a picture for the house that can't load is said once, above the wares, with "Try again".
+- **If your room can't be read,** the pictures have the starting walls and floor, the board and the window say so with "Try again", and the description says "A room with: Chair". A read with no answer after 10 seconds counts as one; an answer that comes late is still used.
 - **Nothing is written:** the look is a copy in the dialog's props, and the only request is the read above.
 
 ## Choices, with reasons
 
 - **A dialog, not the house or the Wardrobe:** you keep your place among the wares, and nothing there can save by mistake.
 - **No price or Buy in it:** the approved picture has one place to buy. It can be added later.
-- **Your walls and floor, not your whole room:** in a full room there may be no free place, and on a phone a chair would be about 20 px wide. A close view also works at any room size, so it doesn't wait for #1294.
-- **Today's room now, the corner room with #1029:** both come from `FurniturePicture`, so the house and this picture change in the same pull request. The trial below used the pictures the app already has.
+- **Your walls and floor, not your whole room:** in a full room there may be no free place, and on a phone a chair would be about 20 px wide. A close view also works at any room size.
 - **A dye puts the tunic on,** because it colors only the tunic; the rest of the look stays.
 
-![After #1029, with the pictures the app has](build/1280-corner-room.jpg)
+![The trial for the corner room, before #1365 built it](build/1280-corner-room.jpg)
 
 **Not checked:** Safari, a real phone, a screen reader, high contrast, and #1288's Cancel button in place. At 200% text the promise is partly under the button until you scroll.

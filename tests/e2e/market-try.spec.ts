@@ -24,6 +24,34 @@ const pressUntilClosed = (dialog: Locator, press: () => Promise<void>) =>
     await expect(dialog).toHaveCount(0, { timeout: 400 });
   }).toPass({ intervals: [500] });
 
+const UNREAD =
+  /^Your room couldn’t be read, so these are the starting walls and floor\. Check your connection\./;
+
+/** The addresses of the pictures in a picture of a room. */
+const hrefs = async (of: Locator) =>
+  (
+    await of.locator('image').evaluateAll((all) => all.map((el) => el.getAttribute('href') ?? ''))
+  ).join(' ');
+
+/** A stall with these wares for the house. */
+const onTheStall = (page: Page, ids: readonly string[]) =>
+  page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/market_today`, (route) =>
+    route.fulfill({
+      json: {
+        day: TODAY.day,
+        wares: ids.map((id) => ({
+          id,
+          kind: id.startsWith('home') ? 'furniture' : 'style',
+          slot: null,
+          rarity: 'common',
+          price: 100,
+          owned: false,
+          affordable: false,
+        })),
+      },
+    }),
+  );
+
 async function box(of: Locator) {
   const found = await of.boundingBox();
   if (!found) throw new Error('not on the page');
@@ -181,7 +209,7 @@ test.describe('trying a ware before buying it (#1280)', () => {
     await expect.poll(() => portrait.innerHTML()).toBe(face);
   });
 
-  test('See it at home waits for your room, and without it shows the piece in a plain one', async ({
+  test('See it at home waits for your room, and says when it couldn’t be read (#1365)', async ({
     page,
     isMobile,
   }) => {
@@ -197,37 +225,403 @@ test.describe('trying a ware before buying it (#1280)', () => {
       await held;
       await route.fulfill({ status: 500, json: { message: 'down' } });
     });
+    await page.goto('/market');
+    const opener = button(page, 'See it at home: Chair');
+    await expect(opener).toHaveText('See it at home');
+    await opener.click();
     const dialog = page.getByRole('dialog', { name: 'Chair' });
-    const open = async () => {
-      await page.goto('/market');
-      const opener = button(page, 'See it at home: Chair');
-      await expect(opener).toHaveText('See it at home');
-      await opener.click();
-    };
-    /** What is painted in the picture. */
-    const painted = (picture: Locator) =>
-      picture.evaluate(async (el) => {
-        const url = el.querySelector('image')?.getAttribute('href');
-        return url ? await (await fetch(url)).text() : el.innerHTML;
-      });
-
-    await open();
     await expect(dialog.getByText('Getting it ready…')).toBeVisible();
     await expect(back(dialog)).toBeFocused();
     fail();
+    // The starting walls and floor, and it says they are not yours.
     const plain = dialog.getByRole('img', { name: 'A room with: Chair', exact: true });
     await expect(plain).toBeVisible();
     await expect(dialog.getByText('Getting it ready…')).toHaveCount(0);
-    const without = await painted(plain);
+    expect(await hrefs(plain)).toMatch(/walls-plaster.*floor-planks|floor-planks.*walls-plaster/);
+    await expect(dialog.getByRole('alert')).toHaveText(UNREAD);
 
-    // With the room read, the walls and floor are yours.
+    // Another go reads it, with the window still open and the keyboard on the way back.
     await page.unroute(MY_HOME);
-    await open();
+    let arrive = () => {};
+    const walls = new Promise<void>((done) => (arrive = done));
+    await page.route(/walls-zellige/, async (route) => {
+      await walls;
+      await route.continue();
+    });
+    await dialog.getByRole('button', { name: 'Try again' }).click();
+    // The room is read and its walls aren't in yet: it still says it is getting ready.
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    await expect(dialog.getByText('Getting it ready…')).toBeVisible();
+    arrive();
     const yours = dialog.getByRole('img', {
       name: 'A room with your wallpaper and floor, and: Chair',
     });
     await expect(yours).toBeVisible();
-    expect(await painted(yours)).not.toBe(without);
+    await expect.poll(() => hrefs(yours)).toMatch(/walls-zellige/);
+    expect(await hrefs(yours)).toMatch(/floor-dark-oak/);
+    await expect(dialog.getByRole('alert')).toHaveCount(0);
+    await expect(back(dialog)).toBeFocused();
+  });
+
+  test('the board and See it at home show the corner room’s own pictures (#1365)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], null, [], {
+      gold: 10,
+      home: { ...STARTER, wallpaper: 'zellige', floor: 'dark-oak' },
+    });
+    const wares = [
+      ['home-chair', 'Chair', /home-chair\.room/],
+      ['home-clock', 'Clock', /home-clock\.right/],
+      ['home-kilim', 'Kilim', /home-kilim\.room/],
+      ['wallpaper-sea-wash', 'Sea-wash wallpaper', /walls-sea-wash/],
+      ['floor-terracotta', 'Terracotta floor', /floor-terracotta/],
+    ] as const;
+    await onTheStall(
+      page,
+      wares.map(([id]) => id),
+    );
+    await page.goto('/market');
+    for (const [id, name, file] of wares) {
+      const small = ware(page, name).locator('svg.market__room');
+      await expect.poll(() => hrefs(small), name).toMatch(file);
+      // Your walls and floor, but for the part the ware changes.
+      if (!id.startsWith('wallpaper')) expect(await hrefs(small)).toMatch(/walls-zellige/);
+      if (!id.startsWith('floor')) expect(await hrefs(small)).toMatch(/floor-dark-oak/);
+      await expect(small.locator('g[visibility]')).toHaveCount(0);
+
+      await button(page, `See it at home: ${name}`).click();
+      const picture = page.getByRole('dialog', { name }).getByRole('img');
+      await expect(picture).toBeVisible();
+      expect(await hrefs(picture)).toMatch(file);
+      // You stand in it, to show how large it is.
+      await expect(picture.locator('[data-you]')).toBeAttached();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+  });
+
+  test('a picture that can’t load says so, and Try again loads it (#1365)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    // Every load of your own page would set this again: Try again must not be one.
+    let loads = 0;
+    await page.clock.install();
+    page.on('load', () => loads++);
+    const chair = /\/assets\/home-chair\.room[^/]*\.avif$/;
+    const tarboosh = /\/assets\/tarboosh-[^/]*\.json$/;
+    await page.route(chair, (route) => route.abort());
+    await page.route(tarboosh, (route) => route.abort());
+    await page.goto('/market');
+    const line = page.getByText(
+      'The pictures for your house couldn’t be loaded. Check your connection.',
+    );
+    await expect(line).toBeVisible();
+    // It moved the wares as it came: a tap in the next 400 ms is nobody’s.
+    await page.waitForTimeout(500);
+
+    const open = async (opens: string, name: string) => {
+      await button(page, `${opens}: ${name}`).click();
+      const dialog = page.getByRole('dialog', { name });
+      // At once, not after the ten seconds a slow one is given.
+      await expect(dialog.getByRole('alert')).toHaveText(
+        'The picture couldn’t be loaded. Check your connection.',
+        { timeout: 3000 },
+      );
+      await expect(dialog.getByText('Getting it ready…')).toHaveCount(0);
+      return dialog;
+    };
+    for (const [opens, name, file] of [
+      ['See it at home', 'Chair', chair],
+      ['Try it on', 'Red tarboosh', tarboosh],
+    ] as const) {
+      const dialog = await open(opens, name);
+      // Shapes are asked for again by themselves too: with the clock stopped, only the press asks.
+      await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
+      // A try of its own that the pause set off still fails before the file is let through.
+      await page.waitForTimeout(500);
+      await page.unroute(file);
+      const asked = page.waitForRequest(file, { timeout: 3000 });
+      // Forced: a stopped clock never calls the dialog still.
+      await dialog.getByRole('button', { name: 'Try again' }).click({ force: true });
+      await asked;
+      await page.clock.resume();
+      await expect(dialog.getByRole('img')).toBeVisible();
+      await expect(dialog.getByRole('alert')).toHaveCount(0);
+      await expect(back(dialog)).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+    }
+    // And the board's own go. Its line stays in the page, so that a second failure is said.
+    const status = await page.locator('.market__lost').elementHandle();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(line).toHaveCount(0);
+    expect(await status?.evaluate((el) => el.isConnected)).toBe(true);
+    await expect(ware(page, 'Chair').locator('svg.market__room g[visibility]')).toHaveCount(0);
+    expect(loads).toBe(1);
+  });
+
+  test('whatever hangs on a wall is seen whole, with you beside it (#1365)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    const wares = [
+      ['home-clock', 'Clock'],
+      ['home-desert', 'Desert picture'],
+      ['home-harbor', 'Harbor picture'],
+      ['home-banner-signal', 'Signalers’ banner'],
+      ['home-banner-crossing', 'Crossing banner'],
+    ] as const;
+    await onTheStall(
+      page,
+      wares.map(([id]) => id),
+    );
+    await page.goto('/market');
+    for (const [id, name] of wares) {
+      await button(page, `See it at home: ${name}`).click();
+      const picture = page.getByRole('dialog', { name }).getByRole('img');
+      const you = picture.locator('[data-you] svg').first();
+      await expect(you).toBeVisible();
+      const [a, b] = await Promise.all([box(you), box(picture.locator(`[data-piece="${id}"]`))]);
+      // Beside it with room to spare, not under it: no head or hat touches the ware.
+      expect(a.x - (b.x + b.width), `${name}: the gap beside it`).toBeGreaterThan(a.width / 3);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+  });
+
+  test('a slow picture’s Try again is whole on a small phone with large text (#1365)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'sets a phone size; one run is enough');
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.clock.install();
+    // Never answered.
+    await page.route(/\/assets\/home-chair\.room[^/]*\.avif$/, () => {});
+    await page.goto('/market', { waitUntil: 'domcontentloaded' });
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await button(page, 'See it at home: Chair').tap();
+    const dialog = page.getByRole('dialog', { name: 'Chair' });
+    await expect(dialog.getByText('Getting it ready…')).toBeVisible();
+    await page.clock.fastForward(10_000);
+    await expect(dialog.getByRole('button', { name: 'Try again' })).toBeInViewport({ ratio: 1 });
+  });
+
+  test('a second tap after the board’s Try again buys nothing (#1365)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'a double tap is a finger’s');
+    await signedIn(page, [], [], null, [], { gold: 500 });
+    let reads = 0;
+    let buys = 0;
+    page.on('request', (r) => {
+      if (r.url() === MY_HOME && r.method() === 'POST') reads++;
+      if (r.url().endsWith('/rpc/buy_item')) buys++;
+    });
+    await page.route(/\/assets\/home-chair\.room[^/]*\.avif$/, (route) => route.abort());
+    await page.goto('/market');
+    const line = page.getByText(
+      'The pictures for your house couldn’t be loaded. Check your connection.',
+    );
+    await expect(line).toBeVisible();
+    const buy = button(page, 'Buy Red tarboosh for 60 gold');
+    await page.unroute(/\/assets\/home-chair\.room[^/]*\.avif$/);
+    await button(page, 'Try again').tap();
+    await expect(line).toHaveCount(0);
+    // Where the wares have moved up to, at once.
+    await buy.tap();
+    await page.waitForTimeout(500);
+    expect(buys).toBe(0);
+    // A room that was read isn't read again for a picture: offline, it would be lost.
+    expect(reads).toBe(1);
+    // Later, the same tap buys.
+    await buy.tap();
+    await expect(page.getByText('Red tarboosh is yours.')).toBeVisible();
+    expect(buys).toBe(1);
+  });
+
+  test('the board says your room couldn’t be read, and reads it again from there (#1365)', async ({
+    page,
+    isMobile,
+  }) => {
+    await signedIn(page, [], [], null, [], {
+      gold: 500,
+      home: { ...STARTER, wallpaper: 'zellige' },
+    });
+    // Each read of your room waits here for its answer.
+    const waiting: ((ok: boolean) => void)[] = [];
+    await page.route(MY_HOME, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const ok = await new Promise<boolean>((done) => waiting.push(done));
+      if (ok) await route.fallback();
+      else await route.fulfill({ status: 500, json: { message: 'down' } });
+    });
+    const answer = async (ok: boolean) => {
+      await expect.poll(() => waiting.length).toBe(1);
+      waiting.shift()?.(ok);
+    };
+    let buys = 0;
+    page.on('request', (r) => {
+      if (r.url().endsWith('/rpc/buy_item')) buys++;
+    });
+    await page.goto('/market');
+    await answer(false);
+    const line = page.getByRole('status').filter({ hasText: UNREAD });
+    await expect(line).toBeVisible();
+
+    const again = button(page, 'Try again');
+    const reading = page.getByText('Reading your room…');
+    // The line stays in the page as its words change, so they are said (role="status").
+    const node = await page.locator('.market__lost').elementHandle();
+    // Failing again: it says it is reading, then why not, and the keyboard stays put.
+    await again.press('Enter');
+    await expect(reading).toBeVisible();
+    await expect(again).toBeFocused();
+    // A read that never answers: another press starts a fresh one.
+    await expect.poll(() => waiting.length).toBe(1);
+    await again.press('Enter');
+    await expect.poll(() => waiting.length).toBe(2);
+    waiting.shift();
+    await answer(false);
+    await expect(line).toBeVisible();
+    await expect(again).toBeFocused();
+
+    await again.press('Enter');
+    await answer(true);
+    await expect(again).toHaveCount(0);
+    expect(await node?.evaluate((el) => el.isConnected)).toBe(true);
+    // To the first ware for the house, whose line is gone.
+    await expect(ware(page, 'Chair').locator('[data-price]')).toBeFocused();
+    // The wares have just moved up: a tap now is the second of a double tap.
+    if (isMobile) await button(page, 'Buy Red tarboosh for 60 gold').tap();
+    else await button(page, 'Buy Red tarboosh for 60 gold').click();
+    await expect
+      .poll(() => hrefs(ware(page, 'Chair').locator('svg.market__room')))
+      .toMatch(/walls-zellige/);
+    expect(buys).toBe(0);
+  });
+
+  test('a room that never answers is said, and a late answer is used (#1365)', async ({ page }) => {
+    await page.clock.install();
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    const waiting: (() => void)[] = [];
+    await page.route(MY_HOME, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await new Promise<void>((done) => waiting.push(done));
+      await route.fallback();
+    });
+    await page.goto('/market');
+    const line = page.getByRole('status').filter({ hasText: UNREAD });
+    const chair = ware(page, 'Chair').locator('svg.market__room');
+    await expect(button(page, 'See it at home: Chair')).toBeVisible();
+    await expect.poll(() => waiting.length).toBe(1);
+    await expect(line).toHaveCount(0);
+    await page.clock.fastForward(10_000);
+    await expect(line).toBeVisible();
+    // The starting walls and floor, in the meantime.
+    await expect(chair).toBeVisible();
+    await expect(chair.locator('g[visibility]')).toHaveCount(0);
+    // Another go that never answers ends the same way.
+    const again = line.getByRole('button', { name: 'Try again' });
+    await again.click();
+    await expect(page.getByText('Reading your room…')).toBeVisible();
+    await expect.poll(() => waiting.length).toBe(2);
+    await page.clock.fastForward(10_000);
+    await expect(line).toBeVisible();
+    // Its answer, late, takes the line away.
+    waiting[1]?.();
+    await expect(line).toHaveCount(0);
+  });
+
+  test('“See it at home” stays open on a room that never answers (#1365)', async ({ page }) => {
+    await page.clock.install();
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    let reads = 0;
+    await page.route(MY_HOME, (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      reads++;
+    });
+    await page.goto('/market');
+    await button(page, 'See it at home: Chair').click();
+    const dialog = page.getByRole('dialog', { name: 'Chair' });
+    await expect(dialog.getByText('Getting it ready…')).toBeVisible();
+    await page.clock.fastForward(10_000);
+    await expect(dialog.getByRole('alert')).toHaveText(UNREAD);
+    await expect(dialog.getByRole('img')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Try again' }).click();
+    await expect.poll(() => reads).toBe(2);
+    await expect(dialog).toBeVisible();
+  });
+
+  test('a failed picture’s words and Try again are clear on a small phone with large text (#1365)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'sets a phone size; one run is enough');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    await page.route(/\/assets\/tarboosh-[^/]*\.json$/, (route) => route.abort());
+    await page.goto('/market');
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await button(page, 'Try it on: Red tarboosh').click();
+    const dialog = page.getByRole('dialog', { name: 'Red tarboosh' });
+    const again = dialog.getByRole('button', { name: 'Try again' });
+    await expect(again).toBeVisible();
+    // No arch behind the words, and all of the button above the way back.
+    await expect(dialog.locator('.tryon__mirror')).toHaveCSS('border-top-left-radius', '0px');
+    const under = async () => {
+      const a = await again.boundingBox();
+      const foot = await dialog.locator('.dialog__foot').boundingBox();
+      return a && foot ? a.y + a.height - foot.y : 999;
+    };
+    await expect.poll(under).toBeLessThanOrEqual(1);
+  });
+
+  test('a tap as the board’s line changes its words buys nothing (#1365)', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'on a phone the words take more or fewer lines');
+    await signedIn(page, [], [], null, [], { gold: 500 });
+    const waiting: (() => void)[] = [];
+    await page.route(MY_HOME, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await new Promise<void>((done) => waiting.push(done));
+      await route.fulfill({ status: 500, json: { message: 'down' } });
+    });
+    const fail = async () => {
+      await expect.poll(() => waiting.length).toBe(1);
+      waiting.shift()?.();
+    };
+    let buys = 0;
+    page.on('request', (r) => {
+      if (r.url().endsWith('/rpc/buy_item')) buys++;
+    });
+    await page.goto('/market');
+    const buy = button(page, 'Buy Red tarboosh for 60 gold');
+    await expect(buy).toBeVisible();
+    // The line comes late, under a tap already on its way.
+    await fail();
+    const line = page.getByRole('status').filter({ hasText: UNREAD });
+    await expect(line).toBeVisible();
+    await buy.tap();
+    await page.waitForTimeout(500);
+    expect(buys).toBe(0);
+    // The words get shorter at the press, and the wares move up.
+    await button(page, 'Try again').tap();
+    await buy.tap();
+    await expect(page.getByText('Reading your room…')).toBeVisible();
+    await page.waitForTimeout(500);
+    expect(buys).toBe(0);
+    // And longer again as the read fails, and they move down.
+    await fail();
+    await expect(line).toBeVisible();
+    await buy.tap();
+    await page.waitForTimeout(500);
+    expect(buys).toBe(0);
+    // Later the same tap buys.
+    await buy.tap();
+    await expect(page.getByText('Red tarboosh is yours.')).toBeVisible();
   });
 
   test('on a computer the price buttons are level, and the board still fits the screen', async ({

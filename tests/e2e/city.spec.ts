@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import places from '../../src/assets/places/places.json' with { type: 'json' };
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, test, fadesDone } from './fixtures.ts';
 import { CONTRACTS, signedIn, TODAY } from './fake-supabase.ts';
 
 const PLACES = [
@@ -379,6 +379,7 @@ test.describe('the message to all players (#853)', () => {
     const card = page.getByRole('complementary', { name: 'A message from Waymark' });
     await expect(card).toContainText('Maintenance tonight <b>at nine</b>');
     await page.screenshot({ path: process.env.ANNOUNCE_SHOT ?? 'test-results/announce.png' });
+    await fadesDone(page);
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
       .analyze();

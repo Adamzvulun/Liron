@@ -59,6 +59,7 @@ export const PHONE_SPECS = [
   'morse-recognition',
   'morse-send',
   'morse-words',
+  'other-tab-unsaved',
   'next-bar',
   'no-deck',
   'one-way-back',

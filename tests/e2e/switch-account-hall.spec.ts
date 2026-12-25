@@ -37,11 +37,14 @@ const writesOf = (page: Page) => {
 };
 
 /** A second tab switches the device to the keeper, then the hall's tab is looked at again. */
-const switchesElsewhere = async (hall: Page) => {
+const switchesElsewhere = async (hall: Page, unsaved = false) => {
   const other = await hall.context().newPage();
   await besideKeeper(other);
   await other.goto('/settings');
   await other.getByRole('button', { name: 'Switch to Keeper' }).click();
+  // With a round unsaved in the hall's tab, this one asks first (#1376). The keyboard, as a click
+  // this soon would be taken for a double tap's second one.
+  if (unsaved) await other.getByRole('button', { name: 'Switch anyway' }).press('Enter');
   await expect.poll(() => who(other)).toBe(KEEPER_ID);
   await hall.bringToFront();
   await hall.waitForTimeout(1500); // it hears of the switch
@@ -89,7 +92,7 @@ test('a save that failed and waits is not sent into the account switched to', as
   await startMorse(page);
   await playMorse(page, skipPause(page));
   await expect(page.getByText(/couldn’t be saved/)).toBeVisible();
-  await switchesElsewhere(page);
+  await switchesElsewhere(page, true);
   offline = false;
   if (await stillThere(page, '/signal-tower')) {
     await page.getByRole('button', { name: /Next run|Meet U/ }).click();
