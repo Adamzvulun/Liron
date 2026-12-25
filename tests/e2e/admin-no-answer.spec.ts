@@ -42,6 +42,8 @@ const onPlayer = async (page: Page) => {
   );
   const panel = await open(page, 'People');
   await panel.getByRole('button', { name: /^Noa\b/ }).click();
+  // What the page brings can sit where the name was: a tap there so soon is a double tap’s second.
+  await pastDoubleTap(page);
   return panel;
 };
 
