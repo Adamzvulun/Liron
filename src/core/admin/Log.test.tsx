@@ -23,6 +23,12 @@ describe('the log list', () => {
     expect(html).toContain('domain example.com');
     expect(html.match(/Player:/g)).toHaveLength(1);
   });
+  it('says in plain words what was done to a message', () => {
+    const html = draw([e({ action: 'close_message' }), e({ action: 'delete_message' })]);
+    expect(html).toContain('Closed a message');
+    expect(html).toContain('Deleted a message');
+    expect(html).not.toContain('_message');
+  });
   it('says so when loading, empty or failed', () => {
     expect(draw('loading')).toContain('Loading the log');
     expect(draw([])).toContain('Nothing has been logged');

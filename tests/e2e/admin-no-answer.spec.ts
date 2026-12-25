@@ -42,6 +42,8 @@ const onPlayer = async (page: Page) => {
   );
   const panel = await open(page, 'People');
   await panel.getByRole('button', { name: /^Noa\b/ }).click();
+  // What the page brings can sit where the name was: a tap there so soon is a double tap’s second.
+  await pastDoubleTap(page);
   return panel;
 };
 
@@ -273,6 +275,20 @@ for (const width of [320, 390, 412])
         gems: 1200,
         banned: false,
       })),
+      // Players’ messages (#1516): two open, two closed, one word longer than any line.
+      admin_messages: [long, 'Noa Bartholomew', names[2], null].map((name, i) => ({
+        id: `m${i}`,
+        name,
+        kind: ['other', 'bug', 'idea', 'bug'][i],
+        body: 'Yesterday the lantern stayed dark. Pneumonoultramicroscopicsilicovolcanoconiosisandmore',
+        place: '/caravanserai',
+        version: '2.1.0',
+        user_agent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36',
+        screen: '390x844',
+        created_at: '2027-03-01T10:00:00Z',
+        closed_at: i < 2 ? null : '2027-03-02T10:00:00Z',
+        answer: i === 2 ? 'Thank you. It is mended now.' : null,
+      })),
     };
     for (const [fn, json] of Object.entries(answers))
       await page.route(`**/rest/v1/rpc/${fn}`, (route) => route.fulfill({ json }));
@@ -308,6 +324,7 @@ for (const width of [320, 390, 412])
     await expect(road.getByRole('rowheader').first()).toBeVisible();
     await expect(road.getByRole('cell', { name: '140', exact: true })).toBeAttached();
     expect.soft(await broken(home.locator('.admin-progress__table'))).toEqual([]);
+    expect.soft(await broken(home.locator('.admin-need__text')), 'Needs you').toEqual([]);
     await holds(page, home, 'Home');
 
     await page.getByRole('tab', { name: 'Health' }).click();
@@ -336,10 +353,30 @@ for (const width of [320, 390, 412])
     const people = page.getByRole('tabpanel', { name: 'People' });
     await expect(people.getByRole('button', { name: `Decline ${long}` })).toBeVisible();
     const listedNames = people.locator('.admin-card__open b, .admin-card h3');
-    // Three players, and the two requests shown before “Show all”.
-    await expect(listedNames).toHaveCount(5);
+    // Three players, the two requests shown before “Show all”, and the two open messages.
+    await expect(listedNames).toHaveCount(7);
     expect.soft(await broken(listedNames), 'names in the lists').toEqual([]);
     await holds(page, people, 'People');
+
+    // Messages: an answer typed, the closed ones shown, then the question before a delete.
+    const words = people.locator(
+      '#mail-heading, [id^="mail-card-"] :is(h3, p, label, span, button), #mail-fold',
+    );
+    await people
+      .getByLabel('Answer (optional)')
+      .first()
+      .fill('Thank you, Bartholomew. It will be mended tomorrow.');
+    await pastDoubleTap(page);
+    await people.getByRole('button', { name: /^Show closed/ }).click();
+    await expect(people.getByText('Closed with no answer')).toBeVisible();
+    expect.soft(await broken(words), 'messages').toEqual([]);
+    await holds(page, people, 'Messages');
+    await pastDoubleTap(page);
+    await people.getByRole('button', { name: `Delete message from ${long}` }).click();
+    await expect(people.getByRole('button', { name: 'Yes, delete' })).toBeVisible();
+    expect.soft(await broken(words), 'before a delete').toEqual([]);
+    await holds(page, people, 'before a delete');
+    await pastDoubleTap(page);
     await people.getByRole('button', { name: `Decline ${long}` }).click();
     await expect(people.getByText(`Decline ${long}?`)).toBeVisible();
     await holds(page, people, 'Decline');

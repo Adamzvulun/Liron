@@ -109,7 +109,7 @@ Your friends are here, with what they’ve been up to.
 
 - **Friend code:** Add a friend by typing their friend code, and you’re friends once they accept.
 - **Invite a friend:** If Settings shows Invite a friend, its link lets someone make their own account and be your friend at once.
-- **Visits:** Up to 8 friends stand in the square (4 on a phone held sideways), and tapping one visits their house: their room as they arranged it. The letterbox in Your House lists all your friends.
+- **Visits:** Up to 8 friends stand in the square (4 on a phone held sideways, or in a small window wider than it is tall), and tapping one visits their house: their room as they arranged it. The letterbox in Your House lists all your friends.
 
 ### The Arena
 
@@ -173,9 +173,10 @@ Each guild has ranks, and there are achievements across Waymark.
 
 Download my data and Delete my account are in Settings, under Account.
 
-- **Download my data:** Saves one file with your progress, reviews, room and notes, yours to keep.
+- **Download my data:** Saves one file with your progress, reviews, room, notes and messages to Adam, yours to keep.
 - **Your chats:** Whole chats aren’t saved. Some of your words are, and they’re in the file: your names and town, the last 3 things you said to each regular at the inn, the last 3 pieces of news you keyed to each operator in the Radio Room, your line in each Coach’s tip kept for practice, and song words you fixed.
-- **Delete my account:** Removes your account, progress, reviews, room and notes for good, and any request to join the testing made with your email. It asks for your password and the word DELETE first, and can’t be undone.
+- **Your messages to Adam:** In Settings, under Help, Report a problem or send an idea. Your words go with your name, the last place you visited, the version, and your browser and window size. Only Adam, who runs Waymark, reads them.
+- **Delete my account:** Removes your account, progress, reviews, room, notes and messages to Adam for good, and any request to join the testing made with your email. It asks for your password and the word DELETE first, and can’t be undone. A copy stays in our locked weekly backup for up to 90 days, then it is gone too.
 
 - The crash log isn’t in the downloaded file.
 - Your friends keep their own things and lose you from their list.

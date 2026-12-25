@@ -37,6 +37,7 @@ A fault in steps 5 to 9 goes back to Build. If the owner says "not right", it go
 | Builder | Code with its tests. Never merges. | Sonnet 5.6 | One per task, shared limit |
 | Tester | Writes the test steps first, then plays the app. | Sonnet 5.6 | Shared limit |
 | Reviewer | The gate: reads every change. Never fixes what it reviews. | Sonnet 5.6 | Shared limit |
+| Planner | Decides what goes in which release, and by when, strictly. Never cuts tests or review to make a date. The front desk runs it. | Sonnet 5.6 | Shared limit |
 
 The shared limit: at most four of these at once in a chat, of all kinds together.
 
@@ -46,7 +47,7 @@ The shared limit: at most four of these at once in a chat, of all kinds together
 |---|---|---|---|
 | Every 5 minutes | Watcher script | Each chat's reports, and whether the shared code is green | Sorts chats: working, finished, waiting, forgotten, stuck or silent; wakes the front desk on anything newly wrong |
 | Every hour | Front desk | Is each chat alive and moving; what stands still, and why | Wakes, corrects or replaces a chat; a full chat hands over to a fresh one |
-| Every two hours | Front desk | Per chat, and per agent where the data shows it: work done, usage, progress, waiting | Stops waste at once |
+| Every two hours | Front desk | Per chat, and per agent where the data shows it: work done, usage, progress, waiting | Stops waste at once; the planner brings the release plan up to date |
 | Once a day | Front desk | The biggest waste | One change to the factory; it stays only if its number got better by the next day; a looser rule waits for the owner's yes |
 
 **The rules.** The owner decides releases, money, new looks and anything irreversible. No agent merges without green checks, a review and, if users see it, a play. No agent pushes straight to the shared code.

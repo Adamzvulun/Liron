@@ -54,6 +54,7 @@ import { ADMIN_PATH } from './admin/path.ts';
 import { guardButtons } from './player/useDialogFocus.ts';
 import { levelOf, openRoom } from './admin/room.ts';
 import { SETTINGS_PATH } from './player/path.ts';
+import { NEWS_PATH } from './news/path.ts';
 import { KeeperSheet } from './admin/KeeperSheet.tsx';
 import { useAdminListed } from './admin/keeper.ts';
 import { GUIDEBOOK_PATH, GuideContext } from './guide/context.ts';
@@ -115,6 +116,7 @@ const SettingsPage = lazy(() =>
     };
   }),
 );
+const WhatsNew = lazy(() => import('./news/WhatsNew.tsx').then((m) => ({ default: m.WhatsNew })));
 const Admin = lazy(() => import('./admin/Admin.tsx').then((m) => ({ default: m.Admin })));
 const Introduce = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.Introduce })));
 const FirstPage = lazy(() =>
@@ -1076,6 +1078,18 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
         <ErrorBoundary key="settings" inApp>
           <Suspense fallback={null}>
             <SettingsPage state={state} {...settingsActions} />
+          </Suspense>
+        </ErrorBoundary>
+        {celebrations}
+      </>
+    );
+  }
+  if (path === NEWS_PATH) {
+    return (
+      <>
+        <ErrorBoundary key="whats-new" inApp>
+          <Suspense fallback={null}>
+            <WhatsNew />
           </Suspense>
         </ErrorBoundary>
         {celebrations}

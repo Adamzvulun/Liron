@@ -325,6 +325,13 @@
   border-top: 2px solid rgb(138 90 51 / 70%);
 }
 
+/* The bar at the bottom comes first in the page's order, so the browser holds it still while
+   closed messages open below their button, which jumps off the screen. Only then: a list that
+   opens above its button, as Requests' does, needs the bar held for the button to stay. */
+.admin:has(#mail-fold:focus) .admin__nav {
+  overflow-anchor: none;
+}
+
 .admin__navtab {
   position: relative;
   flex: 1;
@@ -753,6 +760,8 @@
 
 .admin-card__btns .admin__tab {
   flex: 1;
+  /* Big text: a button that can't hold its word goes under the others. */
+  min-width: min-content;
   min-height: 48px;
 }
 
@@ -838,6 +847,22 @@
   .admin-cards:not(.admin-players__cards) {
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   }
+}
+
+/* Players' messages (#1516): their words as typed, however long one of them runs. */
+.admin-card .admin-message__words {
+  margin: 8px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.admin-card .admin-message__sent {
+  margin-bottom: 8px;
+  font-size: var(--text-xs);
+}
+
+.admin-message__label {
+  font-weight: 700;
 }
 
 /* Home (#916): the needs-you strip, the tiles' change line, the heading over the graphs. */

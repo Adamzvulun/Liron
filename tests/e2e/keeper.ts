@@ -10,6 +10,8 @@ export const asking = async (page: Page, answer: boolean | 'error') => {
       ? route.fulfill({ status: 500, json: { message: 'boom' } })
       : route.fulfill({ json: answer }),
   );
+  // No messages unless a spec has some: unanswered, the panel would raise an alert of its own.
+  await page.route('**/rest/v1/rpc/admin_messages', (route) => route.fulfill({ json: [] }));
 };
 
 // The keeper's room (#911, ADR 0067): a sheet over the city, opened from the purse.
@@ -75,6 +77,21 @@ export function keeperAnswers(days: object[], who: object): Record<string, unkno
     },
     admin_progress: [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }],
     admin_requests: [{ id: 'r1', learn: 'Arabic', ...who }],
+    admin_messages: [
+      {
+        id: 'm1',
+        name: 'Dana',
+        kind: 'bug',
+        body: 'The lantern stays dark.\nhttps://example.com/a-very-long-address-with-no-break-in-it-at-all',
+        place: '/caravanserai',
+        version: '2.1.0',
+        user_agent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36',
+        screen: '390x844',
+        created_at: '2027-03-01T10:00:00Z',
+        closed_at: null,
+        answer: null,
+      },
+    ],
     admin_players: [{ id: '1', last_day: '2027-03-04', level: 3, gold: 5, gems: 1, ...who }],
     admin_player_progress: [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }],
     admin_usage: {
