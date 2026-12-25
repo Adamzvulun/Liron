@@ -196,7 +196,8 @@ export const WIDE_FRIEND_SPOTS = [
 ];
 /**
  * A computer's layout this short is a phone held sideways (or a window like it): there the bar
- * reaches the front row, so only four are seated, at the back and further apart (#1472). City marks it `city--short` for the CSS.
+ * reaches the front row, so only four are seated, further apart and clear of you (#1472).
+ * City marks it `city--short` for the CSS.
  */
 export const SHORT = '(max-height: 500px)';
 export const SHORT_FRIEND_SPOTS = [900, 1220, 750, 1433].map((x) => ({ x, feetY: 900 }));

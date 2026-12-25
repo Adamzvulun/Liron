@@ -18,7 +18,8 @@ const panning = (el: Element) => el.clientWidth < 900 && el.clientHeight > el.cl
  * (`box`: what that picture covers). Upright phones see `UPRIGHT_SHOWN` across and scroll sideways,
  * starting with `startX` (a stage x) in the middle; a wider upright window sees the whole width of
  * the tall picture; every other window gets the wide one (`wideFit`). When panning, `x` is where the
- * stage's origin lies in the scrolled content. *
+ * stage's origin lies in the scrolled content.
+ *
  * `frame` is the element whose shape picks the layout, the view itself by default. A view whose
  * size depends on the layout needs another, or each choice undoes itself (#1132).
  */

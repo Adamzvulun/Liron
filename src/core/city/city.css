@@ -6,6 +6,8 @@
   position: fixed;
   inset: 0;
   overflow: hidden;
+  /* The picture spills past: `hidden` still scrolls on a selection drag or a focus. */
+  overflow: clip;
   /* The quests list measures the square's height (next-bar.css). */
   container-type: size;
   /* Under the picture, which fills every window (#1472): never the page. */
@@ -202,6 +204,17 @@
   visibility: hidden;
 }
 
+/* A strip of a window (1920 × 455) shows too little height for the top signs: they come down. */
+@media (max-height: 500px) and (min-aspect-ratio: 7/2) {
+  .city__plaque--arena {
+    margin-top: 175px;
+  }
+
+  .city__plaque:is(.city__plaque--tower, .city__plaque--caravanserai) {
+    margin-top: 57px;
+  }
+}
+
 /* Badges alone, the Arena’s, the House’s and the Notice Board’s 44 px would meet: each moves
    aside (in --k stage px, so by the same share of its own size). Upright they stand far apart. */
 .city--tiny:not(.city--pan) .city__plaque--arena {
@@ -368,7 +381,7 @@
   pointer-events: auto;
 }
 
-/* Phones held upright (#27): the scene fills the height and pans sideways, with the next step and
+/* Phones held upright (#27): the picture fills the view and pans sideways, with the next step and
    a dock of places at the bottom, in reach of a thumb. The top lies over the picture, so the
    purse and the keeper's message never change the square's size (#1130). */
 .city--pan {
