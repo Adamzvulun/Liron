@@ -44,6 +44,7 @@ export function LongCopy({
   const [score, setScore] = useState<number | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
   const [picked, setPicked] = useState(false);
+  const [answers, setAnswers] = useState<string[] | null>(null);
   const player = useRef<MorsePlayer | null>(null);
   const started = useRef(0);
 
@@ -93,8 +94,24 @@ export function LongCopy({
         <p className="lesson__score">
           {Math.round(score * 100)}%<Xp>{xpForLong(score)}</Xp>
         </p>
+        <p className="lesson__note">
+          {answers
+            ? `${line.questions.filter((q, i) => answers[i] === q.answer).length} of ${line.questions.length} right`
+            : 'of the words right'}
+          {again && ' · half credit for hearing it twice'}
+        </p>
         <p className="words__played">{line.text}</p>
         {behind && <p className="lesson__note">You copied: {typed || 'nothing'}</p>}
+        {answers && (
+          <ul className="words__answers">
+            {line.questions.map((q, i) => (
+              <li key={q.ask}>
+                {q.ask} You said <strong>{answers[i]}</strong>.{' '}
+                {answers[i] === q.answer ? '✓ Right.' : `✕ It was ${q.answer}.`}
+              </li>
+            ))}
+          </ul>
+        )}
         {saveFailed && (
           <p className="lesson__warning" role="alert">
             This round couldn’t be saved. Check your connection.
@@ -162,7 +179,10 @@ export function LongCopy({
       <Ask
         message={line}
         choices={choices}
-        onDone={(answers) => finish(answersScore(line.questions, answers))}
+        onDone={(given) => {
+          setAnswers(given);
+          finish(answersScore(line.questions, given));
+        }}
         onPick={() => setPicked(true)}
       />
       <div className="lesson__actions">{leaveButton}</div>

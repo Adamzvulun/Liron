@@ -24,6 +24,14 @@
   letter-spacing: 0.12em;
 }
 
+/* The Long Copy's questions, each with what you said (#1413). */
+.words__answers {
+  margin: var(--space-2) 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
 .words__verdict {
   margin: 4px 0 0;
   font-weight: 700;
