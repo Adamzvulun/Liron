@@ -259,22 +259,18 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
     ...UPRIGHT.map(([w = 0, h = 0]) => ({
       w,
       h,
-      scale: stepBack(w, h - 140, UPRIGHT_SHOWN).scale,
-      words: 0,
+      // Worked out in the test: a call here would stop the whole file on code without it.
+      scale: undefined,
       mode: 'upright',
     })),
     ...SIDEWAYS.map(([w = 0, h = 0]) => ({
       w,
       h,
-      scale: wideFit(w, h).scale,
-      words: wordScale(w, h),
       mode: 'sideways',
     })),
     ...COMPUTER.map(([w = 0, h = 0]) => ({
       w,
       h,
-      scale: wideFit(w, h).scale,
-      words: wordScale(w, h),
       mode: h <= 500 ? 'sideways' : 'computer',
     })),
   ];
@@ -290,8 +286,10 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
     bottom: feetY - 135 * size,
   });
 
-  it.each(windows)('at $w × $h no sign meets another, or a face', ({ scale, words, mode }) => {
-    const k = signScale(scale, words);
+  it.each(windows)('at $w × $h no sign meets another, or a face', ({ w, h, mode }) => {
+    const scale =
+      mode === 'upright' ? stepBack(w, h - 140, UPRIGHT_SHOWN).scale : wideFit(w, h).scale;
+    const k = signScale(scale, mode === 'upright' ? scale : wordScale(w, h));
     const set =
       mode === 'upright' ? UPRIGHT_SIGN_SPOTS : SIGN_SPOTS[mode === 'computer' ? 'wide' : 'small'];
     // A sign is three boxes: its badge, its board and its post.

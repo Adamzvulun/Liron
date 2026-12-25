@@ -15,6 +15,12 @@ import { PLACE_CARDS } from '../../src/core/guide/words.ts';
 import { CARD_KEYS as MORSE_CARDS } from '../../src/subjects/morse/guide.ts';
 import { CARD_KEYS as ARABIC_CARDS } from '../../src/subjects/arabic/guide.ts';
 
+/** The narrowest phone, or a laptop. */
+const smallest = (page: import('@playwright/test').Page, project: string) =>
+  page.setViewportSize(
+    project === 'phone' ? { width: 360, height: 640 } : { width: 1280, height: 800 },
+  );
+
 // Nour's welcome (docs/game/the-guide.md §3.2, R1–R5; #409).
 const nour = (page: import('@playwright/test').Page) =>
   page.getByRole('region', { name: 'Nour, the lamplighter' });
@@ -53,6 +59,9 @@ async function walk(page: import('@playwright/test').Page) {
   await expect(card).toHaveCount(0);
   expect(await point(page)).toBeNull();
 }
+
+/** A hand reads the page before it turns again; sooner than half a second is a double tap (#1458). */
+const nextPress = (page: import('@playwright/test').Page) => page.waitForTimeout(600);
 
 test.describe('Nour’s welcome', () => {
   test('after "Look around the square first", four steps meet Nour and point the way, then it is saved', async ({
@@ -458,21 +467,22 @@ test.describe('the Guidebook', () => {
   });
 
   // The square comes under the finger: the second press landed on Skip, or on a place (#1457).
-  for (const how of ['a double press on', 'Enter held on']) {
+  for (const how of ['a double press on', 'three presses 250 ms apart on', 'Enter held on']) {
     test(`${how} “Show me around again” leaves the tour on its first step`, async ({
       page,
       hasTouch,
     }, info) => {
-      await page.setViewportSize(
-        info.project.name === 'phone' ? { width: 360, height: 640 } : { width: 1280, height: 800 },
-      );
+      await smallest(page, info.project.name);
       await signedIn(page, [], [], { unlocked: 3, runs: 2 });
       await page.goto('/guidebook');
       // The guilds' pages are in, so the button has stopped moving.
       await expect(page.getByRole('button', { name: 'The Signal Tower' })).toBeVisible();
       const again = page.getByRole('button', { name: 'Show me around again' });
-      if (how === 'a double press on') await doublePress(page, again, hasTouch);
-      else await heldEnter(page, again);
+      if (how === 'Enter held on') await heldEnter(page, again);
+      else {
+        const presses = how.startsWith('three') ? { times: 3, gap: 250 } : {};
+        await doublePress(page, again, hasTouch, presses);
+      }
       await expect(page).toHaveURL(/\/$/);
       const card = nour(page);
       await expect(card.getByRole('status')).toHaveText(MEET);
@@ -549,10 +559,13 @@ test.describe('the Guidebook', () => {
       await expect(keeper).toBeHidden();
     }
     await expect(turn.getByRole('button')).toHaveText([/The Market/, /The Fellowship/]);
+    await nextPress(page);
     await turn.getByRole('button', { name: 'After: The Fellowship' }).click();
     await reading('The Fellowship');
+    await nextPress(page);
     await turn.getByRole('button', { name: 'Before: Your House' }).click();
     await reading('Your House');
+    await nextPress(page);
     await turn.getByRole('button', { name: 'Before: The Market' }).click();
     await reading('The Market');
     if (phone) {
@@ -604,6 +617,7 @@ test.describe('the Guidebook', () => {
         ).toBeVisible();
       if (!phone)
         await expect(contents.locator('[aria-current="page"]')).toHaveText([starts(name)]);
+      await nextPress(page);
       if (after) await turn.getByRole('button', { name: `After: ${after}`, exact: true }).click();
     }
     // Finished: from the last page, back to the contents at its entry.
@@ -1003,10 +1017,12 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
       ['arena', 'The Arena'],
       ['guild-morse', 'The Signal Tower'],
     ] as const) {
+      await nextPress(page);
       await turn.getByRole('button', { name: `After: ${name}`, exact: true }).click();
       await onPage(page, id, name);
       await expect(title(name)).toBeFocused();
     }
+    await nextPress(page);
     await turn.getByRole('button', { name: 'Before: The Arena' }).click();
     await onPage(page, 'arena', 'The Arena');
     // Wide, the contents beside the page turn it too.
@@ -1032,6 +1048,7 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
     // Chosen at the foot of the contents, read back to a page listed well above it.
     await entry('Your data, and leaving').click();
     for (const name of PAGES.slice(PAGES.indexOf('The Market'), -1).reverse()) {
+      await nextPress(page);
       await turn.getByRole('button', { name: `Before: ${name}`, exact: true }).click();
       await expect(title(name)).toBeFocused();
     }
@@ -1048,6 +1065,76 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
     await expect(title('Finding your way')).toBeFocused();
     await page.goBack();
     await outOfTheBook(page);
+  });
+
+  /** The book opened by a page’s link, all its pages in. */
+  async function opened(page: Page, project: string, id: string) {
+    await smallest(page, project);
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.goto(link(id));
+    await expect(page.locator('#guidebook-entry-guild-arabic')).toBeAttached();
+    await expect(page.locator('#guidebook-page-title')).toBeVisible();
+  }
+
+  // The contents, or the next page, come under the finger that is still tapping (#1463).
+  for (const [id, name] of [
+    ['xp', 'XP and levels'],
+    ['goal', 'The daily goal'],
+  ] as const)
+    test(`a double tap on “All pages” from ${name} stays on the contents`, async ({
+      page,
+      hasTouch,
+    }, info) => {
+      test.skip(info.project.name !== 'phone', 'wide, the contents never leave');
+      await opened(page, info.project.name, id);
+      await doublePress(page, book(page).all, hasTouch);
+      await atContents(page, true);
+    });
+
+  for (const { from, turnTo, to, only } of [
+    { from: 'ranks', turnTo: 'Before: The daily goal', to: 'goal' },
+    { from: 'fellowship', turnTo: 'After: The Arena', to: 'arena', only: 'phone' },
+    { from: 'way', turnTo: 'After: The Notice Board', to: 'board', only: 'desktop' },
+  ])
+    test(`a double press on “${turnTo}” turns one page`, async ({ page, hasTouch }, info) => {
+      test.skip(!!only && info.project.name !== only, 'the next button is elsewhere there');
+      await opened(page, info.project.name, from);
+      await doublePress(page, book(page).turn.getByRole('button', { name: turnTo }), hasTouch);
+      await expect(page).toHaveURL(addressOf(to));
+    });
+
+  test('leafing at an ordinary pace, a press every 700 ms, turns a page each time', async ({
+    page,
+    hasTouch,
+  }, info) => {
+    await opened(page, info.project.name, 'way');
+    const { turn } = book(page);
+    for (const [name, id] of [
+      ['After: The Notice Board', 'board'],
+      ['After: The Market', 'market'],
+      ['After: Your House', 'house'],
+      ['Before: The Market', 'market'],
+      ['Before: The Notice Board', 'board'],
+    ] as const) {
+      // The pace under test.
+      await page.waitForTimeout(700);
+      const next = turn.getByRole('button', { name, exact: true });
+      await (hasTouch ? next.tap() : next.click());
+      await expect(page).toHaveURL(addressOf(id));
+    }
+  });
+
+  test('a double tap on Nour in the square opens the book on its contents', async ({
+    page,
+    hasTouch,
+  }, info) => {
+    test.skip(info.project.name !== 'phone', 'wide, nothing of the book is under Nour');
+    await smallest(page, info.project.name);
+    await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+    await page.goto('/');
+    await expect(page.getByText('Adam', { exact: true })).toBeVisible();
+    await doublePress(page, keeper(page), hasTouch);
+    await atContents(page, true);
   });
 
   test('a double tap on an entry is one step', async ({ page }, info) => {
@@ -1895,7 +1982,8 @@ test.describe('Nour’s meeting card', () => {
     const view = page.locator('.city__view');
     // Left at the east end of the square, then into the book.
     await view.evaluate((e) => (e.scrollLeft = e.scrollWidth));
-    await expect(keeper(page)).not.toBeInViewport();
+    // From this far back Nour is in the view even at the end of the pan (#1472).
+    await expect(keeper(page)).toBeInViewport({ ratio: 0.99 });
     await page.getByRole('link', { name: 'Settings' }).click();
     await page.getByRole('link', { name: 'Guidebook' }).click();
     await page.getByRole('button', { name: 'Show me around again' }).click();

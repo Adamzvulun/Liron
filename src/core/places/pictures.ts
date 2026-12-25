@@ -5,6 +5,8 @@ export type PlaceId = keyof typeof places;
 
 /** The screens that get a place's tall picture (780 × 1688), where it has one (ADR 0071). */
 export const PORTRAIT = '(orientation: portrait)';
+/** Windows taller than wide (city/useStage.ts): they get the square's tall picture (#1472). */
+export const TALLER = '(max-aspect-ratio: 999/1000)';
 /** How wide `object-fit: cover` draws a 16:9 picture that fills the screen. */
 export const SIZES = 'max(100vw, 177.78vh)';
 /** The square is drawn further back (city/layout.ts, `wideFit`): `box` wide, not 16:9. */
@@ -31,6 +33,7 @@ export function pictureSources(place: PlaceId) {
   const back = place === 'square' ? places.square.tall : undefined;
   return {
     ground,
+    media: back ? TALLER : PORTRAIT,
     // A phone on its side takes the smaller of the square's files, however dense its screen: the
     // larger costs 8 MB more once opened, and memory crashed it once (#958).
     short: back ? wide.map(url)[0] : undefined,
@@ -69,9 +72,9 @@ function fetchPicture(id: PlaceId) {
   if (id === 'square')
     for (const place of Object.values(places.square.stage.places))
       if ('lit' in place) new Image().src = fileUrl(place.lit.file);
-  const { srcSet, sizes, tall, short } = pictureSources(id);
+  const { srcSet, sizes, tall, short, media } = pictureSources(id);
   const img = new Image();
-  if (tall && window.matchMedia(PORTRAIT).matches) img.src = tall;
+  if (tall && window.matchMedia(media).matches) img.src = tall;
   else if (short && window.matchMedia(SHORT).matches) img.src = short;
   else {
     img.sizes = sizes;

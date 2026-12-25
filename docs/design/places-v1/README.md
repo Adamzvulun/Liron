@@ -32,7 +32,7 @@ A short phone (360 × 640) gets the same rooms, a little smaller, with one line 
 ![The square's three stops on a phone](square-phone.jpg)
 
 - **Wide:** the Quests panel comes off the Caravanserai and the Market. Its next step is the bar at the bottom, and **Quests · 4** opens the rest.
-- **Phone:** the square settles on three stops (house and tower; board and Caravanserai; Market), so a building isn't left half cut. The next step moves down, near the thumb. The bottom row has pictures, and "Caravanserai" fits on one line.
+- **Phone:** the square settled on three stops (house and tower; board and Caravanserai; Market); since #1472 the camera stands further back instead ([rule 7](../redrawn-v0/square-layout.md)). The next step moves down, near the thumb. The bottom row has pictures, and "Caravanserai" fits on one line.
 - The daily goal shows once, in the top bar.
 
 ## What is not right yet in the mockups

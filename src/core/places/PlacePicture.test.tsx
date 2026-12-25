@@ -6,6 +6,7 @@ import { StationPicture } from './StationPicture.tsx';
 import places from '../../assets/places/places.json';
 import {
   PORTRAIT,
+  TALLER,
   fetchPicturesAhead,
   fetchPicturesWhenIdle,
   pictureSources,
@@ -25,7 +26,7 @@ describe('a place shown as a picture (#1037)', () => {
   it('offers the square’s tall picture to an upright screen, its smaller one to a sideways phone', () => {
     const html = renderToStaticMarkup(<PlacePicture place="square" />);
     expect(html).toMatch(
-      /<source media="\(orientation: portrait\)" srcSet="[^" ]*square-tall[^" ]*"\/><source media="\(max-height: 500px\)" srcSet="[^" ]*square-1920[^" ]*"\/>/,
+      /<source media="\(max-aspect-ratio: 999\/1000\)" srcSet="[^" ]*square-tall[^" ]*"\/><source media="\(max-height: 500px\)" srcSet="[^" ]*square-1920[^" ]*"\/>/,
     );
     // Drawn 2560 of the 2400 across the view, or as tall as the window: not 16:9 (#1472).
     expect(html).toContain('sizes="max(106.67vw, 142.22vh)"');
@@ -97,7 +98,9 @@ describe('fetching pictures ahead (#1037)', () => {
       return img;
     });
     const win: Record<string, unknown> = {
-      matchMedia: (media: string) => ({ matches: media === PORTRAIT ? portrait : short }),
+      matchMedia: (media: string) => ({
+        matches: media === PORTRAIT || media === TALLER ? portrait : short,
+      }),
     };
     vi.stubGlobal('window', win);
     vi.stubGlobal('navigator', { connection: { saveData } });

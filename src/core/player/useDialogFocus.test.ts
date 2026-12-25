@@ -5,13 +5,14 @@ vi.stubGlobal('window', new EventTarget());
 const { guardTap } = await import('./useDialogFocus.ts');
 afterAll(() => vi.unstubAllGlobals());
 
-/** A finger's click on a spot, and whether it may press anything. */
-function tap(clientX: number, clientY: number) {
+/** A finger's click on a spot, and whether it may press anything; `at` is when, if it matters. */
+function tap(clientX: number, clientY: number, at?: number) {
   const click = Object.assign(new Event('click', { cancelable: true }), {
     detail: 1,
     clientX,
     clientY,
   });
+  if (at !== undefined) Object.defineProperty(click, 'timeStamp', { value: at });
   window.dispatchEvent(click);
   return !click.defaultPrevented;
 }
@@ -29,5 +30,29 @@ describe('the second tap after a dialog closed', () => {
     guardTap();
     expect(tap(206, 512)).toBe(true);
     expect(tap(600, 100)).toBe(true);
+  });
+});
+
+describe('taps that go on after a dialog closed', () => {
+  const press = (at: number) => tap(300, 300, at);
+
+  it('presses nothing on the third (#1463)', () => {
+    expect(press(10_000)).toBe(true);
+    guardTap();
+    expect(press(10_300)).toBe(false);
+    expect(press(10_600)).toBe(false);
+  });
+
+  it('holds nobody for as long as they tap', () => {
+    expect(press(20_000)).toBe(true);
+    guardTap();
+    expect([press(20_300), press(20_600), press(20_900)]).toEqual([false, false, true]);
+  });
+
+  it('lets through one over half a second after the last', () => {
+    expect(press(30_000)).toBe(true);
+    guardTap();
+    expect(press(30_300)).toBe(false);
+    expect(press(30_850)).toBe(true);
   });
 });

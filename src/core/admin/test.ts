@@ -1,5 +1,7 @@
 import type { Db } from '../auth/db.ts';
 import type { TestRoad } from '../subject.ts';
+import { send } from './messageApi.ts';
+import { SIGNED_OUT, trouble, waiting } from './noAnswer.ts';
 
 /** One subject's road for the Test tab, with its hall's address (null: no hall in the city yet). */
 export interface TestSubject {
@@ -17,14 +19,28 @@ export async function saveSeed(
   client: Pick<Db, 'rpc'>,
   subject: string,
   state: unknown,
+  place = subject,
 ): Promise<void> {
-  const { error } = await client.rpc('save_subject_state', { p_subject: subject, p_state: state });
-  if (error) throw new Error(`Couldn’t save ${subject}: ${error.message}`);
+  const args = { p_subject: subject, p_state: state };
+  try {
+    await send(client, 'save_subject_state', args, waiting());
+  } catch (e) {
+    const message = e instanceof Error ? e.message : '';
+    const why = trouble(message);
+    throw new Error(
+      why === 'signedOut'
+        ? `${SIGNED_OUT}, so ${place} wasn’t saved.`
+        : why === 'noAnswer'
+          ? `No answer. ${place} may have been saved.`
+          : `Couldn’t save ${subject}: ${message}`,
+      { cause: e },
+    );
+  }
 }
 
 /** Stands the admin at step `n` of a road (0: the start; steps.length: the road finished). */
 export const putAt = (client: Pick<Db, 'rpc'>, s: TestSubject, n: number) =>
-  saveSeed(client, s.id, s.road.seed(n));
+  saveSeed(client, s.id, s.road.seed(n), s.place);
 
 /** Every road finished, one after the other; a failure says which were saved (a retry is safe). */
 export async function unlockAll(client: Pick<Db, 'rpc'>, all: readonly TestSubject[]) {

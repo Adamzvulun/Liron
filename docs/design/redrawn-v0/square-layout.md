@@ -1,13 +1,13 @@
 # The square's layout at every window size (#1011, #1012)
 
-The look is [redrawn-v0](README.md), unchanged. This page says only where things go and how big they are. **Since #1472 the camera stands further back** and the picture reaches past the stage (`city/layout.ts`, `stepBack` and `wideFit`): upright 1400 across, computers and sideways phones 2400, with the words kept the size they were (`wordScale`). The anchors, friends’ spots and sizes are `layout.ts`’s; the table and numbers below are the 2026-12-23 ones. All positions are stage pixels (1920 × 1080) unless they say px, which is a pixel on the screen.
+The look is [redrawn-v0](README.md), unchanged. This page says only where things go and how big they are. **Since #1472 the camera stands further back** (rule 7). On computers and sideways phones the anchors, friends’ spots and sign sizes are now `city/layout.ts`’s; the numbers for them below are the 2026-12-23 ones. All positions are stage pixels (1920 × 1080) unless they say px, which is a pixel on the screen.
 
-**Measured** on 2026-12-23 in the app itself, in Chromium, with this layout laid over it: 21 windows from 320 × 568 to 1920 × 1080, eight friends with names of 14 to 18 and of 40 letters, a world event, the longest line in the bar, a message from the keeper, a 40-letter player, 999,999 gold. **No sign, name, face, bar or plot overlaps another**, at any stop. What is left is under [Not at zero](#not-at-zero).
+**Measured** on 2026-12-23 in the app itself, in Chromium, with this layout laid over it: 21 windows from 320 × 568 to 1920 × 1080, eight friends with names of 14 to 18 and of 40 letters, a world event, the longest line in the bar, a message from the keeper, a 40-letter player, 999,999 gold. **No sign, name, face, bar or plot overlaps another.** Upright was redrawn on 2026-12-25 (#1472, rules 1, 2 and 7). What is left is under [Not at zero](#not-at-zero).
 
 ## Three modes, as today
 | Mode | When | Signs | Friends | Top |
 |---|---|---|---|---|
-| **Upright** | `city--pan` | small set | eight, two rows of four | two rows |
+| **Upright** | `city--pan` | upright set | eight, `FRIEND_SPOTS` | two rows |
 | **Sideways** | `city--short` (500 px tall or less) | small set | four, `SHORT_FRIEND_SPOTS` | one row, 44 px |
 | **Computer** | the rest | wide set | eight, `WIDE_FRIEND_SPOTS` | one row, 60 px |
 
@@ -16,7 +16,7 @@ The look is [redrawn-v0](README.md), unchanged. This page says only where things
 
 `k = max(1, 14 / (27 × scale))`, and the sign has `transform: scale(k)` around its anchor.
 
-On a computer k is always 1, so the signs simply belong to the picture. On phones it is 1 to 1.75. The full sign (post, badge, board, الخان) fits at every size, so there is **no smaller form**. The smallest is 48 px high and 55 px wide to tap.
+On a computer k is always 1, so the signs simply belong to the picture. On a phone held sideways it is up to about 1.75, upright up to 2.3. The full sign (post, badge, board, الخان) fits at every size, so there is **no smaller form**. The smallest is 48 px high and 55 px wide to tap.
 
 **Parts, in stage pixels:** badge 54 across, line 4 `#3A2218`, cream ring 4, icon 27, 9 of it behind the board. Board: `border: 10px` with `board.svg` (`mockup/screens/`, 28-slice), padding 0 7, Rakkas 27/1, ink `#3A2218`. The Arabic line is 23.2, `#6B4A2E`. Post 10 wide, 32 high, `#7A4A28`. The next step's sign has `board-gold.svg` and all its words in `#3A2218`. Badge colors: tower `#1F7C86`, Caravanserai and Market `#B23A2E`, board `#6D4E90`, house `#D9902A`, Arena `#8A5A3A`.
 
@@ -26,21 +26,21 @@ On a computer k is always 1, so the signs simply belong to the picture. On phone
 |---|---|---|---|
 | Arena, all modes | 608, 405 | −63 | hangs: the badge's top is at the anchor |
 | Signal Tower, computer and sideways | 808, 648 | 0 | 0 |
-| Signal Tower, upright | 796, 648 | 0 | 0 |
 | Caravanserai, all modes | 808, 650 | +182 | 0 |
 | House, computer | 398, 924 | 0 | 0 |
 | Notice Board, computer | 398, 1050 | 0 | 0 |
 | Market, computer | 1502, 1038 | 0 | 0 |
 | House, sideways | 478, 897 | −101 | 0 |
-| House, upright | 478, 965 | −73 | 0 |
 | Notice Board, small set | 558, 806 | 0 | 0 |
 | Market, small set | 1490, 960 | +52 | +32 |
+
+Upright each sign stands by its own middle (middle and foot 0), by its building: Arena 560, 590; Signal Tower 935, 630; Caravanserai 1340, 630; House 580, 880; Notice Board 590, 1200; Market 1650, 1200.
 
 - The House's sign stands at 924, not 932: a sign is 124 high, and at 118 apart the Notice Board's badge covered the foot of the House's post.
 - Where a name is 14 px on the screen, the Arabic line is 12 (#1013).
 - The “New” mark is at least 12 px on the screen. On the House, Market and Arena signs it sits on the badge’s shoulder; on phones the House’s is on the left (#1013).
-- The Tower and the Caravanserai grow from one point on a computer, and 12 apart upright, so they never touch.
-- Upright, the Tower's and the House's signs stand close enough (558 across) that both are whole at the west stop on tall phones. On windows narrower in shape than 360 × 800 the House's may hide there: the dock names it. Sideways the House stays at −101: further right it meets the bar.
+- The Tower and the Caravanserai grow from one point on a computer, so they never touch.
+- Sideways the House stays at −101: further right it meets the bar.
 - In the small set the Notice Board's sign stands behind its board instead of beside it: beside it are the bar, the house's sign and the free plot.
 - **Upright, a sign that isn't wholly in the view hides** (`visibility`, no fade: a fade is a layer). The dock still names the place, and the building stays tappable.
 
@@ -48,9 +48,9 @@ On a computer k is always 1, so the signs simply belong to the picture. On phone
 
 ## 2. Names under friends
 - 18 stage pixels, at least **11 px** on the screen: `kn = max(1, 11 / (18 × scale))`, scaled from the tag's top middle. Today they are about 5 px on the smallest phones, held either way.
-- At most 146 stage pixels wide on the screen's scale (`max-width: calc(146px / kn)`), then "…". The spots are 150 apart, so neighbors can't meet, whatever the name. The whole name stays in the link's label.
+- At most 146 stage pixels wide on the screen's scale (`max-width: calc(146px / kn)`), 230 upright, then "…". The spots are far enough apart that neighbors can't meet, whatever the name. The whole name stays in the link's label.
 - Tag: `top: calc(100% - 17px)`, line height 1.2, no padding above or below, 8 / kn at the sides, paper `#F9E9C4`.
-- **Upright spots change**, because today's `FRIEND_SPOTS` put two pairs 70 apart: 905, 1262, 755, 1412 at 770 (the sideways four, so they stay put when the phone turns), then 700, 1320, 890, 1130 at 1000.
+- **Upright spots** (#1472) are two beside you on the circle (870 and 1340, at 850), three on its front rim (at 1060) and three below (at 1270), each row at 1160, 920 and 1400.
 
 ## 3. The bar
 Its design and place stay. Two widths change:
@@ -88,12 +88,8 @@ One place: **over the roofs, right under the top.** It is absolute, so nothing m
 ## 6. The dock
 A 32 px badge over a 13 px name on one line, 62 px in all: **Tower, Khan, Quests, House, Market**, as approved. "Caravanserai" is 72 px wide at 13 px and a fifth of a 320 px screen is 64. The label read out holds both ("Khan, the Caravanserai"). While a chest waits, Quests wears a small gold round number on its picture’s right shoulder (the left one beside the New mark), and the label ends "1 chest waiting" (#1403).
 
-## 7. Three stops, upright
-Stops are the stage x in the middle of the view: **602** (house, Notice Board, Arena, tower), **970** (tower, Caravanserai, you and Nour) and **1600** (Market). CSS scroll snap, `proximity`, so dragging stays free. With reduced motion it jumps.
-
-It opens at 970 for a step in either hall, so the player is always in the first view, as in the approved picture. No step opens 602: both halls’ steps open at 970. Coming back from a place opens 970 again.
-
-#1012 has the Notice Board with the Caravanserai instead. Those two signs span 606 stage pixels, and the view is only 572 to 596 wide at 360 × 800, 390 × 844, 412 × 915 and 430 × 932. Where they do fit, Nour is cut off.
+## 7. The camera, upright
+The view shows **1400** stage pixels across (`UPRIGHT_SHOWN`), over a taller picture of the same scene (`square.tall` in `places.json`, its `box` in stage pixels). Its edges never show: a view too tall or wide for it draws it a little larger. It opens with stage x **1090** in the middle (`START_X`), so every sign and the Market's stall are whole on a phone, and pans sideways freely to the rest, with no stops. The compass comes 0.62 down the view; with large text it moves to keep the signs under the top and the friends above the foot. Large text never moves the camera closer. Coming back from a place opens 1090 again; turning the phone keeps the middle. A computer and a phone held sideways can stand back the same way (`WIDE_SHOWN`, unset).
 
 ## 8. Nour's card
 - **Computer and sideways:** one row (face, words, buttons), at most 640 px, in the message's place; sideways 4 px from the top, over the top bar, at most 760 px. `cardSide` can go. While she talks of the top bar on a sideways phone the card is at the foot, as today.
@@ -112,9 +108,9 @@ It opens at 970 for a step in either hall, so the player is always in the first 
   - **125% and 150%**, at 540 × 520, 800 × 560 and 540 × 412: the words show in full and the halls' signs are clear; House and Market are under the bar at 540 × 412.
 - **Pennants behind friends' heads** on the right: the string to the Market hangs there. Friends are painted over it, so no face is covered.
 - **Nour's tour, two moments of a first visit.** She speaks of none of the covered things then, and the next tap clears them.
-  - "What to do next": upright, her card stands on the bar and covers the House's sign (first stop) or the Market's (last stop); at 320 × 568 also the Notice Board's, two names and 6 px of your face. Sideways it lies over the top bar.
-  - "Up top": sideways, her card is at the foot and covers the House's and the Market's signs, and at most sizes part of two names and Nour's feet. At 320 × 568 it covers 14 px of the Market's sign.
-- **360 × 400** and **320 × 256** (half a phone's screen, or large zoom): boards go and badges stay, and the Notice Board's moves 28 px down so that each badge has its 44 px. Today's top covers some badges upright, and a message covers them until it is closed. At 320 × 256 the picture's edge cuts 4 px off the House's badge, and the name plate is squeezed behind the purse.
+  - "What to do next": upright, her card stands on the bar and may lie over the lower signs and names. Sideways it lies over the top bar.
+  - "Up top": sideways, her card is at the foot and covers the House's and the Market's signs, and at most sizes part of two names and Nour's feet. 
+- **Under about 290 px wide** (large zoom): boards go and badges stay; sideways the Notice Board's moves 28 px down so that each badge has its 44 px. Today's top covers some badges upright, and a message covers them until it is closed.
 - At the edges of an upright view a friend or a name can be cut by the screen, as in the approved picture. A drag shows them.
 
 ## For the builder
@@ -132,7 +128,7 @@ It opens at 970 for a step in either hall, so the player is always in the first 
 **#1012, the rest**
 | File | Change |
 |---|---|
-| `city/useStage.ts` | three snap points, the first stop, the same stop after a turn |
+| `city/useStage.ts` | the same spot in the middle after a turn |
 | `city/City.tsx`, `city.css` | the dock; `DOCK_BREAKS` and `DOCK_LABELS` go |
 | `player/Hud.tsx`, `player.css`, `App.css` | the top; the banner goes |
 | `city/Announcement.tsx`, `App.css` | the message |

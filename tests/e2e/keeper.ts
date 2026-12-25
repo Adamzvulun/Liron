@@ -1,6 +1,6 @@
 // What the keeper's room specs share (admin.spec.ts, admin-snags.spec.ts).
 import type { Page } from '@playwright/test';
-import { signedIn } from './fake-supabase.ts';
+import { fakeSession, signedIn } from './fake-supabase.ts';
 
 export const asking = async (page: Page, answer: boolean | 'error') => {
   await signedIn(page);
@@ -28,3 +28,34 @@ export const markLive = (page: Page) =>
   page
     .locator('[role="status"], [aria-live="polite"], [aria-live="assertive"]')
     .evaluateAll((els) => els.forEach((el) => el.setAttribute('data-was-there', '')));
+
+// A JWT-shaped token: supabase-js reads the assurance level from the token's own claims.
+const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
+export const jwt = (aal: string) =>
+  `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ aal, sub: fakeSession().user.id, exp: 4102444800 })}.c2ln`;
+
+export const atAal1 = async (page: Page, factors: object[]) => {
+  await asking(page, false);
+  await page.route('**/rest/v1/rpc/admin_listed', (route) => route.fulfill({ json: true }));
+  // The stored session's user carries the factors that getAuthenticatorAssuranceLevel reads.
+  await page.addInitScript(
+    ([token, list]) => {
+      const key = 'sb-127-auth-token';
+      const s = JSON.parse(localStorage.getItem(key) ?? '{}');
+      s.access_token = token;
+      s.user.factors = list;
+      localStorage.setItem(key, JSON.stringify(s));
+    },
+    [jwt('aal1'), factors] as const,
+  );
+  await page.route('**/auth/v1/user', (route) =>
+    route.fulfill({
+      json: {
+        id: '00000000-0000-0000-0000-000000000001',
+        aud: 'authenticated',
+        email: 'adam@example.com',
+        factors,
+      },
+    }),
+  );
+};

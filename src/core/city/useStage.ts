@@ -10,7 +10,7 @@ import {
 } from './layout.ts';
 
 /** On a phone held upright the camera stands back and the view pans sideways (#27, #1472). */
-const panning = (el: Element) => el.clientWidth < 900 && el.clientHeight >= el.clientWidth;
+const panning = (el: Element) => el.clientWidth < 900 && el.clientHeight > el.clientWidth;
 
 /**
  * Scale and position for the painted stage (the city) inside the element the returned ref is put
@@ -40,7 +40,7 @@ export function useStage(startX: number, frame?: Element) {
       const pan = panning(frame ?? el);
       const [w, h] = [el.clientWidth, el.clientHeight];
       // As the pictures' `media` asks it (places/pictures.ts).
-      const upright = (frame ?? el).clientHeight >= (frame ?? el).clientWidth;
+      const upright = (frame ?? el).clientHeight > (frame ?? el).clientWidth;
       const box = upright ? TALL_BOX : WIDE_BOX;
       const fit = upright ? stepBack(w, h, pan ? UPRIGHT_SHOWN : STAGE.width) : wideFit(w, h);
       const words = pan ? fit.scale : wordScale(w, h);

@@ -22,33 +22,39 @@ export async function secondTap(page: Page, answer: Locator) {
 }
 
 /**
- * Two presses 120 ms apart on one spot, as a player’s finger or mouse makes them: the second of a
- * mouse’s says it is the second (`detail` 2), which two `mouse.click`s don’t.
+ * Presses on one spot, two 120 ms apart unless told otherwise, as a player’s finger or mouse makes
+ * them: a mouse’s later ones say which they are (`detail` 2, 3), which `mouse.click`s don’t.
  */
-export async function doublePress(page: Page, on: Locator, touch: boolean) {
+export async function doublePress(
+  page: Page,
+  on: Locator,
+  touch: boolean,
+  { times = 2, gap = 120 } = {},
+) {
   await on.scrollIntoViewIfNeeded();
   const box = await on.boundingBox();
   if (!box) throw new Error('nothing to press');
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  for (const clickCount of [1, 2]) {
-    if (clickCount === 2) await page.waitForTimeout(120);
-    if (touch) await page.touchscreen.tap(x, y);
-    else {
-      await page.mouse.move(x, y);
-      await page.mouse.down({ clickCount });
-      await page.mouse.up({ clickCount });
-    }
+  if (!touch) await page.mouse.move(x, y);
+  // Each press is sent at its time, its answer awaited at the end: the answer waits for the page,
+  // and a slow one (drawing what the first press opened) would stretch the gap past a double tap.
+  const sent: Promise<unknown>[] = [];
+  for (let clickCount = 1; clickCount <= times; clickCount++) {
+    if (clickCount > 1) await page.waitForTimeout(gap);
+    if (touch) sent.push(page.touchscreen.tap(x, y));
+    else sent.push(page.mouse.down({ clickCount }), page.mouse.up({ clickCount }));
   }
-  // Long enough for what a second press did to show, or to be sent.
+  await Promise.all(sent);
+  // Long enough for what a later press did to show, or to be sent.
   await page.waitForTimeout(600);
 }
 
-/** Enter held on `on` for about a second, repeating as a real key does. */
-export async function heldEnter(page: Page, on: Locator) {
+/** Enter held on `on` for about a second (21 repeats: 1.2 s), repeating as a real key does. */
+export async function heldEnter(page: Page, on: Locator, repeats = 15) {
   await on.focus();
   await page.keyboard.down('Enter');
   await page.waitForTimeout(500);
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < repeats; i++) {
     await page.keyboard.down('Enter');
     await page.waitForTimeout(33);
   }

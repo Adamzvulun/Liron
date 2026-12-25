@@ -106,10 +106,10 @@ export const SIGN_SPOTS: Record<'wide' | 'small', Record<PlaceId | 'arena', Sign
 export const UPRIGHT_SIGN_SPOTS: (typeof SIGN_SPOTS)['small'] = {
   arena: { x: 560, y: 590, mid: 0, foot: 0 },
   house: { x: 580, y: 880, mid: 0, foot: 0 },
-  board: { x: 590, y: 1270, mid: 0, foot: 0 },
+  board: { x: 590, y: 1200, mid: 0, foot: 0 },
   tower: { x: 935, y: 630, mid: 0, foot: 0 },
   caravanserai: { x: 1340, y: 630, mid: 0, foot: 0 },
-  market: { x: 1650, y: 1260, mid: 0, foot: 0 },
+  market: { x: 1650, y: 1200, mid: 0, foot: 0 },
 };
 
 /**

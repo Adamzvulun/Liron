@@ -30,9 +30,10 @@ describe('functionSong', () => {
     expect(await problem(song(reply({ error: 'daily-limit' }, 429)).call(ask))).toBe('daily-limit');
   });
 
-  it('calls an unknown code, or a body that isn’t JSON, a failure', async () => {
-    expect(await problem(song(reply({ error: 'odd' }, 500)).call(ask))).toBe('failed');
-    expect(await problem(song(reply('<html>', 502)).call(ask))).toBe('failed');
+  it('puts a server’s own failure on the server, not on the player’s connection', async () => {
+    expect(await problem(song(reply({ error: 'failed' }, 502)).call(ask))).toBe('server');
+    expect(await problem(song(reply({ error: 'odd' }, 500)).call(ask))).toBe('server');
+    expect(await problem(song(reply('<html>', 502)).call(ask))).toBe('server');
   });
 
   it('calls a dropped connection a failure, and no token signed out', async () => {

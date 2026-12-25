@@ -95,6 +95,7 @@ describe("the square's stage (#1040)", () => {
   });
 
   it('has a tall picture that reaches past the stage above and below (#1472)', () => {
+    expect(TALL_BOX).toHaveLength(4);
     const [x = 1, y = 0, width = 0, height = 0] = TALL_BOX;
     expect(x <= 0 && y < 0 && x + width >= 1920 && y + height > 1080).toBe(true);
     const { tall } = places.square;
