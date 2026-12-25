@@ -21,7 +21,7 @@ permissions: {}
 
 jobs:
   delete:
-    # Both names: who started it, and who pressed "Re-run".
+    # The owner only (both names are checked), and a first attempt: a re-run keeps the typed phrase.
     # This alone doesn't keep a session out: one acts on GitHub under the owner's name. The
     # project's hook (.claude/hooks/lead-guard.sh) refuses a session that tries to start it.
     if: >-
