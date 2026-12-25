@@ -9,23 +9,87 @@
 #
 # `facts` prints what GitHub says of this chat's own work (session-start.sh, after a compaction).
 #
+# The repository, labels, branches and check names are this repo's unless the project's settings say
+# others (load_settings below, for all these scripts). The labels named above are the usual ones.
+#
 # Usage: asks.sh list | front | part | line | check | claim <n> | facts
 # ASKS_JSON: read the issues from this file instead of GitHub (tests).
-repo=adamzvulun/liron
-owner=adamzvulun
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 
 die() { echo "asks: $*" >&2; exit 2; }
 api() { timeout -k 1 "${ASKS_TIMEOUT:-8}" gh api "$@"; }
 
-# The open asks (or parts: `asks part`) as a JSON array, in number order. Fails rather than read
-# as "no asks".
+# Settings: .claude/dashboard.json of the checkout these scripts are in, wherever they are run from
+# (dashboard.sh reads its project's instead). Optional, every key a string; the defaults are below.
+# Values go into URLs and refs, so each has a shape. GitHub allows more in a label than is taken here:
+# a comma would split the URL's list, and quotes, `$` and the like have no place in a name.
+load_settings() {
+  local config=$1/.claude/dashboard.json out='' v
+  if [ -e "$config" ]; then
+    out=$(jq -res 'if length != 1 or (.[0] | type) != "object" then error("it must be one JSON object") else .[0] end
+      | "^[A-Za-z0-9._][A-Za-z0-9._/-]*$" as $branch | "^[A-Za-z0-9._:/-][A-Za-z0-9 ._:/-]*$" as $label
+      | "^https://[^ \"\u0027`$<>\\\\|;(){}]+$" as $web
+      | {repository: "^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9._-]+$", owner: "^[A-Za-z0-9][A-Za-z0-9-]*$",
+         devBranch: $branch, liveBranch: $branch, timeZone: "^[A-Za-z0-9_+/-]+$", liveUrl: $web, testUrl: $web,
+         askLabel: $label, partLabel: $label, frontDeskLabel: $label, branchPrefix: $branch,
+         checkpointWorkflow: "^[A-Za-z0-9._][A-Za-z0-9._-]*[.]ya?ml$",
+         checkpointJob: "^[A-Za-z0-9._(][A-Za-z0-9 ._()/-]*$"} as $keys
+      | . as $all
+      | [to_entries[] as $e
+      | if $keys[$e.key] == null then error("unknown key \($e.key)")
+        elif ($e.value | type) != "string" then error("\($e.key) must be a string")
+        elif ($e.value | test($keys[$e.key]) | not) or ($e.value | test("[[:cntrl:]]|[.][.]"))
+          then error("\($e.key) has a value it can’t have")
+        else empty end]
+      | ($all | tojson), ($keys | keys_unsorted[] | $all[.] // "")' "$config" 2>&1) || die "$config: ${out##*: }"
+  fi
+  # The whole object, then one line each in the order of $keys above.
+  mapfile -t v <<<"$out"
+  settings=${v[0]:-'{}'}
+  repo=${v[1]:-}
+  owner=${v[2]:-}
+  dev_branch=${v[3]:-dev}
+  live_branch=${v[4]:-main}
+  time_zone=${v[5]:-}
+  ask_label=${v[8]:-ask}
+  part_label=${v[9]:-part}
+  desk_label=${v[10]:-front-desk}
+  branch_prefix=${v[11]:-claude/}
+  checkpoint_file=${v[12]:-checkpoint.yml}
+  checkpoint_job=${v[13]:-checkpoint}
+}
+if [ -z "${settings_by_caller:-}" ]; then
+  load_settings "$root"
+  repo=${repo:-adamzvulun/liron}
+  owner=${owner:-${repo%/*}}
+  owner=${owner,,}
+fi
+
+# One GET, failing unless the answer passes the jq test.
+get() {
+  local json
+  json=$(api "repos/$repo/$1") && jq -e "$2" >/dev/null 2>&1 <<<"$json" && printf '%s\n' "$json"
+}
+# Every item of a list. Through stdin: a page of changed files is too long for an argument.
+pages() {
+  local page=1 json all=''
+  while :; do
+    json=$(get "$1per_page=100&page=$page" 'type == "array"') || return 1
+    all+=$json$'\n'
+    [ "$(jq length <<<"$json")" -eq 100 ] || break
+    page=$((page + 1))
+  done
+  jq -cs add <<<"$all"
+}
+
+# The open asks (or parts: `asks "$part_label"`) as a JSON array, in number order. Fails rather than
+# read as "no asks".
 asks() {
-  local json label=${1:-ask}
+  local json label=${1:-$ask_label}
   if [ -n "${ASKS_JSON:-}" ]; then json=$(cat "$ASKS_JSON") || return 1
-  else json=$(api "repos/$repo/issues?state=open&labels=$label&per_page=100") || return 1; fi
+  else json=$(pages "issues?state=open&labels=${label// /%20}&") || return 1; fi
   jq -e 'type == "array"' >/dev/null 2>&1 <<<"$json" || return 1
-  jq --arg owner "$owner" --arg label "$label" '
+  jq --arg owner "$owner" --arg label "$label" --arg ask "$ask_label" '
     def line($k): [(.body // "") | split("\n")[] | rtrimstr("\r")
       | select(startswith("- **\($k):**")) | ltrimstr("- **\($k):**")
       | gsub("^\\s+|\\s+$"; "")][0] // "";
@@ -33,13 +97,13 @@ asks() {
       | [.labels[].name] as $l
       | select($l | index($label))
       | { number, title: (.title | gsub("[\t\r\n]"; " ")),
-          state: (if $l | index("ask:parked") then "parked"
-                  elif $l | index("ask:waiting") then "waiting"
-                  elif $l | index("ask:working") then "working" else "open" end),
-          first: ($l | index("ask:first") != null),
+          state: (if $l | index("\($ask):parked") then "parked"
+                  elif $l | index("\($ask):waiting") then "waiting"
+                  elif $l | index("\($ask):working") then "working" else "open" end),
+          first: ($l | index("\($ask):first") != null),
           body: (.body // ""), next: line("Next"), waits: line("Waits for"), pieces: line("Pieces"),
           session: (line("Session") | if . == "none" then "" else . end) }]
-    | sort_by(.number)' <<<"$json"
+    | unique_by(.number)' <<<"$json"
 }
 
 # Of the asks in line or working: a `first` one, else the lowest number.
@@ -61,7 +125,7 @@ front)
   ;;
 part) # the part this session has, if any (keep-going.sh)
   [ -n "${CLAUDE_CODE_REMOTE_SESSION_ID:-}" ] || die "no CLAUDE_CODE_REMOTE_SESSION_ID: can't name this session"
-  all=$(asks part) || die "can't read the parts"
+  all=$(asks "$part_label") || die "can't read the parts"
   jq -c --arg me "session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}" '
     [.[] | select((.session | split(" ")[0] // "" | sub("^cse_"; "session_")) == $me)][0]
     | select(. != null) | {number, title, next, session}' <<<"$all"
@@ -69,7 +133,7 @@ part) # the part this session has, if any (keep-going.sh)
 facts) # the bodies of this chat's own ask, part or front-desk notes, $2 characters at most (9,000)
   [ -n "${CLAUDE_CODE_REMOTE_SESSION_ID:-}" ] || exit 0 # no id, so no issue can name this chat
   all=''
-  for label in ask part front-desk; do
+  for label in "$ask_label" "$part_label" "$desk_label"; do
     one=$(asks "$label") || die "can't read the issues labeled $label"
     all+=$one$'\n'
   done
@@ -116,12 +180,12 @@ claim)
   common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir) || die "not a git checkout"
   issue=$(api "repos/$repo/issues/$n") || die "can't read issue #$n"
   # The new body and labels; everything else in the body stays byte for byte.
-  patch=$(jq -ce --arg owner "$owner" --arg me "$me" '
+  patch=$(jq -ce --arg owner "$owner" --arg me "$me" --arg ask "$ask_label" --arg part "$part_label" '
     [.labels[].name] as $l
-    | if .state != "open" or ($l | index("ask") == null and index("part") == null)
+    | if .state != "open" or ($l | index($ask) == null and index($part) == null)
         or ((.user.login // "") | ascii_downcase) != $owner
         or .pull_request != null then error("not an open ask or part of the owner")
-      elif ($l | index("ask:waiting")) or ($l | index("ask:parked")) then error("it is waiting or parked")
+      elif ($l | index("\($ask):waiting")) or ($l | index("\($ask):parked")) then error("it is waiting or parked")
       else . end
     | (.body // "") as $b
     | "(?<k>(^|\n)- \\*\\*Session:\\*\\*)[^\r\n]*" as $re
@@ -131,7 +195,7 @@ claim)
                else $b + (if $b == "" or ($b | endswith("\n")) then "" else "\n" end)
                  + "- **Session:** \($me)\n" end) }
       # A part keeps its labels.
-      + (if $l | index("ask") then {labels: (($l - ["ask:working"]) + ["ask:working"])} else {} end)' <<<"$issue") || die "can't claim #$n"
+      + (if $l | index($ask) then {labels: (($l - ["\($ask):working"]) + ["\($ask):working"])} else {} end)' <<<"$issue") || die "can't claim #$n"
   api -X PATCH "repos/$repo/issues/$n" --input - >/dev/null <<<"$patch" || die "can't update #$n"
   # Only after GitHub has it: marks this container as a work session (keep-going.sh).
   mkdir -p "$common/waymark-session" && echo work >"$common/waymark-session/role" ||

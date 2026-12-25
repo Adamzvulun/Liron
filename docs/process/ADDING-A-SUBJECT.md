@@ -2,7 +2,7 @@
 
 How to add a third guild to Waymark, written from the subject contract ([ADR 0019](../decisions/0019-subject-contract.md)) and from how the Signal Tower and the Caravanserai were actually built (task 4.5, #337). Follow it top to bottom. Where a step forces a change in `src/core/`, the kit has a gap; the gaps known today are listed at the end, and fixing them is part of building the third hall.
 
-**Adam picks the subject.** Nothing here starts until he has ([LATER](LATER.md), task 4.5).
+**Adam picks the subject.** Nothing here starts until he has, and nobody raises it with him: he dropped the third hall on 2026-12-25 (#337).
 
 ## 1. Decide, and write it down
 
