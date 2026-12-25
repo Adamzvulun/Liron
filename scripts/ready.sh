@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# The only way a draft pull request is marked ready (#1488, docs/process/CI.md): its draft run is
+# green on the exact head commit, and every browser spec that went red on an earlier run of it
+# passes here. Run it in the PR's worktree, in the background: it waits.
+# usage: [E2E_PORT=...] [E2E_LOCK=<lane's lock>] scripts/ready.sh <pr>
+set -euo pipefail
+pr=${1:?usage: ready.sh <pr>}
+repo=Adamzvulun/Liron
+cd "$(dirname "$0")/.."
+no() {
+  echo "NOT READY: $*"
+  exit 1
+}
+look() {
+  local found
+  found=$(gh api "repos/$repo/pulls/$pr" \
+    --jq '"\(.state) \(.draft) \(.head.sha) \(.head.ref) \(.created_at)"') || no "couldn't read #$pr"
+  read -r state draft now branch since <<<"$found"
+  [ "$state $draft" = 'open true' ] || no "#$pr isn't an open draft (state $state, draft $draft)"
+}
+red_specs() { node scripts/second-tries.ts red "$branch" "$since"; }
+here() {
+  [ "$(git rev-parse HEAD)" = "$sha" ] || no "this checkout isn't at $sha, the head of #$pr"
+  local dirty
+  dirty=$(git status --porcelain) || no "couldn't read the tree's state"
+  [ -z "$dirty" ] || no "the tree isn't clean: $dirty"
+}
+# The draft's run, on this commit and no other. Nothing that hasn't finished is taken as green.
+draft_run() {
+  local polls=0 idle=0 failed=0 verdict
+  while :; do
+    if verdict=$(gh api "repos/$repo/commits/$sha/check-runs?per_page=100" --jq '
+      if .total_count > (.check_runs | length) then "unseen"
+      elif any(.check_runs[]; .status != "completed") then "wait"
+      else ([.check_runs[] | select(.name == "draft checks")] | max_by(.id)) as $gate
+        | if $gate == null then "none" else $gate.conclusion end
+      end'); then
+      failed=0
+    else
+      failed=$((failed + 1)) verdict=wait
+      [ "$failed" -lt 5 ] || no "couldn't read the checks of $sha"
+    fi
+    case $verdict in
+      success) return ;;
+      wait) idle=0 ;;
+      none)
+        idle=$((idle + 1))
+        [ "$idle" -lt 30 ] || no "no draft run on $sha after 10 minutes (a PR that conflicts gets none)"
+        ;;
+      unseen) no "$sha has more than one page of checks" ;;
+      *) no "the draft run on $sha is not green: $verdict" ;;
+    esac
+    polls=$((polls + 1))
+    [ "$polls" -lt 270 ] || no "the draft run on $sha hasn't finished after 90 minutes"
+    sleep 20
+  done
+}
+
+look
+sha=$now
+specs=$(red_specs) || no "$specs"
+run=()
+[ -z "$specs" ] || here
+for spec in $specs; do
+  if [ -f "$spec" ]; then run+=("$spec"); else echo "$spec went red earlier and is since deleted: nothing to run"; fi
+done
+
+draft_run &
+waiting=$!
+trap 'kill "$waiting" 2>/dev/null || true' EXIT
+
+if [ ${#run[@]} -gt 0 ]; then
+  echo "Red on an earlier run of #$pr, run here on $sha: ${run[*]}"
+  # Phone and computer, GitHub's browser, two workers at most; @timing alone, as in ci.yml.
+  play() {
+    CHROMIUM_HEADLESS_SHELL=playwright PHONE_ALL=1 flock "${E2E_LOCK:-/tmp/waymark-e2e.lock}" \
+      npx playwright test "${run[@]}" --trace off --pass-with-no-tests "$@"
+  }
+  { play --grep-invert @timing --workers 2 && play --grep @timing --workers 1; } ||
+    no "a spec that was red earlier is red here"
+  here
+else
+  echo "No browser spec to run here."
+fi
+
+wait "$waiting" || exit 1
+# A run that was still going may have turned red meanwhile.
+later=$(red_specs) || no "$later"
+[ "$later" = "$specs" ] || no "another spec has gone red meanwhile; run this again"
+look
+[ "$now" = "$sha" ] || no "the head moved from $sha to $now; run this again"
+gh api -X POST "repos/$repo/pulls/$pr/ccr/ready_for_review" >/dev/null || no "GitHub refused to mark #$pr ready"
+echo "READY: #$pr at $sha"
