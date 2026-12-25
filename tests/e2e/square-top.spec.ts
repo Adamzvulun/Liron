@@ -1156,7 +1156,10 @@ for (const [width, height] of [
   [344, 882],
   [360, 640],
   [360, 800],
+  // 664 and 839: the heights left with the browser’s own bars.
+  [390, 664],
   [390, 844],
+  [412, 839],
   [430, 932],
   [768, 1024],
 ] as const) {
@@ -1199,6 +1202,17 @@ for (const [width, height] of [
     for (const left of [0, 9999]) {
       await panTo(page, left);
       expect((await camera(page)).band, `at ${left}`).toBeLessThan(1);
+      const boards = await topBoards(page);
+      for (const sign of await page.locator('.city__plaque').all()) {
+        if (!(await sign.isVisible())) continue;
+        const s = await box(sign);
+        expect
+          .soft(
+            boards.some((b) => meet(s, b)),
+            `${await sign.textContent()} is under the top at ${left}`,
+          )
+          .toBe(false);
+      }
     }
     expect(pictures).toEqual(['tall']);
   });
@@ -1223,6 +1237,41 @@ for (const [width, height, wanted] of [
     await expect.poll(() => pictures).toEqual([wanted]);
   });
 }
+
+test('with no next step to show, the square opens the same, with no bar', async ({ page }) => {
+  test.skip(!onPhone(), 'only an upright view pans');
+  await page.setViewportSize({ width: 412, height: 915 });
+  await player(page, {}, { chests: [CHEST] });
+  // Neither road can be read: the chest’s errand is all there is, and it is never the step.
+  await page.route('**/rest/v1/subject_progress*', (route) =>
+    route.fulfill({ status: 500, json: { message: 'down' } }),
+  );
+  await page.goto('/');
+  await settled(page, false);
+  await middleAt(page, START);
+  await expect(bar(page)).toHaveCount(0);
+});
+
+// A new height keeps the scale, so only `view.size` tells useStage.ts to hear pans again.
+test('a pan after the height changed is kept through a turn', async ({ page }) => {
+  test.skip(!onPhone(), 'only an upright view pans');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await player(page);
+  await page.goto('/');
+  await settled(page);
+  await middleAt(page, START);
+  const view = page.locator('.city__view');
+  const tall = await view.evaluate((el) => el.clientHeight);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect.poll(() => view.evaluate((el) => el.clientHeight)).toBeLessThan(tall);
+  await panTo(page, 0);
+  await middleAt(page, SHOWN / 2);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(dock(page)).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(dock(page)).toBeVisible();
+  await middleAt(page, SHOWN / 2);
+});
 
 test('turning the phone keeps the place in the middle, and the camera back', async ({ page }) => {
   test.skip(!onPhone(), 'a phone turns');

@@ -394,6 +394,8 @@ test('a tap on each sign opens its place, and back again', async ({ page }) => {
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await page.goBack();
     await expect(page).toHaveURL(/\/$/);
+    // Just back, a tap is taken for a second press and does nothing (useDialogFocus): a real pause.
+    await page.waitForTimeout(600);
   }
 });
 
