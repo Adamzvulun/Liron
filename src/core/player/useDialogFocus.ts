@@ -142,6 +142,8 @@ function dialogGuard() {
       if (swallow) {
         e.preventDefault();
         changedAt = now();
+        // The dialog may be gone by the release (the Keeper’s room shuts a moment after its key).
+        if (e.key === ' ') spaceHeldBack = true;
       }
       if (e.key === ' ' && !e.repeat) spaceDown = !swallow;
     },

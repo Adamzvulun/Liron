@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import type { MfaClient } from './mfa.ts';
 import type { ServicesSource } from '../services.ts';
-import { useDoublePress } from '../player/useDialogFocus.ts';
+import { guardPage, useDoublePress } from '../player/useDialogFocus.ts';
 import { navigate, useHistoryState, usePath } from '../router.ts';
 import { ADMIN_PATH } from './path.ts';
 import { levelOf, RoomContext, type Room } from './room.ts';
@@ -49,6 +49,8 @@ export function KeeperSheet({
     const square = () => navigate('/', { replace: true });
     if (steps === 0) return square();
     goingRef.current = 'leaving';
+    // The room shuts a moment from now: the second of a doubled press is already too late for it.
+    guardPage();
     if (swap) window.addEventListener('popstate', square, { once: true });
     window.history.go(-steps);
   };
