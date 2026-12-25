@@ -152,3 +152,23 @@ export async function pastDoubleTap(page: Page) {
   const then = await page.evaluate(() => performance.now());
   await page.waitForFunction((t) => performance.now() - t > 500, then);
 }
+
+/**
+ * Before axe: a window or a picture still fading in is read half see-through. Waits for the
+ * animations running now; endless and scroll-driven ones never end.
+ */
+export const fadesDone = (page: Page) =>
+  page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter(
+          (a) =>
+            a.playState === 'running' &&
+            a.timeline === document.timeline &&
+            a.effect?.getComputedTiming().endTime !== Infinity,
+        )
+        // Cancelled, as by its element leaving, is ended too.
+        .map((a) => a.finished.catch(() => null)),
+    ),
+  );

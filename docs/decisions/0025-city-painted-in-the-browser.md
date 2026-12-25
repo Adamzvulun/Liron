@@ -1,6 +1,6 @@
 # 0025 — The city is painted in the browser from the concept's painter
 
-- **Status:** Accepted (part of #24). Places are replaced by [0071](0071-the-city-in-pictures.md) (2026-12-22); people stay as here.
+- **Status:** Partly replaced by [0071](0071-the-city-in-pictures.md) (2026-12-22): places are pictures, and their painters are deleted (#1050). People stay as here.
 - **Date:** 2026-11-03
 - **Builds on:** [0006](0006-art-direction.md) (art direction, 1920×1080 design size), concept v3 ([concept](../design/concept-v0/README.md))
 
