@@ -249,12 +249,12 @@
 
 .settings__slider::-webkit-slider-runnable-track {
   height: 8px;
-  background: var(--cream-soft);
+  background: var(--stone);
 }
 
 .settings__slider::-moz-range-track {
   height: 8px;
-  background: var(--cream-soft);
+  background: var(--stone);
 }
 
 /* The switch's block, on a track. */
@@ -387,11 +387,11 @@
 
   /* The track and thumb are flat colors too: the system's ink, which forced colors keeps. */
   .settings__slider::-webkit-slider-runnable-track {
-    background: CanvasText;
+    background: Highlight;
   }
 
   .settings__slider::-moz-range-track {
-    background: CanvasText;
+    background: Highlight;
   }
 
   .settings__slider::-webkit-slider-thumb {
