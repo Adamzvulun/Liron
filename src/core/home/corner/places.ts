@@ -12,7 +12,7 @@ export interface Place {
   /** What of the stage its pictures cover. */
   box: Box;
   /** One picture for an upright phone, in place of `backs`, on a box of its own (#1473). */
-  tall?: { href: string; box: Box };
+  tall?: { href: string; box: Box; sky: string };
   /** What Decorate fits to the screen and opens on. */
   span: Box;
   /** Whether the view must never show past `box`'s sides and bottom (view.ts). */

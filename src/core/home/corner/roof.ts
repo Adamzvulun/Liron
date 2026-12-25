@@ -9,6 +9,6 @@ import type { Box } from './view.ts';
 export const ROOF_BOX = listing.box as unknown as Box;
 export const ROOF_PICTURE = picture;
 /** The taller one, which an upright phone loads instead (#1473): more sky above, more city below. */
-export const ROOF_TALL = { href: tall, box: listing.tall.box as unknown as Box };
+export const ROOF_TALL = { href: tall, sky: '#38202f', box: listing.tall.box as unknown as Box };
 /** The floor's squares alone: the pieces' shadows stay on them. */
 export const ROOF_FLOOR_OUTLINE = listing.floor.map((p) => p.join(',')).join(' ');

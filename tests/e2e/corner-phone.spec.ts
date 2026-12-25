@@ -4,7 +4,7 @@ import type { CDPSession, Page } from '@playwright/test';
 import listing from '../../src/assets/corner/corner.json' with { type: 'json' };
 import { floorPoint } from '../../src/core/home/corner/grid.ts';
 import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
-import { BARE, piece, pointOn, scene } from './decorating.ts';
+import { at, BARE, piece, pointOn, scene } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 import { viewSet } from './over-figure.ts';
@@ -19,8 +19,11 @@ const [boxX = 0, boxY = 0, boxW = 0] = listing.box;
 const FLOOR: Spot[] = [floorPoint(0, 0), floorPoint(18, 0), floorPoint(18, 13), floorPoint(0, 13)];
 /** The back corner’s top and the front corner. */
 const BACK_TO_FRONT: Spot[] = [[floorPoint(0, 0)[0], boxY + 12], floorPoint(18, 13)];
-async function open(page: Page, { hash = '', home = STARTER as unknown } = {}) {
-  await signedIn(page, [], [], null, [], { home, roof: ROOF_STARTER });
+async function open(
+  page: Page,
+  { hash = '', home = STARTER as unknown, owned = [] as string[] } = {},
+) {
+  await signedIn(page, [], [], null, [], { home, roof: ROOF_STARTER, owned });
   await page.goto(`/house?view=corner${hash}`);
   await ready(page);
 }
@@ -93,9 +96,19 @@ test('entering shows the house and the roof from the back corner to the front, a
       const you = await figure.boundingBox();
       expect((you?.x ?? -1) >= 0 && (you?.x ?? 0) + (you?.width ?? 0) <= width, where).toBe(true);
       // 1,100 across 390, or farther only to fit the height; never past the room’s width.
-      const [, , w = 0] = await view(page);
-      expect(w, where).toBeGreaterThanOrEqual(Math.min(1760, (1100 / 390) * width) - 1);
-      expect(w, where).toBeLessThanOrEqual(boxW + 1);
+      // Waited for: the view takes the new size’s shape a frame or more after the screen does.
+      const least = Math.min(1760, (1100 / 390) * width) - 1;
+      await expect
+        .poll(
+          async () => {
+            const [, , w = 0, h = 0] = await view(page);
+            const r = await scene(page).boundingBox();
+            const its = !!r && Math.abs(w / h - r.width / r.height) < 0.005;
+            return its && w >= least && w <= boxW + 1 ? 'fits' : `${w} × ${h}`;
+          },
+          { message: where },
+        )
+        .toBe('fits');
     }
   }
   await expect(page.getByRole('button', { name: /Closer|Whole/ })).toHaveCount(0);
@@ -132,13 +145,22 @@ test('a finger slides to every corner, held at the room’s edges, and never wal
   await expect(scene(page)).toHaveAttribute('data-at', '0,4');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(await page.evaluate(() => [window.scrollX, window.scrollY])).toEqual([0, 0]);
-  // A walk brings the view back to the figure.
-  await page.getByRole('group', { name: /^Your room, seen/ }).press('ArrowDown');
+  // A walk brings the view back to the figure, without a jump.
+  const [was = 0, now = 0] = await scene(page).evaluate((svg) => {
+    const x = () => Number(svg.getAttribute('viewBox')?.split(' ')[0]);
+    const before = x();
+    svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+    return [before, x()];
+  });
+  expect(Math.abs(now - was)).toBeLessThanOrEqual(8.5);
   await expect(scene(page)).not.toHaveAttribute('data-walking', /.*/);
-  await viewSet(page);
-  const [x = 0, , w = 0] = await view(page);
   const at = floorPoint(0.5, 5.5)[0];
-  expect(x + w / 2).toBeCloseTo(Math.max(boxX + w / 2, at), 0);
+  await expect
+    .poll(async () => {
+      const [x = 0, , w = 0] = await view(page);
+      return Math.round(x + w / 2 - Math.max(boxX + w / 2, at));
+    })
+    .toBe(0);
 });
 
 test('two fingers and a drag that ends outside the room walk nothing', async ({ page }) => {
@@ -147,24 +169,24 @@ test('two fingers and a drag that ends outside the room walk nothing', async ({ 
   const touch = await fingers(page);
   // On the floor, where one finger’s tap would walk.
   const floor = await onScreen(page, floorPoint(9.5, 6.5));
-  const two = (half: number): Spot[] => [
-    [floor[0] - half, floor[1]],
-    [floor[0] + half, floor[1]],
+  // Side by side, so no pinch: that one zooms, and has its own test.
+  const two = (dx: number): Spot[] => [
+    [floor[0] - 30 + dx, floor[1]],
+    [floor[0] + 30 + dx, floor[1]],
   ];
   const before = await view(page);
-  for (const to of [30, 120]) {
-    await touch('touchStart', ...two(30));
+  for (const to of [0, -90]) {
+    await touch('touchStart', ...two(0));
     await touch('touchMove', ...two(to));
     await touch('touchEnd');
   }
   await viewSet(page);
   await expect(scene(page)).toHaveAttribute('data-at', '0,4');
   expect(await view(page)).toEqual(before);
-  expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
   // A second finger set down during a walk changes nothing of it.
   await page.getByRole('group', { name: /^Your room, seen/ }).focus();
   for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
-  await touch('touchStart', ...two(30));
+  await touch('touchStart', ...two(0));
   await touch('touchEnd');
   await expect(scene(page)).not.toHaveAttribute('data-walking', /.*/);
   await expect(scene(page)).toHaveAttribute('data-at', '6,4');
@@ -175,6 +197,98 @@ test('two fingers and a drag that ends outside the room walk nothing', async ({ 
   await expect(page).toHaveURL(/view=corner/);
   await page.touchscreen.tap(...(await onScreen(page, floorPoint(8.5, 8.5))));
   await expect(scene(page)).toHaveAttribute('data-at', '8,8');
+});
+
+// The browser’s own zoom stays, for who needs it: it takes the two fingers from the room.
+test('a pinch zooms the page, and walks nothing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  const touch = await fingers(page);
+  const [x, y] = await onScreen(page, floorPoint(9.5, 6.5));
+  const before = await view(page);
+  await touch('touchStart', [x - 30, y], [x + 30, y]);
+  for (let half = 40; half <= 120; half += 10)
+    await touch('touchMove', [x - half, y], [x + half, y]);
+  await touch('touchEnd');
+  await expect.poll(() => page.evaluate(() => window.visualViewport?.scale)).toBeGreaterThan(1.2);
+  await viewSet(page);
+  await expect(scene(page)).toHaveAttribute('data-at', '0,4');
+  await expect(scene(page)).not.toHaveAttribute('data-walking', /.*/);
+  expect(await view(page)).toEqual(before);
+});
+
+test('a slide, then the phone on its side: a tap still walks', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await drag(await fingers(page), [200, 400], [-120, 0]);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(scene(page)).not.toHaveAttribute('data-drag', /.*/);
+  await viewSet(page);
+  await page.touchscreen.tap(...(await onScreen(page, floorPoint(6.5, 6.5))));
+  await expect(scene(page)).toHaveAttribute('data-at', '6,6');
+});
+
+test('a small piece wins a tap beside it, but not on the next square’s middle', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cushion = at('home-cushion', 8, 8);
+  await open(page, { home: { ...BARE, pieces: [...BARE.pieces, cushion] }, owned: [cushion.id] });
+  await expect(piece(page, cushion.id)).toBeVisible();
+  // The next square’s middle is within a finger’s reach of the cushion, and is walked to.
+  await page.touchscreen.tap(...(await onScreen(page, floorPoint(9.5, 8.5))));
+  await expect(scene(page)).toHaveAttribute('data-at', '9,8');
+  await expect(scene(page)).not.toHaveAttribute('data-walking', /.*/);
+  await expect(scene(page)).not.toHaveAttribute('data-seated', 'true');
+  await viewSet(page);
+  // The same square, but off its middle and beside the cushion: the cushion is meant.
+  const [mx, my] = floorPoint(9.5, 8.5);
+  await page.touchscreen.tap(...(await onScreen(page, [mx - 3, my - 21])));
+  await expect(scene(page)).toHaveAttribute('data-seated', 'true');
+});
+
+/** The most the view moves from `was`, then in each 16 ms frame after, and all it moved: stage px. */
+async function moves(page: Page, was: readonly number[], frames: number) {
+  let [most, all] = [0, 0];
+  let [x = 0, y = 0] = was;
+  for (let i = 0; i < frames; i++) {
+    // The first look is at what the tap itself did.
+    if (i) await page.clock.runFor(16);
+    const [nx = 0, ny = 0] = await view(page);
+    const by = Math.hypot(nx - x, ny - y);
+    [most, all, x, y] = [Math.max(most, by), all + by, nx, ny];
+  }
+  return { most, all };
+}
+
+test('after a slide, no frame of the way back moves the view more than a walk does', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await drag(await fingers(page), [200, 400], [-130, 0]);
+  const spot = await onScreen(page, floorPoint(9.5, 6.5));
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  const slid = await view(page);
+  await page.touchscreen.tap(...spot);
+  const { most, all } = await moves(page, slid, 150);
+  // 5.5 squares a second along a side of the grid is 5.4 stage px in 16 ms (2 px of this screen).
+  expect(all).toBeGreaterThan(100);
+  expect(most).toBeLessThanOrEqual(5.6);
+  await expect(scene(page)).toHaveAttribute('data-at', '9,6');
+});
+
+test('a double tap after a slide ends on the square first tapped', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  await drag(await fingers(page), [200, 400], [-130, 0]);
+  const spot = await onScreen(page, floorPoint(9.5, 6.5));
+  await page.touchscreen.tap(...spot);
+  await page.waitForTimeout(200);
+  await page.touchscreen.tap(...spot);
+  await expect(scene(page)).not.toHaveAttribute('data-walking', /.*/);
+  await expect(scene(page)).toHaveAttribute('data-at', '9,6');
 });
 
 /** Slides the room until a point of the stage is well in from the sides. */
@@ -287,5 +401,7 @@ test('an upright phone loads the tall roof picture alone, and it reaches past ev
     expect(r.x + r.width, `${width}`).toBeGreaterThanOrEqual(width - 0.5);
     expect(r.y + r.height, `${width}`).toBeGreaterThanOrEqual(height - 0.5);
   }
+  // Where very large text steps past the picture’s top, its own top color goes on.
+  await expect(scene(page).locator('rect[fill="#38202f"]')).toHaveCount(1);
   expect(asked.filter((url) => !url.includes('roof-tall'))).toEqual([]);
 });
