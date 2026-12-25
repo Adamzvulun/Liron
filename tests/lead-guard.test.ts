@@ -274,6 +274,60 @@ describe('lead guard: merging only through the script', () => {
   });
 });
 
+describe('lead guard: only the owner starts the delete of the old branches', () => {
+  const api = 'gh api -X POST repos/o/r/actions/workflows';
+  const script = 'scripts/delete-branches.sh';
+  it.concurrent.each([
+    `${api}/delete-branches.yml/dispatches -f ref=dev`,
+    `${api}/12345678/dispatches -f ref=dev -f 'inputs[confirm]=delete 916 branches'`,
+    'curl -X POST https://api.github.com/repos/o/r/actions/workflows/delete-branches.yml/dispatches',
+    'gh workflow run delete-branches.yml',
+    "gh workflow run 'Delete old branches' -f confirm='delete 916 branches'",
+    'gh workflow run -R o/r --ref dev 12345678',
+    'cd /tmp && gh -R o/r workflow run .github/workflows/delete-branches.yml',
+    `CONFIRM='delete 916 branches' bash ${script}`,
+    `CONFIRM=yes ./${script}`,
+    `cd scripts && CONFIRM="$PHRASE" ./delete-branches.sh`,
+    `env -u GITHUB_STEP_SUMMARY CONFIRM=yes timeout 500 bash ${script}`,
+    `export CONFIRM='delete 916 branches'; bash ${script}`,
+  ])('refuses the lead and every agent: %s', async (command) => {
+    for (const agent of [undefined, 'builder', 'reviewer']) {
+      const out = await guard(
+        JSON.stringify({
+          tool_name: 'Bash',
+          tool_input: { command },
+          agent_type: agent,
+          cwd: repo,
+        }),
+      );
+      expect(out.status, agent ?? 'lead').toBe(2);
+      expect(out.stderr).toContain('only the owner');
+    }
+  });
+
+  it.concurrent.each([
+    `bash ${script}`,
+    `CONFIRM= bash ${script}`,
+    `CONFIRM='' ${script}`,
+    `env -u GITHUB_STEP_SUMMARY CONFIRM= timeout 500 bash ${script}`,
+    `bash ${script} --list`,
+    `cat ${script} .github/workflows/delete-branches.yml`,
+    `grep -n 'CONFIRM=yes' ${script}`,
+    "grep -rn 'actions/workflows/delete-branches.yml/dispatches' docs",
+    'echo "gh workflow run delete-branches.yml"',
+    'npx vitest run tests/delete-branches.test.ts',
+    'CONFIRM=yes node other.js',
+    'gh workflow run backup.yml',
+    'gh workflow run races.yml --ref dev',
+    `${api}/tarab.yml/dispatches -f ref=dev`,
+    `${api}/release-tags.yml/dispatches -f ref=main`,
+    'gh api repos/o/r/actions/workflows/12345678/runs',
+    'gh workflow view delete-branches.yml',
+  ])('allows %s', async (command) => {
+    for (const agent of [undefined, 'builder']) expect(await bash(command, agent), command).toBe(0);
+  });
+});
+
 describe('lead guard: agents and unreadable calls', () => {
   it('refuses a stand-in agent', async () => {
     for (const subagent_type of [undefined, '', 'general-purpose', 'claude', 'fork'])
