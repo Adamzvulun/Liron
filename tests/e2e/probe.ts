@@ -34,7 +34,7 @@ const square = () => {
       (s) =>
         `${/--(\w+)/.exec(s.className)?.[1]} ${r(s)}${s.hasAttribute('data-cut') ? ' CUT' : ''}`,
     ),
-    log: (window as unknown as { probeLog: string[] }).probeLog.slice(-25),
+    log: (window as unknown as { probeLog: string[] }).probeLog.slice(-60),
   });
 };
 
@@ -42,15 +42,28 @@ export async function watch(context: BrowserContext, info: TestInfo) {
   await context.addInitScript(() => {
     const log: string[] = [];
     Object.assign(window, { probeLog: log });
+    const now = () => Math.round(performance.now());
+    const says = () => document.querySelector('.guide__body')?.textContent?.slice(0, 60) ?? '-';
+    let said = '-';
     document.addEventListener(
       'scroll',
       (e) => {
         const el = e.target as Element;
         if (el.classList?.contains('city__view'))
-          log.push(`${Math.round(performance.now())} scrollLeft=${el.scrollLeft}`);
+          log.push(`${now()} scrollLeft=${el.scrollLeft} client=${el.clientWidth}x${el.clientHeight}`);
       },
       true,
     );
+    new MutationObserver((all) => {
+      for (const m of all) {
+        const el = m.target as Element;
+        if (m.attributeName === 'data-cut' && /caravanserai/.test(el.getAttribute('class') ?? ''))
+          log.push(`${now()} caravanserai cut=${el.hasAttribute('data-cut')}`);
+      }
+      if (says() !== said) log.push(`${now()} ${location.pathname} Nour: ${(said = says())}`);
+    }).observe(document, { subtree: true, childList: true, attributeFilter: ['data-cut'] });
+    for (const type of ['click', 'popstate'])
+      addEventListener(type, () => log.push(`${now()} ${type} ${location.pathname}`), true);
   });
   const t0 = Date.now();
   const tag = `[${info.title.slice(0, 28)} #${info.repeatEachIndex}]`;
@@ -73,6 +86,13 @@ export async function watch(context: BrowserContext, info: TestInfo) {
   }, 4000);
   return async () => {
     clearInterval(timer);
+    // The passing runs' logs too, to set beside a failing one.
+    for (const page of context.pages()) {
+      if (!info.title.startsWith('a tap on each') || info.status !== info.expectedStatus) break;
+      if (info.repeatEachIndex > 1) break;
+      const sq = await within(3000, page.evaluate(square).catch(() => ''));
+      if (sq?.value) console.log(`${at()} PASSED SQUARE ${sq.value}`);
+    }
     if (info.status === info.expectedStatus) return;
     console.log(`${at()} FAILED, pages=${context.pages().length}`);
     for (const [i, page] of context.pages().entries()) {
