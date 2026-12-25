@@ -109,6 +109,21 @@ describe('agent guard', () => {
     expect(as('researcher', 'Write', { file_path: 'docs/x.md' })).toBe(2);
   });
 
+  it('confines release-planner to its folder and leaves its Bash open', () => {
+    const planner = (tool: string, input: object) => as('release-planner', tool, input);
+    const own = '.claude/agent-memory/release-planner/plan.md';
+    expect(planner('Write', { file_path: own })).toBe(0);
+    expect(planner('Edit', { file_path: own })).toBe(0);
+    for (const file_path of [
+      'docs/x.md',
+      'src/core/App.tsx',
+      '.claude/agent-memory/researcher/MEMORY.md',
+    ])
+      expect(planner('Write', { file_path }), file_path).toBe(2);
+    const command = `gh api -X PATCH repos/{owner}/{repo}/issues/1508 -F body=@${own}`;
+    expect(planner('Bash', { command })).toBe(0);
+  });
+
   it('keeps their Bash read-only', () => {
     expect(as('reviewer', 'Bash', { command: 'echo x > .claude/guard-test.md' })).toBe(2);
     expect(as('reviewer', 'Bash', { command: 'graphify update .' })).toBe(2);
