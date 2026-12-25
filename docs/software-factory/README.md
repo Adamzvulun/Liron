@@ -24,7 +24,7 @@ How an idea becomes live software when AI agents do the building, and a person d
 
 A fault in steps 5 to 9 goes back to Build. If the owner says "not right", it goes back to be fixed, and the correction becomes a new rule or check.
 
-**The architecture.** The owner talks to one front desk chat. It opens and watches the work chats: three now, each on its own machine, each with one lead and at most four agents at once. More can join if needed; the owner sets how many. Today it is three chats and up to twelve agents. Chats share no machine: they meet on GitHub (requests, code, checks) and message each other. From GitHub the code goes to the test site, and from there to the live site, each with its own database.
+**The architecture.** The owner talks to one front desk chat. It opens and watches the work chats, each on its own machine, each with one lead and at most four agents at once. More can join if needed; the owner sets how many. Today it is three chats and up to twelve agents. Chats share no machine: they meet on GitHub (requests, code, checks) and message each other. From GitHub the code goes to the test site, and from there to the live site, each with its own database.
 
 **The agents.**
 
@@ -53,7 +53,7 @@ The shared limit: at most four of these at once in a chat, of all kinds together
 
 ## Change it
 
-`factory.svg` is the source, laid out by hand on a 1920 by 1080 grid. Its text is real text, so edit it in any text editor, and change the words above to match. The font, [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1), is inside the file, with English letters and punctuation only.
+`factory.svg` is the source, laid out by hand on a 1920 by 1080 grid. Its text is real text, so edit it in any text editor, and change the words above to match. The font, [Inter](https://github.com/rsms/inter) (SIL Open Font License 1.1), is inside the file, with English letters and punctuation only, and so is its license.
 
 Then make `factory.png` again, from this folder, with [Playwright](https://playwright.dev/) and its Chromium installed:
 
