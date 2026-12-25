@@ -140,6 +140,21 @@ it('leaving on a slow step gets there once, when it lands', async () => {
   vi.useRealTimers();
 });
 
+it('the player’s own Back, before a late step, drops the way out that waited', async () => {
+  vi.useFakeTimers();
+  steps.openStep(() => false);
+  steps.openStep(() => false);
+  await vi.advanceTimersByTimeAsync(0);
+  const after = vi.fn();
+  steps.dropBackStep(after);
+  await giveUp();
+  goBy(-1);
+  land();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(after).not.toHaveBeenCalled();
+  vi.useRealTimers();
+});
+
 it('closed some other way, its entry goes, and only once', async () => {
   const close = steps.openStep(() => false);
   await settle();
