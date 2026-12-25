@@ -290,25 +290,35 @@
 .city__dockitem .city__count {
   top: -3px; /* as high as the dock lets it, like the mark above */
   right: auto;
-  left: calc(50% + 6px);
-  z-index: 1; /* over the next button, where large text takes it past its own */
+  /* 2 px short of the edge at large text: a finger 1 px inside it opens the next button. */
+  left: min(50% + 6px, 100% - var(--text-xs) * 7 / 12 - 13px);
   box-sizing: border-box;
-  /* 18 px, growing with the text so the digits keep gold around them. */
-  min-width: calc(var(--text-xs) * 4 / 3 + 2px);
-  height: calc(var(--text-xs) * 4 / 3 + 2px);
+  /* 18 px, growing with the text only as far as its digits need gold around them. */
+  min-width: calc(var(--text-xs) * 7 / 12 + 11px);
+  height: calc(var(--text-xs) * 7 / 12 + 11px);
   padding: 0 3px;
   border-width: 1px;
   font-size: var(--text-xs);
   letter-spacing: 0;
-  line-height: calc(var(--text-xs) * 4 / 3);
+  line-height: calc(var(--text-xs) * 7 / 12 + 9px);
   text-align: center;
   pointer-events: auto; /* part of the button: a tap on it opens Quests */
+}
+
+/* Two figures are wider, so they move further in. */
+.city__dockitem .city__count[data-wide] {
+  min-width: calc(var(--text-xs) + 6px);
+  left: min(50% + 6px, 100% - var(--text-xs) - 8px);
 }
 
 /* Both at once: the number takes the left shoulder. */
 .city__dockitem .city__new ~ .city__count {
   right: calc(50% + 6px);
   left: auto;
+}
+
+.city__dockitem .city__new ~ .city__count[data-wide] {
+  right: min(50% + 6px, 100% - var(--text-xs) - 6px);
 }
 
 /* It breathes only with a mouse: a touch screen's square holds still (HANDOFF item 143). */
@@ -408,7 +418,6 @@
   background: linear-gradient(#4e3220, #2a170c);
   border-top: 3px solid var(--ink);
   box-shadow: inset 0 2px 0 #8a5a33;
-  isolation: isolate; /* the number’s z-index stays in here, under the cards laid over the dock */
 }
 
 .city__dockitem {
