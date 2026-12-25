@@ -199,17 +199,23 @@ export const WIDE_FRIEND_SPOTS = [
   ...[830, 1336, 658, 1507].map((x) => ({ x, feetY: 816 })),
   ...[891, 1270, 721, 1440].map((x) => ({ x, feetY: 770 })),
 ];
-/** In a window drawn smaller than this the two rows stand closer than a name is tall (12 px): only
- * the back row of four is seated, clear of each other and of the Notice Board’s sign. */
-export const computerSeats = (scale: number) =>
-  scale < 0.372 ? WIDE_FRIEND_SPOTS.slice(4) : WIDE_FRIEND_SPOTS;
 /**
  * A computer's layout this short is a phone held sideways (or a window like it): there the bar
  * reaches the front row, so only four are seated, further apart and clear of you (#1472).
  * City marks it `city--short` for the CSS.
  */
 export const SHORT = '(max-height: 500px)';
-export const SHORT_FRIEND_SPOTS = [900, 1220, 750, 1433].map((x) => ({ x, feetY: 900 }));
+export const SHORT_FRIEND_SPOTS = [
+  // Each side at two heights, so neighbors’ names have room to be whole.
+  { x: 920, feetY: 810 },
+  { x: 1220, feetY: 900 },
+  { x: 795, feetY: 915 },
+  { x: 1470, feetY: 800 },
+];
+/** In a window drawn smaller than this the two rows stand closer than a name is tall (12 px): only
+ * the back row of four is seated, clear of each other and of the Notice Board’s sign. */
+export const computerSeats = (scale: number) =>
+  scale < 0.372 ? WIDE_FRIEND_SPOTS.slice(4) : WIDE_FRIEND_SPOTS;
 export const FRIEND_SCALE = 0.54;
 
 /** Where Nour, the lamplighter, stands (the-guide.md §2, #406): beside the player. */

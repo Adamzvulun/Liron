@@ -769,6 +769,41 @@ for (const [width, height] of [
   });
 }
 
+for (const [width, height] of [[844, 390]] as const) {
+  test(`at ${width}x${height} four ordinary names stand whole, none on another`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'the size is set here; one run is enough');
+    await page.setViewportSize({ width, height });
+    const friends = ['Isabella', 'Samantha', 'Benjamin', 'Jonathan'].map((name, i) =>
+      friendCard(`00000000-0000-0000-0000-0000000000f${i}`, name),
+    );
+    await player(
+      page,
+      { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
+      { fellowship: { friends } },
+    );
+    await page.goto('/');
+    await expect(page.locator('.city__friend-name')).toHaveCount(4);
+    await page.evaluate(() => document.fonts.ready);
+    const faults = () =>
+      page.locator('.city__friend-name').evaluateAll((tags) =>
+        tags.flatMap((tag, i) => {
+          const a = tag.getBoundingClientRect();
+          const met = tags.slice(i + 1).filter((other) => {
+            const b = other.getBoundingClientRect();
+            return a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y;
+          });
+          return [
+            ...(tag.scrollWidth > tag.clientWidth ? [`${tag.textContent} is cut`] : []),
+            ...met.map((other) => `${tag.textContent} is on ${other.textContent}`),
+          ];
+        }),
+      );
+    await expect.poll(faults).toEqual([]);
+  });
+}
+
 test('turning the phone seats four friends sideways and all eight upright', async ({ page }) => {
   test.skip(onPhone(), 'the sizes are set here; one run is enough');
   await page.setViewportSize({ width: 640, height: 360 });
@@ -790,7 +825,7 @@ test('turning the phone seats four friends sideways and all eight upright', asyn
         return `${f.textContent} ${parseFloat(left) + 54} ${Math.round(parseFloat(top) + 162)}`;
       }),
     );
-  // The first four, in one row, two each side of the compass.
+  // The first four, two each side of the compass.
   const sideways = SHORT_FRIEND_SPOTS.map((s, i) => `${NAMES[i]} ${s.x} ${s.feetY}`);
   await expect(friends).toHaveCount(4);
   expect(await spots()).toEqual(sideways);
