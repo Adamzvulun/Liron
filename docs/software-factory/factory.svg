@@ -127,12 +127,13 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <text x="794.4" y="230" class="step">Checks</text>
 <text x="726.4" y="304" class="who autot">Automatic</text>
 <text x="726.4" y="323" class="b">code, database,</text>
-<text x="726.4" y="341" class="b">browser. A script</text>
+<text x="726.4" y="341" class="b">browser. The lead</text>
 <text x="726.4" y="359" class="b">marks the draft</text>
-<text x="726.4" y="377" class="b">ready, then all of</text>
-<text x="726.4" y="395" class="b">them run.</text>
+<text x="726.4" y="377" class="b">ready, then what the</text>
+<text x="726.4" y="395" class="b">change needs runs.</text>
 <text x="726.4" y="463" class="b">green or red</text>
-<text x="726.4" y="563" class="b">all are green</text>
+<text x="726.4" y="563" class="b">the code checks</text>
+<text x="726.4" y="581" class="b">are green</text>
 <!-- 6 Review -->
 <path d="M891 223l-12 -7v14z" class="head"/>
 <rect x="892" y="175" width="136" height="96" rx="4" class="agent"/>
@@ -164,11 +165,12 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <path d="M1291.2 164L1367.2 223L1291.2 282L1215.2 223Z" class="auto"/>
 <text x="1291.2" y="202" class="num autot">8</text>
 <text x="1291.2" y="230" class="step">Merge gate</text>
-<text x="1223.2" y="304" class="who autot">Automatic</text>
+<text x="1223.2" y="304" class="who autot">Script the lead runs</text>
 <text x="1223.2" y="323" class="b">Did review, play and</text>
-<text x="1223.2" y="341" class="b">checks all pass on</text>
-<text x="1223.2" y="359" class="b">this exact version?</text>
-<text x="1223.2" y="377" class="b">One merge at a time.</text>
+<text x="1223.2" y="341" class="b">checks all pass on it?</text>
+<text x="1223.2" y="359" class="b">If the shared code has</text>
+<text x="1223.2" y="377" class="b">moved, tests run on</text>
+<text x="1223.2" y="395" class="b">both together.</text>
 <text x="1223.2" y="463" class="b">the change is in</text>
 <text x="1223.2" y="481" class="b">the shared code</text>
 <text x="1223.2" y="563" class="b">the answer is yes</text>
@@ -207,7 +209,10 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <text x="1788" y="230" class="step">Live</text>
 <text x="1720" y="304" class="who placet">Live site</text>
 <text x="1720" y="323" class="b">with its own</text>
-<text x="1720" y="341" class="b">database.</text>
+<text x="1720" y="341" class="b">database. First the</text>
+<text x="1720" y="359" class="b">release gets every</text>
+<text x="1720" y="377" class="b">test, a review and</text>
+<text x="1720" y="395" class="b">a play once more.</text>
 <text x="1720" y="463" class="b">released to users</text>
 <text x="1720" y="563" class="b">done: it is live</text>
 <text x="1371.2" y="205" class="lab">Yes</text>
@@ -223,7 +228,9 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <circle cx="1125.6" cy="150" r="4" class="backhead"/>
 <path d="M1291.2 164V150" class="back"/>
 <circle cx="1291.2" cy="150" r="4" class="backhead"/>
-<text x="636.8" y="137" class="ret">Anything that fails in 5 to 8 goes back to Build</text>
+<path d="M1456.8 164V150" class="back"/>
+<circle cx="1456.8" cy="150" r="4" class="backhead"/>
+<text x="636.8" y="137" class="ret">A fault in 5 to 9 goes back to Build</text>
 <text x="1305.2" y="118" class="ret">“Not right” goes back to be fixed, and the</text>
 <text x="1305.2" y="137" class="ret">correction becomes a new rule or check</text>
 
@@ -232,7 +239,7 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <text x="64" y="643" class="h2">The architecture</text>
 <text x="64" y="669" class="s">The way in</text>
 <text x="212" y="669" class="s">Three work chats now</text>
-<text x="434" y="669" class="s">Shared places</text>
+<text x="434" y="669" class="s">The places</text>
 <path d="M125 730V738" class="line"/>
 <path d="M125 747l-7 -12h14z" class="head"/>
 <rect x="64" y="680" width="122" height="50" rx="25" class="person"/>
@@ -245,7 +252,7 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <text x="64" y="888" class="b">watches the</text>
 <text x="64" y="906" class="b">work chats.</text>
 <path d="M186 778H200M200 710H193V846H200" class="line"/>
-<path d="M415 710V846M408 710H422M408 778H422M408 846H422" class="line"/>
+<path d="M415 710V846M408 710H422M408 778H415M408 846H415" class="line"/>
 <path d="M193 846V905H212M408 905H415V846" class="line more"/>
 <path d="M211 710l-12 -7v14z" class="head"/>
 <path d="M433 710l-12 -7v14z" class="head"/>
@@ -258,11 +265,12 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <rect x="313" y="707" width="23" height="26" rx="4" class="agent"/>
 <rect x="342" y="707" width="23" height="26" rx="4" class="agent"/>
 <rect x="371" y="707" width="25" height="26" rx="4" class="agent"/>
-<path d="M434 687V733A86 7 0 0 0 606 733V687A86 7 0 0 0 434 687A86 7 0 0 0 606 687" class="place"/>
-<text x="520" y="713" class="name">GitHub</text>
-<text x="520" y="729" class="smc">requests, code, checks</text>
+<path d="M434 687V725A86 7 0 0 0 606 725V687A86 7 0 0 0 434 687A86 7 0 0 0 606 687" class="place"/>
+<text x="520" y="709" class="name">GitHub</text>
+<text x="520" y="725" class="smc">requests, code, checks</text>
+<path d="M520 732V741" class="line"/>
+<path d="M520 751l-7 -12h14z" class="head"/>
 <path d="M211 778l-12 -7v14z" class="head"/>
-<path d="M433 778l-12 -7v14z" class="head"/>
 <rect x="212" y="748" width="196" height="60" rx="4" class="machine"/>
 <text x="224" y="768" class="s">Chat 2</text>
 <text x="396" y="768" class="sm end">own machine</text>
@@ -272,11 +280,12 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <rect x="313" y="775" width="23" height="26" rx="4" class="agent"/>
 <rect x="342" y="775" width="23" height="26" rx="4" class="agent"/>
 <rect x="371" y="775" width="25" height="26" rx="4" class="agent"/>
-<path d="M434 755V801A86 7 0 0 0 606 801V755A86 7 0 0 0 434 755A86 7 0 0 0 606 755" class="place"/>
+<path d="M434 759V797A86 7 0 0 0 606 797V759A86 7 0 0 0 434 759A86 7 0 0 0 606 759" class="place"/>
 <text x="520" y="781" class="name">Test site</text>
 <text x="520" y="797" class="smc">with its own database</text>
+<path d="M520 804V813" class="line"/>
+<path d="M520 823l-7 -12h14z" class="head"/>
 <path d="M211 846l-12 -7v14z" class="head"/>
-<path d="M433 846l-12 -7v14z" class="head"/>
 <rect x="212" y="816" width="196" height="60" rx="4" class="machine"/>
 <text x="224" y="836" class="s">Chat 3</text>
 <text x="396" y="836" class="sm end">own machine</text>
@@ -286,16 +295,17 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <rect x="313" y="843" width="23" height="26" rx="4" class="agent"/>
 <rect x="342" y="843" width="23" height="26" rx="4" class="agent"/>
 <rect x="371" y="843" width="25" height="26" rx="4" class="agent"/>
-<path d="M434 823V869A86 7 0 0 0 606 869V823A86 7 0 0 0 434 823A86 7 0 0 0 606 823" class="place"/>
-<text x="520" y="849" class="name">Live site</text>
-<text x="520" y="865" class="smc">with its own database</text>
+<path d="M434 831V869A86 7 0 0 0 606 869V831A86 7 0 0 0 434 831A86 7 0 0 0 606 831" class="place"/>
+<text x="520" y="853" class="name">Live site</text>
+<text x="520" y="869" class="smc">with its own database</text>
 <rect x="212" y="884" width="196" height="42" rx="4" class="machine more"/>
 <text x="310" y="902" class="sc">More work chats</text>
-<text x="310" y="918" class="smc">if there is separate work</text>
-<text x="434" y="902" class="sm">Chats never talk through</text>
-<text x="434" y="920" class="sm">each other’s machines.</text>
-<text x="64" y="950" class="b">Each chat: one lead and at most four agents at once. Today’s limit,</text>
-<text x="64" y="968" class="b">three chats and twelve agents, is the owner’s setting, not the design’s.</text>
+<text x="310" y="918" class="smc">if the owner says so</text>
+<text x="434" y="896" class="sm">Chats share no machine:</text>
+<text x="434" y="913" class="sm">they meet on GitHub</text>
+<text x="434" y="930" class="sm">and message each other.</text>
+<text x="64" y="950" class="b">Each chat: one lead and at most four agents at once. Today: three</text>
+<text x="64" y="968" class="b">chats, twelve agents. More can join if needed; the owner sets how many.</text>
 
 <!-- The agents -->
 <rect x="640" y="610" width="534" height="380" rx="6" class="zone"/>
@@ -353,15 +363,15 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <text x="1352" y="697" class="th">What it reads</text>
 <text x="1579" y="697" class="th">What it does</text>
 <path d="M1212 706H1860" class="hair"/>
-<text x="1212" y="727" class="s">All the time</text>
+<text x="1212" y="727" class="s">Every 5 minutes</text>
 <path d="M1217.7 737H1332.3L1338 750L1332.3 763H1217.7L1212 750Z" class="auto"/>
 <text x="1275" y="755" class="sc">Watcher script</text>
 <text x="1352" y="727" class="b">each chat’s reports, and</text>
 <text x="1352" y="745" class="b">whether the shared code</text>
 <text x="1352" y="763" class="b">is green</text>
-<text x="1579" y="727" class="b">sorts them: finished, waiting, forgotten,</text>
-<text x="1579" y="745" class="b">stuck or silent; wakes the front desk</text>
-<text x="1579" y="763" class="b">when something is newly wrong</text>
+<text x="1579" y="727" class="b">sorts chats: working, finished, waiting,</text>
+<text x="1579" y="745" class="b">forgotten, stuck or silent; wakes the</text>
+<text x="1579" y="763" class="b">front desk on anything newly wrong</text>
 <path d="M1212 775H1860" class="hair"/>
 <text x="1212" y="796" class="s">Every hour</text>
 <rect x="1212" y="806" width="126" height="26" rx="4" class="agent"/>
@@ -385,17 +395,16 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <text x="1275" y="962" class="sc">Front desk</text>
 <text x="1352" y="934" class="b">the biggest waste</text>
 <text x="1579" y="934" class="b">one change to the factory; it stays only</text>
-<text x="1579" y="952" class="b">if its number got better by the next day</text>
+<text x="1579" y="952" class="b">if its number got better by the next day;</text>
+<text x="1579" y="970" class="b">a looser rule waits for the owner’s yes</text>
 
 <!-- The rules -->
 <rect x="36" y="1004" width="1848" height="44" rx="6" class="zone"/>
 <text x="64" y="1033" class="h2">The rules</text>
 <rect x="206" y="1022" width="8" height="8" rx="1" class="dot"/>
-<text x="224" y="1031" class="rule">Only the owner releases.</text>
-<rect x="494" y="1022" width="8" height="8" rx="1" class="dot"/>
-<text x="512" y="1031" class="rule">Nothing merges without review, play and green checks (play: if users see the change).</text>
-<rect x="1222" y="1022" width="8" height="8" rx="1" class="dot"/>
-<text x="1240" y="1031" class="rule">At most four agents a chat.</text>
-<rect x="1525" y="1022" width="8" height="8" rx="1" class="dot"/>
-<text x="1543" y="1031" class="rule">Nobody pushes straight to the shared code.</text>
+<text x="224" y="1031" class="rule">The owner decides releases, money, new looks and anything irreversible.</text>
+<rect x="840" y="1022" width="8" height="8" rx="1" class="dot"/>
+<text x="858" y="1031" class="rule">No agent merges without green checks, a review and, if users see it, a play.</text>
+<rect x="1510" y="1022" width="8" height="8" rx="1" class="dot"/>
+<text x="1528" y="1031" class="rule">No agent pushes straight to the shared code.</text>
 </svg>
