@@ -1,51 +1,55 @@
 # The software factory
 
-How an idea becomes live software when AI agents do the building, and a person decides what to build and when it goes live. One picture, one screen: the workflow, who runs where, the agents and their models, what watches it, and the rules.
+How an idea becomes live software when AI agents do the building, and a person decides what to build and when it goes live. One picture, one screen: the workflow, who runs where, the agents and their models, the monitor, and the rules.
 
-![The software factory: from an idea to live software. The workflow, the architecture, the agents, what watches it, and the rules. The same content is written out below the picture.](factory.png)
+![The software factory: from an idea to live software. The workflow, the architecture, the agents, the monitor, and the rules. The same content is written out below the picture.](factory.png)
 
 ## The picture in words
 
-**The workflow**, eleven steps in one line:
+**The workflow**, eleven steps in one line. Under each: who does what, what comes out, and when it goes on.
 
-1. **Idea.** The owner says it, at any time.
-2. **Saved.** The front desk saves it in the owner's words. Oldest goes first.
-3. **Plan.** The lead researches, writes a one-page plan and splits it into small tasks.
-4. **Build.** A team of agents, each in its own copy of the code. Researcher: facts. Designer: looks. Tester: writes the test steps first. Builder: code and tests.
-5. **Checks** (automatic). Code, database, browser. Quick ones on a draft, all of them once a script marks it ready.
-6. **Review.** The reviewer reads every change with fresh eyes.
-7. **Play.** The tester plays it in the real app, if users see the change.
-8. **Merge gate** (automatic). Did all of it pass on this exact version?
-9. **Test site.** It is checked again, and the front desk reports with a link to try.
-10. **Release?** The owner decides.
-11. **Live.** Released to users.
+| Step | Who does what | What comes out | It goes on when |
+|---|---|---|---|
+| 1 Idea | The owner says it, at any time, even mid-work. | A request in plain words | It is saved |
+| 2 Saved | The front desk saves it in the owner's exact words. Only the owner moves one up. | A request on GitHub, with its place in line | It is the oldest not waiting for the owner |
+| 3 Plan | The lead researches, writes one page, notes the choices made, and splits it into small tasks. | One page: what users will see, 5 to 10 checks to prove it, what is left out; and the tasks | Each of the owner's words is covered |
+| 4 Build | A team of agents, each task in its own copy and branch. Researcher: facts. Designer: looks. Tester: test steps, written first. Builder: code and tests. | A draft change | The quick checks are green |
+| 5 Checks | Automatic: code, database, browser. A script marks the draft ready, then all of them run. | Green or red | All are green |
+| 6 Review | The reviewer reads that exact version with fresh eyes. | A pass, or a list of findings | It is a pass |
+| 7 Play | The tester plays it in the real app, on a phone and a computer screen, if users see the change. | A pass, or what broke | It is a pass |
+| 8 Merge gate | Automatic: did review, play and checks all pass on this exact version? One merge at a time. | The change is in the shared code | The answer is yes |
+| 9 Test site | Automatic: the full checks run again on the shared code. When they are red, only a repair may merge. | The front desk's report, with a link to try | The checks are green |
+| 10 Release? | Nothing is released without the owner's word. | A yes, or "not right" | The owner says yes |
+| 11 Live | The live site, with its own database. | Released to users | Done: it is live |
 
 Anything that fails in steps 5 to 8 goes back to Build. If the owner says "not right", it goes back to be fixed, and the correction becomes a new rule or check.
 
-**The architecture.** The owner talks to one front desk chat. It opens and watches up to three work chats, each on its own machine, each with one lead and at most four agents at once, so at most twelve agents. Chats never talk through each other's machines. They meet in shared places: GitHub (requests, code, checks), the test site and the live site, each with its own database.
-
-**What watches it.**
-
-- All the time: a watcher script looks for stuck work.
-- Every hour: the front desk wakes or replaces a stalled chat.
-- Every two hours: the work done is compared with the usage spent.
-- Once a day: one change to the factory. The next day's numbers decide whether it stays.
+**The architecture.** The owner talks to one front desk chat. It opens and watches the work chats: three now, each on its own machine, each with one lead and at most four agents at once. More work chats can be added if there is separate work: today's limit, three chats and twelve agents, is the owner's setting, not the design's. Chats never talk through each other's machines. They meet in shared places: GitHub (requests, code, checks), the test site and the live site, each site with its own database.
 
 **The agents.**
 
 | Role | What it does, and may not | Model | How many at once |
 |---|---|---|---|
-| Front desk | Takes requests, opens chats, reports. Never builds. | Opus | 1 |
-| Lead | Plans, assigns, merges. Never writes app code. | Opus | 1 per work chat |
-| Researcher | Facts, prices, licenses. | Sonnet | shared limit |
-| Designer | Pictures and layouts. | Opus | shared limit |
-| Builder | Code with its tests, one builder per task. Never merges. | Sonnet | shared limit |
-| Tester | Writes the test steps, then plays the app. | Sonnet | shared limit |
-| Reviewer | The gate: reads every change. Never fixes what it reviews. | Sonnet | shared limit |
+| Front desk | Takes requests, opens chats, reports. Never builds. | Opus 5.6 | Only one |
+| Lead | Plans, assigns, merges. Never writes app code. | Opus 5.6 | One per chat |
+| Researcher | Facts, prices, licenses. | Sonnet 5.6 | Shared limit |
+| Designer | Pictures and layouts. | Opus 5.6 | Shared limit |
+| Builder | Code with its tests. Never merges. | Sonnet 5.6 | One per task, shared limit |
+| Tester | Writes the test steps first, then plays the app. | Sonnet 5.6 | Shared limit |
+| Reviewer | The gate: reads every change. Never fixes what it reviews. | Sonnet 5.6 | Shared limit |
 
-The shared limit: at most four at once in a chat, of all kinds together.
+The shared limit: at most four of these at once in a chat, of all kinds together.
 
-**The rules.** Only the owner releases. At most four agents a chat. Nobody pushes straight to the shared code. Nothing merges without review, play and green checks (play: if users see the change).
+**The monitor.** There is no separate monitor agent: the front desk watches, with a script and two timers.
+
+| How often | Who | What it reads | What it does |
+|---|---|---|---|
+| All the time | Watcher script | Each chat's reports, and whether the shared code is green | Sorts them: finished, waiting, forgotten, stuck or silent; wakes the front desk when something is newly wrong |
+| Every hour | Front desk | Is each chat alive and moving; what stands still, and why | Wakes, corrects or replaces a chat; a full chat hands over to a fresh one |
+| Every two hours | Front desk | Per chat, and per agent where the data shows it: work done, usage, progress, waiting | Stops waste at once |
+| Once a day | Front desk | The biggest waste | One change to the factory; it stays only if its number got better by the next day |
+
+**The rules.** Only the owner releases. Nothing merges without review, play and green checks (play: if users see the change). At most four agents a chat. Nobody pushes straight to the shared code.
 
 ## Change it
 

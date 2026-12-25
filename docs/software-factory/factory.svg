@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" role="img" aria-labelledby="t d">
 <title id="t">The software factory: from an idea to live software</title>
-<desc id="d">Eleven numbered steps run left to right: idea, saved, plan, build, checks, review, play, merge gate, test site, release, live. Below: who runs where, what watches it, the seven agent roles with their models, and the rules. The README beside this file tells the whole content.</desc>
+<desc id="d">Eleven numbered steps run left to right: idea, saved, plan, build, checks, review, play, merge gate, test site, release, live. Under each step: who does what, what comes out, and when it goes on. Below: who runs where, the seven agent roles with their models, the monitor, and the rules. The README beside this file tells the whole content.</desc>
 <style>
 @font-face{font-family:Inter;font-weight:100 900;src:url(data:font/woff2;base64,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) format("woff2")}
 text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
@@ -8,13 +8,17 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 .h2{font-size:21px;font-weight:700;letter-spacing:-.2px}
 .step{font-size:19px;font-weight:700;text-anchor:middle;letter-spacing:-.2px}
 .num{font-size:16px;font-weight:700;text-anchor:middle}
-.name{font-size:18px;font-weight:700;text-anchor:middle}
+.name{font-size:17px;font-weight:700;text-anchor:middle}
 .who{font-size:16px;font-weight:700}
 .s,.sc{font-weight:650}
 .sc,.bc{text-anchor:middle}
 .end{text-anchor:end}
 .th{font-size:14px;font-weight:600;fill:#59606a}
-.rule{font-size:16px;font-weight:500}
+.band{fill:#f3f3f2}
+.rowh{font-size:14px;font-weight:650}
+.rule{font-weight:500}
+.sm,.smc{font-size:14px}
+.smc{text-anchor:middle}
 .lab{text-anchor:middle;font-size:14px;font-weight:650}
 .ret{fill:#a3362a;font-weight:600}
 .zone{fill:#fff;stroke:#d3d5d8}
@@ -29,6 +33,7 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 .main{stroke:#22272e;stroke-width:4}
 .line{fill:none;stroke:#59606a;stroke-width:1.75}
 .head{fill:#22272e}
+.more{stroke-dasharray:4 4}
 .hair{stroke:#dcdee0}
 .brace{fill:none;stroke:#59606a;stroke-width:1.5}
 .back{fill:none;stroke:#a3362a;stroke-width:2;stroke-dasharray:6 4}
@@ -38,294 +43,359 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <rect width="1920" height="1080" fill="#f3f3f2"/>
 
 <!-- Title and key -->
-<text x="36" y="69" class="h1">The software factory: from an idea to live software</text>
-<rect x="1167" y="46" width="34" height="26" rx="13" class="person"/>
-<text x="1209" y="64" class="b">Person</text>
-<rect x="1279" y="46" width="34" height="26" rx="4" class="agent"/>
-<text x="1321" y="64" class="b">AI agent</text>
-<path d="M1409.7 46H1432.3L1438 59L1432.3 72H1409.7L1404 59Z" class="auto"/>
-<text x="1446" y="64" class="b">Automatic</text>
-<path d="M1537 50.7V67.3A17 4.7 0 0 0 1571 67.3V50.7A17 4.7 0 0 0 1537 50.7A17 4.7 0 0 0 1571 50.7" class="place"/>
-<text x="1579" y="64" class="b">Place</text>
-<path d="M1657 46L1674 59L1657 72L1640 59Z" class="plain"/>
-<text x="1682" y="64" class="b">Decision</text>
-<path d="M1799 59H1775" class="back"/><path d="M1765 59l12 -7v14z" class="backhead"/>
-<text x="1807" y="64" class="b">Goes back</text>
+<text x="36" y="60" class="h1">The software factory: from an idea to live software</text>
+<rect x="1167" y="37" width="34" height="26" rx="13" class="person"/>
+<text x="1209" y="55" class="b">Person</text>
+<rect x="1279" y="37" width="34" height="26" rx="4" class="agent"/>
+<text x="1321" y="55" class="b">AI agent</text>
+<path d="M1409.7 37H1432.3L1438 50L1432.3 63H1409.7L1404 50Z" class="auto"/>
+<text x="1446" y="55" class="b">Automatic</text>
+<path d="M1537 42V58A17 5 0 0 0 1571 58V42A17 5 0 0 0 1537 42A17 5 0 0 0 1571 42" class="place"/>
+<text x="1579" y="55" class="b">Place</text>
+<path d="M1657 37L1674 50L1657 63L1640 50Z" class="plain"/>
+<text x="1682" y="55" class="b">Decision</text>
+<path d="M1799 50H1775" class="back"/><path d="M1765 50l12 -7v14z" class="backhead"/>
+<text x="1807" y="55" class="b">Goes back</text>
 
 <!-- The workflow -->
-<rect x="36" y="92" width="1848" height="404" rx="6" class="zone"/>
-<text x="64" y="126" class="h2">The workflow</text>
-<path d="M132 242H1788" class="main"/>
+<rect x="36" y="78" width="1848" height="518" rx="6" class="zone"/>
+<text x="64" y="111" class="h2">The workflow</text>
+<path d="M132 223H1788" class="main"/>
+<rect x="37" y="424" width="1846" height="21" rx="0" class="band"/>
+<text x="64" y="439.5" class="rowh">What comes out</text>
+<rect x="37" y="524" width="1846" height="21" rx="0" class="band"/>
+<text x="64" y="539.5" class="rowh">It goes on when</text>
 <!-- 1 Idea -->
-<rect x="64" y="194" width="136" height="96" rx="48" class="person"/>
-<text x="132" y="221" class="num persont">1</text>
-<text x="132" y="249" class="step">Idea</text>
-<text x="64" y="328" class="who persont">The owner</text>
-<text x="64" y="349" class="b">says it,</text>
-<text x="64" y="369" class="b">at any time.</text>
+<rect x="64" y="175" width="136" height="96" rx="48" class="person"/>
+<text x="132" y="202" class="num persont">1</text>
+<text x="132" y="230" class="step">Idea</text>
+<text x="64" y="304" class="who persont">The owner</text>
+<text x="64" y="323" class="b">says it, at any time,</text>
+<text x="64" y="341" class="b">even mid-work.</text>
+<text x="64" y="463" class="b">a request in</text>
+<text x="64" y="481" class="b">plain words</text>
+<text x="64" y="563" class="b">it is saved</text>
 <!-- 2 Saved -->
-<path d="M228.6 242l-12 -7v14z" class="head"/>
-<rect x="229.6" y="194" width="136" height="96" rx="4" class="agent"/>
-<text x="297.6" y="221" class="num agentt">2</text>
-<text x="297.6" y="249" class="step">Saved</text>
-<text x="229.6" y="328" class="who agentt">Front desk</text>
-<text x="229.6" y="349" class="b">saves it in the</text>
-<text x="229.6" y="369" class="b">owner’s words.</text>
-<text x="229.6" y="389" class="b">Oldest goes first.</text>
+<path d="M228.6 223l-12 -7v14z" class="head"/>
+<rect x="229.6" y="175" width="136" height="96" rx="4" class="agent"/>
+<text x="297.6" y="202" class="num agentt">2</text>
+<text x="297.6" y="230" class="step">Saved</text>
+<text x="229.6" y="304" class="who agentt">Front desk</text>
+<text x="229.6" y="323" class="b">saves it in the</text>
+<text x="229.6" y="341" class="b">owner’s exact words.</text>
+<text x="229.6" y="359" class="b">Only the owner</text>
+<text x="229.6" y="377" class="b">moves one up.</text>
+<text x="229.6" y="463" class="b">a request on GitHub,</text>
+<text x="229.6" y="481" class="b">with its place in line</text>
+<text x="229.6" y="563" class="b">it is the oldest not</text>
+<text x="229.6" y="581" class="b">waiting for the owner</text>
 <!-- 3 Plan -->
-<path d="M394.2 242l-12 -7v14z" class="head"/>
-<rect x="395.2" y="194" width="136" height="96" rx="4" class="agent"/>
-<text x="463.2" y="221" class="num agentt">3</text>
-<text x="463.2" y="249" class="step">Plan</text>
-<text x="395.2" y="328" class="who agentt">Lead</text>
-<text x="395.2" y="349" class="b">researches, writes</text>
-<text x="395.2" y="369" class="b">a one-page plan,</text>
-<text x="395.2" y="389" class="b">splits it into</text>
-<text x="395.2" y="409" class="b">small tasks.</text>
+<path d="M394.2 223l-12 -7v14z" class="head"/>
+<rect x="395.2" y="175" width="136" height="96" rx="4" class="agent"/>
+<text x="463.2" y="202" class="num agentt">3</text>
+<text x="463.2" y="230" class="step">Plan</text>
+<text x="395.2" y="304" class="who agentt">Lead</text>
+<text x="395.2" y="323" class="b">researches, writes</text>
+<text x="395.2" y="341" class="b">one page, notes the</text>
+<text x="395.2" y="359" class="b">choices made, splits</text>
+<text x="395.2" y="377" class="b">it into small tasks.</text>
+<text x="395.2" y="463" class="b">one page: what users</text>
+<text x="395.2" y="481" class="b">will see, 5 to 10</text>
+<text x="395.2" y="499" class="b">checks to prove it,</text>
+<text x="395.2" y="517" class="b">what is left out; tasks</text>
+<text x="395.2" y="563" class="b">each of the owner’s</text>
+<text x="395.2" y="581" class="b">words is covered</text>
 <!-- 4 Build -->
-<path d="M559.8 242l-12 -7v14z" class="head"/>
-<rect x="560.8" y="194" width="136" height="96" rx="4" class="agent"/>
-<text x="628.8" y="221" class="num agentt">4</text>
-<text x="628.8" y="249" class="step">Build</text>
-<text x="560.8" y="328" class="who agentt">Team of agents</text>
-<text x="560.8" y="349" class="b">each in its own</text>
-<text x="560.8" y="369" class="b">copy of the code.</text>
-<text x="560.8" y="393" class="b"><tspan class="s">Researcher:</tspan> facts</text>
-<text x="560.8" y="413" class="b"><tspan class="s">Designer:</tspan> looks</text>
-<text x="560.8" y="433" class="b"><tspan class="s">Tester:</tspan> writes the</text>
-<text x="560.8" y="453" class="b">test steps first</text>
-<text x="560.8" y="473" class="b"><tspan class="s">Builder:</tspan> code, tests</text>
+<path d="M559.8 223l-12 -7v14z" class="head"/>
+<rect x="560.8" y="175" width="136" height="96" rx="4" class="agent"/>
+<text x="628.8" y="202" class="num agentt">4</text>
+<text x="628.8" y="230" class="step">Build</text>
+<text x="560.8" y="304" class="who agentt">Team of agents</text>
+<text x="560.8" y="323" class="b">each task in its own</text>
+<text x="560.8" y="341" class="b">copy and branch.</text>
+<text x="560.8" y="362" class="b"><tspan class="s">Researcher:</tspan> facts</text>
+<text x="560.8" y="380" class="b"><tspan class="s">Designer:</tspan> looks</text>
+<text x="560.8" y="398" class="b"><tspan class="s">Tester:</tspan> test steps</text>
+<text x="560.8" y="416" class="b"><tspan class="s">Builder:</tspan> code, tests</text>
+<text x="560.8" y="463" class="b">a draft change</text>
+<text x="560.8" y="563" class="b">the quick checks</text>
+<text x="560.8" y="581" class="b">are green</text>
 <!-- 5 Checks -->
-<path d="M725.4 242l-12 -7v14z" class="head"/>
-<path d="M747.5 194H841.3L862.4 242L841.3 290H747.5L726.4 242Z" class="auto"/>
-<text x="794.4" y="221" class="num autot">5</text>
-<text x="794.4" y="249" class="step">Checks</text>
-<text x="726.4" y="328" class="who autot">Automatic</text>
-<text x="726.4" y="349" class="b">code, database,</text>
-<text x="726.4" y="369" class="b">browser. Quick ones</text>
-<text x="726.4" y="389" class="b">on a draft, all of</text>
-<text x="726.4" y="409" class="b">them once a script</text>
-<text x="726.4" y="429" class="b">marks it ready.</text>
+<path d="M725.4 223l-12 -7v14z" class="head"/>
+<path d="M747.5 175H841.3L862.4 223L841.3 271H747.5L726.4 223Z" class="auto"/>
+<text x="794.4" y="202" class="num autot">5</text>
+<text x="794.4" y="230" class="step">Checks</text>
+<text x="726.4" y="304" class="who autot">Automatic</text>
+<text x="726.4" y="323" class="b">code, database,</text>
+<text x="726.4" y="341" class="b">browser. A script</text>
+<text x="726.4" y="359" class="b">marks the draft</text>
+<text x="726.4" y="377" class="b">ready, then all of</text>
+<text x="726.4" y="395" class="b">them run.</text>
+<text x="726.4" y="463" class="b">green or red</text>
+<text x="726.4" y="563" class="b">all are green</text>
 <!-- 6 Review -->
-<path d="M891 242l-12 -7v14z" class="head"/>
-<rect x="892" y="194" width="136" height="96" rx="4" class="agent"/>
-<text x="960" y="221" class="num agentt">6</text>
-<text x="960" y="249" class="step">Review</text>
-<text x="892" y="328" class="who agentt">Reviewer</text>
-<text x="892" y="349" class="b">reads every change</text>
-<text x="892" y="369" class="b">with fresh eyes.</text>
+<path d="M891 223l-12 -7v14z" class="head"/>
+<rect x="892" y="175" width="136" height="96" rx="4" class="agent"/>
+<text x="960" y="202" class="num agentt">6</text>
+<text x="960" y="230" class="step">Review</text>
+<text x="892" y="304" class="who agentt">Reviewer</text>
+<text x="892" y="323" class="b">reads that exact</text>
+<text x="892" y="341" class="b">version with</text>
+<text x="892" y="359" class="b">fresh eyes.</text>
+<text x="892" y="463" class="b">a pass, or a list</text>
+<text x="892" y="481" class="b">of findings</text>
+<text x="892" y="563" class="b">it is a pass</text>
 <!-- 7 Play -->
-<path d="M1056.6 242l-12 -7v14z" class="head"/>
-<rect x="1057.6" y="194" width="136" height="96" rx="4" class="agent"/>
-<text x="1125.6" y="221" class="num agentt">7</text>
-<text x="1125.6" y="249" class="step">Play</text>
-<text x="1057.6" y="328" class="who agentt">Tester</text>
-<text x="1057.6" y="349" class="b">plays it in the real</text>
-<text x="1057.6" y="369" class="b">app, if users see</text>
-<text x="1057.6" y="389" class="b">the change.</text>
+<path d="M1056.6 223l-12 -7v14z" class="head"/>
+<rect x="1057.6" y="175" width="136" height="96" rx="4" class="agent"/>
+<text x="1125.6" y="202" class="num agentt">7</text>
+<text x="1125.6" y="230" class="step">Play</text>
+<text x="1057.6" y="304" class="who agentt">Tester</text>
+<text x="1057.6" y="323" class="b">plays it in the real</text>
+<text x="1057.6" y="341" class="b">app, on a phone and</text>
+<text x="1057.6" y="359" class="b">a computer screen,</text>
+<text x="1057.6" y="377" class="b">if users see the</text>
+<text x="1057.6" y="395" class="b">change.</text>
+<text x="1057.6" y="463" class="b">a pass, or</text>
+<text x="1057.6" y="481" class="b">what broke</text>
+<text x="1057.6" y="563" class="b">it is a pass</text>
 <!-- 8 Merge gate -->
-<path d="M1214.2 242l-12 -7v14z" class="head"/>
-<path d="M1291.2 182L1367.2 242L1291.2 302L1215.2 242Z" class="auto"/>
-<text x="1291.2" y="221" class="num autot">8</text>
-<text x="1291.2" y="249" class="step">Merge gate</text>
-<text x="1223.2" y="328" class="who autot">Automatic</text>
-<text x="1223.2" y="349" class="b">Did all of it pass</text>
-<text x="1223.2" y="369" class="b">on this exact</text>
-<text x="1223.2" y="389" class="b">version?</text>
+<path d="M1214.2 223l-12 -7v14z" class="head"/>
+<path d="M1291.2 164L1367.2 223L1291.2 282L1215.2 223Z" class="auto"/>
+<text x="1291.2" y="202" class="num autot">8</text>
+<text x="1291.2" y="230" class="step">Merge gate</text>
+<text x="1223.2" y="304" class="who autot">Automatic</text>
+<text x="1223.2" y="323" class="b">Did review, play and</text>
+<text x="1223.2" y="341" class="b">checks all pass on</text>
+<text x="1223.2" y="359" class="b">this exact version?</text>
+<text x="1223.2" y="377" class="b">One merge at a time.</text>
+<text x="1223.2" y="463" class="b">the change is in</text>
+<text x="1223.2" y="481" class="b">the shared code</text>
+<text x="1223.2" y="563" class="b">the answer is yes</text>
 <!-- 9 Test site -->
-<path d="M1387.8 242l-12 -7v14z" class="head"/>
-<path d="M1388.8 192V292A68 10 0 0 0 1524.8 292V192A68 10 0 0 0 1388.8 192A68 10 0 0 0 1524.8 192" class="place"/>
-<text x="1456.8" y="221" class="num placet">9</text>
-<text x="1456.8" y="249" class="step">Test site</text>
-<text x="1388.8" y="328" class="who agentt">Front desk</text>
-<text x="1388.8" y="349" class="b">reports with a link</text>
-<text x="1388.8" y="369" class="b">to try, once it is</text>
-<text x="1388.8" y="389" class="b">checked again.</text>
+<path d="M1387.8 223l-12 -7v14z" class="head"/>
+<path d="M1388.8 174V272A68 10 0 0 0 1524.8 272V174A68 10 0 0 0 1388.8 174A68 10 0 0 0 1524.8 174" class="place"/>
+<text x="1456.8" y="202" class="num placet">9</text>
+<text x="1456.8" y="230" class="step">Test site</text>
+<text x="1388.8" y="304" class="who autot">Automatic</text>
+<text x="1388.8" y="323" class="b">the full checks run</text>
+<text x="1388.8" y="341" class="b">again on the shared</text>
+<text x="1388.8" y="359" class="b">code. When they are</text>
+<text x="1388.8" y="377" class="b">red, only a repair</text>
+<text x="1388.8" y="395" class="b">may merge.</text>
+<text x="1388.8" y="463" class="b">the front desk’s</text>
+<text x="1388.8" y="481" class="b">report, with a</text>
+<text x="1388.8" y="499" class="b">link to try</text>
+<text x="1388.8" y="563" class="b">the checks</text>
+<text x="1388.8" y="581" class="b">are green</text>
 <!-- 10 Release? -->
-<path d="M1545.4 242l-12 -7v14z" class="head"/>
-<path d="M1622.4 182L1698.4 242L1622.4 302L1546.4 242Z" class="person"/>
-<text x="1622.4" y="221" class="num persont">10</text>
-<text x="1622.4" y="249" class="step">Release?</text>
-<text x="1554.4" y="328" class="who persont">The owner</text>
-<text x="1554.4" y="349" class="b">decides.</text>
+<path d="M1545.4 223l-12 -7v14z" class="head"/>
+<path d="M1622.4 164L1698.4 223L1622.4 282L1546.4 223Z" class="person"/>
+<text x="1622.4" y="202" class="num persont">10</text>
+<text x="1622.4" y="230" class="step">Release?</text>
+<text x="1554.4" y="304" class="who persont">The owner</text>
+<text x="1554.4" y="323" class="b">Nothing is released</text>
+<text x="1554.4" y="341" class="b">without the owner’s</text>
+<text x="1554.4" y="359" class="b">word.</text>
+<text x="1554.4" y="463" class="b">a yes, or</text>
+<text x="1554.4" y="481" class="b">“not right”</text>
+<text x="1554.4" y="563" class="b">the owner says yes</text>
 <!-- 11 Live -->
-<path d="M1719 242l-12 -7v14z" class="head"/>
-<path d="M1720 192V292A68 10 0 0 0 1856 292V192A68 10 0 0 0 1720 192A68 10 0 0 0 1856 192" class="place"/>
-<text x="1788" y="221" class="num placet">11</text>
-<text x="1788" y="249" class="step">Live</text>
-<text x="1720" y="328" class="who placet">Live site</text>
-<text x="1720" y="349" class="b">released to users.</text>
-<text x="1371.2" y="224" class="lab">Yes</text>
-<text x="1702.4" y="224" class="lab">Yes</text>
+<path d="M1719 223l-12 -7v14z" class="head"/>
+<path d="M1720 174V272A68 10 0 0 0 1856 272V174A68 10 0 0 0 1720 174A68 10 0 0 0 1856 174" class="place"/>
+<text x="1788" y="202" class="num placet">11</text>
+<text x="1788" y="230" class="step">Live</text>
+<text x="1720" y="304" class="who placet">Live site</text>
+<text x="1720" y="323" class="b">with its own</text>
+<text x="1720" y="341" class="b">database.</text>
+<text x="1720" y="463" class="b">released to users</text>
+<text x="1720" y="563" class="b">done: it is live</text>
+<text x="1371.2" y="205" class="lab">Yes</text>
+<text x="1702.4" y="205" class="lab">Yes</text>
 <!-- The shared way back to Build -->
-<path d="M1622.4 182V174Q1622.4 166 1614.4 166H636.8Q628.8 166 628.8 174V182" class="back"/>
-<path d="M628.8 193l-7 -12h14z" class="backhead"/>
-<path d="M794.4 194V166" class="back"/>
-<circle cx="794.4" cy="166" r="4" class="backhead"/>
-<path d="M960 194V166" class="back"/>
-<circle cx="960" cy="166" r="4" class="backhead"/>
-<path d="M1125.6 194V166" class="back"/>
-<circle cx="1125.6" cy="166" r="4" class="backhead"/>
-<path d="M1291.2 182V166" class="back"/>
-<circle cx="1291.2" cy="166" r="4" class="backhead"/>
-<text x="636.8" y="153" class="ret">Anything that fails in 5 to 8 goes back to Build</text>
-<text x="1305.2" y="133" class="ret">“Not right” goes back to be fixed, and the</text>
-<text x="1305.2" y="153" class="ret">correction becomes a new rule or check</text>
+<path d="M1622.4 164V158Q1622.4 150 1614.4 150H636.8Q628.8 150 628.8 158V163" class="back"/>
+<path d="M628.8 174l-7 -12h14z" class="backhead"/>
+<path d="M794.4 175V150" class="back"/>
+<circle cx="794.4" cy="150" r="4" class="backhead"/>
+<path d="M960 175V150" class="back"/>
+<circle cx="960" cy="150" r="4" class="backhead"/>
+<path d="M1125.6 175V150" class="back"/>
+<circle cx="1125.6" cy="150" r="4" class="backhead"/>
+<path d="M1291.2 164V150" class="back"/>
+<circle cx="1291.2" cy="150" r="4" class="backhead"/>
+<text x="636.8" y="137" class="ret">Anything that fails in 5 to 8 goes back to Build</text>
+<text x="1305.2" y="118" class="ret">“Not right” goes back to be fixed, and the</text>
+<text x="1305.2" y="137" class="ret">correction becomes a new rule or check</text>
 
 <!-- The architecture -->
-<rect x="36" y="516" width="914" height="372" rx="6" class="zone"/>
-<text x="64" y="550" class="h2">The architecture</text>
-<text x="64" y="580" class="s">The way in</text>
-<text x="284" y="580" class="s">Up to three work chats, at most twelve agents</text>
-<text x="726" y="580" class="s">Shared places</text>
-<path d="M154 676V688" class="line"/>
-<path d="M154 699l-7 -12h14z" class="head"/>
-<rect x="64" y="592" width="180" height="84" rx="42" class="person"/>
-<text x="154" y="630" class="name">The owner</text>
-<text x="154" y="653" class="bc">talks to one chat</text>
-<rect x="64" y="700" width="180" height="168" rx="4" class="agent"/>
-<text x="154" y="782" class="bc">one chat, which</text>
-<text x="154" y="802" class="bc">opens and watches</text>
-<text x="154" y="822" class="bc">the work chats</text>
-<text x="154" y="758" class="name">Front desk</text>
-<path d="M244 784H260M260 634V826M260 634H272M260 730H272M260 826H272" class="line"/>
-<path d="M702 634V826M686 634H714M686 730H714M686 826H714" class="line"/>
-<path d="M283 634l-12 -7v14z" class="head"/>
-<path d="M725 634l-12 -7v14z" class="head"/>
-<rect x="284" y="592" width="402" height="84" rx="4" class="machine"/>
-<text x="302" y="617" class="s">Work chat 1</text>
-<text x="668" y="617" class="b end">on its own machine</text>
-<rect x="302" y="630" width="70" height="32" rx="4" class="agent lead"/>
-<text x="337" y="651" class="sc">Lead</text>
-<rect x="380" y="630" width="66" height="32" rx="4" class="agent"/>
-<text x="413" y="651" class="bc">Agent</text>
-<rect x="454" y="630" width="66" height="32" rx="4" class="agent"/>
-<text x="487" y="651" class="bc">Agent</text>
-<rect x="528" y="630" width="66" height="32" rx="4" class="agent"/>
-<text x="561" y="651" class="bc">Agent</text>
-<rect x="602" y="630" width="66" height="32" rx="4" class="agent"/>
-<text x="635" y="651" class="bc">Agent</text>
-<path d="M726 602V666A98 10 0 0 0 922 666V602A98 10 0 0 0 726 602A98 10 0 0 0 922 602" class="place"/>
-<text x="824" y="637" class="name">GitHub</text>
-<text x="824" y="658" class="bc">requests, code, checks</text>
-<path d="M283 730l-12 -7v14z" class="head"/>
-<path d="M725 730l-12 -7v14z" class="head"/>
-<rect x="284" y="688" width="402" height="84" rx="4" class="machine"/>
-<text x="302" y="713" class="s">Work chat 2</text>
-<text x="668" y="713" class="b end">on its own machine</text>
-<rect x="302" y="726" width="70" height="32" rx="4" class="agent lead"/>
-<text x="337" y="747" class="sc">Lead</text>
-<rect x="380" y="726" width="66" height="32" rx="4" class="agent"/>
-<text x="413" y="747" class="bc">Agent</text>
-<rect x="454" y="726" width="66" height="32" rx="4" class="agent"/>
-<text x="487" y="747" class="bc">Agent</text>
-<rect x="528" y="726" width="66" height="32" rx="4" class="agent"/>
-<text x="561" y="747" class="bc">Agent</text>
-<rect x="602" y="726" width="66" height="32" rx="4" class="agent"/>
-<text x="635" y="747" class="bc">Agent</text>
-<path d="M726 698V762A98 10 0 0 0 922 762V698A98 10 0 0 0 726 698A98 10 0 0 0 922 698" class="place"/>
-<text x="824" y="733" class="name">Test site</text>
-<text x="824" y="754" class="bc">with its own database</text>
-<path d="M283 826l-12 -7v14z" class="head"/>
-<path d="M725 826l-12 -7v14z" class="head"/>
-<rect x="284" y="784" width="402" height="84" rx="4" class="machine"/>
-<text x="302" y="809" class="s">Work chat 3</text>
-<text x="668" y="809" class="b end">on its own machine</text>
-<rect x="302" y="822" width="70" height="32" rx="4" class="agent lead"/>
-<text x="337" y="843" class="sc">Lead</text>
-<rect x="380" y="822" width="66" height="32" rx="4" class="agent"/>
-<text x="413" y="843" class="bc">Agent</text>
-<rect x="454" y="822" width="66" height="32" rx="4" class="agent"/>
-<text x="487" y="843" class="bc">Agent</text>
-<rect x="528" y="822" width="66" height="32" rx="4" class="agent"/>
-<text x="561" y="843" class="bc">Agent</text>
-<rect x="602" y="822" width="66" height="32" rx="4" class="agent"/>
-<text x="635" y="843" class="bc">Agent</text>
-<path d="M726 794V858A98 10 0 0 0 922 858V794A98 10 0 0 0 726 794A98 10 0 0 0 922 794" class="place"/>
-<text x="824" y="829" class="name">Live site</text>
-<text x="824" y="850" class="bc">with its own database</text>
-<text x="922" y="550" class="b end">Chats never talk through each other’s machines. They meet in shared places.</text>
-
-<!-- What watches it -->
-<rect x="36" y="908" width="914" height="136" rx="6" class="zone"/>
-<text x="64" y="940" class="h2">What watches it</text>
-<text x="64" y="966" class="s">All the time</text>
-<text x="64" y="987" class="b">A watcher script looks</text>
-<text x="64" y="1006" class="b">for stuck work.</text>
-<path d="M269 954V1026" class="hair"/>
-<text x="283" y="966" class="s">Every hour</text>
-<text x="283" y="987" class="b">The front desk wakes or</text>
-<text x="283" y="1006" class="b">replaces a stalled chat.</text>
-<path d="M488 954V1026" class="hair"/>
-<text x="502" y="966" class="s">Every two hours</text>
-<text x="502" y="987" class="b">The work done is</text>
-<text x="502" y="1006" class="b">compared with the</text>
-<text x="502" y="1025" class="b">usage spent.</text>
-<path d="M707 954V1026" class="hair"/>
-<text x="721" y="966" class="s">Once a day</text>
-<text x="721" y="987" class="b">One change to the factory.</text>
-<text x="721" y="1006" class="b">The next day’s numbers</text>
-<text x="721" y="1025" class="b">decide whether it stays.</text>
+<rect x="36" y="610" width="590" height="380" rx="6" class="zone"/>
+<text x="64" y="643" class="h2">The architecture</text>
+<text x="64" y="669" class="s">The way in</text>
+<text x="212" y="669" class="s">Three work chats now</text>
+<text x="434" y="669" class="s">Shared places</text>
+<path d="M125 730V738" class="line"/>
+<path d="M125 747l-7 -12h14z" class="head"/>
+<rect x="64" y="680" width="122" height="50" rx="25" class="person"/>
+<text x="125" y="711" class="name">The owner</text>
+<rect x="64" y="748" width="122" height="60" rx="4" class="agent"/>
+<text x="125" y="784" class="name">Front desk</text>
+<text x="64" y="834" class="b">One chat. The</text>
+<text x="64" y="852" class="b">owner talks to it.</text>
+<text x="64" y="870" class="b">It opens and</text>
+<text x="64" y="888" class="b">watches the</text>
+<text x="64" y="906" class="b">work chats.</text>
+<path d="M186 778H200M200 710H193V846H200" class="line"/>
+<path d="M415 710V846M408 710H422M408 778H422M408 846H422" class="line"/>
+<path d="M193 846V905H212M408 905H415V846" class="line more"/>
+<path d="M211 710l-12 -7v14z" class="head"/>
+<path d="M433 710l-12 -7v14z" class="head"/>
+<rect x="212" y="680" width="196" height="60" rx="4" class="machine"/>
+<text x="224" y="700" class="s">Chat 1</text>
+<text x="396" y="700" class="sm end">own machine</text>
+<rect x="224" y="707" width="52" height="26" rx="4" class="agent lead"/>
+<text x="250" y="725" class="sc">Lead</text>
+<rect x="284" y="707" width="23" height="26" rx="4" class="agent"/>
+<rect x="313" y="707" width="23" height="26" rx="4" class="agent"/>
+<rect x="342" y="707" width="23" height="26" rx="4" class="agent"/>
+<rect x="371" y="707" width="25" height="26" rx="4" class="agent"/>
+<path d="M434 687V733A86 7 0 0 0 606 733V687A86 7 0 0 0 434 687A86 7 0 0 0 606 687" class="place"/>
+<text x="520" y="713" class="name">GitHub</text>
+<text x="520" y="729" class="smc">requests, code, checks</text>
+<path d="M211 778l-12 -7v14z" class="head"/>
+<path d="M433 778l-12 -7v14z" class="head"/>
+<rect x="212" y="748" width="196" height="60" rx="4" class="machine"/>
+<text x="224" y="768" class="s">Chat 2</text>
+<text x="396" y="768" class="sm end">own machine</text>
+<rect x="224" y="775" width="52" height="26" rx="4" class="agent lead"/>
+<text x="250" y="793" class="sc">Lead</text>
+<rect x="284" y="775" width="23" height="26" rx="4" class="agent"/>
+<rect x="313" y="775" width="23" height="26" rx="4" class="agent"/>
+<rect x="342" y="775" width="23" height="26" rx="4" class="agent"/>
+<rect x="371" y="775" width="25" height="26" rx="4" class="agent"/>
+<path d="M434 755V801A86 7 0 0 0 606 801V755A86 7 0 0 0 434 755A86 7 0 0 0 606 755" class="place"/>
+<text x="520" y="781" class="name">Test site</text>
+<text x="520" y="797" class="smc">with its own database</text>
+<path d="M211 846l-12 -7v14z" class="head"/>
+<path d="M433 846l-12 -7v14z" class="head"/>
+<rect x="212" y="816" width="196" height="60" rx="4" class="machine"/>
+<text x="224" y="836" class="s">Chat 3</text>
+<text x="396" y="836" class="sm end">own machine</text>
+<rect x="224" y="843" width="52" height="26" rx="4" class="agent lead"/>
+<text x="250" y="861" class="sc">Lead</text>
+<rect x="284" y="843" width="23" height="26" rx="4" class="agent"/>
+<rect x="313" y="843" width="23" height="26" rx="4" class="agent"/>
+<rect x="342" y="843" width="23" height="26" rx="4" class="agent"/>
+<rect x="371" y="843" width="25" height="26" rx="4" class="agent"/>
+<path d="M434 823V869A86 7 0 0 0 606 869V823A86 7 0 0 0 434 823A86 7 0 0 0 606 823" class="place"/>
+<text x="520" y="849" class="name">Live site</text>
+<text x="520" y="865" class="smc">with its own database</text>
+<rect x="212" y="884" width="196" height="42" rx="4" class="machine more"/>
+<text x="310" y="902" class="sc">More work chats</text>
+<text x="310" y="918" class="smc">if there is separate work</text>
+<text x="434" y="902" class="sm">Chats never talk through</text>
+<text x="434" y="920" class="sm">each other’s machines.</text>
+<text x="64" y="950" class="b">Each chat: one lead and at most four agents at once. Today’s limit,</text>
+<text x="64" y="968" class="b">three chats and twelve agents, is the owner’s setting, not the design’s.</text>
 
 <!-- The agents -->
-<rect x="970" y="516" width="914" height="372" rx="6" class="zone"/>
-<text x="998" y="550" class="h2">The agents</text>
-<text x="998" y="582" class="th">Role</text>
-<text x="1128" y="582" class="th">What it does, and may not</text>
-<text x="1582" y="582" class="th">Model</text>
-<text x="1666" y="582" class="th">How many at once</text>
-<path d="M998 592H1856" class="hair"/>
-<rect x="998" y="597" width="114" height="30" rx="4" class="agent"/>
-<text x="1055" y="617" class="sc">Front desk</text>
-<text x="1128" y="617" class="b">Takes requests, opens chats, reports. <tspan class="s">Never builds.</tspan></text>
-<text x="1582" y="617" class="b">Opus</text>
-<text x="1666" y="617" class="b">1</text>
-<path d="M998 632H1856" class="hair"/>
-<rect x="998" y="637" width="114" height="30" rx="4" class="agent"/>
-<text x="1055" y="657" class="sc">Lead</text>
-<text x="1128" y="657" class="b">Plans, assigns, merges. <tspan class="s">Never writes app code.</tspan></text>
-<text x="1582" y="657" class="b">Opus</text>
-<text x="1666" y="657" class="b">1 per work chat</text>
-<path d="M998 672H1856" class="hair"/>
-<rect x="998" y="677" width="114" height="30" rx="4" class="agent"/>
-<text x="1055" y="697" class="sc">Researcher</text>
-<text x="1128" y="697" class="b">Facts, prices, licenses.</text>
-<text x="1582" y="697" class="b">Sonnet</text>
-<path d="M998 712H1646" class="hair"/>
-<rect x="998" y="717" width="114" height="30" rx="4" class="agent"/>
-<text x="1055" y="737" class="sc">Designer</text>
-<text x="1128" y="737" class="b">Pictures and layouts.</text>
-<text x="1582" y="737" class="b">Opus</text>
-<path d="M998 752H1646" class="hair"/>
-<rect x="998" y="757" width="114" height="30" rx="4" class="agent"/>
-<text x="1055" y="777" class="sc">Builder</text>
-<text x="1128" y="777" class="b">Code with its tests, one builder per task. <tspan class="s">Never merges.</tspan></text>
-<text x="1582" y="777" class="b">Sonnet</text>
-<path d="M998 792H1646" class="hair"/>
-<rect x="998" y="797" width="114" height="30" rx="4" class="agent"/>
-<text x="1055" y="817" class="sc">Tester</text>
-<text x="1128" y="817" class="b">Writes the test steps, then plays the app.</text>
-<text x="1582" y="817" class="b">Sonnet</text>
-<path d="M998 832H1646" class="hair"/>
-<rect x="998" y="837" width="114" height="30" rx="4" class="agent"/>
-<text x="1055" y="857" class="sc">Reviewer</text>
-<text x="1128" y="857" class="b">The gate: reads every change. <tspan class="s">Never fixes what it reviews.</tspan></text>
-<text x="1582" y="857" class="b">Sonnet</text>
-<path d="M1646 680h6v184h-6" class="brace"/>
-<text x="1666" y="757" class="s">At most four</text>
-<text x="1666" y="777" class="b">at once in a chat,</text>
-<text x="1666" y="797" class="b">of all kinds together</text>
+<rect x="640" y="610" width="534" height="380" rx="6" class="zone"/>
+<text x="664" y="643" class="h2">The agents</text>
+<text x="664" y="669" class="th">Role</text>
+<text x="786" y="669" class="th">What it does, and may not</text>
+<text x="1070" y="669" class="th">Model</text>
+<path d="M664 677H1150" class="hair"/>
+<rect x="664" y="685.5" width="108" height="26" rx="4" class="agent"/>
+<text x="718" y="703.5" class="sc">Front desk</text>
+<text x="786" y="694" class="b">Takes requests, opens chats, reports.</text>
+<text x="786" y="711.5" class="b">Only one. <tspan class="s">Never builds.</tspan></text>
+<text x="1070" y="703.5" class="b">Opus 5.6</text>
+<path d="M664 720H1150" class="hair"/>
+<rect x="664" y="728.5" width="108" height="26" rx="4" class="agent"/>
+<text x="718" y="746.5" class="sc">Lead</text>
+<text x="786" y="737" class="b">Plans, assigns, merges.</text>
+<text x="786" y="754.5" class="b">One per chat. <tspan class="s">Never writes app code.</tspan></text>
+<text x="1070" y="746.5" class="b">Opus 5.6</text>
+<path d="M664 763H1150" class="hair"/>
+<text x="664" y="781" class="s">At most four of these at once in a chat, of all kinds together:</text>
+<rect x="664" y="792" width="108" height="26" rx="4" class="agent"/>
+<text x="718" y="810" class="sc">Researcher</text>
+<text x="786" y="810" class="b">Facts, prices, licenses.</text>
+<text x="1070" y="810" class="b">Sonnet 5.6</text>
+<path d="M664 821H1150" class="hair"/>
+<rect x="664" y="824" width="108" height="26" rx="4" class="agent"/>
+<text x="718" y="842" class="sc">Designer</text>
+<text x="786" y="842" class="b">Pictures and layouts.</text>
+<text x="1070" y="842" class="b">Opus 5.6</text>
+<path d="M664 853H1150" class="hair"/>
+<rect x="664" y="861.5" width="108" height="26" rx="4" class="agent"/>
+<text x="718" y="879.5" class="sc">Builder</text>
+<text x="786" y="870" class="b">Code with its tests.</text>
+<text x="786" y="887.5" class="b">One per task. <tspan class="s">Never merges.</tspan></text>
+<text x="1070" y="879.5" class="b">Sonnet 5.6</text>
+<path d="M664 896H1150" class="hair"/>
+<rect x="664" y="904.5" width="108" height="26" rx="4" class="agent"/>
+<text x="718" y="922.5" class="sc">Tester</text>
+<text x="786" y="913" class="b">Writes the test steps first,</text>
+<text x="786" y="930.5" class="b">then plays the app.</text>
+<text x="1070" y="922.5" class="b">Sonnet 5.6</text>
+<path d="M664 939H1150" class="hair"/>
+<rect x="664" y="947.5" width="108" height="26" rx="4" class="agent"/>
+<text x="718" y="965.5" class="sc">Reviewer</text>
+<text x="786" y="956" class="b">The gate: reads every change.</text>
+<text x="786" y="973.5" class="b"><tspan class="s">Never fixes what it reviews.</tspan></text>
+<text x="1070" y="965.5" class="b">Sonnet 5.6</text>
+
+<!-- The monitor -->
+<rect x="1188" y="610" width="696" height="380" rx="6" class="zone"/>
+<text x="1212" y="643" class="h2">The monitor</text>
+<text x="1212" y="669" class="b">No separate monitor agent: the front desk watches, with a script and two timers.</text>
+<text x="1212" y="697" class="th">How often, who</text>
+<text x="1352" y="697" class="th">What it reads</text>
+<text x="1579" y="697" class="th">What it does</text>
+<path d="M1212 706H1860" class="hair"/>
+<text x="1212" y="727" class="s">All the time</text>
+<path d="M1217.7 737H1332.3L1338 750L1332.3 763H1217.7L1212 750Z" class="auto"/>
+<text x="1275" y="755" class="sc">Watcher script</text>
+<text x="1352" y="727" class="b">each chat’s reports, and</text>
+<text x="1352" y="745" class="b">whether the shared code</text>
+<text x="1352" y="763" class="b">is green</text>
+<text x="1579" y="727" class="b">sorts them: finished, waiting, forgotten,</text>
+<text x="1579" y="745" class="b">stuck or silent; wakes the front desk</text>
+<text x="1579" y="763" class="b">when something is newly wrong</text>
+<path d="M1212 775H1860" class="hair"/>
+<text x="1212" y="796" class="s">Every hour</text>
+<rect x="1212" y="806" width="126" height="26" rx="4" class="agent"/>
+<text x="1275" y="824" class="sc">Front desk</text>
+<text x="1352" y="796" class="b">is each chat alive and</text>
+<text x="1352" y="814" class="b">moving; what stands still,</text>
+<text x="1352" y="832" class="b">and why</text>
+<text x="1579" y="796" class="b">wakes, corrects or replaces a chat;</text>
+<text x="1579" y="814" class="b">a full chat hands over to a fresh one</text>
+<path d="M1212 844H1860" class="hair"/>
+<text x="1212" y="865" class="s">Every two hours</text>
+<rect x="1212" y="875" width="126" height="26" rx="4" class="agent"/>
+<text x="1275" y="893" class="sc">Front desk</text>
+<text x="1352" y="865" class="b">per chat, and per agent where</text>
+<text x="1352" y="883" class="b">the data shows it: work done,</text>
+<text x="1352" y="901" class="b">usage, progress, waiting</text>
+<text x="1579" y="865" class="b">stops waste at once</text>
+<path d="M1212 913H1860" class="hair"/>
+<text x="1212" y="934" class="s">Once a day</text>
+<rect x="1212" y="944" width="126" height="26" rx="4" class="agent"/>
+<text x="1275" y="962" class="sc">Front desk</text>
+<text x="1352" y="934" class="b">the biggest waste</text>
+<text x="1579" y="934" class="b">one change to the factory; it stays only</text>
+<text x="1579" y="952" class="b">if its number got better by the next day</text>
 
 <!-- The rules -->
-<rect x="970" y="908" width="914" height="136" rx="6" class="zone"/>
-<text x="998" y="940" class="h2">The rules</text>
-<rect x="998" y="958" width="8" height="8" rx="1" class="dot"/>
-<text x="1018" y="968" class="rule">Only the owner releases.</text>
-<rect x="998" y="980" width="8" height="8" rx="1" class="dot"/>
-<text x="1018" y="990" class="rule">At most four agents a chat.</text>
-<rect x="998" y="1002" width="8" height="8" rx="1" class="dot"/>
-<text x="1018" y="1012" class="rule">Nobody pushes straight to the shared code.</text>
-<rect x="1434" y="958" width="8" height="8" rx="1" class="dot"/>
-<text x="1454" y="968" class="rule">Nothing merges without review, play and</text>
-<text x="1454" y="990" class="rule">green checks (play: if users see the change).</text>
+<rect x="36" y="1004" width="1848" height="44" rx="6" class="zone"/>
+<text x="64" y="1033" class="h2">The rules</text>
+<rect x="206" y="1022" width="8" height="8" rx="1" class="dot"/>
+<text x="224" y="1031" class="rule">Only the owner releases.</text>
+<rect x="494" y="1022" width="8" height="8" rx="1" class="dot"/>
+<text x="512" y="1031" class="rule">Nothing merges without review, play and green checks (play: if users see the change).</text>
+<rect x="1222" y="1022" width="8" height="8" rx="1" class="dot"/>
+<text x="1240" y="1031" class="rule">At most four agents a chat.</text>
+<rect x="1525" y="1022" width="8" height="8" rx="1" class="dot"/>
+<text x="1543" y="1031" class="rule">Nobody pushes straight to the shared code.</text>
 </svg>
