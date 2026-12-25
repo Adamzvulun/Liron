@@ -78,7 +78,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
   // Loading the wallet and the contracts take tickets too: a purse read before a purchase must
   // not undo it (review, 2026-11-19). `newestGold` is the purse last shown.
   let purseTicket = 0;
-  // The newest save of the look: an older one's read-back, answering late, is dropped.
+  // The newest save of the look: an older one's read-back or failure, answering late, is dropped.
   let lookTicket = 0;
   let purseShown = 0;
   let newestGold: number | null = null;
@@ -448,7 +448,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
           }
         return true;
       } catch {
-        set({ profile: before });
+        if (ticket === lookTicket) set({ profile: before });
         return false;
       }
     },

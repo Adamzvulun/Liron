@@ -325,6 +325,22 @@
   .wardrobe__side .wardrobe__figure {
     min-height: 0;
   }
+
+  /* With larger text the room’s words behind would run through these (#1439). The ground has no
+     height at the usual size (a rem is 18px, theme.css). The color is the sheet’s (panels.css). */
+  .wardrobe__actions {
+    background: linear-gradient(#140e0a, #140e0a) no-repeat;
+    background-size: 100% clamp(0px, (1rem - 18px) * 1000, 100%);
+  }
+}
+
+/* Larger text in a low window: the column left of the choices is too narrow to stack the buttons
+   and the line clear of the way back, so they get the whole width (#1439). Under 18em, where the
+   low window’s own layout (below) doesn’t reach. */
+@media (max-height: 17.9em) and (min-width: 761px) {
+  .wardrobe {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Phone: mirror on top, options under it, buttons last. */

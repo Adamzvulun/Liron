@@ -790,6 +790,21 @@ describe('the player’s look', () => {
     expect(await offline.setAvatar(DEFAULT_LOOK)).toBe(false);
     expect(offline.getSnapshot().profile?.avatar).toEqual(look);
   });
+
+  it('keeps a newer saved look when an older save fails after it', async () => {
+    const store = memoryStore();
+    let fail = () => {};
+    vi.spyOn(store, 'setAvatar').mockImplementationOnce(
+      () => new Promise((_, no) => (fail = () => no(new Error('offline')))),
+    );
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    const older = player.setAvatar({ ...DEFAULT_LOOK, hair: 'curly' });
+    await player.setAvatar({ ...DEFAULT_LOOK, hair: 'long' });
+    fail();
+    expect(await older).toBe(false);
+    expect(player.getSnapshot().profile?.avatar.hair).toBe('long');
+  });
 });
 
 describe('what the guide has shown (#407)', () => {
