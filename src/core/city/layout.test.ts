@@ -15,6 +15,7 @@ import {
   signScale,
   START_X,
   stepBack,
+  TALL_BOX,
   TINY,
   UPRIGHT_SHOWN,
   WIDE_BOX,
@@ -67,7 +68,7 @@ describe('the camera further back on a computer and a phone on its side (#1472)'
   it('keeps every friend’s name over the Next bar, which takes 110 px at most', () => {
     for (const [width, height] of sizes.filter(([, h]) => h > 500)) {
       const { scale, y } = wideFit(width, height);
-      const tall = 26 * nameScale(scale, 12);
+      const tall = 26 * nameScale(scale);
       const lowest = Math.max(...WIDE_FRIEND_SPOTS.map((s) => s.feetY)) + 5 + tall;
       expect(y + lowest * scale).toBeLessThanOrEqual(height - 110);
     }
@@ -156,7 +157,7 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
     expect(signScale?.(1)).toBe(1);
     expect(27 * 0.3 * signScale(0.3)).toBeCloseTo(14);
     expect(nameScale(1)).toBe(1);
-    expect(18 * 0.3 * nameScale(0.3)).toBeCloseTo(11);
+    expect(18 * 0.3 * nameScale(0.3)).toBeCloseTo(12);
   });
 
   it('keeps a computer’s words the size they were before the camera stood back (#1472)', () => {
@@ -168,7 +169,7 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
     ] as const) {
       const { scale } = wideFit(w, h);
       expect(27 * scale * signScale(scale, wordScale(w, h))).toBeCloseTo(was, 1);
-      expect(18 * scale * nameScale(scale, 12)).toBeGreaterThanOrEqual(11.99);
+      expect(18 * scale * nameScale(scale)).toBeGreaterThanOrEqual(11.99);
     }
   });
 
@@ -391,6 +392,17 @@ describe('the camera further back on an upright phone (#1472)', () => {
     expect((y + AVATAR_SPOT.feetY * scale) / 600).toBeCloseTo(0.62);
     // Every sign keeps its name at 320 px: none is a badge alone.
     expect(signScale(stepBack(320, 429, UPRIGHT_SHOWN).scale)).toBeLessThan(TINY);
+  });
+
+  it('slides down under large text only where the signs don’t fit', () => {
+    // 320 × 296: what 200% text leaves of a 320 × 568 phone.
+    expect(stepBack(320, 296, UPRIGHT_SHOWN).more ?? 0).toBe(0);
+    const { scale, y, more } = stepBack(320, 296, UPRIGHT_SHOWN, TALL_BOX, undefined, true);
+    expect(more).toBeGreaterThan(0);
+    // The highest sign under the top boards; slid to the end, the lowest at the foot.
+    expect(y + 350 * scale).toBeCloseTo(96);
+    expect(y - more + 1365 * scale).toBeCloseTo(296);
+    expect(stepBack(390, 700, UPRIGHT_SHOWN, TALL_BOX, undefined, true).more).toBe(0);
   });
 
   it('opens with every sign’s place in the view', () => {

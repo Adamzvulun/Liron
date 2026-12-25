@@ -33,6 +33,7 @@ export function useStage(startX: number, frame?: Element) {
     size: '',
     box: WIDE_BOX,
     words: 1,
+    more: 0,
   });
   useLayoutEffect(() => {
     const el = ref.current;
@@ -43,7 +44,11 @@ export function useStage(startX: number, frame?: Element) {
       // As the pictures' `media` asks it (places/pictures.ts).
       const upright = (frame ?? el).clientHeight > (frame ?? el).clientWidth;
       const box = upright ? TALL_BOX : WIDE_BOX;
-      const fit = upright ? stepBack(w, h, pan ? UPRIGHT_SHOWN : STAGE.width) : wideFit(w, h);
+      // The root is 18 px at the app's own text size (#1472).
+      const large = pan && parseFloat(getComputedStyle(document.documentElement).fontSize) > 18;
+      const fit = upright
+        ? stepBack(w, h, pan ? UPRIGHT_SHOWN : STAGE.width, TALL_BOX, undefined, large)
+        : wideFit(w, h);
       const words = pan ? fit.scale : wordScale(w, h);
       const next = pan
         ? // A new size re-places the view, and listens for scrolls at that size.
@@ -57,7 +62,8 @@ export function useStage(startX: number, frame?: Element) {
         v.pan === next.pan &&
         v.box === next.box &&
         v.words === next.words &&
-        v.size === next.size
+        v.size === next.size &&
+        v.more === next.more
           ? v
           : next,
       );

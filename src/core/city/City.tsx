@@ -41,6 +41,7 @@ import {
   SQUARE,
   STAGE,
   START_X,
+  TOP_BAR,
   type PlaceId,
 } from './layout.ts';
 import { useStage } from './useStage.ts';
@@ -206,7 +207,7 @@ export function City({
   useEffect(() => () => clearTimeout(walking.current), []);
   // The window picks the layout: the phone's bar and dock change the view's own height. The root
   // element's box, unlike innerHeight, holds while a phone's address bar or keyboard comes and goes.
-  const [ref, { scale, x, y, pan, box: covers, words }, center] = useStage(
+  const [ref, { scale, x, y, pan, more, box: covers, words }, center] = useStage(
     START_X,
     document.documentElement,
   );
@@ -279,9 +280,21 @@ export function City({
       <h1 ref={heading} className="visually-hidden" tabIndex={-1}>
         Waymark
       </h1>
-      <div className="city__view" ref={ref}>
+      <div
+        className="city__view"
+        ref={ref}
+        // Large text: the view slides down too, and a focused sign stops under the top boards.
+        style={more ? { overflowY: 'auto', scrollPaddingTop: TOP_BAR } : undefined}
+      >
         {/* Always here, so a turned phone keeps the stage; upright it is the picture's size. */}
-        <div className="city__sizer" style={pan ? { width: (width ?? 0) * scale } : undefined}>
+        <div
+          className="city__sizer"
+          style={
+            pan
+              ? { width: (width ?? 0) * scale, height: more ? `calc(100% + ${more}px)` : undefined }
+              : undefined
+          }
+        >
           <div
             className="city__stage"
             style={{
@@ -290,7 +303,7 @@ export function City({
               transform: `translate(${x}px, ${y}px) scale(${scale})`,
               ...({
                 '--k': k,
-                '--kn': nameScale(scale, pan ? 11 : 12),
+                '--kn': nameScale(scale),
                 '--km': markScale(scale, k),
                 '--pic-x': `${left}px`,
                 '--pic-y': `${top}px`,

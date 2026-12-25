@@ -26,7 +26,7 @@ const LOWEST_WIDE = 1060;
 const COMPASS_AT = 0.62;
 /** A short view (large text) moves the compass to keep the highest sign under the top bar and,
  * first, the lowest one above the view's foot. Screen px, then stage y. */
-const TOP_BAR = 96;
+export const TOP_BAR = 96;
 const HIGHEST = 350;
 const LOWEST = 1365;
 /** What each picture covers, in stage coordinates: left, top, width, height. */
@@ -44,15 +44,20 @@ export function stepBack(
   shown: number,
   box = TALL_BOX,
   top = compassLow,
+  /** Text larger than the app's own: signs that don't fit may then be slid to, down and up. */
+  large = false,
 ) {
   const [bx = 0, by = 0, bw = 0, bh = 0] = box;
   const scale = Math.max(width / shown, height / bh, width / bw);
+  // How much further the view slides down, from the highest sign under the top to the lowest.
+  const more = large ? Math.max(0, TOP_BAR + (LOWEST - HIGHEST) * scale - height) : 0;
   const within = (want: number, size: number, from: number, span: number) =>
     Math.min(Math.max(want, size - (from + span) * scale), -from * scale);
   return {
     scale,
+    more,
     x: within(width / 2 - (STAGE.width / 2) * scale, width, bx, bw),
-    y: within(top(height, scale), height, by, bh),
+    y: within(more ? TOP_BAR - HIGHEST * scale : top(height, scale), height + more, by, bh),
   };
 }
 
@@ -132,8 +137,8 @@ export const signScale = (scale: number, words = scale) =>
 export const TINY = 2.5;
 /** The same for the wide picture: full signs meet each other from here (320 to 512 px windows). */
 export const TINY_WIDE = 2.3;
-/** A friend's name (18) stays at least `least` px: 11 on an upright phone, 12 anywhere else. */
-export const nameScale = (scale: number, least = 11) => Math.max(1, least / (18 * scale));
+/** A friend's name (18) stays at least 12 px (#1472). */
+export const nameScale = (scale: number) => Math.max(1, 12 / (18 * scale));
 /** The “New” mark (16) on a sign stays at least 12 px. */
 export const markScale = (scale: number, k = signScale(scale)) =>
   Math.max(1, 12 / (16 * scale * k));
