@@ -9,7 +9,7 @@
 # included, are free.
 #
 # Fast (2026-11-18, Adam: "16 minutes is way too long"): jobs side by side instead of one
-# after another. `check` (lint, types, unit tests, the new tests on the old code and the first load), the browser tests in four parts, the
+# after another. `check` (lint, types, unit tests, the new tests on the old code and the first load), the browser tests in eight parts, the
 # `@timing` tests alone, and the specs the PR changed, five times each. Each job pays its own set-up, so the total minutes stay about what one
 # long job cost, while the wait is the longest job's (then `proof` writes its summary). On a PR into `dev` the phone runs only the
 # specs that check the phone (PHONE_SPECS in playwright.config.ts); a release PR into `main`
@@ -183,27 +183,35 @@ jobs:
       matrix:
         # A draft makes only `changed specs`. The full parts must not exist there: GitHub counts a
         # skipped check as passed.
-        # Four parts since 2026-12-24: the tests outgrew three (ADR 0054: another job costs
-        # nothing on a public repo, and the wait is the longest part's). Only these four give a
-        # failed test one more try (#1370): one that passes then leaves the job green, and is named
+        # Eight parts (docs/process/CI.md, Cost). Their number is also in `outputs` below, the
+        # `tries` step, merge-when-green.sh and proof-summary.ts (tests/ci-all-checks.test.ts).
+        # Only these give a failed test one more try (#1370): one that passes then leaves the job green, and is named
         # (scripts/second-tries.ts). `timing` measures speed, and tests running beside it would slow
         # the page it times. `changed specs` runs the specs this PR changed, five times each with no
         # second try, so a test that only passes sometimes is seen before it merges (#1087).
         include: >-
           ${{ fromJSON(github.event.pull_request.draft && '[{"part":"changed specs"}]' || '[
-          {"part":"1 of 4","args":"--grep-invert @timing --shard 1/4 --retries 1"},
-          {"part":"2 of 4","args":"--grep-invert @timing --shard 2/4 --retries 1"},
-          {"part":"3 of 4","args":"--grep-invert @timing --shard 3/4 --retries 1"},
-          {"part":"4 of 4","args":"--grep-invert @timing --shard 4/4 --retries 1"},
+          {"part":"1 of 8","args":"--grep-invert @timing --shard 1/8 --retries 1"},
+          {"part":"2 of 8","args":"--grep-invert @timing --shard 2/8 --retries 1"},
+          {"part":"3 of 8","args":"--grep-invert @timing --shard 3/8 --retries 1"},
+          {"part":"4 of 8","args":"--grep-invert @timing --shard 4/8 --retries 1"},
+          {"part":"5 of 8","args":"--grep-invert @timing --shard 5/8 --retries 1"},
+          {"part":"6 of 8","args":"--grep-invert @timing --shard 6/8 --retries 1"},
+          {"part":"7 of 8","args":"--grep-invert @timing --shard 7/8 --retries 1"},
+          {"part":"8 of 8","args":"--grep-invert @timing --shard 8/8 --retries 1"},
           {"part":"timing","args":"--grep @timing --workers 1"},
           {"part":"changed specs"}]') }}
     name: browser (${{ matrix.part }})
     # For the `proof` job's summary: each part fills its own, and an empty one overwrites none.
     outputs:
-      second1: ${{ matrix.part == '1 of 4' && steps.tries.outputs.count || '' }}
-      second2: ${{ matrix.part == '2 of 4' && steps.tries.outputs.count || '' }}
-      second3: ${{ matrix.part == '3 of 4' && steps.tries.outputs.count || '' }}
-      second4: ${{ matrix.part == '4 of 4' && steps.tries.outputs.count || '' }}
+      second1: ${{ matrix.part == '1 of 8' && steps.tries.outputs.count || '' }}
+      second2: ${{ matrix.part == '2 of 8' && steps.tries.outputs.count || '' }}
+      second3: ${{ matrix.part == '3 of 8' && steps.tries.outputs.count || '' }}
+      second4: ${{ matrix.part == '4 of 8' && steps.tries.outputs.count || '' }}
+      second5: ${{ matrix.part == '5 of 8' && steps.tries.outputs.count || '' }}
+      second6: ${{ matrix.part == '6 of 8' && steps.tries.outputs.count || '' }}
+      second7: ${{ matrix.part == '7 of 8' && steps.tries.outputs.count || '' }}
+      second8: ${{ matrix.part == '8 of 8' && steps.tries.outputs.count || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -282,7 +290,7 @@ jobs:
           SPECS: ${{ steps.scope.outputs.specs }}
       # Names every test that passed only on a second try. No report is red, never “none”.
       - id: tries
-        if: ${{ !cancelled() && steps.scope.outputs.full == 'true' && endsWith(matrix.part, 'of 4') }}
+        if: ${{ !cancelled() && steps.scope.outputs.full == 'true' && endsWith(matrix.part, 'of 8') }}
         run: node scripts/second-tries.ts report "$RUNNER_TEMP/browser.json"
       # The traces too when a second try left the job green.
       - if: ${{ failure() || (steps.tries.outputs.count && steps.tries.outputs.count != '0') }}
