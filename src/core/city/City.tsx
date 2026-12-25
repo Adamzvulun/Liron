@@ -23,7 +23,10 @@ import {
   FRIEND_SPOTS,
   computerSeats,
   SHORT,
+  STRIP,
+  STRIP_FRIEND_SPOTS,
   SHORT_FRIEND_SPOTS,
+  SMALL_FRIEND_SPOTS,
   NOUR_SPOT,
   stepToward,
   WALK_MS,
@@ -212,8 +215,10 @@ export function City({
     document.documentElement,
   );
   const short = useMedia(SHORT) && !pan;
+  const strip = useMedia(STRIP);
   const narrow = useMedia('(max-width: 899px)');
-  const seats = pan ? FRIEND_SPOTS : short ? SHORT_FRIEND_SPOTS : computerSeats(scale);
+  const sideways = strip ? STRIP_FRIEND_SPOTS : SHORT_FRIEND_SPOTS;
+  const seats = pan ? FRIEND_SPOTS : short ? sideways : computerSeats(scale);
   // Turning the phone takes four friends off the square: focus on one of them goes to the heading.
   const heading = useRef<HTMLHeadingElement>(null);
   const leaving = useCallback((friend: HTMLAnchorElement | null) => {
@@ -274,7 +279,7 @@ export function City({
     <main
       ref={city}
       // So large against the picture, a sign is its badge alone (under an ordinary phone’s width).
-      className={`city${pan ? ' city--pan' : ''}${short ? ' city--short' : ''}${k > (pan ? TINY : TINY_WIDE) ? ' city--tiny' : ''}${pan || short || narrow ? ' city--slim' : ''}`}
+      className={`city${pan ? ' city--pan' : ''}${short ? ' city--short' : ''}${seats === SMALL_FRIEND_SPOTS ? ' city--small' : ''}${k > (pan ? TINY : TINY_WIDE) ? ' city--tiny' : ''}${pan || short || narrow ? ' city--slim' : ''}`}
     >
       {/* Focusable for a dialog that closes with nowhere to go back to (useDialogFocus). */}
       <h1 ref={heading} className="visually-hidden" tabIndex={-1}>

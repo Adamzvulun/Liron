@@ -9,6 +9,8 @@ import {
   WIDE_FRIEND_SPOTS,
   computerSeats,
   SHORT_FRIEND_SPOTS,
+  SMALL_FRIEND_SPOTS,
+  STRIP_FRIEND_SPOTS,
   nameScale,
   SIGN_SPOTS,
   UPRIGHT_SIGN_SPOTS,
@@ -140,20 +142,31 @@ describe('where friends stand on a computer', () => {
     expect(hidden).toEqual([]);
   });
 
-  it('seats only the back row where a name is taller than the rows are apart (#1472)', () => {
-    expect(computerSeats(wideFit(700, 560).scale)).toEqual(WIDE_FRIEND_SPOTS.slice(4));
+  it('seats four of their own where a name is taller than the rows are apart (#1472)', () => {
+    expect(computerSeats(wideFit(700, 560).scale)).toEqual(SMALL_FRIEND_SPOTS);
     expect(computerSeats(wideFit(900, 600).scale)).toEqual(WIDE_FRIEND_SPOTS);
   });
 
-  it('seats four on a sideways phone, two each side of you, at two heights', () => {
+  it('seats four on a sideways phone, two each side of you', () => {
     expect(SHORT_FRIEND_SPOTS).toHaveLength(4);
     const spots = SHORT_FRIEND_SPOTS ?? [];
     expect(spots.filter((s) => s.x < AVATAR_SPOT.x)).toHaveLength(2);
-    // Sideways names are up to 200 wide (city.css): two in a row stand further apart than that,
-    // and neighbors in different rows further apart than a name is tall.
-    for (const [i, a] of spots.entries())
-      for (const b of spots.slice(i + 1))
-        expect(Math.abs(a.x - b.x) >= 200 || Math.abs(a.feetY - b.feetY) >= 100).toBe(true);
+  });
+
+  // The widest a name gets (city.css) and its height in the smallest window of each kind.
+  it.each([
+    ['sideways', SHORT_FRIEND_SPOTS, 208, 72],
+    ['a very wide, low window', STRIP_FRIEND_SPOTS, 208, 45],
+    ['a small computer window', SMALL_FRIEND_SPOTS, 248, 63],
+  ])('%s: no name lies on another, or on a face (#1478)', (_, spots, wide, high) => {
+    const tags = spots.map((s) => box(s.x, wide, s.feetY - 1, s.feetY - 1 + high));
+    const faces = spots.map((s) => box(s.x, 43, s.feetY - 144, s.feetY - 73));
+    const hit = tags.flatMap((tag, i) =>
+      [...tags.slice(i + 1), ...faces.filter((_, j) => j !== i)].filter((other) =>
+        meet(tag, other),
+      ),
+    );
+    expect(hit).toEqual([]);
   });
 });
 
@@ -331,7 +344,7 @@ describe('the signs and names (#1011, docs/design/redrawn-v0/square-layout.md)',
         ? FRIEND_SPOTS
         : mode === 'sideways'
           ? SHORT_FRIEND_SPOTS
-          : WIDE_FRIEND_SPOTS;
+          : computerSeats(scale);
     const faces = [
       figure('you', AVATAR_SPOT.x, AVATAR_SPOT.feetY, AVATAR_SPOT.scale),
       figure('Nour', NOUR_SPOT.x, NOUR_SPOT.feetY, NOUR_SPOT.scale),
@@ -362,7 +375,7 @@ describe('a wide, low window, and a phone on its side (#1472)', () => {
   });
 
   it('no friend on a phone on its side stands in front of you', () => {
-    for (const spot of SHORT_FRIEND_SPOTS) {
+    for (const spot of [...SHORT_FRIEND_SPOTS, ...STRIP_FRIEND_SPOTS]) {
       expect(Math.abs(spot.x - AVATAR_SPOT.x)).toBeGreaterThanOrEqual(90);
     }
   });
