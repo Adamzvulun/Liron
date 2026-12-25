@@ -159,13 +159,14 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 
 | What | Measured | Ceiling |
 |---|---|---|
-| Script the first load downloads: the entry and what `index.html` preloads (gzipped) | 175.6 kB | 184 kB (plus 5%) |
+| Script the first load downloads: the entry and what `index.html` preloads (gzipped) | 176.3 kB | 184 kB |
 | Everything the first visit to the signed-in square downloads, desktop | 829.0 kB | 870 kB (plus 5%) |
 | The same on a phone (it takes the larger picture) | 843.5 kB | 885 kB (plus 5%) |
 | The square is drawn and a place can be clicked, first visit | about 1.0 s | 3× the yardstick |
 | The same on a later visit (the code is cached) | about 0.7–0.8 s | 3× the yardstick |
 | Back to the square from a hall | about 0.6 s | 2.6× the yardstick |
 
+- **176.3 kB on 2026-12-25** (from 184.0): the code that loads later uses `zod/mini` too, because the full `zod` shares its core with the first load, which then downloaded everything the full one needed (#1428; ESLint refuses the full one in `src/`).
 - **If the first load is over:** `check` says by how much. Here: `npx vite build && node scripts/first-load.ts`. CI builds with the two `VITE_` values in `playwright.config.ts`.
 - **What the whole visit counts:** every file the page asks our own site for until it goes quiet: text gzipped, pictures and fonts as they are. Left out: the database and its service, the headers, the tab icons (the browser asks for them itself) and anything asked for after the page is quiet. The log line `first visit …` lists each file with its size.
 - **The yardstick** is a fixed piece of work (sorting 200,000 numbers) timed on the same page in the same minutes: about 350 ms here at its best. A shared runner can be slow for a whole test, so times are compared with it, not with a stopwatch. Each figure is the best of four rounds. Over four runs on 2026-11-17 the square read 1.9–2.2× and the way back 1.6–1.9×.
