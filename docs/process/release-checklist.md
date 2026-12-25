@@ -16,7 +16,7 @@ What Adam looks at on the **dev site** (https://dev.waymarrk.com) before 2.0.0 g
 - [ ] **The room.** Good: larger, seen from the corner, with every piece you had.
 - [ ] **Walk, sit, open the cupboard.** Good: the figure goes where you tapped, and the wardrobe opens.
 - [ ] **Decorate:** move a piece, tap Done, leave and come back. Good: it stands where you put it.
-- [ ] **The house and the roof on a phone.** Good: you see more of each than before, nothing at the bottom is out of reach, and a finger slides the view.
+- [ ] **The house and the roof on a phone.** Good: you see more of each than before, nothing at the bottom is out of reach, a finger slides the view, and a tap right after a quick slide still walks.
 - [ ] **The roof.** Good: as large as the room, and it can be decorated too.
 - [ ] **The Market.** Try a ware on, and see a piece of furniture at home, then leave without buying. Good: the piece stands in a room with your own wallpaper and floor, and your gold and your look are as before.
 
