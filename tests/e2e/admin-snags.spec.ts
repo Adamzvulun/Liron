@@ -416,7 +416,8 @@ test('while one Accept waits, another card can be pressed, and each has its own 
   const { asked, answer } = await atRequests(page, 4);
   await pressAccept(page, 1);
   await expect(card(page, 1).getByText(SENDING)).toBeVisible();
-  // A second press on the card that waits sends nothing more.
+  // A second press on the card that waits sends nothing more: past the room's double-tap guard.
+  await pastDoubleTap(page);
   await card(page, 1).getByText(SENDING).click({ force: true });
   await pressAccept(page, 2);
   await expect(card(page, 2).getByText(SENDING)).toBeVisible();

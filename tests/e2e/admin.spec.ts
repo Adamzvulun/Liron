@@ -1420,7 +1420,11 @@ test('while a gift with no answer is on its way, Give looks busy and sends no ot
   await page.mouse.move(0, 0);
   await expect.poll(() => keys.length).toBe(1);
   await expect.poll(() => look(give), 'sending, against ready').not.toBe(ready);
+  // Later than a double tap, so it is Give that has to say no, not the room.
+  await pastDoubleTap(page);
   await give.click({ force: true });
+  // Time for a second gift to reach the database, were one sent.
+  await page.waitForTimeout(500);
   expect(keys).toHaveLength(1);
 });
 
@@ -1668,7 +1672,8 @@ for (const how of ['left the page', 'closed the keeper’s room'] as const)
     await fillGift(gold, why);
     await press(give);
     await expect(sheet.getByText(/had already gone through/)).toBeVisible();
-    // A second tap finds an empty form.
+    // A second tap finds an empty form: a later one than the room’s guard stops.
+    await pastDoubleTap(page);
     await give.click({ force: true });
     expect(keys).toHaveLength(1);
     // Typed again, it is a second gift, and is paid.
