@@ -728,7 +728,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   const wanting = {
     celebration: Boolean(state.levelUp ?? state.goalReached),
     firstPage: welcome,
-    guide: welcomeDue || asked !== null || (intro !== null && !hushed),
+    // Silent while the records are unread: what Nour points at isn’t there.
+    guide: !state.error && (welcomeDue || asked !== null || (intro !== null && !hushed)),
     onSquare,
     asked: asked !== null,
   };
@@ -1069,16 +1070,15 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   const square = (
     <City
       bar={
-        !state.error && (
-          <SquareNext
-            today={state.today}
-            subjects={subjects}
-            compass={compass}
-            contracts={state.contracts}
-            failed={roadsFailed}
-            loading={read === null}
-          />
-        )
+        // Progress that can’t load is said here too, once, with no step or quests to go stale.
+        <SquareNext
+          today={state.error ? null : state.today}
+          subjects={subjects}
+          compass={state.error ? NO_LINES : compass}
+          contracts={state.contracts}
+          failed={Boolean(state.error) || roadsFailed}
+          loading={!state.error && read === null}
+        />
       }
       subjects={subjects}
       look={state.profile?.avatar}
@@ -1092,8 +1092,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
         seen
           ? () => {
               setHushed(false);
-              if (welcomeDue) setAsked('welcome');
-              else if (intro) setAsked('line');
+              if (!state.error && welcomeDue) setAsked('welcome');
+              else if (!state.error && intro) setAsked('line');
               else navigate(GUIDEBOOK_PATH);
             }
           : undefined
