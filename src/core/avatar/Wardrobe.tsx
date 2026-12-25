@@ -159,7 +159,7 @@ export function Wardrobe({
         <div className="wardrobe__actions">
           <Button
             busy={status === 'saving'}
-            disabled={!changed && status !== 'late'}
+            disabled={!changed && status !== 'late' && status !== 'failed'}
             onClick={() => void save()}
           >
             {status === 'saving' ? 'Saving…' : 'Save my look'}

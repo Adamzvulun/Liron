@@ -815,3 +815,23 @@ test('a save that gets no answer says so, and can be pressed again (#1418)', asy
   await expect(panel.getByText(/No answer came/)).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Save my look' })).toBeEnabled();
 });
+
+test('a second save that fails while the first is out can be tried again (#1418)', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await signedIn(page);
+  let saves = 0;
+  await page.route('**/rest/v1/profiles**', (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    // The first is never answered.
+    return saves++ ? route.fulfill({ status: 500, json: { message: 'no' } }) : undefined;
+  });
+  const { panel, save, pick } = await openWardrobe(page);
+  await pick('Curls');
+  await save.click();
+  await page.clock.fastForward(10_000);
+  await panel.getByRole('button', { name: 'Save my look' }).click();
+  await expect(panel.getByText('Couldn’t save your look. Try again.')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Save my look' })).toBeEnabled();
+});
