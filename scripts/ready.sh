@@ -62,7 +62,7 @@ specs=$(red_specs) || no "$specs"
 run=()
 [ -z "$specs" ] || here
 for spec in $specs; do
-  if [ -f "$spec" ]; then run+=("$spec"); else echo "$spec went red earlier and is since deleted: nothing to run"; fi
+  if [ -f "$spec" ]; then run+=("$spec"); else echo "$spec went red earlier and is no longer there (deleted or renamed): not run here; the full run covers it"; fi
 done
 
 draft_run &

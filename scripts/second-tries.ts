@@ -104,8 +104,10 @@ function report(file: string) {
 
 // --- record: the warnings to the issue ---
 
-// The whole of `record` has this long, so a slow GitHub can't hold the merge script's exit for good.
-const LIMIT = Number(process.env.SECOND_TRIES_LIMIT_MS) || 120_000;
+// The whole of `record` has this long, so a slow GitHub can't hold the merge script's exit for good;
+// `red` reads whole logs, and longer: cut off, it would only refuse.
+const LIMIT =
+  Number(process.env.SECOND_TRIES_LIMIT_MS) || (process.argv[2] === 'red' ? 600_000 : 120_000);
 const end = Date.now() + LIMIT;
 const api = (...args: string[]) => {
   const left = end - Date.now();
@@ -312,6 +314,11 @@ function red(branch: string, since: string) {
       if (bad.length && !bad.some((s) => s.name.startsWith('Run npx playwright test'))) continue;
       if (conclusion === 'cancelled' && !bad.length) continue;
       const where = `“${job.name}” of run ${run.id} (job ${job.id})`;
+      // No steps: GitHub never gave it a runner, so there is no log to ask for, now or later.
+      if (!steps.length) {
+        console.error(`${where} ended without a full list of its failed specs: it never started.`);
+        continue;
+      }
       const log = api(`${REPO}/actions/jobs/${job.id}/logs`);
       // The runner's own last step: without its line the log is empty or cut short.
       if (!/^\S+ Cleaning up orphan processes\r?$/m.test(log))

@@ -117,7 +117,7 @@ esac`,
     'npx',
     `echo "$CHROMIUM_HEADLESS_SHELL $PHONE_ALL $*" >>"${at('played')}"
 [ ! -f "${at('moves')}" ] || cp "${at('moves')}" "${at('pull')}"
-[ ! -f "${at('red')}" ]`,
+! { [ -f "${at('red')}" ] && echo "$*" | grep -qF -e "$(cat "${at('red')}")"; }`,
   );
   tool('sleep', ':');
 });
@@ -126,9 +126,9 @@ afterEach(() => {
   rmSync(fake, { recursive: true, force: true });
 });
 
-const ready = () => {
+const ready = (more: NodeJS.ProcessEnv = {}) => {
   const r = spawnSync(join(repo, 'scripts', 'ready.sh'), ['1'], {
-    env: { ...env, PATH: `${fake}:${process.env.PATH}`, E2E_LOCK: at('lock') },
+    env: { ...env, PATH: `${fake}:${process.env.PATH}`, E2E_LOCK: at('lock'), ...more },
     encoding: 'utf8',
     timeout: 30_000,
   });
@@ -156,6 +156,11 @@ describe('ready.sh', () => {
     ['red', () => checks(['check', 'failure'], ['draft checks', 'failure']), 'not green: failure'],
     ['cancelled', () => checks(['draft checks', 'cancelled']), 'not green: cancelled'],
     ['missing', () => checks(), 'no draft run'],
+    [
+      'on more than one page of checks',
+      () => answer('checks', { ...JSON.parse(read('checks')), total_count: 101 }),
+      'more than one page of checks',
+    ],
     ['only a full run', () => checks(['all checks', 'success']), 'no draft run'],
     ['unfinished', () => checks(['check', null]), "hasn't finished"],
     ['unreadable', () => answer('checks', 'not json'), "couldn't read the checks"],
@@ -195,6 +200,21 @@ describe('ready.sh', () => {
     expect(ready()).toEqual(refused('is red here'));
   });
 
+  it('refuses a spec red in the main run here, though its @timing run is green', () => {
+    earlier('failure', TESTS, summary(SPEC));
+    answer('red', '--grep-invert');
+    expect(ready()).toEqual(refused('is red here'));
+  });
+
+  it.each([
+    ['the tree changed', `touch "${SPEC}.new"`, "isn't clean"],
+    ['HEAD moved', 'git commit -qm meanwhile --allow-empty', "isn't at"],
+  ])('refuses when %s during the local run', (_, change, why) => {
+    earlier('failure', TESTS, summary(SPEC));
+    tool('npx', `cd "${repo}" && ${change}`);
+    expect(ready()).toEqual(refused(why));
+  });
+
   it('refuses a tree that isn’t clean, or a checkout at another commit', () => {
     earlier('failure', TESTS, summary(SPEC));
     writeFileSync(join(repo, 'new.txt'), '');
@@ -205,12 +225,14 @@ describe('ready.sh', () => {
     expect(read('played')).toBe('');
   });
 
-  it('says so when the red spec is since deleted', () => {
+  it('says so when the red spec is deleted or renamed', () => {
     earlier('failure', TESTS, summary('tests/e2e/gone.spec.ts'));
     expect(ready()).toMatchObject({
       ok: true,
       marked: true,
-      said: expect.stringContaining('tests/e2e/gone.spec.ts went red earlier and is since deleted'),
+      said: expect.stringContaining(
+        'tests/e2e/gone.spec.ts went red earlier and is no longer there (deleted or renamed): not run here; the full run covers it',
+      ),
     });
     expect(read('played')).toBe('');
   });
@@ -234,6 +256,44 @@ describe('ready.sh', () => {
     expect(done).toMatchObject({ ok: true, marked: true });
     expect(done.noted).toContain(NO_LIST);
     expect(read('played')).toBe('');
+  });
+
+  it('goes on, saying so, when a job never got a runner: it has no log to ask for', () => {
+    earlier('failure', TESTS, '');
+    answer('jobs', {
+      jobs: [{ id: 9, name: 'browser (1 of 8)', conclusion: 'failure', steps: [] }],
+    });
+    rmSync(at('log'));
+    const done = ready();
+    expect(done).toMatchObject({ ok: true, marked: true });
+    expect(done.noted).toContain(NO_LIST);
+    expect(read('played')).toBe('');
+  });
+
+  it('gives reading the red runs longer than the 2 minutes recording has', () => {
+    earlier('failure', TESTS, summary(SPEC));
+    // A clock that is 200 seconds on by its second look.
+    answer(
+      'clock.mjs',
+      'const start = Date.now(); let looks = 0; Date.now = () => (looks++ ? start + 200_000 : start);',
+    );
+    expect(ready({ NODE_OPTIONS: `--import=${at('clock.mjs')}` })).toMatchObject({
+      ok: true,
+      marked: true,
+    });
+  });
+
+  // second-tries.ts knows a failed test step by GitHub's name for a step with none.
+  it('has no name on a step of ci.yml that runs the browser tests', () => {
+    const steps = readFileSync(resolve('.github/workflows/ci.yml'), 'utf8')
+      .replace(/^\s*#.*\n/gm, '')
+      .split(/^(?= {6}- )/m)
+      .filter((step) => step.includes('npx playwright test'));
+    expect(steps).toHaveLength(2);
+    for (const step of steps) {
+      expect(step).not.toMatch(/^ {6}[- ] name:/m);
+      expect(step).toMatch(/ run: (\|\n +)?npx playwright test /);
+    }
   });
 
   it.each<[string, () => void]>([
