@@ -284,6 +284,7 @@ for (const [width, height, top] of [
   [844, 390, 52],
   [740, 360, 52],
   [568, 320, 52],
+  [640, 360, 52],
   [1280, 720, 82],
 ] as const) {
   test(`at ${width}x${height} a late message moves nothing and covers no sign`, async ({
@@ -1419,6 +1420,7 @@ for (const [width, height] of [
 for (const [width, height, top, wide] of [
   [844, 390, 4, 760],
   [740, 360, 4, 760],
+  [568, 320, 4, 760],
   [1280, 720, 82, 640],
 ] as const) {
   test(`at ${width}x${height} Nour is one row at the top, and the message waits`, async ({

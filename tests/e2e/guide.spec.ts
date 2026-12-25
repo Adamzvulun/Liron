@@ -1641,6 +1641,62 @@ test.describe('Nour’s card leaves the place in view', () => {
   });
 });
 
+// A phone on its side (#1472): the card never hides the place it speaks of.
+const without = (id: string) => GUIDE_SAID.filter((said) => said !== id);
+// The Arena is introduced at five steps of a road done: a run, a listening round, 8 sending drills.
+const fiveSteps = { unlocked: 6, runs: 2, recognition: { rounds: 1 }, sending: { drills: 8 } };
+const friend = { friends: [friendCard('00000000-0000-0000-0000-0000000000a1', 'Adam')] };
+for (const [place, morse, more] of [
+  ['board', { unlocked: 3, runs: 2 }, { guideSeen: ['welcome'] }],
+  [
+    'house',
+    { unlocked: 3, runs: 2 },
+    { guideSeen: ['welcome', 'intro:board'], fellowship: friend },
+  ],
+  ['market', { unlocked: 3, runs: 2 }, { guideSeen: ['welcome', 'intro:board'], gold: 120 }],
+  [
+    'caravanserai or tower',
+    { unlocked: 5, runs: 2 },
+    { guideSeen: without('intro:other-hall'), gold: 0 },
+  ],
+  ['arena', fiveSteps, { guideSeen: without('intro:arena'), gold: 0, fellowship: friend }],
+] as const) {
+  for (const [width, height] of [
+    [568, 320],
+    [844, 390],
+  ] as const) {
+    test(`at ${width}x${height} Nour’s card leaves the new ${place} in sight`, async ({
+      page,
+    }, info) => {
+      test.skip(info.project.name !== 'phone', 'a phone on its side');
+      await page.setViewportSize({ width, height });
+      await signedIn(page, [], [], morse, [], {
+        ...more,
+        guideSeen: [...more.guideSeen],
+      });
+      await page.goto('/');
+      const card = nour(page);
+      await expect(card.getByRole('status')).not.toBeEmpty();
+      await expect(page.locator('.city__new')).toHaveCount(1);
+      await page.evaluate(() => document.fonts.ready);
+      const hidden = () =>
+        page.locator('.city__plaque:has(.city__new)').evaluate((sign) => {
+          const c = (document.querySelector('.guide') as Element).getBoundingClientRect();
+          return [...sign.querySelectorAll('.city__badge, .city__new, .city__board')]
+            .filter((part) => {
+              const r = part.getBoundingClientRect();
+              return (
+                Math.min(r.right, c.right) - Math.max(r.left, c.left) > 0.5 &&
+                Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top) > 0.5
+              );
+            })
+            .map((part) => part.getAttribute('class'));
+        });
+      await expect.poll(hidden).toEqual([]);
+    });
+  }
+}
+
 // The meeting (#963): Nour's big card, with Nour in sight, on every size.
 test.describe('Nour’s meeting card', () => {
   type Page = import('@playwright/test').Page;
