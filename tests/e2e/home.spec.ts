@@ -251,16 +251,16 @@ test.describe('your house, seen from the corner (#1029)', () => {
     expect(report.styled).toBe(0);
   });
 
-  test('a room that can’t be read can be walked in but not decorated, so the real one is kept', async ({
+  test('a room that can’t be read isn’t shown as the starter’s nor decorated, so the real one is kept', async ({
     page,
   }) => {
     await signedIn(page);
     await unreadable(page, 'home');
     await page.goto('/house');
-    await arrived(page);
     await expect(page.getByRole('alert')).toContainText(
       'Your room couldn’t be loaded, so it can’t be decorated now. Try again later.',
     );
+    await expect(scene(page).locator('image[data-piece]')).toHaveCount(0);
     await room(page).press('ArrowRight');
     await expect(scene(page)).toHaveAttribute('data-at', '1,4');
     await expect(button(page, 'Decorate')).toHaveCount(0);
@@ -283,6 +283,14 @@ test.describe('your house, seen from the corner (#1029)', () => {
     expect(await selected()).toBe('K7QM-4RXA');
   });
 });
+
+/** While saving, the first press stays and says so (#1387); the second, by key, leaves. */
+async function leaveWhileSaving(page: Page) {
+  await backToSquare(page).click();
+  await expect(page.getByText('is still being saved')).toBeVisible();
+  await backToSquare(page).press('Enter');
+  await expect(page).toHaveURL(/\/$/);
+}
 
 test.describe('Decorate saves (#442, #1029)', () => {
   test('tap a piece, then a square, to move it; Done saves the room, kept after a reload', async ({
@@ -452,8 +460,7 @@ test.describe('Decorate saves (#442, #1029)', () => {
     const answer = await holdSave(page);
     await button(page, 'Done').click();
     await expect(button(page, 'Saving…')).toBeVisible();
-    await backToSquare(page).click();
-    await expect(page).toHaveURL(/\/$/);
+    await leaveWhileSaving(page);
     // Answered beside the room’s own read, which by then has gone out, if it doesn’t wait.
     const beside = page.waitForResponse('**/rpc/my_home_held');
     await page.goBack();
@@ -474,8 +481,7 @@ test.describe('Decorate saves (#442, #1029)', () => {
     const answer = await holdSave(page);
     await button(page, 'Done').click();
     await expect(button(page, 'Saving…')).toBeVisible();
-    await backToSquare(page).click();
-    await expect(page).toHaveURL(/\/$/);
+    await leaveWhileSaving(page);
     await page.goBack();
     await expect(page.getByText('Opening the doors…')).toBeVisible();
     await page.clock.runFor(10_000);

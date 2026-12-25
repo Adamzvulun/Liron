@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
+import { aMoment } from './decorating.ts';
 
 test.describe('the avatar in Your House (#28, #29)', () => {
   test('choosing a look previews it, and saving stores it in the profile', async ({ page }) => {
@@ -384,12 +385,6 @@ async function openWardrobe(page: Page) {
   };
 }
 
-/** A second press counts once the first is too long ago to be a double tap (500 ms). */
-async function aMoment(page: Page) {
-  const then = await page.evaluate(() => performance.now());
-  await page.waitForFunction((t) => performance.now() - t > 600, then);
-}
-
 for (const [width, height] of [
   [844, 390],
   [568, 320],
@@ -645,6 +640,25 @@ test('a lost look hides no line about the roof (#1398)', async ({ page }) => {
   await page.getByRole('button', { name: 'The roof…' }).click();
   await page.getByRole('button', { name: 'Open the roof for 15 gems' }).click();
   await expect(said).toContainText('Not enough gems yet.');
+});
+
+test('the Wardrobe opened from an unread room’s list still asks before it drops a look', async ({
+  page,
+}) => {
+  await signedIn(page);
+  await page.route('**/rest/v1/rpc/my_home**', (route) =>
+    route.fulfill({ status: 500, json: { message: 'no' } }),
+  );
+  await page.goto('/house?view=corner');
+  await expect(page.getByRole('alert')).toContainText('Your room couldn’t be loaded');
+  await page.getByRole('button', { name: 'In this room', exact: true }).click();
+  await page.getByRole('button', { name: 'Cupboard: open the wardrobe' }).click();
+  const panel = page.getByRole('dialog', { name: 'Wardrobe' });
+  await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+  await panel.locator('label', { hasText: 'Curls' }).first().click();
+  await panel.getByRole('button', { name: '← Back to the room' }).click();
+  await expect(panel.getByRole('status').filter({ hasText: UNSAVED })).toBeVisible();
+  await expect(panel).toBeVisible();
 });
 
 // A tap swallowed as doubled starts the half second again, so taps never add up to leaving.

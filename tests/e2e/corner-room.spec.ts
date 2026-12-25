@@ -126,22 +126,71 @@ test('there is no layer for the room, and the way back leads to the square', asy
   await expect(page).toHaveURL(/\/$/);
 });
 
-test('a room that can’t be read says so over the plain one, with a way to try again', async ({
+const listButton = (page: Page) => page.getByRole('button', { name: 'In this room', exact: true });
+const coziness = (page: Page) => page.getByText(/^Coziness:/);
+/** What the room has held is its own answer, in before the room is. */
+const heldRead = (page: Page) => page.waitForResponse('**/rest/v1/rpc/my_home_held');
+
+test('a room that can’t be read says so, with no starter room or coziness, its four openers listed, and a way to try again', async ({
   page,
 }) => {
   await signedIn(page);
   await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
   const warned = page.waitForEvent('console', (m) => m.text().includes('couldn’t be read'));
+  const kept = heldRead(page);
   await page.goto('/house?view=corner');
   await warned;
+  await (await kept).finished();
+  await expect(page.getByRole('alert')).toContainText('Your room couldn’t be loaded');
+  await viewSet(page);
   const images = scene(page).locator('> image');
   await expect(images.nth(0)).toHaveAttribute('href', /floor-planks/);
   await expect(images.nth(1)).toHaveAttribute('href', /walls-plaster/);
-  await expect(page.getByRole('alert')).toContainText('Your room couldn’t be loaded');
+  await expect(scene(page).locator('image[data-piece]')).toHaveCount(0);
+  await expect(coziness(page)).toHaveCount(0);
+  // Nothing else on the screen leads to what opens, so the list keeps those four.
+  await listButton(page).click();
+  await expect(
+    page.getByRole('navigation', { name: 'In this room' }).getByRole('button'),
+    // In the starter room’s own order, as a room that was read lists them.
+  ).toHaveText([
+    /: read your ledger$/,
+    /: open the wardrobe$/,
+    /: open the Fellowship$/,
+    /: see your trophies$/,
+  ]);
+  await expect(page.locator('.corner__next')).toHaveCount(0);
   await page.unroute('**/rest/v1/rpc/my_home');
   await page.getByRole('button', { name: 'Reload' }).click();
   await expect(scene(page)).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(listButton(page)).toBeVisible();
+  await expect(coziness(page)).toBeVisible();
+});
+
+test('while the room is read there is no list and no coziness; both come with the room (#1387)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'the same on both');
+  await signedIn(page);
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route('**/rest/v1/rpc/my_home', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const kept = heldRead(page);
+  await page.goto('/house?view=corner');
+  await expect(page.getByText('Opening the doors…')).toBeVisible();
+  await (await kept).finished();
+  await viewSet(page);
+  await expect(listButton(page)).toHaveCount(0);
+  await expect(coziness(page)).toHaveCount(0);
+  arrive();
+  await expect(listButton(page)).toBeVisible();
+  await expect(coziness(page)).toBeVisible();
+  await expect(page.getByText('Opening the doors…')).toHaveCount(0);
 });
 
 for (const part of ['walls', 'floor']) {
@@ -362,9 +411,14 @@ test('the figure waits for the walls, and there are words meanwhile', async ({ p
   await open(page);
   await expect(page.getByText('Opening the doors…')).toBeVisible();
   await expect(scene(page).locator('> g')).toHaveAttribute('visibility', 'hidden');
+  // No list or coziness line until there is a room to speak of (#1387).
+  await expect(listButton(page)).toHaveCount(0);
+  await expect(coziness(page)).toHaveCount(0);
   arrive();
   await expect(scene(page).locator('> g')).not.toHaveAttribute('visibility', 'hidden');
   await expect(page.getByText('Opening the doors…')).toHaveCount(0);
+  await expect(listButton(page)).toBeVisible();
+  await expect(coziness(page)).toBeVisible();
 });
 
 test('the title takes focus on arrival without a ring', async ({ page }) => {

@@ -55,14 +55,15 @@ export function Avatar({
   const draws = (full || (settled && !last)) && !!shapes.figure(look, pole);
   if (draws && last !== look) setLast(look);
   const shown = draws ? look : last;
+  // The pieces that are in: one that comes late is painted though the look is the same.
+  const here = needs.filter(shapes.piece).length;
 
   // The markup comes from our own shapes and validated look values, never from free text.
   const svg = useMemo(() => {
     const got = shown && shapes.figure(shown, pole);
     return got ? paintFigure(shown, got, { side, flip, shadow, pole, pet, sit }) : '';
-    // `full`: a piece that came late is painted though the look is the same.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [shown, full, shadow, pole, pet, sit, side, flip]);
+  }, [shown, here, shadow, pole, pet, sit, side, flip]);
 
   return (
     <svg
