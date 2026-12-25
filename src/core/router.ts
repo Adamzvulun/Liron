@@ -13,8 +13,8 @@ function subscribe(onChange: () => void) {
   };
 }
 
-/** The path left by the last `navigate`: null on a page just loaded. */
-export let cameFrom: string | null = null;
+/** The path left by the last `navigate`: `undefined` on a page that hasn’t moved yet. */
+export let cameFrom: string | null | undefined;
 // The browser's Back or Forward: where that left from isn't known.
 if (typeof window !== 'undefined') window.addEventListener?.('popstate', () => (cameFrom = null));
 

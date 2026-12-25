@@ -41,6 +41,8 @@ type Planted = { caught: number; missed: number; low: string[]; canary: boolean 
 
 // The most files listed by name.
 const LISTED = 30;
+/** How many parts ci.yml splits the browser tests into. */
+const PARTS = 8;
 // Tests, CI, hooks, scripts, the settings of tests and checks, security headers and npm’s settings.
 const GUARD =
   /\.test\.tsx?$|\.fixture\.tsx?$|__snapshots__\/|^(tests|supabase\/(tests|races)|\.github|\.claude|scripts)\/|^((vite|vitest|playwright|stryker|eslint|tsconfig)[^/]*\.(ts|js|mjs|json)|package(-lock)?\.json|\.prettier[^/]*|vercel\.json|\.npmrc)$|(^|\/)tsconfig[^/]*\.json$/;
@@ -223,7 +225,10 @@ function summary() {
             : ''),
   ]);
   // Each part of the browser tests says how many; one that says nothing is never “none”.
-  const tries = [1, 2, 3, 4].map((n) => needs['browser']?.outputs?.[`second${n}`] ?? '');
+  const tries = Array.from(
+    { length: PARTS },
+    (_, i) => needs['browser']?.outputs?.[`second${i + 1}`] ?? '',
+  );
   const silent = tries.flatMap((t, i) => (/^\d+$/.test(t) ? [] : [i + 1]));
   const twice = tries.reduce((sum, t) => sum + (Number(t) || 0), 0);
   const named = `${some(twice, 'test')} passed only on a second try, named in this run’s warnings`;
@@ -234,7 +239,7 @@ function summary() {
       : !reaches
         ? 'not run: nothing in this change reaches the app'
         : silent.length
-          ? `no result from part ${silent.join(', ')} of 4${twice ? `; in the rest ${named}` : ''}`
+          ? `no result from part ${silent.join(', ')} of ${PARTS}${twice ? `; in the rest ${named}` : ''}`
           : twice
             ? named
             : 'none needed one',
