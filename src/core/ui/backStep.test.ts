@@ -84,14 +84,59 @@ it('a second Back that lands instead of the step forward keeps the window', asyn
   expect([at, asked]).toEqual([2, []]);
 });
 
-it('a step that never lands is given up on, and the window gets its entry', async () => {
+/** A step asked for and given up on: the browser still has it to land. */
+const giveUp = async () => {
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(asked).toHaveLength(1);
+};
+
+it('a late step back is not asked for twice, and a window opened meanwhile keeps its entry', async () => {
   vi.useFakeTimers();
-  steps.openStep(() => true);
+  const close = steps.openStep(() => false);
+  await vi.advanceTimersByTimeAsync(0);
+  close();
+  await vi.advanceTimersByTimeAsync(0);
+  await giveUp();
+  const stays = vi.fn(() => false);
+  steps.openStep(stays);
+  await vi.advanceTimersByTimeAsync(0);
+  land();
+  await vi.advanceTimersByTimeAsync(0);
+  expect([at, asked, stays.mock.calls.length]).toEqual([2, [], 0]);
+  vi.useRealTimers();
+});
+
+it('a late step forward does no harm, though the window closed meanwhile', async () => {
+  vi.useFakeTimers();
+  const close = steps.openStep(() => true);
   await vi.advanceTimersByTimeAsync(0);
   goBy(-1);
-  asked.length = 0;
-  await vi.advanceTimersByTimeAsync(1000);
-  expect([at, asked]).toEqual([2, []]);
+  await giveUp();
+  // No push in its place, and nothing to step back over yet.
+  expect([at, entries.length]).toEqual([1, 3]);
+  close();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(asked).toEqual([1]);
+  land();
+  expect(asked).toEqual([-1]);
+  land();
+  expect([at, asked]).toEqual([1, []]);
+  vi.useRealTimers();
+});
+
+it('leaving on a slow step gets there once, when it lands', async () => {
+  vi.useFakeTimers();
+  steps.openStep(() => false);
+  await vi.advanceTimersByTimeAsync(0);
+  const after = vi.fn();
+  steps.dropBackStep(after);
+  await giveUp();
+  steps.dropBackStep(after);
+  expect([asked, after.mock.calls.length]).toEqual([[-1], 0]);
+  land();
+  await vi.advanceTimersByTimeAsync(0);
+  // Both presses are told; going to the same address twice is once.
+  expect([at, asked, after.mock.calls.length]).toEqual([1, [], 2]);
   vi.useRealTimers();
 });
 

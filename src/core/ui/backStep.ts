@@ -17,32 +17,41 @@ const open: { at: string; stays: Stays }[] = [];
 let moving = false;
 let ahead = false;
 let lost: ReturnType<typeof setTimeout>;
+let target = 0;
+// Where a step given up on would still land. Until something does, nothing steps back.
+let late: number | null = null;
 const leaving: (() => void)[] = [];
 
 /** Steps back that many entries; forward when it is less than none. */
 function back(steps: number) {
   moving = true;
   ahead = steps < 0;
+  target = depth() - steps;
   // shortcut: a step with no entry to go to says nothing, so it is given up on after a second.
-  lost = setTimeout(arrived, 1000, false);
+  lost = setTimeout(() => {
+    moving = false;
+    late = target;
+  }, 1000);
   window.history.go(-steps);
 }
 
 function sync() {
   if (moving) return;
   const at = depth();
-  if (at > open.length) back(at - open.length);
-  else
+  if (at > open.length) {
+    if (late === null) back(at - open.length);
+  } else
     for (let n = at + 1; n <= open.length; n++)
       window.history.pushState({ ...(window.history.state as object), [MARK]: n }, '');
 }
 // After the whole change on the page: one window for another, or mounted twice (StrictMode).
 const soon = () => void Promise.resolve().then(sync);
 
-/** Our own step has `landed`, or is given up on. */
-function arrived(landed: boolean) {
+/** Our own step has landed. */
+function arrived() {
   clearTimeout(lost);
   moving = false;
+  late = null;
   // Leaving: whoever left closes by its `after`, so nothing is stepped for it again.
   if (leaving.length) {
     if (depth()) back(depth());
@@ -50,18 +59,25 @@ function arrived(landed: boolean) {
     else setTimeout(() => leaving.splice(0).forEach((after) => after()));
   }
   // A second Back got in ahead of the step forward: forward again.
-  else if (landed && ahead && depth() < open.length) back(depth() - open.length);
+  else if (ahead && depth() < open.length) back(depth() - open.length);
   else sync();
 }
 
 hearFirst((e) => {
-  if (moving) return arrived(true);
+  if (moving) return arrived();
+  if (late !== null) {
+    if (depth() === late) return arrived();
+    // The player’s own step came first: what waited on ours is theirs to ask for again.
+    late = null;
+    leaving.length = 0;
+  }
   const top = open.at(-1);
   if (top && depth() < open.length) {
     // A window that agrees to close is gone after this, and `soon` settles the rest. One that
     // refuses is stepped forward to, never pushed for again: Chrome’s own Back skips the entries of
     // a page that pushes with no tap behind it (as Leaving.tsx does).
     if (page() === top.at && top.stays(e.timeStamp)) back(depth() - open.length);
+    // shortcut: a window’s entry left behind by its link sends Forward back, so no further Forward.
   } else if (depth() > open.length) sync();
 });
 
@@ -80,7 +96,8 @@ export function openStep(stays: Stays) {
 export function dropBackStep(after: () => void) {
   if (!moving) {
     if (!depth()) return after();
-    back(depth());
+    // Given up on, it is still on its way: `after` waits for it.
+    if (late === null) back(depth());
   }
   leaving.push(after);
 }
