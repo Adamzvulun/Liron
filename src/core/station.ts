@@ -11,12 +11,15 @@ if (typeof window !== 'undefined')
 
 const marked = () => (window.history.state as { station?: string } | null)?.station;
 
-/** Loaded on this address from somewhere else: not a reload, not from a page of ours. */
+/**
+ * Loaded on this address with nothing of ours behind: not a reload, and either the tab’s first
+ * entry (a link opened in a new tab keeps our referrer) or come from somewhere else.
+ */
 const nothingOfOursBefore = () =>
   untouched &&
   (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)
     ?.type === 'navigate' &&
-  !document.referrer.startsWith(`${window.location.origin}/`);
+  (window.history.length === 1 || !document.referrer.startsWith(`${window.location.origin}/`));
 
 /**
  * The hall's view. `opened` is what `?open=` asked for; `roomOf` says which room a station is in.

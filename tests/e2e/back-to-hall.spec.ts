@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 import { lessonWord } from './fake-supabase.ts';
 import { go } from './play-lesson.ts';
@@ -76,6 +76,8 @@ for (const hall of HALLS)
       await signedIn(page, [], [], state, WORDS);
       await page.goto('/');
       await page.getByRole('heading', { name: hall.name }).click();
+      // The room’s tab may lie where the building was.
+      await pastDoubleTap(page);
       await page.getByRole('tab', { name: new RegExp(`^${hall.room}`) }).click();
     }
 
@@ -134,6 +136,36 @@ for (const hall of HALLS)
       await expect(wayBack(page)).toBeVisible();
       await wayBack(page).click();
       await inHall(page);
+    });
+
+    test('opened in a new tab from one of our pages, Back is the hall', async ({
+      page,
+      baseURL,
+    }) => {
+      await page.goto('/notice-board');
+      // A tab as “Open in new tab” leaves it: our page as referrer, and nothing before it.
+      const opening = page.context().waitForEvent('page');
+      await page.evaluate(() => void window.open());
+      const tab = await opening;
+      await signedIn(tab, [], [], hall.state);
+      await tab.goto(`${hall.path}?open=${hall.open}`, { referer: `${baseURL}/notice-board` });
+      await expect(wayBack(tab)).toBeVisible();
+      expect(await tab.evaluate(() => document.referrer)).toBe(`${baseURL}/notice-board`);
+      await tab.goBack();
+      await inHall(tab);
+    });
+
+    test('opened by a full load from our page in the same tab, Back returns there', async ({
+      page,
+    }) => {
+      await signedIn(page, [], [], hall.state);
+      await page.goto('/notice-board');
+      const board = page.getByRole('heading', { level: 1, name: 'Notice Board' });
+      await expect(board).toBeVisible();
+      await page.evaluate((to) => location.assign(to), `${hall.path}?open=${hall.open}`);
+      await expect(wayBack(page)).toBeVisible();
+      await page.goBack();
+      await expect(board).toBeVisible();
     });
 
     test('opened from another of our pages, one press returns there', async ({ page }) => {
