@@ -136,7 +136,12 @@ test('a recording still not there after ten seconds is said, and is no take', as
     .getByRole('region', { name: 'The echo well' })
     .getByRole('button', { name: 'Shadow sentences' })
     .click();
+  // The ten seconds start with the play, which waits for the microphone: “■ Stop” shows sooner.
+  const asked = page.waitForRequest(
+    (r) => r.method() === 'GET' && r.url().includes('/object/sign/private-media/'),
+  );
   await page.getByRole('button', { name: /^● Shadow at/ }).click();
+  await asked;
   await expect(page.getByRole('button', { name: '■ Stop' })).toBeVisible();
   await page.clock.runFor(10_000);
   await expect(page.getByRole('alert')).toContainText('This recording couldn’t play.');

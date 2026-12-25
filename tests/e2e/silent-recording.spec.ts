@@ -56,6 +56,8 @@ for (const [name, how] of [
     await expect(
       page.getByRole('heading', { name: 'Which letter does it start with?' }),
     ).toBeFocused();
+    // This question's own recording has failed: mended sooner, it would simply play.
+    await expect(page.getByRole('alert')).toContainText(LINE);
     mend();
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByRole('alert')).toHaveCount(0);
