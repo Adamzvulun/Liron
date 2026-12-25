@@ -104,7 +104,7 @@ const signedOut = { status: 'signedOut' };
 const mount = useAuth;
 
 /** A tab signed in as A, which then hears of a sign-out while its storage still shows the login. */
-async function heard(kept?: string) {
+async function heard(kept?: string, answered = Promise.resolve()) {
   vi.useFakeTimers();
   vi.stubGlobal('window', {
     location: { hash: '' },
@@ -135,6 +135,7 @@ async function heard(kept?: string) {
   };
   page.getSession = async () => {
     tab.looks++;
+    await answered;
     return { data: { session: tab.in && { user: { id: tab.in } } } };
   };
   mount();
@@ -189,6 +190,16 @@ it('this account, kept after the sign-out was heard, is not forgotten', async ()
   await tab.wait();
   expect(set.mock.calls).toEqual([[signedOut]]);
   expect(tab.device.get(KEPT)).toBe(entry('A'));
+});
+
+it('a sign-out heard before the tab knows who is in still ends it', async () => {
+  let answer = () => {};
+  const tab = await heard(undefined, new Promise<void>((done) => (answer = done)));
+  answer(); // the login still shows, to the opening and to the first look
+  await tab.wait(100);
+  tab.in = null;
+  await tab.wait();
+  expect(set).toHaveBeenLastCalledWith(signedOut);
 });
 
 it.each([

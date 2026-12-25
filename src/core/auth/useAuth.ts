@@ -57,7 +57,7 @@ export function useAuth(): [AuthState, () => void] {
           return;
         }
         // Someone else is in: a switch, not a sign-out.
-        if (session.user.id !== gone) return;
+        if (gone && session.user.id !== gone) return;
         await new Promise((done) => setTimeout(done, BETWEEN));
       }
     };
