@@ -373,7 +373,7 @@ function CardView({
       )}
       {removeFailed && (
         <p className="lesson__warning" role="alert">
-          The line couldn’t be removed. Check your connection and try again.
+          The line couldn’t be removed. Try again in a moment.
         </p>
       )}
     </>
@@ -449,8 +449,8 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
   const right = all.filter((t) => t.every((x) => x !== null)).length;
   const notSaved = (
     <p className="lesson__warning" role="alert">
-      Your review isn’t saved yet. Check your connection, then finish a lesson in the Caravanserai
-      to save it. Don’t close or reload this page first.
+      Your review isn’t saved yet. Finish a lesson in the Caravanserai to save it. Don’t close or
+      reload this page first.
     </p>
   );
   return (
@@ -463,7 +463,7 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
         {cards === null && <p className="arabic__loading">Tuning the oud…</p>}
         {cards === 'failed' && (
           <p className="lesson__warning" role="alert">
-            Your kept lines couldn’t be loaded. Check your connection and try again.
+            Your kept lines couldn’t be loaded. Go back and try again in a moment.
           </p>
         )}
         {Array.isArray(cards) &&

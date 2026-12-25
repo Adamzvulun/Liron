@@ -922,7 +922,9 @@ function Result({
           : only || (next.done && !passed)
             ? score >= 0.9
               ? 'Sharp. Those letters are settling in.'
-              : 'Good practice. The letters you missed are below.'
+              : missed.length
+                ? 'Good practice. The letters you missed are below.'
+                : 'Good practice. Another session will sharpen it.'
             : passed
               ? next.done
                 ? 'You’ve passed the last script lesson. Every letter is yours.'

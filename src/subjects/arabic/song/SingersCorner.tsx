@@ -184,9 +184,13 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
           <h2 className="lesson__subtitle" ref={bookTitle}>
             Your songbook
           </h2>
-          <Button kind="plain" onClick={() => setReviewing(true)}>
-            Sing back your kept lines
-          </Button>
+          {/* With no song opened there is no line to have kept. A song opened just now may
+              not be in the list yet. */}
+          {!(Array.isArray(book) && !book.length && !video) && (
+            <Button kind="plain" onClick={() => setReviewing(true)}>
+              Sing back your kept lines
+            </Button>
+          )}
           {book === 'failed' ? (
             <FailedCard
               className=""

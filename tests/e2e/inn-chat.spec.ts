@@ -1,5 +1,12 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { deckWord, pathWord, signedIn, type SubjectCall } from './fake-supabase.ts';
+import {
+  deckWord,
+  FAKE_SUPABASE_URL,
+  pathWord,
+  signedIn,
+  type SubjectCall,
+} from './fake-supabase.ts';
 import { ECHO_POOL } from '../../src/subjects/arabic/words.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import { MAX_TYPED, tipId } from '../../src/subjects/arabic/chat/innChat.ts';
@@ -391,6 +398,362 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await page.getByRole('button', { name: /Salim the carter/ }).click();
     await expect(page.getByText('The inn is full tonight', { exact: false })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Back to the table' })).toBeVisible();
+  });
+
+  /** Salim's chat with a line said and left, and the Coach answering as `coach` says. */
+  async function chatted(page: Page, coach: () => { status?: number; json: object }) {
+    await leftTable(page, coach);
+    await page.getByRole('button', { name: 'Ask the Coach' }).click();
+  }
+
+  /** The same, with the Coach not asked yet. */
+  async function leftTable(page: Page, coach: () => { status?: number; json: object }) {
+    await page.route('**/api/partner', (route) => {
+      const ask = route.request().postDataJSON() as InnAsk;
+      return route.fulfill(
+        ask.kind === 'inn-coach' ? coach() : { json: { text: 'أهلا!', left: 50 } },
+      );
+    });
+    await signedIn(page, [], [], {
+      ...GUEST,
+      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+    });
+    await page.goto('/caravanserai?open=chat');
+    await page.getByRole('button', { name: /Salim the carter/ }).click();
+    await page.getByLabel('Your line, in Arabic').fill('منيح');
+    await page.getByRole('button', { name: 'Say it' }).click();
+    await page.getByRole('button', { name: 'Leave the table' }).click();
+  }
+
+  /** The kept token has run out, so the next ask for it must renew it first. */
+  const lapse = (page: Page) =>
+    page.evaluate(() => {
+      const key = 'sb-127-auth-token';
+      const kept = JSON.parse(localStorage.getItem(key) ?? '{}') as object;
+      localStorage.setItem(key, JSON.stringify({ ...kept, expires_at: 1 }));
+    });
+  const token = `${FAKE_SUPABASE_URL}/auth/v1/token**`;
+
+  test('a Coach that fails can be asked again, and this chat keeps its tips (#1412)', async ({
+    page,
+  }) => {
+    let asks = 0;
+    const tip = { said: 'منيح', better: 'منيح كتير', why: 'Warmer.' };
+    await chatted(page, () =>
+      ++asks === 1
+        ? { status: 502, json: { error: 'failed' } }
+        : { json: { text: JSON.stringify({ tips: [tip] }), left: 40 } },
+    );
+    await expect(
+      page.getByText('The Coach couldn’t look at this chat. You can ask again.'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Ask the Coach' }).click();
+    await expect(page.getByLabel('The Coach').getByText('Warmer.')).toBeVisible();
+    // The button is gone: a keyboard is at what took its place.
+    await expect(page.getByLabel('The Coach')).toBeFocused();
+    expect(asks).toBe(2);
+  });
+
+  for (const { error, status, why } of [
+    {
+      error: 'daily-limit',
+      status: 429,
+      why: 'That’s enough talk for one day. The regulars will be here tomorrow.',
+    },
+    {
+      error: 'site-limit',
+      status: 429,
+      why: 'The inn is full tonight: everyone’s talk has used up the day. Come back tomorrow.',
+    },
+    { error: 'not-set-up', status: 503, why: 'It isn’t set up on this site yet.' },
+  ]) {
+    test(`a Coach refused (${error}) says why, with no asking again (#1412)`, async ({ page }) => {
+      await leftTable(page, () => ({ status, json: { error } }));
+      // There before its words: a status that arrives with them may not be said (WCAG 4.1.3).
+      await page
+        .locator('.arabic__chat > [role="status"]')
+        .evaluate((e) => e.setAttribute('data-was-there', ''));
+      await page.getByRole('button', { name: 'Ask the Coach' }).click();
+      const said = page.locator('[data-was-there]');
+      await expect(said).toHaveText(`The Coach couldn’t look at this chat. ${why}`);
+      await expect(said).toBeFocused();
+      await expect(page.getByRole('button', { name: 'Ask the Coach' })).toHaveCount(0);
+    });
+  }
+
+  /** The partner, unreachable while `down` (a route answers even with the browser offline). */
+  async function partner(page: Page, down: () => boolean, line: () => string) {
+    await page.route('**/api/partner', (route) =>
+      down() ? route.abort() : route.fulfill({ json: { text: line(), left: 50 } }),
+    );
+  }
+
+  const AGAIN = 'The Coach couldn’t look at this chat. You can ask again.';
+
+  // A 401 with the sign-in still on this device isn't "signed out": a reload would show them in.
+  test('a Coach whose call is refused can be asked again (#1412)', async ({ page }) => {
+    await chatted(page, () => ({ status: 401, json: { error: 'signed-out' } }));
+    await expect(page.getByText(AGAIN)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ask the Coach' })).toBeVisible();
+  });
+
+  test('offline with a lapsed token, you are not told you are signed out (#1412)', async ({
+    page,
+    context,
+  }) => {
+    test.slow(); // the sign-in client's own retries take half a minute
+    await leftTable(page, () => ({ json: { text: '{"tips":[]}', left: 40 } }));
+    let renewals = 0;
+    await page.route(token, (route) => {
+      renewals++;
+      return route.abort();
+    });
+    await context.setOffline(true);
+    await lapse(page);
+    await page.getByRole('button', { name: 'Ask the Coach' }).click();
+    // The sign-in client tries to renew for up to half a minute before it gives up.
+    await expect(page.getByRole('button', { name: 'Ask the Coach' })).toBeEnabled({
+      timeout: 45_000,
+    });
+    await expect(page.getByText(AGAIN)).toBeVisible();
+    await expect(page.getByText('signed out', { exact: false })).toHaveCount(0);
+    expect(renewals).toBeGreaterThan(0);
+  });
+
+  test('a lapsed sign-in the server refuses leaves the chat for the gate', async ({ page }) => {
+    await leftTable(page, () => ({ json: { text: '{"tips":[]}', left: 40 } }));
+    await page.route(token, (route) =>
+      route.fulfill({
+        status: 400,
+        json: { code: 'refresh_token_not_found', error_code: 'refresh_token_not_found' },
+      }),
+    );
+    await lapse(page);
+    // The client's own timer may find it first, and the button goes from under the tap.
+    await page
+      .getByRole('button', { name: 'Ask the Coach' })
+      .click({ timeout: 5000 })
+      .catch(() => undefined);
+    await expect(page.getByRole('region', { name: 'Talking with Salim the carter' })).toHaveCount(
+      0,
+    );
+    await expect(page).toHaveURL(/\/(welcome\/|login)?$/);
+  });
+
+  test('a chat held with no connection makes another tab’s Sign out ask first (#1412)', async ({
+    page,
+    context,
+  }) => {
+    let down = false;
+    await partner(
+      page,
+      () => down,
+      () => 'أهلا!',
+    );
+    const player = { ...GUEST, chat: { name: 'Adam', told: {}, chats: 0, hebrew: false } };
+    await signedIn(page, [], [], player);
+    await page.goto('/caravanserai?open=chat');
+    await page.getByRole('button', { name: /Salim the carter/ }).click();
+    await expect(page.getByText('أهلا!')).toBeVisible();
+    down = true;
+    await context.setOffline(true);
+    await page.getByLabel('Your line, in Arabic').fill('منيح');
+    await page.getByRole('button', { name: 'Say it' }).click();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await context.setOffline(false);
+    const other = await context.newPage();
+    await signedIn(other, [], [], player);
+    await other.goto('/settings');
+    await other.getByRole('button', { name: 'Sign out', exact: true }).click();
+    const asked = other.getByText(/isn’t all saved yet/);
+    await expect(asked).toBeVisible();
+    // The chat goes on: nothing is held, and the question goes.
+    down = false;
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByLabel('Your line, in Arabic')).toBeEnabled();
+    await expect(asked).toHaveCount(0);
+  });
+
+  test('a line said offline names the connection, and goes again once it is back (#1412)', async ({
+    page,
+    context,
+  }) => {
+    let n = 0;
+    let down = false;
+    await partner(
+      page,
+      () => down,
+      () => `أهلا ${++n}`,
+    );
+    await signedIn(page, [], [], {
+      ...GUEST,
+      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+    });
+    await page.goto('/caravanserai?open=chat');
+    await page.getByRole('button', { name: /Salim the carter/ }).click();
+    await expect(page.getByText('أهلا 1')).toBeVisible();
+    down = true;
+    await context.setOffline(true);
+    await page.getByLabel('Your line, in Arabic').fill('منيح');
+    await page.getByRole('button', { name: 'Say it' }).click();
+    const said = page.getByText(
+      'The connection dropped before Salim the carter could answer. Try again once you’re connected.',
+    );
+    await expect(said).toBeVisible();
+    const again = page.getByRole('button', { name: 'Try again' });
+    await expect(again).toBeFocused();
+    await expect(page.getByText('has to serve a customer', { exact: false })).toHaveCount(0);
+    // Still offline: the chat stays, it is said aloud, and the focus is where it was.
+    await again.press('Enter');
+    await expect(page.getByRole('status').filter({ hasText: 'Still no connection.' })).toHaveCount(
+      1,
+    );
+    await expect(again).toBeFocused();
+    down = false;
+    await context.setOffline(false);
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByText('أهلا 2')).toBeVisible();
+    await expect(page.locator('.arabic__chat-lines')).toBeFocused();
+    await expect(page.getByLabel('Your line, in Arabic')).toBeVisible();
+    await expect(page.getByText('1 of 8', { exact: false })).toBeVisible();
+  });
+
+  test('a greeting that fails with no connection is said aloud (#1412)', async ({
+    page,
+    context,
+  }) => {
+    await partner(
+      page,
+      () => true,
+      () => '',
+    );
+    await signedIn(page, [], [], {
+      ...GUEST,
+      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+    });
+    await page.goto('/caravanserai?open=chat');
+    const salim = page.getByRole('button', { name: /Salim the carter/ });
+    await expect(salim).toBeEnabled();
+    await context.setOffline(true);
+    await salim.click();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'The connection dropped.' }),
+    ).toHaveCount(1);
+  });
+
+  test('a double tap on Say it with no connection leaves you at the table (#1412)', async ({
+    page,
+    context,
+  }) => {
+    let down = false;
+    await partner(
+      page,
+      () => down,
+      () => 'أهلا!',
+    );
+    await signedIn(page, [], [], {
+      ...GUEST,
+      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+    });
+    await page.goto('/caravanserai?open=chat');
+    await page.getByRole('button', { name: /Salim the carter/ }).click();
+    await expect(page.getByText('أهلا!')).toBeVisible();
+    down = true;
+    await context.setOffline(true);
+    await page.getByLabel('Your line, in Arabic').fill('منيح');
+    const say = page.getByRole('button', { name: 'Say it' });
+    const at = await say.boundingBox();
+    if (!at) throw new Error('no button');
+    // The second tap is made in the page, on the same spot, on Leave as soon as the note shows:
+    // where it lands by itself hangs on the screen's height.
+    await page.evaluate(
+      ([x, y]) => {
+        new MutationObserver((_, watch) => {
+          const leave = [...document.querySelectorAll('button')].find(
+            (b) => b.textContent === 'Leave the table',
+          );
+          if (!document.getElementById('chat-offline') || !leave) return;
+          watch.disconnect();
+          document.body.dataset.tappedAgain = 'yes';
+          leave.dispatchEvent(
+            new MouseEvent('click', { bubbles: true, detail: 1, clientX: x, clientY: y }),
+          );
+        }).observe(document.body, { childList: true, subtree: true });
+      },
+      [at.x + at.width / 2, at.y + at.height / 2] as const,
+    );
+    await say.click();
+    await expect(page.locator('body')).toHaveAttribute('data-tapped-again', 'yes');
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    await expect(page.getByText('You leave the table.')).toHaveCount(0);
+  });
+
+  test('a late reply to a chat you left keeps the new one’s pending save (#1412)', async ({
+    page,
+    context,
+  }) => {
+    let n = 0;
+    let down = false;
+    let answerFirst = () => {};
+    const held = new Promise<void>((done) => (answerFirst = done));
+    await page.route('**/api/partner', async (route) => {
+      if (down) return route.abort();
+      if (++n === 1) await held;
+      await route.fulfill({ json: { text: `أهلا ${n === 1 ? 'متأخر' : 'وسهلا'}`, left: 50 } });
+    });
+    const calls: SubjectCall[] = [];
+    await signedIn(page, [], calls, {
+      ...GUEST,
+      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+    });
+    await page.goto('/caravanserai?open=chat');
+    const salim = page.getByRole('button', { name: /Salim the carter/ });
+    await salim.click();
+    await page.getByRole('button', { name: 'Leave the table' }).click();
+    await page.getByRole('button', { name: 'Back to the table' }).click();
+    await salim.click();
+    await expect(page.getByText('أهلا وسهلا')).toBeVisible();
+    down = true;
+    await context.setOffline(true);
+    await page.getByLabel('Your line, in Arabic').fill('منيح');
+    await page.getByRole('button', { name: 'Say it' }).click();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    down = false;
+    await context.setOffline(false);
+    const late = page.waitForResponse('**/api/partner');
+    answerFirst();
+    await (await late).finished();
+    await page.getByRole('button', { name: '← Caravanserai' }).click();
+    await expect.poll(() => calls.filter((c) => c.rpc === 'save_subject_state').length).toBe(1);
+  });
+
+  test('a chat left while offline is still kept (#1412)', async ({ page, context }) => {
+    let down = false;
+    await partner(
+      page,
+      () => down,
+      () => 'أهلا!',
+    );
+    const calls: SubjectCall[] = [];
+    await signedIn(page, [], calls, {
+      ...GUEST,
+      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+    });
+    await page.goto('/caravanserai?open=chat');
+    await page.getByRole('button', { name: /Salim the carter/ }).click();
+    await expect(page.getByText('أهلا!')).toBeVisible();
+    down = true;
+    await context.setOffline(true);
+    await page.getByLabel('Your line, in Arabic').fill('منيح');
+    await page.getByRole('button', { name: 'Say it' }).click();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    // Out of the station with the connection back, without leaving the table first.
+    down = false;
+    await context.setOffline(false);
+    expect(calls.filter((c) => c.rpc === 'save_subject_state')).toHaveLength(0);
+    await page.getByRole('button', { name: '← Caravanserai' }).click();
+    await expect.poll(() => calls.filter((c) => c.rpc === 'save_subject_state').length).toBe(1);
   });
 
   test('a reply that fails after you have left does not touch the next chat', async ({ page }) => {
