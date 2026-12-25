@@ -72,6 +72,10 @@ const world = (more: Answers = {}): Answers => ({
   ...more,
 });
 
+class GhError {
+  constructor(readonly said: string) {}
+}
+
 // The project’s checkout, and the fake gh beside it, outside it.
 function project(answers: Answers) {
   const home = mkdtempSync(join(tmp, 'home-'));
@@ -80,6 +84,7 @@ function project(answers: Answers) {
   execFileSync('git', ['-C', dir, 'remote', 'add', 'origin', 'https://github.com/Made/Up.git']);
   const cases = Object.entries(answers).flatMap(([path, answer], i) => {
     if (answer === undefined) return [];
+    if (answer instanceof GhError) return [`*'${path}'*) echo '${answer.said}' >&2; exit 1 ;;`];
     writeFileSync(join(home, `${i}.json`), JSON.stringify(answer));
     return [`*'${path}'*) cat "${home}/${i}.json" ;;`];
   });
@@ -290,6 +295,71 @@ describe('dashboard-refresh.sh which', () => {
     expect(out.stdout.includes('note:')).toBe(said);
   });
 
+  it('reads the saved file when the answer shows only its cut start', () => {
+    const t = setup();
+    const saved = join(t.home, 'chat', 'tool-results', 'list.txt');
+    mkdirSync(join(saved, '..'), { recursive: true });
+    const whole = JSON.stringify({ ccr: { data: [chat('far')] } });
+    writeFileSync(saved, whole);
+    t.talk(
+      call(
+        'mcp__claude-code-remote__list_sessions',
+        `<persisted-output>\nFull output saved to: ${saved}\n\nPreview:\n${whole.slice(0, 30)}`,
+      ),
+    );
+    const out = t.refresh('which');
+    expect(out.status, out.stderr).toBe(0);
+    expect(ids(out.stdout)).toEqual(['session_far']);
+  });
+
+  const DAY = 24 * HOUR;
+  it.each([
+    ['not seen for a day', { ended: false, readAt: then - 2 * DAY }, true],
+    ['seen today', { ended: false, readAt: then - 2 * DAY, seenAt: then }, false],
+    ['not seen for over a week: gone', { ended: false, readAt: then - 8 * DAY }, false],
+    ['ended', { ended: true, readAt: then - 2 * DAY }, false],
+    ['never read as open', { readAt: undefined }, false],
+  ])('asks for a longer list for an open chat left off it, %s', (_, more, said) => {
+    const old = { ...row('elsewhere', then, more), created: iso(then - 3 * DAY) };
+    const t = setup(world(), { rows: [old] });
+    t.talk(listed([chat('a')], {}, undefined, true));
+    const out = t.refresh('which');
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout.includes('note:')).toBe(said);
+  });
+
+  it('skips an idle chat that hasn’t moved since it was read idle, never a running one', () => {
+    const idle = { session_status: 'SESSION_STATUS_IDLE' };
+    const read = (id: string, running: boolean) => row(id, start, { ended: false, running });
+    const t = setup(world(), {
+      rows: [read('still', false), read('busy', false), read('turn', true)],
+      data: { chats: [kept('still', { open: true })] },
+    });
+    t.talk(listed([chat('still', idle), chat('busy'), chat('turn', idle)]));
+    const which = t.refresh('which');
+    expect(which.status, which.stderr).toBe(0);
+    expect(ids(which.stdout)).toEqual(['session_busy', 'session_turn']);
+    const out = t.refresh('run', t.words({ doing: { session_still: 'Rests' } }));
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout).toContain('2 chats not read');
+    expect(data(t.page).chats[0].doing).toBe('Rests');
+  });
+
+  it('finds the chat’s own transcript without --transcript', () => {
+    const t = setup();
+    const own = join(t.home, '.claude', 'projects', t.dir.replace(/[^A-Za-z0-9]/g, '-'));
+    mkdirSync(own, { recursive: true });
+    writeFileSync(join(own, 'c.jsonl'), listed([chat('a')]));
+    const out = spawnSync(script, ['which', t.page], {
+      cwd: t.dir,
+      env: { PATH: `${t.home}:${process.env.PATH}`, HOME: t.home },
+      encoding: 'utf8',
+      timeout: 60_000,
+    });
+    expect(out.status, out.stderr).toBe(0);
+    expect(ids(out.stdout)).toEqual(['session_a']);
+  });
+
   it('reads only what the two session tools answered', () => {
     const t = setup();
     const fake = JSON.stringify({ ccr: { data: [chat('spoofed')] } });
@@ -410,6 +480,8 @@ describe('dashboard-refresh.sh run', () => {
     const out = t.refresh('run');
     expect(out.status, out.stderr).toBe(0);
     const d = data(t.page);
+    const rows = json(join(t.page, 'source', 'rows.json'));
+    expect(rows.find((r: { id: string }) => r.id === 'session_a').usage).toEqual(usage);
     expect(d.summary.writtenAt).toBe(then);
     expect(d.chats[0]).toMatchObject({ usd: 77.25, open: false, doing: 'Finished' });
     t.talk(listed([chat('a', gone)], {}, later()));
@@ -449,6 +521,13 @@ describe('dashboard-refresh.sh run', () => {
       { cost_usd: 1, input_tokens: 2 },
     ],
     ['the words have a key nobody reads', world(), 'words', { sumary: {} }, null],
+    [
+      'a link in the words is a script',
+      world(),
+      'waitingExtra',
+      { waitingExtra: [{ title: 't', question: 'q', url: 'javascript:alert(1)' }] },
+      null,
+    ],
   ])('leaves the page byte for byte when %s', (_, facts, why, words, bad) => {
     const t = setup(facts);
     t.talk(listed([chat('a')]), ...(bad ? [got(full('a', {}, bad))] : []));
@@ -458,6 +537,55 @@ describe('dashboard-refresh.sh run', () => {
     expect(out.stderr).toContain(why);
     expect(out.stderr.trim().split('\n')).toHaveLength(1);
     expect(snapshot(t.page)).toEqual(before);
+  });
+
+  it('refuses a page whose history file is missing, rather than start it over', () => {
+    const t = setup();
+    t.talk(...answers());
+    rmSync(join(t.page, 'source', 'rows.json'));
+    const before = snapshot(t.page);
+    const out = t.refresh('run');
+    expect(out.status, out.stdout).toBe(1);
+    expect(out.stderr).toContain('rows.json');
+    expect(snapshot(t.page)).toEqual(before);
+  });
+
+  it('passes over a malformed answer from before the page was built', () => {
+    const t = setup();
+    const bad = full('old', {}, { ...usage, cost_usd: '3' });
+    t.talk(
+      got(bad, then - 5),
+      listed([{ id: '../x' }], {}, then - 5),
+      listed([chat('a')]),
+      got(full('a')),
+    );
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(data(t.page).chats).toMatchObject([{ id: 'session_a' }]);
+  });
+
+  const titled = (title: string) => ({
+    number: 3,
+    title,
+    merged_at: iso(start - 60).replace('.000', ''), // as GitHub writes it
+    updated_at: iso(start - 60).replace('.000', ''),
+  });
+  it.each([
+    ['is not there', 'gh: Not Found (HTTP 404)', 0],
+    ['can’t be read', 'gh: Bad Gateway (HTTP 502)', 1],
+  ])('when an issue a merged title names %s', (_, said, status) => {
+    const t = setup(
+      world({
+        'pulls?state=closed': [titled('A change (#404404)')],
+        'issues/404404': new GhError(said),
+      }),
+    );
+    t.talk(...answers());
+    const before = snapshot(t.page);
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(status);
+    if (status) expect(snapshot(t.page)).toEqual(before);
+    else expect(data(t.page).done).toMatchObject([{ number: 3, kind: 'none' }]);
   });
 
   it('refuses a page in a checkout that doesn’t ignore it', () => {

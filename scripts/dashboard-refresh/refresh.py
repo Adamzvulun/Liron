@@ -18,7 +18,10 @@ have={(x['number'],x['at']) for x in old['done']}; numbers={x['number'] for x in
 def kind(t):
     if t.startswith('improve:'): return 'chore'
     for n in re.findall(r'#(\d+)',t):
-        l={x['name'] for x in gh(f'{R}/issues/{n}')['labels']}
+        try: l={x['name'] for x in gh(f'{R}/issues/{n}')['labels']}
+        except subprocess.CalledProcessError as e:
+            if 'HTTP 404' not in e.stderr: raise   # a fault must not write a wrong kind
+            continue
         if l&{'type:feature','type:design','type:content'}: return 'new'
         if l&{'type:bug','bug'}: return 'fix'
         if l&{'type:chore','type:research'}: return 'chore'

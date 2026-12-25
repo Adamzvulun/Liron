@@ -8,7 +8,8 @@ HERE = os.path.dirname(os.path.realpath(__file__))
 SCRIPTS = os.path.dirname(HERE)
 TOOLS = {'mcp__claude-code-remote__get_session', 'mcp__claude-code-remote__list_sessions'}
 TOKENS = ('input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_write_tokens')
-ARCHIVED, RUNNING = 'SESSION_STATUS_ARCHIVED', 'SESSION_STATUS_RUNNING'
+ARCHIVED, RUNNING, IDLE = (f'SESSION_STATUS_{s}' for s in ('ARCHIVED', 'RUNNING', 'IDLE'))
+DAY = 86400
 DESK = 'front desk'
 WRITTEN = ('index.html', 'source/data.json', 'source/extra.json', 'source/rows.json')
 # The page’s files that nothing reads once these scripts are in.
@@ -23,9 +24,7 @@ def ts(s):
     return int(D.datetime.fromisoformat(s.replace('Z', '+00:00')).timestamp())
 
 
-def load(path, default=None):
-    if default is not None and not os.path.exists(path):
-        return default
+def load(path):
     try:
         with open(path, encoding='utf-8') as f:
             return json.load(f)
@@ -97,33 +96,42 @@ def texts(o):
             yield from texts(x)
 
 
-def answer(content, results):
-    """The {"ccr": …} object of a session tool’s result, from a wrapper tag or a saved-to-file note."""
-    all_of_it = '\n'.join(texts(content))
-    if '{"ccr":' not in all_of_it:
-        # A long answer is saved beside the transcript, and the result only names the file.
-        for name in re.findall(r'/[^\s"\'<>]+\.(?:txt|json)', all_of_it):
-            if os.path.realpath(name).startswith(results + os.sep) and os.path.isfile(name):
-                with open(name, encoding='utf-8') as f:
-                    all_of_it = f.read()
-                try:
-                    all_of_it = '\n'.join(texts(json.loads(all_of_it))) if all_of_it.lstrip().startswith('[') else all_of_it
-                except ValueError:
-                    pass
-                break
-    at = all_of_it.find('{"ccr":')
+def ccr_in(text):
+    """The first {"ccr": …} object in the text, or None when there is none or it is cut short."""
+    at = text.find('{"ccr":')
     if at < 0:
         return None
     try:
-        ccr = json.JSONDecoder().raw_decode(all_of_it[at:])[0]['ccr']
+        ccr = json.JSONDecoder().raw_decode(text[at:])[0]['ccr']
     except (ValueError, KeyError):
         return None
     return ccr if isinstance(ccr, dict) else None
 
 
-def transcript(path):
+def answer(content, results):
+    """A session tool’s answer, from a wrapper tag or the file a long one was saved to."""
+    inline = '\n'.join(texts(content))
+    ccr = ccr_in(inline)
+    if ccr is not None:
+        return ccr
+    # A long answer is saved beside the transcript; the result names the file, at most with a cut preview.
+    for name in re.findall(r'/[^\s"\'<>]+\.(?:txt|json)', inline):
+        if os.path.realpath(name).startswith(results + os.sep) and os.path.isfile(name):
+            with open(name, encoding='utf-8') as f:
+                saved = f.read()
+            if saved.lstrip().startswith('['):
+                try:
+                    saved = '\n'.join(texts(json.loads(saved)))
+                except ValueError:
+                    pass
+            return ccr_in(saved)
+    return None
+
+
+def transcript(path, since):
     """(full, listed): the latest get_session answer per chat, and the latest list_sessions answer
-    with its later pages. Only results of those two tools count."""
+    with its later pages. Only results of those two tools count. A malformed answer is refused, unless
+    it is from before the page was built (`since`): those are not used."""
     results = os.path.realpath(os.path.join(os.path.splitext(path)[0], 'tool-results'))
     uses, full, listed, more = {}, {}, {}, False
     listed_at = None
@@ -152,18 +160,21 @@ def transcript(path):
                 ccr = answer(b.get('content'), results)
                 if ccr is None:
                     continue
-                if name.endswith('get_session'):
-                    c = chat(ccr, True)
-                    if c['id'] not in full or at >= full[c['id']]['at']:
-                        full[c['id']] = dict(c, at=at)
-                else:
-                    need(isinstance(ccr.get('data'), list), 'the list has no rows')
-                    if not asked.get('after_id'):
-                        listed = {}
-                    for c in ccr['data']:
-                        c = chat(c, False)
-                        listed[c['id']] = c
-                    listed_at, more = at, ccr.get('has_more') is True
+                try:
+                    if name.endswith('get_session'):
+                        c = chat(ccr, True)
+                        if c['id'] not in full or at >= full[c['id']]['at']:
+                            full[c['id']] = dict(c, at=at)
+                    else:
+                        need(isinstance(ccr.get('data'), list), 'the list has no rows')
+                        rows = [chat(c, False) for c in ccr['data']]
+                        if not asked.get('after_id'):
+                            listed = {}
+                        listed.update((c['id'], c) for c in rows)
+                        listed_at, more = at, ccr.get('has_more') is True
+                except Refused:
+                    if at > since:
+                        raise
     return full, (listed, listed_at, more)
 
 
@@ -179,11 +190,16 @@ def newest_transcript():
 
 def wanted(rows, chats, listed):
     """Listed and not archived or changed since its row was last read; and any the page has as open or
-    running that the list left out (a short list drops old chats). An ended chat already read: never."""
+    running that the list left out (a short list drops old chats). An ended chat already read: never.
+    Nor an idle one that was read idle, hasn’t moved and is on the page as that."""
     out = []
     for i, c in listed.items():
         r, k = rows.get(i), chats.get(i) or {}
         if r and r.get('ended'):
+            continue
+        # A running chat is always read: its `updated` stands still in a long turn.
+        if (c['status'] == IDLE and r and r.get('read') and r.get('running') is False
+                and ts(c['updated']) <= ts(r['updated']) and (not k or k.get('open') and not k.get('running'))):
             continue
         if (c['status'] != ARCHIVED or not r or not (r.get('read') or r.get('known')) or not r.get('updated')
                 or ts(c['updated']) > ts(r['updated']) or k.get('running') or k.get('open')):
@@ -202,7 +218,8 @@ def gather(rows, full, since):
             continue
         fresh.append(i)
         r.update({k: c[k] for k in ('created', 'updated', 'repo', 'origin', 'tags', 'title', 'context')},
-                 read=True, readAt=c['at'], ended=c['status'] == ARCHIVED)
+                 read=True, readAt=c['at'], ended=c['status'] == ARCHIVED,
+                 running=c['status'] == RUNNING)
         if c['usage'] or not r.get('usage'):
             r['usage'] = c['usage']  # a known number is never replaced by nothing
     return fresh
@@ -311,8 +328,8 @@ def open_page(a):
         raise Refused(f'no source/ directory in {a.page}')
     data = load(os.path.join(source, 'data.json'))
     extra = load(os.path.join(source, 'extra.json'))
-    rows = {r['id']: r for r in load(os.path.join(source, 'rows.json'), [])}
-    full, listing = transcript(a.transcript or newest_transcript())
+    rows = {r['id']: r for r in load(os.path.join(source, 'rows.json'))}
+    full, listing = transcript(a.transcript or newest_transcript(), data['at'])
     return page, source, data, extra, rows, full, listing
 
 
@@ -325,11 +342,18 @@ def which(a):
     written = (extra.get('summary') or {}).get('writtenAt')
     print('summary: none' if written is None else f'summary: {max(0, int(time.time() - written)) // 60} min old')
     gather(rows, full, data['at'])   # an ended chat answered already needs no second call
-    for i in wanted(rows, {c['id']: c for c in data['chats']}, listed):
+    chats = {c['id']: c for c in data['chats']}
+    for i in wanted(rows, chats, listed):
         print(i)
-    # A list that reaches back past the page has every chat begun since.
-    if more and all(ts(c['created']) > data['at'] for c in listed.values()):
-        print('note: every listed chat is newer than the page and there are more: list again with a higher limit')
+    # A list that reaches back past the page has every chat begun since. One read as open and older
+    # than the list is out of its sight: asked for after a day unseen, and given up after a week (it is
+    # gone, or past any limit), so the note can’t stay for good.
+    oldest = min((ts(c['created']) for c in listed.values()), default=data['at'])
+    unseen = any(r.get('ended') is False and i not in listed and i not in chats and ts(r['created']) < oldest
+                 and DAY < data['at'] - max(r.get('seenAt', 0), r.get('readAt', 0)) < 7 * DAY
+                 for i, r in rows.items())
+    if more and (unseen or all(ts(c['created']) > data['at'] for c in listed.values())):
+        print('note: there are chats past this list that may have changed: list again with a higher limit')
 
 
 def run(a):
@@ -390,6 +414,7 @@ def run(a):
             soft['chats'] = f'{len(missed)} chats not read'
         for i, c in listed.items():
             r = rows.setdefault(i, {'id': i})
+            r['seenAt'] = listed_at
             if not r.get('read'):
                 r.update(created=c['created'], updated=c['updated'], origin=c['origin'])
         # A chat the old data knows and no answer has read: the data’s numbers are its row.
@@ -423,6 +448,9 @@ def run(a):
                     soft[shown] = why
 
         new = load(at('data.json'))
+        for c in new['chats']:   # words about a chat that wasn’t read this time
+            if c['id'] in words.get('doing', {}):
+                c['doing'] = words['doing'][c['id']]
         was = {f['source']: f['last'] for f in data.get('failed') or []}
         failed = [dict(source=s, last=was[s] if s in was else data['at']) for s in soft]
         new.pop('failed', None)
