@@ -478,14 +478,12 @@ test('the coffee corner’s “Next:” back onto itself: the focus is on its ti
   await focusedInSight(page.locator('.lesson h2'));
 });
 
-test('the Koch lesson’s “Next:” back onto itself: the focus is on the lesson again', async ({
-  page,
-}) => {
+test('the Koch lesson’s “Next run”: the focus is on the lesson again', async ({ page }) => {
   test.setTimeout(60_000);
   await signedIn(page, [], [], TOWER);
   await page.goto('/signal-tower?open=koch&run=short');
   await page.getByRole('button', { name: 'Begin' }).click();
-  const next = page.getByRole('button', { name: 'Next: Light the next lamp' });
+  const next = page.getByRole('button', { name: 'Next run' });
   await expect(next).toBeVisible({ timeout: 20_000 });
   await press(page, next);
   await expect(next).toHaveCount(0);
