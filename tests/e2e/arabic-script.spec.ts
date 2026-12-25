@@ -244,7 +244,7 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
     await page.getByRole('button', { name: 'Begin' }).click();
     for (let i = 0; i < 20; i++) {
       if (await page.getByText('Session done').isVisible()) break;
-      // Every answer a miss: say so where the word is read aloud, else pick a wrong choice.
+      // Say it was missed where the word is read aloud, else take the first choice.
       const hear = page.getByRole('button', { name: '▶ Hear it' });
       const choices = page.getByRole('group', { name: /^(Choices|Recordings)$/ });
       await expect(hear.or(choices)).toBeVisible();

@@ -73,13 +73,10 @@ function coachFailure(r: Regular, e: unknown): 'failed' | { over: string } {
   const problem = e instanceof PartnerError ? e.problem : 'failed';
   if (problem === 'daily-limit' || problem === 'site-limit') return { over: endLine(r, e) };
   if (problem === 'not-set-up') return { over: 'It isn’t set up on this site yet.' };
-  // No token to sign it with: another account's page (#1142), or no sign-in at all.
-  if (problem === 'signed-out')
-    return {
-      over: leftBehind()
-        ? 'This device switched to another account. Reload the page to go on.'
-        : 'You’re signed out. Reload the page to sign in again.',
-    };
+  // Another account's page gets no token (#1142). Otherwise "signed-out" may only be a lapsed token
+  // that couldn't be renewed (offline): a real sign-out leaves this screen by itself (useAuth.ts).
+  if (problem === 'signed-out' && leftBehind())
+    return { over: 'This device switched to another account. Reload the page to go on.' };
   return 'failed';
 }
 
@@ -154,7 +151,7 @@ function HearIt({
   );
 }
 
-/** The regular pressed is gone: a keyboard goes to the table (#1194). */
+/** What was pressed is gone: a keyboard goes to what took its place (#1194). */
 const takeLostFocus = (table: HTMLElement | null) => {
   if (isLost(document.activeElement)) moveFocus(table);
 };
@@ -208,6 +205,10 @@ export function InnChat({ api }: { api: SubjectApi }) {
     wasOffline.current = offline;
     if (isLost(document.activeElement)) moveFocus(offline ? retry.current : lines.current);
   }, [offline]);
+
+  // Held with no connection, the chat is unsaved work: another tab asks before signing out.
+  const unsent = offline && stage.kind === 'chat' && linesOf(stage.turns) > 0;
+  useEffect(() => (unsent ? api.holdUnsaved() : undefined), [api, unsent]);
 
   useEffect(() => {
     const kept = urls.current;
@@ -410,6 +411,8 @@ export function InnChat({ api }: { api: SubjectApi }) {
 
   const s = stage;
   const mine = linesOf(s.turns);
+  const over = typeof coach === 'object' && 'over' in coach ? coach.over : null;
+  const why = coach === 'failed' ? 'You can ask again.' : over;
   const hebrew = typesHebrew(progress);
   const setHebrew = (on: boolean) =>
     setProgress({ ...progress, chat: { ...progress.chat, hebrew: on } });
@@ -521,7 +524,12 @@ export function InnChat({ api }: { api: SubjectApi }) {
             <p className="arabic__note">{s.ended}</p>
             {mine >= LINES_FOR_XP && <p className="arabic__xp">+{CHAT_XP} XP</p>}
             {Array.isArray(coach) && (
-              <div className="arabic__coach" aria-label="The Coach">
+              <div
+                className="arabic__coach"
+                role="group"
+                aria-label="The Coach"
+                ref={takeLostFocus}
+              >
                 <p className="lesson__kicker">The Coach</p>
                 {coach.length === 0 ? (
                   <p>Nothing to fix. Well said!</p>
@@ -551,16 +559,14 @@ export function InnChat({ api }: { api: SubjectApi }) {
                 )}
               </div>
             )}
-            {coach === 'failed' && (
-              <p className="arabic__note" role="status">
-                The Coach couldn’t look at this chat. You can ask again.
-              </p>
-            )}
-            {typeof coach === 'object' && 'over' in coach && (
-              <p className="arabic__note" role="status">
-                The Coach couldn’t look at this chat. {coach.over}
-              </p>
-            )}
+            {/* There before its words, so they are said (WCAG 4.1.3). */}
+            <p
+              className={why ? 'arabic__note' : 'visually-hidden'}
+              role="status"
+              ref={over ? takeLostFocus : undefined}
+            >
+              {why && `The Coach couldn’t look at this chat. ${why}`}
+            </p>
             <div className="lesson__actions">
               {mine > 0 && (coach === 'idle' || coach === 'asking' || coach === 'failed') && (
                 <Button kind="plain" busy={coach === 'asking'} onClick={askCoach}>
