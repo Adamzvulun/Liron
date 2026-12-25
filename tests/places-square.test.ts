@@ -98,9 +98,24 @@ describe("the square's stage (#1040)", () => {
     expect(TALL_BOX).toHaveLength(4);
     const [x = 1, y = 0, width = 0, height = 0] = TALL_BOX;
     expect(x <= 0 && y < 0 && x + width >= 1920 && y + height > 1080).toBe(true);
-    const { tall } = places.square;
-    expect(tall.width / tall.height).toBeCloseTo(width / height, 2);
-    expect(statSync(file(tall.file)).size).toBeLessThanOrEqual(300 * 1024);
+  });
+
+  it('has every picture in the shape of the box it covers, within a pixel (#1472)', () => {
+    const { box, pictures, short, tall, tallSmall } = places.square;
+    const shapes = [
+      ...[...pictures, short].map((picture) => ({ picture, covers: box })),
+      ...[tall, tallSmall].map((picture) => ({ picture, covers: tall.box })),
+    ];
+    for (const { picture, covers } of shapes) {
+      const [, , width = 0, height = 0] = covers;
+      const exact = (picture.width * height) / width;
+      expect(Math.abs(picture.height - exact), picture.file).toBeLessThan(1);
+    }
+  });
+
+  it('gives a phone a picture that takes at most 8.2 MB once opened (#1472)', () => {
+    for (const { file: name, width, height } of [places.square.short, places.square.tallSmall])
+      expect(width * height * 4, name).toBeLessThanOrEqual(8.2e6);
   });
 
   it('strings the bunting across the stage', () => {
@@ -121,7 +136,9 @@ describe("the square's stage (#1040)", () => {
 
   it('keeps every file of the square at most 300 kB', () => {
     const lit = Object.values(stage.places).flatMap((p) => ('lit' in p ? [p.lit.file] : []));
-    for (const name of [...places.square.pictures.map((p) => p.file), ...lit])
+    const { pictures, short, tall, tallSmall } = places.square;
+    const drawn = [...pictures, short, tall, tallSmall].map((p) => p.file);
+    for (const name of [...drawn, ...lit])
       expect(statSync(file(name)).size, name).toBeLessThanOrEqual(300 * 1024);
   });
 });

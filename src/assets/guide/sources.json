@@ -12,7 +12,7 @@
     "source": "places/square-2560.avif"
   },
   "crop.py": {
-    "sha256": "5723c9ae9ca3be48a15b6de6c64fcbafcbaf7d9cc11bdaf482cadb2887099f2b",
+    "sha256": "7e3b0bf86ca1d5457e542fac8f49f6e26adbab968feb6f8cc33977cffdbc3bb4",
     "source": "../../art/guidebook/crop.py"
   },
   "fellowship": {
