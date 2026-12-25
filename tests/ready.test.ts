@@ -48,8 +48,9 @@ const checks = (...runs: Check[]) =>
   });
 
 const TESTS = 'Run npx playwright test --shard 1/8';
+const END = 'T Cleaning up orphan processes\n';
 const summary = (spec: string) =>
-  `T ##[error]  1) [phone] › ${spec}:7:1 › opens \nT ##[notice]  1 failed\n    [phone] › ${spec}:7:1 › opens \n`;
+  `T ##[error]  1) [phone] › ${spec}:7:1 › opens \nT ##[notice]  1 failed\n    [phone] › ${spec}:7:1 › opens \n${END}`;
 /** One earlier run with one browser job. */
 const earlier = (conclusion: string, step: string, log: string, more: object = {}) => {
   answer('runs', {
@@ -96,7 +97,6 @@ beforeEach(() => {
   pull();
   checks(['check', 'success'], ['draft checks', 'success']);
   answer('runs', { workflow_runs: [] });
-  answer('notes', []);
   // As GitHub: the checks of this commit only.
   tool(
     'gh',
@@ -106,7 +106,6 @@ case "$*" in
 *ready_for_review*) echo "$*" >>marked ;;
 */logs) cat log ;;
 */jobs\\?*) cat jobs ;;
-*annotations*) cat notes ;;
 *workflows/ci.yml/runs*) cat runs ;;
 *commits/$(git -C "${repo}" rev-parse HEAD)/check-runs*) jq -r "$filter" checks ;;
 *check-runs*) echo '{"total_count":0,"check_runs":[]}' | jq -r "$filter" ;;
@@ -136,12 +135,14 @@ const ready = () => {
   return {
     ok: r.status === 0,
     said: r.stdout,
+    noted: r.stderr,
     marked: read('marked').includes('pulls/1/ccr/ready_for_review'),
   };
 };
 const refused = (why: string) => ({
   ok: false,
   marked: false,
+  noted: expect.any(String) as string,
   said: expect.stringContaining(why) as string,
 });
 
@@ -214,25 +215,46 @@ describe('ready.sh', () => {
     expect(read('played')).toBe('');
   });
 
+  const NO_LIST = '“browser (1 of 8)” of run 5 (job 9) ended without a full list';
+
+  it.each(['timed_out', 'cancelled'])('runs the one spec a job that hung (%s) names', (end) => {
+    earlier(end, TESTS, `T ##[error]  1) [phone] › ${SPEC}:7:1 › opens \n${END}`);
+    const done = ready();
+    expect(done).toMatchObject({ ok: true, marked: true });
+    expect(done.noted).toContain(NO_LIST);
+    expect(read('played')).toContain(`playwright test ${SPEC} `);
+  });
+
+  it.each([
+    ['hung', 'cancelled', `T The operation was canceled.\n${END}`],
+    ['never started the server', 'failure', `T Error: the server did not start\n${END}`],
+  ])('goes on, saying so, when a job that %s names no spec', (_, end, log) => {
+    earlier(end, TESTS, log);
+    const done = ready();
+    expect(done).toMatchObject({ ok: true, marked: true });
+    expect(done.noted).toContain(NO_LIST);
+    expect(read('played')).toBe('');
+  });
+
   it.each<[string, () => void]>([
-    ['with no names', () => earlier('failure', TESTS, 'T Error: the server did not start\n')],
-    ['with no closing count', () => earlier('failure', TESTS, `T › ${SPEC}:7:1 › opens \n`)],
-    ['out of time', () => earlier('timed_out', TESTS, '')],
+    ['empty', () => earlier('failure', TESTS, '')],
+    ['cut short', () => earlier('failure', TESTS, summary(SPEC).replace(END, ''))],
     [
-      'cancelled for running too long',
+      'not there',
       () => {
         earlier('cancelled', TESTS, '');
-        answer('notes', [{ message: 'The job has exceeded the maximum execution time of 15m0s.' }]);
+        rmSync(at('log'));
       },
     ],
-  ])('refuses a red run it can’t read: %s', (_, set) => {
+  ])('refuses a red run whose log is %s', (_, set) => {
     set();
-    expect(ready()).toEqual(refused('can’t read which specs were red'));
+    expect(ready()).toEqual(refused('NOT READY: '));
+    expect(read('played')).toBe('');
   });
 
   it.each<[string, () => void]>([
     ['red outside the tests', () => earlier('failure', 'Run npm ci', '')],
-    ['cancelled by a newer push', () => earlier('cancelled', TESTS, 'T ok\n')],
+    ['cancelled before its tests', () => earlier('cancelled', 'Run npm ci', '')],
     [
       'of an earlier pull request from the branch',
       () => earlier('failure', TESTS, summary(SPEC), { created_at: '2026-12-24T11:00:00Z' }),

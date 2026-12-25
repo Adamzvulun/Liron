@@ -310,21 +310,18 @@ function red(branch: string, since: string) {
       const bad = steps.filter((s) => !['success', 'skipped', null].includes(s.conclusion));
       // Red in another step (set-up, install): no test failed.
       if (bad.length && !bad.some((s) => s.name.startsWith('Run npx playwright test'))) continue;
-      const unread = `can’t read which specs were red in “${job.name}” of run ${run.id} (job ${job.id})`;
-      if (conclusion === 'cancelled') {
-        if (!bad.length) continue;
-        // A newer push cancels a run; a job that hung until its time ran out reads the same.
-        const hung = pages<{ message: string }>(`check-runs/${job.id}/annotations?`).some((n) =>
-          n.message.includes('exceeded the maximum execution time'),
-        );
-        if (hung) throw new Error(`${unread}: it ran out of time`);
-      }
+      if (conclusion === 'cancelled' && !bad.length) continue;
+      const where = `“${job.name}” of run ${run.id} (job ${job.id})`;
       const log = api(`${REPO}/actions/jobs/${job.id}/logs`);
+      // The runner's own last step: without its line the log is empty or cut short.
+      if (!/^\S+ Cleaning up orphan processes\r?$/m.test(log))
+        throw new Error(`can’t read which specs were red in ${where}: its log isn’t whole`);
       const found = [...log.matchAll(/› (tests\/e2e\/[\w./-]+\.spec\.ts):\d+:\d+/g)];
       for (const match of found) specs.add(String(match[1]));
-      // Playwright's closing count says the list is whole. A cancelled run has none to give.
-      if (conclusion !== 'cancelled' && !(found.length && /\s\d+ failed\r?$/m.test(log)))
-        throw new Error(unread);
+      // Playwright's closing count says the list is whole. A job that hung, broke before a test or
+      // was cancelled has none: the full run after "ready" runs everything anyway.
+      if (!(found.length && /\s\d+ failed\r?$/m.test(log)))
+        console.error(`${where} ended without a full list of its failed specs.`);
     }
   }
   for (const spec of [...specs].sort()) console.log(spec);

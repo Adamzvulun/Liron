@@ -85,7 +85,7 @@ fi
 
 wait "$waiting" || exit 1
 # A run that was still going may have turned red meanwhile.
-later=$(red_specs) || no "$later"
+later=$(red_specs 2>/dev/null) || no "$later"
 [ "$later" = "$specs" ] || no "another spec has gone red meanwhile; run this again"
 look
 [ "$now" = "$sha" ] || no "the head moved from $sha to $now; run this again"
