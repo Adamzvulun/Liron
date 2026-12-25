@@ -1,6 +1,7 @@
 // The first button at the end of every session, trial and round (docs/game/the-road.md §6):
 // "Next: ⟨the road's next step⟩", going straight to that step's door, under the title and the
-// line of story of any step this session finished. Outside a hall it shows nothing.
+// line of story of any step this session finished. Outside a hall it shows nothing, or only the
+// screen’s own button if it was given that one (`again`).
 import {
   useCallback,
   useContext,

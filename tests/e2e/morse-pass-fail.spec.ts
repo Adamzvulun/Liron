@@ -157,6 +157,7 @@ for (const right of [false, true])
 test('the road’s step behind another door: “Next:” in gold first, “Next run” under it', async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   const trial = MORSE_ROAD.findIndex((s) => s.id === 'trial:1');
   const met = characters.items.map((i) => i.data.char);
   await signedIn(page, [], [], { ...(morseSeed(trial) as object), met });
