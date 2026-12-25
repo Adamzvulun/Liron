@@ -347,8 +347,9 @@ for (const [status, nth] of [
     );
     await other.goto(link('recovery'));
     await expect(didntOpen(other)).toBeFocused();
-    await expect(other.getByRole('alert')).toBeVisible();
-    await expect(offline(other)).toHaveCount(0);
+    await expect(other.getByRole('alert')).toHaveText(
+      'Signing in isn’t working just now. Wait a minute, then try again.',
+    );
     await expect(expired(other)).toHaveCount(0);
     expect(await device(other)).toEqual(before);
     await button(other, 'Try again').click();
@@ -438,6 +439,88 @@ test('a second waiting link doesn’t take over by itself once the run is saved'
   await playShortRound(page);
   await expect(setPassword(other)).toBeVisible({ timeout: 20_000 });
   await holdsItsLink(other, third);
+});
+
+/** Holds `tab`’s `nth` ask about its link until `release`: from the second on, under the lock. */
+async function holdOpening(tab: Page, nth: number) {
+  let asked = 0;
+  let release = () => {};
+  const let_go = new Promise<void>((done) => (release = done));
+  let reached = () => {};
+  const held = new Promise<void>((done) => (reached = done));
+  await tab.route('**/auth/v1/user', async (route) => {
+    if (++asked === nth) {
+      reached();
+      await let_go;
+    }
+    await route.fallback();
+  });
+  return { held, release };
+}
+
+/** `other` waits on the unsaved run, `third` behind it; `other` is pressed and held on the way. */
+async function pressedAndHeld(page: Page, nth: number) {
+  const other = await twoTabs(page);
+  await unsavedRun(page);
+  const opening = await holdOpening(other, nth);
+  await other.goto(link('recovery'));
+  await expect(warning(other, 'Signal Tower')).toBeVisible();
+  const third = await secondLink(page);
+  await button(other, 'Open the link anyway').click();
+  await opening.held;
+  // Nothing is left to wait for, so `third` goes to open its link while `other` is still on the way.
+  await page.close();
+  await third.evaluate(() => Object.assign(window, { letGo: true }));
+  return { other, third, release: opening.release };
+}
+
+test('a second waiting link waits for one that is still on its way in', async ({ page }) => {
+  const { other, third, release } = await pressedAndHeld(page, 2);
+  // Long enough for a link that didn’t wait to be in.
+  await third.waitForTimeout(2500);
+  release();
+  await expect(setPassword(other)).toBeVisible();
+  await expect(heading(third)).toBeVisible();
+  await expect(third.getByRole('alert')).toContainText('A different account has signed in');
+  expect(await who(third)).toBe(KEEPER_ID);
+});
+
+test('a tab that hangs on the way in holds no other link up for good', async ({ page }) => {
+  test.slow();
+  // The third is auth-js’s own ask, which nothing ends. Never released.
+  const { third } = await pressedAndHeld(page, 3);
+  await expect(third.getByRole('alert')).toHaveText(
+    'Another tab has been opening a link for a while, so this one hasn’t opened yet. Try again to open it now, or close that tab first.',
+    { timeout: 30_000 },
+  );
+  await expect(heading(third)).toBeFocused();
+  await third.waitForTimeout(2500);
+  expect(await who(third)).toBe(ADAM);
+  await button(third, 'Try again').click();
+  await expect(setPassword(third)).toBeVisible();
+  expect(await who(third)).toBe(THIRD);
+});
+
+test('a sign-in while the question’s code is still loading is noticed', async ({ page }) => {
+  const other = await twoTabs(page);
+  let release = () => {};
+  const let_go = new Promise<void>((done) => (release = done));
+  let reached = () => {};
+  const held = new Promise<void>((done) => (reached = done));
+  await other.route('**/assets/AuthScreens-*.js', async (route) => {
+    reached();
+    await let_go;
+    await route.fallback();
+  });
+  await other.goto(link('invite', THIRD), { waitUntil: 'commit' });
+  await held;
+  await page.evaluate(({ key, session }) => localStorage.setItem(key, session), {
+    key: CURRENT,
+    session: JSON.stringify(fakeSession(KEEPER_ID)),
+  });
+  release();
+  await expect(other.getByRole('alert')).toContainText('A different account has signed in');
+  expect(await who(other)).toBe(KEEPER_ID);
 });
 
 /** The password is chosen in the link’s tab, which then goes into the app. */

@@ -20,8 +20,6 @@ export function useAuth(): [AuthState, () => void] {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
   // Read once at start-up, before auth-js clears the token fragment from the URL.
   // A link that waited (#1431) may be taken in before this mounts: it was one of those.
-  // Never from the PASSWORD_RECOVERY event: auth-js tells every tab of it, and only the link's own
-  // tab is to ask (#1440).
   const wantsPassword = useRef(waitingLink !== '' || needsNewPassword(window.location.hash));
 
   useEffect(() => {
@@ -65,6 +63,9 @@ export function useAuth(): [AuthState, () => void] {
     };
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (session) last = session.user.id;
+      // auth-js tells every tab of a reset link. One signed in stays where it is; one signed out
+      // asks too, in case the link's tab closes before the password is saved (#1440).
+      if (event === 'PASSWORD_RECOVERY' && opened && !who) wantsPassword.current = true;
       if (event === 'SIGNED_OUT') {
         // This page's own switch reloads by itself.
         if (!isSwitching()) void signedOut().catch((e: unknown) => console.error(e));

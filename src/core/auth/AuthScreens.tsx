@@ -15,7 +15,7 @@ import { Panel } from '../ui/Panel.tsx';
 import { isAuthApiError, isAuthRetryableFetchError } from '@supabase/auth-js';
 import { endKept, savePassword, signedInId } from './accounts.ts';
 import { EXPIRED } from './linkError.ts';
-import { settings, supabase } from './supabase.ts';
+import { settings, supabase, waitingBehind } from './supabase.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { useTitle } from '../useTitle.ts';
 import { MIN_PASSWORD, passwordProblem, passwordRefused } from './password.ts';
@@ -66,16 +66,21 @@ const FAILED: Record<LinkFailure, string> = {
 /** The browser lock a tab holds while it takes a link in. */
 const LINK = 'waymark:link';
 
+/** How long a tab waits for another one’s link: it may hang, and `initialize()` has no limit. */
+const TURN_MS = 15_000;
+
 /**
  * Runs `run` in one tab at a time, so a second waiting link sees what the first did (#1440).
- * A browser that refuses the lock runs it anyway.
+ * 'stalled', with nothing run, when the other tab takes too long. A browser that refuses the lock
+ * runs it anyway.
  */
-async function inTurn<T>(run: () => Promise<T>): Promise<T> {
+async function inTurn<T>(run: () => Promise<T>): Promise<T | 'stalled'> {
+  const signal = AbortSignal.timeout(TURN_MS);
   try {
-    return await navigator.locks.request(LINK, run);
+    return await navigator.locks.request(LINK, { signal }, run);
   } catch (e) {
     console.error('Waymark: no lock for an emailed link', e);
-    return run();
+    return signal.aborted ? 'stalled' : run();
   }
 }
 
@@ -126,25 +131,25 @@ export function WaitingLinkScreen({
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<LinkFailure | null>(null);
   const [moved, setMoved] = useState(false);
-  /** The account signed in as this page began to wait. */
-  const [behind] = useState(signedInId);
+  const [stalled, setStalled] = useState(false);
+  const stuck = useRef(false);
   const going = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const asks = places !== null;
 
   // Another account than this link's and the one it waited behind: the player hasn't been asked.
-  const since = useCallback(() => !['', link, behind].includes(signedInId()), [link, behind]);
+  const since = useCallback(() => !['', link, waitingBehind].includes(signedInId()), [link]);
 
   // The one way in, pressed or by itself; `told` once the screen says what it costs since another
-  // account signed in. A link that fails must not show the screens of the account still signed in:
+  // account signed in, `alone` for a press after another tab stalled: it waits for none. A link that fails must not show the screens of the account still signed in:
   // it was one to set a password, and would set theirs.
   const open = useCallback(
-    async (told = false) => {
+    async (told = false, alone = false) => {
       if (going.current) return;
       going.current = true;
       setBusy(true);
       const other = () => !['', link].includes(signedInId());
-      const failure = await inTurn(async () => {
+      const attempt = async () => {
         if (!told && since()) return 'moved';
         const refused = other() ? await linkFailure() : null;
         if (refused) return refused;
@@ -157,11 +162,15 @@ export function WaitingLinkScreen({
         // can't read a 500.
         if (isAuthRetryableFetchError(e)) return e.status ? 'busy' : 'offline';
         return isAuthApiError(e) && passing(e.status) ? 'busy' : 'expired';
-      });
-      if (failure === 'moved') {
+      };
+      const failure = await (alone ? attempt() : inTurn(attempt));
+      if (failure === 'moved' || failure === 'stalled') {
         going.current = false;
         setBusy(false);
-        setMoved(true);
+        // From here only a press opens it.
+        stuck.current = true;
+        if (failure === 'moved') setMoved(true);
+        else setStalled(true);
       } else if (failure) setFailed(failure);
       else onOpen();
     },
@@ -178,7 +187,7 @@ export function WaitingLinkScreen({
       const here = signedInId();
       // A browser that doesn't answer: the first time as if nothing is held, later as last seen.
       seen = here && here !== link ? await workElsewhere(here, seen) : [];
-      if (!live || going.current) return;
+      if (!live || going.current || stuck.current) return;
       if (!seen.length) return void open();
       if (!checked) {
         // An expired link says so before the player finishes anything for it (#1440). Any other
@@ -201,7 +210,7 @@ export function WaitingLinkScreen({
     };
   }, [link, open, since]);
 
-  const shown = asks || moved;
+  const shown = asks || moved || stalled;
   useEffect(() => {
     if (shown || failed) heading.current?.focus();
   }, [shown, failed]);
@@ -235,6 +244,11 @@ export function WaitingLinkScreen({
                 this link now signs that account out, and anything not saved yet in its tabs is
                 lost, such as a new password.
               </>
+            ) : stalled ? (
+              <>
+                Another tab has been opening a link for a while, so this one hasn’t opened yet. Try
+                again to open it now, or close that tab first.
+              </>
             ) : (
               <>
                 Your progress in another tab isn’t all saved yet, and opening this link now would
@@ -243,8 +257,8 @@ export function WaitingLinkScreen({
               </>
             )}
           </p>
-          <Button busy={busy} onClick={() => void open(moved)}>
-            Open the link anyway
+          <Button busy={busy} onClick={() => void open(moved, stalled)}>
+            {stalled && !moved ? 'Try again' : 'Open the link anyway'}
           </Button>
         </>
       )}
