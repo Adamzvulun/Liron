@@ -2165,11 +2165,46 @@ test.describe('a save that outlasts its Decorate', () => {
     });
     await button(page, 'Done').click();
     await leaveDecorate(page);
+    const news = await linesSaid(page, '.corner__news');
     await button(page, 'In this room').click();
     await button(page, 'Chair: sit down').click();
     await expect(scene(page)).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
     answer();
     await stands(page, 'home-chair', [6, 7]);
+    await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+    await expect(scene(page)).toHaveAttribute('data-at', '0,4');
+    await expect.poll(news).toEqual(['You sit down on the chair.', 'You get up.']);
+  });
+
+  test('a save that lands and moves the seat you walk to stops you sitting there', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await signedIn(page, [], [], null, [], { owned: OWNED, home: CHAIR });
+    await page.goto('/');
+    await page.goto('/house?view=corner');
+    await furnished(page, CHAIR);
+    await enter(page);
+    await lift(page, true, CHAIR, 'home-chair');
+    await tapCell(page, true, [6, 7]);
+    await expect(said(page, 'Set down the chair.')).toBeVisible();
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/save_home', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await button(page, 'Done').click();
+    await leaveDecorate(page);
+    // The clock stands still, and the walk with it.
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await button(page, 'In this room').click();
+    await button(page, 'Chair: sit down').click();
+    await expect(scene(page)).toHaveAttribute('data-walking', /.*/);
+    answer();
+    await stands(page, 'home-chair', [6, 7]);
+    await page.clock.runFor(10_000);
+    await expect(scene(page)).not.toHaveAttribute('data-walking', /.*/);
     await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
     await expect(scene(page)).toHaveAttribute('data-at', '0,4');
   });

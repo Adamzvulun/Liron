@@ -694,12 +694,9 @@ export function CornerRoom({
     const moved = !!id && where(room) !== where(layout);
     if (moved) then.current = null;
     const [x, y] = walk.current.route.cells.at(-1) ?? door;
-    if (moved || !walkable(room, grid)(x, y)) toDoor();
-  };
-  /** A save that answers after you have gone on. */
-  const lateRoom = (room: Layout) => {
-    landed(room);
-    settle(room);
+    if (!moved && walkable(room, grid)(x, y)) return;
+    if (seat.current) hear('You get up.');
+    toDoor();
   };
   // Sent from a room that has since gone (a climb, a Back): this one takes it too.
   useLanded(where, (room) => {
@@ -926,7 +923,7 @@ export function CornerRoom({
         pictures={pictures}
         picture={picture}
         onDone={decorated}
-        onLanded={lateRoom}
+        onLanded={landed}
         onCancel={() => setDecorating(false)}
       />
     );
