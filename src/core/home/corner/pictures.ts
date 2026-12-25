@@ -11,8 +11,7 @@ import {
   type Placed,
 } from '../layout.ts';
 import { cellKey, type Cell, type Open } from '../path.ts';
-import type { Pt } from '../projection.ts';
-import { COLS, drawOrder, floorPoint, GRIDS, ROWS, type Footprint } from './grid.ts';
+import { COLS, drawOrder, floorPoint, GRIDS, ROWS, type Footprint, type Pt } from './grid.ts';
 import type { Box } from './view.ts';
 import { WALL_PLACES, wallPoint } from './walls.ts';
 

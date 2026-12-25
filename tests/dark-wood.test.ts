@@ -20,7 +20,7 @@ const MAY_BE_LIGHT: Record<string, RegExp> = {
   'the goal chosen, in the hourglass (#1041)': /^\.hud__goalchoice\[aria-pressed='true'\]$/,
   'the block that slides in a switch': /^\.settings__switch::after$/,
   'paper: the Guidebook’s pages (#975)': /^\.guidebook__leaf$/,
-  'the house’s room (#989)': /^\.(room__thing|room-cozy__ask|decorate__|notes(__|$))/,
+  'the house’s room (#989)': /^\.(room-cozy__ask|decorate__|notes(__|$))/,
   'paper pinned to a board': /^\.(notice-board \.hud__quest|notice-board__event|party-feed__slip)$/,
   'a brass pin, dot or rope':
     /^\.(notice-board \.hud__quest::before|ledger__place::before|together__rope > span)$/,
