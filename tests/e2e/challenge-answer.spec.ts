@@ -3,11 +3,13 @@ import { expect, lineEndsSoon, test } from './fixtures.ts';
 import {
   fakeSession,
   friendCard,
+  KEEPER_ID,
   PASSWORD,
   signedIn,
   TODAY,
   type Extras,
 } from './fake-supabase.ts';
+import { CURRENT, KEPT, keeperToken } from './two-accounts.ts';
 
 // A challenge's answer that doesn't get through (#1377): the result says so and sends it again.
 
@@ -364,14 +366,17 @@ test.describe('a challenge taken on stays with its account (#1377)', () => {
     await page.goto('/settings');
     await page.getByRole('button', { name: 'Sign out' }).click();
     await expect(page).toHaveURL(/\/welcome\/$/);
-    await page.route(/\/auth\/v1\/token\?grant_type=password/, (route) =>
-      route.fulfill({ json: fakeSession(id) }),
-    );
+    // A sign-in takes a moment, so the wait below has to be for the sign-in itself (#1377).
+    await page.route(/\/auth\/v1\/token\?grant_type=password/, async (route) => {
+      await new Promise((done) => setTimeout(done, 500));
+      await route.fulfill({ json: fakeSession(id) });
+    });
     await page.goto('/login');
     await page.getByLabel('Email').fill('next@example.com');
     await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
     await page.getByRole('button', { name: 'Sign in' }).click();
-    await expect(page.getByRole('button', { name: 'Sign in' })).toHaveCount(0);
+    // Not the button: it reads “Signing in…” from the press on, and leaving then stops the sign-in.
+    await expect(page.getByLabel('Password', { exact: true })).toHaveCount(0);
     await page.goto('/signal-tower?open=rush&run=short');
     await rush(page);
   }
@@ -390,6 +395,39 @@ test.describe('a challenge taken on stays with its account (#1377)', () => {
     await page.waitForTimeout(1000);
     await expect(page.getByText(/Basma’s|get through/)).toHaveCount(0);
     expect(db.calls.map((c) => c.fn)).toEqual(['record_round_score']);
+  });
+
+  test('switching to another account and back keeps it', async ({ page }) => {
+    const { db } = await player(page);
+    await page.addInitScript(
+      ([key, token, id]) => {
+        if (sessionStorage.getItem('kept-seeded')) return;
+        const kept = { userId: id, name: 'Keeper', access_token: token, refresh_token: 'r-keeper' };
+        localStorage.setItem(key, JSON.stringify(kept));
+        sessionStorage.setItem('kept-seeded', '1');
+      },
+      [KEPT, keeperToken, KEEPER_ID] as const,
+    );
+    // Null while the page is reloading.
+    const who = () =>
+      page
+        .evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.user?.id, CURRENT)
+        .catch(() => null);
+    await takeOn(page);
+    for (const [name, id] of [
+      ['Keeper', KEEPER_ID],
+      ['Adam', ME],
+    ] as const) {
+      await page.goto('/settings');
+      await page.getByRole('button', { name: `Switch to ${name}` }).click();
+      await expect.poll(who).toBe(id);
+      // The switch then loads the square itself; a goto before that is cut off by it.
+      await expect(page).toHaveURL('/');
+    }
+    await page.goto('/signal-tower?open=rush&run=short');
+    await rush(page);
+    await expect(answered(page, 534, 66)).toBeVisible();
+    expect(db.answers).toHaveLength(1);
   });
 
   test('the same account that signs back in still answers it', async ({ page }) => {
@@ -440,8 +478,8 @@ test.describe('sending again on a small phone with large text (#1377)', () => {
   test('the lines are whole, a double tap sends once, and the keyboard keeps its place', async ({
     page,
   }) => {
-    // The longest name, with nowhere to break it.
-    const name = 'Basmaaaaaaaaaaaaaaaaaaaa';
+    // The longest name the app shows (40), with nowhere to break it.
+    const name = 'Basm'.padEnd(40, 'a');
     const { db } = await player(page, 'rush', name);
     const missed = says(page, `Your answer to ${name}’s challenge didn’t get through.`);
     const done = says(page, `You answered ${name}’s challenge: ${name} 534, you 66.`);
