@@ -1,6 +1,24 @@
 {
   "releases": [
     {
+      "version": "2.7.0",
+      "groups": [
+        {
+          "title": "Start Morse at your own level",
+          "lines": [
+            "Already know some Morse? If you haven’t started it yet, your first lesson now offers a short test. It finds your level, so you don’t have to start from scratch.",
+            "You choose whether to start there or earlier. You can go back to the beginning later and keep everything you’ve earned."
+          ]
+        },
+        {
+          "title": "Your own Morse",
+          "lines": [
+            "In your own news and on the wire, one-letter words like I and A stay apart, also when your timing is a little uneven. One word on its own, keyed with long pauses between its letters, still comes out in pieces."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.6.0",
       "groups": [
         {
