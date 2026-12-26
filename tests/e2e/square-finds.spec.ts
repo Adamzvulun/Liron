@@ -514,3 +514,131 @@ test('the Notice Board’s “Habit contract” line is no link to the page it i
   expect(href, 'a press goes nowhere').not.toBe('/notice-board');
   await expect(page.locator(href)).toBeVisible();
 });
+
+// ------------------------------------------------------ J: the signs at 200% text (#1414)
+
+/** Each sign’s badge and name, in screen px, and the room between the top boards and the Next bar. */
+const signRoom = (page: Page) =>
+  page.evaluate(() => {
+    const box = (s: string) => (document.querySelector(s) as Element).getBoundingClientRect();
+    const view = box('.city__view');
+    const top = Math.max(
+      ...[...document.querySelectorAll('.lobby__top .hud > *')].map(
+        (e) => e.getBoundingClientRect().bottom,
+      ),
+    );
+    const bottom = Math.min(view.bottom, box('.square-next').top);
+    const signs = [...document.querySelectorAll('a.city__place')].map((a) => {
+      const parts = [...a.querySelectorAll('.city__badge, .city__board')].map((e) =>
+        e.getBoundingClientRect(),
+      );
+      return {
+        id: /city__place--(\w+)/.exec(a.getAttribute('class') ?? '')?.[1] ?? '',
+        top: Math.min(...parts.map((r) => r.top)),
+        bottom: Math.max(...parts.map((r) => r.bottom)),
+        left: Math.min(...parts.map((r) => r.left)),
+        right: Math.max(...parts.map((r) => r.right)),
+      };
+    });
+    return { top, bottom, left: view.left, right: view.right, signs };
+  });
+
+/** What keeps a sign from being wholly in the room, in words. */
+async function hidden(page: Page, id: string) {
+  const room = await signRoom(page);
+  const s = room.signs.find((x) => x.id === id);
+  if (!s) return `${id} is missing`;
+  return [
+    s.top < room.top - 1 && `${Math.round(room.top - s.top)} px under the top boards`,
+    s.bottom > room.bottom + 1 && `${Math.round(s.bottom - room.bottom)} px under the Next bar`,
+    s.left < room.left - 1 && 'past the left edge',
+    s.right > room.right + 1 && 'past the right edge',
+  ]
+    .filter(Boolean)
+    .join(', ');
+}
+
+/** A finger drags the square by this much (screen px the signs are to move). */
+async function drag(page: Page, x: number, y: number) {
+  const view = (await page.locator('.city__view').boundingBox()) as { y: number; height: number };
+  // The browser takes the first 15 px of a drag for a tap that shook.
+  const past = (d: number) => Math.round(d) + 15 * Math.sign(Math.round(d));
+  const cdp = await page.context().newCDPSession(page);
+  const from = { x: (page.viewportSize()?.width ?? 0) / 2, y: view.y + view.height / 2 };
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', k: number) =>
+    cdp.send('Input.dispatchTouchEvent', {
+      type,
+      touchPoints:
+        type === 'touchEnd'
+          ? []
+          : [{ x: from.x + (past(x) * k) / 10, y: from.y + (past(y) * k) / 10 }],
+    });
+  await touch('touchStart', 0);
+  for (let k = 1; k <= 10; k++) await touch('touchMove', k);
+  await touch('touchEnd', 10);
+  await cdp.detach();
+}
+
+for (const [width, height] of [
+  [320, 568],
+  [320, 640],
+  [375, 600],
+  [375, 620],
+] as const) {
+  test(`at ${width}x${height}, 200% text, no top board hides a sign, and each can be reached (#1414)`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'only an upright view pans');
+    await page.setViewportSize({ width, height });
+    await doubledText(page);
+    await signedIn(page, [], [], played, [], { fellowship: { friends: EIGHT } });
+    await page.goto('/');
+    await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+    await expect(page.getByRole('navigation', { name: 'Next on your road' })).toBeVisible();
+    await expect(page.locator('a.city__place .city__plaque')).toHaveCount(6);
+    await page.evaluate(() => document.fonts.ready);
+    // As the square opens: nothing starts under the top boards.
+    await expect
+      .poll(async () => {
+        const room = await signRoom(page);
+        return room.signs.flatMap((s) =>
+          s.top < room.top - 1 ? [`${s.id} by ${Math.round(room.top - s.top)}`] : [],
+        );
+      })
+      .toEqual([]);
+    const opened = await signRoom(page);
+    // Where the room takes the signs’ whole span, the square opens with all of them in it.
+    const span =
+      Math.max(...opened.signs.map((s) => s.bottom)) - Math.min(...opened.signs.map((s) => s.top));
+    if (span <= opened.bottom - opened.top) {
+      for (const { id } of opened.signs) {
+        await expect.soft.poll(() => hidden(page, id), `${id}, as it opens`).not.toMatch(/px/);
+      }
+    }
+    // By touch.
+    for (const { id } of opened.signs) {
+      const room = await signRoom(page);
+      const s = room.signs.find((x) => x.id === id) as (typeof room.signs)[number];
+      // Across, then up or down: a slanted drag keeps to one of the two.
+      await drag(page, (room.left + room.right - s.left - s.right) / 2, 0);
+      await drag(page, 0, (room.top + room.bottom - s.top - s.bottom) / 2);
+      await expect.soft.poll(() => hidden(page, id), `${id}, dragged to`).toBe('');
+    }
+    // By keyboard, with the view left at its start and at its end.
+    for (const end of [0, 1e6]) {
+      await page.locator('.city__view').evaluate((view, y) => view.scrollTo(0, y), end);
+      await page.getByRole('heading', { name: 'Waymark', level: 1 }).focus();
+      const seen = new Set<string>();
+      for (let i = 0; i < 40 && seen.size < 6; i++) {
+        await page.keyboard.press('Tab');
+        const id = await page.evaluate(
+          () => document.activeElement?.className.match(/city__place--(\w+)/)?.[1],
+        );
+        if (!id) continue;
+        seen.add(id);
+        await expect.soft.poll(() => hidden(page, id), `${id}, focused`).toBe('');
+      }
+      expect(seen.size).toBe(6);
+    }
+  });
+}
