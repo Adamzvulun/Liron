@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import {
   MAX_NAME_LENGTH,
+  cleanName,
   type Award,
   type Chest,
   type ChestContents,
@@ -370,7 +371,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     },
     /** Saves the player's name (trimmed, at most 40 characters). Returns false if refused. */
     async setDisplayName(name: string): Promise<boolean> {
-      const clean = name.trim().replace(/\s+/g, ' ');
+      const clean = cleanName(name);
       if (clean.length > MAX_NAME_LENGTH) return false;
       const before = state.profile;
       // With no save running, the name shown is the saved one.

@@ -138,6 +138,10 @@ const CALLABLE: Record<string, string> = {
     'admins only (aal2); up to 1,000 gold and 50 gems a call, note required, logged, once a key (#852, #1091)',
   'admin_overview()': 'admins only (aal2); counts, no names',
   'admin_players()': 'admins only (aal2); the player list, no typed text (#850)',
+  'admin_player_settings(p_id uuid)':
+    'admins only (aal2); one player’s name, daily goal and stories off (#1553)',
+  'admin_set_player(p_player uuid, p_setting text, p_value text)':
+    'admins only (aal2); one setting of a player who isn’t an admin, the player’s own limits, logged (#1553)',
   'admin_player_progress(p_id uuid)':
     'admins only (aal2); one player’s road states, same whitelist (#850)',
   'admin_player_history(p_id uuid, p_limit integer)':
