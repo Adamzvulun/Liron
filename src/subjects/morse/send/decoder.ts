@@ -166,8 +166,12 @@ function cutsFor(gaps: readonly number[], dit: number): { letter: number; word: 
   const longer = gaps.filter((g) => g > letter).sort((x, y) => x - y);
   const typical = longer[Math.floor((longer.length - 1) / 3)] ?? 0;
   // Long gaps all alike and about a word's standard seven dits are word gaps, between words of
-  // one letter (R R): nothing says the letters are far apart.
-  const alike = (longer[0] ?? 0) > 5.5 * dit && (longer.at(-1) ?? 0) < 1.5 * (longer[0] ?? 0);
+  // one letter (R R): nothing says the letters are far apart. Nor do a few gaps of a letter's
+  // three dits among them, if they part clearly from the rest (I A M HI).
+  const wide = longer.filter((g) => g > 3.6 * dit);
+  const narrow = longer[longer.length - wide.length - 1] ?? 0;
+  const first = wide[0] ?? 0;
+  const alike = first > 5.5 * dit && first > 1.6 * narrow && (wide.at(-1) ?? 0) < 1.5 * first;
   return { letter, word: typical > 4 * dit && !alike ? 1.6 * typical : usual.word };
 }
 
