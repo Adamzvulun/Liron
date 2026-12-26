@@ -52,6 +52,7 @@ export function FirstPage({
         <div className="firstpage__foot">
           <ButtonLink ref={first} className="firstpage__way" href={main.href} onClick={close}>
             {main.welcome ?? main.giver}
+            <small className="firstpage__teaches">{main.teaches}</small>
           </ButtonLink>
         </div>
         <div className="firstpage__ways">
@@ -64,6 +65,7 @@ export function FirstPage({
               onClick={close}
             >
               Or {lowerFirst(g.welcome ?? g.giver)}
+              <small className="firstpage__teaches">{g.teaches}</small>
             </ButtonLink>
           ))}
           <Button kind="quiet" onClick={close}>

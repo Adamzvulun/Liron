@@ -156,6 +156,12 @@
   grid-row: 1 / span 2;
 }
 
+/* A switch with a line under its title and a note below that: centered on all three. */
+/* `:where`, so the narrow card's rule below still puts the switch under the words. */
+.settings__switch:where(.settings__note + .settings__note + *) {
+  grid-row: 1 / span 3;
+}
+
 .settings__arrow {
   width: 20px;
   height: 20px;
