@@ -32,7 +32,7 @@ import type { WireApi } from '../fellowship/wire.ts';
 import { NO_WIRE } from '../fellowship/liveLinks.ts';
 import { SpeechError, type SpeechSource } from '../speech.ts';
 import { holdReloadWhile, holdRound } from '../staleTab.ts';
-import { ContentPack, Media } from '../content/schema.ts';
+import { MEDIA_PATH, MEDIA_PATH_MAX, PACK_SOURCE } from '../content/patterns.ts';
 
 const MAX_XP = 10_000; // per call; the same limits are enforced again in the database
 const MAX_MINUTES = 240;
@@ -105,7 +105,9 @@ export function subjectApi<State extends object>(
   };
   /** The content source, once `path` is checked: a safe path some loaded pack of ours names. */
   const checkedSource = (path: string): Promise<ContentSource> => {
-    if (!Media.shape.path.safeParse(path).success || path.split('/').includes('..')) {
+    // `test` would read a non-string as its text.
+    const safe = typeof path === 'string' && path.length <= MEDIA_PATH_MAX && MEDIA_PATH.test(path);
+    if (!safe || path.split('/').includes('..')) {
       return Promise.reject(new RangeError(`Invalid media path: "${String(path)}"`));
     }
     if (!content) return Promise.reject(new Error('No content source in this app'));
@@ -490,7 +492,7 @@ export function subjectApi<State extends object>(
       return new Map([...stored].map(([item, r]) => [item, toSkillRating(r, now)]));
     },
     privateContent(source) {
-      if (!ContentPack.shape.source.safeParse(source).success) {
+      if (typeof source !== 'string' || !PACK_SOURCE.test(source)) {
         return Promise.reject(new RangeError(`Invalid content source: "${String(source)}"`));
       }
       if (!content) return Promise.reject(new Error('No content source in this app'));
