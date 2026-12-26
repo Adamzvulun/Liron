@@ -61,6 +61,15 @@ describe('the straight-key decoder (#36)', () => {
     expect(decode(marks, { now: end + 250 })).toMatchObject({ text: 'K', keying: false });
   });
 
+  it('reads wide letter spacing as letters, not words (#1556)', () => {
+    expect(decode(key('PARIS PARIS', 100, { letter: 6, word: 14 })).text).toBe('PARIS PARIS');
+  });
+
+  it('keeps one-letter words apart (#1556)', () => {
+    for (const text of ['R R', 'R R R', 'I A M']) expect(decode(key(text, 100)).text).toBe(text);
+    expect(decode(key('R R', 100, { word: 10 })).text).toBe('R R');
+  });
+
   it('reads prosigns as one character, but -...- stays "=" (#155)', () => {
     expect(decode(key('CQ <AR>', 60)).text).toBe('CQ <AR>');
     expect(decode(key('TU <SK> <KN>', 60)).text).toBe('TU <SK> <KN>');

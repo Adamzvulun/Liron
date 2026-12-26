@@ -4,7 +4,7 @@ import { seededRandom } from '../lesson/build.ts';
 import { scoreCopy, SKIP } from '../lesson/score.ts';
 import { keyedRight } from '../qso/farStation.ts';
 import { readAsked } from './asked.ts';
-import { decode, type Mark } from './decoder.ts';
+import { charFor, decode, type Mark } from './decoder.ts';
 import { drillText } from './drill.ts';
 import { lampText, wordsRight } from './lampSignal.ts';
 
@@ -287,13 +287,13 @@ describe('reading a line that is on the screen (#1556)', () => {
           if (meant) continue;
           tried++;
           const read = readAsked(marks, text);
+          const early = at < 2 && kind.endsWith('dropped');
           // The one slip that can't be told that early: N, a letter gap, then T is K.
-          const early = at < 2 && kind === 'last element dropped';
-          if (read.slots[at] === 'right' && !early) passed++;
+          if (read.slots[at] === 'right' && !(early && kind === 'last element dropped')) passed++;
           // Limit: until two letters have been read there is no gap between letters to go by,
           // and a beginner's 300 ms gap inside a letter looks like a clean one between two. A
-          // slip that early may take the next letter with it.
-          const excused = (i: number) => i === at || (at < 2 && i === at + 1);
+          // missing press that early may take the next letter with it.
+          const excused = (i: number) => i === at || (early && i === at + 1);
           spoiled += read.slots.filter((s, i) => !excused(i) && s !== 'right').length;
           others += line.length - 1;
         }
@@ -301,6 +301,205 @@ describe('reading a line that is on the screen (#1556)', () => {
       }
       expect(passed / tried, name).toBeLessThanOrEqual(limit);
     }
+  });
+});
+
+const codes = (word: string) => sendable(word).map((c) => codeFor(c) ?? '');
+
+/** Clean keying of words given as the codes keyed for them; `gap` says each letter’s wait. */
+const keyGaps = (words: string[][], dit: number, gap?: (n: number) => number): Mark[] => {
+  const marks: Mark[] = [];
+  let t = 0;
+  let n = 0;
+  words
+    .map((w) => w.filter(Boolean))
+    .filter((w) => w.length)
+    .forEach((word, w) =>
+      word.forEach((code, l) => {
+        const before = gap ? gap(n) : (l ? 3 : w ? 7 : 0) * dit;
+        n++;
+        [...code].forEach((e, i) => {
+          if (marks.length) t += i ? dit : before;
+          const up = t + (e === '-' ? 3 : 1) * dit;
+          marks.push({ down: t, up });
+          t = up;
+        });
+      }),
+    );
+  return marks;
+};
+
+/** A row of the table below: letters as keyed, "|" and {AB} as said there. */
+const keyRow = (keyed: string, dit: number): Mark[] => {
+  const think = new Set<number>();
+  const starts = new Set<number>();
+  let n = 0;
+  const words = keyed.split(' ').map((word) => {
+    starts.add(n);
+    return (word.match(/\|?(\{\w+\}|\w)/g) ?? []).map((token) => {
+      if (token.startsWith('|')) think.add(n);
+      n++;
+      return codes(token.replace(/[|{}]/g, '')).join('');
+    });
+  });
+  return keyGaps(words, dit, (i) => (think.has(i) ? 1500 : (starts.has(i) ? 7 : 3) * dit));
+};
+
+describe('one slip in a line of words (#1556)', () => {
+  const of = (line: string) => line.split(' ').map(codes);
+
+  // Keyed cleanly. In what is keyed, "|" is a 1.5 s stop to think before that letter (else 3
+  // dits between letters, 7 between words) and {AB} is two letters run together.
+  // prettier-ignore
+  const TABLE: [line: string, keyed: string, reads: string, lost: number][] = [
+    // Keyed right: the line, whatever the pauses. Inside a word, between words, after the first.
+    ['CAT DOG SUN', 'CA|T DOG SUN', 'CAT DOG SUN', 0],
+    ['CAT DOG SUN', 'CAT |DOG |SUN', 'CAT DOG SUN', 0],
+    ['CAT DOG SUN', 'C|AT DOG SUN', 'CAT DOG SUN', 0],
+    ['CAT DOG SUN', 'C|A|T| D|O|G| S|U|N', 'CAT DOG SUN', 0],
+    // Words with a doubled letter at the start, middle and end.
+    ['EEL IS UP', 'E|EL IS UP', 'EEL IS UP', 0],
+    ['EEL IS UP', 'E|E|L| I|S| U|P', 'EEL IS UP', 0],
+    ['LLAMA', 'L|LAMA', 'LLAMA', 0],
+    ['A LLAMA ATE', 'A |L|LAMA ATE', 'A LLAMA ATE', 0],
+    ['SEE EEL', 'SE|E |E|EL', 'SEE EEL', 0],
+    ['THE OOZE', 'THE O|OZE', 'THE OOZE', 0],
+    ['KK MMU RRK', 'K|K |M|M|U R|RK', 'KK MMU RRK', 0],
+    ['E E E', 'E |E |E', 'E E E', 0],
+    ['EE EEE EE', 'E|E |E|E|E |E|E', 'EE EEE EE', 0],
+    // A letter missed at a word's end, middle and start.
+    ['CAT DOG SUN', 'CA DOG SUN', 'CA DOG SUN', 1],
+    ['CAT DOG SUN', 'CT DOG SUN', 'CT DOG SUN', 1],
+    ['CAT DOG SUN', 'CAT OG SUN', 'CAT OG SUN', 1],
+    ['CAT DOG SUN', 'AT DOG SUN', 'AT DOG SUN', 1],
+    ['IT DOG', 'I DOG', 'I DOG', 1],
+    ['NAME ADAM QTH HAIFA', 'NAME ADAM QT HAIFA', 'NAME ADAM QT HAIFA', 1],
+    ['I AM A MAN', 'I AM MAN', 'I AM MAN', 1],
+    // Two letters missed.
+    ['CAT DOG SUN', 'C DOG SUN', 'C DOG SUN', 1],
+    ['CAT DOG SUN', 'CAT G SUN', 'CAT G SUN', 1],
+    // A wrong letter at a word's end, middle and start.
+    ['CAT DOG SUN', 'CAM DOG SUN', 'CAM DOG SUN', 1],
+    ['CAT DOG SUN', 'CAD DOG SUN', 'CAD DOG SUN', 1],
+    ['CAT DOG SUN', 'CIT DOG SUN', 'CIT DOG SUN', 1],
+    ['CAT DOG SUN', 'CAT TOG SUN', 'CAT TOG SUN', 1],
+    ['CAT DOG SUN', 'CAT DOG MUN', 'CAT DOG MUN', 1],
+    // A letter doubled by mistake.
+    ['CAT DOG SUN', 'CAAT DOG SUN', 'CAAT DOG SUN', 1],
+    ['CAT DOG SUN', 'CATT DOG SUN', 'CATT DOG SUN', 1],
+    ['CAT DOG SUN', 'CAT DDOG SUN', 'CAT DDOG SUN', 1],
+    ['I AM A MAN', 'I AM M MAN', 'I AM M MAN', 1],
+    // Two letters run together.
+    ['CAT DOG SUN', 'C{AT} DOG SUN', 'CW DOG SUN', 1],
+    ['CAT DOG SUN', 'CAT {DO}G SUN', 'CAT –G SUN', 1],
+    ['CAT DOG SUN', 'CAT DOG S{UN}', 'CAT DOG S–', 1],
+    // A slip and a stop to think.
+    ['CAT DOG SUN', 'CA |DOG SUN', 'CA DOG SUN', 1],
+    ['CAT DOG SUN', 'C|A DOG SUN', 'CA DOG SUN', 1],
+    ['CAT DOG SUN', 'CA DOG |SUN', 'CA DOG SUN', 1],
+    ['CAT DOG SUN', 'C|AAT DOG SUN', 'CAAT DOG SUN', 1],
+    ['CAT DOG SUN', 'CAT T|OG SUN', 'CAT TOG SUN', 1],
+    ['EEL IS UP', 'E|EK IS UP', 'EEK IS UP', 1],
+    // A slip, then a word that starts with a doubled letter.
+    ['A LLAMA ATE', 'E L|LAMA ATE', 'E LLAMA ATE', 1],
+    ['CAT EEL', 'CA E|EL', 'CA EEL', 1],
+  ];
+
+  it('reads each row as written, keyed slow, medium or fast', () => {
+    const wrong: string[] = [];
+    for (const dit of [150, 100, 60]) {
+      for (const [line, keyed, reads, most] of TABLE) {
+        const got = readAsked(keyRow(keyed, dit), line).text;
+        const words = line.split(' ');
+        const lost = words.length - wordsRight(words, got.split(' '));
+        if (got !== reads || lost > most) wrong.push(`${dit}: ${line} | ${keyed} -> ${got}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('reads right keying as the line, however long each stop to think', () => {
+    const random = seededRandom(1556);
+    const lines = TABLE.map(([line]) => line).concat(
+      [1, 2, 3, 4, 5, 6].map(drill),
+      [1, 2, 3].map((seed) => lampText(seededRandom(seed))),
+    );
+    const wrong: string[] = [];
+    for (const dit of [60, 100, 150]) {
+      const some = () => 2.7 * dit + random() * (1500 - 2.7 * dit);
+      for (const line of new Set(lines)) {
+        const letters = units(line).length;
+        const ways = [
+          ...Array.from({ length: 6 }, () => some),
+          ...Array.from({ length: letters }, (_, at) => (n: number) => (n === at ? 1500 : 3 * dit)),
+        ];
+        for (const [way, gap] of ways.entries()) {
+          const marks = keyGaps(line.split(' ').map(codes), dit, gap);
+          for (const startDitMs of [undefined, dit]) {
+            const got = readAsked(marks, line, { startDitMs });
+            if (got.text !== line || got.slots.some((s) => s !== 'right'))
+              wrong.push(`${dit}, way ${way}, saved ${startDitMs}: ${line} -> ${got.text}`);
+          }
+        }
+      }
+    }
+    expect(wrong.slice(0, 8)).toEqual([]);
+    expect(wrong).toHaveLength(0);
+  });
+
+  // Limit: in the line's first two letters no gap between letters has been heard, so a slip there
+  // can run the first words together, as a beginner's slow letter would.
+  it('never costs two words, whatever the slip and wherever past the first two letters', () => {
+    const lines = [
+      'CAT DOG',
+      'CAT DOG SUN',
+      'THE SUN IS UP',
+      'NAME ADAM QTH HAIFA',
+      'CAT TOG',
+      'AT TEA TEN',
+      'I AM A MAN',
+      'SEE EAT TO ODD',
+    ];
+    const worse: string[] = [];
+    for (const line of lines) {
+      const words = of(line);
+      const letters = line.split(' ');
+      const firsts = words.map((w) => w[0] ?? '');
+      words.forEach((word, w) => {
+        word.forEach((code, l) => {
+          const slips: Record<string, string[]> = {
+            missing: [''],
+            doubled: [code, code],
+            // Every letter of the line in its place: the neighbors' are the ones that confuse.
+            ...Object.fromEntries(
+              [...new Set([...words.flat(), ...firsts, '.', '-'])]
+                .filter((c) => c !== code)
+                .map((c) => [`wrong ${charFor(c)}`, [c]]),
+            ),
+          };
+          const tried = Object.entries(slips).map(
+            ([name, put]) => [name, word.toSpliced(l, 1, ...put)] as const,
+          );
+          const next = word[l + 1];
+          if (next) tried.push(['run together', word.toSpliced(l, 2, code + next)]);
+          for (const [name, slipped] of tried) {
+            const keyed = words.toSpliced(w, 1, slipped);
+            const got = readAsked(keyGaps(keyed, 100), line).text;
+            const lost = letters.length - wordsRight(letters, got.split(' '));
+            const early = words.slice(0, w).flat().length + l < 2;
+            if (lost > 1 && !early)
+              worse.push(`${line}: ${name} at word ${w + 1} letter ${l + 1} -> ${got}`);
+          }
+        });
+      });
+    }
+    expect(worse).toEqual([]);
+  });
+
+  it('moves past letters already right, so something is always highlighted', () => {
+    const got = readAsked(keyGaps(of('MNAK'), 100), 'MKAS');
+    expect(got.slots).toEqual(['right', 'right', 'right', undefined]);
+    expect(got).toMatchObject({ next: 3, current: 3 });
   });
 });
 

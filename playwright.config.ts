@@ -86,6 +86,7 @@ export const PHONE_SPECS = [
   'radio-room',
   'reload-unsaved',
   'samples',
+  'service-switches',
   'settings',
   'smoke',
   'song',

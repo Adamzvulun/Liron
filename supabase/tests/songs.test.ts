@@ -177,6 +177,9 @@ describe('claim_song', () => {
     expect(await db.query('select 1 from song_claims where user_id = $1', [B])).toMatchObject({
       rows: [],
     });
+    expect(await db.query('select 1 from songbook where user_id = $1', [B])).toMatchObject({
+      rows: [{}],
+    });
     await claim(A, 2);
     await server('select fail_song($1, $2)', [V(2), 'no-singing']);
     expect(await claim(B, 2)).toBe('failed');

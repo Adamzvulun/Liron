@@ -165,7 +165,10 @@ function cutsFor(gaps: readonly number[], dit: number): { letter: number; word: 
   // Someone who leaves long gaps between letters leaves longer ones between words.
   const longer = gaps.filter((g) => g > letter).sort((x, y) => x - y);
   const typical = longer[Math.floor((longer.length - 1) / 3)] ?? 0;
-  return { letter, word: typical > 4 * dit ? 1.6 * typical : usual.word };
+  // Long gaps all alike and about a word's standard seven dits are word gaps, between words of
+  // one letter (R R): nothing says the letters are far apart.
+  const alike = (longer[0] ?? 0) > 5.5 * dit && (longer.at(-1) ?? 0) < 1.5 * (longer[0] ?? 0);
+  return { letter, word: typical > 4 * dit && !alike ? 1.6 * typical : usual.word };
 }
 
 export interface DecodeOptions {
