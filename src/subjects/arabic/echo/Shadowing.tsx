@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { lessonNow } from '../../../core/pause.ts';
 import type { Item } from '../../../core/content/schema.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { coreWordsFrom } from '../core/coreWords.ts';
@@ -6,7 +7,7 @@ import { Ar } from '../lesson/ScriptLesson.tsx';
 import { seeded } from '../lesson/questions.ts';
 import type { Heard } from '../../../core/speech.ts';
 import { UnderstoodCheck } from '../phrases/Compare.tsx';
-import { useRecorder } from '../phrases/useRecorder.ts';
+import { MIC_FAILED, useRecorder } from '../phrases/useRecorder.ts';
 import type { ArabicProgress } from '../progress.ts';
 import { reportShadow } from './report.ts';
 import {
@@ -55,7 +56,7 @@ export function Shadowing({
   const [lines, setLines] = useState<ShadowLine[] | null>(null);
   const [index, setIndex] = useState(0);
   const [judged, setJudged] = useState<Judged[]>([]);
-  const [startedAt] = useState(() => performance.now());
+  const [startedAt] = useState(() => lessonNow());
   const [saveFailed, setSaveFailed] = useState(false);
   const player = usePlayer(api, lines?.map((l) => l.audio) ?? []);
 
@@ -117,7 +118,7 @@ export function Shadowing({
     if (index + 1 < lines.length) return;
     const next = applyShadow(progress, all.length);
     onSaved(next);
-    reportShadow(api, next, all, (performance.now() - startedAt) / 1000).then(
+    reportShadow(api, next, all, (lessonNow() - startedAt) / 1000).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
@@ -173,14 +174,15 @@ function ShadowCard({
 
   const shadow = async () => {
     setShadowing(true);
-    if (mic) await rec.start();
+    const recorded = mic && (await rec.start());
     const ok = await hear(rate);
     rec.stop();
     setShadowing(false);
     // Nobody to speak along with: not a take.
     if (!ok) return;
     setTakes((t) => t + 1);
-    setTakeRate(rate);
+    // No new recording: “Together” keeps the last one’s speed.
+    if (recorded) setTakeRate(rate);
     setRate(1);
   };
 
@@ -229,7 +231,9 @@ function ShadowCard({
       )}
       {shadowing && (
         <p className="arabic__note" aria-live="polite">
-          {mic ? 'Recording: speak along with the speaker.' : 'Speak along with the speaker.'}
+          {rec.state === 'recording'
+            ? 'Recording: speak along with the speaker.'
+            : 'Speak along with the speaker.'}
         </p>
       )}
       {!shadowing && takes === 0 && (
@@ -237,9 +241,14 @@ function ShadowCard({
           Hear it first. Then press Shadow and say it at the same time as the speaker, not after.
         </p>
       )}
-      {!mic && (
+      {(!mic || rec.state === 'missing') && (
         <p className="arabic__note">
           No microphone, so no recording: speak along anyway, and judge it by feel.
+        </p>
+      )}
+      {rec.state === 'failed' && (
+        <p className="arabic__note" role="alert">
+          {MIC_FAILED}
         </p>
       )}
       {rec.url && !shadowing && (

@@ -59,6 +59,7 @@ import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { BookIcon } from '../../../core/player/icons.tsx';
+import { lessonNow } from '../../../core/pause.ts';
 
 // The Codebook (#154): head copy of whole words. A word plays once; you type it when the sound
 // has ended. AGN plays it again, once, for half credit. Q-codes, abbreviations and prosigns show
@@ -417,7 +418,7 @@ function Copy({
   }, [word, play]);
 
   useEffect(() => {
-    started.current = performance.now();
+    started.current = lessonNow();
     return () => player.current?.close();
   }, []);
 
@@ -431,7 +432,7 @@ function Copy({
 
   const next = useCallback(() => {
     if (n + 1 >= words.length) {
-      onDone(attempts, (performance.now() - started.current) / 1000);
+      onDone(attempts, (lessonNow() - started.current) / 1000);
       return;
     }
     setN(n + 1);

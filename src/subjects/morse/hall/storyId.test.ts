@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { questWords } from '../../../core/messages/lastPlace.ts';
 import { applyTrial, parseProgress } from '../lesson/progress.ts';
 import { CHAPTERS } from '../questline.ts';
 import { MORSE_ROAD, MORSE_ROAD_CHAPTERS, morseRoad, morseSeed } from '../road.ts';
@@ -40,6 +41,20 @@ describe('the Signal Tower’s story (#1009)', () => {
     expect(morseStory(parseProgress(morseSeed(MORSE_ROAD.length))).line).toBe(
       MORSE_ROAD.at(-1)?.beat,
     );
+  });
+
+  it('a message names no other chapter than the hall’s bar (#1555)', () => {
+    const ctx = { today: '2026-12-26', partner: 'ready', licensee: true, due: 0 } as const;
+    const apart = Array.from({ length: MORSE_ROAD.length + 1 }, (_, n) => {
+      const state = morseSeed(n);
+      const road = morseRoad(state, ctx);
+      const door = road.now.kind === 'step' ? road.now.step.door : '';
+      const named = /^chapter (\d+)/.exec(questWords(road, door, 'Codebook'))?.[1];
+      const bar = morseStoryId(parseProgress(state))?.split(':')[0];
+      // No chapter is no disagreement: the walked road names none.
+      return !named || bar === named ? [] : [`step ${n + 1}: bar ${bar}, message ${named}`];
+    }).flat();
+    expect(apart).toEqual([]);
   });
 
   it('keeps a player who skipped a station in that step’s chapter', () => {
