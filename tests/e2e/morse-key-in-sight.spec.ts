@@ -396,14 +396,17 @@ test.describe('The key is in sight (#1557)', () => {
       await small(page);
       await open(page);
       const keyIn = await hand(page);
-      // No word gap: once the line is long enough, a rest that long ends the turn by itself.
+      // Far more letters than were asked, none of them a way to end the turn: Done does (#1556).
       await keyIn('ET'.repeat(55));
+      await done(page).click();
       await expect(page.getByText(asks)).toBeVisible();
       // All of it is still there to be read out; what is seen is cut inside its two quotes.
-      await expect(page.locator('.qso__say')).toContainText(/[ET]{100,}/);
-      await expect(page.locator('.qso__say')).toHaveText(/“[ET]+…[ET]+”\. Send it once more\./);
+      // Spaced by the line’s words (#1556), so counted, not looked for as one run: 110 were keyed.
+      const said = await page.locator('.qso__say').textContent();
+      expect(said?.replace(/[^ET]/g, '').length).toBeGreaterThanOrEqual(100);
+      await expect(page.locator('.qso__say')).toHaveText(/“[A-Z ]+…[A-Z ]+”\. Send it once more\./);
       await expect(page.locator('.qso__cut')).toBeVisible();
-      await expect(page.locator('.qso__cut')).toHaveText(/^[ET]{8,}…$/);
+      await expect(page.locator('.qso__cut')).toHaveText(/^[A-Z ]{8,}…$/);
       expect((await page.locator('.qso__read').boundingBox())?.width).toBeLessThanOrEqual(1);
       expect(await sweep(page, desk(page))).toEqual(CLEAN);
     });
@@ -696,7 +699,8 @@ test.describe('The key is in sight (#1557)', () => {
       await (
         await hand(page)
       )('EEE');
-      await expect(mine).toHaveText(/E/);
+      // Where the line asks for I or S, the three presses may be read as one (#1556).
+      await expect(mine).toHaveText(/[EIS]/);
       const read = await mine.innerText();
       await key(page).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
       const pad = await key(page).boundingBox();
