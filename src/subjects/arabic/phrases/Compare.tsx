@@ -1,6 +1,7 @@
 // Record yourself and compare with the speaker (#45, ADR 0013), with the opt-in "would they
 // understand me?" check (ADR 0014). Used by the coffee corner and the word path (#195).
 import { useState } from 'react';
+import { newRecording } from '../../../core/audio.ts';
 import { SpeechError, type Heard, type SpeechProblem } from '../../../core/speech.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { judge, type Verdict } from './understood.ts';
@@ -47,7 +48,7 @@ export function Compare({
           <Button kind="plain" onClick={() => play(audio)}>
             ▶ Speaker
           </Button>
-          <Button kind="plain" onClick={() => void new Audio(rec.url ?? '').play()}>
+          <Button kind="plain" onClick={() => void newRecording(rec.url ?? '').play()}>
             ▶ You
           </Button>
         </>
