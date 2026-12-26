@@ -654,3 +654,13 @@
 .city__friend:focus-visible .city__friend-name {
   background: var(--brass);
 }
+
+/* A pressed friend or place dims its parts, not itself (#1546): dimmed whole, it stacks as one
+   layer, its name or sign falls behind what it overlaps, and the click goes to nothing. */
+:is(.city__friend, .city__place):active {
+  opacity: 1;
+}
+
+:is(.city__friend, .city__place):active > * {
+  opacity: 0.7;
+}

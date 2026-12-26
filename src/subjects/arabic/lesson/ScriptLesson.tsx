@@ -28,6 +28,8 @@ import { useAudio } from './useAudio.ts';
 import { SoundNotice } from './Sound.tsx';
 import { useSound, type Play } from './useSound.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
@@ -80,6 +82,7 @@ export const ONLY_COUNT = 12;
  * and ratings but doesn't count toward passing a lesson.
  */
 export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
+  const replay = usePlayingAgain() !== null;
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [words, setWords] = useState<Word[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -215,7 +218,9 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
     >
       {saveFailed && (
         <p className="lesson__warning" role="alert">
-          Your session couldn’t be saved. Check your connection and try again.
+          {replay
+            ? REPLAY_NOT_SAVED
+            : 'Your session couldn’t be saved. Check your connection and try again.'}
         </p>
       )}
       {!stage && only && (
@@ -373,6 +378,7 @@ function Start({
   onStart: () => void;
   onChoices: (c: KnownChoices) => void;
 }) {
+  const replay = usePlayingAgain() !== null;
   return (
     <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">
@@ -386,7 +392,8 @@ function Start({
           </Ar>
         ))}
       </p>
-      {!progress.done && (
+      {replay && <p>Listen for each word’s first letter, then read short words.</p>}
+      {!replay && !progress.done && (
         <p>
           Listen for each word’s first letter, then read short words. Score 90% in {PASSES_NEEDED}{' '}
           sessions in a row, on different days, to learn these letters
@@ -396,13 +403,15 @@ function Start({
       {progress.done && (
         <p className="arabic__note">You’ve learned every letter. Keep them sharp.</p>
       )}
-      {lesson > LATIN_AFTER && (
+      {!replay && lesson > LATIN_AFTER && (
         <ChoicesToggle choices={progress.knownChoices} onChoices={onChoices} />
       )}
       <div className="lesson__actions">
-        <Button kind="plain" onClick={onMeet}>
-          Meet the letters again
-        </Button>
+        {!replay && (
+          <Button kind="plain" onClick={onMeet}>
+            Meet the letters again
+          </Button>
+        )}
         <Button onClick={onStart}>Practice</Button>
       </div>
     </div>
@@ -883,6 +892,44 @@ export function Practice({
   );
 }
 
+const missedLetters = (answers: readonly Answer[]) => [
+  ...new Set(answers.filter((a) => !a.right).flatMap((a) => a.letters)),
+];
+
+/** The letters of the answers missed. */
+function Missed({ answers }: { answers: readonly Answer[] }) {
+  const all = LESSONS.flatMap((l) => l.letters);
+  return (
+    <p className="arabic__note">
+      Listen again for:{' '}
+      {missedLetters(answers).map((id) => {
+        const letter = all.find((l) => l.id === id)?.letter;
+        return (
+          letter && (
+            <Ar key={id} className="arabic__chip">
+              {letter}
+            </Ar>
+          )
+        );
+      })}
+    </p>
+  );
+}
+
+/** The end of a letters lesson or the Painted Sign played again. */
+export function LettersEnd({ answers }: { answers: readonly Answer[] }) {
+  const pct = Math.round(scoreOf(answers) * 100);
+  return (
+    <div className="lesson__card wood-board lesson__start">
+      {/* The share is of the printed percent, so the number and the line agree. */}
+      <ReplayEnd kind="letters" share={pct / 100} score={`${pct}%`}>
+        {/* A missed Read counts too, or “below” could have nothing under it. */}
+        {answers.some((a) => !a.right) && <Missed answers={answers} />}
+      </ReplayEnd>
+    </div>
+  );
+}
+
 function Result({
   stage,
   only,
@@ -893,22 +940,20 @@ function Result({
   onAgain: () => void;
 }) {
   const { answers, passed, sameDay, next, skipped } = stage;
+  const replay = usePlayingAgain() !== null;
   const score = scoreOf(answers);
   const pct = Math.round(score * 100);
-  const missed = [
-    ...new Set(
-      answers.filter((a) => !a.right).flatMap((a) => (a.kind === 'listen' ? a.letters : [])),
-    ),
-  ];
   if (!answers.length)
     return (
       <div className="lesson__card wood-board lesson__start">
         <p className="lesson__kicker">Session done</p>
         <p>Nothing was graded: every question was skipped. Your progress is as it was.</p>
         <NextStep onHere={onAgain} />
-        <Button onClick={onAgain}>Practice again</Button>
+        {!replay && <Button onClick={onAgain}>Practice again</Button>}
       </div>
     );
+  if (replay) return <LettersEnd answers={answers} />;
+  const missed = missedLetters(answers.filter((a) => a.kind === 'listen'));
   return (
     <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">Session done</p>
@@ -936,16 +981,7 @@ function Result({
                   ? '90% or better: one more like this on another day passes the lesson.'
                   : 'Under 90% this time. Another session will sharpen it.'}
       </p>
-      {missed.length > 0 && (
-        <p className="arabic__note">
-          Listen again for:{' '}
-          {missed.map((id) => (
-            <Ar key={id} className="arabic__chip">
-              {LESSONS.flatMap((l) => l.letters).find((l) => l.id === id)?.letter ?? ''}
-            </Ar>
-          ))}
-        </p>
-      )}
+      {missed.length > 0 && <Missed answers={answers.filter((a) => a.kind === 'listen')} />}
       <p className="arabic__xp">+{xpFor(answers, passed ? LESSON_BONUS : 0)} XP</p>
       <NextStep onHere={onAgain} />
       <Button onClick={onAgain}>Practice again</Button>

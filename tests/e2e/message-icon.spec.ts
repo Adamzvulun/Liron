@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { SLATE_IDS } from '../../src/subjects/arabic/ranks.ts';
+import { arabicSeed } from '../../src/subjects/arabic/road.ts';
 import { morseSeed } from '../../src/subjects/morse/road.ts';
 import { aMoment } from './decorating.ts';
 import { expect, fadesDone, roundOver, test } from './fixtures.ts';
@@ -582,21 +583,28 @@ for (const [path, name] of [
     await expect(place(page)).toHaveText(name);
   });
 
-test('a step played again is named, with its own chapter', async ({ page }) => {
-  await signedIn(page, [], [], morseSeed(13) as object);
-  await messageServer(page);
-  await page.goto('/signal-tower?open=journey');
-  const rows = page.locator('.journey .settings__press[aria-expanded="false"]');
-  const again = page.getByRole('button', { name: /^Play again: / }).first();
-  // Chapter 1’s, finished, while the road stands in chapter 2.
-  await rows.first().click();
-  const title = (await again.getAttribute('aria-label'))?.replace('Play again: ', '');
-  await aMoment(page);
-  await again.click();
-  await aMoment(page);
-  await openForm(page);
-  await expect(place(page)).toHaveText(`Signal Tower, chapter 1, ${title}`);
-});
+for (const [hall, path, seed, closed] of [
+  // In the Tower the road stands in chapter 2, so chapter 1’s row is closed.
+  ['Signal Tower', 'signal-tower', morseSeed(13), true],
+  ['Caravanserai', 'caravanserai', arabicSeed(13), false],
+] as const) {
+  test(`a step of the ${hall} played again is named, with its own chapter`, async ({ page }) => {
+    await signedIn(page, [], [], seed as object);
+    await messageServer(page);
+    await page.goto(`/${path}?open=journey`);
+    const rows = page.locator('.journey .settings__press[aria-expanded="false"]');
+    const again = page.getByRole('button', { name: /^Play again: / }).first();
+    // Chapter 1’s, finished; its rows are closed once the road stands further on.
+    await expect(rows.or(again).first()).toBeVisible();
+    if (closed) await rows.first().click();
+    const title = (await again.getAttribute('aria-label'))?.replace('Play again: ', '');
+    await aMoment(page);
+    await again.click();
+    await aMoment(page);
+    await openForm(page);
+    await expect(place(page)).toHaveText(`${hall}, chapter 1, ${title}`.slice(0, 60));
+  });
+}
 
 test('Space on the icon in a Koch run opens the form and adds no gap to the copy', async ({
   page,

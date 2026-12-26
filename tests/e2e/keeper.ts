@@ -2,6 +2,57 @@
 import type { Page } from '@playwright/test';
 import { fakeSession, signedIn } from './fake-supabase.ts';
 
+/** admin_player_history's `days` (#1552): 30 of them, oldest first, ending Mar 4, 2027. */
+export const thirtyDays = (of: (i: number) => { minutes: number; xp: number }) =>
+  Array.from({ length: 30 }, (_, i) => ({
+    day: new Date(Date.UTC(2027, 1, 3 + i)).toISOString().slice(0, 10),
+    ...of(i),
+  }));
+
+const event = (day: string, kind: string, what: string, key: string | null = null) => ({
+  day,
+  kind,
+  what,
+  key,
+});
+
+/** A player with a month behind them: one event of each kind, and older ones still to show. */
+export const playerHistory = () => ({
+  days: thirtyDays((i) => (i % 4 === 1 ? { minutes: 0, xp: 0 } : { minutes: 7 + i, xp: 55 + i })),
+  streak: 3,
+  days_played: 41,
+  minutes: 612,
+  achievements: 5,
+  goal_days: 9,
+  played: { morse: '2027-03-02', arabic: '2027-03-04' },
+  events: [
+    event('2027-03-04', 'chest', 'trial', 'arabic:3'),
+    event('2027-03-03', 'achievement', 'first-light'),
+    event('2027-03-02', 'keeper', 'gift', '50 gold, 1 gems: Well done'),
+    event('2027-03-01', 'chest', 'contracts', '2027-03-01'),
+    event('2027-02-27', 'chest', 'streak', '2027-02-27:7'),
+    event('2027-02-20', 'chest', 'milestone', 'first'),
+    event('2027-02-15', 'keeper', 'reset_progress', 'arabic'),
+    event('2027-02-12', 'keeper', 'unban'),
+    event('2027-02-11', 'keeper', 'ban'),
+    event('2027-02-05', 'keeper', 'close_message'),
+  ],
+  more: true,
+});
+
+/** A player who never played. */
+export const noHistory = () => ({
+  days: thirtyDays(() => ({ minutes: 0, xp: 0 })),
+  streak: 0,
+  days_played: 0,
+  minutes: 0,
+  achievements: 0,
+  goal_days: 0,
+  played: {},
+  events: [],
+  more: false,
+});
+
 export const asking = async (page: Page, answer: boolean | 'error') => {
   await signedIn(page);
   // Registered after the fake database's, so it answers first.
@@ -12,6 +63,10 @@ export const asking = async (page: Page, answer: boolean | 'error') => {
   );
   // No messages unless a spec has some: unanswered, the panel would raise an alert of its own.
   await page.route('**/rest/v1/rpc/admin_messages', (route) => route.fulfill({ json: [] }));
+  // Nor a history for an opened player, for the same reason.
+  await page.route('**/rest/v1/rpc/admin_player_history', (route) =>
+    route.fulfill({ json: noHistory() }),
+  );
 };
 
 // The keeper's room (#911, ADR 0067): a sheet over the city, opened from the purse.
@@ -94,6 +149,7 @@ export function keeperAnswers(days: object[], who: object): Record<string, unkno
     ],
     admin_players: [{ id: '1', last_day: '2027-03-04', level: 3, gold: 5, gems: 1, ...who }],
     admin_player_progress: [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }],
+    admin_player_history: playerHistory(),
     admin_usage: {
       songs_spent_micro: 2500000,
       groq_used: 1500,

@@ -51,6 +51,7 @@
 }
 
 .admin-chart {
+  container-type: inline-size;
   margin: 14px 0 0;
   padding: 10px 12px;
   background: var(--vellum);
@@ -64,6 +65,15 @@
   justify-content: space-between;
   gap: 8px;
   font-weight: 700;
+}
+
+/* Only in a card narrow for its text (big text on a small screen), the read-out goes under the
+   title, and breaks rather than leave the card. A phone at normal size is over 11em. */
+@container (max-width: 10em) {
+  .admin-chart figcaption {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
 }
 
 .admin-chart__plot {
@@ -585,6 +595,11 @@
   border-radius: var(--radius-card);
   background: var(--vellum);
   overflow-wrap: anywhere;
+}
+
+.admin__entry:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
 }
 
 .admin__entry::before {
