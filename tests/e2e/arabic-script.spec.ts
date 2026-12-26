@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { openStation } from './inn.ts';
 import {
   GREETINGS,
@@ -9,7 +9,7 @@ import {
   signedIn,
   type SubjectCall,
 } from './fake-supabase.ts';
-import { secondTap } from './second-tap.ts';
+import { doublePress, lastTwoTaps, secondTap, watchTaps } from './second-tap.ts';
 
 // Everyday words made of lesson 1's letters (ا ب ت ن ي), shaped like the deck's rows.
 const WORDS = [
@@ -654,6 +654,30 @@ test.describe('the slate (#41)', () => {
 });
 
 test.describe('the coffee corner (#45)', () => {
+  test.describe('on a phone, with text at 200%', () => {
+    test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+
+    test('a double tap on “Meet the phrases” leaves the first card there (#1412)', async ({
+      page,
+    }) => {
+      await watchTaps(page);
+      await signedIn(page, [], [], null, GREETINGS);
+      await page.goto('/caravanserai?open=phrases');
+      const meet = page.getByRole('button', { name: 'Meet the phrases' });
+      await expect(meet).toBeVisible();
+      await page.addStyleTag({ content: ':root { font-size: 200% !important; }' });
+      const { x, y } = await doublePress(page, meet, true);
+      // Or the test proves nothing: the second tap met the card’s “Next”.
+      expect(await lastTwoTaps(page)).toEqual(['Meet the phrases', 'Next']);
+      await expect(page.getByText('Meet a phrase · 1 of 15')).toBeVisible();
+
+      // A tap meant for it goes on.
+      await pastDoubleTap(page);
+      await page.touchscreen.tap(x, y);
+      await expect(page.getByText('Meet a phrase · 2 of 15')).toBeVisible();
+    });
+  });
+
   test('meet a set, understand it by ear, say it, and it is saved', async ({ page }) => {
     const calls: SubjectCall[] = [];
     await signedIn(page, [], calls, null, GREETINGS);

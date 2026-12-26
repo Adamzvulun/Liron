@@ -52,6 +52,25 @@ export async function doublePress(
   return { x, y };
 }
 
+type Tapped = Window & { tapped: string[] };
+
+/** Before the page is opened: notes the button each press lands on, before the app can hold it back. */
+export const watchTaps = (page: Page) =>
+  page.addInitScript(() => {
+    const tapped: string[] = [];
+    (window as unknown as Tapped).tapped = tapped;
+    addEventListener(
+      'pointerdown',
+      (e) =>
+        tapped.push((e.target as Element).closest('button')?.textContent.trim() ?? 'no button'),
+      true,
+    );
+  });
+
+/** What the last two presses landed on: a double press’s, to prove where its second one went. */
+export const lastTwoTaps = (page: Page) =>
+  page.evaluate(() => (window as unknown as Tapped).tapped.slice(-2));
+
 /**
  * A double press on `last`, what ends an activity (#1412): the player stays on the result, with
  * the road’s button under the spot pressed. A later press there then takes that button.
