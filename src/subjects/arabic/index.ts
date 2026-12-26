@@ -33,8 +33,13 @@ export const arabic: SubjectInfo = {
   welcome: 'Sit down at the Caravanserai',
   road: (state, ctx) => loadRoad().then((m) => m.arabicRoad(state, ctx)),
   testRoad: async () => {
-    const [r, l] = await Promise.all([loadRoad(), import('./level.ts')]);
+    const [r, l, h] = await Promise.all([
+      loadRoad(),
+      import('./level.ts'),
+      import('./hall/rooms.ts'),
+    ]);
     return {
+      doorNames: h.DOOR_NAMES,
       steps: r.ARABIC_ROAD,
       chapters: r.ARABIC_ROAD_CHAPTERS,
       seed: r.arabicSeed,

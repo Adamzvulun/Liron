@@ -1,11 +1,15 @@
 import { asOwner } from '../auth/accounts.ts';
 import type { Db } from '../auth/db.ts';
-import { isAdmin } from './gate.ts';
 import { trouble } from './noAnswer.ts';
 
 /** What the /admin page shows: the tabs, the lost page, the code box, or the first-time setup. */
 export type Step =
-  { kind: 'tabs' } | { kind: 'lost' } | { kind: 'code'; factorId: string } | { kind: 'enroll' };
+  | { kind: 'tabs' }
+  | { kind: 'lost' }
+  /** The check got no answer: nothing is known, so nothing is shown but a way to ask again. */
+  | { kind: 'failed' }
+  | { kind: 'code'; factorId: string }
+  | { kind: 'enroll' };
 
 export type MfaClient = Pick<Db, 'rpc'> & {
   auth: Pick<Db['auth'], 'refreshSession'> & {
@@ -21,28 +25,34 @@ export type MfaClient = Pick<Db, 'rpc'> & {
 };
 
 const LOST: Step = { kind: 'lost' };
+const FAILED: Step = { kind: 'failed' };
 
 /**
  * The database decides (is_admin is true only at aal2); this only picks what to ask for when it
- * says no. Any error is the lost page, never a crash. Setup and the code box are offered only to a listed admin (admin_listed).
+ * says no. An error is 'failed', never a crash and never a way in. Setup and the code box are offered only to a listed admin (admin_listed).
  */
 export async function adminStep(client: MfaClient): Promise<Step> {
   try {
-    if (await isAdmin(client)) return { kind: 'tabs' };
+    const { data: yes, error: askError } = await client.rpc('is_admin');
+    if (askError) return FAILED;
+    if (yes === true) return { kind: 'tabs' };
     // Only a listed account is offered the code screens; everyone else sees the lost page.
     const { data: listed, error: listError } = await client.rpc('admin_listed');
-    if (listError || listed !== true) return LOST;
+    if (listError) return FAILED;
+    if (listed !== true) return LOST;
     const { data, error } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
-    if (error || !data) return LOST;
+    if (error || !data) return FAILED;
     if (data.currentLevel === 'aal1' && data.nextLevel === 'aal2') {
       const { data: f, error: e } = await client.auth.mfa.listFactors();
       const id = f?.totp[0]?.id; // totp lists only the verified ones
-      return e || !id ? LOST : { kind: 'code', factorId: id };
+      if (e) return FAILED;
+      return id ? { kind: 'code', factorId: id } : LOST;
     }
     if (data.currentLevel === 'aal1' && data.nextLevel === 'aal1') return { kind: 'enroll' };
     return LOST;
-  } catch {
-    return LOST;
+  } catch (e) {
+    console.warn('admin: the keeper check', e);
+    return FAILED;
   }
 }
 

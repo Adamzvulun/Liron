@@ -68,7 +68,8 @@ export function KeeperSheet({
     }
     if (e.key !== 'Tab') return;
     const all = [...(sheet.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter(
-      (el) => !el.closest('[hidden]') && el.tabIndex >= 0,
+      // What CSS hides (the list’s table below 900 px) has no box, and takes no focus.
+      (el) => el.getClientRects().length > 0 && el.tabIndex >= 0,
     );
     const first = all[0];
     const last = all[all.length - 1];

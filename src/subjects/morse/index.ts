@@ -19,8 +19,13 @@ export const morse: SubjectInfo = {
   welcome: 'Climb the Signal Tower',
   road: (state, ctx) => loadRoad().then((m) => m.morseRoad(state, ctx)),
   testRoad: async () => {
-    const [r, l] = await Promise.all([loadRoad(), import('./level.ts')]);
+    const [r, l, h] = await Promise.all([
+      loadRoad(),
+      import('./level.ts'),
+      import('./hall/rooms.ts'),
+    ]);
     return {
+      doorNames: h.DOOR_NAMES,
       steps: r.MORSE_ROAD,
       chapters: r.MORSE_ROAD_CHAPTERS,
       seed: r.morseSeed,

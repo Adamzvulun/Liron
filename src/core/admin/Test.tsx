@@ -72,7 +72,10 @@ export function TestView({
   onLevel,
   samples = false,
   onTakeAway,
+  saidAt,
 }: {
+  /** The step whose “Put me here” was answered: the answer shows under it. */
+  saidAt?: string | null;
   roads: TestSubject[] | null | 'error';
   at: string;
   asking: Asking;
@@ -121,6 +124,17 @@ export function TestView({
     guardTap();
     navigate(to, { state: { fromKeeper: true } });
   };
+  const here = found.some((f) => `${f.story.id}:${f.i}` === saidAt) ? saidAt : null;
+  const answer = (
+    <>
+      {/* There before its words, so they are said (WCAG 4.1.3). */}
+      <div id="test-said">
+        <div role="status">{said}</div>
+        {failed && <p role="alert">{failed}</p>}
+      </div>
+      <SignInAgain after={failed} />
+    </>
+  );
   const row = ({ story, i, number, step }: Found) => {
     const ask = `${story.id}:${i}` as const;
     const key = `${story.id}-${step.id}`;
@@ -164,6 +178,7 @@ export function TestView({
             </button>
           </>
         )}
+        {here === ask && answer}
       </li>
     );
   };
@@ -182,9 +197,7 @@ export function TestView({
           ))}
         </select>
       </label>
-      <div role="status">{said}</div>
-      {failed && <p role="alert">{failed}</p>}
-      <SignInAgain after={failed} />
+      {!here && answer}
       <div className="tool__actions">
         {asking === 'all' || asking === 'start' ? (
           <Confirm
@@ -232,7 +245,7 @@ export function TestView({
           <select value={door} onChange={(e) => onDoor(e.target.value)}>
             {doors.map((d) => (
               <option key={d} value={d}>
-                {d}
+                {s.road.doorNames?.[d] ?? d}
               </option>
             ))}
           </select>
@@ -315,6 +328,12 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
   const [level, setLevel] = useState('1');
   const [focus, setFocus] = useState<string | null>(null);
   const [samples, setShown] = useState(false);
+  const [saidAt, setSaidAt] = useState<string | null>(null);
+  // After the focus has gone back to the button (the effect above this one in the list).
+  useEffect(() => {
+    if (saidAt && (said || failed))
+      document.getElementById('test-said')?.scrollIntoView({ block: 'nearest' });
+  }, [saidAt, said, failed]);
   useEffect(() => {
     if (!client) return;
     let live = true;
@@ -365,6 +384,7 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
     setAsking(null);
     setSaid(null);
     setFailed(null);
+    setSaidAt(n === 'all' || n === 0 || asking === 'start' ? null : `${on.id}:${n}`);
     try {
       if (n === 'all') {
         await unlockAll(client, roads);
@@ -393,6 +413,7 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
     if (!client || busy) return;
     setSaid(null);
     setFailed(null);
+    setSaidAt(null);
     if (await setSamples(client, false)) {
       setShown(false);
       setSaid('Done: the samples are gone.');
@@ -403,6 +424,7 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
   return (
     <TestView
       samples={samples}
+      saidAt={saidAt}
       onTakeAway={() => void takeAway()}
       roads={client ? roads : 'error'}
       at={s?.id ?? at}

@@ -10,6 +10,7 @@ import {
   giftArgs,
   giftFor,
   giftPaid,
+  giftProblem,
   giftRefusal,
   maybePaid,
   notPaid,
@@ -51,6 +52,10 @@ export function Answer({
 
 export function PlayerActionsView({
   name,
+  banned,
+  unsure,
+  switchingOff,
+  onSwitchOff,
   deleting,
   typed,
   gone,
@@ -75,6 +80,13 @@ export function PlayerActionsView({
   onDelete,
 }: {
   name: string;
+  /** Whether their access is off, when the room knows. */
+  banned?: boolean;
+  /** An access switch got no answer: it may or may not have changed. */
+  unsure?: boolean;
+  /** Switch off is being asked about. */
+  switchingOff?: boolean;
+  onSwitchOff?: (asking: boolean) => void;
   deleting: boolean;
   typed: string;
   gone: boolean;
@@ -102,7 +114,14 @@ export function PlayerActionsView({
   const answer = (card: Card) => (
     <Answer id={`${card}-answer`} result={result?.card === card ? result : null} />
   );
-  if (gone) return <p role="status">{result?.text}</p>;
+  if (gone)
+    return (
+      <p id="deleted-note" role="status" tabIndex={-1}>
+        {result?.text}
+      </p>
+    );
+  // The switch that applies; both where the room doesn't know which.
+  const sides = banned === undefined || unsure ? [false, true] : [banned];
   return (
     <>
       <h3 className="admin-keeper__h">Things you can do</h3>
@@ -195,23 +214,37 @@ export function PlayerActionsView({
           open ends when its sign-in expires.
         </p>
         <div className="admin-act__row">
-          <button
-            type="button"
-            className="admin__tab"
-            // Not `disabled`, as with Give.
-            aria-disabled={busy || undefined}
-            onClick={() => onAccess(false)}
-          >
-            Switch off
-          </button>
-          <button
-            type="button"
-            className="admin__tab"
-            aria-disabled={busy || undefined}
-            onClick={() => onAccess(true)}
-          >
-            Switch on
-          </button>
+          {switchingOff ? (
+            <>
+              <span role="status">Switch off access for {name || 'this player'}?</span>
+              <button type="button" className="admin__tab" onClick={() => onAccess(false)}>
+                Yes, switch off
+              </button>
+              <button
+                id="access-keep"
+                type="button"
+                className="admin__tab"
+                onClick={() => onSwitchOff?.(false)}
+              >
+                Keep
+              </button>
+            </>
+          ) : (
+            sides.map((on) => (
+              <button
+                // The one that applies keeps its element as it changes over, and so the focus.
+                key={on === !!banned ? 'now' : 'other'}
+                id={on === !!banned ? 'access-switch' : undefined}
+                type="button"
+                className="admin__tab"
+                // Not `disabled`, as with Give.
+                aria-disabled={busy || undefined}
+                onClick={() => (on ? onAccess(true) : busy || onSwitchOff?.(true))}
+              >
+                {on ? 'Switch on' : 'Switch off'}
+              </button>
+            ))
+          )}
         </div>
         {answer('access')}
       </section>
@@ -269,6 +302,7 @@ export function PlayerActionsView({
 export function PlayerActions({
   player,
   name,
+  banned,
   roads,
   client = supabase,
   onManaged,
@@ -277,6 +311,7 @@ export function PlayerActions({
 }: {
   player: string;
   name: string;
+  banned?: boolean;
   roads: readonly { subject: string }[];
   client?: Client | null;
   /** Tells the page what changed, so its list and header stay true. */
@@ -296,6 +331,8 @@ export function PlayerActions({
   const [deleting, setDeleting] = useState(false);
   const [typed, setTyped] = useState('');
   const [gone, setGone] = useState(false);
+  const [switchingOff, setSwitchingOff] = useState(false);
+  const [unsure, setUnsure] = useState(false);
   // The road's button and its confirm swap places, so focus follows: to Keep, then back.
   const [focus, setFocus] = useState<{ id: string } | null>(null);
   useEffect(() => {
@@ -340,12 +377,14 @@ export function PlayerActions({
       })
       .then(() => {
         setResult({ card, ok: true, text: ok });
+        if (action !== 'delete') setUnsure(false);
         after?.();
         onManaged?.(action);
       })
       .catch((e: unknown) => {
         const text = e instanceof Error ? e.message : '';
         const why = trouble(text);
+        if (action !== 'delete' && why === 'noAnswer') setUnsure(true);
         setResult({
           card,
           ok: false,
@@ -395,7 +434,11 @@ export function PlayerActions({
       });
   };
   const give = () => {
-    if (!client || busy || !args) return; // a double tap sends once
+    if (!client || busy) return; // a double tap sends once
+    if (!args) {
+      setGiftResult({ ok: false, text: giftProblem(form.gold, form.gems, form.note) });
+      return;
+    }
     unseen.current = null;
     const sent = giftFor(args);
     const was = form;
@@ -445,6 +488,13 @@ export function PlayerActions({
   return (
     <PlayerActionsView
       name={name}
+      banned={banned}
+      unsure={unsure}
+      switchingOff={switchingOff}
+      onSwitchOff={(a) => {
+        setSwitchingOff(a);
+        setFocus({ id: a ? 'access-keep' : 'access-switch' });
+      }}
       deleting={deleting}
       typed={typed}
       gone={gone}
@@ -467,7 +517,14 @@ export function PlayerActions({
         setFocus({ id: `reset-${s}` });
         run('admin_reset_progress', { p_player: player, p_subject: s }, `Reset ${NAMES[s] ?? s}.`);
       }}
-      onAccess={(on) => manage(on ? 'unban' : 'ban', on ? 'Access is on.' : 'Access is off.')}
+      onAccess={(on) => {
+        if (busy) return; // the question stays until it can be answered
+        if (!on) {
+          setSwitchingOff(false);
+          setFocus({ id: 'access-switch' });
+        }
+        manage(on ? 'unban' : 'ban', on ? 'Access is on.' : 'Access is off.');
+      }}
       onDeleteAsk={(a) => {
         setDeleting(a);
         setTyped('');
@@ -476,7 +533,10 @@ export function PlayerActions({
       onTyped={setTyped}
       onDelete={() =>
         typed === confirmWord(name) &&
-        manage('delete', `Deleted ${name || 'the account'}.`, () => setGone(true))
+        manage('delete', `Deleted ${name || 'the account'}.`, () => {
+          setGone(true);
+          setFocus({ id: 'deleted-note' });
+        })
       }
       onField={(f, v) => setForm((o) => ({ ...o, [f]: v }))}
       onGift={give}

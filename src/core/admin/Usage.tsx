@@ -1,11 +1,18 @@
+import { LoadFailed } from './LoadFailed.tsx';
 import { useEffect, useState } from 'react';
 import { supabase } from '../auth/supabase.ts';
 import { meterState, rows, type Usage } from './usage-rows.ts';
 
 /** Meters: a label, "value of cap", a bar that stops at full and the percent used in words. */
-export function UsageView({ data }: { data: Usage | null | 'error' }) {
+export function UsageView({
+  data,
+  onRetry,
+}: {
+  data: Usage | null | 'error';
+  onRetry?: () => void;
+}) {
   if (data === null) return <p role="status">Checking limits…</p>;
-  if (data === 'error') return <p role="alert">Couldn’t load the limits. Try again later.</p>;
+  if (data === 'error') return <LoadFailed onRetry={onRetry}>Couldn’t load the limits.</LoadFailed>;
   return (
     <section className="admin-usage" aria-labelledby="admin-usage-h">
       <h2 id="admin-usage-h">Usage and limits</h2>
@@ -48,6 +55,7 @@ export function UsageView({ data }: { data: Usage | null | 'error' }) {
 
 export function UsagePanel() {
   const [data, setData] = useState<Usage | null | 'error'>(supabase ? null : 'error');
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!supabase) return;
     let live = true;
@@ -58,6 +66,18 @@ export function UsagePanel() {
     return () => {
       live = false;
     };
-  }, []);
-  return <UsageView data={data} />;
+  }, [tries]);
+  return (
+    <UsageView
+      data={data}
+      onRetry={
+        supabase
+          ? () => {
+              setData(null);
+              setTries((n) => n + 1);
+            }
+          : undefined
+      }
+    />
+  );
 }

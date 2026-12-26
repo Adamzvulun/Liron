@@ -1,3 +1,4 @@
+import { LoadFailed } from './LoadFailed.tsx';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { nextTab, TABS } from './gate.ts';
 import { adminStep, type MfaClient, type Step } from './mfa.ts';
@@ -151,6 +152,12 @@ export function AdminView({
   if (step === null) return <p className="place__loading">Knocking at the door…</p>;
   if (step.kind === 'tabs') return <AdminTabs services={services} />;
   if (step.kind === 'lost' || !client) return lost;
+  if (step.kind === 'failed')
+    return (
+      <div className="admin-door">
+        <LoadFailed onRetry={onStep}>Couldn’t open this door.</LoadFailed>
+      </div>
+    );
   return (
     <MfaStep
       client={client}

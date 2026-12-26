@@ -1,3 +1,4 @@
+import { LoadFailed } from './LoadFailed.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
@@ -44,7 +45,9 @@ export function MessagesView({
   onAsk,
   onDelete,
   onFold,
+  onRetry,
 }: {
+  onRetry?: () => void;
   rows: PlayerMessage[] | null | 'error';
   /** The answers being typed, by message. */
   drafts?: Partial<Record<string, string>>;
@@ -63,7 +66,8 @@ export function MessagesView({
   onFold?: () => void;
 }) {
   if (rows === null) return <p className="place__loading">Loading messages…</p>;
-  if (rows === 'error') return <p role="alert">Couldn’t load the messages. Try again later.</p>;
+  if (rows === 'error')
+    return <LoadFailed onRetry={onRetry}>Couldn’t load the messages.</LoadFailed>;
   const open = rows.filter((m) => !m.closed_at);
   const done = rows
     .filter((m) => m.closed_at)
@@ -242,6 +246,7 @@ export function Messages({
   const sending = useRef(new Set<string>());
   // What to focus once the view has drawn, so focus doesn't fall to <body>.
   const [focus, setFocus] = useState<{ id: string } | null>(null);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!client) return;
     let live = true;
@@ -255,13 +260,17 @@ export function Messages({
     return () => {
       live = false;
     };
-  }, [client]);
+  }, [client, tries]);
   useEffect(() => {
     if (Array.isArray(rows)) onCount?.(rows.filter((m) => !m.closed_at).length);
     else if (rows === 'error') onCount?.('error');
   }, [rows, onCount]);
   useEffect(() => {
-    if (focus) document.getElementById(focus.id)?.focus();
+    if (!focus) return;
+    const el = document.getElementById(focus.id);
+    el?.focus();
+    // With big text a button already partly in view is not scrolled to by focus alone.
+    el?.scrollIntoView({ block: 'nearest' });
   }, [focus]);
   useDraft(
     'message',
@@ -349,6 +358,14 @@ export function Messages({
       onAsk={ask}
       onDelete={remove}
       onFold={() => setClosed(!closed)}
+      onRetry={
+        client
+          ? () => {
+              setRows(null);
+              setTries((n) => n + 1);
+            }
+          : undefined
+      }
     />
   );
 }

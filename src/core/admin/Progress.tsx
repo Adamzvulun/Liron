@@ -1,3 +1,4 @@
+import { LoadFailed } from './LoadFailed.tsx';
 import { useEffect, useState } from 'react';
 import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
@@ -41,10 +42,16 @@ export function PlayerRoads({ roads }: { roads: readonly PlayerRoad[] }) {
 }
 
 /** null: loading; 'error': the call failed. */
-export function ProgressView({ roads }: { roads: RoadCount[] | null | 'error' }) {
+export function ProgressView({
+  roads,
+  onRetry,
+}: {
+  roads: RoadCount[] | null | 'error';
+  onRetry?: () => void;
+}) {
   if (roads === null) return <p role="status">Counting the roads…</p>;
   if (roads === 'error')
-    return <p role="alert">Couldn’t load the road numbers. Try again later.</p>;
+    return <LoadFailed onRetry={onRetry}>Couldn’t load the road numbers.</LoadFailed>;
   return (
     <div className="admin-progress">
       {roads.map((r) => {
@@ -96,6 +103,7 @@ export function ProgressView({ roads }: { roads: RoadCount[] | null | 'error' })
 
 export function Progress() {
   const [roads, setRoads] = useState<RoadCount[] | null | 'error'>(supabase ? null : 'error');
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!supabase) return;
     let live = true;
@@ -116,6 +124,18 @@ export function Progress() {
     return () => {
       live = false;
     };
-  }, []);
-  return <ProgressView roads={roads} />;
+  }, [tries]);
+  return (
+    <ProgressView
+      roads={roads}
+      onRetry={
+        supabase
+          ? () => {
+              setRoads(null);
+              setTries((n) => n + 1);
+            }
+          : undefined
+      }
+    />
+  );
 }

@@ -1,8 +1,9 @@
+import { LoadFailed } from './LoadFailed.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { ownSession } from '../auth/pageAccount.ts';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
-import { initials } from './players.ts';
+import { dayText, initials } from './players.ts';
 import { SIGNED_OUT, trouble } from './noAnswer.ts';
 import { SignInAgain } from './SignInAgain.tsx';
 import { acceptRequest, declineRequest, loadRequests, type SignUp } from './requests.ts';
@@ -66,7 +67,9 @@ export function RequestsView({
   onAsk,
   onAccept,
   onDecline,
+  onRetry,
 }: {
+  onRetry?: () => void;
   rows: SignUp[] | null | 'error';
   asking: string | null;
   /** A decline that didn’t go through; 'out' when the sign-in ran out. */
@@ -84,7 +87,8 @@ export function RequestsView({
   onDecline: (id: string) => void;
 }) {
   if (rows === null) return <p className="place__loading">Loading requests…</p>;
-  if (rows === 'error') return <p role="alert">Couldn’t load the requests. Try again later.</p>;
+  if (rows === 'error')
+    return <LoadFailed onRetry={onRetry}>Couldn’t load the requests.</LoadFailed>;
   const waiting = waitingIn(rows, answers);
   const shown = all ? rows : foldedRows(rows, answers, dropped);
   return (
@@ -126,7 +130,7 @@ export function RequestsView({
                     )}
                   </p>
                   <p className="admin-card__meta">
-                    Asked <time dateTime={r.created_at}>{r.created_at.slice(0, 10)}</time>
+                    Asked <time dateTime={r.created_at}>{dayText(r.created_at)}</time>
                   </p>
                 </div>
               </div>
@@ -217,6 +221,7 @@ export function Requests({
   const tries = useRef<Record<string, number>>({});
   // What to focus once the view has drawn: a clicked button unmounts, and focus must not fall to <body>.
   const [focus, setFocus] = useState<{ id: string; center?: boolean; top?: number } | null>(null);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!client) return;
     let live = true;
@@ -226,7 +231,7 @@ export function Requests({
     return () => {
       live = false;
     };
-  }, [client]);
+  }, [client, tries]);
   useEffect(() => {
     if (Array.isArray(rows)) onCount?.(waitingIn(rows, answers));
     else if (rows === 'error') onCount?.('error');
@@ -355,6 +360,14 @@ export function Requests({
       onAsk={ask}
       onAccept={accept}
       onDecline={decline}
+      onRetry={
+        client
+          ? () => {
+              setRows(null);
+              setTries((n) => n + 1);
+            }
+          : undefined
+      }
     />
   );
 }

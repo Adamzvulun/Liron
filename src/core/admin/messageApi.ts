@@ -1,17 +1,22 @@
 import type { Db } from '../auth/db.ts';
 import { trouble, waiting } from './noAnswer.ts';
 
-/** The message on the board now; unlike the square’s own read, a failure throws. */
-export async function onBoard(client: Pick<Db, 'from'>, signal: AbortSignal): Promise<string> {
+export type Board = { text: string; until?: string };
+
+/** The message on the board now, or null; unlike the square’s own read, a failure throws. */
+export async function board(client: Pick<Db, 'from'>, signal: AbortSignal): Promise<Board | null> {
   const { data, error } = await client
     .from('announcements')
-    .select('text')
+    .select('text, until')
     .order('id', { ascending: false })
     .limit(1)
     .abortSignal(signal);
   if (error) throw new Error(error.message);
-  return (data?.[0] as { text?: string } | undefined)?.text ?? '';
+  return (data?.[0] as Board | undefined) ?? null;
 }
+
+export const onBoard = async (client: Pick<Db, 'from'>, signal: AbortSignal): Promise<string> =>
+  (await board(client, signal))?.text ?? '';
 
 /** Sends one admin rpc; any error throws, so a failed call is never shown as done. */
 export async function send(
