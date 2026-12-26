@@ -26,6 +26,7 @@ export const PHONE_SPECS = [
   'challenge-answer',
   'challenges',
   'city-speed',
+  'combo',
   'city',
   'corner-decorate',
   'corner-furniture',

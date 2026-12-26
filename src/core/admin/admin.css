@@ -27,7 +27,8 @@
 
 .admin-stats__tiles {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  /* At most two, and one where big text leaves no room for two. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(6rem, 40%)), 1fr));
   gap: 8px;
   margin: 0;
 }
@@ -177,8 +178,14 @@
   white-space: nowrap;
 }
 
+/* Where big text leaves no room beside its name, the figure goes under it. */
+.admin-usage__label > :first-child {
+  flex: 1 1 4rem;
+}
+
 .admin-usage__label {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
   font-size: 0.9rem;
@@ -1000,6 +1007,11 @@
   margin: 0;
 }
 
+/* A long name with no space in it breaks, rather than widen the page. */
+.admin-head h2 {
+  overflow-wrap: anywhere;
+}
+
 .admin-head h2:focus-visible {
   outline: var(--outline-ui);
   outline-offset: 2px;
@@ -1150,6 +1162,13 @@
     grid-template-columns: auto 1fr auto;
   }
 
+  /* Beside the figures, the name keeps a column as wide as its longest word, as far as a share of
+     the screen: with every letter a place to break, the figures took the room. */
+  .admin-head h2 {
+    max-width: 45vw;
+    overflow-wrap: break-word;
+  }
+
   .admin-roads {
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   }
@@ -1222,4 +1241,83 @@
   outline: 3px solid var(--lamplight);
   outline-offset: 3px;
   box-shadow: none;
+}
+
+/* Big text on a phone (#1459): measured in the text’s own size, so at the usual size nothing here
+   applies, down to a 320 px screen. */
+/* Not the code step: its width comes from its content, which containment would take away. */
+.admin__panel:not(.admin-mfa) {
+  container-type: inline-size;
+}
+
+@container (max-width: 11em) {
+  /* The initials’ circle grows with them, and a button is never narrower than its words. */
+  .admin-card__av {
+    width: 2.4em;
+    height: 2.4em;
+  }
+
+  .admin-card__btns .admin__tab {
+    flex: 1 0 auto;
+  }
+
+  /* The name has the card’s whole width, under the initials. */
+  .admin-head {
+    padding-inline: 6px;
+  }
+
+  .admin-head > div {
+    grid-column: 1 / -1;
+  }
+
+  .admin-card--row,
+  .admin-card__top {
+    flex-wrap: wrap;
+  }
+
+  .admin-card__open,
+  .admin-card__top > div {
+    flex-basis: 100%;
+  }
+
+  /* Three columns don’t fit: each step, then its figures under it. */
+  .admin-progress .admin-progress__table,
+  .admin-progress .admin-progress__table :is(caption, tbody, tr, th, td) {
+    display: block;
+  }
+
+  .admin-progress .admin-progress__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .admin-progress .admin-progress__table tbody tr {
+    border-bottom: 1px solid var(--ink);
+  }
+
+  .admin-progress .admin-progress__table tbody :is(th, td) {
+    padding-block: 2px;
+    border-bottom: 0;
+  }
+
+  /* Read out from the column’s heading already, so empty for a screen reader. */
+  .admin-progress .admin-progress__table td:nth-of-type(1):not([colspan])::before {
+    content: 'Players: ';
+    content: 'Players: ' / '';
+  }
+
+  .admin-progress .admin-progress__table td:nth-of-type(2)::before {
+    content: 'Stalled: ';
+    content: 'Stalled: ' / '';
+  }
+}
+
+/* A name from the public sign-up form may be one long word: it breaks, rather than widen the page. */
+.admin-card__ask,
+.admin-act__fields label {
+  overflow-wrap: anywhere;
 }

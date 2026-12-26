@@ -21,6 +21,7 @@ import {
 } from './sets.ts';
 import { Compare } from './Compare.tsx';
 import type { Heard } from '../../../core/speech.ts';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
@@ -37,12 +38,22 @@ type Stage =
       questions: UnderstandQuestion[];
       index: number;
       right: string[];
+      /** Each answer by ear in order, right or not, for the combo. */
+      marks: boolean[];
       skipped: string[];
     }
-  | { kind: 'say'; index: number; right: string[]; said: string[]; skipped: string[] }
+  | {
+      kind: 'say';
+      index: number;
+      right: string[];
+      marks: boolean[];
+      said: string[];
+      skipped: string[];
+    }
   | {
       kind: 'result';
       right: string[];
+      marks: boolean[];
       said: string[];
       asked: number;
       short: boolean;
@@ -123,11 +134,15 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
       questions: understandQuestions([...phrases, ...reviews], pool, seeded(now)),
       index: 0,
       right: [],
+      marks: [],
       skipped: [],
     });
   };
 
-  const finish = (right: string[], said: string[], skipped: string[], now: number) => {
+  const finish = (
+    { right, marks, said, skipped }: Extract<Stage, { kind: 'say' }>,
+    now: number,
+  ) => {
     const passed = !allDone && setPassed(phrases, right, skipped);
     const next: ArabicProgress = {
       ...progress,
@@ -146,7 +161,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
       phrases.filter((p) => !skipped.includes(p.id)).length,
       phrases.length,
     );
-    setStage({ kind: 'result', right, said, asked, short, passed, nextTitle });
+    setStage({ kind: 'result', right, marks, said, asked, short, passed, nextTitle });
     const at = new Date();
     (async () => {
       const reviewGrades = heard.map((p) => {
@@ -165,7 +180,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
           itemId: p.id,
           score: right.includes(p.id) ? 1 : 0,
         })),
-        xp: coffeeXp(right.length, said.length, passed),
+        xp: coffeeXp(marks, said.length, passed),
         minutes: (now - started) / 60000,
         events: coffeeEvents(!short),
         at,
@@ -179,11 +194,12 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
   const advance = (
     at: Extract<Stage, { kind: 'understand' }>,
     right: string[],
+    marks: boolean[],
     skipped: string[],
   ) => {
     if (at.index + 1 < at.questions.length)
-      setStage({ ...at, index: at.index + 1, right, skipped });
-    else setStage({ kind: 'say', index: 0, right, said: [], skipped });
+      setStage({ ...at, index: at.index + 1, right, marks, skipped });
+    else setStage({ kind: 'say', index: 0, right, marks, said: [], skipped });
   };
 
   const current = stage.kind === 'understand' ? stage.questions[stage.index] : undefined;
@@ -246,11 +262,19 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
           question={current}
           index={stage.index}
           count={stage.questions.length}
+          before={stage.marks}
           play={play}
           onAnswered={(ok) =>
-            advance(stage, ok ? [...stage.right, current.phrase.id] : stage.right, stage.skipped)
+            advance(
+              stage,
+              ok ? [...stage.right, current.phrase.id] : stage.right,
+              [...stage.marks, ok],
+              stage.skipped,
+            )
           }
-          onSkip={() => advance(stage, stage.right, [...stage.skipped, current.phrase.id])}
+          onSkip={() =>
+            advance(stage, stage.right, stage.marks, [...stage.skipped, current.phrase.id])
+          }
         />
       )}
       {stage.kind === 'say' && (
@@ -266,7 +290,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
             const said = ok && p ? [...stage.said, p.id] : stage.said;
             if (stage.index + 1 < phrases.length)
               setStage({ ...stage, index: stage.index + 1, said });
-            else finish(stage.right, said, stage.skipped, now);
+            else finish({ ...stage, said }, now);
           }}
         />
       )}
@@ -291,9 +315,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
                     ? 'More than half of this set’s phrases were skipped, so it doesn’t pass this time.'
                     : `Understood by ear. Reach ${Math.round(SET_PASS * 100)}% to pass the set.`}
           </p>
-          <p className="arabic__xp">
-            +{coffeeXp(stage.right.length, stage.said.length, stage.passed)} XP
-          </p>
+          <p className="arabic__xp">+{coffeeXp(stage.marks, stage.said.length, stage.passed)} XP</p>
           <NextStep onHere={() => setStage({ kind: 'start' })} />
           <Button onClick={() => setStage({ kind: 'start' })}>Another round</Button>
         </div>
@@ -363,6 +385,7 @@ function Understand({
   question,
   index,
   count,
+  before,
   play: rawPlay,
   onAnswered,
   onSkip,
@@ -370,6 +393,7 @@ function Understand({
   question: UnderstandQuestion;
   index: number;
   count: number;
+  before: readonly boolean[];
   play: Play;
   onAnswered: (right: boolean) => void;
   onSkip: () => void;
@@ -409,19 +433,22 @@ function Understand({
           </button>
         ))}
       </div>
-      {picked !== null && (
-        <div className="arabic__feedback" aria-live="polite">
-          <p className={picked === phrase.meaning ? 'arabic__good' : 'arabic__bad'}>
-            {picked === phrase.meaning
-              ? 'Right!'
-              : `Not quite: it was “${phrase.meaning}${endsSentence(phrase.meaning) ? '' : '.'}”`}
-          </p>
-          <PhraseCard phrase={phrase} play={play} />
-          <Button onClick={() => onAnswered(picked === phrase.meaning)} autoFocus>
-            Next
-          </Button>
-        </div>
-      )}
+      <div className="arabic__feedback" aria-live="polite">
+        {picked !== null && (
+          <>
+            <p className={picked === phrase.meaning ? 'arabic__good' : 'arabic__bad'}>
+              {picked === phrase.meaning
+                ? 'Right!'
+                : `Not quite: it was “${phrase.meaning}${endsSentence(phrase.meaning) ? '' : '.'}”`}
+            </p>
+            {picked === phrase.meaning && <ComboMark before={before} />}
+            <PhraseCard phrase={phrase} play={play} />
+            <Button onClick={() => onAnswered(picked === phrase.meaning)} autoFocus>
+              Next
+            </Button>
+          </>
+        )}
+      </div>
     </div>
   );
 }

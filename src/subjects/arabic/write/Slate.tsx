@@ -7,6 +7,8 @@ import { seeded } from '../lesson/questions.ts';
 import { isSecondTap } from '../doubleTap.ts';
 import { dilate, FREE_PASS, gridFrom, scoreTrace, TRACE_PASS, type TraceScore } from './trace.ts';
 import { drawGlyph, FONT, GRID, glyphGrid, PAD } from './glyph.ts';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
+import { comboBonus } from '../../../core/progress/combo.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
@@ -49,6 +51,9 @@ function slateLetters(p: ArabicProgress, seed: number): Letter[] {
 
 /** Writing is slow: 4 XP per good shape keeps the slate near 10 XP a minute (2026-11-04 review). */
 const XP_PER_SHAPE = 4;
+const passed = (a: Attempt) => a.score.passed;
+const xpOf = (all: Attempt[]) =>
+  all.filter(passed).length * XP_PER_SHAPE + comboBonus(all.map(passed));
 export function Slate({ api }: { api: SubjectApi }) {
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [failed, setFailed] = useState(false);
@@ -124,7 +129,7 @@ export function Slate({ api }: { api: SubjectApi }) {
       await api.saveSession({
         ...(state && { state }),
         results: [...byLetter].map(([itemId, score]) => ({ skill: 'write', itemId, score })),
-        xp: all.filter((a) => a.score.passed).length * XP_PER_SHAPE,
+        xp: xpOf(all),
         minutes: (Date.now() - started) / 60000,
         events: [{ kind: 'slate' }],
         at,
@@ -202,6 +207,7 @@ export function Slate({ api }: { api: SubjectApi }) {
                       ? 'Some of the letter is missing.'
                       : 'Too much ink outside the letter.'}
               </p>
+              {score.passed && <ComboMark before={attempts.map(passed)} />}
               <Button onClick={next} autoFocus>
                 Next
               </Button>
@@ -216,9 +222,7 @@ export function Slate({ api }: { api: SubjectApi }) {
             {attempts.filter((a) => a.score.passed).length} / {attempts.length}
           </p>
           <p>Shapes that looked right. Writing helps the letters stick when you read.</p>
-          <p className="arabic__xp">
-            +{attempts.filter((a) => a.score.passed).length * XP_PER_SHAPE} XP
-          </p>
+          <p className="arabic__xp">+{xpOf(attempts)} XP</p>
           <NextStep />
         </div>
       )}
