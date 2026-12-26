@@ -216,7 +216,7 @@ export function Requests({
   /** Each card's last press, so an earlier one's late failure doesn't speak for it. */
   const tries = useRef<Record<string, number>>({});
   // What to focus once the view has drawn: a clicked button unmounts, and focus must not fall to <body>.
-  const [focus, setFocus] = useState<{ id: string; center?: boolean } | null>(null);
+  const [focus, setFocus] = useState<{ id: string; center?: boolean; top?: number } | null>(null);
   useEffect(() => {
     if (!client) return;
     let live = true;
@@ -234,6 +234,11 @@ export function Requests({
   useEffect(() => {
     if (!focus) return;
     const el = document.getElementById(focus.id);
+    // Back to where it was tapped, under the cards that opened above it: the browser’s anchoring
+    // holds a card over them, and Safari may have none. Whatever scrolls takes the difference.
+    if (el && focus.top !== undefined)
+      for (let box = el.parentElement; box; box = box.parentElement)
+        box.scrollTop += el.getBoundingClientRect().top - focus.top;
     el?.focus();
     // The list just shrank above it: bring it back into sight, with the cards over it.
     if (focus.center) el?.scrollIntoView({ block: 'center' });
@@ -245,7 +250,11 @@ export function Requests({
   };
   const fold = () => {
     setAll(!all);
-    if (!all || !Array.isArray(rows)) return;
+    if (!all) {
+      const top = document.getElementById('req-fold')?.getBoundingClientRect().top;
+      return setFocus({ id: 'req-fold', top });
+    }
+    if (!Array.isArray(rows)) return;
     // Only what is done by now is put away: a late answer must have somewhere to show.
     const done = new Set(rows.filter((r) => isDone(answers[r.id])).map((r) => r.id));
     setDropped(done);
