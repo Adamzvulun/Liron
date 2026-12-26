@@ -8,6 +8,7 @@ import type { HallStation } from '../../../core/hall/StationSign.tsx';
 import type { SkillRating, SubjectApi } from '../../../core/subject.ts';
 import {
   charWpmOf,
+  speedOf,
   parseProgress,
   pendingTrial,
   unlockedChars,
@@ -318,8 +319,7 @@ export function Hall({
         <div>
           <dt>Speed</dt>
           <dd>
-            {Math.min(progress.effWpm, charWpmOf(progress))}{' '}
-            <small>wpm, letters at {charWpmOf(progress)}</small>
+            {speedOf(progress).effWpm} <small>wpm, letters at {charWpmOf(progress)}</small>
           </dd>
         </div>
       </dl>

@@ -43,9 +43,9 @@ describe('Morse progress', () => {
   });
 
   it('reads an old save as 20 wpm with no override and no rungs', () => {
-    const p = parseProgress({ unlocked: 5, effWpm: 12 });
+    const p = parseProgress({ unlocked: 5, effWpm: 7 });
     expect([p.charWpm, p.override, p.rungs]).toEqual([20, null, []]);
-    expect(speedOf(p)).toEqual({ charWpm: 20, effWpm: 12 });
+    expect(speedOf(p)).toEqual({ charWpm: 20, effWpm: 7 });
   });
 
   it('plays at the override, else the automatic speed, never past the ladder', () => {
@@ -60,11 +60,12 @@ describe('Morse progress', () => {
   });
 
   it('keeps Farnsworth spacing automatic and below the character speed', () => {
-    expect(speedOf(parseProgress({ override: 18, effWpm: 20 }))).toEqual({
+    expect(speedOf(parseProgress({ unlocked: 41, override: 18, effWpm: 20 }))).toEqual({
       charWpm: 18,
       effWpm: 18,
     });
-    expect(speedOf(parseProgress({ rungs: [22], charWpm: 22, effWpm: 21 }))).toEqual({
+    const rung = { unlocked: 41, rungs: [22], charWpm: 22, effWpm: 21 };
+    expect(speedOf(parseProgress(rung))).toEqual({
       charWpm: 22,
       effWpm: 21,
     });
@@ -81,9 +82,47 @@ describe('Morse progress', () => {
     expect(toMeet({ ...second.next, met: ['K', 'M'] })).toEqual(['U']);
   });
 
+  it('holds the overall speed under a ceiling by the letters open (#1547)', () => {
+    const table = [
+      [2, 8],
+      [8, 8],
+      [9, 10],
+      [16, 10],
+      [17, 12],
+      [24, 12],
+      [25, 15],
+      [32, 15],
+      [33, 18],
+      [40, 18],
+      [41, 20],
+    ] as const;
+    for (const [unlocked, effWpm] of table)
+      expect(speedOf(parseProgress({ unlocked, effWpm: 35 }))).toEqual({ charWpm: 20, effWpm });
+  });
+
+  it('steps from the speed played, not the saved one, and reading changes nothing', () => {
+    const p = parseProgress({ unlocked: 10, effWpm: 14 });
+    expect(speedOf(p).effWpm).toBe(10);
+    expect(p.effWpm).toBe(14);
+    expect(applyRun(p, run('KMKMK', ''), at).next.effWpm).toBe(9);
+    expect(applyRun(p, run('KMKMK', 'KMKMK'), at).next.effWpm).toBe(10);
+  });
+
+  it('never goes under 5 wpm, and a saved 5 is read back', () => {
+    const p = parseProgress({ effWpm: 5 });
+    expect(p.effWpm).toBe(5);
+    expect(applyRun(p, run('KMKMK', ''), at).next.effWpm).toBe(5);
+  });
+
+  it('gives the ceiling of the new count when two runs open a letter', () => {
+    const p = parseProgress({ unlocked: 8, trials: [1], effWpm: 8, recent: [1] });
+    const { next } = applyRun(p, run('KMKMK', 'KMKMK'), at);
+    expect([next.unlocked, next.effWpm]).toEqual([9, 9]);
+  });
+
   it('adjusts speed and smooths each character’s accuracy', () => {
     const { next } = applyRun(NEW_PROGRESS, run('KKKKMMMMMM', 'KKKKMMMMKK'), at);
-    expect(next.effWpm).toBe(9); // 80%: one step slower
+    expect(next.effWpm).toBe(5); // 80%: one step slower than the 6 it started at
     expect(next.accuracy).toEqual({ K: 1, M: 4 / 6 });
     expect(next.lastRunAt).toBe(at.toISOString());
     expect(weightsFor(next, new Set(['K'])).get('K')).toBe(2);
@@ -214,6 +253,10 @@ describe('chapter trials (#34)', () => {
     const passed = applyTrial(atEnd, ch1, perfect(50), at);
     expect(passed.passed).toBe(true);
     expect(passed.next).toMatchObject({ unlocked: 9, trials: [1], recent: [] });
+    // The ceiling is the ninth letter’s; a failed trial leaves the eighth’s (#1547).
+    const atCeiling = { ...atEnd, effWpm: 8 };
+    expect(applyTrial(atCeiling, ch1, perfect(50), at).next.effWpm).toBe(9);
+    expect(applyTrial(atCeiling, ch1, perfect(20), at).next.effWpm).toBe(8);
     expect(applyTrial(atEnd, ch1, run('K'.repeat(50), 'K'.repeat(40)), at).passed).toBe(false);
     expect(applyTrial(atEnd, ch1, perfect(20), at).passed).toBe(false);
     expect(applyTrial(atEnd, ch1, run('KMKMK', 'KMKMK'), at).next.recent).toEqual([0.95]);

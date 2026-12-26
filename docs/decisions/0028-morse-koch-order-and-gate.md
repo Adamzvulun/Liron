@@ -30,6 +30,9 @@ Sources are in [the lesson design](../game/morse-lessons.md#sources).
 - *Corrected 2026-11-03:* the first version said a run was 50 characters. At 10 wpm overall that is only about 1 minute, too short for the comparison, so a run is now set by time.
 - The details are in [the lesson design](../game/morse-lessons.md).
 
+## Amendment (2026-12-26, #1547)
+One run is **1 minute** of sound, not 2, so two runs are about 2 minutes: less than Koch's 5-minute test. The player found the lessons too long and the spaces between letters too short. The order and the 90% gate stand. The speed rules that changed with it are in [the lesson design](../game/morse-lessons.md#speed-farnsworth-adr-0009).
+
 ## Consequences
 - #31's acceptance criteria stand as written (they already say K and M).
 - The order lives in the content file, not in code, so it could change later without a rebuild of the lessons logic.
