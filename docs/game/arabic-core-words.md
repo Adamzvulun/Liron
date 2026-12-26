@@ -425,7 +425,7 @@ Micro-stories made only of words you know: **the regulars' tales (#491, 2026-11-
 
 **A rank that waits on something skipped** (a trial, the slate, the phrase sets, a count) says so on the road, with what it waits for (“Guest waits: Pass the Painted Sign. It’s in Your journey.”). The road goes on to the end of the next chapter, as past any wait.
 
-**A later trial passed first** pays its XP at once and its chest later, because the database counts `trial-N` only after `trial-(N-1)`. For a placed player, or one whose trials are not in rising order, Arabic saves therefore carry passed trials again (`trialEvents.ts`; everyone else’s saves are as before): all of them when a pass fills the gap, in saves of at most 50 events, and otherwise up to 45 a session, the next part each time, so a lost save is made up. A repeat pays nothing more.
+**A later trial passed first** pays its XP at once and its chest later, because the database counts `trial-N` only after `trial-(N-1)`. For a player placed now or before (`wasPlaced` stays after going back), Arabic saves therefore carry passed trials again (`trialEvents.ts`; everyone else’s saves are as before): all of them when a pass fills the gap, in saves of at most 50 events, and otherwise up to 45 a session, the next part each time, so a lost save is made up. A repeat pays nothing more.
 
 ## 5. The regulars ("The Long Road In", chapters 2 onward) (#161, #205)
 - **Chapter numbers are plain numbers** ("Chapter 88: The Monk and the Swallows"), in both questlines, since 2026-11-11: Adam didn't like the Roman numerals. The Roman numerals below (II, LXXXVIII) are the same chapters, as the notes were written at the time.

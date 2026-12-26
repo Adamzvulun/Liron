@@ -139,6 +139,8 @@ const Progress = z.object({
   ),
   /** A placed player went back while a song of theirs was saved: the singer’s corner stays. */
   songKept: z.optional(z.catch(z.boolean(), false)),
+  /** Set by being placed, and kept on the way back: the trial events stay sent again. */
+  wasPlaced: z.optional(z.catch(z.boolean(), false)),
 });
 export type ArabicProgress = z.infer<typeof Progress>;
 
@@ -315,6 +317,7 @@ export function place(p: ArabicProgress, known: number): ArabicProgress {
     lesson: Math.min(n + 1, LESSON_COUNT),
     done: n >= LESSON_COUNT,
     placed: n,
+    ...(n > 0 && { wasPlaced: true }),
     words: { ...p.words, chapter: Math.max(1, n - LESSON_COUNT + 1) },
   };
 }

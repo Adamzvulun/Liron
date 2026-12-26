@@ -12,6 +12,7 @@ import {
   NEW_PROGRESS,
   place,
   skippedTrials,
+  startOver,
   type ArabicProgress,
 } from '../../src/subjects/arabic/progress.ts';
 import { CHAPTER, REGULARS } from '../../src/subjects/arabic/questline.ts';
@@ -119,6 +120,18 @@ describe('the rewards of a placed player’s trials', () => {
     expect(await chests()).toEqual(upTo(62));
     expect(await xp()).toBe(before);
   }, 60_000);
+
+  it('went back to the beginning: a trial the database dropped is still paid', async () => {
+    const api = page();
+    let p = place(NEW_PROGRESS, LESSON_COUNT + 1);
+    p = await pass(api, p, 2);
+    expect(await chests()).toEqual([]);
+    p = startOver(p);
+    p = await pass(api, p, 1);
+    await pass(api, p, 3);
+    expect(await chests()).toEqual([1, 2, 3]);
+    expect(await xp()).toBe(xpOf(1) + xpOf(2) + xpOf(3));
+  });
 
   it('more waiting than one save takes: all paid as the gap is filled', async () => {
     const api = page();

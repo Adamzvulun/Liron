@@ -2,14 +2,23 @@
 // chapter begins, for they are past both.
 import type { ReactNode } from 'react';
 import { Button } from '../../../core/ui/Button.tsx';
+import { skippedTrials, type ArabicProgress } from '../progress.ts';
 
 /** Said under a pass whose chest the database holds back until the earlier trials are passed. */
-export function ChestWaits({ count }: { count: number }) {
+export function ChestWaits({ progress: p, trial }: { progress: ArabicProgress; trial: number }) {
+  const count = Array.from({ length: trial - 1 }, (_, i) => i + 1).filter((n) =>
+    n === 1 ? !p.guest : !p.words.trials.includes(n),
+  ).length;
   if (count === 0) return null;
+  const one = count === 1;
+  // Your journey offers them only to a player placed past them; else the road comes to them.
+  const listed = skippedTrials(p).some((n) => n < trial);
   return (
     <p>
-      Its chest comes once you pass the earlier {count === 1 ? 'trial' : 'trials'} too.{' '}
-      {count === 1 ? 'It’s' : 'They’re'} in Your journey.
+      Its chest comes once you pass the earlier {one ? 'trial' : 'trials'} too.{' '}
+      {listed
+        ? `${one ? 'It’s' : 'They’re'} in Your journey.`
+        : `The road brings you to ${one ? 'it' : 'them'}.`}
     </p>
   );
 }
@@ -20,7 +29,7 @@ export function SkippedResult({
   accuracy,
   passed,
   xp,
-  chestWaits,
+  chest,
   onAgain,
   onLeave,
   children,
@@ -30,8 +39,8 @@ export function SkippedResult({
   accuracy: number;
   passed: boolean;
   xp: number;
-  /** How many earlier trials its chest waits for. */
-  chestWaits: number;
+  /** The note that its chest waits, if it does. */
+  chest: ReactNode;
   onAgain: () => void;
   onLeave: () => void;
   children?: ReactNode;
@@ -46,7 +55,7 @@ export function SkippedResult({
         <>
           {children}
           <p>Your lessons stay where they are.</p>
-          <ChestWaits count={chestWaits} />
+          {chest}
           <Button onClick={onLeave}>Back to your journey</Button>
         </>
       ) : (

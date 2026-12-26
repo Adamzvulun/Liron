@@ -13,6 +13,7 @@ import {
   applyTrial,
   applyWordSession,
   applyWordTrial,
+  type ArabicProgress,
   metIds,
   NEW_PROGRESS,
   parseProgress,
@@ -22,7 +23,6 @@ import {
   startOver,
   wordsOpen,
 } from './progress.ts';
-import { waitingBefore } from './trialEvents.ts';
 import { questStatus, REGULARS, regularStatus } from './questline.ts';
 import { ARABIC_CHECKS } from './road.ts';
 import { spellOpen } from './write/spell.ts';
@@ -43,13 +43,25 @@ const spy = () => {
 describe('place', () => {
   it('counts letter lessons first, then word chapters, and changes nothing else', () => {
     expect(place(NEW_PROGRESS, 0)).toEqual(NEW_PROGRESS);
-    expect(place(NEW_PROGRESS, 3)).toEqual({ ...NEW_PROGRESS, lesson: 4, placed: 3 });
-    expect(place(NEW_PROGRESS, L)).toEqual({ ...NEW_PROGRESS, lesson: L, done: true, placed: L });
+    expect(place(NEW_PROGRESS, 3)).toEqual({
+      ...NEW_PROGRESS,
+      lesson: 4,
+      placed: 3,
+      wasPlaced: true,
+    });
+    expect(place(NEW_PROGRESS, L)).toEqual({
+      ...NEW_PROGRESS,
+      lesson: L,
+      done: true,
+      placed: L,
+      wasPlaced: true,
+    });
     expect(place(NEW_PROGRESS, L + 3)).toEqual({
       ...NEW_PROGRESS,
       lesson: L,
       done: true,
       placed: L + 3,
+      wasPlaced: true,
       words: { ...NEW_PROGRESS.words, chapter: 4 },
     });
   });
@@ -196,10 +208,12 @@ describe('a player never placed, with many trials', () => {
     ]);
   });
 
-  it('who took them out of order, after going back, is sent them again', async () => {
+  it('who was placed once, and went back, is sent them again, even in rising order', async () => {
     const { api, trials: kinds } = spy();
-    await reportWords(api, { ...p, words: { ...p.words, trials: [61, 2] } }, [], false, 1);
-    expect(kinds()).toEqual(['trial-1', 'trial-2']);
+    const back = startOver(place(NEW_PROGRESS, L + 2));
+    const state = { ...back, guest: true, words: { ...back.words, trials: [2, 3] } };
+    await reportWords(api, parseProgress(state), [], false, 1);
+    expect(kinds()).toEqual(['trial-1', 'trial-2', 'trial-3']);
   });
 });
 
@@ -276,24 +290,34 @@ describe('the trial events a save carries', () => {
 });
 
 describe('the note under a pass whose chest waits', () => {
-  const said = (guest: boolean, trials: number[], trial: number) => {
-    const p = { ...NEW_PROGRESS, guest, words: { ...NEW_PROGRESS.words, trials } };
-    return renderToStaticMarkup(
-      createElement(ChestWaits, { count: waitingBefore(p, trial) }),
-    ).replace(/<[^>]+>/g, '');
+  const said = (p: ArabicProgress, trial: number) =>
+    renderToStaticMarkup(createElement(ChestWaits, { progress: p, trial })).replace(/<[^>]+>/g, '');
+  /** Placed past five word chapters: the Sign and regulars’ trials 2 to 6 are skipped. */
+  const at = (guest: boolean, trials: number[]) => {
+    const p = place(NEW_PROGRESS, L + 5);
+    return { ...p, guest, words: { ...p.words, trials } };
   };
 
   it('speaks of one trial when only one is missing', () => {
     const one = 'Its chest comes once you pass the earlier trial too. It’s in Your journey.';
-    expect(said(false, [], 2)).toBe(one);
-    expect(said(true, [3], 3)).toBe(one);
+    expect(said(at(false, []), 2)).toBe(one);
+    expect(said(at(true, [3]), 3)).toBe(one);
   });
 
   it('speaks of several, and says nothing when none is', () => {
-    expect(said(false, [3], 3)).toBe(
+    expect(said(at(false, [3]), 3)).toBe(
       'Its chest comes once you pass the earlier trials too. They’re in Your journey.',
     );
-    expect(said(true, [2, 3], 3)).toBe('');
-    expect(said(true, [], 1)).toBe('');
+    expect(said(at(true, [2, 3]), 3)).toBe('');
+    expect(said(at(true, []), 1)).toBe('');
+  });
+
+  it('after going back, doesn’t send them to Your journey: the road brings them', () => {
+    expect(said(startOver(at(false, [])), 2)).toBe(
+      'Its chest comes once you pass the earlier trial too. The road brings you to it.',
+    );
+    expect(said(startOver(at(false, [])), 3)).toBe(
+      'Its chest comes once you pass the earlier trials too. The road brings you to them.',
+    );
   });
 });

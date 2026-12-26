@@ -3,8 +3,7 @@ import { lessonNow } from '../../../core/pause.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { LESSON_COUNT } from '../letters.ts';
 import { applyTrial, parseProgress, skippedTrials, type ArabicProgress } from '../progress.ts';
-import { SkippedResult } from './SkippedResult.tsx';
-import { waitingBefore } from '../trialEvents.ts';
+import { ChestWaits, SkippedResult } from './SkippedResult.tsx';
 import { CHAPTER, questStatus } from '../questline.ts';
 import { ArabicText } from '../ArabicText.tsx';
 import { DECK, wordsFrom, type Word } from '../words.ts';
@@ -154,7 +153,7 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave?: () => void 
           accuracy={trial.accuracy}
           passed={stage.passed}
           xp={xpFor(stage.answers, stage.passed ? trial.xp : 0)}
-          chestWaits={waitingBefore(progress, CHAPTER.number)}
+          chest={<ChestWaits progress={progress} trial={CHAPTER.number} />}
           onAgain={begin}
           onLeave={onLeave}
         >

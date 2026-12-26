@@ -15,7 +15,6 @@ import { endsSentence, longChoices, seeded } from '../lesson/questions.ts';
 import { ArabicText, FitWord } from '../ArabicText.tsx';
 import { regularStatus, type Regular } from '../questline.ts';
 import { ChestWaits, SkippedResult } from '../lesson/SkippedResult.tsx';
-import { waitingBefore } from '../trialEvents.ts';
 import { useAudio } from '../lesson/useAudio.ts';
 import { SoundNotice } from '../lesson/Sound.tsx';
 import { useSound, type Play } from '../lesson/useSound.ts';
@@ -567,7 +566,7 @@ export function WordLessons({
           accuracy={stage.trial.trial.accuracy}
           passed={stage.passed}
           xp={wordXp(stage.answers, false) + (stage.passed ? stage.trial.trial.xp : 0)}
-          chestWaits={waitingBefore(progress, stage.trial.number)}
+          chest={<ChestWaits progress={progress} trial={stage.trial.number} />}
           onAgain={() => stage.trial && faceTrial(stage.trial, Date.now())}
           onLeave={onLeave}
         />
@@ -591,7 +590,7 @@ export function WordLessons({
           <p className="arabic__xp">
             +{wordXp(stage.answers, false) + (stage.passed ? stage.trial.trial.xp : 0)} XP
           </p>
-          {stage.passed && <ChestWaits count={waitingBefore(progress, stage.trial.number)} />}
+          {stage.passed && <ChestWaits progress={progress} trial={stage.trial.number} />}
           {stage.passed && taleOf(stage.trial.number) && (
             <Button
               kind="plain"

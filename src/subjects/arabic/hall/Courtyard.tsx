@@ -154,11 +154,14 @@ export function Courtyard({
   const startAgain = async () => {
     setStartFailed(false);
     let next = startOver(progress);
+    // Shown before anything is asked, so the way back can’t be pressed twice.
+    setProgress(next);
     try {
       // Placed past the singer’s corner: it stays open if a song of theirs would be shut away.
-      if (songOpen(progress) && !songOpen(next) && (await songsSaved()))
+      if (songOpen(progress) && !songOpen(next) && (await songsSaved())) {
         next = { ...next, songKept: true };
-      setProgress(next);
+        setProgress(next);
+      }
       await api.saveState(next);
     } catch (error) {
       console.error(error);

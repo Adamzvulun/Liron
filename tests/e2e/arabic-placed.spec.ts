@@ -908,6 +908,37 @@ test('going back keeps the singer’s corner open for someone with a song there'
   await expect(sign(page, /The singer’s corner/)).toContainText('Your songbook');
 });
 
+test('going back shows lesson 1 at once, while the hall still asks for their songs', async ({
+  page,
+}) => {
+  await listenForAudio(page);
+  const calls: SubjectCall[] = [];
+  await signedIn(page, [], calls, { ...THREE_CHAPTERS, placed: 12, words: { chapter: 5 } }, ROWS);
+  await page.goto('/caravanserai');
+  await openRank(page);
+  let asked = 0;
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route(/\/rest\/v1\/songbook\?/, async (route) => {
+    // The first try can't ask at all: nothing moves.
+    if (++asked === 1) return route.fulfill({ status: 500, json: { message: 'offline' } });
+    await held;
+    return route.fulfill({ json: [{ video_id: 'abcdefghijk' }] });
+  });
+  await press(page, button(page, BEGINNING));
+  await press(page, button(page, AGAIN));
+  await expect(page.getByRole('alert')).toContainText(/couldn’t/i);
+  await expect.poll(() => states(calls).at(-1)).toMatchObject({ placed: 12 });
+
+  await press(page, button(page, BEGINNING));
+  await press(page, button(page, AGAIN));
+  await expect.poll(() => asked).toBe(2);
+  await expect(page.getByText('Your lessons start again from lesson 1.')).toBeFocused();
+  await expect(button(page, BEGINNING)).toHaveCount(0);
+  answer();
+  await expect.poll(() => states(calls).at(-1)).toMatchObject({ placed: 0, songKept: true });
+});
+
 // ---- What being placed opens, and what it waits for
 
 test('placed past the letters: the slate and Spell it are theirs to use', async ({ page }) => {
