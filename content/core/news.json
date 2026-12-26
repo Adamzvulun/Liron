@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "version": "2.2.0",
+      "groups": [
+        {
+          "title": "Morse",
+          "lines": [
+            "Morse lessons are gentler: the pause between letters starts twice as long and closes only as you learn more letters.",
+            "A run is one minute instead of two. You keep every letter, trial and reward."
+          ]
+        },
+        {
+          "title": "Your journey",
+          "lines": [
+            "In the Signal Tower, you can play a finished lesson again: open your journey and press Play again. It counts as practice time and changes nothing on your road.",
+            "In both halls, the bar at the bottom now names the chapter you are really in, the same one your journey shows. Pressing its name opens that chapter’s story."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.1.0",
       "groups": [
         {
@@ -98,7 +117,7 @@
     }
   ],
   "planned": [
-    "Play a finished lesson again from your journey.",
+    "Play a finished Caravanserai lesson again from your journey.",
     "Sing along with a song, and see how you did.",
     "Recordings for the phrases that don’t have one yet.",
     "More Arabic words."
