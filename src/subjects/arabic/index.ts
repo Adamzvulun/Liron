@@ -1,8 +1,21 @@
 import { lazy } from 'react';
+import { loadSchema } from '../../core/content/privateContent.ts';
 import { loadAgain } from '../../core/loadAgain.ts';
 import type { SubjectInfo } from '../../core/subject.ts';
+// The deck’s row checks, asked for beside whatever will read the deck, so its first read doesn’t
+// wait for one more file (#1611). A failure is told again by the read itself.
+const checksAhead = () => {
+  loadSchema().catch((e: unknown) =>
+    console.error('Waymark: the deck’s checks didn’t load ahead', e),
+  );
+};
+
 // The hall loads when you enter it, so the square doesn't wait for it (#124).
-const loadHall = loadAgain(() => import('./Caravanserai.tsx'), true);
+const hall = loadAgain(() => import('./Caravanserai.tsx'), true);
+const loadHall = () => {
+  checksAhead();
+  return hall();
+};
 const Caravanserai = lazy(() => loadHall().then((m) => ({ default: m.Caravanserai })));
 const loadRoad = loadAgain(() => import('./road.ts'));
 
@@ -28,7 +41,10 @@ export const arabic: SubjectInfo = {
     };
   },
   ledger: (state, look) => import('./ledger.ts').then((m) => m.arabicLedger(state, look)),
-  milestone: () => import('./milestone.ts').then((m) => m.kit),
+  milestone: () => {
+    checksAhead();
+    return import('./milestone.ts').then((m) => m.kit);
+  },
   guidebook: () => import('./guide.ts').then((m) => m.chapter()),
   skills: ['listen', 'read', 'write', 'speak'],
   hallPlaces: ['court', 'common'],
