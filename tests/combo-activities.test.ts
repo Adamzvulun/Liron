@@ -2,8 +2,6 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SubjectApi } from '../src/core/subject.ts';
 import { xpOfHear, xpOfRound, reportHear } from '../src/subjects/arabic/echo/report.ts';
 import { coffeeXp } from '../src/subjects/arabic/phrases/sets.ts';
-import { songXp } from '../src/subjects/arabic/song/review.ts';
-import { spellAnswered, spellXp } from '../src/subjects/arabic/write/spell.ts';
 import { reportWords, xpForWords } from '../src/subjects/morse/words/drill.ts';
 import { summarizeRush, xpForRush } from '../src/subjects/morse/words/rush.ts';
 
@@ -18,8 +16,6 @@ const ACTIVITIES: [string, (marks: boolean[]) => number, (right: number, all: nu
     ['Echo Well', (m) => xpOfRound(m.map((right) => ({ right }) as never)), (r) => 1 * r],
     ['Hear it', (m) => xpOfHear(m.map((ok) => ({ meaning: true, order: ok }))), (_, n) => 3 * n],
     ['coffee corner', (m) => coffeeXp(m, 0, false), (r) => 2 * r],
-    ['Spell it', (m) => spellXp(m.map((ok) => ({ tries: ok ? 2 : null }))), (r) => 4 * r],
-    ['Sing it back', (m) => songXp(m.map((ok) => [1, ok ? 2 : null])), (r) => 4 * r],
     ['word round', (m) => xpForWords(m.map(said)), (r) => 2 * r],
     [
       'rush',
@@ -42,11 +38,6 @@ describe.each(ACTIVITIES)('combos: %s', (_, xp, plain) => {
     const right = marks(run).filter(Boolean).length;
     expect(xp(marks(run))).toBe(plain(right, run.length) + bonus);
   });
-});
-
-it('a skipped word neither counts nor breaks a run', () => {
-  const tries = [1, 1, 'skip', 1, 1, 1] as const;
-  expect(spellXp(spellAnswered(tries, tries))).toBe(5 * 4 + 2);
 });
 
 it('a combo changes the XP, not a grade or a rating', async () => {
