@@ -9,6 +9,7 @@ import { dayText, initials, searchPlayers, type Player } from './players.ts';
 import { PlayerRoads } from './Progress.tsx';
 import { PlayerActions } from './PlayerActions.tsx';
 import { PlayerHistory } from './PlayerHistory.tsx';
+import { PlayerSettings } from './PlayerSettings.tsx';
 import { playerRoads, type ProgressRow, type Roads } from './progress.ts';
 
 /** The elements around `el`, one of which scrolls it. */
@@ -177,6 +178,15 @@ export function PlayerPage({
       ) : (
         <PlayerRoads roads={roads} />
       )}
+      <PlayerSettings
+        player={player.id}
+        changes={changes}
+        onChanged={() => {
+          onChanged?.();
+          // Asks for the list again: the name in it and in the title may be another.
+          onGifted?.();
+        }}
+      />
       <PlayerActions
         player={player.id}
         name={player.name}

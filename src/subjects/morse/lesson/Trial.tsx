@@ -18,7 +18,7 @@ import { Review, Run } from './Lesson.tsx';
 import { replayResult, type RunScore } from './score.ts';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
-import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
@@ -52,6 +52,7 @@ export function Trial({
   const player = useMemo(() => new MorsePlayer(), []);
   useEffect(() => () => player.close(), [player]);
   const replay = usePlayingAgain() !== null;
+  const before = useDoneBefore();
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -97,9 +98,9 @@ export function Trial({
   const played = skipped ? { ...progress, unlocked: end } : progress;
   const unlocked = unlockedChars(played);
   // The database pays a trial's chest only after the one before it.
-  const chestWaits = CHAPTERS.some(
+  const missed = CHAPTERS.filter(
     (c) => c.number < chapter.number && !progress.trials.includes(c.number),
-  );
+  ).length;
   const speed = speedOf(progress);
 
   const finish = (score: RunScore) => {
@@ -130,7 +131,7 @@ export function Trial({
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Chapter {chapter.number} · Trial</p>
           <h2 className="lesson__title">{trial.name}</h2>
-          {replay ? (
+          {before ? (
             // The trial's own words name the mark and the gate.
             <p>{trial.chars} characters. Type or tap each one as you hear it.</p>
           ) : (
@@ -225,10 +226,10 @@ export function Trial({
                   ? 'every lamp in the tower is lit'
                   : 'a new chapter begins'}
               </p>
-              {chestWaits && (
+              {missed > 0 && (
                 <p>
-                  This trial’s chest comes once you pass the earlier trials too. They’re in Your
-                  journey.
+                  This trial’s chest comes once you pass the earlier{' '}
+                  {missed === 1 ? 'trial too. It’s' : 'trials too. They’re'} in Your journey.
                 </p>
               )}
               <NextStep told={chapter.outro} />

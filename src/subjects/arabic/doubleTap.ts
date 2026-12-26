@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 
 /** How long and how far a second tap still belongs to the first: a finger's double tap. */
 const WITHIN_MS = 500;
@@ -44,4 +44,10 @@ export function useNoDoubleTap() {
     window.addEventListener('click', onClick, true);
     return () => window.removeEventListener('click', onClick, true);
   }, []);
+}
+
+/** The hall's guard, for a room drawn outside it (open.tsx). */
+export function NoDoubleTap({ children }: { children: ReactNode }) {
+  useNoDoubleTap();
+  return children;
 }

@@ -1,15 +1,19 @@
-// The way back for a placed player (#1548): start the lessons again from the first one. It asks
-// once more first. Shown only while the player was placed.
+// The way back for a placed player (#1548, #1550): start the lessons again from the first one. It
+// asks once more first. Shown only while the player was placed.
 import { useEffect, useRef, useState } from 'react';
-import { guardTap } from '../../../core/player/useDialogFocus.ts';
-import { Button } from '../../../core/ui/Button.tsx';
+import { guardTap } from '../player/useDialogFocus.ts';
+import { Button } from '../ui/Button.tsx';
+import './startOver.css';
 
 export function StartOver({
   placed,
   failed,
   onStart,
+  from,
 }: {
   placed: number;
+  /** Where the lessons start, as the player reads it: “K and M”, “lesson 1”. */
+  from: string;
   /** The last try wasn't saved, and was undone. */
   failed: boolean;
   onStart: () => void;
@@ -34,18 +38,18 @@ export function StartOver({
   if (!placed)
     return step === 'started' ? (
       <p ref={done} tabIndex={-1} role="status">
-        Your lessons start again from K and M.
+        Your lessons start again from {from}.
       </p>
     ) : null;
   return (
-    <div className="tower__back">
+    <div className="start-over">
       {step === 'asking' ? (
         <>
           <p>
-            Your lessons start again from K and M. Your trials, ranks, records and everything you’ve
+            Your lessons start again from {from}. Your trials, ranks, records and everything you’ve
             earned stay.
           </p>
-          <div className="tower__back-ways">
+          <div className="start-over__ways">
             <Button ref={keep} kind="plain" onClick={() => to('idle')}>
               Keep my place
             </Button>
