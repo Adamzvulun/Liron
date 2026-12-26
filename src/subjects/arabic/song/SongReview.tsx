@@ -5,8 +5,9 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { SpeechError } from '../../../core/speech.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { lessonNow } from '../../../core/pause.ts';
 import { judge } from '../phrases/understood.ts';
-import { useRecorder } from '../phrases/useRecorder.ts';
+import { MIC_FAILED, useRecorder } from '../phrases/useRecorder.ts';
 import { seeded } from '../lesson/questions.ts';
 import type { SongLine } from './api.ts';
 import {
@@ -21,7 +22,7 @@ import {
   type Blank,
   type Tries,
 } from './review.ts';
-import { loadYouTube, setVoices, YT_HOST, type YtPlayer } from './youtube.ts';
+import { holdVideo, loadYouTube, setVoices, YT_HOST, type YtPlayer } from './youtube.ts';
 import './song.css';
 
 interface Card {
@@ -157,6 +158,16 @@ function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
       {rec.state === 'denied' && (
         <p className="song__small">The microphone is off for this site.</p>
       )}
+      {rec.state === 'missing' && (
+        <p className="song__small" role="alert">
+          No microphone found.
+        </p>
+      )}
+      {rec.state === 'failed' && (
+        <p className="song__small" role="alert">
+          {MIC_FAILED}
+        </p>
+      )}
       <p className="song__small" role="status">
         {note}
       </p>
@@ -193,7 +204,6 @@ function CardView({
   };
   const host = useRef<HTMLDivElement>(null);
   const player = useRef<YtPlayer | null>(null);
-  const timer = useRef<ReturnType<typeof setInterval>>(undefined);
   const [playerFailed, setPlayerFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [done, setDone] = useState<Tries[]>([]);
@@ -207,19 +217,8 @@ function CardView({
       choicesEl.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
   }, [wrong]);
 
-  const play = () => {
-    const p = player.current;
-    if (!p) return;
-    clearInterval(timer.current);
-    p.seekTo(card.from, true);
-    p.playVideo();
-    timer.current = setInterval(() => {
-      if (p.getCurrentTime() >= card.to) {
-        p.pauseVideo();
-        clearInterval(timer.current);
-      }
-    }, 200);
-  };
+  const hold = useRef<ReturnType<typeof holdVideo>>(undefined);
+  const play = () => hold.current?.clip(card.from, card.to);
 
   useEffect(() => {
     let live = true;
@@ -227,6 +226,7 @@ function CardView({
     if (!mount) return;
     const el = document.createElement('div');
     mount.replaceChildren(el);
+    const held = (hold.current = holdVideo());
     loadYouTube().then(
       (yt) => {
         if (!live) return;
@@ -240,10 +240,12 @@ function CardView({
             onReady: () => {
               if (!live) return;
               player.current = p;
+              held.ready(p);
               setVoices(p);
               setReady(true);
               play();
             },
+            onStateChange: held.changed,
             onError: () => live && setPlayerFailed(true),
           },
         });
@@ -252,7 +254,7 @@ function CardView({
     );
     return () => {
       live = false;
-      clearInterval(timer.current);
+      held.off();
       player.current?.destroy();
       player.current = null;
       mount.replaceChildren();
@@ -393,7 +395,7 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
   const [all, setAll] = useState<Tries[][]>([]);
   const [saveFailed, setSaveFailed] = useState(false);
   const [waiting, setWaiting] = useState(false);
-  const [started] = useState(() => Date.now());
+  const [started] = useState(() => lessonNow());
   const heading = useRef<HTMLParagraphElement>(null);
   // Each new card starts at its heading, for a screen reader and the keyboard.
   const count = Array.isArray(cards) ? cards.length : 0;
@@ -426,7 +428,7 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
           score: songScore(got[i] ?? [null]),
         })),
         xp: songXp(got),
-        minutes: (Date.now() - started) / 60000,
+        minutes: (lessonNow() - started) / 60000,
         events: [{ kind: 'song-review' }],
         at: new Date(),
       })

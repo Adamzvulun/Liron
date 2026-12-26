@@ -4,6 +4,7 @@
 // only its volume is switched; nothing is created on a key press. The volume moves with a
 // ~1.5 ms time constant (fully on in ~5 ms), the usual click-free keying edge.
 
+import { wakeAudio } from '../../../core/audio.ts';
 import { loudness } from '../../../core/sound/sound.ts';
 
 const EDGE = 0.0015;
@@ -29,7 +30,7 @@ export class Sidetone {
       this.osc.connect(this.gain).connect(this.ctx.destination);
       this.osc.start();
     }
-    if (this.ctx.state === 'suspended') await this.ctx.resume();
+    if (this.ctx.state === 'suspended') await wakeAudio(this.ctx);
   }
 
   down(): void {

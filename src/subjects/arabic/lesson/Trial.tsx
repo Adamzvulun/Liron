@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { lessonNow } from '../../../core/pause.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { LESSON_COUNT } from '../letters.ts';
 import { applyTrial, parseProgress, type ArabicProgress } from '../progress.ts';
@@ -74,20 +75,14 @@ export function Trial({ api }: { api: SubjectApi }) {
       ),
       index: 0,
       answers: [],
-      startedAt: performance.now(),
+      startedAt: lessonNow(),
     });
 
   const finish = (answers: Answer[], startedAt: number) => {
     const { next, passed } = applyTrial(progress, scoreOf(answers), trial.accuracy);
     setProgress(next);
     setStage({ kind: 'result', answers, passed });
-    reportSession(
-      api,
-      next,
-      answers,
-      passed ? trial.xp : 0,
-      (performance.now() - startedAt) / 1000,
-    ).then(
+    reportSession(api, next, answers, passed ? trial.xp : 0, (lessonNow() - startedAt) / 1000).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
