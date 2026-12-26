@@ -39,9 +39,9 @@ permissions:
   contents: read
 
 # Makes git give up on a fetch slower than 1 MB a second for 30 seconds (#1573), so that
-# `actions/checkout` tries it again; it tries three times itself. A normal fetch takes seconds. The
-# slow ones took 2 to 18 minutes, under half a MB a second on average (worked out from size and
-# time: the logs show no speeds), until the job's time limit cut it off.
+# `actions/checkout` tries it again; it tries three times itself. A normal fetch takes seconds. Slow
+# ones have taken up to 18 minutes, some until the job's time limit cut them off, mostly under half
+# a MB a second on average (worked out from size and time: the logs show no speeds).
 env:
   GIT_HTTP_LOW_SPEED_LIMIT: 1000000 # bytes a second
   GIT_HTTP_LOW_SPEED_TIME: 30 # seconds
