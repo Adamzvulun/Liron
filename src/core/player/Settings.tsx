@@ -187,8 +187,8 @@ export function SettingsPage({
               {onPasswordChange && <PasswordRow onPasswordChange={onPasswordChange} held={held} />}
               {switching && <SwitchRows switching={switching} held={held} out={out} />}
               <PlainRow
-                title="What Adam, who runs Waymark, can see"
-                note="Your name, email, progress, settings, activity and the messages you send Adam, never your notes, recordings or pasted lyrics."
+                title="What Adam, who runs Waymark, can see and change"
+                note="Your name, email, progress, settings, activity and the messages you send Adam, never your notes, recordings or pasted lyrics. Adam can also change your name, your daily goal and the stories you follow."
               />
               {account && <DownloadRow source={account} />}
               <ActionRow

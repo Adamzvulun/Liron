@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Invite a friend' })).toBeVisible();
 });
 
-test('the groups come in their order, and what Adam can see is in plain view', async ({
+test('the groups come in their order, and what Adam can see and change is in plain view', async ({
   page,
 }, info) => {
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
@@ -29,8 +29,11 @@ test('the groups come in their order, and what Adam can see is in plain view', a
     'Account',
   ]);
   await expect(
+    page.getByText('What Adam, who runs Waymark, can see and change', { exact: true }),
+  ).toBeVisible();
+  await expect(
     page.getByText(
-      'Your name, email, progress, settings, activity and the messages you send Adam, never your notes, recordings or pasted lyrics.',
+      'Your name, email, progress, settings, activity and the messages you send Adam, never your notes, recordings or pasted lyrics. Adam can also change your name, your daily goal and the stories you follow.',
     ),
   ).toBeVisible();
 });
@@ -83,7 +86,8 @@ for (const width of [320, 412, 640, 1280])
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       // With “Your stories” (#1487), Report a problem (#1515) and What’s new (#1511), and #1531's
       // two switch rows (101 px on a phone) become four slider rows (317 px): 1,734 measured.
-      expect(height - extra).toBeLessThan(1748);
+      // #1639's sentence on what Adam can change adds two lines: 1,776 measured.
+      expect(height - extra).toBeLessThan(1790);
     }
     for (const row of await page.locator('.settings__row').all())
       expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
