@@ -22,7 +22,10 @@ if jq -e '(.agent_id // "") == ""' >/dev/null 2>&1 <<<"$input" &&
       ! jq -e '.stop_hook_active == true' >/dev/null <<<"$input"; }; then
     out=$(CLAUDE_CODE_SESSION_ID=${CLAUDE_CODE_SESSION_ID:-$id} MEMORY_TIMEOUT=4 ASKS_TIMEOUT=5 \
       timeout -k 2 "${LOOK_TIMEOUT:-15}" bash "$root/scripts/memory.sh" score 2>&1)
-    case $? in
+    status=$?
+    # Cut short (124, 137) after it found a fault, the chat is still held.
+    case $status in 124 | 137) ! grep -qx 'Faults to mend are listed above.' <<<"$out" || status=1 ;; esac
+    case $status in
     0) ;;
     1)
       printf 'The two-hour look at the memory found a fault. Mend it, save (`scripts/memory.sh save "<message>"`), then go on:\n%s\n' "$out" >&2

@@ -9,6 +9,8 @@
 #                          changed. Exit 1 on a fault, 2 if something couldn’t be checked.
 #   save "<message>"       check, commit, push. A refused now.md or decisions.md stays uncommitted,
 #                          everything else is saved. Exit 1 refused, 2 couldn’t check or push.
+#                          Where another chat pushed first: entries of decisions.md go after its
+#                          own; any other file both changed stays here, uncommitted, and the rest goes up.
 #   show <characters>      now.md, then the newest decisions, whole, as many as fit.
 #   score                  one look, one line of history/scores.tsv (tabs): time, look, chat, length
 #                          of now.md, its stale lines, Adam’s messages heard in 48 hours, how many
@@ -16,6 +18,10 @@
 #   asked <right> <wrong> <missing>   the fact checker’s score, a line in the same log.
 #   dir                    prints the memory’s folder; fails if there is none.
 # What can’t be read is `unknown`, never fine.
+# Limits: `show` prints this checkout’s copy and doesn’t fetch first; now.md may be cut when the
+# ponytail rules are printed too, and says so.
+# Unconfirmed: the shape of an AskUserQuestion answer in a chat’s log (HEARD) is read from the tool’s
+# published schema; no real row has been seen.
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/asks.sh" || exit 2
 die() { echo "memory: $*" >&2; exit 2; }
 
@@ -60,34 +66,68 @@ look_at_pages() {
   fi
 }
 
-# Pushes what is committed. A lost race takes the other chat’s commits in first, unless both changed
-# the same file: then it stops, with every commit and edit where it was. The log’s lines from both
-# sides are kept (a union merge).
+# The merge driver for decisions.md, which is only added to: what this side added after the common
+# start goes after the other side’s. A union merge would fold entries’ shared lines into one.
+APPEND=(-c 'merge.append.driver=n=$(wc -c <%O); head -c $n %B | cmp -s - %O || exit 1; [ -z "$(tail -c1 %A)" ] || echo >>%A; tail -c +$((n + 1)) %B >>%A')
+changed() { g diff --name-only --no-renames "$@" | sort; }
+# The lines in both lists, without the two files that merge by themselves.
+both() { comm -12 <(echo "$1") <(echo "$2") | grep -vxF -e "$LOG" -e decisions.md; }
+
+# Pushes what is committed. A lost race takes the other chat’s commits in first: the log’s lines from
+# both sides are kept, and so are the entries of decisions.md. Any other file both changed is taken
+# out of our commits and left in the folder as it is, for a person to join; the files themselves are
+# never written. Returns 0 all pushed, 3 all but such a file, 1 not pushed.
 push() {
-  local branch attributes both
+  local branch line f theirs dirty apart files tree merged
   branch=$(g symbolic-ref -q --short HEAD) || { echo "not pushed: $memory is on no branch"; return 1; }
-  attributes=$(g rev-parse --path-format=absolute --git-path info/attributes)
-  grep -qsxF "$LOG merge=union" "$attributes" ||
-    { mkdir -p "$(dirname "$attributes")" && echo "$LOG merge=union" >>"$attributes"; }
+  for line in "info/attributes:$LOG merge=union" 'info/attributes:decisions.md merge=append' \
+    'info/exclude:*.mine' 'info/exclude:.merge_file_*'; do
+    f=$(g rev-parse --path-format=absolute --git-path "${line%%:*}")
+    grep -qsxF "${line#*:}" "$f" || { mkdir -p "$(dirname "$f")" && echo "${line#*:}" >>"$f"; }
+  done
   for _ in 1 2 3; do
     remote push -q origin HEAD 2>/dev/null && return 0
     remote fetch -q origin "$branch" || break
-    both=$(comm -12 <(g diff --name-only HEAD...FETCH_HEAD | sort) \
-      <({ g diff --name-only FETCH_HEAD...HEAD; g status --porcelain -uall | cut -c4-; } | sort -u) |
-      grep -vxF "$LOG")
-    if [ -n "$both" ]; then
-      echo "not pushed: the other chat changed the same file: ${both//$'\n'/, }. Nothing is lost: take theirs in by hand (git -C $memory pull --rebase --autostash), then save again."
+    theirs=$(changed HEAD...FETCH_HEAD)
+    if [ -n "$old_faults" ] && grep -qxF decisions.md <<<"$theirs" && ! g diff --quiet HEAD -- decisions.md; then
+      echo "not pushed: the other chat added to decisions.md, and yours changes an old entry. Put the old entries back (git -C $memory diff decisions.md), then save again."
       return 1
     fi
-    # A time limit on the caller must not leave a rebase half done.
-    (trap '' TERM && g rebase -q --autostash FETCH_HEAD) >/dev/null 2>&1 || { g rebase --abort 2>/dev/null; break; }
+    apart=$(both "$theirs" "$(changed FETCH_HEAD...HEAD)")
+    if [ -n "$apart" ]; then
+      mapfile -t files <<<"$apart"
+      # Only the branch and the index move. A time limit on the caller must not stop it halfway.
+      (trap '' TERM && g reset -q --soft "$(g merge-base HEAD FETCH_HEAD)" && g reset -q -- "${files[@]}" &&
+        { g diff --cached --quiet || g commit -q -m 'All but what the other chat changed too'; }) || break
+    fi
+    dirty=$({ changed HEAD; g ls-files -o --exclude-standard; } | sort -u)
+    if [ -z "$(comm -12 <(echo "$theirs") <(echo "$dirty") | grep -vxF "$LOG")" ]; then
+      # A time limit on the caller must not leave a rebase half done.
+      (trap '' TERM && g "${APPEND[@]}" rebase -q --autostash FETCH_HEAD) >/dev/null 2>&1 ||
+        { g rebase --abort 2>/dev/null; break; }
+      continue
+    fi
+    # The other chat changed a file that isn’t committed here: join the commits without the folder.
+    if ! g merge-base --is-ancestor HEAD FETCH_HEAD; then
+      tree=$(g "${APPEND[@]}" merge-tree --write-tree FETCH_HEAD HEAD) &&
+        merged=$(g commit-tree "$tree" -p FETCH_HEAD -p HEAD -m 'Both chats’ commits') || break
+      remote push -q origin "$merged:refs/heads/$branch" 2>/dev/null || continue
+    fi
+    apart=$(both "$theirs" "$dirty")
+    [ -n "$apart" ] || return 0
+    while IFS= read -r f; do
+      echo "not saved: the other chat changed $f too. Yours is in the folder as it was; theirs: git -C $memory show origin/$branch:$f"
+      echo "to join them: (cd '$memory' && test ! -e '$f.mine' && mv '$f' '$f.mine' && git checkout -q -- '$f') && scripts/memory.sh save 'theirs taken in'"
+      echo "then write what is yours from $f.mine into $f, delete $f.mine and save."
+    done <<<"$apart"
+    return 3
   done
   echo "not pushed: the memory’s repository can’t be reached or refuses. What was committed is in $memory."
   return 1
 }
 
 save() {
-  local refused='' pushed=1
+  local refused='' pushed=0
   [ -n "${1:-}" ] || die 'usage: memory.sh save "<message>"'
   look_at_pages
   checkout || die "not saved: $memory is not a git checkout"
@@ -96,12 +136,13 @@ save() {
   [ -z "$old_faults" ] || { g reset -q -- decisions.md && refused+=" decisions.md"; }
   g diff --cached --quiet || g commit -q -m "$1" || die "not saved: git can’t commit"
   printf '%s' "$now_faults$old_faults$unknown"
-  push || pushed=0
+  push || pushed=$?
   [ -z "$refused" ] || echo "refused, and not saved:$refused. Mend and save again."
-  [ "$pushed" = 1 ] || exit 2
-  echo "${refused:+everything else is }saved and pushed"
+  [ "$pushed" != 1 ] || exit 2
+  [ "$pushed" = 0 ] && [ -z "$refused" ] || printf 'everything else is '
+  echo "saved and pushed"
   [ -z "$refused" ] || exit 1
-  [ -z "$unknown" ] || exit 2
+  [ "$pushed" = 0 ] && [ -z "$unknown" ] || exit 2
 }
 
 # now.md keeps its start, and never pushes the newest decision out: that one has a third at least.
@@ -136,7 +177,10 @@ HEARD='def at: sub("\\.[0-9]+Z$"; "Z") | (try fromdateiso8601 catch null);
     | select(.t != null and .t >= now - 172800 and .said != "" and (.said | test(
       "^(<(command-|local-command|task-notification|agent-message|cross-session|github-webhook|bash-)|\\[Request interrupted by user)") | not));
   [$log | split("\n")[] | fromjson? | objects | select(.isSidechain != true)
-    | if .type == "user" and human and .isCompactSummary != true and .promptSource != "system" then row(.message.content)
+    # A question card’s answers are his words; a dismissed card has no such object.
+    | if .type == "user" and human and (.toolUseResult | type == "object" and (.answers | type) == "object"
+        and (.questions | type) == "array") then . as $r | .toolUseResult.answers[] | strings as $a | $r | row($a)
+      elif .type == "user" and human and .isCompactSummary != true and .promptSource != "system" then row(.message.content)
       elif .type == "attachment" and .attachment.type? == "queued_command" and .attachment.commandMode == "prompt"
         and (.attachment | human) then row(.attachment.prompt)
       elif .type == "assistant" and (.message.usage | type) == "object"
@@ -155,7 +199,8 @@ UNSAVED='def plain: gsub("(?m)^[ \t]*(>[ \t]*)+"; "") | ascii_downcase | gsub("\
   | .said[] | .t as $t | (.said | plain) as $m
   | select(($m | test("[^ ]")) and (if ($m | length) >= 42 then $page | contains($m) | not
       else any($entries[]; (.t - $t | fabs) <= 900 and (.text | contains($m))) | not end))
-  | "\($t | strftime("%Y-%m-%d %H:%M UTC")) \(.said | gsub("\\s+"; " ") | .[0:200])"'
+  | (.said | gsub("\\s+"; " ")) as $s
+  | "## \($t | strftime("%Y-%m-%d %H:%M UTC")) \($s[0:200])\(if ($s | length) > 200 then " (cut at 200 characters: take the whole message)" else "" end)"'
 
 chat() {
   local id=${CLAUDE_CODE_REMOTE_SESSION_ID:-}
@@ -169,7 +214,7 @@ record() {
   mkdir -p "$memory/history" && echo "$*" >>"$memory/$LOG" || { echo "not logged: can’t write $LOG"; return 1; }
   checkout || { echo "not pushed: $memory is not a git checkout"; return 1; }
   g add -- "$LOG" && g commit -q -m "A line of scores" -- "$LOG" || { echo "not pushed: git can’t commit $LOG"; return 1; }
-  push
+  push || [ $? = 3 ] # the line is pushed
 }
 
 score() {
@@ -192,8 +237,10 @@ score() {
     fi
   fi
   printf '%s' "$now_faults$old_faults$unknown"
-  [ -z "$missing" ] || printf 'not in decisions.md, save it word for word: %s\n' "${missing//$'\n'/$'\n'not in decisions.md, save it word for word: }"
+  [ -z "$missing" ] || printf 'not in decisions.md, save it word for word under this header: %s\n' "${missing//$'\n'/$'\n'not in decisions.md, save it word for word under this header: }"
   echo "now.md: $length characters, $stale stale lines. Adam’s messages heard in 48 hours: $heard, not in decisions.md: $unsaved. Calls: $calls, tokens re-read: $reread."
+  # Said before the push, which a time limit may cut short: keep-going.sh holds the chat on it.
+  [ -z "$now_faults$old_faults$missing" ] || echo 'Faults to mend are listed above.'
   record "$(date -u +%FT%TZ)" look "$(chat)" "$length" "$stale" "$heard" "$unsaved" "$calls" "$reread" || bad=1
   [ -z "$now_faults$old_faults$missing" ] || exit 1
   [ -z "$unknown" ] && [ "$bad" = 0 ] || exit 2

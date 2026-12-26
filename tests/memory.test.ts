@@ -225,18 +225,121 @@ describe('memory.sh check and save', () => {
     expect(repo.read('now.md')).toBe('x'.repeat(6001));
   });
 
-  it('stops, losing nothing, when both chats changed the same file', () => {
+  const other = (repo: ReturnType<typeof setup>) => {
+    const dir = join(repo.base, 'other');
+    clone(repo.origin, dir);
+    return dir;
+  };
+  const clean = (repo: ReturnType<typeof setup>) => {
+    expect(git(repo.memory, 'status')).not.toContain('rebas');
+    expect(git(repo.memory, 'stash', 'list')).toBe('');
+  };
+
+  // Entries that share their header, their blank lines and their words: a union merge would fold them.
+  it('keeps both chats’ new entries of decisions.md whole', () => {
     const repo = setup();
-    const other = join(repo.base, 'other');
-    clone(repo.origin, other);
-    commit(other, { 'now.md': 'theirs\n' });
-    repo.write('now.md', 'mine\n');
+    const theirs = other(repo);
+    const header = entry(1, 'Yes').split('\n')[0];
+    const a = `${header}\n\n> Yes\n\nabout the lamp\n\n`;
+    const b = `${header}\n\n> Yes\n\nabout the door\n\n`;
+    commit(theirs, { 'decisions.md': OLD + a });
+    repo.write('decisions.md', OLD + b);
+    const out = repo.run('save', 'x');
+    expect(out.status, out.stdout).toBe(0);
+    expect(repo.pushed('decisions.md')).toBe(OLD + a + b);
+    expect(repo.read('decisions.md')).toBe(OLD + a + b);
+    expect(repo.run('check')).toMatchObject({ status: 0, stdout: '' });
+    git(theirs, 'pull', '-q');
+    expect(repo.runWith({ WAYMARK_MEMORY: theirs }, 'check')).toMatchObject({ status: 0 });
+    clean(repo);
+  });
+
+  it('pushes two unpushed commits’ entries after the other chat’s', () => {
+    const repo = setup();
+    const [a, b, c] = [entry(3, 'theirs'), entry(2, 'one'), entry(1, 'two')];
+    commit(other(repo), { 'decisions.md': OLD + a });
+    repo.write('decisions.md', OLD + b);
+    git(repo.memory, 'commit', '-q', '-a', '-m', 'one');
+    repo.write('decisions.md', OLD + b + c);
+    expect(repo.run('save', 'two').status).toBe(0);
+    expect(repo.pushed('decisions.md')).toBe(OLD + a + b + c);
+  });
+
+  it.each([
+    ['refused', `${'x'.repeat(6001)}\n`, 'save', 1],
+    ['not committed', 'mine\n', 'asked', 0],
+  ])(
+    'gets the decision up when our now.md is %s and the other chat rewrote it',
+    (_, mine, how, status) => {
+      const repo = setup();
+      const [a, b, c] = [entry(3, 'theirs'), entry(2, 'mine'), entry(1, 'later')];
+      commit(other(repo), { 'now.md': 'theirs\n', 'decisions.md': OLD + a });
+      repo.write('now.md', mine);
+      repo.write('decisions.md', OLD + b);
+      if (how === 'asked') git(repo.memory, 'commit', '-q', '-m', 'd', 'decisions.md');
+      const out = repo.run(...(how === 'save' ? ['save', 'x'] : ['asked', '1', '0', '0']));
+      expect(out.status, out.stdout).toBe(status);
+      expect(out.stdout).toContain('the other chat changed now.md too');
+      expect(repo.pushed('decisions.md')).toBe(OLD + a + b);
+      expect(repo.pushed('now.md')).toBe('theirs\n');
+      expect(repo.read('now.md')).toBe(mine);
+      clean(repo);
+      // The next decision goes up too.
+      repo.write('decisions.md', OLD + b + c);
+      repo.run('save', 'y');
+      expect(repo.pushed('decisions.md')).toBe(OLD + a + b + c);
+      expect(repo.pushed('now.md')).toBe('theirs\n');
+      expect(repo.read('now.md')).toBe(mine);
+    },
+  );
+
+  it('still stops when our refused decisions.md edits an old entry', () => {
+    const repo = setup();
+    commit(other(repo), { 'decisions.md': OLD + entry(2, 'theirs') });
+    const edited = OLD.replace('green', 'red');
+    repo.write('decisions.md', edited);
+    repo.write('history/a.md', 'a\n');
     const out = repo.run('save', 'x');
     expect(out.status).toBe(2);
-    expect(out.stdout).toContain('changed the same file: now.md');
+    expect(out.stdout).toContain('changes an old entry');
+    expect(repo.read('decisions.md')).toBe(edited);
+    clean(repo);
+  });
+
+  it('sees that both changed a file with a space in its name', () => {
+    const repo = setup({ 'history/a b.md': 'old\n' });
+    commit(other(repo), { 'history/a b.md': 'theirs\n' });
+    repo.write('history/a b.md', 'mine\n');
+    const out = repo.run('asked', '1', '0', '0');
+    expect(out.stdout).toContain('changed history/a b.md too');
+    expect(repo.read('history/a b.md')).toBe('mine\n');
+    clean(repo);
+  });
+
+  it('keeps our now.md when both chats committed one, and says how to join them', () => {
+    const repo = setup();
+    commit(other(repo), { 'now.md': 'theirs\n' });
+    repo.write('now.md', 'mine\n');
+    repo.write('decisions.md', OLD + entry(1, 'mine'));
+    const out = repo.run('save', 'x');
+    expect(out.status).toBe(2);
+    expect(out.stdout).toContain('the other chat changed now.md too');
     expect(repo.pushed('now.md')).toBe('theirs\n');
-    expect(git(repo.memory, 'show', 'HEAD:now.md')).toBe('mine\n');
-    expect(git(repo.memory, 'status')).not.toContain('rebas');
+    expect(repo.pushed('decisions.md')).toBe(OLD + entry(1, 'mine'));
+    expect(repo.read('now.md')).toBe('mine\n');
+    clean(repo);
+    // The printed remedy, as a chat would run it.
+    const remedy = /^to join them: (.*)$/m.exec(out.stdout)?.[1] ?? 'exit 9';
+    const env = { PATH: `${join(repo.base, 'bin')}:${process.env.PATH}`, HOME: repo.base };
+    const joined = spawnSync('bash', ['-c', remedy], { cwd: repo.dir, env, encoding: 'utf8' });
+    expect(joined.status, joined.stdout + joined.stderr).toBe(0);
+    expect(repo.read('now.md')).toBe('theirs\n');
+    expect(repo.read('now.md.mine')).toBe('mine\n');
+    repo.write('now.md', 'theirs and mine\n');
+    expect(repo.run('save', 'joined').status).toBe(0);
+    expect(repo.pushed('now.md')).toBe('theirs and mine\n');
+    expect(git(repo.memory, 'ls-files')).not.toContain('.mine');
+    clean(repo);
   });
 
   it('says a push was refused, and keeps the commit', () => {
@@ -340,7 +443,9 @@ describe('memory.sh score', () => {
     repo.log(row);
     const out = run(repo);
     expect(out.status).toBe(1);
-    expect(out.stdout).toContain('not in decisions.md, save it word for word:');
+    expect(out.stdout).toContain(
+      'not in decisions.md, save it word for word under this header: ## ',
+    );
     expect(out.line.slice(5, 7)).toEqual(['1', '1']);
   });
 
@@ -396,6 +501,43 @@ describe('memory.sh score', () => {
     });
     repo.log(said('Yes'));
     expect(run(repo).line.slice(5, 7)).toEqual(['1', '1']);
+  });
+
+  it('says under which header a message belongs, and that a long one is cut', () => {
+    const repo = setup();
+    repo.log(said('a'.repeat(300), {}, 90));
+    const out = run(repo).stdout;
+    const header = `## ${ago(90).slice(0, 16).replace('T', ' ')} UTC`;
+    expect(out).toContain(`under this header: ${header} ${'a'.repeat(200)} (cut at 200 characters`);
+    repo.write('decisions.md', `${OLD}${header}\n\n> ${'a'.repeat(300)}\n`);
+    expect(run(repo).line.slice(5, 7)).toEqual(['1', '0']);
+  });
+
+  // A made-up row: the shape is from the tool’s schema, no real one has been seen.
+  const card = (toolUseResult: unknown) =>
+    said([{ type: 'tool_result', content: 'ran' }], { toolUseResult });
+  const questions = [{ question: 'Which lamp?' }];
+
+  it('takes the answers on a question card for Adam’s words', () => {
+    const repo = setup();
+    repo.log(card({ questions, answers: { 'Which lamp?': 'The tall one' } }));
+    const out = run(repo);
+    expect(out.status).toBe(1);
+    expect(out.stdout).toMatch(/under this header: ## .* UTC The tall one$/m);
+    expect(out.line.slice(5, 7)).toEqual(['1', '1']);
+  });
+
+  it('takes no dismissed card and no other tool’s result for his words', () => {
+    const repo = setup();
+    repo.log(
+      card('User dismissed the question'),
+      card({ questions }),
+      card({ questions, answers: {} }),
+      card({ answers: { a: 'from another tool' } }),
+      card({ questions, answers: 'text' }),
+      card({ stdout: 'ran' }),
+    );
+    expect(run(repo).line.slice(5, 7)).toEqual(['0', '0']);
   });
 
   it('says unknown, not 0, with no log and with GitHub down', () => {
@@ -475,6 +617,23 @@ describe('the hooks with a memory', () => {
     ]);
     expect(repo.stop(running).status).toBe(2);
   });
+
+  it('keep-going holds the chat for a fault found before a slow push was cut short', () => {
+    const running = { background_tasks: [{ status: 'running' }] };
+    for (const [message, status] of [
+      ['Yes', 2],
+      [null, 0],
+    ] as const) {
+      const repo = setup();
+      writeFileSync(join(repo.origin, 'hooks', 'pre-receive'), '#!/bin/sh\nexec /bin/sleep 30\n', {
+        mode: 0o755,
+      });
+      repo.log(message ? said(message) : call('a', 1));
+      const out = repo.stop(running, { LOOK_TIMEOUT: '3' });
+      expect(out.status, out.stderr).toBe(status);
+      expect(out.stderr).toContain(message ? 'found a fault' : 'couldn’t finish');
+    }
+  }, 30_000);
 
   it('keep-going lets the stop through when the look is clean, unsure or too slow', () => {
     const running = { background_tasks: [{ status: 'running' }] };
