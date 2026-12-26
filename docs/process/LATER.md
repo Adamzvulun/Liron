@@ -14,10 +14,6 @@ Checked against the code on 2026-11-17; issue numbers added 2026-11-29 (all park
 | **Songs: word-level timing, and being scored on your singing** (#563) | Out of scope for Phase 15 ([song-karaoke.md](../game/song-karaoke.md), "Singing back and being scored on it"): lines are timed, and words are estimated within a line. Scoring a player's singing needs a voice service. (Not the built *Sing back your kept lines* review.) | Adam's call on Azure (#564) for the scoring; a source of word times for the timing: Gemini's own, tried in #784, were a median 0.40 s off our line starts ([word-times-2026-12-13.md](../research/word-times-2026-12-13.md)), so it waits for forced alignment or a model that times words from the audio. |
 | **Pre-rendered scenery** (#137) | Prototyped on 2026-11-09. It made the slowed phone slower, and Adam's yes depended on it helping ([the old handoff](../archive/HANDOFF.md), item 4). | Adam's report from his phone on how the square feels now. |
 
-## Ordered after the roadmap, no decision needed
-
-| Item | Where it was promised | Why it waits | What un-parks it |
-|---|---|---|---|
 
 ## After release 2.0 (Adam, 2026-12-25)
 
