@@ -25,9 +25,12 @@ function set(part: Partial<Draft>) {
   watchers.forEach((tell) => tell());
 }
 
-/** What has been seen and is nothing to come back to; a failure stays said. */
+/**
+ * What has been seen and is nothing to come back to: “try again tomorrow” would be untrue by then.
+ * “Couldn’t send it” stays said, and the words stay whatever was said.
+ */
 export function putAway() {
-  if (draft.news === 'sent' || draft.news === 'blank') set({ news: '' });
+  if (draft.news !== 'sending' && draft.news !== 'failed') set({ news: '' });
 }
 
 export function watchDraft(tell: () => void): () => void {

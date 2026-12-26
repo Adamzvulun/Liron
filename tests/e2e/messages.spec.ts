@@ -704,6 +704,9 @@ test('Arabic reads right to left in the box, in what was sent and in Adam’s an
   await start(page, [
     row('a2', arabic, 'Fixed now.', '2026-12-22T12:00:00Z'),
     row('a1', 'The lesson is stuck.', reply, '2026-12-20T12:00:00Z'),
+    // Both kinds of line in one message, each way round.
+    row('a0', `This line is wrong:\n${arabic}`, `${reply}\nTry it again.`, '2026-12-18T12:00:00Z'),
+    row('a3', `${arabic}\nIt says so.`, `Now it reads:\n${reply}`, '2026-12-16T12:00:00Z'),
   ]);
   await page.goto('/settings');
   await reportRow(page).click();
@@ -715,10 +718,19 @@ test('Arabic reads right to left in the box, in what was sent and in Adam’s an
 
   // Each set of words goes its own way, whatever the other one in the same message does.
   const items = page.getByRole('listitem').filter({ hasText: 'Closed' });
-  await expect(items).toHaveCount(2);
+  await expect(items).toHaveCount(4);
   expect(await drawn(items.nth(0), arabic)).toEqual(rtl);
   expect(await drawn(items.nth(0), 'Fixed now.')).toEqual(ltr);
   expect(await drawn(items.nth(1), 'The lesson is stuck.')).toEqual(ltr);
   // The answer's line starts with the English “Adam:”, and the Arabic after it still ends left.
   expect(await drawn(items.nth(1), reply)).toEqual(rtl);
+  // Line by line, as in the box: in one message, and in an answer of several lines.
+  for (const [item, english] of [
+    [items.nth(2), ['This line is wrong:', 'Try it again.']],
+    [items.nth(3), ['It says so.', 'Now it reads:']],
+  ] as const) {
+    for (const words of [arabic, reply])
+      expect((await drawn(item, words))?.endsOnTheLeft).toBe(true);
+    for (const words of english) expect((await drawn(item, words))?.endsOnTheLeft).toBe(false);
+  }
 });

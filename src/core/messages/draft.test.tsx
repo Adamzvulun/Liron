@@ -67,6 +67,22 @@ describe('the message being written', () => {
     expect(readDraft?.()).toEqual(draft({ words: '', news: '', arrived: 1 }));
   });
 
+  it('a limit seen is put away once that is left, and the words stay', async () => {
+    const { client } = fake({ data: 'limit', error: null }, { data: 'full', error: null });
+    for (const [news, line] of [
+      ['limit', 'sent 5 in the last day'],
+      ['full', 'too many messages today'],
+    ]) {
+      editDraft?.({ words: 'One more' });
+      await submitDraft?.(client);
+      // It landed with no form on screen: said on return.
+      expect(row(client)).toContain(line);
+      expect(readDraft?.()).toEqual(draft({ news }));
+      await visit();
+      expect(readDraft?.()).toEqual(draft({ words: 'One more', news: '' }));
+    }
+  });
+
   it('isn’t left while another form, or the same one put back, still shows it', async () => {
     const { client } = fake();
     editDraft?.({ words: 'Here' });

@@ -128,7 +128,7 @@ function ReportRow({ client }: { client: Client }) {
 }
 
 /** Words whose first letter is Arabic or Hebrew: as `dir="auto"` reads them. */
-const RIGHT_TO_LEFT = /^\P{L}*[\p{Script=Arabic}\p{Script=Hebrew}]/u;
+const RIGHT_TO_LEFT = /^\P{L}*(?=\p{L})[\p{Script=Arabic}\p{Script=Hebrew}]/u;
 
 /** What the player has sent, newest first. The words are text: no HTML, no links. */
 export function Sent({ messages }: { messages: readonly Message[] }) {

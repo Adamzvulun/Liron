@@ -112,6 +112,13 @@ describe('the row', () => {
     ).toBe('');
   });
 
+  it('sets an answer apart by its first letter, which an Arabic digit isn’t', () => {
+    const shown = (answer: string) =>
+      renderToStaticMarkup(<Sent messages={[message({ answer })]} />);
+    expect(shown('١٢ words were added.')).not.toContain('report__rtl');
+    expect(shown('١٢ كلمة')).toContain('report__rtl');
+  });
+
   it('shows the words as letters', () => {
     const html = renderToStaticMarkup(
       <Sent messages={[message({ body: '<img src=x>', answer: '<b>no</b>' })]} />,

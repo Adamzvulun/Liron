@@ -42,6 +42,12 @@
   overflow-wrap: anywhere;
 }
 
+/* Each line goes its own way, as in the box. It isn’t inherited, so the answer needs it too. */
+.report__words,
+.report__words bdi {
+  unicode-bidi: plaintext;
+}
+
 .report__list .report__answer {
   margin-top: var(--space-2);
   padding-left: var(--space-3);
