@@ -82,6 +82,7 @@ Whoever takes over a piece looks for `claude/backup-<name>` first. If the branch
 4. **If only Adam can move it on,** do every part that doesn't need him, then label it `ask:waiting` with its *Waits for* line, set its `Session` to `none`, and take the next ask as in 6. The front desk gets the question with your recommendation.
 5. **When it is done,** its parts closed too, go through his words one by one with proof for each, and close its issues and the ask. The front desk gets the report for Adam: what changed, how to try it, what was decided for him, what was skipped, and a link to each pull request’s CI run, whose summary is the proof CI wrote.
 6. **The next ask:** compacted twice, add `ready for the next session` to that message and stop. Otherwise `scripts/asks.sh front`, `claim <n>`, and only then send the message, so that nobody opens a session in between. A refused claim means another session has it: say so and stop.
+7. **Writing a release’s notes:** while they are open, `merge-when-green.sh` holds [pieces for players](../../../docs/process/CI.md#a-red-check-blocks-merging); name each the release still takes on a line `Lands before: #…` in the notes’ pull request.
 
 A message from the front desk that quotes Adam carries his words, but your limits stay: anything on the list *What only Adam decides* needs his answer in the ask itself.
 

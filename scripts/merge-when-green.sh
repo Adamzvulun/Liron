@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Merges a PR whose head commit was passed by review (scripts/verdict-ok.sh), once every check
 # on it has finished green, unless the last checkpoint on dev is red, and, when the base has moved
-# since those checks, once the tests pass on the two together (docs/process/CI.md). Never a draft,
+# since those checks, once the tests pass on the two together (docs/process/CI.md). Into dev, a
+# piece for players waits while a release's notes are open (#1596). Never a draft,
 # nor a commit on which a full check didn't run. The test of the two together takes a place among
 # GitHub's jobs first (places.sh, #1538).
 # usage: scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>" ["<message>"]
@@ -45,6 +46,103 @@ else
   echo "NOT MERGED: $ci of $sha doesn't make a full set of the browser tests' parts (it says: ${ours:-none}); merge $base into the branch"
   exit 1
 fi
+unread() {
+  echo "NOT MERGED: couldn't read $1"
+  exit 1
+}
+# The last checkpoint on dev with a result (checkpoint.yml): `red` is its run if it is red, else
+# empty. None yet isn't red; an answer that can't be read refuses, hence the "read" each one must
+# start with. pulse.sh's checkpoint() follows these rules: change the two together.
+checkpoint_red() {
+  local runs run id conclusion attempt job failed
+  red=''
+  runs=$(gh api "repos/$repo/actions/runs?branch=dev&event=push&per_page=100" \
+    --jq '"read", (.workflow_runs[] | select(.path | startswith(".github/workflows/checkpoint.yml"))
+      | "\(.id):\(.conclusion):\(.run_attempt)")') && [[ $runs == read* ]] ||
+    unread "the checkpoints on dev"
+  # Newest first; the first that has a result decides.
+  for run in ${runs#read}; do
+    IFS=: read -r id conclusion attempt <<<"$run"
+    if [ "$conclusion" = null ]; then
+      # Still going. A first try says nothing yet; a re-run counts as red until it finishes, or an
+      # older green one would decide.
+      [ "$attempt" != 1 ] || continue
+    else
+      # The `checkpoint` job of the last try that has one, and whether any job of any try failed.
+      job=$(gh api "repos/$repo/actions/runs/$id/jobs?filter=all&per_page=100" \
+        --jq '"read:" + ([.jobs[] | select(.name == "checkpoint")] | max_by(.run_attempt)
+            | .conclusion // "none")
+          + ":" + (any(.jobs[]; .conclusion == "failure" or .conclusion == "timed_out") | tostring)') &&
+        [[ $job == read:*:* ]] || unread "checkpoint run $id"
+      IFS=: read -r _ job failed <<<"$job"
+      case $job/$conclusion/$failed in
+        success/*) break ;;
+        failure/*) ;;
+        # Cancelled with nothing failed is no result.
+        */cancelled/false | */skipped/false) continue ;;
+      esac
+    fi
+    red=$id
+    break
+  done
+}
+# Does the pull request's text say it repairs dev?
+says_fixes_dev() {
+  local body
+  body=$(gh api "repos/$repo/pulls/$pr" --jq '"read\n" + (.body // "")') && [[ $body == read* ]] ||
+    unread "the text of #$pr"
+  grep -q '^Fixes dev:' <<<"${body#read}"
+}
+version_at() {
+  local v
+  v=$(gh api "repos/$repo/contents/package.json?ref=$1" \
+    --jq '"read:" + (.content | gsub("\\s"; "") | @base64d | fromjson | .version | strings)') &&
+    [[ $v == read:?* ]] || unread "the version in package.json at $1"
+  echo "${v#read:}"
+}
+# While a release's notes are open (a pull request into dev that changes package.json's version), a
+# piece for players waits: it would be in the release and not in its notes (#1596, CI.md).
+release_notes() {
+  [ "$base" = dev ] || return 0
+  local files open line n head named theirs ours fork before
+  # What players don't get: tools, docs and tests. A name git has to quote counts as theirs.
+  files=$(git diff --name-only --no-renames "origin/$base...$sha") || unread "the files of #$pr"
+  grep -qvE '^((docs|\.claude|scripts|\.github|tests)/|(src|supabase|plugins)/.*\.test\.tsx?$)' \
+    <<<"$files" || return 0
+  open=$(gh api "repos/$repo/pulls?state=open&base=dev&per_page=100&page=1" \
+    --jq '"read", (if length < 100 then .[] else error("cut off") end
+      | "\(.number) \(.head.sha) \(.body // "" | split("\n")
+          | any(.[]; startswith("Lands before:") and test("#'"$pr"'([^0-9]|$)")))")') &&
+    [[ $open == read* ]] || unread "the open pull requests into dev"
+  while read -r line; do
+    [ "$line" != read ] && [ -n "$line" ] || continue
+    [[ $line =~ ^([0-9]+)\ ([0-9a-f]{40})\ (true|false)$ ]] ||
+      unread "all of the open pull requests into dev"
+    n=${BASH_REMATCH[1]} head=${BASH_REMATCH[2]} named=${BASH_REMATCH[3]}
+    [ "$n" != "$pr" ] || continue
+    theirs=$(version_at "$head") || { echo "$theirs"; exit 1; }
+    ours=$(git show "origin/$base:package.json" | jq -r '"read:" + (.version | strings)') &&
+      [[ $ours == read:?* ]] || unread "the version on $base"
+    [ "$theirs" != "${ours#read:}" ] || continue
+    # A branch from before the last release has the old version and changes nothing.
+    fork=$(gh api "repos/$repo/compare/$base...$head?per_page=1" \
+      --jq '"read:" + .merge_base_commit.sha') && [[ $fork =~ ^read:[0-9a-f]{40}$ ]] ||
+      unread "where #$n left $base"
+    before=$(version_at "${fork#read:}") || { echo "$before"; exit 1; }
+    [ "$theirs" != "$before" ] || continue
+    [ "$named" != true ] || continue
+    # A repair of dev, and dev is red: the line alone is not enough.
+    if says_fixes_dev; then
+      checkpoint_red
+      [ -z "$red" ] || continue
+    fi
+    echo "NOT MERGED: #$pr waits for #$n, the open notes of release $theirs: merged beside them, it would be in the release and not in its notes."
+    echo "Ways through: #$n merges first; or its text has a line 'Lands before: #$pr'; or, while the checkpoint on dev is red, this one's text says 'Fixes dev:' (docs/process/CI.md)."
+    exit 1
+  done <<<"$open"
+}
+# Asked here, so that a refused merge costs no wait and no place, and again right before the merge.
+release_notes
 # On the way out from here on, merged or not (not from the refusals above): browser tests that passed
 # only on a second try go into their issue (docs/process/CI.md). It never changes what was decided.
 # Also removes the branch of a merge's test.
@@ -115,10 +213,6 @@ while :; do
   esac
   sleep 20
 done
-unread() {
-  echo "NOT MERGED: couldn't read $1"
-  exit 1
-}
 # The checks above ran on the base as it was then. If it has moved since, the unit and database tests
 # run on GitHub on the result, the base with the head in it, before the merge (premerge.yml,
 # docs/process/CI.md). No commit goes on the branch, so the verdicts stand.
@@ -208,46 +302,15 @@ test_merge() {
   echo "Merge $base into the branch and fix it there. If GitHub failed and no test did, run this again."
   exit 1
 }
-# The last checkpoint on dev with a result (checkpoint.yml), asked for after the wait. None yet
-# doesn't block; an answer that can't be read does, hence the "read" each one must start with. The
-# pull request that repairs dev says so.
-# pulse.sh's checkpoint() follows these rules: change the two together.
+# The last checkpoint is asked for after the wait. The pull request that repairs dev says so.
 checkpoint() {
-  body=$(gh api "repos/$repo/pulls/$pr" --jq '"read\n" + (.body // "")') && [[ $body == read* ]] ||
-    unread "the text of #$pr"
-  if ! grep -q '^Fixes dev:' <<<"${body#read}"; then
-    runs=$(gh api "repos/$repo/actions/runs?branch=dev&event=push&per_page=100" \
-      --jq '"read", (.workflow_runs[] | select(.path | startswith(".github/workflows/checkpoint.yml"))
-        | "\(.id):\(.conclusion):\(.run_attempt)")') && [[ $runs == read* ]] ||
-      unread "the checkpoints on dev"
-    # Newest first; the first that has a result decides.
-    for run in ${runs#read}; do
-      IFS=: read -r id conclusion attempt <<<"$run"
-      if [ "$conclusion" = null ]; then
-        # Still going. A first try says nothing yet; a re-run counts as red until it finishes, or an
-        # older green one would decide.
-        [ "$attempt" != 1 ] || continue
-      else
-        # The `checkpoint` job of the last try that has one, and whether any job of any try failed.
-        job=$(gh api "repos/$repo/actions/runs/$id/jobs?filter=all&per_page=100" \
-          --jq '"read:" + ([.jobs[] | select(.name == "checkpoint")] | max_by(.run_attempt)
-              | .conclusion // "none")
-            + ":" + (any(.jobs[]; .conclusion == "failure" or .conclusion == "timed_out") | tostring)') &&
-          [[ $job == read:*:* ]] || unread "checkpoint run $id"
-        IFS=: read -r _ job failed <<<"$job"
-        case $job/$conclusion/$failed in
-          success/*) break ;;
-          failure/*) ;;
-          # Cancelled with nothing failed is no result.
-          */cancelled/false | */skipped/false) continue ;;
-        esac
-      fi
-      echo "NOT MERGED: the checkpoint on dev is red: https://github.com/$repo/actions/runs/$id"
-      echo "Fix dev first: the pull request that does says 'Fixes dev:' at the start of a line."
-      echo "If GitHub failed and no test did, see docs/process/CI.md."
-      exit 1
-    done
-  fi
+  says_fixes_dev && return
+  checkpoint_red
+  [ -n "$red" ] || return 0
+  echo "NOT MERGED: the checkpoint on dev is red: https://github.com/$repo/actions/runs/$red"
+  echo "Fix dev first: the pull request that does says 'Fixes dev:' at the start of a line."
+  echo "If GitHub failed and no test did, see docs/process/CI.md."
+  exit 1
 }
 # Both again if the base moved meanwhile, three test runs at most: the last look is right before the merge.
 tested='' tries=0
@@ -269,5 +332,6 @@ while :; do
 done
 # Asked again: a review may have asked for changes during the wait.
 scripts/verdict-ok.sh "$sha" "origin/$base"
+release_notes
 gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method="$method" -f sha="$sha" \
   -f commit_title="$title" -f commit_message="$message" --jq '"merged: \(.merged)"'
