@@ -54,6 +54,17 @@ const pastMidnight = async (page: Page) => {
   // Time for the page to have acted on it.
   await page.waitForTimeout(2000);
 };
+/**
+ * The Market open, then the clock stopped just short of midnight: however slowly the page loaded,
+ * midnight hasn’t passed, and no time goes by until the journey lets it.
+ */
+async function beforeMidnight(page: Page, time = '23:59:50') {
+  await page.clock.install({ time: at(20, '23:50:00') });
+  await page.goto('/market');
+  await expect(buy(page, 'Red tarboosh')).toBeVisible();
+  await page.clock.pauseAt(at(20, time));
+  await expect(line(page)).toHaveText('New wares in less than a minute');
+}
 const onTheBody = (page: Page) => page.evaluate(() => document.activeElement === document.body);
 
 test.describe('the time left until new wares (#1545)', () => {
@@ -141,12 +152,10 @@ test.describe('the time left until new wares (#1545)', () => {
 
   test('at midnight the new wares come by themselves and it starts again', async ({ page }) => {
     const server = await market(page);
-    await page.clock.install({ time: at(20, '23:59:50') });
-    await page.goto('/market');
-    await expect(line(page)).toHaveText('New wares in less than a minute');
-    await expect(buy(page, 'Red tarboosh')).toBeVisible();
+    await beforeMidnight(page);
     await page.evaluate(() => Object.assign(window, { notReloaded: true }));
     server.day = '2026-12-21';
+    await page.clock.resume();
     await expect(buy(page, 'Straw sun hat')).toBeVisible({ timeout: 30_000 });
     await expect(buy(page, 'Red tarboosh')).toHaveCount(0);
     await expect(line(page)).toHaveText(A_WHOLE_DAY);
@@ -155,10 +164,9 @@ test.describe('the time left until new wares (#1545)', () => {
 
   test('a phone a little ahead of the server still gets the new wares', async ({ page }) => {
     const server = await market(page);
-    await page.clock.install({ time: at(20, '23:59:50') });
-    await page.goto('/market');
-    await expect(line(page)).toHaveText('New wares in less than a minute');
+    await beforeMidnight(page);
     const before = server.asked;
+    await page.clock.resume();
     // It asks at its own midnight, and the server is still on the old day.
     await expect.poll(() => server.asked, { timeout: 30_000 }).toBeGreaterThan(before);
     server.day = '2026-12-21';
@@ -170,9 +178,7 @@ test.describe('the time left until new wares (#1545)', () => {
     const server = await market(page);
     const bought: string[] = [];
     page.on('request', (r) => r.url().includes('/rpc/buy_item') && bought.push(r.url()));
-    await page.clock.install({ time: at(20, '23:59:50') });
-    await page.goto('/market');
-    await expect(line(page)).toHaveText('New wares in less than a minute');
+    await beforeMidnight(page);
     // A tap's click on the first price, the very moment the new wares are on the board.
     await page.evaluate(() => {
       const seen = new MutationObserver(() => {
@@ -185,6 +191,7 @@ test.describe('the time left until new wares (#1545)', () => {
       seen.observe(document.body, { childList: true, subtree: true, attributes: true });
     });
     server.day = '2026-12-21';
+    await page.clock.resume();
     await page.waitForFunction(() => 'tapped' in window, null, { timeout: 30_000 });
     await page.waitForTimeout(450);
     expect(bought).toEqual([]);
@@ -201,29 +208,35 @@ test.describe('the time left until new wares (#1545)', () => {
       await held;
       await route.fallback();
     });
-    await page.clock.install({ time: at(20, '23:59:52') });
-    await page.goto('/market');
-    await expect(line(page)).toHaveText('New wares in less than a minute');
+    await beforeMidnight(page, '23:59:58');
     await buy(page, 'Red tarboosh').click();
     server.day = '2026-12-21';
-    await pastMidnight(page);
+    const asked = server.asked;
+    // Past midnight, and short of the 10 s after which an unanswered buy says so. In two steps: a
+    // read set off at midnight is a timer of its own.
+    await page.clock.runFor('00:03');
+    await page.clock.runFor('00:02');
+    expect(await page.evaluate(() => new Date().getDate())).toBe(21);
+    // Time for the page to have acted on it; the app’s clock stands still meanwhile.
+    await page.waitForTimeout(2000);
     await expect(buy(page, 'Red tarboosh')).toHaveText('Buying…');
     await expect(buy(page, 'Straw sun hat')).toHaveCount(0);
+    expect(server.asked).toBe(asked);
     answer();
     await expect(page.getByText('Red tarboosh is yours.')).toBeVisible();
+    await page.clock.resume();
     await expect(buy(page, 'Straw sun hat')).toBeVisible({ timeout: 10_000 });
     await expect(line(page)).toHaveText(A_WHOLE_DAY);
   });
 
   test('a ware being tried on at midnight breaks nothing', async ({ page }) => {
     const server = await market(page);
-    await page.clock.install({ time: at(20, '23:59:52') });
-    await page.goto('/market');
-    await expect(line(page)).toHaveText('New wares in less than a minute');
+    await beforeMidnight(page);
     await page.getByRole('button', { name: 'Try it on: Red tarboosh' }).click();
     const dialog = page.getByRole('dialog', { name: 'Red tarboosh' });
     await expect(dialog).toBeVisible();
     server.day = '2026-12-21';
+    await page.clock.resume();
     await pastMidnight(page);
     // Still open, or closed by the change: either way the player gets back to the new wares.
     if (await dialog.isVisible()) await page.keyboard.press('Escape');
@@ -236,14 +249,13 @@ test.describe('the time left until new wares (#1545)', () => {
     const server = await market(page, {
       fellowship: { friends: [friendCard('00000000-0000-0000-0000-0000000000f1', 'Basma')] },
     });
-    await page.clock.install({ time: at(20, '23:59:52') });
-    await page.goto('/market');
-    await expect(line(page)).toHaveText('New wares in less than a minute');
+    await beforeMidnight(page);
     const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
     await ware.getByRole('button', { name: 'Give to a friend' }).click();
     const friend = ware.getByRole('button', { name: 'Basma' });
     await friend.focus();
     server.day = '2026-12-21';
+    await page.clock.resume();
     await pastMidnight(page);
     if (await friend.isVisible()) await page.keyboard.press('Escape');
     await expect(buy(page, 'Straw sun hat')).toBeVisible({ timeout: 10_000 });
@@ -252,10 +264,9 @@ test.describe('the time left until new wares (#1545)', () => {
 
   test('new wares that can’t be read are said, and can be tried again', async ({ page }) => {
     const server = await market(page);
-    await page.clock.install({ time: at(20, '23:59:50') });
-    await page.goto('/market');
-    await expect(line(page)).toHaveText('New wares in less than a minute');
+    await beforeMidnight(page);
     server.down = true;
+    await page.clock.resume();
     const again = page.getByRole('button', { name: 'Try again' });
     await expect(again).toBeVisible({ timeout: 30_000 });
     // No time below nothing, then or later.
