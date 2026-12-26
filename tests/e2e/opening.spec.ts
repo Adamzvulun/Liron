@@ -4,6 +4,7 @@ import { signedIn } from './fake-supabase.ts';
 import {
   again,
   APP_SCRIPT,
+  fromTheSquare,
   hasLeft,
   hold,
   isUp,
@@ -412,3 +413,42 @@ test.describe('how the drawing leaves', () => {
     expect(took(left), 'from leaving to gone, ms').toBeGreaterThanOrEqual(300);
   });
 });
+
+/** What the page threw and nothing caught. */
+function uncaught(page: Page) {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  return errors;
+}
+
+// A dialog’s focus trap answers a focus by calling focus() at once, inside the one being given back.
+test('a focus() made while the kept one is given back breaks nothing', async ({ page }) => {
+  await signedIn(page);
+  const errors = uncaught(page);
+  await page.addInitScript(() => {
+    document.addEventListener('focusin', (e) => {
+      if (!(e.target instanceof HTMLHeadingElement) || document.getElementById('other')) return;
+      const other = document.createElement('button');
+      other.id = 'other';
+      document.body.append(other);
+      other.focus();
+    });
+  });
+  await page.goto('/house');
+  await expect(drawing(page)).toHaveCount(0);
+  await expect(page.locator('#other')).toBeFocused();
+  expect(errors).toEqual([]);
+});
+
+for (const panel of ['ledger', 'trophies'])
+  test(`a direct link to /house#${panel} has the focus where a walk in does`, async ({ page }) => {
+    await signedIn(page);
+    const errors = uncaught(page);
+    const back = page.getByRole('button', { name: /Back to the room/ });
+    await page.goto(`/house#${panel}`);
+    await expect(drawing(page)).toHaveCount(0);
+    await expect(back).toBeFocused();
+    await fromTheSquare(page, `/house#${panel}`);
+    await expect(back).toBeFocused();
+    expect(errors).toEqual([]);
+  });

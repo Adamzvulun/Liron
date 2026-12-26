@@ -14,8 +14,11 @@ let refused;
 let watch;
 function give() {
   if (!refused || document.activeElement !== document.body) return;
-  focus.call(refused[0], refused[1]);
-  if (document.activeElement === refused[0]) refused = null;
+  const kept = refused;
+  focus.call(kept[0], kept[1]);
+  // A dialog's focus trap calls focus() at once, inside that call (focusOrKeep, until the drawing
+  // leaves): what it left in `refused` stands.
+  if (refused === kept && document.activeElement === kept[0]) refused = null;
 }
 function focusOrKeep(options) {
   focus.call(this, options);
