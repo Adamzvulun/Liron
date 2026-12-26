@@ -3,7 +3,7 @@ import { onChromium } from './engine.ts';
 import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { deckWord, signedIn, type Extras } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
-import { doublePress, lastTwoTaps, watchTaps } from './second-tap.ts';
+import { doublePress, heldEnter, lastTwoTaps, watchTaps } from './second-tap.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 
 // Recording after the app has asked iPhone Safari for “playback” sound (#1585), and what each
@@ -498,4 +498,59 @@ test.describe('a double tap on a phone', () => {
       await expect.poll(() => recorded(page)).toEqual(['start', 'stop']);
       await expect(stopButton(page)).toHaveCount(0);
     });
+});
+
+// The button under a held Enter turns into another one (#1412).
+test.describe('a held Enter at the microphone', () => {
+  test.beforeEach(async ({ page }) => {
+    await fakeSafari(page);
+    await longSpeaker(page);
+  });
+
+  const sayIt = () => {
+    const screen = SCREENS.find((s) => s.name === 'Say it yourself');
+    if (!screen) throw new Error('no Say it yourself');
+    return screen;
+  };
+
+  test('on “Record yourself”, it starts one take that goes on recording', async ({ page }) => {
+    await sayIt().open(page);
+    await heldEnter(page, sayIt().mic(page));
+    expect(await recorded(page), 'the take goes on').toEqual(['start']);
+    await expect(stopButton(page)).toBeVisible();
+  });
+
+  test('on “Stop”, it ends the take and starts no other', async ({ page }) => {
+    await sayIt().open(page);
+    await sayIt().mic(page).click();
+    await expect.poll(() => recorded(page)).toEqual(['start']);
+    await heldEnter(page, stopButton(page));
+    expect(await recorded(page), 'the microphone stayed off').toEqual(['start', 'stop']);
+    await expect(page.getByRole('button', { name: '● Record again' })).toBeVisible();
+  });
+
+  test('on “Shadow” with the microphone refused, the take isn’t stopped by it', async ({
+    page,
+  }) => {
+    // Counts the presses that get through on the button that is now “Shadow”, now “Stop”.
+    await page.addInitScript(() =>
+      addEventListener(
+        'click',
+        (e) => {
+          if (!(e.target as Element).closest('.arabic__rec')) return;
+          document.body.dataset.presses = String(Number(document.body.dataset.presses ?? 0) + 1);
+        },
+        true,
+      ),
+    );
+    await atShadowing(page);
+    await failNext(page, 'NotAllowedError');
+    await shadowButton(page).click();
+    await stopTake(page);
+    await expect(page.getByText(SHADOW_REFUSED)).toBeVisible();
+    await pastDoubleTap(page);
+    await heldEnter(page, shadowButton(page));
+    await expect(page.locator('body')).toHaveAttribute('data-presses', '3');
+    await expect(stopButton(page)).toBeVisible();
+  });
 });

@@ -76,8 +76,8 @@ test.describe('The echo well (#193)', () => {
     const strong = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
     await expect(strong).toContainText('ḥ, strong');
     await expect(strong).toBeEnabled();
-    await heldEnter(page, strong);
-    // Still on the first question, with its answer to read.
+    await heldEnter(page, strong, { after: 0 });
+    // Still on the first question, with its answer to read; a press of its own goes on at once.
     await expect(page.getByText('Which sound? · 1 of 10')).toBeVisible();
     await expect(page.getByText(/^(Right!|Not quite: it was .+\.)$/)).toBeVisible();
 

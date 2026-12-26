@@ -52,24 +52,35 @@ export async function doublePress(
   return { x, y };
 }
 
-type Tapped = Window & { tapped: string[] };
+export type Tap = { on: string; at: number };
+type Tapped = Window & { tapped: Tap[] };
 
-/** Before the page is opened: notes the button each press lands on, before the app can hold it back. */
+/**
+ * Before the page is opened: notes the button each press lands on (a lamp run's letter as “key M”)
+ * and when, before the app can hold it back.
+ */
 export const watchTaps = (page: Page) =>
   page.addInitScript(() => {
-    const tapped: string[] = [];
+    const tapped: Tap[] = [];
     (window as unknown as Tapped).tapped = tapped;
     addEventListener(
       'pointerdown',
-      (e) =>
-        tapped.push((e.target as Element).closest('button')?.textContent.trim() ?? 'no button'),
+      (e) => {
+        const button = (e.target as Element).closest('button');
+        const key = button?.classList.contains('lesson__key') ? 'key ' : '';
+        tapped.push({
+          on: button ? key + button.textContent.trim() : 'no button',
+          at: e.timeStamp,
+        });
+      },
       true,
     );
   });
 
+export const taps = (page: Page) => page.evaluate(() => (window as unknown as Tapped).tapped);
+
 /** What the last two presses landed on: a double press’s, to prove where its second one went. */
-export const lastTwoTaps = (page: Page) =>
-  page.evaluate(() => (window as unknown as Tapped).tapped.slice(-2));
+export const lastTwoTaps = async (page: Page) => (await taps(page)).slice(-2).map((t) => t.on);
 
 /**
  * A double press on `last`, what ends an activity (#1412): the player stays on the result, with
@@ -98,7 +109,7 @@ export async function doubleOntoResult(
 }
 
 /** Enter held on `on` for about a second (21 repeats: 1.2 s), repeating as a real key does. */
-export async function heldEnter(page: Page, on: Locator, repeats = 15) {
+export async function heldEnter(page: Page, on: Locator, { repeats = 15, after = 600 } = {}) {
   await on.focus();
   await page.keyboard.down('Enter');
   await page.waitForTimeout(500);
@@ -107,5 +118,6 @@ export async function heldEnter(page: Page, on: Locator, repeats = 15) {
     await page.waitForTimeout(33);
   }
   await page.keyboard.up('Enter');
-  await page.waitForTimeout(600);
+  // `after: 0` for a test that presses again at once, inside the guard’s 400 ms.
+  await page.waitForTimeout(after);
 }

@@ -9,7 +9,8 @@ import {
   signedIn,
   type SubjectCall,
 } from './fake-supabase.ts';
-import { doublePress, lastTwoTaps, secondTap, watchTaps } from './second-tap.ts';
+import { doublePress, heldEnter, lastTwoTaps, secondTap, watchTaps } from './second-tap.ts';
+import { PHRASE_SETS } from '../../src/subjects/arabic/phrases/sets.ts';
 
 // Everyday words made of lesson 1's letters (ا ب ت ن ي), shaped like the deck's rows.
 const WORDS = [
@@ -676,6 +677,21 @@ test.describe('the coffee corner (#45)', () => {
       await page.touchscreen.tap(x, y);
       await expect(page.getByText('Meet a phrase · 2 of 15')).toBeVisible();
     });
+  });
+
+  test('a held Enter on an answer doesn’t also press “Next” (#1412)', async ({ page }) => {
+    // Every phrase of the first set met before: straight to practice.
+    const phrasesMet = PHRASE_SETS[0]?.items;
+    await signedIn(page, [], [], { phrasesMet }, GREETINGS);
+    await page.goto('/caravanserai?open=phrases');
+    await page.getByRole('button', { name: 'Practice' }).click();
+    const first = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
+    await expect(first).toBeEnabled();
+    await heldEnter(page, first, { after: 0 });
+    // Still on the first question; a press of its own goes on at once.
+    await expect(page.getByText('Understand · 1 of 15')).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Understand · 2 of 15')).toBeVisible();
   });
 
   test('meet a set, understand it by ear, say it, and it is saved', async ({ page }) => {

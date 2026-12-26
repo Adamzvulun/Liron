@@ -205,15 +205,27 @@ test.describe('Arabic word lessons (#160)', () => {
     await page.getByRole('button', { name: 'Got it' }).click();
     await expect(page.getByText('New word · 1 of 3')).toBeVisible();
     await pastDoubleTap(page);
-    await heldEnter(page, page.getByRole('button', { name: 'Next word' }));
-    await expect(page.getByText('New word · 2 of 3')).toBeVisible();
-
-    // A press of its own goes on, to the last word and then to the practice.
+    await heldEnter(page, page.getByRole('button', { name: 'Next word' }), { after: 0 });
+    // A press of its own counts at once, on to the last word: one word for the hold, one for it.
     await page.keyboard.press('Enter');
     await expect(page.getByText('New word · 3 of 3')).toBeVisible();
     await pastDoubleTap(page);
     await page.keyboard.press('Enter');
     await expect(page.getByText(/^(Listen|Read|Recall) · 1 of 3$/)).toBeVisible();
+  });
+
+  test('a held Enter on an answer doesn’t also press “Next” (#1412)', async ({ page }) => {
+    await signedIn(page, [], [], GUEST, ROWS);
+    await page.goto('/caravanserai?open=words&run=short');
+    for (const name of ['Start a session', 'Got it', 'Next word', 'Next word', 'Practice'])
+      await page.getByRole('button', { name, exact: true }).click();
+    const first = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
+    await expect(first).toBeEnabled();
+    await heldEnter(page, first, { after: 0 });
+    // Still on the first question; a press of its own goes on at once.
+    await expect(page.getByText(/^(Listen|Read|Recall) · 1 of 3$/)).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/^(Listen|Read|Recall) · 2 of 3$/)).toBeVisible();
   });
 
   test('a script missing in the middle of a lesson doesn’t reload the page (#990)', async ({

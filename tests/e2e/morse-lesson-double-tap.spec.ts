@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import characters from '../../content/morse/characters.json' with { type: 'json' };
 import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { listenForMorse, morseRuns, signedIn } from './fake-supabase.ts';
-import { doublePress } from './second-tap.ts';
+import { doublePress, taps, watchTaps } from './second-tap.ts';
 
 // A Morse lesson’s Begin and Next run bring a new card under the finger: the second of a double
 // tap pressed what came there (#1586).
@@ -16,31 +16,9 @@ const TWO = { unlocked: 2, met: ['K', 'M'], runs: 1, recent: [0] };
 /** The first letter played to those six with `Math.random` at 0. */
 const FIRST = 'K';
 
-type Tap = { on: string; at: number };
-
-/** Notes what each tap lands on, as it lands: before the app can hold it back. */
-const watchTaps = (page: Page) =>
-  page.addInitScript(() => {
-    const taps: Tap[] = [];
-    (window as unknown as { __taps: Tap[] }).__taps = taps;
-    addEventListener(
-      'pointerdown',
-      (e) => {
-        const button = (e.target as Element).closest('button');
-        const key = button?.classList.contains('lesson__key') ? 'key ' : '';
-        taps.push({
-          on: button ? key + button.textContent : 'no button',
-          at: e.timeStamp,
-        });
-      },
-      true,
-    );
-  });
-
 /** The last two taps, and that they were a double tap’s: or the test proves nothing. */
 async function doubleTap(page: Page) {
-  const taps = await page.evaluate(() => (window as unknown as { __taps: Tap[] }).__taps);
-  const [first, second] = taps.slice(-2);
+  const [first, second] = (await taps(page)).slice(-2);
   if (!first || !second) throw new Error('fewer than two taps');
   expect(second.at - first.at, 'ms between the two taps').toBeLessThan(400);
   return [first.on, second.on];
@@ -127,8 +105,7 @@ test.describe('the first letter of a run is still taken', () => {
     // The spot itself is free again: a letter lies there.
     await pastDoubleTap(page);
     await page.touchscreen.tap(...spot);
-    const taps = await page.evaluate(() => (window as unknown as { __taps: Tap[] }).__taps);
-    const under = taps.at(-1)?.on ?? '';
+    const under = (await taps(page)).at(-1)?.on ?? '';
     expect(under).toMatch(/^key [A-Z]$/);
     await expect(copied(page)).toHaveText(FIRST + under.slice(4));
     await wasPlayed(page);

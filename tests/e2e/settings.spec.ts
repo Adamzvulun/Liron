@@ -503,7 +503,7 @@ test.describe('“Create another link” makes one link at a time', () => {
         await page.waitForTimeout(1000);
         // 250 ms between the two, so the first answer is in before the second.
         if (how === 'a double press') await doublePress(page, another, hasTouch, { gap: 250 });
-        else await heldEnter(page, another, 21);
+        else await heldEnter(page, another, { repeats: 21 });
         await links(2);
 
         await page.waitForTimeout(1000);

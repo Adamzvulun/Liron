@@ -141,9 +141,8 @@ export function NextStep({
   // 2026-11-19).
   const hall = useRef({ before: here?.before ?? null, seen: here?.seen });
   const announced = useRef(false);
-  // The result takes the last press's place: its second, or a held one, leaves nothing (#1412).
+  // The result takes the last press's place: the second of a double tap leaves nothing (#1412).
   useEffect(() => {
-    guardPage();
     guardTap();
   }, []);
   useEffect(() => {

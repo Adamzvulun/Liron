@@ -151,7 +151,6 @@ export function useRecorder() {
     const recording = (await core.current?.start()) ?? false;
     // Only then: a start that failed changes no button, and the next try is taken.
     if (recording) {
-      guardPage();
       guardTap();
     }
     return recording;
