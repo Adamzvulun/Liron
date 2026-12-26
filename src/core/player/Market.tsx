@@ -264,7 +264,7 @@ export function Market({
   }, [midnight, buying, day, load]);
   if (!stall) {
     return failed ? (
-      <p className="place__loading" role="status">
+      <p className="place__loading" role="alert">
         The stall couldn’t be set out.{' '}
         <Button kind="plain" onClick={retry}>
           Try again

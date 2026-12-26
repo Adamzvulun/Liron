@@ -561,7 +561,7 @@ export function JoinScreen({ code }: { code: string }) {
   if (state === 'checking') {
     return (
       <Gate title="Create your account">
-        <p className="auth__text" role="status">
+        <p className="auth__text auth__loading" role="status">
           Checking your invite…
         </p>
       </Gate>
