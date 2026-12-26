@@ -840,6 +840,40 @@ test('start earlier goes down to the very beginning', async ({ page }) => {
   await standsAt(page, 0);
 });
 
+// Back closes “Start earlier” as it closes a window, and leaving from it lands in the hall.
+test('Back on “Start earlier” shows the result again, and every way out reaches the hall', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const sent = await player(page);
+  await page.goto('/caravanserai');
+  const toEarlier = async () => {
+    await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
+    await press(page, scribe(page));
+    await press(page, button(page, OFFER));
+    await takeLetters(page, LOW);
+    await atEnd(page);
+    await press(page, button(page, EARLIER));
+    await expect(theBeginning(page)).toBeVisible();
+  };
+  await toEarlier();
+  await page.goBack();
+  await atEnd(page);
+  await press(page, button(page, EARLIER));
+  await press(page, button(page, /^← /));
+  await expect(rooms(page)).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(rooms(page)).toBeVisible();
+  expect(sent).toEqual([]);
+
+  await toEarlier();
+  await press(page, theBeginning(page));
+  await expect(rooms(page)).toBeVisible();
+  await page.waitForTimeout(1500);
+  await expect(rooms(page)).toBeVisible();
+  await savedOnce(page, sent, 0);
+});
+
 // ---- Leaving, failing and hurrying
 
 test('left between rounds or in one, nothing is sent, and the test starts afresh', async ({

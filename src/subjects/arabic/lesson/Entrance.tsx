@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { guardTap } from '../../../core/player/useDialogFocus.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
-import { useBackStep } from '../../../core/ui/backStep.ts';
+import { dropBackStep, useBackStep } from '../../../core/ui/backStep.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
@@ -163,7 +163,8 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
         setProgress(now);
       } else {
         await api.saveState(place(now, known), { keep: false });
-        if (here.current) onLeave();
+        // “Start earlier” has a history entry open: taken out first, or leaving lands back here.
+        if (here.current) dropBackStep(onLeave);
       }
     } catch (e) {
       console.error(e);
