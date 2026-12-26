@@ -38,11 +38,11 @@ const now = () => Math.floor(Date.now() / 1000);
 const ago = (seconds: number) => now() - seconds;
 type Waiter = ReturnType<typeof waiter>;
 const waiter = (pr: number, more: object = {}) => ({
-  ...{ pr, kind: 'full', jobs: 13, sid: '', fix: false, rank: 999, left: false },
+  ...{ pr, kind: 'full', jobs: 14, sid: '', fix: false, rank: 999, left: false },
   ...{ joined: ago(100), beat: ago(10) },
   ...more,
 });
-const holder = (pr: number, kind = 'full', jobs = 13, since = 30) => ({
+const holder = (pr: number, kind = 'full', jobs = 14, since = 30) => ({
   ...{ pr, kind, jobs, sid: '', at: ago(since) },
 });
 type State = { v: number; line: Waiter[]; held: ReturnType<typeof holder>[] };
@@ -149,7 +149,7 @@ describe('places.sh take', () => {
     goes();
     expect(state()).toMatchObject({
       line: [],
-      held: [{ pr: 1, kind: 'full', jobs: 13, sid: 'session_me' }],
+      held: [{ pr: 1, kind: 'full', jobs: 14, sid: 'session_me' }],
     });
     expect(git(join(repo, '..', 'bare'), ['show', 'claude/places:vercel.json'])).toContain(
       '"deploymentEnabled":false',
@@ -158,8 +158,8 @@ describe('places.sh take', () => {
   });
 
   it.each([
-    ['full', 7, 8],
-    ['draft', 16, 17],
+    ['full', 6, 7],
+    ['draft', 14, 15],
     ['merge', 18, 19],
   ])('lets a %s piece go with %i jobs busy, not with %i', (kind, fits, over) => {
     busy(fits);
@@ -175,7 +175,7 @@ describe('places.sh take', () => {
     answer('on-sleep', 'cp free jobs-1');
     const done = take();
     goes(done);
-    expect(done.out).toContain('#1 waits, 1st in line, for 13 of 20 jobs');
+    expect(done.out).toContain('#1 waits, 1st in line, for 14 of 20 jobs');
     expect([holds(), state().line]).toEqual([[1], []]);
   });
 
@@ -230,7 +230,7 @@ describe('places.sh take', () => {
       put([], [holder(2)]);
       waits();
       goes(take('draft'));
-      put([], [holder(2, 'full', 13, 301)]);
+      put([], [holder(2, 'full', 14, 301)]);
       goes();
       expect(holds()).toEqual([1]);
     });
@@ -242,16 +242,16 @@ describe('places.sh take', () => {
       ...more,
     });
     it.each<[string, Run, number]>([
-      ['all its jobs made', run(Array<boolean>(13).fill(false)), 13],
-      ['only 3 of them made yet', run([false, false, false]), 13],
-      ['all done but one', run([...Array<boolean>(12).fill(true), false]), 1],
+      ['all its jobs made', run(Array<boolean>(14).fill(false)), 14],
+      ['only 3 of them made yet', run([false, false, false]), 14],
+      ['all done but one', run([...Array<boolean>(13).fill(true), false]), 1],
       ['finished', run([], { status: 'completed' }), 0],
     ])('is counted once when its run has %s', (_, its, busyNow) => {
-      // Another run fills the rest, to the exact job where a draft piece (4) still fits.
-      runs({ id: 1, jobs: Array<boolean>(16 - busyNow).fill(false) }, its);
+      // Another run fills the rest, to the exact job where a draft piece (6) still fits.
+      runs({ id: 1, jobs: Array<boolean>(14 - busyNow).fill(false) }, its);
       put([], [holder(2)]);
       goes(take('draft'));
-      runs({ id: 1, jobs: Array<boolean>(17 - busyNow).fill(false) }, its);
+      runs({ id: 1, jobs: Array<boolean>(15 - busyNow).fill(false) }, its);
       put([], [holder(2)]);
       rmSync(at('slept'), { force: true });
       waits(take('draft'));
@@ -373,14 +373,14 @@ exec "$@"`,
       ]);
       const said = places('list').out;
       expect([...said.matchAll(/#(\d+)/g)].map((m) => Number(m[1]))).toEqual([10, 11, 12, 13, 14]);
-      expect(said).toContain('1st    #10 full, 13 jobs, since ');
+      expect(said).toContain('1st    #10 full, 14 jobs, since ');
     });
 
     it('lists who holds a place, and says when there is nobody', () => {
       expect(places('list').out).toBe('nobody holds a place or waits\n');
-      put([], [holder(3), holder(4, 'full', 13, 301)]);
+      put([], [holder(3), holder(4, 'full', 14, 301)]);
       const said = places('list').out;
-      expect(said).toContain('holds  #3 full, 13 jobs, since ');
+      expect(said).toContain('holds  #3 full, 14 jobs, since ');
       expect(said).not.toContain('#4');
     });
   });
