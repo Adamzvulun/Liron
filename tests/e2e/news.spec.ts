@@ -120,6 +120,7 @@ test('by keyboard: Tab to the row, Enter, and back by the browser and by the pag
   await expect(settings(page)).toBeVisible();
   await toRow();
   // The one way back is above the heading, as on Settings.
+  await page.keyboard.press('Shift+Tab'); // the message icon, across from it (#1555)
   await page.keyboard.press('Shift+Tab');
   await expect(back(page)).toBeFocused();
   await page.keyboard.press('Enter');

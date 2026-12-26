@@ -12,7 +12,7 @@ The Silent Beacon teaches the 41 characters one at a time. E12 is the next step:
 - **A word only comes up once you know all its letters.** After chapter I (8 characters), 20 words are open; after chapter II, 57; with all 41 characters, all 228.
 - **The Codebook, a reading stand in the tower hall, opens after the Gatekeeper** (chapter I’s trial). My choice: it gives the first trial a reward you can hear, and by then there are 20 words to work with. A player placed past chapter I has it too, and it stays open once a round is played (#1548).
 - **Head copy:** a word plays once, then you type it. You get no feedback while it plays. You can ask for **AGN** (again) once, but a word you needed to hear twice counts as half right.
-- **A round is 10 words.** Words you got wrong or that are due in spaced repetition come first. Up to 3 new words join each round, in frequency order.
+- **A round is 10 words** (all that are open, while fewer are). Words you got wrong or that are due in spaced repetition come first. Up to 3 new words join each round, in frequency order.
 - **Q-codes and abbreviations show their meaning after you answer**, so you learn the language of the radio, not just the sound.
 - **The callsign rush is the Codebook’s second drill. It opens once you have a digit** (5, in chapter III), because every real callsign has one. Callsigns start at 20 wpm. Each one you copy makes the next 2 wpm faster, and each miss makes it 2 wpm slower. Your best speed is kept.
 

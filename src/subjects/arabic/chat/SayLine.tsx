@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { SpeechError } from '../../../core/speech.ts';
 import { Button } from '../../../core/ui/Button.tsx';
-import { useRecorder } from '../phrases/useRecorder.ts';
+import { MIC_FAILED, useRecorder } from '../phrases/useRecorder.ts';
 
 // Say your line instead of typing it (E17, ADR 0014, 0038): one recording goes to Groq Whisper
 // through our own function, the same check as "Say it", and what it heard lands in the text box
@@ -76,6 +76,16 @@ export function SayLine({
       </Button>
       {rec.state === 'denied' && (
         <p className="arabic__note">The microphone is off for this site. Type your line instead.</p>
+      )}
+      {rec.state === 'missing' && (
+        <p className="arabic__note" role="alert">
+          No microphone found. Type your line instead.
+        </p>
+      )}
+      {rec.state === 'failed' && (
+        <p className="arabic__note" role="alert">
+          {MIC_FAILED}
+        </p>
       )}
       {note && <p className="arabic__note">{note}</p>}
     </div>

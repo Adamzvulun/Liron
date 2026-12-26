@@ -519,6 +519,7 @@ test.describe('the Guidebook', () => {
     await page.goto('/guidebook');
     const { entry } = book(page);
     await page.getByRole('link', { name: '← Back to the square' }).focus();
+    await page.keyboard.press('Tab'); // the message icon (#1555)
     await page.keyboard.press('Tab');
     const tile = entry('Finding your way');
     await expect(tile).toBeFocused();
@@ -1354,6 +1355,7 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
     await clearOfRibbon(page);
     // The keyboard meets things as the eye does: a phone shows the wait first, wide the contents.
     await page.getByRole('link', { name: '← Back to the square' }).focus();
+    await page.keyboard.press('Tab'); // the message icon, across from the way back (#1555)
     await page.keyboard.press('Tab');
     await expect(phone ? late(page) : book(page).entry('Finding your way')).toBeFocused();
     await page.getByRole('link', { name: '← Back to the square' }).focus();

@@ -227,7 +227,8 @@ export function Trial({
               </p>
               {chestWaits && (
                 <p>
-                  Its chest comes once you pass the earlier trials too. They’re in Your journey.
+                  This trial’s chest comes once you pass the earlier trials too. They’re in Your
+                  journey.
                 </p>
               )}
               <NextStep told={chapter.outro} />

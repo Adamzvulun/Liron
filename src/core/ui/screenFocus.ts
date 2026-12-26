@@ -6,9 +6,9 @@ const shown = (e: Element) => {
   return width > 1 && height > 1;
 };
 
-/** Nowhere: the page itself, or a place's title or way back that the screen hides. */
+/** Nowhere: the page itself, or a place's title, way back or message icon that the screen hides. */
 export const isLost = (e: Element | null) =>
-  !e || e === document.body || (e.matches('h1[tabindex], .back') && !shown(e));
+  !e || e === document.body || (e.matches('h1[tabindex], .back, .message-icon') && !shown(e));
 
 /** The first title or control of the place that can be seen, outside `but`. */
 export const firstSeen = (but: Element | null) =>
