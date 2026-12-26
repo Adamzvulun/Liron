@@ -19,7 +19,7 @@ import {
   type MorseProgress,
 } from './progress.ts';
 import { climb } from './ladder.ts';
-import { GATE_RUNS, scoreCopy, SKIP, type RunScore } from './score.ts';
+import { GATE_RUNS, replayResult, scoreCopy, SKIP, type RunScore } from './score.ts';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
@@ -597,7 +597,7 @@ function Result({
   if (usePlayingAgain())
     return (
       <div className="lesson__card wood-board lesson__start">
-        <ReplayEnd kind="letters" share={score.accuracy} score={`${pct}%`}>
+        <ReplayEnd kind="letters" {...replayResult(score)}>
           {review}
         </ReplayEnd>
       </div>
@@ -676,7 +676,9 @@ export function Review({
   return (
     <>
       <h3 className="lesson__subtitle">What played · what you copied</h3>
-      <p className="lesson__keys">Tap a red letter to hear it again.</p>
+      {score.results.some((r) => !r.right) && (
+        <p className="lesson__keys">Tap a red letter to hear it again.</p>
+      )}
       <div className="lesson__groups">
         {groups.map((g, i) => (
           <span key={i} className="lesson__group">

@@ -14,7 +14,7 @@ import {
   type MorseProgress,
 } from './progress.ts';
 import { Review, Run } from './Lesson.tsx';
-import type { RunScore } from './score.ts';
+import { replayResult, type RunScore } from './score.ts';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
@@ -136,11 +136,7 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
       )}
       {stage.kind === 'result' && replay && (
         <div className="lesson__card wood-board lesson__start">
-          <ReplayEnd
-            kind="letters"
-            share={stage.score.accuracy}
-            score={`${Math.round(stage.score.accuracy * 100)}%`}
-          >
+          <ReplayEnd kind="letters" {...replayResult(stage.score)}>
             <Review score={stage.score} player={player} charWpm={speed.charWpm} />
           </ReplayEnd>
         </div>

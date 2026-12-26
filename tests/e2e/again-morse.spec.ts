@@ -539,6 +539,27 @@ test.describe('play again in the Signal Tower (#1534)', () => {
     });
   }
 
+  for (const [kind, letters] of [
+    [LAMP_R, 'KMUR'],
+    [GATEKEEPER, 'KMURESNA'],
+  ] as const)
+    test(`${kind.id}: every letter right and more typed: the end doesn’t say any was missed`, async ({
+      page,
+    }) => {
+      await journeyAt(page, kind.id, kind.state, kind.lineEnds);
+      await playAgain(page, kind.id);
+      const run = await hearRun(page, letters);
+      const extra = Math.ceil(run.length / 4);
+      await type(page, [...run, ...run.slice(0, extra)]);
+      await expect(
+        main(page).getByText('Good practice. You typed more letters than were sent.'),
+      ).toBeVisible({ timeout: 20_000 });
+      await expect(
+        main(page).getByText(`${run.length} of ${run.length} right · ${extra} extra`),
+      ).toBeVisible();
+      await expect(main(page).getByText('Tap a red letter')).toHaveCount(0);
+    });
+
   test('The First Two Sounds opens K and M alone, and both ways back lead to its row', async ({
     page,
   }) => {

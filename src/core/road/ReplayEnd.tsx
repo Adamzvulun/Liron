@@ -13,12 +13,18 @@ export function ReplayEnd({
   kind,
   share,
   score,
+  detail,
+  line,
   children,
 }: {
   kind: Parameters<typeof replayLine>[0];
   /** 0 to 1. */
   share: number;
   score: string;
+  /** Under the score: what else explains it. */
+  detail?: string;
+  /** In place of the kind’s line, where that one wouldn’t be true. */
+  line?: string;
   children?: ReactNode;
 }) {
   const title = useRef<HTMLHeadingElement>(null);
@@ -33,7 +39,8 @@ export function ReplayEnd({
         Session done
       </h2>
       <p className={`lesson__pct${share >= 0.9 ? ' is-good' : ''}`}>{score}</p>
-      <p>{replayLine(kind, share)}</p>
+      {detail && <p className="lesson__kicker">{detail}</p>}
+      <p>{line ?? replayLine(kind, share)}</p>
       {children && <div className="lesson__missed">{children}</div>}
       <div className="lesson__actions">
         <PlayAgainButtons />
