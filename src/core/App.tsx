@@ -1130,7 +1130,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       <>
         <ErrorBoundary key="whats-new" inApp>
           <Suspense fallback={null}>
-            <WhatsNew />
+            <WhatsNew player={player} />
           </Suspense>
         </ErrorBoundary>
         {celebrations}

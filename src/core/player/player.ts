@@ -445,6 +445,9 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       const before = state.profile;
       const fresh = ids.filter((id) => !before?.guideSeen.includes(id));
       if (!before || fresh.length === 0) return;
+      // The welcome’s first showing marks the running release as had (#1600); a replay doesn’t,
+      // so a release not read stays unread.
+      if (fresh[0] === 'welcome') fresh.push('news:' + __APP_VERSION__.replaceAll('.', '-'));
       set({ profile: { ...before, guideSeen: [...before.guideSeen, ...fresh] } });
       try {
         await store.markGuideSeen(fresh);

@@ -5,6 +5,7 @@ import { subjectApi } from '../progress/subjectApi.ts';
 import { supabaseStore } from '../progress/supabaseStore.ts';
 import { createPlayer } from './player.ts';
 import { reportError } from '../errorReport.ts';
+import { newsId } from '../news/releases.ts';
 
 vi.mock('../errorReport.ts', () => ({ reportError: vi.fn() }));
 
@@ -883,8 +884,16 @@ describe('what the guide has shown (#407)', () => {
     await player.load();
     await player.markGuideSeen(['welcome']);
     await player.markGuideSeen(['welcome', 'intro:board']);
-    expect((await store.profile()).guideSeen).toEqual(['intro:board', 'welcome']);
-    expect(player.getSnapshot().profile?.guideSeen).toEqual(['welcome', 'intro:board']);
+    expect((await store.profile()).guideSeen).toEqual([
+      'intro:board',
+      newsId(__APP_VERSION__),
+      'welcome',
+    ]);
+    expect(player.getSnapshot().profile?.guideSeen).toEqual([
+      'welcome',
+      newsId(__APP_VERSION__),
+      'intro:board',
+    ]);
 
     const calls: (readonly string[])[] = [];
     const offline = createPlayer(
@@ -902,6 +911,26 @@ describe('what the guide has shown (#407)', () => {
     await offline.markGuideSeen(['welcome', 'card:market']);
     expect(calls).toEqual([['card:market']]);
     expect(offline.getSnapshot().profile?.guideSeen).toContain('card:market');
+  });
+
+  it('saves the running release with the welcome, in one call, and not on a replay', async () => {
+    const calls: (readonly string[])[] = [];
+    const store = memoryStore();
+    const save = store.markGuideSeen;
+    store.markGuideSeen = (ids) => (calls.push(ids), save(ids));
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    await player.markGuideSeen(['welcome']);
+    expect(calls).toEqual([['welcome', newsId(__APP_VERSION__)]]);
+    expect(newsId('2.10.11')).toBe('news:2-10-11');
+
+    // Welcomed on an older release: watching it again marks nothing.
+    const later = memoryStore();
+    await later.markGuideSeen(['welcome']);
+    const again = createPlayer(later, () => 'UTC');
+    await again.load();
+    await again.markGuideSeen(['welcome']);
+    expect((await later.profile()).guideSeen).toEqual(['welcome']);
   });
 
   it('does nothing before the profile has loaded', async () => {
