@@ -152,7 +152,12 @@ test('Your journey claims nothing that wasn’t played, and offers one skipped t
     'Play: Lamp P',
   ])
     await expect(button(page, name)).toBeVisible();
-  // Chapter 3, where they stand, folded away: of the two skipped chapters none says “again”.
+  // Chapter 3, where they stand, is open: its first lamp is today’s lesson and was never played.
+  await expect(journey(page).getByRole('button', { name: /again/i })).toHaveCount(0);
+  await press(page, button(page, /^Play: Lamp for the equals sign/));
+  await expect(page.getByText('Practice: your road stays where it is.')).toBeVisible();
+  await press(page, button(page, '← Your journey'));
+  // Folded away: of the two skipped chapters none says “again” either.
   await press(page, journey(page).getByRole('button', { name: CH3, exact: true }));
   await expect(journey(page).getByRole('button', { name: /again/i })).toHaveCount(0);
   await expect(button(page, FACE)).toHaveCount(1);
@@ -271,8 +276,9 @@ test('a gate waits while two trials are skipped: each has its own door, and the 
   expect(sent[0]?.p_xp, 'the keeper’s 100 and the run’s own 10').toBe(110);
   expect(states(calls).at(-1)).toMatchObject({ unlocked: 25, placed: 16, trials: [3] });
   const result = page.getByRole('region', { name: /^Trial: / });
-  await expect(result).toContainText(/chest|reward/i);
-  await expect(result).toContainText(/journey/i);
+  await expect(result).toContainText(
+    'This trial’s chest comes once you pass the earlier trials too. They’re in Your journey.',
+  );
 });
 
 test('the first run after being placed earns its own and no trial or step', async ({ page }) => {
@@ -409,6 +415,7 @@ test('a way back that can’t be saved says so and moves nothing; then it works'
   await button(page, /Codebook/).click();
   await expect(page.getByRole('heading', { name: 'The Codebook' })).toBeVisible();
   await expect(page.getByText(/Codebook is locked/)).toHaveCount(0);
+  await expect(page.getByText(/words? open/)).toHaveText(/^1 word open · a round is 1 word\b/);
 });
 
 test('a player who was never placed sees no way back, and the journey as before', async ({

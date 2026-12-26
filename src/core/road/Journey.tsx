@@ -42,6 +42,8 @@ export interface JourneyData {
   again: (step: RoadStep) => Again;
   /** Counted as done because the player started past it, but never done. */
   skipped?: (step: RoadStep) => boolean;
+  /** Done and counted, but not yet played: its button doesn't say “again”. */
+  unplayed?: (step: RoadStep) => boolean;
   /** The door behind which this skipped trial is taken now, for real; else undefined. */
   face?: (step: RoadStep) => string | undefined;
 }
@@ -114,6 +116,7 @@ function Loaded({
   text = (w) => w,
 }: Omit<JourneyProps, 'read' | 'loading' | 'failed'> & { data: JourneyData }) {
   const { answer, steps, chapters, done, again, skipped = () => false, face } = data;
+  const never = (s: RoadStep) => skipped(s) || !!data.unplayed?.(s);
   const here = answer.position?.index ?? -1;
   const journey = journeyRows(steps, chapters, done, here);
   const id = useId();
@@ -210,7 +213,7 @@ function Loaded({
         api={api}
         replay={replay}
         place={replay.place ?? place}
-        first={step !== undefined && skipped(step)}
+        first={step !== undefined && never(step)}
         back={back}
         again={restart}
       />
@@ -325,7 +328,7 @@ function Loaded({
     const word = way === 'visit' ? 'Visit' : 'Play';
     return {
       name: s.title,
-      label: skipped(s) ? word : `${word} again`,
+      label: never(s) ? word : `${word} again`,
       press: () => (way === 'visit' ? visit(s) : play(s.id)),
     };
   };
