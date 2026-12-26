@@ -202,12 +202,13 @@ async function toReport(page: Page) {
   await expect(letter(page)).toBeVisible();
 }
 
-async function openNews(page: Page) {
+async function openNews(page: Page, beforeItArrives?: () => Promise<unknown>) {
   await openRadio(page);
   await toReport(page);
   await garble(page);
   await garble(page);
   await page.getByLabel('Their temperature (°C)').fill('20');
+  await beforeItArrives?.();
   await button(page, 'Over').click();
   await expect(button(page, 'Skip: no news today')).toBeVisible();
   await expect(key(page)).toBeVisible();
@@ -1220,6 +1221,40 @@ test.describe('A slip under the key loses nothing (#1598)', () => {
       expect(await settled(page, () => hidden(parts)), `${width}x${height}`).toEqual([]);
     }
   });
+
+  // With larger text still, Done is where it was before the buttons went to the ends: whole on
+  // the first screen, or, where the text is too large for that, with its word there to be read.
+  for (const [width, height, percent, fits] of [
+    [320, 568, 150, 'whole'],
+    [320, 568, 175, 'whole'],
+    [375, 548, 200, 'whole'],
+    [320, 568, 200, 'word'],
+    [393, 659, 200, 'word'],
+  ] as const)
+    test(`your own news (${width}x${height}, ${percent}% text): Done as the screen arrives`, async ({
+      page,
+    }, info) => {
+      onPhoneOnly(info);
+      await openNews(page, async () => {
+        await page.setViewportSize({ width, height });
+        await page.addStyleTag({
+          content: `:root { font-size: ${(112.5 * percent) / 100}% !important }`,
+        });
+        await page.evaluate(() => document.fonts.ready);
+      });
+      const faults = () =>
+        fits === 'whole'
+          ? hidden({ Done: done(page) })
+          : done(page).evaluate((el) => {
+              const word = document.createRange();
+              word.selectNodeContents(el);
+              const { top, height } = word.getBoundingClientRect();
+              // Enough of the letters to read them: the box has room under them for tails.
+              const read = top + height * 0.4;
+              return read > innerHeight ? [`the word is cut at ${read} of ${innerHeight}`] : [];
+            });
+      expect(await settled(page, faults)).toEqual([]);
+    });
 
   for (const [place, open, still] of [
     ['your own news', openNews, 'Skip: no news today'],
