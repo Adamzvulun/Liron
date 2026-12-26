@@ -411,7 +411,7 @@ export const arabicRules: RoadRules<P> = {
 export const arabicSeed = (n: number): unknown =>
   JSON.parse(JSON.stringify(seedTo(ARABIC_ROAD, arabicRules, n, NEW_PROGRESS)));
 
-/** Is this step done? For tests and "the road so far". */
+/** Is this step done? For tests and a hall’s journey. */
 export const arabicDone = (step: RoadStep, p: P) => arabicRules.done(step, p);
 
 /** What the compass says when nothing in the courtyard can be done without the deck. */
