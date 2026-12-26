@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { lessonNow } from '../../../core/pause.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { PartnerError, type InnTurn, type Verdict } from '../../../core/partner.ts';
 import { FinalePicture } from '../../../core/places/FinalePicture.tsx';
@@ -111,7 +112,7 @@ export function StrangerAtTheGate({
         ? { kind: 'passed', xp: first ? FINALE_XP.pass : FINALE_XP.try }
         : { kind: 'missed', why, verdict },
     );
-    reportFinale(api, progress, passed, (Date.now() - started) / 1000).then(
+    reportFinale(api, progress, passed, (lessonNow() - started) / 1000).then(
       (next) => {
         if (!live.current) return;
         setProgress(next);
@@ -122,7 +123,7 @@ export function StrangerAtTheGate({
   };
 
   const begin = () => {
-    const started = Date.now();
+    const started = lessonNow();
     loadOwnSentences().then(
       (sentences) => {
         if (!live.current) return;

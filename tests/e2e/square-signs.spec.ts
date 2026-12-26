@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { friendCard, type Extras } from './fake-supabase.ts';
 import { box, player } from './square.ts';
@@ -259,6 +259,35 @@ const invites = ARABIC_ROAD.map((s) => s.invite);
 const LONGEST = invites.reduce((a, b) => (b.length > a.length ? b : a));
 const AT_LONGEST = invites.indexOf(LONGEST);
 
+/** The message icon (#1555) takes its own presses, and lies over no sign or name in view. */
+const iconAndPlaces = (page: Page) =>
+  page.evaluate(() => {
+    const icon = document.querySelector('.message-icon') as HTMLElement;
+    const view = document.querySelector('.city__view') as HTMLElement;
+    const a = icon.getBoundingClientRect();
+    const v = view.getBoundingClientRect();
+    const wrong: string[] = [];
+    for (const [x, y] of [
+      [a.left + 3, a.top + 3],
+      [a.right - 3, a.top + 3],
+      [a.left + 3, a.bottom - 3],
+      [a.right - 3, a.bottom - 3],
+    ] as const)
+      if (!icon.contains(document.elementFromPoint(x, y))) wrong.push('the icon is covered');
+    for (const part of view.querySelectorAll('.city__plaque, .city__friend-name')) {
+      const b = part.getBoundingClientRect();
+      // Only what shows: the view cuts what is outside it.
+      const left = Math.max(b.left, v.left);
+      const right = Math.min(b.right, v.right);
+      const top = Math.max(b.top, v.top);
+      const bottom = Math.min(b.bottom, v.bottom);
+      if (left < right && top < bottom && getComputedStyle(part).visibility !== 'hidden')
+        if (left < a.right && a.left < right && top < a.bottom && a.top < bottom)
+          wrong.push(`the icon lies on ${part.textContent}`);
+    }
+    return wrong;
+  });
+
 /** Everything at its longest: friends, names, the step, the player, the gold and an event. */
 const full = (page: Page) =>
   player(
@@ -324,6 +353,7 @@ for (const [width, height, mode] of [
     for (let left = 0; ; left += wide / 4) {
       await view.evaluate((el, x) => (el.scrollLeft = x), left);
       await expect.poll(async () => (await inView(page)).wrong).toEqual([]);
+      expect(await iconAndPlaces(page), 'the message icon and the places').toEqual([]);
       (await inView(page)).shown.forEach((s) => found.add(s));
       if (left >= across - wide) break;
     }
@@ -827,6 +857,231 @@ test('a friend in focus wears the ring Nour wears', async ({ page }) => {
   await expect(friend).toHaveCSS('outline-width', '3px');
   await expect(friend).toHaveCSS('box-shadow', 'rgb(255, 211, 107) 0px 0px 0px 8px');
 });
+
+/*
+ * A press lands where it started (#1546). What is pressed dims (#1143), and a dimmed link stacks
+ * differently: whatever then comes over it takes the release, or the whole tap.
+ */
+const FOUR = ['Basma', 'Chen', 'Samantha', 'Konstantin Weber'].map((name, i) =>
+  friendCard(`00000000-0000-0000-0000-0000000000e${i}`, name),
+);
+/** Sizes pressed with a mouse, and with a finger. */
+const MOUSE = [
+  [900, 670],
+  [1024, 768],
+  [1280, 800],
+  [1440, 900],
+] as const;
+const FINGER = [
+  [360, 640],
+  [390, 844],
+  [640, 360],
+  [844, 390],
+] as const;
+
+const HOUSE_OVER = ['900x670', '1024x768', '640x360'];
+
+interface Point {
+  what: string;
+  x: number;
+  y: number;
+}
+
+/** Spots on a box as parts of its width and height, `inset` px in from a named end. */
+const spots = (
+  on: Locator,
+  what: string,
+  across: readonly (number | 'left' | 'right')[],
+  down: readonly number[],
+  inset = 3,
+) =>
+  on.evaluate(
+    (el, { what, across, down, inset }) => {
+      const r = el.getBoundingClientRect();
+      return down.flatMap((fy) =>
+        across.map((fx) => ({
+          what: `${what}, ${typeof fx === 'string' ? `${fx} end` : `${fx * 100}% along`}, ${fy * 100}% down`,
+          x:
+            fx === 'left'
+              ? r.left + inset
+              : fx === 'right'
+                ? r.right - inset
+                : r.left + r.width * fx,
+          y: r.top + r.height * fy,
+        })),
+      );
+    },
+    { what, across, down, inset },
+  );
+
+/** From here on a click only says where it went: nothing opens, so the next point can be pressed. */
+const onlyRecord = (page: Page) =>
+  page.evaluate(() => {
+    const press = (e: Event) => {
+      e.preventDefault();
+      e.stopPropagation();
+      (window as unknown as { landed?: string }).landed =
+        (e.target as Element).closest('a')?.getAttribute('href') ?? 'no link';
+    };
+    window.addEventListener('click', press, true);
+  });
+
+/**
+ * A real press and release at each point. Answers the points that were not `href`'s to begin with
+ * (covered), and those whose click then went elsewhere.
+ */
+async function pressed(page: Page, href: string, points: Point[]) {
+  const wrong: string[] = [];
+  for (const { what, x, y } of points) {
+    const at = `${what} (${Math.round(x)},${Math.round(y)})`;
+    // A finger’s press stays a moment after the tap: the next point is pressed from rest.
+    await page.waitForFunction(() => !document.querySelector('a:active'));
+    const under = await page.evaluate(
+      ({ x, y }) => {
+        (window as unknown as { landed?: string }).landed = undefined;
+        return document.elementFromPoint(x, y)?.closest('a')?.getAttribute('href') ?? 'no link';
+      },
+      { x, y },
+    );
+    if (under !== href) wrong.push(`${at}: covered before the press by ${under}`);
+    if (onPhone()) await page.touchscreen.tap(x, y);
+    else {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.up();
+    }
+    // A press that is lost still clicks, on whatever holds both ends of it.
+    const landed = await page.waitForFunction(
+      () => (window as unknown as { landed?: string }).landed,
+    );
+    const went = await landed.jsonValue();
+    if (went !== href) wrong.push(`${at}: the click went to ${went}`);
+  }
+  return wrong;
+}
+
+/** One press that does open: there, back, and there again. */
+async function thereAndBack(page: Page, find: () => Promise<Point[]>, path: string) {
+  for (let go = 0; go < 2; go++) {
+    await page.goto('/');
+    await settled(page);
+    await expect(page.locator('.city__friend')).toHaveCount(FOUR.length);
+    const [point] = await find();
+    if (!point) throw new Error('no point to press');
+    if (onPhone()) await page.touchscreen.tap(point.x, point.y);
+    else await page.mouse.click(point.x, point.y);
+    await expect(page).toHaveURL(new RegExp(`${path}$`));
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+  }
+}
+
+async function squareWithFour(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await player(page, {}, { fellowship: { friends: FOUR } });
+  await page.goto('/');
+  await settled(page);
+  await expect(page.locator('.city__friend')).toHaveCount(FOUR.length);
+  await onlyRecord(page);
+}
+
+for (const [width, height] of [...MOUSE, ...FINGER]) {
+  const finger = width < 900;
+  test(`at ${width}x${height} a press anywhere along a friend’s name goes to that friend`, async ({
+    page,
+  }) => {
+    test.skip(onPhone() !== finger, 'each size on its own device');
+    await squareWithFour(page, width, height);
+    const name = (i: number) => page.locator('.city__friend-name').nth(i);
+    const wrong: string[] = [];
+    for (const [i, friend] of FOUR.entries()) {
+      // An upright view pans: the name to the middle first.
+      await name(i).evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' }));
+      const points = await spots(name(i), friend.name, ['left', 0.4, 0.5, 'right'], [0.5]);
+      wrong.push(...(await pressed(page, `/house/visit/${friend.id}`, points)));
+    }
+    expect.soft(wrong).toEqual([]);
+
+    // And the house itself opens, from 40% along the third name.
+    const third = FOUR[2] as (typeof FOUR)[number];
+    await thereAndBack(
+      page,
+      async () => {
+        await name(2).evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' }));
+        return spots(name(2), third.name, [0.4], [0.5]);
+      },
+      `/house/visit/${third.id}`,
+    );
+  });
+}
+
+// Of eight, the sixth stands by Nour, whose button is drawn after the friends.
+for (const [width, height] of MOUSE) {
+  test(`at ${width}x${height} the sixth of eight names goes to that friend from its left end`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'a computer seats eight');
+    await page.setViewportSize({ width, height });
+    await player(page, {}, { fellowship: { friends: FRIENDS } });
+    await page.goto('/');
+    await settled(page);
+    await expect(page.locator('.city__friend')).toHaveCount(FRIENDS.length);
+    await onlyRecord(page);
+    const sixth = FRIENDS[5] as (typeof FRIENDS)[number];
+    const name = page.locator('.city__friend-name').nth(5);
+    const points = await spots(name, sixth.name, ['left'], [0.5]);
+    expect(await pressed(page, `/house/visit/${sixth.id}`, points)).toEqual([]);
+  });
+}
+
+// The middle of each sign by finger and by keyboard is proven above (“a tap on each sign…”,
+// “Enter on each place…”). This is the rest of the sign, the mouse with it.
+for (const [width, height] of [...MOUSE, [1920, 1080] as const, ...FINGER]) {
+  const finger = width < 900;
+  test(`at ${width}x${height} a press anywhere on a sign opens that sign’s place`, async ({
+    page,
+  }) => {
+    test.skip(onPhone() !== finger, 'each size on its own device');
+    await squareWithFour(page, width, height);
+    const board = (id: string) => sign(page, id).locator('.city__board');
+    const wrong: string[] = [];
+    for (const [id, , path] of PLACES) {
+      await bringIn(page, id);
+      await expect(sign(page, id)).toBeVisible();
+      const points = [
+        // The badge is round: across its middle only.
+        ...(await spots(
+          sign(page, id).locator('.city__badge'),
+          `${id}’s badge`,
+          [0.2, 0.5, 0.8],
+          [0.5],
+        )),
+        ...(await spots(board(id), `${id}’s board`, ['left', 0.5, 'right'], [0.12, 0.5, 0.88])),
+      ];
+      // In the smaller windows the air around Your House’s sign lies over this one corner of the
+      // Notice Board’s board: nothing is drawn there, and the press is the House’s.
+      const theirs =
+        id === 'board' && HOUSE_OVER.includes(`${width}x${height}`)
+          ? points.filter((p) => p.what.endsWith('left end, 12% down'))
+          : [];
+      wrong.push(...(await pressed(page, '/house', theirs)));
+      const own = points.filter((p) => !theirs.includes(p));
+      wrong.push(...(await pressed(page, path, own)));
+    }
+    expect.soft(wrong).toEqual([]);
+
+    // And the Arena itself opens, from the right end of its board.
+    await thereAndBack(
+      page,
+      async () => {
+        await bringIn(page, 'arena');
+        await expect(sign(page, 'arena')).toBeVisible();
+        return spots(board('arena'), 'the Arena', ['right'], [0.5]);
+      },
+      '/arena',
+    );
+  });
+}
 
 /** Who gets the “New” mark on each sign (guide/introductions.ts, in its order). */
 const friend: Extras = { fellowship: { friends: FRIENDS.slice(0, 1) } };

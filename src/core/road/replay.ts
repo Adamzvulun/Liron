@@ -9,9 +9,10 @@
 // 3. Its end screen does need to: `usePlayingAgain()` is not null. Say nothing passed, opened or
 //    earned, no XP, no number still to reach. <NextStep> already draws “Back to your journey” and
 //    “Play again” there; an end with no <NextStep> puts <PlayAgainButtons> in its place, and
-//    buttons of the lesson's own that go on down the road are left out.
+//    buttons of the lesson's own that go on down the road are left out. A lesson's or trial's
+//    end that shows a score is <ReplayEnd>.
 // 4. It must not promise that a failed save is kept (“It will be kept with the next one that
-//    saves”, the Koch lesson): under the guard nothing is sent later.
+//    saves”, the Koch lesson): under the guard nothing is sent later. Say REPLAY_NOT_SAVED.
 // Core draws the line over the lesson, the way back, and starts it afresh for “Play again”.
 import { createContext, useContext, type ReactNode } from 'react';
 import { NO_ROUNDS } from '../fellowship/challenges.ts';
@@ -91,3 +92,18 @@ export const PlayingAgainContext = createContext<PlayingAgain | null>(null);
 
 /** Not null while a finished step is played again. */
 export const usePlayingAgain = () => useContext(PlayingAgainContext);
+
+export const REPLAY_NOT_SAVED = 'Your practice minutes couldn’t be saved.';
+
+const LINES = {
+  letters: ['Those letters are settling in', 'The letters you missed are'],
+  words: ['Those words are settling in', 'What you missed is'],
+  contact: ['That contact went well', 'What you missed is'],
+  sounds: ['Those sounds are settling in', 'What you missed is'],
+} as const;
+
+/** The one line under a replay's score (0 to 1). */
+export function replayLine(kind: keyof typeof LINES, share: number): string {
+  const [good, missed] = LINES[kind];
+  return share >= 0.9 ? `Sharp. ${good}.` : `Good practice. ${missed} below.`;
+}

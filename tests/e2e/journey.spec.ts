@@ -4,7 +4,7 @@ import { doubleTapOnto, expect, fadesDone, pastDoubleTap, roundOver, test } from
 import { expectFailedCard, tryAgain } from './failed-card.ts';
 import { lessonWord, signedIn } from './fake-supabase.ts';
 import { localDay } from '../../src/core/road/road.ts';
-import { MORSE_ROAD, morseSeed } from '../../src/subjects/morse/road.ts';
+import { MORSE_ROAD, MORSE_ROAD_CHAPTERS, morseSeed } from '../../src/subjects/morse/road.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 
 // A hall's journey (#1532, docs/design/journey.md): the road as a screen of its own, opened from
@@ -95,6 +95,16 @@ async function press(page: Page, button: Locator) {
   await button.click();
   await pastDoubleTap(page);
 }
+
+// The bar once worked its chapter out from the newest letter, and stayed at 5 (#1578).
+test('at step 60 the Tower’s bar and the journey name the same chapter', async ({ page }) => {
+  await signedIn(page, [], [], towerAt(60), WORDS);
+  await page.goto(TOWER.path);
+  const name = MORSE_ROAD_CHAPTERS[6]?.title ?? '';
+  await expect(barChapter(page)).toHaveText(`Chapter 7: ${name}`);
+  await fromHall(page, TOWER);
+  await expect(opened(page)).toHaveAccessibleName(`Chapter 7: ${name}`);
+});
 
 test.describe('the way in and back (#1532)', () => {
   for (const [hall, state, words, name] of [
@@ -238,8 +248,9 @@ test.describe('where you stand (#1532)', () => {
     await expect(step(page, 17)).toHaveText('Lamp I');
     await expect(journey(page).getByText('and 58 more steps')).toBeVisible();
     await expect(visit(page, 'The Logbook’s Words')).toBeVisible();
-    await expect(step(page, 12).getByRole('button')).toHaveCount(0);
-    await expect(journey(page).getByRole('button', { name: /^Play again/ })).toHaveCount(0);
+    // The finished lamps of the open chapter are played again (#1534).
+    await expect(step(page, 12).getByRole('button')).toHaveAccessibleName('Play again: Lamp P');
+    await expect(journey(page).getByRole('button', { name: /^Play again/ })).toHaveCount(2);
     const told = new Set(MORSE_ROAD.slice(0, 13).map((s) => s.beat));
     for (const s of MORSE_ROAD.slice(13))
       if (s.beat && !told.has(s.beat)) await expect(journey(page)).not.toContainText(s.beat);
@@ -367,7 +378,7 @@ test.describe('where you stand (#1532)', () => {
     await expect(journey(page)).not.toContainText(/more step/);
   });
 
-  test('a finished road: at the top, all closed; only Visit again, never for a rank', async ({
+  test('a finished road: at the top, all closed; a way back to every step but a rank', async ({
     page,
   }) => {
     await signedIn(page, [], [], TOWER_DONE);
@@ -377,7 +388,7 @@ test.describe('where you stand (#1532)', () => {
     await pastDoubleTap(page);
     await roadLine(page).click();
     await arrived(page, TOWER);
-    await expect(journey(page)).toContainText(line('The Silent Beacon · all 75 steps done'));
+    await expect(journey(page)).toContainText(line('The Silent Beacon · All 75 steps walked'));
     await expect(shut(page)).toHaveCount(10);
     await expect(opened(page)).toHaveCount(0);
     await expect(journey(page).getByRole('listitem')).toHaveCount(0);
@@ -387,14 +398,14 @@ test.describe('where you stand (#1532)', () => {
     expect(await page.evaluate(() => scrollY)).toBe(0);
     for (const name of await shut(page).allTextContents()) await press(page, chapter(page, name));
     await expect(journey(page).getByRole('listitem')).toHaveCount(MORSE_ROAD.length);
-    // No lamp, trial or rank has a button yet (#1533, #1534 add Play again).
+    // Lamps and trials are played again (#1534), the other rooms visited, ranks neither.
     const names = await journey(page)
       .getByRole('button', { name: / again/ })
       .evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
     expect(names).toEqual(
-      MORSE_ROAD.filter(
-        (s) => !['rank', 'trial'].includes(s.kind) && !['koch', 'hall'].includes(s.door),
-      ).map((s) => `Visit again: ${s.title}`),
+      MORSE_ROAD.filter((s) => s.kind !== 'rank').map(
+        (s) => `${['lesson', 'trial'].includes(s.kind) ? 'Play' : 'Visit'} again: ${s.title}`,
+      ),
     );
   });
 
@@ -407,7 +418,7 @@ test.describe('where you stand (#1532)', () => {
     await expect(journey(page).getByText('You have walked the whole road.')).toBeVisible({
       timeout: 2000,
     });
-    await expect(journey(page)).toContainText(line('The Long Road In · all 297 steps done'));
+    await expect(journey(page)).toContainText(line('The Long Road In · All 297 steps walked'));
     await expect(shut(page)).toHaveCount(18);
     await expect(opened(page)).toHaveCount(0);
     await expect(chapter(page, 'Chapters 111 to 120')).toHaveAccessibleDescription(
@@ -424,14 +435,19 @@ test.describe('where you stand (#1532)', () => {
       const s = ARABIC_ROAD.find((x) => x.id === id);
       await expect(visit(page, s?.title ?? id)).toBeVisible();
     }
-    for (const title of ['Milestone 1', 'At the Door', 'The Echo Well', 'Rank: Guest']) {
-      const its = journey(page)
-        .getByRole('listitem')
-        .filter({ has: page.getByText(title, { exact: true }) });
-      await expect(its).toHaveCount(1);
-      await expect(its.getByRole('button')).toHaveCount(0);
+    // A lesson, a phrase set and a sound pair are played again (#1533); a rank has nothing to open.
+    for (const title of ['Milestone 1', 'At the Door', 'The Echo Well']) {
+      const again = journey(page).getByRole('button', {
+        name: `Play again: ${title}`,
+        exact: true,
+      });
+      await expect(again).toBeVisible();
     }
-    await expect(journey(page).getByRole('button', { name: /^Play again/ })).toHaveCount(0);
+    const rank = journey(page)
+      .getByRole('listitem')
+      .filter({ has: page.getByText('Rank: Guest', { exact: true }) });
+    await expect(rank).toHaveCount(1);
+    await expect(rank.getByRole('button')).toHaveCount(0);
   });
 });
 

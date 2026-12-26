@@ -5,6 +5,7 @@ import { useBackStep } from '../ui/backStep.ts';
 import { BackLink } from '../ui/BackLink.tsx';
 import { CloseGuardContext } from '../ui/closeGuard.ts';
 import { coziness, toSetOut } from './cozy.ts';
+import { MessageIcon } from '../messages/MessageIcon.tsx';
 import './panels.css';
 
 /** A panel over the room, its focus kept inside and given back when it closes. */
@@ -58,6 +59,7 @@ export function PanelDialog({
         >
           ← Back to the room
         </BackLink>
+        <MessageIcon />
         <CloseGuardContext value={guard}>{children}</CloseGuardContext>
       </div>
     </div>

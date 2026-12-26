@@ -29,7 +29,7 @@ export function judge(first: Press, next: Press): 'same' | 'other' | 'unsure' {
  */
 const UNCHANGED_BY_REPEAT = new Set([
   ...`admin_actions_list admin_error_stack admin_errors admin_listed admin_messages admin_overview
-  admin_player_progress admin_players admin_progress admin_requests admin_usage can_invite
+  admin_player_history admin_player_progress admin_players admin_progress admin_requests admin_usage can_invite
   fellowship fellowship_league fellowship_quest fellowship_requests home_of is_admin
   is_content_licensee market_today my_challenges my_gifts my_home my_home_held my_note_for
   my_messages my_records my_song_fixes`.split(/\s+/),

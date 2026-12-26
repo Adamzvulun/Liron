@@ -4,7 +4,7 @@ import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { SubjectApi } from '../../core/subject.ts';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Courtyard, type CourtyardDoor } from './hall/Courtyard.tsx';
-import { HOME, pictureOf, roomOf } from './hall/rooms.ts';
+import { DOOR_NAMES, HOME, pictureOf, roomOf } from './hall/rooms.ts';
 import { Journey } from '../../core/road/Journey.tsx';
 import { arabicJourney } from './journey.tsx';
 import { useStation } from '../../core/station.ts';
@@ -99,6 +99,8 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
   const facts = useRoadFacts();
   const readRoad = useMemo(() => roadReader(facts), [facts]);
   const journey = useMemo(() => arabicJourney(facts), [facts]);
+  /** The step last visited from the journey. */
+  const [visited, setVisited] = useState('');
   const toHall = useCallback(() => show('hall'), [show]);
   const back = useCallback(() => window.history.back(), []);
   const card = cardFor(view);
@@ -126,7 +128,10 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
           place={pictureOf(view)}
           onBack={toHall}
           onOpen={go}
-          onVisit={(door) => visit(DOORS.find((d) => d === door) ?? 'journey')}
+          onVisit={(door, step) => {
+            setVisited(step);
+            visit(DOORS.find((d) => d === door) ?? 'journey');
+          }}
           loading="Lighting the lamps…"
           failed="The inn’s ledger couldn’t be read."
           text={beat}
@@ -140,7 +145,15 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
       <StepBack to={over ? 'Your journey' : 'Caravanserai'} onBack={over ? back : toHall} />
       {/* The road is inside, so it is read again too; a first-visit card is not. */}
       <RetryBoundary key={view}>
-        <RoadGuide view={view} loadState={loadState} read={readRoad} go={go} text={beat}>
+        <RoadGuide
+          view={view}
+          names={DOOR_NAMES satisfies Record<Exclude<CourtyardDoor, 'journey'>, string>}
+          visiting={over}
+          loadState={loadState}
+          read={readRoad}
+          go={go}
+          text={beat}
+        >
           <Fragment key={round}>
             {view === 'trial' ? (
               <Trial api={api} />
@@ -149,7 +162,7 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
             ) : view === 'phrases' ? (
               <CoffeeCorner api={api} />
             ) : view === 'echo' ? (
-              <EchoWell api={levelApi} />
+              <EchoWell api={levelApi} shadowFirst={over && visited === 'in-hassans-voice'} />
             ) : view === 'chat' ? (
               <InnChat api={api} />
             ) : view === 'song' ? (

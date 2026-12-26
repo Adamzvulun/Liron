@@ -17,12 +17,19 @@ import type { PlaceId } from '../places/pictures.ts';
 import { guardButtons, guardPage, guardTap } from '../player/useDialogFocus.ts';
 import type { SubjectApi } from '../subject.ts';
 import { Button } from '../ui/Button.tsx';
+import { stoodAt } from '../messages/lastPlace.ts';
 import { FailedCard } from '../ui/FailedCard.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { focusStation, isLost, moveFocus } from '../ui/screenFocus.ts';
 import { journeyRows, rowsHolding, type JourneyChapter } from './journey.ts';
 import { PlayingAgainContext, replayApi, type Again, type Replay } from './replay.ts';
-import { HALL_DOOR, type RoadAnswer, type RoadChapter, type RoadStep } from './road.ts';
+import {
+  HALL_DOOR,
+  standingLine,
+  type RoadAnswer,
+  type RoadChapter,
+  type RoadStep,
+} from './road.ts';
 import '../player/settings.css';
 import './road.css';
 
@@ -47,7 +54,7 @@ export interface JourneyProps {
   /** Opens a door of the hall, or the hall itself. */
   onOpen: (door: string) => void;
   /** Opens a door on top of the journey: Back returns here. */
-  onVisit: (door: string) => void;
+  onVisit: (door: string, stepId: string) => void;
   loading: string;
   failed: string;
   /** Shows a beat; a subject with its own script marks it up here. */
@@ -142,6 +149,9 @@ function Loaded({
   const found = step && done(step) ? again(step) : null;
   const replay = found === 'visit' ? null : found;
   const isPlaying = replay !== null;
+  // What a message says it was sent from (#1555): the step played again, not the road's own.
+  const where = isPlaying && step ? `chapter ${step.chapter}, ${step.title}` : 'your journey';
+  useEffect(() => stoodAt(where), [where]);
 
   // It opens where you stand: the title has the focus, and your step is brought into sight.
   useEffect(() => {
@@ -286,7 +296,7 @@ function Loaded({
 
   const visit = (s: RoadStep) => {
     keep(s.id);
-    onVisit(s.door);
+    onVisit(s.door, s.id);
   };
 
   const words = (way: Again) => (way === 'visit' ? 'Visit again' : 'Play again');
@@ -348,12 +358,25 @@ function Loaded({
       <StationPicture place={place} />
       <StepBack to={hall} onBack={onBack} />
       {/* A double tap's second presses nothing that moved under the finger. */}
-      <div ref={root} onClickCapture={guardButtons}>
+      <div
+        ref={root}
+        onClickCapture={guardButtons}
+        // Far along, the page has scrolled past the title that holds the focus: the first Tab
+        // goes where the player is looking, not back to the top.
+        onKeyDown={(e) => {
+          if (e.key !== 'Tab' || e.shiftKey || e.target !== title.current) return;
+          if (title.current.getBoundingClientRect().bottom > 0) return;
+          const go = root.current?.querySelector<HTMLElement>('[aria-current="step"] button');
+          if (!go) return;
+          e.preventDefault();
+          go.focus();
+        }}
+      >
         <Panel title="Your journey" className="settings journey" titleRef={title}>
           <p className="panel__note">
             {answer.questline} ·{' '}
             {here < 0
-              ? `all ${steps.length} steps done`
+              ? standingLine(answer)
               : `step ${here + 1} of ${steps.length} · chapter ${journey.chapter} of ${journey.chapters}`}
           </p>
           <div className="journey__rows">
