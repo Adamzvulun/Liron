@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { codeFor, MORSE_CHARS, sendable, units } from '../code.ts';
 import { seededRandom } from '../lesson/build.ts';
 import { scoreCopy, SKIP } from '../lesson/score.ts';
-import { keyedRight } from '../qso/farStation.ts';
+import { keyedRight, makeQso, qsoSteps } from '../qso/farStation.ts';
 import { readAsked } from './asked.ts';
 import { charFor, decode, type Mark } from './decoder.ts';
 import { drillText } from './drill.ts';
@@ -515,32 +515,64 @@ describe('one slip in a line of words (#1556)', () => {
     expect(wrong).toEqual([]);
   });
 
-  it('reads right keying as the line, however long each stop to think', () => {
-    const lines = TABLE.map(([line]) => line).concat(
-      [1, 2, 3, 4, 5, 6].map(drill),
-      [1, 2, 3].map((seed) => lampText(seededRandom(seed))),
-    );
-    const wrong: string[] = [];
-    for (const { dit, spacing, name } of EVERY) {
-      const usual = spaced(spacing, dit);
-      for (const [row, line] of [...new Set(lines)].entries()) {
-        const words = line.split(' ').map(codes);
-        const hand = uneven(row + 1, usual);
-        const ways = [
-          keyGaps(words, dit, hand.gap, hand.off),
-          ...units(line).map((_, at) =>
-            keyGaps(words, dit, (n, starts) => (n === at ? 1500 : usual(n, starts))),
-          ),
-        ];
-        for (const [way, marks] of ways.entries()) {
-          // With a speed saved from earlier drills and without, turn about.
-          const got = readAsked(marks, line, { startDitMs: way % 2 ? dit : undefined });
-          if (got.text !== line || got.slots.some((s) => s !== 'right'))
-            wrong.push(`${name}, way ${way}: ${line} -> ${got.text}`);
+  it.each(DITS)(
+    'reads right keying as the line at %i ms, however long each stop to think',
+    (at) => {
+      const lines = TABLE.map(([line]) => line).concat(
+        [1, 2, 3, 4, 5, 6].map(drill),
+        [1, 2, 3].map((seed) => lampText(seededRandom(seed))),
+      );
+      const wrong: string[] = [];
+      for (const { dit, spacing, name } of EVERY.filter((e) => e.dit === at)) {
+        const usual = spaced(spacing, dit);
+        for (const [row, line] of [...new Set(lines)].entries()) {
+          const words = line.split(' ').map(codes);
+          const hand = uneven(row + 1, usual);
+          const ways = [
+            keyGaps(words, dit, hand.gap, hand.off),
+            ...units(line).map((_, stop) =>
+              keyGaps(words, dit, (n, starts) => (n === stop ? 1500 : usual(n, starts))),
+            ),
+          ];
+          for (const [way, marks] of ways.entries()) {
+            // With a speed saved from earlier drills and without, turn about.
+            const got = readAsked(marks, line, { startDitMs: way % 2 ? dit : undefined });
+            if (got.text !== line || got.slots.some((s) => s !== 'right'))
+              wrong.push(`${name}, way ${way}: ${line} -> ${got.text}`);
+          }
         }
       }
+      expect(wrong.slice(0, 8)).toEqual([]);
+    },
+  );
+
+  // Letters taken for one at a line’s start must not teach that such a gap is inside a letter.
+  it('keeps reading a long run that was never asked for, against any callsign line', () => {
+    const keyed = units('ET'.repeat(55));
+    const words = [keyed.map((c) => codeFor(c) ?? '')];
+    const wrong: string[] = [];
+    for (let seed = 1; seed <= 24; seed++) {
+      const line = qsoSteps(makeQso(seededRandom(seed)))[1]?.text ?? '';
+      for (const { dit, spacing, name } of EVERY) {
+        const got = units(readAsked(keyGaps(words, dit, spaced(spacing, dit)), line).text);
+        // Before any letter gap has been heard, the first few may still be taken for one.
+        if (scoreCopy(keyed, got).right < 107) wrong.push(`${name}, ${line} -> ${got.join('')}`);
+      }
     }
-    expect(wrong.slice(0, 8)).toEqual([]);
+    expect(wrong.slice(0, 4)).toEqual([]);
+  });
+
+  it('loses the first word only, for an E keyed where the line begins with S', () => {
+    const wrong: string[] = [];
+    for (const line of ['SEE EAT TO ODD', 'SEE EEL']) {
+      const [first = [], ...rest] = line.split(' ').map(codes);
+      for (const { dit, spacing, name } of EVERY) {
+        const marks = keyGaps([first.toSpliced(0, 1, '.'), ...rest], dit, spaced(spacing, dit));
+        const got = readAsked(marks, line).text;
+        if (lostWords(line, got) > 1) wrong.push(`${name}: ${line} -> ${got}`);
+      }
+    }
+    expect(wrong).toEqual([]);
   });
 
   it('costs one word at most for one slip past the first two letters', () => {

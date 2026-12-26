@@ -199,7 +199,8 @@ export function readAsked(
       (honest
         ? median(presses.map((ms, i) => (code[i] === '-' ? ms / 3 : ms)))
         : Math.min(guess * 1.5, ...presses));
-    const within = inside.length >= 2 ? median(inside.slice(-RECENT)) : dit;
+    // Capped: letters taken for one at a line’s start would teach that letter gaps are inside one.
+    const within = inside.length >= 2 ? Math.min(median(inside.slice(-RECENT)), 1.5 * dit) : dit;
     // A stop to think mustn’t pass for the usual space, even when it is the only one heard.
     const spaces = between
       .filter((g) => dits.length || g <= 12 * dit)

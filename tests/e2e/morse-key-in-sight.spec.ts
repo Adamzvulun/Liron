@@ -401,16 +401,13 @@ test.describe('The key is in sight (#1557)', () => {
       await done(page).click();
       await expect(page.getByText(asks)).toBeVisible();
       // All of it is still there to be read out; what is seen is cut inside its two quotes.
-      // Spaced by the line’s words (#1556), so counted, not looked for as one run. It guards that
-      // the long reading wasn’t cut short: 110 were keyed, and a busy runner slurs a few presses
-      // together, which the tower shows as another letter, or “–” for none.
-      const said = await page.locator('.qso__say').textContent();
-      expect(said?.replace(/[^ET]/g, '').length).toBeGreaterThanOrEqual(100);
-      await expect(page.locator('.qso__say')).toHaveText(
-        /“[A-Z –]+…[A-Z –]+”\. Send it once more\./,
-      );
+      // 110 letters were keyed, spaced by the line’s words (#1556). Before any letter gap has
+      // been heard, the first few may still be taken for one, by the callsign the line drew.
+      const read = await page.locator('.qso__read').textContent();
+      expect(read?.replace(/ /g, '').length).toBeGreaterThanOrEqual(107);
+      await expect(page.locator('.qso__say')).toHaveText(/“[A-Z ]+…[A-Z ]+”\. Send it once more\./);
       await expect(page.locator('.qso__cut')).toBeVisible();
-      await expect(page.locator('.qso__cut')).toHaveText(/^[A-Z –]{8,}…$/);
+      await expect(page.locator('.qso__cut')).toHaveText(/^[A-Z ]{8,}…$/);
       expect((await page.locator('.qso__read').boundingBox())?.width).toBeLessThanOrEqual(1);
       expect(await sweep(page, desk(page))).toEqual(CLEAN);
     });
@@ -595,8 +592,7 @@ test.describe('The key is in sight (#1557)', () => {
     const mine = page.locator('.send__desk .send__read-text');
     const keyIn = await hand(page);
     await keyIn(`T${'E'.repeat(39)}`);
-    // At least 30 Es, in one run or not: a busy runner may slur two together.
-    await expect(mine).toHaveText(/(E[^E]*){30}/);
+    await expect(mine).toHaveText(/E{30}/);
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
     const before = await key(page).boundingBox();
     /** Whether the first or the last letter is inside the line's window. */
