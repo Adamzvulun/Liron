@@ -846,7 +846,25 @@ test('Back on “Start earlier” shows the result again, and every way out reac
 }) => {
   test.setTimeout(90_000);
   const sent = await player(page);
+  // Every step through history, and every arrival.
+  await page.addInitScript(() => {
+    const log: string[] = [];
+    Object.assign(window, { steps: log });
+    const go = history.go.bind(history);
+    history.go = (n) => (log.push('step'), go(n));
+    addEventListener('popstate', () => log.push('landed'), true);
+  });
+  const steps = () => page.evaluate(() => (window as unknown as { steps: string[] }).steps);
   await page.goto('/caravanserai');
+  // On the hall’s own history entry, not only showing the hall over the test’s.
+  const inHall = async () => {
+    await expect(rooms(page)).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(rooms(page)).toBeVisible();
+    const station = () =>
+      page.evaluate(() => (history.state as { station?: string } | null)?.station ?? null);
+    expect(await station()).toBeNull();
+  };
   const toEarlier = async () => {
     await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
     await press(page, scribe(page));
@@ -861,16 +879,16 @@ test('Back on “Start earlier” shows the result again, and every way out reac
   await atEnd(page);
   await press(page, button(page, EARLIER));
   await press(page, button(page, /^← /));
-  await expect(rooms(page)).toBeVisible();
-  await page.waitForTimeout(1500);
-  await expect(rooms(page)).toBeVisible();
+  await inHall();
   expect(sent).toEqual([]);
 
   await toEarlier();
+  const before = (await steps()).length;
   await press(page, theBeginning(page));
-  await expect(rooms(page)).toBeVisible();
-  await page.waitForTimeout(1500);
-  await expect(rooms(page)).toBeVisible();
+  await inHall();
+  // The card’s own entry first, and only when that has landed the step to the hall: two at once
+  // can land back on the test.
+  expect((await steps()).slice(before)).toEqual(['step', 'landed', 'step', 'landed']);
   await savedOnce(page, sent, 0);
 });
 
