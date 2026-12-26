@@ -24,6 +24,7 @@ export const playerHistory = () => ({
   minutes: 612,
   achievements: 5,
   goal_days: 9,
+  played: { morse: '2027-03-02', arabic: '2027-03-04' },
   events: [
     event('2027-03-04', 'chest', 'trial', 'arabic:3'),
     event('2027-03-03', 'achievement', 'first-light'),
@@ -47,6 +48,7 @@ export const noHistory = () => ({
   minutes: 0,
   achievements: 0,
   goal_days: 0,
+  played: {},
   events: [],
   more: false,
 });

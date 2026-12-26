@@ -17,7 +17,8 @@ test.beforeEach(async ({ page }, info) => {
   await page.setViewportSize(info.project.name === 'phone' ? SCREEN.phone : SCREEN.desktop);
 });
 
-type History = Omit<ReturnType<typeof playerHistory>, 'events'> & {
+type History = Omit<ReturnType<typeof playerHistory>, 'events' | 'played'> & {
+  played: Partial<Record<string, string>>;
   events: { day: string; kind: string; what: string; key: string | null }[];
 };
 type Asked = { p_id: string; p_limit: number };
@@ -519,7 +520,9 @@ const rest = async (page: Page) => {
   // The rest of the player's page does not wait for the history, or go down with it.
   await expect(people(page).getByRole('progressbar', { name: 'Morse road' })).toBeVisible();
   await expect(section(page, 'Where they are')).toBeVisible();
-  await expect.poll(() => whereText(page)).toContain('last played Mar 4, 2027');
+  // The steps are there; a day would have to come from the history, which isn't.
+  await expect.poll(() => whereText(page)).toMatch(/Arabic road(?!Not started)\S/);
+  expect(await whereText(page)).not.toContain('last played');
   await expect(people(page).getByRole('region', { name: 'Give gold or gems' })).toBeVisible();
   await expect(people(page).getByRole('button', { name: 'Delete account' })).toBeVisible();
 };
@@ -633,6 +636,35 @@ test('after a gift its entry is there without a reload, and the keyboard stays o
   await expect(people(page).getByText(/You gave 100 gold.*lost a day/)).toHaveCount(1);
   await expect(give).toBeFocused();
   await expect(page.locator('body[data-same-page]')).toHaveCount(1);
+});
+
+test('after a reset, the list, the step and the roads are new, and it isn’t called played', async ({
+  page,
+}) => {
+  const history: History = playerHistory();
+  history.events = [];
+  history.more = false;
+  const roads = IN_BOTH.map((r) => ({ ...r }));
+  const asked = await keeper(page, { history, roads });
+  await page.route('**/rest/v1/rpc/admin_reset_progress', (route) => {
+    const did = { day: '2027-03-04', kind: 'keeper', what: 'reset_progress', key: 'arabic' };
+    history.events.unshift(did);
+    delete history.played.arabic;
+    (roads[1] as Row).state = {};
+    return route.fulfill({ json: null });
+  });
+  await openNoa(page);
+  await expect(charts(page)).toHaveCount(2);
+  await expect.poll(() => whereText(page)).toContain('last played Mar 4, 2027');
+  await people(page).getByRole('button', { name: 'Reset Arabic road' }).click();
+  await pastDoubleTap(page);
+  await people(page).getByRole('button', { name: 'Yes, reset' }).click();
+  await expect(people(page).getByText('You reset their Arabic progress')).toBeVisible();
+  await expect.poll(() => whereText(page)).not.toContain('Mar 4, 2027');
+  await expect.poll(() => whereText(page)).toContain(String(ARABIC_ROAD[0]?.title));
+  expect(await whereText(page)).toContain('last played Mar 2, 2027');
+  await expect(people(page).getByRole('button', { name: 'Reset Arabic road' })).toBeFocused();
+  expect(asked.map((a) => a.p_limit)).toEqual([20, 20]);
 });
 
 // ---------------------------------------------------------------------------------------------

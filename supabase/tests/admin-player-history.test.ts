@@ -125,6 +125,29 @@ describe('admin_player_history', () => {
     expect(h.days[29]?.day).toBe(await ago(0, 'UTC'));
   });
 
+  it('dates each road’s last save on the player’s own day, west of UTC, and never its state', async () => {
+    await db.exec(`update profiles set time_zone = 'America/Los_Angeles' where id = '${P}'`);
+    await db.exec(`insert into subject_progress (user_id, subject_id, state, updated_at) values
+      ('${P}', 'arabic', '{"lesson":3}', '2027-03-05T03:00:00Z'),
+      ('${P}', 'morse', '{"unlocked":5}', '2027-03-05T12:00:00Z'),
+      ('${id(2)}', 'chess', '{}', '2027-03-05T12:00:00Z')`);
+    expect((await asked()).played).toEqual({ arabic: '2027-03-04', morse: '2027-03-05' });
+  });
+
+  it('gives a road the keeper reset no day until the player saves it again; a gift changes none', async () => {
+    await db.exec(`insert into subject_progress (user_id, subject_id, state, updated_at) values
+      ('${P}', 'arabic', '{"lesson":3}', '2027-03-01T12:00:00Z'),
+      ('${P}', 'morse', '{"unlocked":5}', '2027-03-02T12:00:00Z')`);
+    await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [ADMIN]);
+    await db.query(`select set_config('request.jwt.claims', '{"aal":"aal2"}', false)`);
+    await db.query(`select admin_gift($1, 1, 0, 'x')`, [P]);
+    await db.query(`select admin_reset_progress($1, 'arabic')`, [P]);
+    expect((await asked()).played).toEqual({ morse: '2027-03-02' });
+    // A later save is a later moment than the reset's log row.
+    await db.exec(`update admin_actions set at = at - interval '1 minute'`);
+    expect((await asked()).played).toEqual({ arabic: await ago(0), morse: '2027-03-02' });
+  });
+
   it('gives a player who never played thirty zero days and nothing else', async () => {
     const h = await asked();
     expect(h.days).toHaveLength(30);
@@ -136,6 +159,7 @@ describe('admin_player_history', () => {
       minutes: 0,
       achievements: 0,
       goal_days: 0,
+      played: {},
       events: [],
       more: false,
     });
@@ -190,6 +214,7 @@ describe('admin_player_history', () => {
         'goal_days',
         'minutes',
         'more',
+        'played',
         'streak',
       ].sort(),
     );

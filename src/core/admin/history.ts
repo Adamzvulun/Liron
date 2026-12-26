@@ -9,6 +9,8 @@ export type PlayerHistory = {
   minutes: number;
   achievements: number;
   goal_days: number;
+  /** The player's own day each road was last saved; none for one the keeper just reset. */
+  played: Partial<Record<string, string>>;
   events: HistoryEvent[];
   more: boolean;
 };
@@ -23,7 +25,9 @@ export type HistoryEvent = {
 const DID: Partial<Record<string, string>> = {
   ban: 'You switched their access off',
   unban: 'You switched their access on',
-  accept: 'You accepted their request',
+  accept: 'You accepted their sign-up',
+  // Their page is gone with them; listed so everything logged against a player has words.
+  delete: 'You deleted their account',
   close_message: 'You closed a message from them',
   delete_message: 'You deleted a message from them',
 };
@@ -40,10 +44,22 @@ function chestText(source: string, key: string): string {
   return source;
 }
 
+/** The log's “50 gold, 1 gems: reason”: only the amounts are reworded, never the keeper's reason. */
+function giftText(note: string): string {
+  const m = /^(\d+) gold, (\d+) gems: /.exec(note);
+  if (!m) return note ? `You gave ${note}` : 'You gave a gift';
+  const [all, gold, gems] = m;
+  const amounts = [
+    gold !== '0' && `${gold} gold`,
+    gems !== '0' && `${gems} ${gems === '1' ? 'gem' : 'gems'}`,
+  ].filter(Boolean);
+  return `You gave ${amounts.join(', ')}: ${note.slice(all.length)}`;
+}
+
 export function eventText({ kind, what, key }: HistoryEvent): string {
   if (kind === 'chest') return chestText(what, key ?? '');
   if (kind === 'achievement') return ACHIEVEMENTS.find((a) => a.id === what)?.name ?? what;
-  if (what === 'gift') return `You gave ${(key ?? 'a gift').replace(/\b1 gems\b/, '1 gem')}`;
+  if (what === 'gift') return giftText(key ?? '');
   if (what === 'reset_progress') {
     const story = NAMES[key ?? '']?.replace(/ road$/, '') ?? key;
     return story ? `You reset their ${story} progress` : 'You reset their progress';

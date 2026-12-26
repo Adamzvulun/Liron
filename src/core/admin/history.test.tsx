@@ -21,6 +21,9 @@ describe('eventText', () => {
       ev('achievement', 'gone'),
       ev('keeper', 'gift', '50 gold, 1 gems: Well done'),
       ev('keeper', 'gift', '0 gold, 11 gems: x'),
+      ev('keeper', 'gift', '1000 gold, 0 gems: for 1 gems: 0 gold, lost'),
+      ev('keeper', 'accept'),
+      ev('keeper', 'delete_message'),
       ev('keeper', 'reset_progress', 'arabic'),
       ev('keeper', 'ban'),
       ev('keeper', 'unban'),
@@ -35,7 +38,10 @@ describe('eventText', () => {
       'First Light',
       'gone',
       'You gave 50 gold, 1 gem: Well done',
-      'You gave 0 gold, 11 gems: x',
+      'You gave 11 gems: x',
+      'You gave 1000 gold: for 1 gems: 0 gold, lost',
+      'You accepted their sign-up',
+      'You deleted a message from them',
       'You reset their Arabic progress',
       'You switched their access off',
       'You switched their access on',
@@ -73,6 +79,7 @@ const none: PlayerHistory = {
   minutes: 0,
   achievements: 0,
   goal_days: 0,
+  played: {},
   events: [],
   more: false,
 };
@@ -130,16 +137,27 @@ describe('the history on a player’s page', () => {
 });
 
 describe('where they are', () => {
-  it('names each story’s step and last day, or not started', () => {
-    const html = renderToStaticMarkup(
-      <Where
-        roads={[
-          { subject: 'morse', step: 'Letters', done: 1, total: 9, lastDay: '2027-03-04' },
-          { subject: 'arabic', step: null, done: 0, total: 0, lastDay: null },
-        ]}
-      />,
-    );
+  const roads = [
+    { subject: 'morse', step: 'Letters', done: 1, total: 9 },
+    { subject: 'arabic', step: null, done: 0, total: 0 },
+  ];
+  const where = (r: Parameters<typeof Where>[0]['roads'], played?: PlayerHistory['played']) =>
+    renderToStaticMarkup(<Where roads={r} played={played} />);
+  it('names each story’s step and the player’s own last day, or not started', () => {
+    const html = where(roads, { morse: '2027-03-04', arabic: '2027-03-05' });
     expect(html).toContain('Letters · last played Mar 4, 2027');
     expect(html).toContain('Not started</p>');
+    expect(html).not.toContain('Mar 5');
+  });
+  it('shows the step with no day until the history is in', () => {
+    expect(where(roads)).toContain('Letters</p>');
+  });
+  it('says loading or failed, never not started, and raises no second alert', () => {
+    expect(where('loading')).toContain('Finding where they are…');
+    expect(where('error')).toContain('Couldn’t load where they are.');
+    for (const html of [where('loading'), where('error')]) {
+      expect(html).not.toContain('Not started');
+      expect(html).not.toContain('role=');
+    }
   });
 });

@@ -11,22 +11,36 @@ const PAGE = 20;
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
-/** The step each story is on and when it was last played, from the roads already loaded. */
-export function Where({ roads }: { roads: Awaited<ReturnType<typeof playerRoads>> }) {
+type Roads = Awaited<ReturnType<typeof playerRoads>> | 'loading' | 'error';
+
+/** The step each story is on, from the roads, and when it was last played, from the history. */
+export function Where({ roads, played }: { roads: Roads; played?: History['played'] }) {
+  const heading = <h3 className="admin-keeper__h">Where they are</h3>;
+  // Not a status or an alert: the Roads section below already says both.
+  if (typeof roads === 'string')
+    return (
+      <>
+        {heading}
+        <p>{roads === 'loading' ? 'Finding where they are…' : 'Couldn’t load where they are.'}</p>
+      </>
+    );
   return (
     <>
-      <h3 className="admin-keeper__h">Where they are</h3>
+      {heading}
       <ul className="admin-cards">
-        {roads.map((r) => (
-          <li key={r.subject} className="admin-card">
-            <p>
-              <b>{NAMES[r.subject] ?? r.subject}</b>
-              <br />
-              {r.step ?? 'Not started'}
-              {r.lastDay && ` · last played ${dayText(r.lastDay)}`}
-            </p>
-          </li>
-        ))}
+        {roads.map((r) => {
+          const day = r.step && played?.[r.subject];
+          return (
+            <li key={r.subject} className="admin-card">
+              <p>
+                <b>{NAMES[r.subject] ?? r.subject}</b>
+                <br />
+                {r.step ?? 'Not started'}
+                {day && ` · last played ${dayText(day)}`}
+              </p>
+            </li>
+          );
+        })}
       </ul>
     </>
   );
@@ -137,10 +151,12 @@ export function HistoryView({
 /** One player's history. The page is keyed by player, and a late answer for a closed one is dropped. */
 export function PlayerHistory({
   player,
+  roads,
   changes,
   client = supabase,
 }: {
   player: string;
+  roads: Roads;
   /** Counts what the keeper did on this page: each one asks again. */
   changes: number;
   client?: Pick<Db, 'rpc'> | null;
@@ -190,18 +206,21 @@ export function PlayerHistory({
   }, [focus]);
   const busy = !!client && answered !== asking;
   return (
-    <HistoryView
-      history={shown?.history ?? null}
-      failed={failed}
-      busy={busy}
-      headingRef={heading}
-      moreRef={more}
-      listRef={list}
-      onMore={() => {
-        if (busy || !shown) return; // a double tap asks once
-        // After a failure this asks for the same page again.
-        setWant((w) => ({ limit: shown.limit + PAGE, tries: w.tries + 1 }));
-      }}
-    />
+    <>
+      <Where roads={roads} played={shown?.history.played} />
+      <HistoryView
+        history={shown?.history ?? null}
+        failed={failed}
+        busy={busy}
+        headingRef={heading}
+        moreRef={more}
+        listRef={list}
+        onMore={() => {
+          if (busy || !shown) return; // a double tap asks once
+          // After a failure this asks for the same page again.
+          setWant((w) => ({ limit: shown.limit + PAGE, tries: w.tries + 1 }));
+        }}
+      />
+    </>
   );
 }

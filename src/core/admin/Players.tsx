@@ -8,7 +8,7 @@ import { supabase } from '../auth/supabase.ts';
 import { dayText, initials, searchPlayers, type Player } from './players.ts';
 import { PlayerRoads } from './Progress.tsx';
 import { PlayerActions } from './PlayerActions.tsx';
-import { PlayerHistory, Where } from './PlayerHistory.tsx';
+import { PlayerHistory } from './PlayerHistory.tsx';
 import { playerRoads, type ProgressRow } from './progress.ts';
 
 type Roads = Awaited<ReturnType<typeof playerRoads>> | 'loading' | 'error';
@@ -166,8 +166,7 @@ export function PlayerPage({
           Level {player.level} · {player.gold.toLocaleString('en-US')} gold · Gems: {player.gems}
         </p>
       </section>
-      {typeof roads !== 'string' && <Where roads={roads} />}
-      <PlayerHistory player={player.id} changes={changes} />
+      <PlayerHistory player={player.id} roads={roads} changes={changes} />
       <h3 className="admin-keeper__h">Roads</h3>
       {roads === 'loading' ? (
         <p role="status">Loading the roads…</p>

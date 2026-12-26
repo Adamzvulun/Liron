@@ -2,7 +2,8 @@
 -- to prod on release. Only adds: the live version doesn't call it.
 --
 -- admin_player_history(p_id, p_limit): 30 days of minutes and XP ending on the player's own today, a few
--- totals, and the newest p_limit dated things. Nothing a player typed, recorded or pasted: of the log's
+-- totals, the day each road was last saved (never its state), and the newest p_limit dated things. Days
+-- are the player's own. Nothing a player typed, recorded or pasted: of the log's
 -- notes only the keeper's own, for a gift, and the road's id, for a reset.
 
 create index admin_actions_target on public.admin_actions (target_id, at desc);
@@ -34,7 +35,14 @@ begin
     'minutes', (select coalesce(sum(d.minutes), 0) from public.daily_activity d where d.user_id = p_id),
     'achievements', (select count(*) from public.player_achievements a where a.user_id = p_id),
     'goal_days', (select count(*) from public.daily_activity d
-      where d.user_id = p_id and d.goal_reached and d.day between today - 29 and today)
+      where d.user_id = p_id and d.goal_reached and d.day between today - 29 and today),
+    -- A keeper's reset saves the road too (subject_progress_touch), in the same moment as its log row:
+    -- that save isn't the player playing, so such a road has no day until they play it again.
+    'played', (select coalesce(jsonb_object_agg(s.subject_id, (s.updated_at at time zone tz)::date), '{}')
+      from public.subject_progress s
+      where s.user_id = p_id and not exists (select 1 from public.admin_actions x
+        where x.target_id = p_id and x.action = 'reset_progress' and x.note = s.subject_id
+          and x.at = s.updated_at))
   ) || (
     with e as (
       select c.granted_at as at, 'chest' as kind, c.source as what, c.source_key as key
