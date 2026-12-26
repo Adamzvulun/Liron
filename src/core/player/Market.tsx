@@ -115,12 +115,6 @@ export function Market({
     const at = document.activeElement;
     if (at === document.body || at === rescued.current) goneLine.current?.focus();
   }, [gone]);
-  // What had the focus went, with its ware or with the line: on to the first ware.
-  useLayoutEffect(() => {
-    if (held.current?.isConnected !== false || document.activeElement !== document.body) return;
-    rescued.current = wares.current?.querySelector<HTMLElement>('[data-price]') ?? null;
-    rescued.current?.focus({ preventScroll: true });
-  }, [board]);
   // Once bought, the Buy button goes or turns off: the keyboard stays on its ware.
   useLayoutEffect(() => {
     if (!said) return;
@@ -129,6 +123,12 @@ export function Market({
     if (at === document.body || (price?.contains(at) && at?.matches(':disabled')))
       price?.focus({ preventScroll: true });
   }, [said]);
+  // What had the focus went, with its ware, the line or old words: on to the first ware.
+  useLayoutEffect(() => {
+    if (held.current?.isConnected !== false || document.activeElement !== document.body) return;
+    rescued.current = wares.current?.querySelector<HTMLElement>('[data-price]') ?? null;
+    rescued.current?.focus({ preventScroll: true });
+  }, [board, said]);
   // Your walls and floor, read once a stall with something for the house is out.
   const [home, setHome] = useState<Home>();
   const [reads, setReads] = useState(0);
@@ -224,6 +224,12 @@ export function Market({
   const before = useRef<string>(undefined);
   const [midnight, setMidnight] = useState<{ from: string }>();
   const day = stall?.day;
+  // A new day’s stall was read, by whichever way: it is no longer one that couldn’t be.
+  const [dayShown, setDayShown] = useState(day);
+  if (day !== dayShown) {
+    setDayShown(day);
+    setFailed(false);
+  }
   useLayoutEffect(() => {
     if (!before.current || Date.now() < due.current) before.current = day;
   }, [day]);
@@ -232,11 +238,16 @@ export function Market({
     const look = () => {
       clearTimeout(next);
       const at = Date.now();
-      if (due.current && at >= due.current && before.current) setMidnight({ from: before.current });
+      if (due.current && at >= due.current) {
+        // Yesterday’s words aren’t said over today’s wares; a buy under way says its own after.
+        setSaid(null);
+        setUnsent(null);
+        if (before.current) setMidnight({ from: before.current });
+      }
       due.current = nextMidnight(new Date(at));
       setNow(at);
-      // As the words next change.
-      next = setTimeout(look, (due.current - at) % 60_000 || 60_000);
+      // Just after the words next change, the last minute’s too; never a tight loop.
+      next = setTimeout(look, ((due.current - at) % 60_000) + 50);
     };
     look();
     document.addEventListener('visibilitychange', look);

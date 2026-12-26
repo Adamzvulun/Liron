@@ -150,6 +150,55 @@ test.describe('the time left until new wares (#1545)', () => {
     await expect(line(page)).toHaveText('New wares in 3 h 12 min');
   });
 
+  test('the last minute is told as it starts', async ({ page }) => {
+    await market(page);
+    await page.clock.install({ time: at(20, '23:50:00') });
+    await page.goto('/market');
+    await expect(buy(page, 'Red tarboosh')).toBeVisible();
+    await page.clock.pauseAt(at(20, '23:58:30'));
+    await expect(line(page)).toHaveText('New wares in 2 min');
+    await page.clock.runFor('01:00');
+    await expect(line(page)).toHaveText('New wares in less than a minute');
+  });
+
+  test('yesterday’s words aren’t said over today’s wares', async ({ page }) => {
+    const server = await market(page);
+    await page.clock.setFixedTime(at(20, '18:48:00'));
+    await page.goto('/market');
+    await buy(page, 'Red tarboosh').click();
+    const yours = page.getByText('Red tarboosh is yours.');
+    await expect(yours).toBeVisible();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight / 2));
+    server.day = '2026-12-21';
+    await page.clock.setFixedTime(at(21, '08:48:00'));
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await expect(buy(page, 'Straw sun hat')).toBeVisible();
+    await expect(yours).toHaveCount(0);
+    expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+    expect(await page.evaluate(() => document.activeElement?.matches('.market__said'))).toBe(false);
+  });
+
+  test('a stall read by a refused buy is no longer one that couldn’t be', async ({ page }) => {
+    const server = await market(page);
+    await page.route('**/rest/v1/rpc/buy_item', (route) =>
+      route.fulfill({ status: 400, json: { message: 'not for sale today' } }),
+    );
+    await beforeMidnight(page);
+    server.down = true;
+    await page.clock.resume();
+    const unread = page.getByText('The stall couldn’t be read again.');
+    await expect(unread).toBeVisible({ timeout: 30_000 });
+    // Past the last read of its own.
+    await page.clock.runFor('04:00');
+    await expect(unread).toBeVisible();
+    server.down = false;
+    server.day = '2026-12-21';
+    await buy(page, 'Red tarboosh').click();
+    await expect(page.getByText('That’s gone; the stall has new wares today.')).toBeVisible();
+    await expect(buy(page, 'Straw sun hat')).toBeVisible();
+    await expect(unread).toHaveCount(0);
+  });
+
   test('at midnight the new wares come by themselves and it starts again', async ({ page }) => {
     const server = await market(page);
     await beforeMidnight(page);
@@ -288,12 +337,17 @@ test.describe('the time left until new wares (#1545)', () => {
     test.skip(!isMobile, 'sets a phone size; one run is enough');
     await page.setViewportSize({ width: 320, height: 568 });
     await market(page);
-    await page.clock.setFixedTime(at(20, '00:01:00'));
-    for (const text of [100, 200]) {
+    for (const [time, said, text] of [
+      ['00:01:00', 'New wares in 23 h 59 min', 100],
+      ['00:01:00', 'New wares in 23 h 59 min', 200],
+      ['23:59:30', 'New wares in less than a minute', 100],
+      ['23:59:30', 'New wares in less than a minute', 200],
+    ] as const) {
+      await page.clock.setFixedTime(at(20, time));
       await page.goto('/market');
       // 200% text: the root is 112.5% of the browser's size, so twice that is 225%.
       if (text === 200) await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-      await expect(line(page)).toHaveText('New wares in 23 h 59 min');
+      await expect(line(page)).toHaveText(said);
       await line(page).scrollIntoViewIfNeeded();
       await expect(line(page)).toBeInViewport({ ratio: 1 });
       const [words, on] = await Promise.all([line(page).boundingBox(), board(page).boundingBox()]);

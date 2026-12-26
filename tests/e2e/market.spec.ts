@@ -265,8 +265,8 @@ test.describe('the Market (#49)', () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     // A friend to give to, and too little gold for any ware: the tallest board (#1288).
     await signedIn(page, [], [], null, [], withFriend());
-    // A minute past midnight: the longest the last line gets.
-    await page.clock.setFixedTime(new Date(2026, 10, 2, 0, 1));
+    // The last half minute: the longest the last line gets.
+    await page.clock.setFixedTime(new Date(2026, 10, 2, 23, 59, 30));
     await page.goto('/market');
     await expect(page.locator('.market__ware')).toHaveCount(5);
     await expect(page.getByRole('button', { name: 'Give to a friend' })).toHaveCount(4);
@@ -282,7 +282,7 @@ test.describe('the Market (#49)', () => {
         expect(board?.width).toBeGreaterThan(1520);
         expect(board?.width).toBeLessThan(1610);
       }
-      await expect(page.getByText('New wares in 23 h 59 min')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText('New wares in less than a minute')).toBeInViewport({ ratio: 1 });
     }
   });
 

@@ -747,10 +747,10 @@ test.describe('trying a ware before buying it (#1280)', () => {
     // The last line at the start is market.spec’s (#1288). Here the board is at its tallest: with
     // a friends list open, and after a buy (not both at once: the design promises no room for it).
     await page.setViewportSize({ width: 1600, height: 880 });
-    // A minute past midnight: the longest the last line gets.
-    await page.clock.setFixedTime(new Date(2026, 10, 2, 0, 1));
+    // The last half minute: the longest the last line gets.
+    await page.clock.setFixedTime(new Date(2026, 10, 2, 23, 59, 30));
     await page.goto('/market');
-    const last = page.getByText('New wares in 23 h 59 min');
+    const last = page.getByText('New wares in less than a minute');
     await tarboosh.getByRole('button', { name: 'Give to a friend' }).click();
     await expect(list).toBeVisible();
     await expect(last, 'with a friends list open').toBeInViewport({ ratio: 1 });
