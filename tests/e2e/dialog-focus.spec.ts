@@ -2,6 +2,7 @@ import type { Browser, Locator, Page } from '@playwright/test';
 import { expect, roundOver, test } from './fixtures.ts';
 import { safari } from './engine.ts';
 import { FAKE_SUPABASE_URL, signedIn, TODAY, WALLET } from './fake-supabase.ts';
+import { drawing } from './opening.ts';
 
 // A dialog's focus and keys (#1194, #1209 point 2).
 
@@ -830,6 +831,9 @@ test('after a tap and Escape, a tap on the same spot arrives', async ({ page, ha
   await signedIn(page);
   await page.goto('/house#ledger');
   const panel = page.getByRole('dialog', { name: 'Ledger' });
+  // The opening drawing gone, and the panel there and past its first moment.
+  await expect(drawing(page)).toHaveCount(0);
+  await expect(panel).toBeVisible();
   await expect(page.locator('.room-panel--opening')).toHaveCount(0);
   const box = await panel.getByRole('heading').first().boundingBox();
   if (!box) throw new Error('no words');
@@ -841,6 +845,9 @@ test('after a tap and Escape, a tap on the same spot arrives', async ({ page, ha
   });
   const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
   await press();
+  // A tap on plain words drops the focus and the panel takes it back a moment later, where Escape
+  // is heard: no person’s key comes sooner.
+  await expect(panel.getByRole('button', { name: 'Back to the room' })).toBeFocused();
   await page.keyboard.press('Escape');
   await press();
   await expect(panel).toHaveCount(0);

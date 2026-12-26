@@ -8,6 +8,7 @@ import { MORSE_ROAD, morseRoad, morseSeed } from '../../src/subjects/morse/road.
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import places from '../../src/assets/places/places.json' with { type: 'json' };
 import { CHAPTERS } from '../../src/subjects/morse/questline.ts';
+import { fromTheSquare } from './opening.ts';
 
 // The Signal Tower in two rooms (#1005, ADR 0070): a ground floor and a lamp room, a sign for
 // each station, the next step in a bar at the bottom, your rank and the chapter's story behind
@@ -223,11 +224,13 @@ test.describe('the way in, the two rooms and the way back (#1005)', () => {
     const held = new Promise<void>((done) => (release = done));
     let down = true;
     await page.route('**/rest/v1/subject_progress*', async (route) => {
+      // The square’s own reads go through: it is the tower’s that waits.
+      if (new URL(page.url()).pathname === '/') return route.fallback();
       await held;
       if (down) await route.fulfill({ status: 500, json: { message: 'down' } });
       else await route.fallback();
     });
-    await page.goto('/signal-tower');
+    await fromTheSquare(page, '/signal-tower');
     await expect(page.getByText('Lighting the lamps…')).toBeVisible();
     await expect(go(page)).toHaveCount(0);
     release();
