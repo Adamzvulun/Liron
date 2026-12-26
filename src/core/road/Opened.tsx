@@ -1,21 +1,13 @@
 // A step the keeper opens from the Test tab (#1554): `?step=` on a hall's address. The step runs
 // in place of the hall on openedApi (replay.ts), which saves nothing. Anyone else, an error, no
 // answer or a step this hall has no room for: the ordinary hall.
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ADMIN_PATH } from '../admin/path.ts';
 import { supabase } from '../auth/supabase.ts';
 import { StepBack } from '../city/PlaceScreen.tsx';
 import { guardPage, guardTap } from '../player/useDialogFocus.ts';
 import { navigate } from '../router.ts';
-import type { OpenStep, SubjectInfo } from '../subject.ts';
+import type { OpenStep, SubjectApi } from '../subject.ts';
 import { Panel } from '../ui/Panel.tsx';
 import { useRoadFacts } from './facts.ts';
 import { loadOpen } from './loadOpen.ts';
@@ -30,8 +22,8 @@ export default function Opened({
   step,
   children,
 }: {
-  subject: SubjectInfo;
-  api: ComponentProps<NonNullable<SubjectInfo['Hall']>>['api'];
+  subject: { id: string; openStep: () => Promise<OpenStep> };
+  api: SubjectApi;
   step: string;
   /** The ordinary hall. */
   children: ReactNode;

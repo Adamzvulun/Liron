@@ -6,6 +6,8 @@ import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Courtyard, type CourtyardDoor } from './hall/Courtyard.tsx';
 import { HOME, pictureOf, roomOf } from './hall/rooms.ts';
 import { Journey } from '../../core/road/Journey.tsx';
+import { KeeperStep } from '../../core/road/KeeperStep.tsx';
+import { openArabic } from './open.tsx';
 import { arabicJourney } from './journey.tsx';
 import { useStation } from '../../core/station.ts';
 import { StationPicture } from '../../core/places/StationPicture.tsx';
@@ -70,7 +72,7 @@ const VIEWS: readonly View[] = ['hall', ...DOORS];
  * admin, &level=<n> adds the lesson, word chapter, regular's chapter or echo pair to open at;
  * anyone else's is ignored.
  */
-export function Caravanserai({ api }: { api: SubjectApi }) {
+function Court({ api }: { api: SubjectApi }) {
   useNoDoubleTap();
   const [opening] = useState(() =>
     typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('open'),
@@ -179,5 +181,14 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
         </RoadGuide>
       </RetryBoundary>
     </>
+  );
+}
+
+const STEPS = { id: 'arabic', openStep: async () => openArabic };
+export function Caravanserai({ api }: { api: SubjectApi }) {
+  return (
+    <KeeperStep subject={STEPS} api={api}>
+      <Court api={api} />
+    </KeeperStep>
   );
 }

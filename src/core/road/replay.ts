@@ -16,7 +16,7 @@
 // Core draws the line over the lesson, the way back, and starts it afresh for “Play again”.
 //
 // THE KEEPER'S OPEN (#1554) plays any step the same way on openedApi, which keeps nothing at all.
-// A subject's `openStep` says what a step draws. Its ends are a replay's (usePlayingAgain); what
+// A subject's open.tsx says what a step draws. Its ends are a replay's (usePlayingAgain); what
 // comes before shows as a first meeting, so a start screen asks useDoneBefore instead.
 import { createContext, useContext, type ReactNode } from 'react';
 import { NO_ROUNDS } from '../fellowship/challenges.ts';
