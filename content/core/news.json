@@ -13,6 +13,8 @@
         {
           "title": "Learning",
           "lines": [
+            "In each guild hall, tap the chapter’s name, then the step count, to see your journey by chapters.",
+            "You can visit finished rooms again from there.",
             "Five right in a row now earns 2 extra XP in eight more activities, such as Spell it, the coffee corner and the callsign rush, up to three times a round."
           ]
         },
@@ -83,7 +85,7 @@
     }
   ],
   "planned": [
-    "See your journey of lessons, and play any of them again.",
+    "Play a finished lesson again from your journey.",
     "Volume sliders for voices, Morse and the city’s sounds.",
     "Sing along with a song, and see how you did.",
     "Recordings for the phrases that don’t have one yet.",
