@@ -327,6 +327,16 @@ test('the card before the test says what it is, has Medium chosen, and leads bac
   expect(sent).toEqual([]);
 });
 
+test('a message sent from the test says so (#1555)', async ({ page }) => {
+  await player(page);
+  await page.goto('/signal-tower?open=entrance');
+  await expect(button(page, TEST)).toBeVisible();
+  await press(page, button(page, 'Report a problem or send an idea'));
+  await expect(page.getByRole('dialog').locator('strong')).toHaveText(
+    'Signal Tower, chapter 1, Show what you know',
+  );
+});
+
 test('records that can’t be read: it says so, starts no test, and then works', async ({ page }) => {
   const sent = await player(page);
   const progress = '**/rest/v1/subject_progress*';

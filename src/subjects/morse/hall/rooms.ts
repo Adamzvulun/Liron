@@ -8,6 +8,7 @@ export type RoomId = 'ground' | 'lamp';
 /** What a message says it was sent from, where the road names no step for the door (#1555). */
 export const DOOR_NAMES = {
   koch: 'Lessons',
+  entrance: 'Show what you know',
   recognition: 'Instant Recognition',
   trial: 'Trial',
   skipped: 'A skipped trial',
