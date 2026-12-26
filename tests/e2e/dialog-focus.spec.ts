@@ -456,18 +456,6 @@ test('words that change while the mouse is held don’t take the focus', async (
 
 /** What opens a dialog, and that dialog's main button. */
 const OPENERS = {
-  'the road book': async (page: Page) => {
-    await signedIn(page, [], [], { unlocked: 6, runs: 3 });
-    await page.goto('/signal-tower');
-    await page.getByRole('button', { name: /^Chapter 1: / }).click();
-    await settle(page); // the chapter’s panel has only just opened
-    const book = page.getByRole('dialog', { name: /the road so far$/ });
-    return {
-      opener: page.getByRole('button', { name: /· the road so far$/ }),
-      dialog: book,
-      go: book.getByRole('button', { name: 'Close' }),
-    };
-  },
   '“5 minutes a day”': async (page: Page) => {
     await signedIn(page);
     await page.goto('/');
@@ -495,6 +483,22 @@ for (const [name, at] of Object.entries(OPENERS)) {
     await expect(dialog).toHaveCount(0);
   });
 }
+
+test('a doubled Enter on the road line opens the journey and presses nothing on it', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], { unlocked: 6, runs: 3 });
+  await page.goto('/signal-tower');
+  await page.getByRole('button', { name: /^Chapter 1: / }).click();
+  await settle(page); // the chapter’s panel has only just opened
+  await page.getByRole('button', { name: /· your journey$/ }).focus();
+  await page.keyboard.press('Enter');
+  const journey = page.getByRole('region', { name: 'Your journey' });
+  await expect(journey.getByRole('heading', { name: 'Your journey' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await settle(page);
+  await expect(journey.getByRole('button', { expanded: true })).toHaveCount(1);
+});
 
 test('a held or doubled press on a panel’s Close doesn’t open it again', async ({ page }) => {
   await signedIn(page, [], [], { unlocked: 6, runs: 3 });

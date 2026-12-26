@@ -5,6 +5,8 @@ import type { SubjectApi } from '../../core/subject.ts';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Courtyard, type CourtyardDoor } from './hall/Courtyard.tsx';
 import { DOOR_NAMES, HOME, pictureOf, roomOf } from './hall/rooms.ts';
+import { Journey } from '../../core/road/Journey.tsx';
+import { arabicJourney } from './journey.tsx';
 import { useStation } from '../../core/station.ts';
 import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { ScriptLesson } from './lesson/ScriptLesson.tsx';
@@ -55,6 +57,7 @@ const DOORS: readonly CourtyardDoor[] = [
   'chat',
   'song',
   'gate',
+  'journey',
 ];
 const VIEWS: readonly View[] = ['hall', ...DOORS];
 
@@ -73,7 +76,7 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
     typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('open'),
   );
   const [opened] = useState<View>(() => VIEWS.find((v) => v === opening) ?? 'hall');
-  const { view, show, room, setRoom, left } = useStation(opened, DOORS, roomOf);
+  const { view, show, visit, over, room, setRoom, left } = useStation(opened, DOORS, roomOf);
   // The admin check runs once, and only when a level is asked for; the doors wait for it.
   const [asked] = useState(() =>
     typeof location === 'undefined' ? undefined : parseLevel(location.search, opening),
@@ -95,7 +98,9 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
   );
   const facts = useRoadFacts();
   const readRoad = useMemo(() => roadReader(facts), [facts]);
+  const journey = useMemo(() => arabicJourney(facts), [facts]);
   const toHall = useCallback(() => show('hall'), [show]);
+  const back = useCallback(() => window.history.back(), []);
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
@@ -106,8 +111,25 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
           room={room}
           onRoom={setRoom}
           onOpen={show}
-          from={HOME[left]}
+          from={left === 'journey' ? left : HOME[left]}
           firstVisit={firstVisit}
+        />
+      </RetryBoundary>
+    );
+  if (view === 'journey')
+    return (
+      <RetryBoundary>
+        <Journey
+          api={api}
+          read={journey}
+          hall="Caravanserai"
+          place={pictureOf(view)}
+          onBack={toHall}
+          onOpen={go}
+          onVisit={(door) => visit(DOORS.find((d) => d === door) ?? 'journey')}
+          loading="Lighting the lamps…"
+          failed="The inn’s ledger couldn’t be read."
+          text={beat}
         />
       </RetryBoundary>
     );
@@ -115,12 +137,13 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
     <>
       {firstVisit}
       <StationPicture place={pictureOf(view)} />
-      <StepBack to="Caravanserai" onBack={toHall} />
+      <StepBack to={over ? 'Your journey' : 'Caravanserai'} onBack={over ? back : toHall} />
       {/* The road is inside, so it is read again too; a first-visit card is not. */}
       <RetryBoundary key={view}>
         <RoadGuide
           view={view}
           names={DOOR_NAMES}
+          visiting={over}
           loadState={loadState}
           read={readRoad}
           go={go}

@@ -16,7 +16,7 @@ import {
 import { HALL_DOOR, localDay, opensAt } from '../../../core/road/road.ts';
 import { RoadLine } from '../../../core/road/RoadLine.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
-import { MORSE_ROAD, morseDone, morseRoad } from '../road.ts';
+import { MORSE_ROAD, morseRoad } from '../road.ts';
 import { questStatus } from '../questline.ts';
 import { wordsOpen } from '../words/drill.ts';
 import { charLabel, MORSE_CHARS } from '../code.ts';
@@ -44,7 +44,8 @@ export type HallDoor =
   | 'far'
   | 'radio'
   | 'wire'
-  | 'beacon';
+  | 'beacon'
+  | 'journey';
 
 const icon = (paths: ReactNode) => (
   <svg
@@ -288,12 +289,7 @@ export function Hall({
         <blockquote className="tower__beat">
           {passed ? quest.chapter.outro : (quest.beat ?? quest.chapter.intro)}
         </blockquote>
-        <RoadLine
-          answer={road}
-          steps={MORSE_ROAD}
-          done={(step) => morseDone(step, progress)}
-          onOpen={(door) => onOpen(door as HallDoor)}
-        />
+        <RoadLine answer={road} onOpen={(door) => onOpen(door as HallDoor)} />
       </>
     );
 

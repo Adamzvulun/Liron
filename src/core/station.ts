@@ -1,10 +1,18 @@
 // A hall's open station is a history entry of its own (#1385, ADR 0026), so the browser's Back
 // returns to the hall. The entry keeps the hall's address: only `history.state` tells them apart.
 // Behind a marked entry is always its hall, which is what lets both ways back be one `back()`.
+// A room opened by `visit` is one entry further up (`over`): behind it is the station it was opened
+// from (the journey, #1532), so Back goes there and the way to the hall is two.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cameFrom } from './router.ts';
 
-const marked = () => (window.history.state as { station?: string } | null)?.station;
+/** `here`: the station of an entry with no mark, opened by its address from a page of ours. */
+type Entry = { station?: string; over?: boolean; here?: string } | null;
+/** So that coming back to it, as a window over it closes (#1555), finds the station again. */
+const note = (here: string) =>
+  window.history.replaceState({ ...(window.history.state as object), here }, '');
+const marked = () => (window.history.state as Entry)?.station;
+const isOver = () => (window.history.state as Entry)?.over === true;
 
 /**
  * Loaded on this address with nothing of ours behind: not a reload, and either the tab’s first
@@ -41,11 +49,20 @@ export function useStation<V extends string, R extends string>(
   const show = useCallback((door: V | 'hall') => {
     const { pathname, search } = window.location;
     if (door === 'hall') {
-      if (marked() && at.current !== 'hall') window.history.back();
+      if (marked() && at.current !== 'hall') window.history.go(isOver() ? -2 : -1);
       // Opened by its address from a page of ours: the hall takes the station's entry.
       else if (search) window.history.replaceState(null, '', pathname);
-    } else if (marked()) window.history.replaceState({ station: door }, '');
+    } else if (marked())
+      window.history.replaceState({ station: door, ...(isOver() && { over: true }) }, '');
     else if (at.current === 'hall') window.history.pushState({ station: door }, '');
+    else note(door);
+    at.current = door;
+    setView(door);
+  }, []);
+
+  /** Opens a room on top of the station open now. */
+  const visit = useCallback((door: V) => {
+    window.history.pushState({ station: door, over: true }, '');
     at.current = door;
     setView(door);
   }, []);
@@ -55,10 +72,8 @@ export function useStation<V extends string, R extends string>(
     const path = window.location.pathname;
     const onPop = () => {
       if (window.location.pathname !== path) return;
-      // A station opened by its address from a page of ours has no mark: a window over it taking
-      // its own step back (#1555) lands there, and the station stays.
-      if (!marked() && new URLSearchParams(window.location.search).has('open')) return;
-      at.current = doors.find((d) => d === marked()) ?? 'hall';
+      const here = marked() ?? (window.history.state as Entry)?.here;
+      at.current = doors.find((d) => d === here) ?? 'hall';
       setView(at.current);
     };
     window.addEventListener('popstate', onPop);
@@ -66,15 +81,16 @@ export function useStation<V extends string, R extends string>(
     if (!arrived.current) {
       arrived.current = true;
       const { pathname, search } = window.location;
-      // A station's entry met as the page shows the hall (a reload): back to the hall's own.
+      // A station's entry met as the page shows the hall (a reload): one back, to the hall's own,
+      // or from a room visited on top of a station, to that station.
       if (marked() && opened === 'hall') window.history.back();
       else if (!marked() && opened !== 'hall' && nothingOfOursBefore()) {
         window.history.replaceState(null, '', pathname);
         window.history.pushState({ station: opened }, '', pathname + search);
-      }
+      } else if (!marked() && opened !== 'hall') note(opened);
     }
     return () => window.removeEventListener('popstate', onPop);
   }, [doors, opened]);
 
-  return { view, show, room, setRoom, left };
+  return { view, show, visit, over: view !== 'hall' && isOver(), room, setRoom, left };
 }

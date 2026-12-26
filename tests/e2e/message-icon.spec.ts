@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { SLATE_IDS } from '../../src/subjects/arabic/ranks.ts';
+import { morseSeed } from '../../src/subjects/morse/road.ts';
 import { aMoment } from './decorating.ts';
 import { expect, fadesDone, roundOver, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
@@ -502,6 +503,31 @@ for (const name of ['codebook-round', 'rush'])
     expect(saved).toEqual([]);
   });
 
+test('a finished room visited again isn’t named by the road’s current chapter', async ({
+  page,
+}) => {
+  // Step 14 of the road, so chapter 1 has finished rooms to visit.
+  await signedIn(page, [], [], morseSeed(13) as object);
+  await messageServer(page);
+  await page.goto('/signal-tower?open=journey');
+  await expect(page.getByRole('region', { name: 'Your journey' })).toBeVisible();
+  const rows = page.locator('.journey .settings__press[aria-expanded="false"]');
+  const visit = page.getByRole('button', { name: /^Visit again: / }).first();
+  await openForm(page);
+  await expect(form(page)).toContainText('(Signal Tower, your journey)');
+  await close(page);
+  while (!(await visit.isVisible())) await rows.first().click();
+  await aMoment(page);
+  await visit.click();
+  await expect(page.getByRole('button', { name: '← Your journey' })).toBeVisible();
+  await openForm(page);
+  await expect(form(page).locator('strong')).toHaveText(/^Signal Tower, [^,]+, from your journey$/);
+  await close(page);
+  // Still in the room, and the way back still goes to the journey.
+  await page.getByRole('button', { name: '← Your journey' }).click();
+  await expect(page.getByRole('region', { name: 'Your journey' })).toBeVisible();
+});
+
 // ---- The time under the form isn't counted ----
 
 /** The minutes of each session the screen saves. */
@@ -683,7 +709,15 @@ const LAYOUTS = [
   ['house', 'corner', 'house-decorate', 'roof', 'roof-decorate', 'wardrobe', 'ledger'],
   ['friend-house', 'friend-roof', 'friend-shelf', 'fellowship', 'settings', 'guidebook'],
   ['tower', 'koch-meet', 'koch-run', 'recognition-round', 'sending-key', 'codebook-round'],
-  ['courtyard', 'arabic-lesson', 'arabic-spell', 'arabic-words-session', 'arabic-chat'],
+  [
+    'courtyard',
+    'arabic-lesson',
+    'arabic-spell',
+    'arabic-words-session',
+    'arabic-chat',
+    'journey-tower',
+    'journey-courtyard',
+  ],
   ['whats-new', 'lost', 'market-failed', 'tower-failed', 'wire', 'arabic-phrases'],
 ];
 
