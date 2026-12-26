@@ -1,7 +1,7 @@
 -- Waymark: the keeper can rest a paid service for everyone, without a deploy (#862, ADR 0066).
--- Applies to dev on merge and to prod on release (ADR 0018). Apply it before the new code:
--- api/song.ts refuses songs until this table exists. The live version is unharmed by it, as it
--- reads a claim's -3 as a daily limit.
+-- Applies to dev on merge and to prod on release (ADR 0018), in either order with the new code:
+-- api/song.ts counts songs as on until this table exists. The live version is unharmed by it, as
+-- it reads a claim's -3 as a daily limit.
 
 create table public.service_switches (
   service text primary key check (service in ('songs', 'say', 'sing')),

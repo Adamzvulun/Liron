@@ -363,8 +363,8 @@ interface World {
   /** An RPC's answer, by name: a value, or {status, body} for an error. */
   rpc?: Record<string, unknown>;
   auth?: number;
-  /** The keeper's switch for songs (#862); a status is a failed read. */
-  resting?: boolean | number;
+  /** The keeper's switch for songs (#862); a status is a failed read, with PostgREST's code if any. */
+  resting?: boolean | number | { status: number; code: string };
   fix?: { line: number }[];
   /** Tarab's Storage file: its bytes, or a status for a failed download. */
   tarab?: Buffer | number | (() => Promise<Response>);
@@ -401,7 +401,9 @@ function world(w: World) {
     if (url.includes('/rest/v1/service_switches'))
       return typeof w.resting === 'number'
         ? json({}, w.resting)
-        : json([{ resting: w.resting ?? false }]);
+        : typeof w.resting === 'object'
+          ? json({ code: w.resting.code }, w.resting.status)
+          : json([{ resting: w.resting ?? false }]);
     if (url.includes('oembed'))
       return w.oembed ? new Response('', { status: w.oembed }) : json({ title: 'Some Song' });
     const over = rpc ? w.rpc?.[rpc] : undefined;
@@ -564,6 +566,26 @@ describe('handle', () => {
       const out = await world({ resting: true, auth: 401 }).call({ op: 'explain' });
       expect(await out.json()).toEqual({ error: 'signed-out' });
     });
+  });
+
+  // A release starts the migrations and the site at once: the site may be up first (#862).
+  it('counts songs as on while the switch table isn’t there yet, and only then', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const early = world({
+      resting: { status: 404, code: 'PGRST205' },
+      claim: 'ready',
+      song: READY,
+    });
+    const res = await early.call({ op: 'lookup', duration: 60 });
+    expect([res.status, await res.json()]).toEqual([200, READY]);
+    expect(log).toHaveBeenCalled();
+    for (const resting of [404, 401, 403, 500, { status: 404, code: 'PGRST202' }]) {
+      const w = world({ resting, claim: 'ready', song: READY });
+      const no = await w.call({ op: 'lookup', duration: 60 });
+      expect([resting, no.status, await no.json()]).toEqual([resting, 502, { error: 'failed' }]);
+      expect(w.calls).not.toContain('claim_song');
+    }
+    log.mockRestore();
   });
 
   it('a ready song calls no Gemini and no LRCLIB', async () => {

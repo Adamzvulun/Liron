@@ -1397,7 +1397,10 @@ export async function handle(request: Request, env: Env, fetchFn: F = fetch): Pr
   return dispatch({ ...c, user }, video, body, resting);
 }
 
-/** The keeper's switch for songs (#862), or null when it can't be read. */
+/**
+ * The keeper's switch for songs (#862), or null when it can't be read. No table yet means on: a
+ * release may put this code up before the migration, and nobody can have rested songs by then.
+ */
 async function songsResting(c: Ctx): Promise<boolean | null> {
   try {
     const [row] = await c.rows('service_switches?service=eq.songs&select=resting');
@@ -1405,6 +1408,8 @@ async function songsResting(c: Ctx): Promise<boolean | null> {
     console.error('song: no switch row for songs');
   } catch (e) {
     console.error('song: the songs switch could not be read', e);
+    // PostgREST's own code for a table it doesn't have; a bare 404 stays closed.
+    if (e instanceof Error && e.cause === 'PGRST205') return false;
   }
   return null;
 }
@@ -1458,7 +1463,10 @@ function songCtx(env: Env, fetchFn: F, user: string, url: string, secret: string
         headers,
         signal: AbortSignal.timeout(8000),
       });
-      if (!res.ok) throw new Error(`${path}: ${res.status}`);
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as unknown;
+        throw new Error(`${path}: ${res.status}`, { cause: isRec(body) ? body.code : undefined });
+      }
       const list = (await res.json().catch(() => null)) as unknown;
       return Array.isArray(list) ? list.filter(isRec) : [];
     },
