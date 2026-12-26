@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Deletes the old branches on the list (#1477), each only while it is still at the listed commit,
+# Deletes the old branches on the list (#1086, #1477), each only while it is still at the listed commit,
 # and only once the archive branch is seen to hold every listed commit. Run from GitHub by the
 # owner (.github/workflows/delete-branches.yml). Anything it can't read refuses the whole run.
+# A delete also waits until nothing else is going on GitHub.
 # usage: CONFIRM= scripts/delete-branches.sh          a dry run: says what would go
-#        CONFIRM='delete 916 branches' scripts/delete-branches.sh
+#        CONFIRM='delete 147 branches' scripts/delete-branches.sh
 #        scripts/delete-branches.sh --list            only the rows read from the list
 set -euo pipefail
 cd "$(dirname "$0")/.."
-list=docs/archive/branches-2026-12-25.md
-archive=claude/archive-2026-12-25
-archive_sha=77ff3ffb54b9d1b45828fee5f9e93a7a8a47e36b
-count=916
+list=docs/archive/branches-2026-12-26.md
+archive=claude/archive-2026-12-26
+archive_sha=5c906052dcc558d662e3a2e8e21cad1dc82f0edf
+count=147
 phrase="delete $count branches"
 batch=50
 
@@ -53,7 +54,7 @@ while read -r kind name commit; do
     continue
   fi
   # Only these two kinds of name, so never main, dev or a tag, whatever the list says.
-  [[ $name =~ ^(claude|release)/[A-Za-z0-9._/-]+$ ]] && [ "$name" != "$archive" ] &&
+  [[ $name =~ ^(claude|release)/[A-Za-z0-9._/-]+$ && $name != claude/archive-* ]] &&
     git check-ref-format "refs/heads/$name" || refuse "the list names $name, which must never go"
   [ -z "${sha[$name]:-}" ] || refuse "the list names $name twice"
   sha[$name]=$commit
@@ -71,6 +72,50 @@ case ${CONFIRM:-} in
   *) refuse "the confirmation is not exactly '$phrase' (leave it empty for a dry run)" ;;
 esac
 
+repo=${GITHUB_REPOSITORY:-Adamzvulun/Liron}
+
+# What is going on GitHub besides this run, into $tmp/busy (empty: quiet). Fails, with $why, when
+# it can't tell.
+# shortcut: only the newest 100 runs are read; page on if one can stay unfinished behind 100 others.
+look() {
+  local json places
+  json=$(gh api "repos/$repo/actions/runs?per_page=100") &&
+    jq -rs --arg me "${GITHUB_RUN_ID:-}" '
+      if length != 1 or (.[0].workflow_runs | type != "array"
+        or any(.[]; (.id | type) != "number" or (.status | type) != "string"))
+      then error("not a list of runs")
+      else .[0].workflow_runs[] | select(.status != "completed" and (.id | tostring) != $me)
+        | "  run \(.name), \(.status): \(.html_url)" | gsub("[[:cntrl:]]"; " ")
+      end' <<<"$json" >"$tmp/busy" ||
+    { why="couldn't read the runs on GitHub (see the log)"; return 1; }
+  places=$(bash scripts/places.sh list) ||
+    { why="couldn't read the line for places (scripts/places.sh list, see the log)"; return 1; }
+  [ "$places" != 'nobody holds a place or waits' ] || return 0
+  ! grep -qvE '^(holds |[0-9]+(st|nd|rd|th) )' <<<"$places" ||
+    { why="scripts/places.sh list said something else: $places"; return 1; }
+  sed 's/^/  /' <<<"$places" >>"$tmp/busy"
+}
+
+# GitHub started no checkpoint for a merge made in the minute of a big delete (CI.md), so a delete
+# waits for a quiet moment: 40 more looks, 30 seconds apart. Before the reads below, so they are
+# fresh. A run that starts between the last look and the delete can't be excluded.
+if [ -n "$real" ]; then
+  for ((looks = 1; ; looks++)); do
+    look || refuse "$why"
+    [ -s "$tmp/busy" ] || break
+    [ "$looks" -le 40 ] || refuse "GitHub was still busy after 20 minutes:"$'\n'"$(<"$tmp/busy")"
+    [ "$looks" != 1 ] || echo "GitHub is busy; looking again every 30 seconds, for up to 20 minutes."
+    sleep 30
+  done
+elif ! look; then
+  say "Couldn't tell whether now is a good moment to delete: $why"
+elif [ -s "$tmp/busy" ]; then
+  say "Not a good moment to delete, GitHub is busy:"
+  tee -a "$tmp/report" <"$tmp/busy"
+else
+  say "Now is a good moment to delete: nothing else is going on GitHub."
+fi
+
 # The archive holds every listed commit, or nothing goes.
 [ "$(git rev-parse --is-shallow-repository)" = false ] || refuse "this checkout is shallow"
 git fetch --quiet --no-tags origin "refs/heads/$archive" || refuse "couldn't fetch $archive"
@@ -87,7 +132,6 @@ done
 # page until an empty one.
 # shortcut: a pull request closed between two pages can shift one past the reader; with over 100
 # open, read twice and compare.
-repo=${GITHUB_REPOSITORY:-Adamzvulun/Liron}
 declare -A in_pr
 for ((page = 1; ; page++)); do
   [ "$page" -le 50 ] || refuse "more than 50 pages of open pull requests"
