@@ -69,6 +69,8 @@ describe('nobody but the keeper (#1553)', () => {
   const calls: [string, unknown[]][] = [
     ['select admin_player_settings($1)', [P]],
     ['select admin_set_player($1, $2, $3)', [P, 'name', 'Mine']],
+    // Nothing to log, so only its own guard refuses it.
+    ['select admin_set_player($1, $2, $3)', [P, 'name', 'Noa']],
   ];
   it.each(calls)('refuses %s from anyone else', async (sql, params) => {
     for (const [uid, aal, role] of [
