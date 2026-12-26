@@ -17,6 +17,7 @@ import type { PlaceId } from '../places/pictures.ts';
 import { guardButtons, guardPage, guardTap } from '../player/useDialogFocus.ts';
 import type { SubjectApi } from '../subject.ts';
 import { Button } from '../ui/Button.tsx';
+import { stoodAt } from '../messages/lastPlace.ts';
 import { FailedCard } from '../ui/FailedCard.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { focusStation, isLost, moveFocus } from '../ui/screenFocus.ts';
@@ -155,6 +156,9 @@ function Loaded({
   const found = step && done(step) ? again(step) : null;
   const replay = found === 'visit' ? null : found;
   const isPlaying = replay !== null;
+  // What a message says it was sent from (#1555): the step played again, not the road's own.
+  const where = isPlaying && step ? `chapter ${step.chapter}, ${step.title}` : 'your journey';
+  useEffect(() => stoodAt(where), [where]);
 
   // It opens where you stand: the title has the focus, and your step is brought into sight.
   useEffect(() => {

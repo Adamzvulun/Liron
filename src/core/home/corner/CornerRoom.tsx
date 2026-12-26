@@ -21,8 +21,7 @@ import type { Look } from '../../avatar/looks.ts';
 import { AVATAR_BOX } from '../../avatar/paint.ts';
 import { shapes, shapesOf, useShapes } from '../../avatar/shapes.ts';
 import { useTitle } from '../../useTitle.ts';
-import { PLAQUES } from '../../city/layout.ts';
-import { stoodIn } from '../../messages/lastPlace.ts';
+import { stoodAt, stoodIn } from '../../messages/lastPlace.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
 import { Button } from '../../ui/Button.tsx';
 import { Reload } from '../../ui/Reload.tsx';
@@ -78,6 +77,7 @@ import { cellName } from './decorate.ts';
 import { pendingSave, sendRoom, useLanded, useLostSave } from './lostSave.ts';
 import { ROOF_OPENED, ROOF_YOURS, UNREAD_ROOF, useTold } from '../useRoof.ts';
 import { useCornerDecorate } from './useCornerDecorate.ts';
+import { MessageIcon } from '../../messages/MessageIcon.tsx';
 import './corner-room.css';
 
 /** Where the room is seen from farther and dragged by finger: an upright phone or tablet. */
@@ -289,7 +289,10 @@ export function CornerRoom({
   }, []);
   useTitle(heading);
   const theirs = !!visiting;
-  useEffect(() => stoodIn(theirs ? 'A friend’s house' : PLAQUES.house.title), [theirs]);
+  useEffect(
+    () => stoodIn(theirs ? `A friend’s ${where === 'roof' ? 'roof' : 'house'}` : heading),
+    [theirs, where, heading],
+  );
 
   const svg = useRef<SVGSVGElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -506,6 +509,8 @@ export function CornerRoom({
   // An arrow held down has moved you: where you are is said when it is let go.
   const holding = useRef(false);
   const { open, openPanel, closePanel } = usePanels(panels);
+  // The panel's own name, never a friend's title for it (#1555).
+  useEffect(() => (open ? stoodAt(TITLES[open]) : undefined), [open]);
   const [say, setSay] = useState('');
   // Apart, so a line that comes second leaves the first as it is, and it isn't read again.
   const [lostRoom, hushRoom] = useTold(cozier, decorating);
@@ -1122,6 +1127,7 @@ export function CornerRoom({
           </BackLink>
           {!strip && more}
         </div>
+        <MessageIcon />
         <div
           className="corner__room"
           role="group"

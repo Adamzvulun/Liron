@@ -3,6 +3,8 @@ import { BackLink } from '../ui/BackLink.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { useTitle } from '../useTitle.ts';
 import { latest, NEWS } from './releases.ts';
+import { onScreen } from '../messages/lastPlace.ts';
+import { MessageIcon } from '../messages/MessageIcon.tsx';
 import '../player/settings.css';
 import './whats-new.css';
 
@@ -12,10 +14,12 @@ export function WhatsNew() {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   useTitle('What’s new');
+  useEffect(() => onScreen('What’s new'), []);
   const { minor, releases } = latest(NEWS.releases);
   return (
     <main className="place-screen whats-new-screen" data-ground="wood">
       <BackLink href="/">← Back to the square</BackLink>
+      <MessageIcon />
       <Panel title="What’s new" as="h1" titleRef={title} className="settings whats-new">
         <section className="settings__group">
           <h2 className="settings__heading">New in {minor}</h2>
