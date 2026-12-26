@@ -39,6 +39,20 @@ async function openForm(page: Page, from = icon(page)) {
   await expect(form(page)).toBeVisible();
 }
 
+/**
+ * A hall is drawn. While it loads, the place’s own icon shows, and goes when the hall comes: a
+ * press aimed at that one would wait for it for ever.
+ */
+const hallThere = (page: Page) => expect(page.locator('.hall-frame')).toBeVisible();
+
+/** The lesson is held under the form, and the frame that was on its way has been drawn. */
+async function held(page: Page) {
+  await expect(page.locator('html[data-paused]')).toBeAttached();
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+}
+
 async function close(page: Page) {
   await button(page, 'Close').click();
   await expect(form(page)).toHaveCount(0);
@@ -118,7 +132,7 @@ test('a lesson left behind isn’t named again from the hall or the square', asy
   };
   await send('in the lesson');
   await page.getByRole('button', { name: /^← / }).click();
-  await expect(home(page)).toBeVisible();
+  await hallThere(page);
   await send('in the hall');
   await home(page).click();
   await expect(link(page, TOWER)).toBeVisible();
@@ -151,6 +165,7 @@ test('one draft: kept through closing, a failure, the limit and Settings; sent o
 
   // Another screen, then the Settings row, and back again from its icon.
   await link(page, TOWER).click();
+  await hallThere(page);
   await openForm(page);
   await expect(box(page)).toHaveValue('Half a thought');
   await expect(kind(page).locator('option:checked')).toHaveText('An idea or a fix');
@@ -278,6 +293,46 @@ test('over a window of the house, Escape and Back close the form only', async ({
   }
 });
 
+// ---- A hall that is still loading ----
+
+/** The tower’s hall, its records held back until `arrive`. */
+async function loadingHall(page: Page) {
+  await start(page);
+  await page.goto('/');
+  let arrive = () => {};
+  const records = new Promise<void>((done) => (arrive = done));
+  await page.route('**/rest/v1/**', async (route) => {
+    await records;
+    await route.fallback();
+  });
+  await link(page, TOWER).click();
+  await expect(page.getByText('Lighting the lamps…')).toBeVisible();
+  return { arrive };
+}
+
+test('a form opened while the hall loads gives the focus to the hall on closing', async ({
+  page,
+}) => {
+  const { arrive } = await loadingHall(page);
+  await aMoment(page);
+  await openForm(page);
+  arrive();
+  await hallThere(page);
+  await close(page);
+  await expect(page.locator('.hall-switch [aria-selected="true"]')).toBeFocused();
+});
+
+test('a keyboard on the loading screen’s icon is on the hall’s icon once it comes', async ({
+  page,
+}) => {
+  const { arrive } = await loadingHall(page);
+  await icon(page).focus();
+  await expect(icon(page)).toBeFocused();
+  arrive();
+  await hallThere(page);
+  await expect(page.locator('.hall-frame .message-icon')).toBeFocused();
+});
+
 // ---- Time and sound stop ----
 
 /** The audio contexts that made a tone, one entry each: empty the list before the lesson starts. */
@@ -314,6 +369,7 @@ test('a Morse run stands still under the form, takes no key, and goes on', async
   const progress = async () => Number(await bar.getAttribute('aria-valuenow'));
 
   await openForm(page);
+  await held(page);
   const stopped = await progress();
   expect(stopped).toBeLessThan(75);
   // The lesson's keys, typed as words: they go in the box.
@@ -354,6 +410,9 @@ test('a timed round keeps its seconds under the form, and marks no letter missed
   const status = page.locator('.ir__status');
 
   await openForm(page);
+  await expect(page.locator('html[data-paused]')).toBeAttached();
+  // The clock is the test’s: what was on its way is drawn once it moves.
+  await page.clock.runFor(1_000);
   const stood = await status.innerText();
   const { made } = await tones(page);
   await box(page).pressSequentially('k');
@@ -619,6 +678,7 @@ test('Space on the icon in a Koch run opens the form and adds no gap to the copy
   // The one-minute run (#1547) stands still under the form, and goes on after.
   const run = page.getByRole('progressbar', { name: 'Run' });
   const at = () => run.getAttribute('aria-valuenow').then(Number);
+  await held(page);
   const stood = await at();
   await page.waitForTimeout(2000);
   expect(await at()).toBe(stood);
