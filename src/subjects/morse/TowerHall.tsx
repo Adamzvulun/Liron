@@ -100,6 +100,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
   );
   const toHall = useCallback(() => show('hall'), [show]);
   const back = useCallback(() => window.history.back(), []);
+  const stepBack = useCallback(() => dropBackStep(over ? back : toHall), [over, back, toHall]);
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
@@ -135,10 +136,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
     <>
       {firstVisit}
       <StationPicture place={pictureOf(view)} />
-      <StepBack
-        to={over ? 'Your journey' : 'Tower hall'}
-        onBack={() => dropBackStep(over ? back : toHall)}
-      />
+      <StepBack to={over ? 'Your journey' : 'Tower hall'} onBack={stepBack} />
       {/* The road is inside, so it is read again too; a first-visit card is not. */}
       <RetryBoundary key={view}>
         <RoadGuide
