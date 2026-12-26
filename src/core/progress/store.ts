@@ -173,6 +173,8 @@ export interface Profile {
 
 /** Names are 1-40 characters after trimming (the database checks the length too). */
 export const MAX_NAME_LENGTH = 40;
+/** A name as it is saved: trimmed, and runs of spaces made one. */
+export const cleanName = (name: string) => name.trim().replace(/\s+/g, ' ');
 
 /** FSRS's state number for a card in long-term review (0 new, 1 learning, 2 review, 3 relearning). */
 export const REVIEW_STATE = 2;
