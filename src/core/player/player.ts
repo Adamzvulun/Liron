@@ -78,8 +78,10 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
   // Loading the wallet and the contracts take tickets too: a purse read before a purchase must
   // not undo it (review, 2026-11-19). `newestGold` is the purse last shown.
   let purseTicket = 0;
-  // The newest save of the look: an older one's read-back or failure, answering late, is dropped.
+  // The newest save of the look: an older one's read-back, answering late, is dropped.
   let lookTicket = 0;
+  // The looks as `names` above: a failed save goes back to the newest one still out or saved.
+  let looks: { look: Look }[] = [];
   let purseShown = 0;
   let newestGold: number | null = null;
   const newerPurse = (ticket: number, gold: number) => {
@@ -428,6 +430,10 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     async setAvatar(look: Look): Promise<boolean> {
       const before = state.profile;
       const ticket = ++lookTicket;
+      // With no save running, the look shown is the saved one.
+      if (looks.length < 2) looks = [{ look: before?.avatar ?? DEFAULT_LOOK }];
+      const mine = { look };
+      looks.push(mine);
       set({
         profile: {
           ...(before ?? { displayName: '', owned: [], title: '', guideSeen: [] }),
@@ -436,6 +442,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       });
       try {
         await store.setAvatar(look);
+        looks.splice(0, looks.indexOf(mine));
         // With the keeper's samples, what was saved may not be what was picked: they may have
         // gone meanwhile (#1216). Read back what the square should wear.
         if (before?.sample)
@@ -448,7 +455,9 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
           }
         return true;
       } catch {
-        if (ticket === lookTicket) set({ profile: before });
+        looks = looks.filter((l) => l !== mine);
+        const avatar = looks.at(-1)?.look ?? DEFAULT_LOOK;
+        set({ profile: before && { ...(state.profile ?? before), avatar } });
         return false;
       }
     },

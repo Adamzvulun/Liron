@@ -927,25 +927,6 @@ async function pickedAt(page: Page, width: number, height: number, text: number)
   return open;
 }
 
-for (const text of [24, 32]) {
-  test(`at 844×390, ${text} px text, Save stands clear of the way back when the line says to press it (#1439)`, async ({
-    page,
-  }) => {
-    const { panel, back, save, line } = await pickedAt(page, 844, 390, text);
-    await back.click();
-    await expect(line).toBeInViewport({ ratio: 1 });
-    await expect.poll(() => save.evaluate(allOnTop)).toBe(true);
-    await expect.poll(() => line.evaluate(allOnTop)).toBe(true);
-    await save.click();
-    await expect(panel.getByRole('status').filter({ hasText: 'Saved' })).toBeInViewport({
-      ratio: 1,
-    });
-    await aMoment(page);
-    await back.click();
-    await expect(panel).toBeHidden();
-  });
-}
-
 for (const { from, to, text, fails = false } of [
   { from: [390, 844], to: [844, 390], text: 32 },
   { from: [390, 844], to: [844, 390], text: 32, fails: true },

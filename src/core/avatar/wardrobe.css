@@ -334,15 +334,6 @@
   }
 }
 
-/* Larger text in a low window: the column left of the choices is too narrow to stack the buttons
-   and the line clear of the way back, so they get the whole width (#1439). Under 18em, where the
-   low window’s own layout (below) doesn’t reach. */
-@media (max-height: 17.9em) and (min-width: 761px) {
-  .wardrobe {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* Phone: mirror on top, options under it, buttons last. */
 @media (max-width: 760px) {
   .wardrobe {
