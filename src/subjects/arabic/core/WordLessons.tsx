@@ -946,7 +946,7 @@ const PROMPT: Record<WordQuestion['kind'], string> = {
   recall: 'Which one is it?',
 };
 
-function Ask({
+export function Ask({
   question,
   index,
   count,
@@ -955,6 +955,7 @@ function Ask({
   before,
   onAnswered,
   onSkip,
+  test,
 }: {
   question: WordQuestion;
   index: number;
@@ -965,6 +966,8 @@ function Ask({
   before: readonly boolean[];
   onAnswered: (right: boolean) => void;
   onSkip: (() => void) | undefined;
+  /** The entrance test: an answer goes straight on, unmarked, and “I don’t know” is one. */
+  test?: boolean;
 }) {
   const sound = useSound(rawPlay);
   const { play } = sound;
@@ -975,6 +978,7 @@ function Ask({
     if (kind === 'listen') play(word.audio);
   }, [play, word.audio, kind]);
   const pick = (c: string) => {
+    if (test) return onAnswered(c === question.answer);
     setPicked(c);
     if (kind !== 'listen') play(word.audio);
   };
@@ -1024,6 +1028,11 @@ function Ask({
           </button>
         ))}
       </div>
+      {test && (
+        <Button kind="plain" onClick={() => onAnswered(false)}>
+          I don’t know
+        </Button>
+      )}
       {picked !== null && (
         <div className="arabic__feedback arabic__feedback--word" aria-live="polite">
           <p className={picked === question.answer ? 'arabic__good' : 'arabic__bad'}>

@@ -8,6 +8,7 @@ import {
   applyOnly,
   applySession,
   enoughAnswered,
+  notBegun,
   parseProgress,
   PASSES_NEEDED,
   type ArabicProgress,
@@ -30,6 +31,7 @@ import { useSound, type Play } from './useSound.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
+import { guardTap } from '../../../core/player/useDialogFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
@@ -81,8 +83,18 @@ export const ONLY_COUNT = 12;
  * With `only`, a round of one kind over the letters you know: practice that feeds your reviews
  * and ratings but doesn't count toward passing a lesson.
  */
-export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
+export function ScriptLesson({
+  api,
+  only,
+  onTest,
+}: {
+  api: SubjectApi;
+  only?: Only;
+  /** The way to the entrance test (#1551), from lesson 1 before anything is done. */
+  onTest?: () => void;
+}) {
   const replay = usePlayingAgain() !== null;
+  const offers = !!onTest && !only && !replay;
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [words, setWords] = useState<Word[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -105,14 +117,16 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
         setWords(wordsFrom(pack.items));
         // Meet what you haven't met yet, from the first such card.
         const first = cardsOf(p.lesson).findIndex((c) => !p.met.includes(c.id));
-        setStage(first >= 0 && !only ? { kind: 'meet', index: first } : null);
+        // A new player chooses on the start card before meeting anything.
+        const choosing = offers && notBegun(p);
+        setStage(first >= 0 && !only && !choosing ? { kind: 'meet', index: first } : null);
       },
       () => live && setFailed(true),
     );
     return () => {
       live = false;
     };
-  }, [api, only]);
+  }, [api, only, offers]);
 
   if (failed) return <FailedCard>The inn’s ledger couldn’t be read.</FailedCard>;
   if (!progress || !words) return <p className="arabic__loading">Lighting the lamps…</p>;
@@ -241,6 +255,7 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
           onMeet={() => setStage({ kind: 'meet', index: 0 })}
           onStart={startPractice}
           onChoices={setKnownChoices}
+          onTest={offers && notBegun(progress) ? onTest : undefined}
         />
       )}
       {meetCard && isMark(meetCard) && (
@@ -369,6 +384,7 @@ function Start({
   onMeet,
   onStart,
   onChoices,
+  onTest,
 }: {
   lesson: number;
   title: string;
@@ -377,6 +393,7 @@ function Start({
   onMeet: () => void;
   onStart: () => void;
   onChoices: (c: KnownChoices) => void;
+  onTest?: (() => void) | undefined;
 }) {
   const replay = usePlayingAgain() !== null;
   return (
@@ -406,14 +423,30 @@ function Start({
       {!replay && lesson > LATIN_AFTER && (
         <ChoicesToggle choices={progress.knownChoices} onChoices={onChoices} />
       )}
-      <div className="lesson__actions">
-        {!replay && (
-          <Button kind="plain" onClick={onMeet}>
-            Meet the letters again
+      {onTest ? (
+        <>
+          <Button onClick={onMeet}>Start from the beginning</Button>
+          <Button
+            kind="plain"
+            onClick={() => {
+              // The second tap of a double tap mustn’t start a round there.
+              guardTap();
+              onTest();
+            }}
+          >
+            I already know some
           </Button>
-        )}
-        <Button onClick={onStart}>Practice</Button>
-      </div>
+        </>
+      ) : (
+        <div className="lesson__actions">
+          {!replay && (
+            <Button kind="plain" onClick={onMeet}>
+              Meet the letters again
+            </Button>
+          )}
+          <Button onClick={onStart}>Practice</Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -633,6 +666,7 @@ export function Practice({
   before,
   onAnswered,
   onSkip,
+  test,
 }: {
   question: Question;
   index: number;
@@ -643,6 +677,8 @@ export function Practice({
   onAnswered: (a: Answer) => void;
   /** Leaves the question out, when its recording couldn't play. A trial has none. */
   onSkip?: () => void;
+  /** The entrance test: an answer goes straight on, unmarked, and “I don’t know” is one. */
+  test?: boolean;
 }) {
   const clip = useSound(rawPlay);
   const { play } = clip;
@@ -678,21 +714,23 @@ export function Practice({
     }
   }, [listen, play, word.audio]);
 
-  const choose = (i: number) => {
-    if (picked !== null) return;
-    setPicked(i);
-    // A recording you picked was just heard; after a wrong one, hear the right one.
-    if (!listen && (!sound || i !== right)) play(word.audio);
-  };
-  const next = () =>
+  const give = (isRight: boolean) =>
     onAnswered({
       kind: question.kind,
       wordId: word.id,
       letters: listen
         ? [question.answer.id]
         : [...new Set(word.letters.map((l) => l.id)), ...question.marks.map((m) => m.id)],
-      right: picked === right,
+      right: isRight,
     });
+  const choose = (i: number) => {
+    if (picked !== null) return;
+    if (test) return give(i === right);
+    setPicked(i);
+    // A recording you picked was just heard; after a wrong one, hear the right one.
+    if (!listen && (!sound || i !== right)) play(word.audio);
+  };
+  const next = () => give(picked === right);
 
   return (
     <div className="lesson__card wood-board arabic__question">
@@ -842,6 +880,11 @@ export function Practice({
             );
           })}
         </div>
+      )}
+      {test && (
+        <Button kind="plain" onClick={() => give(false)}>
+          I don’t know
+        </Button>
       )}
       {byEar.length === 0 && <SoundNotice sound={clip} />}
       {!listen && question.script === 'latin' && <LatinKey choices={question.choices} />}

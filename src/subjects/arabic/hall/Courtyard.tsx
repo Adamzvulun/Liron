@@ -42,6 +42,7 @@ import './khan.css';
 
 export type CourtyardDoor =
   | 'lesson'
+  | 'entrance'
   | 'listen'
   | 'read'
   | 'write'
