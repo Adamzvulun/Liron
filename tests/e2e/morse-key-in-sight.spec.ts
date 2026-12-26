@@ -405,9 +405,13 @@ test.describe('The key is in sight (#1557)', () => {
       // been heard, the first few may still be taken for one, by the callsign the line drew.
       const read = await page.locator('.qso__read').textContent();
       expect(read?.replace(/ /g, '').length).toBeGreaterThanOrEqual(107);
-      await expect(page.locator('.qso__say')).toHaveText(/“[A-Z ]+…[A-Z ]+”\. Send it once more\./);
+      // One “–” may open the reading: the line’s first presses, before the tower knows the pace.
+      // (It is there twice, in the cut form and in the whole one.)
+      await expect(page.locator('.qso__say')).toHaveText(
+        /“–?[A-Z ]+…–?[A-Z ]+”\. Send it once more\./,
+      );
       await expect(page.locator('.qso__cut')).toBeVisible();
-      await expect(page.locator('.qso__cut')).toHaveText(/^[A-Z ]{8,}…$/);
+      await expect(page.locator('.qso__cut')).toHaveText(/^–?[A-Z ]{8,}…$/);
       expect((await page.locator('.qso__read').boundingBox())?.width).toBeLessThanOrEqual(1);
       expect(await sweep(page, desk(page))).toEqual(CLEAN);
     });
