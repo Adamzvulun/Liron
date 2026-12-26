@@ -5,6 +5,7 @@ import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 import { viewSet } from './over-figure.ts';
+import { fromTheSquare } from './opening.ts';
 
 // Your House from the corner (#1015, ADR 0069): look only, at /house?view=corner.
 
@@ -177,7 +178,7 @@ test('while the room is read there is no list and no coziness; both come with th
     await route.fallback();
   });
   const kept = heldRead(page);
-  await page.goto('/house?view=corner');
+  await fromTheSquare(page, '/house?view=corner');
   await expect(page.getByText('Opening the doors…')).toBeVisible();
   await (await kept).finished();
   await viewSet(page);
@@ -359,21 +360,23 @@ test('an arrow pressed while the room loads does nothing', async ({ page }) => {
     await held;
     await route.fallback();
   });
-  await page.goto('/house?view=corner');
+  await fromTheSquare(page, '/house?view=corner');
   await page.getByRole('group', { name: /^Your room, seen/ }).press('ArrowRight');
   arrive();
   await expect(scene(page)).toHaveAttribute('data-at', '0,4');
 });
 
-test('a direct visit waits for the profile, without showing the old house', async ({ page }) => {
+test('the house waits for the profile, without showing the old house', async ({ page }) => {
   await signedIn(page);
   let arrive = () => {};
   const held = new Promise<void>((done) => (arrive = done));
   await page.route('**/rest/v1/profiles*', async (route) => {
+    // The square’s own read goes through: it is the house’s that waits.
+    if (new URL(page.url()).pathname === '/') return route.fallback();
     await held;
     await route.fallback();
   });
-  await page.goto('/house?view=corner');
+  await fromTheSquare(page, '/house?view=corner');
   await expect(page.getByText('Opening the doors…')).toBeVisible();
   // The place's heading and way back, and no picture of the old house (#1029).
   await expect(page.getByRole('heading', { level: 1, name: 'Your House' })).toBeVisible();
@@ -404,7 +407,9 @@ test('the figure waits for the walls, and there are words meanwhile', async ({ p
     await held;
     await route.continue();
   });
-  await open(page);
+  await signedIn(page, [], [], null, [], {});
+  await fromTheSquare(page, '/house?view=corner');
+  await expect(scene(page)).toHaveAttribute('data-at', '0,4');
   await expect(page.getByText('Opening the doors…')).toBeVisible();
   await expect(scene(page).locator('> g')).toHaveAttribute('visibility', 'hidden');
   // No list or coziness line until there is a room to speak of (#1387).
