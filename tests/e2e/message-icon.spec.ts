@@ -592,8 +592,15 @@ test('Space on the icon in a Koch run opens the form and adds no gap to the copy
   await icon(page).focus();
   await page.keyboard.press('Space');
   await expect(form(page)).toBeVisible();
+  // The one-minute run (#1547) stands still under the form, and goes on after.
+  const run = page.getByRole('progressbar', { name: 'Run' });
+  const at = () => run.getAttribute('aria-valuenow').then(Number);
+  const stood = await at();
+  await page.waitForTimeout(2000);
+  expect(await at()).toBe(stood);
   await close(page);
   await expect(copied).toHaveText(before);
+  await expect.poll(at).toBeGreaterThan(stood);
 });
 
 // ---- The form's own file, loaded apart from the first load ----
