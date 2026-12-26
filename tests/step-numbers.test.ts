@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ARABIC_ROAD } from '../../subjects/arabic/road.ts';
-import { MORSE_ROAD } from '../../subjects/morse/road.ts';
-import { loadOpen } from './loadOpen.ts';
-import { numberSteps, stepNumber } from './number.ts';
+import { ARABIC_ROAD } from '../src/subjects/arabic/road.ts';
+import { MORSE_ROAD } from '../src/subjects/morse/road.ts';
+import { loadOpen } from '../src/core/road/loadOpen.ts';
+import { numberSteps, stepNumber } from '../src/core/road/number.ts';
 
 const numbers = (id: string, road: readonly { chapter: number }[]) =>
   numberSteps(id, road).map((s) => s.number);

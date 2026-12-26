@@ -101,7 +101,7 @@ describe('the keeper’s Open (#1554)', () => {
     const before = await saved();
     const opened = openedApi(api, { unlocked: 3 });
     // Every member of the api, so one added there is walked here too.
-    expect(Object.keys(opened).sort()).toEqual(Object.keys(api).sort());
+    expect(Object.keys(opened ?? {}).sort()).toEqual(Object.keys(api).sort());
     await opened.saveSession({
       state: { unlocked: 4 },
       reviews: [{ itemId: 'm', grade: 'good' }],
