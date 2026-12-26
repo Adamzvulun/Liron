@@ -47,6 +47,12 @@ describe('the road of a placed player', () => {
     expect([data.again(step('trial:1')), data.again(step('trial:2'))]).toEqual([null, null]);
   });
 
+  it('the lamp they were put at isn’t “again” until the next one is lit', () => {
+    const lamp = step(`lamp:${KOCH[16]}`);
+    const unplayed = (unlocked: number) => morseJourney({ unlocked, placed: 16 }).unplayed?.(lamp);
+    expect([unplayed(17), unplayed(18)]).toEqual([true, false]);
+  });
+
   it('a skipped step since done is no longer skipped, and the next trial is faced', () => {
     const p = { ...place(NEW_PROGRESS, 16), trials: [1], sending: { drills: 1, ditMs: null } };
     const data = morseJourney(p);
