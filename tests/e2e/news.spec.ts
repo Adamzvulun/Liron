@@ -11,7 +11,7 @@ import {
 } from './fake-supabase.ts';
 import { doublePress } from './second-tap.ts';
 
-// The What’s new page (#1511): what the latest release brought, then what is planned.
+// The What’s new page (#1511): what is new since the release the player had, then what is planned.
 
 interface News {
   releases: { version: string; groups: { title: string; lines: string[] }[] }[];
