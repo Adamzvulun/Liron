@@ -313,11 +313,18 @@ function Loaded({
   /** The one button of a finished step, or none. */
   const wayOf = (s: RoadStep) => {
     const door = face?.(s);
-    if (door) return { label: 'Face the trial', press: () => visit(s, door) };
+    // Its title says “Trial: …” already, so the button's name doesn't say it twice.
+    if (door)
+      return {
+        label: 'Face the trial',
+        name: s.title.replace(/^Trial: /, ''),
+        press: () => visit(s, door),
+      };
     const way = s.kind === 'rank' ? null : again(s);
     if (!way) return null;
     const word = way === 'visit' ? 'Visit' : 'Play';
     return {
+      name: s.title,
       label: skipped(s) ? word : `${word} again`,
       press: () => (way === 'visit' ? visit(s) : play(s.id)),
     };
@@ -335,7 +342,7 @@ function Loaded({
           <Button
             kind="plain"
             // Said outright: from a hidden part, a browser puts a space before the colon.
-            aria-label={`${way.label}: ${s.title}`}
+            aria-label={`${way.label}: ${way.name}`}
             onClick={way.press}
           >
             {way.label}
@@ -469,7 +476,7 @@ function Playing({
   // Both fixed as it opens: a lesson reads its api once.
   const [guarded] = useState(() => replayApi(api, replay.state));
   const [lesson] = useState(() => replay.render);
-  const value = useMemo(() => ({ back, again }), [back, again]);
+  const value = useMemo(() => ({ back, again, first }), [back, again, first]);
   useEffect(() => {
     // A key that opened this, held or doubled, takes nothing in it.
     guardPage();
@@ -480,7 +487,7 @@ function Playing({
       <StationPicture place={place} />
       <StepBack to="Your journey" onBack={back} />
       <p className="playing-again">
-        {first ? 'Practice only' : 'Playing again'}: your road stays where it is.
+        {first ? 'Practice' : 'Playing again'}: your road stays where it is.
       </p>
       <PlayingAgainContext value={value}>{lesson(guarded)}</PlayingAgainContext>
     </>

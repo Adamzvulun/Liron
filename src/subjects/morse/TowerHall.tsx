@@ -68,9 +68,12 @@ export function TowerHall({ api }: { api: SubjectApi }) {
     typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('open'),
   );
   // ?open=rush (a challenge taken on in the Arena, task 3.4) opens the Codebook into a rush.
-  const [opened] = useState<'hall' | HallDoor>(() =>
-    opening === 'rush' ? 'words' : (DOORS.find((d) => d === opening) ?? 'hall'),
-  );
+  const [opened] = useState<'hall' | HallDoor>(() => {
+    // A reload on a skipped trial stays on it: back in the journey, a trial is not a visit.
+    if (typeof window !== 'undefined' && window.history.state?.station === 'skipped')
+      return 'skipped';
+    return opening === 'rush' ? 'words' : (DOORS.find((d) => d === opening) ?? 'hall');
+  });
   const { view, show, visit, over, room, setRoom, left } = useStation(opened, DOORS, roomOf);
   // Counts doors opened from a result screen, so the same door opens afresh.
   const [round, setRound] = useState(0);

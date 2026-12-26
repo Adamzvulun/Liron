@@ -12,7 +12,7 @@
 4. **Nothing is locked that is open today.** The road orders; it doesn't forbid. A player who wanders into a station early simply finds that step already done when the road gets there.
 5. **Every station, trial and rank is a step exactly once.** After its step a station stays open as practice, and the daily contracts keep pointing at it.
 
-**Why rule 2 matters (don't change it):** a saved "current step" could disagree with real progress, would need a migration for every player, and would break whenever the road is edited. A list of checks can't go out of step, works for an existing player the day it ships, and makes "exactly one next step" true by construction. The cost is one constraint: **a check must never go from true back to false.** Use counters that only grow, lists that only gain, and ranks taken. Never use a value that can fall: the lesson streak, the last drill's speed (`sending.ditMs`; use `sending.fastest`), a rating.
+**Why rule 2 matters (don't change it):** a saved "current step" could disagree with real progress, would need a migration for every player, and would break whenever the road is edited. A list of checks can't go out of step, works for an existing player the day it ships, and makes "exactly one next step" true by construction. A player placed further on (`placed`, #1548) also has every step before the start counted as done (`morse/road.ts`). The cost is one constraint: **a check must never go from true back to false.** Use counters that only grow, lists that only gain, and ranks taken. Never use a value that can fall: the lesson streak, the last drill's speed (`sending.ditMs`; use `sending.fastest`), a rating.
 
 ## 2. What exists today
 
@@ -24,7 +24,7 @@
 | Five chapter trials (Gatekeeper, Warden, Keeper of the Lens, Storm Front, Beacon's Answer) | the chapter's lamps are all lit | `trials` |
 | Instant Recognition | from the start | `recognition.rounds`, `.best` |
 | Sending drills | from the start | `sending.drills`, `.fastest` |
-| Codebook (whole words) | Gatekeeper passed (`wordsOpen`) | `words.rounds`, `.best` |
+| Codebook (whole words) | Gatekeeper passed, placed past chapter 1, or a round once played (`wordsOpen`) | `words.rounds`, `.best` |
 | The four prosigns, in the Codebook | with the Codebook | `prosigns` |
 | Callsign rush, in the Codebook | the first digit, 5, is unlocked (`rushOpen`) | `rush.runs`, `.topWpm` |
 | The Lamp Signal (sending trial) | all 41 characters (`lampOpen`) | `rankTrials` |
