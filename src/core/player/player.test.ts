@@ -661,6 +661,7 @@ describe('the player’s name', () => {
       owned: [],
       title: '',
       guideSeen: [],
+      subjectsOff: [],
     });
     expect(await player.setDisplayName('  Adam   Zvulun ')).toBe(true);
     expect(player.getSnapshot().profile).toEqual({
@@ -669,6 +670,7 @@ describe('the player’s name', () => {
       owned: [],
       title: '',
       guideSeen: [],
+      subjectsOff: [],
     });
     expect(await store.profile()).toEqual({
       displayName: 'Adam Zvulun',
@@ -676,6 +678,7 @@ describe('the player’s name', () => {
       owned: [],
       title: '',
       guideSeen: [],
+      subjectsOff: [],
     });
     expect(await player.setDisplayName('x'.repeat(41))).toBe(false);
     expect(player.getSnapshot().profile).toEqual({
@@ -684,6 +687,7 @@ describe('the player’s name', () => {
       owned: [],
       title: '',
       guideSeen: [],
+      subjectsOff: [],
     });
   });
 
@@ -701,6 +705,7 @@ describe('the player’s name', () => {
       owned: [],
       title: '',
       guideSeen: [],
+      subjectsOff: [],
     });
   });
 });

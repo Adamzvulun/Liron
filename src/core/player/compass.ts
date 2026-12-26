@@ -69,6 +69,8 @@ async function find(
 ): Promise<Found | null> {
   if (!subject.road || !subject.building) return null;
   try {
+    // Beside the read, not after it (#137). A failure here is asked for again by `road`.
+    subject.fetchRoad?.().catch(() => {});
     const [state, facts] = await Promise.all([
       sources.loadState(subject.id),
       sources.facts?.().catch(() => ASSUMED_FACTS) ?? ASSUMED_FACTS,
@@ -137,15 +139,20 @@ export async function loadCompass(
   subjects: readonly SubjectInfo[],
   sources: CompassSources,
   day: CompassDay,
+  /** The subjects whose story is on; all of them when left out. */
+  on: readonly SubjectInfo[] = subjects,
 ): Promise<CompassLine[]> {
-  const [found, practiced] = await Promise.all([
+  const [all, practiced] = await Promise.all([
     Promise.all(subjects.map((s) => find(s, sources, day))),
     sources.practiced().catch(() => []),
   ]);
-  return inOrder(
-    found.filter((f) => f !== null),
-    practiced,
-  ).map((f, i) => line(f, i === 0));
+  const found = all.filter((f) => f !== null);
+  const followed = (f: Found) => on.includes(f.subject);
+  // The rest come after, for the ledger only: App.tsx takes them out of everything else.
+  return [
+    ...inOrder(found.filter(followed), practiced).map((f, i) => line(f, i === 0)),
+    ...found.filter((f) => !followed(f)).map((f) => line(f, false)),
+  ];
 }
 
 /** The compass, read again whenever `when` changes (e.g. on coming back to the square). */
@@ -157,22 +164,26 @@ export function useCompass(
   /** Subjects with an unpaid contract today. */
   unpaid: readonly string[],
   when: unknown,
+  /** The subjects whose story is on; null until known, and nothing is read before. */
+  on: readonly SubjectInfo[] | null = subjects,
 ): readonly CompassLine[] | null {
   // Null until read: no lines after that means that no road could be.
   const [lines, setLines] = useState<readonly CompassLine[] | null>(null);
   // As text, so a new list with the same subjects doesn't read everything again.
   const contracts = unpaid.join(',');
   useEffect(() => {
-    if (!today) return;
+    if (!today || !on) return;
     let live = true;
-    void loadCompass(subjects, sources, {
-      today,
-      contracts: contracts ? contracts.split(',') : [],
-    }).then((c) => live && setLines(c));
+    void loadCompass(
+      subjects,
+      sources,
+      { today, contracts: contracts ? contracts.split(',') : [] },
+      on,
+    ).then((c) => live && setLines(c));
     return () => {
       live = false;
     };
-  }, [subjects, sources, today, contracts, when]);
+  }, [subjects, sources, today, contracts, when, on]);
   return lines;
 }
 

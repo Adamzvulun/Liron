@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type Ref } from 'react';
 import { guardTap } from './useDialogFocus.ts';
 import { DeleteDialog, type AccountSource } from '../account/DeleteDialog.tsx';
 import type { Switcher } from '../auth/accounts.ts';
@@ -13,11 +13,13 @@ import { MAX_NAME_LENGTH } from '../progress/store.ts';
 import { sample, setVolume, useVolumes, volumeLocked, type Volume } from '../sound/sound.ts';
 import { BackLink } from '../ui/BackLink.tsx';
 import { useTitle } from '../useTitle.ts';
+import type { SubjectInfo } from '../subject.ts';
+import { storiesOn } from './stories.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { Anyway } from '../ui/Reload.tsx';
 import { intoSight, useSaveFirstInEveryTab, type Unsaved } from '../ui/useSaveFirst.ts';
-import type { PlayerState } from './player.ts';
+import { inTime, type PlayerState } from './player.ts';
 import {
   ActionRow,
   Group,
@@ -51,6 +53,8 @@ export interface SettingsActions {
   account?: AccountSource;
   /** Switching to the other account kept on this device (#925); absent with no database. */
   switching?: Switcher;
+  /** Switches a subject's story (#1487); resolves false if it couldn't be saved. */
+  onSubjectChange?: (subjectId: string, on: boolean) => Promise<boolean>;
 }
 
 /** The ways out of this account, which load the page afresh. */
@@ -103,7 +107,7 @@ function useWayOut(held: boolean) {
 type WayOut = ReturnType<typeof useWayOut>;
 
 /**
- * Settings, a page of its own (not an overlay on the square, which a phone can't hold): five
+ * Settings, a page of its own (not an overlay on the square, which a phone can't hold): six
  * groups of rows, and a long part opens under its row (ADR 0068). A setting is set here or
  * somewhere else, never in two places.
  */
@@ -116,10 +120,18 @@ export function SettingsPage({
   invites,
   account,
   switching,
-}: { state: PlayerState } & SettingsActions) {
+  subjects = [],
+  onSubjectChange,
+}: { state: PlayerState; subjects?: readonly SubjectInfo[] } & SettingsActions) {
   // A new screen takes focus, as the place screens do; the gear that opened it is gone.
   const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => title.current?.focus(), []);
+  const storiesHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    // The quests list's link lands on “Your stories” (#1487).
+    const to = window.location.hash === '#stories' ? storiesHeading.current : null;
+    to?.scrollIntoView();
+    (to ?? title.current)?.focus({ preventScroll: !!to });
+  }, []);
   useTitle('Settings');
   const name = state.profile?.displayName ?? '';
   // No account action during a switch: a sign-out would not be heard (useAuth), and the rest
@@ -139,6 +151,14 @@ export function SettingsPage({
                 onNameChange={onNameChange}
               />
             </Group>
+            {onSubjectChange && (
+              <StoriesGroup
+                heading={storiesHeading}
+                stories={subjects.filter((s) => s.building)}
+                off={state.profile?.subjectsOff}
+                onSubjectChange={onSubjectChange}
+              />
+            )}
             <SoundGroup />
             <FriendsGroup sharing={sharing} invites={invites} />
           </div>
@@ -278,6 +298,64 @@ const VOLUMES: [Volume, string][] = [
   ['places', 'Sounds of each place'],
 ];
 
+/** A switch per hall (#1487); the last one on stays on. */
+export function StoriesGroup({
+  heading,
+  stories,
+  off,
+  onSubjectChange,
+}: {
+  heading?: Ref<HTMLHeadingElement>;
+  stories: readonly SubjectInfo[];
+  /** Undefined until the profile is read: no switch can say how it stands. */
+  off: readonly string[] | undefined;
+  onSubjectChange: NonNullable<SettingsActions['onSubjectChange']>;
+}) {
+  const [saving, setSaving] = useState<{ id: string; on: boolean } | null>(null);
+  const [failed, setFailed] = useState<{ id: string; on: boolean } | null>(null);
+  // One save at a time, so two switches can't both be the other's "last one".
+  const sending = useRef(false);
+  const followed = storiesOn(stories, off ?? []);
+  return (
+    <Group title="Your stories" icon="stories" heading={heading}>
+      {stories.map((s) => {
+        // The profile isn’t read: the halls are named, as the name’s row is, with nothing said.
+        if (!off) return <PlainRow key={s.id} title={s.place} note={null} />;
+        const isOn = !off.includes(s.id);
+        const stays = isOn && followed.length === 1;
+        // Gone by itself if the save lands after all.
+        const couldnt = failed?.id === s.id && failed.on !== isOn;
+        return (
+          <SwitchRow
+            key={s.id}
+            title={s.place}
+            note={
+              couldnt ? 'Couldn’t save that. Try again.' : stays && 'At least one story stays on.'
+            }
+            checked={saving?.id === s.id ? saving.on : isOn}
+            busy={saving?.id === s.id}
+            stays={stays}
+            held={saving !== null && saving.id !== s.id}
+            onChange={(on) => {
+              if (sending.current) return;
+              sending.current = true;
+              // The second of a double tap comes after a quick answer: it presses nothing.
+              guardTap();
+              setSaving({ id: s.id, on });
+              setFailed(null);
+              void onSubjectChange(s.id, on).then((ok) => {
+                sending.current = false;
+                setSaving(null);
+                if (!ok) setFailed({ id: s.id, on });
+              });
+            }}
+          />
+        );
+      })}
+    </Group>
+  );
+}
+
 /** The volumes (#1531) and the square's movement (#1042), kept on this device. */
 function SoundGroup() {
   const volumes = useVolumes();
@@ -316,14 +394,6 @@ function SoundGroup() {
     </Group>
   );
 }
-
-const SHARE_WAIT_MS = 10_000;
-/** `asked`’s answer, or 'late' when none comes: a dead connection may never give one. */
-const inTime = <T,>(asked: Promise<T>) =>
-  Promise.race([
-    asked,
-    new Promise<'late'>((late) => setTimeout(late, SHARE_WAIT_MS, 'late' as const)),
-  ]);
 
 /** Sharing, for a player with a friend, and inviting, for one who may; with neither, nothing. */
 function FriendsGroup({ sharing, invites }: Pick<SettingsActions, 'sharing' | 'invites'>) {
@@ -435,8 +505,12 @@ function SwitchRows({ switching, held, out }: { switching: Switcher; held: boole
   const switchNow = () => go(switching.switchTo);
   const addNow = () => go(switching.addAnother);
   // A failure may stand below the fold of a phone, so bring it into sight.
+  // A frame later: a word already waiting as the page opens must come after the title takes the
+  // focus, which scrolls back up to it.
   useEffect(() => {
-    if (note) rows.current?.scrollIntoView({ block: 'nearest' });
+    if (!note) return;
+    const frame = requestAnimationFrame(() => rows.current?.scrollIntoView({ block: 'nearest' }));
+    return () => cancelAnimationFrame(frame);
   }, [note]);
   return (
     <div ref={rows}>

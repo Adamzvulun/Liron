@@ -13,6 +13,7 @@ import {
   type ContentRow,
   type Extras,
 } from './fake-supabase.ts';
+import { keeperAnswers } from './keeper.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import guide from '../../content/core/guide.json' with { type: 'json' };
 import { ACHIEVEMENTS } from '../../src/core/achievements/achievements.ts';
@@ -347,69 +348,7 @@ const keeper =
       errors: i % 3,
     }));
     const who = { name: 'Dana', email: 'dana@example.com', created_at: '2027-03-01T10:00:00Z' };
-    const answers: Record<string, unknown> = {
-      admin_overview: {
-        players: 1234,
-        joined_7d: 5,
-        active_today: 2,
-        active_7d: 7,
-        active_30d: 9,
-        minutes_7d: 80,
-        days,
-      },
-      admin_progress: [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }],
-      admin_requests: [{ id: 'r1', learn: 'Arabic', ...who }],
-      admin_messages: [
-        {
-          id: 'm1',
-          name: 'Dana',
-          kind: 'bug',
-          body: 'The lantern stays dark.\nhttps://example.com/a-very-long-address-with-no-break-in-it-at-all',
-          place: '/caravanserai',
-          version: '2.1.0',
-          user_agent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36',
-          screen: '390x844',
-          created_at: '2027-03-01T10:00:00Z',
-          closed_at: null,
-          answer: null,
-        },
-      ],
-      admin_players: [{ id: '1', last_day: '2027-03-04', level: 3, gold: 5, gems: 1, ...who }],
-      admin_player_progress: [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }],
-      admin_usage: {
-        songs_spent_micro: 2500000,
-        groq_used: 1500,
-        groq_cap: 1500,
-        speech_at_cap: 1,
-        speech_cap: 100,
-        song_at_cap: 0,
-        song_cap: 30,
-        testing_requests: 2,
-        testing_cap: 50,
-        db_bytes: 212 * 1024 * 1024,
-        db_cap_bytes: 500 * 1024 * 1024,
-      },
-      admin_errors: [
-        {
-          message: 'Cannot read properties of undefined (reading “somethingVeryLong”)',
-          version: '1.4',
-          n: 5,
-          players: 2,
-          last_seen: '2027-03-05T10:00:00Z',
-          route: '/caravanserai',
-          example_id: 42,
-          per_day: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 1, 1],
-        },
-      ],
-      admin_actions_list: [
-        {
-          at: '2027-03-05T10:00:00Z',
-          action: 'decline_request',
-          note: 'domain example.com',
-          target_name: null,
-        },
-      ],
-    };
+    const answers = keeperAnswers(days, who);
     for (const [fn, json] of Object.entries(answers))
       await page.route(`**/rest/v1/rpc/${fn}`, (r) => r.fulfill({ json }));
     await page.goto('/admin');
@@ -539,7 +478,7 @@ const table: [name: string, open: Open][] = [
   ['market', at('/market', 'Today’s wares')],
   ['market-first-visit', at('/market', /About The Market/, { guideSeen: [] })],
   ['market-rich', at('/market', /99,999 gold/, DONE)],
-  ['arena', at('/arena', /two scores stand side by side/)],
+  ['arena', at('/arena', /both scores/i)],
   ['arena-challenged', at('/arena', /^For you$/, CHALLENGED)],
   [
     'arena-challenge-locked',

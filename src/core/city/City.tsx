@@ -53,6 +53,7 @@ import { useMedia } from '../useMedia.ts';
 import type { Spot } from '../guide/introductions.ts';
 import { PLACE_ICONS } from '../ui/icons.ts';
 import { NOUR, NOUR_LOOK } from '../guide/nour.ts';
+import { fetchPlaceCode, headingFor } from '../placeCode.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { fetchPicturesAhead, fileUrl } from '../places/pictures.ts';
 import { SquareLife } from './SquareLife.tsx';
@@ -193,6 +194,7 @@ export function City({
   const [walk, setWalk] = useState<{ dx: number; dy: number } | null>(null);
   const walkTo = (id: PlaceId, href: string) => (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || walk) return;
+    fetchPlaceCode(href, subjects); // at the tap, not after the walk (#137)
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     e.preventDefault();
     setWalk(stepToward(SQUARE.places[id].path));
@@ -270,11 +272,16 @@ export function City({
   const signs = pan ? UPRIGHT_SIGN_SPOTS : SIGN_SPOTS[short ? 'small' : 'wide'];
   const k = signScale(scale, words);
   const residents = residentsOf(subjects);
-  // The pointer over a place's way in, a press or the keyboard's focus: its rooms are wanted now.
-  // Not fetched from the idle square: the first visit's load limit (ADR 0071). A move, not an
-  // enter: that also fires when the square arrives under a pointer that is only resting.
-  const headingTo = (id: PlaceId) => {
-    const go = () => fetchPicturesAhead(residents.get(id)?.hallPlaces ?? []);
+  // The pointer over a place's way in, a press or the keyboard's focus: its code and rooms are
+  // wanted now.
+  // The rooms are not fetched from the idle square: the first visit's load limit (ADR 0071).
+  // A move, not an enter: that also fires when the square arrives under a resting pointer.
+  const headingTo = (id: Spot) => {
+    const code = headingFor(id === 'arena' ? '/arena' : PLACE_PATHS[id], subjects);
+    const go = () => {
+      if (id !== 'arena') fetchPicturesAhead(residents.get(id)?.hallPlaces ?? []);
+      code.onFocus();
+    };
     return { onPointerMove: go, onPointerDown: go, onFocus: go };
   };
   return (
@@ -340,7 +347,7 @@ export function City({
               const box = boxOf(id);
               const resident = id === 'arena' ? undefined : residents.get(id);
               const name = resident?.place ?? (id === 'arena' ? 'The Arena' : PLAQUES[id].title);
-              const ahead = id === 'arena' ? undefined : headingTo(id);
+              const ahead = headingTo(id);
               return (
                 <Link
                   key={id}
@@ -350,7 +357,7 @@ export function City({
                   className={`city__place city__place--${id}`}
                   // Upright, a keyboard brings the sign into the view: the outline alone may leave it cut.
                   onFocus={(e) => {
-                    ahead?.onFocus();
+                    ahead.onFocus();
                     if (!pan || !e.currentTarget.matches(':focus-visible')) return;
                     const plaque = e.currentTarget.querySelector('.city__plaque');
                     plaque?.scrollIntoView({ inline: 'center', block: 'nearest' });

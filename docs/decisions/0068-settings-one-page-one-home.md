@@ -18,7 +18,7 @@ Today the page is 1,749 px tall on a phone, with ten sections and no groups. The
    - a. **The hourglass in the top bar only** (recommended). It sits where the goal is shown.
    - b. Settings only. Two taps further from the number it changes.
    - c. Both, with Settings' row leading to the hourglass's panel. Still two doors to one thing, which is what Adam noticed.
-3. **The Services list** ("ready", "not set up on this site")
+3. **The Services list** ("set up", "not set up on this site")
    - a. **Move it to the keeper's room, Health** (recommended). It is for whoever runs the site.
    - b. Keep it. Players can't act on it, and each feature already says so when it isn't available.
 

@@ -62,6 +62,10 @@ export interface SubjectInfo {
    * “Climb the Signal Tower”.
    */
   welcome?: string;
+  /** Asks for the code of its hall, before the player is through the door (#137). */
+  fetchHall?: () => Promise<unknown>;
+  /** Asks for the code `road` needs, so it comes beside the progress it reads (#137). */
+  fetchRoad?: () => Promise<unknown>;
   /**
    * Its road (docs/game/the-road.md): where the learner stands on its one linear story and the
    * one thing to do now, from its own saved state and what the platform knows about today.

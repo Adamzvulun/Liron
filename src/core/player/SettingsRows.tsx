@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode, type Ref } from 'react';
 import { Link } from '../Link.tsx';
 import { Anyway } from '../ui/Reload.tsx';
 import { intoSight } from '../ui/useSaveFirst.ts';
@@ -14,21 +14,25 @@ const ICONS = {
     'M8 4a4 4 0 100 8 4 4 0 000-8zM17 6a3 3 0 100 6 3 3 0 000-6zM1 20q0-7 7-7t7 7zM17 14q6 0 6 6h-6',
   help: 'M8 8a4 4 0 118 0c0 3-4 3-4 6M12 19v.1',
   lock: 'M8 11V8a4 4 0 018 0v3',
+  stories: 'M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14',
 };
 
 /** Rows under a heading of their own. */
 export function Group({
   title,
   icon,
+  heading,
   children,
 }: {
   title: string;
   icon: keyof typeof ICONS;
+  /** For a heading a link lands on: it takes the focus. */
+  heading?: Ref<HTMLHeadingElement>;
   children: ReactNode;
 }) {
   return (
     <section className="settings__group">
-      <h2 className="settings__heading">
+      <h2 className="settings__heading" ref={heading} {...(heading && { tabIndex: -1 })}>
         <svg
           className={`settings__badge settings__badge--${icon}`}
           viewBox="-6 -6 36 36"
@@ -179,6 +183,8 @@ export function SwitchRow({
   note,
   checked,
   busy = false,
+  stays = false,
+  held = false,
   onChange,
 }: {
   title: string;
@@ -186,6 +192,10 @@ export function SwitchRow({
   checked: boolean;
   /** Saving: it takes no press and keeps the keyboard's place. */
   busy?: boolean;
+  /** Can't be changed, and stays in the keyboard's way so its line is heard. */
+  stays?: boolean;
+  /** Another row is saving: no press until it ends, and it looks so. */
+  held?: boolean;
   onChange: (on: boolean) => void;
 }) {
   const id = useId();
@@ -206,7 +216,9 @@ export function SwitchRow({
             aria-describedby={`${id}-note`}
             checked={checked}
             {...(busy && { 'aria-busy': true, 'aria-disabled': true })}
-            onChange={(e) => !busy && onChange(e.target.checked)}
+            {...(stays && { 'aria-disabled': true })}
+            {...(held && { 'aria-disabled': true, 'data-held': true })}
+            onChange={(e) => !busy && !stays && !held && onChange(e.target.checked)}
           />
         }
       />

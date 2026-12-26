@@ -32,6 +32,8 @@ export type SpeechFailure =
   | 'daily-limit'
   | 'site-limit'
   | 'busy'
+  // The keeper has this check switched off (#862).
+  | 'resting'
   | 'failed';
 
 /**
@@ -62,6 +64,7 @@ const STATUS: Record<SpeechFailure, number> = {
   // Everyone's checks for today are used up (ADR 0041).
   'site-limit': 429,
   busy: 503,
+  resting: 503,
   failed: 502,
 };
 
@@ -100,6 +103,7 @@ async function claim(
   const left = Number(await res.json().catch(() => NaN));
   if (!Number.isInteger(left)) return 'failed';
   if (left === -2) return 'site-limit';
+  if (left === -3) return 'resting';
   return left < 0 ? 'daily-limit' : left;
 }
 

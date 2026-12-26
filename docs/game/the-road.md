@@ -395,13 +395,14 @@ The two roads stay independent ([ADR 0003](../decisions/0003-hub-of-independent-
 3. **If that guild is waiting or finished** and the other guild has a real step, the other guild's step becomes the main line, and the first guild's meanwhile is the second line.
 4. **The second line is always the other guild.** If the player has never started it, it shows that guild's first step in a quieter voice (“Also in town: the Caravanserai, your first letters”).
 5. With three or more subjects (task 4.5), the same rule holds: the last-practiced guild first, the others after it in order of last practice.
+6. **A story switched off** (Settings, “Your stories”, #1487) has no line: not in the Next bar, not in the quests list, and it lights no building. The rules above are applied to the stories that are on. Nothing is lost: the ledger still shows its step. The list of stories that are on is `useStoriesOn` (`src/core/player/stories.ts`); nothing is read before the profile is.
 
 ### Where the compass is shown
 
 - **The square.** One bar at the bottom: the hall and chapter, the step’s invite, and **Go**, which goes straight to the door (not to the hall). On a computer or a phone held sideways “n quests” opens the list of every guild’s line over the bar; on an upright phone the dock’s Quests leads to the Notice Board. Each line in the list also says “Step N of M”, and a waiting step in a quiet line under it.
 - **Each hall.** The station that holds the compass step has a gold sign, and the other room’s tab a dot when the step is there. The bar at the bottom has the chapter, the step’s invite and **Go**, which opens the step’s door. Pressing the chapter opens its story and “Step N of M” (the same count as the square). The count is over the whole road, not the chapter: the chapter’s name follows the lamps or milestones, and a player who skipped a station can stand in an earlier chapter of the road than the name says. Tapping the count opens **the road so far**: the next three steps by title and “and N more”, then every finished step of this guild with its beat, newest first. This is where the tale can be reread, and where a beat is found if its step was done early.
 - **The end of every session, trial and round.** The first button is “Next: ⟨invite⟩” and goes to the compass step's door. If the session finished a step, the step's title and beat are shown above it. The second button is “Again”. A text link goes back to the hall. If the compass step is the screen the player is on, the first button starts it (the next word session); in the Koch lesson, where “Next run” already does that, “Next run” is the only button (#1404).
-- **The Notice Board.** The main-questline notes use the same words as the compass.
+- **The Notice Board.** The main-questline notes use the same words as the compass. Under the quests, here and on the square, “Choose your stories” leads to the switches in Settings.
 - **Stations not yet reached** say “Opens at step N · ⟨step title⟩”. Stations that are open but ahead of the road keep their own line (“Listen: which letter?”). Built 2026-11-16: a new player's courtyard had “The road comes here at step N” on six plaques at once, which told them less than the lines it replaced.
 
 ### Words
@@ -419,7 +420,7 @@ There were two more, for the Market (“You have gold. The Market is open.”) a
 
 ## 8. The first page
 
-Shown before the square to a player with no step done on any road. It closes for good with the first finished step, so it needs no saved flag. It can also be closed (“Look around the square first”), and then it is not shown again on that device (a flag in the browser's storage, nothing saved to the account).
+Shown before the square to a player with no step done on any road. It closes for good with the first finished step, so it needs no saved flag. It can also be closed (“Look around the square first”), and then it is not shown again on that device (a flag in the browser's storage, nothing saved to the account). Whoever has a story switched off never gets it, also on a new device: they have chosen already (#1487).
 
 > **Waymark**
 >

@@ -3,7 +3,7 @@ import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
 import { doublePress, heldEnter } from './second-tap.ts';
 
-// Settings' rows (#964, ADR 0068): five groups, and a long part opens under its row.
+// Settings' rows (#964, ADR 0068): six groups, and a long part opens under its row.
 
 test.beforeEach(async ({ page }) => {
   await signedIn(page, [], [], null, [], {
@@ -21,6 +21,7 @@ test('the groups come in their order, and what Adam can see is in plain view', a
 }, info) => {
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'You',
+    'Your stories',
     // A mouse has the square's movement to stop (#1042); a touch screen only sounds.
     info.project.name === 'phone' ? 'Sound' : 'Sound and movement',
     'Friends',
@@ -80,10 +81,9 @@ for (const width of [320, 412, 640, 1280])
         .locator('.settings__row', { hasText: 'Movement on the square' })
         .evaluateAll((rows) => rows.reduce((h, row) => h + row.getBoundingClientRect().height, 0));
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
-      // 1,250 until #1515: its closed row is 51 px, and the privacy sentence's new line 18 px.
-      // +51 for #1511's What's new row, and +216 for #1531: two switch rows (101 px on a phone)
-      // became four slider rows (317 px). 1,572 measured.
-      expect(height - extra).toBeLessThan(1586);
+      // With “Your stories” (#1487), Report a problem (#1515) and What’s new (#1511), and #1531's
+      // two switch rows (101 px on a phone) become four slider rows (317 px): 1,734 measured.
+      expect(height - extra).toBeLessThan(1748);
     }
     for (const row of await page.locator('.settings__row').all())
       expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
