@@ -66,9 +66,10 @@ describe('a part’s files, fetched before its import() (#1612)', () => {
     vi.stubGlobal('fetch', vi.fn(fetch));
     const told = vi.fn();
     vi.stubGlobal('window', { dispatchEvent: told });
-    // index.html linked this one.
+    // index.html linked one, and runs the other as its script.
+    const inPage = ['link[href="/linked.js"]', 'script[src="/main.js"]'];
     vi.stubGlobal('document', {
-      querySelector: (s: string) => (s === 'link[href="/linked.js"]' ? {} : null),
+      querySelector: (s: string) => (s.split(',').some((one) => inPage.includes(one)) ? {} : null),
     });
     const preload = vi.fn((load: () => Promise<unknown>) => load());
     const whole = parts.wholeFirst(preload as never, (dep) => `/${dep}`);
@@ -83,7 +84,8 @@ describe('a part’s files, fetched before its import() (#1612)', () => {
     const { whole, preload, told } = made((file) =>
       down && file === '/b.js' ? drops() : arrives(),
     );
-    const part = () => whole(() => Promise.resolve('the part'), ['a.js', 'b.js', 'linked.js']);
+    const part = () =>
+      whole(() => Promise.resolve('the part'), ['a.js', 'b.js', 'linked.js', 'main.js']);
     await expect(part()).rejects.toThrow('Failed to fetch');
     expect(preload).not.toHaveBeenCalled();
     expect(told).toHaveBeenCalledWith(expect.objectContaining({ type: 'vite:preloadError' }));
@@ -97,7 +99,9 @@ describe('a part’s files, fetched before its import() (#1612)', () => {
 
   it('counts a refused script as missing, and leaves a stylesheet to Vite', async () => {
     const { whole, preload } = made(() => Promise.resolve(new Response('', { status: 404 })));
-    await expect(whole(() => Promise.resolve('part'), ['gone.js'])).rejects.toThrow('404');
+    await expect(whole(() => Promise.resolve('part'), ['gone.js'])).rejects.toThrow(
+      '404: /gone.js',
+    );
     expect(preload).not.toHaveBeenCalled();
     const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await expect(whole(() => Promise.resolve('part'), ['gone.css'])).resolves.toBe('part');

@@ -2,8 +2,9 @@
 // for the life of the page, under the address of each file it was for (#1311, #1612). A failed
 // fetch() leaves no such mark, so a part's files are all fetched before Vite is let at them
 // (`wholeFirst`); the import after it relies on /assets/ being served immutable, so that it is read
-// from the cache. A file with no imports of its own gets no list from Vite: it is asked for again
-// under a new address, taken from the browser's error (`loadAgain`).
+// from the cache. A file with no imports of its own gets no list from Vite, so nothing is fetched
+// ahead of it: a part loaded through `loadAgain` is asked for again under a new address, taken from
+// the browser's error; any other import() waits for the next page load.
 // shortcut: Safari's error names no file, so if it remembers such a single-file part (not measured),
 // there it waits for the next page load.
 
@@ -16,14 +17,15 @@ export function wholeFirst(
   address: (dep: string, importer?: string) => string,
 ): Preload {
   // Kept once here, as the module map keeps what it loaded; a failure is asked again.
-  const whole = new Map<string, Promise<unknown>>();
+  const whole = new Map<string, Promise<void>>();
   const fetched = (file: string) => {
     let asked = whole.get(file);
     if (!asked) {
       asked = fetch(file).then((r) => {
-        // No address in the words: loadAgain would take it for the file to import.
-        if (!r.ok) throw new Error(`A part’s file answered ${r.status}`);
-        return r.arrayBuffer();
+        // `file` is a path: a full address here, loadAgain would take for the file to import.
+        if (!r.ok) throw new Error(`A part’s file answered ${r.status}: ${file}`);
+        // Read to the end, so the cache has it whole; the bytes aren’t kept.
+        return r.arrayBuffer().then(() => {});
       });
       whole.set(file, asked);
       asked.catch(() => whole.delete(file));
@@ -34,8 +36,10 @@ export function wholeFirst(
   return async <T>(load: () => Promise<T>, deps?: string[], importer?: string) => {
     try {
       const files = (deps ?? []).map((dep) => address(dep, importer));
-      // What index.html or first.js linked is in the module map already: don’t ask for it twice.
-      const wanted = files.filter((file) => !document.querySelector(`link[href="${file}"]`));
+      // What the page already links or runs is on its way or in: don’t ask for it twice.
+      const wanted = files.filter(
+        (file) => !document.querySelector(`link[href="${file}"],script[src="${file}"]`),
+      );
       await Promise.all(wanted.map(fetched));
     } catch (payload) {
       // Said as Vite says it, so a tab left open across a release reloads (staleTab.ts).

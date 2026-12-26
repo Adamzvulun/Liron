@@ -406,11 +406,16 @@ test.describe('what is asked for ahead (#137)', () => {
   /** The paths under /assets the page asks for, in order. */
   const assets = (page: Page) => {
     const asked: string[] = [];
+    // Parts fetched ahead of their import() (#1612), whose one load then reads the cache.
+    const ahead = new Set<string>();
     page.on('request', (r) => {
       const { pathname } = new URL(r.url());
-      // A part’s fetch() ahead of its import() (#1612) fills the cache the import then reads.
-      if (pathname.startsWith('/assets/') && r.resourceType() !== 'fetch')
-        asked.push(pathname.slice('/assets/'.length));
+      if (!pathname.startsWith('/assets/')) return;
+      const file = pathname.slice('/assets/'.length);
+      if (r.resourceType() !== 'fetch') {
+        if (ahead.delete(file)) return;
+      } else if (/\.(js|css)$/.test(file)) ahead.add(file);
+      asked.push(file);
     });
     return asked;
   };
