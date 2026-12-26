@@ -126,6 +126,7 @@ test('by keyboard: Tab to the row, Enter, and back by the browser and by the pag
   await expect(settings(page)).toBeVisible();
   await toRow();
   // The one way back is above the heading, as on Settings.
+  await page.keyboard.press('Shift+Tab'); // the message icon, across from it (#1555)
   await page.keyboard.press('Shift+Tab');
   await expect(back(page)).toBeFocused();
   await page.keyboard.press('Enter');
@@ -637,6 +638,7 @@ test('by keyboard alone the long list is read to its end, and the way back is re
   );
   await page.keyboard.press('Home');
   await expect(heading(page)).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Shift+Tab'); // the message icon, across from it (#1555)
   await page.keyboard.press('Shift+Tab');
   await expect(back(page)).toBeFocused();
   await page.keyboard.press('Enter');

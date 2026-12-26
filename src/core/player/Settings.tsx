@@ -29,6 +29,8 @@ import {
   SliderRow,
   SwitchRow,
 } from './SettingsRows.tsx';
+import { onScreen } from '../messages/lastPlace.ts';
+import { MessageIcon } from '../messages/MessageIcon.tsx';
 import './settings.css';
 
 /** Settings' sharing switch: shown only to a player with a friend (fellowship-build.md §6, 9). */
@@ -126,6 +128,7 @@ export function SettingsPage({
   // A new screen takes focus, as the place screens do; the gear that opened it is gone.
   const title = useRef<HTMLHeadingElement>(null);
   const storiesHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => onScreen('Settings'), []);
   useEffect(() => {
     // The quests list's link lands on “Your stories” (#1487).
     const to = window.location.hash === '#stories' ? storiesHeading.current : null;
@@ -141,6 +144,7 @@ export function SettingsPage({
   return (
     <main className="place-screen place-screen--wide" data-ground="wood">
       <BackLink href="/">← Back to the square</BackLink>
+      <MessageIcon />
       <Panel title="Settings" as="h1" titleRef={title} className="settings">
         <div className="settings__columns">
           <div>

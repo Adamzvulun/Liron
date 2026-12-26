@@ -23,6 +23,8 @@ import { PAGE_ICONS } from './icons.tsx';
 import { fill } from './numbers.ts';
 import { blank, partPicture, pictureOf } from './pictures.ts';
 import { GUIDEBOOK } from './words.ts';
+import { onScreen } from '../messages/lastPlace.ts';
+import { MessageIcon } from '../messages/MessageIcon.tsx';
 import './guidebook.css';
 
 interface Page {
@@ -99,6 +101,7 @@ export function Guidebook({
   /** "Show me around again": back to the square, and the welcome once more. */
   onTour: () => void;
 }) {
+  useEffect(() => onScreen('Guidebook'), []);
   const [guilds, setGuilds] = useState<Guilds | null>(() => read.get(subjects) ?? null);
   useEffect(() => {
     let live = true;
@@ -255,6 +258,7 @@ export function Guidebook({
       <BackLink href="/" onClick={toSquare}>
         ← Back to the square
       </BackLink>
+      <MessageIcon />
       <div className="guidebook__book" data-open={page ? 'page' : 'list'}>
         {!wide && wait}
         <div ref={cover} className="guidebook__leaf guidebook__cover">
