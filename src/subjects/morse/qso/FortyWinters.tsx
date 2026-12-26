@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PlayAgainButtons } from '../../../core/road/PlayAgainButtons.tsx';
 import { usePlayingAgain } from '../../../core/road/replay.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { lessonNow } from '../../../core/pause.ts';
 import { FinalePicture } from '../../../core/places/FinalePicture.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { parseProgress, type MorseProgress } from '../lesson/progress.ts';
@@ -74,7 +75,7 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
     void audio()?.tone.unlock();
     const message = pickMessage(last.current);
     last.current = message.id;
-    setStage({ kind: 'hear', message, started: performance.now() });
+    setStage({ kind: 'hear', message, started: lessonNow() });
   };
 
   const finish = (s: Extract<Stage, { kind: 'key' }>, text: string, ditMs: number) => {
@@ -90,7 +91,7 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
     });
     // The pass is kept only once it is saved: a retry after a failed save must still send the
     // finale's event, or the lens and the title would never come.
-    reportFinale(api, progress, next, result, (performance.now() - s.started) / 1000).then(
+    reportFinale(api, progress, next, result, (lessonNow() - s.started) / 1000).then(
       () => {
         setProgress(next);
         setSaveFailed(false);

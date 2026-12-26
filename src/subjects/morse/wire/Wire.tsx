@@ -24,7 +24,7 @@ const FRIEND_PITCH = 760;
  * other's key as it happens. Pick a friend, open the line; when they open theirs, you're on.
  */
 export function Wire({ api }: { api: SubjectApi }) {
-  const audio = useDeskAudio();
+  const audio = useDeskAudio(true);
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [friend, setFriend] = useState<Friend | null>(null);
   const [failed, setFailed] = useState(false);

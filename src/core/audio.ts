@@ -66,8 +66,8 @@ export function resumeOnGesture(ctx: AudioContext, target: EventTarget = globalT
   if (ctx.state !== 'suspended' || typeof target.addEventListener !== 'function') return;
   const events = ['pointerdown', 'keydown', 'touchend'] as const;
   const resume = () => {
-    // A tap on the form over a paused lesson wakes nothing (#1555).
-    if (lessonsPaused()) return;
+    // A tap on the form over a paused lesson wakes nothing (#1555), but a live line.
+    if (waits(ctx)) return;
     for (const e of events) target.removeEventListener(e, resume, true);
     if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
   };
@@ -80,10 +80,13 @@ const contexts = new Set<AudioContext>();
 const held = new Set<AudioContext>();
 const waking = new Set<AudioContext>();
 const recordings = new Map<HTMLAudioElement, { hold(): void; release(): void }>();
+/** Contexts with another player at the other end (the wire): a paused lesson holds none of them. */
+const live = new WeakSet<AudioContext>();
+const waits = (ctx: AudioContext) => lessonsPaused() && !live.has(ctx);
 
 /** `ctx.resume()`, or, while lessons are paused, once they go on. */
 export function wakeAudio(ctx: AudioContext): Promise<void> {
-  if (lessonsPaused()) {
+  if (waits(ctx)) {
     held.add(ctx);
     return Promise.resolve();
   }
@@ -115,14 +118,18 @@ onPause((paused) => {
   for (const r of recordings.values()) r.release();
 });
 
-/** A live audio context for sound you can hear, made after a tap or key press. */
-export function newAudioContext(options?: AudioContextOptions): AudioContext {
+/**
+ * A live audio context for sound you can hear, made after a tap or key press. `isLive` is for a
+ * line with another player: it sounds on under the message form.
+ */
+export function newAudioContext(options?: AudioContextOptions, isLive = false): AudioContext {
   preferPlayback();
   const ctx = new AudioContext(options);
   for (const old of contexts) if (old.state === 'closed') contexts.delete(old);
-  contexts.add(ctx);
+  if (isLive) live.add(ctx);
+  else contexts.add(ctx);
   resumeOnGesture(ctx);
-  if (lessonsPaused()) hold(ctx);
+  if (waits(ctx)) hold(ctx);
   return ctx;
 }
 

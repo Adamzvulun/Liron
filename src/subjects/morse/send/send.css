@@ -115,6 +115,19 @@
   justify-content: center;
 }
 
+/* Without Hear it (your own words, the wire), a slip under the key's middle must land on nothing:
+   the buttons keep to the two ends, and their words wrap before they reach the middle (#1598). */
+.send__desk .lesson__actions.is-ends {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+
+  > .btn {
+    min-width: 0;
+    max-width: 40%;
+    overflow-wrap: anywhere;
+  }
+}
+
 /* The reset's ring would be cut off by the desk's grid. */
 .send__read-text:focus-visible {
   outline-offset: -3px;

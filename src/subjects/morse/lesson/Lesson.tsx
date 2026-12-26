@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { charLabel, MORSE_CHARS } from '../code.ts';
 import { lessonNow, lessonTimeout } from '../../../core/pause.ts';
+import { spaceIsForButton } from '../../../core/ui/spaceKey.ts';
 import { MorsePlayer } from '../player.ts';
 import { schedule } from '../timing.ts';
 import { buildRun, GROUP_SIZE, RUN_SECONDS } from './build.ts';
@@ -502,8 +503,9 @@ export function Run({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      // Space on the message icon opens the form (#1555): it is no gap in the copy.
-      if (e.key === ' ' && e.target instanceof Element && e.target.closest('.message-icon')) return;
+      // Space on the message icon opens the form (#1555), unless a click or tap left the focus there.
+      const icon = e.target instanceof Element && e.target.closest('.message-icon');
+      if (e.key === ' ' && icon && spaceIsForButton(icon)) return;
       const k = e.key.toUpperCase();
       if (unlocked.includes(k)) add(k);
       else if (e.key === ' ') add(SKIP);
