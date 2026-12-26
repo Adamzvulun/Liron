@@ -380,7 +380,8 @@ export function subjectApi<State extends object>(
       // A screen left open for hours counts as the most one call may report, so the rest of
       // the save (state, reviews, XP) isn't reported as failed (2026-11-04 QA review, B6).
       const whole = Math.round(Math.min(minutes, MAX_MINUTES));
-      if (whole > 0) onAward(await store.record(id, 0, whole));
+      // Held and checked like a save: a step played again sends its minutes this way.
+      if (whole > 0) onAward(await settle(sending(undefined, () => store.record(id, 0, whole))));
     },
     saveSession(report) {
       const going = [...(report.reviews ?? [])]; // a copy: each save has its own entry
