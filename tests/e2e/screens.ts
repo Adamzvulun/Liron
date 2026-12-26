@@ -511,13 +511,24 @@ const table: [name: string, open: Open][] = [
   ['tower-done', inRoom('/signal-tower', 'Ground floor', /^Instant Recognition/, DONE)],
   ['tower-lamp-room', inRoom('/signal-tower', 'Lamp room', /^Radio Room/)],
   ['koch', at('/signal-tower?open=koch&run=short', 'Hear K and M', { state: null })],
-  ['koch-meet', morse('koch', 'This is K.', {}, 'Begin')],
-  ['koch-which', morse('koch', /Which one was it\? 1 \/ 10/, {}, 'Begin', 'I’ve got it')],
-  ['koch-run', morse('koch', /Listening… copy/, { unlocked: 2, met: ['K', 'M'] }, 'Begin')],
+  ['koch-meet', morse('koch', 'This is K.', {}, 'Start from the beginning')],
+  [
+    'koch-which',
+    morse('koch', /Which one was it\? 1 \/ 10/, {}, 'Start from the beginning', 'I’ve got it'),
+  ],
+  [
+    'koch-run',
+    morse('koch', /Listening… copy/, { unlocked: 2, met: ['K', 'M'] }, 'Start from the beginning'),
+  ],
   [
     'koch-result',
     async (page) => {
-      await morse('koch', /Listening… copy/, { unlocked: 2, met: ['K', 'M'] }, 'Begin')(page);
+      await morse(
+        'koch',
+        /Listening… copy/,
+        { unlocked: 2, met: ['K', 'M'] },
+        'Start from the beginning',
+      )(page);
       await expect(page.locator('.lesson__pct')).toBeVisible({ timeout: 30_000 });
     },
   ],
@@ -526,6 +537,7 @@ const table: [name: string, open: Open][] = [
     'recognition-round',
     at('/signal-tower?run=short', /Which letter/, {}, /Instant Recognition/, 'Start round'),
   ],
+  ['entrance', morse('entrance', 'Start the test', {})],
   ['sending', morse('sending', 'Sit at the key', MORSE)],
   ['sending-key', morse('sending', /Done/, MORSE, 'Sit at the key')],
   ['codebook', morse('words', 'Start a round', EARLY)],
