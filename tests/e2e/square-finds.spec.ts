@@ -55,7 +55,7 @@ const stolen = (page: Page) =>
         { pointer-events: none !important; }
       .city__friend svg *, .city__nour svg *, .city__plaque > *, .city__friend-name
         { pointer-events: visiblePainted !important; }
-      .city__friend svg ellipse[opacity=".18"], .city__friend svg ellipse[opacity=".25"]
+      .city__friend svg .figure-shadow
         { pointer-events: none !important; }`;
     const out: string[] = [];
     for (const friend of document.querySelectorAll('a.city__friend')) {
@@ -153,6 +153,31 @@ test('the monthly check: words that can’t be loaded are not “Left early” (
   );
   const lost = check.getByText(/load.*Caravanserai|Caravanserai.*load/i);
   await expect(lost).toContainText(/again/i);
+});
+
+test('the monthly check: the Tower’s words that can’t be loaded are not “Left early” (#1622)', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], played, [], { milestone: { checks: [], saved: [] } });
+  await page.goto('/house#ledger');
+  const check = page.getByRole('region', { name: 'The milestone check' });
+  await check.getByRole('button', { name: 'Take the check' }).click();
+  const progress = '**/rest/v1/subject_progress*';
+  for (const place of ['Signal Tower', 'Caravanserai']) {
+    await expect(check.getByText(`${place}: can you?`)).toBeVisible();
+    await expect(check.locator('fieldset')).toHaveCount(6);
+    for (const fieldset of await check.locator('fieldset').all()) {
+      await fieldset.getByRole('radio', { name: 'With help' }).check({ force: true });
+    }
+    // The Tower’s line never comes; the Caravanserai’s probe has nothing to ask and saves.
+    if (place === 'Signal Tower') {
+      await page.route(progress, (r) => r.fulfill({ status: 500, json: { message: 'down' } }));
+    } else await page.unroute(progress);
+    await check.getByRole('button', { name: 'Next: show it' }).click();
+  }
+  await expect(check.getByRole('button', { name: 'Take it again' })).toBeVisible();
+  await expect(check.getByText(/^Couldn’t load/)).toContainText('not saved: Signal Tower.');
+  await expect(check.getByText(/^Left early/)).toHaveCount(0);
 });
 
 // --------------------------------------------------- D: “Next” and the late fonts (#1369)
@@ -284,21 +309,42 @@ test('the Guidebook’s page about Your House has no broken list (#1414, 126)', 
 for (const [id, path] of [
   ['board', '/notice-board'],
   ['arena', '/arena'],
+  // A hall’s card has a speaker’s line too.
+  ['arabic:hall', '/caravanserai'],
 ] as const) {
   test(`the first visit’s card on ${path} grows with 200% text (#1414, 100)`, async ({ page }) => {
     await signedIn(page, [], [], played, [], {
       guideSeen: GUIDE_SAID.filter((s) => s !== `card:${id}`),
     });
-    await doubledText(page);
     await page.goto(path);
     const got = page.getByRole('button', { name: 'Got it' });
     await expect(got).toBeVisible();
-    const sizes = await page
-      .locator('.first-visit :is(.first-visit__text, .first-visit__who)')
-      .evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize)));
-    expect(sizes.length).toBeGreaterThan(0);
-    // 16 and 14 px at the usual size.
-    expect(Math.min(...sizes), `sizes ${sizes}`).toBeGreaterThanOrEqual(28);
+    const spoken = id.includes(':');
+    const card = () =>
+      page.locator('.first-visit').evaluate((el) => {
+        const size = (what: string) => {
+          const found = el.querySelector(what);
+          return found && parseFloat(getComputedStyle(found).fontSize);
+        };
+        return {
+          words: size('.first-visit__text'),
+          who: size('.first-visit__who'),
+          width: (el as HTMLElement).offsetWidth,
+        };
+      });
+    // The approved look at the usual size: 16 and 14 px, never wider than 520. A phone’s hall
+    // frame sets its card’s words at 14 (hall-frame.css).
+    const normal = await card();
+    expect(normal).toMatchObject({
+      words: spoken && onPhone() ? 14 : 16,
+      who: spoken ? 14 : null,
+    });
+    if (onPhone()) expect(normal.width).toBeLessThanOrEqual(520);
+    else expect(normal.width).toBe(520);
+    await doubledText(page);
+    await expect.poll(async () => (await card()).words).toBeGreaterThanOrEqual(28);
+    const large = await card();
+    if (spoken) expect(large.who).toBeGreaterThanOrEqual(28);
   });
 }
 

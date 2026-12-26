@@ -621,7 +621,7 @@
   pointer-events: visiblePainted;
 }
 
-:is(.city__friend, .city__nour) svg ellipse:is([opacity='.18'], [opacity='.25']) {
+:is(.city__friend, .city__nour) svg .figure-shadow {
   pointer-events: none;
 }
 

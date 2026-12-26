@@ -393,7 +393,7 @@
   bottom: calc(16px + env(safe-area-inset-bottom));
   translate: -50% 0;
   box-sizing: border-box;
-  width: min(calc(100% - 24px), 32.5rem);
+  width: min(calc(100% - 24px), calc(520rem / 18));
   display: grid;
   grid-template-columns: 1fr auto;
   column-gap: 12px;
@@ -411,14 +411,14 @@
 .first-visit__text {
   grid-column: 1;
   margin: 0;
-  font-size: 1rem;
+  font-size: var(--text-md);
   line-height: 1.4;
 }
 
 .first-visit__who {
   grid-column: 1;
   margin: 4px 0 0;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   font-style: italic;
   color: var(--cream-soft);
 }
