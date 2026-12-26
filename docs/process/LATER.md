@@ -14,12 +14,6 @@ Checked against the code on 2026-11-17; issue numbers added 2026-11-29 (all park
 | **Songs: word-level timing, and being scored on your singing** (#563) | Out of scope for Phase 15 ([song-karaoke.md](../game/song-karaoke.md), "Singing back and being scored on it"): lines are timed, and words are estimated within a line. Scoring a player's singing needs a voice service. (Not the built *Sing back your kept lines* review.) | Adam's call on Azure (#564) for the scoring; a source of word times for the timing: Gemini's own, tried in #784, were a median 0.40 s off our line starts ([word-times-2026-12-13.md](../research/word-times-2026-12-13.md)), so it waits for forced alignment or a model that times words from the audio. |
 | **Pre-rendered scenery** (#137) | Prototyped on 2026-11-09. It made the slowed phone slower, and Adam's yes depended on it helping ([the old handoff](../archive/HANDOFF.md), item 4). | Adam's report from his phone on how the square feels now. |
 
-## Ordered after the roadmap, no decision needed
-
-| Item | Where it was promised | Why it waits | What un-parks it |
-|---|---|---|---|
-| **A combo bonus in the other activities** (#570; letters and word sessions have it, #787, and Instant Recognition, #822) | [economy.md](../game/economy.md) | Planned since E6. The end-of-activity screens came first, and the contracts and chests now carry the daily rhythm. | Adam wanting it after playing v3.0. |
-
 ## After release 2.0 (Adam, 2026-12-25)
 
 These waited only for 2.0, which is live. Each is an ask now; [the release plan](https://github.com/Adamzvulun/Liron/issues/1508) says which release brings what players see.
@@ -30,9 +24,6 @@ These waited only for 2.0, which is live. Each is an ask now; [the release plan]
 | **The README** (#1477) | Update it. |
 | **Clean up the branches** (#1477) | There are over 900. First research which ones a project like this keeps; Adam sees the list before anything is deleted. |
 | **A dashboard for Adam** (#1481) | Work done, to do and in progress; what each agent does now and did before; usage as a slice of the limit and at API prices. |
-| **Choose your story** (#1482) | A player picks which stories to follow, so someone who only wants Arabic isn't bothered with Morse quests and messages. |
-| **Report a bug or suggest something** (#1495) | A player can report a bug, or send a suggestion, a fix or a complaint. |
-| **What’s new and what’s planned** (#1496) | A player sees a summary of the latest release and of what is planned. |
 
 ## Not on this list
 
