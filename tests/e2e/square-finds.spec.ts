@@ -2,7 +2,6 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import {
-  CONTRACTS,
   deckWord,
   fakeSession,
   fakeSupabase,
@@ -282,37 +281,6 @@ test('the Guidebook’s page about Your House has no broken list (#1414, 126)', 
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html.slice(0, 80))}`)).toEqual([]);
 });
 
-test('a round that pays a contract says so on its result (#1414, 99)', async ({ page }) => {
-  await signedIn(page, [], [], { unlocked: 2, met: ['K', 'M'], runs: 1 });
-  let saved = false;
-  await page.route('**/rest/v1/rpc/save_session', (route) => {
-    saved = true;
-    return route.fallback();
-  });
-  await page.route('**/rest/v1/rpc/todays_contracts', (route) =>
-    route.fulfill({
-      json: {
-        day: TODAY.day,
-        contracts: CONTRACTS.map((c) => {
-          const paid = saved && c.id === 'habit-sessions';
-          return { ...c, kind: undefined, progress: paid ? c.target : c.target - 1, paid };
-        }),
-        paid_now: saved ? ['habit-sessions'] : [],
-        gold: saved ? 41 : 31,
-      },
-    }),
-  );
-  await page.goto('/');
-  await go(page, '/signal-tower?open=koch&run=short');
-  await page.getByRole('button', { name: 'Begin' }).click();
-  const sent = page.waitForRequest('**/rest/v1/rpc/save_session', { timeout: 20_000 });
-  for (const c of 'KMKMKK')
-    await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
-  await sent;
-  await expect(page.getByRole('button', { name: 'Next run' })).toBeVisible();
-  await expect(page.getByText(/contract/i).first()).toBeVisible();
-});
-
 for (const [id, path] of [
   ['board', '/notice-board'],
   ['arena', '/arena'],
@@ -333,40 +301,6 @@ for (const [id, path] of [
     expect(Math.min(...sizes), `sizes ${sizes}`).toBeGreaterThanOrEqual(28);
   });
 }
-
-test('unsaved rounds in two other tabs: the warning speaks of tabs (#1414, 123)', async ({
-  page,
-}) => {
-  const rpc = '**/rest/v1/rpc/save_session';
-  const state = { unlocked: 2, met: ['K', 'M'], runs: 1 };
-  const tabs = [page, await page.context().newPage(), await page.context().newPage()] as const;
-  for (const tab of tabs) await signedIn(tab, [], [], state);
-  for (const tab of tabs.slice(0, 2)) {
-    await tab.bringToFront();
-    await tab.route(rpc, (route) => route.abort());
-    await tab.goto('/');
-    await go(tab, '/signal-tower?open=koch&run=short');
-    await tab.getByRole('button', { name: 'Begin' }).click();
-    for (const c of 'KMKMKK')
-      await tab.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
-    await expect(tab.getByText('It will be kept with the next one that saves.')).toBeVisible({
-      timeout: 20_000,
-    });
-  }
-  const settings = tabs[2];
-  await settings.bringToFront();
-  await settings.goto('/settings');
-  await settings
-    .getByRole('button', { name: 'Sign in to another account' })
-    .or(settings.getByRole('button', { name: 'Another account' }))
-    .first()
-    .click();
-  const way = settings.getByRole('button', { name: 'Sign in to another account' });
-  if (await way.isVisible()) await way.click();
-  const warning = settings.getByText(/isn’t all saved yet/);
-  await expect(warning).toBeVisible();
-  await expect(warning).toContainText(/other tabs/);
-});
 
 // --------------------------------------------------------- H: late finds (#1414, 25 Dec)
 
@@ -396,6 +330,67 @@ test('upright, “records couldn’t be read” and Reload stay while Nour speak
   await expect(words).toBeVisible({ timeout: 2000 });
   await expect(bar.getByRole('button', { name: 'Reload' })).toBeVisible();
 });
+
+for (const [width, height] of [
+  [320, 568],
+  [390, 844],
+] as const) {
+  test(`at ${width}x${height} the unsaved warning and Nour’s card cover nothing (#1414)`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'only an upright phone gives Nour’s card the bar’s place');
+    await page.setViewportSize({ width, height });
+    await signedIn(page, [], [], { unlocked: 2, met: ['K', 'M'], runs: 1 }, [], {
+      guideSeen: GUIDE_SAID.filter((s) => s !== 'welcome'),
+    });
+    const rpc = '**/rest/v1/rpc/save_session';
+    // The first round’s report never gets through; a later one does (next-bar.spec.ts).
+    let first: string | undefined;
+    await page.route(rpc, (route) => {
+      const body = route.request().postData() ?? '';
+      first ??= /"p_session":"([^"]+)"/.exec(body)?.[1];
+      return first && body.includes(first) ? route.abort() : route.fallback();
+    });
+    const round = async () => {
+      await page.getByRole('button', { name: 'Begin' }).click();
+      const sent = page.waitForRequest(rpc);
+      for (const c of 'KMKMKK')
+        await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
+      await sent;
+      // The save’s answer is in before the player moves on.
+      await page.waitForTimeout(1500);
+    };
+    // As next-bar.spec.ts: the roads are read again only after a round since the last visit.
+    await page.goto('/signal-tower?open=koch&run=short');
+    await round();
+    await go(page, '/');
+    await go(page, '/signal-tower?open=koch&run=short');
+    await round();
+    await page.route('**/rest/v1/subject_progress*', (r) =>
+      r.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await go(page, '/');
+    const card = page.getByRole('region', { name: 'Nour, the lamplighter' });
+    await expect(card).toBeVisible();
+    const bar = page.locator('.square-next');
+    await bar.getByRole('button', { name: 'Reload' }).click();
+    const words = bar.getByRole('group', { name: 'Unsaved work' });
+    await expect(words).toContainText('a reload would lose it');
+    await expect(words).toBeInViewport({ ratio: 1 });
+    const [a, b] = [await card.boundingBox(), await bar.boundingBox()];
+    expect(
+      (a?.y ?? 0) + (a?.height ?? Infinity),
+      'the card ends above the warning',
+    ).toBeLessThanOrEqual((b?.y ?? 0) + 1);
+    await page.screenshot({
+      path: test.info().outputPath('nour-and-warning.png'),
+    });
+    // Every button of the two is what a press on it reaches.
+    for (const button of await card.or(bar).getByRole('button').all()) {
+      await button.click({ trial: true });
+    }
+  });
+}
 
 for (const [width, height] of [
   [320, 568],

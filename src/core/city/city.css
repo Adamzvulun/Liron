@@ -421,11 +421,14 @@
 }
 
 /* While Nour speaks her card has the bar's place; talking of the bar, it stands on it. */
-:root:not([data-guide-point='compass']) .city--pan .guide {
+/* But a warning there stays in sight, with its Reload: then her card stands on the bar. */
+:root:not([data-guide-point='compass']) .city--pan:not(:has(.square-next__again)) .guide {
   grid-area: 1 / 1 / 3 / 2;
 }
 
-:root:not([data-guide-point='compass']) .city--pan:has(.guide) .square-next {
+:root:not([data-guide-point='compass'])
+  .city--pan:has(.guide)
+  .square-next:not(:has(.square-next__again)) {
   visibility: hidden;
 }
 

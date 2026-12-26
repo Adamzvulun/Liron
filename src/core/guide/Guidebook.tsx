@@ -46,7 +46,11 @@ type Guilds = { subject: SubjectInfo; chapter: GuideChapter }[];
 // browser can restore the scroll.
 const read = new WeakMap<readonly SubjectInfo[], Guilds>();
 
-const PLACE_HREF = { ...PLACE_PATHS, arena: '/arena' } as const;
+const PLACE_HREF = {
+  ...PLACE_PATHS,
+  arena: '/arena',
+  'house#fellowship': `${PLACE_PATHS.house}#fellowship`,
+} as const;
 
 /** The contents' groups, in the order the book is read. */
 const GROUPS = ['city', 'guilds', 'earn', 'know'] as const;
@@ -362,17 +366,20 @@ export function Guidebook({
               <dl className="guidebook__parts">
                 {page.parts.map((p) => (
                   <div key={p.title} data-pictured={p.picture ? true : undefined}>
-                    {p.picture && (
-                      <img
-                        src={partPicture(p.picture)}
-                        alt=""
-                        width="48"
-                        height="48"
-                        loading="lazy"
-                        onError={blank}
-                      />
-                    )}
-                    <dt>{p.title}</dt>
+                    <dt>
+                      {/* In the term: a list’s group may hold only terms and their words. */}
+                      {p.picture && (
+                        <img
+                          src={partPicture(p.picture)}
+                          alt=""
+                          width="48"
+                          height="48"
+                          loading="lazy"
+                          onError={blank}
+                        />
+                      )}
+                      {p.title}
+                    </dt>
                     <dd>{p.text}</dd>
                   </div>
                 ))}
