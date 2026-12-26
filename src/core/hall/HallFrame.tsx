@@ -40,6 +40,7 @@ import {
 import { FollowContext } from './follow.ts';
 import { ShelfStation, StationSign, type HallStation } from './StationSign.tsx';
 import { chapterOf, dueStory, holdStory, newStory } from './storySeen.ts';
+import { MessageIcon } from '../messages/MessageIcon.tsx';
 import './hall-frame.css';
 
 export interface HallRoom {
@@ -336,6 +337,7 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
         {/* A phone's rank is its flag (#1295): the name is still read out. */}
         <span className={phone ? 'visually-hidden' : 'hall-frame__rank-name'}>{rank.name}</span>
       </Button>
+      <MessageIcon />
     </div>
   );
   const tabPanel = {

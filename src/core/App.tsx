@@ -25,6 +25,9 @@ import { fetchPicturesWhenIdle } from './places/pictures.ts';
 import { placeAt, residentsOf, type PlaceId } from './city/layout.ts';
 import type { Rounds } from './fellowship/Arena.tsx';
 import { PlaceScreen } from './city/PlaceScreen.tsx';
+import { onScreen } from './messages/lastPlace.ts';
+import { MessageForm } from './messages/MessageForm.tsx';
+import { MessageIcon } from './messages/MessageIcon.tsx';
 import { ErrorBoundary, PlaceBoundary, QuietBoundary } from './ErrorBoundary.tsx';
 import { Link } from './Link.tsx';
 import { navigate, useHistoryState, usePath } from './router.ts';
@@ -473,6 +476,8 @@ function AuthGate() {
           <>
             <PageNotice />
             <Lobby player={player} userId={auth.session.user.id} />
+            {/* Last, so it is the dialog on top (useDialogFocus). */}
+            <MessageForm />
           </>
         )
       );
@@ -1248,9 +1253,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
 /** An address that isn't a place in Waymark. */
 function Lost() {
   useTitle('Lost?');
+  useEffect(() => onScreen('a page that doesn’t exist'), []);
   return (
     <main className="place-screen behind-window" data-ground="cobble">
       <PlacePicture place="gate" />
+      <MessageIcon />
       <h1 className="place-screen__title wood-board">Lost?</h1>
       <p className="place-screen__soon wood-board">
         There’s no such place in Waymark. <Link href="/">Back to the square</Link>

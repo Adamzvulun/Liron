@@ -3,6 +3,8 @@ import { BackLink } from '../ui/BackLink.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import type { Player } from '../player/player.ts';
 import { useTitle } from '../useTitle.ts';
+import { onScreen } from '../messages/lastPlace.ts';
+import { MessageIcon } from '../messages/MessageIcon.tsx';
 import { lastHad, NEWS, newsId, since } from './releases.ts';
 import '../player/settings.css';
 import './whats-new.css';
@@ -17,6 +19,7 @@ export function WhatsNew({ player }: { player: Player }) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => title.current?.focus(), []);
   useTitle('What’s new');
+  useEffect(() => onScreen('What’s new'), []);
   // Fixed when the profile is first known, so marking doesn’t shrink the list on this visit.
   const [first, setFirst] = useState(seen);
   if (!first && seen) setFirst(seen);
@@ -27,6 +30,7 @@ export function WhatsNew({ player }: { player: Player }) {
   return (
     <main className="place-screen whats-new-screen" data-ground="wood">
       <BackLink href="/">← Back to the square</BackLink>
+      <MessageIcon />
       <Panel title="What’s new" as="h1" titleRef={title} className="settings whats-new">
         {since(NEWS.releases, first && lastHad(first)).map(({ minor, releases }) => (
           <section key={minor} className="settings__group">

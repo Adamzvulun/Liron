@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { lessonsPaused, onPause } from '../../../core/pause.ts';
 
 export type RecorderState = 'idle' | 'starting' | 'recording' | 'denied' | 'unsupported';
 
@@ -16,6 +17,7 @@ export class RecorderCore {
   private stream: MediaStream | null = null;
   private rec: MediaRecorder | null = null;
   private busy = false;
+  private unfollow = () => {};
   private disposed = false;
 
   constructor(
@@ -48,6 +50,13 @@ export class RecorderCore {
       this.stream = stream;
       this.rec = rec;
       rec.start();
+      // What is typed into a form over the lesson isn't recorded (#1555).
+      const follow = (paused: boolean) => {
+        if (paused && rec.state === 'recording') rec.pause();
+        else if (!paused && rec.state === 'paused') rec.resume();
+      };
+      this.unfollow = onPause(follow);
+      if (lessonsPaused()) follow(true);
       this.onState('recording');
     } catch {
       if (stream) release(stream);
@@ -68,6 +77,7 @@ export class RecorderCore {
   }
 
   private release() {
+    this.unfollow();
     if (this.stream) release(this.stream);
     this.stream = null;
     this.rec = null;
