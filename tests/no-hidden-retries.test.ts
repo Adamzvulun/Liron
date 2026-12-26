@@ -35,7 +35,8 @@ it('gives one second try to the eight browser parts and to nothing else', () => 
   expect(parts).toEqual([
     ...EIGHT.map((n) => [`${n} of 8`, `--grep-invert @timing --shard ${n}/8 --retries 1`]),
     ['timing', '--grep @timing --workers 1'],
-    ['changed specs', undefined],
+    ['changed specs 1 of 2', undefined],
+    ['changed specs 2 of 2', undefined],
   ]);
   expect(ci.match(/--retries \d+/g)).toEqual([
     ...Array<string>(8).fill('--retries 1'),
