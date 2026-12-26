@@ -7,7 +7,7 @@ import { Ar } from '../lesson/ScriptLesson.tsx';
 import { seeded } from '../lesson/questions.ts';
 import type { Heard } from '../../../core/speech.ts';
 import { UnderstoodCheck } from '../phrases/Compare.tsx';
-import { useRecorder } from '../phrases/useRecorder.ts';
+import { MIC_FAILED, useRecorder } from '../phrases/useRecorder.ts';
 import type { ArabicProgress } from '../progress.ts';
 import { reportShadow } from './report.ts';
 import {
@@ -174,14 +174,15 @@ function ShadowCard({
 
   const shadow = async () => {
     setShadowing(true);
-    if (mic) await rec.start();
+    const recorded = mic && (await rec.start());
     const ok = await hear(rate);
     rec.stop();
     setShadowing(false);
     // Nobody to speak along with: not a take.
     if (!ok) return;
     setTakes((t) => t + 1);
-    setTakeRate(rate);
+    // No new recording: “Together” keeps the last one’s speed.
+    if (recorded) setTakeRate(rate);
     setRate(1);
   };
 
@@ -230,7 +231,9 @@ function ShadowCard({
       )}
       {shadowing && (
         <p className="arabic__note" aria-live="polite">
-          {mic ? 'Recording: speak along with the speaker.' : 'Speak along with the speaker.'}
+          {rec.state === 'recording'
+            ? 'Recording: speak along with the speaker.'
+            : 'Speak along with the speaker.'}
         </p>
       )}
       {!shadowing && takes === 0 && (
@@ -241,6 +244,11 @@ function ShadowCard({
       {!mic && (
         <p className="arabic__note">
           No microphone, so no recording: speak along anyway, and judge it by feel.
+        </p>
+      )}
+      {rec.state === 'failed' && (
+        <p className="arabic__note" role="alert">
+          {MIC_FAILED}
         </p>
       )}
       {rec.url && !shadowing && (

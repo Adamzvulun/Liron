@@ -368,3 +368,25 @@ test('Shadowing doesn’t say it’s recording while the speaker plays on withou
   await expect(page.getByRole('button', { name: '■ Stop' })).toBeVisible();
   await expect(page.getByText('Recording: speak along with the speaker.')).toHaveCount(0);
 });
+
+test('a take the microphone missed leaves “Listen back” at the last recording’s speed', async ({
+  page,
+}) => {
+  await fakeSafari(page);
+  await atShadowing(page);
+  await shadowButton(page).click();
+  await expect(listenBack(page)).toBeVisible();
+  await failNext(page, 'NotReadableError');
+  await shadowButton(page).click();
+  await expect(page.getByText(DIDNT_START, { exact: true })).toBeVisible();
+  await expect(listenBack(page)).toBeVisible();
+  await page.evaluate(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      document.body.dataset.rate = String(this.playbackRate);
+      return play.call(this);
+    };
+  });
+  await listenBack(page).getByRole('button', { name: '▶ Speaker' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-rate', '0.75');
+});

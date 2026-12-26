@@ -10,15 +10,51 @@ interface AudioSessionNavigator {
   audioSession?: { type: string };
 }
 
+const sessionOf = (nav: unknown) => (nav as AudioSessionNavigator | undefined)?.audioSession;
+
+// While a recording holds the session (#1585), “playback” waits for it.
+let recorders = 0;
+let playbackWaits = false;
+
 /** Asks the browser to treat our sound as playback, not ambient (iOS silent switch). */
 export function preferPlayback(nav: unknown = globalThis.navigator): void {
-  const session = (nav as AudioSessionNavigator | undefined)?.audioSession;
+  const session = sessionOf(nav);
   if (!session) return;
+  if (recorders > 0) {
+    playbackWaits = true;
+    return;
+  }
   try {
     session.type = 'playback';
   } catch {
     // An unknown value or a locked session: keep the browser's default.
   }
+}
+
+/**
+ * Makes way for the microphone, which Safari refuses to a “playback” session (#1585). Call right
+ * before asking for it; call what comes back once its tracks have stopped.
+ */
+export function holdForRecording(nav: unknown = globalThis.navigator): () => void {
+  const session = sessionOf(nav);
+  if (!session) return () => {};
+  try {
+    if (session.type === 'playback') {
+      session.type = 'play-and-record';
+      playbackWaits = true;
+    }
+  } catch (e) {
+    console.warn('Couldn’t make way for the microphone', e);
+  }
+  recorders++;
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    if (--recorders > 0 || !playbackWaits) return;
+    playbackWaits = false;
+    preferPlayback(nav);
+  };
 }
 
 /**

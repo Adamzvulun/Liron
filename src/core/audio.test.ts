@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { setVolume } from './sound/sound.ts';
 import {
+  holdForRecording,
   newAudioContext,
   newRecording,
   preferPlayback,
@@ -33,6 +34,64 @@ describe('preferPlayback (iOS silent switch)', () => {
       },
     };
     expect(() => preferPlayback(nav)).not.toThrow();
+  });
+});
+
+describe('holdForRecording (#1585)', () => {
+  const nav = (type: string) => ({ audioSession: { type } });
+
+  it('records in play-and-record, then plays back again', () => {
+    const n = nav('playback');
+    const letGo = holdForRecording(n);
+    expect(n.audioSession.type).toBe('play-and-record');
+    letGo();
+    expect(n.audioSession.type).toBe('playback');
+  });
+
+  it('leaves any other session alone', () => {
+    const n = nav('auto');
+    const letGo = holdForRecording(n);
+    expect(n.audioSession.type).toBe('auto');
+    letGo();
+    expect(n.audioSession.type).toBe('auto');
+  });
+
+  it('keeps sound asked for meanwhile until the recording ends', () => {
+    const n = nav('auto');
+    const letGo = holdForRecording(n);
+    preferPlayback(n);
+    expect(n.audioSession.type).toBe('auto');
+    letGo();
+    expect(n.audioSession.type).toBe('playback');
+  });
+
+  it('waits for the last of two recordings, and counts each once', () => {
+    const n = nav('playback');
+    const one = holdForRecording(n);
+    const two = holdForRecording(n);
+    one();
+    one();
+    preferPlayback(n);
+    expect(n.audioSession.type).toBe('play-and-record');
+    two();
+    expect(n.audioSession.type).toBe('playback');
+  });
+
+  it('does nothing without a session, or with one that can’t be set', () => {
+    expect(() => holdForRecording({})()).not.toThrow();
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const locked = {
+      audioSession: {
+        get type() {
+          return 'playback';
+        },
+        set type(_: string) {
+          throw new TypeError('locked');
+        },
+      },
+    };
+    expect(() => holdForRecording(locked)()).not.toThrow();
+    warned.mockRestore();
   });
 });
 

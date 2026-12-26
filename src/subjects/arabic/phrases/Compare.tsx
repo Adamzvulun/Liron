@@ -5,7 +5,7 @@ import { newRecording } from '../../../core/audio.ts';
 import { SpeechError, type Heard, type SpeechProblem } from '../../../core/speech.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { judge, type Verdict } from './understood.ts';
-import { useRecorder } from './useRecorder.ts';
+import { MIC_FAILED, useRecorder } from './useRecorder.ts';
 
 /**
  * Record yourself and play it back beside the speaker. Nothing leaves the browser unless the
@@ -59,6 +59,11 @@ export function Compare({
       {rec.state === 'denied' && (
         <p className="arabic__note">
           No microphone, so no recording: say it aloud and compare by ear.
+        </p>
+      )}
+      {rec.state === 'failed' && (
+        <p className="arabic__note" role="alert">
+          {MIC_FAILED}
         </p>
       )}
     </div>

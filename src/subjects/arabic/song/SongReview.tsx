@@ -7,7 +7,7 @@ import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { lessonNow } from '../../../core/pause.ts';
 import { judge } from '../phrases/understood.ts';
-import { useRecorder } from '../phrases/useRecorder.ts';
+import { MIC_FAILED, useRecorder } from '../phrases/useRecorder.ts';
 import { seeded } from '../lesson/questions.ts';
 import type { SongLine } from './api.ts';
 import {
@@ -157,6 +157,11 @@ function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
       </Button>
       {rec.state === 'denied' && (
         <p className="song__small">The microphone is off for this site.</p>
+      )}
+      {rec.state === 'failed' && (
+        <p className="song__small" role="alert">
+          {MIC_FAILED}
+        </p>
       )}
       <p className="song__small" role="status">
         {note}

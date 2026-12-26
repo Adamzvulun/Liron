@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { holdForRecording } from '../../../core/audio.ts';
 import { lessonsPaused, onPause } from '../../../core/pause.ts';
 
-export type RecorderState = 'idle' | 'starting' | 'recording' | 'denied' | 'unsupported';
+export type RecorderState = 'idle' | 'starting' | 'recording' | 'denied' | 'failed' | 'unsupported';
+
+/** What a screen says of `failed`: not refused, so the next try may work (#1585). */
+export const MIC_FAILED = 'The microphone didn’t start. Try again.';
 
 interface Media {
   getUserMedia(c: { audio: true }): Promise<MediaStream>;
@@ -18,6 +22,7 @@ export class RecorderCore {
   private rec: MediaRecorder | null = null;
   private busy = false;
   private unfollow = () => {};
+  private letGo = () => {};
   private disposed = false;
 
   constructor(
@@ -27,16 +32,20 @@ export class RecorderCore {
     private readonly onRecording: (blob: Blob) => void,
   ) {}
 
-  async start(): Promise<void> {
-    if (this.busy || this.disposed) return;
+  /** True once it records. */
+  async start(): Promise<boolean> {
+    if (this.busy || this.disposed) return false;
     this.busy = true;
     this.onState('starting');
     let stream: MediaStream | null = null;
+    // Kept here until there is a stream: leaving while the question is open must not let go.
+    const letGo = holdForRecording();
     try {
       stream = await this.media.getUserMedia({ audio: true });
       if (this.disposed) {
         release(stream);
-        return;
+        letGo();
+        return false;
       }
       const rec = this.make(stream);
       const chunks: Blob[] = [];
@@ -49,6 +58,7 @@ export class RecorderCore {
       };
       this.stream = stream;
       this.rec = rec;
+      this.letGo = letGo;
       rec.start();
       // What is typed into a form over the lesson isn't recorded (#1555).
       const follow = (paused: boolean) => {
@@ -58,10 +68,17 @@ export class RecorderCore {
       this.unfollow = onPause(follow);
       if (lessonsPaused()) follow(true);
       this.onState('recording');
-    } catch {
+      return true;
+    } catch (e) {
+      console.warn('Couldn’t start the microphone', e);
       if (stream) release(stream);
       this.release();
-      if (!this.disposed) this.onState('denied');
+      // After the tracks: the session comes back only then.
+      letGo();
+      const name = (e as { name?: unknown } | null)?.name;
+      const refused = name === 'NotAllowedError' || name === 'SecurityError';
+      if (!this.disposed) this.onState(refused ? 'denied' : 'failed');
+      return false;
     }
   }
 
@@ -79,6 +96,7 @@ export class RecorderCore {
   private release() {
     this.unfollow();
     if (this.stream) release(this.stream);
+    this.letGo();
     this.stream = null;
     this.rec = null;
     this.busy = false;
@@ -123,7 +141,7 @@ export function useRecorder() {
     };
   }, [supported]);
 
-  const start = useCallback(async () => core.current?.start(), []);
+  const start = useCallback(async () => (await core.current?.start()) ?? false, []);
   const stop = useCallback(() => core.current?.stop(), []);
   const reset = useCallback(() => setTake(null), []);
 
