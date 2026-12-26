@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { askAgain, newWaresIn, nextMidnight } from './newWares.ts';
+import { askAgain, newWaresIn as told, nextMidnight } from './newWares.ts';
+
+/** The words with plain spaces; how they are joined has its own test. */
+const newWaresIn = (now: Date) => told(now).replaceAll('\u00a0', ' ');
 
 /** A moment on the player's own clock, whatever time zone the tests run in. */
 const at = (h: number, min = 0, s = 0, ms = 0) => new Date(2026, 11, 20, h, min, s, ms);
@@ -22,6 +25,10 @@ describe('the time until new wares (#1545)', () => {
     [at(0), '24 h'],
   ])('at %s says %s', (now, words) => {
     expect(newWaresIn(now)).toBe(`New wares in ${words}`);
+  });
+
+  it('keeps each number with its unit on one line', () => {
+    expect(told(at(14, 37))).toBe('New wares in 9\u00a0h 23\u00a0min');
   });
 
   it.each(['Pacific/Kiritimati', 'Pacific/Pago_Pago'])('counts to local midnight in %s', (tz) => {
