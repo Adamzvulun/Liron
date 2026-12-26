@@ -37,7 +37,9 @@ ci=.github/workflows/ci.yml
 of() { seq -s, -f "%g of $1" 1 "$1"; }
 parts() { git show "$1:$ci" | sed -nE 's/^ *\{"part":"((changed specs )?[0-9]+ of [0-9]+)".*/\1/p' | paste -sd,; }
 ours=$(parts "$sha") || { echo "NOT MERGED: couldn't read $ci of $sha"; exit 1; }
-if [ "$ours" = "$(of 8),changed specs 1 of 2,changed specs 2 of 2" ]; then
+# The parts in the file's order: the draft's three, then the full run's.
+halves="changed specs 1 of 3,changed specs 2 of 3,changed specs 3 of 3,$(of 8),changed specs 1 of 2,changed specs 2 of 2"
+if [ "$ours" = "$halves" ]; then
   old=false
 elif [ "$ours" = "$(of 8)" ] && { [ "$(parts "origin/$base")" = "$ours" ] ||
   { fork=$(git merge-base "$sha" "origin/$base") && git diff --quiet "$fork" "$sha" -- "$ci"; }; }; then

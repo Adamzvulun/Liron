@@ -270,12 +270,18 @@ describe('merge gate', () => {
     type Runs = Record<string, string | null>;
     const split = (n: number) => Array.from({ length: n }, (_, i) => `${i + 1} of ${n}`);
     const specs = (n: number) => split(n).map((p) => `changed specs ${p}`);
-    // ci.yml as far as the script reads it: the lines of its matrix.
-    const workflow = (parts: string[]) =>
-      parts.map((p) => `          {"part":"${p}","args":"x"},\n`).join('');
+    // A made-up ci.yml as far as the script reads it, laid out as the real one: the draft's matrix
+    // lines, then the full run's. With no draft lines it is as before #1567, the draft's on one line.
+    const workflow = (parts: string[], draft: string[] = []) => {
+      const list = (names: string[]) =>
+        names.map((p) => `          {"part":"${p}","args":"x"}`).join(',\n');
+      const first = draft.length ? `'[\n${list(draft)}]'` : `'[{"part":"changed specs"}]'`;
+      return `          \${{ fromJSON(draft && ${first} || '[\n${list(parts)}]') }}\n`;
+    };
     const CI = '.github/workflows/ci.yml';
     // What ci.yml's full run makes, and what it made before #1567, with the changed specs whole.
-    const now = [...split(8), ...specs(2)];
+    // "Now" is the real file, so that the script is tried on what it will really read.
+    const real = readFileSync(join(root, CI), 'utf8');
     const then = split(8);
     // Everything but the gate, as a pull request that isn't a draft makes it.
     const done: Runs = Object.fromEntries(
@@ -360,7 +366,7 @@ describe('merge gate', () => {
     beforeEach(() => {
       // dev has this ci.yml, and the branch starts there.
       git('checkout', '-q', 'dev');
-      commit(CI, workflow(now));
+      commit(CI, real);
       git('checkout', '-qB', 'feature');
       sha = commit('docs/a.md');
       for (const name of ['merge-when-green.sh', 'verdict-ok.sh']) {
@@ -616,7 +622,7 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
 
         it('takes a pull request that makes the halves on a dev without, with both only', () => {
           before();
-          judge(commit(CI, workflow(now)));
+          judge(commit(CI, real));
           github(whole);
           refused('browser (changed specs 2 of 2) (missing)');
           github(without('browser (changed specs 1 of 2)'));
@@ -626,7 +632,7 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
         });
 
         /** The halves merged into dev after the branch's run. */
-        const dev = () => onBase(CI, workflow(now));
+        const dev = () => onBase(CI, real);
 
         it('tests the two together for a whole run once dev makes the halves', () => {
           before();
@@ -663,14 +669,16 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
         });
 
         it.each([
-          ['four parts', split(4)],
-          ['one part missing', now.filter((p) => p !== '1 of 8')],
-          ['one half only', [...then, 'changed specs 1 of 2']],
-          ['three on a full run', [...then, ...specs(3)]],
-          ['none', []],
-        ])('refuses a ci.yml with %s, even one dev has too', (_, parts) => {
+          ['four parts', split(4), []],
+          ['one part missing', [...split(8).slice(1), ...specs(2)], specs(3)],
+          ['one half only', [...then, 'changed specs 1 of 2'], specs(3)],
+          ['three on a full run', [...then, ...specs(3)], specs(3)],
+          ['two on a draft', [...then, ...specs(2)], specs(2)],
+          ['one of a draft\u2019s three missing', [...then, ...specs(2)], specs(3).slice(1)],
+          ['none', [], []],
+        ])('refuses a ci.yml with %s, even one dev has too', (_, parts, draft) => {
           git('checkout', '-q', 'dev');
-          commit(CI, workflow(parts));
+          commit(CI, workflow(parts, draft));
           git('checkout', '-qB', 'feature');
           judge(commit('docs/a.md', 'again\n'));
           github(green);
