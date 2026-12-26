@@ -221,7 +221,7 @@ export function Requests({
   const tries = useRef<Record<string, number>>({});
   // What to focus once the view has drawn: a clicked button unmounts, and focus must not fall to <body>.
   const [focus, setFocus] = useState<{ id: string; center?: boolean; top?: number } | null>(null);
-  const [tries, setTries] = useState(0);
+  const [loads, setLoads] = useState(0);
   useEffect(() => {
     if (!client) return;
     let live = true;
@@ -231,7 +231,7 @@ export function Requests({
     return () => {
       live = false;
     };
-  }, [client, tries]);
+  }, [client, loads]);
   useEffect(() => {
     if (Array.isArray(rows)) onCount?.(waitingIn(rows, answers));
     else if (rows === 'error') onCount?.('error');
@@ -364,7 +364,7 @@ export function Requests({
         client
           ? () => {
               setRows(null);
-              setTries((n) => n + 1);
+              setLoads((n) => n + 1);
             }
           : undefined
       }

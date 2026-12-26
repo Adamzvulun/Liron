@@ -53,6 +53,9 @@ export const noHistory = () => ({
   more: false,
 });
 
+const noMessageUp = (page: Page) =>
+  page.route('**/rest/v1/announcements*', (route) => route.fulfill({ json: [] }));
+
 export const asking = async (page: Page, answer: boolean | 'error') => {
   await signedIn(page);
   // Registered after the fake database's, so it answers first.
@@ -67,6 +70,8 @@ export const asking = async (page: Page, answer: boolean | 'error') => {
   await page.route('**/rest/v1/rpc/admin_player_history', (route) =>
     route.fulfill({ json: noHistory() }),
   );
+  // And a board that can be read, with nothing on it: Post reads it first (#1415).
+  await noMessageUp(page);
   // Nor their settings.
   await page.route('**/rest/v1/rpc/admin_player_settings', (route) =>
     route.fulfill({ json: { name: '', goal: 15, off: [] } }),
@@ -81,6 +86,7 @@ export const listed = async (page: Page, answer: boolean | 'error') => {
       ? route.fulfill({ status: 500, json: { message: 'boom' } })
       : route.fulfill({ json: answer }),
   );
+  await noMessageUp(page);
 };
 
 // A screen reader reads an alert as it appears, but a status only if it was on the page before

@@ -84,6 +84,17 @@ describe('access and delete', () => {
     for (const t of ['Switch off', 'Switch on', 'Delete account']) expect(html).toContain(t);
     expect(draw({ busy: true })).toMatch(/<button[^>]*disabled[^>]*>Switch off/);
   });
+  it('offers only the switch that applies, and both where the room can’t know (#1415)', () => {
+    expect(draw({ banned: false })).not.toContain('>Switch on<');
+    expect(draw({ banned: true })).not.toContain('>Switch off<');
+    for (const t of ['>Switch off<', '>Switch on<'])
+      expect(draw({ banned: false, unsure: true })).toContain(t);
+  });
+  it('asks before switching access off (#1415)', () => {
+    const html = draw({ banned: false, switchingOff: true });
+    for (const t of ['Switch off access for Noa?', 'Yes, switch off', '>Keep<'])
+      expect(html).toContain(t);
+  });
   it('keeps Yes, delete disabled until the name is typed exactly', () => {
     const yes = /<button[^>]*disabled[^>]*>Yes, delete/;
     expect(draw({ deleting: true })).toMatch(yes);
@@ -126,7 +137,7 @@ describe('access and delete', () => {
   });
   it('after a delete shows only the status line', () => {
     const html = draw({ gone: true, result: { card: 'delete', ok: true, text: 'Deleted Noa.' } });
-    expect(html).toBe('<p role="status">Deleted Noa.</p>');
+    expect(html).toBe('<p id="deleted-note" role="status" tabindex="-1">Deleted Noa.</p>');
   });
 });
 

@@ -1288,6 +1288,11 @@
 }
 
 /* The wood is a border image, which a contrast check can't see: the same wood as a color under it. */
+/* The door’s one failed check stands off the sheet’s edges (#1415). */
+.admin-door {
+  padding: var(--space-4) var(--space-3);
+}
+
 .btn.admin-retry {
   background-color: var(--board);
   background-clip: padding-box;
@@ -1344,8 +1349,11 @@
   .admin-card__top > div {
     flex-basis: 100%;
   }
+}
 
-  /* Three columns don’t fit: each step, then its figures under it. */
+/* Three columns don’t fit: each step, then its figures under it. Sooner than the rest: a long step
+   title slid Home from 13em on (#1415). A 320 px screen at the usual size is over 15em. */
+@container (max-width: 15em) {
   .admin-progress .admin-progress__table,
   .admin-progress .admin-progress__table :is(caption, tbody, tr, th, td) {
     display: block;

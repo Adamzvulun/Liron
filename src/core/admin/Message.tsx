@@ -214,13 +214,13 @@ export function Message({ client = supabase }: { client?: Client | null }) {
   const postIt = (c: Client) => post(c, text, Number(days), maybe);
   // The board is read at the press: another device may have posted since the room opened.
   const askFirst = async (c: Client) => {
+    // Our own unanswered post: `post` settles that one itself.
+    if (maybe.current === text.trim()) return postIt(c);
     const on = await board(c, waiting()).catch((e: unknown) => {
       console.warn('message: reading the board', e);
       return 'unread' as const;
     });
-    const said = text.trim();
-    // Our own unanswered post: `post` settles that one itself.
-    if (on === null || maybe.current === said) return postIt(c);
+    if (on === null) return postIt(c);
     setReplacing(on === 'unread' ? 'unread' : 'up');
     setFocus('msg-post-keep');
     return null;

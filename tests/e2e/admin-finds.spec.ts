@@ -114,6 +114,9 @@ const keeper = async (page: Page) => {
       resting: false,
     })),
   });
+  await page.route('**/api/services', (route) =>
+    route.fulfill({ json: { say: true, talk: true, radio: true, voice: true } }),
+  );
 };
 
 /** `fn` fails until `mend` is called, then answers `json`. */
@@ -436,6 +439,38 @@ test('84: with a message up, Tools shows its words and the day it ends', async (
   await expect(tools.getByText('The well is closed for mending.')).toBeVisible();
   await expect(tools.getByText(/Mar(ch)? 12\b/)).toBeVisible();
 });
+
+const boardWith = (page: Page, json: unknown, status = 200) =>
+  page.route('**/rest/v1/announcements*', (route) => route.fulfill({ status, json }));
+
+for (const [what, json, status, asks] of [
+  ['over one that is up', [{ text: 'Old news', until: '2027-03-12T12:00:00Z' }], 200, /is up\?/],
+  ['when the board can’t be read', { message: 'boom' }, 500, /Post anyway/],
+] as const)
+  test(`84: Post ${what} asks first, Keep sends nothing, and Yes sends once`, async ({ page }) => {
+    await keeper(page);
+    await boardWith(page, json, status);
+    let sent = 0;
+    await rpc(page, 'admin_post_announcement', (route) => {
+      sent++;
+      return route.fulfill({ json: null });
+    });
+    await openRoom(page, 'Tools');
+    const tools = panel(page, 'Tools');
+    await tools.getByLabel('Message', { exact: true }).fill('Fresh news');
+    await press(page, tools.getByRole('button', { name: 'Post', exact: true }));
+    await expect(tools.getByText(asks)).toBeVisible();
+    const keep = tools.getByRole('button', { name: 'Keep', exact: true });
+    await expect(keep).toBeFocused();
+    await press(page, keep);
+    const post = tools.getByRole('button', { name: 'Post', exact: true });
+    await expect(post).toBeFocused();
+    expect(sent).toBe(0);
+    await press(page, post);
+    await press(page, tools.getByRole('button', { name: 'Yes, post' }));
+    await expect(tools.getByText('Posted.')).toBeVisible();
+    expect(sent).toBe(1);
+  });
 
 // ---------------------------------------------------------------------------------------------
 // 85. A gift that can't be sent says why

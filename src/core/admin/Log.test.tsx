@@ -62,3 +62,28 @@ describe('the log list', () => {
     expect(groupByDay([a, a]).map((g) => g.entries.length)).toEqual([2]);
   });
 });
+
+describe('the log’s words (#1415)', () => {
+  it('says every action the room logs in plain words, the road by its name', () => {
+    const actions = [
+      'accept',
+      'decline',
+      'ban',
+      'unban',
+      'delete',
+      'gift',
+      'error_fixed',
+      'announcement_post',
+      'announcement_clear',
+    ];
+    const html = draw(actions.map((action) => e({ action, note: null })));
+    for (const action of actions) expect(html).not.toContain(`>${action}<`);
+    expect(html).toContain('Declined a request');
+    const reset = draw([e({ action: 'reset_progress', note: 'morse' })]);
+    expect(reset).toContain('Reset a road');
+    expect(reset).toContain('Morse road');
+  });
+  it('writes the day the American way', () => {
+    expect(draw([e({ at: '2027-03-05T12:00:00Z' })])).toContain('Mar 5, 2027');
+  });
+});

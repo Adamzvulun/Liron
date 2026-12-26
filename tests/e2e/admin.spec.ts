@@ -7,15 +7,17 @@ import { asking, listed, markLive, atAal1 } from './keeper.ts';
 // The admin page (#840): the database's is_admin() decides (#839); the page asks nothing else.
 test('a player who is not an admin sees the lost page', async ({ page }) => {
   await asking(page, false);
+  await page.route('**/rest/v1/rpc/admin_listed', (route) => route.fulfill({ json: false }));
   await page.goto('/admin');
   await expect(page.getByRole('heading', { name: 'Lost?' })).toBeVisible();
   await expect(page.getByRole('tablist')).toHaveCount(0);
 });
 
-test('a failed check also shows the lost page', async ({ page }) => {
+test('a failed check shows nothing of the room, only Try again', async ({ page }) => {
   await asking(page, 'error');
   await page.goto('/admin');
-  await expect(page.getByRole('heading', { name: 'Lost?' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await expect(page.getByRole('tablist')).toHaveCount(0);
 });
 
 test('an admin sees the tabs, moves with the arrow keys, and axe is clean', async ({ page }) => {
@@ -170,7 +172,11 @@ test('the Errors tab lists the groups, opens a stack, and axe is clean', async (
   const show = panel.getByRole('button', { name: 'Show stack' });
   await expect(show).toHaveAttribute('aria-expanded', 'false');
   await show.click();
-  await expect(show).toHaveAttribute('aria-expanded', 'true');
+  // Open, the same button says what it will do now (#1415).
+  await expect(panel.getByRole('button', { name: 'Hide stack' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   await expect(panel.locator('pre')).toContainText('at render');
   // the window already chosen does nothing; the other one fetches again
   await panel.getByRole('button', { name: '7 days' }).click();
@@ -838,7 +844,10 @@ test('a player’s page switches access off and deletes after the name is typed'
   await page.getByRole('tab', { name: 'People' }).click();
   await page.getByRole('button', { name: 'Noa' }).click();
   const panel = page.getByRole('tabpanel', { name: 'People' });
+  await pastDoubleTap(page);
   await panel.getByRole('button', { name: 'Switch off' }).click();
+  await pastDoubleTap(page);
+  await panel.getByRole('button', { name: 'Yes, switch off' }).click();
   await expect(panel.getByText('Access is off.')).toBeVisible();
   await expect(panel.getByText(/· Access off/)).toBeVisible();
   expect(sent.map((s) => s.body)).toEqual([
@@ -911,7 +920,7 @@ test('the lost page in the keeper’s room leaves its close button free (#1047)'
   const button = page.getByRole('button', { name: 'Keeper’s room' });
   await expect(button).toBeVisible();
   for (const rpc of ['is_admin', 'admin_listed'])
-    await page.route(`**/rest/v1/rpc/${rpc}`, (r) => r.fulfill({ status: 500, json: {} }));
+    await page.route(`**/rest/v1/rpc/${rpc}`, (r) => r.fulfill({ json: false }));
   await button.click();
   await expect(page.getByRole('heading', { name: 'Lost?' })).toBeVisible();
   await page.getByRole('button', { name: 'Close the keeper’s room' }).click({ trial: true });
@@ -1192,7 +1201,7 @@ test('Health says so when the services can’t be checked', async ({ page }) => 
   });
   await page.goto('/admin');
   await page.getByRole('tab', { name: 'Health' }).click();
-  await expect(page.getByText('Couldn’t check the services. Try again later.')).toBeVisible();
+  await expect(page.getByText('Couldn’t check the services.')).toBeVisible();
   expect(asked).toBeGreaterThan(0);
 });
 
@@ -1586,16 +1595,21 @@ test('reset, switch off and switch on answer in their own card, in view', async 
   await reset.getByRole('button', { name: 'Yes, reset' }).click();
   await expect(reset.getByText('Reset Morse road.')).toBeInViewport({ ratio: 1 });
   const access = sheet.getByRole('region', { name: 'Access and account' });
-  for (const [press, says] of [
-    ['Switch off', 'Access is off.'],
-    ['Switch on', 'Access is on.'],
+  for (const [press, says, then] of [
+    ['Switch off', 'Access is off.', 'Switch on'],
+    ['Switch on', 'Access is on.', 'Switch off'],
   ] as const) {
     const button = access.getByRole('button', { name: press });
     await button.evaluate((el) => el.scrollIntoView({ block: 'end' }));
     await pastDoubleTap(page);
     await button.click();
+    // Switch off asks first (#1415).
+    if (press === 'Switch off') {
+      await pastDoubleTap(page);
+      await access.getByRole('button', { name: 'Yes, switch off' }).click();
+    }
     await expect(access.getByText(says)).toBeInViewport({ ratio: 1 });
-    await expect(button).toBeFocused();
+    await expect(access.getByRole('button', { name: then })).toBeFocused();
   }
 });
 
@@ -1690,12 +1704,14 @@ test('a refused retry says it speaks of this try only', async ({ page }) => {
 test('Switch off, Switch on and Decline look off while they can’t be pressed', async ({ page }) => {
   const { sheet } = await atNoa(page);
   await page.route('**/api/admin', () => new Promise(() => {}));
+  // Only the switch that applies is there, and Switch off asks first (#1415).
   const off = sheet.getByRole('button', { name: 'Switch off' });
-  const on = sheet.getByRole('button', { name: 'Switch on' });
-  const ready = await look(on);
+  const ready = await look(off);
   await off.click();
+  await pastDoubleTap(page);
+  await sheet.getByRole('button', { name: 'Yes, switch off' }).click();
   await page.mouse.move(0, 0);
-  await expect.poll(() => look(on)).not.toBe(ready);
+  await expect.poll(() => look(off)).not.toBe(ready);
   await expect(off).toHaveCSS('opacity', '0.7');
 });
 

@@ -102,7 +102,7 @@ test('signed out, Clear names it and offers to sign in again', async ({ page }) 
 
 for (const [what, press, fn] of [
   ['Reset', 'Yes, reset', 'rest/v1/rpc/admin_reset_progress'],
-  ['Switch off', 'Switch off', 'api/admin'],
+  ['Switch off', 'Yes, switch off', 'api/admin'],
 ] as const)
   test(`signed out, ${what} on a player names it`, async ({ page }) => {
     await listed(page, true);
@@ -113,6 +113,7 @@ for (const [what, press, fn] of [
         .getByRole('button', { name: /^Reset / })
         .first()
         .click();
+    else await answer(page, 'Switch off');
     await answer(page, press);
     await expect(
       panel.getByRole('alert').filter({ hasText: 'You’re no longer signed in' }),
@@ -124,7 +125,8 @@ test('offline, Switch off says there was no answer', async ({ page }) => {
   await listed(page, true);
   await page.route('**/api/admin', (route) => route.abort());
   const panel = await onPlayer(page);
-  await panel.getByRole('button', { name: 'Switch off' }).click();
+  await answer(page, 'Switch off');
+  await answer(page, 'Yes, switch off');
   await expect(panel.getByRole('alert')).toHaveText('No answer. That may have gone through.');
 });
 
@@ -482,7 +484,10 @@ for (const [ask, yes, call, words] of [
 test('a board that never answers after a lost Post doesn’t hold the button', async ({ page }) => {
   await listed(page, true);
   await page.route('**/rest/v1/rpc/admin_post_announcement', (route) => route.abort());
-  await page.route('**/rest/v1/announcements*', never);
+  // The read before posting finds nothing up; every look after the lost post hangs.
+  await page.route('**/rest/v1/announcements*', (route) =>
+    route.request().url().includes('until') ? route.fulfill({ json: [] }) : never(),
+  );
   await page.clock.install();
   const panel = await open(page, 'Tools');
   await panel.getByLabel('Message', { exact: true }).fill('Tonight');
