@@ -67,10 +67,12 @@ addEventListener('DOMContentLoaded', function () {
     document.head.querySelector('title').before(copy);
   });
 });
-// Opened before today: the drawing is there at once (opening.css).
+// Opened before: the drawing leaves at once; earlier today, it is also there at once (opening.css).
 try {
   const today = new Date().toDateString();
-  if (localStorage.getItem('waymark:opened') === today) document.documentElement.dataset.again = '';
+  const last = localStorage.getItem('waymark:opened');
+  if (last) document.documentElement.dataset.back = '';
+  if (last === today) document.documentElement.dataset.again = '';
   else localStorage.setItem('waymark:opened', today);
 } catch (e) {
   /* storage blocked: the drawing is drawn each time */

@@ -1,8 +1,8 @@
 /* What Waymark shows while it opens (#1619, #1620): the gold drawing of the square, on every
    address but /welcome/. The build puts this first in the head and opening.html beside #root
    (vite.config.ts), so both arrive before the app. public/first.js marks <html>:
-   data-opening="square" (a signed-in visit to /), "none" (on to /welcome/) and data-again (opened
-   today). It arrives before the app's own styles, so it names its own colors. It states no size:
+   data-opening="square" (a signed-in visit to /), "none" (on to /welcome/) and data-back (opened
+   before) and data-again (opened today). It arrives before the app's own styles, so it names its own colors. It states no size:
    the build and the dev server put theme.css's root font-size and --radius-small lines in front
    of it (vite.config.ts), or the words and corners would change when the app's styles come.
 
@@ -42,7 +42,17 @@
   --go: running;
   --gone: opening-gone;
   pointer-events: none;
-  animation: opening-gone 0.4s forwards;
+  animation: opening-gone var(--out, 0.4s) forwards;
+}
+
+/* A return visit doesn't wait for it to leave: out in the next frame, nothing fading or painting
+   on the way (Adam, #1620). */
+[data-back] .opening {
+  --out: 1ms;
+}
+
+[data-back] .opening > * {
+  --go: paused;
 }
 
 /* The app is there, its picture isn't: 1.5 seconds more, then the signs alone are better. */
@@ -488,19 +498,13 @@ html:not([data-opening='none'])
   animation-play-state: paused;
 }
 
-/* Opened before today: the drawing is there at once, and the paint is quicker. */
+/* Opened earlier today: the drawing is there at once. */
 [data-again] .opening :is(.line, .line--1 *) {
   animation: none;
 }
 
-[data-again] .opening__wood {
-  animation-duration: 0.18s !important;
-}
-
 [data-again] .opening__view {
-  animation:
-    opening-in 0.15s backwards,
-    opening-out 0.1s 0.1s var(--go) forwards;
+  animation: opening-in 0.15s backwards;
 }
 
 @keyframes opening-paint-runs {

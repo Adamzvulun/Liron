@@ -309,3 +309,106 @@ test('without :has(), focus() is left as the browser’s own', async ({ page }) 
   await isUp(page);
   expect(await page.evaluate(() => String(HTMLElement.prototype.focus))).toContain('[native code]');
 });
+
+// A return visit (any opening after this browser’s first) doesn’t wait for the drawing to leave
+// (Adam, on #1620). Times are the page’s own, from data-leaving to the drawing’s removal.
+test.describe('how the drawing leaves', () => {
+  interface Left {
+    at?: number;
+    gone?: number;
+    /** What the way out was given, ms. */
+    given?: unknown;
+    wrong: string[];
+  }
+
+  /** Notes, frame by frame from data-leaving on, what stands between the drawing and the page. */
+  const watchLeaving = (page: Page, opened: 'never' | 'today' | 'before') =>
+    page.addInitScript((opened) => {
+      if (opened !== 'never')
+        localStorage.setItem(
+          'waymark:opened',
+          opened === 'today' ? new Date().toDateString() : 'Mon Jan 01 2024',
+        );
+      const left: Left = { wrong: [] };
+      Object.assign(window, { left });
+      new MutationObserver(() => {
+        const drawing = document.querySelector('.opening');
+        if (drawing?.hasAttribute('data-leaving')) {
+          // From when the way out began: its event can come a frame or more later.
+          const out = drawing
+            .getAnimations()
+            .find((a) => (a as CSSAnimation).animationName === 'opening-gone');
+          left.given ??= out?.effect?.getTiming().duration;
+          left.at ??= performance.now() - Number(out?.currentTime ?? 0);
+        } else if (!drawing && left.at !== undefined) left.gone ??= performance.now();
+      }).observe(document, { subtree: true, childList: true, attributes: true });
+      const style = (selector: string) => {
+        const el = document.querySelector(selector);
+        return el && getComputedStyle(el);
+      };
+      const look = () => {
+        requestAnimationFrame(look);
+        if (left.at === undefined) return;
+        const drawing = style('.opening');
+        if (drawing && drawing.visibility !== 'hidden') {
+          if (style('.opening__view')?.opacity !== '1') left.wrong.push('plain wood');
+          for (const a of document.getAnimations()) {
+            const name = (a as CSSAnimation).animationName;
+            if (
+              (name === 'opening-out' || name === 'opening-paint-runs') &&
+              a.playState === 'running'
+            )
+              left.wrong.push(name);
+          }
+        } else {
+          if (style('#root')?.visibility !== 'visible') left.wrong.push('no page');
+          const picture = style('#root .city .place-picture img');
+          if (picture && picture.opacity !== '1') left.wrong.push('unpainted square');
+        }
+      };
+      requestAnimationFrame(look);
+    }, opened);
+
+  /** Opens `path` behind the app’s script, so the drawing has fully come when the page is ready. */
+  async function open(page: Page, path: string) {
+    const app = await hold(page, APP_SCRIPT);
+    await page.goto(path, { waitUntil: 'commit' });
+    await app.asked();
+    await isUp(page);
+    await expect(page.locator('.opening__view')).toHaveCSS('opacity', '1');
+    await app.arrive();
+    await expect(drawing(page)).toHaveCount(0);
+    return page.evaluate(() => (window as unknown as { left: Left }).left);
+  }
+
+  const took = ({ at = NaN, gone = NaN }: Left) => gone - at;
+  const title = (page: Page, name?: string) => page.getByRole('heading', { level: 1, name });
+
+  for (const opened of ['today', 'before'] as const)
+    for (const path of ['/', '/house', '/signal-tower?open=beacon&run=short'])
+      test(`opened ${opened}: ${path} has it gone at once`, async ({ page, isMobile }) => {
+        const square = path === '/';
+        await signedIn(page, [], [], null, [], { firstPage: square });
+        await watchLeaving(page, opened);
+        const left = await open(page, path);
+        expect(left.given, 'the way out, ms').toBe(1);
+        expect(took(left), 'from leaving to gone, ms').toBeLessThan(250);
+        expect(left.wrong).toEqual([]);
+        await expect(page.locator('html[data-back]')).toHaveCount(1);
+        await expect(page.locator('html[data-again]')).toHaveCount(opened === 'today' ? 1 : 0);
+        if (square)
+          await expect(page.getByRole('link', { name: 'Climb the Signal Tower' })).toBeFocused();
+        else if (path === '/house') await expect(title(page, 'Your House')).toBeFocused();
+        // On a phone the lesson takes it.
+        else if (!isMobile) await expect(title(page)).toBeFocused();
+      });
+
+  test('a first visit still takes its 0.4 seconds', async ({ page }) => {
+    await signedIn(page);
+    await watchLeaving(page, 'never');
+    const left = await open(page, '/');
+    await expect(page.locator('html[data-back]')).toHaveCount(0);
+    expect(left.given, 'the way out, ms').toBe(400);
+    expect(took(left), 'from leaving to gone, ms').toBeGreaterThanOrEqual(300);
+  });
+});
