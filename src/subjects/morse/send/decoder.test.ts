@@ -83,6 +83,25 @@ describe('the straight-key decoder (#36)', () => {
     }
   });
 
+  it('keeps a learner’s word whole after one quick letter (#1617)', () => {
+    // PARIS at a 100 ms dit: the first letter gap is a standard one, the rest are long.
+    for (const waits of [
+      [300, 950, 900, 1000],
+      [300, 1200, 1350, 1500],
+    ]) {
+      let at = 0;
+      let t = 0;
+      const marks = key('PARIS', 100).map((m, i, all) => {
+        const gap = i ? m.down - (all[i - 1]?.up ?? 0) : 0;
+        t += gap > 200 ? (waits[at++] ?? 0) : gap;
+        const down = t;
+        t += m.up - m.down;
+        return { down, up: t };
+      });
+      expect(decode(marks).text, waits.join()).toBe('PARIS');
+    }
+  });
+
   it('reads prosigns as one character, but -...- stays "=" (#155)', () => {
     expect(decode(key('CQ <AR>', 60)).text).toBe('CQ <AR>');
     expect(decode(key('TU <SK> <KN>', 60)).text).toBe('TU <SK> <KN>');
