@@ -13,6 +13,11 @@
   text-align: center;
 }
 
+/* A missed reading is quoted back, and may be one long word. */
+.qso__say {
+  overflow-wrap: anywhere;
+}
+
 .qso__say strong,
 .qso__progress strong {
   letter-spacing: 0.08em;

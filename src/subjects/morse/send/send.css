@@ -61,7 +61,8 @@
   line-height: 1;
 }
 
-/* What the tower reads is one line: its end stays in sight and older letters leave on the left. */
+/* What the tower reads is one line: its end stays in sight and older letters leave on the left,
+   where they can be looked back at (ReadText). */
 .send__read {
   display: flex;
   align-items: baseline;
@@ -86,9 +87,11 @@
   display: flex;
   flex: 1;
   align-items: center;
-  justify-content: flex-end;
+  height: 40px;
   min-width: 0;
-  overflow: hidden;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain; /* a swipe along it isn't a swipe back a page */
+  scrollbar-width: none;
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;
@@ -97,10 +100,9 @@
   white-space: pre;
 }
 
-/* While it fits, it starts on the left. */
-.send__read-text::after {
-  content: '';
-  margin-right: auto;
+/* The reset's ring would be cut off by the desk's grid. */
+.send__read-text:focus-visible {
+  outline-offset: -3px;
 }
 
 .send__keying {
@@ -346,12 +348,14 @@ kbd {
 }
 
 /* A long text is a window of whole rows that moves along with the player (Keying): it never
-   pushes the key down. The strip of the next row under it says there is more. */
+   pushes the key down. On a computer and a tall phone the strip under it shows the tops of the
+   next letters (--peek); elsewhere it would cost the key its size, and is too thin to show them. */
 .send__desk .send__target {
   --row: 52px;
   --rows: 2;
+  --peek: 6px;
   position: relative;
-  max-height: calc(var(--rows) * (var(--row) + 8px) + 6px); /* its rows, their gaps, the strip */
+  max-height: calc(var(--rows) * (var(--row) + 8px) + var(--peek)); /* rows, gaps, the strip */
   margin-bottom: -2px; /* the strip takes no room of its own */
   padding-bottom: 14px;
   overflow: hidden auto;
@@ -361,10 +365,22 @@ kbd {
   mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
 }
 
+/* Longer than its window (Keying says): room, so the last rows can still come to the top. A text
+   that fits takes no more than it did. */
+.send__desk .send__target[data-long] {
+  padding-bottom: calc(var(--peek) + 8px);
+}
+
 .send__target:focus-visible {
   outline: 3px solid var(--cream-pale);
   outline-offset: -3px;
   mask-image: none; /* it would hide the ring's foot */
+}
+
+@media (min-width: 641px) and (min-height: 501px), (max-width: 640px) and (min-height: 701px) {
+  .send__desk .send__target {
+    --peek: 24px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -419,6 +435,16 @@ kbd {
     .wire__state {
       font-size: var(--text-md);
       line-height: 1.25;
+    }
+
+    /* A long missed reading is cut, so Done stays on the screen. All of it is still read out. */
+    .qso__read {
+      display: inline-block;
+      max-width: min(12em, 60vw);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      vertical-align: bottom;
     }
 
     /* Two lines, whatever it says: the key stays put when the friend comes on. */
@@ -695,8 +721,10 @@ kbd {
     transform-origin: top right;
   }
 
-  /* The label stays whole beside its letters. */
+  /* The label stays whole beside its letters, on two lines if it must. */
   .lesson__card .send__read-label {
+    white-space: normal;
+    overflow-wrap: anywhere;
     letter-spacing: normal;
     text-transform: none;
   }

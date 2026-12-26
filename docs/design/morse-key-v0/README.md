@@ -22,6 +22,8 @@ On a phone the station fills the screen exactly, so there is nothing to scroll. 
 
 **Rows of letters in sight:** 2. In the drills, Lamp Signal and wherever no sentence stands right above the desk: 3 from 620 px high, 4 from 760. In the radio rooms: 3 from 760. On a computer: 2.
 
+**“There is more”:** on a computer, and on a phone from 701 px high, the tops of the next letters show under the window (24 px, when the text is longer than it). On shorter phones and sideways that room would come off the key, so only a thin strip is left, too thin to show a letter.
+
 ## How a long text moves
 
 1. The window shows whole rows. The row being keyed is on top, with the next one under it. Where three or more rows show, it is the second, so the row just keyed stays with its marks.
@@ -30,12 +32,13 @@ On a phone the station fills the screen exactly, so there is nothing to scroll. 
 4. The glide is CSS (`scroll-behavior: smooth`); with reduced motion it jumps.
 5. A finger, or the arrow keys once it has the focus, can look ahead; the next letter brings it back.
 
-What the tower reads is one line. Its end stays in sight and older letters leave on the left.
+What the tower reads is one line. Its end stays in sight and older letters leave on the left. A finger, the mouse wheel or the arrow keys look back along it, and the next letter brings the end back.
 
 ## What keeps the key still
 
 - The reading, the strip and the window have fixed heights.
 - The wire's line has room for two lines whatever it says (four at large text). A very long name ends in "…".
+- At the second try in Far Station and the radio room, a long missed reading is cut to one line with “…” on a phone, so Done stays on the screen. All of it is still read out. On a computer it wraps.
 - The alert about a failed save goes under the desk (`order: 1`), small on a short screen so it is seen whole: the key's top stays, its foot gives.
 
 ## What gives, and where
@@ -43,12 +46,12 @@ What the tower reads is one line. Its end stays in sight and older letters leave
 - **Start over is now first, then Hear it, then Done.** The middle button is right under the thumb: a slip there now plays the text instead of wiping it. Done is at least 16 px from the key.
 - **"Turn 4 of 8…"** is out of sight up to 620 px high, sideways and at large text. It is still read out.
 - **"Key this"** goes where the sentence above already says so. The finale's sentence no longer repeats the reply the desk shows; it is still read out.
-- **200% text at 320 x 568:** drills, words and Lamp Signal fit whole. In the other places the desk fits one screen, but the sentence above it doesn't fit with it: the player scrolls past the sentence, and Done can be under the edge until then (seen on the second try, and on your own news). The strip is thin, and the letters to key don't grow, as today.
+- **200% text at 320 x 568:** drills, words and Lamp Signal fit whole. In the other places the desk fits one screen, but the sentence above it doesn't fit with it: the player scrolls past the sentence, and Done can be under the edge until then (seen on the second try, and on your own news). The strip is thin, the wire’s “Basma keys” takes two lines, and the letters to key don't grow, as today.
 - **200% text sideways** wasn't asked: the letter and the key are side by side, and the page scrolls a little.
 
 ## Measured in the real app
 
-Chromium, touch, key width x height in px. Everything fits with no scroll, Skip and Hang up too.
+Chromium, touch, key width x height in px. Everything fits with no scroll, Skip and Hang up too, and at 360 x 740 and 390 x 844 as well (not in the table).
 
 | | 320 x 568 | 375 x 548 | 393 x 659 | 667 x 331 | 844 x 340 |
 |---|---|---|---|---|---|

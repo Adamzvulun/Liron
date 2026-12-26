@@ -15,6 +15,8 @@ const SIZES = [
   [393, 659],
   [667, 331], // sideways
   [844, 340], // sideways
+  [360, 740],
+  [390, 844],
 ] as const;
 const CLEAN = Object.fromEntries(SIZES.map(([w, h]) => [`${w}x${h}`, [] as string[]]));
 
@@ -127,7 +129,11 @@ async function sweep(page: Page, parts: Record<string, Locator>) {
     await page.setViewportSize({ width, height });
     // The top of the page: what is there before the player does anything.
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
-    all[`${width}x${height}`] = await settled(page, () => hidden(parts));
+    all[`${width}x${height}`] = await settled(page, async () => {
+      // A page wider than the phone is zoomed out there, which would pass the checks below.
+      const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+      return wide > width ? [`the page is ${wide} wide`] : hidden(parts);
+    });
   }
   return all;
 }
@@ -376,6 +382,26 @@ test.describe('The key is in sight (#1557)', () => {
     expect.soft(await sweep(page, desk(page)), 'the long report').toEqual(CLEAN);
   });
 
+  for (const [place, open, asks] of [
+    ['the Far Station', openFar, 'AGN?'],
+    ['the Radio Room', openRadio, 'PSE AGN'],
+  ] as const)
+    test(`${place}: a long missed line, quoted at the second try, doesn’t push Done off`, async ({
+      page,
+    }, info) => {
+      onPhoneOnly(info);
+      test.setTimeout(150_000);
+      await small(page);
+      await open(page);
+      const keyIn = await hand(page);
+      // No word gap: once the line is long enough, a rest that long ends the turn by itself.
+      await keyIn('ET'.repeat(55));
+      await expect(page.getByText(asks)).toBeVisible();
+      // All of it is still there to be read out.
+      await expect(page.locator('.qso__say')).toHaveText(/“[ET]{100,}”/);
+      expect(await sweep(page, desk(page))).toEqual(CLEAN);
+    });
+
   test('your own news: the key, what the tower read, Done and Skip on one screen', async ({
     page,
   }, info) => {
@@ -525,6 +551,92 @@ test.describe('The key is in sight (#1557)', () => {
       expect.soft(newest, 'the newest letter is in sight').toBe(true);
     });
 
+  test('a computer and a tall phone show the tops of the next letters: there is more', async ({
+    page,
+  }) => {
+    await openLamp(page);
+    for (const [width, height] of [
+      [1280, 800],
+      [390, 844],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      // How much of the first box under the window shows; its letter starts some 14 px down.
+      const peek = () =>
+        page.locator('.send__target').evaluate((box) => {
+          const foot = box.getBoundingClientRect().bottom;
+          const next = [...box.querySelectorAll('.send__char')]
+            .map((el) => el.getBoundingClientRect())
+            .find((r) => r.bottom > foot + 0.5);
+          return next ? Math.round(foot - next.top) : 0;
+        });
+      await expect.poll(peek, { message: `${width}x${height}` }).toBeGreaterThanOrEqual(20);
+    }
+  });
+
+  test('your own news: all that was read can be looked back at, and the newest comes back', async ({
+    page,
+  }, info) => {
+    const phone = info.project.name === 'phone';
+    if (phone) await small(page);
+    await openNews(page);
+    const mine = page.locator('.send__desk .send__read-text');
+    const keyIn = await hand(page);
+    await keyIn(`T${'E'.repeat(39)}`);
+    await expect(mine).toHaveText(/E{30}/);
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    const before = await key(page).boundingBox();
+    /** Whether the first or the last letter is inside the line's window. */
+    const shows = (end: 'first' | 'newest') =>
+      mine.evaluate((el, end) => {
+        const text = el.firstChild as Text;
+        const range = document.createRange();
+        range.setStart(text, end === 'first' ? 0 : text.length - 1);
+        range.setEnd(text, end === 'first' ? 1 : text.length);
+        const c = range.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        return c.left >= box.left - 1 && c.right <= box.right + 4;
+      }, end);
+    expect(await shows('first'), 'the line is long enough to leave').toBe(false);
+    const box = await mine.boundingBox();
+    if (!box) throw new Error('no reading');
+    const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+
+    if (phone && !safari) {
+      // A finger, dragged to the right a few times.
+      const cdp = await page.context().newCDPSession(page);
+      const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at?: number) =>
+        cdp.send('Input.dispatchTouchEvent', {
+          type,
+          touchPoints: at === undefined ? [] : [{ x: at, y }],
+        });
+      for (let swipe = 0; swipe < 4; swipe++) {
+        await touch('touchStart', box.x + 10);
+        for (let at = box.x + 30; at < box.x + box.width; at += 20) await touch('touchMove', at);
+        await touch('touchEnd');
+        await page.waitForTimeout(300);
+      }
+    } else if (!phone) {
+      // A plain mouse wheel, which only turns up and down.
+      await page.mouse.move(x, y);
+      await page.mouse.wheel(0, -3000);
+    }
+    if (!(phone && safari)) {
+      await expect.poll(() => shows('first'), { message: 'by finger or mouse' }).toBe(true);
+      expect(await key(page).boundingBox(), 'the key, after looking back').toEqual(before);
+      await keyIn('T');
+      await expect.poll(() => shows('newest'), { message: 'the next letter' }).toBe(true);
+    }
+
+    // The keyboard: Tab reaches the line, and the arrows move along it.
+    await mine.focus();
+    await expect(mine).toBeFocused();
+    for (let i = 0; i < 60; i++) await page.keyboard.press('ArrowLeft');
+    await expect.poll(() => shows('first'), { message: 'by keyboard' }).toBe(true);
+    expect(await key(page).boundingBox(), 'the key, after the arrows').toEqual(before);
+    await keyIn('E');
+    await expect.poll(() => shows('newest'), { message: 'the letter after' }).toBe(true);
+  });
+
   // 200% text on the smallest phone (morse-large-text.spec.ts).
   for (const [place, open, fits] of [
     ['the letter drill', openDrill, true],
@@ -534,7 +646,7 @@ test.describe('The key is in sight (#1557)', () => {
     ['the Radio Room', openRadio, false],
     ['the finale', openFinale, false],
   ] as const)
-    test(`200% text, ${place}: the key and the letter to key are on the screen together`, async ({
+    test(`200% text, ${place}: the key, the letter, the reading and Done on one screen`, async ({
       page,
     }, info) => {
       onPhoneOnly(info);
@@ -542,14 +654,15 @@ test.describe('The key is in sight (#1557)', () => {
       await open(page);
       await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
       await page.evaluate(() => document.fonts.ready);
-      const parts = fits ? desk(page) : { key: key(page), 'letter to key': letter(page) };
       await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
       // Where the sentence above and the desk don't both fit, the player scrolls past it.
       if (!fits)
         await letter(page).evaluate((el) =>
           scrollTo({ top: el.getBoundingClientRect().top + scrollY - 8, behavior: 'instant' }),
         );
-      expect(await settled(page, () => hidden(parts))).toEqual([]);
+      // Done too. The two places where it doesn’t fit aren’t these: the second try (a sentence
+      // and a quote above the desk) and your own news, where Done may be under the edge.
+      expect(await settled(page, () => hidden(desk(page)))).toEqual([]);
     });
 
   for (const [place, open] of [
@@ -570,6 +683,14 @@ test.describe('The key is in sight (#1557)', () => {
       expect(
         await settled(page, () => hidden({ key: key(page), 'what the tower read': tower(page) })),
       ).toEqual([]);
+      // Each line's name is whole beside its letters, and in no capitals (they take more room).
+      const labels = await page.locator('.send__read-label').evaluateAll((all) =>
+        all.map((el) => ({
+          cut: el.scrollWidth > el.clientWidth,
+          capitals: getComputedStyle(el).textTransform === 'uppercase',
+        })),
+      );
+      expect(labels).toEqual(labels.map(() => ({ cut: false, capitals: false })));
     });
 
   test('buttons are thumb-sized, Start over is first, and Done stands clear of the key', async ({

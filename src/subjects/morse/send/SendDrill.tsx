@@ -372,8 +372,13 @@ export function Keying({
     const box = words.current;
     const letters = box?.querySelectorAll<HTMLElement>('.send__char');
     const here = letters?.[Math.min(sent.length, letters.length - 1)];
-    if (!box || !here) return;
+    const last = letters?.[letters.length - 1];
+    if (!box || !here || !last) return;
+    const measure = () =>
+      box.toggleAttribute('data-long', last.offsetTop + last.offsetHeight > box.clientHeight);
+    measure();
     const follow = () => {
+      measure();
       const row = here.offsetHeight + parseFloat(getComputedStyle(box).rowGap);
       box.scrollTop = here.offsetTop - (box.clientHeight > 3 * here.offsetHeight ? row : 0);
     };
@@ -428,10 +433,7 @@ export function Keying({
       )}
       <p className="send__read" aria-live="polite">
         <span className="send__read-label">{readLabel}</span>
-        <span className="send__read-text">
-          {decoded.text || (decoded.keying ? '' : '…')}
-          {decoded.keying && <span className="send__keying" aria-label="keying" />}
-        </span>
+        <ReadText label={readLabel} decoded={decoded} />
       </p>
       <Strip marks={marks} downAt={downAt} now={now} />
       <button
@@ -490,6 +492,56 @@ export function Keying({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * The line of what was read. Its newest end comes into sight at each letter; a finger, the mouse
+ * wheel or the arrow keys look back.
+ */
+export function ReadText({
+  label,
+  decoded,
+  testId,
+}: {
+  label: string;
+  decoded: Decoded;
+  testId?: string;
+}) {
+  const line = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = line.current;
+    if (!el) return;
+    const end = () => (el.scrollLeft = el.scrollWidth);
+    end();
+    window.addEventListener('resize', end);
+    return () => window.removeEventListener('resize', end);
+  }, [decoded.text, decoded.keying]);
+  // A plain mouse wheel only turns up and down. Not React's onWheel: it can't stop the page.
+  useEffect(() => {
+    const el = line.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, []);
+
+  return (
+    <span
+      className="send__read-text"
+      data-testid={testId}
+      ref={line}
+      tabIndex={0}
+      role="group"
+      aria-label={label}
+    >
+      {decoded.text || (decoded.keying ? '' : '…')}
+      {decoded.keying && <span className="send__keying" aria-label="keying" />}
+    </span>
   );
 }
 

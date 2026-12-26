@@ -514,8 +514,8 @@ function Turn({
           readRight={keyedRight}
           asksAgain={(missed) => (
             <>
-              {op.name} sends <strong>{op.agn}</strong> They read “{missed || '…'}”. Send it once
-              more.
+              {op.name} sends <strong>{op.agn}</strong> They read{' '}
+              <span className="qso__read">“{missed || '…'}”</span>. Send it once more.
             </>
           )}
           onMissed={() => {

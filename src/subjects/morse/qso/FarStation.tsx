@@ -264,7 +264,8 @@ function Answer({
       readRight={keyedRight}
       asksAgain={(missed) => (
         <>
-          The far station sends <strong>AGN?</strong> It read “{missed || '…'}”. Send it once more.
+          The far station sends <strong>AGN?</strong> It read{' '}
+          <span className="qso__read">“{missed || '…'}”</span>. Send it once more.
         </>
       )}
       onDone={onDone}

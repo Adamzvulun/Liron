@@ -7,7 +7,7 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { decode, START_DIT_MS, type Mark } from '../send/decoder.ts';
 import { useDeskAudio, type Audio } from '../send/deskAudio.ts';
-import { Keying, Strip } from '../send/SendDrill.tsx';
+import { Keying, Strip, ReadText } from '../send/SendDrill.tsx';
 import { Sidetone } from '../send/sidetone.ts';
 import { Playback } from './playback.ts';
 import '../lesson/lesson.css';
@@ -203,10 +203,7 @@ function Line({
       <div className="lesson__card wood-board wire__theirs">
         <p className="send__read" aria-live="polite">
           <span className="send__read-label">{friend.name} keys</span>
-          <span className="send__read-text" data-testid="wire-heard">
-            {heard.text || (heard.keying ? '' : '…')}
-            {heard.keying && <span className="send__keying" aria-label="keying" />}
-          </span>
+          <ReadText label={`${friend.name} keys`} decoded={heard} testId="wire-heard" />
         </p>
         <Strip marks={[...marks]} downAt={held} now={now} />
       </div>
