@@ -376,51 +376,56 @@ test('when the list can’t be read it says so and still sends; after a reload, 
   expect(server.calls[0]?.p_place).toMatch(/square/i);
 });
 
-test('Adam’s answer is told on the closed row and read under the form, all as letters', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 700 });
-  const html = '<img src=x onerror="window.pwned=1">';
-  const link = `see https://example.com/${'long'.repeat(20)}`;
-  const row = (id: string, more: Partial<Row>): Row => ({
-    id: `00000000-0000-4000-8000-0000000000${id}`,
-    kind: 'bug',
-    body: '',
-    place: 'Signal Tower',
-    version,
-    user_agent: 'e2e',
-    screen: '320x700',
-    created_at: '2026-12-20T12:00:00Z',
-    closed_at: null,
-    answer: null,
-    ...more,
+// The dates on screen are the reader’s own day: noon UTC is the next one from UTC+12 on.
+test.describe(() => {
+  test.use({ timezoneId: 'UTC' });
+
+  test('Adam’s answer is told on the closed row and read under the form, all as letters', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    const html = '<img src=x onerror="window.pwned=1">';
+    const link = `see https://example.com/${'long'.repeat(20)}`;
+    const row = (id: string, more: Partial<Row>): Row => ({
+      id: `00000000-0000-4000-8000-0000000000${id}`,
+      kind: 'bug',
+      body: '',
+      place: 'Signal Tower',
+      version,
+      user_agent: 'e2e',
+      screen: '320x700',
+      created_at: '2026-12-20T12:00:00Z',
+      closed_at: null,
+      answer: null,
+      ...more,
+    });
+    await start(page, [
+      row('a2', { body: html, created_at: '2026-12-27T12:00:00Z' }),
+      row('a1', {
+        body: link,
+        created_at: '2026-12-24T12:00:00Z',
+        closed_at: '2026-12-26T12:00:00Z',
+        answer: '<b>Fixed</b> in the next one',
+      }),
+    ]);
+    await page.goto('/settings');
+    await expect(reportRow(page)).toHaveAccessibleDescription('Adam answered on Dec 26');
+    await reportRow(page).click();
+    const items = page.getByRole('listitem').filter({ hasText: /Waiting|Closed/ });
+    await expect(items).toHaveCount(2);
+    await expect(items.nth(0)).toContainText(html);
+    await expect(items.nth(0)).toContainText('Dec 27');
+    await expect(items.nth(0)).toContainText('Waiting');
+    await expect(items.nth(1)).toContainText(link);
+    await expect(items.nth(1)).toContainText('Closed');
+    await expect(items.nth(1)).toContainText('<b>Fixed</b> in the next one');
+    await expect(items.getByRole('link')).toHaveCount(0);
+    await expect(page.locator('img[src="x"]')).toHaveCount(0);
+    expect(await page.evaluate(() => 'pwned' in window)).toBe(false);
+    await doubled(page);
+    expect(await sideways(page)).toEqual([]);
+    expect(await axe(page)).toEqual([]);
   });
-  await start(page, [
-    row('a2', { body: html, created_at: '2026-12-27T12:00:00Z' }),
-    row('a1', {
-      body: link,
-      created_at: '2026-12-24T12:00:00Z',
-      closed_at: '2026-12-26T12:00:00Z',
-      answer: '<b>Fixed</b> in the next one',
-    }),
-  ]);
-  await page.goto('/settings');
-  await expect(reportRow(page)).toHaveAccessibleDescription('Adam answered on Dec 26');
-  await reportRow(page).click();
-  const items = page.getByRole('listitem').filter({ hasText: /Waiting|Closed/ });
-  await expect(items).toHaveCount(2);
-  await expect(items.nth(0)).toContainText(html);
-  await expect(items.nth(0)).toContainText('Dec 27');
-  await expect(items.nth(0)).toContainText('Waiting');
-  await expect(items.nth(1)).toContainText(link);
-  await expect(items.nth(1)).toContainText('Closed');
-  await expect(items.nth(1)).toContainText('<b>Fixed</b> in the next one');
-  await expect(items.getByRole('link')).toHaveCount(0);
-  await expect(page.locator('img[src="x"]')).toHaveCount(0);
-  expect(await page.evaluate(() => 'pwned' in window)).toBe(false);
-  await doubled(page);
-  expect(await sideways(page)).toEqual([]);
-  expect(await axe(page)).toEqual([]);
 });
 
 test('a friend’s name never goes along; your own house is a place', async ({ page }) => {
