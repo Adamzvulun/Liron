@@ -15,6 +15,7 @@ export function Playing({
   place,
   guard,
   opened = false,
+  first,
   to,
   line,
   back,
@@ -26,6 +27,8 @@ export function Playing({
   guard: typeof replayApi;
   /** The keeper's Open (#1554). */
   opened?: boolean;
+  /** A step never done (#1548): nothing here is “again”. */
+  first?: boolean;
   /** The way back's name. */
   to: string;
   line: string;
@@ -35,7 +38,7 @@ export function Playing({
   // Both fixed as it opens: a lesson reads its api once.
   const [guarded] = useState(() => guard(api, replay.state));
   const [lesson] = useState(() => replay.render);
-  const value = useMemo(() => ({ back, again, opened }), [back, again, opened]);
+  const value = useMemo(() => ({ back, again, opened, first }), [back, again, opened, first]);
   useEffect(() => {
     // A key that opened this, held or doubled, takes nothing in it.
     guardPage();

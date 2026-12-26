@@ -43,6 +43,7 @@ const DOORS: readonly HallDoor[] = [
   'koch',
   'recognition',
   'trial',
+  'skipped',
   'sending',
   'lamp',
   'words',
@@ -59,7 +60,8 @@ const DOORS: readonly HallDoor[] = [
  * Koch lessons (#31), Instant Recognition (#32), the trials (#34), sending (#35–#37) and the
  * Codebook's words (#154), and the rank trials: the Lamp Signal (#175), the Night Watch (#179) and
  * the Far Station (#178), and the Radio Room on the air (E16). Opening a door with ?open=koch, ?open=recognition, ?open=trial,
- * ?open=sending, ?open=lamp, ?open=words, ?open=watch, ?open=far or ?open=radio in the address goes straight
+ * ?open=sending, ?open=lamp, ?open=words, ?open=watch, ?open=far, ?open=radio or
+ * ?open=skipped (the first trial a placed player was put past, #1548) in the address goes straight
  * there (for tests), and ?open=journey to the road’s own screen. For an admin, &level=<n> adds the lesson (koch, recognition) or chapter (trial, words)
  * to view; anyone else's is ignored. The finale, Forty Winters (task 4.2), opens with ?open=beacon.
  */
@@ -68,9 +70,12 @@ function Tower({ api }: { api: SubjectApi }) {
     typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('open'),
   );
   // ?open=rush (a challenge taken on in the Arena, task 3.4) opens the Codebook into a rush.
-  const [opened] = useState<'hall' | HallDoor>(() =>
-    opening === 'rush' ? 'words' : (DOORS.find((d) => d === opening) ?? 'hall'),
-  );
+  const [opened] = useState<'hall' | HallDoor>(() => {
+    // A reload on a skipped trial stays on it: back in the journey, a trial is not a visit.
+    if (typeof window !== 'undefined' && window.history.state?.station === 'skipped')
+      return 'skipped';
+    return opening === 'rush' ? 'words' : (DOORS.find((d) => d === opening) ?? 'hall');
+  });
   const { view, show, visit, over, room, setRoom, left } = useStation(opened, DOORS, roomOf);
   // Counts doors opened from a result screen, so the same door opens afresh.
   const [round, setRound] = useState(0);
@@ -156,6 +161,9 @@ function Tower({ api }: { api: SubjectApi }) {
             {view === 'radio' && <RadioRoom api={api} onFar={() => show('far')} />}
             {view === 'beacon' && <FortyWinters api={api} onRoom={() => go('radio')} />}
             {view === 'trial' && <Trial api={levelApi} onLeave={toHall} />}
+            {view === 'skipped' && (
+              <Trial api={api} skipped onLeave={over ? back : () => show('journey')} />
+            )}
           </Fragment>
         </RoadGuide>
       </RetryBoundary>

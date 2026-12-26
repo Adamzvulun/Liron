@@ -291,8 +291,26 @@ export const MORSE_ROAD: readonly RoadStep[] = built.steps;
 export const MORSE_ROAD_CHAPTERS: readonly RoadChapter[] = built.chapters;
 export const QUESTLINE = CHAPTERS[0]?.questline ?? 'The Silent Beacon';
 
+/**
+ * Does the step stand before the first one a placed player was put at (the lamp after their last
+ * known letter; with every letter known, the last trial)? False for someone never placed.
+ */
+function beforeStart(s: RoadStep, p: MorseProgress): boolean {
+  if (!p.placed) return false;
+  const next = KOCH[p.placed];
+  const first = next ? `lamp:${next}` : `trial:${CHAPTERS.length}`;
+  return MORSE_ROAD.indexOf(s) < MORSE_ROAD.findIndex((x) => x.id === first);
+}
+
+/**
+ * Counted as done but never done: a lesson before the start, or another step there whose own
+ * check is still false. The journey must not claim it.
+ */
+export const morseSkipped = (s: RoadStep, p: MorseProgress) =>
+  beforeStart(s, p) && (s.kind === 'lesson' || !(s as Built).done(p));
+
 export const morseRules: RoadRules<MorseProgress> = {
-  done: (s, p) => (s as Built).done(p),
+  done: (s, p) => (s as Built).done(p) || beforeStart(s, p),
   open: (s, p) => (s as Built).open(p),
   // Nothing in the tower needs a second day or an allowance: its contacts fall back to a script.
   waiting: () => null,
