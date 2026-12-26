@@ -16,6 +16,7 @@ import { hearCard, hearPool, markPlaced, pickSentences, type HearCard } from './
 import { heardWhole, reportHear, xpOfHear } from './report.ts';
 import { SLOW_RATE } from './shadow.ts';
 import { usePlayer } from './usePlayer.ts';
+import { guardPage } from '../../../core/player/useDialogFocus.ts';
 
 type Answered = { card: HearCard; meaning: boolean; order: boolean };
 type Player = ReturnType<typeof usePlayer>;
@@ -231,6 +232,10 @@ function HearQuestion({
     refocus.current = true;
     setPlaced((p) => (p.includes(id) || p.length >= words.length ? p : [...p, id]));
   };
+  // One held Enter places one word, and never goes on to press “Next” (#1412).
+  useEffect(() => {
+    if (placed.length) guardPage();
+  }, [placed]);
   // Focus follows the player: the words after a pick, then the next tile left (WCAG 2.4.3).
   useEffect(() => {
     if (picked !== null) bank$.current?.focus();

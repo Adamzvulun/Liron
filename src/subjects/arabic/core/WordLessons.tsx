@@ -12,6 +12,7 @@ import {
   type ArabicProgress,
 } from '../progress.ts';
 import { endsSentence, longChoices, seeded } from '../lesson/questions.ts';
+import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
 import { ArabicText, FitWord } from '../ArabicText.tsx';
 import { regularStatus, type Regular } from '../questline.ts';
 import { useAudio } from '../lesson/useAudio.ts';
@@ -904,6 +905,11 @@ function MeetWord({
   useEffect(() => {
     play(word.audio);
   }, [play, word.audio]);
+  // The next word's button comes under a held Enter or a second tap (#1412).
+  useEffect(() => {
+    guardPage();
+    guardTap();
+  }, []);
   return (
     <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">
@@ -950,6 +956,12 @@ function Ask({
   const sound = useSound(rawPlay);
   const { play } = sound;
   const [picked, setPicked] = useState<string | null>(null);
+  // “Next” takes the focus: not for the Enter that answered, still held (#1412).
+  useEffect(() => {
+    if (picked === null) return;
+    guardPage();
+    guardTap();
+  }, [picked]);
   const { word, kind } = question;
   const deaf = picked === null && kind === 'listen' && sound.deaf([word.audio]);
   useEffect(() => {

@@ -6,6 +6,7 @@ import { seeded } from '../lesson/questions.ts';
 import { useAudio } from '../lesson/useAudio.ts';
 import { SoundNotice } from '../lesson/Sound.tsx';
 import { useSound, type Play } from '../lesson/useSound.ts';
+import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
 import { enoughAnswered, parseProgress, type ArabicProgress } from '../progress.ts';
 import { DECK, ECHO_POOL, wordsFrom, type Word } from '../words.ts';
 import {
@@ -336,6 +337,12 @@ function Ask({
   const sound = useSound(rawPlay);
   const { play } = sound;
   const [picked, setPicked] = useState<Side | null>(null);
+  // “Next” takes the focus: not for the Enter that answered, still held (#1412).
+  useEffect(() => {
+    if (picked === null) return;
+    guardPage();
+    guardTap();
+  }, [picked]);
   const audio = audioOf(question);
   const deaf = picked === null && sound.deaf([audio]);
   const played = useRef(false);

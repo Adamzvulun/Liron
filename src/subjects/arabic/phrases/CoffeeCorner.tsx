@@ -7,6 +7,7 @@ import { endsSentence, longChoices, seeded } from '../lesson/questions.ts';
 import { useAudio } from '../lesson/useAudio.ts';
 import { SoundNotice } from '../lesson/Sound.tsx';
 import { useSound, type Play } from '../lesson/useSound.ts';
+import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
 import { DECK } from '../words.ts';
 import {
   PHRASE_SETS,
@@ -404,6 +405,11 @@ function MeetPhrase({
   useEffect(() => {
     play(phrase.audio);
   }, [play, phrase.audio]);
+  // The card's “Next” can come under a second tap, at large text (#1412).
+  useEffect(() => {
+    guardPage();
+    guardTap();
+  }, []);
   return (
     <div className="lesson__card wood-board arabic__meet">
       <p className="lesson__kicker">
@@ -439,6 +445,12 @@ function Understand({
   const sound = useSound(rawPlay);
   const { play } = sound;
   const [picked, setPicked] = useState<string | null>(null);
+  // “Next” takes the focus: not for the Enter that answered, still held (#1412).
+  useEffect(() => {
+    if (picked === null) return;
+    guardPage();
+    guardTap();
+  }, [picked]);
   const { phrase } = question;
   const deaf = picked === null && sound.deaf([phrase.audio]);
   useEffect(() => {

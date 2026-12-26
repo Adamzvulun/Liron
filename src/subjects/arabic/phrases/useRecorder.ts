@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { holdForRecording } from '../../../core/audio.ts';
 import { lessonsPaused, onPause } from '../../../core/pause.ts';
+import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
 
 export type RecorderState =
   'idle' | 'starting' | 'recording' | 'denied' | 'missing' | 'failed' | 'unsupported';
@@ -144,8 +145,18 @@ export function useRecorder() {
     };
   }, [supported]);
 
-  const start = useCallback(async () => (await core.current?.start()) ?? false, []);
-  const stop = useCallback(() => core.current?.stop(), []);
+  // The record button and Stop trade places: the second of a double tap, or a held Enter, must
+  // not end the new take or start another (#1412).
+  const start = useCallback(async () => {
+    guardPage();
+    guardTap();
+    return (await core.current?.start()) ?? false;
+  }, []);
+  const stop = useCallback(() => {
+    guardPage();
+    guardTap();
+    core.current?.stop();
+  }, []);
   const reset = useCallback(() => setTake(null), []);
 
   return { state, url, blob: take?.blob ?? null, start, stop, reset };
