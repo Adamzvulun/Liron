@@ -52,6 +52,8 @@ import '../lesson/lesson.css';
 import './words.css';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { ChallengeOffer } from '../../../core/fellowship/ChallengeOffer.tsx';
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
 import { Button } from '../../../core/ui/Button.tsx';
@@ -90,6 +92,7 @@ export function WordDrill({
   /** Open on the Night Watch's door, or straight into a rush (a challenge taken on, task 3.4). */
   start?: 'watch' | 'rush';
 }) {
+  const replay = usePlayingAgain() !== null;
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -246,7 +249,9 @@ export function WordDrill({
     <section className="lesson words" aria-label="The Codebook">
       {saveFailed && (
         <p className="lesson__warning" role="alert">
-          Your last round couldn’t be saved. Your next round will try again.
+          {replay
+            ? REPLAY_NOT_SAVED
+            : 'Your last round couldn’t be saved. Your next round will try again.'}
         </p>
       )}
       {longLine > 0 ? (
@@ -641,16 +646,19 @@ function WatchIntro({
   onBegin: () => void;
   onPractice: () => void;
 }) {
+  const replay = usePlayingAgain() !== null;
   return (
     <div className="lesson__card wood-board lesson__start">
-      <p className="lesson__kicker">Trial · the Telegraphist’s rank</p>
+      <p className="lesson__kicker">{replay ? 'Trial' : 'Trial · the Telegraphist’s rank'}</p>
       <h2 className="lesson__title">The Night Watch</h2>
       <p>
         All night the wire talks, and the watch copies it in their head. {WATCH_WORDS} common words
-        at a full {wpm} wpm, each heard once. There is no AGN on the night wire. Copy {WATCH_PASS}{' '}
-        of them.
+        at a full {wpm} wpm, each heard once. There is no AGN on the night wire.
+        {!replay && ` Copy ${WATCH_PASS} of them.`}
       </p>
-      {passed && <p className="lesson__note">Passed. You can keep the watch again for practice.</p>}
+      {passed && !replay && (
+        <p className="lesson__note">Passed. You can keep the watch again for practice.</p>
+      )}
       {ready ? (
         <Button onClick={onBegin}>Keep the watch</Button>
       ) : (
@@ -658,11 +666,13 @@ function WatchIntro({
           Opens once you’ve learned all {MORSE_CHARS.length} characters.
         </p>
       )}
-      <div className="lesson__actions">
-        <Button kind="plain" onClick={onPractice}>
-          Practice in the Codebook
-        </Button>
-      </div>
+      {!replay && (
+        <div className="lesson__actions">
+          <Button kind="plain" onClick={onPractice}>
+            Practice in the Codebook
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -682,6 +692,28 @@ function WatchResultCard({
   onAgain: () => void;
   onPractice: () => void;
 }) {
+  const list = (
+    <ul className="words__list">
+      {attempts.map((a, i) => (
+        <li key={i} className={isRight(a) ? 'is-right' : 'is-wrong'}>
+          <strong>{written(a.word)}</strong>
+          {!isRight(a) && <span> you copied {a.typed}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+  if (usePlayingAgain())
+    return (
+      <div className="lesson__card wood-board words__result">
+        <ReplayEnd
+          kind="words"
+          share={result.right / result.total}
+          score={`${result.right} / ${result.total}`}
+        >
+          {list}
+        </ReplayEnd>
+      </div>
+    );
   return (
     <div className="lesson__card wood-board words__result">
       <p className={`lesson__pct${result.passed ? ' is-good' : ''}`}>
@@ -693,14 +725,7 @@ function WatchResultCard({
           ? 'Dawn, and nothing missed'
           : `The watch needs ${WATCH_PASS} of ${WATCH_WORDS}`}
       </h2>
-      <ul className="words__list">
-        {attempts.map((a, i) => (
-          <li key={i} className={isRight(a) ? 'is-right' : 'is-wrong'}>
-            <strong>{written(a.word)}</strong>
-            {!isRight(a) && <span> you copied {a.typed}</span>}
-          </li>
-        ))}
-      </ul>
+      {list}
       <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
         <Button kind="plain" onClick={onPractice}>
