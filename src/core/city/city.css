@@ -46,7 +46,7 @@
 /* Over the signs: a walk toward a door passes in front of the Caravanserai's board. */
 .city__avatar {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   inset: 0;
   pointer-events: none;
 }
@@ -93,7 +93,7 @@
    sign (layout.ts, SIGN_SPOTS). */
 .city__plaque {
   position: absolute;
-  z-index: 1;
+  z-index: 2; /* over the figures’ drawings */
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -595,7 +595,6 @@
   position: absolute;
   display: block;
   text-decoration: none;
-  pointer-events: none;
 }
 
 /* Nour by the compass (#406): a button, so a keyboard reaches them too. */
@@ -606,11 +605,17 @@
   border: 0;
   background: none;
   cursor: pointer;
+}
+
+/* Every figure's drawing lies over every figure's box, so a box's empty air never takes a press
+   from another who is drawn there (#1594), and elsewhere is still its own figure's to tap. The
+   soft shadows are not the figure. */
+:is(.city__friend, .city__nour) svg {
+  position: relative;
+  z-index: 1;
   pointer-events: none;
 }
 
-/* A press takes what is drawn of a figure, never its empty box, which lay over the neighbors
-   (#1594). The soft shadows are not the figure. */
 :is(.city__friend, .city__nour) svg *,
 .city__friend-name {
   pointer-events: visiblePainted;
@@ -641,7 +646,7 @@
    meet; the whole name stays in the link's label. */
 .city__friend-name {
   position: absolute;
-  z-index: 1; /* over Nour’s button, drawn later: a tap on a name goes to that name */
+  z-index: 2; /* over Nour’s drawing: a tap on a name goes to that name */
   left: 50%;
   top: calc(100% - 17px); /* under the boots, which reach below the spot (figure.ts) */
   translate: -50% 0;

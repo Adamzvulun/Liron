@@ -2079,16 +2079,10 @@ test.describe('Nour’s meeting card', () => {
             () =>
               keeper(page).evaluate((el) => {
                 const r = el.getBoundingClientRect();
-                // The air in her box takes no press (#1594): for this look, the whole box does, so
-                // only what lies over it is found.
-                const box = el as HTMLElement;
-                box.style.pointerEvents = 'auto';
-                const under = [0.1, 0.5, 0.9].filter(
+                return [0.1, 0.5, 0.9].filter(
                   (y) =>
                     !el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height * y)),
                 );
-                box.style.pointerEvents = '';
-                return under;
               }),
             `replay ${replay}`,
           )

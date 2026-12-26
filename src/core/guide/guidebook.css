@@ -237,7 +237,6 @@
   background: var(--plank);
 }
 
-/* A part with a small picture beside its words. */
 /* The picture hangs in the room left of its words. */
 .guidebook__parts [data-pictured] {
   position: relative;

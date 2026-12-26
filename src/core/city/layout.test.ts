@@ -424,6 +424,10 @@ describe('the camera further back on an upright phone (#1472)', () => {
     expect(y + 350 * scale).toBeCloseTo(96);
     expect(y - more + 1365 * scale).toBeCloseTo(296);
     expect(stepBack(390, 700, UPRIGHT_SHOWN, TALL_BOX, undefined, true).more).toBe(0);
+    // Taller top boards (#1414): the view slides that much further, so the highest sign clears them.
+    const tall = stepBack(320, 296, UPRIGHT_SHOWN, TALL_BOX, undefined, true, 120);
+    expect(tall.more - more).toBeCloseTo(24);
+    expect(tall.y - y).toBeCloseTo(24);
   });
 
   it('opens with every sign’s place in the view', () => {

@@ -46,18 +46,21 @@ export function stepBack(
   top = compassLow,
   /** Text larger than the app's own: signs that don't fit may then be slid to, down and up. */
   large = false,
+  /** How far down the top boards reach: larger text makes them taller (#1414). */
+  bar = TOP_BAR,
 ) {
   const [bx = 0, by = 0, bw = 0, bh = 0] = box;
   const scale = Math.max(width / shown, height / bh, width / bw);
   // How much further the view slides down, from the highest sign under the top to the lowest.
-  const more = large ? Math.max(0, TOP_BAR + (LOWEST - HIGHEST) * scale - height) : 0;
+  const more = large ? Math.max(0, bar + (LOWEST - HIGHEST) * scale - height) : 0;
   const within = (want: number, size: number, from: number, span: number) =>
     Math.min(Math.max(want, size - (from + span) * scale), -from * scale);
   return {
     scale,
     more,
+    bar,
     x: within(width / 2 - (STAGE.width / 2) * scale, width, bx, bw),
-    y: within(more ? TOP_BAR - HIGHEST * scale : top(height, scale), height + more, by, bh),
+    y: within(more ? bar - HIGHEST * scale : top(height, scale), height + more, by, bh),
   };
 }
 
