@@ -226,7 +226,8 @@ export function readAsked(
       : Math.max(3 * dit, 2.4 * within);
     const ratio = apart / within;
     // The zone's two ends and its middle, never far past what a gap inside a letter can be.
-    if (!honest) return Math.min(Math.sqrt(within * apart), 3 * dit);
+    // Below 3 dits, a textbook gap between letters, or clean ones run together.
+    if (!honest) return Math.min(Math.sqrt(within * apart), 2.7 * dit);
     if (presses.length === code.length) {
       return Math.min(Math.max(within * ratio ** 0.35, 1.3 * within), 3 * dit);
     }
