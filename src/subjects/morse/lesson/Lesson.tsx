@@ -128,7 +128,8 @@ export function KochLesson({ api }: { api: SubjectApi }) {
       warmup,
       runSeconds() === RUN_SECONDS ? undefined : 1, // a test's short run
     );
-    setProgress(next);
+    // A replay saves none of this, so its header stays as it was.
+    if (!replay) setProgress(next);
     setStage({ kind: 'result', score, passed: unlockedNow, warmup, rung });
     reportRun(api, next, score, unlockedNow, seconds, at).then(
       () => setSaveFailed(false),
