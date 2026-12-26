@@ -1,5 +1,4 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { guardTap } from '../player/useDialogFocus.ts';
 import { isLost, moveFocus } from '../ui/screenFocus.ts';
 import { PlayAgainButtons } from './PlayAgainButtons.tsx';
 import { replayLine } from './replay.ts';
@@ -29,8 +28,6 @@ export function ReplayEnd({
 }) {
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    // The second of a double tap on the last answer presses neither way on.
-    guardTap();
     if (isLost(document.activeElement)) moveFocus(title.current);
   }, []);
   return (

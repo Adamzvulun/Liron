@@ -1,22 +1,66 @@
 // What the caravanserai's journey shows (core/road/Journey.tsx), from the saved state.
 import type { RoadFacts } from '../../core/road/facts.ts';
 import type { JourneyData } from '../../core/road/Journey.tsx';
-import type { Again } from '../../core/road/replay.ts';
+import type { Again, Replay } from '../../core/road/replay.ts';
 import { localDay, type RoadStep } from '../../core/road/road.ts';
-import { parseProgress } from './progress.ts';
-import { ARABIC_ROAD, ARABIC_ROAD_CHAPTERS, arabicDone, arabicRoad } from './road.ts';
+import { WordLessons } from './core/WordLessons.tsx';
+import { EchoWell } from './echo/EchoWell.tsx';
+import { pictureOf } from './hall/rooms.ts';
+import { ScriptLesson } from './lesson/ScriptLesson.tsx';
+import { Trial } from './lesson/Trial.tsx';
+import { LESSONS } from './letters.ts';
+import { atLevel } from './level.ts';
+import { marksOfLesson } from './marks.ts';
+import { CoffeeCorner } from './phrases/CoffeeCorner.tsx';
+import { parseProgress, type ArabicProgress } from './progress.ts';
+import { REGULARS } from './questline.ts';
+import {
+  ARABIC_CHECKS,
+  ARABIC_ROAD,
+  ARABIC_ROAD_CHAPTERS,
+  arabicDone,
+  arabicRoad,
+} from './road.ts';
+
+/** The lesson that plays a finished step again, and the progress it is played with. */
+function replayOf(step: RoadStep, p: ArabicProgress): Omit<Replay, 'place'> | null {
+  const [kind, key] = step.id.split(':');
+  if (step.id === 'a-few-letters' || kind === 'lesson') {
+    const n = kind === 'lesson' ? Number(key) : 1;
+    const at = atLevel(p, 'lesson', n);
+    // Its cards count as met, or an old save would open at “Meet”.
+    const cards = [...(LESSONS[n - 1]?.letters ?? []), ...marksOfLesson(n)].map((c) => c.id);
+    return {
+      state: { ...at, met: [...new Set([...at.met, ...cards])] },
+      render: (api) => <ScriptLesson api={api} />,
+    };
+  }
+  // The Painted Sign; the other trials are the regulars'.
+  if (step.id === 'trial:1') return { state: p, render: (api) => <Trial api={api} /> };
+  const regular = REGULARS.find((r) => r.number === Number(key));
+  if (regular && kind === 'pass')
+    return {
+      state: atLevel(p, 'words', regular.wordChapter),
+      render: (api) => <WordLessons api={api} />,
+    };
+  if (regular && kind === 'trial')
+    return {
+      state: atLevel(p, 'regular', regular.wordChapter),
+      render: (api) => <WordLessons api={api} trial />,
+    };
+  const { set, pair } = ARABIC_CHECKS[step.id] ?? {};
+  if (set) return { state: { ...p, phraseSet: set }, render: (api) => <CoffeeCorner api={api} /> };
+  if (pair) return { state: atLevel(p, 'echo', pair), render: (api) => <EchoWell api={api} /> };
+  return null;
+}
 
 /** How a finished step is gone to again (core/road/replay.ts says how to give a Replay). */
-export function arabicAgain(step: RoadStep): Again {
-  // Letters lessons, word chapters, trials, phrase sets and sound pairs count where they are: they
-  // are only ever played again through the guard, so they have no button until #1533 gives them
-  // their Replay. Shadowing is at the echo well too, but is no sound pair.
-  const counts =
-    step.kind === 'lesson' ||
-    step.kind === 'trial' ||
-    step.door === 'phrases' ||
-    (step.door === 'echo' && step.id !== 'in-hassans-voice');
-  return step.kind === 'rank' || counts ? null : 'visit';
+export function arabicAgain(step: RoadStep, p: ArabicProgress): Again {
+  if (step.kind === 'rank') return null;
+  const replay = replayOf(step, p);
+  if (replay) return { ...replay, place: pictureOf(step.door) };
+  // A lesson or trial with no Replay has no button: its room would count it again.
+  return step.kind === 'lesson' || step.kind === 'trial' ? null : 'visit';
 }
 
 export const arabicJourney =
@@ -28,6 +72,6 @@ export const arabicJourney =
       steps: ARABIC_ROAD,
       chapters: ARABIC_ROAD_CHAPTERS,
       done: (step) => arabicDone(step, p),
-      again: arabicAgain,
+      again: (step) => arabicAgain(step, p),
     };
   };

@@ -99,6 +99,7 @@ const LINES = {
   letters: ['Those letters are settling in', 'The letters you missed are'],
   words: ['Those words are settling in', 'What you missed is'],
   contact: ['That contact went well', 'What you missed is'],
+  sounds: ['Those sounds are settling in', 'What you missed is'],
 } as const;
 
 /** The one line under a replay's score (0 to 1). */
