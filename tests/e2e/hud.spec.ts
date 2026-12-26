@@ -65,7 +65,13 @@ test('the HUD shows the streak and today’s goal, and the goal can change', asy
   await page.getByRole('link', { name: 'Settings' }).click();
   const settings = page.getByRole('region', { name: 'Settings' });
   await expect(settings.getByRole('button', { name: 'Sign out' })).toBeVisible();
-  await expect(settings.getByText(/daily goal|minutes a day/i)).toHaveCount(0);
+  // Only the privacy sentence may name it (#1639): all the region's text, hidden too, minus that.
+  const words = ((await settings.textContent()) ?? '').replace(/\s+/g, ' ');
+  const around = words.split(
+    'Adam can also change your name, your daily goal and the stories you follow, give you gold or gems, and put you back at the start of a subject.',
+  );
+  expect(around).toHaveLength(2);
+  expect(around.join(' ')).not.toMatch(/daily goal|minutes a day/i);
   await expect(settings.getByRole('button', { name: 'Change', exact: true })).toHaveCount(0);
 });
 
