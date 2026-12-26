@@ -4,9 +4,10 @@ import { SLATE_IDS } from '../../src/subjects/arabic/ranks.ts';
 import { arabicSeed } from '../../src/subjects/arabic/road.ts';
 import { morseSeed } from '../../src/subjects/morse/road.ts';
 import { aMoment } from './decorating.ts';
-import { expect, fadesDone, roundOver, test } from './fixtures.ts';
+import { expect, fadesDone, lineEndsSoon, roundOver, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 import { messageServer, start } from './message-server.ts';
+import { movableClock, moveClock } from './moved-clock.ts';
 import { LESSON_ROWS, SCREENS_AND_STATES } from './screens.ts';
 import { doublePress } from './second-tap.ts';
 
@@ -332,6 +333,43 @@ test('a keyboard on the loading screen’s icon is on the hall’s icon once it 
   await hallThere(page);
   await expect(page.locator('.hall-frame .message-icon')).toBeFocused();
 });
+
+for (const [hall, sign] of [
+  ['Signal Tower', TOWER],
+  ['Caravanserai', /^Caravanserai: /],
+] as const)
+  for (const width of [1280, 375])
+    test(`a keyboard on the ${hall}’s loading screen keeps its way back (${width} wide)`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await start(page);
+      await page.goto('/');
+      await expect(link(page, sign)).toBeVisible();
+      let arrive = () => {};
+      const records = new Promise<void>((done) => (arrive = done));
+      await page.route('**/rest/v1/**', async (route) => {
+        await records;
+        await route.fallback();
+      });
+      await link(page, sign).focus();
+      await page.keyboard.press('Enter');
+      const back = link(page, '← Back to the square');
+      await expect(back).toBeVisible();
+      // The loading screen’s title takes the focus; the way back is a Tab or two away.
+      for (let i = 0; i < 4; i++) {
+        if (await back.evaluate((el) => el === document.activeElement)) break;
+        await page.keyboard.press('Shift+Tab');
+      }
+      await expect(back).toBeFocused();
+      arrive();
+      await hallThere(page);
+      await expect(
+        page.locator('.hall-frame').getByRole('link', { name: /square$/i }),
+      ).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(link(page, sign)).toBeVisible();
+    });
 
 // ---- Time and sound stop ----
 
@@ -687,6 +725,149 @@ test('Space on the icon in a Koch run opens the form and adds no gap to the copy
   await expect.poll(at).toBeGreaterThan(stood);
 });
 
+test('closed by mouse in a Koch run, Space is a gap again, not the form', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'a computer');
+  await screen('koch-run')(page);
+  await messageServer(page);
+  const copied = page.getByTestId('copied');
+  const before = await copied.innerText();
+  await openForm(page);
+  await close(page);
+  await page.keyboard.press('Space');
+  await expect(copied).not.toHaveText(before);
+  await expect(form(page)).toHaveCount(0);
+});
+
+// ---- Space in the sending drill (#1574) ----
+
+const morseKey = (page: Page) => page.getByRole('button', { name: /^Morse key/ });
+const reading = (page: Page) => page.locator('.send__desk .send__read-text');
+const inDrill = (page: Page, name: string) =>
+  page.locator('.send__desk').getByRole('button', { name, exact: true });
+
+/** At the key, with K and M to send. */
+async function sitAtKey(page: Page) {
+  await signedIn(page, [], [], { unlocked: 2, met: ['K', 'M'] });
+  await messageServer(page);
+  await page.goto('/signal-tower?open=sending');
+  await page.getByRole('button', { name: 'Sit at the key' }).click();
+  await expect(morseKey(page)).toBeVisible();
+  await aMoment(page);
+}
+
+/** One press on the space bar, and the letter it makes, read. */
+async function dot(page: Page) {
+  await page.keyboard.press('Space', { delay: 60 });
+  await expect(reading(page)).toHaveText(/^[A-Z?]$/);
+  return reading(page).innerText();
+}
+
+/** By Tab, as a player at a keyboard gets there: from the key down the desk. */
+async function tabTo(page: Page, to: ReturnType<typeof inDrill>) {
+  await morseKey(page).focus();
+  for (let i = 0; i < 8; i++) {
+    if (await to.evaluate((el) => el === document.activeElement)) break;
+    await page.keyboard.press('Tab');
+  }
+  await expect(to).toBeFocused();
+}
+
+test('Space on the icon in the sending drill opens the form and keys nothing', async ({ page }) => {
+  await listenForTones(page);
+  await sitAtKey(page);
+  await icon(page).focus();
+  await page.keyboard.press('Space', { delay: 80 });
+  await expect(form(page)).toBeVisible();
+  await close(page);
+  await expect(icon(page)).toBeFocused();
+  await expect(reading(page)).toHaveText('…');
+  await expect(inDrill(page, 'Done')).toBeDisabled();
+});
+
+test('Space on Start over wipes the line, and keys nothing', async ({ page }) => {
+  await sitAtKey(page);
+  await dot(page);
+  await tabTo(page, inDrill(page, 'Start over'));
+  await page.keyboard.press('Space', { delay: 80 });
+  await expect(inDrill(page, 'Done')).toBeDisabled();
+  await expect(reading(page)).toHaveText('…');
+});
+
+test('Space on Hear it plays the line, and keys nothing', async ({ page }) => {
+  await listenForTones(page);
+  await sitAtKey(page);
+  const read = await dot(page);
+  await tabTo(page, inDrill(page, 'Hear it'));
+  await forgetTones(page);
+  await page.keyboard.press('Space', { delay: 80 });
+  await expect.poll(async () => (await tones(page)).made).toBeGreaterThan(0);
+  await expect(reading(page)).toHaveText(read);
+});
+
+test('Space on Done ends the drill with what was keyed, and nothing more', async ({ page }) => {
+  await sitAtKey(page);
+  const read = await dot(page);
+  await tabTo(page, inDrill(page, 'Done'));
+  await page.keyboard.press('Space', { delay: 80 });
+  await expect(page.getByRole('heading', { name: 'Your fist' })).toBeVisible();
+  await expect(page.locator('.send__compare div', { hasText: 'The tower read' })).toContainText(
+    new RegExp(`read${read.replace('?', '\\?')}$`),
+  );
+});
+
+test('Space on the key, the page or the words of the desk still keys', async ({ page }) => {
+  await sitAtKey(page);
+  for (const [where, focus] of [
+    ['the key', () => morseKey(page).focus()],
+    ['the page', () => page.evaluate(() => (document.activeElement as HTMLElement).blur())],
+    ['the line to key', () => page.getByRole('group', { name: /^Key: / }).focus()],
+    ['what the tower read', () => reading(page).focus()],
+  ] as const) {
+    await focus();
+    await page.keyboard.press('Space', { delay: 60 });
+    await expect(reading(page), where).toHaveText(/^[A-Z?]$/);
+    await inDrill(page, 'Start over').click();
+    await expect(reading(page), where).toHaveText('…');
+  }
+});
+
+test('after a click on Start over or Hear it, or a form closed by mouse, Space keys', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'a computer');
+  await sitAtKey(page);
+  const keys = async (after: string) => {
+    await page.keyboard.press('Space', { delay: 60 });
+    await expect(reading(page), after).toHaveText(/^[A-Z?]$/);
+    await expect(form(page), after).toHaveCount(0);
+  };
+  await inDrill(page, 'Start over').click();
+  await keys('a click on Start over');
+  await inDrill(page, 'Start over').click();
+  await aMoment(page);
+  await inDrill(page, 'Hear it').click();
+  await keys('a click on Hear it');
+  await inDrill(page, 'Start over').click();
+  await aMoment(page);
+  await openForm(page);
+  await close(page);
+  await keys('the form, closed by mouse');
+});
+
+test('“Hear it” in the sending drill is silent under the form', async ({ page }) => {
+  await listenForTones(page);
+  await sitAtKey(page);
+  await forgetTones(page);
+  await inDrill(page, 'Hear it').click();
+  await expect.poll(async () => (await tones(page)).sounding).toBeGreaterThan(0);
+  await openForm(page);
+  await expect.poll(async () => (await tones(page)).sounding).toBe(0);
+});
+
 // ---- The form's own file, loaded apart from the first load ----
 
 const FORM_FILE = /\/assets\/MessageBoard-[^/]*\.js/;
@@ -871,6 +1052,52 @@ test('ten minutes under the form are no part of a Codebook round’s minutes', a
   }
   await expect.poll(() => minutes.length).toBe(1);
   // Whole minutes or not: ten of them would be in it.
+  expect(minutes[0]).toBeLessThan(5);
+});
+
+test('ten minutes under the form are no part of a sending drill’s minutes', async ({ page }) => {
+  await movableClock(page);
+  const minutes = savedMinutes(page);
+  await sitAtKey(page);
+  await dot(page);
+  await openForm(page);
+  await moveClock(page, 600_000);
+  await close(page);
+  // The last key's time is the drill's end.
+  await page.keyboard.press('Space', { delay: 60 });
+  await inDrill(page, 'Done').click();
+  await expect(page.getByRole('heading', { name: 'Your fist' })).toBeVisible();
+  await expect.poll(() => minutes.length).toBe(1);
+  expect(minutes[0]).toBeLessThan(5);
+});
+
+test('ten minutes under the form are no part of Forty Winters’ minutes', async ({ page }) => {
+  test.setTimeout(90_000);
+  await movableClock(page);
+  await lineEndsSoon(page, 1);
+  await page.addInitScript(() => (Math.random = () => 0));
+  const minutes = savedMinutes(page);
+  await signedIn(page, [], [], {
+    unlocked: 41,
+    met: [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'],
+    ranks: ['listener', 'keyer', 'operator', 'telegraphist', 'signal-master', 'ghost'],
+    rankTrials: ['lamp-signal', 'far-station', 'night-watch'],
+  });
+  await messageServer(page);
+  await page.goto('/signal-tower?open=beacon&run=short');
+  await page.getByRole('button', { name: 'Listen' }).click();
+  await page.getByRole('button', { name: 'I have it' }).click({ timeout: 20_000 });
+  for (const answer of ['Forty winters', 'The light', 'Whether she is there'])
+    await page.getByLabel(answer, { exact: true }).check();
+  await page.getByRole('button', { name: 'Answer it' }).click();
+  await expect(morseKey(page)).toBeVisible();
+  await openForm(page);
+  await moveClock(page, 600_000);
+  await close(page);
+  await page.keyboard.press('Space', { delay: 60 });
+  await inDrill(page, 'Done').click();
+  await expect(page.getByRole('heading', { name: 'Not tonight' })).toBeVisible();
+  await expect.poll(() => minutes.length).toBe(1);
   expect(minutes[0]).toBeLessThan(5);
 });
 
