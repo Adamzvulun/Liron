@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
+import { again, APP_SCRIPT, hasLeft, hold, isUp, seen, skipTo, watch } from './opening.ts';
 
 // The gold drawing while Waymark opens (#1619, #1620, src/core/opening/): what the journeys
 // (opening-square, -links and -troubles) don’t cover.
@@ -86,6 +87,26 @@ test('a wait right after the first page does not bring the drawing back', async 
   await expect(drawing(page)).toHaveCount(0);
 });
 
+// Its `#root:has()` rules, left in the page, would have the browser check #root again at every
+// change under it for the rest of the visit.
+for (const [path, reducedMotion] of [
+  ['/', 'no-preference'],
+  ['/signal-tower', 'no-preference'],
+  ['/', 'reduce'],
+] as const)
+  test(`the drawing takes its styles with it: ${path}, motion ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await signedIn(page);
+    await page.goto(path);
+    await expect(drawing(page)).toHaveCount(0);
+    const left = await page.evaluate(() =>
+      [...document.styleSheets].map((s) => s.href).filter((href) => href?.includes('/opening')),
+    );
+    expect(left).toEqual([]);
+  });
+
 test('the app’s styles end up before those of code loaded later, which win', async ({ page }) => {
   await signedIn(page);
   await page.goto('/settings');
@@ -94,7 +115,7 @@ test('the app’s styles end up before those of code loaded later, which win', a
   const styles = await page
     .locator('head > link[rel="stylesheet"]')
     .evaluateAll((links) => links.map((l) => l.getAttribute('href')?.split(/\/assets\/|-/)[1]));
-  expect(styles.slice(0, 2)).toEqual(['opening', 'main']);
+  expect(styles[0]).toBe('main');
 });
 
 // The app’s stylesheet sits after the drawing, and public/first.js copies it into the head.
@@ -142,12 +163,62 @@ test('the page is still styled when public/first.js never arrives', async ({ pag
 });
 
 // The early styles get theme.css’s text size from the build (vite.config.ts).
-test('before the app’s styles come, the words already have the page’s text size', async ({
+test('before the app’s styles come, the words have the page’s text size and corners', async ({
   page,
 }) => {
   await page.route(SHEET, () => {});
   await page.goto('/login', { waitUntil: 'commit' });
   const words = page.getByRole('status').getByText('Opening the gates…');
   await expect(words).toHaveCSS('font-size', '18px');
+  // theme.css's --radius-small, on the board and on the button.
+  for (const part of ['.opening__board', '.opening button'])
+    await expect(page.locator(part)).toHaveCSS('border-radius', '8px');
   await expect(words).toHaveCSS('line-height', '24.3px');
+});
+
+test('the focus left on Try again goes to the place’s title when the drawing leaves', async ({
+  page,
+}) => {
+  await signedIn(page);
+  const app = await hold(page, APP_SCRIPT);
+  await page.goto('/house', { waitUntil: 'commit' });
+  await isUp(page);
+  await skipTo(page, 10_500);
+  await page.keyboard.press('Tab');
+  await expect(again(page)).toBeFocused();
+  await app.arrive();
+  await expect(drawing(page)).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Your House' })).toBeFocused();
+});
+
+// Reduced motion takes the movement away, not the wait for the square’s picture.
+test.describe('the square’s picture is late, with reduced motion', () => {
+  const PICTURE = '**/assets/square-*.avif';
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+  test('a picture within 1.5 seconds is waited for', async ({ page }) => {
+    await signedIn(page);
+    const late = await hold(page, PICTURE);
+    await page.goto('/', { waitUntil: 'commit' });
+    await expect(page.locator('#root .city')).toBeAttached();
+    await page.waitForTimeout(500);
+    await expect(drawing(page)).toBeVisible();
+    await late.arrive();
+    await expect(drawing(page)).toHaveCount(0);
+  });
+
+  test(
+    'held for good, the drawing goes after 1.5 seconds',
+    { tag: '@timing' },
+    async ({ page }) => {
+      await signedIn(page);
+      await watch(page);
+      await hold(page, PICTURE);
+      await page.goto('/', { waitUntil: 'commit' });
+      await hasLeft(page);
+      const { appAt = NaN, goneAt = NaN } = await seen(page);
+      expect(goneAt - appAt, 'from the app to no drawing, ms').toBeGreaterThanOrEqual(1_200);
+      expect(goneAt - appAt, 'from the app to no drawing, ms').toBeLessThan(3_000);
+    },
+  );
 });

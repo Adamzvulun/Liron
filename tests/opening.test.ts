@@ -8,8 +8,6 @@ import { describe, expect, it } from 'vitest';
 const WAIT = /<p(\s[^<>]*)?>\s*[A-Z][^<>{}]{3,60}…\s*<\/p>/g;
 /** Never on a first page: they come after a press. */
 const AFTER_A_PRESS = [
-  // Its box has the class (app__loading).
-  'Opening the gates',
   'Opening the songbook',
   'Reading the guest book',
   'Opening the check',

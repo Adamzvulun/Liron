@@ -76,13 +76,16 @@ const firstScript: Plugin = {
 const opening: Plugin = (() => {
   const file = (name: string) => readFileSync(`src/core/opening/${name}`, 'utf8');
   let build = false;
-  // theme.css's own line for the page's text size: it says it once, and the drawing comes first.
-  const textSize = () => {
-    const line = /^:root \{[^}]*?^\s*(font-size: [^;]+;)/m.exec(
-      readFileSync('src/core/theme.css', 'utf8'),
-    )?.[1];
-    if (!line) throw new Error('No root font-size line in src/core/theme.css');
-    return `:root { ${line} }\n`;
+  // theme.css's own lines for the page's text size and the small corner: it says each once, and
+  // the drawing comes first.
+  const fromTheme = () => {
+    const theme = readFileSync('src/core/theme.css', 'utf8');
+    const lines = [/^\s*(font-size: [^;]+;)/, /^\s*(--radius-small: [^;]+;)/].map((of) => {
+      const line = new RegExp(`^:root \\{[^}]*?${of.source}`, 'm').exec(theme)?.[1];
+      if (!line) throw new Error(`No :root line for ${of.source} in src/core/theme.css`);
+      return line;
+    });
+    return `:root { ${lines.join(' ')} }\n`;
   };
   return {
     name: 'opening',
@@ -94,7 +97,7 @@ const opening: Plugin = (() => {
       this.emitFile({
         type: 'asset',
         name: 'opening.css',
-        source: (textSize() + file('opening.css'))
+        source: (fromTheme() + file('opening.css'))
           .replace(/\/\*[\s\S]*?\*\//g, '')
           .replace(/\s+/g, ' '),
       });
@@ -102,7 +105,7 @@ const opening: Plugin = (() => {
     // The dev server’s copy of the same.
     transform(code, id) {
       if (!build && id.split('?')[0]?.endsWith('/core/opening/opening.css'))
-        return textSize() + code;
+        return fromTheme() + code;
     },
     transformIndexHtml: {
       order: 'post',

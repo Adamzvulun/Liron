@@ -386,7 +386,7 @@ function LoadingScene() {
   return (
     // Words only: a kept login is read at once, so a picture here would load and hardly ever show.
     <div className="app__loading">
-      <p className="wood-board" role="status">
+      <p className="wood-board app__loading-words" role="status">
         Opening the gates…
       </p>
     </div>

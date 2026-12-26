@@ -7,8 +7,8 @@
 // The names are opening.css's: "gone" as the ready page's way out, "fade" with no square picture.
 // Under the drawing the app is hidden, so its focus() calls do nothing (a place’s title, the
 // house’s). The last one refused is made again at the change that shows the app, before a hall’s
-// station finds the focus lost and takes it (screenFocus.ts): watching #root, deeper than the
-// body it watches, is told first.
+// station finds the focus lost and takes it (screenFocus.ts): Chromium tells observers in the
+// order they were made, and this one is made at the first refusal, before the station’s.
 const focus = HTMLElement.prototype.focus;
 let refused;
 let watch;
@@ -28,31 +28,41 @@ HTMLElement.prototype.focus = function (options) {
 };
 addEventListener('animationstart', function (e) {
   if (e.animationName !== 'opening-gone' && e.animationName !== 'opening-fade') return;
+  HTMLElement.prototype.focus = focus;
+  // The focus left on Try again goes too: give() only fills an empty focus, and nothing that has
+  // it may be hidden from a screen reader.
+  if (e.target.contains(document.activeElement)) document.activeElement.blur();
   if (e.animationName === 'opening-gone') {
     e.target.setAttribute('data-leaving', '');
     e.target.setAttribute('aria-hidden', 'true');
   }
-  HTMLElement.prototype.focus = focus;
   if (watch) watch.disconnect();
   give();
   refused = null;
 });
+// Its styles go with it: nothing needs them after it, and left in, their `#root:has()` rules have
+// the browser check #root again at every change under it.
 addEventListener('animationend', function (e) {
-  if (e.animationName === 'opening-gone' || e.animationName === 'opening-fade') e.target.remove();
+  if (e.animationName !== 'opening-gone' && e.animationName !== 'opening-fade') return;
+  e.target.remove();
+  document.querySelectorAll('link[href*="/opening"]').forEach(function (link) {
+    link.remove();
+  });
 });
 addEventListener('click', function (e) {
   if (e.target.closest && e.target.closest('.opening button')) location.reload();
 });
 // The build puts the app's stylesheet after the drawing, which then paints without it. Its place
 // is in the head, before the styles of code loaded later, which must win over it: a copy goes
-// there (cached, so no second download) and the first one leaves once the copy is in.
+// there (cached, so no second download), before the title, where the drawing's own is or was, and
+// the first one leaves once the copy is in.
 addEventListener('DOMContentLoaded', function () {
   document.querySelectorAll('body > link[rel="stylesheet"]').forEach(function (late) {
     const copy = late.cloneNode();
     copy.onload = function () {
       late.remove();
     };
-    document.head.querySelector('link[rel="stylesheet"]').after(copy);
+    document.head.querySelector('title').before(copy);
   });
 });
 // Opened before today: the drawing is there at once (opening.css).
