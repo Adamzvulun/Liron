@@ -1,6 +1,43 @@
 {
   "releases": [
     {
+      "version": "2.7.0",
+      "groups": [
+        {
+          "title": "Start Morse at your own level",
+          "lines": [
+            "Already know some Morse? If you haven’t started it yet, your first lesson now offers a short test. It finds your level, so you don’t have to start from scratch.",
+            "You choose whether to start there or earlier. You can go back to the beginning later and keep everything you’ve earned."
+          ]
+        },
+        {
+          "title": "Your own Morse",
+          "lines": [
+            "In your own news and on the wire, one-letter words like I and A stay apart, also when your timing is a little uneven. One word on its own, keyed with long pauses between its letters, still comes out in pieces."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "2.6.0",
+      "groups": [
+        {
+          "title": "Morse",
+          "lines": [
+            "Morse you key is read at your own pace. When the line is on the screen, a pause to think costs nothing, and a drill waits for your last letter.",
+            "In your own news and on the wire, words you key slowly now mostly stay whole, when you pause about twice as long between words. Very long pauses, or mostly one-letter words, can still go wrong."
+          ]
+        },
+        {
+          "title": "The Market",
+          "lines": [
+            "When new wares come at midnight, what the Market told you the day before goes with the old ones, and a tap at that very moment buys nothing.",
+            "When the Market can’t be reached, Try again shows that it is trying."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.5.0",
       "groups": [
         {

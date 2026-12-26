@@ -14,9 +14,11 @@ export function PlayAgainButtons() {
   if (!playing) return null;
   return (
     <>
-      <Button onClick={playing.back}>Back to your journey</Button>
+      <Button onClick={playing.back}>
+        {playing.opened ? 'Back to the keeper’s room' : 'Back to your journey'}
+      </Button>
       <Button kind="plain" onClick={playing.again}>
-        Play again
+        {playing.first ? 'Play once more' : 'Play again'}
       </Button>
     </>
   );

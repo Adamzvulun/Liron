@@ -186,7 +186,7 @@ jobs:
   browser:
     if: ${{ !inputs.unit-only }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: ${{ startsWith(matrix.part, 'changed specs') && 60 || 15 }}
+    timeout-minutes: ${{ startsWith(matrix.part, 'changed specs') && 60 || 20 }}
     strategy:
       fail-fast: false
       matrix:

@@ -1,9 +1,11 @@
 // The guard for playing a step again (#1532): after a session through it, what is saved is what
 // it was, and the minutes have gone up.
 import { describe, expect, it, vi } from 'vitest';
+import { NO_ROUNDS } from '../fellowship/challenges.ts';
+import { NO_WIRE } from '../fellowship/liveLinks.ts';
 import { memoryStore } from '../progress/store.ts';
 import { subjectApi } from '../progress/subjectApi.ts';
-import { replayApi } from './replay.ts';
+import { openedApi, replayApi } from './replay.ts';
 
 async function played() {
   const store = memoryStore();
@@ -90,5 +92,53 @@ describe('playing again (#1532)', () => {
     await expect(replay.voice(1, 'hi')).rejects.toThrow('Partner');
     expect(await replay.voiceOn()).toBe(false);
     expect(await replay.rounds.record('one', 'words', 5)).toBeNull();
+  });
+});
+
+describe('the keeper’s Open (#1554)', () => {
+  it('lets no write through, the minutes included, and answers each as saved', async () => {
+    const { store, api, writes, record, saved } = await played();
+    const before = await saved();
+    const opened = openedApi(api, { unlocked: 3 });
+    // Every member of the api, so one added there is walked here too.
+    expect(Object.keys(opened ?? {}).sort()).toEqual(Object.keys(api).sort());
+    await opened.saveSession({
+      state: { unlocked: 4 },
+      reviews: [{ itemId: 'm', grade: 'good' }],
+      results: [{ skill: 'receive', itemId: 'm', score: 1 }],
+      events: [{ kind: 'run-90' }],
+      xp: 20,
+      minutes: 4,
+    });
+    await opened.saveState({ unlocked: 4 });
+    await opened.awardXP(10);
+    await opened.recordPractice(5);
+    await expect(opened.recordReview('m', 'good')).resolves.toMatchObject({ reps: 1 });
+    await expect(opened.recordResult('receive', 'm', 1)).resolves.toHaveProperty('learner.rating');
+    opened.holdUnsaved()();
+    for (const write of writes) expect(write).not.toHaveBeenCalled();
+    expect(record).not.toHaveBeenCalled();
+    expect(await saved()).toEqual(before);
+    expect((await store.summary('morse')).minutes).toBe(1);
+    expect(await opened.loadState()).toEqual({ unlocked: 3 });
+    expect([opened.rounds, opened.wire]).toEqual([NO_ROUNDS, NO_WIRE]);
+  });
+
+  it('passes the reads, the partner and the voice to the real api', async () => {
+    const { api } = await played();
+    const spies = {
+      partner: vi.spyOn(api, 'partner').mockResolvedValue({} as never),
+      voice: vi.spyOn(api, 'voice').mockResolvedValue(new Blob()),
+      voiceOn: vi.spyOn(api, 'voiceOn').mockResolvedValue(true),
+      dueItems: vi.spyOn(api, 'dueItems'),
+      reviewStatus: vi.spyOn(api, 'reviewStatus'),
+    };
+    const opened = openedApi(api, {});
+    await opened.partner({} as never);
+    await opened.voice(1, 'x');
+    await expect(opened.voiceOn()).resolves.toBe(true);
+    await opened.dueItems();
+    await opened.reviewStatus(['k']);
+    for (const spy of Object.values(spies)) expect(spy).toHaveBeenCalledOnce();
   });
 });
