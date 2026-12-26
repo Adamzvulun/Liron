@@ -2,6 +2,7 @@
 // every subject. Content is data (CLAUDE.md). Each subject owns the shape of its items' `data`.
 import * as z from 'zod/mini';
 import { SUBJECT_ID } from '../subject.ts';
+import { MEDIA_PATH, MEDIA_PATH_MAX, PACK_SOURCE } from './patterns.ts';
 
 /** Ids are stable forever: progress and reviews point at them. Example: `char:K`, `pcav:0003`. */
 export const ContentId = z
@@ -18,7 +19,7 @@ export const SubjectId = z.string().check(z.regex(SUBJECT_ID));
 export const Media = z.object({
   kind: z.enum(['audio', 'image']),
   store: z.enum(['public', 'private']),
-  path: z.string().check(z.regex(/^[a-z0-9][a-z0-9/._-]*$/i), z.maxLength(256)),
+  path: z.string().check(z.regex(MEDIA_PATH), z.maxLength(MEDIA_PATH_MAX)),
 });
 
 export const Item = z.object({
@@ -46,7 +47,7 @@ export const Lesson = z.object({
 export const ContentPack = z.object({
   subject: SubjectId,
   /** Where it came from, e.g. `waymark` (our own) or `lingualism-pcav`. */
-  source: z.string().check(z.regex(/^[a-z][a-z0-9-]{1,39}$/)),
+  source: z.string().check(z.regex(PACK_SOURCE)),
   /** Licence or terms, in a few words. */
   license: z.string().check(z.minLength(1), z.maxLength(200)),
   items: z.array(Item),

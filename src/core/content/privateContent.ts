@@ -1,7 +1,11 @@
 import type { Db } from '../auth/db.ts';
-import { Item, Lesson } from './schema.ts';
+import { loadAgain } from '../loadAgain.ts';
+import type { Item, Lesson } from './schema.ts';
 
 const PAGE = 1000; // PostgREST's default page size on Supabase
+
+/** The row checks come with a hall’s first pack, not with the square: they bring zod (#1611). */
+const loadSchema = loadAgain(() => import('./schema.ts'));
 
 /**
  * Reads copyrighted content (ADR 0023) for a signed-in user: the items and lessons from one
@@ -12,8 +16,38 @@ export async function loadPrivatePack(
   subject: string,
   source: string,
 ): Promise<{ items: Item[]; lessons: Lesson[] }> {
-  const items: Item[] = [];
-  for (let from = 0; ; from += PAGE) {
+  // Asked for side by side, so a hall doesn’t wait for one and then the other.
+  const [{ Item, Lesson }, rows] = await Promise.all([
+    loadSchema(),
+    readRows(client, subject, source),
+  ]);
+  return {
+    items: rows.items.map((r) =>
+      Item.parse({
+        id: r.item_id,
+        subject,
+        type: r.type,
+        data: r.data,
+        media: r.media,
+        tags: r.tags,
+      }),
+    ),
+    lessons: rows.lessons.map((r) =>
+      Lesson.parse({
+        id: r.lesson_id,
+        subject,
+        title: r.title,
+        order: r.position,
+        items: r.items,
+        tags: r.tags,
+      }),
+    ),
+  };
+}
+
+/** Every row of one source, as the database gives them: unchecked. */
+async function readRows(client: Pick<Db, 'from'>, subject: string, source: string) {
+  const readItems = async (from: number) => {
     const { data, error } = await client
       .from('content_items')
       .select('item_id, type, data, media, tags')
@@ -22,23 +56,10 @@ export async function loadPrivatePack(
       .order('item_id')
       .range(from, from + PAGE - 1);
     if (error) throw new Error(`Couldn't load ${source}: ${error.message}`);
-    for (const r of data ?? []) {
-      items.push(
-        Item.parse({
-          id: r.item_id,
-          subject,
-          type: r.type,
-          data: r.data,
-          media: r.media,
-          tags: r.tags,
-        }),
-      );
-    }
-    if (!data || data.length < PAGE) break;
-  }
+    return data ?? [];
+  };
   // Lessons page too: PostgREST stops at 1,000 rows (review, 2026-11-19).
-  const lessons: Lesson[] = [];
-  for (let from = 0; ; from += PAGE) {
+  const readLessons = async (from: number) => {
     const { data, error } = await client
       .from('content_lessons')
       .select('lesson_id, title, position, items, tags')
@@ -48,21 +69,18 @@ export async function loadPrivatePack(
       .order('lesson_id')
       .range(from, from + PAGE - 1);
     if (error) throw new Error(`Couldn't load ${source} lessons: ${error.message}`);
-    for (const r of data ?? []) {
-      lessons.push(
-        Lesson.parse({
-          id: r.lesson_id,
-          subject,
-          title: r.title,
-          order: r.position,
-          items: r.items,
-          tags: r.tags,
-        }),
-      );
-    }
-    if (!data || data.length < PAGE) break;
+    return data ?? [];
+  };
+  return { items: await everyPage(readItems), lessons: await everyPage(readLessons) };
+}
+
+async function everyPage<T>(page: (from: number) => Promise<T[]>): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const data = await page(from);
+    rows.push(...data);
+    if (data.length < PAGE) return rows;
   }
-  return { items, lessons };
 }
 
 /**

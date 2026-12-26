@@ -68,6 +68,14 @@ describe('the private deck', () => {
     expect(asked[0]?.q).toMatchObject({ subject_id: 'arabic', source: 'deck' });
   });
 
+  it('refuses a row that isn’t a well-formed item', async () => {
+    const { client } = fakeClient((table) => ({
+      data: table === 'content_items' ? [{ ...itemRow(1), type: 'Not A Type' }] : [],
+      error: null,
+    }));
+    await expect(loadPrivatePack(client, 'arabic', 'deck')).rejects.toThrow('invalid_format');
+  });
+
   it('says which source failed', async () => {
     const { client } = fakeClient(() => ({ data: null, error: { message: 'denied' } }));
     await expect(loadPrivatePack(client, 'arabic', 'deck')).rejects.toThrow(

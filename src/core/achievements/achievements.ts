@@ -1,28 +1,25 @@
 // Achievements and titles (E13, #177, ADR 0035). Each one is data (content/core/achievements.json);
 // the database checks them and pays their gems, and says how far along each one is. This joins
 // the two for Your House.
-import * as z from 'zod/mini';
 import pack from '../../../content/core/achievements.json' with { type: 'json' };
 
-const AchievementData = z.object({
-  order: z.int().check(z.positive()),
-  name: z.string(),
-  /** The condition, as the player reads it. */
-  text: z.string(),
-  /** What the database counts (supabase/migrations/20261118000000_achievements.sql). */
-  condition: z.looseObject({ kind: z.string(), n: z.int().check(z.positive()) }),
-  gems: z.int().check(z.minimum(1), z.maximum(5)),
-  /** The title it unlocks, worn under your name. */
-  title: z.optional(z.string()),
-});
-
-export interface Achievement extends z.infer<typeof AchievementData> {
+export interface Achievement {
   id: string;
+  order: number;
+  name: string;
+  /** The condition, as the player reads it. */
+  text: string;
+  /** What the database counts (supabase/migrations/20261118000000_achievements.sql). */
+  condition: { kind: string; n: number };
+  gems: number;
+  /** The title it unlocks, worn under your name. */
+  title?: string;
 }
 
+// The file is ours and checked by achievements.test.ts, not again on each device (#1611).
 export const ACHIEVEMENTS: readonly Achievement[] = pack.items
   .filter((i) => i.type === 'achievement')
-  .map((i) => ({ id: i.id, ...AchievementData.parse(i.data) }))
+  .map((i) => ({ id: i.id, ...i.data }))
   .sort((a, b) => a.order - b.order);
 
 /** One achievement as the database reports it for the signed-in player. */
