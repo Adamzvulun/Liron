@@ -67,6 +67,10 @@ export const asking = async (page: Page, answer: boolean | 'error') => {
   await page.route('**/rest/v1/rpc/admin_player_history', (route) =>
     route.fulfill({ json: noHistory() }),
   );
+  // Nor their settings.
+  await page.route('**/rest/v1/rpc/admin_player_settings', (route) =>
+    route.fulfill({ json: { name: '', goal: 15, off: [] } }),
+  );
 };
 
 // The keeper's room (#911, ADR 0067): a sheet over the city, opened from the purse.
@@ -150,6 +154,7 @@ export function keeperAnswers(days: object[], who: object): Record<string, unkno
     admin_players: [{ id: '1', last_day: '2027-03-04', level: 3, gold: 5, gems: 1, ...who }],
     admin_player_progress: [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }],
     admin_player_history: playerHistory(),
+    admin_player_settings: { name: 'Dana', goal: 15, off: [] },
     admin_usage: {
       songs_spent_micro: 2500000,
       groq_used: 1500,
