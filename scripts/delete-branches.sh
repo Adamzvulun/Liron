@@ -48,9 +48,6 @@ awk '
 
 declare -A sha in_use
 names=()
-# Within the characters allowed below, git check-ref-format refuses only names like these, so only
-# they are put to it: a git started for each name took most of a run.
-suspect='\.\.|//|/\.|\.lock(/|$)|[./]$'
 while read -r kind name commit; do
   if [ "$kind" = use ]; then
     in_use[$name]=1
@@ -58,8 +55,7 @@ while read -r kind name commit; do
   fi
   # Only these two kinds of name, so never main, dev or a tag, whatever the list says.
   [[ $name =~ ^(claude|release)/[A-Za-z0-9._/-]+$ && $name != claude/archive-* ]] &&
-    { [[ ! $name =~ $suspect ]] || git check-ref-format "refs/heads/$name"; } ||
-    refuse "the list names $name, which must never go"
+    git check-ref-format "refs/heads/$name" || refuse "the list names $name, which must never go"
   [ -z "${sha[$name]:-}" ] || refuse "the list names $name twice"
   sha[$name]=$commit
   names+=("$name")
