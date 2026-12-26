@@ -1,14 +1,22 @@
 import { execFileSync, spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 // scripts/delete-branches.sh against a bare repo on disk as origin, with a fake gh.
 const script = resolve('scripts/delete-branches.sh');
-const LIST = 'docs/archive/branches-2026-12-25.md';
-const ARCHIVE = 'claude/archive-2026-12-25';
-const PHRASE = 'delete 916 branches';
+const LIST = 'docs/archive/branches-2026-12-26.md';
+const ARCHIVE = 'claude/archive-2026-12-26';
+const PHRASE = 'delete 147 branches';
 let tmp: string;
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'delete-branches-'));
@@ -22,6 +30,7 @@ const env = {
   GIT_COMMITTER_NAME: 't',
   GIT_COMMITTER_EMAIL: 't@example.invalid',
   GITHUB_STEP_SUMMARY: '',
+  GITHUB_RUN_ID: '111',
 };
 const git = (dir: string, ...args: string[]) =>
   execFileSync('git', ['-C', dir, ...args], { env, encoding: 'utf8' }).trim();
@@ -63,7 +72,7 @@ function setup({ there = ['claude/a', 'claude/b', 'release/1.0'], ...o }: Option
   );
 
   const names = [...there];
-  while (names.length < (o.total ?? 916)) names.push(`claude/long-gone-${names.length}`);
+  while (names.length < (o.total ?? 147)) names.push(`claude/long-gone-${names.length}`);
   mkdirSync(join(dir, 'docs', 'archive'), { recursive: true });
   writeFileSync(
     join(dir, LIST),
@@ -92,6 +101,16 @@ function setup({ there = ['claude/a', 'claude/b', 'release/1.0'], ...o }: Option
     readFileSync(script, 'utf8').replace(/^archive_sha=.*$/m, `archive_sha=${archive}`),
   );
 
+  // The line for GitHub's places: base/places is what it says, "fail" an error, none means empty.
+  writeFileSync(
+    join(dir, 'scripts', 'places.sh'),
+    `[ "$1" = list ] || exit 2
+f='${base}'/places
+[ -f "$f" ] || { echo 'nobody holds a place or waits'; exit 0; }
+[ "$(cat "$f")" != fail ] || exit 2
+cat "$f"`,
+  );
+
   mkdirSync(bin);
   const fake = (name: string, body: string) => {
     writeFileSync(join(bin, name), `#!/usr/bin/env bash\n${body}\n`);
@@ -100,11 +119,20 @@ function setup({ there = ['claude/a', 'claude/b', 'release/1.0'], ...o }: Option
   // Page N of the open pull requests is base/page-N: none means empty, "fail" means an error.
   fake(
     'gh',
-    `n=\${2##*&page=}; f='${base}'/page-$n
+    `if [[ $2 == */actions/runs?* ]]; then
+  f='${base}'/runs
+  [ -f "$f" ] || { echo '{"workflow_runs":[]}'; exit 0; }
+else
+  f='${base}'/page-\${2##*&page=}
+fi
 [ -f "$f" ] || { echo '[]'; exit 0; }
 [ "$(cat "$f")" != fail ] || { echo 'HTTP 403' >&2; exit 1; }
 cat "$f"`,
   );
+
+  // No real wait: each sleep is noted, and \`then\` can end what was going.
+  const sleeps = (then = '') => fake('sleep', `echo "$1" >>'${base}'/slept\n${then}`);
+  sleeps();
 
   const heads = () =>
     git(origin, 'for-each-ref', '--format=%(refname:short)', 'refs/heads').split('\n').sort();
@@ -114,6 +142,25 @@ cat "$f"`,
     archive,
     fake,
     heads,
+    sleeps,
+    slept: () => {
+      const file = join(base, 'slept');
+      return existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n') : [];
+    },
+    runs: (...runs: [id: number, status: string][]) =>
+      writeFileSync(
+        join(base, 'runs'),
+        JSON.stringify({
+          workflow_runs: runs.map(([id, status]) => ({
+            id,
+            status,
+            name: 'CI',
+            html_url: `https://example.invalid/runs/${id}`,
+          })),
+        }),
+      ),
+    say: (what: 'runs' | 'places', text: string) => writeFileSync(join(base, what), text),
+    base,
     page: (n: number, ref: string, onto = 'dev') =>
       writeFileSync(
         join(base, `page-${n}`),
@@ -141,25 +188,25 @@ function refused(repo: ReturnType<typeof setup>, why: string) {
 }
 
 describe('delete-branches.sh', { timeout: 60_000 }, () => {
-  it('reads 916 rows from the real list', () => {
+  it('reads 147 rows from the real list', () => {
     const out = spawnSync('bash', [script, '--list'], { encoding: 'utf8' });
     expect(out.status).toBe(0);
     const rows = out.stdout.trim().split('\n');
-    expect(rows).toHaveLength(916);
+    expect(rows).toHaveLength(147);
     expect(rows.every((r) => /^(claude|release)\/\S+ [0-9a-f]{40}$/.test(r))).toBe(true);
-    expect(new Set(rows.map((r) => r.split(' ')[0])).size).toBe(916);
+    expect(new Set(rows.map((r) => r.split(' ')[0])).size).toBe(147);
   });
 
   it('deletes nothing on a dry run, and says what would go', () => {
     const repo = setup();
     const out = repo.run();
     expect(out.status).toBe(0);
-    expect(out.text).toContain('3 would go, 913 would be skipped');
+    expect(out.text).toContain('3 would go, 144 would be skipped');
     expect(out.text).toContain('  claude/a\n');
     expect(repo.heads()).toEqual(ALL);
   });
 
-  it.each(['yes', 'delete 916 branches ', 'Delete 916 branches', '$(id)'])(
+  it.each(['yes', 'delete 147 branches ', 'Delete 147 branches', '$(id)'])(
     'deletes nothing on the confirmation %j',
     (typed) => {
       const repo = setup();
@@ -178,7 +225,7 @@ describe('delete-branches.sh', { timeout: 60_000 }, () => {
     repo.page(2, 'claude/second-page');
     const out = repo.run(PHRASE);
     expect(out.status).toBe(0);
-    expect(out.text).toContain('1 deleted, 915 skipped, 0 failed');
+    expect(out.text).toContain('1 deleted, 146 skipped, 0 failed');
     expect(out.text).toContain('in use now (1):\n  claude/in-use');
     expect(out.text).toContain('open pull request (2):\n  claude/open\n  claude/second-page');
     expect(out.text).toContain('since the list was made (1):\n  claude/moved');
@@ -207,7 +254,7 @@ describe('delete-branches.sh', { timeout: 60_000 }, () => {
 exec '${realGit}' "$@"`,
     );
     const out = repo.run(PHRASE);
-    expect(out.text).toContain('2 deleted, 914 skipped, 0 failed');
+    expect(out.text).toContain('2 deleted, 145 skipped, 0 failed');
     expect(out.status).toBe(0);
     expect(repo.heads()).toEqual([...KEPT, ...left].sort());
   });
@@ -218,7 +265,7 @@ exec '${realGit}' "$@"`,
     writeFileSync(hook, '#!/bin/sh\n[ "$(wc -l)" -le 1 ]\n');
     chmodSync(hook, 0o755);
     const out = repo.run(PHRASE);
-    expect(out.text).toContain('3 deleted, 913 skipped, 0 failed');
+    expect(out.text).toContain('3 deleted, 144 skipped, 0 failed');
     expect(out.status).toBe(0);
     expect(repo.heads()).toEqual(KEPT);
   });
@@ -230,14 +277,14 @@ exec '${realGit}' "$@"`,
     chmodSync(hook, 0o755);
     const out = repo.run(PHRASE);
     expect(out.status).toBe(1);
-    expect(out.text).toContain('2 deleted, 913 skipped, 1 failed');
+    expect(out.text).toContain('2 deleted, 144 skipped, 1 failed');
     expect(out.text).toContain('start a new run for these) (1):\n  claude/b');
     expect(repo.heads()).toEqual([...KEPT, 'claude/b'].sort());
 
     rmSync(hook);
     const again = repo.run(PHRASE);
     expect(again.status).toBe(0);
-    expect(again.text).toContain('1 deleted, 915 skipped, 0 failed');
+    expect(again.text).toContain('1 deleted, 146 skipped, 0 failed');
     expect(repo.heads()).toEqual(KEPT);
   });
 
@@ -262,7 +309,10 @@ exec '${realGit}' "$@"`,
 
   it.each(['{"message":"Not Found"}', ''])('refuses all on the pull request answer %j', (text) => {
     const repo = setup();
-    repo.fake('gh', `echo '${text}'`);
+    repo.fake(
+      'gh',
+      `[[ $2 != */actions/runs?* ]] || { echo '{"workflow_runs":[]}'; exit 0; }\necho '${text}'`,
+    );
     refused(repo, 'page 1 of the open pull requests');
   });
 
@@ -272,11 +322,11 @@ exec '${realGit}' "$@"`,
     refused(repo, "couldn't read the branches");
   });
 
-  it.each([915, 917])('refuses all on a list of %i rows', (total) => {
+  it.each([146, 148])('refuses all on a list of %i rows', (total) => {
     refused(setup({ total }), `the list has ${total} branches`);
   });
 
-  it.each(['main', 'dev', ARCHIVE, 'refs/tags/v1', 'v1'])(
+  it.each(['main', 'dev', ARCHIVE, 'claude/archive-2026-12-25', 'refs/tags/v1', 'v1'])(
     'refuses all when the list names %s',
     (name) => {
       refused(setup({ extra: row(name) }), `names ${name}, which must never go`);
@@ -288,6 +338,80 @@ exec '${realGit}' "$@"`,
     ['a heading it doesn’t know', `## Something else\n${row('claude/x')}`],
   ])('refuses all on a row with %s', (_, extra) => {
     refused(setup({ extra }), "can't be read");
+  });
+});
+
+describe('delete-branches.sh waits for a quiet moment', { timeout: 60_000 }, () => {
+  const HELD = 'holds  #7 full, 13 jobs, since 11:00 UTC';
+
+  it('deletes once the other run is done', () => {
+    const repo = setup();
+    repo.runs([5, 'in_progress'], [6, 'completed']);
+    repo.sleeps(`rm '${repo.base}'/runs`);
+    const out = repo.run(PHRASE);
+    expect(repo.slept()).toEqual(['30']);
+    expect(out.status).toBe(0);
+    expect(repo.heads()).toEqual(KEPT);
+  });
+
+  it.each(['in_progress', 'queued', 'waiting', 'pending'])(
+    'gives up after 20 minutes of a run that is %s, and names it',
+    (status) => {
+      const repo = setup();
+      repo.runs([5, status]);
+      refused(
+        repo,
+        `still busy after 20 minutes:\n  run CI, ${status}: https://example.invalid/runs/5`,
+      );
+      expect(repo.slept()).toHaveLength(40);
+    },
+  );
+
+  it('gives up while somebody holds a place or waits, and says who', () => {
+    const repo = setup();
+    repo.say('places', `${HELD}\n1st    #8 draft, 4 jobs, since 11:01 UTC`);
+    refused(repo, `  ${HELD}\n  1st    #8 draft`);
+    expect(repo.slept()).toHaveLength(40);
+  });
+
+  it('doesn’t count its own run', () => {
+    const repo = setup();
+    repo.runs([111, 'in_progress']);
+    const out = repo.run(PHRASE);
+    expect(repo.slept()).toEqual([]);
+    expect(out.status).toBe(0);
+    expect(repo.heads()).toEqual(KEPT);
+  });
+
+  it.each([
+    ['runs', 'fail', "couldn't read the runs"],
+    ['runs', '', "couldn't read the runs"],
+    ['runs', '{"message":"Not Found"}', "couldn't read the runs"],
+    ['runs', '[]', "couldn't read the runs"],
+    ['runs', '{"workflow_runs":[{}]}', "couldn't read the runs"],
+    ['places', 'fail', "couldn't read the line for places"],
+    ['places', '', 'said something else'],
+    ['places', 'all is well', 'said something else'],
+  ] as const)('refuses at once when %s answers %j', (what, text, why) => {
+    const repo = setup();
+    repo.say(what, text);
+    refused(repo, why);
+    expect(repo.slept()).toEqual([]);
+  });
+
+  it.each([
+    ['', '', 'Now is a good moment to delete'],
+    ['places', HELD, `GitHub is busy:\n  ${HELD}`],
+    ['runs', 'fail', "Couldn't tell whether now is a good moment"],
+  ] as const)('looks once on a dry run (%s %s)', (what, text, said) => {
+    const repo = setup();
+    if (what) repo.say(what, text);
+    const out = repo.run();
+    expect(out.text).toContain(said);
+    expect(out.text).toContain('3 would go');
+    expect(out.status).toBe(0);
+    expect(repo.slept()).toEqual([]);
+    expect(repo.heads()).toEqual(ALL);
   });
 });
 
