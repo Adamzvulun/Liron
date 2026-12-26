@@ -412,7 +412,7 @@ const drawnBySystem = async (page: Page, board: Locator) => {
   await page.emulateMedia({ forcedColors: 'active' });
 };
 
-test('the first page, a lesson card, the rooms’ switch and the road book are the system’s', async ({
+test('the first page, a lesson card, the rooms’ switch and the journey are the system’s', async ({
   page,
 }) => {
   await signedIn(page, [], [], null, [], { firstPage: true });
@@ -426,8 +426,8 @@ test('the first page, a lesson card, the rooms’ switch and the road book are t
   // A tab's 6px sides are a thin edge, not two black bars.
   await expect(rooms.getByRole('tab').first()).toHaveCSS('border-image-source', /gradient/);
   await page.getByRole('button', { name: /^Chapter 1: / }).click();
-  await page.getByRole('button', { name: /the road so far/ }).click();
-  await drawnBySystem(page, page.locator('.road__book'));
+  await page.getByRole('button', { name: /your journey/ }).click();
+  await drawnBySystem(page, page.locator('.journey'));
 });
 
 // An alpha of 0, whatever color the system names.
