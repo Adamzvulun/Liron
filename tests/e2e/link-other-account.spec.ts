@@ -501,6 +501,22 @@ test('a tab that hangs on the way in holds no other link up for good', async ({ 
   expect(await who(third)).toBe(THIRD);
 });
 
+test('a browser that refuses the lock still opens the link', async ({ page }) => {
+  const other = await twoTabs(page);
+  await other.addInitScript(() => {
+    const real = navigator.locks.request.bind(navigator.locks) as (...a: unknown[]) => unknown;
+    Object.assign(navigator.locks, {
+      request: (name: string, ...rest: unknown[]) =>
+        name === 'waymark:link'
+          ? Promise.reject(new DOMException('refused', 'SecurityError'))
+          : real(name, ...rest),
+    });
+  });
+  await mark(page);
+  await other.goto(link('recovery'));
+  await wentOn(page, other);
+});
+
 test('a sign-in while the question’s code is still loading is noticed', async ({ page }) => {
   const other = await twoTabs(page);
   let release = () => {};
