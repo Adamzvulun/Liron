@@ -174,13 +174,14 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 
 | What | Measured | Ceiling |
 |---|---|---|
-| Script the first load downloads: the entry and what `index.html` preloads (gzipped) | 176.3 kB | 184 kB |
+| Script the first load downloads: the entry and what `index.html` preloads (gzipped) | 172.5 kB | 184 kB |
 | Everything the first visit to the signed-in square downloads, desktop | 829.0 kB | 870 kB (plus 5%) |
 | The same on a phone (it takes the larger picture) | 843.5 kB | 885 kB (plus 5%) |
 | The square is drawn and a place can be clicked, first visit | about 1.0 s | 3× the yardstick |
 | The same on a later visit (the code is cached) | about 0.7–0.8 s | 3× the yardstick |
 | Back to the square from a hall | about 0.6 s | 2.6× the yardstick |
 
+- **172.5 kB on 2026-12-26** (from 182.2; 174.3 from 183.9 with #1583 and #1605 in): the first load has no `zod/mini` any more. Five small uses brought about 9 kB of it, and any one brings it back, so `tests/boundaries.test.ts` refuses a static import on the way from `main.tsx`; the library now comes with the first hall that reads a pack (#1611).
 - **176.3 kB on 2026-12-25** (from 184.0): the code that loads later uses `zod/mini` too, because the full `zod` shares its core with the first load, which then downloaded everything the full one needed (#1428; ESLint refuses the full one in `src/`).
 - **If the first load is over:** `check` says by how much. Here: `npx vite build && node scripts/first-load.ts`. CI builds with the two `VITE_` values in `playwright.config.ts`.
 - **What the whole visit counts:** every file the page asks our own site for until it goes quiet: text gzipped, pictures and fonts as they are. Left out: the database and its service, the headers, the tab icons (the browser asks for them itself) and anything asked for after the page is quiet. The log line `first visit …` lists each file with its size.
