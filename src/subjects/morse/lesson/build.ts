@@ -58,25 +58,28 @@ export function buildRun(
       : schedule(groups.join(' '), speed).duration < seconds;
   while (more()) groups.push(Array.from({ length: GROUP_SIZE }, pick).join(''));
   const chars = groups.join('').split('');
-  // Every unlocked character is heard at least once, however short the run: each pick is
-  // random, and a short run of K and M could otherwise be all K (it was, now and then, in the
-  // tests' 4-second run). One that's missing takes the place of a character heard twice.
-  // The new character keeps its share: another repeat gives way first, and the new one's own
-  // repeats only when nothing else is heard twice.
-  const twice = (x: string) => chars.indexOf(x) !== chars.lastIndexOf(x);
-  for (const c of unlocked) {
-    if (chars.includes(c)) continue;
+  // A character the random picks missed takes the place of one heard twice, so every unlocked
+  // one plays when the run has room (a short run of K and M could otherwise be all K). The new
+  // character goes first and its repeats are the last to give way, never below its share. When
+  // not all fit, the heaviest (weak and due) go in, ties at random; the rest wait for a later run.
+  const share = Math.round(chars.length * NEW_CHAR_SHARE);
+  const times = (x: string) => chars.filter((c) => c === x).length;
+  const missing = unlocked
+    .filter((c) => !chars.includes(c))
+    .map((c) => ({ c, rank: c === newChar ? Infinity : weightOf(c), tie: random() }))
+    .sort((a, b) => b.rank - a.rank || a.tie - b.tie);
+  for (const { c } of missing) {
     const start = Math.floor(random() * chars.length);
     let spare = -1;
     for (let k = 0; k < chars.length; k++) {
       const i = (start + k) % chars.length;
       const there = chars[i] ?? '';
-      if (!twice(there)) continue;
-      if (there !== newChar) {
+      if (there === newChar) {
+        if (spare < 0 && times(there) > share) spare = i;
+      } else if (times(there) > 1) {
         spare = i;
         break;
       }
-      if (spare < 0) spare = i;
     }
     if (spare >= 0) chars[spare] = c;
   }

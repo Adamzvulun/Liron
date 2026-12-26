@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { schedule } from '../timing.ts';
+import { MORSE_CHARS } from '../code.ts';
 import { buildRun, GROUP_SIZE, RUN_SECONDS, seededRandom } from './build.ts';
 import { nextEffectiveWpm, passesGate, scoreCopy, SKIP } from './score.ts';
 
@@ -106,6 +107,45 @@ describe('buildRun', () => {
       const run = buildRun(['K', 'M', 'U'], speed, { random: seededRandom(seed), seconds: 4 });
       expect(new Set(run.chars)).toEqual(new Set(['K', 'M', 'U']));
       expect(run.groups.join('')).toBe(run.chars.join(''));
+    }
+  });
+
+  // A one-minute run at 6 wpm has about 30 places: fewer than the letters late in the game.
+  const slow = { charWpm: 20, effWpm: 6 };
+  const letters = (n: number) => MORSE_CHARS.slice(0, n).map((c) => c.char);
+  const seeds = Array.from({ length: 200 }, (_, i) => i + 1);
+
+  it('keeps the new character its share when not every letter fits (#1547)', () => {
+    const open = letters(35);
+    const newChar = open[34] ?? '';
+    const shares = seeds.map((seed) => {
+      const run = buildRun(open, slow, { random: seededRandom(seed), newChar });
+      return run.chars.filter((c) => c === newChar).length / run.chars.length;
+    });
+    // On average: in a single run the random picks alone can fall short of a quarter.
+    expect(shares.reduce((a, b) => a + b, 0) / shares.length).toBeGreaterThan(0.2);
+  });
+
+  it('puts the heaviest missing letters in first, and leaves none out for good', () => {
+    const open = letters(40);
+    const weak = open[38] ?? '';
+    const heard = new Set<string>();
+    for (const seed of seeds) {
+      const run = buildRun(open, slow, {
+        random: seededRandom(seed),
+        newChar: open[39],
+        weights: new Map([[weak, 3]]),
+      });
+      expect(run.chars).toContain(weak);
+      run.chars.forEach((c) => heard.add(c));
+    }
+    expect(heard).toEqual(new Set(open));
+  });
+
+  it('plays all 41 characters in a trial’s 50', () => {
+    for (const seed of seeds) {
+      const run = buildRun(letters(41), slow, { random: seededRandom(seed), count: 50 });
+      expect(new Set(run.chars).size).toBe(41);
     }
   });
 

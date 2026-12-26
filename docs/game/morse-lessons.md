@@ -8,7 +8,7 @@ How the Signal Tower teaches you to hear Morse: the Koch lessons (#31) and how t
 - **A lesson is a few short runs.** One run is 1 minute of sound, in groups of 5 characters (about 30 characters at 6 wpm overall, 55 at 10, 70 or more at 20). You copy what you hear as it plays. A good Morse day is about 10 minutes (6–8 runs); research and practitioners agree that short daily sessions beat long rare ones.
 - **A new character unlocks after two runs in a row at 90% or better.** Two runs are about 2 minutes of copy, short of the 5 minutes of continuous copy that older Koch guides use as the test: the player found longer runs too long (ADR 0028).
 - **When a character is new, you meet it first:** it plays three times with its letter shown big, then 10 quick "this one or that one?" choices against characters you already know. Then it joins the runs.
-- **Weak characters come up more often.** Each character's accuracy and its spaced-repetition record decide how often it appears. Nothing you've unlocked ever disappears from the mix.
+- **Weak characters come up more often.** Each character's accuracy and its spaced-repetition record decide how often it appears. Nothing you've unlocked drops out for good, though a short, slow run with many letters can leave some for the next.
 - **On a phone you tap big buttons**, one for each unlocked character. On a computer you type.
 - **We measure from day one:** accuracy per character, minutes practised, characters unlocked, and the effective speed. The M2 retro answers "is it teaching Adam?" with these numbers.
 
@@ -22,7 +22,7 @@ I checked; these points aren't settled by research I could find, so they're my c
 ## A lesson, step by step
 1. **Warm-up (returning players).** If you've been away a day or more, the first run uses only characters you already have, with the ones due in spaced repetition weighted up. It can't unlock anything; it gets your ear back. It doesn't count toward the two runs in a row, and it doesn't break them either.
 2. **Meet the new character** (only the first time it appears). It plays three times with the letter shown large. Then 10 quick "which was it?" choices between it and two characters you know, with an instant replay when you miss.
-3. **Runs.** 1 minute of sound in groups of 5, from all unlocked characters. You type or tap as you hear. A character you don't catch can be skipped (space on a keyboard, the "–" button on a phone). A skip is always a miss; "?" is a character of its own from chapter V. Guessing is fine.
+3. **Runs.** 1 minute of sound in groups of 5, from the unlocked characters. You type or tap as you hear. A character you don't catch can be skipped (space on a keyboard, the "–" button on a phone). A skip is always a miss; "?" is a character of its own from chapter V. Guessing is fine.
 4. **After each run:** your score, a side-by-side of what played and what you copied, and replay buttons for every miss. If you passed the gate, the next character is announced and the meeting starts.
 
 ## Scoring and the gate
@@ -48,7 +48,7 @@ I checked; these points aren't settled by research I could find, so they're my c
 - A new character doesn't reset the speed. Accuracy dips when it joins and recovers; that's expected in Koch training.
 
 ## Choosing characters (FSRS and ratings)
-- **The Koch gate decides what's unlocked. FSRS only decides the mix.** Every run includes all unlocked characters, so spaced repetition never hides one.
+- **The Koch gate decides what's unlocked. FSRS only decides the mix.** A run includes every unlocked character it has room for, so spaced repetition never hides one. A short, slow run with many letters has no room for all: the new one keeps its quarter, the weak and due ones go in first, and the rest wait for a later run.
 - Each character's weight in a run comes from: its FSRS due date (overdue weighs more), its recent accuracy (weak weighs more), and the new-character boost. No character goes below a small floor, so all of them keep coming.
 - **After each run, every character that played is recorded:**
   - **FSRS** (`recordReview`, item `char:K` etc.): *Good* if always right, *Hard* if right at least half the time, *Again* below that (`gradeFrom` in `core/srs/scheduler.ts`, changed 2026-11-04: one slip among many right answers no longer resets a character). (*Easy* is not used yet; it may come once we track speed per character.)
