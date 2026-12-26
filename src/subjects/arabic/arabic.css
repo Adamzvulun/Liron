@@ -458,7 +458,7 @@
   font-weight: 800;
 }
 
-/* `.lesson__pct` and the heading below are ReplayEnd’s: the tower’s lesson.css styles them, but
+/* `.lesson__pct` and the heading `h2.lesson__kicker` above are ReplayEnd’s: the tower’s lesson.css styles them, but
    the inn can’t count on it being loaded. */
 .arabic__pct,
 .arabic .lesson__pct {

@@ -655,6 +655,41 @@ test.describe('each kind of step, played again (#1533)', () => {
     expect(await savedState(page)).toStrictEqual(kind.state);
   });
 
+  test('a phrase set with every question skipped says so, with the two buttons, and writes only the minutes', async ({
+    page,
+  }) => {
+    const kind = KINDS.find((k) => k.step === 'please-and-thanks') as Kind;
+    await page.clock.install();
+    await openJourney(page, kind.state, kind.rows, kind.due);
+    await page.route('**/storage/v1/object/sign/private-media/**', (route) =>
+      route.request().method() === 'GET' ? route.abort() : route.fallback(),
+    );
+    // The set’s own lines ship with the app, not from the deck’s store.
+    await page.route('**/audio/**', (route) => route.abort());
+    const row = await toPlayAgain(page, kind.step);
+    const writes = writesOf(page);
+    await row.click();
+    await begin(page, kind);
+    const skipAll: Turn = async (on, kicker) => {
+      if (kicker.startsWith('Meet')) return meetNext(on);
+      const last = on.getByRole('button', {
+        name: kicker.startsWith('Say it') ? 'Not yet' : 'Skip it',
+      });
+      await press(last);
+      // Time spent, so there are minutes to save.
+      if (kicker.startsWith('Understand · 1 ')) await on.clock.fastForward('03:00');
+    };
+    await playOn(page, skipAll, true, endBack(page));
+    const card = page.locator('.lesson__card');
+    await expect(card).toHaveText(
+      /^\s*Session done\s*Nothing was graded by ear: every question was skipped\.\s*Back to your journey\s*Play again\s*$/,
+    );
+    await expect(card.getByRole('button')).toHaveText(['Back to your journey', 'Play again']);
+    await expect.poll(() => writes.length, 'the minutes count').toBe(1);
+    onlyMinutes(writes);
+    expect(await savedState(page)).toStrictEqual(kind.state);
+  });
+
   test('an account without the deck reads the same words as at the lesson’s own door', async ({
     page,
   }) => {
