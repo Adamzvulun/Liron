@@ -4,6 +4,7 @@ import { deviceStorage } from '../auth/accounts.ts';
 import { AdminView } from './Admin.tsx';
 import { adminStep, startEnroll, verifyCode, type MfaClient } from './mfa.ts';
 import { CodeForm, EnrollView } from './MfaStep.tsx';
+import { WAIT_MS } from './noAnswer.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -224,5 +225,20 @@ describe('verifyCode answered late (#1191)', () => {
     expect(await verifyCode(client, 'f1', '123456')).toBe(false);
     expect(refreshSession).not.toHaveBeenCalled();
     expect(stored.has(KEY)).toBe(false);
+  });
+});
+
+describe('a keeper check that hangs', () => {
+  afterEach(() => vi.useRealTimers());
+  it('gives up after the room’s time limit, and lets nobody in (#1415)', async () => {
+    vi.useFakeTimers();
+    const rpc = vi.fn(() => new Promise<never>(() => {}));
+    let step: unknown = 'still knocking';
+    void adminStep({ rpc } as unknown as MfaClient).then((s) => (step = s));
+    await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+    expect(rpc).toHaveBeenCalledWith('is_admin');
+    expect(step).toBe('still knocking');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(step).toEqual({ kind: 'failed' });
   });
 });

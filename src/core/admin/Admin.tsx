@@ -1,5 +1,12 @@
 import { LoadFailed } from './LoadFailed.tsx';
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { nextTab, TABS } from './gate.ts';
 import { adminStep, type MfaClient, type Step } from './mfa.ts';
 import { MfaStep } from './MfaStep.tsx';
@@ -134,6 +141,27 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
   );
 }
 
+/**
+ * The door while it is asked at, and when that fails: one box, so the keyboard keeps its place from
+ * one to the other. Once it opens, that place goes back to the sheet's first stop, its × (#1415).
+ */
+function Door({ children }: { children: ReactNode }) {
+  const at = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = at.current;
+    return () => {
+      if (!el?.contains(document.activeElement)) return;
+      const sheet = el.closest('[role="dialog"]');
+      queueMicrotask(() => sheet?.querySelector<HTMLElement>('[data-autofocus]')?.focus());
+    };
+  }, []);
+  return (
+    <div ref={at} className="admin-door">
+      {children}
+    </div>
+  );
+}
+
 /** null: still asking. */
 export function AdminView({
   step,
@@ -149,15 +177,18 @@ export function AdminView({
   services?: ServicesSource;
   onStep: () => void;
 }): ReactNode {
-  if (step === null) return <p className="place__loading">Knocking at the door…</p>;
+  if (step === null || step.kind === 'failed')
+    return (
+      <Door>
+        {step ? (
+          <LoadFailed onRetry={onStep}>Couldn’t open this door.</LoadFailed>
+        ) : (
+          <p className="place__loading">Knocking at the door…</p>
+        )}
+      </Door>
+    );
   if (step.kind === 'tabs') return <AdminTabs services={services} />;
   if (step.kind === 'lost' || !client) return lost;
-  if (step.kind === 'failed')
-    return (
-      <div className="admin-door">
-        <LoadFailed onRetry={onStep}>Couldn’t open this door.</LoadFailed>
-      </div>
-    );
   return (
     <MfaStep
       client={client}

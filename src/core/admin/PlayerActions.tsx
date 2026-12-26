@@ -82,7 +82,7 @@ export function PlayerActionsView({
   name: string;
   /** Whether their access is off, when the room knows. */
   banned?: boolean;
-  /** An access switch got no answer: it may or may not have changed. */
+  /** An access switch got no answer, or a server’s giving up: it may or may not have changed. */
   unsure?: boolean;
   /** Switch off is being asked about. */
   switchingOff?: boolean;
@@ -216,14 +216,20 @@ export function PlayerActionsView({
         <div className="admin-act__row">
           {switchingOff ? (
             <>
-              <span role="status">Switch off access for {name || 'this player'}?</span>
-              <button type="button" className="admin__tab" onClick={() => onAccess(false)}>
+              <span id="access-ask">Switch off access for {name || 'this player'}?</span>
+              <button
+                type="button"
+                className="admin__tab"
+                aria-describedby="access-ask"
+                onClick={() => onAccess(false)}
+              >
                 Yes, switch off
               </button>
               <button
                 id="access-keep"
                 type="button"
                 className="admin__tab"
+                aria-describedby="access-ask"
                 onClick={() => onSwitchOff?.(false)}
               >
                 Keep
@@ -519,10 +525,9 @@ export function PlayerActions({
       }}
       onAccess={(on) => {
         if (busy) return; // the question stays until it can be answered
-        if (!on) {
-          setSwitchingOff(false);
-          setFocus({ id: 'access-switch' });
-        }
+        // The pressed button may go: the question's Yes, or Switch on beside Switch off when unsure.
+        setSwitchingOff(false);
+        setFocus({ id: 'access-switch' });
         manage(on ? 'unban' : 'ban', on ? 'Access is on.' : 'Access is off.');
       }}
       onDeleteAsk={(a) => {

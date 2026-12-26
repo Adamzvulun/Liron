@@ -110,15 +110,26 @@ export function MessageView({
       <div className="tool__actions">
         {replacing ? (
           <>
-            <span role="status">
+            <span id="msg-post-ask">
               {replacing === 'up'
                 ? 'Replace the message that is up?'
                 : 'Couldn’t read the board. Post anyway, replacing any message that is up?'}
             </span>
-            <button type="button" className="admin__tab" onClick={onReplace}>
+            <button
+              type="button"
+              className="admin__tab"
+              aria-describedby="msg-post-ask"
+              onClick={onReplace}
+            >
               Yes, post
             </button>
-            <button id="msg-post-keep" type="button" className="admin__tab" onClick={onKeepUp}>
+            <button
+              id="msg-post-keep"
+              type="button"
+              className="admin__tab"
+              aria-describedby="msg-post-ask"
+              onClick={onKeepUp}
+            >
               Keep
             </button>
           </>
@@ -190,6 +201,8 @@ export function Message({ client = supabase }: { client?: Client | null }) {
   }, [client, reads]);
   const ask = (yes: boolean) => {
     setAsking(yes);
+    // One question at a time: two would each have a “Keep”.
+    if (yes) setReplacing(null);
     setFocus(yes ? 'msg-keep' : 'msg-clear');
   };
   const run = (call: (c: Client) => Promise<Note>) => {
@@ -214,13 +227,18 @@ export function Message({ client = supabase }: { client?: Client | null }) {
   const postIt = (c: Client) => post(c, text, Number(days), maybe);
   // The board is read at the press: another device may have posted since the room opened.
   const askFirst = async (c: Client) => {
-    // Our own unanswered post: `post` settles that one itself.
-    if (maybe.current === text.trim()) return postIt(c);
+    const said = text.trim();
     const on = await board(c, waiting()).catch((e: unknown) => {
       console.warn('message: reading the board', e);
-      return 'unread' as const;
+      const why = trouble(e instanceof Error ? e.message : '');
+      return why === 'signedOut' ? why : ('unread' as const);
     });
-    if (on === null) return postIt(c);
+    if (on === 'signedOut') return on;
+    // Our own unanswered post: nothing is sent while the board can’t show whether it is up.
+    if (on === 'unread' && maybe.current === said) return 'maybeUp';
+    // Nothing to replace, or our own is there: `post` settles that one and sends nothing.
+    if (on === null || (on !== 'unread' && maybe.current === said && on.text.trim() === said))
+      return postIt(c);
     setReplacing(on === 'unread' ? 'unread' : 'up');
     setFocus('msg-post-keep');
     return null;

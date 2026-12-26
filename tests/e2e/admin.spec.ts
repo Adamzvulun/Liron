@@ -1701,7 +1701,7 @@ test('a refused retry says it speaks of this try only', async ({ page }) => {
   await expect(sheet.getByRole('alert')).toContainText('this try only');
 });
 
-test('Switch off, Switch on and Decline look off while they can’t be pressed', async ({ page }) => {
+test('Switch off and Decline look off while they can’t be pressed', async ({ page }) => {
   const { sheet } = await atNoa(page);
   await page.route('**/api/admin', () => new Promise(() => {}));
   // Only the switch that applies is there, and Switch off asks first (#1415).

@@ -18,6 +18,9 @@ const loadHall = () => {
 };
 const Caravanserai = lazy(() => loadHall().then((m) => ({ default: m.Caravanserai })));
 const loadRoad = loadAgain(() => import('./road.ts'));
+// For the keeper’s Tools, whose Try again must be able to ask for these again.
+const loadLevels = loadAgain(() => import('./level.ts'));
+const loadRooms = loadAgain(() => import('./hall/rooms.ts'));
 
 export const arabic: SubjectInfo = {
   id: 'arabic',
@@ -33,11 +36,7 @@ export const arabic: SubjectInfo = {
   welcome: 'Sit down at the Caravanserai',
   road: (state, ctx) => loadRoad().then((m) => m.arabicRoad(state, ctx)),
   testRoad: async () => {
-    const [r, l, h] = await Promise.all([
-      loadRoad(),
-      import('./level.ts'),
-      import('./hall/rooms.ts'),
-    ]);
+    const [r, l, h] = await Promise.all([loadRoad(), loadLevels(), loadRooms()]);
     return {
       doorNames: h.DOOR_NAMES,
       steps: r.ARABIC_ROAD,

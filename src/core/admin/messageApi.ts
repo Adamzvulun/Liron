@@ -39,8 +39,9 @@ export async function send(
   const late = new Promise<never>((_, no) =>
     signal?.addEventListener('abort', () => no(new Error('AbortError'))),
   );
-  const { error } = await Promise.race([signal ? call.abortSignal(signal) : call, late]);
-  if (error) throw new Error(error.message);
+  const { error, status } = await Promise.race([signal ? call.abortSignal(signal) : call, late]);
+  // A gateway that gave up leaves the outcome open: its status is kept for `trouble`.
+  if (error) throw new Error(/^50[24]$/.test(`${status}`) ? `gateway: ${status}` : error.message);
 }
 
 /**

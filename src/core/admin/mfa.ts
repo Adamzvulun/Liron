@@ -1,6 +1,6 @@
 import { asOwner } from '../auth/accounts.ts';
 import type { Db } from '../auth/db.ts';
-import { trouble } from './noAnswer.ts';
+import { trouble, waiting } from './noAnswer.ts';
 
 /** What the /admin page shows: the tabs, the lost page, the code box, or the first-time setup. */
 export type Step =
@@ -31,7 +31,16 @@ const FAILED: Step = { kind: 'failed' };
  * The database decides (is_admin is true only at aal2); this only picks what to ask for when it
  * says no. An error is 'failed', never a crash and never a way in. Setup and the code box are offered only to a listed admin (admin_listed).
  */
-export async function adminStep(client: MfaClient): Promise<Step> {
+export function adminStep(client: MfaClient): Promise<Step> {
+  const late = waiting();
+  // One limit for the whole check: the sign-in calls take no signal of their own.
+  return Promise.race([
+    askStep(client),
+    new Promise<Step>((done) => late.addEventListener('abort', () => done(FAILED))),
+  ]);
+}
+
+async function askStep(client: MfaClient): Promise<Step> {
   try {
     const { data: yes, error: askError } = await client.rpc('is_admin');
     if (askError) return FAILED;

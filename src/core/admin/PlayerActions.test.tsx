@@ -94,6 +94,9 @@ describe('access and delete', () => {
     const html = draw({ banned: false, switchingOff: true });
     for (const t of ['Switch off access for Noa?', 'Yes, switch off', '>Keep<'])
       expect(html).toContain(t);
+    // The question is the buttons’ description, so it is read as focus lands.
+    expect(html).toContain('id="access-ask"');
+    expect(html.match(/aria-describedby="access-ask"/g)).toHaveLength(2);
   });
   it('keeps Yes, delete disabled until the name is typed exactly', () => {
     const yes = /<button[^>]*disabled[^>]*>Yes, delete/;

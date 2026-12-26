@@ -53,7 +53,7 @@ function noteText(action: string, note: string) {
 const dayTitle = (at: string) =>
   new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const timeOf = (at: string) =>
-  new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
 /** What the list draws for each state: a dated timeline, a heading per day under Log. */
 export function LogList({ state, onRetry }: { state: State; onRetry?: () => void }) {

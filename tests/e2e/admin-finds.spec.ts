@@ -312,6 +312,18 @@ for (const { what, fn, json, tab, shows } of FAILED_LOADS)
     await expect(here.getByText(/Couldn’t (load|check)/)).toHaveCount(0);
   });
 
+test('45: when the roads can’t load on Tools, Try again loads them', async ({ page }) => {
+  await keeper(page);
+  let mended = false;
+  await page.route('**/assets/rooms-*.js*', (route) => (mended ? route.fallback() : route.abort()));
+  await openRoom(page, 'Tools');
+  const tools = panel(page, 'Tools');
+  await expect(tools.getByText('Couldn’t load the roads.')).toBeVisible();
+  mended = true;
+  await press(page, tools.getByRole('button', { name: 'Try again' }));
+  await expect(tools.getByRole('button', { name: 'Unlock everything' })).toBeVisible();
+});
+
 // ---------------------------------------------------------------------------------------------
 // 82. The screen follows what was just done
 
@@ -522,9 +534,32 @@ test('87: when the keeper check fails, Try again opens the room', async ({ page 
   await page.goto('/admin');
   const again = room(page).getByRole('button', { name: 'Try again' });
   await expect(again, 'a way to try again').toBeVisible();
+  await pastDoubleTap(page);
+  await again.press('Enter');
+  // Failed again: the keyboard is still in the room.
+  await expect(room(page).locator('.admin-door')).toBeFocused();
+  await expect(again).toBeVisible();
   mend();
   await press(page, again);
   await expect(room(page).getByRole('tab')).toHaveCount(4);
+  await expect(room(page).getByRole('button', { name: 'Close the keeper’s room' })).toBeFocused();
+  await pastDoubleTap(page);
+  await page.keyboard.press('Escape');
+  await expect(room(page)).toHaveCount(0);
+});
+
+test('87: after a Try again that fails too, Escape still closes the room', async ({ page }) => {
+  await keeper(page);
+  await broken(page, 'is_admin', true);
+  await page.goto('/admin');
+  const again = room(page).getByRole('button', { name: 'Try again' });
+  await pastDoubleTap(page);
+  await again.press('Enter');
+  await expect(room(page).locator('.admin-door')).toBeFocused();
+  await expect(again).toBeVisible();
+  await pastDoubleTap(page);
+  await page.keyboard.press('Escape');
+  await expect(room(page)).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------------------------

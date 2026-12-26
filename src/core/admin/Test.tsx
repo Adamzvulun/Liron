@@ -8,6 +8,7 @@ import { navigate } from '../router.ts';
 import { hasDraft } from './draft.ts';
 import { samplesShown, setSamples } from '../fellowship/samples.ts';
 import { SignInAgain } from './SignInAgain.tsx';
+import { LoadFailed } from './LoadFailed.tsx';
 import {
   findSteps,
   keepTest,
@@ -73,7 +74,9 @@ export function TestView({
   samples = false,
   onTakeAway,
   saidAt,
+  onRetry,
 }: {
+  onRetry?: () => void;
   /** The step whose “Put me here” was answered: the answer shows under it. */
   saidAt?: string | null;
   roads: TestSubject[] | null | 'error';
@@ -98,7 +101,7 @@ export function TestView({
   onTakeAway?: () => void;
 }) {
   if (roads === null) return <p className="place__loading">Loading the roads…</p>;
-  if (roads === 'error') return <p role="alert">Couldn’t load the roads. Try again later.</p>;
+  if (roads === 'error') return <LoadFailed onRetry={onRetry}>Couldn’t load the roads.</LoadFailed>;
   const s = roads.find((r) => r.id === at) ?? roads[0];
   if (!s) return <p>No subject has a road to test.</p>;
   const doors = Object.keys(s.road.levels);
@@ -329,7 +332,7 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
   const [focus, setFocus] = useState<string | null>(null);
   const [samples, setShown] = useState(false);
   const [saidAt, setSaidAt] = useState<string | null>(null);
-  // After the focus has gone back to the button (the effect above this one in the list).
+  // The answer to a step’s “Put me here” comes onto the screen.
   useEffect(() => {
     if (saidAt && (said || failed))
       document.getElementById('test-said')?.scrollIntoView({ block: 'nearest' });
@@ -345,6 +348,8 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
       live = false;
     };
   }, [client]);
+  // Again on Try again.
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
     loadRoads().then(
@@ -354,7 +359,7 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
     return () => {
       live = false;
     };
-  }, []);
+  }, [tries]);
   useEffect(() => {
     if (focus) document.getElementById(focus)?.focus();
   }, [focus, asking, busy]);
@@ -427,6 +432,10 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
       saidAt={saidAt}
       onTakeAway={() => void takeAway()}
       roads={client ? roads : 'error'}
+      onRetry={() => {
+        setRoads(null);
+        setTries((n) => n + 1);
+      }}
       at={s?.id ?? at}
       asking={asking}
       busy={busy}

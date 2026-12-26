@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { LogList, type LogEntry } from './Log.tsx';
 import { groupByDay } from './logDays.ts';
 
@@ -85,5 +85,14 @@ describe('the log’s words (#1415)', () => {
   });
   it('writes the day the American way', () => {
     expect(draw([e({ at: '2027-03-05T12:00:00Z' })])).toContain('Mar 5, 2027');
+  });
+});
+
+describe('the log’s times', () => {
+  it('are in the room’s one style, whatever the browser’s language is (#1415)', () => {
+    const time = vi.spyOn(Date.prototype, 'toLocaleTimeString');
+    draw([e({})]);
+    expect(time).toHaveBeenCalledWith('en-US', { hour: 'numeric', minute: '2-digit' });
+    time.mockRestore();
   });
 });
