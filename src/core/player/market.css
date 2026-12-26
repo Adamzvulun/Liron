@@ -59,12 +59,14 @@
   border-radius: var(--radius-small);
 }
 
-.market__lost {
+.market__lost,
+.market__unread {
   font-weight: 700;
 }
 
 /* Still in the page, so what comes is read out, and taking no room until then. */
-.market__lost:empty {
+.market__lost:empty,
+.market__unread:empty {
   position: absolute;
 }
 
