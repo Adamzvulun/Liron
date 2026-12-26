@@ -69,7 +69,13 @@ const savedState = (page: Page) =>
 /** Presses the card’s own first button: what begins it. */
 async function begin(page: Page) {
   await pastDoubleTap(page);
-  await main(page).getByRole('button').filter({ hasNotText: /^←/ }).first().click();
+  await main(page)
+    .getByRole('button')
+    .filter({ hasNotText: /^←/ })
+    // The message icon stands on every screen (#1555).
+    .and(page.locator(':not(.message-icon)'))
+    .first()
+    .click();
 }
 
 /** What has played so far, each stretch as its characters (“+” for a prosign with no letter). */
@@ -362,6 +368,8 @@ const buttons = async (page: Page) =>
   (
     await main(page)
       .getByRole('button')
+      // The message icon stands on every screen (#1555).
+      .and(page.locator(':not(.message-icon)'))
       .evaluateAll((all) =>
         all.map((b) => b.getAttribute('aria-label') ?? (b as HTMLElement).innerText),
       )

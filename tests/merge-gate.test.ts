@@ -269,10 +269,20 @@ describe('merge gate', () => {
     // An array is several runs on one commit, each its own check suite.
     type Runs = Record<string, string | null>;
     const split = (n: number) => Array.from({ length: n }, (_, i) => `${i + 1} of ${n}`);
-    // ci.yml as far as the script reads it: the lines of its matrix.
-    const workflow = (parts: string[]) =>
-      parts.map((p) => `          {"part":"${p}","args":"x"},\n`).join('');
+    const specs = (n: number) => split(n).map((p) => `changed specs ${p}`);
+    // A made-up ci.yml as far as the script reads it, laid out as the real one: the draft's matrix
+    // lines, then the full run's. With no draft lines it is as before #1567, the draft's on one line.
+    const workflow = (parts: string[], draft: string[] = []) => {
+      const list = (names: string[]) =>
+        names.map((p) => `          {"part":"${p}","args":"x"}`).join(',\n');
+      const first = draft.length ? `'[\n${list(draft)}]'` : `'[{"part":"changed specs"}]'`;
+      return `          \${{ fromJSON(draft && ${first} || '[\n${list(parts)}]') }}\n`;
+    };
     const CI = '.github/workflows/ci.yml';
+    // What ci.yml's full run makes, and what it made before #1567, with the changed specs whole.
+    // "Now" is the real file, so that the script is tried on what it will really read.
+    const real = readFileSync(join(root, CI), 'utf8');
+    const then = split(8);
     // Everything but the gate, as a pull request that isn't a draft makes it.
     const done: Runs = Object.fromEntries(
       [
@@ -280,7 +290,7 @@ describe('merge gate', () => {
         'planted bugs',
         'races',
         'proof',
-        ...[...split(8), 'timing', 'changed specs'].map((part) => `browser (${part})`),
+        ...[...split(8), 'timing', ...specs(2)].map((part) => `browser (${part})`),
       ].map((name) => [name, 'success']),
     );
     const green: Runs = { ...done, 'all checks': 'success' };
@@ -290,7 +300,7 @@ describe('merge gate', () => {
       'planted bugs': 'success',
       races: 'success',
       proof: 'success',
-      'browser (changed specs)': 'success',
+      ...Object.fromEntries(specs(3).map((p) => [`browser (${p})`, 'success'])),
       'draft checks': 'success',
     };
     const without = (name: string): Runs =>
@@ -356,7 +366,7 @@ describe('merge gate', () => {
     beforeEach(() => {
       // dev has this ci.yml, and the branch starts there.
       git('checkout', '-q', 'dev');
-      commit(CI, workflow(split(8)));
+      commit(CI, real);
       git('checkout', '-qB', 'feature');
       sha = commit('docs/a.md');
       for (const name of ['merge-when-green.sh', 'verdict-ok.sh']) {
@@ -388,6 +398,18 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
   *base.ref*) echo dev ;;
   *head.ref*) echo feature ;;
   *.draft*) cat "${calls}.draft" 2>/dev/null || echo false ;;
+  *pulls\\?state=open*)
+  # dev moves during the call that brings calls.moves-open down to 0.
+  n=$(cat "${calls}.moves-open" 2>/dev/null || echo 0)
+  if [ "$n" -gt 0 ]; then
+    echo $((n - 1)) >"${calls}.moves-open"
+    [ "$n" != 1 ] || git -C "${repo}" update-ref refs/heads/dev "$(git -C "${repo}" commit-tree 'dev^{tree}' -p dev -m moved)"
+  fi
+  # Page 1 of the open pull requests into dev; none unless a test says so.
+  [ -f "${calls}.open" ] || { echo '[]' | jq -r "$filter"; exit; }
+  jq -r "$filter" "${calls}.open" ;;
+  *contents/package.json*) jq -r "$filter" "${calls}.pkg-\${2##*ref=}" ;;
+  *compare/dev...*) jq -r "$filter" "${calls}.compare" ;;
   *.body*)
   # A review's answer that arrives while the script waits.
   [ ! -f "${calls}.late" ] || cp "${calls}.late" "${repo}/.git/waymark-verdicts/$(cat "${calls}.late-sha").reviewer"
@@ -547,87 +569,116 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
         expect(merge()).toContain('merged: true');
       });
 
-      // The change from four parts to eight: which set is full goes by the commit's own ci.yml.
-      describe('and the number of parts', () => {
-        const four: Runs = {
-          ...Object.fromEntries(Object.entries(green).filter(([n]) => !n.endsWith(' of 8)'))),
-          ...Object.fromEntries(split(4).map((p) => [`browser (${p})`, 'success'])),
+      // The changed specs, once whole and now in two halves (#1567): which set is full goes by the
+      // commit's own ci.yml.
+      describe('and the changed specs’ halves', () => {
+        const whole: Runs = {
+          ...Object.fromEntries(
+            Object.entries(green).filter(([n]) => !n.startsWith('browser (changed specs')),
+          ),
+          'browser (changed specs)': 'success',
         };
         const judge = (next: string) => {
           sha = next;
           verdict(sha);
         };
-        /** A branch from before the eight parts, and dev as it was then. */
+        /** A branch from before the halves, and dev as it was then. */
         const before = () => {
           git('checkout', '-q', 'dev');
-          commit(CI, workflow(split(4)));
+          commit(CI, workflow(then));
           git('checkout', '-qB', 'feature');
           judge(commit('docs/a.md', 'from before\n'));
         };
         const unfit = `NOT MERGED: ${CI} of `;
+        const unrun = "NOT MERGED: the full checks didn't run: browser (changed specs ";
+
+        it.each(['1 of 2', '2 of 2'])('refuses a run with half %s missing', (half) => {
+          github(without(`browser (changed specs ${half})`));
+          refused(`${unrun}${half}) (missing)`);
+        });
+
+        it('refuses a red half, and a skipped one', () => {
+          github({ ...green, 'browser (changed specs 2 of 2)': 'failure' });
+          refused('NOT MERGED: red checks: browser (changed specs 2 of 2)');
+          github({ ...green, 'browser (changed specs 1 of 2)': 'skipped' });
+          refused(`${unrun}1 of 2) (skipped)`);
+        });
+
+        it('refuses a draft’s three parts offered as a full run', () => {
+          const full = Object.entries(green).filter(([n]) => !n.includes('changed specs'));
+          const thirds = Object.entries(draftRun).filter(([n]) => n.includes('changed specs'));
+          github(Object.fromEntries([...full, ...thirds]));
+          refused(`${unrun}1 of 2) (missing)`);
+          expect(merge()).toContain('browser (changed specs 1 of 3) (from another split)');
+        });
 
         // dev before the change: its own pull requests, one that edits ci.yml included.
-        it.each(['docs/b.md', CI])('merges four parts while dev makes four (%s edited)', (path) => {
+        it.each(['docs/b.md', CI])('merges it whole while dev has it whole (%s edited)', (path) => {
           before();
-          judge(commit(path, `${workflow(split(4))}# edited\n`));
-          github(four);
+          judge(commit(path, `${workflow(then)}# edited\n`));
+          github(whole);
           expect(merge()).toContain('merged: true');
         });
 
-        it('takes a pull request that makes eight on a dev of four, with all eight only', () => {
+        it('takes a pull request that makes the halves on a dev without, with both only', () => {
           before();
-          judge(commit(CI, workflow(split(8))));
-          github(four);
-          refused('browser (8 of 8) (missing)');
-          github(without('browser (7 of 8)'));
-          refused("NOT MERGED: the full checks didn't run: browser (7 of 8) (missing)");
+          judge(commit(CI, real));
+          github(whole);
+          refused('browser (changed specs 2 of 2) (missing)');
+          github(without('browser (changed specs 1 of 2)'));
+          refused(`${unrun}1 of 2) (missing)`);
           github(green);
           expect(merge()).toContain('merged: true');
         });
 
-        /** Eight parts merged into dev after the branch's run. */
-        const dev = () => onBase(CI, workflow(split(8)));
+        /** The halves merged into dev after the branch's run. */
+        const dev = () => onBase(CI, real);
 
-        it('tests the two together for a commit of four once dev makes eight', () => {
+        it('tests the two together for a whole run once dev makes the halves', () => {
           before();
           dev();
           answer('own', {
             workflow_runs: [{ path: CI, created_at: '2000-01-01T00:00:00Z' }],
           });
-          github(four);
+          github(whole);
           const said = merge();
           expect(said).toContain('testing the two together');
           expect(said).toContain('merged: true');
         });
 
-        it('refuses four green parts on a commit whose ci.yml makes eight', () => {
-          github(four);
-          refused("NOT MERGED: the full checks didn't run: browser (1 of 4) (from another split)");
-          expect(merge()).toContain('browser (8 of 8) (missing)');
+        it('refuses a whole run on a commit whose ci.yml makes the halves', () => {
+          github(whole);
+          refused(
+            "NOT MERGED: the full checks didn't run: browser (changed specs 1 of 2) (missing)",
+          );
+          expect(merge()).toContain('browser (changed specs) (from another split)');
         });
 
-        it('refuses a pull request that cuts its own ci.yml to four', () => {
-          judge(commit(CI, workflow(split(4))));
-          github(four);
+        it('refuses a pull request that puts its own ci.yml back to whole', () => {
+          judge(commit(CI, workflow(then)));
+          github(whole);
           refused(unfit);
         });
 
-        it('refuses a commit from before whose branch edited ci.yml, once dev makes eight', () => {
+        it('refuses a commit from before whose branch edited ci.yml, once dev makes halves', () => {
           before();
-          judge(commit(CI, `${workflow(split(4))}# edited\n`));
+          judge(commit(CI, `${workflow(then)}# edited\n`));
           dev();
-          github(four);
+          github(whole);
           refused(unfit);
         });
 
         it.each([
-          ['another number', split(2)],
-          ['a mix', [...split(4), ...split(8)]],
-          ['one missing', split(8).slice(1)],
-          ['none', []],
-        ])('refuses a ci.yml with %s, even one dev has too', (_, parts) => {
+          ['four parts', split(4), []],
+          ['one part missing', [...split(8).slice(1), ...specs(2)], specs(3)],
+          ['one half only', [...then, 'changed specs 1 of 2'], specs(3)],
+          ['three on a full run', [...then, ...specs(3)], specs(3)],
+          ['two on a draft', [...then, ...specs(2)], specs(2)],
+          ['one of a draft\u2019s three missing', [...then, ...specs(2)], specs(3).slice(1)],
+          ['none', [], []],
+        ])('refuses a ci.yml with %s, even one dev has too', (_, parts, draft) => {
           git('checkout', '-q', 'dev');
-          commit(CI, workflow(parts));
+          commit(CI, workflow(parts, draft));
           git('checkout', '-qB', 'feature');
           judge(commit('docs/a.md', 'again\n'));
           github(green);
@@ -642,30 +693,30 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
         });
 
         it('refuses both splits in one run', () => {
-          github({ ...green, 'browser (1 of 4)': 'success' });
-          refused('browser (1 of 4) (from another split)');
+          github({ ...green, 'browser (changed specs)': 'success' });
+          refused('browser (changed specs) (from another split)');
           before();
-          github({ ...four, 'browser (1 of 2)': 'success' });
-          refused('browser (1 of 2) (from another split)');
+          github({ ...whole, 'browser (changed specs 1 of 2)': 'success' });
+          refused('browser (changed specs) (from another split)');
         });
 
-        it('refuses a commit from before with one of its four parts not run', () => {
+        it('refuses a commit from before with its changed specs not run', () => {
           before();
-          github({ ...four, 'browser (3 of 4)': 'skipped' });
-          refused("NOT MERGED: the full checks didn't run: browser (3 of 4) (skipped)");
+          github({ ...whole, 'browser (changed specs)': 'skipped' });
+          refused("NOT MERGED: the full checks didn't run: browser (changed specs) (skipped)");
         });
 
-        it('merges a commit from before on its four green parts', () => {
+        it('merges a commit from before on its whole run', () => {
           before();
-          github(four);
+          github(whole);
           expect(merge()).toContain('merged: true');
         });
 
-        // Its run tested the merge with today's dev, so it made eight.
-        it('holds a commit from before to all eight when its run made any of them', () => {
+        // Its run tested the merge with today's dev, so it made the halves.
+        it('holds a commit from before to both halves when its run made either', () => {
           before();
-          github(without('browser (8 of 8)'));
-          refused('browser (8 of 8) (missing)');
+          github(without('browser (changed specs 2 of 2)'));
+          refused('browser (changed specs 2 of 2) (missing)');
           github(green);
           expect(merge()).toContain('merged: true');
         });
@@ -764,6 +815,247 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
         expect(merge(), String(text)).toContain('NOT MERGED: couldn');
         expect(merged()).toBe(false);
       }
+    });
+
+    describe('while a release’s notes are open (#1596)', () => {
+      const NOTES = 'b'.repeat(40);
+      const MORE = 'c'.repeat(40);
+      const FORK = 'd'.repeat(40);
+      // As GitHub: the base64 comes in lines of 60.
+      const version = (at: string, v: string) => {
+        const text = JSON.stringify({ name: 'a name long enough for a second line', version: v });
+        const content = Buffer.from(text).toString('base64').replace(/.{60}/g, '$&\n');
+        answer(`pkg-${at}`, { content });
+      };
+      type Head = { sha: string; repo: { full_name: string } | null };
+      type Open = { number: number; body?: string | null; head: Head };
+      const open = (...list: Open[]) => answer('open', list as unknown as object);
+      const notes = (body: string | null = null, number = 2, at = NOTES): Open => ({
+        number,
+        body,
+        head: { sha: at, repo: { full_name: 'Adamzvulun/Liron' } },
+      });
+      const from = (full_name: string | null): Open => ({
+        ...notes(),
+        head: { sha: NOTES, repo: full_name === null ? null : { full_name } },
+      });
+      const log = () => readFileSync(calls, 'utf8');
+      /** The piece under test: these files, on top of a dev that has version 2.1.0. */
+      const piece = (...paths: string[]) => {
+        for (const path of paths) sha = commit(path);
+        git('update-ref', 'refs/heads/feature', sha);
+        verdict(sha);
+        verdict(sha, 'tester');
+      };
+      const merges = () => {
+        expect(merge()).toContain('merged: true');
+      };
+      const waits = (says = 'NOT MERGED: #1 waits for #2, the open notes of release 2.2.0') => {
+        expect(merge()).toContain(says);
+        expect(merged()).toBe(false);
+      };
+
+      beforeEach(() => {
+        onBase('package.json', '{"version":"2.1.0"}');
+        mergeBase();
+        sha = git('rev-parse', 'HEAD');
+        answer('own', { workflow_runs: [] });
+        answer('events', [] as unknown as object);
+        answer('compare', { merge_base_commit: { sha: FORK } });
+        version(FORK, '2.1.0');
+        version(NOTES, '2.2.0');
+        version(MORE, '3.0.0');
+        open(notes());
+      });
+
+      it('refuses a piece for players before any wait or place', () => {
+        piece('src/core/logic.ts');
+        waits();
+        expect(merge()).toContain('Lands before: #1');
+        expect(log()).not.toContain('check-runs');
+        expect(log()).not.toContain('places');
+        open();
+        merges();
+      });
+
+      it('lets through a piece of docs, tools and tests only, and asks nothing', () => {
+        // The fixture keeps git off scripts/, where its own copies are.
+        put('scripts/new.sh', 'x');
+        git('add', '-f', 'scripts/new.sh');
+        piece(
+          'docs/b.md',
+          '.claude/skills/x.md',
+          '.github/x.yml',
+          'tests/x.ts',
+          'src/core/a.test.ts',
+          'src/core/A.test.tsx',
+        );
+        merges();
+        expect(log()).not.toContain('state=open');
+      });
+
+      it.each(['src/core/logic.ts', 'public/a.test.ts', 'docs.md', 'a b"é.txt', 'vercel.json'])(
+        'refuses docs mixed with %s',
+        (path) => {
+          piece('docs/b.md', path);
+          waits();
+        },
+      );
+
+      it('counts a renamed file by both its names', () => {
+        onBase('src/old.ts', 'moved\n');
+        mergeBase();
+        mkdirSync(join(repo, 'docs'), { recursive: true });
+        git('mv', 'src/old.ts', 'docs/old.ts');
+        git('commit', '-qm', 'move');
+        sha = git('rev-parse', 'HEAD');
+        piece();
+        waits();
+      });
+
+      it.each(['Lands before: #1', 'Why.\r\nLands before: #7, #1\r\n', 'Lands before: #10, #1.'])(
+        'merges when the notes say “%s”',
+        (body) => {
+          piece('src/core/logic.ts');
+          open(notes(body));
+          merges();
+        },
+      );
+
+      it.each([
+        'Lands before: #10, #12',
+        'Lands before: 1',
+        'It Lands before: #1',
+        'Lands before:\n#1',
+        null,
+      ])('still waits when the notes say “%s”', (body) => {
+        piece('src/core/logic.ts');
+        open(notes(body));
+        waits();
+      });
+
+      it('merges the notes themselves, last', () => {
+        piece('package.json');
+        open(notes(null, 1, sha));
+        merges();
+      });
+
+      it('takes a change of package.json that keeps the version for no notes', () => {
+        piece('src/core/logic.ts');
+        version(NOTES, '2.1.0');
+        merges();
+      });
+
+      it('takes a branch from before the last release for no notes', () => {
+        piece('src/core/logic.ts');
+        version(FORK, '2.2.0');
+        merges();
+      });
+
+      it('needs both of two notes to name it', () => {
+        piece('src/core/logic.ts');
+        open(notes('Lands before: #1'), notes(null, 3, MORE));
+        waits('waits for #3, the open notes of release 3.0.0');
+        open(notes(), notes('Lands before: #1', 3, MORE));
+        waits();
+        open(notes('Lands before: #1'), notes('Lands before: #1', 3, MORE));
+        merges();
+      });
+
+      it('lets “Fixes dev:” through only while dev is red', () => {
+        piece('src/core/logic.ts');
+        says('Why.\nFixes dev: the race');
+        waits();
+        checkpoints(['success', 'success']);
+        waits();
+        checkpoints(['failure', 'failure']);
+        merges();
+        github(green);
+        says('This says nothing of it');
+        waits();
+      });
+
+      it('leaves a base other than dev alone', () => {
+        piece('src/core/logic.ts');
+        git('branch', 'main', 'dev');
+        const gh = join(repo, '.git', 'bin', 'gh');
+        writeFileSync(gh, readFileSync(gh, 'utf8').replace('echo dev ;;', 'echo main ;;'));
+        merges();
+        expect(log()).not.toContain('state=open');
+      });
+
+      it('catches notes that open during the wait, right before the merge', () => {
+        piece('src/core/logic.ts');
+        open();
+        // The wait for a place, for the test of the two: dev has moved.
+        onBase('docs/other.md');
+        answer('opened', [notes()] as unknown as object);
+        put('.git/waited', `cp "${calls}.opened" "${calls}.open"\n`);
+        const said = merge();
+        expect(said).toContain('testing the two together');
+        expect(said).toContain('NOT MERGED: #1 waits for #2');
+        expect(merged()).toBe(false);
+      });
+
+      it('tests the two together when dev moves during the last look at the notes', () => {
+        piece('src/core/logic.ts');
+        open();
+        put('.git/gh-calls.moves-open', '2');
+        const said = merge();
+        expect(said).toContain('testing the two together');
+        expect(said).toContain('merged: true');
+        expect(readFileSync(`${calls}.pushed`, 'utf8')).toContain(
+          `${git('rev-parse', 'dev')} ${sha}`,
+        );
+      });
+
+      it.each(['someone/Liron', null])('is not held by the notes of a fork (%s)', (name) => {
+        piece('src/core/logic.ts');
+        open(from(name));
+        merges();
+        // Nor by one whose package.json can't be read.
+        put(`.git/gh-calls.pkg-${NOTES}`, 'not json');
+        merges();
+      });
+
+      it('knows its own repo in any letter case', () => {
+        piece('src/core/logic.ts');
+        open(from('adamzvulun/LIRON'));
+        waits();
+      });
+
+      it.each(['open', `pkg-${NOTES}`, `pkg-${FORK}`, 'compare'])(
+        'refuses on an unreadable %s',
+        (name) => {
+          piece('src/core/logic.ts');
+          for (const text of ['not json', '', '{}', null]) {
+            // No file for the list means none open.
+            if (name === 'open' && text === null) continue;
+            if (text === null) rmSync(`${calls}.${name}`);
+            else put(`.git/gh-calls.${name}`, text);
+            waits('NOT MERGED: couldn');
+          }
+        },
+      );
+
+      it('refuses a list that may be cut off', () => {
+        piece('src/core/logic.ts');
+        // Forks count: the page is full whoever opened them.
+        open(...Array.from({ length: 100 }, (_, i) => ({ ...from('a/fork'), number: i + 2 })));
+        waits("NOT MERGED: couldn't read the open pull requests");
+      });
+
+      it.each(['package.json on dev', 'the text'])('refuses on an unreadable %s', (what) => {
+        piece('src/core/logic.ts');
+        if (what === 'the text') put('.git/gh-calls.pull', 'not json');
+        else {
+          onBase('package.json', 'not json');
+          mergeBase();
+          sha = git('rev-parse', 'HEAD');
+          piece();
+        }
+        waits('NOT MERGED: couldn');
+      });
     });
 
     describe('when dev has moved since the green run (#1236)', () => {

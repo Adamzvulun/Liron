@@ -28,6 +28,7 @@ import type { CompassLine } from './compass.ts';
 import { questRows, shieldNote } from './quests.ts';
 import { useCountUp } from './useCountUp.ts';
 import { shortNumber } from './shortNumber.ts';
+import { MessageIcon } from '../messages/MessageIcon.tsx';
 import './player.css';
 
 /** The keeper's room (ADR 0067): given only to a listed account, so only it gets the button. */
@@ -249,6 +250,8 @@ function Tools({ keeper }: Pick<HudActions, 'keeper'>) {
   }, [keeperOpen]);
   return (
     <div className="hud__tools">
+      {/* None in the keeper’s room. */}
+      {!keeper?.open && <MessageIcon className="hud__gear" />}
       {keeper && (
         <>
           <button

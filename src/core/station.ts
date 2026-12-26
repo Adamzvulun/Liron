@@ -6,7 +6,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { cameFrom } from './router.ts';
 
-type Entry = { station?: string; over?: boolean } | null;
+/** `here`: the station of an entry with no mark, opened by its address from a page of ours. */
+type Entry = { station?: string; over?: boolean; here?: string } | null;
+/** So that coming back to it, as a window over it closes (#1555), finds the station again. */
+const note = (here: string) =>
+  window.history.replaceState({ ...(window.history.state as object), here }, '');
 const marked = () => (window.history.state as Entry)?.station;
 const isOver = () => (window.history.state as Entry)?.over === true;
 
@@ -51,6 +55,7 @@ export function useStation<V extends string, R extends string>(
     } else if (marked())
       window.history.replaceState({ station: door, ...(isOver() && { over: true }) }, '');
     else if (at.current === 'hall') window.history.pushState({ station: door }, '');
+    else note(door);
     at.current = door;
     setView(door);
   }, []);
@@ -67,7 +72,8 @@ export function useStation<V extends string, R extends string>(
     const path = window.location.pathname;
     const onPop = () => {
       if (window.location.pathname !== path) return;
-      at.current = doors.find((d) => d === marked()) ?? 'hall';
+      const here = marked() ?? (window.history.state as Entry)?.here;
+      at.current = doors.find((d) => d === here) ?? 'hall';
       setView(at.current);
     };
     window.addEventListener('popstate', onPop);
@@ -81,7 +87,7 @@ export function useStation<V extends string, R extends string>(
       else if (!marked() && opened !== 'hall' && nothingOfOursBefore()) {
         window.history.replaceState(null, '', pathname);
         window.history.pushState({ station: opened }, '', pathname + search);
-      }
+      } else if (!marked() && opened !== 'hall') note(opened);
     }
     return () => window.removeEventListener('popstate', onPop);
   }, [doors, opened]);

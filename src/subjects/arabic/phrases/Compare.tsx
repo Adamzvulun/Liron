@@ -1,11 +1,11 @@
 // Record yourself and compare with the speaker (#45, ADR 0013), with the opt-in "would they
 // understand me?" check (ADR 0014). Used by the coffee corner and the word path (#195).
 import { useState } from 'react';
+import { newRecording } from '../../../core/audio.ts';
 import { SpeechError, type Heard, type SpeechProblem } from '../../../core/speech.ts';
-import { recording } from '../../../core/sound/sound.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { judge, type Verdict } from './understood.ts';
-import { useRecorder } from './useRecorder.ts';
+import { MIC_FAILED, useRecorder } from './useRecorder.ts';
 
 /**
  * Record yourself and play it back beside the speaker. Nothing leaves the browser unless the
@@ -48,7 +48,7 @@ export function Compare({
           <Button kind="plain" onClick={() => play(audio)}>
             ▶ Speaker
           </Button>
-          <Button kind="plain" onClick={() => void recording(rec.url ?? '').play()}>
+          <Button kind="plain" onClick={() => void newRecording(rec.url ?? '').play()}>
             ▶ You
           </Button>
         </>
@@ -56,9 +56,14 @@ export function Compare({
       {rec.url && rec.blob && check && (
         <UnderstoodCheck key={rec.url} audio={rec.blob} target={target} check={check} />
       )}
-      {rec.state === 'denied' && (
+      {(rec.state === 'denied' || rec.state === 'missing') && (
         <p className="arabic__note">
           No microphone, so no recording: say it aloud and compare by ear.
+        </p>
+      )}
+      {rec.state === 'failed' && (
+        <p className="arabic__note" role="alert">
+          {MIC_FAILED}
         </p>
       )}
     </div>

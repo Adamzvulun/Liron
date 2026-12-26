@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FitWord } from '../ArabicText.tsx';
+import { lessonNow } from '../../../core/pause.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { formsOf, LESSONS, LETTERS, type Letter } from '../letters.ts';
 import { marksOfLesson, marksUpTo, withMarks, type Mark } from '../marks.ts';
@@ -47,7 +48,7 @@ type Stage =
     };
 
 const stripMarks = (w: string) => withMarks(w, []);
-const secondsSince = (t: number) => (performance.now() - t) / 1000;
+const secondsSince = (t: number) => (lessonNow() - t) / 1000;
 
 /** What a lesson introduces, in order: its letters, then its vowel marks (#40). */
 type Card = Letter | Mark;
@@ -150,7 +151,7 @@ export function ScriptLesson({ api, only }: { api: SubjectApi; only?: Only }) {
               ],
       index: 0,
       answers: [],
-      startedAt: performance.now(),
+      startedAt: lessonNow(),
     });
   };
 

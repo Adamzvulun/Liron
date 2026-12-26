@@ -461,7 +461,7 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
         .used = (if $p.usage == null then ["  used: unknown"] else [$p.usage[] | used] end)
       else . end]'
 
-# The newest checkpoint on the development branch with a result, by the rules of checkpoint() in merge-when-green.sh:
+# The newest checkpoint on the development branch with a result, by the rules of checkpoint_red() in merge-when-green.sh:
 # "green", "red <id>", or "unknown" when none has one. Change the two together.
 checkpoint() {
   local runs list run id conclusion attempt jobs job failed

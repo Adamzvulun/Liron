@@ -2,10 +2,11 @@
 // square after their first step. Loaded only when it is due, like the first page.
 import { SpeechCard } from './SpeechCard.tsx';
 import { FirstVisit } from './FirstVisit.tsx';
-import { cardId } from './seen.ts';
+import { cardId, GUIDE_IDS } from './seen.ts';
 import { INTRODUCTIONS, PLACE_CARDS, WELCOME } from './words.ts';
 
-export function Welcome({ onDone }: { onDone: () => void }) {
+/** Got it and Skip hand on what to save: the welcome, and the running release as had (#1600). */
+export function Welcome({ onDone }: { onDone: (ids: readonly string[]) => void }) {
   return (
     <SpeechCard
       lines={WELCOME.lines}
@@ -14,7 +15,8 @@ export function Welcome({ onDone }: { onDone: () => void }) {
       done={WELCOME.done}
       skip={WELCOME.skip}
       hold
-      onDone={onDone}
+      // `newsId`’s form (releases.ts, which brings What’s new’s words along); a test holds them alike.
+      onDone={() => onDone([GUIDE_IDS.welcome, `news:${__APP_VERSION__.replaceAll('.', '-')}`])}
     />
   );
 }

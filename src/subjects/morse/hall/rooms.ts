@@ -5,6 +5,21 @@ import type { PlaceId } from '../../../core/places/pictures.ts';
 
 export type RoomId = 'ground' | 'lamp';
 
+/** What a message says it was sent from, where the road names no step for the door (#1555). */
+export const DOOR_NAMES = {
+  koch: 'Lessons',
+  recognition: 'Instant Recognition',
+  trial: 'Trial',
+  sending: 'Sending',
+  lamp: 'The Lamp Signal',
+  words: 'Codebook',
+  watch: 'The Night Watch',
+  far: 'The Far Station',
+  radio: 'Radio Room',
+  wire: 'The wire',
+  beacon: 'Forty Winters',
+};
+
 /** Door to the station's point in places.json. */
 export const HOME: Partial<Record<string, string>> = {
   koch: 'lessons',

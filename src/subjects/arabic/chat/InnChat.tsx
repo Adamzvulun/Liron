@@ -1,6 +1,7 @@
 import { FitWord } from '../ArabicText.tsx';
 import { useEffect, useRef, useState } from 'react';
-import { recording } from '../../../core/sound/sound.ts';
+import { newRecording } from '../../../core/audio.ts';
+import { lessonNow } from '../../../core/pause.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { PartnerError, type CoachTip, type InnTurn } from '../../../core/partner.ts';
 import { leftBehind } from '../../../core/auth/pageAccount.ts';
@@ -106,7 +107,7 @@ function HearIt({
   // A refused play() (a browser that no longer counts the tap) keeps the button: the audio is kept.
   const play = (url: string) => {
     setState('idle');
-    recording(url)
+    newRecording(url)
       .play()
       .catch(() => undefined);
   };
@@ -326,10 +327,10 @@ export function InnChat({ api }: { api: SubjectApi }) {
               }
             : now,
         );
-        if (offline) held.current = () => save(s, turns, Date.now(), p);
+        if (offline) held.current = () => save(s, turns, lessonNow(), p);
         else {
           held.current = null;
-          save(s, turns, Date.now(), p);
+          save(s, turns, lessonNow(), p);
         }
       },
     );
@@ -390,7 +391,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
           <ul className="arabic__chat-who">
             {(everyone ? newestFirst : newestFirst.slice(0, FIRST_SHOWN)).map((r) => (
               <li key={r.number}>
-                <Button kind="plain" disabled={!name.trim()} onClick={() => sit(r, Date.now())}>
+                <Button kind="plain" disabled={!name.trim()} onClick={() => sit(r, lessonNow())}>
                   <strong>{r.who}</strong> · {r.title}
                   <span className="arabic__chat-standing">{standingWith(progress, r)}</span>
                 </Button>
@@ -611,7 +612,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
                 hebrew={hebrew}
                 onHebrew={setHebrew}
                 disabled={s.waiting}
-                onSay={(text) => send(text, Date.now())}
+                onSay={(text) => send(text, lessonNow())}
               />
             )}
             {/* Held: a double tap on Say it must not press what takes its place. */}
@@ -626,7 +627,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
                   Try again
                 </Button>
               )}
-              <Button kind="plain" onClick={() => leave(Date.now())}>
+              <Button kind="plain" onClick={() => leave(lessonNow())}>
                 Leave the table
               </Button>
             </div>

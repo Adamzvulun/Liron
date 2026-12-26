@@ -15,6 +15,7 @@ import {
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { lessonNow } from '../../../core/pause.ts';
 
 // The callsign rush (#156): a made-up callsign plays at the rush's speed, with standard spacing.
 // Type it and press Enter: right makes the next one 2 wpm faster, a miss 2 wpm slower.
@@ -47,7 +48,7 @@ export function Rush({
   const started = useRef(0);
 
   useEffect(() => {
-    started.current = performance.now();
+    started.current = lessonNow();
     return () => player.current?.close();
   }, []);
 
@@ -73,7 +74,7 @@ export function Rush({
     setFlash(done);
     setTyped('');
     if (all.length >= size) {
-      onDone(all, (performance.now() - started.current) / 1000);
+      onDone(all, (lessonNow() - started.current) / 1000);
       return;
     }
     setListening(true);

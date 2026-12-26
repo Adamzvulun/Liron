@@ -57,6 +57,7 @@ import { fetchPlaceCode, headingFor } from '../placeCode.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { fetchPicturesAhead, fileUrl } from '../places/pictures.ts';
 import { SquareLife } from './SquareLife.tsx';
+import { onScreen } from '../messages/lastPlace.ts';
 import './city.css';
 
 /** The dock: the word under each picture, and the name read out, which begins with it. */
@@ -211,6 +212,7 @@ export function City({
   };
   const walking = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(walking.current), []);
+  useEffect(() => onScreen('the square'), []);
   // The window picks the layout: the phone's bar and dock change the view's own height. The root
   // element's box, unlike innerHeight, holds while a phone's address bar or keyboard comes and goes.
   const [ref, { scale, x, y, pan, more, box: covers, words }, center] = useStage(

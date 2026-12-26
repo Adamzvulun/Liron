@@ -1,6 +1,7 @@
 // Every state of a play against every way out of it (#1373).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { pauseLessons } from '../../../core/pause.ts';
 import { STALL_MS } from '../lesson/useAudio.ts';
 import { usePlayer } from './usePlayer.ts';
 
@@ -149,5 +150,26 @@ describe('usePlayer, stalled and after', () => {
     await tick();
     audios[0]?.fail('NotSupportedError');
     expect(await result).toBe('failed');
+  });
+});
+
+describe('usePlayer, a paused lesson (#1555)', () => {
+  it('doesn’t take the pause for the recording’s end', async () => {
+    const { player, press } = useHook();
+    const ended = vi.fn();
+    void press().then(ended);
+    await tick();
+    audios[0]?.sound();
+    await tick();
+    const resume = pauseLessons();
+    await tick(STALL_MS * 2);
+    expect(audios[0]?.sounding).toBe(false);
+    expect(ended).not.toHaveBeenCalled();
+    resume();
+    audios.at(-1)?.sound();
+    await tick();
+    player.stop();
+    await tick();
+    expect(ended).toHaveBeenCalledWith('played');
   });
 });

@@ -11,6 +11,7 @@ import type { SubjectInfo } from '../subject.ts';
 import { useTitle } from '../useTitle.ts';
 import { guardTap } from '../player/useDialogFocus.ts';
 import { stoodIn } from '../messages/lastPlace.ts';
+import { MessageIcon } from '../messages/MessageIcon.tsx';
 import { BackLink } from '../ui/BackLink.tsx';
 import { PLAQUES, type PlaceId } from './layout.ts';
 
@@ -95,6 +96,7 @@ export function PlaceScreen({
       ) : (
         <BackLink href={back.href}>← {back.to}</BackLink>
       )}
+      <MessageIcon />
       <h1 className="place-screen__title" tabIndex={-1} ref={title}>
         {name}
       </h1>

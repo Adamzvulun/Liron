@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { recording } from '../../../core/sound/sound.ts';
+import { newRecording } from '../../../core/audio.ts';
 import { leftBehind } from '../../../core/auth/pageAccount.ts';
 import { MEDIA_LINK_SECONDS } from '../../../core/content/privateContent.ts';
+import { lessonNow, lessonTimeout } from '../../../core/pause.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 
 /** A cached link is fetched again a minute before it would expire. */
@@ -76,9 +77,9 @@ export function stallClock() {
   return {
     wait(of: unknown, stall: () => void) {
       // A count that ran out with nothing said (its play was settled) is over too.
-      if (!since || since.of !== of || Date.now() - since.at >= STALL_MS)
-        since = { of, at: Date.now() };
-      return setTimeout(stall, since.at + STALL_MS - Date.now());
+      if (!since || since.of !== of || lessonNow() - since.at >= STALL_MS)
+        since = { of, at: lessonNow() };
+      return lessonTimeout(stall, since.at + STALL_MS - lessonNow());
     },
     reset() {
       since = null;
@@ -142,7 +143,7 @@ export function useAudio(api: SubjectApi, upcoming: readonly string[] = []) {
       try {
         const url = await links()(path);
         if (mine !== turn.current) return 'overtaken';
-        const audio = recording(url);
+        const audio = newRecording(url);
         playing.current?.pause();
         playing.current = audio;
         await audio.play();
@@ -160,7 +161,7 @@ export function useAudio(api: SubjectApi, upcoming: readonly string[] = []) {
         links().forget(path);
         return 'failed';
       } finally {
-        clearTimeout(stall);
+        stall();
         if (mine === turn.current) pending.current = null;
       }
     },

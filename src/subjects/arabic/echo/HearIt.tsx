@@ -11,6 +11,7 @@ import type { ArabicProgress } from '../progress.ts';
 import { shuffle } from '../core/coreWords.ts';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
+import { lessonNow } from '../../../core/pause.ts';
 import { hearCard, hearPool, markPlaced, pickSentences, type HearCard } from './hear.ts';
 import { heardWhole, reportHear, xpOfHear } from './report.ts';
 import { SLOW_RATE } from './shadow.ts';
@@ -40,7 +41,7 @@ export function HearIt({
   const [cards, setCards] = useState<HearCard[] | null>(null);
   const [index, setIndex] = useState(0);
   const [answered, setAnswered] = useState<Answered[]>([]);
-  const [startedAt] = useState(() => performance.now());
+  const [startedAt] = useState(() => lessonNow());
   const [saveFailed, setSaveFailed] = useState(false);
   const saved = useRef(false);
   const player = usePlayer(api, cards?.map((c) => c.line.audio) ?? []);
@@ -130,7 +131,7 @@ export function HearIt({
     reportHear(
       api,
       all.map((a) => ({ sentence: a.card.sentence, meaning: a.meaning, order: a.order })),
-      (performance.now() - startedAt) / 1000,
+      (lessonNow() - startedAt) / 1000,
       undefined,
       cards.length,
     ).then(

@@ -1,29 +1,14 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../auth/supabase.ts';
 import { OpenRow } from '../player/SettingsRows.tsx';
 import { Button } from '../ui/Button.tsx';
 import '../ui/panel.css';
-import {
-  answeredLine,
-  day,
-  MAX_WORDS,
-  myMessages,
-  type Client,
-  type Kind,
-  type Message,
-} from './api.ts';
-import { editDraft, putAway, submitDraft, useDraft, type News } from './draft.ts';
-import { lastPlace } from './lastPlace.ts';
+import { answeredLine, day, myMessages, type Client, type Message } from './api.ts';
+import { putAway, submitDraft, useDraft } from './draft.ts';
+import { Fields } from './Fields.tsx';
+import { said } from './said.ts';
+import { lastVisited } from './lastPlace.ts';
 import './messages.css';
-
-const WORDS = {
-  blank: 'Write your message first.',
-  sent: 'Sent. Adam will read it, and any answer appears here.',
-  failed: 'Couldn’t send it. Try again.',
-  limit: 'You’ve sent 5 in the last day. Try again tomorrow.',
-  full: 'Waymark has had too many messages today. Try again tomorrow.',
-};
-const said = (news: News) => (news === '' || news === 'sending' ? '' : WORDS[news]);
 
 /** "Report a problem or send an idea" in Settings (#1515); nothing with no database. */
 export function Report({ client = supabase }: { client?: Client | null }) {
@@ -36,7 +21,6 @@ function ReportRow({ client }: { client: Client }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [unread, setUnread] = useState(false);
   const reads = useRef(0);
-  const id = useId();
 
   const read = useCallback(() => {
     const mine = ++reads.current;
@@ -77,38 +61,9 @@ function ReportRow({ client }: { client: Client }) {
           void submitDraft(client);
         }}
       >
-        <label className="settings__field">
-          What is it?
-          <select
-            className="panel__input"
-            value={kind}
-            onChange={(e) => editDraft({ kind: e.target.value as Kind })}
-          >
-            <option value="bug">Something is broken</option>
-            <option value="idea">An idea or a fix</option>
-            <option value="other">A complaint or something else</option>
-          </select>
-        </label>
-        <label className="settings__field">
-          Your message
-          <textarea
-            className="panel__input report__box"
-            dir="auto"
-            rows={5}
-            maxLength={MAX_WORDS}
-            aria-describedby={`${id}-hint ${id}-count`}
-            value={words}
-            onChange={(e) => editDraft({ words: e.target.value })}
-          />
-        </label>
-        <span id={`${id}-count`} className="panel__note report__count">
-          {words.length.toLocaleString('en-US')} / {MAX_WORDS.toLocaleString('en-US')}
-        </span>
-        <p id={`${id}-hint`} className="panel__note">
-          Please leave out passwords and other people’s private details.
-        </p>
+        <Fields kind={kind} words={words} />
         <p className="panel__note">
-          Sent with your name, the last place you visited ({lastPlace()}), the version (
+          Sent with your name, the last place you visited ({lastVisited()}), the version (
           {__APP_VERSION__}), and your browser and window size. Only Adam, who runs Waymark, reads
           it.
         </p>

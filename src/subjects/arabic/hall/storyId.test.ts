@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { questWords } from '../../../core/messages/lastPlace.ts';
 import { parseProgress } from '../progress.ts';
 import {
   ARABIC_ROAD,
@@ -44,6 +45,22 @@ describe('the Caravanserai’s story (#1009)', () => {
       const id = arabicStoryId(parseProgress(state)).split(':')[0];
       const bar = id === 'finale' ? FINALE_CHAPTER : Number(id);
       return bar === journey ? [] : [`step ${n + 1}: bar ${bar}, journey ${journey}`];
+    }).flat();
+    expect(apart).toEqual([]);
+  });
+
+  it('a message names no other chapter than the hall’s bar (#1555)', () => {
+    const ctx = { today: '2026-12-26', partner: 'ready', licensee: true, due: 0 } as const;
+    const apart = Array.from({ length: ARABIC_ROAD.length + 1 }, (_, n) => {
+      const state = arabicSeed(n);
+      const road = arabicRoad(state, ctx);
+      const door = road.now.kind === 'step' ? road.now.step.door : '';
+      const named = /^chapter (\d+)/.exec(questWords(road, door, 'Codebook'))?.[1];
+      const bar = arabicStoryId(parseProgress(state))?.split(':')[0];
+      // No chapter is no disagreement: the walked road names none.
+      return !named || (bar === 'finale' ? String(FINALE_CHAPTER) : bar) === named
+        ? []
+        : [`step ${n + 1}: bar ${bar}, message ${named}`];
     }).flat();
     expect(apart).toEqual([]);
   });

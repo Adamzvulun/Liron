@@ -29,6 +29,8 @@ import {
   SliderRow,
   SwitchRow,
 } from './SettingsRows.tsx';
+import { onScreen } from '../messages/lastPlace.ts';
+import { MessageIcon } from '../messages/MessageIcon.tsx';
 import './settings.css';
 
 /** Settings' sharing switch: shown only to a player with a friend (fellowship-build.md §6, 9). */
@@ -126,6 +128,7 @@ export function SettingsPage({
   // A new screen takes focus, as the place screens do; the gear that opened it is gone.
   const title = useRef<HTMLHeadingElement>(null);
   const storiesHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => onScreen('Settings'), []);
   useEffect(() => {
     // The quests list's link lands on “Your stories” (#1487).
     const to = window.location.hash === '#stories' ? storiesHeading.current : null;
@@ -141,6 +144,7 @@ export function SettingsPage({
   return (
     <main className="place-screen place-screen--wide" data-ground="wood">
       <BackLink href="/">← Back to the square</BackLink>
+      <MessageIcon />
       <Panel title="Settings" as="h1" titleRef={title} className="settings">
         <div className="settings__columns">
           <div>
@@ -320,7 +324,7 @@ export function StoriesGroup({
     <Group title="Your stories" icon="stories" heading={heading}>
       {stories.map((s) => {
         // The profile isn’t read: the halls are named, as the name’s row is, with nothing said.
-        if (!off) return <PlainRow key={s.id} title={s.place} note={null} />;
+        if (!off) return <PlainRow key={s.id} title={s.place} note={s.teaches} />;
         const isOn = !off.includes(s.id);
         const stays = isOn && followed.length === 1;
         // Gone by itself if the save lands after all.
@@ -329,6 +333,7 @@ export function StoriesGroup({
           <SwitchRow
             key={s.id}
             title={s.place}
+            under={s.teaches}
             note={
               couldnt ? 'Couldn’t save that. Try again.' : stays && 'At least one story stays on.'
             }
