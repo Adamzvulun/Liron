@@ -131,6 +131,121 @@ describe('agent guard', () => {
     expect(as('reviewer', 'Bash', { command: 'npx vitest run tests/write-guard.test.ts' })).toBe(0);
   });
 
+  // The fact checker reads and reports: no writes, the reviewer's Bash, and plain reads of GitHub.
+  const checker = (command: string) => as('fact-checker', 'Bash', { command });
+  const repo = 'repos/adamzvulun/liron';
+
+  it('lets the fact checker write nothing at all', () => {
+    for (const file_path of [
+      '.claude/agent-memory/fact-checker/MEMORY.md',
+      '.claude/agent-memory/reviewer/MEMORY.md',
+      'docs/x.md',
+      'none/x.md',
+      '/tmp/now.md',
+    ])
+      for (const tool of ['Write', 'Edit'])
+        expect(as('fact-checker', tool, { file_path }), file_path).toBe(2);
+  });
+
+  it('lets the fact checker read GitHub', () => {
+    for (const command of [
+      `gh api ${repo}/issues/1653`,
+      `gh api ${repo}/issues/1653 --jq .body`,
+      `gh api --paginate ${repo}/issues/1648/comments?per_page=100 -q '.[].body'`,
+      `gh api '${repo}/pulls?state=all' --jq ".[].number, .[].title"`,
+      `gh api "/search/issues?q=repo:adamzvulun/liron+is:open" --jq .total_count`,
+      `gh api ${repo}/issues/1653 --jq .body | head -50`,
+      'git log --oneline -5',
+      'tail -n 40 /tmp/chat.jsonl | grep Adam',
+    ])
+      expect(checker(command), command).toBe(0);
+  });
+
+  it('refuses the fact checker a gh api call that changes something, however it is written', () => {
+    const flags = [
+      '-X POST',
+      '-XPOST',
+      '-X=DELETE',
+      '--method PUT',
+      '--method=PUT',
+      '--meth PATCH',
+      '-iXPOST',
+      '-f state=closed',
+      '-fstate=closed',
+      '-F body=@x',
+      '--field a=b',
+      '--field=a=b',
+      '--raw-field a=b',
+      '--raw-field=a=b',
+      '--input x.json',
+      '--input=x.json',
+      '-H X-HTTP-Method-Override:DELETE',
+      '--header=a:b',
+      '"-XPOST"',
+      "'-XPOST'",
+      "'--method=PUT'",
+      '-"X"POST',
+      '""-XPOST',
+      "--meth''od=PUT",
+      '--hostname example.com',
+      '--verbose',
+      '--jq=.body',
+    ];
+    for (const flag of flags)
+      for (const command of [
+        `gh api ${repo}/issues/1 ${flag}`,
+        `gh api ${flag} ${repo}/issues/1`,
+        `gh api ${repo}/issues/1 --jq .body ${flag}`,
+      ])
+        expect(checker(command), command).toBe(2);
+  });
+
+  it('refuses the fact checker every other gh command and way around', () => {
+    for (const command of [
+      'gh',
+      'gh api',
+      'gh api graphql',
+      'gh api /graphql',
+      "gh api 'graphql'",
+      'gh api gr""aphql',
+      'gh api https://example.com/repos/x',
+      'gh api example.com',
+      'gh issue close 1',
+      'gh pr merge 1',
+      'gh auth token',
+      'gh -R a/b api repos/a/b',
+      '"gh" api repos/a/b',
+      'GH_HOST=example.com gh api repos/a/b',
+      `gh api ${repo} -X {a,POST}`,
+      `gh api ${repo} --jq env`,
+      `gh api ${repo} -q 'env.GH_TOKEN'`,
+      `gh api ${repo} -q ".a, env"`,
+      `gh api ${repo} -q [-]XPOST`,
+      `gh api ${repo} --jq '.[] | .body'`,
+      `gh api ${repo} | gh issue close 1`,
+      `cat x | gh api -XPOST ${repo}`,
+      `cat 'a|b' -x | gh api ${repo} -XPOST`,
+      `gh api ${repo} > x.md`,
+      `gh api ${repo}; gh issue close 1`,
+    ])
+      expect(checker(command), command).toBe(2);
+  });
+
+  it('refuses the fact checker what the reviewer is refused, and gives no one else gh', () => {
+    for (const command of [
+      'git commit -m x',
+      'git log --output=x.md',
+      'graphify update .',
+      'npx vitest run -u',
+      'sed -i s/a/b/ x',
+      'rm -rf x',
+      'echo $(id)',
+    ])
+      for (const agent of ['reviewer', 'fact-checker'])
+        expect(as(agent, 'Bash', { command }), `${agent}: ${command}`).toBe(2);
+    expect(as('reviewer', 'Bash', { command: `gh api ${repo}` })).toBe(2);
+  });
+
   it('leaves the main session and the other agents alone', () => {
     expect(as(undefined, 'Write', { file_path: 'src/core/App.tsx' })).toBe(0);
     expect(as(undefined, 'Bash', { command: 'graphify update .' })).toBe(0);
