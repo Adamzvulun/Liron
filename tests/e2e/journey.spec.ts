@@ -238,8 +238,9 @@ test.describe('where you stand (#1532)', () => {
     await expect(step(page, 17)).toHaveText('Lamp I');
     await expect(journey(page).getByText('and 58 more steps')).toBeVisible();
     await expect(visit(page, 'The Logbook’s Words')).toBeVisible();
-    await expect(step(page, 12).getByRole('button')).toHaveCount(0);
-    await expect(journey(page).getByRole('button', { name: /^Play again/ })).toHaveCount(0);
+    // The finished lamps of the open chapter are played again (#1534).
+    await expect(step(page, 12).getByRole('button')).toHaveAccessibleName('Play again: Lamp P');
+    await expect(journey(page).getByRole('button', { name: /^Play again/ })).toHaveCount(2);
     const told = new Set(MORSE_ROAD.slice(0, 13).map((s) => s.beat));
     for (const s of MORSE_ROAD.slice(13))
       if (s.beat && !told.has(s.beat)) await expect(journey(page)).not.toContainText(s.beat);
@@ -367,7 +368,7 @@ test.describe('where you stand (#1532)', () => {
     await expect(journey(page)).not.toContainText(/more step/);
   });
 
-  test('a finished road: at the top, all closed; only Visit again, never for a rank', async ({
+  test('a finished road: at the top, all closed; a way back to every step but a rank', async ({
     page,
   }) => {
     await signedIn(page, [], [], TOWER_DONE);
@@ -387,14 +388,14 @@ test.describe('where you stand (#1532)', () => {
     expect(await page.evaluate(() => scrollY)).toBe(0);
     for (const name of await shut(page).allTextContents()) await press(page, chapter(page, name));
     await expect(journey(page).getByRole('listitem')).toHaveCount(MORSE_ROAD.length);
-    // No lamp, trial or rank has a button yet (#1533, #1534 add Play again).
+    // Lamps and trials are played again (#1534), the other rooms visited, ranks neither.
     const names = await journey(page)
       .getByRole('button', { name: / again/ })
       .evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
     expect(names).toEqual(
-      MORSE_ROAD.filter(
-        (s) => !['rank', 'trial'].includes(s.kind) && !['koch', 'hall'].includes(s.door),
-      ).map((s) => `Visit again: ${s.title}`),
+      MORSE_ROAD.filter((s) => s.kind !== 'rank').map(
+        (s) => `${['lesson', 'trial'].includes(s.kind) ? 'Play' : 'Visit'} again: ${s.title}`,
+      ),
     );
   });
 
