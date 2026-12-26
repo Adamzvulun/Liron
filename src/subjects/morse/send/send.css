@@ -638,10 +638,13 @@ kbd {
     line-height: 1.25;
   }
 
+  /* And that this is a replay (core/road/Journey.tsx), which the cards before and after say. */
+  main.place-screen:has(.send__desk) > .playing-again,
   .lesson:has(> .send__desk) > .qso__progress {
     position: absolute;
     width: 1px;
     height: 1px;
+    padding: 0;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
@@ -725,10 +728,12 @@ kbd {
 /* Large text on a small phone: only the desk's own words shrink back. */
 @container (max-width: 11rem) {
   .send__desk .lesson__kicker,
+  main.place-screen:has(.send__desk) > .playing-again,
   .lesson > .qso__progress {
     position: absolute;
     width: 1px;
     height: 1px;
+    padding: 0;
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;

@@ -1,7 +1,9 @@
 import type { Locator, Page, TestInfo } from '@playwright/test';
+import characters from '../../content/morse/characters.json' with { type: 'json' };
 import { codeFor } from '../../src/subjects/morse/code.ts';
+import { MORSE_ROAD, MORSE_ROAD_CHAPTERS, morseSeed } from '../../src/subjects/morse/road.ts';
 import { safari } from './engine.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { wireRelay } from './fake-realtime.ts';
 import { fakeSession, friendCard, signedIn } from './fake-supabase.ts';
 
@@ -763,6 +765,128 @@ test.describe('The key is in sight (#1557)', () => {
     await openDrill(page);
     const label = page.locator('.send__desk .send__read-label');
     expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  });
+
+  /** A finished trial played again from the journey (again-morse.spec.ts), at its first card. */
+  async function replay(page: Page, id: 'lamp-signal' | 'far-station') {
+    await signedIn(page, [], [], {
+      ...(morseSeed(MORSE_ROAD.length) as object),
+      met: characters.items.map((i) => i.data.char),
+      sending: { drills: 20, ditMs: 60, fastest: 40 },
+    });
+    await page.goto('/signal-tower');
+    await page.getByRole('button', { name: /^Chapter \d+: / }).click();
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: /·\s*your journey$/ }).click();
+    const step = MORSE_ROAD.find((s) => s.id === id);
+    if (!step) throw new Error(`no step ${id}`);
+    const title = MORSE_ROAD_CHAPTERS[step.chapter - 1]?.title ?? '';
+    const row = button(page, `Chapter ${step.chapter}: ${title}`);
+    await pastDoubleTap(page);
+    if ((await row.getAttribute('aria-expanded')) !== 'true') await row.click();
+    await pastDoubleTap(page);
+    await button(page, `Play again: ${step.title}`).click();
+  }
+  const line = (page: Page) => page.locator('.playing-again');
+  const LINE = 'Playing again: your road stays where it is.';
+  /** The line is there to be seen, not only to be read out. */
+  async function seen(page: Page, when: string) {
+    await expect(line(page), when).toHaveText(LINE);
+    expect((await line(page).boundingBox())?.height, when).toBeGreaterThan(10);
+  }
+  /** At each size: what is out of sight, and whether the line lies over another sentence. */
+  async function replaySweep(page: Page) {
+    const all: Record<string, string[]> = {};
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      all[`${width}x${height}`] = await settled(page, async () => {
+        const over = await page.evaluate(() => {
+          const a = document.querySelector('.playing-again')?.getBoundingClientRect();
+          // Clipped to nothing, it is over nothing.
+          if (!a || a.height <= 2) return [];
+          return ['.back', '.qso__progress', '.qso__say', '.send__desk'].filter((q) => {
+            const b = document.querySelector(q)?.getBoundingClientRect();
+            return (
+              b &&
+              b.height > 2 &&
+              a.left < b.right - 1 &&
+              b.left < a.right - 1 &&
+              a.top < b.bottom - 1 &&
+              b.top < a.bottom - 1
+            );
+          });
+        });
+        // A short screen: the line takes no room from the key, like the turn counter.
+        const tall = await line(page).boundingBox();
+        return [
+          ...(await hidden(desk(page))),
+          ...over.map((q) => `the line lies over ${q}`),
+          ...(height <= 620 && (tall?.height ?? 0) > 2 ? ['the line takes room'] : []),
+        ];
+      });
+    }
+    return all;
+  }
+
+  test('the Lamp Signal played again: the desk on one screen, the line before and after', async ({
+    page,
+  }, info) => {
+    onPhoneOnly(info);
+    await small(page);
+    await replay(page, 'lamp-signal');
+    await expect(button(page, 'Work the lamp')).toBeVisible();
+    await seen(page, 'the intro');
+    await pastDoubleTap(page);
+    await button(page, 'Work the lamp').click();
+    await expect(letter(page)).toBeVisible();
+    await expect(line(page)).toHaveText(LINE);
+    expect(await replaySweep(page)).toEqual(CLEAN);
+    // Larger text on a tall phone: the line goes there too, like the turn counter.
+    await page.setViewportSize({ width: 320, height: 740 });
+    const large = await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await expect.poll(async () => (await line(page).boundingBox())?.height).toBeLessThanOrEqual(2);
+    await large.evaluate((el) => el.parentNode?.removeChild(el));
+    await small(page);
+    await garble(page);
+    await expect(page.getByRole('button', { name: 'Play again' })).toBeVisible();
+    await seen(page, 'the result');
+  });
+
+  test('the Far Station played again: the desk on one screen, the line before and after', async ({
+    page,
+  }, info) => {
+    onPhoneOnly(info);
+    await small(page);
+    await replay(page, 'far-station');
+    await seen(page, 'the intro');
+    await pastDoubleTap(page);
+    await page.getByRole('main').getByRole('button').filter({ hasNotText: /^←/ }).first().click();
+    await expect(page.getByLabel('Their call')).toBeVisible();
+    await seen(page, 'listening');
+    await page.getByLabel('Their call').fill('K1ABC');
+    await button(page, 'Over').click();
+    await expect(letter(page)).toBeVisible();
+    await expect(line(page)).toHaveText(LINE);
+    expect.soft(await replaySweep(page), 'your turn').toEqual(CLEAN);
+    await garble(page);
+    await expect(page.getByText('AGN?')).toBeVisible();
+    expect.soft(await replaySweep(page), 'after AGN?').toEqual(CLEAN);
+    await small(page);
+    await garble(page);
+    await page.getByLabel('Signal report (RST)').fill('579');
+    await page.getByLabel('Their name').fill('X');
+    await page.getByLabel('Their town (QTH)').fill('X');
+    await seen(page, 'listening again');
+    await button(page, 'Over').click();
+    await expect(letter(page)).toBeVisible();
+    expect.soft(await replaySweep(page), 'your thanks').toEqual(CLEAN);
+    await garble(page);
+    await garble(page);
+    await page.getByRole('radio', { name: 'AR' }).check();
+    await button(page, 'Over').click();
+    await expect(page.getByRole('button', { name: 'Play again' })).toBeVisible();
+    await seen(page, 'the result');
   });
 
   // 200% text on the smallest phone (morse-large-text.spec.ts).
