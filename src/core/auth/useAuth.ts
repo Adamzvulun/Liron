@@ -63,7 +63,9 @@ export function useAuth(): [AuthState, () => void] {
     };
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (session) last = session.user.id;
-      if (event === 'PASSWORD_RECOVERY') wantsPassword.current = true;
+      // auth-js tells every tab of a reset link. One signed in stays where it is; one signed out
+      // asks too, in case the link's tab closes before the password is saved (#1440).
+      if (event === 'PASSWORD_RECOVERY' && opened && !who) wantsPassword.current = true;
       if (event === 'SIGNED_OUT') {
         // This page's own switch reloads by itself.
         if (!isSwitching()) void signedOut().catch((e: unknown) => console.error(e));

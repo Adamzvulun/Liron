@@ -1168,10 +1168,10 @@ test('Health says which services are switched on, asked once; Settings has no su
   await page.reload();
   await page.getByRole('tab', { name: 'Health' }).click();
   await expect(lines).toHaveText([
-    'Sit and talk: ready',
-    'Say it: ready',
-    'Radio operators: ready',
-    'Regulars’ voices: ready',
+    'Sit and talk: set up',
+    'Say it: set up',
+    'Radio operators: set up',
+    'Regulars’ voices: set up',
   ]);
   expect(asked).toBe(2); // once per page
 

@@ -1243,6 +1243,47 @@
   box-shadow: none;
 }
 
+/* The keeper's switches for the paid services (#862). */
+.admin-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 44px;
+}
+
+.admin-switch > :first-child {
+  flex: 1;
+  font-weight: 700;
+}
+
+/* Room for the longest word, so the row holds still while one is saved. */
+.admin-switch__state {
+  min-width: 4.5em;
+  text-align: right;
+}
+
+/* The wood is a border image, which a contrast check can't see: the same wood as a color under it. */
+.btn.admin-retry {
+  background-color: var(--board);
+  background-clip: padding-box;
+}
+
+/* The block is 32 px tall: 44 px to tap, inside its border, moving nothing. */
+.admin-switch .settings__switch::before {
+  position: absolute;
+  inset: -9px 0;
+  content: '';
+}
+
+.admin-switch .settings__switch:focus-visible {
+  outline: var(--outline-ui);
+}
+
+.admin-services + div {
+  margin-top: var(--space-3);
+}
+
 /* Big text on a phone (#1459): measured in the text’s own size, so at the usual size nothing here
    applies, down to a 320 px screen. */
 /* Not the code step: its width comes from its content, which containment would take away. */
@@ -1320,4 +1361,20 @@
 .admin-card__ask,
 .admin-act__fields label {
   overflow-wrap: anywhere;
+}
+
+/* Big text (#1459’s measure): a switch’s name has the whole row, its word and block under it. */
+@container (max-width: 11em) {
+  .admin-switch > :first-child {
+    flex-basis: 100%;
+  }
+
+  .admin-switch__state {
+    text-align: left;
+  }
+
+  /* So each name sits with its own block, not the one above. */
+  .admin-switch + .admin-switch {
+    margin-top: var(--space-5);
+  }
 }
