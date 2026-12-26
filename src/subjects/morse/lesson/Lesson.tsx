@@ -535,6 +535,13 @@ export function Run({
     return () => window.removeEventListener('keydown', onKey);
   }, [unlocked, add]);
 
+  // With large text the keys can end below the screen. A run after a long card opens scrolled to
+  // them already; this does it for one after a short card too.
+  const aux = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    aux.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
+
   const groups: string[] = [];
   for (let i = 0; i < copied.length; i += GROUP_SIZE)
     groups.push(copied.slice(i, i + GROUP_SIZE).join(''));
@@ -571,7 +578,7 @@ export function Run({
           </button>
         ))}
       </div>
-      <div className="lesson__aux">
+      <div className="lesson__aux" ref={aux}>
         <button
           type="button"
           className="lesson__key lesson__key--aux"
