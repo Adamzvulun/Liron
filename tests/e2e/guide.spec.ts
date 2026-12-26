@@ -1,4 +1,4 @@
-import { expect, expectCrash, press, test } from './fixtures.ts';
+import { expect, expectCrash, pastDoubleTap, press, test } from './fixtures.ts';
 import {
   FAKE_SUPABASE_URL,
   fakeSupabase,
@@ -1047,6 +1047,9 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
     await fromSettings(page);
     const { entry, title, turn } = book(page);
     // Chosen at the foot of the contents, read back to a page listed well above it.
+    // A moment, as a player: the entry can lie where Settings had the Guidebook’s row (#1487),
+    // and a tap on that spot at once is the second of a double tap.
+    await pastDoubleTap(page);
     await entry('Your data, and leaving').click();
     for (const name of PAGES.slice(PAGES.indexOf('The Market'), -1).reverse()) {
       await nextPress(page);

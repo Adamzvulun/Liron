@@ -189,3 +189,87 @@ describe('a road that couldn’t be read (#1012)', () => {
     expect(rows.map((q) => q.giver)).toEqual(['Beacon Hall']);
   });
 });
+
+describe('a story that is off (#1487)', () => {
+  const inn: SubjectInfo = { ...tower, id: 'inn', place: 'The Inn', building: 'caravanserai' };
+  const contract = (id: string, subject: string | null, gold: number, paid = false) => ({
+    id,
+    subject,
+    text: id,
+    progress: 0,
+    target: 1,
+    gold,
+    paid,
+  });
+  const today = {
+    day: '2026-11-09',
+    gold: 0,
+    paidNow: [],
+    contracts: [
+      contract('habit', null, 10, true),
+      contract('lamp', 'beacon', 20),
+      contract('tea', 'inn', 40),
+    ],
+  };
+  const keys = (on?: SubjectInfo[]) =>
+    contractQuests([tower, inn], today, true, on).map((q) => q.key);
+
+  it('takes its unpaid contract away and keeps the one with no subject', () => {
+    expect(keys([tower])).toEqual(['habit', 'lamp']);
+    expect(keys([])).toEqual(['habit']);
+    expect(keys()).toEqual(['habit', 'lamp', 'tea']);
+  });
+
+  it('counts what is left in the short list, up to the done line', () => {
+    expect(contractQuests([tower, inn], today, false, [tower])).toMatchObject([
+      { text: '1 of 2 done today', reward: '20 gold left to earn', done: false },
+    ]);
+    expect(contractQuests([tower, inn], today, false, [])).toMatchObject([
+      { text: '1 of 1 done today', reward: 'All paid', done: true },
+    ]);
+  });
+
+  it('keeps the name, place and color of its paid contract', () => {
+    const paid = { ...today, contracts: [contract('tea', 'inn', 40, true)] };
+    expect(contractQuests([tower, inn], paid, true, [tower])).toMatchObject([
+      { giver: 'The Inn contract', href: '/caravanserai', color: 'red', done: true },
+    ]);
+  });
+
+  it('gives no quest line, on the board or the square', () => {
+    const rows = (full: boolean) =>
+      questRows([tower, inn], 15, undefined, today, full, [tower]).map((q) => q.giver);
+    expect(rows(true)).toEqual([
+      'Beacon Hall',
+      'Daily goal',
+      'Habit contract',
+      'Beacon Hall contract',
+    ]);
+    expect(rows(false)).toEqual(['Beacon Hall', 'Contracts']);
+  });
+
+  it('gives a guild on the compass one row, among other guilds’ lines', () => {
+    const line = (subject: string, giver: string) => ({
+      subject,
+      giver,
+      color: 'red',
+      href: '/',
+      text: 'Go.',
+      quiet: false,
+      started: true,
+    });
+    const compass = [line('inn', 'The Inn'), line('beacon', 'Beacon Hall')];
+    expect(todaysQuests([tower], 15, compass).map((q) => q.giver)).toEqual([
+      'The Inn',
+      'Beacon Hall',
+      'Daily goal',
+    ]);
+  });
+
+  it('sends the daily goal and contracts to the Notice Board, in its gold', () => {
+    const board = { href: '/notice-board', color: '#e8a93a' };
+    expect(todaysQuests([], 15)).toMatchObject([{ text: 'Practice 15 minutes today', ...board }]);
+    expect(contractQuests([], today, true)[0]).toMatchObject(board);
+    expect(contractQuests([], today, false)).toMatchObject([board]);
+  });
+});
