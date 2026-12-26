@@ -30,7 +30,9 @@ const checkNames = ([id, body]: [string, string]) => {
 const script = readFileSync('scripts/merge-when-green.sh', 'utf8');
 const scriptList = (name: string) =>
   (JSON.parse(new RegExp(`^${name}='(.*)'$`, 'm').exec(script)?.[1] ?? '[]') as string[]).sort();
-const unsplit = (list: string[]) => list.filter((n) => !/ of \d+\)$/.test(n));
+const unsplit = (list: string[]) => list.filter((n) => !/changed specs| of \d+\)$/.test(n));
+
+const specs = (n: number) => Array.from({ length: n }, (_, i) => `changed specs ${i + 1} of ${n}`);
 
 describe('the `all checks` job', () => {
   it('needs every other job', () => {
@@ -90,11 +92,11 @@ describe('a draft pull request (#1393)', () => {
   // GitHub counts a skipped check as passed, so the full parts must not exist at all.
   it('makes no browser job but the changed specs', () => {
     expect(jobs.get('browser')).toContain('fromJSON(github.event.pull_request.draft &&');
-    expect(draftParts).toEqual(['changed specs']);
+    expect(draftParts).toEqual(specs(3));
     expect(fullParts).toEqual([
       ...Array.from({ length: 8 }, (_, i) => `${i + 1} of 8`),
       'timing',
-      'changed specs',
+      ...specs(2),
     ]);
   });
 
@@ -109,11 +111,11 @@ describe('a draft pull request (#1393)', () => {
   it('is judged by the merge script on every check a full run makes', () => {
     const made = [...jobs].filter(([id]) => id !== 'all-checks').flatMap(checkNames);
     expect(
-      [scriptList('full'), scriptList('four')],
-      'Keep `full` or `four` in merge-when-green.sh like ci.yml.',
+      [scriptList('full'), scriptList('whole')],
+      'Keep `full` or `whole` in merge-when-green.sh like ci.yml.',
     ).toContainEqual(made.sort());
     // The two differ in the browser parts alone.
-    expect(unsplit(scriptList('four'))).toEqual(unsplit(scriptList('full')));
+    expect(unsplit(scriptList('whole'))).toEqual(unsplit(scriptList('full')));
   });
 });
 
@@ -126,9 +128,9 @@ describe('the browser tests’ parts', () => {
 
   // Their number is written in more than ci.yml's matrix: a change must not miss one.
   it('are as many in the merge script, the summary and the job’s outputs', () => {
-    const parts = fullParts.filter((p) => / of \d+$/.test(p));
+    const parts = fullParts.filter((p) => /^\d+ of \d+$/.test(p));
     const count = parts.length;
-    expect(scriptList('full').filter((n) => / of \d+\)$/.test(n))).toEqual(
+    expect(scriptList('full').filter((n) => /\(\d+ of \d+\)$/.test(n))).toEqual(
       parts.map((p) => `browser (${p})`).sort(),
     );
     const read = (file: string) => readFileSync(file, 'utf8');
@@ -138,6 +140,31 @@ describe('the browser tests’ parts', () => {
     const outputs = [...yml.matchAll(/^ {6}second(\d+): .*matrix\.part == '(\d+) of (\d+)'/gm)];
     expect(outputs.map((m) => m.slice(1).join(' '))).toEqual(
       Array.from({ length: count }, (_, i) => `${i + 1} ${i + 1} ${count}`),
+    );
+  });
+});
+
+// Three machines on a draft, two on a full run (#1567): each plays its share, none plays it all.
+describe('the changed specs’ parts', () => {
+  const browser = jobs.get('browser') ?? '';
+
+  it('are each given their own shard, 1/N to N/N', () => {
+    const given = [
+      ...browser.matchAll(/"part":"changed specs (\d+) of (\d+)","shard":"([\d/]+)"/g),
+    ];
+    expect(given.map((m) => `${m[1]}/${m[2]}`)).toEqual(['1/3', '2/3', '3/3', '1/2', '2/2']);
+    expect(given.map((m) => m[3])).toEqual(['1/3', '2/3', '3/3', '1/2', '2/2']);
+  });
+
+  it('hand it to both runs, the ordinary one and the @timing one', () => {
+    const runs = browser.split('\n').filter((line) => line.includes('playwright test $SPECS'));
+    expect(runs).toHaveLength(2);
+    for (const run of runs) {
+      expect(run).toContain(' --repeat-each 5 --retries 0 --pass-with-no-tests');
+      expect(run).toMatch(/ --shard \$\{\{ matrix\.shard \}\}$/);
+    }
+    expect(browser).toContain(
+      "timeout-minutes: ${{ startsWith(matrix.part, 'changed specs') && 60 || 15 }}",
     );
   });
 });
