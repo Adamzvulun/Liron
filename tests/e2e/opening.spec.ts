@@ -78,13 +78,32 @@ test('a lesson link leaves the focus on the hall’s title', async ({ page, isMo
 
 test('a wait right after the first page does not bring the drawing back', async ({ page }) => {
   await signedIn(page);
+  // The way out takes 0.4 s. As it starts (public/first.js marks it) a waiting line comes, and
+  // what the player has is noted then and at each frame until the drawing is gone.
+  await page.addInitScript(() => {
+    const frames: string[] = [];
+    Object.assign(window, { wayOut: frames });
+    new MutationObserver((_, observer) => {
+      const root = document.getElementById('root');
+      if (!root || !document.querySelector('.opening[data-leaving]')) return;
+      observer.disconnect();
+      root.insertAdjacentHTML('beforeend', '<p class="x__loading">…</p>');
+      const note = () => {
+        const opening = document.querySelector('.opening');
+        if (!opening) return;
+        frames.push(
+          `page ${getComputedStyle(root).visibility}, drawing ${getComputedStyle(opening).animationName}`,
+        );
+        requestAnimationFrame(note);
+      };
+      note();
+    }).observe(document, { subtree: true, attributeFilter: ['data-leaving'] });
+  });
   await page.goto('/settings');
-  await expect(page.locator('.opening[data-leaving]')).toHaveAttribute('aria-hidden', 'true');
-  await page.evaluate(() =>
-    document.querySelector('#root')?.insertAdjacentHTML('beforeend', '<p class="x__loading">…</p>'),
-  );
-  await expect(page.locator('#root')).toHaveCSS('visibility', 'visible');
   await expect(drawing(page)).toHaveCount(0);
+  const frames = await page.evaluate(() => (window as unknown as { wayOut: string[] }).wayOut);
+  expect(frames.length, 'frames noted on the way out').toBeGreaterThan(1);
+  expect([...new Set(frames)]).toEqual(['page visible, drawing opening-gone']);
 });
 
 // Its `#root:has()` rules, left in the page, would have the browser check #root again at every

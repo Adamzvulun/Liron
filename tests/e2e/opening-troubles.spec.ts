@@ -9,6 +9,7 @@ import {
   hold,
   isUp,
   LATE,
+  opaque,
   openBehindIt,
   skipTo,
   turnsLate,
@@ -40,6 +41,7 @@ test('the app’s script held back: after 10 real seconds the words and a Try ag
   await expect(drawing(page).getByText(LATE)).toBeVisible({ timeout: 15_000 });
   expect(await page.evaluate(() => performance.now())).toBeGreaterThanOrEqual(9_500);
   await expect(again(page)).toHaveCount(1);
+  await opaque(drawing(page).getByText(LATE), again(page));
   const box = await again(page).boundingBox();
   expect(box?.height).toBeGreaterThanOrEqual(44);
   expect(box?.width).toBeGreaterThanOrEqual(44);
@@ -117,7 +119,12 @@ test('the app fails to start and draws its error page: the drawing gives way to 
   await page.route('**/assets/AuthScreens-*.js', (route) =>
     route.fulfill({ status: 404, body: 'Not found' }),
   );
+  // As with a place’s code (opening-links.spec.ts), the app loads itself once more (#990): what is
+  // checked is the page after that.
+  let loads = 0;
+  page.on('domcontentloaded', () => loads++);
   await openBehindIt(page, '/login');
+  await expect.poll(() => loads, { message: 'the app never loaded itself again' }).toBe(2);
   await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
   await hasLeft(page);
 });

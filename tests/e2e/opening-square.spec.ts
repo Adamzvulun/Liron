@@ -134,10 +134,14 @@ test.describe('the drawing lies on the real square', () => {
     ['upright', 412, 839],
     ['on its side', 839, 412],
     ['on a computer', 1280, 720],
+    ['on a tablet', 768, 1024],
   ] as const) {
     test(`with large text, ${name}`, async ({ page, isMobile }) => {
       test.skip(safari, 'the text size is set through Chromium');
-      test.skip(isMobile !== width < 1000, 'phones on the phone, the rest on the desktop');
+      test.skip(
+        isMobile !== Math.min(width, height) < 500,
+        'phones on the phone, the rest on the desktop',
+      );
       await page.setViewportSize({ width, height });
       // The reader's own text size, as the browser's settings give it: 16 px is usual.
       const cdp = await page.context().newCDPSession(page);

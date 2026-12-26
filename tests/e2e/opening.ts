@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import type { Locator, Page, Route } from '@playwright/test';
 import { expect } from './fixtures.ts';
 
 // What the specs of the opening screen share (#1599: the gold drawing that stands on the wood
@@ -152,12 +152,29 @@ export async function openBehindIt(page: Page, path: string) {
   await app.arrive();
 }
 
-/** Puts the drawing's own clock at `ms`: the styles' 10 seconds aren't the page clock's. */
+/** Puts the drawing's own clock at `ms`: the styles' 10 seconds aren't the page clock's. The way
+ * out waits, paused, and stays so: jumped to its end, the drawing would be seen through. */
 export const skipTo = (page: Page, ms: number) =>
   page.evaluate((ms) => {
     for (const a of document.getAnimations())
-      if ((a.effect as KeyframeEffect).target?.closest('.opening')) a.currentTime = ms;
+      if (a.playState !== 'paused' && (a.effect as KeyframeEffect).target?.closest('.opening'))
+        a.currentTime = ms;
   }, ms);
+
+/** Painted solid: its own opacity and that of everything around it, which toBeVisible ignores. */
+export async function opaque(...parts: Locator[]) {
+  for (const part of parts)
+    await expect
+      .poll(() =>
+        part.evaluate((el) => {
+          let shows = 1;
+          for (let at: Element | null = el; at; at = at.parentElement)
+            shows *= Number(getComputedStyle(at).opacity);
+          return shows;
+        }),
+      )
+      .toBe(1);
+}
 
 /** Nothing more at 9 seconds, and just past 10 the words and the button. */
 export async function turnsLate(page: Page) {
@@ -170,6 +187,8 @@ export async function turnsLate(page: Page) {
   await expect(words).toBeVisible();
   await expect(words).toBeInViewport({ ratio: 1 });
   await expect(button).toBeInViewport({ ratio: 1 });
+  // The board holds both.
+  await opaque(words, button);
 }
 
 /**

@@ -101,8 +101,10 @@ const LINKS: Link[] = [
   {
     name: 'the Notice Board',
     path: '/notice-board',
+    code: [chunk('placeViews'), 'Reading the notices…'],
     answer: [rpc('today_status'), 'Reading the notices…'],
-    content: (page) => page.getByText(/^Daily goal /),
+    // Its quests are in the app itself; the chests come with the code.
+    content: heading('Chests'),
   },
   {
     name: 'a friend’s house',
@@ -212,18 +214,6 @@ test.describe('every link shows the drawing, then the page', () => {
     await renewal.arrive();
     await nothingBetween(page, page.getByText(/Friends challenge each other here/));
   });
-
-  test('the Notice Board, its code file held back: no waiting line, before or after', async ({
-    page,
-  }) => {
-    await member(page);
-    await watch(page);
-    const late = await hold(page, chunk('placeViews'));
-    await page.goto('/notice-board', { waitUntil: 'domcontentloaded' });
-    await late.asked();
-    await late.arrive();
-    await nothingBetween(page, page.getByRole('heading', { name: 'Chests' }));
-  });
 });
 
 test.describe('what waits under the drawing', () => {
@@ -257,10 +247,12 @@ test.describe('what waits under the drawing', () => {
     // Today the lesson's title or the hall's, whichever wins (both seen on a computer).
     ['a lesson link', '/signal-tower?open=koch', /^(H2 Hear K and M|H1 Signal Tower)/],
     ['sign-in', '/login', /^BODY/],
+    ['an invite link', `/join#${INVITE}`, /^BODY/],
+    ['a reset link', `/${emailLinkFragment('recovery')}`, /^BODY/],
   ];
   for (const [name, path, on] of FOCUS) {
     test(`${name}: the focus lands where it does today`, async ({ page }) => {
-      await (path === '/login' ? stranger : member)(page);
+      await (/^\/(login|join|#)/.test(path) ? stranger : member)(page);
       await page.goto(path);
       await expect(page.getByRole('heading').first()).toBeVisible();
       await expect(drawing(page)).toHaveCount(0);
@@ -283,11 +275,19 @@ test.describe('what waits under the drawing', () => {
 });
 
 test.describe('something that fails shows its error, not the drawing', () => {
+  const UNREAD = 'Your records couldn’t be read.';
   const ANSWERS: [name: string, path: string, url: string, error: string][] = [
     ['the Arena’s answer', '/arena', rpc('my_challenges'), 'The Arena’s records couldn’t be read.'],
     ['the Market’s answer', '/market', rpc('market_today'), 'The stall couldn’t be set out.'],
     ['the house’s room', '/house', rpc('my_home'), 'Your room couldn’t be loaded'],
-    ['the player’s records', '/market', rest('profiles*'), 'Your records couldn’t be read.'],
+    ['the Notice Board’s records', '/notice-board', rpc('today_status'), UNREAD],
+    [
+      'a friend’s house',
+      `/house/visit/${BASMA}`,
+      rpc('home_of'),
+      'Couldn’t reach this house just now.',
+    ],
+    ['the player’s records', '/market', rest('profiles*'), UNREAD],
     [
       'a hall’s records',
       '/signal-tower?open=koch',
@@ -309,6 +309,26 @@ test.describe('something that fails shows its error, not the drawing', () => {
       expect((await seen(page)).waits).toEqual([]);
     });
   }
+
+  // It has no error of its own to show: sign-in comes, as it did before the drawing.
+  test('a reset link’s answer fails', async ({ page }) => {
+    await stranger(page);
+    await watch(page);
+    const late = await hold(page, `${FAKE_SUPABASE_URL}/auth/v1/user*`);
+    await page.goto(`/${emailLinkFragment('recovery')}`, { waitUntil: 'domcontentloaded' });
+    await late.asked();
+    await isUp(page);
+    await late.fail();
+    await nothingBetween(page, page.getByRole('heading', { name: 'Sign in' }));
+  });
+
+  // Only a signed-in player is told (auth/linkError.ts).
+  test('an expired reset link, opened signed in', async ({ page }) => {
+    await member(page);
+    await watch(page);
+    await openBehindIt(page, '/#error=access_denied&error_code=otp_expired');
+    await nothingBetween(page, page.getByText('That email link has expired.'));
+  });
 
   test('an invite link that can’t be checked', async ({ page }) => {
     await fakeSupabase(page);
