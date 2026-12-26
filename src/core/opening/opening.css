@@ -1,0 +1,608 @@
+/* What Waymark shows while it opens (#1619, #1620): the gold drawing of the square, on every
+   address but /welcome/. The build puts this first in the head and opening.html beside #root
+   (vite.config.ts), so both arrive before the app. public/first.js marks <html>:
+   data-opening="square" (a signed-in visit to /), "none" (on to /welcome/) and data-again (opened
+   today). It arrives before the app's own styles, so it names its own colors and the page's text
+   size (core/theme.css), or the words would grow when those come.
+
+   READY, when the drawing leaves: on the square its picture is in; anywhere else #root holds
+   something and no waiting line (a class with __loading, or PlaceWait's). An alert is an answer:
+   it counts as content. So a waiting line needs one of the two (tests/opening.test.ts). */
+:root {
+  font-size: 112.5%;
+}
+
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  container-type: size;
+  color: #f9e9c4;
+  /* The app's own letters would come before the square's picture and hold it up. */
+  font:
+    700 1rem/1.35 system-ui,
+    sans-serif;
+  text-align: center;
+  --go: paused;
+}
+
+/* The way out, when the page is ready. Each part has a leaving animation that waits, paused,
+   for --go. Animations and not transitions: theirs end with an event even when the page was ready
+   before the first style, which has public/first.js take the drawing out. As the way out starts it
+   marks data-leaving, so a waiting line that comes next can't bring the drawing back. */
+#root:is(
+    :has(> *):not(:has(.city)):not(
+        :has([class*='__loading']:not([role='alert']), .place-wait__line)
+      ),
+    :has([role='alert']):not(:has(.city)),
+    :has(.city .place-picture--in):not(
+      :has([class*='__loading']:not([role='alert']), .place-wait__line)
+    )
+  )
+  + .opening,
+.opening[data-leaving] {
+  --go: running;
+  pointer-events: none;
+  animation: opening-gone 0.4s forwards;
+}
+
+/* The app is there, its picture isn't: 1.5 seconds more, then the signs alone are better. */
+#root:has(.city):not(:has(.place-picture--in)) + .opening {
+  pointer-events: none;
+  animation: opening-fade 0.3s 1.5s forwards;
+}
+
+@keyframes opening-gone {
+  to {
+    visibility: hidden;
+  }
+}
+
+@keyframes opening-fade {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+/* The opening is the fade: the picture under it doesn't fade in as well. */
+#root:has(+ .opening) .city .place-picture img {
+  transition: none;
+}
+
+/* Until it is ready, what lies under is neither seen, read out nor reached by keyboard. The title
+   and a window stay: the app gives them the focus, which a hidden element can't take. */
+html:not([data-opening='none'])
+  #root:not(
+    :is(
+      :has(> *):not(:has(.city)):not(
+          :has([class*='__loading']:not([role='alert']), .place-wait__line)
+        ),
+      :has([role='alert']):not(:has(.city)),
+      :has(.city .place-picture--in):not(
+        :has([class*='__loading']:not([role='alert']), .place-wait__line)
+      )
+    )
+  ):has(+ .opening:not([data-leaving])) {
+  visibility: hidden;
+}
+
+html:not([data-opening='none'])
+  #root:not(
+    :is(
+      :has(> *):not(:has(.city)):not(
+          :has([class*='__loading']:not([role='alert']), .place-wait__line)
+        ),
+      :has([role='alert']):not(:has(.city)),
+      :has(.city .place-picture--in):not(
+        :has([class*='__loading']:not([role='alert']), .place-wait__line)
+      )
+    )
+  ):has(+ .opening:not([data-leaving]))
+  :is(h1[tabindex], [role='dialog']) {
+  visibility: visible;
+}
+
+/* The square without its picture: its signs can be used once the drawing starts to leave. */
+@media (prefers-reduced-motion: no-preference) {
+  #root:has(.city):not(:has(.place-picture--in)):has(+ .opening) {
+    animation: opening-reveal 0s 1.5s forwards;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-opening='none'])
+    #root:has(.city):not(:has(.place-picture--in)):has(+ .opening:not([data-leaving])) {
+    visibility: visible;
+  }
+}
+
+@keyframes opening-reveal {
+  to {
+    visibility: visible;
+  }
+}
+
+.opening__wood {
+  position: absolute;
+  inset: 0;
+}
+
+.opening__wood,
+.opening__board {
+  background:
+    radial-gradient(ellipse 120% 620px at 50% -60px, #ffd36b29, #0000 70%) 0 0 / 100% 700px
+      no-repeat,
+    repeating-linear-gradient(90deg, #0c06028c 0 2px, #0000 2px 96px),
+    repeating-linear-gradient(90deg, #ffdcaa06 0 1px, #0000 1px 7px),
+    linear-gradient(#3a2416, #2a1a10);
+}
+
+/* Where the square lies (core/city/layout.ts: stepBack, wideFit), so every part stands where the
+   real one will. --s is one pixel of the painted stage, --x and --y its corner. */
+.opening__view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+}
+
+.opening__view > * {
+  position: absolute;
+  --s: max(100cqw / 2400, 100cqh / 1800);
+  --x: 50cqw - 960 * var(--s);
+  --y: max(min(50cqh - 580 * var(--s), 100cqh - 1060 * var(--s)), 100cqh - 1320 * var(--s));
+}
+
+@media (max-aspect-ratio: 999/1000) {
+  /* The dock, and the next step's bar at the reader's own text size (theme.css, next-bar.css).
+     Where large text leaves less than 13rem across, Go stands under the words. */
+  .opening {
+    --below: calc(
+      80px + 3.3rem + min(29px + 1.22rem, max(0px, (13rem - 100cqw) * 1000)) +
+        env(safe-area-inset-bottom)
+    );
+  }
+
+  [data-opening='square'] .opening__view {
+    bottom: var(--below);
+  }
+
+  /* Text over the app's own 18 px slides the view down to the highest sign (stepBack's `large`). */
+  .opening__view > * {
+    --s: max(100cqw / 1400, 100cqh / 3200);
+    --x: 50cqw - 1085 * var(--s);
+    --y: max(
+      min(max(62cqh - 858 * var(--s), 96px - 350 * var(--s)), 100cqh - 1365 * var(--s)),
+      96px - 350 * var(--s) - 1000 * max(0px, 18.5px - 1rem)
+    );
+  }
+}
+
+/* Upright and 900 px or wider (useStage.ts: not `panning`): no dock, and the whole stage across. */
+@media (max-aspect-ratio: 999/1000) and (min-width: 900px) {
+  [data-opening='square'] .opening__view {
+    bottom: 0;
+  }
+
+  .opening__view > * {
+    --s: max(100cqw / 1920, 100cqh / 3200);
+    --x: 50cqw - 960 * var(--s);
+    --y: min(max(62cqh - 858 * var(--s), 96px - 350 * var(--s)), 100cqh - 1365 * var(--s));
+  }
+}
+
+/* On its side, a phone looks a little lower (layout.ts: SHORT_MIDDLE). */
+@media (min-aspect-ratio: 1) and (max-height: 500px) {
+  .opening__view > * {
+    --y: max(min(50cqh - 660 * var(--s), 100cqh - 1060 * var(--s)), 100cqh - 1320 * var(--s));
+  }
+}
+
+.opening .stage {
+  left: calc(var(--x));
+  top: calc(var(--y));
+  width: calc(1920 * var(--s));
+  height: calc(1080 * var(--s));
+  overflow: visible;
+}
+
+/* The words, on the wood board (.wood-board) in plain lines. */
+.opening__board {
+  position: absolute;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  translate: -50%;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(440px, 100% - 32px);
+  padding: 12px 22px;
+  border: 3px solid #1f110a;
+  border-radius: 6px;
+  background: #43281a;
+  box-shadow:
+    inset 0 0 0 2px #70482c,
+    0 6px 18px #1f110a66;
+  animation:
+    opening-in 0.2s ease-in backwards,
+    opening-out 0.2s var(--go) forwards;
+}
+
+.opening__board p {
+  margin: 0;
+}
+
+.opening__name {
+  position: absolute;
+  left: 50%;
+  top: 40px;
+  width: min(62cqw, 300px);
+  translate: -50%;
+  fill: #f0b13c;
+  animation:
+    opening-in 0.2s ease-in backwards,
+    opening-out 0.2s var(--go) forwards;
+}
+
+/* A phone on its side has no room for the name. */
+@media (min-aspect-ratio: 1) and (max-height: 500px) {
+  .opening__name {
+    display: none;
+  }
+}
+
+/* A state, not motion: reduced motion keeps it (as in core/ui/panel.css). */
+.opening__late {
+  max-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  animation: opening-late 0s 10s forwards !important;
+}
+
+.opening button {
+  display: block;
+  min-width: 96px;
+  margin: 0 auto;
+  padding: 0 16px;
+  border: 0 solid #1f110a;
+  border-radius: 4px;
+  background: #6b3f20;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  animation-name: opening-late-button !important;
+}
+
+.opening button:focus-visible {
+  outline: 3px solid #f0b13c;
+  outline-offset: 2px;
+}
+
+@keyframes opening-late {
+  to {
+    max-height: 12em;
+    visibility: visible;
+  }
+}
+
+@keyframes opening-late-button {
+  to {
+    max-height: 12em;
+    margin: 12px auto 4px;
+    padding: 11px 16px;
+    border-width: 2px;
+    box-shadow: inset 0 0 0 2px #94602f;
+    visibility: visible;
+  }
+}
+
+@keyframes opening-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes opening-out {
+  to {
+    opacity: 0;
+  }
+}
+
+/* The still version: every part stands as it does at the end, and leaves at once. */
+@media (prefers-reduced-motion: reduce) {
+  .opening * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  /* At once, and still with the event that has first.js take it out. Named whole: theme.css
+     takes every animation away under reduced motion, this one included. */
+  #root:is(
+      :has(> *):not(:has(.city)):not(
+          :has([class*='__loading']:not([role='alert']), .place-wait__line)
+        ),
+      :has([role='alert']):not(:has(.city)),
+      :has(.city .place-picture--in):not(
+        :has([class*='__loading']:not([role='alert']), .place-wait__line)
+      )
+    )
+    + .opening,
+  .opening[data-leaving] {
+    animation: opening-gone 1ms forwards !important;
+  }
+
+  #root:has(.city):not(:has(.place-picture--in)) + .opening {
+    animation: opening-fade 1ms forwards !important;
+  }
+
+  .opening .opening__late {
+    animation: opening-late 0s 10s forwards !important;
+  }
+
+  .opening button.opening__late {
+    animation-name: opening-late-button !important;
+  }
+}
+/* 2. The gold drawing. One hand draws the square on the wood: the compass and its circle, the road,
+   then the places from near to far. When the picture is there the paint runs out from the compass
+   under the lines, and the lines go last. */
+@property --opening-r {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+.opening__wood {
+  /* the compass in the window: common.css's --s, --x and --y, worked out for this one point */
+  --s: max(100cqw / 2400, 100cqh / 1800);
+  --cx: calc(50cqw + 50 * var(--s));
+  --cy: max(min(50cqh + 265 * var(--s), 100cqh - 215 * var(--s)), 100cqh - 475 * var(--s));
+}
+
+@media (max-aspect-ratio: 999/1000) {
+  .opening__wood {
+    --v: 100cqh;
+    --s: max(100cqw / 1400, var(--v) / 3200);
+    --cx: calc(50cqw - 75 * var(--s));
+    --cy: max(
+      min(max(62cqh, 96px + 495 * var(--s)), 100cqh - 520 * var(--s)),
+      96px + 495 * var(--s) - 1000 * max(0px, 18.5px - 1rem)
+    );
+  }
+
+  [data-opening='square'] .opening__wood {
+    --v: (100cqh - var(--below));
+    --cy: max(
+      min(
+        max(0.62 * (100cqh - var(--below)) - 13 * var(--s), 96px + 495 * var(--s)),
+        100cqh - var(--below) - 520 * var(--s)
+      ),
+      96px + 495 * var(--s) - 1000 * max(0px, 18.5px - 1rem)
+    );
+  }
+}
+
+@media (max-aspect-ratio: 999/1000) and (min-width: 900px) {
+  .opening__wood,
+  [data-opening='square'] .opening__wood {
+    --v: 100cqh;
+    --s: max(100cqw / 1920, var(--v) / 3200);
+    --cx: calc(50cqw + 50 * var(--s));
+    --cy: min(max(62cqh - 13 * var(--s), 96px + 495 * var(--s)), 100cqh - 520 * var(--s));
+  }
+}
+
+#root:is(
+    :has(> *):not(:has(.city)):not(
+        :has([class*='__loading']:not([role='alert']), .place-wait__line)
+      ),
+    :has([role='alert']):not(:has(.city)),
+    :has(.city .place-picture--in):not(
+      :has([class*='__loading']:not([role='alert']), .place-wait__line)
+    )
+  )
+  + .opening
+  .opening__wood,
+.opening[data-leaving] .opening__wood {
+  mask: radial-gradient(
+    farthest-corner at var(--cx) var(--cy),
+    #0000 calc(var(--opening-r) - 22%),
+    #000 var(--opening-r)
+  );
+  animation: opening-paint-runs 0.36s cubic-bezier(0.4, 0, 0.7, 1) forwards;
+}
+
+.opening__view {
+  animation: opening-out 0.16s 0.24s ease-in var(--go) forwards;
+}
+
+.opening .stage {
+  fill: none;
+  stroke: #f0b13c;
+  stroke-width: 1.3px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.opening .stage * {
+  vector-effect: non-scaling-stroke;
+}
+
+/* Further off it fades into the wood. */
+.opening__view {
+  mask: linear-gradient(#0000 5%, #000 25% 88%, #0000);
+}
+
+.opening .line {
+  stroke-dasharray: 900;
+  animation: opening-line-draw 0.75s backwards;
+}
+
+/* The compass, then its circles outward, each in one round stroke. */
+.opening .line--1 {
+  --one: 3.4;
+  stroke: #ffd36b;
+  stroke-width: calc(var(--one) * 1px);
+  stroke-dasharray: none;
+  animation: none;
+}
+
+.opening .line--1 *,
+.opening .glint {
+  vector-effect: none;
+}
+
+.opening .line--1 * {
+  stroke-dasharray: 1;
+  animation: opening-circle-draws 0.35s ease-in-out backwards;
+}
+
+.opening .line--1 :nth-child(n + 4) {
+  animation-duration: 0.5s;
+  animation-delay: 0.15s;
+}
+
+.opening .line--2 {
+  stroke-width: 1.8px;
+  animation-delay: 0.4s;
+}
+.opening .line--3 {
+  stroke-width: 1.6px;
+  animation-delay: 0.45s;
+}
+.opening .line--4 {
+  stroke-width: 1.5px;
+  animation-delay: 0.5s;
+}
+.opening .line--5 {
+  stroke-width: 1.5px;
+  animation-delay: 0.55s;
+}
+.opening .line--6 {
+  animation-delay: 0.65s;
+}
+.opening .line--7 {
+  stroke: #c8963f;
+  stroke-width: 1px;
+  /* many short lines at once would look like sparks: these come up together */
+  animation: opening-in 0.6s 0.85s backwards;
+}
+
+/* What goes on for as long as it takes: lamps in the windows, one group after another, and a glint
+   that walks round the circle. It has no end, so it promises none. */
+.opening .lamps path {
+  fill: #ffd36b;
+  stroke: none;
+  opacity: 0.6;
+  animation: opening-lamp-glows 5s 1.7s ease-in-out infinite both;
+}
+
+.opening .lamps path:nth-child(2) {
+  animation-delay: 2.7s;
+}
+.opening .lamps path:nth-child(3) {
+  animation-delay: 4s;
+}
+.opening .lamps path:nth-child(4) {
+  animation-delay: 5.2s;
+}
+
+.opening .glint {
+  stroke: #fff3cf;
+  --one: 3.4;
+  stroke-width: calc(var(--one) * 0.7px);
+  stroke-dasharray: 7 93;
+  opacity: 0;
+  animation: opening-glint-walks 5s 1.5s linear infinite;
+}
+
+@media (max-aspect-ratio: 999/1000) {
+  .opening .line--1,
+  .opening .glint {
+    --one: 6.6;
+  }
+}
+
+/* The square is there: nothing goes on behind it. */
+#root:has(.city .place-picture--in) + .opening :is(.lamps path, .glint) {
+  animation-play-state: paused;
+}
+
+/* Opened before today: the drawing is there at once, and the paint is quicker. */
+[data-again] .opening :is(.line, .line--1 *) {
+  animation: none;
+}
+
+[data-again] .opening__wood {
+  animation-duration: 0.18s !important;
+}
+
+[data-again] .opening__view {
+  animation:
+    opening-in 0.15s backwards,
+    opening-out 0.1s 0.1s var(--go) forwards;
+}
+
+@keyframes opening-paint-runs {
+  to {
+    --opening-r: 124%;
+  }
+}
+
+@keyframes opening-circle-draws {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes opening-line-draw {
+  from {
+    stroke-dashoffset: 900;
+  }
+
+  /* Most lines are short: what is long takes the rest of the time. */
+  60% {
+    stroke-dashoffset: 760;
+  }
+}
+
+@keyframes opening-lamp-glows {
+  from,
+  to {
+    opacity: 0;
+  }
+
+  35%,
+  65% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes opening-glint-walks {
+  from {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+
+  12%,
+  88% {
+    opacity: 1;
+  }
+
+  to {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
+
+/* The drawing leaves by :has(): where the browser has none, it never would. */
+@supports not selector(:has(*)) {
+  .opening {
+    display: none;
+  }
+}
+
+[data-opening='none'] .opening {
+  display: none;
+}

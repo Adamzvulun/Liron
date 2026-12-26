@@ -43,7 +43,12 @@ export function HomeView({
   go: (tab: Tab) => void;
   now: number;
 }) {
-  if (data === null) return <p role="status">Counting…</p>;
+  if (data === null)
+    return (
+      <p className="place__loading" role="status">
+        Counting…
+      </p>
+    );
   if (data === 'error') return <p role="alert">Couldn’t load the numbers. Try again later.</p>;
   const w = weeks(data.days, now);
   const tile = (name: string, value: number, before: number | null) => ({
@@ -81,7 +86,9 @@ export function HomeView({
       <section className="admin-need" aria-labelledby="admin-need-h">
         <h2 id="admin-need-h">Needs you</h2>
         {sources.includes(null) && list.length === 0 ? (
-          <p role="status">Checking…</p>
+          <p className="place__loading" role="status">
+            Checking…
+          </p>
         ) : list.length === 0 && failed.length === 0 ? (
           <p>Nothing needs you right now.</p>
         ) : (

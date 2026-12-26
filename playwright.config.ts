@@ -86,6 +86,7 @@ export const PHONE_SPECS = [
   'next-bar',
   'no-deck',
   'one-way-back',
+  'opening',
   'people',
   'place-picture',
   'place-waits',

@@ -67,6 +67,47 @@ const firstScript: Plugin = {
   },
 };
 
+/**
+ * The gold drawing while Waymark opens (#1599, src/core/opening/): on the app's page only, its
+ * styles first in the head, its markup beside #root (React clears what is inside), and the app's
+ * stylesheet after it, so the drawing paints without waiting for that. Nothing inline: the
+ * content-security rules refuse it.
+ */
+const opening: Plugin = (() => {
+  const file = (name: string) => readFileSync(`src/core/opening/${name}`, 'utf8');
+  return {
+    name: 'opening',
+    buildStart() {
+      if (this.meta.watchMode) return; // the dev server serves the file as it is
+      this.emitFile({
+        type: 'asset',
+        name: 'opening.css',
+        source: file('opening.css')
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          .replace(/\s+/g, ' '),
+      });
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle }) {
+        if (!html.includes('<div id="root"></div>')) return html;
+        const built = Object.values(bundle ?? {}).find(
+          (f) => f.type === 'asset' && f.names.includes('opening.css'),
+        );
+        const href = built ? `/${built.fileName}` : '/src/core/opening/opening.css';
+        const app = html.match(/[ \t]*<link rel="stylesheet"[^>]*>\n?/g) ?? [];
+        return app
+          .reduce((page, link) => page.replace(link, ''), html)
+          .replace('<title>', () => `<link rel="stylesheet" href="${href}">\n    <title>`)
+          .replace(
+            '<div id="root"></div>',
+            () => `<div id="root"></div>\n    ${file('opening.html').trim()}\n${app.join('')}`,
+          );
+      },
+    },
+  };
+})();
+
 // A regular responsive website: no PWA plugin, no service worker (ADR 0005).
 export default defineConfig({
   // The error log says which release a crash came from (ADR 0058).
@@ -75,6 +116,7 @@ export default defineConfig({
     react(),
     { name: 'site-url', transformIndexHtml: (html) => html.replaceAll('%SITE%', siteUrl()) },
     firstScript,
+    opening,
   ],
   build: {
     // A small lit cut-out would otherwise be written into the startup script as text, and so would a
