@@ -539,6 +539,55 @@ test.describe('play again in the Signal Tower (#1534)', () => {
     });
   }
 
+  for (const [kind, letters] of [
+    [LAMP_R, 'KMUR'],
+    [GATEKEEPER, 'KMURESNA'],
+  ] as const)
+    test(`${kind.id}: every letter right and more typed: the end doesn’t say any was missed`, async ({
+      page,
+    }) => {
+      await journeyAt(page, kind.id, kind.state, kind.lineEnds);
+      await playAgain(page, kind.id);
+      const run = await hearRun(page, letters);
+      const extra = Math.ceil(run.length / 4);
+      await type(page, [...run, ...run.slice(0, extra)]);
+      await expect(
+        main(page).getByText('Good practice. You typed more letters than were sent.'),
+      ).toBeVisible({ timeout: 20_000 });
+      await expect(
+        main(page).getByText(`${run.length} of ${run.length} right · ${extra} extra`),
+      ).toBeVisible();
+      await expect(main(page).getByText('Tap a red letter')).toHaveCount(0);
+    });
+
+  for (const [id, letters] of [
+    ['lamp:R', 'KMUR'],
+    ['first-sounds', 'KM'],
+  ] as const)
+    test(`${id}: the header’s speed stays put at the end, all right or with misses`, async ({
+      page,
+    }) => {
+      await journeyAt(page, id, ON_THE_STAIR, 3);
+      await playAgain(page, id);
+      const header = page.locator('.lesson__top');
+      await expect(header).toContainText('10 wpm overall');
+      const first = await header.innerText();
+      // All right would speed the overall up, 80% would slow it down.
+      for (const [share, score] of [
+        [1, '100%'],
+        [0.8, /^(7\d|80)%$/],
+      ] as const) {
+        const run = await hearRun(page, letters);
+        await type(page, run.slice(0, Math.floor(run.length * share)));
+        await expect(main(page).getByText(score).first()).toBeVisible({ timeout: 20_000 });
+        expect(await header.innerText()).toBe(first);
+        await pastDoubleTap(page);
+        await button(page, 'Play again').click();
+        await expect(button(page, 'Begin')).toBeVisible();
+        expect(await header.innerText()).toBe(first);
+      }
+    });
+
   test('The First Two Sounds opens K and M alone, and both ways back lead to its row', async ({
     page,
   }) => {

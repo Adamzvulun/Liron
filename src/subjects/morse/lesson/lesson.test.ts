@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { schedule } from '../timing.ts';
 import { buildRun, GROUP_SIZE, RUN_SECONDS, seededRandom } from './build.ts';
-import { nextEffectiveWpm, passesGate, scoreCopy, SKIP } from './score.ts';
+import { nextEffectiveWpm, passesGate, replayResult, scoreCopy, SKIP } from './score.ts';
 
 const split = (s: string) => s.split('');
 
@@ -56,6 +56,27 @@ describe('scoreCopy', () => {
   it('handles nothing copied', () => {
     expect(scoreCopy(split('KM'), []).accuracy).toBe(0);
     expect(scoreCopy([], []).accuracy).toBe(0);
+  });
+});
+
+describe('the end of a replayed run (#1534)', () => {
+  it('says no letter was missed when only extras cost the score', () => {
+    const sent = split('KMKMK');
+    expect(replayResult(scoreCopy(sent, [...sent, 'M']))).toMatchObject({
+      score: '83%',
+      detail: '5 of 5 right · 1 extra',
+      line: 'Good practice. You typed more letters than were sent.',
+    });
+    // A letter missed as well: the usual line is true.
+    expect(replayResult(scoreCopy(sent, split('KMKMMM')))?.line).toBeUndefined();
+    expect(replayResult(scoreCopy(sent, sent))).toMatchObject({ share: 1, detail: undefined });
+  });
+
+  it('turns the line on the percent it prints: 103 of 115 reads 90%', () => {
+    const sent = Array<string>(115).fill('K');
+    const score = scoreCopy(sent, sent.slice(0, 103));
+    expect(score.accuracy).toBeLessThan(0.9);
+    expect(replayResult(score)).toMatchObject({ score: '90%', share: 0.9 });
   });
 });
 

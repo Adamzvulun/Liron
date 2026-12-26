@@ -44,7 +44,7 @@ An `ol` with real numbers (`<li value={14}>`), so a gap shows what was skipped.
 
 ## Playing again
 - `StepBack` says "← Your journey". Under it, over the card, from the first screen to the end: "Playing again: your road stays where it is." The core draws it, not each lesson.
-- **The end** keeps the lesson's own card: "Session done", the score, a line, the letters missed. The line is the one practice rounds have: "Sharp. Those letters are settling in." from 90%, else "Good practice. The letters you missed are below." Phrases, word chapters and a regular's trial say "words", sound pairs "sounds", both with "What you missed is below."
+- **The end** keeps the lesson's own card: "Session done", the score, a line, what was missed (a copy run always shows its letters). The line is the one practice rounds have: "Sharp. Those letters are settling in." from 90%, else "Good practice. The letters you missed are below." Phrases, word chapters and a regular's trial say "Those words", sound pairs "Those sounds"; a contact "Sharp. That contact went well." Under 90% these say "Good practice. What you missed is below." The line turns on the percent as printed. A copy run with extra letters also shows "N of M right · K extra" under its score, and with every letter right but under 90%: "Good practice. You typed more letters than were sent."
 - Then `lesson__actions`: "Back to your journey" (gold, the way on), "Play again" (`plain`). No `NextStep`, no XP line.
 - The journey comes back with the same rows open, scrolled to that step, the focus on its button.
 
