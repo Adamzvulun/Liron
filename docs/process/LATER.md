@@ -19,7 +19,6 @@ Checked against the code on 2026-11-17; issue numbers added 2026-11-29 (all park
 | Item | Where it was promised | Why it waits | What un-parks it |
 |---|---|---|---|
 | **Kill switches for songs and speech** in the admin dashboard (#862) | [ADR 0066](../decisions/0066-the-admin-dashboard.md), Adam's extras, 2026-12-13 | Adam left them out of the dashboard's first version. | Adam bringing it forward, or a spend spike. |
-| **A combo bonus in the other activities** (#570; letters and word sessions have it, #787, and Instant Recognition, #822) | [economy.md](../game/economy.md) | Planned since E6. The end-of-activity screens came first, and the contracts and chests now carry the daily rhythm. | Adam wanting it after playing v3.0. |
 
 ## After release 2.0 (Adam, 2026-12-25)
 

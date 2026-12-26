@@ -11,6 +11,12 @@
           ]
         },
         {
+          "title": "Learning",
+          "lines": [
+            "Five right in a row now earns 2 extra XP in eight more activities, such as Spell it, the coffee corner and the callsign rush, up to three times a round."
+          ]
+        },
+        {
           "title": "A word to Adam",
           "lines": [
             "Report a problem or send an idea from Settings, under Help. If Adam answers, you read it there.",
@@ -26,7 +32,8 @@
         {
           "title": "On the square",
           "lines": [
-            "Your friends’ names are easier to read on a phone held sideways and in small computer windows."
+            "Your friends’ names are easier to read on a phone held sideways and in small computer windows.",
+            "On a slow phone, the square’s picture now comes sooner on a first visit, and the two halls and the Market open sooner the first time."
           ]
         }
       ]
@@ -78,8 +85,6 @@
   "planned": [
     "See your journey of lessons, and play any of them again.",
     "Volume sliders for voices, Morse and the city’s sounds.",
-    "Combo bonuses in more activities.",
-    "A faster site.",
     "Sing along with a song, and see how you did.",
     "Recordings for the phrases that don’t have one yet.",
     "More Arabic words."

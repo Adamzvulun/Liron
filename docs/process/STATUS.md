@@ -7,7 +7,7 @@ Where Waymark stands, and the facts of the environment it is built in. One page:
 ## Where we are
 
 - **Live: v2.0.0** (2026-12-25), the redrawn city, at waymarrk.com. Arabic is 297 steps in 126 chapters, Morse 75 steps in 10, each to its finale, with the city, Your House, the Market, the Notice Board, the Arena, friends and songs around them, and the keeper's room (`/admin`). What it brought and what isn't proven: [its notes](releases/v2.0.0.md); each release: [releases](releases/).
-- **On `dev`, not live: 2.1.0,** which waits for Adam’s word: choosing your stories, messages to Adam, the What’s new page, and friends’ names on small screens ([notes](releases/v2.1.0.md)). In the live 2.0.0, your own figure still covers part of a friend’s name on a phone held sideways ([#1478](https://github.com/Adamzvulun/Liron/issues/1478)).
+- **On `dev`, not live: 2.1.0,** which waits for Adam’s word: choosing your stories, messages to Adam, the What’s new page, friends’ names on small screens, the combo in more activities, faster first loads, and switches for songs and speech ([notes](releases/v2.1.0.md)). In the live 2.0.0, your own figure still covers part of a friend’s name on a phone held sideways ([#1478](https://github.com/Adamzvulun/Liron/issues/1478)).
 - **Kept for later, on purpose:** [LATER.md](LATER.md).
 
 ## Where things are
