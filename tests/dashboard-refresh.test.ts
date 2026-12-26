@@ -476,24 +476,34 @@ describe('dashboard-refresh.sh run', () => {
     expect(readdirSync(t.home)).not.toContain('not-a-get');
   });
 
-  it('keeps the summary’s time without words, and every known number', () => {
-    const t = setup();
-    t.talk(...answers());
-    expect(t.refresh('run').status).toBe(0);
-    // A later answer with no usage: the number stays. An ended chat is then not asked for again.
-    const gone = { ...archived, updated_at: iso(start + 5) };
-    t.talk(listed([chat('a', gone)], {}, later()), got(full('a', gone, null), later()));
-    const out = t.refresh('run');
-    expect(out.status, out.stderr).toBe(0);
-    const d = data(t.page);
-    const rows = json(join(t.page, 'source', 'rows.json'));
-    expect(rows.find((r: { id: string }) => r.id === 'session_a').usage).toEqual(usage);
-    expect(d.summary.writtenAt).toBe(then);
-    expect(d.chats[0]).toMatchObject({ usd: 77.25, open: false, doing: 'Finished' });
-    t.talk(listed([chat('a', gone)], {}, later()));
-    const which = t.refresh('which');
-    expect(which.status, which.stderr).toBe(0);
-    expect(ids(which.stdout)).toEqual(['session_desk']); // still running, left off this list
+  // Starting three scripts, one test came near its limit on a busy machine. So its first run is a
+  // hook, timed apart. 5 s is what a test gets: a hook would get 30 (vite.config.ts).
+  describe('after a first run', () => {
+    let t: ReturnType<typeof setup>;
+    let first: ReturnType<typeof t.refresh>;
+    beforeAll(() => {
+      t = setup();
+      t.talk(...answers());
+      first = t.refresh('run');
+    }, 5_000);
+
+    it('keeps the summary’s time without words, and every known number', () => {
+      expect(first.status, first.stderr).toBe(0);
+      // A later answer with no usage: the number stays. An ended chat is then not asked for again.
+      const gone = { ...archived, updated_at: iso(start + 5) };
+      t.talk(listed([chat('a', gone)], {}, later()), got(full('a', gone, null), later()));
+      const out = t.refresh('run');
+      expect(out.status, out.stderr).toBe(0);
+      const d = data(t.page);
+      const rows = json(join(t.page, 'source', 'rows.json'));
+      expect(rows.find((r: { id: string }) => r.id === 'session_a').usage).toEqual(usage);
+      expect(d.summary.writtenAt).toBe(then);
+      expect(d.chats[0]).toMatchObject({ usd: 77.25, open: false, doing: 'Finished' });
+      t.talk(listed([chat('a', gone)], {}, later()));
+      const which = t.refresh('which');
+      expect(which.status, which.stderr).toBe(0);
+      expect(ids(which.stdout)).toEqual(['session_desk']); // still running, left off this list
+    });
   });
 
   it('keeps the old section when a source fails, and says so', () => {
