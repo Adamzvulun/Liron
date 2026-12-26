@@ -239,6 +239,7 @@ describe('ready.sh', () => {
     answer('left', String(times));
   };
 
+  // One run of the script in each: two in one test passed the 5 s limit on GitHub (#1624).
   describe.each([
     ['the pull request', 'pulls/1 ', "couldn't read #1"],
     ['the red specs', 'ci.yml/runs', 'NOT READY'],
