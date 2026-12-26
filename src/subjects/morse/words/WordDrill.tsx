@@ -50,6 +50,7 @@ import {
 import { COPY_BEHIND_WPM } from './longCopy.ts';
 import '../lesson/lesson.css';
 import './words.css';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { ChallengeOffer } from '../../../core/fellowship/ChallengeOffer.tsx';
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
@@ -491,23 +492,30 @@ function Copy({
           {step === 'listening' && ' · listening…'}
           {step === 'typing' && ' · type what you heard'}
         </p>
-        {answered ? (
-          <div className={`words__answer ${isRight(last) ? 'is-right' : 'is-wrong'}`}>
-            <p className="words__played">{written(word)}</p>
-            <p className="words__verdict">
-              {isRight(last)
-                ? scoreOf(last) < 1
-                  ? 'Right, on the second hearing.'
-                  : 'Right.'
-                : `You copied ${last.typed || 'nothing'}.`}
-            </p>
-            {word.meaning && (
-              <p className="words__meaning">
-                <span>{KIND_LABEL[word.kind]}</span> {word.meaning}
-              </p>
-            )}
-          </div>
-        ) : (
+        {/* On the page before the verdict, so it and a combo are announced. */}
+        <div aria-live="polite">
+          {answered && (
+            <>
+              <div className={`words__answer ${isRight(last) ? 'is-right' : 'is-wrong'}`}>
+                <p className="words__played">{written(word)}</p>
+                <p className="words__verdict">
+                  {isRight(last)
+                    ? scoreOf(last) < 1
+                      ? 'Right, on the second hearing.'
+                      : 'Right.'
+                    : `You copied ${last.typed || 'nothing'}.`}
+                </p>
+                {word.meaning && (
+                  <p className="words__meaning">
+                    <span>{KIND_LABEL[word.kind]}</span> {word.meaning}
+                  </p>
+                )}
+              </div>
+              {!watch && isRight(last) && <ComboMark before={attempts.slice(0, -1).map(isRight)} />}
+            </>
+          )}
+        </div>
+        {!answered && (
           <div className="lesson__copied words__typed" aria-live="off" data-testid="copied">
             {typed ? (
               <span>{typed}</span>

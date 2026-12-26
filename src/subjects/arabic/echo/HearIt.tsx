@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Item } from '../../../core/content/schema.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 import { Ar } from '../lesson/ScriptLesson.tsx';
@@ -11,8 +12,8 @@ import { shuffle } from '../core/coreWords.ts';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { hearCard, hearPool, markPlaced, pickSentences, type HearCard } from './hear.ts';
-import { reportHear } from './report.ts';
-import { SLOW_RATE, XP_PER_SENTENCE } from './shadow.ts';
+import { heardWhole, reportHear, xpOfHear } from './report.ts';
+import { SLOW_RATE } from './shadow.ts';
 import { usePlayer } from './usePlayer.ts';
 
 type Answered = { card: HearCard; meaning: boolean; order: boolean };
@@ -88,7 +89,7 @@ export function HearIt({
 
   const card = cards[index];
   if (!card) {
-    const good = answered.filter((a) => a.meaning && a.order).length;
+    const good = answered.filter(heardWhole).length;
     return (
       <div className="lesson__card wood-board lesson__start">
         <p className="lesson__kicker">Hear it · done</p>
@@ -105,7 +106,7 @@ export function HearIt({
               {good} / {answered.length}
             </p>
             <p>sentences heard whole: the meaning and every word in its place.</p>
-            <p className="arabic__xp">+{answered.length * XP_PER_SENTENCE} XP</p>
+            <p className="arabic__xp">+{xpOfHear(answered)} XP</p>
           </>
         )}
         <div className="lesson__actions">
@@ -144,6 +145,7 @@ export function HearIt({
       card={card}
       index={index}
       count={cards.length}
+      before={answered.map(heardWhole)}
       player={player}
       onDone={next}
     />
@@ -154,12 +156,14 @@ function HearQuestion({
   card,
   index,
   count,
+  before,
   player,
   onDone,
 }: {
   card: HearCard;
   index: number;
   count: number;
+  before: readonly boolean[];
   player: Player;
   onDone: (done: { meaning: boolean; order: boolean } | null) => void;
 }) {
@@ -382,6 +386,7 @@ function HearQuestion({
                 {orderRight ? 'Every word in its place!' : 'Some words are out of place.'}
               </p>
             )}
+            {orderRight && meaningRight && <ComboMark before={before} />}
           </div>
         </>
       )}

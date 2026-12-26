@@ -7,11 +7,13 @@ import {
   markLetters,
   pickSpellRound,
   spellAnswered,
+  spelled,
   spellEvents,
   spellGrade,
   spellItemId,
   spellOpen,
   spellScore,
+  spellXp,
 } from './spell.ts';
 
 const text = (cs: { text: string; ok: boolean }[]) => cs.filter((c) => !c.ok).map((c) => c.text);
@@ -144,5 +146,30 @@ describe('spellAnswered (#1373)', () => {
       { word: 'c', tries: null },
       { word: 'd', tries: null },
     ]);
+  });
+});
+
+describe('Spell it’s XP, with combos (#570)', () => {
+  // R: right first time, S: on the second try, M: missed.
+  const answers = (run: string) =>
+    [...run].map((c) => ({ tries: c === 'R' ? (1 as const) : c === 'S' ? (2 as const) : null }));
+
+  it('counts a word right on either try, and not a missed one', () => {
+    expect(answers('RSM').map(spelled)).toEqual([true, true, false]);
+  });
+
+  it.each([
+    ['an empty round', '', 0],
+    ['4 a word, on either try', 'RSM', 8],
+    ['the combo at five', 'RSRSR', 22],
+    ['a miss breaks the run', 'RRRRMRRRR', 32],
+    ['at most three combos', 'R'.repeat(25), 106],
+  ])('%s', (_, run, xp) => {
+    expect(spellXp(answers(run))).toBe(xp);
+  });
+
+  it('a skipped word neither counts nor breaks a run', () => {
+    const tries = [1, 1, 'skip', 1, 1, 1] as const;
+    expect(spellXp(spellAnswered(tries, tries))).toBe(5 * 4 + 2);
   });
 });
