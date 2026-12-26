@@ -1,7 +1,7 @@
 import type { Page, TestInfo } from '@playwright/test';
 import { safari } from './engine.ts';
 import { expect, test } from './fixtures.ts';
-import { signedIn } from './fake-supabase.ts';
+import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 
 // Keying by a person's hand, not a machine's (#1556): pauses to think, uneven dits and dahs,
 // a first day that is very slow or very fast. Every time is real, and every list of times is
@@ -18,6 +18,12 @@ const CODE: Record<string, string> = {
   N: '-.',
   A: '.-',
   H: '....',
+  T: '-',
+  O: '---',
+  F: '..-.',
+  D: '-..',
+  I: '..',
+  Y: '-.--',
 };
 
 /** One letter keyed, in ms: press, gap, press, gap, press. */
@@ -27,7 +33,21 @@ type Times = readonly number[];
 const even = (letter: string, dit: number, dah = 3 * dit): Times =>
   [...(CODE[letter] ?? '')].flatMap((e, i) => [...(i ? [dit] : []), e === '-' ? dah : dit]);
 
-/** The player's hand on the key: each call keys one letter. */
+/**
+ * A whole line keyed evenly in one go, so that nothing but the hand stretches its pauses:
+ * `letters` and `words` are the pauses between letters and between words, in ms.
+ */
+const spaced = (line: string, dit: number, letters: number, words: number): Times =>
+  line
+    .split(' ')
+    .flatMap((word, w) =>
+      [...word].flatMap((letter, l) => [
+        ...(l ? [letters] : w ? [words] : []),
+        ...even(letter, dit),
+      ]),
+    );
+
+/** The player's hand on the key: each call keys one letter, or one stretch of a line. */
 async function hand(page: Page, how: 'space' | 'mouse' | 'touch') {
   const pad = page.getByRole('button', { name: /Morse key/ });
   // A real finger, where the engine lets a test hold one down.
@@ -72,9 +92,10 @@ async function sit(
   button: string,
   picks: readonly number[],
   of: number,
+  open: 'sending' | 'lamp' = 'sending',
 ) {
   await signedIn(page, [], [], state);
-  await page.goto('/signal-tower?open=sending');
+  await page.goto(`/signal-tower?open=${open}`);
   const sitDown = page.getByRole('button', { name: button });
   await expect(sitDown).toBeVisible();
   await page.evaluate(
@@ -93,6 +114,8 @@ const asked = async (page: Page) =>
 
 const slots = (page: Page) => page.locator('.send__char');
 const result = (page: Page) => page.getByRole('heading', { name: 'Your fist' });
+const towerRead = (page: Page) =>
+  page.locator('.send__compare div').filter({ hasText: 'The tower read' }).locator('dd');
 
 /** Notes every letter that was shown as right and then stopped being so. */
 const watchRightLetters = (page: Page) =>
@@ -289,5 +312,82 @@ test.describe('Keying by a human hand (#1556)', () => {
     await page.getByRole('button', { name: 'Key another' }).click();
     await expect(slots(page).first()).toHaveClass(/is-current/);
     await expect(done).toBeDisabled();
+  });
+});
+
+// Where a line is on the screen, pauses never tell its words apart (#1556): the letters keyed
+// are shared out over the words asked. The spacing here is close: 4 dits between letters and 6
+// between words, each 20 ms off toward the other, so that a slow machine changes nothing.
+test.describe('Words keyed close together (#1556)', () => {
+  test.beforeEach(() => test.setTimeout(90_000));
+
+  const words = 'ME SEE NAME MAKE SEA'; // the middle of the list of words still to draw
+
+  test('one letter left out costs one word, and the tower’s reading shows which', async ({
+    page,
+  }, info) => {
+    await sit(page, eightLetters, 'Key 5 words', [0], 1);
+    expect(await asked(page)).toBe(words);
+    const key = await hand(page, usual(info));
+    // The E at the end of NAME is missed.
+    await key(spaced('ME SEE NAM MAKE SEA', 90, 380, 520));
+
+    await expect(result(page)).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.lesson__kicker')).toContainText(
+      '4 of 5 words · 15 of 16 letters read right',
+    );
+    await expect(towerRead(page)).toHaveText('ME SEE NAM MAKE SEA');
+  });
+
+  test('words no further apart than letters, and a long stop inside one, cost nothing', async ({
+    page,
+  }, info) => {
+    await sit(page, eightLetters, 'Key 5 words', [0], 1);
+    expect(await asked(page)).toBe(words);
+    const key = await hand(page, usual(info));
+    await key(spaced('ME SEE NA', 90, 360, 360));
+    // A stop to think in the middle of NAME.
+    await page.waitForTimeout(1500);
+    await key(spaced('ME MAKE SEA', 90, 360, 360));
+
+    await expect(result(page)).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.lesson__kicker')).toContainText(
+      '5 of 5 words · 16 of 16 letters read right',
+    );
+    await expect(towerRead(page)).toHaveText(words);
+  });
+
+  test('the Lamp Signal passes with one wrong letter', async ({ page }, info) => {
+    const sent: SaveSessionArgs[] = [];
+    page.on('request', (r) => {
+      if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON() as SaveSessionArgs);
+    });
+    // Every character learned, and a saved speed near the one keyed here.
+    const keyer = {
+      unlocked: 41,
+      met: [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'],
+      trials: [1, 2, 3, 4, 5],
+      ranks: ['listener'],
+      sending: { drills: 20, ditMs: 70 },
+    };
+    // The first of the words still to draw, every time: the ten commonest.
+    await sit(page, keyer, 'Work the lamp', [0], 1000, 'lamp');
+    expect(await asked(page)).toBe('THE OF AND TO IN IS YOU THAT IT HE');
+    const key = await hand(page, usual(info));
+    // IS keyed as AS. 15 wpm allows a dit of 80 ms, and a phone’s touch adds about 20 to each.
+    await key(spaced('THE OF AND TO IN AS YOU THAT IT HE', 45, 200, 250));
+
+    await expect(page.getByText(/^words read right · \d+ wpm$/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.locator('.lesson__pct')).toHaveText('9 / 10');
+    await expect(page.getByRole('heading', { name: 'The lamp speaks for you' })).toBeVisible();
+    await expect(towerRead(page)).toHaveText('THE OF AND TO IN AS YOU THAT IT HE');
+    await expect(page.getByText('+50 XP')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Send it again' })).toBeVisible();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]?.p_events).toEqual([expect.objectContaining({ kind: 'trial-lamp-signal' })]);
+
+    // The way back: the table remembers the pass.
+    await page.getByRole('button', { name: 'Practice sending' }).click();
+    await expect(page.getByRole('button', { name: 'The Lamp Signal · passed' })).toBeVisible();
   });
 });
