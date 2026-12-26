@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import places from '../src/assets/places/places.json';
@@ -6,7 +6,9 @@ import places from '../src/assets/places/places.json';
 // The gold drawing against the square as it is, so a change to places.json without
 // `art/opening/draw.py` run again fails (art/README.md). tests/e2e/opening-square.spec.ts measures
 // the places the same way in a browser; this is that without one, and the compass too.
-const html = readFileSync(join(import.meta.dirname, '../src/core/opening/opening.html'), 'utf8');
+const file = join(import.meta.dirname, '../src/core/opening/opening.html');
+// No drawing reads as an empty one, so each test fails on what it claims.
+const html = existsSync(file) ? readFileSync(file, 'utf8') : '';
 const { stage } = places.square;
 
 /** The points a path goes through: only M, m, L, l and z, which is all the script writes. */
