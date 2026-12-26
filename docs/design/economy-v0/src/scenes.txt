@@ -1,0 +1,47 @@
+above open 1920x1200 pics/a-w.webp
+above called 780x1688 pics/a-p.webp
+regular win 1920x1200 pics/b-w.webp
+regular cup 780x760 pics/b-p.webp
+regular win 780x760 pics/b-win.webp
+regular loss 780x760 pics/b-loss.webp
+regular closed 780x760 pics/b-closed.webp
+regular today 780x760 pics/b-today.webp
+case open 1920x1200 pics/c-w.webp
+case called 780x1688 pics/c-p.webp
+house A 1786x1203 pics/house-A.webp 2
+house C 1786x1203 pics/house-C.webp 2
+house Con 1786x1203 pics/house-Con.webp 2 evening
+walk 1 1160x1000 pics/walk-1.webp 2
+walk 2 1160x1000 pics/walk-2.webp 2
+walk 3 1160x1000 pics/walk-3.webp 2
+ware fountain 480x480 pics/w-fountain.webp 2.5
+ware canopy 480x480 pics/w-canopy.webp 2.5
+ware divan 480x480 pics/w-divan.webp 2.5
+ware pearl 480x480 pics/w-pearl.webp 2.5
+ware lamptree 480x480 pics/w-lamptree.webp 2.5
+ware screen 480x480 pics/w-screen.webp 2.5
+ware lemon 480x480 pics/w-lemon.webp 2.5
+ware loom 480x480 pics/w-loom.webp 2.5
+ware horse 480x480 pics/w-horse.webp 2.5
+ware thobe 480x480 pics/w-thobe.webp 2.5
+ware gazelle 480x480 pics/w-gazelle.webp 2.5
+ware starcoat 480x480 pics/w-starcoat.webp 2.5
+ware radiopack 480x480 pics/w-radiopack.webp 2.5
+ware peacock 480x480 pics/w-peacock.webp 2.5
+ware parasol 480x480 pics/w-parasol.webp 2.5
+ware drum 480x480 pics/w-drum.webp 2.5
+ware orrery 480x480 pics/w-orrery.webp 2.5
+ware railway 480x480 pics/w-railway.webp 2.5
+ware gramophone 480x480 pics/w-gramophone.webp 2.5
+ware telegraph 480x480 pics/w-telegraph.webp 2.5
+ware telescope 480x480 pics/w-telescope.webp 2.5
+ware songbird 480x480 pics/w-songbird.webp 2.5
+ware moonflower 480x480 pics/w-moonflower.webp 2.5
+ware shadow 480x480 pics/w-shadow.webp 2.5
+ware moonflower+on 480x480 pics/w-moonflower+on.webp 2.5
+ware shadow+on 480x480 pics/w-shadow+on.webp 2.5
+ware songbird+on 480x480 pics/w-songbird+on.webp 2.5
+ware gramophone+on 480x480 pics/w-gramophone+on.webp 2.5
+ware railway+on 480x480 pics/w-railway+on.webp 2.5
+ware orrery+on 480x480 pics/w-orrery+on.webp 2.5
+ware telegraph+on 480x480 pics/w-telegraph+on.webp 2.5
