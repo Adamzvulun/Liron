@@ -90,14 +90,12 @@ describe('the straight-key decoder (#36)', () => {
     }
   });
 
-  it('keeps a learner’s word whole after one quick letter (#1617)', () => {
+  it('reads one word with a quick letter and long pauses as separate words, as 2.5.0 did: I A M HI sends the same pauses (#1638)', () => {
     // PARIS at a 100 ms dit: letter pauses, and the first pause inside a letter.
     for (const [waits, inside] of [
       [[300, 950, 900, 1000], 100],
       [[300, 1200, 1350, 1500], 100],
-      // The quick letter is too quick to be a standard one.
       [[230, 600, 600, 600], 100],
-      // The pauses of a standard hand, but not inside a letter.
       [[300, 700, 650, 750], 150],
     ] as const) {
       let at = 0;
@@ -110,7 +108,7 @@ describe('the straight-key decoder (#36)', () => {
         t += m.up - m.down;
         return { down, up: t };
       });
-      expect(decode(marks).text, waits.join()).toBe('PARIS');
+      expect(decode(marks).text, waits.join()).toBe('PA R I S');
     }
   });
 
@@ -134,8 +132,7 @@ describe('the straight-key decoder (#36)', () => {
       return n;
     };
     expect(right(0.2)).toBeGreaterThanOrEqual(895);
-    // Chosen: fixed cuts at 2 and 5 dits get about 800 here. The rest is the price of the
-    // letter cut that follows a beginner, and of word pauses that happen to fall in two sizes.
+    // Chosen, under 2.5.0’s 844 of these: the letter cut that costs it lets a beginner’s close letters be read.
     expect(right(0.3)).toBeGreaterThanOrEqual(690);
   });
 
