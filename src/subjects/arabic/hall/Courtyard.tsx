@@ -29,7 +29,7 @@ import { useRoadFacts } from '../../../core/road/facts.ts';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { FINALE_STORY, finaleOpen } from '../finale/stranger.ts';
 import { HOME, roomOf, type RoomId } from './rooms.ts';
-import { arabicStoryId } from './storyId.ts';
+import { arabicStory } from './storyId.ts';
 import './khan.css';
 
 // Inside the Caravanserai (#1008, ADR 0070): two rooms in the halls' shared frame. The courtyard
@@ -270,34 +270,18 @@ export function Courtyard({
     },
   ];
 
-  // The finale's chapter (task 4.2), once the gate is open and no regular's trial waits.
-  const atGate = finaleOpen(progress) && !tableTrial;
-  const chapter = atGate
-    ? `Chapter ${FINALE_CHAPTER}: ${FINALE_STORY.title}`
-    : `Chapter ${road?.regular.number ?? 1}: ${road?.regular.title ?? quest.chapter.title}`;
+  const told = arabicStory(progress, way);
   const story = (heldStart: boolean) => (
     <>
-      <p>Main questline · {quest.chapter.questline}</p>
+      <p>Main questline · {way.questline}</p>
       {/* Opening late (held back, or its start was never visited), it comes first (#1009). */}
-      {heldStart && (
+      {heldStart && told.line !== told.intro && (
         <blockquote className="khan__beat">
-          <ArabicText text={road ? road.regular.intro : quest.chapter.intro} />
+          <ArabicText text={told.intro} />
         </blockquote>
       )}
       <blockquote className="khan__beat">
-        <ArabicText
-          text={
-            atGate
-              ? progress.finale
-                ? FINALE_STORY.epilogue
-                : FINALE_STORY.intro
-              : road
-                ? (road.beat ?? road.regular.intro)
-                : quest.guest
-                  ? quest.chapter.outro
-                  : (quest.beat ?? quest.chapter.intro)
-          }
-        />
+        <ArabicText text={told.line} />
       </blockquote>
       <RoadLine answer={way} onOpen={(door) => onOpen(door as CourtyardDoor)} />
     </>
@@ -341,9 +325,9 @@ export function Courtyard({
         next={{
           room: roomOf(nowDoor),
           icon: ICONS[HOME[nowDoor] ?? ''] ?? CUP,
-          chapter,
+          chapter: `Chapter ${told.number}: ${told.title}`,
           story,
-          storyId: { subject: api.subjectId, id: arabicStoryId(progress) },
+          storyId: { subject: api.subjectId, id: told.id },
           line: <ArabicText text={way.now.kind === 'step' ? way.now.step.invite : way.now.line} />,
           onGo: nowDoor === HALL_DOOR ? undefined : () => onOpen(nowDoor as CourtyardDoor),
         }}
