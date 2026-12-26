@@ -6,6 +6,7 @@ const tower: SubjectInfo = {
   id: 'beacon',
   place: 'Beacon Hall',
   tagline: 't',
+  teaches: 't',
   guildColor: 'red',
   building: 'tower',
   quest: { text: 'Light the beacon', script: { text: 'שלום', lang: 'he', dir: 'rtl' } },

@@ -11,6 +11,8 @@ export interface CompassLine {
   subject: string;
   /** The guild's place, shown above the line. */
   giver: string;
+  /** The guild’s subject (an errand has none). */
+  teaches?: string;
   color: string;
   /** Straight to the door where the step is done. */
   href: string;
@@ -119,6 +121,7 @@ function line(f: Found, first: boolean): CompassLine {
   return {
     subject: subject.id,
     giver: subject.place,
+    teaches: subject.teaches,
     color: subject.guildColor,
     href: doorHref(subject, now.kind === 'step' ? now.step.door : now.door),
     text: now.kind === 'step' ? now.step.invite : now.line,

@@ -56,6 +56,13 @@
 
 .firstpage__way {
   width: 100%;
+  flex-direction: column;
+  gap: 0;
+}
+
+/* The hall’s subject (#1601). */
+.firstpage__teaches {
+  font-size: var(--text-sm);
 }
 
 @media (max-width: 480px) {
