@@ -42,6 +42,11 @@ describe('the Signal Tower’s story (#1009)', () => {
     );
   });
 
+  it('keeps a player who skipped a station in that step’s chapter', () => {
+    // Trials 1 to 4 passed, the earlier stations never visited: chapter 1, its trial behind them.
+    expect(morseStoryId(parseProgress({ unlocked: 34, trials: [1, 2, 3, 4] }))).toBe('1:outro');
+  });
+
   it('goes straight to the next start when a trial is passed in play', () => {
     // The trial lights the next lamp at once (lesson/progress.ts): the end of chapters 1 to 4 is
     // told by the trial's own screen, and only a seeded account stands between the two.

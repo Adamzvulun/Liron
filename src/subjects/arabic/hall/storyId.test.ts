@@ -47,4 +47,9 @@ describe('the Caravanserai’s story (#1009)', () => {
     }).flat();
     expect(apart).toEqual([]);
   });
+
+  it('keeps a player who skipped a station in that step’s chapter', () => {
+    // A guest with no letters met stands in chapter 1, not at the regulars’ table.
+    expect(arabicStoryId(parseProgress({ guest: true, words: { done: false } }))).toBe('1:outro');
+  });
 });
