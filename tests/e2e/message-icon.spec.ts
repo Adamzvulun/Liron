@@ -768,9 +768,9 @@ test('the form that didn’t load is said in its own dialog, and asked again the
 
 test('the line drops and comes back: “Try again” opens the form, and the lesson is where it was (#1612)', async ({
   page,
-  context,
 }) => {
-  // Two files the form imports, which nothing on this screen has loaded.
+  // Two files the form imports, which nothing on this screen has loaded. Aborting them alone is the
+  // dropped line (see places.spec.ts).
   const imported = /\/assets\/(said|noAnswer)-[\w-]{8}\.js/;
   let down = true;
   await page.route(imported, (route) => (down ? route.abort() : route.fallback()));
@@ -782,11 +782,9 @@ test('the line drops and comes back: “Try again” opens the form, and the les
   const place = page.getByText('Which one was it? 1 / 10');
   await expect(place).toBeVisible();
   await page.evaluate(() => Object.assign(window, { stayed: true }));
-  await context.setOffline(true);
   await icon(page).click();
   await expect(form(page).getByRole('status')).toContainText('couldn’t open');
   down = false;
-  await context.setOffline(false);
   await aMoment(page);
   await button(page, 'Try again').click();
   await expect(box(page)).toBeVisible();

@@ -221,10 +221,10 @@ test("a place whose code won't download says so inside the place (review, 2026-1
 
 test('a hall asked for while the line was down opens when it is back, without a reload (#1612)', async ({
   page,
-  context,
 }) => {
   await signedIn(page);
-  // A file the hall imports, which the square has not loaded.
+  // A file the hall imports, which the square has not loaded. Aborting it alone is the dropped line:
+  // setOffline would also cut what the square loads ahead, between a part’s fetch and its import.
   const imported = /\/assets\/drill-[\w-]{8}\.js/;
   let down = true;
   await page.route(imported, (route) => (down ? route.abort() : route.fallback()));
@@ -240,12 +240,10 @@ test('a hall asked for while the line was down opens when it is back, without a 
   const sign = page.getByRole('link', { name: /^Signal Tower: / });
   await expect(sign).toBeVisible();
   await page.evaluate(() => Object.assign(window, { stayed: true }));
-  await context.setOffline(true);
   // Heading for the door asks for its code ahead.
   await sign.focus();
   await expect.poll(() => failed > 0 && pending.size === 0).toBe(true);
   down = false;
-  await context.setOffline(false);
   await sign.click();
   await expect(page.getByRole('button', { name: 'Chapter 1: Embers' })).toBeVisible();
   expect(await page.evaluate(() => 'stayed' in window)).toBe(true);

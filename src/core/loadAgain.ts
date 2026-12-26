@@ -1,7 +1,8 @@
 // Some browsers (Chrome before about 159) keep a failed import(), or a failed modulepreload link,
 // for the life of the page, under the address of each file it was for (#1311, #1612). A failed
 // fetch() leaves no such mark, so a part's files are all fetched before Vite is let at them
-// (`wholeFirst`). A file with no imports of its own gets no list from Vite: it is asked for again
+// (`wholeFirst`); the import after it relies on /assets/ being served immutable, so that it is read
+// from the cache. A file with no imports of its own gets no list from Vite: it is asked for again
 // under a new address, taken from the browser's error (`loadAgain`).
 // shortcut: Safari's error names no file, so if it remembers such a single-file part (not measured),
 // there it waits for the next page load.
