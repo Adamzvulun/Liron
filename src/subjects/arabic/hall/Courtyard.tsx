@@ -11,10 +11,12 @@ import {
   PASSES_NEEDED,
   songOpen,
   SONG_CHAPTER,
+  skippedTrials,
+  startOver,
   wordsOpen,
   type ArabicProgress,
 } from '../progress.ts';
-import { questStatus, regularStatus } from '../questline.ts';
+import { CHAPTER, questStatus, regularStatus } from '../questline.ts';
 import { RankUp } from '../../../core/ranks/RankUp.tsx';
 import { heldRanks, needLine } from '../../../core/ranks/ranks.ts';
 import { ARABIC_RANKS, arabicStanding } from '../ranks.ts';
@@ -30,6 +32,7 @@ import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { FINALE_STORY, finaleOpen } from '../finale/stranger.ts';
 import { HOME, roomOf, type RoomId } from './rooms.ts';
 import { arabicStory } from './storyId.ts';
+import { StartOver } from '../../../core/hall/StartOver.tsx';
 import './khan.css';
 
 // Inside the Caravanserai (#1008, ADR 0070): two rooms in the halls' shared frame. The courtyard
@@ -45,6 +48,7 @@ export type CourtyardDoor =
   | 'phrases'
   | 'words'
   | 'trial'
+  | 'skipped'
   | 'regular'
   | 'echo'
   | 'chat'
@@ -112,6 +116,7 @@ export function Courtyard({
   const [failed, setFailed] = useState(false);
   const [ratings, setRatings] = useState<ReadonlyMap<string, SkillRating>>(new Map());
   const facts = useRoadFacts();
+  const [startFailed, setStartFailed] = useState(false);
   useEffect(() => {
     let live = true;
     api.loadState().then(
@@ -135,6 +140,23 @@ export function Courtyard({
     const next = { ...progress, ranks: [...progress.ranks, ...fresh.map((r) => r.id)] };
     await api.saveSession({ state: next, events: fresh.map((r) => ({ kind: `rank-${r.id}` })) });
     setProgress(next);
+  };
+
+  const startAgain = async () => {
+    setStartFailed(false);
+    const next = startOver(progress);
+    setProgress(next);
+    try {
+      // On its way at once, so a door opened now waits for it.
+      await api.saveState(next, { keep: false });
+    } catch (error) {
+      console.error(error);
+      // It may have landed with only the answer lost, so the old state is written back.
+      // Waited for, so it can't land on top of a second try.
+      await api.saveState(progress).catch((e: unknown) => console.error(e));
+      setProgress(progress);
+      setStartFailed(true);
+    }
   };
 
   const quest = questStatus(progress);
@@ -162,7 +184,7 @@ export function Courtyard({
   });
 
   // After the Painted Sign, the road goes on with the regulars at the innkeeper's table (#161).
-  const road = quest.guest ? regularStatus(progress) : undefined;
+  const road = wordsOpen(progress) ? regularStatus(progress) : undefined;
   const tableTrial = road?.trialReady ? road.regular : undefined;
   // The finale stays at the gate once played: it is the only way to play it again.
   const gate =
@@ -301,11 +323,18 @@ export function Courtyard({
             {' · '}
           </>
         )}
-        {progress.guest
+        {/* Placed past the Painted Sign, the letters are all known: the Sign is what's left. */}
+        {progress.guest || skippedTrials(progress).includes(CHAPTER.number)
           ? needLine(here)
           : `${known} / ${lettersUpTo(LESSONS.length).length} letters`}
       </p>
       <Ratings ratings={ratings} />
+      <StartOver
+        placed={progress.placed}
+        from="lesson 1"
+        failed={startFailed}
+        onStart={() => void startAgain()}
+      />
     </>
   );
 

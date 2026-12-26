@@ -9,10 +9,17 @@ import { analyseFist } from './fist.ts';
 function key(
   text: string,
   dit: number,
-  shape: { dah?: number; element?: number; letter?: number; word?: number; jitter?: number } = {},
+  shape: {
+    dah?: number;
+    element?: number;
+    letter?: number;
+    word?: number;
+    jitter?: number;
+    seed?: number;
+  } = {},
 ): Mark[] {
-  const { dah = 3, element = 1, letter = 3, word = 7, jitter = 0 } = shape;
-  const random = seededRandom(7);
+  const { dah = 3, element = 1, letter = 3, word = 7, jitter = 0, seed = 7 } = shape;
+  const random = seededRandom(seed);
   const wobble = (ms: number) => ms * (1 + (random() * 2 - 1) * jitter);
   const marks: Mark[] = [];
   let t = 0;
@@ -83,14 +90,12 @@ describe('the straight-key decoder (#36)', () => {
     }
   });
 
-  it('keeps a learner’s word whole after one quick letter (#1617)', () => {
+  it('reads one word with a quick letter and long pauses as separate words, as 2.5.0 did: I A M HI sends the same pauses (#1638)', () => {
     // PARIS at a 100 ms dit: letter pauses, and the first pause inside a letter.
     for (const [waits, inside] of [
       [[300, 950, 900, 1000], 100],
       [[300, 1200, 1350, 1500], 100],
-      // The quick letter is too quick to be a standard one.
       [[230, 600, 600, 600], 100],
-      // The pauses of a standard hand, but not inside a letter.
       [[300, 700, 650, 750], 150],
     ] as const) {
       let at = 0;
@@ -103,8 +108,133 @@ describe('the straight-key decoder (#36)', () => {
         t += m.up - m.down;
         return { down, up: t };
       });
-      expect(decode(marks).text, waits.join()).toBe('PARIS');
+      expect(decode(marks).text, waits.join()).toBe('PA R I S');
     }
+  });
+
+  it('reads words apart when letter pauses are no longer than 5 dits (#1638)', () => {
+    expect(decode(key('I A M HI', 100, { letter: 5, word: 10 })).text).toBe('I A M HI');
+    for (const [letter, word] of [
+      [4.5, 7],
+      [5, 7],
+      [5, 8],
+    ] as const) {
+      expect(decode(key('PARIS SEA', 100, { letter, word })).text).toBe('PARIS SEA');
+    }
+  });
+
+  it('keeps uneven one-letter words apart (#1638)', () => {
+    const right = (jitter: number) => {
+      let n = 0;
+      for (let seed = 1; seed <= 900; seed++) {
+        if (decode(key('I A M HI', 100, { jitter, seed })).text === 'I A M HI') n++;
+      }
+      return n;
+    };
+    expect(right(0.2)).toBeGreaterThanOrEqual(895);
+    // Chosen, under 2.5.0’s 844 of these: the letter cut that costs it lets a beginner’s close letters be read.
+    expect(right(0.3)).toBeGreaterThanOrEqual(720);
+  });
+
+  it('reads words whole when letter pauses are far over 5 dits (#1638)', () => {
+    for (const [letter, word] of [
+      [6, 12],
+      [7, 14],
+      [8, 16],
+    ] as const) {
+      for (const text of ['PARIS SEA', 'THE TOWER IS LIT TONIGHT']) {
+        expect(decode(key(text, 100, { letter, word })).text).toBe(text);
+      }
+    }
+  });
+
+  it('keeps standard word pauses when one pause is to think (#1638)', () => {
+    for (const rest of [12, 20]) {
+      const marks = key('NAME ADAM QTH HAIFA', 100);
+      // The space before QTH.
+      const at = key('NAME ADAM', 100).length;
+      const later = marks.map((m, i) =>
+        i < at ? m : { down: m.down + rest * 100, up: m.up + rest * 100 },
+      );
+      expect(decode(later).text, `${rest}`).toBe('NAME ADAM QTH HAIFA');
+    }
+  });
+
+  /** `text` with a pause of `dits` in place of the one before `rest` starts. */
+  const think = (text: string, rest: string, dits: number, letter = 3, word = 7) => {
+    const marks = key(text, 100, { letter, word });
+    const at = marks.length - key(rest, 100).length;
+    const by = dits * 100 - ((marks[at]?.down ?? 0) - (marks[at - 1]?.up ?? 0));
+    return marks.map((m, i) => (i < at ? m : { down: m.down + by, up: m.up + by }));
+  };
+
+  it('keeps short words apart around one pause to think (#1638)', () => {
+    expect(decode(think('U R OK', 'OK', 14)).text).toBe('U R OK');
+    expect(decode(think('R R UR FB', 'FB', 15)).text).toBe('R R UR FB');
+  });
+
+  it('keeps one-letter words apart around two pauses to think (#1638)', () => {
+    const marks = think('R R UR FB', 'UR FB', 12);
+    const at = key('R R UR', 100).length;
+    const by = 500;
+    const twice = marks.map((m, i) => (i < at ? m : { down: m.down + by, up: m.up + by }));
+    expect(decode(twice).text).toBe('R R UR FB');
+  });
+
+  /** `text` with these pauses between its words, in dits; letters 3 dits apart. */
+  const spoken = (text: string, pauses: readonly number[], letter = 3) => {
+    let t = 0;
+    return text.split(' ').flatMap((word, w) => {
+      const marks = key(word, 100, { letter });
+      if (w) t += (pauses[w - 1] ?? 7) * 100;
+      const at = t;
+      t += marks.at(-1)?.up ?? 0;
+      return marks.map((m) => ({ down: at + m.down, up: at + m.up }));
+    });
+  };
+
+  it('leaves ordinary pauses alone when a clear step already parts them (#1638)', () => {
+    for (const pauses of [
+      [14, 14, 7, 7],
+      [5.6, 12, 5.6, 8.4],
+    ]) {
+      expect(decode(spoken('R R UR FB K', pauses)).text).toBe('R R UR FB K');
+    }
+  });
+
+  it('keeps standard words while most letter pauses are ordinary ones (#1638)', () => {
+    const marks = spoken('NAME ADAM QTH HAIFA', [6, 12, 12], 4.5);
+    expect(decode(marks).text).toBe('NAME ADAM QTH HAIFA');
+  });
+
+  it('reads uneven word pauses of one size as word pauses (#1638)', () => {
+    expect(decode(spoken('R R R K', [6, 8, 7])).text).toBe('R R R K');
+  });
+
+  it('reads wide-spaced words whole beside one shorter letter pause (#1638)', () => {
+    const marks = key('PARIS SEA', 100, { letter: 6, word: 12 });
+    // The pause after the P, at 5 dits.
+    const at = key('P', 100).length;
+    const by = 100;
+    const one = marks.map((m, i) => (i < at ? m : { down: m.down - by, up: m.up - by }));
+    expect(decode(one).text).toBe('PARIS SEA');
+  });
+
+  it('counts a rest as one long word pause, not a size of its own (#1638)', () => {
+    const text = 'NAME ADAM QTH HAIFA';
+    expect(decode(think(text, 'QTH HAIFA', 25, 6, 12)).text).toBe(text);
+  });
+
+  it('reads very long word pauses as word pauses (#1638)', () => {
+    const text = 'NAME ADAM QTH HAIFA';
+    expect(decode(key(text, 100, { letter: 8, word: 32 })).text).toBe(text);
+  });
+
+  it('keeps wide-spaced words whole around a long rest (#1638)', () => {
+    const marks = key('NAME ADAM QTH HAIFA', 100, { letter: 6, word: 12 });
+    const at = key('NAME ADAM', 100).length;
+    const later = marks.map((m, i) => (i < at ? m : { down: m.down + 10_000, up: m.up + 10_000 }));
+    expect(decode(later).text).toBe('NAME ADAM QTH HAIFA');
   });
 
   it('reads prosigns as one character, but -...- stays "=" (#155)', () => {
