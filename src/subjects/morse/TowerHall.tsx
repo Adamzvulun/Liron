@@ -41,6 +41,7 @@ const DOORS: readonly HallDoor[] = [
   'koch',
   'recognition',
   'trial',
+  'skipped',
   'sending',
   'lamp',
   'words',
@@ -57,7 +58,8 @@ const DOORS: readonly HallDoor[] = [
  * Koch lessons (#31), Instant Recognition (#32), the trials (#34), sending (#35–#37) and the
  * Codebook's words (#154), and the rank trials: the Lamp Signal (#175), the Night Watch (#179) and
  * the Far Station (#178), and the Radio Room on the air (E16). Opening a door with ?open=koch, ?open=recognition, ?open=trial,
- * ?open=sending, ?open=lamp, ?open=words, ?open=watch, ?open=far or ?open=radio in the address goes straight
+ * ?open=sending, ?open=lamp, ?open=words, ?open=watch, ?open=far, ?open=radio or
+ * ?open=skipped (the first trial a placed player was put past, #1548) in the address goes straight
  * there (for tests), and ?open=journey to the road’s own screen. For an admin, &level=<n> adds the lesson (koch, recognition) or chapter (trial, words)
  * to view; anyone else's is ignored. The finale, Forty Winters (task 4.2), opens with ?open=beacon.
  */
@@ -147,6 +149,9 @@ export function TowerHall({ api }: { api: SubjectApi }) {
             {view === 'radio' && <RadioRoom api={api} onFar={() => show('far')} />}
             {view === 'beacon' && <FortyWinters api={api} onRoom={() => go('radio')} />}
             {view === 'trial' && <Trial api={levelApi} onLeave={toHall} />}
+            {view === 'skipped' && (
+              <Trial api={api} skipped onLeave={over ? back : () => show('journey')} />
+            )}
           </Fragment>
         </RoadGuide>
       </RetryBoundary>

@@ -5,11 +5,16 @@ import { localDay, type RoadStep } from '../../core/road/road.ts';
 import { MORSE_CHARS } from './code.ts';
 import { pictureOf } from './hall/rooms.ts';
 import { KochLesson } from './lesson/Lesson.tsx';
-import { parseProgress, unlockedChars, type MorseProgress } from './lesson/progress.ts';
+import {
+  parseProgress,
+  skippedTrials,
+  unlockedChars,
+  type MorseProgress,
+} from './lesson/progress.ts';
 import { Trial } from './lesson/Trial.tsx';
 import { atLevel } from './level.ts';
 import { FarStation } from './qso/FarStation.tsx';
-import { MORSE_ROAD, MORSE_ROAD_CHAPTERS, morseDone, morseRoad } from './road.ts';
+import { MORSE_ROAD, MORSE_ROAD_CHAPTERS, morseDone, morseRoad, morseSkipped } from './road.ts';
 import { SendDrill } from './send/SendDrill.tsx';
 import { WordDrill } from './words/WordDrill.tsx';
 
@@ -47,6 +52,8 @@ function replayOf(step: RoadStep, p: MorseProgress): Omit<Replay, 'place'> | nul
 /** How a finished step is gone to again (core/road/replay.ts says how to give a Replay). */
 export function morseAgain(step: RoadStep, p: MorseProgress): Again {
   if (step.kind === 'rank') return null;
+  // A skipped trial isn't played: it is faced for real (`face` below).
+  if (skippedTrials(p).some((c) => step.id === `trial:${c.number}`)) return null;
   const replay = replayOf(step, p);
   if (replay) return { ...replay, place: pictureOf(step.door) };
   // A lesson or trial with no Replay has no button: its room would count it again.
@@ -61,5 +68,8 @@ export function morseJourney(state: unknown): JourneyData {
     chapters: MORSE_ROAD_CHAPTERS,
     done: (step) => morseDone(step, p),
     again: (step) => morseAgain(step, p),
+    skipped: (step) => morseSkipped(step, p),
+    // One at a time and in order: the database counts a trial only after the one before it.
+    face: (step) => (step.id === `trial:${skippedTrials(p)[0]?.number}` ? 'skipped' : undefined),
   };
 }
