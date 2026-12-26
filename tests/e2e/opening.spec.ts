@@ -140,3 +140,14 @@ test('the page is still styled when public/first.js never arrives', async ({ pag
   await expect(drawing(page)).toBeHidden();
   await expect(page.locator('body')).toHaveCSS('margin-top', '0px');
 });
+
+// The early styles get theme.css’s text size from the build (vite.config.ts).
+test('before the app’s styles come, the words already have the page’s text size', async ({
+  page,
+}) => {
+  await page.route(SHEET, () => {});
+  await page.goto('/login', { waitUntil: 'commit' });
+  const words = page.getByRole('status').getByText('Opening the gates…');
+  await expect(words).toHaveCSS('font-size', '18px');
+  await expect(words).toHaveCSS('line-height', '24.3px');
+});

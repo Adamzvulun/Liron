@@ -76,6 +76,14 @@ const firstScript: Plugin = {
 const opening: Plugin = (() => {
   const file = (name: string) => readFileSync(`src/core/opening/${name}`, 'utf8');
   let build = false;
+  // theme.css's own line for the page's text size: it says it once, and the drawing comes first.
+  const textSize = () => {
+    const line = /^:root \{[^}]*?^\s*(font-size: [^;]+;)/m.exec(
+      readFileSync('src/core/theme.css', 'utf8'),
+    )?.[1];
+    if (!line) throw new Error('No root font-size line in src/core/theme.css');
+    return `:root { ${line} }\n`;
+  };
   return {
     name: 'opening',
     configResolved(config) {
@@ -86,10 +94,15 @@ const opening: Plugin = (() => {
       this.emitFile({
         type: 'asset',
         name: 'opening.css',
-        source: file('opening.css')
+        source: (textSize() + file('opening.css'))
           .replace(/\/\*[\s\S]*?\*\//g, '')
           .replace(/\s+/g, ' '),
       });
+    },
+    // The dev server’s copy of the same.
+    transform(code, id) {
+      if (!build && id.split('?')[0]?.endsWith('/core/opening/opening.css'))
+        return textSize() + code;
     },
     transformIndexHtml: {
       order: 'post',

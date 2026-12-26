@@ -2,16 +2,13 @@
    address but /welcome/. The build puts this first in the head and opening.html beside #root
    (vite.config.ts), so both arrive before the app. public/first.js marks <html>:
    data-opening="square" (a signed-in visit to /), "none" (on to /welcome/) and data-again (opened
-   today). It arrives before the app's own styles, so it names its own colors and the page's text
-   size (core/theme.css), or the words would grow when those come.
+   today). It arrives before the app's own styles, so it names its own colors. It states no size:
+   the build and the dev server put theme.css's root font-size line in front of it
+   (vite.config.ts), or the words would grow when the app's styles come.
 
    READY, when the drawing leaves: on the square its picture is in; anywhere else #root holds
    something and no waiting line (a class with __loading, or PlaceWait's). An alert is an answer:
    it counts as content. So a waiting line needs one of the two (tests/opening.test.ts). */
-:root {
-  font-size: 112.5%;
-}
-
 .opening {
   position: fixed;
   inset: 0;
@@ -20,9 +17,9 @@
   container-type: size;
   color: #f9e9c4;
   /* The app's own letters would come before the square's picture and hold it up. */
-  font:
-    700 1rem/1.35 system-ui,
-    sans-serif;
+  font-weight: 700;
+  line-height: 1.35;
+  font-family: system-ui, sans-serif;
   text-align: center;
   --go: paused;
 }

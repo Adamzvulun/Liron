@@ -325,9 +325,15 @@ test.describe('something that fails shows its error, not the drawing', () => {
     await page.route(chunk('placeViews'), (route) =>
       route.fulfill({ status: 404, body: 'Not found' }),
     );
-    await page.goto('/market');
+    // A missing code file shows the alert, then the app loads itself once more (#990): what is
+    // checked is the page after that, the one the player is left with.
+    let loads = 0;
+    page.on('domcontentloaded', () => loads++);
+    await page.goto('/market', { waitUntil: 'domcontentloaded' });
+    await expect.poll(() => loads, { message: 'the app never loaded itself again' }).toBe(2);
     await expect(page.getByRole('alert').filter({ hasText: 'couldn’t open' })).toBeVisible();
     await hasLeft(page);
+    expect(loads, 'it kept loading itself').toBe(2);
   });
 });
 
