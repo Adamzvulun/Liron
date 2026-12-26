@@ -13,7 +13,7 @@ One small speech bubble at the top right of every signed-in screen, across from 
 - **No icon:** the first page's window, and Nour's card sideways, which hides the gear too. Short windows cover it until closed.
 
 ## The form
-"What is it?" · "Your message" and its count · "Please leave out passwords and other people's private details." · "Sent with your name, where you are (**Signal Tower, chapter 1, The First Two Sounds**), the version, and your browser and window size. Nothing you typed or recorded in the lesson goes along. Only Adam, who runs Waymark, reads it." · Send, Close. After sending: "Sent. Adam will read it, and any answer appears in Settings."
+"What is it?" · "Your message" and its count · "Please leave out passwords and other people's private details." · "Sent with your name, where you are (**Signal Tower, chapter 1, The First Two Sounds**), the version, and your browser and window size. Nothing you typed or recorded in a lesson goes along. Only Adam, who runs Waymark, reads it." · Send, Close. After sending: "Sent. Adam will read it, and any answer appears in Settings."
 
 ## Watch for
 - **Keyboard:** phones lay it over a fixed window. Set `--above` and `--below` from `visualViewport` (not while pinch-zoomed), then scroll the field into view.

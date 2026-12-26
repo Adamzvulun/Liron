@@ -1,0 +1,565 @@
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
+import { SLATE_IDS } from '../../src/subjects/arabic/ranks.ts';
+import { aMoment } from './decorating.ts';
+import { expect, fadesDone, roundOver, test } from './fixtures.ts';
+import { signedIn } from './fake-supabase.ts';
+import { messageServer, start } from './message-server.ts';
+import { LESSON_ROWS, SCREENS_AND_STATES } from './screens.ts';
+import { doublePress } from './second-tap.ts';
+
+// The message icon at the top right of every signed-in screen (#1555,
+// docs/design/message-icon): the form opens over what the player is doing.
+
+// A button that isn't there says so, long before the test's own time is up.
+test.use({ actionTimeout: 10_000 });
+
+const NAME = 'Report a problem or send an idea';
+const SENT = 'Sent. Adam will read it, and any answer appears in Settings.';
+const FAILED = 'Couldn’t send it. Try again.';
+const LIMIT = 'You’ve sent 5 in the last day. Try again tomorrow.';
+
+const icon = (page: Page) =>
+  page.getByRole('button', { name: NAME, exact: true }).and(page.locator('.message-icon'));
+const form = (page: Page) => page.getByRole('dialog', { name: NAME });
+const box = (page: Page) => form(page).getByRole('textbox', { name: 'Your message', exact: true });
+const kind = (page: Page) => form(page).getByRole('combobox', { name: 'What is it?' });
+const button = (page: Page, name: string) => form(page).getByRole('button', { name, exact: true });
+const said = (page: Page, words: string) =>
+  form(page).getByRole('status').filter({ hasText: words });
+const link = (page: Page, name: string | RegExp) => page.getByRole('link', { name });
+const TOWER = /^Signal Tower: /;
+/** The way back from a place; a hall on a phone says just “Square”. */
+const home = (page: Page) => link(page, /square$/i);
+
+async function openForm(page: Page, from = icon(page)) {
+  await from.click();
+  await expect(form(page)).toBeVisible();
+}
+
+async function close(page: Page) {
+  await button(page, 'Close').click();
+  await expect(form(page)).toHaveCount(0);
+  // A window's own history step is taken back after it goes.
+  await aMoment(page);
+}
+
+const screen = (name: string) => {
+  const found = SCREENS_AND_STATES.find((s) => s.name === name);
+  if (!found) throw new Error(`no screen ${name}`);
+  return found.open;
+};
+
+// ---- From here and back ----
+
+const STOPS: [name: string, place: RegExp][] = [
+  ['square', /^the square$/i],
+  ['tower', /^Signal Tower/],
+  ['koch-meet', /^Signal Tower, chapter 1\b.*The First Two Sounds/],
+  ['morse-trial', /^Signal Tower/],
+  ['house', /house/i],
+  ['friend-house', /^A friend’s house$/],
+  ['market', /Market/],
+];
+
+for (const [name, place] of STOPS)
+  test(`from ${name}: open, write, send, close, and stand where you stood`, async ({ page }) => {
+    await screen(name)(page);
+    const server = await messageServer(page);
+    const url = page.url();
+    // The same heading, not one drawn again: nothing under the form was thrown away.
+    const heading = page.locator('h1, h2').first();
+    await heading.evaluate((el) => el.setAttribute('data-stood', ''));
+    const scroll = await page.evaluate(() => window.scrollY);
+
+    await openForm(page);
+    await expect(kind(page).getByRole('option')).toHaveText([
+      'Something is broken',
+      'An idea or a fix',
+      'A complaint or something else',
+    ]);
+    await expect(form(page)).toContainText('0 / 1,000');
+    await expect(form(page)).toContainText(/Please leave out passwords and other people.s/);
+    const line = form(page).getByText('Sent with your name');
+    await expect(line).toContainText('Nothing you typed or recorded in the lesson goes along.');
+    const told = await line.innerText();
+    await box(page).fill(`Seen from ${name}`);
+    await button(page, 'Send').click();
+    await expect(said(page, SENT)).toBeVisible();
+    const [sent] = server.calls;
+    expect(sent?.p_body).toBe(`Seen from ${name}`);
+    expect(sent?.p_place).toMatch(place);
+    expect(sent?.p_place.length).toBeLessThanOrEqual(60);
+    // The form said the same words before they were sent.
+    expect(told).toContain(`where you are (${sent?.p_place})`);
+
+    await close(page);
+    await expect(icon(page)).toBeFocused();
+    expect(page.url()).toBe(url);
+    await expect(page.locator('[data-stood]')).toBeAttached();
+    expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+  });
+
+test('a lesson left behind isn’t named again from the hall or the square', async ({ page }) => {
+  const server = await start(page);
+  await page.goto('/');
+  await link(page, TOWER).click();
+  await page.getByRole('button', { name: /^Lessons .*Hear K and M/ }).click();
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await expect(page.getByText('This is K.')).toBeVisible();
+  const send = async (words: string) => {
+    await openForm(page);
+    await box(page).fill(words);
+    await button(page, 'Send').click();
+    await expect(said(page, SENT)).toBeVisible();
+    await close(page);
+  };
+  await send('in the lesson');
+  await page.getByRole('button', { name: /^← / }).click();
+  await expect(home(page)).toBeVisible();
+  await send('in the hall');
+  await home(page).click();
+  await expect(link(page, TOWER)).toBeVisible();
+  await send('on the square');
+  const [lesson, hall, square] = server.calls.map((c) => c.p_place);
+  expect(lesson).toMatch(/chapter 1\b.*The First Two Sounds/);
+  expect(hall).toMatch(/^Signal Tower/);
+  expect(hall).not.toContain('The First Two Sounds');
+  expect(square).toMatch(/^the square$/i);
+});
+
+// ---- The words kept ----
+
+test('one draft: kept through closing, a failure, the limit and Settings; sent once', async ({
+  page,
+  hasTouch,
+}) => {
+  test.setTimeout(60_000);
+  const server = await start(page);
+  await page.goto('/');
+  // A hurried second tap neither shuts it again nor opens two.
+  await doublePress(page, icon(page), hasTouch);
+  await aMoment(page);
+  await expect(form(page)).toHaveCount(1);
+  await button(page, 'Send').click();
+  await expect(said(page, 'Write your message first.')).toBeVisible();
+  await kind(page).selectOption({ label: 'An idea or a fix' });
+  await box(page).fill('Half a thought');
+  await close(page);
+
+  // Another screen, then the Settings row, and back again from its icon.
+  await link(page, TOWER).click();
+  await openForm(page);
+  await expect(box(page)).toHaveValue('Half a thought');
+  await expect(kind(page).locator('option:checked')).toHaveText('An idea or a fix');
+  await close(page);
+  await home(page).click();
+  await link(page, 'Settings').click();
+  await page
+    .getByRole('button', { name: NAME, exact: true })
+    .and(page.locator('[aria-expanded]'))
+    .click();
+  const rowBox = page.getByRole('main').getByRole('textbox', { name: 'Your message' });
+  await expect(rowBox).toHaveValue('Half a thought');
+  await rowBox.fill('Half a thought, and more');
+  await openForm(page);
+  await expect(box(page)).toHaveValue('Half a thought, and more');
+
+  // A failing server, then the day's limit: each says so and keeps the words.
+  server.next = ['down', 'limit'];
+  for (const words of [FAILED, LIMIT]) {
+    await button(page, 'Send').click();
+    await expect(said(page, words)).toBeVisible();
+    await close(page);
+    await openForm(page);
+    await expect(box(page)).toHaveValue('Half a thought, and more');
+  }
+
+  // A slow one, tapped twice and closed on the way.
+  let answer = () => {};
+  server.hold = new Promise((done) => (answer = done));
+  const before = server.calls.length;
+  await doublePress(page, button(page, 'Send'), hasTouch);
+  await close(page);
+  await openForm(page);
+  await expect(button(page, 'Sending…')).toBeVisible();
+  answer();
+  await expect(said(page, SENT)).toBeVisible();
+  await expect(box(page)).toHaveValue('');
+  expect(server.calls).toHaveLength(before + 1);
+  expect(server.rows.map((r) => r.body)).toEqual(['Half a thought, and more']);
+  // It stays until the player closes it; opened again, it starts over.
+  await aMoment(page);
+  await expect(form(page)).toBeVisible();
+  await close(page);
+  await openForm(page);
+  await expect(box(page)).toHaveValue('');
+  await expect(said(page, SENT)).toHaveCount(0);
+});
+
+// ---- Keyboard, focus, Back ----
+
+test('by keyboard: it holds the focus, and Escape, Close and Back give it back', async ({
+  page,
+}) => {
+  await start(page);
+  await page.goto('/');
+  await link(page, 'Settings').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  const inForm = () => page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'));
+  await icon(page).focus();
+  await page.evaluate(() => window.scrollTo(0, 12));
+  const at = await page.evaluate(() => window.scrollY);
+  const back = async () => {
+    await expect(form(page)).toHaveCount(0);
+    await expect(icon(page)).toBeFocused();
+    await expect(page).toHaveURL(/\/settings$/);
+    expect(await page.evaluate(() => window.scrollY)).toBe(at);
+    await aMoment(page);
+  };
+
+  await page.keyboard.press('Enter');
+  await expect(form(page)).toBeVisible();
+  expect(await inForm()).toBe(true);
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press('Tab');
+    expect(await inForm(), 'Tab left the form').toBe(true);
+  }
+  await fadesDone(page);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`))).toEqual(
+    [],
+  );
+  await page.keyboard.press('Escape');
+  await back();
+
+  await page.keyboard.press('Enter');
+  await button(page, 'Close').press('Enter');
+  await back();
+
+  await page.keyboard.press('Enter');
+  await expect(form(page)).toBeVisible();
+  await page.goBack();
+  await back();
+
+  // A phone held sideways: Send and Close can both be reached.
+  await page.setViewportSize({ width: 740, height: 360 });
+  await openForm(page);
+  for (const name of ['Send', 'Close']) {
+    await button(page, name).scrollIntoViewIfNeeded();
+    await expect(button(page, name)).toBeInViewport({ ratio: 1 });
+  }
+  await close(page);
+
+  // No step left over: one Back leaves Settings.
+  await page.goBack();
+  await expect(link(page, TOWER)).toBeVisible();
+});
+
+test('over a window of the house, Escape and Back close the form only', async ({ page }) => {
+  await screen('ledger')(page);
+  await messageServer(page);
+  const ledger = page.getByRole('dialog', { name: 'Ledger' });
+  const its = ledger.locator('.message-icon');
+  for (const how of ['Escape', 'Back']) {
+    await openForm(page, its);
+    if (how === 'Back') await page.goBack();
+    else await page.keyboard.press('Escape');
+    await expect(form(page)).toHaveCount(0);
+    await expect(ledger).toBeVisible();
+    await expect(its).toBeFocused();
+    await aMoment(page);
+  }
+});
+
+// ---- Time and sound stop ----
+
+/** The audio contexts that made a tone, one entry each: empty the list before the lesson starts. */
+const listenForTones = (page: Page) =>
+  page.addInitScript(() => {
+    const tones: BaseAudioContext[] = [];
+    (window as unknown as { __tones: BaseAudioContext[] }).__tones = tones;
+    const make = BaseAudioContext.prototype.createOscillator;
+    BaseAudioContext.prototype.createOscillator = function () {
+      tones.push(this);
+      return make.call(this);
+    };
+  });
+const forgetTones = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __tones: unknown[] }).__tones.splice(0));
+const tones = (page: Page) =>
+  page.evaluate(() => {
+    const all = (window as unknown as { __tones: BaseAudioContext[] }).__tones;
+    return { made: all.length, sounding: all.filter((c) => c.state === 'running').length };
+  });
+
+test('a Morse run stands still under the form, takes no key, and goes on', async ({ page }) => {
+  test.setTimeout(60_000);
+  await listenForTones(page);
+  await signedIn(page, [], [], { unlocked: 2, met: ['K', 'M'] });
+  await messageServer(page);
+  await page.goto('/signal-tower?open=koch&run=short');
+  await forgetTones(page);
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await expect(page.getByText('Listening… copy what you hear')).toBeVisible();
+  await page.locator('.lesson__key', { hasText: /^K$/ }).click();
+  const copied = page.getByTestId('copied');
+  const bar = page.locator('.lesson__progress');
+  const progress = async () => Number(await bar.getAttribute('aria-valuenow'));
+
+  await openForm(page);
+  const stopped = await progress();
+  expect(stopped).toBeLessThan(75);
+  // The lesson's keys, typed as words: they go in the box.
+  await box(page).pressSequentially('KM K');
+  for (const key of ['Backspace', 'Enter']) await page.keyboard.press(key);
+  await expect(box(page)).toHaveValue('KM \n');
+  // And with the focus on a control of the form that isn't a text field.
+  await button(page, 'Close').focus();
+  for (const key of ['k', 'm', 'Backspace']) await page.keyboard.press(key);
+  // Longer than the whole short run.
+  await page.waitForTimeout(8_000);
+  expect((await tones(page)).made).toBeGreaterThan(0);
+  expect((await tones(page)).sounding).toBe(0);
+  expect(await progress()).toBeLessThanOrEqual(stopped + 2);
+  await expect(page.getByText('Listening… copy what you hear')).toBeVisible();
+  await expect(page.locator('.lesson__pct')).toHaveCount(0);
+  await expect(copied).toHaveText('K');
+
+  await close(page);
+  // From where it was, not from where the wall clock is.
+  expect(await progress()).toBeLessThan(stopped + 35);
+  await expect(copied).toHaveText('K');
+  await expect(page.locator('.lesson__pct')).toBeVisible({ timeout: 30_000 });
+});
+
+test('a timed round keeps its seconds under the form, and marks no letter missed', async ({
+  page,
+}) => {
+  await listenForTones(page);
+  await page.clock.install();
+  await signedIn(page);
+  await messageServer(page);
+  await page.goto('/signal-tower?run=short');
+  await page.getByRole('button', { name: /Instant Recognition/ }).click();
+  await forgetTones(page);
+  await page.getByRole('button', { name: 'Start round' }).click();
+  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8_000 });
+  const status = page.locator('.ir__status');
+
+  await openForm(page);
+  const stood = await status.innerText();
+  const { made } = await tones(page);
+  await box(page).pressSequentially('k');
+  await page.clock.runFor(30_000);
+  await expect(status).toHaveText(stood, { useInnerText: true });
+  // A missed letter would be played again, and the next one after it.
+  expect(await tones(page)).toEqual({ made, sounding: 0 });
+  await expect(page.locator('.ir__lamp.is-wrong')).toHaveCount(0);
+  await expect(page.getByText('points', { exact: true })).toHaveCount(0);
+
+  await close(page);
+  // The round goes on, the letter perhaps played over.
+  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8_000 });
+  const left = async () => Number(/(\d+) s left/.exec(await status.innerText())?.[1]);
+  expect(await left()).toBeGreaterThanOrEqual(Number(/(\d+) s left/.exec(stood)?.[1]) - 1);
+  await page.keyboard.press('k');
+  await expect(page.locator('.ir__lamp:is(.is-right, .is-wrong)')).toBeVisible();
+  await roundOver(page);
+  await expect(page.getByText('points', { exact: true })).toBeVisible({ timeout: 10_000 });
+});
+
+/** `seconds` of silence: the fake database's own recording is over in a tenth of one. */
+function silence(seconds: number) {
+  const wav = Buffer.alloc(44 + seconds * 16_000);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24);
+  wav.writeUInt32LE(16000, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(seconds * 16_000, 40);
+  return wav;
+}
+
+test('an Arabic recording pauses and goes on, and the spelling is still there', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const all: HTMLMediaElement[] = [];
+    (window as unknown as { __media: HTMLMediaElement[] }).__media = all;
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      if (!all.includes(this)) all.push(this);
+      return play.call(this);
+    };
+  });
+  const state = { lesson: 8, done: true, met: SLATE_IDS, sessions: 9 };
+  await signedIn(page, [], [], state, LESSON_ROWS);
+  const server = await messageServer(page);
+  const wav = silence(30);
+  await page.route('**/storage/v1/object/sign/**', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ contentType: 'audio/wav', body: wav })
+      : route.fallback(),
+  );
+  await page.goto('/caravanserai?open=write');
+  await page.getByRole('button', { name: 'Spell it' }).click();
+  const spelling = page.getByRole('textbox', { name: 'Your spelling, in Arabic' });
+  await spelling.fill('بي');
+  await page.getByRole('button', { name: '▶ Hear it' }).click();
+  /** The recordings playing now, and how far the newest one is. */
+  const media = () =>
+    page.evaluate(() => {
+      const all = (window as unknown as { __media: HTMLMediaElement[] }).__media;
+      return {
+        playing: all.filter((a) => !a.paused).length,
+        count: all.length,
+        at: all.at(-1)?.currentTime ?? 0,
+      };
+    });
+  await expect.poll(async () => (await media()).at).toBeGreaterThan(0.5);
+
+  await openForm(page);
+  await expect.poll(async () => (await media()).playing).toBe(0);
+  const paused = await media();
+  await box(page).pressSequentially('a b');
+  for (const key of ['Backspace', 'Enter']) await page.keyboard.press(key);
+  await page.waitForTimeout(1_000);
+  expect(await media()).toEqual(paused);
+  await expect(spelling).toHaveValue('بي');
+  await expect(page.getByText(/^Not quite/)).toHaveCount(0);
+  await box(page).fill('The word sounds wrong');
+  await button(page, 'Send').click();
+  await expect(said(page, SENT)).toBeVisible();
+  expect(server.calls[0]?.p_place).toMatch(/Caravanserai/);
+  expect(Object.values(server.calls[0] ?? {}).join(' ')).not.toContain('بي');
+
+  await close(page);
+  // The same one, from where it stopped.
+  await expect.poll(async () => (await media()).at).toBeGreaterThan(paused.at + 0.3);
+  expect(await media()).toMatchObject({ playing: 1, count: paused.count });
+  await expect(spelling).toHaveValue('بي');
+});
+
+test('letters typed in a word drill are still there, and no more', async ({ page }) => {
+  await screen('codebook-round')(page);
+  await messageServer(page);
+  const copied = page.getByTestId('copied');
+  // The keys take letters once the word has been heard.
+  const first = page.locator('.lesson__pad .lesson__key').first();
+  await expect(first).toBeEnabled({ timeout: 20_000 });
+  const letter = await first.innerText();
+  await first.click();
+  await openForm(page);
+  await box(page).pressSequentially(`${letter}${letter}`);
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Enter');
+  await expect(box(page)).toHaveValue(`${letter}\n`);
+  await close(page);
+  await expect(copied).toHaveText(letter);
+  await expect(page.getByRole('button', { name: 'Answer' })).toBeVisible();
+});
+
+// ---- Where it is, and where it isn't ----
+
+test('no icon where nobody is signed in, nor in the keeper’s room', async ({ context }) => {
+  for (const name of ['front-page', 'sign-in', 'reset', 'join', 'keeper-home', 'keeper-people']) {
+    const page = await context.newPage();
+    await screen(name)(page);
+    await expect(page.locator('.message-icon'), name).toHaveCount(0);
+    await expect(page.getByRole('button', { name: NAME }), name).toHaveCount(0);
+    await page.close();
+  }
+});
+
+// One of each way a screen puts it at the top (docs/design/message-icon), from screens.ts.
+const LAYOUTS = [
+  ['square', 'square-friends', 'square-done', 'notice-board', 'market', 'arena-challenged'],
+  ['house', 'corner', 'house-decorate', 'roof', 'roof-decorate', 'wardrobe', 'ledger'],
+  ['friend-house', 'friend-roof', 'friend-shelf', 'fellowship', 'settings', 'guidebook'],
+  ['tower', 'koch-meet', 'koch-run', 'recognition-round', 'sending-key', 'codebook-round'],
+  ['courtyard', 'arabic-lesson', 'arabic-spell', 'arabic-words-session', 'arabic-chat'],
+  ['whats-new', 'lost', 'market-failed', 'tower-failed', 'wire', 'arabic-phrases'],
+];
+
+/** What is wrong with the icon on the screen as it is now. */
+const measure = (page: Page) =>
+  page.evaluate(async () => {
+    await document.fonts.ready;
+    window.scrollTo(0, 0);
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    // Under a window of the house there is the room's own: the one in reach counts.
+    const inReach = [...document.querySelectorAll('.message-icon')].filter((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    });
+    const [icon] = inReach;
+    if (!icon || inReach.length > 1) return [`${inReach.length} icons in reach`];
+    const r = icon.getBoundingClientRect();
+    const found: string[] = [];
+    if (r.width < 43.5 || r.height < 43.5) found.push(`${r.width}x${r.height}`);
+    const wide = document.documentElement.clientWidth;
+    if (r.left < 0 || r.top < 0 || r.right > wide + 0.5 || r.bottom > innerHeight + 0.5)
+      found.push(`outside the screen at ${r.left},${r.top}`);
+    const under = (el: Element, b: DOMRect) => {
+      const x = [Math.max(r.left, b.left), Math.min(r.right, b.right)] as const;
+      const y = [Math.max(r.top, b.top), Math.min(r.bottom, b.bottom)] as const;
+      if (x[1] - x[0] <= 1 || y[1] - y[0] <= 1) return false;
+      // Not what is scrolled or clipped out of sight there.
+      return document.elementsFromPoint((x[0] + x[1]) / 2, (y[0] + y[1]) / 2).includes(el);
+    };
+    const seen = (el: Element) =>
+      el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+    const layer = icon.closest('[role="dialog"]') ?? document.body;
+    for (const el of layer.querySelectorAll('a[href], button, input, select, textarea, summary'))
+      if (!icon.contains(el) && seen(el) && under(el, el.getBoundingClientRect()))
+        found.push(`on ${el.tagName} “${el.getAttribute('aria-label') ?? el.textContent}”`);
+    const text = document.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
+    for (let n = text.nextNode(); n; n = text.nextNode()) {
+      const el = n.parentElement;
+      if (!el || !n.textContent?.trim() || icon.contains(el) || !seen(el)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      if ([...range.getClientRects()].some((b) => under(el, b)))
+        found.push(`on the words “${n.textContent.trim()}”`);
+    }
+    return found;
+  });
+
+LAYOUTS.forEach((names, part) => {
+  test(`the icon covers nothing: 320 px, sideways, 200% text (${part + 1})`, async ({
+    context,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'phone sizes');
+    test.setTimeout(90_000);
+    const wrong: string[] = [];
+    for (const name of names) {
+      const page = await context.newPage();
+      await screen(name)(page);
+      for (const [width, height, big] of [
+        [320, 700, false],
+        [740, 360, false],
+        [320, 700, true],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        const style = big
+          ? await page.addStyleTag({ content: ':root { font-size: 225% !important }' })
+          : undefined;
+        const at = `${name} ${width}x${height}${big ? ' 200%' : ''}`;
+        wrong.push(...(await measure(page)).map((w) => `${at}: ${w}`));
+        await style?.evaluate((el) => el.parentNode?.removeChild(el));
+      }
+      await page.close();
+    }
+    expect(wrong).toEqual([]);
+  });
+});

@@ -3,7 +3,8 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page, Request } from '@playwright/test';
 import { STARTER } from '../../src/core/home/layout.ts';
 import { expect, fadesDone, test } from './fixtures.ts';
-import { friendCard, KEEPER_ID, PASSWORD, signedIn, type Extras } from './fake-supabase.ts';
+import { friendCard, KEEPER_ID, PASSWORD } from './fake-supabase.ts';
+import { start, type Row } from './message-server.ts';
 import { doublePress } from './second-tap.ts';
 import { besideKeeper, who } from './two-accounts.ts';
 
@@ -13,72 +14,11 @@ const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { versio
 const SENT = 'Sent. Adam will read it, and any answer appears here.';
 const BACKUP = 'A copy stays in our locked weekly backup for up to 90 days, then it is gone too.';
 
-/** A row of `my_messages`. */
-interface Row {
-  id: string;
-  kind: string;
-  body: string;
-  place: string;
-  version: string;
-  user_agent: string;
-  screen: string;
-  created_at: string;
-  closed_at: string | null;
-  answer: string | null;
-}
-
-/** What `send_message` is called with. */
-type Sent = Record<
-  'p_id' | 'p_kind' | 'p_body' | 'p_place' | 'p_version' | 'p_user_agent' | 'p_screen',
-  string
->;
-
-/** Signs in, with the database's two functions for messages standing in (#1514). */
-async function start(page: Page, rows: Row[] = [], extras: Extras = {}) {
-  await signedIn(page, [], [], null, [], extras);
-  const server = {
-    rows,
-    calls: [] as Sent[],
-    /** What the next sends do instead of storing and answering "ok". */
-    next: [] as ('lost' | 'down' | 'limit' | 'full')[],
-    listDown: false,
-    hold: undefined as Promise<void> | undefined,
-  };
-  await page.route('**/rest/v1/rpc/send_message', async (route) => {
-    const sent = route.request().postDataJSON() as Sent;
-    server.calls.push(sent);
-    await server.hold;
-    const how = server.next.shift();
-    if (how === 'down') return route.fulfill({ status: 500, json: { message: 'boom' } });
-    if (how === 'limit' || how === 'full') return route.fulfill({ json: how });
-    // The same id again is still one row.
-    if (!server.rows.some((r) => r.id === sent.p_id))
-      server.rows.unshift({
-        id: sent.p_id,
-        kind: sent.p_kind,
-        body: sent.p_body,
-        place: sent.p_place,
-        version: sent.p_version,
-        user_agent: sent.p_user_agent,
-        screen: sent.p_screen,
-        created_at: new Date().toISOString(),
-        closed_at: null,
-        answer: null,
-      });
-    // Stored, and the answer never arrives.
-    if (how === 'lost') return route.abort('connectionreset');
-    return route.fulfill({ json: 'ok' });
-  });
-  await page.route('**/rest/v1/rpc/my_messages', (route) =>
-    server.listDown
-      ? route.fulfill({ status: 500, json: { message: 'boom' } })
-      : route.fulfill({ json: server.rows }),
-  );
-  return server;
-}
-
+// The row, not the icon of the same name at the top of Settings (#1555).
 const reportRow = (page: Page) =>
-  page.getByRole('button', { name: 'Report a problem or send an idea', exact: true });
+  page
+    .getByRole('button', { name: 'Report a problem or send an idea', exact: true })
+    .and(page.locator(':not(.message-icon)'));
 const kindList = (page: Page) => page.getByRole('combobox', { name: 'What is it?' });
 const box = (page: Page) => page.getByRole('textbox', { name: 'Your message', exact: true });
 const sendButton = (page: Page) => page.getByRole('button', { name: 'Send', exact: true });
