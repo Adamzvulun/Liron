@@ -9,9 +9,10 @@ import './whats-new.css';
 
 /** What has come since the release the player last had (#1600), then what is planned (#1511). */
 export function WhatsNew({ player }: { player: Player }) {
-  // The ids in `guide_seen`; undefined until the profile is read.
-  const seen = useSyncExternalStore(player.subscribe, player.getSnapshot, player.getSnapshot)
-    .profile?.guideSeen;
+  const state = useSyncExternalStore(player.subscribe, player.getSnapshot, player.getSnapshot);
+  // The ids in `guide_seen`; undefined until the profile is read. A name or look saved before
+  // that leaves a stand-in profile, with no wallet or with the load’s error: not a new player.
+  const seen = state.wallet && !state.error ? state.profile?.guideSeen : undefined;
   const mark = player.markGuideSeen;
   // A new screen takes focus, as Settings does; the row that opened it is gone.
   const title = useRef<HTMLHeadingElement>(null);
