@@ -156,33 +156,46 @@
   container-type: inline-size;
 }
 
+/* The mark sits beside the line, where it never changes the row’s height. */
 .words__row {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-items: baseline;
-  column-gap: var(--space-2);
 }
 
-.lesson__copy .combo-mark {
-  margin: 8px 0 0;
+/* The space from the line is the mark’s own, so a line without one stays centered. */
+.lesson__copy .words__row .combo-mark {
+  margin: 8px 0 0 var(--space-2);
 }
 
-/* A right call’s line holds the mark’s room, unseen, until the mark is there. */
-.words__flash.is-right + div:empty::after {
-  content: 'Combo ×1';
-  display: block;
-  margin-top: 8px;
-  font-size: var(--text-lg);
-  font-weight: 800;
-  visibility: hidden;
-}
-
-/* Too narrow for both: the mark’s own line, the same for a short call and a long one. */
-@container (width < 15rem) {
+/* Large text, too narrow for both: the mark has its own line, and its room is held, unseen,
+   after every result and before the first (with the line’s), so no result moves a key. */
+@container (width < 13.5rem) {
   .words__row {
     flex-direction: column;
     align-items: center;
+  }
+
+  .lesson__copy .words__row .combo-mark {
+    margin-inline-start: 0;
+  }
+
+  .words__row > div:only-child::before {
+    content: 'K5K ✓ faster';
+  }
+
+  .words__row > div:only-child::before,
+  .words__row > div:empty::after {
+    display: block;
+    margin-top: 8px;
+    font-size: var(--text-lg);
+    font-weight: 800;
+    visibility: hidden;
+  }
+
+  .words__row > div:empty::after {
+    content: 'Combo ×1';
   }
 }
 

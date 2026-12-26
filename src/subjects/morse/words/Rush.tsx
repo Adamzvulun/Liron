@@ -130,7 +130,7 @@ export function Rush({
             </span>
           )}
         </div>
-        {/* The mark’s room is kept before it comes, so the keys don’t move under a finger. */}
+        {/* The keys under this row don’t move when a result or the mark comes (words.css). */}
         <div className="words__last">
           <div className="words__row">
             {flash && (

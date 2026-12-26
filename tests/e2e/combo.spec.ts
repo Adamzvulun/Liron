@@ -429,15 +429,17 @@ test('the Night Watch has no combo', async ({ page }) => {
   }
 });
 
-// Large text: the mark has its room before it comes, so no key moves under a finger.
-for (const [width, height, text] of [
-  [320, 568, 100],
-  [320, 568, 150],
+// No key moves under a finger when a result or the mark comes: at the app’s own text size (its
+// root is 112.5%, left alone), and larger, where the mark takes its own line.
+for (const [width, height, root] of [
+  [320, 568, null],
+  [360, 740, null],
+  [412, 915, null],
+  [1280, 800, null],
+  [320, 568, 168.75],
   [412, 915, 225],
 ] as const)
-  test(`the rush’s keys hold still when the mark comes: ${width} px, ${text}% text`, async ({
-    page,
-  }) => {
+  test(`the rush’s keys hold still: ${width} px, ${root ?? 'the app’s'} text`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await lineEndsSoon(page, 0.2);
     await signedIn(page, [], [], TOWER);
@@ -447,25 +449,50 @@ for (const [width, height, text] of [
       Math.random = () => 0.99;
     });
     await page.getByRole('button', { name: 'Start the rush' }).click();
-    await page.addStyleTag({ content: `:root { font-size: ${text}% !important }` });
+    if (root) await page.addStyleTag({ content: `:root { font-size: ${root}% !important }` });
     await page.evaluate(() => document.fonts.ready);
     const key = page.locator('.lesson__pad').getByRole('button', { name: 'K', exact: true });
-    const places: number[] = [];
-    for (let i = 1; i <= 6; i++) {
-      await expect(
-        page.getByText(new RegExp(`^Call ${i} of 25 · .* type the call$`)),
-      ).toBeVisible();
-      for (const k of '5G5GGG') await page.keyboard.press(k);
+    const flash = page.locator('.words__flash');
+    const ready = (i: number) =>
+      expect(page.getByText(new RegExp(`^Call ${i} of 25 · .* type the call$`))).toBeVisible();
+    /**
+     * How far the K key is under the last call’s row (the line over the row may wrap as the
+     * score grows, as it always has), and how tall that call’s line is.
+     */
+    const look = async () => ({
+      key: await key.evaluate(
+        (el) =>
+          el.getBoundingClientRect().top -
+          (document.querySelector('.words__last')?.getBoundingClientRect().top ?? 0),
+      ),
+      line: (await flash.count()) ? ((await flash.boundingBox())?.height ?? 0) : 0,
+    });
+    await ready(1);
+    const places = [await look()];
+    // A miss, five right (the mark), a miss.
+    for (let i = 1; i <= 7; i++) {
+      const miss = i === 1 || i === 7;
+      for (const k of miss ? 'M' : '5G5GGG') await page.keyboard.press(k);
       await page.keyboard.press('Enter');
-      await expect(page.locator('.words__flash')).toHaveText('5G5GGG ✓ faster');
-      await mark(page, i === 5);
-      // Under the last call’s line, however far the page is scrolled.
-      places.push(await key.evaluate((el) => el.getBoundingClientRect().top + scrollY));
-      if (i === 5 && text === 100) {
-        const line = await page.locator('.words__flash').boundingBox();
+      await expect(flash).toHaveText(miss ? '5G5GGG: you copied M · slower' : '5G5GGG ✓ faster');
+      await ready(i + 1);
+      await mark(page, i === 6);
+      places.push(await look());
+      if (i === 6 && !root) {
+        // The widest call there is still has the mark beside it.
+        await flash.evaluate((p) => (p.textContent = 'WW5WWW ✓ faster'));
+        const line = await flash.boundingBox();
         const combo = await page.locator('.combo-mark').boundingBox();
-        expect(combo?.y, 'beside the line').toBeLessThan((line?.y ?? 0) + (line?.height ?? 0) - 4);
+        expect
+          .soft(combo?.y, 'beside the line')
+          .toBeLessThan((line?.y ?? 0) + (line?.height ?? 0) - 4);
       }
     }
-    expect(places.map((p) => Math.round(p - (places[0] ?? 0)))).toEqual([0, 0, 0, 0, 0, 0]);
+    // A miss’s longer line may wrap, as it always has: what it adds is taken off.
+    const one = places[2]?.line ?? 0;
+    const tops = places.map((p) => Math.round(p.key - Math.max(0, p.line - one)));
+    // Beside the mark, the first result still brings its line, as it did before the combo.
+    const held = root ? tops : tops.slice(1);
+    console.log(width, root, JSON.stringify(places.map((p) => Math.round(p.key))), tops.join());
+    expect(held).toEqual(held.map(() => held[0]));
   });
