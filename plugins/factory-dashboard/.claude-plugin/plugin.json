@@ -1,6 +1,0 @@
-{
-  "name": "factory-dashboard",
-  "version": "0.1.0",
-  "description": "Show your five-hour and weekly limits.",
-  "types": "./types/index.d.ts"
-}
