@@ -129,7 +129,7 @@ test.describe('the time left until new wares (#1545)', () => {
     await market(page);
     await page.clock.install({ time: at(20, '23:40:30') });
     await page.goto('/market');
-    await expect(line(page)).toHaveText(/^New wares in (19|20) min$/);
+    await expect(line(page)).toHaveText(/^New wares in (19|20)\smin$/);
     const first = Number(/\d+/.exec(await line(page).innerText())?.[0]);
     await page.locator('.message-icon').click();
     await expect(page.locator('.dialog.message')).toBeVisible();
