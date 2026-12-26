@@ -8,6 +8,7 @@ import { chromium, devices, type Browser } from '@playwright/test';
 import { fakeSession } from '../../../tests/e2e/fake-supabase.ts';
 import { database, serve } from './serve.ts';
 
+// AGAIN=1 films the second visit of the same day instead, with what the first one kept.
 // LINE="9 70" films a faster line instead (Mbps, ms).
 const [mbps = 1.6, latency = 150] = (process.env.LINE ?? '').split(' ').filter(Boolean).map(Number);
 const [out = '', rounds = '1', ...samples] = process.argv.slice(2);
@@ -50,6 +51,13 @@ async function visit(browser: Browser, port: number, path: string, out: boolean)
     void cdp.send('Page.screencastFrameAck', { sessionId: f.sessionId });
   });
   await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 80, everyNthFrame: 1 });
+  if (process.env.AGAIN) {
+    await page.goto(`https://localhost:${port}${path}`);
+    await page.locator('.city__stage .place-picture--in').waitFor({ timeout: 20_000 });
+    await page.waitForTimeout(3000);
+    await page.goto('about:blank');
+    frames.length = 0;
+  }
   await page.goto(`https://localhost:${port}${path}`, { waitUntil: 'commit' });
   if (path === '/' && !out)
     await page.locator('.city__stage .place-picture--in').waitFor({ timeout: 20_000 });

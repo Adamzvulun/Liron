@@ -29,7 +29,14 @@ export const ROUND2: Record<string, [file: string, media?: string][]> = {
   ],
   compass: [],
 };
-const folder = (sample: string) => (sample in ROUND2 ? round2 : samples);
+/** The third round's two (round3/). They take round 2's common.css. */
+export const round3 = join(import.meta.dirname, 'round3');
+export const ROUND3: typeof ROUND2 = {
+  gates3: [['gates-wide.svg', '(min-aspect-ratio: 1)'], ['square.avif']],
+  drawing3: [],
+};
+const folder = (sample: string) =>
+  sample in ROUND3 ? round3 : sample in ROUND2 ? round2 : samples;
 const read = (file: string) => readFileSync(file, 'utf8');
 
 /** What a sample adds to the built page: its styles before the app's, its markup beside #root. */
@@ -42,7 +49,7 @@ export function pageOf(sample: string) {
   return built
     .replace(
       app,
-      `<link rel="stylesheet" href="/assets/opening-${sample}.css">${(ROUND2[sample] ?? [])
+      `<link rel="stylesheet" href="/assets/opening-${sample}.css">${(ROUND2[sample] ?? ROUND3[sample] ?? [])
         .map(
           ([file, media]) =>
             `<link rel="preload" as="image" href="/assets/${file}"${media ? ` media="${media}"` : ''}>`,
@@ -57,9 +64,11 @@ export function pageOf(sample: string) {
 
 /** A sample's styles: what all share, the square's place where it is drawn, and its own. */
 export const stylesOf = (sample: string) =>
-  ['common', ...(sample === 'gate' || sample in ROUND2 ? [] : ['geometry']), sample]
-    .map((name) => read(join(folder(sample), `${name}.css`)))
-    .join('');
+  sample in ROUND3
+    ? read(join(round2, 'common.css')) + read(join(round3, `${sample}.css`))
+    : ['common', ...(sample === 'gate' || sample in ROUND2 ? [] : ['geometry']), sample]
+        .map((name) => read(join(folder(sample), `${name}.css`)))
+        .join('');
 
 /** As the build would pack it. */
 export const packedCss = (css: string) =>
@@ -69,6 +78,9 @@ export const packedCss = (css: string) =>
 const SQUARE_OPENS = `
 if (location.pathname === '/' && !location.hash && Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)))
   document.documentElement.dataset.opening = 'square';
+const today = new Date().toDateString();
+if (localStorage.getItem('waymark:opened') === today) document.documentElement.dataset.again = '';
+else localStorage.setItem('waymark:opened', today);
 addEventListener('click', (e) => e.target.closest('.opening button') && location.reload());`;
 
 const TYPES: Record<string, string> = {
@@ -114,10 +126,12 @@ export function serve(port: number, sample: string, hold?: RegExp) {
     (req, res) => {
       const path = new URL(req.url, 'https://localhost').pathname;
       if (hold?.test(path)) return;
-      const drawn = join(round2, 'drawn', path.replace('/assets/', ''));
+      const drawn = [round3, round2]
+        .map((dir) => join(dir, 'drawn', path.replace('/assets/', '')))
+        .find((file) => existsSync(file));
       const file = path.startsWith('/welcome')
         ? join(dist, 'welcome/index.html')
-        : path.startsWith('/assets/') && existsSync(drawn)
+        : path.startsWith('/assets/') && extname(path) && drawn
           ? drawn
           : join(dist, path);
       const opening = path === `/assets/opening-${sample}.css`;

@@ -1,0 +1,220 @@
+/* 1. Through the gate. An upright window shows the upright painting (780 x 1688), any other the wide
+   one (1920 x 1080). Three things move at three speeds as you walk in: the gate comes at you, its
+   doors swing, and the square behind them comes a little nearer until it stands where it stays. */
+.opening {
+  /* the painting's size, its scale over the window, and where the doors hang in it */
+  --w: 1920;
+  --h: 1080;
+  --left: 783;
+  --top: 369;
+  --leaf: 177;
+  --high: 368;
+}
+
+@media (max-aspect-ratio: 999/1000) {
+  .opening {
+    --w: 780;
+    --h: 1688;
+    --left: 241;
+    --top: 724;
+    --leaf: 149;
+    --high: 353;
+  }
+}
+
+.opening__view {
+  background: #ead2a0;
+  animation: opening-out 0.14s var(--go) forwards;
+}
+
+/* The real square, far off and soft, exactly where it will stand. */
+.soft {
+  left: calc(var(--x) + 640 * var(--s));
+  top: calc(var(--y) + 280 * var(--s));
+  width: calc(800 * var(--s));
+  height: calc(960 * var(--s));
+  background: url('square.avif') 0 0 / 100% 100%;
+}
+
+.gate {
+  --g: max(100cqw / var(--w), 100cqh / var(--h));
+  position: absolute;
+  left: calc(50cqw - var(--w) / 2 * var(--g));
+  top: calc(50cqh - var(--h) / 2 * var(--g));
+  width: calc(var(--w) * var(--g));
+  height: calc(var(--h) * var(--g));
+  transform-origin: 50% calc((var(--top) + var(--high) * 0.62) * var(--g));
+  animation: gate-through 0.4s cubic-bezier(0.5, 0, 0.8, 0.6) var(--go) forwards;
+}
+
+/* The app's own painting of the gate is what comes next: no walking through, it takes over. */
+#root:has(.behind-window) + .opening .gate {
+  animation: opening-out 0.3s forwards;
+}
+
+.gate > *,
+.gate__wall svg {
+  position: absolute;
+  inset: 0;
+}
+
+.gate__wall {
+  background: url('gates-wide.svg') 0 0 / 100% 100%;
+}
+
+.gate__wall svg {
+  display: none;
+}
+
+@media (max-aspect-ratio: 999/1000) {
+  .gate__wall {
+    background: none;
+  }
+
+  .gate__wall svg {
+    display: block;
+  }
+}
+
+/* The bright air in the doorway: it clears as the doors open, and the square shows. */
+.gate__haze {
+  inset: calc(var(--top) * var(--g)) calc(var(--left) * var(--g)) auto;
+  height: calc(var(--high) * var(--g));
+  background: radial-gradient(ellipse 90% 75% at 50% 35%, #fff3cf, #ffe3a0b3);
+  /* a wide window's wall comes as a file: until then, its color */
+  box-shadow: 0 0 0 200vmax #efd096;
+  opacity: 0.25;
+  animation:
+    gate-clears 10s 0.2s both,
+    opening-out 0.12s var(--go) forwards;
+}
+
+.gate__half--right {
+  transform: scaleX(-1);
+}
+
+.gate__door {
+  position: absolute;
+  left: calc(var(--left) * var(--g));
+  top: calc(var(--top) * var(--g));
+  width: calc(var(--leaf) * var(--g));
+  height: calc(var(--high) * var(--g));
+  overflow: visible;
+  transform-origin: 0 50%;
+  transform: perspective(calc(900 * var(--g))) rotateY(46deg);
+  animation:
+    gate-ajar 10s 0.2s both,
+    gate-swing 0.24s ease-in var(--go) forwards;
+}
+
+/* The light that falls out on the road, longer the wider the doors stand. */
+.gate__glow {
+  top: calc((var(--top) + var(--high)) * var(--g));
+  background: radial-gradient(
+    ellipse calc(var(--leaf) * 1.5 * var(--g)) calc(var(--leaf) * 1.9 * var(--g)) at 50% 0,
+    #fff6d8d9,
+    #ffe39a66 45%,
+    #0000 75%
+  );
+  transform-origin: 50% 0;
+  opacity: 0.7;
+  animation: gate-glow 10s 0.2s both;
+}
+
+/* Opened before today: the doors stand open already, and two steps do. */
+[data-again] .gate__door {
+  animation: gate-swing 0.18s ease-in var(--go) forwards;
+}
+
+[data-again] :is(.gate__haze, .gate__glow) {
+  animation: opening-out 0.1s var(--go) forwards;
+}
+
+[data-again] .gate {
+  animation: gate-step 0.2s ease-in var(--go) forwards;
+}
+
+/* The square's part of the walk. It only runs while the page is opening. */
+[data-opening='square']:not([data-again]) #root:has(.city .place-picture--in) .city__stage {
+  animation: square-nears 0.4s cubic-bezier(0.2, 0.6, 0.3, 1);
+}
+
+@keyframes square-nears {
+  from {
+    scale: 0.95;
+    translate: 2.5vw 2.8vh;
+  }
+}
+
+@keyframes gate-ajar {
+  from {
+    transform: perspective(calc(900 * var(--g))) rotateY(0deg);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+
+  14% {
+    transform: perspective(calc(900 * var(--g))) rotateY(40deg);
+    animation-timing-function: cubic-bezier(0.2, 0.3, 0.5, 1);
+  }
+
+  to {
+    transform: perspective(calc(900 * var(--g))) rotateY(66deg);
+  }
+}
+
+@keyframes gate-clears {
+  from {
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+
+  14% {
+    opacity: 0.2;
+  }
+
+  to {
+    opacity: 0.05;
+  }
+}
+
+@keyframes gate-glow {
+  from {
+    opacity: 0;
+    transform: scale(0.3, 0.2);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+
+  14% {
+    opacity: 0.6;
+    transform: scale(0.7, 0.75);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes gate-swing {
+  to {
+    transform: perspective(calc(900 * var(--g))) rotateY(86deg);
+  }
+}
+
+@keyframes gate-through {
+  55% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(3.6);
+  }
+}
+
+@keyframes gate-step {
+  to {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}

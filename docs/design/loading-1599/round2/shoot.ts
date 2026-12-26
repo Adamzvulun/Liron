@@ -4,7 +4,7 @@
 import { mkdirSync } from 'node:fs';
 import { chromium, type Page } from '@playwright/test';
 import { fakeSession } from '../../../../tests/e2e/fake-supabase.ts';
-import { database, ROUND2, serve } from '../serve.ts';
+import { database, ROUND2, ROUND3, serve } from '../serve.ts';
 
 const [out = '', only = '', moments = ''] = process.argv.slice(2);
 if (!out) throw new Error('Say where to put the stills');
@@ -13,7 +13,7 @@ const PHONE = { width: 412, height: 915 };
 const COMPUTER = { width: 1440, height: 900 };
 const NARROW = { width: 320, height: 640 };
 const SIDEWAYS = { width: 915, height: 412 };
-const SAMPLES = Object.keys(ROUND2).filter((s) => !only || only.split(',').includes(s));
+const SAMPLES = Object.keys({ ...ROUND2, ...ROUND3 }).filter((s) => !only || only.split(',').includes(s));
 
 type Moment = {
   viewport?: { width: number; height: number };
@@ -25,6 +25,8 @@ type Moment = {
   signedOut?: boolean;
   still?: boolean;
   text?: number;
+  /** Opened before today (round 3). */
+  again?: boolean;
 };
 const MOMENTS: Record<string, Moment> = {
   early: { at: 350 },
@@ -43,6 +45,12 @@ const MOMENTS: Record<string, Moment> = {
   sideways: { viewport: SIDEWAYS, at: 1200 },
   tablet: { viewport: { width: 800, height: 1100 }, at: 1200 },
   still: { at: 1200, still: true },
+  soon: { at: 750 },
+  leaves: { at: 1750, leaving: 90 },
+  long: { at: 6000 },
+  again: { at: 250, again: true },
+  'again-arrives': { at: 250, leaving: 90, again: true },
+  'computer-soon': { viewport: COMPUTER, at: 600 },
 };
 
 const stop = [await database()];
@@ -64,6 +72,10 @@ async function open(port: number, m: Moment): Promise<Page> {
       localStorage.setItem('sb-127-auth-token', JSON.stringify(session));
       localStorage.setItem('waymark:first-page-closed', '1');
     }, fakeSession());
+  if (m.again)
+    await page.addInitScript(() =>
+      localStorage.setItem('waymark:opened', new Date().toDateString()),
+    );
   // As film.ts sees it as the picture lands: no answer, letters or people yet.
   if (m.leaving !== undefined) {
     await page.route(/:54321\/|\/assets\/[^/]+\.json$/, () => {});
@@ -73,7 +85,7 @@ async function open(port: number, m: Moment): Promise<Page> {
       const hold = () => {
         const s = new CSSStyleSheet();
         s.replaceSync(
-          '.opening, .opening * { animation-play-state: paused !important; transition: none !important; visibility: visible } .opening .opening__late { visibility: hidden }',
+          '.opening, .opening * { animation-play-state: paused !important; transition: none !important; visibility: visible } .city__stage { animation-play-state: paused !important } .opening .opening__late { visibility: hidden }',
         );
         document.adoptedStyleSheets = [s];
       };
@@ -100,10 +112,10 @@ for (const [i, sample] of SAMPLES.entries()) {
       await page.evaluate((t) => (document.documentElement.style.fontSize = `${t}%`), m.text);
     await page.evaluate(
       ({ at = 0, leaving }) => {
-        const OUT = /^(opening-out|gate-swing|gate-through|compass-lands|compass-north)$/;
+        const OUT = /^(opening-out|gate-swing|gate-through|gate-step|paint-runs|square-nears|compass-lands|compass-north)$/;
         for (const a of document.getAnimations()) {
           const el = (a.effect as KeyframeEffect).target;
-          if (!el?.closest('.opening')) continue;
+          if (!el?.closest('.opening, .city__stage')) continue;
           a.pause();
           const isOut = OUT.test((a as CSSAnimation).animationName);
           a.currentTime = isOut ? (leaving ?? 0) : at;
