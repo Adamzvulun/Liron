@@ -34,6 +34,11 @@ const progressSchema = z.object({
     z.array(z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/))).check(z.maxLength(2)),
     [],
   ),
+  /**
+   * How many letters, in the course's order, were counted as known when the player was placed
+   * (#1548); 0 = never placed. A fact about the start: runs and trials never change it.
+   */
+  placed: z.catch(z.number().check(z.int(), z.minimum(0), z.maximum(KOCH.length)), 0),
   /** Accuracy of the latest runs since the last unlock (0 to 1). */
   recent: z.catch(z.array(z.number().check(z.minimum(0), z.maximum(1))).check(z.maxLength(20)), []),
   /** Characters whose introduction you've done. */
@@ -170,6 +175,36 @@ export function pendingTrial(p: MorseProgress): Chapter | undefined {
   return undefined;
 }
 
+/** Starts a player who knows the first `known` letters at the lesson after them. Saves nothing. */
+export function place(p: MorseProgress, known: number): MorseProgress {
+  if (known < 2) return { ...p, unlocked: 2, placed: 0 };
+  return {
+    ...p,
+    unlocked: Math.min(KOCH.length, known + 1),
+    placed: Math.min(KOCH.length, known),
+  };
+}
+
+/** The way back to lesson 1. Everything earned stays. */
+export const startOver = (p: MorseProgress): MorseProgress => ({
+  ...p,
+  unlocked: 2,
+  placed: 0,
+  recent: [],
+});
+
+/**
+ * The trials of the chapters the player was placed past and hasn't passed, in order. Never the
+ * last chapter's: that one waits at the gate even for someone who knows every letter.
+ */
+export function skippedTrials(p: MorseProgress): Chapter[] {
+  let end = 0;
+  return CHAPTERS.slice(0, -1).filter((chapter) => {
+    end += chapter.letters.length;
+    return end <= p.placed && !p.trials.includes(chapter.number);
+  });
+}
+
 /** XP for a run: about 10 a minute (docs/game/economy.md), plus 10 for lighting a lamp. */
 export const xpFor = (score: RunScore, unlockedNow: boolean) =>
   Math.round(score.right / 5) + (unlockedNow ? 10 : 0);
@@ -214,12 +249,15 @@ export function applyTrial(
   const { next } = applyRun(p, score, at, true);
   const passed = score.played >= chapter.trial.chars && score.accuracy >= chapter.trial.accuracy;
   if (!passed) return { next, passed };
+  const trials = [...p.trials, chapter.number];
+  // A skipped trial, behind the player: it moves neither the lesson nor the gate's run history.
+  if (pendingTrial(p)?.number !== chapter.number) return { passed, next: { ...next, trials } };
   const unlocked = Math.min(KOCH.length, p.unlocked + 1);
   return {
     passed,
     next: {
       ...next,
-      trials: [...p.trials, chapter.number],
+      trials,
       unlocked,
       effWpm: speedAfter(p, score.accuracy, unlocked),
       recent: [],
