@@ -265,6 +265,8 @@ test.describe('the Market (#49)', () => {
     await page.setViewportSize({ width: 1920, height: 1080 });
     // A friend to give to, and too little gold for any ware: the tallest board (#1288).
     await signedIn(page, [], [], null, [], withFriend());
+    // A minute past midnight: the longest the last line gets.
+    await page.clock.setFixedTime(new Date(2026, 10, 2, 0, 1));
     await page.goto('/market');
     await expect(page.locator('.market__ware')).toHaveCount(5);
     await expect(page.getByRole('button', { name: 'Give to a friend' })).toHaveCount(4);
@@ -280,7 +282,7 @@ test.describe('the Market (#49)', () => {
         expect(board?.width).toBeGreaterThan(1520);
         expect(board?.width).toBeLessThan(1610);
       }
-      await expect(page.getByText('New wares at dawn tomorrow.')).toBeInViewport({ ratio: 1 });
+      await expect(page.getByText('New wares in 23 h 59 min')).toBeInViewport({ ratio: 1 });
     }
   });
 
@@ -731,7 +733,7 @@ test.describe('the Market (#49)', () => {
     await list.getByRole('button', { name: 'Basma' }).focus();
     // Gone elsewhere on the page meanwhile: what is read there stays where it is on screen.
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-    const read = page.getByText('New wares at dawn tomorrow.');
+    const read = page.getByText(/^New wares in /);
     const was = (await boxOf(read)).y;
     answer();
     await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
