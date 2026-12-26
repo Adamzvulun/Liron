@@ -124,6 +124,19 @@ test.describe('the time left until new wares (#1545)', () => {
     await expect(line(page)).toHaveText(`New wares in ${first - 7} min`);
   });
 
+  // A real date, not a lesson’s time: the message form (#1555) doesn’t hold it.
+  test('goes on counting under the message form', async ({ page }) => {
+    await market(page);
+    await page.clock.install({ time: at(20, '23:40:30') });
+    await page.goto('/market');
+    await expect(line(page)).toHaveText(/^New wares in (19|20) min$/);
+    const first = Number(/\d+/.exec(await line(page).innerText())?.[0]);
+    await page.locator('.message-icon').click();
+    await expect(page.locator('.dialog.message')).toBeVisible();
+    await page.clock.runFor('05:00');
+    await expect(page.getByText(`New wares in ${first - 5} min`)).toBeAttached();
+  });
+
   test('is right as soon as a sleeping phone is looked at again, over two midnights', async ({
     page,
   }) => {

@@ -10,8 +10,9 @@
 #
 # Fast (2026-11-18, Adam: "16 minutes is way too long"): jobs side by side instead of one
 # after another. `check` (lint, types, unit tests, the new tests on the old code and the first load), the browser tests in eight parts, the
-# `@timing` tests alone, and the specs the PR changed, five times each. Each job pays its own set-up, so the total minutes stay about what one
-# long job cost, while the wait is the longest job's (then `proof` writes its summary). On a PR into `dev` the phone runs only the
+# `@timing` tests alone, and the specs the PR changed, five times each, over
+# two or three machines. Each job pays its own set-up, so the total minutes stay about what one long
+# job cost, while the wait is the longest job's (then `proof` writes its summary). On a PR into `dev` the phone runs only the
 # specs that check the phone (PHONE_SPECS in playwright.config.ts); a release PR into `main`
 # and the checkpoint run every spec on both. Numbers in docs/process/CI.md.
 name: CI
@@ -37,6 +38,14 @@ concurrency:
 
 permissions:
   contents: read
+
+# Makes git give up on a fetch slower than 1 MB a second for 30 seconds (#1573), so that
+# `actions/checkout` tries it again; it tries three times itself. A normal fetch takes seconds. Slow
+# ones have taken up to 18 minutes, some until the job's time limit cut them off, mostly under half
+# a MB a second on average (worked out from size and time: the logs show no speeds).
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: 1000000 # bytes a second
+  GIT_HTTP_LOW_SPEED_TIME: 30 # seconds
 
 jobs:
   check:
@@ -177,20 +186,25 @@ jobs:
   browser:
     if: ${{ !inputs.unit-only }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: ${{ matrix.part == 'changed specs' && 60 || 15 }}
+    timeout-minutes: ${{ startsWith(matrix.part, 'changed specs') && 60 || 15 }}
     strategy:
       fail-fast: false
       matrix:
-        # A draft makes only `changed specs`. The full parts must not exist there: GitHub counts a
-        # skipped check as passed.
+        # A draft makes only the `changed specs` parts. The full parts must not exist there: GitHub
+        # counts a skipped check as passed.
         # Eight parts (docs/process/CI.md, Cost). Their number is also in `outputs` below, the
         # `tries` step, merge-when-green.sh and proof-summary.ts (tests/ci-all-checks.test.ts).
         # Only these give a failed test one more try (#1370): one that passes then leaves the job green, and is named
         # (scripts/second-tries.ts). `timing` measures speed, and tests running beside it would slow
         # the page it times. `changed specs` runs the specs this PR changed, five times each with no
-        # second try, so a test that only passes sometimes is seen before it merges (#1087).
+        # second try, so a test that only passes sometimes is seen before it merges (#1087). Playwright
+        # shares them out (`shard`): three machines on a draft, two beside the full parts, so that one
+        # full run and one draft fit GitHub's 20 jobs (#1567).
         include: >-
-          ${{ fromJSON(github.event.pull_request.draft && '[{"part":"changed specs"}]' || '[
+          ${{ fromJSON(github.event.pull_request.draft && '[
+          {"part":"changed specs 1 of 3","shard":"1/3"},
+          {"part":"changed specs 2 of 3","shard":"2/3"},
+          {"part":"changed specs 3 of 3","shard":"3/3"}]' || '[
           {"part":"1 of 8","args":"--grep-invert @timing --shard 1/8 --retries 1"},
           {"part":"2 of 8","args":"--grep-invert @timing --shard 2/8 --retries 1"},
           {"part":"3 of 8","args":"--grep-invert @timing --shard 3/8 --retries 1"},
@@ -200,7 +214,8 @@ jobs:
           {"part":"7 of 8","args":"--grep-invert @timing --shard 7/8 --retries 1"},
           {"part":"8 of 8","args":"--grep-invert @timing --shard 8/8 --retries 1"},
           {"part":"timing","args":"--grep @timing --workers 1"},
-          {"part":"changed specs"}]') }}
+          {"part":"changed specs 1 of 2","shard":"1/2"},
+          {"part":"changed specs 2 of 2","shard":"2/2"}]') }}
     name: browser (${{ matrix.part }})
     # For the `proof` job's summary: each part fills its own, and an empty one overwrites none.
     outputs:
@@ -217,8 +232,8 @@ jobs:
         with:
           fetch-depth: 0
       # Only a pull request into dev may skip: when scripts/browser-scope.sh says nothing in it can
-      # reach the app. For `changed specs`, "full" means there is something to repeat. A release PR
-      # and the checkpoint have nothing: those specs were repeated on their own PRs into dev.
+      # reach the app. For the `changed specs` parts, "full" means there is something to repeat. A
+      # release PR and the checkpoint have nothing: those specs were repeated on their own PRs into dev.
       - id: scope
         env:
           PART: ${{ matrix.part }}
@@ -231,14 +246,14 @@ jobs:
             git rev-parse -q --verify 'HEAD^2' >/dev/null ||
               { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
             # Each on its own line: a failure must fail the step, not read as "none".
-            if [ "$PART" = 'changed specs' ]; then
+            if [[ $PART == 'changed specs'* ]]; then
               list=$(bash scripts/changed-specs.sh 'HEAD^1')
               specs=$(echo "$list" | xargs)
             else
               full=$(bash scripts/browser-scope.sh 'HEAD^1')
             fi
           fi
-          if [ "$PART" = 'changed specs' ]; then
+          if [[ $PART == 'changed specs'* ]]; then
             full=false
             if [ -n "$specs" ]; then full=true; fi
             echo "specs=$specs" >> "$GITHUB_OUTPUT"
@@ -273,7 +288,7 @@ jobs:
         run: timeout -k 10 120 npx playwright install --with-deps chromium || npx playwright install chromium
       # Playwright builds the app first (with the fake Supabase address), so the build is checked
       # here too.
-      - if: steps.scope.outputs.full == 'true' && matrix.part != 'changed specs'
+      - if: steps.scope.outputs.full == 'true' && !matrix.shard
         run: npx playwright test ${{ matrix.args }} --reporter=github,json
         env:
           CI: true
@@ -281,10 +296,10 @@ jobs:
           PHONE_ALL: ${{ (github.base_ref == 'main' || github.event_name == 'push') && '1' || '' }}
       # The same projects as above (the config picks them). The @timing tests again alone on one
       # worker; a spec may have tests of only one kind, hence --pass-with-no-tests.
-      - if: steps.scope.outputs.full == 'true' && matrix.part == 'changed specs'
+      - if: steps.scope.outputs.full == 'true' && matrix.shard
         run: |
-          npx playwright test $SPECS --grep-invert @timing --repeat-each 5 --retries 0 --pass-with-no-tests
-          npx playwright test $SPECS --grep @timing --workers 1 --repeat-each 5 --retries 0 --pass-with-no-tests
+          npx playwright test $SPECS --grep-invert @timing --repeat-each 5 --retries 0 --pass-with-no-tests --shard ${{ matrix.shard }}
+          npx playwright test $SPECS --grep @timing --workers 1 --repeat-each 5 --retries 0 --pass-with-no-tests --shard ${{ matrix.shard }}
         env:
           CI: true
           SPECS: ${{ steps.scope.outputs.specs }}
