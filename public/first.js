@@ -58,3 +58,35 @@ try {
 } catch (e) {
   /* storage or IndexedDB blocked: the app decides */
 }
+
+// THROWAWAY reference of what the build would add.
+(function () {
+  var d = document.documentElement;
+  var kept = function (f) { try { return f(); } catch (e) {} };
+  kept(function () {
+    if (location.pathname === '/' && !location.hash && Object.keys(localStorage).some(function (k) { return /^sb-.*-auth-token$/.test(k); })) d.dataset.opening = 'square';
+  });
+  kept(function () {
+    if (location.pathname === '/' && !location.hash && !Object.keys(localStorage).some(function (k) { return /^sb-.*-auth-token$/.test(k); }) && sessionStorage.getItem('waymark:goodbye') === null) d.dataset.welcome = '';
+  });
+  kept(function () {
+    var today = new Date().toDateString();
+    if (localStorage.getItem('waymark:opened') === today) d.dataset.again = '';
+    else localStorage.setItem('waymark:opened', today);
+  });
+  addEventListener('click', function (e) { if (e.target.closest('.opening button')) location.reload(); });
+  var wanted = null;
+  var focus = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (o) { if (this.closest('#root[inert]')) wanted = this; return focus.call(this, o); };
+  var tick = function () {
+    var o = document.querySelector('.opening');
+    var root = document.getElementById('root');
+    if (o && root) {
+      var s = getComputedStyle(o);
+      if (s.visibility === 'hidden') { o.remove(); root.inert = false; if (wanted) focus.call(wanted); return; }
+      root.inert = s.display !== 'none';
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+})();

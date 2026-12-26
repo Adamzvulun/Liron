@@ -1,0 +1,4 @@
+
+@supports not selector(:has(*)) { .opening { display: none } }
+[data-welcome] .opening { display: none }
+#root:has(.place__loading > button) + .opening { visibility: hidden }

@@ -67,6 +67,24 @@ const firstScript: Plugin = {
   },
 };
 
+
+/** THROWAWAY reference: the sample written into the page, to prove the journeys can pass. */
+const openingRef: Plugin = {
+  name: 'opening-ref',
+  apply: 'build',
+  buildStart() {
+    this.emitFile({ type: 'asset', name: 'opening.css', source:
+      readFileSync('sample/common.css','utf8') + readFileSync('sample/drawing3.css','utf8') + readFileSync('sample/extra.css','utf8') });
+  },
+  transformIndexHtml: { order: 'post', handler(html, { bundle }) {
+    if (!bundle || html.indexOf('<div id="root">') < 0) return html;
+    const css = Object.values(bundle).find((f) => f.type === 'asset' && f.names.includes('opening.css'));
+    const app = /<link rel="stylesheet"[^>]*>/.exec(html)?.[0] ?? '';
+    return html.replace(app, `<link rel="stylesheet" href="/${css?.fileName}">`)
+      .replace('<div id="root"></div>', `<div id="root"></div>${readFileSync('sample/drawing3.html','utf8').trim()}${app}`);
+  } },
+};
+
 // A regular responsive website: no PWA plugin, no service worker (ADR 0005).
 export default defineConfig({
   // The error log says which release a crash came from (ADR 0058).
@@ -75,6 +93,7 @@ export default defineConfig({
     react(),
     { name: 'site-url', transformIndexHtml: (html) => html.replaceAll('%SITE%', siteUrl()) },
     firstScript,
+    openingRef,
   ],
   build: {
     // A small lit cut-out would otherwise be written into the startup script as text, and so would a

@@ -1,0 +1,225 @@
+/* 2. The gold drawing. One hand draws the square on the wood: the compass and its circle, the road,
+   then the places from near to far. When the picture is there the paint runs out from the compass
+   under the lines, and the lines go last. */
+@property --r {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+.opening__wood {
+  /* the compass in the window: common.css's --s, --x and --y, worked out for this one point */
+  --s: max(100cqw / 2400, 100cqh / 1800);
+  --cx: calc(50cqw + 50 * var(--s));
+  --cy: max(min(50cqh + 265 * var(--s), 100cqh - 215 * var(--s)), 100cqh - 475 * var(--s));
+}
+
+@media (max-aspect-ratio: 999/1000) {
+  .opening__wood {
+    --v: 100cqh;
+    --s: max(100cqw / 1400, var(--v) / 3200);
+    --cx: calc(50cqw - 75 * var(--s));
+    --cy: min(max(62cqh, 96px + 495 * var(--s)), 100cqh - 520 * var(--s));
+  }
+
+  [data-opening='square'] .opening__wood {
+    --v: (100cqh - 80px - 3.3rem);
+    --cy: min(
+      max(0.62 * (100cqh - 80px - 3.3rem) - 13 * var(--s), 96px + 495 * var(--s)),
+      100cqh - 80px - 3.3rem - 520 * var(--s)
+    );
+  }
+}
+
+#root:has(> *):not(:has(.city)):not(:has(:is(.place-wait__line, .app__loading, .arabic__loading, .lesson__loading, p.place__loading:not([role=alert]), .auth__text[role=status]))) + .opening .opening__wood,
+#root:has(.city .place-picture--in) + .opening .opening__wood {
+  mask: radial-gradient(
+    farthest-corner at var(--cx) var(--cy),
+    #0000 calc(var(--r) - 22%),
+    #000 var(--r)
+  );
+  animation: paint-runs 0.36s cubic-bezier(0.4, 0, 0.7, 1) forwards;
+}
+
+.opening__view {
+  animation: opening-out 0.16s 0.24s ease-in var(--go) forwards;
+}
+
+.stage {
+  fill: none;
+  stroke: #f0b13c;
+  stroke-width: 1.3px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.stage * {
+  vector-effect: non-scaling-stroke;
+}
+
+/* Further off it fades into the wood. */
+.opening__view {
+  mask: linear-gradient(#0000 5%, #000 25% 88%, #0000);
+}
+
+.line {
+  stroke-dasharray: 900;
+  animation: line-draw 0.75s backwards;
+}
+
+/* The compass, then its circles outward, each in one round stroke. */
+.line--1 {
+  --one: 3.4;
+  stroke: #ffd36b;
+  stroke-width: calc(var(--one) * 1px);
+  stroke-dasharray: none;
+  animation: none;
+}
+
+.line--1 *,
+.glint {
+  vector-effect: none;
+}
+
+.line--1 * {
+  stroke-dasharray: 1;
+  animation: circle-draws 0.35s ease-in-out backwards;
+}
+
+.line--1 :nth-child(n + 4) {
+  animation-duration: 0.5s;
+  animation-delay: 0.15s;
+}
+
+.line--2 {
+  stroke-width: 1.8px;
+  animation-delay: 0.4s;
+}
+.line--3 {
+  stroke-width: 1.6px;
+  animation-delay: 0.45s;
+}
+.line--4 {
+  stroke-width: 1.5px;
+  animation-delay: 0.5s;
+}
+.line--5 {
+  stroke-width: 1.5px;
+  animation-delay: 0.55s;
+}
+.line--6 {
+  animation-delay: 0.65s;
+}
+.line--7 {
+  stroke: #c8963f;
+  stroke-width: 1px;
+  /* many short lines at once would look like sparks: these come up together */
+  animation: opening-in 0.6s 0.85s backwards;
+}
+
+/* What goes on for as long as it takes: lamps in the windows, one group after another, and a glint
+   that walks round the circle. It has no end, so it promises none. */
+.lamps path {
+  fill: #ffd36b;
+  stroke: none;
+  opacity: 0.6;
+  animation: lamp-glows 5s 1.7s ease-in-out infinite both;
+}
+
+.lamps path:nth-child(2) {
+  animation-delay: 2.7s;
+}
+.lamps path:nth-child(3) {
+  animation-delay: 4s;
+}
+.lamps path:nth-child(4) {
+  animation-delay: 5.2s;
+}
+
+.glint {
+  stroke: #fff3cf;
+  --one: 3.4;
+  stroke-width: calc(var(--one) * 0.7px);
+  stroke-dasharray: 7 93;
+  opacity: 0;
+  animation: glint-walks 5s 1.5s linear infinite;
+}
+
+@media (max-aspect-ratio: 999/1000) {
+  .line--1,
+  .glint {
+    --one: 6.6;
+  }
+}
+
+/* The square is there: nothing goes on behind it. */
+#root:has(.city .place-picture--in) + .opening :is(.lamps path, .glint) {
+  animation-play-state: paused;
+}
+
+/* Opened before today: the drawing is there at once, and the paint is quicker. */
+[data-again] :is(.line, .line--1 *) {
+  animation: none;
+}
+
+[data-again] .opening__wood {
+  animation-duration: 0.18s !important;
+}
+
+[data-again] .opening__view {
+  animation:
+    opening-in 0.15s backwards,
+    opening-out 0.1s 0.1s var(--go) forwards;
+}
+
+@keyframes paint-runs {
+  to {
+    --r: 124%;
+  }
+}
+
+@keyframes circle-draws {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes line-draw {
+  from {
+    stroke-dashoffset: 900;
+  }
+
+  /* Most lines are short: what is long takes the rest of the time. */
+  60% {
+    stroke-dashoffset: 760;
+  }
+}
+
+@keyframes lamp-glows {
+  from,
+  to {
+    opacity: 0;
+  }
+
+  35%,
+  65% {
+    opacity: 0.9;
+  }
+}
+
+@keyframes glint-walks {
+  from {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+
+  12%,
+  88% {
+    opacity: 1;
+  }
+
+  to {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+}
