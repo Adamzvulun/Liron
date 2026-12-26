@@ -69,9 +69,9 @@
   transition: none;
 }
 
-/* Until it is ready, what lies under is neither seen, read out nor reached by keyboard. A window
-   stays: the app gives it the focus, which a hidden element can't take. Any other focus asked for
-   too early, public/first.js gives as the drawing starts to leave. */
+/* Until it is ready, what lies under is neither seen, read out nor reached by keyboard or tap, a
+   dialog included. A focus asked for too early, public/first.js gives as the drawing starts to
+   leave. */
 html:not([data-opening='none'])
   #root:not(
     :is(
@@ -85,22 +85,10 @@ html:not([data-opening='none'])
   visibility: hidden;
 }
 
-html:not([data-opening='none']) #root:has(+ .opening:not([data-leaving])) [role='dialog'] {
-  visibility: visible;
-}
-
-/* The square without its picture: its signs can be used once the drawing starts to leave. */
-@media (prefers-reduced-motion: no-preference) {
-  #root:has(.city):not(:has(.place-picture--in)):has(+ .opening) {
-    animation: opening-reveal 0s 1.5s forwards;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html:not([data-opening='none'])
-    #root:has(.city):not(:has(.place-picture--in)):has(+ .opening:not([data-leaving])) {
-    visibility: visible;
-  }
+/* The square without its picture: hidden for as long as the drawing covers it, then its signs can
+   be used. Important: theme.css takes every animation away under reduced motion. */
+#root:has(.city):not(:has(.place-picture--in)):has(+ .opening) {
+  animation: opening-reveal 0s 1.5s forwards !important;
 }
 
 @keyframes opening-reveal {
@@ -370,6 +358,11 @@ html:not([data-opening='none']) #root:has(+ .opening:not([data-leaving])) [role=
 
 /* At 0% the mask hides nothing, so it can be there from the start. */
 .opening__wood {
+  -webkit-mask: radial-gradient(
+    farthest-corner at var(--cx) var(--cy),
+    #0000 calc(var(--opening-r) - 22%),
+    #000 var(--opening-r)
+  );
   mask: radial-gradient(
     farthest-corner at var(--cx) var(--cy),
     #0000 calc(var(--opening-r) - 22%),
@@ -396,6 +389,7 @@ html:not([data-opening='none']) #root:has(+ .opening:not([data-leaving])) [role=
 
 /* Further off it fades into the wood. */
 .opening__view {
+  -webkit-mask: linear-gradient(#0000 5%, #000 25% 88%, #0000);
   mask: linear-gradient(#0000 5%, #000 25% 88%, #0000);
 }
 

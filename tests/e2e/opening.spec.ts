@@ -1,7 +1,17 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
-import { again, APP_SCRIPT, hasLeft, hold, isUp, seen, skipTo, watch } from './opening.ts';
+import {
+  again,
+  APP_SCRIPT,
+  hasLeft,
+  hold,
+  isUp,
+  keyboardStaysOut,
+  seen,
+  skipTo,
+  watch,
+} from './opening.ts';
 
 // The gold drawing while Waymark opens (#1619, #1620, src/core/opening/): what the journeys
 // (opening-square, -links and -troubles) don’t cover.
@@ -240,4 +250,62 @@ test.describe('the square’s picture is late, with reduced motion', () => {
       expect(goneAt - appAt, 'from the app to no drawing, ms').toBeLessThan(3_000);
     },
   );
+});
+
+// What waits under the drawing is neither seen nor reached, with either motion setting (#1620).
+for (const reducedMotion of ['no-preference', 'reduce'] as const)
+  test.describe(`under the drawing while the picture is late, motion ${reducedMotion}`, () => {
+    test.use({ contextOptions: { reducedMotion } });
+
+    /** Opens the square without its picture and stops the drawing’s clock before it gives up. */
+    async function stopped(page: Page) {
+      await hold(page, '**/assets/square-*.avif');
+      await page.goto('/', { waitUntil: 'commit' });
+      await expect(page.locator('#root .city a').first()).toBeAttached();
+      await page.evaluate(() => document.getAnimations().forEach((a) => a.pause()));
+      await expect(drawing(page)).toBeAttached();
+    }
+    const goOn = (page: Page) =>
+      page.evaluate(() => document.getAnimations().forEach((a) => a.play()));
+
+    test('the square is hidden, and a tap or Tab reaches nothing', async ({ page }) => {
+      await signedIn(page);
+      await stopped(page);
+      await expect(page.locator('#root .city')).toHaveCSS('visibility', 'hidden');
+      const sign = page.getByRole('link', { name: /Signal Tower/, includeHidden: true }).first();
+      const box = await sign.boundingBox();
+      if (!box) throw new Error('no sign');
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await keyboardStaysOut(page);
+      await expect(page).toHaveURL(/\/$/);
+      await goOn(page);
+      await expect(drawing(page)).toHaveCount(0);
+      await expect(page.locator('#root .city')).toHaveCSS('visibility', 'visible');
+    });
+
+    test('a first page is hidden too, and has the focus once shown', async ({ page }) => {
+      await signedIn(page, [], [], null, [], { firstPage: true });
+      await stopped(page);
+      const dialog = page.locator('#root [role="dialog"]');
+      await expect(dialog).toBeAttached();
+      await expect(dialog).toHaveCSS('visibility', 'hidden');
+      await keyboardStaysOut(page);
+      await goOn(page);
+      await expect(drawing(page)).toHaveCount(0);
+      const main = page.getByRole('link', { name: 'Climb the Signal Tower' });
+      await expect(main).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(dialog.locator(':focus')).toHaveCount(1);
+    });
+  });
+
+test('without :has(), focus() is left as the browser’s own', async ({ page }) => {
+  await page.addInitScript(() => {
+    CSS.supports = () => false;
+  });
+  // Held, so the drawing never leaves: leaving puts the browser’s own focus() back anyway.
+  await hold(page, APP_SCRIPT);
+  await page.goto('/login', { waitUntil: 'commit' });
+  await isUp(page);
+  expect(await page.evaluate(() => String(HTMLElement.prototype.focus))).toContain('[native code]');
 });

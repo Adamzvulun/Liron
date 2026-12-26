@@ -17,7 +17,7 @@ function give() {
   focus.call(refused[0], refused[1]);
   if (document.activeElement === refused[0]) refused = null;
 }
-HTMLElement.prototype.focus = function (options) {
+function focusOrKeep(options) {
   focus.call(this, options);
   refused = document.activeElement === this ? null : [this, options];
   const root = document.getElementById('root');
@@ -25,7 +25,9 @@ HTMLElement.prototype.focus = function (options) {
     watch = new MutationObserver(give);
     watch.observe(root, { subtree: true, childList: true, attributes: true });
   }
-};
+}
+// Without :has() there is no drawing (opening.css), so none would leave and put focus() back.
+if (CSS.supports('selector(:has(*))')) HTMLElement.prototype.focus = focusOrKeep;
 addEventListener('animationstart', function (e) {
   if (e.animationName !== 'opening-gone' && e.animationName !== 'opening-fade') return;
   HTMLElement.prototype.focus = focus;
