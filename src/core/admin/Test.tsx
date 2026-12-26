@@ -23,8 +23,12 @@ import {
 /** What is being asked to confirm: a story's step (`<story>:<index>`), the start or everything. */
 export type Asking = `${string}:${number}` | 'start' | 'all' | null;
 
-const buttonOf = (a: Exclude<Asking, null>) =>
-  a === 'start' || a === 'all' ? `test-${a}` : `test-put-${a}`;
+/** The button that asked. A search shows both stories, so the other one's carry its name. */
+const buttonOf = (a: Exclude<Asking, null>, subject?: string) => {
+  if (a === 'start' || a === 'all') return `test-${a}`;
+  const [story, n] = a.split(':');
+  return story === subject ? `test-put-${n}` : `test-put-${story}-${n}`;
+};
 
 function Confirm({ text, onYes, onKeep }: { text: string; onYes: () => void; onKeep: () => void }) {
   return (
@@ -149,7 +153,7 @@ export function TestView({
               )
             )}
             <button
-              id={`test-put-${ask}`}
+              id={buttonOf(ask, s.id)}
               type="button"
               className="admin__tab"
               aria-label={`Put me here: ${step.title}`}
@@ -348,7 +352,7 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
 
   const ask = (a: Asking) => {
     // The safe answer takes focus; Keep hands it back to the button that asked.
-    setFocus(a === null ? (asking === null ? null : buttonOf(asking)) : 'test-keep');
+    setFocus(a === null ? (asking === null ? null : buttonOf(asking, s?.id)) : 'test-keep');
     setAsking(a);
   };
   const run = async (n: number | 'all', story = s?.id) => {
@@ -357,7 +361,7 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
     if (!on) return;
     setBusy(true);
     // Back to the button that asked, once it is enabled again.
-    if (asking !== null) setFocus(buttonOf(asking));
+    if (asking !== null) setFocus(buttonOf(asking, s?.id));
     setAsking(null);
     setSaid(null);
     setFailed(null);
