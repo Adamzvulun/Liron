@@ -148,9 +148,13 @@ export function useRecorder() {
   // The record button and Stop trade places: the second of a double tap, or a held Enter, must
   // not end the new take or start another (#1412).
   const start = useCallback(async () => {
-    guardPage();
-    guardTap();
-    return (await core.current?.start()) ?? false;
+    const recording = (await core.current?.start()) ?? false;
+    // Only then: a start that failed changes no button, and the next try is taken.
+    if (recording) {
+      guardPage();
+      guardTap();
+    }
+    return recording;
   }, []);
   const stop = useCallback(() => {
     guardPage();

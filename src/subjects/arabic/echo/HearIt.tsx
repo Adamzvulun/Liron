@@ -234,7 +234,7 @@ function HearQuestion({
   };
   // One held Enter places one word, and never goes on to press “Next” (#1412).
   useEffect(() => {
-    if (placed.length) guardPage();
+    if (placed.length) guardPage(true);
   }, [placed]);
   // Focus follows the player: the words after a pick, then the next tile left (WCAG 2.4.3).
   useEffect(() => {

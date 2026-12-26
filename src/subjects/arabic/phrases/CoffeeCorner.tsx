@@ -446,7 +446,7 @@ function Understand({
   const [picked, setPicked] = useState<string | null>(null);
   // “Next” takes the focus: not for the Enter that answered, still held (#1412).
   useEffect(() => {
-    if (picked !== null) guardPage();
+    if (picked !== null) guardPage(true);
   }, [picked]);
   const { phrase } = question;
   const deaf = picked === null && sound.deaf([phrase.audio]);

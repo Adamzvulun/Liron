@@ -126,11 +126,12 @@ export function guardButtons(e: { target: EventTarget }) {
 
 /**
  * After a dialog closed, or a key changed the screen: that press, held or doubled, takes nothing
- * on the page.
+ * on the page. With `heldOnly`, for a button that takes the focus within a lesson: only the key
+ * still held, so a quick player’s next fresh press is taken.
  */
-export function guardPage() {
-  heard = lastKey;
-  changedAt = now();
+export function guardPage(heldOnly = false) {
+  heard = heldOnly ? '' : lastKey;
+  if (!heldOnly) changedAt = now();
   // Added once however many close: the same functions.
   document.addEventListener('keydown', pageDown);
   document.addEventListener('keyup', pageUp);

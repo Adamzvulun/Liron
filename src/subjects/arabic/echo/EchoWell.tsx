@@ -339,7 +339,7 @@ function Ask({
   const [picked, setPicked] = useState<Side | null>(null);
   // “Next” takes the focus: not for the Enter that answered, still held (#1412).
   useEffect(() => {
-    if (picked !== null) guardPage();
+    if (picked !== null) guardPage(true);
   }, [picked]);
   const audio = audioOf(question);
   const deaf = picked === null && sound.deaf([audio]);

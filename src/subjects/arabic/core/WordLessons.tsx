@@ -907,7 +907,7 @@ function MeetWord({
   }, [play, word.audio]);
   // One held Enter moves one word on: the next word’s button takes the focus (#1412).
   useEffect(() => {
-    guardPage();
+    guardPage(true);
   }, []);
   return (
     <div className="lesson__card wood-board arabic__question">
@@ -957,7 +957,7 @@ function Ask({
   const [picked, setPicked] = useState<string | null>(null);
   // “Next” takes the focus: not for the Enter that answered, still held (#1412).
   useEffect(() => {
-    if (picked !== null) guardPage();
+    if (picked !== null) guardPage(true);
   }, [picked]);
   const { word, kind } = question;
   const deaf = picked === null && kind === 'listen' && sound.deaf([word.audio]);

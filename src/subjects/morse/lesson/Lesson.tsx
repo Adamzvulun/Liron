@@ -28,7 +28,7 @@ import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
-import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
+import { guardTap } from '../../../core/player/useDialogFocus.ts';
 
 // The Koch receive lesson (#31): meet each new character, copy one-minute runs, and light the
 // next lamp after two runs in a row at 90% (docs/game/morse-lessons.md, ADR 0028). Progress is
@@ -79,11 +79,10 @@ export function KochLesson({ api }: { api: SubjectApi }) {
   }, [api]);
 
   // A press that changes the card takes its button with it: the focus goes to the new title,
-  // not to the page or a ring round the whole lesson (#1413). And the second of a double tap, or
-  // a held Enter, takes nothing on the new card (#1586). Letter keys are never held back.
+  // not to the page or a ring round the whole lesson (#1413). And the second of a double tap takes
+  // nothing on the new card (#1586). Keys are never held back.
   const view = stage.kind === 'meet' ? `${stage.char} ${stage.step}` : stage.kind;
   useEffect(() => {
-    guardPage();
     guardTap();
     if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
   }, [view]);
