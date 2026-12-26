@@ -66,8 +66,10 @@ test('a double tap on Begin leaves a new letter’s card there', async ({ page }
   await signedIn(page, []);
   await watchTaps(page);
   await page.goto('/signal-tower?open=koch');
-  await doublePress(page, page.getByRole('button', { name: 'Begin' }), true);
-  expect(await doubleTap(page)).toEqual(['Begin', 'I’ve got it']);
+  // A player who hasn’t begun reads it so (#1549).
+  const begin = 'Start from the beginning';
+  await doublePress(page, page.getByRole('button', { name: begin }), true);
+  expect(await doubleTap(page)).toEqual([begin, 'I’ve got it']);
   await expect(page.getByText('This is K.')).toBeVisible();
   await expect(page.getByRole('heading', { name: /^Which one was it/ })).toHaveCount(0);
 });
