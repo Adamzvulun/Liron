@@ -16,7 +16,12 @@ const LESSON_1 = { unlocked: 2, met: ['K', 'M'] };
  * Starts a short run with the named button and copies every character right, or copies nothing.
  * (Swapping K and M isn't a clean fail: the scorer aligns copies, so some swaps still line up.)
  */
-async function run(page: Page, start: 'Begin' | 'Next run', right: boolean) {
+async function run(
+  page: Page,
+  start: 'Begin' | 'Next run',
+  right: boolean,
+  letters: readonly string[] = LESSON_1.met,
+) {
   const before = (await morseRuns(page, DIT)).length;
   // Held from here: the pause after the line, when the last keys still count, ends when this says.
   await page.clock.pauseAt(Date.now() + 60_000 * (before + 1));
@@ -26,12 +31,14 @@ async function run(page: Page, start: 'Begin' | 'Next run', right: boolean) {
   const codes = (await morseRuns(page, DIT)).at(-1) ?? [];
   const played = codes.map((c) => BY_CODE.get(c) ?? `?${c}`);
   expect(
-    played.every((c) => c === 'K' || c === 'M'),
+    played.every((c) => letters.includes(c)),
     played.join(' '),
   ).toBe(true);
   if (right)
     for (const c of played)
-      await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
+      await page
+        .locator('.lesson__key', { hasText: new RegExp(`^${c.replace(/[.?/]/, '\\$&')}$`) })
+        .click();
   // The line’s end is real; the 1.2 s after it is played on the page’s clock, once it has begun.
   await expect(async () => {
     await page.clock.runFor(1200);
@@ -109,14 +116,18 @@ test('a second day at 90% opens the 22 wpm rung, which the next lessons play at 
   test.setTimeout(90_000);
   const calls: SubjectCall[] = [];
   await readyToRun(page);
+  // Forty Winters comes after the top rank, so whoever passed it has every letter open.
+  const all = characters.items.map((i) => i.data.char);
   await signedIn(page, [], calls, {
-    ...LESSON_1,
+    unlocked: all.length,
+    met: all,
+    trials: [1, 2, 3, 4, 5],
     rankTrials: ['forty-winters'],
     effWpm: 20,
     ladderDays: ['2020-01-01'],
   });
   await page.goto('/signal-tower?open=koch&run=short');
-  await run(page, 'Begin', true);
+  await run(page, 'Begin', true, all);
   await expect(page.getByText(/A new rung opens: 22 wpm!/)).toBeVisible();
   await expect
     .poll(
