@@ -46,7 +46,7 @@ export function StartOver({
             earned stay.
           </p>
           <div className="tower__back-ways">
-            <Button ref={keep} onClick={() => to('idle')}>
+            <Button ref={keep} kind="plain" onClick={() => to('idle')}>
               Keep my place
             </Button>
             <Button
