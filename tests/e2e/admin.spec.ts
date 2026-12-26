@@ -2401,3 +2401,51 @@ test('Arabic words read from the right: the message, the answer and the answer b
   await page.getByRole('button', { name: 'Show closed (1)' }).click();
   await expect(page.getByText(arabic).nth(1)).toHaveCSS('direction', 'rtl');
 });
+
+// #1552 wraps a chart’s read-out under its title only where the card is narrow for the text.
+for (const width of [320, 390])
+  test(`at ${width} px Overview’s read-out stays beside its title, and at 200% text in its card`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await asking(page, true);
+    const days = Array.from({ length: 30 }, (_, i) => ({
+      day: `2027-03-${String(i + 1).padStart(2, '0')}`,
+      active: 12,
+      minutes: 125,
+      joined: 2,
+      errors: 0,
+    }));
+    await page.route('**/rest/v1/rpc/admin_overview', (route) =>
+      route.fulfill({
+        json: {
+          players: 1234,
+          joined_7d: 5,
+          active_today: 2,
+          active_7d: 7,
+          active_30d: 9,
+          minutes_7d: 80,
+          days,
+        },
+      }),
+    );
+    await page.goto('/admin');
+    const charts = page.locator('.admin-chart');
+    await expect(charts).toHaveCount(4);
+    const places = () =>
+      charts.evaluateAll((all) =>
+        all.map((card) => {
+          const box = (of: string) => card.querySelector(of)?.getBoundingClientRect() as DOMRect;
+          const line = box('figcaption');
+          const title = box('figcaption span');
+          const out = box('figcaption strong');
+          return {
+            beside: Math.abs(out.top - title.top) < 2 && Math.abs(out.right - line.right) < 2,
+            inside: out.right <= card.getBoundingClientRect().right,
+          };
+        }),
+      );
+    for (const at of await places()) expect(at).toEqual({ beside: true, inside: true });
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    for (const at of await places()) expect(at.inside).toBe(true);
+  });
