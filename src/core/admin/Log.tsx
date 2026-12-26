@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import { groupByDay } from './logDays.ts';
+import { STORIES } from './history.ts';
 
 export type LogEntry = {
   at: string;
@@ -15,10 +16,17 @@ type State = LogEntry[] | 'loading' | 'error';
 const WORDS: Partial<Record<string, string>> = {
   close_message: 'Closed a message',
   delete_message: 'Deleted a message',
+  set_name: 'Changed their name',
+  set_goal: 'Changed their daily goal, in minutes',
+  set_stories: 'Changed their stories',
   // The switches' flips (#862).
   service_rest: 'Switched off',
   service_wake: 'Switched on',
 };
+
+/** A story's note holds its id. */
+const noteText = (action: string, note: string) =>
+  action === 'set_stories' ? note.replace(/^\w+/, (id) => STORIES[id] ?? id) : note;
 
 const dayTitle = (at: string) =>
   new Date(at).toLocaleDateString([], {
@@ -51,7 +59,7 @@ export function LogList({ state }: { state: State }) {
                   <strong>{WORDS[e.action] ?? e.action}</strong>
                 </p>
                 {e.target_name && <p>Player: {e.target_name}</p>}
-                {e.note && <p>{e.note}</p>}
+                {e.note && <p>{noteText(e.action, e.note)}</p>}
               </li>
             ))}
           </ul>
