@@ -80,6 +80,7 @@ import { laterLive, laterWire } from './fellowship/liveLinks.ts';
 import type { Giving } from './fellowship/GiftOffer.tsx';
 import type { Layout, RoomId } from './home/layout.ts';
 import { functionServices } from './services.ts';
+import { fetchPlaceCodeWhenQuiet, views } from './placeCode.ts';
 import { ASSUMED_FACTS, readFacts, RoadFactsContext, type RoadFacts } from './road/facts.ts';
 import { functionSpeech } from './speech.ts';
 import { armSound, cue, setAmbient } from './sound/sound.ts';
@@ -98,8 +99,6 @@ const loadGateScreens = () =>
 const nobodyIn = document.querySelector('link[data-sign-in]') !== null;
 if (nobodyIn) loadGateScreens().catch(() => {});
 
-// The house, the market and the board load when you go there, not with the square (#137).
-const views = () => import('./placeViews.tsx');
 const Welcome = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.Welcome })));
 const PlaceCard = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.PlaceCard })));
 const Guidebook = lazy(() =>
@@ -616,6 +615,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     ...(chests === null ? [] : cityErrands({ chests })),
     ...(offerCheck ? [milestoneErrand()] : []),
   ];
+  // On the square with the roads read, the code of the place the road points to is asked for once
+  // all is quiet (#137).
+  const pointed = path === '/' && read ? compass[0]?.href : undefined;
+  useEffect(() => (pointed ? fetchPlaceCodeWhenQuiet(pointed, subjects) : undefined), [pointed]);
   // Back on the square after a step: that guild's building lights up, with a bell (task 4.6).
   const [lit, setLit] = useState<PlaceId[]>([]);
   useEffect(() => {
