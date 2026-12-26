@@ -17,6 +17,7 @@ export type SongProblem =
   | 'too-many-fixes'
   | 'too-many-pastes'
   | 'bad-word'
+  | 'resting'
   | 'server'
   | 'failed';
 
@@ -43,6 +44,9 @@ export const PROBLEM_TEXT: Record<SongProblem, string> = {
   'too-many-fixes': 'That’s 20 fixes today. Come back tomorrow.',
   'too-many-pastes': 'That’s 3 pastes in 2 days. Try again later.',
   'bad-word': 'A fix is one Arabic word of at most 30 letters.',
+  // The keeper switched songs off (#862): also said of a fix or a paste, and no day is promised.
+  resting:
+    'Songs are resting for now: nothing new is being learned or changed. Finished songs still play.',
 };
 const KNOWN = Object.keys(PROBLEM_TEXT) as SongProblem[];
 
