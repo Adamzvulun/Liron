@@ -226,8 +226,7 @@ export function readAsked(
       : Math.max(3 * dit, 2.4 * within);
     const ratio = apart / within;
     // The zone's two ends and its middle, never far past what a gap inside a letter can be.
-    // Below 3 dits, a textbook gap between letters, or clean ones run together.
-    if (!honest) return Math.min(Math.sqrt(within * apart), 2.7 * dit);
+    if (!honest) return Math.min(Math.sqrt(within * apart), 4 * dit);
     if (presses.length === code.length) {
       return Math.min(Math.max(within * ratio ** 0.35, 1.3 * within), 3 * dit);
     }
@@ -310,6 +309,12 @@ export function readAsked(
     }
     // A wrong letter may be two run together, whose space would pass for a gap inside one.
     if (asked[at] === read) inside.push(...groupGaps);
+    // No letter at all while hardly anything is learned: what was learned was wrong. Forget it,
+    // or every later letter runs together.
+    if (read === SKIP && groupGaps.length && inside.length < 3) {
+      between.length = 0;
+      inside.length = 0;
+    }
     group = [];
     groupGaps = [];
   };

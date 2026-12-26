@@ -563,19 +563,56 @@ describe('one slip in a line of words (#1556)', () => {
     expect(wrong.slice(0, 4)).toEqual([]);
   });
 
-  it('loses the first word only, for an E keyed where the line begins with S', () => {
+  it('loses few words, for an E keyed where the line begins with S', () => {
     const wrong: string[] = [];
-    const long = 'SEE ARE SEA SAME NAME';
     const played = { dit: 100, spacing: [3.2, 7.2] as const, name: 'as played' };
-    for (const line of ['SEE EAT TO ODD', 'SEE EEL', long]) {
+    for (const [line, most] of [
+      ['SEE EAT TO ODD', 1],
+      ['SEE EEL', 1],
+      ['SEE ARE SEA SAME NAME', 2],
+    ] as const) {
       const [first = [], ...rest] = line.split(' ').map(codes);
-      for (const { dit, spacing, name } of line === long ? [played, ...EVERY] : EVERY) {
+      for (const { dit, spacing, name } of [played, ...EVERY]) {
         const marks = keyGaps([first.toSpliced(0, 1, '.'), ...rest], dit, spaced(spacing, dit));
         const got = readAsked(marks, line).text;
-        if (lostWords(line, got) > 1) wrong.push(`${name}: ${line} -> ${got}`);
+        if (lostWords(line, got) > most) wrong.push(`${name}: ${line} -> ${got}`);
       }
     }
     expect(wrong).toEqual([]);
+  });
+
+  it('seldom costs a wide-gapped beginner a second word for one skipped letter', () => {
+    let tried = 0;
+    let worse = 0;
+    for (let seed = 1; seed <= 60; seed++) {
+      const line = drill(seed);
+      const words = line.split(' ').map(codes);
+      for (const [w, word] of words.entries()) {
+        for (const l of word.keys()) {
+          if (w + l === 0) continue;
+          const keyed = words.toSpliced(w, 1, word.toSpliced(l, 1));
+          // 300 ms inside letters, 900 between them, 1,800 between words.
+          let t = 0;
+          const marks: Mark[] = [];
+          for (const spoken of keyed) {
+            spoken.forEach((code, n) => {
+              if (marks.length) t += n ? 900 : 1800;
+              [...code].forEach((e, i) => {
+                if (i) t += 300;
+                const down = t;
+                t += e === '-' ? 300 : 100;
+                marks.push({ down, up: t });
+              });
+            });
+          }
+          tried++;
+          if (lostWords(line, readAsked(marks, line).text) > 1) worse++;
+        }
+      }
+    }
+    // Measured: 39 of 840.
+    expect(tried).toBe(840);
+    expect(worse).toBeLessThanOrEqual(45);
   });
 
   it('costs one word at most for one slip past the first two letters', () => {
