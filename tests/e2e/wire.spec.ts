@@ -114,7 +114,7 @@ test.describe('the wire', () => {
       let n = 0;
       let last = 0;
       window.setTimeout = ((fn: () => void, ms = 0) => {
-        if (ms <= 0 || ms > 5_000) return set(fn, ms);
+        if (ms <= 0 || ms > 8_000) return set(fn, ms);
         last = Math.max(performance.now() + ms + (late[n++ % late.length] ?? 0), last + 1);
         return set(fn, last - performance.now());
       }) as typeof window.setTimeout;
@@ -129,7 +129,7 @@ test.describe('the wire', () => {
       const set = window.setTimeout.bind(window);
       let n = 0;
       window.setTimeout = ((fn: () => void, ms = 0) =>
-        set(fn, ms <= 0 || ms > 5_000 || n++ % 2 ? ms : ms + 600)) as typeof window.setTimeout;
+        set(fn, ms <= 0 || ms > 8_000 || n++ % 2 ? ms : ms + 600)) as typeof window.setTimeout;
     });
     await hearBasmaKeyParisHi(page);
   });
