@@ -1,0 +1,51 @@
+/* 3. The gate: the one on the landing page and the link card, its doors ajar and its lamps lit. */
+.opening__gate {
+  position: absolute;
+  bottom: calc(60% + 20px);
+  left: 0;
+  right: 0;
+}
+
+.opening__gate svg {
+  width: 300px;
+  max-width: 62vw;
+  max-height: calc(40vh - 32px);
+}
+
+.opening__left,
+.opening__right {
+  transform: scaleX(0.86);
+  transform-origin: 70px 0;
+}
+
+.opening__right {
+  transform-origin: 170px 0;
+}
+
+/* The doors move on their hinges, and the light between them widens. */
+@media (prefers-reduced-motion: no-preference) {
+  .opening__left,
+  .opening__right {
+    animation: opening-door 1.6s ease-in-out infinite alternate;
+  }
+
+  .opening__lamp {
+    animation: opening-lamp 1.6s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes opening-door {
+  from {
+    transform: scaleX(0.98);
+  }
+
+  to {
+    transform: scaleX(0.62);
+  }
+}
+
+@keyframes opening-lamp {
+  from {
+    fill: #d9902a;
+  }
+}

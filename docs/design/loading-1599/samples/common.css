@@ -1,0 +1,141 @@
+/* Every sample: the walnut boards (core/grounds.css), the words, and the way out after 10 seconds.
+   It arrives before the app's own styles, so it names its own colors and the page's text size
+   (core/theme.css), or the words would grow when those come. */
+:root {
+  font-size: 112.5%;
+}
+
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 120% 620px at 50% -60px, #ffd36b29, #0000 70%) 0 0 / 100% 700px
+      no-repeat,
+    repeating-linear-gradient(90deg, #0c06028c 0 2px, #0000 2px 96px),
+    repeating-linear-gradient(90deg, #ffdcaa06 0 1px, #0000 1px 7px),
+    linear-gradient(#3a2416, #2a1a10);
+  color: #f9e9c4;
+  /* The app's own letters would come before the square's picture and hold it up. */
+  font:
+    700 1rem/1.35 system-ui,
+    sans-serif;
+  text-align: center;
+}
+
+/* The app's first real screen takes over, whatever it is. The line it shows while it reads the
+   sign-in is this one. */
+#root:has(> :not(.app__loading)) + .opening {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.3s,
+    visibility 0s 0.3s;
+}
+
+/* A quick visit is over before there is anything to see: what has hardly begun goes no further. */
+.opening > * {
+  animation: opening-in 0.3s 0.4s ease-in both !important;
+}
+
+#root:has(> :not(.app__loading)) + .opening > * {
+  animation-play-state: paused !important;
+}
+
+@keyframes opening-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The board (.wood-board), in plain lines. */
+.opening__board {
+  position: absolute;
+  top: 40%;
+  left: 50%;
+  translate: -50%;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(440px, 100% - 32px);
+  padding: 12px 20px;
+  border: 3px solid #1f110a;
+  border-radius: 6px;
+  background: #43281a;
+  box-shadow: inset 0 0 0 2px #70482c;
+}
+
+.opening p {
+  margin: 0;
+}
+
+/* Three lamps, lit in turn. */
+.opening__lamps {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.opening__lamps i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffd36b;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .opening__lamps i {
+    animation: opening-lamp 1.2s infinite;
+  }
+
+  .opening__lamps i:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+
+  .opening__lamps i:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+}
+
+@keyframes opening-lamp {
+  60%,
+  to {
+    opacity: 0.25;
+  }
+}
+
+/* A state, not motion: reduced motion keeps it (as in core/ui/panel.css). */
+.opening__late {
+  max-height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  animation: opening-late 0s 10s forwards !important;
+}
+
+@keyframes opening-late {
+  to {
+    max-height: 12em;
+    visibility: visible;
+  }
+}
+
+.opening__late a {
+  display: block;
+  width: max-content;
+  min-width: 96px;
+  margin: 12px auto 4px;
+  padding: 11px 16px;
+  border: 2px solid #1f110a;
+  border-radius: 4px;
+  background: #6b3f20;
+  box-shadow: inset 0 0 0 2px #94602f;
+  color: inherit;
+  text-decoration: none;
+}
+
+.opening__late a:focus-visible {
+  outline: 3px solid #f0b13c;
+  outline-offset: 2px;
+}

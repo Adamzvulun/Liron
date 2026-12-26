@@ -1,0 +1,45 @@
+/* Where the square lies (core/city/layout.ts: stepBack, wideFit), so the picture arrives in place.
+   Only where first.js says the square is what opens; elsewhere, and on a phone on its side, the
+   words on the boards. */
+.opening__square {
+  display: none;
+}
+
+@media (max-aspect-ratio: 999/1000) and (max-width: 899px),
+  (min-aspect-ratio: 1) and (min-height: 501px) {
+  [data-opening='square'] .opening__square {
+    display: block;
+  }
+}
+
+.opening__view {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  container-type: size;
+  background: #caa57b;
+}
+
+/* --s is one pixel of the painted stage, --x and --y its corner, --u one pixel of a sign. */
+.opening__view > * {
+  position: absolute;
+  --s: max(100cqw / 2400, 100cqh / 1800);
+  --x: 50cqw - 960 * var(--s);
+  --y: max(min(50cqh - 580 * var(--s), 100cqh - 1060 * var(--s)), 100cqh - 1320 * var(--s));
+  --w: max(100vw / 1920, 100vh / 1080);
+  --u: max(var(--s), 14px / 27, min(var(--w), 100vw / 1574, 100vh / 886));
+}
+
+@media (max-aspect-ratio: 999/1000) {
+  .opening__view {
+    /* The dock, and the next step's bar at the reader's own text size (theme.css, next-bar.css). */
+    bottom: calc(80px + 3.3rem + env(safe-area-inset-bottom));
+  }
+
+  .opening__view > * {
+    --s: max(100cqw / 1400, 100cqh / 3200);
+    --x: 50cqw - 1085 * var(--s);
+    --y: min(max(62cqh - 858 * var(--s), 96px - 350 * var(--s)), 100cqh - 1365 * var(--s));
+    --u: max(var(--s), 14px / 27);
+  }
+}

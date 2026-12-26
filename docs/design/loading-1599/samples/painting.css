@@ -1,0 +1,44 @@
+/* 2. The blurred painting: the square's own picture, tiny, in the place of the real one. */
+.opening > .opening__square {
+  animation: none !important;
+}
+
+.opening__view b {
+  left: calc(var(--x) - 320 * var(--s));
+  top: calc(var(--y) - 480 * var(--s));
+  width: calc(2560 * var(--s));
+  height: calc(1800 * var(--s));
+  background: url(data:image/webp;base64,UklGRlwCAABXRUJQVlA4IFACAAAwDACdASo4ACcAPu1wq0+ppyOiKrv7ATAdiWgAvy/oCXQe7658nnlNNVgUT040CtUL4uJrO7R/yYOmFcFS7gSkfcOMsCnGVwtrLnH7+aSSK7mCFXonmGDlWteJbz6fmIXgkrJIvbedGdQAAP60/KOIvzukzZ7M2IqzHXntsfIBAHf69Te+p/gQPnB7o3hf/DJ5MIK32Wk8cktug3htMZ/bLi3z9ewEhdZcUjNYPhHtt1ae0HbA6pi4KsQ/iaQXeUZ6HrzMZ3S+gW+YwqMg/d5bi/7xvQgFuPNp1bjA8VTdwnMHdUmo27N7CzaDMxC/PSCIBEifcH8OGGNvGjxS7dztt39/gUhP4eFyeunVNW8JS0+M2qzVVl4VKCG+CMnLcxFnVz7+PFTlHJ8HedR5Q2A9v3kQvqgnwjxNg5E0c6rjbNBNZJAQNJGftVwIXre317SgYC59XFSUBK7or/pvgcJoaCaP3jvCzdJ8Mg/NTpGvf3UC95+fB0at7wnGz1z/gMht5QdtYicaosT4S5o+Fpz0B477n/c3+2CMFmXRFkarmEdKkP7SnizhagwimUR9VtkBE8zkHprd2IUMgu/orzYmrkDaFFUnZl9vNlvc+G3QH6B723PbEdZUNAcqqoym2zd/FXH6cjL/SGqskx8PBnAab1Yried3cJpobuglaJjHSqz+971oeXnx9XGtu9nPextqhlMAMc09Bl3jzO0xOLeITjiCeIQjnJAGOuhNzUHoXZZxd+axmSMP+1QYGzvyQsDZEt3XTFjnuwI0HRIZdQAA)
+    0 0 / 100% 100%;
+  filter: blur(calc(28 * var(--s)));
+}
+
+/* The same behind the real picture, which fades in over it: it sharpens. Not blurred again: that
+   would be one more layer as big as the picture (the iPhone's memory, #958). */
+.city .place-picture {
+  background: url(data:image/webp;base64,UklGRlwCAABXRUJQVlA4IFACAAAwDACdASo4ACcAPu1wq0+ppyOiKrv7ATAdiWgAvy/oCXQe7658nnlNNVgUT040CtUL4uJrO7R/yYOmFcFS7gSkfcOMsCnGVwtrLnH7+aSSK7mCFXonmGDlWteJbz6fmIXgkrJIvbedGdQAAP60/KOIvzukzZ7M2IqzHXntsfIBAHf69Te+p/gQPnB7o3hf/DJ5MIK32Wk8cktug3htMZ/bLi3z9ewEhdZcUjNYPhHtt1ae0HbA6pi4KsQ/iaQXeUZ6HrzMZ3S+gW+YwqMg/d5bi/7xvQgFuPNp1bjA8VTdwnMHdUmo27N7CzaDMxC/PSCIBEifcH8OGGNvGjxS7dztt39/gUhP4eFyeunVNW8JS0+M2qzVVl4VKCG+CMnLcxFnVz7+PFTlHJ8HedR5Q2A9v3kQvqgnwjxNg5E0c6rjbNBNZJAQNJGftVwIXre317SgYC59XFSUBK7or/pvgcJoaCaP3jvCzdJ8Mg/NTpGvf3UC95+fB0at7wnGz1z/gMht5QdtYicaosT4S5o+Fpz0B477n/c3+2CMFmXRFkarmEdKkP7SnizhagwimUR9VtkBE8zkHprd2IUMgu/orzYmrkDaFFUnZl9vNlvc+G3QH6B723PbEdZUNAcqqoym2zd/FXH6cjL/SGqskx8PBnAab1Yried3cJpobuglaJjHSqz+971oeXnx9XGtu9nPextqhlMAMc09Bl3jzO0xOLeITjiCeIQjnJAGOuhNzUHoXZZxd+axmSMP+1QYGzvyQsDZEt3XTFjnuwI0HRIZdQAA)
+    0 0 / 100% 100%;
+}
+
+@media (max-aspect-ratio: 999/1000) {
+  .opening__view b {
+    left: calc(var(--x));
+    top: calc(var(--y) - 1250 * var(--s));
+    width: calc(1920 * var(--s));
+    height: calc(3200 * var(--s));
+    background-image: url(data:image/webp;base64,UklGRgACAABXRUJQVlA4IPQBAAAQCwCdASokADwAPu1iqU4ppSOiLVmckTAdiWRMAFBWT7iyGKpqlVJibeStCBow0m5qbCI0Sq+Q7VYe8N+pFNjVLS4UKIMsqV2QkQJ3JJHlt0s4+bc97J82AND3Z9no5WYAAP7vG7yP/esy3MAMejxvzZZLcW6Sp9f6FbFw5Avjb2b3VMV+G9M5a7ejvjxuFNUT5MfEO0zZf3BE/VCapKMjKSwFVNqixFL4kSVUEzOYvNYpWTgc6QZ4R4rQX3RiXU6lACiagUA0u8oF8pViM+aHkcIEZItvM15UlkmmDPQBRPbX03//eawq74wHSqj5qyhYH+swEWYH0xM991QbDPE/36lbGVT/6IdK2mhONW8mVCO2+4BClyz8JoJ+VXboTmclANX+7yr0955d52exP9fj0UYgJaYwtQI0fGb4fIxFxYKjdAVhuv/Cxl+1YNpnMCRpt3nnKZVq8sN8pqhLRMZprNhRwhJ6owD7apQGMZzYhTKeaopsLyaLiDUg55kHPKI5jwXC6bQAIlgU5fNRtRVFCCzUsXDu1kiFsQ0xXt2SQFUiAXUMX21a4S/JCUqBIo5CqVBehcJVKwChNf+DLzmHT4pVHPsywEUwXipNVQ0JE/W03TcPhyIPE6rUvmt5XQtBdPNhQ/xM1MUm1/Eh0AE3P2jAAA==);
+  }
+
+  .city .place-picture {
+    background-image: url(data:image/webp;base64,UklGRgACAABXRUJQVlA4IPQBAAAQCwCdASokADwAPu1iqU4ppSOiLVmckTAdiWRMAFBWT7iyGKpqlVJibeStCBow0m5qbCI0Sq+Q7VYe8N+pFNjVLS4UKIMsqV2QkQJ3JJHlt0s4+bc97J82AND3Z9no5WYAAP7vG7yP/esy3MAMejxvzZZLcW6Sp9f6FbFw5Avjb2b3VMV+G9M5a7ejvjxuFNUT5MfEO0zZf3BE/VCapKMjKSwFVNqixFL4kSVUEzOYvNYpWTgc6QZ4R4rQX3RiXU6lACiagUA0u8oF8pViM+aHkcIEZItvM15UlkmmDPQBRPbX03//eawq74wHSqj5qyhYH+swEWYH0xM991QbDPE/36lbGVT/6IdK2mhONW8mVCO2+4BClyz8JoJ+VXboTmclANX+7yr0955d52exP9fj0UYgJaYwtQI0fGb4fIxFxYKjdAVhuv/Cxl+1YNpnMCRpt3nnKZVq8sN8pqhLRMZprNhRwhJ6owD7apQGMZzYhTKeaopsLyaLiDUg55kHPKI5jwXC6bQAIlgU5fNRtRVFCCzUsXDu1kiFsQ0xXt2SQFUiAXUMX21a4S/JCUqBIo5CqVBehcJVKwChNf+DLzmHT4pVHPsywEUwXipNVQ0JE/W03TcPhyIPE6rUvmt5XQtBdPNhQ/xM1MUm1/Eh0AE3P2jAAA==);
+  }
+}
+
+/* Where the next step's bar will be. */
+@media (max-aspect-ratio: 999/1000) and (max-width: 899px),
+  (min-aspect-ratio: 1) and (min-height: 501px) {
+  [data-opening='square'] .opening__board {
+    top: auto;
+    bottom: 12px;
+  }
+}

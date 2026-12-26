@@ -1,0 +1,289 @@
+/* 1. The skeleton: the square's own parts, where the real ones will stand. */
+
+/* The round plaza. */
+.opening__view b {
+  left: calc(var(--x) + 588 * var(--s));
+  top: calc(var(--y) + 655 * var(--s));
+  width: calc(844 * var(--s));
+  height: calc(406 * var(--s));
+  border-radius: 50%;
+  background: #d8b88b;
+}
+
+/* Six signs: a badge, a board and a post. */
+.opening__view s {
+  left: calc(var(--x) + var(--l) * var(--s) + var(--m, 0) * var(--u));
+  top: calc(var(--y) + var(--t) * var(--s));
+  translate: -50% -100%;
+  width: calc(var(--n) * var(--u));
+  height: calc(var(--h, 47) * var(--u));
+  margin-top: calc(-32 * var(--u));
+  border-radius: 4px;
+  background: #e9d3a6;
+}
+
+.opening__view s::before,
+.opening__view s::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+}
+
+.opening__view s::before {
+  bottom: calc(100% - 9 * var(--u));
+  width: calc(54 * var(--u));
+  height: calc(54 * var(--u));
+  border-radius: 50%;
+  background: #a07a52;
+  box-shadow: inset 0 0 0 calc(5 * var(--u)) #e9d3a6;
+}
+
+.opening__view s::after {
+  top: 100%;
+  width: calc(10 * var(--u));
+  height: calc(32 * var(--u));
+  background: #a07a52;
+}
+
+/* The Arena's hangs from its top. */
+.opening__view s:nth-of-type(1) {
+  --l: 608;
+  --t: 405;
+  --m: -63;
+  --n: 146;
+  translate: -50%;
+  margin-top: calc(45 * var(--u));
+}
+.opening__view s:nth-of-type(2) {
+  --l: 808;
+  --t: 648;
+  --n: 175;
+}
+.opening__view s:nth-of-type(3) {
+  --l: 808;
+  --t: 650;
+  --m: 182;
+  --n: 172;
+  --h: 70;
+}
+.opening__view s:nth-of-type(4) {
+  --l: 312;
+  --t: 880;
+  --n: 158;
+}
+.opening__view s:nth-of-type(5) {
+  --l: 530;
+  --t: 985;
+  --n: 177;
+}
+.opening__view s:nth-of-type(6) {
+  --l: 1715;
+  --t: 1025;
+  --n: 115;
+}
+
+/* The name, the coins and the gear. */
+.opening__square > u,
+.opening__next,
+.opening__dock {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #1f110a;
+  border-radius: 5px;
+  background: #43281a;
+}
+
+.opening__square > u {
+  top: 14px;
+  height: 48px;
+}
+
+.opening__square > u::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(#6b4a2e 0 0) 48px 50% / calc(100% - 64px) 12px no-repeat,
+    radial-gradient(circle 14px at 24px, #6b4a2e 98%, #0000);
+}
+
+/* Coins, gems, days and minutes. */
+.opening__square > u:nth-of-type(2)::after {
+  inset: 0 14px;
+  background: linear-gradient(90deg, #6b4a2e 60%, #0000 0) 0 50% / 26.6% 14px repeat-x;
+}
+
+.opening__square > u:nth-of-type(3)::after {
+  background: radial-gradient(circle 12px, #6b4a2e 98%, #0000);
+}
+
+.opening__square > u:nth-of-type(1) {
+  left: 16px;
+  width: 177px;
+  height: 60px;
+}
+.opening__square > u:nth-of-type(2) {
+  right: 80px;
+  width: 312px;
+}
+.opening__square > u:nth-of-type(3) {
+  right: 16px;
+  width: 48px;
+}
+
+.opening__next {
+  bottom: 12px;
+  left: 50%;
+  translate: -50%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(max(42vw, 30rem), 800px, 100%);
+  height: calc(18px + 3.3rem);
+  padding: 0 10px;
+}
+
+.opening__next i {
+  flex: 0 0 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: #6b4a2e;
+}
+
+.opening__next i:nth-child(2) {
+  flex: 1;
+  height: 18px;
+  border-radius: 9px;
+}
+
+.opening__next i:nth-child(3) {
+  flex-basis: 68px;
+  height: 46px;
+  border-radius: 4px;
+}
+
+.opening__dock {
+  display: none;
+}
+
+@media (max-aspect-ratio: 999/1000) {
+  .opening__view s:nth-of-type(1) {
+    --l: 555;
+    --t: 580;
+    --m: 0;
+    translate: -50% -100%;
+    margin-top: calc(-32 * var(--u));
+  }
+  .opening__view s:nth-of-type(2) {
+    --l: 931;
+    --t: 630;
+  }
+  .opening__view s:nth-of-type(3) {
+    --l: 1340;
+    --t: 630;
+    --m: 0;
+  }
+  .opening__view s:nth-of-type(4) {
+    --l: 580;
+  }
+  .opening__view s:nth-of-type(5) {
+    --l: 590;
+    --t: 1200;
+  }
+  .opening__view s:nth-of-type(6) {
+    --l: 1650;
+    --t: 1200;
+  }
+
+  .opening__square > u {
+    top: 4px;
+    height: 44px;
+  }
+  .opening__square > u:nth-of-type(1) {
+    left: 8px;
+    right: 58px;
+    width: auto;
+    height: 44px;
+  }
+  .opening__square > u:nth-of-type(2) {
+    top: 52px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+  }
+  .opening__square > u:nth-of-type(3) {
+    right: 8px;
+    width: 44px;
+  }
+
+  .opening__next {
+    width: 100%;
+    bottom: calc(62px + env(safe-area-inset-bottom));
+  }
+
+  .opening__dock {
+    inset: auto 0 0;
+    display: flex;
+    justify-content: space-around;
+    height: calc(62px + env(safe-area-inset-bottom));
+    padding-top: 8px;
+    border-width: 3px 0 0;
+    border-radius: 0;
+  }
+
+  .opening__dock i {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #6b4a2e;
+  }
+
+  .opening__dock i::after {
+    content: '';
+    display: block;
+    width: 32px;
+    height: 7px;
+    border-radius: 4px;
+    background: inherit;
+    translate: 0 38px;
+  }
+}
+
+/* Lamplight passing over it all. */
+@media (prefers-reduced-motion: no-preference) {
+  .opening__square::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, #0000 30%, #fff3c84d 50%, #0000 70%);
+    animation: opening-sweep 1.8s linear infinite;
+  }
+}
+
+@keyframes opening-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* The parts say it: the words are read out, and seen where they are all there is, or when it is late. */
+@media (max-aspect-ratio: 999/1000) and (max-width: 899px),
+  (min-aspect-ratio: 1) and (min-height: 501px) {
+  [data-opening='square'] .opening__board {
+    clip-path: inset(50%);
+    animation:
+      opening-in 0.3s 0.4s ease-in both,
+      opening-shown 0s 10s forwards !important;
+  }
+}
+
+@keyframes opening-shown {
+  to {
+    clip-path: none;
+  }
+}
