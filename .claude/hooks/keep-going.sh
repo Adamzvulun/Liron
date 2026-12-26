@@ -3,10 +3,36 @@
 # are GitHub issues (scripts/asks.sh). This keeps a work session going while its ask has work
 # or the next one has nobody, and the front desk from stopping while the ask in front has nobody.
 # A further work chat has a part instead of the ask (`asks.sh part`), and is kept on that.
+# Where there is a memory (scripts/memory.sh), a chat also looks at it every two hours, here.
 # Exit 2 keeps the session going; the reason on stderr goes back to it.
 # No loop guard here: Claude Code itself lets a stop through after 8 refusals in a row.
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
 input=$(cat)
+
+# The two-hour look, before the background tasks end this hook: once per look (the mark), and never
+# for a subagent. 15 seconds at most, well inside this hook's 30; only a fault holds the chat.
+if jq -e '(.agent_id // "") == ""' >/dev/null 2>&1 <<<"$input" &&
+  bash "$root/scripts/memory.sh" dir >/dev/null 2>&1; then
+  id=$(jq -r '.session_id // empty' <<<"$input")
+  id=${id//[^A-Za-z0-9_-]/}
+  marks="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/waymark-session"
+  # An unwritable mark can't say when: then a turn this hook extended doesn't look again.
+  if [ -z "$(find "$marks/looked-$id" -mmin -120 2>/dev/null)" ] &&
+    { { mkdir -p "$marks" && touch "$marks/looked-$id"; } 2>/dev/null ||
+      ! jq -e '.stop_hook_active == true' >/dev/null <<<"$input"; }; then
+    out=$(CLAUDE_CODE_SESSION_ID=${CLAUDE_CODE_SESSION_ID:-$id} MEMORY_TIMEOUT=4 ASKS_TIMEOUT=5 \
+      timeout -k 2 "${LOOK_TIMEOUT:-15}" bash "$root/scripts/memory.sh" score 2>&1)
+    case $? in
+    0) ;;
+    1)
+      printf 'The two-hour look at the memory found a fault. Mend it, save (`scripts/memory.sh save "<message>"`), then go on:\n%s\n' "$out" >&2
+      exit 2
+      ;;
+    *) printf 'keep-going: the look at the memory couldn’t finish:\n%s\n' "$out" >&2 ;;
+    esac
+  fi
+fi
+
 # A subagent, a running background task (waiting on it is right) or unreadable input: let it stop.
 # The backup loop and the watcher run for hours, so neither is waited on (`command`: shell tasks only).
 jq -e '(.agent_id // "") == "" and ([.background_tasks[]? | select(.status == "running")
