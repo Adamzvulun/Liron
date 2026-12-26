@@ -69,6 +69,9 @@ export function morseJourney(state: unknown): JourneyData {
     done: (step) => morseDone(step, p),
     again: (step) => morseAgain(step, p),
     skipped: (step) => morseSkipped(step, p),
+    // Where a placed player was put: that lamp is today’s lesson, not yet played.
+    unplayed: (step) =>
+      p.unlocked === p.placed + 1 && step.id === `lamp:${MORSE_CHARS[p.placed]?.char}`,
     // One at a time and in order: the database counts a trial only after the one before it.
     face: (step) => (step.id === `trial:${skippedTrials(p)[0]?.number}` ? 'skipped' : undefined),
   };
