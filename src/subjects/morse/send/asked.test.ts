@@ -326,12 +326,12 @@ const spaced =
     (starts ? word : letter) * dit;
 
 /** An uneven hand: every length 15% off either way, and now and then a stop to think. */
-const uneven = (seed: number, gap: Gap) => {
+const uneven = (seed: number, gap: Gap, by = 0.15) => {
   const random = seededRandom(seed);
   return {
     gap: (n: number, starts: boolean) =>
       random() < 0.15 ? Math.max(gap(n, starts), random() * 1500) : gap(n, starts),
-    off: () => 0.85 + 0.3 * random(),
+    off: () => 1 - by + 2 * by * random(),
   };
 };
 
@@ -770,6 +770,27 @@ describe('a hand so slow that its dahs pass for a held key (#1556)', () => {
       }
     }
     expect(wrong.slice(0, 8)).toEqual([]);
+  });
+
+  it('does not take a long first press for the line’s dit, unless the dahs say so', () => {
+    expect(readAsked(marksOf(450), 'E').slots).toEqual(['wrong']);
+  });
+
+  it('sees from the dahs after it that EM was begun with a T', () => {
+    expect(readAsked(marksOf(450, 1350, 450, 150, 450), 'EM').slots).toEqual(['wrong', 'right']);
+  });
+
+  it('reads most right lines of a slow hand that is 25% uneven', () => {
+    let right = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const line = drill(seed);
+      const hand = uneven(seed, spaced([3, 7], 200), 0.25);
+      const marks = keyGaps(line.split(' ').map(codes), 200, hand.gap, hand.off, 1000);
+      const got = readAsked(marks, line);
+      if (got.text === line && got.slots.every((s) => s === 'right')) right++;
+    }
+    // Measured: 182 of 200; 20 where seven times the short press was a held key.
+    expect(right).toBeGreaterThanOrEqual(170);
   });
 
   it('shows a slow newcomer’s very first T', () => {

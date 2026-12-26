@@ -3,8 +3,9 @@
 // that could honestly be read two ways is read as the letter asked for. Outside that doubtful
 // zone it stands as keyed: H for S, N for A and a missing dah stay wrong.
 //
-// Read from the first press on, never looking ahead, so a letter once read never changes, and
-// the live reading and the final one have the same letters. Both zones are the sender's own:
+// Read from the first press on, and a letter once read stays; but whether a press over 950 ms
+// was a held key, and how long a first dit may be, is judged by all the presses so far, so a
+// letter hanging on such a press can still change. Both zones are mostly the sender's own:
 // typical lengths of their last dits, dahs, gaps inside letters and gaps between them.
 //
 // Words are never told apart by pauses (Adam, 2026-12-26): while keying, a space goes in where
@@ -44,8 +45,9 @@ const RECENT_BETWEEN = 8;
 /**
  * Only a press over this can be a held key (trying the tone, a thumb left there), which joins no
  * letter and says nothing about the speed. A slow hand’s dahs are longer too, so such a press is
- * judged by the hand: it is held if over seven times its short presses, or, where the line asks
- * for no dit to compare with, if no other press is even half as long.
+ * judged by the hand: it is held if over nine times its short presses, or, where the line asks
+ * for no dit to compare with, if no other press is even half as long. By all the presses so far,
+ * so a lone long press counts as a dah until another comes.
  */
 const LONG_MS = 950;
 
@@ -128,8 +130,10 @@ export function readAsked(
   const noDits = !asked.some((c) => codeFor(c)?.includes('.'));
   const heldKey = (ms: number) =>
     ms > LONG_MS &&
-    (ms > 7 * short ||
+    (ms > 9 * short ||
       (noDits && pressed.length > 1 && pressed.filter((other) => other >= ms / 2).length < 2));
+  /** The longest honest press: a hand’s dahs say how long its first dit may be. */
+  const longest = Math.max(0, ...pressed.filter((ms) => !heldKey(ms)));
 
   const out: Reading = {
     text: '',
@@ -181,7 +185,7 @@ export function readAsked(
     if (!u) {
       const apart = median(groupGaps);
       return (
-        short.every((ms) => ms <= Math.max(600, 3.5 * guess)) &&
+        short.every((ms) => ms <= Math.max(350, longest / 1.8, 3.5 * guess)) &&
         long.every(
           (ms) =>
             ms >= Math.min(105, 1.05 * guess) &&
