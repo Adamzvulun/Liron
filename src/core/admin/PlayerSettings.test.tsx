@@ -1,13 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import {
-  changed,
-  changeOf,
-  doneText,
-  failText,
-  SettingsView,
-  type Settings,
-} from './PlayerSettings.tsx';
+import { changed, changeOf, doneText, failText, type Settings } from './playerSettings.ts';
+import { SettingsView } from './PlayerSettings.tsx';
 import { eventText } from './history.ts';
 
 const NOW: Settings = { name: 'Noa', goal: 15, off: [] };

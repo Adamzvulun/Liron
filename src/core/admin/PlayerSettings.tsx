@@ -5,46 +5,23 @@ import { subjects } from '../../subjects/index.ts';
 import { guardTap } from '../player/useDialogFocus.ts';
 import { DAILY_GOAL_CHOICES } from '../progress/economy.ts';
 import { useDraft } from './draft.ts';
-import { STORIES } from './history.ts';
 import { send } from './messageApi.ts';
-import { SIGNED_OUT, trouble, waiting } from './noAnswer.ts';
+import { waiting } from './noAnswer.ts';
 import { Answer } from './PlayerActions.tsx';
+import {
+  cardOf,
+  changed,
+  changeOf,
+  doneText,
+  failText,
+  MAX_NAME,
+  story,
+  type Card,
+  type Change,
+  type Settings,
+} from './playerSettings.ts';
 import '../player/settings.css';
 
-/** admin_player_settings(). */
-export type Settings = { name: string; goal: number; off: string[] };
-/** As admin_set_player takes it; `setting` is 'name', 'goal' or a story's id. */
-export type Change = { setting: string; value: string };
-type Card = 'name' | 'goal' | 'stories';
-const cardOf = (setting: string): Card =>
-  setting === 'name' || setting === 'goal' ? setting : 'stories';
-const MAX_NAME = 40;
-
-/** The player's own name field: trimmed, and runs of spaces made one. */
-export const cleanName = (name: string) => name.trim().replace(/\s+/g, ' ');
-
-/** What a typed value would change, or null when it is what they have already. */
-export function changeOf(now: Settings, setting: string, value: string): Change | null {
-  if (setting === 'name') {
-    const clean = cleanName(value);
-    return value === now.name || clean === now.name ? null : { setting, value: clean };
-  }
-  const had =
-    setting === 'goal' ? String(now.goal) : now.off.includes(setting) ? 'off' : ('on' as string);
-  return value === had ? null : { setting, value };
-}
-
-export const changed = (now: Settings, { setting, value }: Change): Settings =>
-  setting === 'name'
-    ? { ...now, name: value }
-    : setting === 'goal'
-      ? { ...now, goal: Number(value) }
-      : {
-          ...now,
-          off: [...now.off.filter((s) => s !== setting), ...(value === 'off' ? [setting] : [])],
-        };
-
-const story = (id: string) => STORIES[id] ?? id;
 const quoted = (name: string) =>
   name ? (
     <>
@@ -54,7 +31,7 @@ const quoted = (name: string) =>
     '(no name)'
   );
 
-export function question(now: Settings, { setting, value }: Change) {
+function question(now: Settings, { setting, value }: Change) {
   if (setting === 'name')
     return (
       <>
@@ -63,20 +40,6 @@ export function question(now: Settings, { setting, value }: Change) {
     );
   if (setting === 'goal') return `Change their daily goal from ${now.goal} to ${value} minutes?`;
   return `Switch ${story(setting)} ${value} for them?`;
-}
-
-export function doneText({ setting, value }: Change): string {
-  if (setting === 'name') return `Changed their name to ${value ? `“${value}”` : '(no name)'}.`;
-  if (setting === 'goal') return `Changed their daily goal to ${value} minutes.`;
-  return `Switched ${story(setting)} ${value}.`;
-}
-
-export function failText(message: string): string {
-  const why = trouble(message);
-  if (why === 'signedOut') return `${SIGNED_OUT}, so nothing was changed.`;
-  return why === 'noAnswer'
-    ? 'No answer. That may have gone through.'
-    : 'Couldn’t change that. Try again later.';
 }
 
 /** The control that asked, where the focus goes back. */
