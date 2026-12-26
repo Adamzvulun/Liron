@@ -10,6 +10,7 @@ export const DOOR_NAMES = {
   koch: 'Lessons',
   recognition: 'Instant Recognition',
   trial: 'Trial',
+  skipped: 'A skipped trial',
   sending: 'Sending',
   lamp: 'The Lamp Signal',
   words: 'Codebook',
