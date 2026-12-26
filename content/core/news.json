@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "version": "2.6.0",
+      "groups": [
+        {
+          "title": "Morse",
+          "lines": [
+            "Morse you key is read at your own pace. When the line is on the screen, a pause to think costs nothing, and a drill waits for your last letter.",
+            "When you send your own news or key on the wire, short words keep their spaces: I A M HI keyed in standard Morse reads as I A M HI."
+          ]
+        },
+        {
+          "title": "The Market",
+          "lines": [
+            "When new wares come at midnight, yesterday’s messages go with the old ones, and a tap at that very moment buys nothing.",
+            "When the Market can’t be reached, Try again shows that it is trying."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.5.0",
       "groups": [
         {
