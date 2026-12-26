@@ -18,7 +18,8 @@ import { storiesOn } from './stories.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { Anyway } from '../ui/Reload.tsx';
-import { intoSight, useSaveFirstInEveryTab, type Unsaved } from '../ui/useSaveFirst.ts';
+import { intoSight, useSaveFirstInEveryTab } from '../ui/useSaveFirst.ts';
+import { wouldLose } from './wouldLose.ts';
 import { inTime, type PlayerState } from './player.ts';
 import {
   ActionRow,
@@ -61,16 +62,6 @@ export interface SettingsActions {
 
 /** The ways out of this account, which load the page afresh. */
 type Way = 'out' | 'switch' | 'add';
-function wouldLose(doing: string, { here, there }: Unsaved) {
-  const whose = here ? 'Your progress' : 'Your progress in another tab';
-  const finish = !there
-    ? here
-    : !here
-      ? `${there} there`
-      : `${here} in this tab, and ${there} in another tab,`;
-  return `${whose} isn’t all saved yet, and ${doing} now would lose it. Finish ${finish} to save it.`;
-}
-
 /**
  * With something unsaved, in this tab or another (#1376), a way out leaves nothing yet (#1244): `warned` is the one pressed last,
  * whose row says so. A page left behind by another tab holds nothing unsent, so it isn't asked.

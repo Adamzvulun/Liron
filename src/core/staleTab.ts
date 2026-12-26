@@ -72,8 +72,16 @@ export function holdRound(place: string): () => void {
 /** How long a way out waits to hear about other tabs: it may never be answered. */
 const ASK_MS = 1000;
 
-/** The places where other tabs hold one of `kinds` for `owner`; `unanswered` if the browser can't say. */
-async function elsewhere(owner: string, kinds: string[], unanswered: string[]): Promise<string[]> {
+/**
+ * The places where other tabs hold one of `kinds` for `owner`; `unanswered` if the browser can't
+ * say. Which tabs hold them goes into `tabs`: two can hold the same place.
+ */
+async function elsewhere(
+  owner: string,
+  kinds: string[],
+  unanswered: string[],
+  tabs?: Set<string>,
+): Promise<string[]> {
   if (!('locks' in navigator)) return [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -89,7 +97,9 @@ async function elsewhere(owner: string, kinds: string[], unanswered: string[]): 
     const places = held.flatMap(({ name = '' }) => {
       const start = ours.find((o) => name.startsWith(o));
       const [tab, place] = start ? name.slice(start.length).split(':') : [];
-      return place && tab !== thisTab ? [place] : [];
+      if (!tab || !place || tab === thisTab) return [];
+      tabs?.add(tab);
+      return [place];
     });
     return [...new Set(places)];
   } catch (e) {
@@ -101,7 +111,7 @@ async function elsewhere(owner: string, kinds: string[], unanswered: string[]): 
 }
 
 /** The places where other open tabs of this account hold something unsaved. */
-export const unsentElsewhere = () => elsewhere(pageOwner(), [LOCKS], []);
+export const unsentElsewhere = (tabs?: Set<string>) => elsewhere(pageOwner(), [LOCKS], [], tabs);
 
 /**
  * What an emailed link for another account would lose of `owner`'s (#1431): unsaved work and

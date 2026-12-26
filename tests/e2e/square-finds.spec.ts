@@ -302,6 +302,40 @@ for (const [id, path] of [
   });
 }
 
+test('unsaved rounds in two other tabs: the warning speaks of tabs (#1414, 123)', async ({
+  page,
+}) => {
+  const rpc = '**/rest/v1/rpc/save_session';
+  const state = { unlocked: 2, met: ['K', 'M'], runs: 1 };
+  const tabs = [page, await page.context().newPage(), await page.context().newPage()] as const;
+  for (const tab of tabs) await signedIn(tab, [], [], state);
+  for (const tab of tabs.slice(0, 2)) {
+    await tab.bringToFront();
+    await tab.route(rpc, (route) => route.abort());
+    await tab.goto('/');
+    await go(tab, '/signal-tower?open=koch&run=short');
+    await tab.getByRole('button', { name: 'Begin' }).click();
+    for (const c of 'KMKMKK')
+      await tab.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
+    await expect(tab.getByText('It will be kept with the next one that saves.')).toBeVisible({
+      timeout: 20_000,
+    });
+  }
+  const settings = tabs[2];
+  await settings.bringToFront();
+  await settings.goto('/settings');
+  await settings
+    .getByRole('button', { name: 'Sign in to another account' })
+    .or(settings.getByRole('button', { name: 'Another account' }))
+    .first()
+    .click();
+  const way = settings.getByRole('button', { name: 'Sign in to another account' });
+  if (await way.isVisible()) await way.click();
+  const warning = settings.getByText(/isn’t all saved yet/);
+  await expect(warning).toBeVisible();
+  await expect(warning).toContainText(/other tabs/);
+});
+
 // --------------------------------------------------------- H: late finds (#1414, 25 Dec)
 
 test('the Fellowship’s “Take me there” opens the friends list (#1414)', async ({ page }) => {
