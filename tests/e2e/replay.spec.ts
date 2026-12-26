@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 import { fileURLToPath } from 'node:url';
 import { build } from 'vite';
 import type { Page } from '@playwright/test';
-import { expect, pastDoubleTap, test } from './fixtures.ts';
+import { expect, pastDoubleTap, doubleTapOnto, test } from './fixtures.ts';
 
 let page_: string;
 
@@ -96,4 +96,49 @@ test('play again: the step’s own progress, nothing saved but minutes, and back
   // One back from the journey is the hall: no entry was left behind or taken twice.
   await page.goBack();
   await expect(row(page, 'Open the journey')).toBeVisible();
+});
+
+test('the second of a double tap that changes the screen presses nothing on it', async ({
+  page,
+}) => {
+  await page.route('**/replay-fixture', (route) =>
+    route.fulfill({ contentType: 'text/html', body: page_ }),
+  );
+  await page.goto('/replay-fixture');
+  await row(page, 'Open the journey').click();
+  await pastDoubleTap(page);
+  await row(page, 'Chapter 1: One').click();
+  await pastDoubleTap(page);
+  const inJourney = async () => {
+    await expect(line(page)).toHaveCount(0);
+    await expect(row(page, 'Chapter 1: One')).toBeVisible();
+  };
+
+  // Into a round: nothing of the round is pressed.
+  await doubleTapOnto(page, row(page, 'Play again: Lamp 2'), 'Finish');
+  await expect(row(page, 'Finish')).toBeVisible();
+  // One deliberate tap a moment later works.
+  await pastDoubleTap(page);
+  await row(page, 'Finish').click();
+  await pastDoubleTap(page);
+  // Again from the end: the new round isn't touched.
+  await doubleTapOnto(page, row(page, 'Play again'), 'Finish');
+  await expect(row(page, 'Finish')).toBeVisible();
+
+  // Out by the way back: nothing of the journey is pressed.
+  await pastDoubleTap(page);
+  await doubleTapOnto(page, row(page, '← Your journey'), 'Play again: Lamp 1');
+  await inJourney();
+
+  // Out by the round’s end.
+  await pastDoubleTap(page);
+  await row(page, 'Play again: Lamp 2').click();
+  await pastDoubleTap(page);
+  await row(page, 'Finish').click();
+  await pastDoubleTap(page);
+  await doubleTapOnto(page, row(page, 'Back to your journey'), 'Play again: Lamp 1');
+  await inJourney();
+  await pastDoubleTap(page);
+  await row(page, 'Play again: Lamp 1').click();
+  await expect(line(page)).toBeVisible();
 });

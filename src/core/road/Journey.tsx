@@ -14,7 +14,7 @@ import {
 import { StepBack } from '../city/PlaceScreen.tsx';
 import { StationPicture } from '../places/StationPicture.tsx';
 import type { PlaceId } from '../places/pictures.ts';
-import { guardButtons, guardPage } from '../player/useDialogFocus.ts';
+import { guardButtons, guardPage, guardTap } from '../player/useDialogFocus.ts';
 import type { SubjectApi } from '../subject.ts';
 import { Button } from '../ui/Button.tsx';
 import { FailedCard } from '../ui/FailedCard.tsx';
@@ -170,13 +170,18 @@ function Loaded({
     if (isPlaying) from.current = playing;
   }, [isPlaying, playing]);
 
+  // Both change the screen under the finger: a double tap’s second presses nothing on the new one.
   const back = useCallback(() => {
+    guardTap();
     // Pressed twice before the first lands, it would leave the hall's journey too.
     if (leaving.current || !replayed()) return;
     leaving.current = true;
     window.history.back();
   }, []);
-  const restart = useCallback(() => setRound((n) => n + 1), []);
+  const restart = useCallback(() => {
+    guardTap();
+    setRound((n) => n + 1);
+  }, []);
   /** Writes into the journey's own entry what a reload or a way back finds. */
   const keep = (at: string) =>
     window.history.replaceState({ ...entry(), open: [...shown], at }, '');

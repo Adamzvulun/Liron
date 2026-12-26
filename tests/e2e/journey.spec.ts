@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { expect, fadesDone, pastDoubleTap, roundOver, test } from './fixtures.ts';
+import { doubleTapOnto, expect, fadesDone, pastDoubleTap, roundOver, test } from './fixtures.ts';
 import { expectFailedCard, tryAgain } from './failed-card.ts';
 import { lessonWord, signedIn } from './fake-supabase.ts';
 import { localDay } from '../../src/core/road/road.ts';
@@ -570,6 +570,48 @@ test.describe('visit again, and back to the same place (#1532)', () => {
       'true',
     );
     await expect(visit(page, 'The Logbook’s Words')).toBeFocused();
+  });
+
+  for (const [hall, state, row, title, room] of [
+    [TOWER, towerAt(14), 'Chapter 2: The Upper Stair', 'The Logbook’s Words', 'The Codebook'],
+    [INN, innAt(141), 'Chapter 50: Every Tongue', 'The Slate', 'What will you write?'],
+  ] as const)
+    test(`${hall.title}: a double tap into the journey, a room and back presses nothing there`, async ({
+      page,
+    }) => {
+      await signedIn(page, [], [], state, WORDS);
+      await page.goto(hall.path);
+      await barChapter(page).click();
+      await pastDoubleTap(page);
+      await doubleTapOnto(page, roadLine(page), row);
+      await arrived(page, hall);
+      await expect(chapter(page, row)).toHaveAttribute('aria-expanded', 'true');
+      if (title === 'The Slate') {
+        await press(page, chapter(page, 'Chapters 1 to 10'));
+        await press(page, chapter(page, 'Chapter 1: The Stranger at the Gate'));
+      }
+      const heading = page.getByRole('heading', { name: room, exact: true });
+      await doubleTapOnto(page, visit(page, title), '← Your journey');
+      await expect(heading).toBeVisible();
+      await pastDoubleTap(page);
+      await doubleTapOnto(page, wayOut(page), row);
+      await arrived(page, hall);
+      await expect(chapter(page, row)).toHaveAttribute('aria-expanded', 'true');
+    });
+
+  test('a step left in a chapter since folded into a ten: its rows open, the focus on it', async ({
+    page,
+  }) => {
+    await open(page, INN, innAt(30));
+    await press(page, chapter(page, 'Chapter 1: The Stranger at the Gate'));
+    await visit(page, 'The Slate').click();
+    await expect(page.getByRole('heading', { name: 'What will you write?' })).toBeVisible();
+    // The next read is far down the road: the first ten chapters are one row by now.
+    await signedIn(page, [], [], innAt(141), WORDS);
+    await page.goBack();
+    await arrived(page, INN);
+    await expect(chapter(page, 'Chapters 1 to 10')).toHaveAttribute('aria-expanded', 'true');
+    await expect(visit(page, 'The Slate')).toBeFocused();
   });
 
   test('a double press on Visit again: one Back is the journey', async ({ page }) => {
