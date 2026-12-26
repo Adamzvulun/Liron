@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-type Draft = 'gift' | 'message';
+type Draft = 'gift' | 'message' | 'setting';
 const drafts = new Set<{ kind: Draft; maybe: boolean }>();
 
 /** Something half-written that leaving would drop. */

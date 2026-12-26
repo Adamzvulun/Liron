@@ -14,6 +14,7 @@ function LeaveQuestion({ onKeep, onDrop }: { onKeep: () => void; onDrop: () => v
   const keep = useDialogFocus();
   // Only a lost gift can be both: typed here, and perhaps paid.
   const [maybe] = useState(maybeSent);
+  const [unsaved] = useState(() => hasDraft('setting'));
   return (
     <div
       className="dialog"
@@ -31,12 +32,12 @@ function LeaveQuestion({ onKeep, onDrop }: { onKeep: () => void; onDrop: () => v
         aria-describedby={words}
       >
         <h2 id={title} className="dialog__title">
-          {maybe ? 'Leave this page?' : 'Leave it unsent?'}
+          {maybe ? 'Leave this page?' : unsaved ? 'Leave it unsaved?' : 'Leave it unsent?'}
         </h2>
         <p id={words}>
           {maybe
             ? 'Your gift may or may not have gone through. Leaving now clears what you’ve typed.'
-            : 'What you’ve typed hasn’t been sent. Leaving now throws it away.'}
+            : `What you’ve typed hasn’t been ${unsaved ? 'saved' : 'sent'}. Leaving now throws it away.`}
         </p>
         <div className="dialog__foot dialog__foot--two">
           <Button ref={keep} className="dialog__go" onClick={onKeep}>
@@ -55,7 +56,8 @@ function Asking({ atRef, goingRef, asksRef, leave }: Room) {
   /** The level the keeper asked to leave for, while the question is up. */
   const [asking, setAsking] = useState<0 | 1 | null>(null);
   useEffect(() => {
-    const drops = (to: number) => hasDraft(to === 0 ? undefined : 'gift');
+    // Back to the list drops what is on the player's page only.
+    const drops = (to: number) => (to === 0 ? hasDraft() : hasDraft('gift') || hasDraft('setting'));
     asksRef.current = (to) => {
       if (!drops(to)) return false;
       setAsking(to);
