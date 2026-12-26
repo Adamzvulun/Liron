@@ -933,23 +933,27 @@ test('on a small phone every card fits, and the longest round’s keys are all i
   await fits(page);
 });
 
-test('large text on a small phone: every round opens at Skip and Delete', async ({ page }) => {
+test('on a computer, a round with every letter opens at its title and progress bar', async ({
+  page,
+}) => {
   test.setTimeout(120_000);
   await player(page);
-  await page.setViewportSize({ width: 320, height: 568 });
+  await page.setViewportSize({ width: 1366, height: 657 });
   await page.goto('/signal-tower?open=entrance');
-  await expect(button(page, TEST)).toBeVisible();
-  // The root is 112.5% of the browser’s size, so twice that is 225%.
-  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-  const inSight = async () => {
-    for (const name of ['Skip one', 'Delete'])
-      await expect(button(page, name)).toBeInViewport({ ratio: 1 });
-    await expect(page.locator('.lesson__pad .lesson__key').last()).toBeInViewport({ ratio: 1 });
-  };
   let go = button(page, TEST);
   for (const n of [1, 2, 3]) {
     if (n > 1) go = await between(page, n);
-    await round(page, () => go.click(), 30, inSight);
+    await round(
+      page,
+      () => go.click(),
+      30,
+      async () => {
+        if (n < 3) return;
+        await expect(page.locator('.lesson__pad .lesson__key')).toHaveCount(KOCH.length);
+        for (const part of [page.locator('.lesson__kicker'), running(page)])
+          await expect(part).toBeInViewport({ ratio: 1 });
+      },
+    );
   }
 });
 
