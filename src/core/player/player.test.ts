@@ -826,6 +826,21 @@ describe('the player’s look', () => {
     return { answer, hair: () => player.getSnapshot().profile?.avatar.hair };
   }
 
+  it('keeps a name saved while the look was out, when the look fails', async () => {
+    const store = memoryStore();
+    let fail = () => {};
+    vi.spyOn(store, 'setAvatar').mockImplementationOnce(
+      () => new Promise((_, no) => (fail = () => no(new Error('offline')))),
+    );
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    const saving = player.setAvatar({ ...DEFAULT_LOOK, hair: 'curly' });
+    await player.setDisplayName('Adam');
+    fail();
+    expect(await saving).toBe(false);
+    expect(player.getSnapshot().profile?.displayName).toBe('Adam');
+  });
+
   it('goes back to the saved look when the newer save fails and then the older', async () => {
     const { answer, hair } = await slow('curly', 'long');
     await answer(1, false);

@@ -927,16 +927,19 @@ async function pickedAt(page: Page, width: number, height: number, text: number)
   return open;
 }
 
-for (const { from, to, text, fails = false } of [
+for (const { from, to, text, fails = false, pick = '' } of [
   { from: [390, 844], to: [844, 390], text: 32 },
   { from: [390, 844], to: [844, 390], text: 32, fails: true },
   { from: [768, 1024], to: [1280, 597], text: 24 },
+  // The turn also changes what scrolls, which brings the chosen piece back first: Slim is high up.
+  { from: [390, 844], to: [844, 390], text: 24, pick: 'Slim' },
 ] as const) {
   const what = fails ? 'a save that failed' : 'the unsaved line';
   test(`${what} stays in sight from ${from.join('×')} to ${to.join('×')} and back, ${text} px text (#1439)`, async ({
     page,
   }) => {
-    const { panel, back, save, line } = await pickedAt(page, from[0], from[1], text);
+    const { panel, back, save, line, ...open } = await pickedAt(page, from[0], from[1], text);
+    if (pick) await open.pick(pick);
     if (fails)
       await page.route('**/rest/v1/profiles**', (route) =>
         route.request().method() === 'PATCH'
@@ -955,6 +958,21 @@ for (const { from, to, text, fails = false } of [
     }
   });
 }
+
+// A phone’s own bars change the height while you scroll, which mustn’t pull you back to the line.
+test('a change of height alone leaves you where you scrolled (#1439)', async ({ page }) => {
+  const { back, line } = await pickedAt(page, 844, 390, 32);
+  await back.click();
+  await expect(line).toBeInViewport({ ratio: 1 });
+  await line.evaluate((e) => {
+    for (let at = e.parentElement; at; at = at.parentElement) at.scrollTop = 0;
+  });
+  await expect(line).not.toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 844, height: 380 });
+  await expect.poll(() => page.evaluate(() => innerHeight)).toBe(380);
+  await aMoment(page);
+  await expect(line).not.toBeInViewport({ ratio: 1 });
+});
 
 // Whatever is behind the panel, the line and the buttons look the same: the room is swapped for a
 // white sheet, and not a pixel of theirs may change.

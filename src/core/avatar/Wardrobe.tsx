@@ -131,6 +131,7 @@ export function Wardrobe({
   useEffect(() => inSight(line.current), [status]);
   // And stays in sight when the phone turns or the window is resized. By width alone: a phone's
   // own bars change the height while you scroll, which mustn't pull you back.
+  // shortcut: a window made only shorter can still hide the line; follow height too if it’s met.
   useEffect(() => {
     let width = window.innerWidth;
     const resized = () => {
