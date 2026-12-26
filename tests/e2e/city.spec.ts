@@ -408,7 +408,9 @@ test.describe('what is asked for ahead (#137)', () => {
     const asked: string[] = [];
     page.on('request', (r) => {
       const { pathname } = new URL(r.url());
-      if (pathname.startsWith('/assets/')) asked.push(pathname.slice('/assets/'.length));
+      // A part’s fetch() ahead of its import() (#1612) fills the cache the import then reads.
+      if (pathname.startsWith('/assets/') && r.resourceType() !== 'fetch')
+        asked.push(pathname.slice('/assets/'.length));
     });
     return asked;
   };

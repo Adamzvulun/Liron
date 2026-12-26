@@ -1,7 +1,49 @@
-// Some browsers (Chrome before about 159) keep a failed import() for the life of the page, so the
-// next try asks for the same built file under a new address, taken from their error.
-// shortcut: the file’s own imports are not asked for again. And Safari’s error names no file, so if
-// it remembers a failed one too (not measured), there it waits for the next page load.
+// Some browsers (Chrome before about 159) keep a failed import(), or a failed modulepreload link,
+// for the life of the page, under the address of each file it was for (#1311, #1612). A failed
+// fetch() leaves no such mark, so a part's files are all fetched before Vite is let at them
+// (`wholeFirst`). A file with no imports of its own gets no list from Vite: it is asked for again
+// under a new address, taken from the browser's error (`loadAgain`).
+// shortcut: Safari's error names no file, so if it remembers such a single-file part (not measured),
+// there it waits for the next page load.
+
+/** Vite's own helper, as built: it links a part's files and then calls `load`, its import(). */
+type Preload = <T>(load: () => Promise<T>, deps?: string[], importer?: string) => Promise<T>;
+
+/** `preload`, started only once every script in `deps` has arrived whole (vite.config.ts). */
+export function wholeFirst(
+  preload: Preload,
+  address: (dep: string, importer?: string) => string,
+): Preload {
+  // Kept once here, as the module map keeps what it loaded; a failure is asked again.
+  const whole = new Map<string, Promise<unknown>>();
+  const fetched = (file: string) => {
+    let asked = whole.get(file);
+    if (!asked) {
+      asked = fetch(file).then((r) => {
+        // No address in the words: loadAgain would take it for the file to import.
+        if (!r.ok) throw new Error(`A part’s file answered ${r.status}`);
+        return r.arrayBuffer();
+      });
+      whole.set(file, asked);
+      asked.catch(() => whole.delete(file));
+    }
+    // A stylesheet is only fetched alongside, to cost no extra wait: Vite's link judges it.
+    return file.endsWith('.css') ? asked.catch((e: unknown) => console.warn(e)) : asked;
+  };
+  return async <T>(load: () => Promise<T>, deps?: string[], importer?: string) => {
+    try {
+      const files = (deps ?? []).map((dep) => address(dep, importer));
+      // What index.html or first.js linked is in the module map already: don’t ask for it twice.
+      const wanted = files.filter((file) => !document.querySelector(`link[href="${file}"]`));
+      await Promise.all(wanted.map(fetched));
+    } catch (payload) {
+      // Said as Vite says it, so a tab left open across a release reloads (staleTab.ts).
+      window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload }));
+      throw payload;
+    }
+    return preload(load, deps, importer);
+  };
+}
 
 // A stylesheet that failed stays in the page, and Vite never asks for it again: ask again here, or
 // what it dressed would open bare (a place whose code was asked for early, #137).

@@ -33,4 +33,4 @@ The session's name, the headers, renewal before a call, the emailed link and the
 ## Risks
 - About 40 lines of ours replace the library's glue. A change Supabase makes there (how a key is sent, say) becomes ours to follow. The four packages must be updated together, at one version.
 - The first lesson with private recordings waits for 7 kB more before its signed links are asked for. Playing after a tap is no different on an iPhone: the links are fetched before it.
-- An open tab may ask for a part that a release removed. #990's reload covers the live connection (#1063). File storage doesn't reload, so that no lesson loses its answers. It is asked for again, under a new address where the browser remembers the failure (Chrome before about 159). Safari's error names no file, so if it remembers too (not measured), recordings wait for the next page load.
+- An open tab may ask for a part that a release removed. #990's reload covers the live connection (#1063). File storage doesn't reload, so that no lesson loses its answers. It is asked for again, and the failure is kept from sticking as [`loadAgain.ts`](../../src/core/loadAgain.ts) says (#1612).
