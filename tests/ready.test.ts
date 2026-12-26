@@ -126,6 +126,27 @@ echo "$*" >>"${at('placed')}"
     'gh',
     `cd "${fake}"
 for filter; do :; done
+# What a poll reads. jq is started only when the file or the filter differ from the last time, in
+# shell built-ins: jq at each of 270 polls took most of a test's time.
+slurp() {
+  all=
+  while IFS= read -r line || [ -n "$line" ]; do all="$all$line
+"; done <"$1"
+}
+polled() {
+  slurp "$1"
+  now="$filter
+$all"
+  all=
+  { slurp "kept-$1.of"; } 2>/dev/null
+  if [ "$all" != "$now
+" ]; then
+    jq -r "$filter" "$1" >"kept-$1" || return 1
+    printf '%s\\n' "$now" >"kept-$1.of"
+  fi
+  slurp "kept-$1"
+  printf %s "$all"
+}
 # After the place is taken, as many calls that match the flaky pattern fail as are left.
 if [ -f left ] && [ -f placed ] && [ "$(cat left)" -gt 0 ] && echo "$*" | grep -qe "$(cat flaky)"; then
   echo $(($(cat left) - 1)) >left
@@ -136,10 +157,10 @@ case "$*" in
 */logs) cat log ;;
 */jobs\\?*) cat jobs ;;
 *workflows/ci.yml/runs*) cat runs ;;
-*actions/runs\\?head_sha=*) jq -r "$filter" commit-runs ;;
+*actions/runs\\?head_sha=*) polled commit-runs ;;
 *check_name=all*) # the full run's checks are there once it is marked ready
-  if [ -f marked ] || [ -f commit-runs ]; then jq -r "$filter" full; else jq -r "$filter" older 2>/dev/null || echo 0; fi ;;
-*commits/$(git -C "${repo}" rev-parse HEAD)/check-runs*) jq -r "$filter" checks ;;
+  if [ -f marked ] || [ -f commit-runs ]; then polled full; else jq -r "$filter" older 2>/dev/null || echo 0; fi ;;
+*commits/${sha}/check-runs*) polled checks ;;
 *check-runs*) echo '{"total_count":0,"check_runs":[]}' | jq -r "$filter" ;;
 *pulls/1*) jq -r "$filter" pull ;;
 *) exit 1 ;;
@@ -151,7 +172,8 @@ esac`,
 [ ! -f "${at('moves')}" ] || cp "${at('moves')}" "${at('pull')}"
 ! { [ -f "${at('red')}" ] && echo "$*" | grep -qF -e "$(cat "${at('red')}")"; }`,
   );
-  tool('sleep', ':');
+  // A copy, never a link: a test that writes its own `sleep` would write through to the system's.
+  copyFileSync('/usr/bin/true', at('sleep'));
 });
 afterEach(() => {
   rmSync(repo, { recursive: true, force: true });

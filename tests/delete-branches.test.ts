@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -18,9 +19,6 @@ const LIST = 'docs/archive/branches-2026-12-26.md';
 const ARCHIVE = 'claude/archive-2026-12-26';
 const PHRASE = 'delete 147 branches';
 let tmp: string;
-beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'delete-branches-'));
-});
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 const env = {
@@ -45,20 +43,24 @@ type Options = {
   extra?: string;
 };
 
-function setup({ there = ['claude/a', 'claude/b', 'release/1.0'], ...o }: Options = {}) {
-  const base = mkdtempSync(join(tmp, 'w-'));
-  const origin = join(base, 'origin.git');
-  const dir = join(base, 'work');
-  const bin = join(base, 'bin');
+// The remote and the checkout, built once: each test gets a copy of its own.
+let listed: string;
+let archive: string;
+let outside: string;
+beforeAll(() => {
+  tmp = mkdtempSync(join(tmpdir(), 'delete-branches-'));
+  const origin = join(tmp, 'template', 'origin.git');
+  const dir = join(tmp, 'template', 'work');
   execFileSync('git', ['init', '-q', '--bare', origin]);
   execFileSync('git', ['init', '-q', '-b', 'dev', dir]);
   git(dir, 'commit', '-qm', 'start', '--allow-empty');
-  const listed = git(dir, 'rev-parse', 'HEAD');
+  listed = git(dir, 'rev-parse', 'HEAD');
   git(dir, 'commit', '-qm', 'later', '--allow-empty');
-  const archive = git(dir, 'rev-parse', 'HEAD');
+  archive = git(dir, 'rev-parse', 'HEAD');
   git(dir, 'commit', '-qm', 'not in the archive', '--allow-empty');
-  const outside = git(dir, 'rev-parse', 'HEAD');
-  git(dir, 'remote', 'add', 'origin', origin);
+  outside = git(dir, 'rev-parse', 'HEAD');
+  // Relative, so that a copy points at its own remote.
+  git(dir, 'remote', 'add', 'origin', '../origin.git');
   git(
     dir,
     'push',
@@ -67,8 +69,29 @@ function setup({ there = ['claude/a', 'claude/b', 'release/1.0'], ...o }: Option
     `${archive}:refs/heads/${ARCHIVE}`,
     `${listed}:refs/tags/v1`,
     ...['main', 'dev', 'claude/unlisted'].map((n) => `${listed}:refs/heads/${n}`),
-    ...there.map((n) => `${n === o.unheld ? outside : listed}:refs/heads/${n}`),
+    // Sent only so that the remote holds it; the branch goes again.
+    `${outside}:refs/heads/outside`,
   );
+  git(origin, 'update-ref', '-d', 'refs/heads/outside');
+  // The script itself, told this repo's archive commit.
+  mkdirSync(join(dir, 'scripts'));
+  writeFileSync(
+    join(dir, 'scripts', 'delete-branches.sh'),
+    readFileSync(script, 'utf8').replace(/^archive_sha=.*$/m, `archive_sha=${archive}`),
+  );
+});
+
+function setup({ there = ['claude/a', 'claude/b', 'release/1.0'], ...o }: Options = {}) {
+  const base = mkdtempSync(join(tmp, 'w-'));
+  const origin = join(base, 'origin.git');
+  const dir = join(base, 'work');
+  const bin = join(base, 'bin');
+  cpSync(join(tmp, 'template'), base, { recursive: true });
+  execFileSync('git', ['-C', origin, 'update-ref', '--stdin'], {
+    input: there
+      .map((n) => `create refs/heads/${n} ${n === o.unheld ? outside : listed}\n`)
+      .join(''),
+  });
 
   const names = [...there];
   while (names.length < (o.total ?? 147)) names.push(`claude/long-gone-${names.length}`);
@@ -93,13 +116,6 @@ function setup({ there = ['claude/a', 'claude/b', 'release/1.0'], ...o }: Option
       '</details>',
     ].join('\n'),
   );
-  // The script itself, told this repo's archive commit.
-  mkdirSync(join(dir, 'scripts'));
-  writeFileSync(
-    join(dir, 'scripts', 'delete-branches.sh'),
-    readFileSync(script, 'utf8').replace(/^archive_sha=.*$/m, `archive_sha=${archive}`),
-  );
-
   // The line for GitHub's places: base/places is what it says, "fail" an error, none means empty.
   writeFileSync(
     join(dir, 'scripts', 'places.sh'),

@@ -423,12 +423,16 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
   *head_sha=*event=push*)
   # The test of a merge: GitHub runs what was pushed to the branch, and only that.
   m=\${2#*head_sha=}; m=\${m%%&*}
-  if [ "$(git -C "${repo}" rev-parse -q --verify refs/heads/claude/premerge-1)" != "$m" ]; then
+  # Built-ins here and below: this is asked 180 times, and each program started costs.
+  have=
+  { read -r have <"${repo}/.git/refs/heads/claude/premerge-1"; } 2>/dev/null
+  if [ "$have" != "$m" ]; then
     echo read
     exit 0
   fi
   # One letter of calls.reads for each poll: f, the call fails; q, the run is still queued.
-  reads=$(cat "${calls}.reads" 2>/dev/null)
+  reads=
+  { read -r reads <"${calls}.reads"; } 2>/dev/null
   if [ -n "$reads" ]; then
     echo "\${reads#?}" >"${calls}.reads"
     case $reads in
@@ -436,7 +440,9 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
     q*) echo read; echo 7:queued:null; exit ;;
     esac
   fi
-  grep -qs "^$m " "${calls}.pushed" || echo "$m $(git -C "${repo}" log -1 --format=%P "$m")" >>"${calls}.pushed"
+  seen=
+  { while read -r had _; do [ "$had" != "$m" ] || seen=1; done <"${calls}.pushed"; } 2>/dev/null
+  [ "$seen" ] || echo "$m $(git -C "${repo}" log -1 --format=%P "$m")" >>"${calls}.pushed"
   if [ -f "${calls}.premerge" ]; then jq -r "$filter" "${calls}.premerge"; exit; fi
   # The two pieces: each passes without the other.
   c=success
@@ -468,8 +474,8 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
       );
       chmodSync(join(repo, '.git', 'bin', 'gh'), 0o755);
       // No real waiting between polls.
-      put('.git/bin/sleep', '#!/bin/sh\n');
-      chmodSync(join(repo, '.git', 'bin', 'sleep'), 0o755);
+      // A copy, never a link: writing to a link would change the system's program.
+      copyFileSync('/usr/bin/true', join(repo, '.git', 'bin', 'sleep'));
       github(green);
       says(null);
       checkpoints();
