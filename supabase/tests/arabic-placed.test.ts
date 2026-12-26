@@ -1,4 +1,5 @@
 import type { PGlite } from '@electric-sql/pglite';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { subjectApi } from '../../src/core/progress/subjectApi.ts';
 import { supabaseStore } from '../../src/core/progress/supabaseStore.ts';
@@ -28,18 +29,20 @@ const rows = async (sql: string, params: unknown[] = []) => (await db.query(sql,
 let offline = false;
 const sizes: number[] = [];
 const page = () => {
-  const client = standInClient(rows);
-  const rpc = client.rpc.bind(client);
-  client.rpc = async (fn, args) => {
-    if (fn === 'save_session') {
-      sizes.push((JSON.parse(JSON.stringify(args['p_events'] ?? [])) as unknown[]).length);
-      if (offline && args['p_state'] == null) return { error: { message: 'offline' } };
-    }
-    return rpc(fn, args);
+  const stand = standInClient(rows);
+  const client = {
+    from: stand.from,
+    async rpc(fn: string, args: Record<string, unknown>) {
+      if (fn === 'save_session') {
+        sizes.push((args['p_events'] as unknown[] | null)?.length ?? 0);
+        if (offline && args['p_state'] == null) return { error: { message: 'offline' } };
+      }
+      return stand.rpc(fn, args);
+    },
   };
   return subjectApi<ArabicProgress>(
     { id: 'arabic', skills: ['listen', 'read'] },
-    supabaseStore(client as never),
+    supabaseStore(client as unknown as SupabaseClient),
   );
 };
 

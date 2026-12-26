@@ -4,7 +4,7 @@
 - **Epic:** [#150](https://github.com/Adamzvulun/Liron/issues/150), the second M3 sprint, after E12.
 
 ## The short version
-- **The word path opens after the script course.** It starts once you pass "The Painted Sign" (chapter 1 of "The Long Road In"), when every letter is yours.
+- **The word path opens after the script course.** It starts once you pass "The Painted Sign" (chapter 1 of "The Long Road In"), when every letter is yours. A player placed past the letters (#1550, below) has it too.
 - **The first 300 words come from the deck's A1 words and verbs, in 10 chapters of 30, grouped by topic.** The most useful topics come first: greetings and people, then questions and family. Words 301–840 (the rest of A1), 841–1,560 (A2 words), 1,561–2,250 (B1 words), 2,251–2,310 (B2 words) and 2,311–2,490 (more B1 words) are in.
 - **Each word is met with its native recording, its meaning, how it sounds in Hebrew letters, and a deck sentence when the deck has one.** The deck has few sentences, so this is the main open question (section 3).
 - **Practice is the same four moves as the letters:** meet, listen, read, recall. FSRS schedules each word, and Glicko rates you in listen and read.
@@ -420,6 +420,10 @@ Micro-stories made only of words you know: **the regulars' tales (#491, 2026-11-
   - XP is about 10 a minute (economy);
   - events `word-session`, and `word-90` for 90% or better. Their daily contracts (2 word sessions, 15 gold; a session at 90%, 20 gold) are only offered once you've had a word session on an earlier day ([economy](economy.md#daily-contracts)).
 - **The chapter gate:** like the letters, 90% in two sessions in a row, the second on a later day. Then the next chapter's words start coming. A chapter passes only once you have met every one of its words (2026-11-15 review): two good sessions early in a chapter of 30 used to pass it with words still unseen.
+
+**A player placed further on** (`placed`, #1550: letter lessons first, then word chapters) has the word path and Sit and talk once every letter lesson is within it, and the singer’s corner once chapter 5 is. The regular at the table is their own chapter’s. The Painted Sign and the regulars’ trials behind them are taken from Your journey, in order (`?open=skipped`). While placed, the rank panel has “Start from the beginning”: lesson 1 and word chapter 1, and everything earned stays; the word path stays open once a word session was finished.
+
+**A later trial passed first** pays its XP at once and its chest later, because the database counts `trial-N` only after `trial-(N-1)`. Arabic saves therefore carry passed trials again (`trialEvents.ts`): all of them when a pass fills the gap, in saves of at most 50 events, and otherwise up to 45 a session, the next part each time, so a lost save is made up. A repeat pays nothing more.
 
 ## 5. The regulars ("The Long Road In", chapters 2 onward) (#161, #205)
 - **Chapter numbers are plain numbers** ("Chapter 88: The Monk and the Swallows"), in both questlines, since 2026-11-11: Adam didn't like the Roman numerals. The Roman numerals below (II, LXXXVIII) are the same chapters, as the notes were written at the time.

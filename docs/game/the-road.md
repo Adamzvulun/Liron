@@ -12,7 +12,7 @@
 4. **Nothing is locked that is open today.** The road orders; it doesn't forbid. A player who wanders into a station early simply finds that step already done when the road gets there.
 5. **Every station, trial and rank is a step exactly once.** After its step a station stays open as practice, and the daily contracts keep pointing at it.
 
-**Why rule 2 matters (don't change it):** a saved "current step" could disagree with real progress, would need a migration for every player, and would break whenever the road is edited. A list of checks can't go out of step, works for an existing player the day it ships, and makes "exactly one next step" true by construction. A player placed further on (`placed`, #1548) also has every step before the start counted as done (`morse/road.ts`). The cost is one constraint: **a check must never go from true back to false** (the one exception is starting over, which a placed player asks for). Use counters that only grow, lists that only gain, and ranks taken. Never use a value that can fall: the lesson streak, the last drill's speed (`sending.ditMs`; use `sending.fastest`), a rating.
+**Why rule 2 matters (don't change it):** a saved "current step" could disagree with real progress, would need a migration for every player, and would break whenever the road is edited. A list of checks can't go out of step, works for an existing player the day it ships, and makes "exactly one next step" true by construction. A player placed further on (`placed`, #1548, #1550) also has every step before the start counted as done (`road.ts` of each subject). The cost is one constraint: **a check must never go from true back to false** (the one exception is starting over, which a placed player asks for). Use counters that only grow, lists that only gain, and ranks taken. Never use a value that can fall: the lesson streak, the last drill's speed (`sending.ditMs`; use `sending.fastest`), a rating.
 
 ## 2. What exists today
 
@@ -45,9 +45,9 @@
 | The echo well, 8 sound pairs in order | from the start | `echo.heard`, `.rounds` |
 | Shadowing, at the echo well | from the start | `echo.shadowed` |
 | The Painted Sign (trial) | all 8 lessons passed | `guest` |
-| The innkeeper's table: 124 word chapters (113 from the deck, 11 from Maknuune, #779), 30 words each (same pass rule) | guest (`wordsOpen`) | `words.chapter`, `.met`, `.sessions` |
+| The innkeeper's table: 124 word chapters (113 from the deck, 11 from Maknuune, #779), 30 words each (same pass rule) | guest, placed past the letters, or a word session once finished (`wordsOpen`) | `words.chapter`, `.met`, `.sessions` |
 | 113 regulars' trials (the Maknuune chapters have none) | that word chapter passed | `words.trials` |
-| Sit and talk | guest; with your road's regular and every regular whose trial you passed | `chat.chats`, `.best`, `.met` |
+| Sit and talk | with the word path (`wordsOpen`); with your road's regular and every regular whose trial you passed | `chat.chats`, `.best`, `.met` |
 | Ranks: Stranger, Guest, Traveler, Neighbor, Friend, Local, Storyteller | each rank's conditions, in ladder order | `ranks` |
 
 ## 3. The breaks, and the fix for each

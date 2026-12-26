@@ -105,6 +105,7 @@ Code: `src/subjects/arabic/`. Each step below is the design above, made real.
 - **"The Long Road In", chapter I** (#43, `content/arabic/questline.json`, `questline.ts`):
   - The road has a milestone per lesson. Each passed lesson lights one, and its story beat shows in the story panel.
   - When all 8 are lit, the gate opens on **the Painted Sign** (`lesson/Trial.tsx`). You read 30 words from every letter, and 90% passes.
+  - A player placed past every letter (#1550) finds it in Your journey instead of at the gate ([core words §4](arabic-core-words.md)).
   - Passing pays +50 XP and makes you ضيف (Guest) at the rank button. Before that you're غريب (Stranger).
   - The chapter covers all 8 lessons, not 1–3 as section 6 first said: one milestone per lesson reads better on the road.
 - **Vowel marks** (#40, `content/arabic/marks.json`, `marks.ts`):

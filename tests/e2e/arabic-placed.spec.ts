@@ -359,10 +359,13 @@ test('placed at word chapter 4: the hall, the square and the journey stand there
   // One skipped trial has a button, the first; the regulars' after it have none yet.
   await expect(button(page, FACE)).toHaveCount(1);
   await expect(button(page, face(1))).toBeVisible();
+  // Chapter 4’s word lesson bears its trial’s name, so it has a button of its own to count.
   for (const road of [2, 3, 4])
     await expect(
       button(page, new RegExp(`(Play|Visit)( again)?: .*${trialName(road)}`)),
-    ).toHaveCount(0);
+    ).toHaveCount(
+      ARABIC_ROAD.filter((s) => s.kind !== 'trial' && s.title.includes(trialName(road))).length,
+    );
   await press(page, journey(page).getByRole('button', { name: chapterName(5), exact: true }));
   await expect(journey(page).getByRole('button', { name: /again/i })).toHaveCount(0);
 });
@@ -835,4 +838,13 @@ test('the question and the skipped chapters pass an accessibility scan and fit 3
   await expect(button(page, face(1))).toBeVisible();
   expect(await problems()).toEqual([]);
   expect(await sideways()).toBeLessThanOrEqual(0);
+});
+
+test('a placed player sits with the regular of their own chapter at the inn', async ({ page }) => {
+  await signedInPlaced(page, ONE_CHAPTER);
+  await page.goto('/caravanserai?open=chat');
+  const who = (road: number) => REGULARS.find((r) => r.number === road)?.who.split(',')[0] ?? '';
+  await expect(page.getByText(who(3)).first()).toBeVisible();
+  await expect(page.getByText(who(2))).toHaveCount(0);
+  await expect(page.locator('main')).not.toContainText(/Painted Sign first/);
 });

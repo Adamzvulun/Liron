@@ -42,7 +42,7 @@ An `ol` with real numbers (`<li value={14}>`), so a gap shows what was skipped.
 - A ten, opened: `border-left: 2px solid var(--board-dash)`, `padding: 0 0 var(--space-3) var(--space-3)`.
 - `.playing-again`: centered, `fit-content`, `--board`, `--cream`, `--radius-small`, padding `--space-1` `--space-3`, `--text-sm` 700, `--space-3` below.
 
-## A player placed further on (#1548)
+## A player placed further on (#1548, #1550)
 - A step before the start that was never done (`skipped`) shows no story, and its button says “Play” or “Visit”, without “again”; played, the line reads “Practice: your road stays where it is.” and the end offers “Play once more”.
 - The first skipped trial has “Face the trial”, taken for real; the later ones have no button yet.
 - A chapter with such steps says “Before your start”, or “3 of 11 steps done · the rest before your start”, never “All … done”; a finished road then says it has reached its end, not that you walked it all.
