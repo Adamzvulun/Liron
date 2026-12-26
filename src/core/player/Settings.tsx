@@ -324,7 +324,7 @@ export function StoriesGroup({
     <Group title="Your stories" icon="stories" heading={heading}>
       {stories.map((s) => {
         // The profile isn’t read: the halls are named, as the name’s row is, with nothing said.
-        if (!off) return <PlainRow key={s.id} title={s.place} note={null} />;
+        if (!off) return <PlainRow key={s.id} title={s.place} note={s.teaches} />;
         const isOn = !off.includes(s.id);
         const stays = isOn && followed.length === 1;
         // Gone by itself if the save lands after all.
@@ -333,6 +333,7 @@ export function StoriesGroup({
           <SwitchRow
             key={s.id}
             title={s.place}
+            under={s.teaches}
             note={
               couldnt ? 'Couldn’t save that. Try again.' : stays && 'At least one story stays on.'
             }

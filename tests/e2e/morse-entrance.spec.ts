@@ -110,7 +110,8 @@ async function savedOnce(page: Page, sent: Sent, place: Record<string, unknown>)
 const at = (known: number, effWpm: number) => ({
   unlocked: known ? Math.min(41, known + 1) : 2,
   placed: known,
-  effWpm,
+  // At the very beginning they are a new player: the space they tried isn’t kept.
+  effWpm: known ? effWpm : 6,
 });
 
 /** A signed-in player whose rounds can be heard. Before the page is opened. */
@@ -546,6 +547,79 @@ test('a placed player at the road’s end isn’t told every step was walked', a
   await expect(journey).not.toContainText(/all \d+ steps walked/i);
 });
 
+test('nothing passed with Medium: “Start here” leaves a new player’s space', async ({ page }) => {
+  test.setTimeout(90_000);
+  const sent = await player(page);
+  await page.goto('/signal-tower?open=entrance');
+  await takeTest(page, [
+    [2, 0],
+    [1, 0],
+  ]);
+  await press(page, button(page, HERE));
+  await savedOnce(page, sent, at(0, 10));
+});
+
+test('the phone’s Back on “Start earlier” shows the result again, then the hall', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const sent = await player(page);
+  await page.goto('/signal-tower');
+  await press(page, lessonsSign(page));
+  await press(page, button(page, OFFER));
+  await takeTest(page, [
+    [2, 0],
+    [1, 30],
+  ]);
+  await press(page, button(page, EARLIER));
+  await expect(theBeginning(page)).toBeVisible();
+  await page.goBack();
+  await expect(button(page, HERE)).toBeVisible();
+  await expect(main(page)).toContainText(/lesson\s*8\b/i);
+  await page.goBack();
+  await expect(rooms(page)).toBeVisible();
+  expect(sent).toEqual([]);
+});
+
+// The two ways off that card: each takes the card’s own history step out before it leaves.
+for (const [way, name] of [
+  ['“← Tower hall”', /^← /],
+  ['a start chosen', /very beginning/i],
+] as const)
+  test(`${way} on “Start earlier” leads to the hall`, async ({ page }) => {
+    test.setTimeout(90_000);
+    await player(page);
+    await page.goto('/signal-tower');
+    await press(page, lessonsSign(page));
+    await press(page, button(page, OFFER));
+    await takeTest(page, [
+      [2, 0],
+      [1, 30],
+    ]);
+    await press(page, button(page, EARLIER));
+    // One history step at a time: browsers differ in what two asked for at once come to.
+    await page.evaluate(() => {
+      const go = history.go.bind(history);
+      let under = false;
+      addEventListener('popstate', () => (under = false), true);
+      history.go = (n) => {
+        if (under) document.body.dataset['overlapped'] = 'yes';
+        under = true;
+        go(n);
+      };
+    });
+    await press(page, button(page, name));
+    await expect(rooms(page)).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(rooms(page)).toBeVisible();
+    await expect(page.locator('body')).not.toHaveAttribute('data-overlapped', 'yes');
+    // On the hall’s own history entry, with nothing of the test left over it.
+    expect(await page.evaluate(() => [history.state?.station, history.state?.wmStep])).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
 // ---- leaving, failing and hurrying -------------------------------------------------------------
 
 test('left between rounds or in one, nothing is sent, and the test can be taken again', async ({
@@ -859,17 +933,52 @@ test('on a small phone every card fits, and the longest round’s keys are all i
   await fits(page);
 });
 
+test('on a computer, a round with every letter opens at its title and progress bar', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await player(page);
+  await page.setViewportSize({ width: 1366, height: 657 });
+  await page.goto('/signal-tower?open=entrance');
+  let go = button(page, TEST);
+  for (const n of [1, 2, 3]) {
+    if (n > 1) go = await between(page, n);
+    await round(
+      page,
+      () => go.click(),
+      30,
+      async () => {
+        if (n < 3) return;
+        await expect(page.locator('.lesson__pad .lesson__key')).toHaveCount(KOCH.length);
+        for (const part of [page.locator('.lesson__kicker'), running(page)])
+          await expect(part).toBeInViewport({ ratio: 1 });
+      },
+    );
+  }
+});
+
 // As accessibility.spec.ts (ADR 0051): on a release and locally.
 test('each card of the test passes an accessibility scan', async ({ page }) => {
   test.skip(!!process.env.CI && process.env.PHONE_ALL !== '1', 'on a release, and locally');
   test.setTimeout(120_000);
   await player(page);
   await page.setViewportSize({ width: 320, height: 640 });
-  const scan = async (card: string) => {
+  const scan = async (card: string, clockHeld = false) => {
     await fadesDone(page);
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .analyze();
+    const axe = new AxeBuilder({ page }).withTags([
+      'wcag2a',
+      'wcag2aa',
+      'wcag21a',
+      'wcag21aa',
+      'wcag22aa',
+    ]);
+    // axe puts its report together in a page of its own, and stepping the held clock steps that
+    // page too, as it closes. Legacy mode stays in this page; all it skips is other-origin frames.
+    if (clockHeld) {
+      expect(page.frames(), 'no frame to miss').toHaveLength(1);
+      axe.setLegacyMode();
+    }
+    const { violations } = await axe.analyze();
     expect(
       violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`)),
       card,
@@ -889,7 +998,7 @@ test('each card of the test passes an accessibility scan', async ({ page }) => {
     async () => {
       // The clock is held for the round, and the scanner waits on timers: step it along.
       let done = false;
-      const scanned = scan('a round').finally(() => (done = true));
+      const scanned = scan('a round', true).finally(() => (done = true));
       while (!done) await page.clock.runFor(1);
       await scanned;
     },
