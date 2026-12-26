@@ -238,7 +238,11 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
             {!(replay && phrases.every((p) => progress.phrasesMet.includes(p.id))) && (
               <Button
                 kind={phrases.every((p) => progress.phrasesMet.includes(p.id)) ? 'plain' : 'main'}
-                onClick={() => setStage({ kind: 'meet', index: 0 })}
+                onClick={() => {
+                  // At large text the card’s “Next” comes under a second tap (#1412).
+                  guardTap();
+                  setStage({ kind: 'meet', index: 0 });
+                }}
               >
                 Meet the phrases
               </Button>
@@ -405,11 +409,6 @@ function MeetPhrase({
   useEffect(() => {
     play(phrase.audio);
   }, [play, phrase.audio]);
-  // The card's “Next” can come under a second tap, at large text (#1412).
-  useEffect(() => {
-    guardPage();
-    guardTap();
-  }, []);
   return (
     <div className="lesson__card wood-board arabic__meet">
       <p className="lesson__kicker">
@@ -447,9 +446,7 @@ function Understand({
   const [picked, setPicked] = useState<string | null>(null);
   // “Next” takes the focus: not for the Enter that answered, still held (#1412).
   useEffect(() => {
-    if (picked === null) return;
-    guardPage();
-    guardTap();
+    if (picked !== null) guardPage();
   }, [picked]);
   const { phrase } = question;
   const deaf = picked === null && sound.deaf([phrase.audio]);
