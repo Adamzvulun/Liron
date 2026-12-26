@@ -28,7 +28,7 @@ Settings' open-in-place row (`settings__row`, `__press`, `__note`, `__arrow`, `i
 ## The steps
 An `ol` with real numbers (`<li value={14}>`), so a gap shows what was skipped.
 
-- **Done:** title (`road__step`), story (`road__beat`, through `text`), then a `plain` `Button`. "Play again" goes through the guard. "Visit again" opens a room that keeps its own rules (chat, radio, finale, sending), because there things do count. Each button's name ends with the step (": Lamp P"). A rank has no button and no word about it. Until #1533 and #1534, no "Play again" shows.
+- **Done:** title (`road__step`), story (`road__beat`, through `text`), then a `plain` `Button`. "Play again" goes through the guard. "Visit again" opens a room that keeps its own rules (chat, radio, finale, sending), because there things do count. Each button's name ends with the step (": Lamp P"). A rank has no button and no word about it. Until #1533, no "Play again" shows in the Caravanserai.
 - The slate is “Visit again”. “A Few Letters” is a letters lesson: “Play again” with #1533, so no button before it. The innkeeper’s table and the two steps that count words are “Visit again”.
 - **You are here** (`aria-current="step"`): the `road-next__done` box with kicker "You are here", the title, the invite and the screen's one gold button, "Go". For a rank, Go leads to the hall, where the rank is taken.
 - **While that step waits:** the waiting line takes the invite's place ("The road goes on tomorrow: Milestone 1."), and the button is "Next: ⟨what the hall's bar says⟩".
