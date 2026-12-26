@@ -690,6 +690,42 @@ test.describe('each kind of step, played again (#1533)', () => {
     expect(await savedState(page)).toStrictEqual(kind.state);
   });
 
+  test.describe('a double tap on the last “Skip it”, on a phone at 200% text', () => {
+    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+    test('presses neither way on, and a later press does', async ({ page }) => {
+      const kind = KINDS.find((k) => k.step === 'the-echo-well') as Kind;
+      await openJourney(page, kind.state, kind.rows);
+      await page.route('**/storage/v1/object/sign/private-media/**', (route) =>
+        route.request().method() === 'GET' ? route.abort() : route.fallback(),
+      );
+      // 200% text: the root is 112.5% of the browser's size, so twice that is 225%. From before
+      // the journey is left, as a player has it: the way back returns to where the page was.
+      await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+      await page.evaluate(() => document.fonts.ready);
+      const row = await toPlayAgain(page, kind.step);
+      await row.click();
+      await begin(page, kind);
+      const skip = page.getByRole('button', { name: 'Skip it' });
+      for (let i = 1; i <= 10; i++) {
+        await expect(page.getByText(`Which sound? · ${i} of 10`)).toBeVisible();
+        if (i < 10) await press(skip);
+      }
+      await skip.scrollIntoViewIfNeeded();
+      const box = await skip.boundingBox();
+      if (!box) throw new Error('no button on screen');
+      const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
+      await page.touchscreen.tap(...spot);
+      await page.waitForTimeout(80);
+      await page.touchscreen.tap(...spot);
+      await expect(page.getByText('Session done')).toBeVisible();
+      await expect(page.getByText(PLAYING)).toBeVisible();
+      await pastDoubleTap(page);
+      await endBack(page).tap();
+      await backAt(page, row);
+    });
+  });
+
   test('an account without the deck reads the same words as at the lesson’s own door', async ({
     page,
   }) => {
