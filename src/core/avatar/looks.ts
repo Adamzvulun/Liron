@@ -479,7 +479,7 @@ export function parseLook(raw: unknown, owned: ReadonlySet<string> = new Set()):
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.keys(raw).length === 0) {
     return DEFAULT_LOOK;
   }
-  // Read by hand, not with zod, which the square would then download (#1611).
+  // Read by hand, not with zod, which the first load would then carry (#1611).
   const saved = raw as Record<string, unknown>;
   const look: Look = {
     build: oneOf(BUILDS, saved.build) ?? 'average',

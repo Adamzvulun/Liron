@@ -4,7 +4,7 @@ import type { Item, Lesson } from './schema.ts';
 
 const PAGE = 1000; // PostgREST's default page size on Supabase
 
-/** The row checks come with a hall’s first pack, not with the square: they bring zod (#1611). */
+/** The row checks come with a hall’s first pack, not with the first load: they bring zod (#1611). */
 export const loadSchema = loadAgain(() => import('./schema.ts'));
 
 /**

@@ -6,7 +6,7 @@ import { memoryStore } from '../progress/store.ts';
 import { subjectApi } from '../progress/subjectApi.ts';
 import { ContentPack, Media } from './schema.ts';
 
-// The square tests these two by hand; the reference is what it asked the schema before (#1611).
+// These two are tested by hand before any pack is read; the reference is what it asked the schema before (#1611).
 const api = subjectApi({ id: 'arabic' }, memoryStore());
 const why = (asked: Promise<unknown>) => asked.then(String, (e: Error) => e.message);
 
@@ -20,7 +20,8 @@ const text = fc.oneof(
 const input = fc.oneof(
   { weight: 6, arbitrary: text },
   text.map((t) => [t]),
-  fc.anything(),
+  // No key `toString`: `{ toString: 0 }` can’t be read as text at all, and no caller sends one.
+  fc.anything({ key: fc.string().filter((k) => k !== 'toString') }),
 );
 
 describe('a source and a media path, whatever is asked for', () => {

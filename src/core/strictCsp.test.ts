@@ -8,7 +8,7 @@ vi.mock('zod/mini', async (real) => {
 });
 
 describe('zod under a CSP that forbids eval', () => {
-  it('is set up without loading zod, which the square has no use for (#1611)', async () => {
+  it('is set up without loading zod, which the first load has no use for (#1611)', async () => {
     await import('./strictCsp.ts');
     expect(zod.loaded).toBe(false);
   });

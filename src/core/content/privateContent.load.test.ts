@@ -28,7 +28,11 @@ const empty = () => {
 describe('the row checks (#1611)', () => {
   it('aren’t loaded with the app, and are asked for beside the first request', async () => {
     expect(schema.asked).toBe(false);
-    void loadPrivatePack(silent(), 'arabic', 'deck');
+    const client = silent();
+    const from = vi.spyOn(client, 'from');
+    void loadPrivatePack(client, 'arabic', 'deck');
+    // Before any await: the rows don’t wait for the checks.
+    expect(from).toHaveBeenCalled();
     await vi.waitFor(() => expect(schema.asked).toBe(true));
   });
 

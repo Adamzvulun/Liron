@@ -143,15 +143,19 @@ describe('the first load', () => {
   it('reaches no zod from main.tsx', () => {
     const seen = new Set([join(SRC, 'main.tsx')]);
     const zod: string[] = [];
+    // A relative import the walk can’t follow would hide whatever is behind it.
+    const unfollowed: string[] = [];
     for (const file of seen) {
       for (const [, spec = ''] of readFileSync(file, 'utf8').matchAll(STATIC)) {
         if (/^zod\b/.test(spec)) zod.push(relative(SRC, file));
-        const target = resolve(dirname(file), spec);
-        if (spec.startsWith('.') && /\.tsx?$/.test(spec)) seen.add(target);
+        if (!spec.startsWith('.')) continue;
+        if (/\.tsx?$/.test(spec)) seen.add(resolve(dirname(file), spec));
+        else if (!/\.(css|json)$/.test(spec)) unfollowed.push(`${relative(SRC, file)}: ${spec}`);
       }
     }
     // The walk got past main.tsx.
     expect(seen).toContain(join(CORE, 'progress', 'subjectApi.ts'));
+    expect(unfollowed).toEqual([]);
     expect(zod).toEqual([]);
   });
 });
