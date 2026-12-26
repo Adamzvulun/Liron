@@ -69,6 +69,8 @@ async function find(
 ): Promise<Found | null> {
   if (!subject.road || !subject.building) return null;
   try {
+    // Beside the read, not after it (#137). A failure here is asked for again by `road`.
+    subject.fetchRoad?.().catch(() => {});
     const [state, facts] = await Promise.all([
       sources.loadState(subject.id),
       sources.facts?.().catch(() => ASSUMED_FACTS) ?? ASSUMED_FACTS,

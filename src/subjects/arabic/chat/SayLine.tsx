@@ -13,6 +13,7 @@ const PROBLEM: Record<string, string> = {
   'site-limit': 'The listening is used up for everyone today. Type your line instead.',
   'too-big': 'That was too long. Say a shorter line.',
   'not-allowed': 'Listening isn’t open to your account. Type your line instead.',
+  resting: 'Listening is resting for now. Type your line instead.',
 };
 
 export function SayLine({

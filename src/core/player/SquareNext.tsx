@@ -1,6 +1,7 @@
 // The square's Next bar (#1010): the one thing to do now, and on a computer the whole Quests
 // list behind a button. A phone has the dock's Quests, which leads to the Notice Board.
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { headingFor } from '../placeCode.ts';
 import type { SubjectInfo } from '../subject.ts';
 import { Button, ButtonLink } from '../ui/Button.tsx';
 import { PLACE_ICONS } from '../ui/icons.ts';
@@ -83,7 +84,7 @@ export function SquareNext({
         />
       )}
       {main && (
-        <ButtonLink className="hall-next__go" href={main.href}>
+        <ButtonLink className="hall-next__go" href={main.href} {...headingFor(main.href, subjects)}>
           Go
         </ButtonLink>
       )}

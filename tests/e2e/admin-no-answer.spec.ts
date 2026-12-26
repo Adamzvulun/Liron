@@ -182,7 +182,7 @@ test('the keeper’s code entered offline blames the connection', async ({ page 
 const broken = (of: Locator) =>
   of.evaluateAll((els) =>
     els.flatMap((el) => {
-      const card = el.closest('.admin-card, .admin-danger, table') ?? el;
+      const card = el.closest('.admin-card, .admin-danger, .admin-switch, table') ?? el;
       const css = getComputedStyle(card);
       const room =
         card.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight) + 1;
@@ -332,6 +332,36 @@ for (const width of [320, 390, 412])
     // The stack is asked for as it is opened.
     await health.getByRole('button', { name: 'Show stack' }).click();
     await expect(health.getByText(/TypeError: x/)).toBeVisible();
+    // The switches (#862): there, their words whole, each with a 44 px target.
+    const switches = health.getByRole('switch');
+    await expect(switches).toHaveCount(3);
+    expect.soft(await broken(health.locator('.admin-switch > span')), 'switches').toEqual([]);
+    for (const it of await switches.all()) {
+      await it.scrollIntoViewIfNeeded();
+      expect
+        .soft(
+          await it.evaluate((el) => {
+            const box = el.getBoundingClientRect();
+            const mid = box.top + box.height / 2;
+            return [mid - 21, mid + 21].map(
+              (y) => document.elementFromPoint(box.left + box.width / 2, y) === el,
+            );
+          }),
+          '44 px',
+        )
+        .toEqual([true, true]);
+    }
+    // Each name sits closer to its own switch, under it, than to the one above.
+    const gaps = await health.locator('.admin-switch').evaluateAll((rows) =>
+      rows.slice(1).map((row, i) => {
+        const above = rows[i]?.querySelector('input')?.getBoundingClientRect().bottom ?? 0;
+        const name = row.firstElementChild?.getBoundingClientRect();
+        const own = row.querySelector('input')?.getBoundingClientRect().top ?? 0;
+        return { above: (name?.top ?? 0) - above, own: own - (name?.bottom ?? 0) };
+      }),
+    );
+    expect(gaps).toHaveLength(2);
+    for (const gap of gaps) expect.soft(gap.above, 'above a name').toBeGreaterThan(gap.own);
     await holds(page, health, 'Health');
     // A figure with no room beside its name goes under it, whole, rather than in a thin column.
     expect(
