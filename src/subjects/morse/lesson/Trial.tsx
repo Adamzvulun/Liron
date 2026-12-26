@@ -17,7 +17,7 @@ import { Review, Run } from './Lesson.tsx';
 import { replayResult, type RunScore } from './score.ts';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
-import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
@@ -34,6 +34,7 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
   const player = useMemo(() => new MorsePlayer(), []);
   useEffect(() => () => player.close(), [player]);
   const replay = usePlayingAgain() !== null;
+  const before = useDoneBefore();
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -100,7 +101,7 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Chapter {chapter.number} · Trial</p>
           <h2 className="lesson__title">{trial.name}</h2>
-          {replay ? (
+          {before ? (
             // The trial's own words name the mark and the gate.
             <p>{trial.chars} characters. Type or tap each one as you hear it.</p>
           ) : (

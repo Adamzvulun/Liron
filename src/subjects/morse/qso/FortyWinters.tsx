@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { PlayAgainButtons } from '../../../core/road/PlayAgainButtons.tsx';
+import { usePlayingAgain } from '../../../core/road/replay.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { FinalePicture } from '../../../core/places/FinalePicture.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
@@ -276,17 +278,24 @@ function Missed({
 
 /** The finale screen: worth reaching. */
 function Finale({ xp, onRoom }: { xp: number; onRoom?: () => void }) {
+  // Opened by the keeper (#1554): nothing is won, so nothing is claimed.
+  const opened = usePlayingAgain() !== null;
   return (
     <div className="lesson__card wood-board finale__card">
       <FinalePicture place="beacon" light="light" alt={FINALE_STORY.screen} />
       <p className="lesson__kicker">The Silent Beacon · the end of the road</p>
       <h2 className="lesson__title">{FINALE_STORY.title}</h2>
       <p className="finale__epilogue">{FINALE_STORY.epilogue}</p>
-      <p className="finale__reward">
-        You are <strong>Keeper of the Hour</strong>. The beacon lens is in your wardrobe.
-      </p>
-      <p className="lesson__note round-xp">+{xp} XP</p>
+      {!opened && (
+        <>
+          <p className="finale__reward">
+            You are <strong>Keeper of the Hour</strong>. The beacon lens is in your wardrobe.
+          </p>
+          <p className="lesson__note round-xp">+{xp} XP</p>
+        </>
+      )}
       <div className="lesson__actions">
+        <PlayAgainButtons />
         {onRoom && <Button onClick={onRoom}>Somebody is calling: the Radio Room</Button>}
       </div>
     </div>

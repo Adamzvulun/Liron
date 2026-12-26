@@ -23,7 +23,7 @@ import { climb } from './ladder.ts';
 import { GATE_RUNS, replayResult, scoreCopy, SKIP, type RunScore } from './score.ts';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
-import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
@@ -53,6 +53,7 @@ export function KochLesson({ api }: { api: SubjectApi }) {
   useEffect(() => () => player.close(), [player]);
   const [seconds] = useState(runSeconds);
   const replay = usePlayingAgain() !== null;
+  const before = useDoneBefore();
 
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
@@ -170,7 +171,7 @@ export function KochLesson({ api }: { api: SubjectApi }) {
           warmup={isWarmup(progress, new Date())}
           trial={pendingTrial(progress)?.trial.name}
           allLit={progress.unlocked >= MORSE_CHARS.length}
-          replay={replay}
+          replay={before}
           onBegin={begin}
         />
       )}

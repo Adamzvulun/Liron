@@ -1,17 +1,34 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import type { Db } from '../auth/db.ts';
 import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
 import { PLACE_PATHS } from '../city/layout.ts';
+import { guardTap } from '../player/useDialogFocus.ts';
+import { navigate } from '../router.ts';
+import { hasDraft } from './draft.ts';
 import { samplesShown, setSamples } from '../fellowship/samples.ts';
 import { SignInAgain } from './SignInAgain.tsx';
-import { practiceHref, putAt, unlockAll, type TestSubject } from './test.ts';
+import {
+  findSteps,
+  keepTest,
+  practiceHref,
+  putAt,
+  stepsOf,
+  testKept,
+  unlockAll,
+  type Found,
+  type TestSubject,
+} from './test.ts';
 
-/** What is being asked to confirm: the index of a step, the start or everything. */
-export type Asking = number | 'start' | 'all' | null;
+/** What is being asked to confirm: a story's step (`<story>:<index>`), the start or everything. */
+export type Asking = `${string}:${number}` | 'start' | 'all' | null;
 
-const buttonOf = (a: Exclude<Asking, null>) =>
-  typeof a === 'number' ? `test-put-${a}` : `test-${a}`;
+/** The button that asked. A search shows both stories, so the other one's carry its name. */
+const buttonOf = (a: Exclude<Asking, null>, subject?: string) => {
+  if (a === 'start' || a === 'all') return `test-${a}`;
+  const [story, n] = a.split(':');
+  return story === subject ? `test-put-${n}` : `test-put-${story}-${n}`;
+};
 
 function Confirm({ text, onYes, onKeep }: { text: string; onYes: () => void; onKeep: () => void }) {
   return (
@@ -46,6 +63,8 @@ export function TestView({
   failed,
   door,
   level,
+  q = '',
+  onQ,
   onAt,
   onAsk,
   onDo,
@@ -62,9 +81,13 @@ export function TestView({
   failed: string | null;
   door: string;
   level: string;
+  /** What the search box holds. */
+  q?: string;
+  onQ: (q: string) => void;
   onAt: (id: string) => void;
   onAsk: (a: Asking) => void;
-  onDo: (n: number | 'all') => void;
+  /** `story`: a step's own, else the chosen one. */
+  onDo: (n: number | 'all', story?: string) => void;
   onDoor: (d: string) => void;
   onLevel: (l: string) => void;
   /** Whether the samples are on. */
@@ -78,6 +101,72 @@ export function TestView({
   const doors = Object.keys(s.road.levels);
   const href = practiceHref(s, door, Number(level));
   const max = s.road.levels[door];
+  const searching = q.trim() !== '';
+  const found = searching ? findSteps(roads, q) : stepsOf(s);
+  // Grouped as found: by story, then chapter.
+  const groups = new Map<string, Found[]>();
+  for (const f of found) {
+    const key = `${f.story.id}-${f.step.chapter}`;
+    groups.set(key, [...(groups.get(key) ?? []), f]);
+  }
+  /** Open is a real link, so a new tab works; a plain press keeps the list for the way back. */
+  const open = (e: MouseEvent<HTMLAnchorElement>, key: string) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    keepTest({ q, subject: s.id, open: key });
+    // Something half-written: the link loads as a page does, and the browser asks first.
+    if (hasDraft()) return;
+    e.preventDefault();
+    const to = e.currentTarget.getAttribute('href') ?? '';
+    // The second of a double tap presses nothing in the step.
+    guardTap();
+    navigate(to, { state: { fromKeeper: true } });
+  };
+  const row = ({ story, i, number, step }: Found) => {
+    const ask = `${story.id}:${i}` as const;
+    const key = `${story.id}-${step.id}`;
+    return (
+      <li key={key}>
+        <span className="tool__step">
+          <span className="tool__number">{number}</span> {step.title}
+        </span>
+        {asking === ask ? (
+          <Confirm
+            text={`Put ${story.place} at “${step.title}”? This replaces your own saved progress there and can’t be undone.`}
+            onYes={() => onDo(i, story.id)}
+            onKeep={() => onAsk(null)}
+          />
+        ) : (
+          <>
+            {step.kind === 'rank' ? (
+              <span>Given in the hall</span>
+            ) : (
+              story.hall && (
+                <a
+                  id={`test-open-${key}`}
+                  className="admin__tab admin__tab--go"
+                  href={`${story.hall}?step=${encodeURIComponent(step.id)}`}
+                  aria-label={`Open: ${step.title}`}
+                  onClick={(e) => open(e, key)}
+                >
+                  Open
+                </a>
+              )
+            )}
+            <button
+              id={buttonOf(ask, s.id)}
+              type="button"
+              className="admin__tab"
+              aria-label={`Put me here: ${step.title}`}
+              disabled={busy}
+              onClick={() => onAsk(ask)}
+            >
+              Put me here
+            </button>
+          </>
+        )}
+      </li>
+    );
+  };
   return (
     <div className="tool">
       <p className="tool__lede">
@@ -168,42 +257,30 @@ export function TestView({
         )}
       </div>
       <h2 className="tool__head">Steps</h2>
-      {s.road.chapters.map((c) => (
-        <section key={c.number} className="tool__chapter" aria-labelledby={`test-ch-${c.number}`}>
-          <h3 id={`test-ch-${c.number}`}>
-            {c.number}. {c.title}
-          </h3>
-          <ol className="tool__steps">
-            {s.road.steps.flatMap((step, i) =>
-              step.chapter === c.number
-                ? [
-                    <li key={step.id}>
-                      <span className="tool__step">{step.title}</span>
-                      {asking === i ? (
-                        <Confirm
-                          text={`Put ${s.place} at “${step.title}”? This replaces your own saved progress there and can’t be undone.`}
-                          onYes={() => onDo(i)}
-                          onKeep={() => onAsk(null)}
-                        />
-                      ) : (
-                        <button
-                          id={`test-put-${i}`}
-                          type="button"
-                          className="admin__tab"
-                          aria-label={`Put me here: ${step.title}`}
-                          disabled={busy}
-                          onClick={() => onAsk(i)}
-                        >
-                          Put me here
-                        </button>
-                      )}
-                    </li>,
-                  ]
-                : [],
-            )}
-          </ol>
-        </section>
-      ))}
+      <label className="tool__field">
+        Find a step
+        <input type="search" value={q} onChange={(e) => onQ(e.target.value)} />
+      </label>
+      {/* There before its words, so they are said (WCAG 4.1.3). */}
+      <p className="tool__count" role="status">
+        {searching &&
+          (found.length
+            ? `${found.length} ${found.length === 1 ? 'step' : 'steps'} found.`
+            : 'No step found.')}
+      </p>
+      {[...groups].map(([key, list]) => {
+        const first = list[0] as Found;
+        const c = first.story.road.chapters.find((x) => x.number === first.step.chapter);
+        return (
+          <section key={key} className="tool__chapter" aria-labelledby={`test-ch-${key}`}>
+            <h3 id={`test-ch-${key}`}>
+              {searching && `${first.story.place} · `}
+              {first.step.chapter}. {c?.title}
+            </h3>
+            <ol className="tool__steps">{list.map(row)}</ol>
+          </section>
+        );
+      })}
     </div>
   );
 }
@@ -226,7 +303,10 @@ const loadRoads = (): Promise<TestSubject[]> =>
 
 export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> | null }) {
   const [roads, setRoads] = useState<TestSubject[] | null | 'error'>(null);
-  const [at, setAt] = useState('');
+  // As it was left for an opened step (#1554).
+  const [kept] = useState(testKept);
+  const [at, setAt] = useState(kept?.subject ?? '');
+  const [q, setQ] = useState(kept?.q ?? '');
   const [asking, setAsking] = useState<Asking>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
@@ -259,20 +339,29 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
   useEffect(() => {
     if (focus) document.getElementById(focus)?.focus();
   }, [focus, asking, busy]);
+  const loaded = Array.isArray(roads);
+  useEffect(() => {
+    if (!loaded || !kept) return;
+    const link = document.getElementById(`test-open-${kept.open}`);
+    link?.focus({ preventScroll: true });
+    link?.scrollIntoView({ block: 'center', behavior: 'instant' });
+  }, [loaded, kept]);
   const s = Array.isArray(roads) ? (roads.find((r) => r.id === at) ?? roads[0]) : undefined;
   const doors = s ? Object.keys(s.road.levels) : [];
   const shownDoor = doors.includes(door) ? door : (doors[0] ?? '');
 
   const ask = (a: Asking) => {
     // The safe answer takes focus; Keep hands it back to the button that asked.
-    setFocus(a === null ? (asking === null ? null : buttonOf(asking)) : 'test-keep');
+    setFocus(a === null ? (asking === null ? null : buttonOf(asking, s?.id)) : 'test-keep');
     setAsking(a);
   };
-  const run = async (n: number | 'all') => {
-    if (!client || !s || !Array.isArray(roads) || busy) return;
+  const run = async (n: number | 'all', story = s?.id) => {
+    if (!client || !Array.isArray(roads) || busy) return;
+    const on = roads.find((r) => r.id === story);
+    if (!on) return;
     setBusy(true);
     // Back to the button that asked, once it is enabled again.
-    if (asking !== null) setFocus(buttonOf(asking));
+    if (asking !== null) setFocus(buttonOf(asking, s?.id));
     setAsking(null);
     setSaid(null);
     setFailed(null);
@@ -280,19 +369,19 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
       if (n === 'all') {
         await unlockAll(client, roads);
         // Only once every road is saved.
-        const on = await setSamples(client, true);
-        if (on) setShown(true);
+        const shown = await setSamples(client, true);
+        if (shown) setShown(true);
         setSaid(
-          on
+          shown
             ? 'Done: every step of every road is finished. Sample friends, challenges, achievements, titles, gear, furniture, wallpapers, floors and the roof now show on this device, for you only.'
             : 'Done: every step of every road is finished. This browser couldn’t switch the samples on.',
         );
       } else {
-        await putAt(client, s, n);
+        await putAt(client, on, n);
         setSaid(
           n === 0
-            ? `Done: ${s.place} is back at the start.`
-            : `Done: you’re at “${s.road.steps[n]?.title}”.`,
+            ? `Done: ${on.place} is back at the start.`
+            : `Done: you’re at “${on.road.steps[n]?.title}”.`,
         );
       }
     } catch (e) {
@@ -323,6 +412,11 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
       failed={failed}
       door={shownDoor}
       level={level}
+      q={q}
+      onQ={(text) => {
+        setQ(text);
+        setAsking(null);
+      }}
       onAt={(id) => {
         setAt(id);
         setAsking(null);
@@ -330,7 +424,7 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
         setFailed(null);
       }}
       onAsk={ask}
-      onDo={(n) => void run(n)}
+      onDo={(n, story) => void run(n, story)}
       onDoor={setDoor}
       onLevel={setLevel}
     />

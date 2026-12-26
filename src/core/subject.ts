@@ -8,6 +8,8 @@ import type { SkillRating } from './rating/ratings.ts';
 import type { Item, Lesson } from './content/schema.ts';
 import type { RoadAnswer, RoadContext } from './road/road.ts';
 import type { LedgerAnswer, LedgerLook } from './player/ledger.ts';
+import type { RoadFacts } from './road/facts.ts';
+import type { Replay } from './road/replay.ts';
 import type { PlaceId as PictureId } from './places/pictures.ts';
 
 export type { ReviewGrade, ReviewPhase, SkillRating };
@@ -111,9 +113,15 @@ export interface SubjectInfo {
   hallPlaces?: readonly PictureId[];
 }
 
+/**
+ * A step opened by the keeper: what it draws; why this account can't use it, in words; or null
+ * when the road has no such step or nothing to open there (a rank).
+ */
+export type OpenStep = (stepId: string, facts: RoadFacts) => Replay | string | null;
+
 /** A subject's road as the admin's Test tab uses it. */
 export interface TestRoad {
-  steps: readonly { id: string; title: string; chapter: number }[];
+  steps: readonly { id: string; title: string; chapter: number; kind?: string }[];
   chapters: readonly { number: number; title: string }[];
   /** The saved state (serialized, as the database holds it) with every step before `n` done. */
   seed(n: number): unknown;

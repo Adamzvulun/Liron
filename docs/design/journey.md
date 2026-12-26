@@ -48,6 +48,9 @@ An `ol` with real numbers (`<li value={14}>`), so a gap shows what was skipped.
 - Then `lesson__actions`: "Back to your journey" (gold, the way on), "Play again" (`plain`). No `NextStep`, no XP line.
 - The journey comes back with the same rows open, scrolled to that step, the focus on its button.
 
+## The keeper's Open (#1554)
+The Test tab's **Open** plays any step, finished or not, at `<hall>?step=<step id>`, in place of the hall and in the same frame as Playing again (`core/road/Playing.tsx`). The way back says "← Keeper’s room" and the line "Opened from the keeper’s room: nothing here is saved." Start screens show as a first meeting; ends are a replay's, with "Back to the keeper’s room", and show no XP or pass. A step the account can't use says why instead. Nothing is saved, minutes included (`openedApi`); the AI partner is the real one.
+
 ## Don't
 - List chapters not reached, or show their titles, stories or a lock.
 - Draw a second gold button, a progress bar, a search or a picture per chapter.

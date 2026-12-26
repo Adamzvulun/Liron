@@ -28,7 +28,7 @@ import { useAudio } from './useAudio.ts';
 import { SoundNotice } from './Sound.tsx';
 import { useSound, type Play } from './useSound.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
-import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
@@ -378,7 +378,7 @@ function Start({
   onStart: () => void;
   onChoices: (c: KnownChoices) => void;
 }) {
-  const replay = usePlayingAgain() !== null;
+  const replay = useDoneBefore();
   return (
     <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">

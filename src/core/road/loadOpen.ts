@@ -1,0 +1,14 @@
+import { adminFor } from '../admin/level.ts';
+import type { OpenStep } from '../subject.ts';
+
+/** The hall's steps, for the keeper alone: a no, an error or no answer is null. */
+export const loadOpen = (
+  client: Parameters<typeof adminFor>[0],
+  subject: { openStep: () => Promise<OpenStep> },
+): Promise<OpenStep | null> =>
+  adminFor(client, 1)
+    .then((yes) => (yes ? subject.openStep() : null))
+    .catch((e: unknown) => {
+      console.error(e);
+      return null;
+    });

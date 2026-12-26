@@ -6,6 +6,8 @@ import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Hall, type HallDoor } from './hall/Hall.tsx';
 import { DOOR_NAMES, HOME, pictureOf, roomOf } from './hall/rooms.ts';
 import { Journey } from '../../core/road/Journey.tsx';
+import { KeeperStep } from '../../core/road/KeeperStep.tsx';
+import { openMorse } from './open.tsx';
 import { morseJourney } from './journey.tsx';
 import { useStation } from '../../core/station.ts';
 import { StationPicture } from '../../core/places/StationPicture.tsx';
@@ -61,7 +63,7 @@ const DOORS: readonly HallDoor[] = [
  * there (for tests), and ?open=journey to the road’s own screen. For an admin, &level=<n> adds the lesson (koch, recognition) or chapter (trial, words)
  * to view; anyone else's is ignored. The finale, Forty Winters (task 4.2), opens with ?open=beacon.
  */
-export function TowerHall({ api }: { api: SubjectApi }) {
+function Tower({ api }: { api: SubjectApi }) {
   const [opening] = useState(() =>
     typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('open'),
   );
@@ -158,5 +160,14 @@ export function TowerHall({ api }: { api: SubjectApi }) {
         </RoadGuide>
       </RetryBoundary>
     </>
+  );
+}
+
+const STEPS = { id: 'morse', openStep: async () => openMorse };
+export function TowerHall({ api }: { api: SubjectApi }) {
+  return (
+    <KeeperStep subject={STEPS} api={api}>
+      <Tower api={api} />
+    </KeeperStep>
   );
 }

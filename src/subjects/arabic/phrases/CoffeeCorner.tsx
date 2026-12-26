@@ -23,7 +23,7 @@ import { Compare } from './Compare.tsx';
 import type { Heard } from '../../../core/speech.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
-import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
@@ -74,6 +74,7 @@ type Stage =
  */
 export function CoffeeCorner({ api }: { api: SubjectApi }) {
   const replay = usePlayingAgain() !== null;
+  const before = useDoneBefore();
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [all, setAll] = useState<Phrase[][] | null>(null);
   const [due, setDue] = useState<string[]>([]);
@@ -122,11 +123,11 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
   const reviews = useMemo(
     () =>
       (all ?? [])
-        .slice(0, replay ? 0 : setNo - 1)
+        .slice(0, before ? 0 : setNo - 1)
         .flat()
         .filter((p) => due.includes(p.id))
         .slice(0, REVIEWS),
-    [all, setNo, due, replay],
+    [all, setNo, due, before],
   );
 
   if (failed) return <FailedCard>The coffee corner couldn’t load.</FailedCard>;
@@ -230,11 +231,11 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
           </p>
           <p className="arabic__note">
             Hear each phrase, understand it by ear, then say it yourself.
-            {!replay && ` Understand ${Math.round(SET_PASS * 100)}% to pass the set.`}
+            {!before && ` Understand ${Math.round(SET_PASS * 100)}% to pass the set.`}
             {reviews.length > 0 && ` ${reviews.length} earlier phrases are due for review too.`}
           </p>
           <div className="lesson__actions">
-            {!(replay && phrases.every((p) => progress.phrasesMet.includes(p.id))) && (
+            {!(before && phrases.every((p) => progress.phrasesMet.includes(p.id))) && (
               <Button
                 kind={phrases.every((p) => progress.phrasesMet.includes(p.id)) ? 'plain' : 'main'}
                 onClick={() => setStage({ kind: 'meet', index: 0 })}

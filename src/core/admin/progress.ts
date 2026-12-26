@@ -1,4 +1,5 @@
-import type { RoadContext } from '../road/road.ts';
+import { stepNumber } from '../road/number.ts';
+import type { RoadAnswer, RoadContext } from '../road/road.ts';
 import type { SubjectInfo } from '../subject.ts';
 
 /** One row of admin_progress(): no id, no name. */
@@ -8,6 +9,8 @@ export type StepCount = { id: string; title: string; players: number; stalled: n
 export type RoadCount = { subject: string; steps: StepCount[]; finished: StepCount };
 
 const STALL_DAYS = 7;
+const numbered = (subject: string, p: NonNullable<RoadAnswer['position']>) =>
+  `${stepNumber(subject, p.chapter.number, p.inChapter)} ${p.step.title}`;
 // Only `position` is read, and it depends on what is done, never on the day or the partner.
 const CTX: RoadContext = { today: '', partner: 'ready', licensee: true, due: 0 };
 
@@ -34,7 +37,7 @@ export async function countRoads(
         const p = (await road(id === 'morse' ? restoreRadio(row.state) : row.state, CTX)).position;
         let c = finished;
         if (p) {
-          c = at.get(p.index) ?? { id: p.step.id, title: p.step.title, players: 0, stalled: 0 };
+          c = at.get(p.index) ?? { id: p.step.id, title: numbered(id, p), players: 0, stalled: 0 };
           at.set(p.index, c);
         }
         c.players++;
@@ -65,7 +68,7 @@ export async function playerRoads(
       );
       return {
         subject: id,
-        step: position ? position.step.title : 'Finished',
+        step: position ? numbered(id, position) : 'Finished',
         done: position ? position.index : steps,
         total: steps,
       };
