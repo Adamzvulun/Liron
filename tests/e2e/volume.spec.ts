@@ -556,6 +556,104 @@ test.describe('letting go of a slider', () => {
   });
 });
 
+// Real fingers, which scroll the page: only Chromium can be driven that way. Playwright's own
+// `tap` never pans, so it can't show what a swipe does.
+test.describe('a finger on a slider', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 412, height: 500 } });
+  test.skip(({ browserName }) => browserName !== 'chromium', 'touch is sent over CDP');
+  test.beforeEach(({ page }) => signedIn(page));
+
+  type Point = { x: number; y: number };
+  /** One finger down at `from`, moved along `path`, then lifted, or taken away as by a call. */
+  async function finger(page: Page, from: Point, path: Point[] = [], end = 'touchEnd') {
+    const cdp = await page.context().newCDPSession(page);
+    const send = (type: string, at: Point[]) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type: type as 'touchStart',
+        touchPoints: at.map(({ x, y }) => ({ x, y })),
+      });
+    await send('touchStart', [from]);
+    for (const to of path) {
+      await page.waitForTimeout(16);
+      await send('touchMove', [to]);
+    }
+    await send(end, []);
+    await cdp.detach();
+  }
+  const line = (from: Point, dx: number, dy: number) =>
+    Array.from({ length: 12 }, (_, i) => ({
+      x: from.x + (dx * (i + 1)) / 12,
+      y: from.y + (dy * (i + 1)) / 12,
+    }));
+
+  /** The slider in the middle of the screen, and the point `share` of the way along it. */
+  async function on(page: Page, name: Kind, share: number) {
+    await slider(page, name).evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    const box = await slider(page, name).boundingBox();
+    if (!box) throw new Error(`no ${name}`);
+    return { x: box.x + 1 + (box.width - 2) * share, y: box.y + box.height / 2 };
+  }
+  const saved = (page: Page) => page.evaluate(() => localStorage.getItem('waymark:sound'));
+  const scrolled = (page: Page) => page.evaluate(() => scrollY);
+
+  test('a swipe that starts on a track scrolls the page and changes nothing', async ({ page }) => {
+    await page.goto('/settings');
+    await shows(page, FIRST);
+    for (const name of KINDS)
+      for (const dy of [-200, 200]) {
+        const what = `${name}, ${dy < 0 ? 'up' : 'down'}`;
+        const from = await on(page, name, 0.25);
+        const before = await scrolled(page);
+        await forget(page);
+        // Down with an arc to the side, as a thumb swipes.
+        await finger(page, from, line(from, dy < 0 ? 10 : 50, dy));
+        await expect.poll(() => scrolled(page), what).not.toBe(before);
+        await page.waitForTimeout(400);
+        await shows(page, FIRST);
+        expect(await saved(page), what).toBeNull();
+        expect((await ears(page)).starts, what).toBe(0);
+        await expect(page.getByText(SILENT)).toHaveCount(0);
+      }
+    // The next change is taken as ever.
+    await slider(page, 'Morse').press('ArrowLeft');
+    await expect(slider(page, 'Morse')).toHaveValue('90');
+    expect(await saved(page)).toBe('{"tones":90}');
+    await expect.poll(async () => (await ears(page)).starts).toBeGreaterThan(0);
+  });
+
+  test('a touch taken away leaves the old level, and the next one is heard and saved', async ({
+    page,
+  }) => {
+    await page.goto('/settings');
+    const it = slider(page, 'Morse');
+    const from = await on(page, 'Morse', 0.25);
+    await forget(page);
+    await finger(page, from, [], 'touchCancel');
+    await page.waitForTimeout(400);
+    await expect(it).toHaveValue('100');
+    expect(await saved(page)).toBeNull();
+    expect((await ears(page)).starts).toBe(0);
+    // A tap on the track.
+    await finger(page, await on(page, 'Morse', 0.5));
+    await expect(it).toHaveValue('50');
+    expect(await saved(page)).toBe('{"tones":50}');
+    await expect.poll(async () => (await ears(page)).starts).toBeGreaterThan(0);
+  });
+
+  test('a thumb dragged sideways moves, and sounds once when lifted', async ({ page }) => {
+    await page.goto('/settings');
+    const thumb = await on(page, 'Morse', 0.97);
+    await forget(page);
+    const half = await on(page, 'Morse', 0.5);
+    // Not quite level, as a hand drags.
+    await finger(page, thumb, line(thumb, half.x - thumb.x, 8));
+    await expect(slider(page, 'Morse')).toHaveValue('50');
+    expect(await saved(page)).toBe('{"tones":50}');
+    // The keyed tone is one oscillator.
+    await expect.poll(async () => (await ears(page)).starts).toBe(1);
+  });
+});
+
 /** A sound that moves with one slider only, and how to hear it once. */
 const TONES: {
   what: string;

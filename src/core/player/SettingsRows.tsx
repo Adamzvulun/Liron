@@ -226,11 +226,21 @@ export function SliderRow({
   note?: ReactNode;
   value: number;
   onChange: (value: number) => void;
-  /** Let go (the browser's `change`, which React folds into every move). */
+  /** Let go, after `onChange` has the new value. */
   onRelease: () => void;
 }) {
   const id = useId();
-  const said = value ? `${value}%` : 'Off';
+  // Where the slider is before it is let go. A finger that lands on the track moves it at once,
+  // even when it is only starting to scroll the page; the browser then cancels the pointer. So
+  // nothing is chosen until the browser's `change` (which React folds into every move).
+  const [held, setHeld] = useState<number | null>(null);
+  const moved = useRef<number | null>(null);
+  const move = (to: number | null) => {
+    moved.current = to;
+    setHeld(to);
+  };
+  const shown = held ?? value;
+  const said = shown ? `${shown}%` : 'Off';
   return (
     <div className="settings__row">
       <label className="settings__name" htmlFor={id}>
@@ -246,13 +256,20 @@ export function SliderRow({
         min={0}
         max={100}
         step={10}
-        value={value}
+        value={shown}
         aria-valuetext={said}
         aria-describedby={`${id}-note`}
-        onChange={(e) => onChange(Number(e.target.value))}
+        onChange={(e) => move(Number(e.target.value))}
+        onPointerCancel={() => move(null)}
         ref={(el) => {
-          el?.addEventListener('change', onRelease);
-          return () => el?.removeEventListener('change', onRelease);
+          const letGo = () => {
+            if (moved.current === null) return;
+            onChange(moved.current);
+            move(null);
+            onRelease();
+          };
+          el?.addEventListener('change', letGo);
+          return () => el?.removeEventListener('change', letGo);
         }}
       />
       <Rest id={`${id}-note`} note={note} />
