@@ -26,6 +26,7 @@ const story = (id: string, place: string): SubjectInfo => ({
   id,
   place,
   tagline: 't',
+  teaches: 't',
   guildColor: 'red',
   building: 'tower',
   quest: { text: `Practice ${id}` },
@@ -67,6 +68,22 @@ describe('Your stories (#1487)', () => {
     );
     expect(html.match(/aria-disabled="true"/g)).toHaveLength(1);
     expect(html).toContain('At least one story stays on.');
+  });
+
+  it('says each hall’s subject under its name, in the switch’s description (#1601)', () => {
+    const halls = [{ ...a, teaches: 'Morse' }, b];
+    const draw = (off: readonly string[] | undefined) =>
+      renderToStaticMarkup(
+        <StoriesGroup stories={halls} off={off} onSubjectChange={async () => true} />,
+      );
+    // Unread, the subject stands there too.
+    expect(draw(undefined)).toContain('>Morse</small>');
+    const html = draw(['arabic']);
+    const [under, note] = /<input[^>]*aria-describedby="([^"]*)"/.exec(html)?.[1]?.split(' ') ?? [];
+    expect(html).toContain(`<small id="${under}" class="settings__note">Morse</small>`);
+    // The message keeps its own line, and the name is the hall’s alone.
+    expect(html).toContain(`<small id="${note}" class="settings__note" role="status">At least`);
+    expect(html).toContain('>Signal Tower</label>');
   });
 
   it('puts the roads of the stories that are on first, in the order among themselves', async () => {

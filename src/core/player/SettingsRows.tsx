@@ -180,6 +180,7 @@ export function LinkRow({ title, note, href }: { title: string; note?: ReactNode
 /** On or off. */
 export function SwitchRow({
   title,
+  under,
   note,
   checked,
   busy = false,
@@ -188,6 +189,8 @@ export function SwitchRow({
   onChange,
 }: {
   title: string;
+  /** A line that always stands under the title, above the note; part of the description. */
+  under?: string;
   note?: ReactNode;
   checked: boolean;
   /** Saving: it takes no press and keeps the keyboard's place. */
@@ -204,6 +207,11 @@ export function SwitchRow({
       <label className="settings__press" htmlFor={id}>
         {title}
       </label>
+      {under && (
+        <small id={`${id}-under`} className="settings__note">
+          {under}
+        </small>
+      )}
       <Rest
         id={`${id}-note`}
         note={note}
@@ -213,7 +221,7 @@ export function SwitchRow({
             className="settings__switch"
             type="checkbox"
             role="switch"
-            aria-describedby={`${id}-note`}
+            aria-describedby={under ? `${id}-under ${id}-note` : `${id}-note`}
             checked={checked}
             {...(busy && { 'aria-busy': true, 'aria-disabled': true })}
             {...(stays && { 'aria-disabled': true })}
