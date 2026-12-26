@@ -31,7 +31,6 @@ const env = {
 };
 const git = (dir: string, ...args: string[]) =>
   execFileSync('git', ['-C', dir, ...args], { env, encoding: 'utf8' }).trim();
-const realGit = execFileSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
 const row = (name: string, commit = '0'.repeat(40)) => `| \`${name}\` | \`${commit}\` |  |`;
 
 type Options = {
@@ -156,6 +155,10 @@ cat "$f"`,
     listed,
     archive,
     fake,
+    // A shell function in the script's place of git: a program in PATH would start a shell at
+    // every git call. `first` runs before each call.
+    beforeGit: (first: string) =>
+      writeFileSync(join(base, 'bash-env'), `git() {\n${first}\ncommand git "$@"\n}\n`),
     heads,
     sleeps,
     slept: () => {
@@ -185,7 +188,12 @@ cat "$f"`,
       ),
     run: (CONFIRM = '') => {
       const out = spawnSync('bash', [join(dir, 'scripts', 'delete-branches.sh')], {
-        env: { ...env, CONFIRM, PATH: `${bin}${delimiter}${process.env.PATH}` },
+        env: {
+          ...env,
+          BASH_ENV: join(base, 'bash-env'),
+          CONFIRM,
+          PATH: `${bin}${delimiter}${process.env.PATH}`,
+        },
         encoding: 'utf8',
       });
       return { status: out.status, text: out.stdout + out.stderr };
@@ -265,10 +273,8 @@ describe('delete-branches.sh', { timeout: 60_000 }, () => {
     ['vanishes', '-d refs/heads/claude/b', []],
   ])('leaves a branch that %s mid-run, and deletes the others', (_, change, left) => {
     const repo = setup();
-    repo.fake(
-      'git',
-      `[ "$1" != push ] || '${realGit}' -C '${repo.origin}' update-ref ${change.replace('ARCHIVE', repo.archive)} 2>/dev/null
-exec '${realGit}' "$@"`,
+    repo.beforeGit(
+      `[ "$1" != push ] || command git -C '${repo.origin}' update-ref ${change.replace('ARCHIVE', repo.archive)} 2>/dev/null`,
     );
     const out = repo.run(PHRASE);
     expect(out.text).toContain('2 deleted, 145 skipped, 0 failed');
@@ -335,12 +341,46 @@ exec '${realGit}' "$@"`,
 
   it('refuses all when the branches on the remote can’t be read', () => {
     const repo = setup();
-    repo.fake('git', `[ "$1" != ls-remote ] || exit 128\nexec '${realGit}' "$@"`);
+    repo.beforeGit('[ "$1" != ls-remote ] || return 128');
     refused(repo, "couldn't read the branches");
   });
 
   it.each([146, 148])('refuses all on a list of %i rows', (total) => {
     refused(setup({ total }), `the list has ${total} branches`);
+  });
+
+  const gitTakes = (name: string) =>
+    spawnSync('git', ['check-ref-format', `refs/heads/${name}`]).status === 0;
+
+  // One for each way a name of the allowed characters can break git's rules.
+  it.each([
+    'claude/a..b',
+    'claude//a',
+    'claude/.a',
+    'claude/a.lock',
+    'claude/a.lock/b',
+    'release/a/',
+    'release/a.',
+  ])('refuses all when the list names %s, as git would', (name) => {
+    expect(gitTakes(name)).toBe(false);
+    refused(setup({ extra: row(name) }), `names ${name}, which must never go`);
+  });
+
+  it('deletes branches with odd names that git takes', () => {
+    const there = [
+      'claude/-a',
+      'claude/a.b',
+      'claude/a./b',
+      'claude/lock',
+      'claude/x.locked',
+      'claude/y.lock-z',
+      'release/_.0',
+    ];
+    expect(there.filter((n) => !gitTakes(n))).toEqual([]);
+    const repo = setup({ there });
+    const out = repo.run(PHRASE);
+    expect(out.text).toContain('7 deleted, 140 skipped, 0 failed');
+    expect(repo.heads()).toEqual(KEPT);
   });
 
   it.each(['main', 'dev', ARCHIVE, 'claude/archive-2026-12-25', 'refs/tags/v1', 'v1'])(

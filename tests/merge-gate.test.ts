@@ -4,6 +4,7 @@ import { existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { POLLED } from './polled.ts';
 
 // No merge without a review of that exact commit: the hook that records verdicts, and the gate.
 const root = join(import.meta.dirname, '..');
@@ -393,7 +394,7 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
         `#!/bin/sh
   echo "$*" >>"${calls}"
   for filter; do :; done
-  case "$*" in
+${POLLED}  case "$*" in
   *mergeable_state*) echo clean ;;
   *base.ref*) echo dev ;;
   *head.ref*) echo feature ;;
@@ -443,7 +444,7 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
   seen=
   { while read -r had _; do [ "$had" != "$m" ] || seen=1; done <"${calls}.pushed"; } 2>/dev/null
   [ "$seen" ] || echo "$m $(git -C "${repo}" log -1 --format=%P "$m")" >>"${calls}.pushed"
-  if [ -f "${calls}.premerge" ]; then jq -r "$filter" "${calls}.premerge"; exit; fi
+  if [ -f "${calls}.premerge" ]; then polled "${calls}.premerge"; exit; fi
   # The two pieces: each passes without the other.
   c=success
   if git -C "${repo}" cat-file -e "$m:docs/a.md" 2>/dev/null &&
@@ -474,8 +475,8 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
       );
       chmodSync(join(repo, '.git', 'bin', 'gh'), 0o755);
       // No real waiting between polls.
-      // A copy, never a link: writing to a link would change the system's program.
-      copyFileSync('/usr/bin/true', join(repo, '.git', 'bin', 'sleep'));
+      put('.git/bin/sleep', '#!/usr/bin/true\n');
+      chmodSync(join(repo, '.git', 'bin', 'sleep'), 0o755);
       github(green);
       says(null);
       checkpoints();

@@ -510,20 +510,26 @@ describe('session-start.sh', () => {
   }, 30_000);
 
   it('says in one line that GitHub can’t be read, and goes on, on an error or a hang', () => {
-    // The hang is cut off after half a second here; everyday limits are these.
-    const source = (file: string) => readFileSync(join(root, file), 'utf8');
-    expect(source('.claude/hooks/session-start.sh')).toContain('ASKS_TIMEOUT=${ASKS_TIMEOUT:-4} ');
-    expect(source('scripts/asks.sh')).toContain('timeout -k 1 "${ASKS_TIMEOUT:-8}" gh api');
     for (const body of ['exit 1', 'exec /bin/sleep 30']) {
       const repo = setup(null);
       repo.fake('gh', body);
+      // asks.sh's `timeout -k 1 <limit> gh …`: the everyday limit is noted, then cut to half a second.
+      repo.fake(
+        'timeout',
+        `[ "$1" = -k ] || exec /usr/bin/timeout "$@"
+echo "$3" >>"${repo.dir}/limits"
+shift 3
+exec /usr/bin/timeout -k 1 0.5 "$@"`,
+      );
       const began = Date.now();
-      const out = repo.start({ source: 'clear', session_id: 's1' }, { ASKS_TIMEOUT: '0.5' });
+      const out = repo.start({ source: 'clear', session_id: 's1' });
       expect(Date.now() - began, body).toBeLessThan(20_000);
       expect(out.status, body).toBe(0);
       const lines = out.stdout.split('\n').filter((line) => line.startsWith(head));
       expect(lines, body).toEqual([expect.stringContaining('can’t be read')]);
       expect(out.stdout, body).toContain('Session setup');
+      // The facts, then the line.
+      expect(readFileSync(join(repo.dir, 'limits'), 'utf8'), body).toBe('4\n8\n');
     }
   }, 60_000);
 

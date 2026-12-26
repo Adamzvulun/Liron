@@ -5,6 +5,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { POLLED } from './polled.ts';
 
 // The only way a draft is marked ready (#1488): scripts/ready.sh on a fake GitHub.
 const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
@@ -126,28 +127,7 @@ echo "$*" >>"${at('placed')}"
     'gh',
     `cd "${fake}"
 for filter; do :; done
-# What a poll reads. jq is started only when the file or the filter differ from the last time, in
-# shell built-ins: jq at each of 270 polls took most of a test's time.
-slurp() {
-  all=
-  while IFS= read -r line || [ -n "$line" ]; do all="$all$line
-"; done <"$1"
-}
-polled() {
-  slurp "$1"
-  now="$filter
-$all"
-  all=
-  { slurp "kept-$1.of"; } 2>/dev/null
-  if [ "$all" != "$now
-" ]; then
-    jq -r "$filter" "$1" >"kept-$1" || return 1
-    printf '%s\\n' "$now" >"kept-$1.of"
-  fi
-  slurp "kept-$1"
-  printf %s "$all"
-}
-# After the place is taken, as many calls that match the flaky pattern fail as are left.
+${POLLED}# After the place is taken, as many calls that match the flaky pattern fail as are left.
 if [ -f left ] && [ -f placed ] && [ "$(cat left)" -gt 0 ] && echo "$*" | grep -qe "$(cat flaky)"; then
   echo $(($(cat left) - 1)) >left
   exit 1
@@ -172,8 +152,8 @@ esac`,
 [ ! -f "${at('moves')}" ] || cp "${at('moves')}" "${at('pull')}"
 ! { [ -f "${at('red')}" ] && echo "$*" | grep -qF -e "$(cat "${at('red')}")"; }`,
   );
-  // A copy, never a link: a test that writes its own `sleep` would write through to the system's.
-  copyFileSync('/usr/bin/true', at('sleep'));
+  // No shell to start at each of 270 polls.
+  writeFileSync(at('sleep'), '#!/usr/bin/true\n', { mode: 0o755 });
 });
 afterEach(() => {
   rmSync(repo, { recursive: true, force: true });
