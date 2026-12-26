@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
@@ -22,7 +23,8 @@ import {
   spellScore,
   spellAnswered,
   SPELL_PASS,
-  XP_PER_WORD,
+  spelled,
+  spellXp,
   type Cluster,
 } from './spell.ts';
 
@@ -101,13 +103,13 @@ export function Spell({ api }: { api: SubjectApi }) {
   const word = round[index];
   const done = index >= round.length;
   const answered = spellAnswered(round, tried);
-  const right = answered.filter((a) => a.tries !== null).length;
+  const right = answered.filter(spelled).length;
 
   const finish = (all: (Tries | 'skip')[]) => {
     const graded = spellAnswered(round, all);
     // Every word skipped: nothing is saved.
     if (!graded.length) return;
-    const correct = graded.filter((a) => a.tries !== null).length;
+    const correct = graded.filter(spelled).length;
     const share = correct / graded.length;
     const counts = enoughAnswered(graded.length, round.length);
     (async () => {
@@ -121,7 +123,7 @@ export function Spell({ api }: { api: SubjectApi }) {
           itemId: spellItemId(a.word),
           score: spellScore(a.tries),
         })),
-        xp: correct * XP_PER_WORD,
+        xp: spellXp(graded),
         minutes: (Date.now() - started) / 60000,
         events: spellEvents(share, counts),
         at: new Date(),
@@ -178,7 +180,7 @@ export function Spell({ api }: { api: SubjectApi }) {
                   ? 'Words spelled right. Spelling helps you read and write them.'
                   : 'More than half were skipped, so this round counts only as practice.'}
               </p>
-              <p className="arabic__xp">+{right * XP_PER_WORD} XP</p>
+              <p className="arabic__xp">+{spellXp(answered)} XP</p>
             </>
           ) : (
             <p>Nothing was graded: every word was skipped. Your progress is as it was.</p>
@@ -244,6 +246,9 @@ export function Spell({ api }: { api: SubjectApi }) {
                     ? 'Right this time.'
                     : 'Not this time. Here it is.'}
               </p>
+              {shown.tries !== null && (
+                <ComboMark before={spellAnswered(round.slice(0, index), tried).map(spelled)} />
+              )}
               <p className="arabic__spell-full" lang="ar" dir="rtl">
                 {word.arabic}
               </p>
