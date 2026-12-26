@@ -259,6 +259,35 @@ const invites = ARABIC_ROAD.map((s) => s.invite);
 const LONGEST = invites.reduce((a, b) => (b.length > a.length ? b : a));
 const AT_LONGEST = invites.indexOf(LONGEST);
 
+/** The message icon (#1555) takes its own presses, and lies over no sign or name in view. */
+const iconAndPlaces = (page: Page) =>
+  page.evaluate(() => {
+    const icon = document.querySelector('.message-icon') as HTMLElement;
+    const view = document.querySelector('.city__view') as HTMLElement;
+    const a = icon.getBoundingClientRect();
+    const v = view.getBoundingClientRect();
+    const wrong: string[] = [];
+    for (const [x, y] of [
+      [a.left + 3, a.top + 3],
+      [a.right - 3, a.top + 3],
+      [a.left + 3, a.bottom - 3],
+      [a.right - 3, a.bottom - 3],
+    ] as const)
+      if (!icon.contains(document.elementFromPoint(x, y))) wrong.push('the icon is covered');
+    for (const part of view.querySelectorAll('.city__plaque, .city__friend-name')) {
+      const b = part.getBoundingClientRect();
+      // Only what shows: the view cuts what is outside it.
+      const left = Math.max(b.left, v.left);
+      const right = Math.min(b.right, v.right);
+      const top = Math.max(b.top, v.top);
+      const bottom = Math.min(b.bottom, v.bottom);
+      if (left < right && top < bottom && getComputedStyle(part).visibility !== 'hidden')
+        if (left < a.right && a.left < right && top < a.bottom && a.top < bottom)
+          wrong.push(`the icon lies on ${part.textContent}`);
+    }
+    return wrong;
+  });
+
 /** Everything at its longest: friends, names, the step, the player, the gold and an event. */
 const full = (page: Page) =>
   player(
@@ -324,6 +353,7 @@ for (const [width, height, mode] of [
     for (let left = 0; ; left += wide / 4) {
       await view.evaluate((el, x) => (el.scrollLeft = x), left);
       await expect.poll(async () => (await inView(page)).wrong).toEqual([]);
+      expect(await iconAndPlaces(page), 'the message icon and the places').toEqual([]);
       (await inView(page)).shown.forEach((s) => found.add(s));
       if (left >= across - wide) break;
     }

@@ -415,6 +415,14 @@ kbd {
     min-height: 100vh;
     min-height: 100svh;
     padding-block: 8px;
+    position: relative;
+
+    /* No float in a column: the message icon (#1555) takes the way back’s row, and no height. */
+    > .message-icon {
+      position: absolute;
+      top: 8px;
+      align-self: flex-end;
+    }
 
     > .back {
       align-self: flex-start;
@@ -662,9 +670,9 @@ kbd {
     .qso__say,
     .wire__state {
       box-sizing: border-box;
-      max-width: calc(100% - 8.5rem);
+      max-width: calc(100% - 8.5rem - 56px);
       min-height: 46px;
-      margin: -54px 0 0 auto;
+      margin: -54px 56px 0 auto; /* the message icon ends the row */
     }
 
     .qso__say {
