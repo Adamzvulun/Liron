@@ -166,15 +166,24 @@ describe('fetching pictures ahead (#1037)', () => {
     expect(asked).toHaveLength(0);
   });
 
-  it('asks ahead at once, each picture once, and again only after it failed', () => {
+  it('asks ahead one after another, each once, and again only after it failed', () => {
     const { asked } = screen();
+    const load = (i: number) => (asked[i] as unknown as { onload: () => void }).onload();
+    const fail = (i: number) => (asked[i] as unknown as { onerror: () => void }).onerror();
     fetchPicturesAhead(['ground', 'lamp']);
-    fetchPicturesAhead(['ground', 'lamp']);
+    fetchPicturesAhead(['ground', 'lamp']); // a pointer still moving over the door
+    expect(asked).toHaveLength(1);
+    expect(asked[0]?.srcset).toMatch(/ground-1920/);
+    fail(0); // the next is asked for all the same
     expect(asked).toHaveLength(2);
-    (asked[0] as unknown as { onerror: () => void }).onerror();
+    expect(asked[1]?.srcset).toMatch(/lamp-1920/);
     fetchPicturesAhead(['ground', 'lamp']);
     expect(asked).toHaveLength(3);
     expect(asked[2]?.srcset).toMatch(/ground-1920/);
+    load(1);
+    load(2);
+    fetchPicturesAhead(['ground', 'lamp']);
+    expect(asked).toHaveLength(3);
   });
 
   it('asks nothing ahead when the browser saves data', () => {
