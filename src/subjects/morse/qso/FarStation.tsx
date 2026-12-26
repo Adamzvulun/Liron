@@ -28,6 +28,8 @@ import '../lesson/lesson.css';
 import '../send/send.css';
 import './qso.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
@@ -58,6 +60,7 @@ type Stage =
 
 /** `onRoom` goes to the Radio Room itself (review, 2026-11-15: its button led back here). */
 export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => void }) {
+  const replay = usePlayingAgain() !== null;
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -125,7 +128,9 @@ export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => vo
     <section className="lesson send qso" aria-label="The Radio Room">
       {saveFailed && (
         <p className="lesson__warning" role="alert">
-          Your contact couldn’t be saved. Check your connection and try again.
+          {replay
+            ? REPLAY_NOT_SAVED
+            : 'Your contact couldn’t be saved. Check your connection and try again.'}
         </p>
       )}
       {stage.kind === 'intro' && (
@@ -162,9 +167,10 @@ function Intro({
   passed: boolean;
   onBegin: () => void;
 }) {
+  const replay = usePlayingAgain() !== null;
   return (
     <div className="lesson__card wood-board lesson__start">
-      <p className="lesson__kicker">Trial · the Operator’s rank</p>
+      <p className="lesson__kicker">{replay ? 'Trial' : 'Trial · the Operator’s rank'}</p>
       <h2 className="lesson__title">The Far Station</h2>
       <p>
         Somewhere over the sea, a station is calling CQ: anyone, answer me. Work your first contact.
@@ -175,7 +181,9 @@ function Intro({
         It sends at {FAR_WPM} wpm. Type as you hear it, and ask for AGN once per turn. If it can’t
         read your keying, it asks you to send again, once.
       </p>
-      {passed && <p className="lesson__note">Passed. Work another station whenever you like.</p>}
+      {passed && !replay && (
+        <p className="lesson__note">Passed. Work another station whenever you like.</p>
+      )}
       {ready ? (
         <Button onClick={onBegin}>Tune in</Button>
       ) : (
@@ -286,10 +294,44 @@ function Log({
   const steps = qsoSteps(qso);
   const fields = steps.flatMap((s) => (s.kind === 'hear' ? s.fields : []));
   const keys = steps.flatMap((s) => (s.kind === 'key' ? [s.text] : []));
+  const right = result.copied + result.keyed;
+  const total = result.copyTotal + result.keyTotal;
+  const log = (
+    <ul className="qso__log">
+      {fields.map((f) => {
+        const ok = fieldRight(qso, f, copies[f] ?? '');
+        return (
+          <li key={f} className={ok ? 'is-right' : 'is-wrong'}>
+            <span>{LOG_LABELS[f]}</span>
+            <strong>{copies[f] || '—'}</strong>
+            {!ok && <small>they sent {answerFor(qso, f)}</small>}
+          </li>
+        );
+      })}
+      {keys.map((t, i) => {
+        const ok = keyedRight(t, reads[i] ?? '');
+        return (
+          <li key={t} className={ok ? 'is-right' : 'is-wrong'}>
+            <span>You keyed</span>
+            <strong>{t}</strong>
+            {!ok && <small>they read {reads[i] || '—'}</small>}
+          </li>
+        );
+      })}
+    </ul>
+  );
+  if (usePlayingAgain())
+    return (
+      <div className="lesson__card wood-board send__result">
+        <ReplayEnd kind="contact" share={right / total} score={`${right} / ${total}`}>
+          {log}
+        </ReplayEnd>
+      </div>
+    );
   return (
     <div className="lesson__card wood-board send__result">
       <p className={`lesson__pct${result.passed ? ' is-good' : ''}`}>
-        {result.copied + result.keyed} / {result.copyTotal + result.keyTotal}
+        {right} / {total}
       </p>
       <p className="lesson__kicker">your log · {qso.far}</p>
       <h2 className="lesson__title">
@@ -298,28 +340,7 @@ function Log({
       {!result.passed && (
         <p className="lesson__note">The Operator copies every part and is read every time.</p>
       )}
-      <ul className="qso__log">
-        {fields.map((f) => {
-          const ok = fieldRight(qso, f, copies[f] ?? '');
-          return (
-            <li key={f} className={ok ? 'is-right' : 'is-wrong'}>
-              <span>{LOG_LABELS[f]}</span>
-              <strong>{copies[f] || '—'}</strong>
-              {!ok && <small>they sent {answerFor(qso, f)}</small>}
-            </li>
-          );
-        })}
-        {keys.map((t, i) => {
-          const ok = keyedRight(t, reads[i] ?? '');
-          return (
-            <li key={t} className={ok ? 'is-right' : 'is-wrong'}>
-              <span>You keyed</span>
-              <strong>{t}</strong>
-              {!ok && <small>they read {reads[i] || '—'}</small>}
-            </li>
-          );
-        })}
-      </ul>
+      {log}
       <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
         <Button kind="plain" onClick={onLeave}>
