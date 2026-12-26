@@ -26,7 +26,7 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 
-// The Koch receive lesson (#31): meet each new character, copy two-minute runs, and light the
+// The Koch receive lesson (#31): meet each new character, copy one-minute runs, and light the
 // next lamp after two runs in a row at 90% (docs/game/morse-lessons.md, ADR 0028). Progress is
 // the Morse subject's saved state; every run feeds spaced repetition, the receive rating and XP.
 
@@ -39,7 +39,7 @@ type Stage =
   | { kind: 'run'; warmup: boolean }
   | { kind: 'result'; score: RunScore; passed: boolean; warmup: boolean; rung: number | null };
 
-/** `?run=short` makes a run 4 seconds instead of 2 minutes (for tests: enough for a few letters). */
+/** `?run=short` makes a run 4 seconds instead of one minute (for tests: enough for a few letters). */
 const runSeconds = () =>
   typeof location !== 'undefined' && new URLSearchParams(location.search).get('run') === 'short'
     ? 4
@@ -174,6 +174,7 @@ export function KochLesson({ api }: { api: SubjectApi }) {
           known={unlocked.filter((c) => c !== stage.char)}
           player={player}
           charWpm={speed.charWpm}
+          effWpm={speed.effWpm}
           onListened={() => setStage({ ...stage, step: 'drill' })}
           onAnswer={() => setStage({ ...stage, answered: true })}
           onDone={() => doneMeeting(stage.char)}
@@ -293,6 +294,7 @@ function Meet({
   known,
   player,
   charWpm,
+  effWpm,
   onListened,
   onAnswer,
   onDone,
@@ -302,13 +304,14 @@ function Meet({
   known: string[];
   player: MorsePlayer;
   charWpm: number;
+  effWpm: number;
   onListened: () => void;
   onAnswer: () => void;
   onDone: () => void;
 }) {
   const hear = useCallback(
-    (text: string) => player.play(text, { charWpm, effWpm: 8 }),
-    [player, charWpm],
+    (text: string) => player.play(text, { charWpm, effWpm }),
+    [player, charWpm, effWpm],
   );
   useEffect(() => {
     if (step === 'listen') void hear(`${char} ${char} ${char}`);
