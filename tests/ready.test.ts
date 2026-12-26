@@ -239,19 +239,22 @@ describe('ready.sh', () => {
     answer('left', String(times));
   };
 
-  it.each([
+  describe.each([
     ['the pull request', 'pulls/1 ', "couldn't read #1"],
     ['the red specs', 'ci.yml/runs', 'NOT READY'],
     ['the checks before marking', 'check_name=all', "couldn't read the checks"],
-  ])('keeps its turn over a few failed reads of %s after the wait', (_, call, why) => {
-    flaky(call, 3);
-    expect(ready()).toMatchObject({ ok: true, marked: true });
-    expect(read('placed')).toBe('take 1 full\n');
-    rmSync(at('placed'));
-    rmSync(at('marked'));
-    flaky(call, 99);
-    expect(ready()).toEqual(refused(why));
-    expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+  ])('reads of %s that fail after the wait', (_, call, why) => {
+    it('keeps its turn when they are few', () => {
+      flaky(call, 3);
+      expect(ready()).toMatchObject({ ok: true, marked: true });
+      expect(read('placed')).toBe('take 1 full\n');
+    });
+
+    it('gives its turn back when they never stop failing', () => {
+      flaky(call, 99);
+      expect(ready()).toEqual(refused(why));
+      expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+    });
   });
 
   it('takes no place for a draft it refuses', () => {
