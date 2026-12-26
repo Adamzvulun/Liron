@@ -43,6 +43,15 @@ describe('waiting lines under the gold drawing', () => {
     expect(css.match(/place-wait__line/g)).toHaveLength(2);
   });
 
+  // The file goes out as written (vite.config.ts), and Chrome before 120 knows `-webkit-mask` only.
+  it('every mask is also written with its prefix, first', () => {
+    const css = readFileSync('src/core/opening/opening.css', 'utf8');
+    const masks = [...css.matchAll(/^ *mask(-[a-z]+)?:[^;]+;/gm)];
+    expect(masks.length).toBeGreaterThan(0);
+    for (const [line] of masks)
+      expect(css).toContain(`${line.replace('mask', '-webkit-mask')}\n${line}`);
+  });
+
   it('each has a class it is known by', () => {
     const bare = sources('src').flatMap((file) =>
       [...readFileSync(file, 'utf8').matchAll(WAIT)]
