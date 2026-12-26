@@ -363,7 +363,7 @@ def open_path(strokes, q=2):
 def plaza():
     """The round square and its compass, as scene.py lays them."""
     u, cx, cy = 1920 / 36, 1010, 845
-    ring = lambda r, z, cls='': f'<ellipse{cls} cx="{cx}" cy="{cy - z * 46.2:.0f}" rx="{r * u:.0f}" ry="{r * u / 2:.0f}"/>'
+    ring = lambda r, z: f'<ellipse pathLength="1" cx="{cx}" cy="{cy - z * 46.2:.0f}" rx="{r * u:.0f}" ry="{r * u / 2:.0f}"/>'
     star = []
     for i in range(4):
         for L, w, a in ((1.764, 0.273, 90 * i), (0.29, 0.29, 90 * i + 45)):
@@ -373,7 +373,29 @@ def plaza():
     for i in range(4):
         t = math.radians(90 * i + 45)
         d += 'M' + 'L'.join(f'{cx + math.sin(t) * L * u:.0f} {cy - 9 - math.cos(t) * L * u / 2:.0f}' for L in (0.29, 1.05))
-    return ring(8.3, 0.05) + ring(7.75, 0.08) + ring(5.15, 0.1) + ring(2.1, 0.2) + ring(1.91, 0.22) + f'<path d="{d}"/>'
+    # from the compass outward: the order they are drawn in
+    return f'<path pathLength="1" d="{d}"/>' + ring(1.91, 0.22) + ring(2.1, 0.2) + ring(5.15, 0.1) + ring(7.75, 0.08) + ring(8.3, 0.05)
+
+
+def outside(p):
+    """What of a road's edge lies outside the round square, cut where it meets the rim."""
+    far = lambda q: np.hypot((q[0] + X0 - 1010) / 443, (q[1] + Y0 - 843) / 221.5) - 1
+    runs, run = [], []
+    for a, b in zip(p, p[1:]):
+        if far(a) >= 0:
+            run.append(a)
+        if (far(a) < 0) != (far(b) < 0):
+            lo, hi = (a, b) if far(a) < 0 else (b, a)
+            for _ in range(20):
+                mid = (lo + hi) / 2
+                lo, hi = (mid, hi) if far(mid) < 0 else (lo, mid)
+            run.append(hi)
+            if far(b) < 0:
+                runs.append(run)
+                run = []
+    if far(p[-1]) >= 0:
+        run.append(p[-1])
+    return [np.array(r) for r in [*runs, run] if len(r) > 1]
 
 
 def main():
@@ -421,6 +443,7 @@ if __name__ == '__main__':
     import brotli
 
     out, lamps = main()
+    out[0] = [r for p in out[0] for r in outside(np.asarray(p, float))]
     d = [open_path(s) for s in out]
     print([len(brotli.compress(x.encode())) for x in d], len(brotli.compress(''.join(d).encode())))
     l = open_path([np.vstack([p, p[:1]]) for _, p in lamps])

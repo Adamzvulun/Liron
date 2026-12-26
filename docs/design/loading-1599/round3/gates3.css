@@ -121,6 +121,18 @@
   animation: gate-glow 10s 0.2s both;
 }
 
+/* The square is there: the doors' slow way open stops where it is. */
+:root:not([data-again]) #root:has(.city .place-picture--in) + .opening :is(.gate__door, .gate__haze, .gate__glow) {
+  animation-play-state: paused, running;
+}
+
+/* A phone on its side: more of the top, so the sign is whole. */
+@media (min-aspect-ratio: 2) {
+  .gate {
+    top: calc((100cqh - var(--h) * var(--g)) * 0.2);
+  }
+}
+
 /* Opened before today: the doors stand open already, and two steps do. */
 [data-again] .gate__door {
   animation: gate-swing 0.18s ease-in var(--go) forwards;
