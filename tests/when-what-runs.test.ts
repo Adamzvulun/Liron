@@ -186,13 +186,13 @@ describe('the scope steps of ci.yml', () => {
   it('repeats no spec at a release or a checkpoint', () => {
     write('src/b.ts');
     commit();
-    expect(step('browser', 'push', '', 'changed specs')).toBe('specs=\nfull=false\n');
+    expect(step('browser', 'push', '', 'changed specs 1 of 2')).toBe('specs=\nfull=false\n');
     expect(step('races', 'push', '')).toBe('run=true\n');
   });
 
   it('repeats the specs a pull request into dev changed, and none into main', () => {
     pull(() => write('tests/e2e/a.spec.ts'));
-    const specs = (base: string) => step('browser', 'pull_request', base, 'changed specs');
+    const specs = (base: string) => step('browser', 'pull_request', base, 'changed specs 3 of 3');
     expect(specs('dev')).toBe('specs=tests/e2e/a.spec.ts\nfull=true\n');
     expect(specs('main')).toBe('specs=\nfull=false\n');
   });

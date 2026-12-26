@@ -8,6 +8,7 @@ import { DOOR_NAMES, HOME, pictureOf, roomOf } from './hall/rooms.ts';
 import { Journey } from '../../core/road/Journey.tsx';
 import { morseJourney } from './journey.tsx';
 import { useStation } from '../../core/station.ts';
+import { dropBackStep } from '../../core/ui/backStep.ts';
 import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { KochLesson } from './lesson/Lesson.tsx';
 import { Entrance } from './lesson/Entrance.tsx';
@@ -99,6 +100,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
   );
   const toHall = useCallback(() => show('hall'), [show]);
   const back = useCallback(() => window.history.back(), []);
+  const stepBack = useCallback(() => dropBackStep(over ? back : toHall), [over, back, toHall]);
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
@@ -134,7 +136,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
     <>
       {firstVisit}
       <StationPicture place={pictureOf(view)} />
-      <StepBack to={over ? 'Your journey' : 'Tower hall'} onBack={over ? back : toHall} />
+      <StepBack to={over ? 'Your journey' : 'Tower hall'} onBack={stepBack} />
       {/* The road is inside, so it is read again too; a first-visit card is not. */}
       <RetryBoundary key={view}>
         <RoadGuide
@@ -147,7 +149,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
         >
           <Fragment key={round}>
             {view === 'koch' && <KochLesson api={levelApi} onTest={() => go('entrance')} />}
-            {view === 'entrance' && <Entrance api={api} onLeave={toHall} />}
+            {view === 'entrance' && <Entrance api={api} onLeave={() => dropBackStep(toHall)} />}
             {view === 'recognition' && <Recognition api={levelApi} />}
             {view === 'sending' && <SendDrill api={api} onWire={() => go('wire')} />}
             {view === 'lamp' && <SendDrill api={api} start="lamp" />}

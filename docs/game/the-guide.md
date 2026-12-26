@@ -132,7 +132,7 @@ The first time the player opens a place (the Notice Board, the Market, Your Hous
 - **Phone first:** every line and card fits a 375 px wide screen without scrolling; the speech card never covers the dock or the compass line, except on the welcome’s first step on a narrow or low upright phone, where it lies over the dock; the welcome's highlight works when the square pans.
 - **Memory on iPhone:** the Lamplighter is drawn without new filters or animated layers on touch screens (the v1.2.x crash, report §4dz–4ec).
 - **Accessibility:** the speech card is a live region (`role="status"`), not a modal dialog, so it never traps focus; the welcome's Next/Skip are reachable by keyboard; the highlight doesn't rely on color alone; reduced motion shows no movement; axe passes on the release PR.
-- **Privacy and security:** `guide_seen` holds only ids of lines shown, on the player's own profile row; no new data leaves the app; no new service, no cost.
+- **Privacy and security:** `guide_seen` holds only ids of lines shown, and of the releases had (`news:2-3-0`, saved by the welcome and by What’s new), on the player’s own profile row; no new data leaves the app; no new service, no cost.
 - **Words:** American English, checked by `tests/spelling.test.ts` (it reads `content/`).
 
 ## 7. Acceptance criteria

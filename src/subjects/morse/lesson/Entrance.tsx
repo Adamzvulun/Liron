@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { guardTap } from '../../../core/player/useDialogFocus.ts';
+import { useBackStep } from '../../../core/ui/backStep.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
@@ -35,6 +36,15 @@ const plan = (letters: string[]): RunPlan => ({
   chars: letters,
   groups: letters.join('').match(new RegExp(`.{1,${GROUP_SIZE}}`, 'g')) ?? [],
 });
+
+/** While mounted, the phone’s Back closes this card rather than leaving the test. */
+function BackStep({ onBack }: { onBack: () => void }) {
+  useBackStep(() => {
+    onBack();
+    return false;
+  });
+  return null;
+}
 
 export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => void }) {
   const player = useMemo(() => new MorsePlayer(), []);
@@ -111,7 +121,9 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
       if (!notBegun(now)) {
         setProgress(now);
       } else {
-        await api.saveState({ ...place(now, known), effWpm: space }, { keep: false });
+        // At the very beginning they are a new player, at a new player’s space.
+        const placed = place(now, known);
+        await api.saveState(known ? { ...placed, effWpm: space } : placed, { keep: false });
         if (here.current) onLeave();
       }
     } catch (e) {
@@ -205,6 +217,7 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
       const before = CHAPTERS.slice(1, all ? CHAPTERS.length : chapters);
       return (
         <div key="earlier" className="lesson__card wood-board lesson__start">
+          <BackStep onBack={() => go('end')} />
           <h2 className="lesson__title">Start earlier</h2>
           <p>Choose where your lessons start.</p>
           <div className="lesson__earlier">
