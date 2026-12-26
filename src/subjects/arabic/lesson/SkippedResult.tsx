@@ -4,9 +4,15 @@ import type { ReactNode } from 'react';
 import { Button } from '../../../core/ui/Button.tsx';
 
 /** Said under a pass whose chest the database holds back until the earlier trials are passed. */
-export const ChestWaits = () => (
-  <p>Its chest comes once you pass the earlier trials too. They’re in Your journey.</p>
-);
+export function ChestWaits({ count }: { count: number }) {
+  if (count === 0) return null;
+  return (
+    <p>
+      Its chest comes once you pass the earlier {count === 1 ? 'trial' : 'trials'} too.{' '}
+      {count === 1 ? 'It’s' : 'They’re'} in Your journey.
+    </p>
+  );
+}
 
 export function SkippedResult({
   name,
@@ -24,7 +30,8 @@ export function SkippedResult({
   accuracy: number;
   passed: boolean;
   xp: number;
-  chestWaits: boolean;
+  /** How many earlier trials its chest waits for. */
+  chestWaits: number;
   onAgain: () => void;
   onLeave: () => void;
   children?: ReactNode;
@@ -39,7 +46,7 @@ export function SkippedResult({
         <>
           {children}
           <p>Your lessons stay where they are.</p>
-          {chestWaits && <ChestWaits />}
+          <ChestWaits count={chestWaits} />
           <Button onClick={onLeave}>Back to your journey</Button>
         </>
       ) : (

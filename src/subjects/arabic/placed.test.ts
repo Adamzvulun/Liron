@@ -1,4 +1,6 @@
 // Placing a player in the Caravanserai, the trials skipped that way and the way back (#1550).
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { SubjectApi } from '../../core/subject.ts';
 import { regularsToTalkTo } from './chat/innChat.ts';
@@ -6,6 +8,7 @@ import { reportWords, reportWordTrial } from './core/report.ts';
 import { WORD_CHAPTERS } from './core/wordChapters.ts';
 import { LESSON_COUNT, LETTERS } from './letters.ts';
 import { reportSession } from './lesson/report.ts';
+import { ChestWaits } from './lesson/SkippedResult.tsx';
 import {
   applyTrial,
   applyWordSession,
@@ -19,6 +22,7 @@ import {
   startOver,
   wordsOpen,
 } from './progress.ts';
+import { waitingBefore } from './trialEvents.ts';
 import { questStatus, REGULARS, regularStatus } from './questline.ts';
 import { ARABIC_CHECKS } from './road.ts';
 import { spellOpen } from './write/spell.ts';
@@ -268,5 +272,28 @@ describe('the trial events a save carries', () => {
     expect(trials()).toEqual([1, ...many].map((n) => `trial-${n}`));
     expect(sent.map((s) => s.xp)).toEqual([100, 0, 0]);
     expect(Math.max(...sent.map((s) => s.events.length))).toBeLessThanOrEqual(50);
+  });
+});
+
+describe('the note under a pass whose chest waits', () => {
+  const said = (guest: boolean, trials: number[], trial: number) => {
+    const p = { ...NEW_PROGRESS, guest, words: { ...NEW_PROGRESS.words, trials } };
+    return renderToStaticMarkup(
+      createElement(ChestWaits, { count: waitingBefore(p, trial) }),
+    ).replace(/<[^>]+>/g, '');
+  };
+
+  it('speaks of one trial when only one is missing', () => {
+    const one = 'Its chest comes once you pass the earlier trial too. It’s in Your journey.';
+    expect(said(false, [], 2)).toBe(one);
+    expect(said(true, [3], 3)).toBe(one);
+  });
+
+  it('speaks of several, and says nothing when none is', () => {
+    expect(said(false, [3], 3)).toBe(
+      'Its chest comes once you pass the earlier trials too. They’re in Your journey.',
+    );
+    expect(said(true, [2, 3], 3)).toBe('');
+    expect(said(true, [], 1)).toBe('');
   });
 });

@@ -4,6 +4,7 @@ import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { lessonNow } from '../../../core/pause.ts';
 import { ArabicKeys } from '../chat/LineInput.tsx';
 import { useShowNewest } from '../chat/useShowNewest.ts';
 import { seeded } from '../lesson/questions.ts';
@@ -60,7 +61,7 @@ export function Spell({ api }: { api: SubjectApi }) {
   const box = useShowNewest(typed);
   const [shown, setShown] = useState<Shown | null>(null);
   const [tried, setTried] = useState<(Tries | 'skip')[]>([]);
-  const [started] = useState(() => Date.now());
+  const [started] = useState(() => lessonNow());
   const [saved, setSaved] = useState<'no' | 'yes' | 'failed'>('no');
   const [empty, setEmpty] = useState(false);
 
@@ -124,7 +125,7 @@ export function Spell({ api }: { api: SubjectApi }) {
           score: spellScore(a.tries),
         })),
         xp: spellXp(graded),
-        minutes: (Date.now() - started) / 60000,
+        minutes: (lessonNow() - started) / 60000,
         events: spellEvents(share, counts),
         at: new Date(),
       });

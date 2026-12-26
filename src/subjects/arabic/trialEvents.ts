@@ -18,6 +18,12 @@ export function trialsInOrder(p: ArabicProgress): number[] {
   return all;
 }
 
+/** How many trials before this one aren't passed: its chest waits for them. */
+export const waitingBefore = (p: ArabicProgress, trial: number) =>
+  Array.from({ length: trial - 1 }, (_, i) => i + 1).filter((n) =>
+    n === 1 ? !p.guest : !p.words.trials.includes(n),
+  ).length;
+
 const kinds = (trials: readonly number[]) => trials.map((n) => `trial-${n}`);
 const parts = <T>(list: readonly T[], size: number) =>
   Array.from({ length: Math.ceil(list.length / size) }, (_, i) =>

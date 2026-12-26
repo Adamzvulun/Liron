@@ -726,8 +726,9 @@ test('by keyboard alone: off in Settings, back to the square, followed again in 
   await page.keyboard.press('Space');
   await expect(morse).not.toBeChecked();
   await expect(morse).toBeFocused();
-  // The way back stands just before the heading.
+  // The way back stands just before the heading, the message icon (#1555) between them.
   await page.getByRole('heading', { level: 1 }).focus();
+  await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');
   await expect(page.getByRole('link', { name: 'Back to the square' })).toBeFocused();
   await page.keyboard.press('Enter');

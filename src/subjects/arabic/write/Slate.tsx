@@ -12,6 +12,7 @@ import { comboBonus } from '../../../core/progress/combo.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { lessonNow } from '../../../core/pause.ts';
 import { Spell } from './Spell.tsx';
 import { spellOpen } from './spell.ts';
 
@@ -62,7 +63,7 @@ export function Slate({ api }: { api: SubjectApi }) {
   const [step, setStep] = useState<Step>('trace');
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [score, setScore] = useState<TraceScore | null>(null);
-  const [started] = useState(() => Date.now());
+  const [started] = useState(() => lessonNow());
   const [saved, setSaved] = useState<'no' | 'yes' | 'failed'>('no');
   /** Once every letter is met, the slate asks which practice; null until it's chosen. */
   const [practice, setPractice] = useState<'trace' | 'spell' | null>(null);
@@ -130,7 +131,7 @@ export function Slate({ api }: { api: SubjectApi }) {
         ...(state && { state }),
         results: [...byLetter].map(([itemId, score]) => ({ skill: 'write', itemId, score })),
         xp: xpOf(all),
-        minutes: (Date.now() - started) / 60000,
+        minutes: (lessonNow() - started) / 60000,
         events: [{ kind: 'slate' }],
         at,
       });

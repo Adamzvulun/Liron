@@ -42,6 +42,8 @@ import { artOf, pieceAt } from './hit.ts';
 import { roomScene, TOP, type Drawn } from './pictures.ts';
 import { PLACES, type Place } from './places.ts';
 import { WALL_PLACES } from './walls.ts';
+import { stoodAt } from '../../messages/lastPlace.ts';
+import { MessageIcon } from '../../messages/MessageIcon.tsx';
 import './decorate.css';
 
 /** A wall place’s panel, from and to, above the floor: over the wainscot, under the top. */
@@ -490,6 +492,7 @@ export function CornerDecorate({
   const now = roomKey(held?.was ? { ...draft, pieces: [...draft.pieces, held.was] } : draft);
   // A piece in the hand counts as something done.
   const latest = useRef(now);
+  useEffect(() => stoodAt('decorating'), []);
   useEffect(() => {
     latest.current = held ? '' : now;
   });
@@ -605,6 +608,7 @@ export function CornerDecorate({
           ← Back to the square
         </BackLink>
         <h1 className="deco__title">{place.title}</h1>
+        <MessageIcon />
       </div>
       <div className="deco__body">
         <div

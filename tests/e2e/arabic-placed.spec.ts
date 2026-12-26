@@ -19,7 +19,13 @@ import { PAIRS } from '../../src/subjects/arabic/echo/pairs.ts';
 import { inHebrew, LESSONS, lettersOf } from '../../src/subjects/arabic/letters.ts';
 import { inHebrewVowelled } from '../../src/subjects/arabic/marks.ts';
 import { CHAPTER, REGULARS } from '../../src/subjects/arabic/questline.ts';
-import { ARABIC_ROAD, ARABIC_ROAD_CHAPTERS, arabicSeed } from '../../src/subjects/arabic/road.ts';
+import {
+  ARABIC_ROAD,
+  ARABIC_ROAD_CHAPTERS,
+  arabicSeed,
+  arabicSkipped,
+} from '../../src/subjects/arabic/road.ts';
+import { parseProgress } from '../../src/subjects/arabic/progress.ts';
 
 // A player placed further on in the Caravanserai (#1550): the letters and word lessons they knew
 // count as known, the trials they skipped wait in Your journey, and there is a way back to lesson 1.
@@ -370,6 +376,26 @@ test('placed at word chapter 4: the hall, the square and the journey stand there
   await expect(journey(page).getByRole('button', { name: /again/i })).toHaveCount(0);
 });
 
+test('a folded ten of chapters says only what was done in it', async ({ page }) => {
+  const far = { lesson: 8, done: true, placed: 22, words: { chapter: 15 } };
+  const tenOf = ARABIC_ROAD.filter((s) => s.chapter <= 10);
+  const ten = journey(page).getByRole('button', { name: 'Chapters 1 to 10', exact: true });
+  await signedInPlaced(page, far);
+  await page.goto('/caravanserai?open=journey');
+  await expect(ten).toHaveAccessibleDescription('Before your start');
+
+  // Salim’s trial passed since: it is told of, and the rest still isn’t claimed.
+  const passed = { ...far, words: { chapter: 15, trials: [2] } };
+  const did = tenOf.filter((s) => !arabicSkipped(s, parseProgress(passed))).length;
+  expect(did).toBeGreaterThan(0);
+  expect(did).toBeLessThan(tenOf.length);
+  await signedInPlaced(page, passed);
+  await page.reload();
+  await expect(ten).toHaveAccessibleDescription(
+    `${did} of ${tenOf.length} steps done · the rest before your start`,
+  );
+});
+
 test('the song corner opens when its chapter is within what they knew, and not before', async ({
   page,
 }) => {
@@ -683,16 +709,28 @@ test('a way back that can’t be saved says so and moves nothing; then it works'
   await openRank(page);
   const saves = /\/rpc\/(save_session|save_subject_state)$/;
   let refused = 0;
-  await page.route(saves, (route) => {
-    refused++;
+  let release = () => {};
+  const slow = new Promise<void>((done) => (release = done));
+  await page.route(saves, async (route) => {
+    // The second is the old place being written back: held, so nothing is offered before it ends.
+    if (++refused === 2) await slow;
     return route.fulfill({ status: 500, json: { message: 'offline' } });
   });
   await press(page, button(page, BEGINNING));
   await press(page, button(page, AGAIN));
-  await expect.poll(() => refused).toBeGreaterThan(0);
+  await expect.poll(() => refused).toBe(2);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(button(page, BEGINNING)).toHaveCount(0);
+  release();
   await expect(page.getByRole('alert')).toContainText(/couldn’t|not saved|try again|connection/i);
   await page.keyboard.press('Escape');
   await expect(barChapter(page)).toHaveText(chapterName(5));
+  // Behind the doors too, without a reload: the app keeps a refused save for the next one.
+  await press(page, rooms(page).getByRole('tab', { name: 'Common room' }));
+  await press(page, sign(page, /The innkeeper’s table/));
+  await expect(button(page, 'Start a session')).toBeVisible();
+  await expect(page.getByText(wordChapter(4)).first()).toBeVisible();
+  await press(page, button(page, /Caravanserai$/));
 
   await page.unroute(saves);
   await pastDoubleTap(page);
