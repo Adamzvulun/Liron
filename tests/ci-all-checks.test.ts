@@ -164,7 +164,7 @@ describe('the changed specs’ parts', () => {
       expect(run).toMatch(/ --shard \$\{\{ matrix\.shard \}\}$/);
     }
     expect(browser).toContain(
-      "timeout-minutes: ${{ startsWith(matrix.part, 'changed specs') && 60 || 15 }}",
+      "timeout-minutes: ${{ startsWith(matrix.part, 'changed specs') && 60 || 20 }}",
     );
   });
 });

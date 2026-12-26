@@ -160,6 +160,47 @@ h2.lesson__kicker {
   color: var(--cream-soft);
 }
 
+/* The entrance test (#1549): the space between letters, and the ways to start earlier. */
+.lesson__space {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+  text-align: left;
+
+  legend {
+    margin-bottom: var(--space-1);
+    font-weight: 800;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 4px 14px;
+    border: 2px solid var(--board-line);
+    border-radius: var(--radius-small);
+    background: var(--board-deep);
+    cursor: pointer;
+  }
+
+  input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    accent-color: var(--teal);
+  }
+}
+
+.lesson__earlier {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 100%;
+}
+
 /* A lamp: the letter glowing in lamplight. */
 .lesson__lamps {
   display: flex;
