@@ -391,6 +391,8 @@ test('Open starts an unfinished lesson as a first meeting, to its end, and nothi
   await expect(page.getByText(OPENED)).toBeVisible();
   const first = page.getByRole('heading', { name: 'Add the equals sign (=)' });
   await expect(first).toBeVisible();
+  // As a first meeting: the start screen still says what lights the next lamp.
+  await expect(lampRoom(page)).toContainText('Two runs in a row at 90% light the next lamp.');
   await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Begin' }).click();
   await meet(page);
@@ -440,9 +442,6 @@ test('a sound pair left after time spent keeps not even the minutes, on a finish
 }) => {
   await page.clock.install();
   await signIn(page, { state: arabicSeed(ARABIC.length) as object });
-  await page.route('**/storage/v1/object/sign/private-media/**', (route) =>
-    route.request().method() === 'GET' ? route.abort() : route.fallback(),
-  );
   await toTools(page);
   await search(page, stepOf('the-echo-well').number);
   await expect(openOf(page, 'the-echo-well')).toBeVisible();
@@ -456,7 +455,12 @@ test('a sound pair left after time spent keeps not even the minutes, on a finish
     await expect(page.getByText(`Which sound? · ${i} of 10`)).toBeVisible();
     await pastDoubleTap(page);
     if (i === 2) await page.clock.fastForward('03:00');
-    await page.getByRole('button', { name: 'Skip it' }).click();
+    // Answered, not skipped: a round with no answer saves nothing for any player.
+    const choice = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
+    await expect(choice).toBeEnabled();
+    await choice.press('Enter');
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: 'Next', exact: true }).press('Enter');
   }
   await expect(page.getByText('Session done')).toBeVisible();
   await pastDoubleTap(page);
@@ -586,6 +590,46 @@ test('a visit, a drill, a set, a pair, a trial, a chat and a finale each open', 
       await atList(page, id, stepOf(id).number);
     });
   }
+});
+
+test('on a phone the sending desk still has the whole screen', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  await page.goto(`/signal-tower?step=warm-key`);
+  await expect(page.getByText(OPENED)).toBeVisible();
+  // send.css sizes main’s own child: a box round the lesson loses the column (Play again too).
+  await pastDoubleTap(page);
+  await page.locator('section.lesson').getByRole('button').first().click();
+  await expect(page.locator('.send__desk')).toBeVisible();
+  await expect(page.locator('main > .lesson')).toHaveCSS('display', 'flex');
+});
+
+test('a rush under Open claims no best', async ({ page }) => {
+  test.setTimeout(60_000);
+  // The same calls every time, so the second rush can copy what the first one sent.
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await signIn(page);
+  await page.goto(`/signal-tower?step=words-by-ear&run=short`);
+  await expect(page.getByText(OPENED)).toBeVisible();
+  const rush = async (calls: string[]) => {
+    for (let i = 1; i <= 3; i++) {
+      await expect(page.getByText(new RegExp(`^Call ${i} of 3 .* type the call$`))).toBeVisible();
+      await page.keyboard.type(calls[i - 1] ?? 'K5');
+      await page.keyboard.press('Enter');
+    }
+    await expect(page.getByText('Rush finished')).toBeVisible();
+  };
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: 'Start the rush' }).click();
+  await rush([]);
+  const sent = await page.locator('.words__list strong').allTextContents();
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: 'Rush again' }).click();
+  await rush(sent);
+  await expect(page.getByText(/^Score [1-9]\d* · /)).toBeVisible();
+  await expect(page.locator('.words__result')).not.toContainText(/new best|your best/i);
 });
 
 test('a step the account can’t use says why, with the way back', async ({ page }) => {

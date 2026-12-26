@@ -81,10 +81,6 @@ export interface SubjectInfo {
    */
   testRoad?: () => Promise<TestRoad>;
   /**
-   * What the keeper's Open draws for a step of its road (#1554, core/road/Opened.tsx). Loads
-   * lazily. Never called for a player.
-   */
-  /**
    * Its block of the ledger in Your House (docs/game/ledger.md): what the learner has learned,
    * from its saved state and the cards the platform hands it. Async so it loads lazily.
    */

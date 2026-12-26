@@ -497,7 +497,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     [userId, myName],
   );
   const path = usePath();
-  // The keeper's Open (#1554): a step of this hall, in place of the hall.
   // Asked once a session (ADR 0067); /admin opens the sheet for a listed account only.
   const listed = useAdminListed(supabase);
   const keeperOpen = levelOf(useHistoryState(), path) > 0 && listed === true;

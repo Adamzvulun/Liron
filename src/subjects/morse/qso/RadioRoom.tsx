@@ -532,7 +532,7 @@ function Turn({
   );
 }
 
-function Log({
+export function Log({
   stage,
   onAgain,
   onLeave,
@@ -546,6 +546,7 @@ function Log({
   const fields = steps.flatMap((s) => (s.kind === 'hear' ? s.fields : []));
   const keys = steps.flatMap((s) => (s.kind === 'key' ? [s.text] : []));
   const replay = usePlayingAgain() !== null;
+  const opened = usePlayingAgain()?.opened;
   return (
     <div className="lesson__card wood-board send__result">
       <p className={`lesson__pct${result.logged ? ' is-good' : ''}`}>
@@ -554,7 +555,7 @@ function Log({
       <p className="lesson__kicker">your log · {contact.op.call}</p>
       <h2 className="lesson__title">
         {result.logged
-          ? `Contact with ${contact.op.name} logged. 73!`
+          ? `Contact with ${contact.op.name} ${opened ? 'complete' : 'logged'}. 73!`
           : 'The contact didn’t make the log'}
       </h2>
       {!result.logged && (

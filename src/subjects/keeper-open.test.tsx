@@ -1,13 +1,16 @@
 // The keeper's Open (#1554), every step of both roads one by one: the room it draws, and that the
 // account it is drawn for stands at that very lesson, set, pair, chapter or trial.
 import type { ReactElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { everyRow } from '../core/everyRow.fixture.ts';
 import type { RoadFacts } from '../core/road/facts.ts';
-import type { Replay } from '../core/road/replay.ts';
+import { PlayingAgainContext, type Replay } from '../core/road/replay.ts';
 import type { RoadStep } from '../core/road/road.ts';
 import type { SubjectApi } from '../core/subject.ts';
 import { currentPair, PAIRS } from './arabic/echo/pairs.ts';
+import { LESSONS } from './arabic/letters.ts';
+import { marksOfLesson } from './arabic/marks.ts';
 import { openArabic } from './arabic/open.tsx';
 import type { ArabicProgress } from './arabic/progress.ts';
 import { REGULARS, regularStatus } from './arabic/questline.ts';
@@ -15,6 +18,7 @@ import { ARABIC_CHECKS, ARABIC_ROAD } from './arabic/road.ts';
 import { MORSE_CHARS } from './morse/code.ts';
 import { parseProgress, pendingTrial, type MorseProgress } from './morse/lesson/progress.ts';
 import { openMorse } from './morse/open.tsx';
+import { Log } from './morse/qso/RadioRoom.tsx';
 import { MORSE_ROAD } from './morse/road.ts';
 
 const FACTS: RoadFacts = { licensee: true, partner: 'ready' };
@@ -63,6 +67,33 @@ const ARABIC_DOORS: Record<string, [string, object?]> = {
   gate: ['StrangerAtTheGate'],
 };
 
+describe('the radio’s end under Open', () => {
+  const contact = {
+    op: { terse: true, call: 'MARTA', name: 'Marta', qth: 'PORTO', sign: '73' },
+    me: { call: '4X1AB', name: 'ADAM', qth: 'HAIFA' },
+    rst: '579',
+    temp: '20',
+    news: 'RAIN',
+  };
+  const result = { logged: true, copied: 0, copyTotal: 0, keyed: 0, keyTotal: 0 };
+  const end = (opened: boolean) =>
+    renderToStaticMarkup(
+      <PlayingAgainContext value={{ opened, back: () => {}, again: () => {} }}>
+        <Log
+          stage={{ kind: 'result', contact, copies: {}, reads: [], result } as never}
+          onAgain={() => {}}
+          onLeave={() => {}}
+        />
+      </PlayingAgainContext>,
+    );
+
+  it('claims no log, which Play again’s end still does', () => {
+    expect(end(true)).toContain('Contact with Marta complete. 73!');
+    expect(end(true)).not.toContain('logged');
+    expect(end(false)).toContain('Contact with Marta logged. 73!');
+  });
+});
+
 describe('every step opens its own room (#1554)', () => {
   it('the tower', () =>
     everyRow(
@@ -95,7 +126,17 @@ describe('every step opens its own room (#1554)', () => {
         expect.soft(room(replay), step.id).toEqual([name, want]);
         const p = replay.state as ArabicProgress;
         const [kind, key] = step.id.split(':');
-        if (kind === 'lesson') expect.soft(p.lesson, step.id).toBe(Number(key));
+        if (kind === 'lesson') {
+          expect.soft(p.lesson, step.id).toBe(Number(key));
+          // None of its own cards is met yet, so “Meet” shows them all.
+          const own = [...(LESSONS[Number(key) - 1]?.letters ?? []), ...marksOfLesson(Number(key))];
+          expect
+            .soft(
+              own.filter((c) => p.met.includes(c.id)),
+              step.id,
+            )
+            .toEqual([]);
+        }
         const { set, pair } = ARABIC_CHECKS[step.id] ?? {};
         if (set) expect.soft(p.phraseSet, step.id).toBe(set);
         if (pair) expect.soft(currentPair(p)?.id, step.id).toBe(PAIRS[pair - 1]?.id);

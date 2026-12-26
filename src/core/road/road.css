@@ -242,7 +242,7 @@ button.road__next:focus-visible {
 }
 
 /* A step the keeper opened saves nothing, so it shows no XP (#1554). */
-.opened .round-xp,
-.opened .arabic__xp {
+main:has(> .playing-opened) .round-xp,
+main:has(> .playing-opened) .arabic__xp {
   display: none;
 }

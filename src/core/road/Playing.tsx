@@ -45,11 +45,10 @@ export function Playing({
     <>
       {place && <StationPicture place={place} />}
       <StepBack to={to} onBack={back} />
-      <p className="playing-again">{line}</p>
-      <PlayingAgainContext value={value}>
-        {/* The keeper's copy claims no XP (road.css). */}
-        <div className={opened ? 'opened' : undefined}>{lesson(guarded)}</div>
-      </PlayingAgainContext>
+      {/* The keeper's copy claims no XP (road.css). No box round the lesson: send.css sizes
+          main’s own child. */}
+      <p className={opened ? 'playing-again playing-opened' : 'playing-again'}>{line}</p>
+      <PlayingAgainContext value={value}>{lesson(guarded)}</PlayingAgainContext>
     </>
   );
 }

@@ -229,13 +229,16 @@ export function WordDrill({
       const before = latest.current;
       if (!before) return;
       const next = applyRush(before, summarizeRush(calls));
-      latest.current = next;
-      setProgress(next);
+      // A replay saves none of this, so no best it shows is beaten by it.
+      if (!replay) {
+        latest.current = next;
+        setProgress(next);
+      }
       setRushing(false);
       setRushResult({ calls, bestBefore: before.rush.best });
       showScored(reportRush(api, next, calls, before.rush.best, charWpmOf(before), seconds));
     },
-    [api, showScored],
+    [api, replay, showScored],
   );
 
   if (failed) {
@@ -286,7 +289,7 @@ export function WordDrill({
           calls={rushResult.calls}
           best={progress.rush.best}
           charWpm={charWpmOf(progress)}
-          isBest={summarizeRush(rushResult.calls).score > rushResult.bestBefore}
+          isBest={!replay && summarizeRush(rushResult.calls).score > rushResult.bestBefore}
           onAgain={startRush}
         >
           {scored && <ChallengeOffer rounds={api.rounds} round={scored} />}

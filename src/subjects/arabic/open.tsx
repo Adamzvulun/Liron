@@ -9,6 +9,7 @@ import { NoDoubleTap } from './doubleTap.ts';
 import { EchoWell } from './echo/EchoWell.tsx';
 import { StrangerAtTheGate } from './finale/StrangerAtTheGate.tsx';
 import { pictureOf } from './hall/rooms.ts';
+import { LESSONS } from './letters.ts';
 import { ScriptLesson } from './lesson/ScriptLesson.tsx';
 import { Trial } from './lesson/Trial.tsx';
 import { atLevel } from './level.ts';
@@ -35,6 +36,11 @@ const ROOMS: Record<string, (step: RoadStep) => Replay['render']> = {
 /** The progress of an account standing at step `i`, on the set or pair that step is about. */
 function standing(step: RoadStep, i: number): ArabicProgress {
   const p = parseProgress(arabicSeed(i));
+  // The seed marks a lesson's letters met as the one before is passed; a player meets them here.
+  if (step.door === 'lesson') {
+    const own = LESSONS[p.lesson - 1]?.letters.map((l) => l.id) ?? [];
+    return { ...p, met: p.met.filter((id) => !own.includes(id)) };
+  }
   const { set, pair } = ARABIC_CHECKS[step.id] ?? {};
   if (set) return { ...p, phraseSet: set };
   return pair ? atLevel(p, 'echo', pair) : p;
