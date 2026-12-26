@@ -46,6 +46,15 @@ describe('a player’s settings in the keeper’s room (#1553)', () => {
     expect(failText('not that one')).toMatch(/^Couldn’t change that/);
   });
 
+  it('says why where trying again can’t help', () => {
+    expect(
+      failText(
+        'new row for relation "profiles" violates check constraint "profiles_display_name_plain"',
+      ),
+    ).toBe('That name has a character that isn’t allowed.');
+    expect(failText("can't target an admin")).toBe('An admin’s settings can’t be changed here.');
+  });
+
   it('says what was done', () => {
     expect(doneText({ setting: 'name', value: '' })).toBe('Changed their name to (no name).');
     expect(doneText({ setting: 'morse', value: 'off' })).toBe('Switched Morse code off.');

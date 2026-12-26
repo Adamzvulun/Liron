@@ -1,3 +1,4 @@
+import { cleanName } from '../progress/store.ts';
 import { STORIES } from './history.ts';
 import { SIGNED_OUT, trouble } from './noAnswer.ts';
 
@@ -8,10 +9,6 @@ export type Change = { setting: string; value: string };
 export type Card = 'name' | 'goal' | 'stories';
 export const cardOf = (setting: string): Card =>
   setting === 'name' || setting === 'goal' ? setting : 'stories';
-export const MAX_NAME = 40;
-
-/** The player's own name field: trimmed, and runs of spaces made one. */
-export const cleanName = (name: string) => name.trim().replace(/\s+/g, ' ');
 
 /** What a typed value would change, or null when it is what they have already. */
 export function changeOf(now: Settings, setting: string, value: string): Change | null {
@@ -44,7 +41,10 @@ export function doneText({ setting, value }: Change): string {
 export function failText(message: string): string {
   const why = trouble(message);
   if (why === 'signedOut') return `${SIGNED_OUT}, so nothing was changed.`;
-  return why === 'noAnswer'
-    ? 'No answer. That may have gone through.'
-    : 'Couldn’t change that. Try again later.';
+  if (why === 'noAnswer') return 'No answer. That may have gone through.';
+  // These two can never pass on a second try.
+  if (message.includes('display_name_plain'))
+    return 'That name has a character that isn’t allowed.';
+  if (message.includes('target an admin')) return 'An admin’s settings can’t be changed here.';
+  return 'Couldn’t change that. Try again later.';
 }

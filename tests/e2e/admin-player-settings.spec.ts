@@ -148,6 +148,7 @@ const keptFirst = async (page: Page, from: Locator, question: RegExp, writes: Wr
   await tap(page, from);
   await expect(people(page).getByText(question)).toBeVisible();
   await expect(keep(page)).toBeFocused();
+  await expect(keep(page)).toHaveAccessibleDescription(question);
   await tap(page, keep(page));
   await expect(people(page).getByText(question)).toHaveCount(0);
   await expect(from).toBeFocused();
@@ -492,6 +493,101 @@ test('leaving with a new name typed asks first, by the page’s way back and the
   await expect(inList(page, 'Mia B\\.')).toBeVisible();
   await expect(leaving).toHaveCount(0);
   expect(writes).toHaveLength(1);
+});
+
+test('a name typed while a goal is still saving is asked about before leaving', async ({
+  page,
+}) => {
+  const slow = held();
+  const writes = await keeper(page, {
+    write: async (_, save) => {
+      await slow.until;
+      await save();
+    },
+  });
+  await openNoa(page);
+  await tap(page, goal(page, 20));
+  await tap(page, yes(page));
+  await expect.poll(() => writes.length).toBe(1);
+  await field(page).fill('Mia B.');
+  await tap(page, wayBack(page));
+  await expect(page.getByRole('alertdialog')).toContainText(/hasn’t been/);
+  slow.release();
+});
+
+test('a name typed while another is still saving is kept, and asked about', async ({ page }) => {
+  const slow = held();
+  const writes = await keeper(page, {
+    write: async (_, save) => {
+      await slow.until;
+      await save();
+    },
+  });
+  await openNoa(page);
+  const leaving = page.getByRole('alertdialog');
+  await field(page).fill('Mia B.');
+  await tap(page, change(page));
+  await tap(page, yes(page));
+  await expect.poll(() => writes.length).toBe(1);
+  await field(page).fill('Mia C.');
+  await tap(page, wayBack(page));
+  await expect(leaving).toBeVisible();
+  await tap(page, leaving.getByRole('button', { name: 'Keep writing' }));
+  slow.release();
+  await expect(done(page)).toContainText('Mia B.');
+  await expect(field(page)).toHaveValue('Mia C.');
+  await tap(page, wayBack(page));
+  await expect(leaving).toBeVisible();
+});
+
+test('leaving while the very name typed is being sent asks nothing', async ({ page }) => {
+  const writes = await keeper(page, { write: () => new Promise<void>(() => {}) });
+  await openNoa(page);
+  await field(page).fill('Mia B.');
+  await tap(page, change(page));
+  await tap(page, yes(page));
+  await expect.poll(() => writes.length).toBe(1);
+  await tap(page, wayBack(page));
+  await expect(inList(page, 'Noa')).toBeVisible();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+});
+
+test('the Log draws the old name left of the new one, right-to-left names too', async ({
+  page,
+}) => {
+  await keeper(page);
+  const [was, is] = ['ميا', 'נועה'];
+  await page.route('**/rest/v1/rpc/admin_actions_list', (route) =>
+    route.fulfill({
+      json: [
+        {
+          at: '2027-03-05T10:00:00Z',
+          action: 'set_name',
+          note: `${was} → ${is}`,
+          target_name: 'Noa',
+        },
+      ],
+    }),
+  );
+  await page.goto('/admin');
+  await room(page).getByRole('tab', { name: 'Tools' }).click();
+  const note = room(page).getByRole('tabpanel', { name: 'Tools' }).getByText('→');
+  await expect(note).toContainText(was);
+  /** Where a word is drawn, however the line is marked up. */
+  const left = (word: string) =>
+    note.evaluate((el, word) => {
+      const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node = texts.nextNode(); node; node = texts.nextNode()) {
+        const from = node.textContent?.indexOf(word) ?? -1;
+        if (from < 0) continue;
+        const range = document.createRange();
+        range.setStart(node, from);
+        range.setEnd(node, from + word.length);
+        return range.getBoundingClientRect().left;
+      }
+      return NaN;
+    }, word);
+  expect(await left(was)).toBeLessThan(await left(is));
 });
 
 test('the Log says each change in words, from what to what', async ({ page }) => {

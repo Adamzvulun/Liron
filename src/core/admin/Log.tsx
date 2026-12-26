@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import { groupByDay } from './logDays.ts';
@@ -24,9 +24,18 @@ const WORDS: Partial<Record<string, string>> = {
   service_wake: 'Switched on',
 };
 
-/** A story's note holds its id. */
-const noteText = (action: string, note: string) =>
-  action === 'set_stories' ? note.replace(/^\w+/, (id) => STORIES[id] ?? id) : note;
+/** A story's note holds its id. A name's is cut at every arrow, its own included, and each part
+ * stands alone: two right-to-left names in one run would read backwards. */
+function noteText(action: string, note: string) {
+  if (action === 'set_stories') return note.replace(/^\w+/, (id) => STORIES[id] ?? id);
+  if (action !== 'set_name') return note;
+  return note.split(' → ').map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && ' → '}
+      <bdi>{part}</bdi>
+    </Fragment>
+  ));
+}
 
 const dayTitle = (at: string) =>
   new Date(at).toLocaleDateString([], {
@@ -59,7 +68,7 @@ export function LogList({ state }: { state: State }) {
                   <strong>{WORDS[e.action] ?? e.action}</strong>
                 </p>
                 {e.target_name && <p>Player: {e.target_name}</p>}
-                {e.note && <p>{noteText(e.action, e.note)}</p>}
+                {e.note && <p dir="ltr">{noteText(e.action, e.note)}</p>}
               </li>
             ))}
           </ul>

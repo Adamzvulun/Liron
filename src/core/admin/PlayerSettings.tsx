@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import { subjects } from '../../subjects/index.ts';
+import { cleanName, MAX_NAME_LENGTH } from '../progress/store.ts';
 import { guardTap } from '../player/useDialogFocus.ts';
 import { DAILY_GOAL_CHOICES } from '../progress/economy.ts';
 import { useDraft } from './draft.ts';
@@ -14,7 +15,6 @@ import {
   changeOf,
   doneText,
   failText,
-  MAX_NAME,
   story,
   type Card,
   type Change,
@@ -80,12 +80,21 @@ export function SettingsView({
     <>
       {asking && cardOf(asking.setting) === card && (
         <div className="admin-settings__ask">
-          <p role="status">{question(settings, asking)}</p>
+          <p id="setting-question" role="status">
+            {question(settings, asking)}
+          </p>
           <div className="admin-act__row">
             <button type="button" className="admin__tab" onClick={onYes}>
               Yes, change
             </button>
-            <button id="setting-keep" type="button" className="admin__tab" onClick={onKeep}>
+            <button
+              id="setting-keep"
+              type="button"
+              className="admin__tab"
+              // The question is filled before it shows, so it may not be announced by itself.
+              aria-describedby="setting-question"
+              onClick={onKeep}
+            >
               Keep
             </button>
           </div>
@@ -111,7 +120,7 @@ export function SettingsView({
             type="text"
             dir="auto"
             autoComplete="off"
-            maxLength={MAX_NAME}
+            maxLength={MAX_NAME_LENGTH}
             value={draft ?? settings.name}
             onChange={(e) => onDraft(e.target.value)}
           />
@@ -203,7 +212,8 @@ export function PlayerSettings({
   );
   const [draft, setDraft] = useState<string | null>(null);
   const [asking, setAsking] = useState<Change | null>(null);
-  const [busy, setBusy] = useState(false);
+  /** The change on its way. */
+  const [sending, setSending] = useState<Change | null>(null);
   const [result, setResult] = useState<Result>(null);
   const [focus, setFocus] = useState<{ id: string } | null>(null);
   useEffect(() => {
@@ -233,10 +243,9 @@ export function PlayerSettings({
     if (result)
       document.getElementById(`set-${result.card}-answer`)?.scrollIntoView({ block: 'nearest' });
   }, [result]);
-  useDraft(
-    'setting',
-    !busy && typeof settings !== 'string' && !!changeOf(settings, 'name', draft ?? settings.name),
-  );
+  // What is on its way counts as saved: a name typed since, or beside it, would be lost.
+  const then = typeof settings !== 'string' && sending ? changed(settings, sending) : settings;
+  useDraft('setting', typeof then !== 'string' && !!changeOf(then, 'name', draft ?? then.name));
   const heading = <h3 className="admin-keeper__h">Settings</h3>;
   if (typeof settings === 'string')
     return (
@@ -250,20 +259,22 @@ export function PlayerSettings({
       </>
     );
   const yes = () => {
-    if (!client || !asking || busy) return;
+    if (!client || !asking || sending) return;
     const change = asking;
     const card = cardOf(change.setting);
     // The second of a double tap comes after the question has gone: it presses nothing.
     guardTap();
     setAsking(null);
     setFocus({ id: triggerId(change) });
-    setBusy(true);
+    setSending(change);
     setResult(null);
     const args = { p_player: player, p_setting: change.setting, p_value: change.value };
     send(client, 'admin_set_player', args, waiting())
       .then(() => {
         setSettings((s) => (typeof s === 'string' ? s : changed(s, change)));
-        if (change.setting === 'name') setDraft(null);
+        // Typed over while it was on its way: that stays.
+        if (change.setting === 'name')
+          setDraft((d) => (d !== null && cleanName(d) === change.value ? null : d));
         setResult({ card, ok: true, text: doneText(change) });
       })
       .catch((e: unknown) => {
@@ -271,7 +282,7 @@ export function PlayerSettings({
         setResult({ card, ok: false, text: failText(e instanceof Error ? e.message : '') });
       })
       .finally(() => {
-        setBusy(false);
+        setSending(null);
         onChanged();
       });
   };
@@ -282,7 +293,7 @@ export function PlayerSettings({
         settings={settings}
         draft={draft}
         asking={asking}
-        busy={busy}
+        busy={!!sending}
         result={result}
         onDraft={(name) => {
           setDraft(name);
@@ -291,7 +302,7 @@ export function PlayerSettings({
         }}
         onAsk={(setting, value) => {
           const change = changeOf(settings, setting, value);
-          if (busy || !change) return;
+          if (sending || !change) return;
           setResult(null);
           setAsking(change);
           setFocus({ id: 'setting-keep' });
