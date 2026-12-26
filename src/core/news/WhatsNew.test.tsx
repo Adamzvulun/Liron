@@ -4,8 +4,9 @@ import type { Player } from '../player/player.ts';
 import { NEWS, newsId } from './releases.ts';
 import { WhatsNew } from './WhatsNew.tsx';
 
-const headings = (seen: readonly string[] | undefined) => {
-  const state = { profile: seen ? { guideSeen: seen } : null };
+const headings = (seen: readonly string[] | undefined, unread: object = {}) => {
+  const profile = seen ? { guideSeen: seen } : null;
+  const state = { profile, wallet: profile && {}, error: null, ...unread };
   const player = { subscribe: () => () => true, getSnapshot: () => state } as unknown as Player;
   return [...renderToStaticMarkup(<WhatsNew player={player} />).matchAll(/<h2[^>]*>(.*?)</g)].map(
     (m) => m[1],
@@ -25,5 +26,11 @@ describe('What’s new (#1600)', () => {
   it('shows the newest only while unread, to a new player and to one up to date', () => {
     for (const seen of [undefined, [], ['welcome', newsId(newest)]])
       expect(headings(seen)).toEqual([all[0], 'What’s planned']);
+  });
+
+  it('counts a profile as read only once the records are, not a saved name’s stand-in', () => {
+    // Read as it stands, it would mark the newest release, or list what a real one missed.
+    for (const unread of [{ error: 'offline', wallet: null }, { wallet: null }, { error: 'x' }])
+      expect(headings(['welcome'], unread)).toEqual([all[0], 'What’s planned']);
   });
 });

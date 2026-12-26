@@ -619,6 +619,23 @@ test('by keyboard alone the long list is read to its end, and the way back is re
   await expect(last).not.toBeInViewport();
   await page.keyboard.press('End');
   await expect(last).toBeInViewport({ ratio: 1 });
+  // The last line shows before End’s smooth scroll is over, and a Home pressed meanwhile is lost:
+  // wait for the page to stand at its foot, unmoved for ten frames.
+  await page.evaluate(
+    () =>
+      new Promise<void>((rested) => {
+        let was = -1;
+        let still = 0;
+        const look = () => {
+          const foot = innerHeight + scrollY >= document.documentElement.scrollHeight - 1;
+          still = foot && scrollY === was ? still + 1 : 0;
+          was = scrollY;
+          if (still < 10) requestAnimationFrame(look);
+          else rested();
+        };
+        look();
+      }),
+  );
   await page.keyboard.press('Home');
   await expect(heading(page)).toBeInViewport({ ratio: 1 });
   await page.keyboard.press('Shift+Tab');
