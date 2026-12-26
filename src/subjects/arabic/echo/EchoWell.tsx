@@ -28,6 +28,7 @@ import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { lessonNow } from '../../../core/pause.ts';
 import { NoDeck } from '../NoDeck.tsx';
 
 type Stage =
@@ -50,7 +51,7 @@ type Stage =
       short: boolean;
     };
 
-const secondsSince = (t: number) => (performance.now() - t) / 1000;
+const secondsSince = (t: number) => (lessonNow() - t) / 1000;
 const SIDES: readonly Side[] = ['a', 'b'];
 /** A choice shows the word alone, without the plural the deck adds in brackets. */
 const bare = (s: string) => s.replace(/\s*\(.*?\)/g, '');
@@ -101,7 +102,7 @@ export function EchoWell({ api }: { api: SubjectApi }) {
       questions: roundQuestions(progress, deck.words, deck.items, seeded(Date.now())),
       index: 0,
       answers: [],
-      startedAt: performance.now(),
+      startedAt: lessonNow(),
     });
 
   const finish = (answers: PairAnswer[], asked: number, startedAt: number) => {
