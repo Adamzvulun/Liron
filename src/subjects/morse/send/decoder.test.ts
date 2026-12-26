@@ -84,16 +84,21 @@ describe('the straight-key decoder (#36)', () => {
   });
 
   it('keeps a learner’s word whole after one quick letter (#1617)', () => {
-    // PARIS at a 100 ms dit: the first letter gap is a standard one, the rest are long.
-    for (const waits of [
-      [300, 950, 900, 1000],
-      [300, 1200, 1350, 1500],
-    ]) {
+    // PARIS at a 100 ms dit: letter pauses, and the first pause inside a letter.
+    for (const [waits, inside] of [
+      [[300, 950, 900, 1000], 100],
+      [[300, 1200, 1350, 1500], 100],
+      // The quick letter is too quick to be a standard one.
+      [[230, 600, 600, 600], 100],
+      // The pauses of a standard hand, but not inside a letter.
+      [[300, 700, 650, 750], 150],
+    ] as const) {
       let at = 0;
+      let n = 0;
       let t = 0;
       const marks = key('PARIS', 100).map((m, i, all) => {
         const gap = i ? m.down - (all[i - 1]?.up ?? 0) : 0;
-        t += gap > 200 ? (waits[at++] ?? 0) : gap;
+        t += gap > 200 ? (waits[at++] ?? 0) : i && !n++ ? inside : gap;
         const down = t;
         t += m.up - m.down;
         return { down, up: t };
