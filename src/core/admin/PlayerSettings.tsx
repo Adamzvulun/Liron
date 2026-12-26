@@ -56,7 +56,7 @@ export function SettingsView({
   settings,
   draft,
   asking,
-  busy,
+  sending,
   result,
   onDraft,
   onAsk,
@@ -67,7 +67,8 @@ export function SettingsView({
   /** The name as typed; null while nothing is. */
   draft: string | null;
   asking: Change | null;
-  busy: boolean;
+  /** The change on its way. */
+  sending: Change | null;
   result: Result;
   onDraft: (name: string) => void;
   onAsk: (setting: string, value: string) => void;
@@ -75,6 +76,7 @@ export function SettingsView({
   onYes: () => void;
 }) {
   const goals = [...new Set<number>([...DAILY_GOAL_CHOICES, settings.goal])].sort((a, b) => a - b);
+  const busy = !!sending;
   const on = subjects.filter((s) => !settings.off.includes(s.id));
   const foot = (card: Card) => (
     <>
@@ -100,7 +102,16 @@ export function SettingsView({
           </div>
         </div>
       )}
-      <Answer id={`set-${card}-answer`} result={result?.card === card ? result : null} />
+      <Answer
+        id={`set-${card}-answer`}
+        result={
+          sending && cardOf(sending.setting) === card
+            ? { ok: true, text: 'Saving…' }
+            : result?.card === card
+              ? result
+              : null
+        }
+      />
     </>
   );
   return (
@@ -293,7 +304,7 @@ export function PlayerSettings({
         settings={settings}
         draft={draft}
         asking={asking}
-        busy={!!sending}
+        sending={sending}
         result={result}
         onDraft={(name) => {
           setDraft(name);
@@ -303,6 +314,9 @@ export function PlayerSettings({
         onAsk={(setting, value) => {
           const change = changeOf(settings, setting, value);
           if (sending || !change) return;
+          // Asking scrolls Keep into view: the second of a double tap would land on the next
+          // control. The room guards its buttons, but not a switch.
+          guardTap();
           setResult(null);
           setAsking(change);
           setFocus({ id: 'setting-keep' });

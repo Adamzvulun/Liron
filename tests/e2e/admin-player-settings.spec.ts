@@ -288,6 +288,89 @@ test('a story: switched off and on again, each asked first; the last one on stay
   await expect(people(page).getByText('At least one story stays on.')).toHaveCount(0);
 });
 
+/** A small phone to a big one and on its side; a computer, tall and short. */
+const HANDS = {
+  phone: [
+    { width: 375, height: 667 },
+    { width: 412, height: 839 },
+    { width: 667, height: 375 },
+    { width: 320, height: 568 },
+  ],
+  desktop: [
+    { width: 1280, height: 800 },
+    { width: 1280, height: 650 },
+  ],
+};
+/** Low on the screen, where the focus moving to Keep scrolls the page under the finger. */
+const doubleLow = async (page: Page, on: Locator, touch: boolean) => {
+  await on.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+  await pastDoubleTap(page);
+  await doublePress(page, on, touch);
+};
+const asked = (page: Page) => people(page).locator('#setting-question');
+
+for (const size of [0, 1, 2, 3])
+  test(`a double tap asks about the control pressed and no other, screen ${size + 1}`, async ({
+    page,
+  }, info) => {
+    const touch = info.project.name === 'phone';
+    const screen = HANDS[touch ? 'phone' : 'desktop'][size];
+    test.skip(!screen, 'the computer has two sizes');
+    await page.setViewportSize(screen!);
+    const writes = await keeper(page);
+    await openNoa(page);
+    for (const id of ['morse', 'arabic'] as const)
+      for (const on of [story(page, id), people(page).locator(`label[for="set-story-${id}"]`)]) {
+        await doubleLow(page, on, touch);
+        await expect(asked(page)).toContainText(STORY[id]);
+        await expect(keep(page)).toBeFocused();
+        await doubleLow(page, keep(page), touch);
+        await expect(asked(page)).toHaveCount(0);
+      }
+    for (const m of [5, 10, 20, 30, 45, 60]) {
+      await doubleLow(page, goal(page, m), touch);
+      await expect(asked(page)).toContainText(`to ${m} minutes`);
+    }
+    await field(page).fill('Mia');
+    await doubleLow(page, change(page), touch);
+    await expect(asked(page)).toContainText('Mia');
+    await doubleLow(page, keep(page), touch);
+    await expect(asked(page)).toHaveCount(0);
+    expect(writes).toEqual([]);
+
+    await doubleLow(page, story(page, 'morse'), touch);
+    await doubleLow(page, yes(page), touch);
+    await expect(done(page)).toContainText(STORY.morse);
+    await expect(asked(page)).toHaveCount(0);
+    expect(writes).toEqual([{ p_player: NOA, p_setting: 'morse', p_value: 'off' }]);
+
+    // Unhurried, another setting takes the question over.
+    await tap(page, goal(page, 20));
+    await expect(asked(page)).toContainText('20 minutes');
+    await tap(page, story(page, 'morse'));
+    await expect(asked(page)).toContainText(STORY.morse);
+  });
+
+test('a save on its way says so in its own card', async ({ page }) => {
+  const slow = held();
+  await keeper(page, {
+    write: async (_, save) => {
+      await slow.until;
+      await save();
+    },
+  });
+  await openNoa(page);
+  await tap(page, goal(page, 20));
+  await tap(page, yes(page));
+  const card = people(page).locator('section', { has: page.locator('#set-goal-head') });
+  const saving = card.getByRole('status').filter({ hasText: 'Saving…' });
+  await expect(saving).toBeVisible();
+  await expect(people(page).getByText('Saving…')).toHaveCount(1);
+  slow.release();
+  await expect(card.getByRole('status').filter({ hasText: /^Changed/ })).toBeVisible();
+  await expect(saving).toHaveCount(0);
+});
+
 test('nothing changed, spaces included, asks nothing; a name stops at 40 characters', async ({
   page,
 }) => {

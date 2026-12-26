@@ -11,7 +11,7 @@ const view = (settings: Settings) =>
       settings={settings}
       draft={null}
       asking={null}
-      busy={false}
+      sending={null}
       result={null}
       onDraft={() => {}}
       onAsk={() => {}}
