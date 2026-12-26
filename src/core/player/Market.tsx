@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { WarePicture } from '../home/corner/WarePicture.tsx';
 import type { Look } from '../avatar/looks.ts';
-import { NO_ANSWER, type MarketStall, type Ware } from '../progress/store.ts';
+import {
+  NO_ANSWER,
+  NO_ANSWER_PURSE,
+  WARE_GONE,
+  type MarketStall,
+  type Ware,
+} from '../progress/store.ts';
 import { Link } from '../Link.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
@@ -92,6 +98,8 @@ export function Market({
   const [sent, setSent] = useState<{ id: string; text: string; ok: boolean } | null>(null);
   // “Try again” is reading.
   const [asking, setAsking] = useState(false);
+  // Its presses: only the newest one’s read ends the reading.
+  const asks = useRef(0);
   // Words about a ware that is no longer on the stall are said over the wares (#1418).
   const offStall = (of: { id: string; text: string } | null) =>
     of && stall && !stall.wares.some((w) => w.id === of.id) ? of.text : '';
@@ -216,8 +224,11 @@ export function Market({
   const load = useCallback(() => onLoad().then((ok) => setFailed(!ok)), [onLoad]);
   // By hand, so it shows; the reads that come by themselves change nothing until they answer.
   const again = () => {
+    const mine = ++asks.current;
     setAsking(true);
-    const done = () => setAsking(false);
+    const done = () => {
+      if (mine === asks.current) setAsking(false);
+    };
     const late = setTimeout(done, LATE_AFTER_MS);
     void load().finally(() => {
       clearTimeout(late);
@@ -243,11 +254,9 @@ export function Market({
   if (day !== dayShown) {
     setDayShown(day);
     setFailed(false);
-    // Of the failed tries at a ware that has left, only what tells of your gold is still true.
-    const stale = (of: { id: string; text: string; ok: boolean }) =>
-      !of.ok &&
-      !/^(No answer came|That’s gone)/.test(of.text) &&
-      !stall?.wares.some((w) => w.id === of.id);
+    // Of the failed tries, only these are still true of the new day.
+    const stale = (of: { text: string; ok: boolean }) =>
+      !of.ok && ![NO_ANSWER, NO_ANSWER_PURSE, WARE_GONE].includes(of.text);
     setSaid((s) => (s && stale(s) ? null : s));
     setSent((s) => (s && stale(s) ? null : s));
   }

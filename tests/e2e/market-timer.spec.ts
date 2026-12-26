@@ -335,27 +335,30 @@ test.describe('the time left until new wares (#1545)', () => {
     await expect(line(page)).toHaveText(/^New wares in 23\sh 5\d\smin$/);
   });
 
-  test('“couldn’t reach” doesn’t stay over the new wares', async ({ page }) => {
-    const server = await market(page);
-    await page.route('**/rest/v1/rpc/buy_item', (route) => route.abort('internetdisconnected'));
-    await beforeMidnight(page);
-    server.down = true;
-    // In two steps: a read set off at midnight is a timer of its own.
-    await page.clock.runFor('00:12');
-    await page.clock.runFor('00:03');
-    await expect(page.getByText('The stall couldn’t be read again.')).toBeVisible();
-    // Past the moment in which a tap on moved wares is ignored.
-    await page.clock.runFor('00:01');
-    await buy(page, 'Red tarboosh').click();
-    const unreached = page.getByText('We couldn’t reach the Market.');
-    await expect(unreached).toBeVisible();
-    server.down = false;
-    server.day = '2026-12-21';
-    await page.clock.resume();
-    await expect(buy(page, 'Straw sun hat')).toBeVisible({ timeout: 30_000 });
-    await expect(unreached).toHaveCount(0);
-    expect(await onTheBody(page), 'focus was lost').toBe(false);
-  });
+  // One ware leaves the stall at midnight, the shield is on every one.
+  for (const name of ['Red tarboosh', 'Streak shield']) {
+    test(`“couldn’t reach” doesn’t stay over the new wares: ${name}`, async ({ page }) => {
+      const server = await market(page);
+      await page.route('**/rest/v1/rpc/buy_item', (route) => route.abort('internetdisconnected'));
+      await beforeMidnight(page);
+      server.down = true;
+      // In two steps: a read set off at midnight is a timer of its own.
+      await page.clock.runFor('00:12');
+      await page.clock.runFor('00:03');
+      await expect(page.getByText('The stall couldn’t be read again.')).toBeVisible();
+      // Past the moment in which a tap on moved wares is ignored.
+      await page.clock.runFor('00:01');
+      await buy(page, name).click();
+      const unreached = page.getByText('We couldn’t reach the Market.');
+      await expect(unreached).toBeVisible();
+      server.down = false;
+      server.day = '2026-12-21';
+      await page.clock.resume();
+      await expect(buy(page, 'Straw sun hat')).toBeVisible({ timeout: 30_000 });
+      await expect(unreached).toHaveCount(0);
+      expect(await onTheBody(page), 'focus was lost').toBe(false);
+    });
+  }
 
   test('“no answer came” from a buy across midnight is still said', async ({ page }) => {
     const server = await market(page);
@@ -407,6 +410,60 @@ test.describe('the time left until new wares (#1545)', () => {
     await expect(again).not.toHaveAttribute('aria-busy');
     await expect(again).toBeFocused();
     expect(server.asked).toBe(asked + 1);
+  });
+
+  /** The stall unread and past the last read of its own: every read from here is a press. */
+  async function unreadStall(page: Page) {
+    const server = await market(page);
+    await beforeMidnight(page);
+    server.down = true;
+    await page.clock.resume();
+    const unread = page.locator('.market__unread');
+    const again = unread.getByRole('button', { name: 'Try again' });
+    await expect(again).toBeVisible({ timeout: 30_000 });
+    await page.clock.runFor('04:00');
+    await page.waitForTimeout(1000);
+    const hold = () => {
+      let answer = () => {};
+      server.held = new Promise<void>((done) => (answer = done));
+      return answer;
+    };
+    return { server, unread, again, hold };
+  }
+
+  test('“Try again” works again if its read never answers', async ({ page }) => {
+    const { server, again, hold } = await unreadStall(page);
+    hold();
+    await again.press('Enter');
+    await expect(again).toHaveAttribute('aria-busy', 'true');
+    await page.clock.runFor('00:11');
+    await expect(again).not.toHaveAttribute('aria-busy');
+    const asked = server.asked;
+    await again.press('Enter');
+    await expect.poll(() => server.asked).toBe(asked + 1);
+    await expect(again).toHaveAttribute('aria-busy', 'true');
+  });
+
+  test('an earlier read’s answer doesn’t end a later press’s reading', async ({ page }) => {
+    const { unread, again, hold } = await unreadStall(page);
+    const first = hold();
+    await again.press('Enter');
+    await expect(again).toHaveAttribute('aria-busy', 'true');
+    await page.clock.runFor('00:11');
+    await expect(again).not.toHaveAttribute('aria-busy');
+    const second = hold();
+    await again.press('Enter');
+    await expect(again).toHaveAttribute('aria-busy', 'true');
+    const failed = page.waitForEvent('requestfailed', (r) => r.url().includes('/rpc/market_today'));
+    first();
+    await failed;
+    // Time for the page to have acted on it.
+    await page.waitForTimeout(1000);
+    await expect(unread).toContainText('Reading the stall…');
+    await expect(again).toHaveAttribute('aria-busy', 'true');
+    second();
+    await expect(unread).toContainText('The stall couldn’t be read again.');
+    await expect(again).not.toHaveAttribute('aria-busy');
   });
 
   const BASMA = { friends: [friendCard('00000000-0000-0000-0000-0000000000f1', 'Basma')] };
