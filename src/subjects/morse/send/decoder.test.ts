@@ -70,6 +70,43 @@ describe('the straight-key decoder (#36)', () => {
     expect(decode(key('R R', 100, { word: 10 })).text).toBe('R R');
   });
 
+  it('keeps one-letter words apart beside a few letter gaps (#1617)', () => {
+    const texts = ['I A M HI', 'R R R 73', 'E E TU', 'U R A OK', 'R R TU 73 E E'];
+    // And the same after a longer text.
+    texts.push('NAME ADAM QTH HAIFA I A M HI');
+    for (const dit of [60, 100, 150, 200]) {
+      for (const jitter of [0, 0.15]) {
+        for (const text of texts) {
+          expect(decode(key(text, dit, { jitter })).text, `${dit} ms, ${jitter}`).toBe(text);
+        }
+      }
+    }
+  });
+
+  it('keeps a learner’s word whole after one quick letter (#1617)', () => {
+    // PARIS at a 100 ms dit: letter pauses, and the first pause inside a letter.
+    for (const [waits, inside] of [
+      [[300, 950, 900, 1000], 100],
+      [[300, 1200, 1350, 1500], 100],
+      // The quick letter is too quick to be a standard one.
+      [[230, 600, 600, 600], 100],
+      // The pauses of a standard hand, but not inside a letter.
+      [[300, 700, 650, 750], 150],
+    ] as const) {
+      let at = 0;
+      let n = 0;
+      let t = 0;
+      const marks = key('PARIS', 100).map((m, i, all) => {
+        const gap = i ? m.down - (all[i - 1]?.up ?? 0) : 0;
+        t += gap > 200 ? (waits[at++] ?? 0) : i && !n++ ? inside : gap;
+        const down = t;
+        t += m.up - m.down;
+        return { down, up: t };
+      });
+      expect(decode(marks).text, waits.join()).toBe('PARIS');
+    }
+  });
+
   it('reads prosigns as one character, but -...- stays "=" (#155)', () => {
     expect(decode(key('CQ <AR>', 60)).text).toBe('CQ <AR>');
     expect(decode(key('TU <SK> <KN>', 60)).text).toBe('TU <SK> <KN>');
