@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { schedule } from '../timing.ts';
+import { MORSE_CHARS } from '../code.ts';
 import { buildRun, GROUP_SIZE, RUN_SECONDS, seededRandom } from './build.ts';
 import { nextEffectiveWpm, passesGate, replayResult, scoreCopy, SKIP } from './score.ts';
 
@@ -88,11 +89,12 @@ describe('the Koch gate and speed steps', () => {
     expect(passesGate([0.5, 0.91, 0.93])).toBe(true);
   });
 
-  it('moves the effective speed by 1 wpm within 6 and the character speed', () => {
+  it('moves the effective speed by 1 wpm within 5 and the character speed', () => {
     expect(nextEffectiveWpm(10, 0.96, 20)).toBe(11);
     expect(nextEffectiveWpm(10, 0.9, 20)).toBe(10);
     expect(nextEffectiveWpm(10, 0.8, 20)).toBe(9);
-    expect(nextEffectiveWpm(6, 0.5, 20)).toBe(6);
+    expect(nextEffectiveWpm(6, 0.5, 20)).toBe(5);
+    expect(nextEffectiveWpm(5, 0.5, 20)).toBe(5);
     expect(nextEffectiveWpm(20, 1, 20)).toBe(20);
   });
 });
@@ -100,10 +102,11 @@ describe('the Koch gate and speed steps', () => {
 describe('buildRun', () => {
   const speed = { charWpm: 20, effWpm: 10 };
 
-  it('fills about two minutes with groups of 5 from the unlocked characters', () => {
+  it('fills about one minute with groups of 5 from the unlocked characters', () => {
     const run = buildRun(['K', 'M'], speed, { random: seededRandom(1) });
     expect(run.groups.every((g) => g.length === GROUP_SIZE && /^[KM]+$/.test(g))).toBe(true);
     const seconds = schedule(run.groups.join(' '), speed).duration;
+    expect(RUN_SECONDS).toBe(60);
     expect(seconds).toBeGreaterThanOrEqual(RUN_SECONDS);
     expect(seconds).toBeLessThan(RUN_SECONDS + 10);
     expect(run.chars).toHaveLength(run.groups.length * GROUP_SIZE);
@@ -125,6 +128,45 @@ describe('buildRun', () => {
       const run = buildRun(['K', 'M', 'U'], speed, { random: seededRandom(seed), seconds: 4 });
       expect(new Set(run.chars)).toEqual(new Set(['K', 'M', 'U']));
       expect(run.groups.join('')).toBe(run.chars.join(''));
+    }
+  });
+
+  // A one-minute run at 6 wpm has about 30 places: fewer than the letters late in the game.
+  const slow = { charWpm: 20, effWpm: 6 };
+  const letters = (n: number) => MORSE_CHARS.slice(0, n).map((c) => c.char);
+  const seeds = Array.from({ length: 200 }, (_, i) => i + 1);
+
+  it('keeps the new character its share when not every letter fits (#1547)', () => {
+    const open = letters(35);
+    const newChar = open[34] ?? '';
+    const shares = seeds.map((seed) => {
+      const run = buildRun(open, slow, { random: seededRandom(seed), newChar });
+      return run.chars.filter((c) => c === newChar).length / run.chars.length;
+    });
+    // On average: in a single run the random picks alone can fall short of a quarter.
+    expect(shares.reduce((a, b) => a + b, 0) / shares.length).toBeGreaterThan(0.2);
+  });
+
+  it('puts the heaviest missing letters in first, and leaves none out for good', () => {
+    const open = letters(40);
+    const weak = open[38] ?? '';
+    const heard = new Set<string>();
+    for (const seed of seeds) {
+      const run = buildRun(open, slow, {
+        random: seededRandom(seed),
+        newChar: open[39],
+        weights: new Map([[weak, 3]]),
+      });
+      expect(run.chars).toContain(weak);
+      run.chars.forEach((c) => heard.add(c));
+    }
+    expect(heard).toEqual(new Set(open));
+  });
+
+  it('plays all 41 characters in a trial’s 50', () => {
+    for (const seed of seeds) {
+      const run = buildRun(letters(41), slow, { random: seededRandom(seed), count: 50 });
+      expect(new Set(run.chars).size).toBe(41);
     }
   });
 

@@ -105,5 +105,5 @@ export function passesGate(recentAccuracies: readonly number[]): boolean {
 /** Farnsworth steps after a run (docs/game/morse-lessons.md). */
 export function nextEffectiveWpm(current: number, accuracy: number, charWpm: number): number {
   const step = accuracy >= 0.95 ? 1 : accuracy < 0.85 ? -1 : 0;
-  return Math.min(charWpm, Math.max(6, current + step));
+  return Math.min(charWpm, Math.max(5, current + step));
 }
