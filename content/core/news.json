@@ -1,7 +1,7 @@
 {
   "releases": [
     {
-      "version": "2.4.0",
+      "version": "2.5.0",
       "groups": [
         {
           "title": "A word to Adam",
@@ -15,6 +15,13 @@
           "lines": [
             "On an iPhone, hearing Morse first should no longer keep you from recording in the Caravanserai. If it still does, tell Adam with the speech bubble.",
             "When the microphone doesn’t start, the screen now says so and you can try again. Before, it could say the microphone was off when it wasn’t."
+          ]
+        },
+        {
+          "title": "Finding your way",
+          "lines": [
+            "This page now tells everything since the release you last had, newest first.",
+            "Under Your stories in Settings, each hall now says what it teaches: Morse at the Signal Tower, Arabic at the Caravanserai."
           ]
         }
       ]
