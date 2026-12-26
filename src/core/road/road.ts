@@ -46,8 +46,11 @@ export interface RoadContext {
   contractDoor?: string;
 }
 
-/** Why a step waits: a later day, the partner's day spent or not set up, or no deck (ADR 0050). */
-export type WaitReason = 'tomorrow' | 'spent' | 'off' | 'deck';
+/**
+ * Why a step waits: a later day, the partner's day spent or not set up, no deck (ADR 0050), or
+ * something a placed player was put past (#1550), which the subject says in its own words.
+ */
+export type WaitReason = 'tomorrow' | 'spent' | 'off' | 'deck' | 'earlier';
 
 export interface RoadRules<P> {
   done(step: RoadStep, p: P): boolean;
@@ -131,6 +134,8 @@ export interface RoadAnswer {
   } | null;
   /** The one thing to do now. */
   now: { kind: 'step'; index: number; step: RoadStep } | ({ kind: 'meanwhile' } & Meanwhile);
+  /** A step counted as done that was never done: the player was placed past it (#1549). */
+  skipped?: boolean;
   /** A step the road is waiting on, in the player's words. */
   waiting?: { step: RoadStep; reason: WaitReason; line: string };
 }
@@ -140,6 +145,7 @@ const WAIT_LINE: Record<WaitReason, (title: string) => string> = {
   spent: (t) => `The regulars have talked enough for one day. Tomorrow: ${t}.`,
   off: () => 'Nobody is at the table on this site yet.',
   deck: () => 'This account can’t read the deck yet: ask whoever invited you to open it.',
+  earlier: (t) => `${t} waits for something from before your start.`,
 };
 
 /** A waiting step in the player's words. */
@@ -222,7 +228,8 @@ export const inSentence = (name: string) => name.replace(/^The /, 'the ');
 /** "Step 14 of 74": the same count the square shows. */
 export function standingLine(answer: RoadAnswer): string {
   const at = answer.position;
-  return at ? `Step ${at.index + 1} of ${answer.steps}` : `All ${answer.steps} steps walked`;
+  if (at) return `Step ${at.index + 1} of ${answer.steps}`;
+  return answer.skipped ? 'The end of the road' : `All ${answer.steps} steps walked`;
 }
 
 /** The step where the road first reaches a door, from 1; 0 if it never does. */
