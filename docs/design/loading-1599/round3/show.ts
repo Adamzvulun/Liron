@@ -151,7 +151,7 @@ function fit(a){const[w,h]=kind==='phone'?[412,915]:[1440,900];for(const f of a.
 // The film lives in the frame itself, so it needs nothing from this page once it has started.
 function film(id,how){const late=how==='late',again=how==='again',s={...SAMPLES[id],...(again?{paint:AGAIN.paint,art:0}:{})},SQ=again?AGAIN.square:SQUARE,SE=again?AGAIN.settled:SETTLED;
  return '<!doctype html><html lang="en"'+' data-opening="square"'+(again?' data-again':'')+'><head><meta name="viewport" content="width=device-width"><style>'+s.css+
- 'body{margin:0;background:#fff}#root .place-picture{position:fixed;inset:0}#root img,div>img{position:absolute;inset:0;width:100%;height:100%}#root img+img{opacity:0;transition:opacity .3s!important}#root .settled img+img{opacity:1}#root .bars{opacity:1;clip-path:'+(kind==='phone'?'polygon(0 0,100% 0,100% 11%,0 11%,0 85%,100% 85%,100% 100%,0 100%)':'polygon(0 0,18% 0,18% 9%,82% 9%,82% 0,100% 0,100% 9%,0 9%)')+'}.no-art .gate__wall{background-image:none!important}'+
+ 'body{margin:0;background:#fff}#root .city__stage,#root .place-picture{position:fixed;inset:0}#root img,div>img{position:absolute;inset:0;width:100%;height:100%}#root img+img{opacity:0;transition:opacity .3s!important}#root .settled img+img{opacity:1}#root .bars{opacity:1;clip-path:'+(kind==='phone'?'polygon(0 0,100% 0,100% 11%,0 11%,0 85%,100% 85%,100% 100%,0 100%)':'polygon(0 0,18% 0,18% 9%,82% 9%,82% 0,100% 0,100% 9%,0 9%)')+'}.no-art .gate__wall{background-image:none!important}'+
  '</style></head><body><div id="root"></div><script>'+
  'const s='+JSON.stringify({html:s.html,paint:s.paint,art:s.art,a:JPG[kind+'-landed'],b:JPG[kind+'-settled'],late}).replaceAll('<','\\\\u003c')+';'+
  'const at=(t,f)=>setTimeout(f,t*1000),root=document.getElementById("root");ims=[s.a,s.b,s.a].map(u=>{const i=new Image();i.alt="";i.decoding="sync";i.src=u;i.decode();return i}),pre=document.createElement("div");pre.style="position:fixed;inset:0;opacity:.004";pre.append(...ims);document.body.prepend(pre);ims[2].className="bars";'+
@@ -199,7 +199,7 @@ ${Object.entries(SAMPLES)
           ([which, label]) => `<h3>${label}</h3><div class="r">${[
             ['early', '1.0 s'],
             ['mid', '1.8 s'],
-            ['arrives', `${SQUARE + 0.2} s, opening`],
+            ['arrives', `${(SQUARE + 0.2).toFixed(1)} s, opening`],
             ['computer', 'Computer'],
           ]
             .map(([m, t]) => `<figure>${png(`${which}-${m}`)}<figcaption>${t}</figcaption></figure>`)
