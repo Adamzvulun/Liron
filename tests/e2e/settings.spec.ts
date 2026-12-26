@@ -3,7 +3,7 @@ import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
 import { doublePress, heldEnter } from './second-tap.ts';
 
-// Settings' rows (#964, ADR 0068): five groups, and a long part opens under its row.
+// Settings' rows (#964, ADR 0068): six groups, and a long part opens under its row.
 
 test.beforeEach(async ({ page }) => {
   await signedIn(page, [], [], null, [], {
@@ -21,6 +21,7 @@ test('the groups come in their order, and what Adam can see is in plain view', a
 }, info) => {
   await expect(page.getByRole('heading', { level: 2 })).toHaveText([
     'You',
+    'Your stories',
     // A mouse has the square's movement to stop (#1042); a touch screen only sounds.
     info.project.name === 'phone' ? 'Sound' : 'Sound and movement',
     'Friends',
@@ -55,12 +56,14 @@ test('a row opens and closes from the keyboard, right under itself, and keeps th
 });
 
 test('a press anywhere on a row counts, its line and its right end too', async ({ page }) => {
-  const clicks = page.getByRole('switch', { name: 'Clicks and chimes' });
-  const was = await clicks.isChecked();
-  const row = await page.getByText('Clicks and chimes').locator('..').boundingBox();
+  const share = page.getByRole('switch', { name: 'Share my milestones' });
+  const was = await share.isChecked();
+  const line = page.locator('.settings__row', { has: share });
+  await line.scrollIntoViewIfNeeded();
+  const row = await line.boundingBox();
   if (!row) throw new Error('no row');
   await page.mouse.click(row.x + row.width / 2, row.y + row.height - 6);
-  await expect(clicks).toBeChecked({ checked: !was });
+  await expect(share).toBeChecked({ checked: !was });
   await page.getByText('Where our words come from').click({ force: true });
   await expect(page.getByRole('link', { name: 'Maknuune' })).toBeVisible();
 });
@@ -78,9 +81,9 @@ for (const width of [320, 412, 640, 1280])
         .locator('.settings__row', { hasText: 'Movement on the square' })
         .evaluateAll((rows) => rows.reduce((h, row) => h + row.getBoundingClientRect().height, 0));
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
-      // 1,250 until #1515: its closed row is 51 px, and the privacy sentence's new line 18 px.
-      // And the What’s new row (#1511): 51 px. 1,356 measured.
-      expect(height - extra).toBeLessThan(1370);
+      // With “Your stories” (#1487), Report a problem (#1515) and What’s new (#1511), and #1531's
+      // two switch rows (101 px on a phone) become four slider rows (317 px): 1,734 measured.
+      expect(height - extra).toBeLessThan(1748);
     }
     for (const row of await page.locator('.settings__row').all())
       expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);

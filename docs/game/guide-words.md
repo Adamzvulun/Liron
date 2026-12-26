@@ -68,8 +68,10 @@ Over a page’s facts: Good to know
 The square always says what to do next: in the bar at the bottom, with Go to take you there.
 
 - Each guild has a road, a story walked one step at a time.
+- In a hall, tap the chapter’s name and then the step count to open your journey, where you can visit finished rooms again.
 - The first step shown is from the guild you practiced last, unless that guild has no new step for you.
 - Every building is open: go in whenever you like.
+- A story you switch off under Your stories in Settings stops asking for you, and its hall stays open.
 
 ### The Notice Board
 

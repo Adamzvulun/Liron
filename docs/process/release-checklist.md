@@ -23,7 +23,7 @@ What Adam looks at on the **dev site** (https://dev.waymarrk.com) before 2.0.0 g
 ## 3. Finding your way (5 minutes)
 
 - [ ] **The Guidebook** (from Nour, or Settings → Help). Good: a book with pictures, and pages that are short and true.
-- [ ] **Settings.** Good: five groups (Friends shows once you have a friend or may invite one), nothing cluttered, the goal's change is at the hourglass on the square.
+- [ ] **Settings.** Good: six groups, “Your stories” among them (Friends shows once you have a friend or may invite one), nothing cluttered, the goal's change is at the hourglass on the square.
 - [ ] **A new player's start,** if you want to see it, with a new account (ask Claude for one). Good: the first page, then, after *Look around the square first*, Nour introduces themselves.
 
 ## 4. Two accounts, and the keeper's room (10 minutes)
@@ -46,4 +46,4 @@ Claude's:
 
 Adam's:
 - [ ] Sign in on the live site. Good: your own level, gold and room.
-- [ ] The keeper account on the live site ([#923](https://github.com/Adamzvulun/Liron/issues/923)); Claude writes out the steps then.
+- [x] The keeper account on the live site ([#923](https://github.com/Adamzvulun/Liron/issues/923)), made 2026-12-25.

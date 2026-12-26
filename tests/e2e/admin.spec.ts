@@ -622,9 +622,7 @@ test('a player’s page resets a road after asking, gives a gift, and axe is cle
   await panel.getByLabel(/^Why/).fill('lost a day');
   await pastDoubleTap(page);
   await panel.getByRole('button', { name: 'Give' }).click();
-  await expect(
-    panel.getByRole('status').filter({ hasText: 'Gave 100 gold and 0 gems.' }),
-  ).toBeVisible();
+  await expect(panel.getByRole('status').filter({ hasText: 'Gave 100 gold.' })).toBeVisible();
   const sent = () =>
     JSON.parse(calls.at(-1)?.replace('admin_gift ', '') ?? '') as { p_key: string };
   const first = sent();
@@ -1312,7 +1310,7 @@ test('a gift that works says so beside Give, read out, and is gone on the way ba
   await markLive(page);
   await press(give);
   await expect(gold).toHaveValue('');
-  const done = sheet.getByText('Gave 100 gold and 0 gems.');
+  const done = sheet.getByText('Gave 100 gold.');
   await expect(done).toBeVisible();
   await besideGive(done, give);
   expect(await readOut(done), 'a screen reader hears it').toBe(true);
@@ -1343,7 +1341,7 @@ test('a refused gift says why beside Give, and the next answer takes its place',
     .analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
   await press(give);
-  await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+  await expect(sheet.getByText('Gave 100 gold.')).toBeVisible();
   await expect(sheet.getByText(/no wallet/)).toHaveCount(0);
 });
 
@@ -1371,7 +1369,7 @@ test('pressing Give again after a lost answer sends the same gift', async ({ pag
     await expect(sheet.getByRole('alert')).toBeVisible();
   }
   await press(give);
-  await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+  await expect(sheet.getByText('Gave 100 gold.')).toBeVisible();
   expect(keys).toEqual([keys[0], keys[0], keys[0]]);
 });
 
@@ -1422,7 +1420,7 @@ test('what is typed while a gift is on its way is still there when it arrives', 
   await expect.poll(() => keys.length).toBe(1);
   await why.fill('the next one');
   answer();
-  await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+  await expect(sheet.getByText('Gave 100 gold.')).toBeVisible();
   await expect(why).toHaveValue('the next one');
   // What was sent is cleared, so it can't go out a second time.
   await expect(gold).toHaveValue('');
@@ -1446,7 +1444,7 @@ test('a gift that never answers is given up, and giving it again sends the same 
   await why.fill('something else');
   await why.fill('lost a day');
   await press(give);
-  await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+  await expect(sheet.getByText('Gave 100 gold.')).toBeVisible();
   expect(keys).toEqual([keys[0], keys[0]]);
 });
 
@@ -1513,7 +1511,7 @@ test('while a gift is on its way, Yes, reset waits, and focus stays where the ke
   await expect(yes).toBeVisible();
   expect(resets).toBe(0);
   answer();
-  await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+  await expect(sheet.getByText('Gave 100 gold.')).toBeVisible();
   await expect(yes).toBeFocused();
   await pastDoubleTap(page);
   await yes.click();
@@ -1523,7 +1521,7 @@ test('while a gift is on its way, Yes, reset waits, and focus stays where the ke
 // From the bottom edge of what scrolls, where the answer has no room until the screen moves.
 for (const short of [false, true])
   for (const [how, answer, says] of [
-    ['works', anyway, 'Gave 100 gold and 0 gems.'],
+    ['works', anyway, 'Gave 100 gold.'],
     ['is lost', lost, /Couldn’t confirm the gift/],
   ] as const)
     test(`a gift that ${how} brings its answer into view${short ? ' on a short screen' : ''}`, async ({
@@ -1548,7 +1546,7 @@ for (const short of [false, true])
       expect(clear, 'nothing covers the answer').toBe(true);
       await expect(give).toBeFocused();
       // Which gift, in case the next one is already typed.
-      await expect(message).toContainText('100 gold and 0 gems');
+      await expect(message).toContainText(/(Gave|gift of) 100 gold[.:]/);
     });
 
 // The seven small faults of #1136.
@@ -1657,7 +1655,7 @@ for (const how of ['left the page', 'closed the keeper’s room'] as const)
     // Typed again, it is a second gift, and is paid.
     await fillGift(gold, why);
     await again(give, keys, 2);
-    await expect(sheet.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+    await expect(sheet.getByText('Gave 100 gold.')).toBeVisible();
     expect(keys[1]).not.toBe(keys[0]);
   });
 
@@ -1671,7 +1669,7 @@ test('a gift’s success seen on coming back to its tab is forgotten', async ({ 
   answer();
   await (await done).finished();
   await sheet.getByRole('tab', { name: 'People' }).click();
-  const gave = sheet.getByText('Gave 100 gold and 0 gems.');
+  const gave = sheet.getByText('Gave 100 gold.');
   await gave.scrollIntoViewIfNeeded();
   await expect(gave).toBeInViewport();
   await fillGift(gold, why);
@@ -2334,6 +2332,56 @@ test('Requests’ “Show all” stays where it was, with the bar below it on sc
   expect(await movedBy(fold, hasTouch)).toBeLessThan(2);
 });
 
+// The browser’s own anchoring held a card above the button, which the new cards then pushed away.
+test('Requests’ “Show all”, tapped mid-screen with players below, stays where it was', async ({
+  page,
+  hasTouch,
+}) => {
+  await page.setViewportSize({ width: 412, height: 839 });
+  await crowded(page, 6);
+  const fold = page.locator('#req-fold');
+  await atHeight(fold, 420);
+  expect(await movedBy(fold, hasTouch)).toBeLessThan(2);
+  await expect(fold).toBeInViewport({ ratio: 1 });
+  await expect(fold).toBeFocused();
+});
+
+// Safari may give a tapped button no focus, as a click from a script gives none.
+test('“Show closed” takes the focus on a tap that gave it none', async ({ page }) => {
+  await folds(page, 0);
+  const closed = page.locator('#mail-fold');
+  await closed.dispatchEvent('click');
+  await expect(closed).toHaveAttribute('aria-expanded', 'true');
+  await expect(closed).toBeFocused();
+});
+
+test('an Arabic line after an English one reads from the right, in a message and its answer', async ({
+  page,
+}) => {
+  const both = 'It froze.\nالدرس لا يعمل.';
+  await mailRoom(page, [
+    mail('m1', 'Dana', both),
+    mail('m2', 'Lee', 'Help', { closed_at: '2027-03-02T10:00:00Z', answer: both }),
+  ]);
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: /^People/ }).click();
+  await page.getByRole('button', { name: 'Show closed (1)' }).click();
+  const texts = page.locator('.admin-message__words').filter({ hasText: 'It froze.' });
+  await expect(texts).toHaveCount(2);
+  /** Whether the Arabic line’s period is at its left end, where that line ends. */
+  const endsAtLeft = (el: Element) => {
+    const text = el.firstChild as Text;
+    const x = (i: number) => {
+      const range = document.createRange();
+      range.setStart(text, i);
+      range.setEnd(text, i + 1);
+      return range.getBoundingClientRect().x;
+    };
+    return x(text.length - 1) < x(text.data.indexOf('\n') + 1);
+  };
+  for (const p of await texts.all()) expect(await p.evaluate(endsAtLeft)).toBe(true);
+});
+
 test('Arabic words read from the right: the message, the answer and the answer box', async ({
   page,
 }) => {
@@ -2353,3 +2401,51 @@ test('Arabic words read from the right: the message, the answer and the answer b
   await page.getByRole('button', { name: 'Show closed (1)' }).click();
   await expect(page.getByText(arabic).nth(1)).toHaveCSS('direction', 'rtl');
 });
+
+// #1552 wraps a chart’s read-out under its title only where the card is narrow for the text.
+for (const width of [320, 390])
+  test(`at ${width} px Overview’s read-out stays beside its title, and at 200% text in its card`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await asking(page, true);
+    const days = Array.from({ length: 30 }, (_, i) => ({
+      day: `2027-03-${String(i + 1).padStart(2, '0')}`,
+      active: 12,
+      minutes: 125,
+      joined: 2,
+      errors: 0,
+    }));
+    await page.route('**/rest/v1/rpc/admin_overview', (route) =>
+      route.fulfill({
+        json: {
+          players: 1234,
+          joined_7d: 5,
+          active_today: 2,
+          active_7d: 7,
+          active_30d: 9,
+          minutes_7d: 80,
+          days,
+        },
+      }),
+    );
+    await page.goto('/admin');
+    const charts = page.locator('.admin-chart');
+    await expect(charts).toHaveCount(4);
+    const places = () =>
+      charts.evaluateAll((all) =>
+        all.map((card) => {
+          const box = (of: string) => card.querySelector(of)?.getBoundingClientRect() as DOMRect;
+          const line = box('figcaption');
+          const title = box('figcaption span');
+          const out = box('figcaption strong');
+          return {
+            beside: Math.abs(out.top - title.top) < 2 && Math.abs(out.right - line.right) < 2,
+            inside: out.right <= card.getBoundingClientRect().right,
+          };
+        }),
+      );
+    for (const at of await places()) expect(at).toEqual({ beside: true, inside: true });
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    for (const at of await places()) expect(at.inside).toBe(true);
+  });

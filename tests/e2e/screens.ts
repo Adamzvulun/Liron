@@ -120,6 +120,8 @@ export const SCREENS = [
   '/signal-tower?open=far',
   '/signal-tower?open=wire',
   '/signal-tower?open=beacon',
+  '/signal-tower?open=journey',
+  '/caravanserai?open=journey',
   '/signal-tower?open=trial',
 ];
 
@@ -478,7 +480,7 @@ const table: [name: string, open: Open][] = [
   ['market', at('/market', 'Today’s wares')],
   ['market-first-visit', at('/market', /About The Market/, { guideSeen: [] })],
   ['market-rich', at('/market', /99,999 gold/, DONE)],
-  ['arena', at('/arena', /two scores stand side by side/)],
+  ['arena', at('/arena', /both scores/i)],
   ['arena-challenged', at('/arena', /^For you$/, CHALLENGED)],
   [
     'arena-challenge-locked',
@@ -541,12 +543,14 @@ const table: [name: string, open: Open][] = [
   ['far-tuned', morse('far', /hear it again/, KEYER, 'Tune in')],
   ['wire', morse('wire', /Open a line to Basma/, MORSE)],
   ['beacon', morse('beacon', 'Listen', GHOST)],
+  ['journey-tower', morse('journey', 'You are here', MORSE)],
   ['morse-trial', morse('trial', 'Face the trial', MORSE)],
 
   // The Caravanserai: the courtyard, every view in VIEWS with its content, then a step inside.
   ['courtyard', at('/caravanserai', /scribe’s table/, { state: null })],
   ['courtyard-done', at('/caravanserai', /Every letter learned/, { state: GUEST })],
   ['courtyard-no-deck', at('/caravanserai', /scribe’s table/, { state: null, licensee: false })],
+  ['journey-courtyard', at('/caravanserai?open=journey', 'You are here', { state: GUEST })],
   [
     'courtyard-common-room',
     inRoom('/caravanserai', 'Common room', /innkeeper’s table/, { state: GUEST }),

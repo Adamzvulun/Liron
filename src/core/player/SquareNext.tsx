@@ -30,7 +30,10 @@ export function SquareNext({
   contracts,
   failed,
   loading,
+  on = subjects,
 }: {
+  /** The subjects whose story is on (#1487). */
+  on?: readonly SubjectInfo[];
   /** The roads are still being read. */
   loading: boolean;
   /** No road could be read: said here, with a way to try again. */
@@ -81,6 +84,7 @@ export function SquareNext({
           subjects={subjects}
           compass={loading ? undefined : compass}
           contracts={contracts}
+          on={on}
         />
       )}
       {main && (
@@ -105,6 +109,7 @@ function Quests(props: {
   /** Undefined while the roads load. */
   compass: readonly CompassLine[] | undefined;
   contracts: PlayerState['contracts'];
+  on: readonly SubjectInfo[];
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -116,6 +121,7 @@ function Quests(props: {
     props.compass,
     props.contracts,
     false,
+    props.on,
   ).length;
   // The list emptied (the roads failed) and its button is about to hide: close it, and hand
   // its focus on to Reload.

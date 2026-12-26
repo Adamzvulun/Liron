@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { recording } from '../../../core/sound/sound.ts';
 import { leftBehind } from '../../../core/auth/pageAccount.ts';
 import { MEDIA_LINK_SECONDS } from '../../../core/content/privateContent.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
@@ -141,7 +142,7 @@ export function useAudio(api: SubjectApi, upcoming: readonly string[] = []) {
       try {
         const url = await links()(path);
         if (mine !== turn.current) return 'overtaken';
-        const audio = new Audio(url);
+        const audio = recording(url);
         playing.current?.pause();
         playing.current = audio;
         await audio.play();

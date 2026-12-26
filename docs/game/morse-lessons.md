@@ -5,16 +5,16 @@ How the Signal Tower teaches you to hear Morse: the Koch lessons (#31) and how t
 ## The short version (for Adam)
 - **You only ever hear Morse and see letters.** No dot-dash charts, no "dah-di-dah" spelled out. That is Koch's core idea and the reason the method works (sound patterns, not counting).
 - **Characters play at 20 wpm to start; the dial in the Signal Tower sets 18–20 now, more as the ladder opens (12.2).** What slows down for a beginner is the *gap between* characters (Farnsworth). The gap closes by itself as you get better (ADR 0009).
-- **A lesson is a few short runs.** One run is 2 minutes of sound, in groups of 5 characters (about 100 characters at 10 wpm overall). You copy what you hear as it plays. A good Morse day is about 10 minutes (3–4 runs); research and practitioners agree that short daily sessions beat long rare ones.
-- **A new character unlocks after two runs in a row at 90% or better.** Two runs are about 4 minutes of copy, close to the 5 minutes of continuous copy that older Koch guides use as the test.
+- **A lesson is a few short runs.** One run is 1 minute of sound, in groups of 5 characters (about 30 characters at 6 wpm overall, 55 at 10, 70 or more at 20). You copy what you hear as it plays. A good Morse day is about 10 minutes (6–8 runs); research and practitioners agree that short daily sessions beat long rare ones.
+- **A new character unlocks after two runs in a row at 90% or better.** Two runs are about 2 minutes of copy, short of the 5 minutes of continuous copy that older Koch guides use as the test: the player found longer runs too long (ADR 0028).
 - **When a character is new, you meet it first:** it plays three times with its letter shown big, then 10 quick "this one or that one?" choices against characters you already know. Then it joins the runs.
-- **Weak characters come up more often.** Each character's accuracy and its spaced-repetition record decide how often it appears. Nothing you've unlocked ever disappears from the mix.
+- **Weak characters come up more often.** Each character's accuracy and its spaced-repetition record decide how often it appears. Nothing you've unlocked drops out for good, though a short, slow run with many letters can leave some for the next.
 - **On a phone you tap big buttons**, one for each unlocked character. On a computer you type.
 - **We measure from day one:** accuracy per character, minutes practised, characters unlocked, and the effective speed. The M2 retro answers "is it teaching Adam?" with these numbers.
 
 ### Where I had to choose without a source
 I checked; these points aren't settled by research I could find, so they're my choices, marked so we can revisit them with real numbers:
-- **Two runs in a row** (rather than one test, or three). One 2-minute run is shorter than Koch's 5-minute test, so one run alone is too easy to pass by luck. Three felt slow for a game; one learner's rule of thumb uses three.
+- **Two runs in a row** (rather than one test, or three). One 1-minute run is far shorter than Koch's 5-minute test, so one run alone is too easy to pass by luck. Three felt slow for a game; one learner's rule of thumb uses three.
 - **The new character appears more often** (about 1 in 4 characters in its first lessons). I found no source that confirms or rejects this.
 - **The meeting drill** for a new character. Koch tools usually just add the character to the random mix. A short introduction fits a game better and still uses sound only.
 - **The Farnsworth steps** (below). ADR 0009 says "automatic"; the step sizes are mine.
@@ -22,7 +22,7 @@ I checked; these points aren't settled by research I could find, so they're my c
 ## A lesson, step by step
 1. **Warm-up (returning players).** If you've been away a day or more, the first run uses only characters you already have, with the ones due in spaced repetition weighted up. It can't unlock anything; it gets your ear back. It doesn't count toward the two runs in a row, and it doesn't break them either.
 2. **Meet the new character** (only the first time it appears). It plays three times with the letter shown large. Then 10 quick "which was it?" choices between it and two characters you know, with an instant replay when you miss.
-3. **Runs.** 2 minutes of sound in groups of 5, from all unlocked characters. You type or tap as you hear. A character you don't catch can be skipped (space on a keyboard, the "–" button on a phone). A skip is always a miss; "?" is a character of its own from chapter V. Guessing is fine.
+3. **Runs.** 1 minute of sound in groups of 5, from the unlocked characters. You type or tap as you hear. A character you don't catch can be skipped (space on a keyboard, the "–" button on a phone). A skip is always a miss; "?" is a character of its own from chapter V. Guessing is fine.
 4. **After each run:** your score, a side-by-side of what played and what you copied, and replay buttons for every miss. If you passed the gate, the next character is announced and the meeting starts.
 
 ## Scoring and the gate
@@ -33,15 +33,22 @@ I checked; these points aren't settled by research I could find, so they're my c
 
 ## Speed (Farnsworth, ADR 0009)
 - Character speed: 20 wpm to start; the dial in the Signal Tower sets 18–20 now, more as the ladder opens (12.2). It never drops below 18.
-- Effective speed starts at **10 wpm** and changes after each run:
+- Effective speed starts at **6 wpm** and changes after each run, one step from the speed that was played:
   - ≥ 95%: up 1 wpm
   - 85–95%: unchanged
   - < 85%: down 1 wpm
-  - Bounds: 6 wpm up to the character speed (then there's no extra gap at all).
+  - Bounds: 5 wpm up to the character speed (then there's no extra gap at all), and never over the ceiling for the letters unlocked (#1547):
+
+    | Letters unlocked | 2–8 | 9–16 | 17–24 | 25–32 | 33–40 | 41 |
+    |---|---|---|---|---|---|---|
+    | Ceiling, wpm overall | 8 | 10 | 12 | 15 | 18 | the letters' own speed |
+
+  - A faster saved speed plays, and shows, at the ceiling; reading it rewrites nothing. When a letter opens, the new count's ceiling applies.
+  - The introduction of a new letter plays at the same speed as the runs.
 - A new character doesn't reset the speed. Accuracy dips when it joins and recovers; that's expected in Koch training.
 
 ## Choosing characters (FSRS and ratings)
-- **The Koch gate decides what's unlocked. FSRS only decides the mix.** Every run includes all unlocked characters, so spaced repetition never hides one.
+- **The Koch gate decides what's unlocked. FSRS only decides the mix.** A run includes every unlocked character it has room for, so spaced repetition never hides one. A short, slow run with many letters has no room for all: the new one keeps its quarter, the weak and due ones go in first, and the rest wait for a later run.
 - Each character's weight in a run comes from: its FSRS due date (overdue weighs more), its recent accuracy (weak weighs more), and the new-character boost. No character goes below a small floor, so all of them keep coming.
 - **After each run, every character that played is recorded:**
   - **FSRS** (`recordReview`, item `char:K` etc.): *Good* if always right, *Hard* if right at least half the time, *Again* below that (`gradeFrom` in `core/srs/scheduler.ts`, changed 2026-11-04: one slip among many right answers no longer resets a character). (*Easy* is not used yet; it may come once we track speed per character.)
@@ -85,7 +92,7 @@ Adam approved the hall, the story text and the trial rewards on 2026-11-03.
 - **The hall** (`src/subjects/morse/hall/`) opens when you enter the tower: two rooms in the halls’ shared frame, each a picture drawn by `art/` with a sign for each station (#1005, [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md), [ADR 0071](../decisions/0071-the-city-in-pictures.md)).
   - **The ground floor:** the Koch lessons, Instant Recognition and the stair, with one lamp per letter of the current chapter (dark until its letter is met) and the trial’s gate at the top. While a trial waits, the gate stands open with its sign.
   - **The lamp room:** the Codebook, sending and the Radio Room, whose door stays padlocked until the Far Station opens. The great lamp shines at full strength once the beacon is relit.
-  - **The bar at the bottom** has the next step and Go; the chapter’s name opens its story and the road so far. In both halls the story also opens by itself at a chapter’s start, and at its end where the hall stays on that chapter (a finished road, the Caravanserai’s finale), once each per player and device (#1009); the parts in between wait behind the name. Nour’s card, a level up, a rank up or anything just pressed come first. A start held back, or one you were past before you got back to the hall, opens on a later visit while you are still in that chapter, with its opening above today’s line. A player who already knew the hall before the device remembered anything, and is mid-chapter, gets nothing until the next one. A chapter’s last words show on its trial’s own screen. The rank button opens your rank, receive and send ratings and speed.
+  - **The bar at the bottom** has the next step and Go; the chapter’s name opens its story, and the step count opens your journey. In both halls the story also opens by itself at a chapter’s start, and at its end where the road stays on that chapter (in the Caravanserai and the Tower’s chapters 1 to 5, once its trial is passed with a step of it still to do, such as a practice step or a skipped station; a finished road; the Caravanserai’s finale), once each per player and device (#1009); the parts in between wait behind the name. Nour’s card, a level up, a rank up or anything just pressed come first. A start held back, or one you were past before you got back to the hall, opens on a later visit while you are still in that chapter, with its opening above today’s line. A player who already knew the hall before the device remembered anything, and is mid-chapter, gets nothing until the next one. A chapter’s last words show on its trial’s own screen. The rank button opens your rank, receive and send ratings and speed.
   - **It opens** on the room of the next step (a waiting trial: the ground floor), and the way back from a station returns to that station’s room.
   - Behind a station stands a picture: the listening desk, the Radio Room, or the ground floor behind a trial (`pictureOf` in `hall/rooms.ts`).
 - **The story** lives in `content/morse/questline.json`, a content pack: each chapter is an item (letters, intro, trial, outro), each lamp's line is an item, and each chapter is a lesson. Five chapters cover the whole Koch order:
@@ -131,7 +138,7 @@ Per run: date and time, length, characters played, accuracy overall and per char
 - minutes of Morse practice per day (`recordPractice`)
 - effective speed over time
 
-XP follows the economy guideline (about 10 XP per minute): a run pays about 1 XP per 5 characters copied right (about 18 XP for a good 2-minute run), plus a bonus for unlocking a character.
+XP follows the economy guideline (about 10 XP per minute): a run pays about 1 XP per 5 characters copied right (about 6 XP for a good 1-minute run at 6 wpm, 11 at 10 wpm and 14 at 20, so under the guideline while the gaps are long), plus a bonus for unlocking a character.
 
 ## Quests and rewards (E10): where they go
 **My recommendation: E10 is its own sprint, after the Arabic sprint.** Reasoning:

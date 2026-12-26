@@ -1,4 +1,4 @@
-import { test as base, expect, type CDPSession, type Page } from '@playwright/test';
+import { test as base, expect, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { safari } from './engine.ts';
 import { hangReport } from './hang.ts';
 import { forgetRequests, openReport, watchRequests } from './open-requests.ts';
@@ -205,4 +205,37 @@ export async function leaving(page: Page) {
     { times: 1 },
   );
   return { drawn: () => page.evaluate(() => sessionStorage.getItem('e2e-drawn')) };
+}
+
+/**
+ * A double tap whose first changes the screen: a tap on `first`, and as soon as a button named
+ * `second` is drawn, the other tap, at the same spot, on it. The second is made in the page, so
+ * that no round trip outlasts the double tap. Says whether it was made.
+ */
+export async function doubleTapOnto(page: Page, first: Locator, second: string) {
+  await first.scrollIntoViewIfNeeded();
+  const box = await first.boundingBox();
+  if (!box) throw new Error('the first button is not drawn');
+  const at = { clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 };
+  await page.evaluate(
+    ({ at, second }) => {
+      const tapped = window as unknown as { secondTap?: boolean };
+      tapped.secondTap = false;
+      const seen = new MutationObserver(() => {
+        const button = [...document.querySelectorAll('button')].find(
+          (b) => (b.getAttribute('aria-label') ?? b.textContent) === second,
+        );
+        if (!button) return;
+        seen.disconnect();
+        const tap = { ...at, bubbles: true, cancelable: true, detail: 1 };
+        button.dispatchEvent(new MouseEvent('mousedown', tap));
+        button.dispatchEvent(new MouseEvent('click', tap));
+        tapped.secondTap = true;
+      });
+      seen.observe(document.body, { subtree: true, childList: true });
+    },
+    { at, second },
+  );
+  await page.mouse.click(at.clientX, at.clientY);
+  await page.waitForFunction(() => (window as unknown as { secondTap?: boolean }).secondTap);
 }

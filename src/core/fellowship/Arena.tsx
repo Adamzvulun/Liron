@@ -6,6 +6,7 @@ import { PlaceWait } from '../ui/PlaceWait.tsx';
 import { FailedCard, RetryBoundary } from '../ui/FailedCard.tsx';
 import { useRetry } from '../ui/retry.ts';
 import { navigate } from '../router.ts';
+import { STORIES_HREF } from '../player/path.ts';
 import { dayLabel } from './fellowship.ts';
 import {
   bestLine,
@@ -44,6 +45,8 @@ interface ArenaProps {
   source: ChallengeSource;
   today: string;
   rounds: () => Promise<Rounds>;
+  /** The hall the rounds are played in, when its story is off (#1487). */
+  off?: string;
 }
 
 /** What the app shows: the Arena, read again on “Try again” (#1311). */
@@ -70,6 +73,7 @@ export function Arena({
   source,
   today,
   rounds,
+  off,
   worked = untold,
 }: ArenaProps & { worked?: () => void }) {
   const [data, setData] = useState<Records | 'failed' | null>(null);
@@ -139,7 +143,12 @@ export function Arena({
   };
 
   return (
-    <OrNothingYet challenges={data.challenges.length} friends={data.friends} canPlay={anyOpen}>
+    <OrNothingYet
+      challenges={data.challenges.length}
+      friends={data.friends}
+      canPlay={anyOpen}
+      off={off}
+    >
       {problem && (
         <p className="arena__note" role="alert">
           That couldn’t be done. Try again in a moment.
@@ -220,18 +229,29 @@ export function OrNothingYet({
   challenges,
   friends,
   canPlay,
+  off,
   children,
 }: {
   challenges: number;
   friends: number;
   canPlay: boolean;
+  off?: string;
   children?: ReactNode;
 }) {
   if (challenges > 0) return <div className="arena">{children}</div>;
   return (
     <div className="arena">
       <div className="arena__empty wood-board">
-        {friends > 0 && !canPlay ? (
+        {friends > 0 && off ? (
+          <>
+            <p>Friends challenge each other here: both scores stand side by side.</p>
+            <p>
+              Challenges are played in the {off}, and its story is off. Switch it on in Your
+              stories.
+            </p>
+            <ButtonLink href={STORIES_HREF}>Go to Your stories</ButtonLink>
+          </>
+        ) : friends > 0 && !canPlay ? (
           <>
             <p>Friends challenge each other here: both scores stand side by side.</p>
             <p>

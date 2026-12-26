@@ -141,6 +141,20 @@ export function HearTurn({
   );
 }
 
+/** A missed reading in its quotes. A long one has a cut form too: a phone shows that one. */
+export function Quoted({ read }: { read: string }) {
+  if (read.length <= 16) return <>“{read || '…'}”</>;
+  return (
+    <>
+      “
+      <span className="qso__cut" aria-hidden="true">
+        {read.slice(0, 14).trimEnd()}…
+      </span>
+      <span className="qso__read">{read}</span>”
+    </>
+  );
+}
+
 export function KeyTurn({
   text,
   startDitMs,

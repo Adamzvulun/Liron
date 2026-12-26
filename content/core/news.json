@@ -1,6 +1,78 @@
 {
   "releases": [
     {
+      "version": "2.2.0",
+      "groups": [
+        {
+          "title": "Morse",
+          "lines": [
+            "Morse lessons are gentler: the pause between letters starts twice as long, and it can only get so short until you learn more letters.",
+            "A run is one minute instead of two. You keep every letter, trial and reward."
+          ]
+        },
+        {
+          "title": "Your journey",
+          "lines": [
+            "In the Signal Tower, you can play a finished lesson again: open your journey and press Play again. It counts as practice time and changes nothing on your road.",
+            "In both halls, the bar at the bottom now names the chapter you are really in, the same one your journey shows. Pressing its name opens that chapter’s story."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "2.1.0",
+      "groups": [
+        {
+          "title": "Your stories",
+          "lines": [
+            "Follow Arabic, Morse, or both. Choose in Settings, under Your stories.",
+            "A story you switch off stops asking for you. What you earned stays, and you can follow it again any time."
+          ]
+        },
+        {
+          "title": "Learning",
+          "lines": [
+            "In each guild hall, tap the chapter’s name, then the step count, to see your journey by chapters.",
+            "You can visit finished rooms again from there.",
+            "Five right in a row now earns 2 extra XP in eight more activities, such as Spell it, the coffee corner and the callsign rush, up to three times a round."
+          ]
+        },
+        {
+          "title": "Sound",
+          "lines": [
+            "Settings now has volume sliders for voices, Morse, clicks and chimes, and the sounds of each place.",
+            "If your phone won’t let Waymark set how loud voices are, use the phone’s volume buttons."
+          ]
+        },
+        {
+          "title": "A word to Adam",
+          "lines": [
+            "Report a problem or send an idea from Settings, under Help. If Adam answers, you read it there.",
+            "Adam, who runs Waymark, reads the messages you send."
+          ]
+        },
+        {
+          "title": "What’s new",
+          "lines": [
+            "This page is new. It tells what the latest release brought, and what is planned."
+          ]
+        },
+        {
+          "title": "On the square",
+          "lines": [
+            "Your friends’ names are easier to read on a phone held sideways and in small computer windows.",
+            "On a slow phone, the square’s picture now comes sooner on a first visit, and the two halls and the Market open sooner the first time."
+          ]
+        },
+        {
+          "title": "Your House",
+          "lines": [
+            "If your newest look can’t be saved, an earlier save no longer hides the message."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.0.0",
       "groups": [
         {
@@ -45,11 +117,7 @@
     }
   ],
   "planned": [
-    "Follow only the story you want: Arabic, Morse, or both.",
-    "Tell Adam about a bug or an idea, right from Settings.",
-    "Combo bonuses in more activities.",
-    "A faster site.",
-    "Get a score for how close your pronunciation is.",
+    "Play a finished Caravanserai lesson again from your journey.",
     "Sing along with a song, and see how you did.",
     "Recordings for the phrases that don’t have one yet.",
     "More Arabic words."
