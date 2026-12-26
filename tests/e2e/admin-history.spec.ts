@@ -278,7 +278,7 @@ test('trials, achievements and what the keeper did stand on their days, newest f
   await keeper(page, { history });
   await openNoa(page);
   await expect(section(page, 'History')).toBeVisible();
-  await expect.poll(() => historyText(page)).toContain('First Light');
+  await expect.poll(() => historyText(page)).toContain('Earned the achievement “First Light”');
   const text = await historyText(page);
   const day = (month: 'Feb' | 'Mar', d: number) =>
     new RegExp(`${month === 'Feb' ? 'Feb(ruary)?' : 'Mar(ch)?'} ${d}, 2027`);
@@ -287,7 +287,7 @@ test('trials, achievements and what the keeper did stand on their days, newest f
     day('Mar', 4),
     /chapter 3 trial passed/,
     day('Mar', 3),
-    /First Light/,
+    /Earned the achievement “First Light”/,
     day('Mar', 2),
     /You gave 50 gold, 1 gem: Well done/,
     day('Mar', 1),
@@ -348,7 +348,7 @@ test('back to People and in again, by the page’s way and the browser’s, show
   await page.goForward();
   await expect(nameOf(page, 'Noa')).toBeVisible();
   await expect(charts(page)).toHaveCount(2);
-  await expect.poll(() => historyText(page)).toContain('First Light');
+  await expect.poll(() => historyText(page)).toContain('Earned the achievement “First Light”');
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -663,7 +663,7 @@ test('after a gift its entry is there without a reload, and the keyboard stays o
   const give = card.getByRole('button', { name: 'Give' });
   await give.focus();
   await enter(page);
-  await expect(card.getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+  await expect(card.getByText('Gave 100 gold.')).toBeVisible();
   await expect(people(page).getByText(/You gave 100 gold.*lost a day/)).toHaveCount(1);
   await expect(give).toBeFocused();
   await expect(page.locator('body[data-same-page]')).toHaveCount(1);
@@ -672,6 +672,7 @@ test('after a gift its entry is there without a reload, and the keyboard stays o
   await page.waitForTimeout(300);
   await expect(people(page).getByRole('progressbar', { name: 'Morse road' })).toBeVisible();
   await expect(people(page).getByText('Couldn’t load this player’s roads.')).toHaveCount(0);
+  await expect(staleRoads(page)).toHaveText(STALE);
 });
 
 test('after a reset, the list, the step and the roads are new, and it isn’t called played', async ({
@@ -801,6 +802,71 @@ test('a reset whose new history fails shows the new step with no old day', async
   await expect(charts(page)).toHaveCount(2);
 });
 
+const STALE = 'Couldn’t load the roads again. These may be out of date.';
+const staleRoads = (page: Page) => people(page).getByRole('alert').filter({ hasText: 'roads' });
+/** The roads answer, except for the second ask. */
+const secondRoadsFails = async (page: Page) => {
+  let asks = 0;
+  await page.route('**/rest/v1/rpc/admin_player_progress', (route) =>
+    ++asks === 2
+      ? route.fulfill({ status: 500, json: { message: 'boom' } })
+      : route.fulfill({ json: IN_BOTH }),
+  );
+};
+const bar = (page: Page) => people(page).getByRole('progressbar', { name: 'Morse road' });
+
+test('roads that fail to load after a reset stay, and say they may be out of date', async ({
+  page,
+}) => {
+  await keeper(page);
+  await secondRoadsFails(page);
+  await page.route('**/rest/v1/rpc/admin_reset_progress', (route) => route.fulfill({ json: null }));
+  await openNoa(page);
+  await expect(bar(page)).toBeVisible();
+  await expect(staleRoads(page)).toHaveCount(0);
+  await people(page).getByRole('button', { name: 'Reset Arabic road' }).click();
+  await pastDoubleTap(page);
+  await people(page).getByRole('button', { name: 'Yes, reset' }).click();
+  await expect(staleRoads(page)).toHaveText(STALE);
+  await expect(bar(page)).toBeVisible();
+  // “Where they are” shows the steps kept, and says nothing of its own.
+  expect(await whereText(page)).not.toMatch(/Couldn.t/);
+});
+
+test('roads that fail on reopening a player say so, until they load', async ({ page }) => {
+  await keeper(page);
+  await secondRoadsFails(page);
+  await openNoa(page);
+  await expect(bar(page)).toBeVisible();
+  const again = async () => {
+    await wayBack(page).click();
+    await pastDoubleTap(page);
+    await open(page);
+  };
+  await again();
+  await expect(staleRoads(page)).toHaveText(STALE);
+  await expect(bar(page)).toBeVisible();
+  await again();
+  await expect(staleRoads(page)).toHaveCount(0);
+  await expect(bar(page)).toBeVisible();
+});
+
+test('a deleted player’s history isn’t asked for again', async ({ page }) => {
+  const asked = await keeper(page);
+  await page.route('**/api/admin', (route) => route.fulfill({ json: { ok: true } }));
+  await openNoa(page);
+  await expect(charts(page)).toHaveCount(2);
+  await people(page).getByRole('button', { name: 'Delete account' }).click();
+  await people(page)
+    .getByLabel(/^Delete this account/)
+    .fill('Noa');
+  await pastDoubleTap(page);
+  await people(page).getByRole('button', { name: 'Yes, delete' }).click();
+  await expect(people(page).getByText('Deleted Noa.')).toBeVisible();
+  await page.waitForTimeout(500);
+  expect(asked).toHaveLength(1);
+});
+
 // ---------------------------------------------------------------------------------------------
 // A phone, the keyboard only, 200% text
 
@@ -868,6 +934,15 @@ for (const width of [320, 390])
       expect(await cutOff(page)).toEqual([]);
     };
     await holds();
+    // Each chart's read-out stays inside its card.
+    for (const title of ['Minutes', 'XP'] as const)
+      expect(
+        await chart(page, title).evaluate((card) => {
+          const out = card.querySelector('figcaption strong') as HTMLElement;
+          return out.getBoundingClientRect().right - card.getBoundingClientRect().right;
+        }),
+        `${title}: the read-out`,
+      ).toBeLessThanOrEqual(0);
     await tabTo(page, chart(page, 'Minutes').getByRole('group'));
     await page.keyboard.press('Home');
     await expect(chart(page, 'Minutes').getByRole('status')).toContainText('Feb 3: 900');

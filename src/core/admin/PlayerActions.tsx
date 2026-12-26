@@ -16,6 +16,7 @@ import {
   refusalText,
 } from './playerGift.ts';
 import { NAMES } from './players.ts';
+import { giftAmounts } from './history.ts';
 import { send } from './messageApi.ts';
 import { manageUser } from './requests.ts';
 import { useDraft } from './draft.ts';
@@ -390,7 +391,7 @@ export function PlayerActions({
     unseen.current = null;
     const sent = giftFor(args);
     const was = form;
-    const gift = `${args.p_gold} gold and ${args.p_gems} gems`;
+    const gift = giftAmounts(args.p_gold, args.p_gems).join(' and ');
     if (sent.late) {
       // Say so and send nothing. The form empties, so a double tap can’t send a second one.
       giftPaid(args);

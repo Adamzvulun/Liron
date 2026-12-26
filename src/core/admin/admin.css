@@ -61,6 +61,9 @@
 
 .admin-chart figcaption {
   display: flex;
+  /* At big text the read-out goes under the title, and breaks rather than leave the card. */
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   justify-content: space-between;
   gap: 8px;
   font-weight: 700;

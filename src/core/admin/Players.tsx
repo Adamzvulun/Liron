@@ -114,6 +114,7 @@ export function PlayerList({
 export function PlayerPage({
   player,
   roads,
+  staleRoads = false,
   onBack,
   onManaged,
   onGifted,
@@ -123,6 +124,8 @@ export function PlayerPage({
 }: {
   player: Player;
   roads: Roads;
+  /** Asking for the roads again failed: those shown are from before. */
+  staleRoads?: boolean;
   onBack: () => void;
   /** Whether People is the section shown: only then is the way back in the room's head. */
   active?: boolean;
@@ -166,6 +169,7 @@ export function PlayerPage({
       </section>
       <PlayerHistory player={player.id} roads={roads} changes={changes} />
       <h3 className="admin-keeper__h">Roads</h3>
+      {staleRoads && <p role="alert">Couldn’t load the roads again. These may be out of date.</p>}
       {roads === 'loading' ? (
         <p role="status">Loading the roads…</p>
       ) : roads === 'error' ? (
@@ -191,7 +195,7 @@ export function Players({ active = true }: { active?: boolean }) {
   // Who is open is the history entry's (room.ts); `open` is them as last seen, for a deleted one.
   const id = playerOf(useHistoryState());
   const [open, setOpen] = useState<Player | null>(null);
-  const [roads, setRoads] = useState<{ id: string; roads: Roads } | null>(null);
+  const [roads, setRoads] = useState<{ id: string; roads: Roads; stale?: boolean } | null>(null);
   const [gifts, setGifts] = useState(0);
   const [changes, setChanges] = useState(0);
   const room = useContext(RoomContext);
@@ -220,11 +224,13 @@ export function Players({ active = true }: { active?: boolean }) {
   useEffect(() => {
     if (!supabase || !id) return;
     let live = true;
-    // A failed ask again leaves the roads already shown.
+    // A failed ask again leaves the roads already shown, marked as maybe old.
     const got = (r: Roads) =>
       live &&
       setRoads((old) =>
-        r === 'error' && old?.id === id && old.roads !== 'error' ? old : { id, roads: r },
+        r === 'error' && old?.id === id && old.roads !== 'error'
+          ? { ...old, stale: true }
+          : { id, roads: r },
       );
     void Promise.resolve(supabase.rpc('admin_player_progress', { p_id: id }))
       .then(({ data, error }) => {
@@ -272,6 +278,7 @@ export function Players({ active = true }: { active?: boolean }) {
           player={shown}
           active={active}
           roads={roads?.id === id ? roads.roads : 'loading'}
+          staleRoads={roads?.id === id && roads.stale}
           onGifted={() => setGifts((n) => n + 1)}
           changes={changes}
           onChanged={() => setChanges((n) => n + 1)}

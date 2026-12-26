@@ -44,21 +44,26 @@ function chestText(source: string, key: string): string {
   return source;
 }
 
+/** “1,000 gold”, “1 gem”: what a gift held, with nothing said of what it didn't. */
+export const giftAmounts = (gold: number, gems: number): string[] =>
+  [
+    gold && `${gold.toLocaleString('en-US')} gold`,
+    gems && `${gems.toLocaleString('en-US')} ${gems === 1 ? 'gem' : 'gems'}`,
+  ].filter((part) => !!part) as string[];
+
 /** The log's “50 gold, 1 gems: reason”: only the amounts are reworded, never the keeper's reason. */
 function giftText(note: string): string {
   const m = /^(\d+) gold, (\d+) gems: /.exec(note);
   if (!m) return note ? `You gave ${note}` : 'You gave a gift';
   const [all, gold, gems] = m;
-  const amounts = [
-    gold !== '0' && `${gold} gold`,
-    gems !== '0' && `${gems} ${gems === '1' ? 'gem' : 'gems'}`,
-  ].filter(Boolean);
+  const amounts = giftAmounts(Number(gold), Number(gems));
   return `You gave ${amounts.join(', ')}: ${note.slice(all.length)}`;
 }
 
 export function eventText({ kind, what, key }: HistoryEvent): string {
   if (kind === 'chest') return chestText(what, key ?? '');
-  if (kind === 'achievement') return ACHIEVEMENTS.find((a) => a.id === what)?.name ?? what;
+  if (kind === 'achievement')
+    return `Earned the achievement “${ACHIEVEMENTS.find((a) => a.id === what)?.name ?? what}”`;
   if (what === 'gift') return giftText(key ?? '');
   if (what === 'reset_progress') {
     const story = NAMES[key ?? '']?.replace(/ road$/, '') ?? key;

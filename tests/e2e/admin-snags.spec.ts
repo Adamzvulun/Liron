@@ -699,7 +699,7 @@ test('with nothing typed, or all of it sent or erased, the close button just clo
   await gift(page).gold.fill('100');
   await gift(page).why.fill('lost a day');
   await gift(page).give.click();
-  await expect(room(page).getByText('Gave 100 gold and 0 gems.')).toBeVisible();
+  await expect(room(page).getByText('Gave 100 gold.')).toBeVisible();
   await close(page).click();
   await onTheSquare(page);
 });

@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { byDay, eventText, type HistoryEvent, type PlayerHistory } from './history.ts';
+import { byDay, eventText, giftAmounts, type HistoryEvent, type PlayerHistory } from './history.ts';
 import { HistoryView, Where } from './PlayerHistory.tsx';
 
 const ev = (kind: HistoryEvent['kind'], what: string, key: string | null = null, day = 'd') => ({
@@ -35,11 +35,11 @@ describe('eventText', () => {
       'Finished a day’s three contracts',
       'Reached a 7-day streak',
       'First milestone check',
-      'First Light',
-      'gone',
+      'Earned the achievement “First Light”',
+      'Earned the achievement “gone”',
       'You gave 50 gold, 1 gem: Well done',
       'You gave 11 gems: x',
-      'You gave 1000 gold: for 1 gems: 0 gold, lost',
+      'You gave 1,000 gold: for 1 gems: 0 gold, lost',
       'You accepted their sign-up',
       'You deleted a message from them',
       'You reset their Arabic progress',
@@ -48,6 +48,14 @@ describe('eventText', () => {
       'You closed a message from them',
       'something_new',
     ]);
+  });
+});
+
+describe('giftAmounts', () => {
+  it('counts one gem, leaves out nothing given, and puts commas in', () => {
+    expect(giftAmounts(0, 1)).toEqual(['1 gem']);
+    expect(giftAmounts(50, 2)).toEqual(['50 gold', '2 gems']);
+    expect(giftAmounts(1000, 0)).toEqual(['1,000 gold']);
   });
 });
 
