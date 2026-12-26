@@ -1,6 +1,17 @@
 {
   "releases": [
     {
+      "version": "2.3.0",
+      "groups": [
+        {
+          "title": "The square",
+          "lines": [
+            "A press on a friend’s name or a place’s sign now always opens that one. Near an edge it could do nothing, or open the place beside it."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.2.0",
       "groups": [
         {
