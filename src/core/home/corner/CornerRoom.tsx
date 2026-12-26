@@ -46,7 +46,7 @@ import { DEFS, OPEN_AFTER_MS, STEPS, thingName, USES, VISITING } from '../uses.t
 import type { Standing } from '../liveLink.ts';
 import { guardPage, guardTap, meantForDialog } from '../../player/useDialogFocus.ts';
 import { Figure } from './Figure.tsx';
-import { onSeat, sitAt, type Places } from './friends.ts';
+import { seatAll, sitAt, type Places } from './friends.ts';
 import { useFriends, type Friend } from './useFriends.ts';
 import { cellAt, floorPoint, HALF_H, HALF_W } from './grid.ts';
 import { GLOW, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
@@ -1078,16 +1078,13 @@ export function CornerRoom({
         inRoom.map((c) => c.on),
       )
     : [];
-  // A sitter is drawn over a seat seen from the front, and behind one that faces away. Of two on
-  // one seat, the nearer is drawn over the other.
+  // A sitter is drawn over a seat seen from the front, and behind one that faces away.
   const sitters = inRoom.flatMap((c, i) => (c.sat ? [{ who: i as number | null, ...c.sat }] : []));
   if (seated) {
     const front = seated.dir[0] + seated.dir[1] > 0;
     sitters.push({ who: null, id: seated.id, front, y: seated.feet[1] });
   }
-  sitters
-    .sort((a, b) => (a.front ? b.y - a.y : a.y - b.y))
-    .forEach((s) => onSeat(order, s.who, s.id, s.front));
+  seatAll(order, sitters);
   const fromBehind = !!seated && seen.facing.side === 'back';
   const friendAt = (i: number) => {
     const c = inRoom[i];
@@ -1114,11 +1111,11 @@ export function CornerRoom({
     .flatMap((p) => (p.shadow && pictures[p.href] ? [p.shadow] : []))
     .join('');
 
-  if (layout && decorating && elsewhere && elsewhere !== 'unread')
+  if (landedRoom && decorating && elsewhere && elsewhere !== 'unread')
     return (
       <CornerDecorate
         where={where}
-        layout={from ?? landedRoom ?? layout}
+        layout={from ?? landedRoom}
         owned={owned}
         samples={samples}
         tall={byFinger ? place.tall : undefined}

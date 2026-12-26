@@ -5,7 +5,9 @@ import { sampleRoofs } from '../fellowship/samples.ts';
 import { SAVE_WAIT_MS } from './savesFirst.ts';
 import { parseLayout, ROOF_PRICE, type Layout, type RoomId } from './layout.ts';
 
-export const UNREAD_ROOF = 'Couldn’t read your roof. Reload the page to try again.';
+export const UNREAD_ROOF = 'Couldn’t read your roof. Try again in a moment.';
+export const REREADING_ROOF = 'Reading your roof…';
+const UNSEEN_ROOF = 'The roof is yours. Reload the page to see it.';
 export const READING_ROOF = 'Your roof is still being read.';
 /** Here, not in player.ts: the first load has no room for it. */
 export const UNREAD_PURSE = 'Your records couldn’t be read. Check your connection.';
@@ -87,6 +89,9 @@ export function useRoof(
   // The keeper's sample of a roof that isn't open (#1249): set with the roof, from the read itself.
   const [sample, setSample] = useState(false);
   const [reads, setReads] = useState(0);
+  // “Try again for the roof” was pressed: said while it reads, and a failure is said again.
+  const [rereading, setRereading] = useState(false);
+  const retrying = useRef(false);
   // `#roof` opens the roof once: a later read (the samples switched) moves nobody.
   const wasRead = useRef(false);
   // Gone on to something else, however many reads ago.
@@ -103,10 +108,12 @@ export function useRoof(
       (raw) => {
         const moved = left() || wentOn.current;
         if (!live) return;
+        retrying.current = false;
+        setRereading(false);
         const l = raw === null ? null : parseLayout(raw);
         if (!l && raw !== null) return untold();
         // A failed read's line goes with a good one.
-        setSaid((line) => (line === UNREAD_ROOF ? '' : line));
+        setSaid((line) => (line === UNREAD_ROOF || line === UNSEEN_ROOF ? '' : line));
         setRoof(l ?? 'closed');
         setSample(sampleRoofs.has(raw as object));
         if (l && !moved && !wasRead.current && window.location.hash === '#roof') setWhere('roof');
@@ -118,6 +125,9 @@ export function useRoof(
         if (!live) return;
         // A later read that failed leaves the roof that was read.
         if (!wasRead.current) untold();
+        else if (retrying.current) setSaid(UNREAD_ROOF);
+        retrying.current = false;
+        setRereading(false);
         // Read or not, the link has had its turn: a later good read moves nobody.
         wasRead.current = true;
       },
@@ -175,7 +185,7 @@ export function useRoof(
     }
     if (!l) {
       setRoof('unread');
-      setSaid('The roof is yours. Reload the page to see it.');
+      setSaid(UNSEEN_ROOF);
       return;
     }
     setRoof(l);
@@ -191,6 +201,11 @@ export function useRoof(
   };
 
   const reread = () => setReads((n) => n + 1);
+  const retry = () => {
+    retrying.current = true;
+    setRereading(true);
+    reread();
+  };
 
   /** An older line gives way to a round of Decorate; why there is no roof button stays. */
   const hush = () => {
@@ -203,6 +218,8 @@ export function useRoof(
     setRoof,
     sample,
     reread,
+    retry,
+    rereading,
     said,
     hush,
     asking,

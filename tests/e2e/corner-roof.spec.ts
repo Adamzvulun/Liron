@@ -332,10 +332,10 @@ test.describe('opening the roof', () => {
       }
     });
 
-  const UNREAD = 'Couldn’t read your roof. Reload the page to try again.';
+  const UNREAD = 'Couldn’t read your roof. Try again in a moment.';
   const RECORDS = 'Your records couldn’t be read. Check your connection.';
 
-  test('paid, the answer lost and the roof unread: it says to reload, by no dead button (#1387)', async ({
+  test('paid, the answer lost and the roof unread: it says so, by no dead button (#1387)', async ({
     page,
   }) => {
     const account: Extras = { owned: OWNED, gems: 20 };
@@ -351,7 +351,7 @@ test.describe('opening the roof', () => {
     await button(page, 'Open the roof for 15 gems').click();
     await expect(said(page, UNREAD)).toBeVisible();
     await expect(button(page, 'The roof…')).toHaveCount(0);
-    await expect(page.getByText('try again.', { exact: false })).toHaveCount(1);
+    await expect(page.getByText('Try again in a moment.', { exact: false })).toHaveCount(1);
   });
 
   test('with the gems unread too, the offer says so instead of an old number (#1387)', async ({
@@ -466,17 +466,13 @@ test.describe('opening the roof', () => {
       );
       await page.reload();
       await arrivedIn(page, 'home');
-      await expect(
-        said(page, 'Couldn’t read your roof. Reload the page to try again.'),
-      ).toBeVisible();
+      await expect(said(page, 'Couldn’t read your roof. Try again in a moment.')).toBeVisible();
       await expect(button(page, 'The roof…')).toHaveCount(0);
       await expect(button(page, 'Up to the roof')).toHaveCount(0);
       // Still so after a round of Decorate, so still said: it is why there is no button.
       await button(page, 'Decorate').click();
       await button(page, 'Done').click();
-      await expect(
-        said(page, 'Couldn’t read your roof. Reload the page to try again.'),
-      ).toBeVisible();
+      await expect(said(page, 'Couldn’t read your roof. Try again in a moment.')).toBeVisible();
     });
 
   /** Asks to open the roof; the database answers when the test says, and the roof is then read. */

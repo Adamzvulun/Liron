@@ -12,6 +12,17 @@ export function onSeat<T>(order: (Drawn | T)[], who: T, seat: string, front: boo
   order.splice(front ? at + 1 : at, 0, who);
 }
 
+/** Seats them all. Of two on one seat, the nearer is drawn over the other. */
+export function seatAll<T>(
+  order: (Drawn | T)[],
+  sitters: { who: T; id: string; front: boolean; y: number }[],
+) {
+  // Seen from the front the last moved lies under, so the nearest goes first; turned away, last.
+  [...sitters]
+    .sort((a, b) => (a.front ? -a.y : a.y) - (b.front ? -b.y : b.y))
+    .forEach((s) => onSeat(order, s.who, s.id, s.front));
+}
+
 /** Who has which place on which seat, you as ''. */
 export type Places = Map<string, { seat: string; place: number }>;
 

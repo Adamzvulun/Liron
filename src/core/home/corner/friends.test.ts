@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inRoom } from '../live.ts';
-import { onSeat, sitAt, type Places } from './friends.ts';
+import { onSeat, seatAll, sitAt, type Places } from './friends.ts';
 import { GRIDS } from './grid.ts';
 import { withFigure } from './pictures.ts';
 
@@ -27,6 +27,21 @@ describe('a friend in the corner room (#1026)', () => {
     expect(order).toEqual([piece, 0]);
     onSeat(order as never, 0, 'home-chair', false);
     expect(order).toEqual([0, piece]);
+  });
+
+  it('keeps the nearer on top with sitters facing both ways', () => {
+    const piece = (id: string) => ({ id, box: [0, 0, 1, 1], at: [3, 4], size: [1, 1] });
+    const [bed, chair] = [piece('home:bed'), piece('home-chair')];
+    const order = [0, 1, 2, bed, chair];
+    seatAll(
+      order as never,
+      [
+        { who: 0, id: 'home:bed', front: true, y: 2 },
+        { who: 1, id: 'home-chair', front: false, y: 9 },
+        { who: 2, id: 'home:bed', front: true, y: 5 },
+      ] as never,
+    );
+    expect(order).toEqual([bed, 0, 2, 1, chair]);
   });
 
   it('is drawn behind you on a shared square, and in front from a nearer one', () => {

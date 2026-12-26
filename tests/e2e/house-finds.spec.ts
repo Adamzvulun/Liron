@@ -147,6 +147,104 @@ test('A: a roof that couldn’t be read is said, with a way to try again (#1417)
   await expect(button(page, 'The roof…')).toBeVisible();
 });
 
+test('A: “Try again for the roof” says it is reading, and says a second failure (#1417)', async ({
+  page,
+}) => {
+  let fail = () => {};
+  let asked = 0;
+  await house(page, {}, '', () =>
+    page.route('**/rest/v1/rpc/my_home', async (route) => {
+      if (!route.request().postData()?.includes('roof')) return route.fallback();
+      if (++asked > 1) await new Promise<void>((done) => (fail = done));
+      await route.fulfill({ status: 500, json: {} });
+    }),
+  );
+  const unread = said(page, 'Couldn’t read your roof. Try again in a moment.');
+  const reading = said(page, 'Reading your roof…');
+  await expect(unread).toBeVisible();
+  const again = button(page, 'Try again for the roof');
+  await again.click();
+  await expect(reading).toBeVisible();
+  await expect(again).toHaveAttribute('aria-busy', 'true');
+  await expect(unread).toHaveCount(0);
+  // A second press while it reads asks nothing.
+  await aMoment(page);
+  await again.click({ force: true });
+  expect(asked).toBe(2);
+  fail();
+  await expect(unread).toBeVisible();
+  await expect(reading).toHaveCount(0);
+  await expect(again).not.toHaveAttribute('aria-busy', 'true');
+  await expect(again).toBeFocused();
+});
+
+for (const failsFirst of [false, true])
+  test(`A: a bought roof read ${failsFirst ? 'after a failed try' : 'at the next try'} takes “reload to see it” with it (#1417)`, async ({
+    page,
+  }) => {
+    const account: Extras = { owned: OWNED, gems: 50, home: STARTER };
+    let down = false;
+    await house(page, account, '', () =>
+      page.route('**/rest/v1/rpc/my_home', (route) =>
+        down && route.request().postData()?.includes('roof')
+          ? route.fulfill({ status: 500, json: {} })
+          : route.fallback(),
+      ),
+    );
+    await button(page, 'The roof…').click();
+    down = true;
+    await button(page, 'Open the roof for 15 gems').click();
+    const reload = said(page, 'The roof is yours. Reload the page to see it.');
+    await expect(reload).toBeVisible();
+    if (failsFirst) {
+      await button(page, 'Try again for the roof').click();
+      await expect(said(page, 'Couldn’t read your roof. Try again in a moment.')).toBeVisible();
+    }
+    down = false;
+    await button(page, 'Try again for the roof').click();
+    await expect(button(page, 'Up to the roof')).toBeVisible();
+    await expect(reload).toHaveCount(0);
+  });
+
+test('A: with the roof unread, a piece stored by a late save is still offered (#1417)', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await house(page, { home: CHAIR }, '', async () => void (await roofRead(page, true)));
+  await enter(page);
+  await diamond(page, [2, 6]).press('Enter');
+  await button(page, 'Store the chair').click();
+  await holdSave(page);
+  await doneAndLeave(page);
+  // No answer for too long: Decorate starts from what was sent.
+  await page.clock.runFor(10_000);
+  await enter(page);
+  await expect(button(page, 'Pick up the chair')).toBeVisible();
+});
+
+test('Back after Forward out of Decorate is not a dead press (#1441)', async ({ page }) => {
+  await signedIn(page, [], [], null, [], { owned: OWNED, home: STARTER });
+  await page.goto('/');
+  await page
+    .getByRole('link', { name: /Your House/ })
+    .first()
+    .click();
+  await furnished(page);
+  await enter(page);
+  await page.goBack();
+  await expect(button(page, 'Decorate')).toBeVisible();
+  // Forward lands on the entry Decorate left, and is sent back: two steps, both waited for.
+  await page.evaluate(() => {
+    const w = window as { steps?: number };
+    w.steps = 0;
+    window.addEventListener('popstate', () => (w.steps = (w.steps ?? 0) + 1));
+  });
+  await page.goForward();
+  await page.waitForFunction(() => (window as { steps?: number }).steps === 2);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/$/);
+});
+
 test('C: on the roof the list is called “On the roof” (#1417)', async ({ page }) => {
   const roof: Layout = { ...ROOF_STARTER, pieces: [at('home-chair', 4, 4)] };
   await house(page, { roof }, '#roof');
@@ -233,6 +331,46 @@ test('M1: while “Saving…”, the room takes no move that the answer would dr
   await aMoment(page);
   await expect(button(page, 'Put it back')).toHaveCount(0);
   await stands(page, 'home:chest', [6, 6]);
+  await answer(true);
+  await expect(button(page, 'Decorate')).toBeVisible();
+});
+
+test('M1: nor does a piece in your hand as you press Done (#1441)', async ({ page, isMobile }) => {
+  await house(page);
+  await moveChest(page, isMobile);
+  const moved: Layout = {
+    ...STARTER,
+    pieces: STARTER.pieces.map((p) => (p.id === 'home:chest' ? at(p.id, 6, 6) : p)),
+  };
+  await lift(page, isMobile, moved, 'home:chest');
+  const answer = await holdSave(page);
+  await button(page, 'Done').click();
+  await expect(button(page, 'Saving…')).toBeVisible();
+  const line = await page.locator('.deco__say').innerText();
+  /** By its place on the screen: what is inert takes no click of Playwright’s own. */
+  const tap = async (name: string) => {
+    const target = page.locator('.deco__side button', { hasText: name });
+    await target.scrollIntoViewIfNeeded();
+    const box = await target.boundingBox();
+    if (!box) throw new Error(`no ${name}`);
+    await aMoment(page);
+    await press(page, isMobile, [box.x + box.width / 2, box.y + box.height / 2]);
+  };
+  const unchanged = async () => {
+    await aMoment(page);
+    await expect(page.locator('.deco__say')).toHaveText(line);
+    await expect(button(page, 'Put it back')).toBeVisible();
+    await stands(page, 'home:chest', [6, 6]);
+  };
+  await tap('Pick up the chair');
+  await unchanged();
+  await tap('Store the travel chest');
+  await unchanged();
+  await page.locator('.corner__room').focus();
+  await page.keyboard.press('ArrowLeft');
+  await unchanged();
+  await page.keyboard.press('Escape');
+  await unchanged();
   await answer(true);
   await expect(button(page, 'Decorate')).toBeVisible();
 });

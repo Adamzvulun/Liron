@@ -1926,6 +1926,7 @@ test.describe('Back from Decorate', () => {
       await page.mouse.click(x, y);
       await closed(page);
       await page.mouse.click(x, y);
+      await expect(scene(page)).not.toHaveAttribute('data-walking', /.*/, { timeout: 0 });
       await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
       await expect(scene(page)).toHaveAttribute('data-at', '0,4');
     });

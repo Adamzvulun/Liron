@@ -8,7 +8,7 @@ import { PlaceWait } from '../../ui/PlaceWait.tsx';
 import { parseLayout, STARTER, type RoomId } from '../layout.ts';
 import { companyLine, useCompany, type Company, type LiveApi } from '../live.ts';
 import { RoofOffer } from '../RoofOffer.tsx';
-import { READING_ROOF, UNREAD_PURSE, UNREAD_ROOF, useRoof } from '../useRoof.ts';
+import { READING_ROOF, REREADING_ROOF, UNREAD_PURSE, UNREAD_ROOF, useRoof } from '../useRoof.ts';
 import { CornerRoom } from './CornerRoom.tsx';
 import { maybeUpThere } from './decorate.ts';
 import { usePending } from './lostSave.ts';
@@ -169,7 +169,13 @@ export function CornerHouse({
       elsewhere={
         where === 'home'
           ? unreadRoof || reading
-            ? downstairs && maybeUpThere(room.owned ?? [], downstairs)
+            ? downstairs &&
+              // A late save: what stood here before it, or will after, isn’t up there.
+              maybeUpThere(
+                room.owned ?? [],
+                downstairs,
+                below && (parseLayout(below.raw) ?? STARTER),
+              )
             : roof && (upstairs?.pieces.map((p) => p.id) ?? [])
           : downstairs
             ? downstairs.pieces.map((p) => p.id)
@@ -183,9 +189,11 @@ export function CornerHouse({
           ? ''
           : reading
             ? READING_ROOF
-            : roofs.said === UNREAD_ROOF
-              ? UNREAD_ROOF
-              : ''
+            : unreadRoof && roofs.rereading
+              ? REREADING_ROOF
+              : roofs.said === UNREAD_ROOF
+                ? UNREAD_ROOF
+                : ''
       }
       onDecorated={where === 'roof' ? roofs.setRoof : keepHome}
       onReread={() => {
@@ -212,9 +220,10 @@ export function CornerHouse({
         ) : unreadRoof ? (
           <Button
             kind="plain"
+            busy={roofs.rereading}
             onClick={() => {
               retried.current = true;
-              roofs.reread();
+              roofs.retry();
             }}
           >
             Try again for the roof
