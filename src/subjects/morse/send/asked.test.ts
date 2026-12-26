@@ -610,9 +610,9 @@ describe('one slip in a line of words (#1556)', () => {
         }
       }
     }
-    // Measured: 39 of 840.
+    // Measured: 2 of 840; 39 before #1627.
     expect(tried).toBe(840);
-    expect(worse).toBeLessThanOrEqual(45);
+    expect(worse).toBeLessThanOrEqual(8);
   });
 
   it('costs one word at most for one slip past the first two letters', () => {
@@ -644,7 +644,7 @@ describe('one slip in a line of words (#1556)', () => {
           }
         }
       }
-      // Measured: 2 of 1,572 at 3/7, 1 at 3/4.5, none at the wider spacings.
+      // Measured: 2 of 1,572 at 3/7 and 3/4.5, 1 at 5/12, none at the other spacings.
       expect(worse / tried, spacing.join('/')).toBeLessThan(0.005);
     }
   });
@@ -722,6 +722,67 @@ describe('one slip in a line of words (#1556)', () => {
     const got = readAsked(keyGaps(of('MNAK'), 100), 'MKAS');
     expect(got.slots).toEqual(['right', 'right', 'right', undefined]);
     expect(got).toMatchObject({ next: 3, current: 3 });
+  });
+});
+
+// One letter skipped, then the next one keyed (#1627). These are the hands the tester played.
+describe('a skipped letter (#1627)', () => {
+  const thinker: Hand = {
+    dit: [85, 115],
+    dah: [255, 345],
+    inside: [85, 115],
+    letter: [360, 1500],
+    word: [700, 1500],
+  };
+  const skipped = (line: string, hand: Hand, seed: number, at: number) =>
+    readAsked(key(line, hand, seed, (code, i) => (i === at ? '' : code)).marks, line);
+
+  it.each([
+    // The T after it is how a Y starts, and its pause was forgiven as a gap inside one.
+    ['THE BY TAKE PAGE EARTH', 'beginner 0.3', 10, 4, 'THE B TAKE PAGE EARTH'],
+    // The S after it was taken for a wrong A, so every letter after was one behind.
+    ['ARE AN MAN AS SEA', 'beginner 0.3', 16, 8, 'ARE AN MAN S SEA'],
+    ['LIVE YEAR PLACE KNOW WORK ONLY TAKE SOUND NEW OVER', 'thinker', 11, 12, undefined],
+  ] as const)('costs one word of %s', (line, name, seed, at, reads) => {
+    const got = skipped(line, name === 'thinker' ? thinker : (HANDS[name] as Hand), seed, at);
+    expect(got.text).toBe(reads ?? line.replace('PLACE', 'PLAC'));
+  });
+
+  // Gaps inside letters and between them, in dits: the issue’s three hands, at 100 ms a dit.
+  const WIDE: [name: string, inside: Range, letter: Range, word: Range][] = [
+    ['inside to 3, letters 6 to 15', [0.6, 3], [6, 15], [14, 25]],
+    ['inside to 3, letters 4.5 to 10', [0.6, 3], [4.5, 10], [14, 25]],
+    ['even 3 and 9', [3, 3], [9, 9], [18, 18]],
+  ];
+
+  it.each(WIDE)('costs a second word at most 2 times in 100: %s', (name, inside, letter, word) => {
+    let tried = 0;
+    let worse = 0;
+    for (const dit of DITS) {
+      const of = ([a, b]: Range): Range => [a * dit, b * dit];
+      const off = name.startsWith('even') ? 0 : 0.2;
+      const hand: Hand = {
+        dit: of([1 - off, 1 + off]),
+        dah: of([3 - 3 * off, 3 + 3 * off]),
+        inside: of(inside),
+        letter: of(letter),
+        word: of(word),
+      };
+      for (const [row, line] of [...ORDINARY, drill(1), drill(2), drill(3)].entries()) {
+        const length = units(line).length;
+        // Away from the line’s ends: no gap between letters has been heard at its start.
+        for (let at = 2; at < length - 1; at++) {
+          for (let seed = 1; seed <= 3; seed++) {
+            const { marks } = key(line, hand, row * 50 + seed, (code, i) => (i === at ? '' : code));
+            // With the speed saved from earlier drills.
+            const got = readAsked(marks, line, { startDitMs: dit });
+            tried++;
+            if (lostWords(line, got.text) > 1) worse++;
+          }
+        }
+      }
+    }
+    expect(worse / tried).toBeLessThanOrEqual(0.02);
   });
 });
 

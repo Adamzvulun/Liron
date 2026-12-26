@@ -1,7 +1,8 @@
 // Reading a straight key where the line to key is on the screen (#1556): the drill, the Lamp
 // Signal, the contacts and the finale. A person's hand is not a machine's, so a press or a gap
 // that could honestly be read two ways is read as the letter asked for. Outside that doubtful
-// zone it stands as keyed: H for S, N for A and a missing dah stay wrong.
+// zone it stands as keyed: H for S, N for A and a missing dah stay wrong. A pause taken for a
+// gap inside the letter asked is taken back if that letter is never finished (#1627).
 //
 // Read from the first press on, and a letter once read stays; but whether a press over 950 ms
 // was a held key, and how long a first dit may be, is judged by all the presses so far, so a
@@ -203,7 +204,10 @@ export function readAsked(
     );
   };
 
-  /** The longest gap that still belongs to the letter being keyed. */
+  /**
+   * The longest gap that still belongs to the letter being keyed (`most`), and the longest that
+   * would if these presses were not the start of the letter asked (`sure`).
+   */
   const letterGap = () => {
     const code = wanted();
     const presses = group.map((m) => m.up - m.down);
@@ -226,12 +230,13 @@ export function readAsked(
       : Math.max(3 * dit, 2.4 * within);
     const ratio = apart / within;
     // The zone's two ends and its middle, never far past what a gap inside a letter can be.
-    if (!honest) return Math.min(Math.sqrt(within * apart), 4 * dit);
+    const sure = Math.min(Math.sqrt(within * apart), 4 * dit);
+    if (!honest) return { most: sure, sure };
     if (presses.length === code.length) {
-      return Math.min(Math.max(within * ratio ** 0.35, 1.3 * within), 3 * dit);
+      return { most: Math.min(Math.max(within * ratio ** 0.35, 1.3 * within), 3 * dit), sure };
     }
     const late = within * ratio ** 0.75;
-    return Math.min(spaces.length ? late : Math.max(late, 4.5 * dit), 6 * dit);
+    return { most: Math.min(spaces.length ? late : Math.max(late, 4.5 * dit), 6 * dit), sure };
   };
 
   /** Which character of the line `read` is (counted from 1), and where the sender now is. */
@@ -249,8 +254,11 @@ export function readAsked(
     const ties = paired.filter((j) => next[j] === least);
     const at = out.next;
     // What the screen is asking for is taken as that, even right after a slip on the same letter.
-    // Otherwise the nearest place, so a letter cut in two or keyed again doesn't push the rest along.
-    let found = asked[at] === read && ties.includes(at + 1) ? at + 1 : (ties[0] ?? asked.length);
+    // Next, the letter after it: the one asked was skipped, and taking this for a wrong try at it
+    // would leave every later letter compared with the one before its own. Otherwise the nearest
+    // place, so a letter cut in two or keyed again doesn't push the rest along.
+    const now = [at, at + 1].find((i) => asked[i] === read && ties.includes(i + 1));
+    let found = now === undefined ? (ties[0] ?? asked.length) : now + 1;
     // It goes back, or stays, only to put an earlier wrong letter right. Anything else is the
     // next one's try: a letter that matches nothing, or one already right keyed again.
     const putsRight = asked[found - 1] === read && out.slots[found - 1] !== 'right';
@@ -319,23 +327,48 @@ export function readAsked(
     groupGaps = [];
   };
 
-  let prev: Mark | undefined;
-  for (const m of marks) {
-    if (heldKey(m.up - m.down)) continue;
+  const keyed = marks.filter((m) => !heldKey(m.up - m.down));
+  /** How many presses came before the letter’s first gap over `sure`; 0 if it has none. */
+  let doubt = 0;
+  /**
+   * Whether that gap ended a letter after all: it was forgiven only to finish the letter asked,
+   * which never was finished, and what came before it is the whole of the letter after that one.
+   */
+  const endedEarlier = () => {
+    const presses = group.map((m) => m.up - m.down);
+    const is = (code: string, ms: number[]) => ms.length === code.length && fits(ms, code);
+    const after = codeFor(asked[out.next + 1] ?? '') ?? '';
+    return doubt > 0 && !is(wanted(), presses) && is(after, presses.slice(0, doubt));
+  };
+  for (let i = 0; ;) {
+    const m = keyed[i];
+    const prev = group.at(-1);
     if (prev) {
-      const gap = m.down - prev.up;
-      if (gap > letterGap()) {
+      const gap = (m?.down ?? options.now ?? Infinity) - prev.up;
+      const { most, sure } = letterGap();
+      if (gap > most) {
+        if (endedEarlier()) {
+          // Back to that gap: the presses after it are read again.
+          i -= group.length - doubt;
+          group.length = doubt;
+          groupGaps.length = doubt - 1;
+        }
+        doubt = 0;
+        const next = keyed[i];
+        const space = next && next.down - (group.at(-1)?.up ?? 0);
         commit();
-        between.push(gap);
-      } else groupGaps.push(gap);
-    }
+        if (space !== undefined) between.push(space);
+        continue;
+      }
+      if (!m) {
+        out.keying = true;
+        break;
+      }
+      if (!doubt && gap > sure) doubt = group.length;
+      groupGaps.push(gap);
+    } else if (!m) break;
     group.push(m);
-    prev = m;
-  }
-  if (group.length && prev) {
-    const silence = options.now === undefined ? Infinity : options.now - prev.up;
-    if (silence > letterGap()) commit();
-    else out.keying = true;
+    i++;
   }
 
   if (options.now === undefined) {
