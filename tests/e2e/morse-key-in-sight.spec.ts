@@ -870,7 +870,14 @@ test.describe('The key is in sight (#1557)', () => {
     await replay(page, 'far-station');
     await seen(page, 'the intro');
     await pastDoubleTap(page);
-    await page.getByRole('main').getByRole('button').filter({ hasNotText: /^←/ }).first().click();
+    await page
+      .getByRole('main')
+      .getByRole('button')
+      .filter({ hasNotText: /^←/ })
+      // The message icon stands on every screen (#1555).
+      .and(page.locator(':not(.message-icon)'))
+      .first()
+      .click();
     await expect(page.getByLabel('Their call')).toBeVisible();
     await seen(page, 'listening');
     await page.getByLabel('Their call').fill('K1ABC');

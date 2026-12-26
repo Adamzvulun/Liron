@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { pauseLessons } from '../../../core/pause.ts';
 import { heardNothing, noteOf, QUIET } from './soundState.ts';
 import { linkCache, stallClock, STALL_MS, useAudio } from './useAudio.ts';
 
@@ -172,11 +173,24 @@ describe('stallClock', () => {
     vi.useFakeTimers();
     const clock = stallClock();
     const stall = vi.fn();
-    clearTimeout(clock.wait('a', stall));
+    clock.wait('a', stall)();
     await vi.advanceTimersByTimeAsync(STALL_MS + 1);
     clock.wait('a', stall);
     await vi.advanceTimersByTimeAsync(1);
     expect(stall).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('stands still while lessons are paused (#1555)', async () => {
+    vi.useFakeTimers();
+    const stall = vi.fn();
+    stallClock().wait('a', stall);
+    const resume = pauseLessons();
+    await vi.advanceTimersByTimeAsync(STALL_MS * 2);
+    expect(stall).not.toHaveBeenCalled();
+    resume();
+    await vi.advanceTimersByTimeAsync(STALL_MS);
+    expect(stall).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
 });
