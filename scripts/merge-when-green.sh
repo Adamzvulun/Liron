@@ -28,18 +28,18 @@ cd "$(dirname "$0")/.."
 git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base" \
   "+refs/heads/$head:refs/remotes/origin/$head" || { echo "NOT MERGED: couldn't fetch $base and $head"; exit 1; }
 scripts/verdict-ok.sh "$sha" "origin/$base"
-# Which parts of the browser tests make a full set, by the ci.yml of this very commit: eight, or
-# four. Four only while the base's ci.yml makes four too, or from a branch that left ci.yml alone
-# (a commit from before), so that no pull request gets fewer parts for itself once the base has
-# eight. Anything else is refused.
-# shortcut: `four` can go once dev and every open pull request make eight.
+# Which parts make a full set, by the ci.yml of this very commit: eight parts of the browser tests,
+# with the changed specs in two halves or (a commit from before #1567) whole. Whole only while the
+# base's ci.yml has them whole too, or from a branch that left ci.yml alone, so that no pull request
+# gets fewer parts for itself once the base has the halves. Anything else is refused.
+# shortcut: `whole` can go once main, dev and every open pull request make the halves.
 ci=.github/workflows/ci.yml
 of() { seq -s, -f "%g of $1" 1 "$1"; }
-parts() { git show "$1:$ci" | sed -nE 's/.*\{"part":"([0-9]+ of [0-9]+)".*/\1/p' | paste -sd,; }
+parts() { git show "$1:$ci" | sed -nE 's/^ *\{"part":"((changed specs )?[0-9]+ of [0-9]+)".*/\1/p' | paste -sd,; }
 ours=$(parts "$sha") || { echo "NOT MERGED: couldn't read $ci of $sha"; exit 1; }
-if [ "$ours" = "$(of 8)" ]; then
+if [ "$ours" = "$(of 8),changed specs 1 of 2,changed specs 2 of 2" ]; then
   old=false
-elif [ "$ours" = "$(of 4)" ] && { [ "$(parts "origin/$base")" = "$ours" ] ||
+elif [ "$ours" = "$(of 8)" ] && { [ "$(parts "origin/$base")" = "$ours" ] ||
   { fork=$(git merge-base "$sha" "origin/$base") && git diff --quiet "$fork" "$sha" -- "$ci"; }; }; then
   old=true
 else
@@ -166,8 +166,8 @@ trap finish EXIT
 # (tests/ci-all-checks.test.ts keeps the two alike). Each must have run and ended in success, in the
 # same run as `all checks`: GitHub counts a skipped check as passed, and one commit can hold a
 # draft's run too (#1393).
-full='["check","planted bugs","races","proof","browser (timing)","browser (changed specs)","browser (1 of 8)","browser (2 of 8)","browser (3 of 8)","browser (4 of 8)","browser (5 of 8)","browser (6 of 8)","browser (7 of 8)","browser (8 of 8)"]'
-four='["check","planted bugs","races","proof","browser (timing)","browser (changed specs)","browser (1 of 4)","browser (2 of 4)","browser (3 of 4)","browser (4 of 4)"]'
+full='["check","planted bugs","races","proof","browser (timing)","browser (changed specs 1 of 2)","browser (changed specs 2 of 2)","browser (1 of 8)","browser (2 of 8)","browser (3 of 8)","browser (4 of 8)","browser (5 of 8)","browser (6 of 8)","browser (7 of 8)","browser (8 of 8)"]'
+whole='["check","planted bugs","races","proof","browser (timing)","browser (changed specs)","browser (1 of 8)","browser (2 of 8)","browser (3 of 8)","browser (4 of 8)","browser (5 of 8)","browser (6 of 8)","browser (7 of 8)","browser (8 of 8)"]'
 idle=0
 while :; do
   verdict=$(api 'if .total_count > (.check_runs | length) then "unseen: \(.total_count)"
@@ -181,14 +181,14 @@ while :; do
         else .check_runs as $runs
           | [ ($runs[] | select(.name == "all checks") | .check_suite.id) as $suite
               | [$runs[] | select(.check_suite.id == $suite)] as $mine
-              # All eight when its run made any of them: its ci.yml is the merge with the base.
-              | (if '"$old"' and (any($mine[]; .name | test("^browser \\(\\d+ of 8\\)$")) | not)
-                  then '"$four"' else '"$full"' end) as $want
+              # Both halves when its run made either: its ci.yml is the merge with the base.
+              | (if '"$old"' and (any($mine[]; .name | test("^browser \\(changed specs \\d")) | not)
+                  then '"$whole"' else '"$full"' end) as $want
               | ($want[] as $name
                   | [$mine[] | select(.name == $name) | .conclusion] as $ends
                   | select($ends == [] or any($ends[]; . != "success"))
                   | $name + " (" + (if $ends == [] then "missing" else $ends | join(", ") end) + ")"),
-                ($mine[].name | select(test("^browser \\(\\d+ of \\d+\\)$"))
+                ($mine[].name | select(test("^browser \\((changed specs( \\d+ of \\d+)?|\\d+ of \\d+)\\)$"))
                   | select(. as $n | $want | index($n) | not) | . + " (from another split)") ]
           | if length > 0 then "unrun: " + (unique | join(", ")) else "green" end
         end

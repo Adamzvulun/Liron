@@ -269,10 +269,14 @@ describe('merge gate', () => {
     // An array is several runs on one commit, each its own check suite.
     type Runs = Record<string, string | null>;
     const split = (n: number) => Array.from({ length: n }, (_, i) => `${i + 1} of ${n}`);
+    const specs = (n: number) => split(n).map((p) => `changed specs ${p}`);
     // ci.yml as far as the script reads it: the lines of its matrix.
     const workflow = (parts: string[]) =>
       parts.map((p) => `          {"part":"${p}","args":"x"},\n`).join('');
     const CI = '.github/workflows/ci.yml';
+    // What ci.yml's full run makes, and what it made before #1567, with the changed specs whole.
+    const now = [...split(8), ...specs(2)];
+    const then = split(8);
     // Everything but the gate, as a pull request that isn't a draft makes it.
     const done: Runs = Object.fromEntries(
       [
@@ -280,7 +284,7 @@ describe('merge gate', () => {
         'planted bugs',
         'races',
         'proof',
-        ...[...split(8), 'timing', 'changed specs'].map((part) => `browser (${part})`),
+        ...[...split(8), 'timing', ...specs(2)].map((part) => `browser (${part})`),
       ].map((name) => [name, 'success']),
     );
     const green: Runs = { ...done, 'all checks': 'success' };
@@ -290,7 +294,7 @@ describe('merge gate', () => {
       'planted bugs': 'success',
       races: 'success',
       proof: 'success',
-      'browser (changed specs)': 'success',
+      ...Object.fromEntries(specs(3).map((p) => [`browser (${p})`, 'success'])),
       'draft checks': 'success',
     };
     const without = (name: string): Runs =>
@@ -356,7 +360,7 @@ describe('merge gate', () => {
     beforeEach(() => {
       // dev has this ci.yml, and the branch starts there.
       git('checkout', '-q', 'dev');
-      commit(CI, workflow(split(8)));
+      commit(CI, workflow(now));
       git('checkout', '-qB', 'feature');
       sha = commit('docs/a.md');
       for (const name of ['merge-when-green.sh', 'verdict-ok.sh']) {
@@ -559,83 +563,110 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
         expect(merge()).toContain('merged: true');
       });
 
-      // The change from four parts to eight: which set is full goes by the commit's own ci.yml.
-      describe('and the number of parts', () => {
-        const four: Runs = {
-          ...Object.fromEntries(Object.entries(green).filter(([n]) => !n.endsWith(' of 8)'))),
-          ...Object.fromEntries(split(4).map((p) => [`browser (${p})`, 'success'])),
+      // The changed specs, once whole and now in two halves (#1567): which set is full goes by the
+      // commit's own ci.yml.
+      describe('and the changed specs’ halves', () => {
+        const whole: Runs = {
+          ...Object.fromEntries(
+            Object.entries(green).filter(([n]) => !n.startsWith('browser (changed specs')),
+          ),
+          'browser (changed specs)': 'success',
         };
         const judge = (next: string) => {
           sha = next;
           verdict(sha);
         };
-        /** A branch from before the eight parts, and dev as it was then. */
+        /** A branch from before the halves, and dev as it was then. */
         const before = () => {
           git('checkout', '-q', 'dev');
-          commit(CI, workflow(split(4)));
+          commit(CI, workflow(then));
           git('checkout', '-qB', 'feature');
           judge(commit('docs/a.md', 'from before\n'));
         };
         const unfit = `NOT MERGED: ${CI} of `;
+        const unrun = "NOT MERGED: the full checks didn't run: browser (changed specs ";
+
+        it.each(['1 of 2', '2 of 2'])('refuses a run with half %s missing', (half) => {
+          github(without(`browser (changed specs ${half})`));
+          refused(`${unrun}${half}) (missing)`);
+        });
+
+        it('refuses a red half, and a skipped one', () => {
+          github({ ...green, 'browser (changed specs 2 of 2)': 'failure' });
+          refused('NOT MERGED: red checks: browser (changed specs 2 of 2)');
+          github({ ...green, 'browser (changed specs 1 of 2)': 'skipped' });
+          refused(`${unrun}1 of 2) (skipped)`);
+        });
+
+        it('refuses a draft’s three parts offered as a full run', () => {
+          const full = Object.entries(green).filter(([n]) => !n.includes('changed specs'));
+          const thirds = Object.entries(draftRun).filter(([n]) => n.includes('changed specs'));
+          github(Object.fromEntries([...full, ...thirds]));
+          refused(`${unrun}1 of 2) (missing)`);
+          expect(merge()).toContain('browser (changed specs 1 of 3) (from another split)');
+        });
 
         // dev before the change: its own pull requests, one that edits ci.yml included.
-        it.each(['docs/b.md', CI])('merges four parts while dev makes four (%s edited)', (path) => {
+        it.each(['docs/b.md', CI])('merges it whole while dev has it whole (%s edited)', (path) => {
           before();
-          judge(commit(path, `${workflow(split(4))}# edited\n`));
-          github(four);
+          judge(commit(path, `${workflow(then)}# edited\n`));
+          github(whole);
           expect(merge()).toContain('merged: true');
         });
 
-        it('takes a pull request that makes eight on a dev of four, with all eight only', () => {
+        it('takes a pull request that makes the halves on a dev without, with both only', () => {
           before();
-          judge(commit(CI, workflow(split(8))));
-          github(four);
-          refused('browser (8 of 8) (missing)');
-          github(without('browser (7 of 8)'));
-          refused("NOT MERGED: the full checks didn't run: browser (7 of 8) (missing)");
+          judge(commit(CI, workflow(now)));
+          github(whole);
+          refused('browser (changed specs 2 of 2) (missing)');
+          github(without('browser (changed specs 1 of 2)'));
+          refused(`${unrun}1 of 2) (missing)`);
           github(green);
           expect(merge()).toContain('merged: true');
         });
 
-        /** Eight parts merged into dev after the branch's run. */
-        const dev = () => onBase(CI, workflow(split(8)));
+        /** The halves merged into dev after the branch's run. */
+        const dev = () => onBase(CI, workflow(now));
 
-        it('tests the two together for a commit of four once dev makes eight', () => {
+        it('tests the two together for a whole run once dev makes the halves', () => {
           before();
           dev();
           answer('own', {
             workflow_runs: [{ path: CI, created_at: '2000-01-01T00:00:00Z' }],
           });
-          github(four);
+          github(whole);
           const said = merge();
           expect(said).toContain('testing the two together');
           expect(said).toContain('merged: true');
         });
 
-        it('refuses four green parts on a commit whose ci.yml makes eight', () => {
-          github(four);
-          refused("NOT MERGED: the full checks didn't run: browser (1 of 4) (from another split)");
-          expect(merge()).toContain('browser (8 of 8) (missing)');
+        it('refuses a whole run on a commit whose ci.yml makes the halves', () => {
+          github(whole);
+          refused(
+            "NOT MERGED: the full checks didn't run: browser (changed specs 1 of 2) (missing)",
+          );
+          expect(merge()).toContain('browser (changed specs) (from another split)');
         });
 
-        it('refuses a pull request that cuts its own ci.yml to four', () => {
-          judge(commit(CI, workflow(split(4))));
-          github(four);
+        it('refuses a pull request that puts its own ci.yml back to whole', () => {
+          judge(commit(CI, workflow(then)));
+          github(whole);
           refused(unfit);
         });
 
-        it('refuses a commit from before whose branch edited ci.yml, once dev makes eight', () => {
+        it('refuses a commit from before whose branch edited ci.yml, once dev makes halves', () => {
           before();
-          judge(commit(CI, `${workflow(split(4))}# edited\n`));
+          judge(commit(CI, `${workflow(then)}# edited\n`));
           dev();
-          github(four);
+          github(whole);
           refused(unfit);
         });
 
         it.each([
-          ['another number', split(2)],
-          ['a mix', [...split(4), ...split(8)]],
-          ['one missing', split(8).slice(1)],
+          ['four parts', split(4)],
+          ['one part missing', now.filter((p) => p !== '1 of 8')],
+          ['one half only', [...then, 'changed specs 1 of 2']],
+          ['three on a full run', [...then, ...specs(3)]],
           ['none', []],
         ])('refuses a ci.yml with %s, even one dev has too', (_, parts) => {
           git('checkout', '-q', 'dev');
@@ -654,30 +685,30 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
         });
 
         it('refuses both splits in one run', () => {
-          github({ ...green, 'browser (1 of 4)': 'success' });
-          refused('browser (1 of 4) (from another split)');
+          github({ ...green, 'browser (changed specs)': 'success' });
+          refused('browser (changed specs) (from another split)');
           before();
-          github({ ...four, 'browser (1 of 2)': 'success' });
-          refused('browser (1 of 2) (from another split)');
+          github({ ...whole, 'browser (changed specs 1 of 2)': 'success' });
+          refused('browser (changed specs) (from another split)');
         });
 
-        it('refuses a commit from before with one of its four parts not run', () => {
+        it('refuses a commit from before with its changed specs not run', () => {
           before();
-          github({ ...four, 'browser (3 of 4)': 'skipped' });
-          refused("NOT MERGED: the full checks didn't run: browser (3 of 4) (skipped)");
+          github({ ...whole, 'browser (changed specs)': 'skipped' });
+          refused("NOT MERGED: the full checks didn't run: browser (changed specs) (skipped)");
         });
 
-        it('merges a commit from before on its four green parts', () => {
+        it('merges a commit from before on its whole run', () => {
           before();
-          github(four);
+          github(whole);
           expect(merge()).toContain('merged: true');
         });
 
-        // Its run tested the merge with today's dev, so it made eight.
-        it('holds a commit from before to all eight when its run made any of them', () => {
+        // Its run tested the merge with today's dev, so it made the halves.
+        it('holds a commit from before to both halves when its run made either', () => {
           before();
-          github(without('browser (8 of 8)'));
-          refused('browser (8 of 8) (missing)');
+          github(without('browser (changed specs 2 of 2)'));
+          refused('browser (changed specs 2 of 2) (missing)');
           github(green);
           expect(merge()).toContain('merged: true');
         });
