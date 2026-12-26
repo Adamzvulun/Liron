@@ -1,0 +1,385 @@
+import type { Page } from '@playwright/test';
+import { expect, expectCrash, test } from './fixtures.ts';
+import { safari } from './engine.ts';
+import {
+  emailLinkFragment,
+  FAKE_SUPABASE_URL,
+  fakeSession,
+  fakeSupabase,
+  friendCard,
+  signedIn,
+} from './fake-supabase.ts';
+import {
+  drawing,
+  GATES,
+  hasLeft,
+  hold,
+  isUp,
+  keyboardStaysOut,
+  LATE,
+  openBehindIt,
+  readOut,
+  seen,
+  turnsLate,
+  watch,
+} from './opening.ts';
+
+// One loading screen on every other link (#1620, ask #1599): the drawing stays until the first
+// page's own content is there, so no second waiting line shows between.
+
+const BASMA = '00000000-0000-0000-0000-0000000000b2';
+const INVITE = 'ab'.repeat(32);
+const rest = (path: string) => `${FAKE_SUPABASE_URL}/rest/v1/${path}`;
+const rpc = (name: string) => rest(`rpc/${name}`);
+const chunk = (name: string) => `**/assets/${name}-*.js`;
+
+const member = (page: Page) =>
+  signedIn(page, [], [], null, [], { fellowship: { friends: [friendCard(BASMA, 'Basma')] } });
+const stranger = async (page: Page) => {
+  await fakeSupabase(page);
+  await page.route('**/api/join', (route) => route.fulfill({ json: { open: true } }));
+};
+
+interface Link {
+  name: string;
+  path: string;
+  signedOut?: true;
+  /** The file the page's code is in, and the line the app shows today while it comes. */
+  code?: [url: string, words: string];
+  /** The first answer the page waits for, and the line shown meanwhile. */
+  answer?: [url: string, words: string];
+  content: (page: Page) => ReturnType<Page['locator']>;
+}
+
+const heading = (name: string | RegExp) => (page: Page) => page.getByRole('heading', { name });
+const rooms = (page: Page) => page.getByRole('tablist', { name: 'Rooms' });
+const records = rest('subject_progress*');
+
+const LINKS: Link[] = [
+  {
+    name: 'a lesson link',
+    path: '/signal-tower?open=koch',
+    code: [chunk('TowerHall'), 'Opening the doors…'],
+    answer: [records, 'Lighting the lamps…'],
+    content: heading('Hear K and M'),
+  },
+  {
+    name: 'the Signal Tower',
+    path: '/signal-tower',
+    code: [chunk('TowerHall'), 'Opening the doors…'],
+    answer: [records, 'Lighting the lamps…'],
+    content: rooms,
+  },
+  {
+    name: 'the Caravanserai',
+    path: '/caravanserai',
+    code: [chunk('Caravanserai'), 'Opening the doors…'],
+    answer: [records, 'Lighting the lamps…'],
+    content: rooms,
+  },
+  {
+    name: 'the Market',
+    path: '/market',
+    code: [chunk('placeViews'), 'Setting out the wares…'],
+    answer: [rpc('market_today'), 'Setting out the wares…'],
+    content: heading('Today’s wares'),
+  },
+  {
+    name: 'Your House',
+    path: '/house',
+    code: [chunk('placeViews'), 'Opening the doors…'],
+    answer: [rpc('my_home'), 'Opening the doors…'],
+    content: (page) => page.getByRole('button', { name: 'Decorate' }),
+  },
+  {
+    name: 'the Arena',
+    path: '/arena',
+    code: [chunk('placeViews'), GATES],
+    answer: [rpc('my_challenges'), GATES],
+    content: (page) => page.getByText(/Friends challenge each other here/),
+  },
+  {
+    name: 'the Notice Board',
+    path: '/notice-board',
+    answer: [rpc('today_status'), 'Reading the notices…'],
+    content: (page) => page.getByText(/^Daily goal /),
+  },
+  {
+    name: 'a friend’s house',
+    path: `/house/visit/${BASMA}`,
+    code: [chunk('placeViews'), 'Knocking at the door…'],
+    answer: [rpc('home_of'), 'Knocking at the door…'],
+    content: heading('Basma’s house'),
+  },
+  {
+    name: 'the Guidebook',
+    path: '/guidebook',
+    // Nothing stands in the page while this one comes.
+    code: [chunk('Guidebook'), ''],
+    content: heading('The city'),
+  },
+  {
+    name: 'sign-in',
+    path: '/login',
+    signedOut: true,
+    code: [chunk('AuthScreens'), GATES],
+    content: heading('Sign in'),
+  },
+  {
+    name: 'an invite link',
+    path: `/join#${INVITE}`,
+    signedOut: true,
+    code: [chunk('AuthScreens'), GATES],
+    answer: ['**/api/join', 'Checking your invite…'],
+    content: (page) => page.getByLabel('Email'),
+  },
+  {
+    name: 'a reset link',
+    path: `/${emailLinkFragment('recovery')}`,
+    signedOut: true,
+    code: [chunk('AuthScreens'), GATES],
+    answer: [`${FAKE_SUPABASE_URL}/auth/v1/user*`, GATES],
+    content: heading('Set your password'),
+  },
+];
+
+/** No second loading line, at any frame, under or after the drawing. */
+async function nothingBetween(page: Page, content: ReturnType<Page['locator']>) {
+  await expect(content).toBeVisible();
+  await hasLeft(page);
+  expect((await seen(page)).waits, 'waiting lines a player saw').toEqual([]);
+}
+
+test.describe('every link shows the drawing, then the page', () => {
+  test('the square', async ({ page }) => {
+    await member(page);
+    await watch(page);
+    await openBehindIt(page, '/');
+    await nothingBetween(page, page.getByRole('link', { name: /Signal Tower/ }).first());
+  });
+
+  for (const link of LINKS) {
+    test(`${link.name}`, async ({ page }) => {
+      await (link.signedOut ? stranger : member)(page);
+      await watch(page);
+      await openBehindIt(page, link.path);
+      await expect(page.locator('html')).not.toHaveAttribute('data-opening', 'square');
+      await nothingBetween(page, link.content(page));
+    });
+
+    for (const [what, held] of [
+      ['code', link.code],
+      ['answer', link.answer],
+    ] as const) {
+      if (!held) continue;
+      test(`${link.name}, its ${what} held back: the drawing stays until it has come`, async ({
+        page,
+      }) => {
+        const [url, words] = held;
+        await (link.signedOut ? stranger : member)(page);
+        await watch(page);
+        const late = await hold(page, url);
+        await page.goto(link.path, { waitUntil: 'domcontentloaded' });
+        await late.asked();
+        // The app has come to its own wait, under the drawing.
+        if (words) await expect(page.locator('#root')).toContainText(words);
+        await isUp(page);
+        // It waits for as long as it takes, unlike for the square's picture (1.5 s).
+        await page.waitForTimeout(2_000);
+        await isUp(page);
+        await late.arrive();
+        await nothingBetween(page, link.content(page));
+      });
+    }
+  }
+
+  test('a kept sign-in that must be renewed first', async ({ page }) => {
+    await member(page);
+    await page.addInitScript(() => {
+      const key = 'sb-127-auth-token';
+      const kept = JSON.parse(localStorage.getItem(key) ?? '{}') as { expires_at?: number };
+      localStorage.setItem(key, JSON.stringify({ ...kept, expires_at: 1 }));
+    });
+    await page.route(`${FAKE_SUPABASE_URL}/auth/v1/token**`, (route) =>
+      route.fulfill({ json: fakeSession() }),
+    );
+    await watch(page);
+    const renewal = await hold(page, `${FAKE_SUPABASE_URL}/auth/v1/token**`);
+    await page.goto('/arena', { waitUntil: 'domcontentloaded' });
+    await renewal.asked();
+    await expect(page.locator('#root')).toContainText(GATES);
+    await isUp(page);
+    await renewal.arrive();
+    await nothingBetween(page, page.getByText(/Friends challenge each other here/));
+  });
+
+  test('the Notice Board, its code file held back: no waiting line, before or after', async ({
+    page,
+  }) => {
+    await member(page);
+    await watch(page);
+    const late = await hold(page, chunk('placeViews'));
+    await page.goto('/notice-board', { waitUntil: 'domcontentloaded' });
+    await late.asked();
+    await late.arrive();
+    await nothingBetween(page, page.getByRole('heading', { name: 'Chests' }));
+  });
+});
+
+test.describe('what waits under the drawing', () => {
+  test('is neither read out nor reached by keyboard', async ({ page }) => {
+    test.skip(safari, 'what is read out is asked of Chromium');
+    await member(page);
+    // The place's title and way back are in the page, under the drawing.
+    const code = await hold(page, chunk('placeViews'));
+    await page.goto('/market', { waitUntil: 'domcontentloaded' });
+    await code.asked();
+    await expect(page.locator('#root a[href="/"]').first()).toBeAttached();
+    await isUp(page);
+    expect(await readOut(page)).toEqual(['status', `StaticText ${GATES}`]);
+    await keyboardStaysOut(page);
+    await code.arrive();
+    await expect(page.getByRole('heading', { name: 'Today’s wares' })).toBeVisible();
+    await expect(drawing(page)).toHaveCount(0);
+    // Once it has left, everything is there again for both.
+    await page.getByRole('link', { name: 'Back to the square' }).focus();
+    await expect(page.getByRole('link', { name: 'Back to the square' })).toBeFocused();
+    expect((await readOut(page)).join('\n')).toMatch(/^heading market$/im);
+  });
+
+  // Where the app puts the focus today (measured on `dev` at d764f2c1): the element and its words.
+  const FOCUS: [name: string, path: string, on: RegExp][] = [
+    ['the Arena', '/arena', /^H1 The Arena/],
+    ['the Market', '/market', /^H1 Market/],
+    ['the Signal Tower', '/signal-tower', /^H1 Signal Tower/],
+    ['the Caravanserai', '/caravanserai', /^H1 Caravanserai/],
+    ['the Notice Board', '/notice-board', /^H1 Notice Board/],
+    // Today the lesson's title or the hall's, whichever wins (both seen on a computer).
+    ['a lesson link', '/signal-tower?open=koch', /^(H2 Hear K and M|H1 Signal Tower)/],
+    ['sign-in', '/login', /^BODY/],
+  ];
+  for (const [name, path, on] of FOCUS) {
+    test(`${name}: the focus lands where it does today`, async ({ page }) => {
+      await (path === '/login' ? stranger : member)(page);
+      await page.goto(path);
+      await expect(page.getByRole('heading').first()).toBeVisible();
+      await expect(drawing(page)).toHaveCount(0);
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () => `${document.activeElement?.tagName} ${document.activeElement?.textContent}`,
+          ),
+        )
+        .toMatch(on);
+    });
+  }
+
+  test('a new player’s first page still has the focus on its button', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { firstPage: true });
+    await page.goto('/');
+    await expect(drawing(page)).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Climb the Signal Tower' })).toBeFocused();
+  });
+});
+
+test.describe('something that fails shows its error, not the drawing', () => {
+  const ANSWERS: [name: string, path: string, url: string, error: string][] = [
+    ['the Arena’s answer', '/arena', rpc('my_challenges'), 'The Arena’s records couldn’t be read.'],
+    ['the Market’s answer', '/market', rpc('market_today'), 'The stall couldn’t be set out.'],
+    ['the house’s room', '/house', rpc('my_home'), 'Your room couldn’t be loaded'],
+    ['the player’s records', '/market', rest('profiles*'), 'Your records couldn’t be read.'],
+    [
+      'a hall’s records',
+      '/signal-tower?open=koch',
+      records,
+      'The tower’s records couldn’t be read.',
+    ],
+  ];
+  for (const [name, path, url, error] of ANSWERS) {
+    test(`${name} fails`, async ({ page }) => {
+      await member(page);
+      await watch(page);
+      const late = await hold(page, url);
+      await page.goto(path, { waitUntil: 'domcontentloaded' });
+      await late.asked();
+      await isUp(page);
+      await late.fail();
+      await expect(page.getByText(error)).toBeVisible();
+      await hasLeft(page);
+      expect((await seen(page)).waits).toEqual([]);
+    });
+  }
+
+  test('an invite link that can’t be checked', async ({ page }) => {
+    await fakeSupabase(page);
+    await page.route('**/api/join', (route) => route.fulfill({ status: 500, json: {} }));
+    await watch(page);
+    await page.goto(`/join#${INVITE}`);
+    await nothingBetween(page, page.getByText('Couldn’t check your invite.', { exact: false }));
+  });
+
+  test('a place’s code that fails', async ({ page }) => {
+    expectCrash();
+    await member(page);
+    await watch(page);
+    await page.route(chunk('placeViews'), (route) =>
+      route.fulfill({ status: 404, body: 'Not found' }),
+    );
+    await page.goto('/market');
+    await expect(page.getByRole('alert').filter({ hasText: 'couldn’t open' })).toBeVisible();
+    await hasLeft(page);
+  });
+});
+
+test('a link that keeps you waiting: after 10 seconds the drawing’s words and Try again, once', async ({
+  page,
+}) => {
+  await member(page);
+  const answer = await hold(page, rpc('my_challenges'));
+  await page.clock.install();
+  const profile = page.waitForResponse(rest('profiles*'));
+  await page.goto('/arena', { waitUntil: 'domcontentloaded' });
+  await answer.asked();
+  await profile;
+  await expect(page.locator('#root')).toContainText(GATES);
+  await isUp(page);
+  // The app's own line under the drawing turns late on the page's clock, the drawing on its own.
+  await page.clock.runFor(11_000);
+  await turnsLate(page);
+  await isUp(page);
+  // Once: the app's own line and button, under the drawing, are not read out beside its own.
+  if (!safari) {
+    const told = await readOut(page);
+    expect(told.filter((t) => t === 'status')).toEqual(['status']);
+    expect(told.filter((t) => t.includes(LATE))).toEqual([`StaticText ${LATE}`]);
+    expect(told.filter((t) => t.startsWith('button'))).toEqual(['button Try again']);
+  }
+  await keyboardStaysOut(page);
+  const button = drawing(page).getByRole('button', { name: 'Try again' });
+  await button.focus();
+  await expect(button).toBeFocused();
+  answer.open();
+  await page.keyboard.press('Enter');
+  await expect(page.getByText(/Friends challenge each other here/)).toBeVisible();
+  await expect(drawing(page)).toHaveCount(0);
+});
+
+test('from the square to a hall and back: no drawing, and the waits of today', async ({ page }) => {
+  await member(page);
+  await watch(page);
+  await page.goto('/');
+  await hasLeft(page);
+  const code = await hold(page, chunk('TowerHall'));
+  await page
+    .getByRole('link', { name: /Signal Tower/ })
+    .first()
+    .click();
+  await code.asked();
+  await expect(page.getByText('Opening the doors…')).toBeVisible();
+  await code.arrive();
+  await expect(rooms(page)).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('link', { name: /Signal Tower/ }).first()).toBeVisible();
+  await expect(drawing(page)).toHaveCount(0);
+  expect((await seen(page)).back).toBe(false);
+});
