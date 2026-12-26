@@ -560,6 +560,13 @@ const table: [name: string, open: Open][] = [
     arabic(view, ready, { state, rows }),
   ]),
   [
+    'arabic-skipped',
+    arabic('skipped', 'Read the sign', {
+      state: { lesson: 8, done: true, placed: 8 },
+      rows: LESSON_ROWS,
+    }),
+  ],
+  [
     'arabic-listen-question',
     arabic('listen', /Which letter/, { state: { lesson: 4, met: [] }, rows: LESSON_ROWS }, 'Begin'),
   ],
