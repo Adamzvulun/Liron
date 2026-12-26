@@ -96,6 +96,7 @@ export const PHONE_SPECS = [
   'stranger-at-the-gate',
   'tower-rooms',
   'stations',
+  'stories',
   'switch-account',
   'two-accounts-words',
   'visiting-live',

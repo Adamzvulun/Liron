@@ -171,6 +171,8 @@ export interface Extras {
   held?: string[];
   /** The player's saved room (task 7.3), as `my_home` returns it; `save_home` replaces it. */
   home?: unknown;
+  /** The stories switched off as the page opens (#1487). */
+  subjectsOff?: string[];
 }
 
 /** A friend's card as the database returns it (fellowship-build.md §3). */
@@ -259,6 +261,7 @@ export async function fakeSupabase(
   // The Market's purchases (#49): what was bought, and the gold spent.
   const bought: string[] = [];
   let spent = 0;
+  let subjectsOff = extras.subjectsOff ?? [];
   const lost = new Set<string>();
   const loses = (fn: string) => {
     if (!extras.lose?.includes(fn) || lost.has(fn)) return false;
@@ -269,7 +272,7 @@ export async function fakeSupabase(
     const contracts = CONTRACTS.map((c) => {
       const progress = Math.min(c.target, events.get(c.kind) ?? 0);
       return { ...c, progress, paid: progress >= c.target };
-    });
+    }).filter((c) => c.paid || !c.subject || !subjectsOff.includes(c.subject));
     const earned = contracts.filter((c) => c.paid).reduce((sum, c) => sum + c.gold, 0);
     return { contracts, gold: (extras.gold ?? WALLET.gold) + earned - spent };
   };
@@ -612,6 +615,23 @@ export async function fakeSupabase(
       profileUpdates.push({ guide_seen: guideSeen });
       return route.fulfill({ json: null });
     }
+    if (url.pathname === '/rest/v1/rpc/set_subject') {
+      const { p_subject, p_on } = route.request().postDataJSON() as {
+        p_subject: string;
+        p_on: boolean;
+      };
+      const off = subjectsOff.filter((id) => id !== p_subject);
+      if (!p_on) off.push(p_subject);
+      // As the database does: one story stays on.
+      if (off.includes('morse') && off.includes('arabic')) {
+        return route.fulfill({
+          status: 400,
+          json: { code: 'P0001', hint: 'last-story', message: 'at least one story stays on' },
+        });
+      }
+      subjectsOff = off;
+      return route.fulfill({ json: off });
+    }
     if (url.pathname === '/rest/v1/rpc/set_title') {
       const { p_title } = route.request().postDataJSON() as { p_title: string };
       const mine = ACHIEVEMENTS.some((a) => a.title === p_title && extras.earned?.includes(a.id));
@@ -881,6 +901,7 @@ export async function fakeSupabase(
         title,
         share_milestones: extras.fellowship?.sharing ?? true,
         guide_seen: guideSeen,
+        subjects_off: subjectsOff,
       };
       return route.fulfill({ json: single ? profile : [profile] });
     }
