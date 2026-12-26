@@ -47,3 +47,8 @@
   padding-left: var(--space-3);
   border-left: 3px solid var(--gold);
 }
+
+/* An answer that reads right to left starts its own line, so all of it lines up on the right. */
+.report__rtl {
+  display: block;
+}

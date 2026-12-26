@@ -8,12 +8,11 @@ import {
   day,
   MAX_WORDS,
   myMessages,
-  sender,
   type Client,
   type Kind,
   type Message,
-  type Outcome,
 } from './api.ts';
+import { editDraft, putAway, submitDraft, useDraft, type News } from './draft.ts';
 import { lastPlace } from './lastPlace.ts';
 import './messages.css';
 
@@ -24,7 +23,6 @@ const WORDS = {
   limit: 'You’ve sent 5 in the last day. Try again tomorrow.',
   full: 'Waymark has had too many messages today. Try again tomorrow.',
 };
-type News = Outcome | 'blank' | 'sending' | '';
 const said = (news: News) => (news === '' || news === 'sending' ? '' : WORDS[news]);
 
 /** "Report a problem or send an idea" in Settings (#1515); nothing with no database. */
@@ -32,12 +30,9 @@ export function Report({ client = supabase }: { client?: Client | null }) {
   return client && <ReportRow client={client} />;
 }
 
-/** Everything is kept here, not in the form, which closing the row throws away. */
+/** What is written is kept in draft.ts: closing the row, or leaving Settings, throws the form away. */
 function ReportRow({ client }: { client: Client }) {
-  const [send] = useState(() => sender(client));
-  const [kind, setKind] = useState<Kind>('bug');
-  const [words, setWords] = useState('');
-  const [news, setNews] = useState<News>('');
+  const { kind, words, news, arrived } = useDraft();
   const [messages, setMessages] = useState<Message[]>([]);
   const [unread, setUnread] = useState(false);
   const reads = useRef(0);
@@ -58,27 +53,8 @@ function ReportRow({ client }: { client: Client }) {
       },
     );
   }, [client]);
-  useEffect(read, [read]);
-
-  const submit = async () => {
-    const trimmed = words.trim();
-    if (!trimmed) {
-      // The second tap of a double tap finds the box just emptied: “Sent” stays said.
-      if (news !== 'sent' && news !== 'sending') setNews('blank');
-      return;
-    }
-    const going = send(kind, trimmed, lastPlace());
-    setNews('sending');
-    const outcome = await going;
-    if (!outcome) return;
-    setNews(outcome);
-    if (outcome !== 'sent') return;
-    // Words typed while it was on its way stay.
-    setWords((now) => (now.trim() === trimmed ? '' : now));
-    read();
-  };
-
-  const edited = () => setNews((now) => (now === 'sending' ? now : ''));
+  // Again when one arrives, also one sent from a form that is gone.
+  useEffect(() => read(), [read, arrived]);
 
   return (
     <OpenRow
@@ -91,14 +67,14 @@ function ReportRow({ client }: { client: Client }) {
           setUnread(false);
           read();
           // Closing a part that has said it was sent starts it over.
-        } else if (news === 'sent') setNews('');
+        } else if (news === 'sent') putAway();
       }}
     >
       <form
         className="settings__form"
         onSubmit={(e) => {
           e.preventDefault();
-          void submit();
+          void submitDraft(client);
         }}
       >
         <label className="settings__field">
@@ -106,10 +82,7 @@ function ReportRow({ client }: { client: Client }) {
           <select
             className="panel__input"
             value={kind}
-            onChange={(e) => {
-              setKind(e.target.value as Kind);
-              edited();
-            }}
+            onChange={(e) => editDraft({ kind: e.target.value as Kind })}
           >
             <option value="bug">Something is broken</option>
             <option value="idea">An idea or a fix</option>
@@ -120,14 +93,12 @@ function ReportRow({ client }: { client: Client }) {
           Your message
           <textarea
             className="panel__input report__box"
+            dir="auto"
             rows={5}
             maxLength={MAX_WORDS}
             aria-describedby={`${id}-hint ${id}-count`}
             value={words}
-            onChange={(e) => {
-              setWords(e.target.value);
-              edited();
-            }}
+            onChange={(e) => editDraft({ words: e.target.value })}
           />
         </label>
         <span id={`${id}-count`} className="panel__note report__count">
@@ -156,6 +127,9 @@ function ReportRow({ client }: { client: Client }) {
   );
 }
 
+/** Words whose first letter is Arabic or Hebrew: as `dir="auto"` reads them. */
+const RIGHT_TO_LEFT = /^\P{L}*[\p{Script=Arabic}\p{Script=Hebrew}]/u;
+
 /** What the player has sent, newest first. The words are text: no HTML, no links. */
 export function Sent({ messages }: { messages: readonly Message[] }) {
   return (
@@ -168,10 +142,15 @@ export function Sent({ messages }: { messages: readonly Message[] }) {
               <time dateTime={m.created_at}>{day(m.created_at)}</time>
               <strong>{m.closed_at ? 'Closed' : 'Waiting'}</strong>
             </p>
-            <p className="report__words">{m.body}</p>
+            <p className="report__words" dir="auto">
+              {m.body}
+            </p>
             {m.answer && (
               <p className="report__words report__answer">
-                <strong>Adam:</strong> {m.answer}
+                <strong>Adam:</strong>{' '}
+                <bdi className={RIGHT_TO_LEFT.test(m.answer) ? 'report__rtl' : undefined}>
+                  {m.answer}
+                </bdi>
               </p>
             )}
           </li>

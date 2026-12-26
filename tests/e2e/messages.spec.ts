@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
-import type { Locator, Page } from '@playwright/test';
+import type { Locator, Page, Request } from '@playwright/test';
 import { STARTER } from '../../src/core/home/layout.ts';
 import { expect, fadesDone, test } from './fixtures.ts';
-import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
+import { friendCard, KEEPER_ID, PASSWORD, signedIn, type Extras } from './fake-supabase.ts';
 import { doublePress } from './second-tap.ts';
+import { besideKeeper, who } from './two-accounts.ts';
 
 // A problem or an idea, sent from Settings, and Adam's answer read there (#1515).
 
@@ -474,4 +475,250 @@ test('the privacy words name messages, and say what is true of backups', async (
   await page.goto('/welcome/');
   await expect(page.locator('body')).toContainText(sentence);
   expect(readFileSync('docs/design/landing/copy.md', 'utf8')).toMatch(sentence);
+});
+
+// Kept for the visit, never on disk (#1536).
+
+const squareLink = (page: Page) => page.getByRole('link', { name: 'Back to the square' });
+const settingsLink = (page: Page) => page.getByRole('link', { name: 'Settings', exact: true });
+
+/** To the square and back, as the player goes: the app is not loaded again. */
+async function awayAndBack(page: Page, meanwhile = async () => {}) {
+  await squareLink(page).click();
+  await expect(settingsLink(page)).toBeVisible();
+  await meanwhile();
+  await settingsLink(page).click();
+  await expect(reportRow(page)).toHaveAttribute('aria-expanded', 'false');
+}
+
+/** What the browser could write to disk. */
+const onDisk = (page: Page) =>
+  page.evaluate(() =>
+    JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state as unknown]),
+  );
+
+test('a send that fails after you left is told on return, and Send again makes one', async ({
+  page,
+}) => {
+  const server = await start(page);
+  await page.goto('/settings');
+  await reportRow(page).click();
+  // A failing server, and an answer lost after the message was stored.
+  for (const [how, words] of [
+    ['down', 'The door sticks'],
+    ['lost', 'The bell is silent'],
+  ] as const) {
+    const before = server.calls.length;
+    let answer = () => {};
+    server.hold = new Promise((done) => (answer = done));
+    server.next = [how];
+    await kindList(page).selectOption({ label: 'An idea or a fix' });
+    await box(page).fill(words);
+    await sendButton(page).click();
+    await expect.poll(() => server.calls.length).toBe(before + 1);
+    await awayAndBack(page, async () => {
+      const lost = how === 'lost';
+      const ofSend = (r: Request) => r.url().includes('/send_message');
+      const failed = lost
+        ? page.waitForEvent('requestfailed', ofSend)
+        : page.waitForEvent('requestfinished', ofSend);
+      answer();
+      await failed;
+    });
+
+    await expect(reportRow(page)).toHaveAccessibleDescription('Couldn’t send it. Try again.');
+    await reportRow(page).click();
+    await expect(box(page)).toHaveValue(words);
+    await expect(kindList(page).locator('option:checked')).toHaveText('An idea or a fix');
+    await expect(said(page, 'Couldn’t send it. Try again.')).toBeVisible();
+    expect(await onDisk(page)).not.toContain(words);
+    // Looked at, left again without a press: the words are still there.
+    await awayAndBack(page);
+    await reportRow(page).click();
+    await expect(box(page)).toHaveValue(words);
+
+    await sendButton(page).click();
+    await expect(said(page, SENT)).toBeVisible();
+    await expect(box(page)).toHaveValue('');
+    const [tried, again] = server.calls.slice(before);
+    expect(again).toMatchObject({ p_id: tried?.p_id, p_kind: 'idea', p_body: words });
+    expect(server.rows.filter((r) => r.body === words)).toHaveLength(1);
+  }
+});
+
+test('back while it is still on its way: “Sending…”, no second one, and the answer lands here', async ({
+  page,
+}) => {
+  const server = await start(page);
+  let answer = () => {};
+  server.hold = new Promise((done) => (answer = done));
+  await page.goto('/settings');
+  await reportRow(page).click();
+  await box(page).fill('Slow to arrive');
+  await sendButton(page).click();
+  await awayAndBack(page);
+
+  await expect(reportRow(page)).toHaveAccessibleDescription('Sending…');
+  await reportRow(page).click();
+  await expect(box(page)).toHaveValue('Slow to arrive');
+  const sending = page.getByRole('button', { name: 'Sending…', exact: true });
+  await sending.click({ force: true }); // a hurried player presses it anyway
+  answer();
+  await expect(said(page, SENT)).toBeVisible();
+  await expect(box(page)).toHaveValue('');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Slow to arrive' })).toBeVisible();
+  expect(server.calls).toHaveLength(1);
+
+  await awayAndBack(page);
+  await expect(reportRow(page)).not.toHaveAccessibleDescription(/couldn.t send|sending/i);
+  await reportRow(page).click();
+  await expect(box(page)).toHaveValue('');
+});
+
+test('words left unsent are there on return, gone once sent, and gone after a reload', async ({
+  page,
+}) => {
+  const server = await start(page);
+  await page.goto('/settings');
+  await reportRow(page).click();
+  await kindList(page).selectOption({ label: 'A complaint or something else' });
+  await box(page).fill('Half a thought');
+  await awayAndBack(page);
+
+  await expect(reportRow(page)).toHaveAccessibleDescription('Only Adam reads it');
+  await reportRow(page).click();
+  await expect(box(page)).toHaveValue('Half a thought');
+  await expect(kindList(page).locator('option:checked')).toHaveText(
+    'A complaint or something else',
+  );
+  await expect(said(page, /couldn.t send/i)).toHaveCount(0);
+  expect(await onDisk(page)).not.toContain('Half a thought');
+
+  // Sent, then left: it succeeds with nobody looking.
+  let answer = () => {};
+  server.hold = new Promise((done) => (answer = done));
+  await sendButton(page).click();
+  await expect.poll(() => server.calls.length).toBe(1);
+  await awayAndBack(page, async () => {
+    const answered = page.waitForResponse('**/rest/v1/rpc/send_message');
+    answer();
+    await (await answered).finished();
+  });
+  await expect(reportRow(page)).not.toHaveAccessibleDescription(/couldn.t send|sending/i);
+  await reportRow(page).click();
+  await expect(box(page)).toHaveValue('');
+  await expect(page.getByRole('listitem').filter({ hasText: 'Half a thought' })).toBeVisible();
+
+  await box(page).fill('A new one');
+  await sendButton(page).click();
+  await expect(said(page, SENT)).toBeVisible();
+  expect(server.rows.map((r) => r.body)).toEqual(['A new one', 'Half a thought']);
+
+  // Words the player wiped out don't come back.
+  await box(page).fill('Never mind');
+  await box(page).fill('');
+  await awayAndBack(page);
+  await reportRow(page).click();
+  await expect(box(page)).toHaveValue('');
+
+  await box(page).fill('Gone with a reload');
+  await page.reload();
+  await reportRow(page).click();
+  await expect(box(page)).toHaveValue('');
+});
+
+test('the next account on the device never sees the words: a switch, then a sign-out', async ({
+  page,
+}) => {
+  await besideKeeper(page);
+  const server = await start(page);
+  server.next = ['down'];
+  await page.goto('/settings');
+  await reportRow(page).click();
+  await box(page).fill('Only for the first account');
+  await sendButton(page).click();
+  await expect(said(page, /couldn.t send/i)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Switch to Keeper' }).click();
+  await expect.poll(() => who(page)).toBe(KEEPER_ID);
+  await settingsLink(page).click();
+  await expect(reportRow(page)).not.toHaveAccessibleDescription(/couldn.t send|sending/i);
+  await reportRow(page).click();
+  await expect(box(page)).toHaveValue('');
+  await expect(said(page, /couldn.t send/i)).toHaveCount(0);
+
+  await box(page).fill('Only for the second account');
+  await awayAndBack(page);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/welcome\//);
+  // The same tab, and somebody else signs in.
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('adam@example.com');
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await settingsLink(page).click();
+  await reportRow(page).click();
+  await expect(box(page)).toHaveValue('');
+});
+
+/** How `words` are drawn: the direction they're set in, and whether they end on the left. */
+const drawn = (line: Locator, words: string) =>
+  line.evaluate((el, words) => {
+    const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let n = text.nextNode(); n; n = text.nextNode()) {
+      const at = n.textContent?.indexOf(words) ?? -1;
+      if (at < 0) continue;
+      const left = (i: number) => {
+        const range = document.createRange();
+        range.setStart(n, i);
+        range.setEnd(n, i + 1);
+        return range.getBoundingClientRect().left;
+      };
+      return {
+        direction: getComputedStyle(n.parentElement as Element).direction,
+        endsOnTheLeft: left(at + words.length - 1) < left(at),
+      };
+    }
+    return null;
+  }, words);
+
+test('Arabic reads right to left in the box, in what was sent and in Adam’s answer', async ({
+  page,
+}) => {
+  const arabic = 'الدرس لا يعمل.';
+  const reply = 'تم الإصلاح الآن.';
+  const rtl = { direction: 'rtl', endsOnTheLeft: true };
+  const ltr = { direction: 'ltr', endsOnTheLeft: false };
+  const row = (id: string, body: string, answer: string, at: string): Row => ({
+    id: `00000000-0000-4000-8000-0000000000${id}`,
+    kind: 'bug',
+    body,
+    place: 'the square',
+    version,
+    user_agent: 'e2e',
+    screen: '390x800',
+    created_at: at,
+    closed_at: at,
+    answer,
+  });
+  await start(page, [
+    row('a2', arabic, 'Fixed now.', '2026-12-22T12:00:00Z'),
+    row('a1', 'The lesson is stuck.', reply, '2026-12-20T12:00:00Z'),
+  ]);
+  await page.goto('/settings');
+  await reportRow(page).click();
+
+  await box(page).fill(arabic);
+  await expect(box(page)).toHaveCSS('direction', 'rtl');
+  await box(page).fill('The lesson is stuck.');
+  await expect(box(page)).toHaveCSS('direction', 'ltr');
+
+  // Each set of words goes its own way, whatever the other one in the same message does.
+  const items = page.getByRole('listitem').filter({ hasText: 'Closed' });
+  await expect(items).toHaveCount(2);
+  expect(await drawn(items.nth(0), arabic)).toEqual(rtl);
+  expect(await drawn(items.nth(0), 'Fixed now.')).toEqual(ltr);
+  expect(await drawn(items.nth(1), 'The lesson is stuck.')).toEqual(ltr);
+  // The answer's line starts with the English “Adam:”, and the Arabic after it still ends left.
+  expect(await drawn(items.nth(1), reply)).toEqual(rtl);
 });
