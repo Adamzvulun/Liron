@@ -1209,10 +1209,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           <Suspense fallback={null}>
             {welcomeDue || asked === 'welcome' ? (
               <Welcome
-                onDone={() => {
+                onDone={(ids) => {
                   setHushed(true);
                   setAsked(null);
-                  void player.markGuideSeen([GUIDE_IDS.welcome]);
+                  // Not on a replay: that would mark a release the player hasn’t read.
+                  if (!seen?.has(GUIDE_IDS.welcome)) void player.markGuideSeen(ids);
                 }}
               />
             ) : (
