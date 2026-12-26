@@ -14,6 +14,7 @@ import {
 import { endsSentence, longChoices, seeded } from '../lesson/questions.ts';
 import { ArabicText, FitWord } from '../ArabicText.tsx';
 import { regularStatus, type Regular } from '../questline.ts';
+import { ChestWaits, SkippedResult } from '../lesson/SkippedResult.tsx';
 import { useAudio } from '../lesson/useAudio.ts';
 import { SoundNotice } from '../lesson/Sound.tsx';
 import { useSound, type Play } from '../lesson/useSound.ts';
@@ -96,11 +97,16 @@ export function WordLessons({
   api,
   trial = false,
   onChat,
+  skipped,
+  onLeave,
 }: {
   api: SubjectApi;
   trial?: boolean;
   /** Opens "Sit and talk" with the regulars (E17, ADR 0038). */
   onChat?: () => void;
+  /** With `trial`: the road chapter whose skipped trial is faced, from Your journey (#1550). */
+  skipped?: number;
+  onLeave?: () => void;
 }) {
   const replay = usePlayingAgain() !== null;
   const before = useDoneBefore();
@@ -200,7 +206,7 @@ export function WordLessons({
     return new Set([...now].filter((id) => !done.has(id)));
   };
 
-  const road = regularStatus(progress);
+  const road = regularStatus(progress, skipped);
   const faceTrial = (regular: Regular, now: number) => {
     setStarted(lessonNow());
     // Words you've met first: a trial tests what the path taught you.
@@ -554,7 +560,19 @@ export function WordLessons({
           </ReplayEnd>
         </div>
       )}
-      {stage.kind === 'result' && !replay && stage.trial && (
+      {stage.kind === 'result' && !replay && stage.trial && onLeave && (
+        <SkippedResult
+          name={stage.trial.trial.name}
+          score={`${stage.answers.filter((a) => a.right).length} / ${stage.answers.length}`}
+          accuracy={stage.trial.trial.accuracy}
+          passed={stage.passed}
+          xp={wordXp(stage.answers, false) + (stage.passed ? stage.trial.trial.xp : 0)}
+          chest={<ChestWaits progress={progress} trial={stage.trial.number} />}
+          onAgain={() => stage.trial && faceTrial(stage.trial, Date.now())}
+          onLeave={onLeave}
+        />
+      )}
+      {stage.kind === 'result' && !replay && stage.trial && !onLeave && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">{stage.trial.trial.name}</p>
           <p className="arabic__pct">
@@ -573,6 +591,7 @@ export function WordLessons({
           <p className="arabic__xp">
             +{wordXp(stage.answers, false) + (stage.passed ? stage.trial.trial.xp : 0)} XP
           </p>
+          {stage.passed && <ChestWaits progress={progress} trial={stage.trial.number} />}
           {stage.passed && taleOf(stage.trial.number) && (
             <Button
               kind="plain"
