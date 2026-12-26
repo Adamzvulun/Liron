@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { parseProgress } from '../progress.ts';
-import { ARABIC_ROAD, ARABIC_ROAD_CHAPTERS, arabicSeed, FINALE_CHAPTER } from '../road.ts';
+import {
+  ARABIC_ROAD,
+  ARABIC_ROAD_CHAPTERS,
+  arabicRoad,
+  arabicSeed,
+  FINALE_CHAPTER,
+} from '../road.ts';
 import { arabicStoryId } from './storyId.ts';
 
 /** Every story the hall tells along the whole road, in order, each once. */
@@ -13,24 +19,32 @@ const told = [
 ];
 
 describe('the Caravanserai’s story (#1009)', () => {
-  it('has one start for each chapter until the finale takes the gate, then its start and end', () => {
-    // The last rank opens the finale, and its story stands over the regulars still to come.
-    const rank = ARABIC_ROAD.find((step) => step.id === 'rank-storyteller')?.chapter ?? 0;
-    const chapters = ARABIC_ROAD_CHAPTERS.map((c) => c.number).filter((n) => n <= rank + 1);
+  it('has one start for each chapter, and an end where the road stays', () => {
+    const chapters = ARABIC_ROAD_CHAPTERS.map((c) => c.number).filter((n) => n !== FINALE_CHAPTER);
     expect(told.filter((id) => id.endsWith(':intro'))).toEqual(
       [...chapters, 'finale'].map((n) => `${n}:intro`),
     );
-    // An earlier chapter's last words are the trial's own screen (Trial.tsx, WordLessons.tsx).
-    expect(told.filter((id) => id.endsWith(':outro'))).toEqual(['finale:outro']);
+    // Where a rank comes after the chapter's trial, and at the finished road. Another chapter's
+    // last words are the trial's own screen (Trial.tsx, WordLessons.tsx).
+    const ranked = ARABIC_ROAD.filter(
+      (s, i) =>
+        s.kind === 'rank' &&
+        ARABIC_ROAD.slice(0, i).some((t) => t.kind === 'trial' && t.chapter === s.chapter),
+    ).map((s) => s.chapter);
+    expect(told.filter((id) => id.endsWith(':outro'))).toEqual(
+      [...ranked, 'finale'].map((n) => `${n}:outro`),
+    );
   });
 
-  it('keeps an end where the hall stays on the chapter: the last regular’s', () => {
-    const last = ARABIC_ROAD_CHAPTERS.map((c) => c.number).filter((n) => n !== FINALE_CHAPTER);
-    const n = last.at(-1) ?? 0;
-    expect(
-      arabicStoryId(
-        parseProgress({ guest: true, words: { done: true, chapter: 999, trials: last } }),
-      ),
-    ).toBe(`${n}:outro`);
+  it('is of the chapter the journey says, at every step of the road (#1578)', () => {
+    const ctx = { today: '2026-12-26', partner: 'ready', licensee: true, due: 0 } as const;
+    const apart = Array.from({ length: ARABIC_ROAD.length + 1 }, (_, n) => {
+      const state = arabicSeed(n);
+      const journey = arabicRoad(state, ctx).position?.chapter.number ?? FINALE_CHAPTER;
+      const id = arabicStoryId(parseProgress(state)).split(':')[0];
+      const bar = id === 'finale' ? FINALE_CHAPTER : Number(id);
+      return bar === journey ? [] : [`step ${n + 1}: bar ${bar}, journey ${journey}`];
+    }).flat();
+    expect(apart).toEqual([]);
   });
 });

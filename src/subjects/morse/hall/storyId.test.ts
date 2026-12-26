@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { applyTrial, parseProgress } from '../lesson/progress.ts';
 import { CHAPTERS } from '../questline.ts';
-import { MORSE_ROAD, morseSeed } from '../road.ts';
-import { morseStoryId } from './storyId.ts';
+import { MORSE_ROAD, MORSE_ROAD_CHAPTERS, morseRoad, morseSeed } from '../road.ts';
+import { morseStory, morseStoryId } from './storyId.ts';
 
 /** Every story the hall tells along the whole road, in order, each once. */
 const told = [
@@ -14,9 +14,31 @@ const told = [
 ];
 
 describe('the Signal Tower’s story (#1009)', () => {
-  it('has one start and one end for each chapter', () => {
-    expect(told.filter((id) => /:(intro|outro)$/.test(id ?? ''))).toEqual(
-      CHAPTERS.flatMap((c) => [`${c.number}:intro`, `${c.number}:outro`]),
+  it('has one start for each of the ten chapters, and an end where the road stays', () => {
+    expect(told.filter((id) => id?.endsWith(':intro'))).toEqual(
+      MORSE_ROAD_CHAPTERS.map((c) => `${c.number}:intro`),
+    );
+    // Chapter 5's rank comes after its trial, and the finished road keeps its last end. An
+    // earlier chapter's last words are the trial's own screen (Trial.tsx).
+    expect(told.filter((id) => id?.endsWith(':outro'))).toEqual(['5:outro', '10:outro']);
+  });
+
+  it('is of the chapter the journey says, at every step of the road (#1578)', () => {
+    const ctx = { today: '2026-12-26', partner: 'ready', licensee: true, due: 0 } as const;
+    const apart = Array.from({ length: MORSE_ROAD.length + 1 }, (_, n) => {
+      const state = morseSeed(n);
+      const journey = morseRoad(state, ctx).position?.chapter.number ?? MORSE_ROAD_CHAPTERS.length;
+      const bar = Number(morseStoryId(parseProgress(state))?.split(':')[0]);
+      return bar === journey ? [] : [`step ${n + 1}: bar ${bar}, journey ${journey}`];
+    }).flat();
+    expect(apart).toEqual([]);
+  });
+
+  it('has words to tell at every step, the finished road too', () => {
+    for (let n = 0; n <= MORSE_ROAD.length; n++)
+      expect(morseStory(parseProgress(morseSeed(n))).line, `step ${n + 1}`).not.toBe('');
+    expect(morseStory(parseProgress(morseSeed(MORSE_ROAD.length))).line).toBe(
+      MORSE_ROAD.at(-1)?.beat,
     );
   });
 
@@ -27,7 +49,8 @@ describe('the Signal Tower’s story (#1009)', () => {
     if (!chapter) throw new Error('no chapter');
     const score = { played: chapter.trial.chars, accuracy: 1, byChar: new Map() };
     const { next } = applyTrial(
-      parseProgress({ unlocked: 8 }),
+      // Every step before the trial walked.
+      parseProgress(morseSeed(9)),
       chapter,
       score as never,
       new Date(),
@@ -38,7 +61,8 @@ describe('the Signal Tower’s story (#1009)', () => {
   it('is a part in between once the next lamp is lit', () => {
     expect(morseStoryId(parseProgress({ unlocked: 2 }))).toBe('1:intro');
     expect(morseStoryId(parseProgress({ unlocked: 3 }))).toBe('1:U');
-    expect(morseStoryId(parseProgress({ unlocked: 9, trials: [1] }))).toBe('2:intro');
-    expect(morseStoryId(parseProgress({ unlocked: 10, trials: [1] }))).toBe('2:T');
+    const second = parseProgress(morseSeed(11));
+    expect(morseStoryId({ ...second, unlocked: 9 })).toBe('2:intro');
+    expect(morseStoryId({ ...second, unlocked: 10 })).toBe('2:T');
   });
 });

@@ -4,7 +4,7 @@ import { doubleTapOnto, expect, fadesDone, pastDoubleTap, roundOver, test } from
 import { expectFailedCard, tryAgain } from './failed-card.ts';
 import { lessonWord, signedIn } from './fake-supabase.ts';
 import { localDay } from '../../src/core/road/road.ts';
-import { MORSE_ROAD, morseSeed } from '../../src/subjects/morse/road.ts';
+import { MORSE_ROAD, MORSE_ROAD_CHAPTERS, morseSeed } from '../../src/subjects/morse/road.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 
 // A hall's journey (#1532, docs/design/journey.md): the road as a screen of its own, opened from
@@ -95,6 +95,16 @@ async function press(page: Page, button: Locator) {
   await button.click();
   await pastDoubleTap(page);
 }
+
+// The bar once worked its chapter out from the newest letter, and stayed at 5 (#1578).
+test('at step 60 the Tower’s bar and the journey name the same chapter', async ({ page }) => {
+  await signedIn(page, [], [], towerAt(60), WORDS);
+  await page.goto(TOWER.path);
+  const name = MORSE_ROAD_CHAPTERS[6]?.title ?? '';
+  await expect(barChapter(page)).toHaveText(`Chapter 7: ${name}`);
+  await fromHall(page, TOWER);
+  await expect(opened(page)).toHaveAccessibleName(`Chapter 7: ${name}`);
+});
 
 test.describe('the way in and back (#1532)', () => {
   for (const [hall, state, words, name] of [
