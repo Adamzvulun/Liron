@@ -351,6 +351,8 @@ test('a link that keeps you waiting: after 10 seconds the drawing’s words and 
   if (!safari) {
     const told = await readOut(page);
     expect(told.filter((t) => t === 'status')).toEqual(['status']);
+    // The app's own line under it says the same words: they are read once.
+    expect(told.filter((t) => t === `StaticText ${GATES}`)).toHaveLength(1);
     expect(told.filter((t) => t.includes(LATE))).toEqual([`StaticText ${LATE}`]);
     expect(told.filter((t) => t.startsWith('button'))).toEqual(['button Try again']);
   }
@@ -380,6 +382,24 @@ test('from the square to a hall and back: no drawing, and the waits of today', a
   await expect(rooms(page)).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('link', { name: /Signal Tower/ }).first()).toBeVisible();
+  await expect(drawing(page)).toHaveCount(0);
+  expect((await seen(page)).back).toBe(false);
+});
+
+test('a link to the Market, then the square for the first time: no drawing there', async ({
+  page,
+}) => {
+  await member(page);
+  await watch(page);
+  await openBehindIt(page, '/market');
+  await expect(page.getByRole('heading', { name: 'Market', exact: true })).toBeVisible();
+  await hasLeft(page);
+  // By the place's own way back, inside the app: the page is not loaded afresh.
+  await page.evaluate(() => Object.assign(window, { stayed: true }));
+  await page.getByRole('link', { name: '← Back to the square' }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('link', { name: /Signal Tower/ }).first()).toBeVisible();
+  expect(await page.evaluate(() => 'stayed' in window)).toBe(true);
   await expect(drawing(page)).toHaveCount(0);
   expect((await seen(page)).back).toBe(false);
 });
