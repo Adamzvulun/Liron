@@ -12,6 +12,7 @@ export const morse: SubjectInfo = {
   id: 'morse',
   place: 'Signal Tower',
   tagline: 'Morse code by sound and light',
+  teaches: 'Morse',
   guildColor: 'var(--guild-morse)',
   building: 'tower',
   quest: { text: 'The Silent Beacon, Chapter 1: hear K and M' },

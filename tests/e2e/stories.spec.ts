@@ -876,3 +876,108 @@ test('a choice that can’t be read leaves the hall’s bar as it was', async ({
   await expect(page.locator('.hall-next__go')).toBeVisible();
   await expect(follow(page)).toHaveCount(0);
 });
+
+// #1601: each hall’s subject, in a small line under its name. Written before the code.
+const SUBJECT = (story: Story) => (story === MORSE ? 'Morse' : 'Arabic');
+const other = (story: Story) => (story === MORSE ? ARABIC : MORSE);
+const settingsRow = (page: Page, story: Story) =>
+  page.locator('.settings__row', { has: toggle(page, story) });
+const subjectLine = (page: Page, story: Story) =>
+  settingsRow(page, story).getByText(SUBJECT(story), { exact: true });
+/** Where the words themselves stand: a row's press layer is bigger than its words. */
+const wordsAt = (row: Locator, words: string) =>
+  row.evaluate((el, words) => {
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.textContent?.trim() !== words) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const { top, bottom } = range.getBoundingClientRect();
+      return { top, bottom };
+    }
+    throw new Error(`no “${words}” in the row`);
+  }, words);
+
+/** The switch is still named after the hall alone, and says its subject, on screen and aloud. */
+async function says(page: Page, story: Story) {
+  await expect(toggle(page, story)).toHaveAccessibleName(story.hall);
+  await expect(toggle(page, story)).toHaveAccessibleDescription(
+    new RegExp(`\\b${SUBJECT(story)}\\b`),
+  );
+  await expect(toggle(page, story)).not.toHaveAccessibleDescription(
+    new RegExp(`\\b${SUBJECT(other(story))}\\b`),
+  );
+  await expect(subjectLine(page, story)).toBeVisible();
+  const name = await wordsAt(settingsRow(page, story), story.hall);
+  const line = await wordsAt(settingsRow(page, story), SUBJECT(story));
+  expect(line.top, 'under the name').toBeGreaterThanOrEqual(name.bottom - 2);
+}
+
+test('under each hall’s name stands its subject, through off, on again and the last one on', async ({
+  page,
+}) => {
+  const server = account();
+  await play(page, server);
+  await page.goto('/');
+  await toSettings(page);
+  await says(page, MORSE);
+  await says(page, ARABIC);
+  await flip(page, server, MORSE, false);
+  await says(page, MORSE);
+  await says(page, ARABIC);
+  // The last one on says both its subject and why it stays.
+  await expect(toggle(page, ARABIC)).toHaveAccessibleDescription(WHY);
+  await flip(page, server, MORSE, true);
+  await says(page, MORSE);
+  await says(page, ARABIC);
+  await expect(toggle(page, ARABIC)).not.toHaveAccessibleDescription(WHY);
+  await toSquare(page);
+  await toSettings(page);
+  await says(page, MORSE);
+  await says(page, ARABIC);
+});
+
+test('a save that fails keeps the subject beside what it says', async ({ page }) => {
+  const server = account();
+  server.save = 'fails';
+  await play(page, server);
+  await page.goto('/settings');
+  await expect(toggle(page, MORSE)).toBeChecked();
+  await press(toggle(page, MORSE));
+  await expect(toggle(page, MORSE)).toHaveAccessibleDescription(COULDNT);
+  await says(page, MORSE);
+});
+
+for (const [width, size] of [
+  [320, '100'],
+  [320, '225'],
+  [375, '225'],
+] as const)
+  test(`at ${width} px, root text ${size}%, each subject is one whole line in its row`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 640 });
+    await play(page, account(['morse']));
+    await page.goto('/settings');
+    await expect(stories(page)).toBeVisible();
+    if (size !== '100')
+      await page.addStyleTag({ content: `:root { font-size: ${size}% !important }` });
+    await page.evaluate(() => document.fonts.ready);
+    for (const story of [MORSE, ARABIC]) {
+      await expect(subjectLine(page, story)).toBeVisible();
+      await subjectLine(page, story).scrollIntoViewIfNeeded();
+      await says(page, story);
+      await expect(subjectLine(page, story)).toBeInViewport({ ratio: 1 });
+      const [lines, spill] = await subjectLine(page, story).evaluate((e) => {
+        const range = document.createRange();
+        range.selectNodeContents(e);
+        const tops = [...range.getClientRects()].map((r) => Math.round(r.top));
+        return [new Set(tops).size, e.scrollWidth - e.clientWidth];
+      });
+      expect(lines).toBe(1);
+      expect(spill).toBeLessThanOrEqual(1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
+    );
+  });

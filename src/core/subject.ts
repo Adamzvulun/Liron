@@ -45,6 +45,8 @@ export interface SubjectInfo {
   place: string;
   /** What you learn there, in plain words. */
   tagline: string;
+  /** The subject, in a word, under the hall’s name where a player picks stories (#1601). */
+  teaches: string;
   /** CSS colour for the subject's guild hue. */
   guildColor: string;
   /**
