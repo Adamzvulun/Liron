@@ -47,7 +47,9 @@
         },
         {
           "title": "Your House",
-          "lines": ["If a new look can’t be saved, the Wardrobe now always tells you."]
+          "lines": [
+            "If your newest look can’t be saved, an earlier save no longer hides the message."
+          ]
         }
       ]
     },
