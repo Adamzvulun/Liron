@@ -7,7 +7,7 @@ import { fetchAhead } from '../placeCode.ts';
 import { useDialogFocus } from '../player/useDialogFocus.ts';
 import { useBackStep, useBackTidy } from '../ui/backStep.ts';
 import { Button } from '../ui/Button.tsx';
-import { FailedCard } from '../ui/FailedCard.tsx';
+import { Reload } from '../ui/Reload.tsx';
 import '../ui/panel.css';
 import type { Client } from './api.ts';
 import { board, fetchBoard } from './boardPart.ts';
@@ -21,8 +21,8 @@ const QUIET_MS = 2000;
 export function MessageForm({ client = supabase }: { client?: Client | null }) {
   const open = useMessageOpen();
   useBackTidy();
-  /** Set while the form couldn't be had: how often, and the icon that asked. */
-  const [lost, setLost] = useState<{ tries: number; from: HTMLElement | null } | null>(null);
+  /** Times the form’s file didn’t load, kept from one opening to the next. */
+  const [failures, setFailures] = useState(0);
   useEffect(() => {
     if (!client) return;
     const timer = setTimeout(() => {
@@ -32,60 +32,23 @@ export function MessageForm({ client = supabase }: { client?: Client | null }) {
     }, QUIET_MS);
     return () => clearTimeout(timer);
   }, [client]);
-  if (!client) return null;
-  if (open)
-    return (
-      <Form
-        client={client}
-        arrived={() => setLost(null)}
-        failed={(from) => {
-          setLost((was) => ({ tries: was ? was.tries + 1 : 0, from }));
-          close();
-        }}
-      />
-    );
-  if (!lost) return null;
-  return (
-    <div className="message-lost wood-board">
-      <FailedCard
-        className="panel__note"
-        retry={{
-          tries: lost.tries,
-          again: () => {
-            lost.from?.focus();
-            setMessageOpen(true);
-          },
-        }}
-      >
-        The message form couldn’t open.
-      </FailedCard>
-      <Button
-        kind="plain"
-        onClick={() => {
-          lost.from?.focus();
-          setLost(null);
-        }}
-      >
-        Close
-      </Button>
-    </div>
-  );
+  if (!open || !client) return null;
+  return <Form client={client} failures={failures} failed={() => setFailures((n) => n + 1)} />;
 }
 
 const close = () => setMessageOpen(false);
 
 function Form({
   client,
-  arrived,
+  failures,
   failed,
 }: {
   client: Client;
-  arrived: () => void;
-  failed: (from: HTMLElement | null) => void;
+  failures: number;
+  failed: () => void;
 }) {
   const [Board, setBoard] = useState(board);
-  // The icon, before the board takes the focus from it.
-  const [from] = useState(() => (globalThis.document?.activeElement ?? null) as HTMLElement | null);
+  const [lost, setLost] = useState(false);
   // Where it was opened: what the line says is what is sent.
   const [place] = useState(lastPlace);
   const dialog = useDialogFocus<HTMLDivElement>();
@@ -98,23 +61,25 @@ function Form({
   // From the press, not from when the form arrives.
   useEffect(() => holdLesson(document), []);
   useEffect(() => {
-    if (Board) return arrived();
+    if (Board || lost) return;
     let waiting = true;
     fetchBoard().then(
       (got) => waiting && setBoard(() => got),
       (e: unknown) => {
         console.error('Waymark: the message form didn’t load', e);
         reportError(e);
-        if (waiting) failed(from);
+        if (!waiting) return;
+        setLost(true);
+        failed();
       },
     );
     // Closed meanwhile: what arrives opens nothing.
     return () => {
       waiting = false;
     };
-    // Asked once for this opening.
+    // Asked once for each try.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Board]);
+  }, [Board, lost]);
   useEffect(() => {
     const view = window.visualViewport;
     const el = back.current;
@@ -162,9 +127,13 @@ function Form({
           <Board client={client} place={place} close={close} />
         ) : (
           <>
+            {/* One line that stays, so what it comes to say is read out. */}
             <p className="panel__note" role="status">
-              Opening…
+              {lost ? 'The message form couldn’t open. Check your connection. ' : 'Opening…'}
+              {/* A release since this page loaded has other files: only a reload finds them. */}
+              {lost && failures > 1 && <Reload />}
             </p>
+            {lost && <Button onClick={() => setLost(false)}>Try again</Button>}
             <Button kind="plain" onClick={close}>
               Close
             </Button>

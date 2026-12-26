@@ -573,7 +573,7 @@ test('pressed before the form has come: the lesson waits at once, Escape and Bac
   await expect(paused(page)).toHaveCount(0);
 });
 
-test('the form that didn’t load is said, the lesson goes on, and it can be asked again', async ({
+test('the form that didn’t load is said in its own dialog, and asked again there', async ({
   page,
 }) => {
   let down = true;
@@ -581,26 +581,50 @@ test('the form that didn’t load is said, the lesson goes on, and it can be ask
   await screen('codebook-round')(page);
   await messageServer(page);
   const url = page.url();
-  const notice = page.getByRole('alert').filter({ hasText: 'The message form couldn’t open.' });
+  const said = form(page).getByRole('status');
+  const focusInside = () =>
+    form(page).evaluate((e) => e === document.activeElement || e.contains(document.activeElement));
   await icon(page).focus();
   await page.keyboard.press('Enter');
-  await expect(notice).toContainText('Check your connection.');
-  await expect(form(page)).toHaveCount(0);
-  await expect(paused(page)).toHaveCount(0);
-  await expect(icon(page)).toBeFocused();
-  expect(page.url()).toBe(url);
-  // Pressed again while still down: said again, and now with a reload, for a release since.
+  await expect(said).toHaveText('The message form couldn’t open. Check your connection.');
+  expect(await focusInside()).toBe(true);
+  // The lesson waits until the dialog is closed, as under the form.
+  await expect(paused(page)).toHaveCount(1);
+  await expect(button(page, 'Reload')).toHaveCount(0);
   await aMoment(page);
-  await icon(page).click();
-  await expect(notice.getByRole('button', { name: /reload/i })).toBeVisible();
-  await expect(icon(page)).toBeFocused();
+  await button(page, 'Try again').press('Enter');
+  // Failed again: now with a reload, for a release since.
+  await expect(button(page, 'Reload')).toBeVisible();
+  expect(await focusInside()).toBe(true);
   down = false;
   await aMoment(page);
-  await notice.getByRole('button', { name: 'Try again' }).click();
+  await button(page, 'Try again').press('Enter');
   await expect(box(page)).toBeVisible();
+  expect(await focusInside()).toBe(true);
   await close(page);
-  await expect(notice).toHaveCount(0);
   await expect(icon(page)).toBeFocused();
+  await expect(paused(page)).toHaveCount(0);
+  expect(page.url()).toBe(url);
+});
+
+test('from a room’s panel, a keyboard reaches the failed load and closes it', async ({ page }) => {
+  await page.route(FORM_FILE, (route) => route.abort());
+  await screen('ledger')(page);
+  await messageServer(page);
+  const own = page.getByRole('dialog', { name: 'Ledger' }).locator('.message-icon');
+  // The panel has just opened: a key this soon is taken for a double press.
+  await aMoment(page);
+  await own.focus();
+  await page.keyboard.press('Enter');
+  await expect(form(page).getByRole('status')).toContainText('couldn’t open');
+  await aMoment(page);
+  await page.keyboard.press('Tab');
+  await expect(button(page, 'Try again')).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(button(page, 'Close')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(form(page)).toHaveCount(0);
+  await expect(own).toBeFocused();
 });
 
 // ---- The time under the form isn't counted ----
