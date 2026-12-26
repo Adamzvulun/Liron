@@ -238,7 +238,8 @@ test('a long run with no word gap stays on a 320 px screen at 200% text (#1374)'
     page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     );
-  // Twenty dahs, a letter apart: one unbroken word.
+  // Thirty Es, well apart. The drill asks only K M U R, so each is wrong: it takes its spaces from
+  // the line up to the last word, and none after. From the 13th on they are one unbroken run.
   // The space bar keys wherever the desk has moved to. Each press is stamped with its planned
   // time, as in forty-winters.spec.ts, so a slow machine can't stretch a gap.
   const cdp = await page.context().newCDPSession(page);
@@ -255,16 +256,15 @@ test('a long run with no word gap stays on a 320 px screen at 200% text (#1374)'
     });
   };
   let at = Date.now() + 100;
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 30; i++) {
     await send('keyDown', at);
-    at += 240;
+    at += 100;
     await send('keyUp', at);
-    at += 300;
+    at += 800;
   }
-  await expect(page.locator('.send__read-text')).toHaveText(/^T{16,}/);
+  await expect(page.locator('.send__read-text')).toHaveText(/E{16,}/);
   expect(await sideways()).toBe(0);
-  const done = page.getByRole('button', { name: 'Done' });
-  if (await done.isVisible()) await done.click();
-  await expect(page.locator('.send__compare')).toContainText(/T{16,}/);
+  await page.getByRole('button', { name: 'Done' }).click();
+  await expect(page.locator('.send__compare')).toContainText(/E{16,}/);
   expect(await sideways()).toBe(0);
 });
