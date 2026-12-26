@@ -52,6 +52,19 @@ test('opening Waymark draws the square, then shows it, and the drawing is gone f
   await expect(page.getByRole('status')).toHaveText(GATES, { useInnerText: true });
   await expect(page.locator('.opening__board')).toBeInViewport({ ratio: 1 });
   await expect(page.getByText(LATE)).toBeHidden();
+  // While it waits, the windows glow and the glint goes round, with no end.
+  expect(
+    await page.evaluate(
+      () =>
+        document
+          .getAnimations()
+          .filter(
+            (a) =>
+              (a.effect as KeyframeEffect).target?.closest('.opening .stage') &&
+              a.effect?.getComputedTiming().endTime === Infinity,
+          ).length,
+    ),
+  ).toBeGreaterThan(0);
   await app.arrive();
   await hasLeft(page);
   await expect(picture(page)).toHaveClass('place-picture--in');
@@ -262,7 +275,7 @@ test.describe('with less movement asked for', () => {
     app.open();
   });
 
-  test('it leaves at once', async ({ page }) => {
+  test('it leaves at once', { tag: '@timing' }, async ({ page }) => {
     await signedIn(page);
     await watch(page);
     await openBehindIt(page, '/');
@@ -334,23 +347,25 @@ test('the drawing, its late words and its button break nothing under the live se
 });
 
 test.describe('the square’s picture is late', () => {
-  test('1.5 seconds after the app is there, the drawing goes and the signs can be used', async ({
-    page,
-  }) => {
-    await signedIn(page);
-    await watch(page);
-    const late = await hold(page, '**/assets/square-*.avif');
-    // The page's own load waits for the picture.
-    await page.goto('/', { waitUntil: 'commit' });
-    await hasLeft(page);
-    const { appAt = NaN, goneAt = NaN } = await seen(page);
-    expect(goneAt - appAt, 'from the app to no drawing, ms').toBeGreaterThanOrEqual(1_400);
-    expect(goneAt - appAt, 'from the app to no drawing, ms').toBeLessThan(3_000);
-    await signs(page).click({ trial: true, timeout: 2_000 });
-    await late.arrive();
-    await expect(picture(page)).toHaveClass('place-picture--in');
-    await expect(drawing(page)).toHaveCount(0);
-  });
+  test(
+    '1.5 seconds after the app is there, the drawing goes and the signs can be used',
+    { tag: '@timing' },
+    async ({ page }) => {
+      await signedIn(page);
+      await watch(page);
+      const late = await hold(page, '**/assets/square-*.avif');
+      // The page's own load waits for the picture.
+      await page.goto('/', { waitUntil: 'commit' });
+      await hasLeft(page);
+      const { appAt = NaN, goneAt = NaN } = await seen(page);
+      expect(goneAt - appAt, 'from the app to no drawing, ms').toBeGreaterThanOrEqual(1_400);
+      expect(goneAt - appAt, 'from the app to no drawing, ms').toBeLessThan(3_000);
+      await signs(page).click({ trial: true, timeout: 2_000 });
+      await late.arrive();
+      await expect(picture(page)).toHaveClass('place-picture--in');
+      await expect(drawing(page)).toHaveCount(0);
+    },
+  );
 });
 
 // The picture's own fade is off only while the drawing is there.
@@ -395,6 +410,22 @@ test('a signed-out visitor at the bare address is sent to the welcome page with 
   expect(kept).toContain('e2e-looked:/');
   expect(kept.filter((k) => k.startsWith('e2e-drawn:'))).toEqual([]);
   await expect(drawing(page)).toHaveCount(0);
+});
+
+test('a browser without @property still sees the drawing leave', async ({ page }) => {
+  await signedIn(page);
+  await watch(page);
+  // The same styles for a browser to which that rule means nothing.
+  await page.route('**/*.css', async (route) => {
+    const response = await route.fetch();
+    const css = (await response.text()).replaceAll('@property', '@no-property');
+    await route.fulfill({ response, body: css });
+  });
+  await openBehindIt(page, '/');
+  await expect(picture(page)).toHaveClass('place-picture--in');
+  await hasLeft(page);
+  await signs(page).click({ trial: true });
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('a browser without :has() gets the plain wood, never a drawing that can’t leave', async ({
