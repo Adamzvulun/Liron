@@ -37,6 +37,14 @@ const sources = (dir: string): string[] =>
   );
 
 describe('waiting lines under the gold drawing', () => {
+  it('are named the same way everywhere the styles ask whether the page is ready', () => {
+    const css = readFileSync('src/core/opening/opening.css', 'utf8').replace(/\s+/g, ' ');
+    const copies = css.match(/:is\( ?:has\(> \*\).*?:not\(:has\(\.city\)\) ?\)/g) ?? [];
+    expect(copies).toHaveLength(2);
+    expect(copies[1]?.replace(/ /g, '')).toBe(copies[0]?.replace(/ /g, ''));
+    expect(css.match(/place-wait__line/g)).toHaveLength(2);
+  });
+
   it('each has a class it is known by', () => {
     const bare = sources('src').flatMap((file) =>
       [...readFileSync(file, 'utf8').matchAll(WAIT)]

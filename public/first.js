@@ -5,13 +5,37 @@
 // The gold drawing over the page while it opens (src/core/opening/): taken out once it has left,
 // so it never returns, and its Try again reloads, which keeps an invite link's code.
 // The names are opening.css's: "gone" as the ready page's way out, "fade" with no square picture.
+// Under the drawing the app is hidden, so its focus() calls do nothing (a place’s title, the
+// house’s). The last one refused is made again at the change that shows the app, before a hall’s
+// station finds the focus lost and takes it (screenFocus.ts): watching #root, deeper than the
+// body it watches, is told first.
+const focus = HTMLElement.prototype.focus;
+let refused;
+let watch;
+function give() {
+  if (!refused || document.activeElement !== document.body) return;
+  focus.call(refused[0], refused[1]);
+  if (document.activeElement === refused[0]) refused = null;
+}
+HTMLElement.prototype.focus = function (options) {
+  focus.call(this, options);
+  refused = document.activeElement === this ? null : [this, options];
+  const root = document.getElementById('root');
+  if (refused && !watch && root) {
+    watch = new MutationObserver(give);
+    watch.observe(root, { subtree: true, childList: true, attributes: true });
+  }
+};
 addEventListener('animationstart', function (e) {
-  if (e.animationName !== 'opening-gone') return;
-  e.target.setAttribute('data-leaving', '');
-  e.target.setAttribute('aria-hidden', 'true');
-  // A place focuses its title as it arrives (PlaceScreen.tsx), and hidden it couldn't take it.
-  const title = document.querySelector('.place-screen[data-place] h1[tabindex]');
-  if (title && document.activeElement === document.body) title.focus();
+  if (e.animationName !== 'opening-gone' && e.animationName !== 'opening-fade') return;
+  if (e.animationName === 'opening-gone') {
+    e.target.setAttribute('data-leaving', '');
+    e.target.setAttribute('aria-hidden', 'true');
+  }
+  HTMLElement.prototype.focus = focus;
+  if (watch) watch.disconnect();
+  give();
+  refused = null;
 });
 addEventListener('animationend', function (e) {
   if (e.animationName === 'opening-gone' || e.animationName === 'opening-fade') e.target.remove();

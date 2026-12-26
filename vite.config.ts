@@ -75,10 +75,14 @@ const firstScript: Plugin = {
  */
 const opening: Plugin = (() => {
   const file = (name: string) => readFileSync(`src/core/opening/${name}`, 'utf8');
+  let build = false;
   return {
     name: 'opening',
+    configResolved(config) {
+      build = config.command === 'build';
+    },
     buildStart() {
-      if (this.meta.watchMode) return; // the dev server serves the file as it is
+      if (!build) return; // the dev server serves the file as it is
       this.emitFile({
         type: 'asset',
         name: 'opening.css',

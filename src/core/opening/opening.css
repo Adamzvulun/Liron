@@ -30,19 +30,20 @@
 /* The way out, when the page is ready. Each part has a leaving animation that waits, paused,
    for --go. Animations and not transitions: theirs end with an event even when the page was ready
    before the first style, which has public/first.js take the drawing out. As the way out starts it
-   marks data-leaving, so a waiting line that comes next can't bring the drawing back. */
+   marks data-leaving, so a waiting line that comes next can't bring the drawing back.
+   The long :is() is READY. It stands here and in the rule that hides #root: the same in both
+   (tests/opening.test.ts), as the browsers we build for have no CSS nesting to say it once. */
 #root:is(
-    :has(> *):not(:has(.city)):not(
-        :has([class*='__loading']:not([role='alert']), .place-wait__line)
-      ),
-    :has([role='alert']):not(:has(.city)),
-    :has(.city .place-picture--in):not(
-      :has([class*='__loading']:not([role='alert']), .place-wait__line)
-    )
+    :has(> *):not(
+      :has([class*='__loading']:not([role='alert']), .place-wait__line),
+      :has(.city):not(:has(.place-picture--in))
+    ),
+    :has([role='alert']):not(:has(.city))
   )
   + .opening,
 .opening[data-leaving] {
   --go: running;
+  --gone: opening-gone;
   pointer-events: none;
   animation: opening-gone 0.4s forwards;
 }
@@ -72,36 +73,22 @@
 }
 
 /* Until it is ready, what lies under is neither seen, read out nor reached by keyboard. A window
-   stays: the app gives it the focus, which a hidden element can't take. A place's title, focused
-   too early, gets the focus from public/first.js as the drawing starts to leave. */
+   stays: the app gives it the focus, which a hidden element can't take. Any other focus asked for
+   too early, public/first.js gives as the drawing starts to leave. */
 html:not([data-opening='none'])
   #root:not(
     :is(
-      :has(> *):not(:has(.city)):not(
-          :has([class*='__loading']:not([role='alert']), .place-wait__line)
-        ),
-      :has([role='alert']):not(:has(.city)),
-      :has(.city .place-picture--in):not(
-        :has([class*='__loading']:not([role='alert']), .place-wait__line)
-      )
+      :has(> *):not(
+        :has([class*='__loading']:not([role='alert']), .place-wait__line),
+        :has(.city):not(:has(.place-picture--in))
+      ),
+      :has([role='alert']):not(:has(.city))
     )
   ):has(+ .opening:not([data-leaving])) {
   visibility: hidden;
 }
 
-html:not([data-opening='none'])
-  #root:not(
-    :is(
-      :has(> *):not(:has(.city)):not(
-          :has([class*='__loading']:not([role='alert']), .place-wait__line)
-        ),
-      :has([role='alert']):not(:has(.city)),
-      :has(.city .place-picture--in):not(
-        :has([class*='__loading']:not([role='alert']), .place-wait__line)
-      )
-    )
-  ):has(+ .opening:not([data-leaving]))
-  [role='dialog'] {
+html:not([data-opening='none']) #root:has(+ .opening:not([data-leaving])) [role='dialog'] {
   visibility: visible;
 }
 
@@ -317,20 +304,10 @@ html:not([data-opening='none'])
     transition: none !important;
   }
 
-  /* At once, and still with the event that has first.js take it out. Named whole: theme.css
+  /* At once, and still with the event that has first.js take it out. Important: theme.css
      takes every animation away under reduced motion, this one included. */
-  #root:is(
-      :has(> *):not(:has(.city)):not(
-          :has([class*='__loading']:not([role='alert']), .place-wait__line)
-        ),
-      :has([role='alert']):not(:has(.city)),
-      :has(.city .place-picture--in):not(
-        :has([class*='__loading']:not([role='alert']), .place-wait__line)
-      )
-    )
-    + .opening,
-  .opening[data-leaving] {
-    animation: opening-gone 1ms forwards !important;
+  .opening {
+    animation: 1ms forwards var(--gone, none) !important;
   }
 
   #root:has(.city):not(:has(.place-picture--in)) + .opening {
@@ -394,24 +371,14 @@ html:not([data-opening='none'])
   }
 }
 
-#root:is(
-    :has(> *):not(:has(.city)):not(
-        :has([class*='__loading']:not([role='alert']), .place-wait__line)
-      ),
-    :has([role='alert']):not(:has(.city)),
-    :has(.city .place-picture--in):not(
-      :has([class*='__loading']:not([role='alert']), .place-wait__line)
-    )
-  )
-  + .opening
-  .opening__wood,
-.opening[data-leaving] .opening__wood {
+/* At 0% the mask hides nothing, so it can be there from the start. */
+.opening__wood {
   mask: radial-gradient(
     farthest-corner at var(--cx) var(--cy),
     #0000 calc(var(--opening-r) - 22%),
     #000 var(--opening-r)
   );
-  animation: opening-paint-runs 0.36s cubic-bezier(0.4, 0, 0.7, 1) forwards;
+  animation: opening-paint-runs 0.36s cubic-bezier(0.4, 0, 0.7, 1) var(--go) forwards;
 }
 
 .opening__view {

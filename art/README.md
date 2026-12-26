@@ -78,6 +78,13 @@ The Guidebook's pictures are crops of finished ones, cut by `python3 art/guidebo
 
 `art/draw.py wares` draws the Market's wares as cut-outs into `art/out/` (not in git). The app has no use for them yet.
 
+## The gold drawing while Waymark opens
+```bash
+~/.venvs/waymark-art/bin/pip install mathutils==5.1.0 numpy==2.5.5 scipy==1.18.1 opencv-python-headless==5.1.0.95 pillow==13.0.0 fonttools==4.69.1 brotli==1.2.1
+~/.venvs/waymark-art/bin/python art/opening/draw.py
+```
+It writes `src/core/opening/opening.html`: the square's lines from the model in `scene.py`, the name from the Rakkas font in `node_modules` (run `npm ci` first) and the words. `bpy` isn't needed. It takes under a minute. These are the versions it was last drawn with; others may move a line. Run it after the square changes; `tests/opening-drawing.test.ts` fails when a place or the compass is no longer under its lines.
+
 ## The people's parts
 ```bash
 ~/.venvs/waymark-art/bin/python art/people/parts.py

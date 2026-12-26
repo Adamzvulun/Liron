@@ -199,3 +199,15 @@ export async function keyboardStaysOut(page: Page) {
     expect(reached, 'the keyboard reached under the drawing').toBe('');
   }
 }
+
+/** From the square to `path` inside the app, as a link does: a direct load waits under the drawing,
+ * so a place’s own waiting line shows only to a player who is already inside. */
+export async function fromTheSquare(page: Page, path: string) {
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(drawing(page)).toHaveCount(0);
+  await page.evaluate((path) => {
+    // In the square’s place in history, so Back goes where it would after a direct load.
+    history.replaceState(null, '', path);
+    dispatchEvent(new PopStateEvent('popstate'));
+  }, path);
+}
