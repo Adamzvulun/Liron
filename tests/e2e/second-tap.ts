@@ -25,18 +25,18 @@ export async function secondTap(page: Page, answer: Locator) {
 /**
  * Presses on one spot, two 120 ms apart unless told otherwise, as a player’s finger or mouse makes
  * them: a mouse’s later ones say which they are (`detail` 2, 3), which `mouse.click`s don’t.
- * `down` is where on the button, from 0 (its top) to 1.
+ * `down` is where on the button, from 0 (its top) to 1; `across`, from 0 (its left) to 1.
  */
 export async function doublePress(
   page: Page,
   on: Locator,
   touch: boolean,
-  { times = 2, gap = 120, down = 0.5 } = {},
+  { times = 2, gap = 120, down = 0.5, across = 0.5 } = {},
 ) {
   await on.scrollIntoViewIfNeeded();
   const box = await on.boundingBox();
   if (!box) throw new Error('nothing to press');
-  const [x, y] = [box.x + box.width / 2, box.y + box.height * down];
+  const [x, y] = [box.x + box.width * across, box.y + box.height * down];
   if (!touch) await page.mouse.move(x, y);
   // Each press is sent at its time, its answer awaited at the end: the answer waits for the page,
   // and a slow one (drawing what the first press opened) would stretch the gap past a double tap.
@@ -63,7 +63,8 @@ export async function doubleOntoResult(
   touch: boolean,
   down = 0.5,
 ) {
-  const { x, y } = await doublePress(page, last, touch, { down });
+  // Not sooner: the road’s button comes up to 0.2 s after the result, and must be there.
+  const { x, y } = await doublePress(page, last, touch, { down, gap: 250 });
   await expect(done, 'the double press left the result').toBeInViewport();
   const on = page.locator('.road-next__go');
   await expect(on).toBeInViewport();
