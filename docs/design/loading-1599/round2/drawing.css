@@ -1,0 +1,71 @@
+/* 2. The gold drawing. The square's own lines draw themselves on the wood; the color comes up
+   under them when the picture is there. */
+.opening__wood {
+  animation: opening-out 0.3s var(--go) forwards;
+}
+
+.opening__view {
+  animation: opening-out 0.25s 0.15s ease-in var(--go) forwards;
+}
+
+.stage {
+  fill: none;
+  stroke: #f0b13c;
+  stroke-width: 1.2px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.stage * {
+  vector-effect: non-scaling-stroke;
+}
+
+/* The nearer, the brighter; further off and down the road it fades into the wood. */
+.opening__view {
+  mask: linear-gradient(#0000 8%, #000 32% 82%, #0000 97%);
+}
+
+.line {
+  stroke-dasharray: 1500;
+  animation:
+    line-draw 1s 0.05s ease-out backwards,
+    line-glow 2.4s 1.6s ease-in-out infinite;
+}
+
+.line--1 {
+  stroke: #ffd36b;
+  stroke-width: 1.7px;
+}
+.line--2 {
+  animation-delay: 0.2s, 1.8s;
+}
+.line--3 {
+  animation-delay: 0.35s, 2s;
+}
+.line--4 {
+  animation-delay: 0.5s, 2.2s;
+}
+.line--5 {
+  animation-delay: 0.65s, 2.4s;
+}
+.line--6 {
+  stroke: #b07d33;
+  animation-delay: 0.75s, 2.6s;
+}
+
+@keyframes line-draw {
+  from {
+    stroke-dashoffset: 1500;
+  }
+
+  /* Most lines are short: what is long takes the rest of the time. */
+  50% {
+    stroke-dashoffset: 1150;
+  }
+}
+
+@keyframes line-glow {
+  30% {
+    stroke: #ffe9b0;
+  }
+}

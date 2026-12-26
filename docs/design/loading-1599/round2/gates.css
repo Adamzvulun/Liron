@@ -1,0 +1,120 @@
+/* 1. Through the gate. You stand before the city's own gate (assets/places/gate); the doors open
+   wider the longer it takes; when the square is there they swing and you walk through. */
+.opening {
+  /* one pixel of the painted gate, 1920 x 1080, which fills any window from its middle */
+  --g: max(100cqw / 1920, 100cqh / 1080);
+}
+
+.gate {
+  position: absolute;
+  left: calc(50cqw - 960 * var(--g));
+  top: calc(50cqh - 540 * var(--g));
+  width: calc(1920 * var(--g));
+  height: calc(1080 * var(--g));
+  --g: max(100cqw / 1920, 100cqh / 1080);
+  transform-origin: 50% 52%;
+  animation: gate-through 0.4s cubic-bezier(0.55, 0, 0.9, 0.7) var(--go) forwards;
+}
+
+/* The app's own painting of the gate is what comes next: no walking through, it takes over. */
+#root:has(.behind-window) + .opening .gate {
+  animation: opening-out 0.3s forwards;
+}
+
+.gate > *,
+.gate__door {
+  position: absolute;
+  inset: 0;
+}
+
+.gate__wall {
+  background: url('gate-wide.svg') 0 0 / 100% 100%;
+}
+
+@media (max-aspect-ratio: 59/100) {
+  .gate__wall {
+    left: calc(640 * var(--g));
+    right: calc(640 * var(--g));
+    background-image: url('gate-phone.svg');
+  }
+}
+
+/* What the open doors let you see: the square, far off in the sun. */
+.gate__light {
+  inset: calc(350 * var(--g)) calc(770 * var(--g)) calc(330 * var(--g));
+  background:
+    radial-gradient(ellipse 80% 70% at 50% 45%, #fff3cf40, #ffe3a01a 60%, #ffd98a33),
+    url('far.avif') 50% 42% / cover;
+  /* the wall's color until its picture is here */
+  box-shadow: 0 0 0 200vmax #efd096;
+  animation: opening-out 0.12s var(--go) forwards;
+}
+
+.gate__half--right {
+  transform: scaleX(-1);
+}
+
+.gate__door {
+  inset: auto;
+  left: calc(776 * var(--g));
+  top: calc(362 * var(--g));
+  width: calc(184 * var(--g));
+  height: calc(380 * var(--g));
+  overflow: visible;
+  transform-origin: 4% 50%;
+  transform: perspective(calc(1100 * var(--g))) rotateY(48deg);
+  animation:
+    gate-ajar 10s 0.2s both,
+    gate-swing 0.3s ease-in var(--go) forwards;
+}
+
+/* The light that falls out on the road. */
+.gate__glow {
+  background: radial-gradient(
+    ellipse calc(260 * var(--g)) calc(150 * var(--g)) at 50% 71%,
+    #fff0c0b3,
+    #ffe39a4d 45%,
+    #0000 75%
+  );
+  opacity: 0.8;
+  animation: gate-glow 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes gate-ajar {
+  from {
+    transform: perspective(calc(1100 * var(--g))) rotateY(0deg);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+
+  12% {
+    transform: perspective(calc(1100 * var(--g))) rotateY(34deg);
+    animation-timing-function: cubic-bezier(0.2, 0.3, 0.5, 1);
+  }
+
+  to {
+    transform: perspective(calc(1100 * var(--g))) rotateY(62deg);
+  }
+}
+
+@keyframes gate-swing {
+  to {
+    transform: perspective(calc(1100 * var(--g))) rotateY(88deg);
+  }
+}
+
+@keyframes gate-glow {
+  from {
+    opacity: 0.45;
+  }
+}
+
+@keyframes gate-through {
+  45% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}

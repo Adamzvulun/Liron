@@ -13,6 +13,23 @@ import { FAKE_SUPABASE_URL, fakeSupabase } from '../../../tests/e2e/fake-supabas
 export const root = join(import.meta.dirname, '../../..');
 const dist = join(root, 'dist');
 const samples = join(import.meta.dirname, 'samples');
+/** The second round's samples (round2/), and the pictures each asks for with the page. */
+export const round2 = join(import.meta.dirname, 'round2');
+export const ROUND2: Record<string, [file: string, media?: string][]> = {
+  gates: [
+    ['gate-phone.svg', '(max-aspect-ratio: 59/100)'],
+    ['gate-wide.svg', '(min-aspect-ratio: 59/100)'],
+    ['far.avif'],
+  ],
+  drawing: [],
+  night: [],
+  signs: [
+    ['soft-phone.avif', '(max-aspect-ratio: 999/1000)'],
+    ['soft-wide.avif', '(min-aspect-ratio: 1)'],
+  ],
+  compass: [],
+};
+const folder = (sample: string) => (sample in ROUND2 ? round2 : samples);
 const read = (file: string) => readFileSync(file, 'utf8');
 
 /** What a sample adds to the built page: its styles before the app's, its markup beside #root. */
@@ -23,17 +40,25 @@ export function pageOf(sample: string) {
   if (!app) throw new Error('The build has no stylesheet');
   // The app's styles go after the sample's markup: the browser paints what stands before them.
   return built
-    .replace(app, `<link rel="stylesheet" href="/assets/opening-${sample}.css">`)
+    .replace(
+      app,
+      `<link rel="stylesheet" href="/assets/opening-${sample}.css">${(ROUND2[sample] ?? [])
+        .map(
+          ([file, media]) =>
+            `<link rel="preload" as="image" href="/assets/${file}"${media ? ` media="${media}"` : ''}>`,
+        )
+        .join('')}`,
+    )
     .replace(
       '<div id="root"></div>',
-      `<div id="root"></div>${read(join(samples, `${sample}.html`)).trim()}${app}`,
+      `<div id="root"></div>${read(join(folder(sample), `${sample}.html`)).trim()}${app}`,
     );
 }
 
 /** A sample's styles: what all share, the square's place where it is drawn, and its own. */
 export const stylesOf = (sample: string) =>
-  ['common', ...(sample === 'gate' ? [] : ['geometry']), sample]
-    .map((name) => read(join(samples, `${name}.css`)))
+  ['common', ...(sample === 'gate' || sample in ROUND2 ? [] : ['geometry']), sample]
+    .map((name) => read(join(folder(sample), `${name}.css`)))
     .join('');
 
 /** As the build would pack it. */
@@ -43,7 +68,8 @@ export const packedCss = (css: string) =>
 /** What first.js would say too: the square is what opens (signed in, at the bare address). */
 const SQUARE_OPENS = `
 if (location.pathname === '/' && !location.hash && Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)))
-  document.documentElement.dataset.opening = 'square';`;
+  document.documentElement.dataset.opening = 'square';
+addEventListener('click', (e) => e.target.closest('.opening button') && location.reload());`;
 
 const TYPES: Record<string, string> = {
   '.js': 'text/javascript',
@@ -88,9 +114,12 @@ export function serve(port: number, sample: string, hold?: RegExp) {
     (req, res) => {
       const path = new URL(req.url, 'https://localhost').pathname;
       if (hold?.test(path)) return;
+      const drawn = join(round2, 'drawn', path.replace('/assets/', ''));
       const file = path.startsWith('/welcome')
         ? join(dist, 'welcome/index.html')
-        : join(dist, path);
+        : path.startsWith('/assets/') && existsSync(drawn)
+          ? drawn
+          : join(dist, path);
       const opening = path === `/assets/opening-${sample}.css`;
       const isFile = extname(file) !== '' && existsSync(file);
       const type = isFile || opening ? (TYPES[extname(path)] ?? 'text/html') : 'text/html';

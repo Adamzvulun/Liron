@@ -1,0 +1,110 @@
+/* 5. The compass. You look straight down on the round square and its compass, whose needle looks
+   for the way; when the picture is there the view tilts and draws back onto the real one. */
+.opening__wood {
+  animation: opening-out 0.35s var(--go) forwards;
+}
+
+/* As it lies in the painted square; what follows lifts it up to the window's middle. */
+.compass {
+  --d: calc(844 * var(--s));
+  left: calc(var(--x) + 588 * var(--s));
+  top: calc(var(--y) + 436 * var(--s));
+  width: var(--d);
+  height: var(--d);
+  --up: translate(
+      calc(50cqw - (var(--x)) - 1010 * var(--s)),
+      calc(52cqh - (var(--y)) - 858 * var(--s))
+    )
+    scale(1.35);
+  transform: var(--up);
+  animation:
+    opening-in 0.2s ease-in backwards,
+    compass-lands 0.4s cubic-bezier(0.5, 0, 0.3, 1) var(--go) forwards;
+}
+
+@media (max-aspect-ratio: 999/1000) {
+  .compass {
+    --up: translate(
+        calc(50cqw - (var(--x)) - 1010 * var(--s)),
+        calc(50cqh - (var(--y)) - 858 * var(--s))
+      )
+      scale(1.5);
+  }
+}
+
+@media (min-aspect-ratio: 1) and (max-height: 500px) {
+  .compass {
+    --up: translate(
+        calc(50cqw - (var(--x)) - 1010 * var(--s)),
+        calc(41cqh - (var(--y)) - 858 * var(--s))
+      )
+      scale(0.8);
+  }
+}
+
+.compass svg {
+  position: absolute;
+  inset: 0;
+}
+
+.compass__star {
+  /* on the round square it is 0.2369 of the whole; here it fills most of it */
+  --big: 0.74;
+  transform: scale(var(--big)) rotate(0deg);
+  animation:
+    compass-looks 5s ease-in-out infinite,
+    compass-north 0.3s var(--go) forwards;
+}
+
+@keyframes compass-looks {
+  from {
+    transform: scale(var(--big)) rotate(-70deg);
+  }
+
+  9% {
+    transform: scale(var(--big)) rotate(42deg);
+  }
+
+  18% {
+    transform: scale(var(--big)) rotate(-24deg);
+  }
+
+  27% {
+    transform: scale(var(--big)) rotate(13deg);
+  }
+
+  36% {
+    transform: scale(var(--big)) rotate(-6deg);
+  }
+
+  45%,
+  60% {
+    transform: scale(var(--big)) rotate(0deg);
+  }
+
+  80% {
+    transform: scale(var(--big)) rotate(58deg);
+  }
+
+  to {
+    transform: scale(var(--big)) rotate(-70deg);
+  }
+}
+
+@keyframes compass-north {
+  to {
+    transform: scale(0.2369) rotate(0deg);
+  }
+}
+
+@keyframes compass-lands {
+  75% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1, 0.4817);
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(0, 0) scale(1, 0.4817);
+  }
+}
