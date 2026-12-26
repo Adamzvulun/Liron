@@ -25,6 +25,13 @@ I checked; these points aren't settled by research I could find, so they're my c
 3. **Runs.** 1 minute of sound in groups of 5, from the unlocked characters. You type or tap as you hear. A character you don't catch can be skipped (space on a keyboard, the "–" button on a phone). A skip is always a miss; "?" is a character of its own from chapter V. Guessing is fine.
 4. **After each run:** your score, a side-by-side of what played and what you copied, and replay buttons for every miss. If you passed the gate, the next character is announced and the meeting starts.
 
+## The entrance test (#1549)
+For someone who already knows some Morse. While Morse isn't begun (two letters, never placed, no run, no trial: `notBegun`), lesson 1's start card offers **Start from the beginning** (what “Begin” was) and **I already know some**, which opens the door `?open=entrance` (`Entrance.tsx`, `entrance.ts`).
+- **The player picks the space between letters:** 6, 10 (chosen at first) or 15 words a minute; letters at 20. The lessons' ceiling for the letters open doesn't apply to the test.
+- **Up to 3 rounds of 30 letters,** 90% to pass. A round is about one chapter: 22 of its letters (each at least twice) and the last 8 before it, each once, so that every chapter counted as known has had all its letters played; chapter 1's round is all its own. Chapter 2 first; passed, then 4, and then 5 or (failed) 3; failed, then 1.
+- **The end** names the lesson they start at, its letter and why, or the last trial for someone who knows every letter. **Start here** places them (`place`) and saves the space chosen; **Start earlier** takes a chapter before it, or the very beginning.
+- **Nothing is saved or sent before that:** no reviews, ratings, XP, minutes or events. Morse is read again just before the save, and a player who has begun meanwhile is left as they are. A save that fails is dropped (`saveState(…, { keep: false })`), so it says so and can be tried again.
+
 ## Scoring and the gate
 - **Per character, like LCWO.** What you copied is aligned to what played (edit distance), so one missed character doesn't shift the rest out of line. Each played character counts as right or wrong.
 - **Run accuracy** = right ÷ played.

@@ -134,6 +134,8 @@ export interface RoadAnswer {
   } | null;
   /** The one thing to do now. */
   now: { kind: 'step'; index: number; step: RoadStep } | ({ kind: 'meanwhile' } & Meanwhile);
+  /** A step counted as done that was never done: the player was placed past it (#1549). */
+  skipped?: boolean;
   /** A step the road is waiting on, in the player's words. */
   waiting?: { step: RoadStep; reason: WaitReason; line: string };
 }
@@ -223,7 +225,8 @@ export const inSentence = (name: string) => name.replace(/^The /, 'the ');
 /** "Step 14 of 74": the same count the square shows. */
 export function standingLine(answer: RoadAnswer): string {
   const at = answer.position;
-  return at ? `Step ${at.index + 1} of ${answer.steps}` : `All ${answer.steps} steps walked`;
+  if (at) return `Step ${at.index + 1} of ${answer.steps}`;
+  return answer.skipped ? 'The end of the road' : `All ${answer.steps} steps walked`;
 }
 
 /** The step where the road first reaches a door, from 1; 0 if it never does. */

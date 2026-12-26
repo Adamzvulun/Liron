@@ -281,6 +281,29 @@ test('a gate waits while two trials are skipped: each has its own door, and the 
   );
 });
 
+test('one earlier trial skipped: the chest waits for “it”', async ({ page }) => {
+  test.setTimeout(90_000);
+  await readyToRun(page);
+  // Placed at chapter 2, and every lamp of it lit since: only the first trial was skipped.
+  await signedIn(page, [], [], { unlocked: 16, placed: 8 });
+  await page.goto('/signal-tower');
+  await press(page, button(page, /Face The Warden of the Stair/));
+  await copy(page, 'Face the trial', true);
+  await expect(page.getByRole('region', { name: /^Trial: / })).toContainText(
+    'This trial’s chest comes once you pass the earlier trial too. It’s in Your journey.',
+  );
+});
+
+test('a message sent from a skipped trial says so', async ({ page }) => {
+  await signedIn(page, [], [], PLACED);
+  await page.goto('/signal-tower?open=skipped');
+  await expect(trialHeading(page, 'The Gatekeeper')).toBeVisible();
+  await press(page, button(page, 'Report a problem or send an idea'));
+  await expect(page.getByRole('dialog').locator('strong')).toHaveText(
+    'Signal Tower, chapter 3, A skipped trial',
+  );
+});
+
 test('the first run after being placed earns its own and no trial or step', async ({ page }) => {
   test.setTimeout(90_000);
   const calls: SubjectCall[] = [];

@@ -15,7 +15,7 @@ export function ChestWaits({ progress: p, trial }: { progress: ArabicProgress; t
   const listed = skippedTrials(p).some((n) => n < trial);
   return (
     <p>
-      Its chest comes once you pass the earlier {one ? 'trial' : 'trials'} too.{' '}
+      This trial’s chest comes once you pass the earlier {one ? 'trial' : 'trials'} too.{' '}
       {listed
         ? `${one ? 'It’s' : 'They’re'} in Your journey.`
         : `The road brings you to ${one ? 'it' : 'them'}.`}

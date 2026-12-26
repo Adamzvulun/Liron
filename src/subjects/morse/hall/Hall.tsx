@@ -38,6 +38,7 @@ import './hall.css';
 
 export type HallDoor =
   | 'koch'
+  | 'entrance'
   | 'recognition'
   | 'trial'
   | 'skipped'

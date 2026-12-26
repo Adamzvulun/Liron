@@ -246,6 +246,12 @@ describe('startOver', () => {
     });
   });
 
+  it('marks a placed player who has no mark yet, and no one else', () => {
+    const unmarked = { ...p, wasPlaced: undefined };
+    expect(startOver(unmarked).wasPlaced).toBe(true);
+    expect(startOver(NEW_PROGRESS)).not.toHaveProperty('wasPlaced');
+  });
+
   it('keeps the word path open after a word session, and closes the singer’s corner', () => {
     expect(wordsOpen(startOver({ ...p, guest: false }))).toBe(true);
     expect(songOpen(startOver(p))).toBe(false);
@@ -299,14 +305,15 @@ describe('the note under a pass whose chest waits', () => {
   };
 
   it('speaks of one trial when only one is missing', () => {
-    const one = 'Its chest comes once you pass the earlier trial too. It’s in Your journey.';
+    const one =
+      'This trial’s chest comes once you pass the earlier trial too. It’s in Your journey.';
     expect(said(at(false, []), 2)).toBe(one);
     expect(said(at(true, [3]), 3)).toBe(one);
   });
 
   it('speaks of several, and says nothing when none is', () => {
     expect(said(at(false, [3]), 3)).toBe(
-      'Its chest comes once you pass the earlier trials too. They’re in Your journey.',
+      'This trial’s chest comes once you pass the earlier trials too. They’re in Your journey.',
     );
     expect(said(at(true, [2, 3]), 3)).toBe('');
     expect(said(at(true, []), 1)).toBe('');
@@ -314,10 +321,10 @@ describe('the note under a pass whose chest waits', () => {
 
   it('after going back, doesn’t send them to Your journey: the road brings them', () => {
     expect(said(startOver(at(false, [])), 2)).toBe(
-      'Its chest comes once you pass the earlier trial too. The road brings you to it.',
+      'This trial’s chest comes once you pass the earlier trial too. The road brings you to it.',
     );
     expect(said(startOver(at(false, [])), 3)).toBe(
-      'Its chest comes once you pass the earlier trials too. The road brings you to them.',
+      'This trial’s chest comes once you pass the earlier trials too. The road brings you to them.',
     );
   });
 });

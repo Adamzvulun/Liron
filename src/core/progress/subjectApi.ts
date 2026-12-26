@@ -125,7 +125,11 @@ export function subjectApi<State extends object>(
   // starting again from older saved state (review, 2026-11-15). Kept only while the page is open.
   let unsaved: { state: object } | null = null;
   /** Sends a state to the database, remembering it if that fails. */
-  const sending = async <T>(state: object | undefined, send: () => Promise<T>): Promise<T> => {
+  const sending = async <T>(
+    state: object | undefined,
+    send: () => Promise<T>,
+    keep = true,
+  ): Promise<T> => {
     // The device moved to another account: one notice says it for every hall, and no answer
     // comes, so none adds its own "check your connection" or calls the round saved (#1146).
     const lost = (e?: unknown) => {
@@ -141,7 +145,7 @@ export function subjectApi<State extends object>(
       return done;
     } catch (e) {
       if (leftBehind()) return lost(e);
-      if (state !== undefined) unsaved = { state: structuredClone(state) };
+      if (state !== undefined && keep) unsaved = { state: structuredClone(state) };
       throw e;
     }
   };
@@ -399,11 +403,11 @@ export function subjectApi<State extends object>(
           : (store.loadState(id) as Promise<State | null>),
       );
     },
-    async saveState(state) {
+    async saveState(state, { keep = true } = {}) {
       if (state === null || typeof state !== 'object' || Array.isArray(state)) {
         throw new TypeError('saveState: state must be a plain object');
       }
-      await settle(sending(state, () => store.saveState(id, state)));
+      await settle(sending(state, () => store.saveState(id, state), keep));
     },
 
     async recordReview(itemId, grade, at = new Date()) {

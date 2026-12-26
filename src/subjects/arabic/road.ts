@@ -564,5 +564,6 @@ export function arabicRoad(state: unknown, ctx: RoadContext): RoadAnswer {
     meanwhile(p, ctx, ARABIC_ROAD, w.position),
   );
   if (out.waiting?.reason === 'earlier') out.waiting.line = earlierLine(p, out.waiting.step);
-  return out;
+  // Placed: what is behind the start was never walked (#1550).
+  return p.placed ? { ...out, skipped: true } : out;
 }

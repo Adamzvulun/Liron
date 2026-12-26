@@ -97,9 +97,9 @@ export function Trial({
   const played = skipped ? { ...progress, unlocked: end } : progress;
   const unlocked = unlockedChars(played);
   // The database pays a trial's chest only after the one before it.
-  const chestWaits = CHAPTERS.some(
+  const missed = CHAPTERS.filter(
     (c) => c.number < chapter.number && !progress.trials.includes(c.number),
-  );
+  ).length;
   const speed = speedOf(progress);
 
   const finish = (score: RunScore) => {
@@ -225,10 +225,10 @@ export function Trial({
                   ? 'every lamp in the tower is lit'
                   : 'a new chapter begins'}
               </p>
-              {chestWaits && (
+              {missed > 0 && (
                 <p>
-                  This trial’s chest comes once you pass the earlier trials too. They’re in Your
-                  journey.
+                  This trial’s chest comes once you pass the earlier{' '}
+                  {missed === 1 ? 'trial too. It’s' : 'trials too. They’re'} in Your journey.
                 </p>
               )}
               <NextStep told={chapter.outro} />

@@ -1,7 +1,7 @@
 // The road, the journey and the way a placed player is carried along them (#1550).
 import { describe, expect, it } from 'vitest';
 import { heldRanks } from '../../core/ranks/ranks.ts';
-import type { RoadStep } from '../../core/road/road.ts';
+import { standingLine, type RoadStep } from '../../core/road/road.ts';
 import { WORD_CHAPTERS } from './core/wordChapters.ts';
 import { arabicJourney } from './journey.tsx';
 import { LESSON_COUNT } from './letters.ts';
@@ -9,13 +9,21 @@ import { PHRASE_SETS } from './phrases/sets.ts';
 import {
   applyTrial,
   applyWordTrial,
+  parseProgress,
   NEW_PROGRESS,
   place,
   skippedTrials,
   type ArabicProgress,
 } from './progress.ts';
 import { ARABIC_RANKS, arabicStanding, SLATE_IDS } from './ranks.ts';
-import { ARABIC_CHECKS, ARABIC_ROAD, arabicDone, arabicRoad, arabicRules } from './road.ts';
+import {
+  ARABIC_CHECKS,
+  ARABIC_ROAD,
+  arabicDone,
+  arabicRoad,
+  arabicRules,
+  arabicSeed,
+} from './road.ts';
 
 const CTX = { today: '2026-12-26', partner: 'ready', licensee: true, due: 0 } as const;
 const journey = arabicJourney({ partner: 'ready', licensee: true });
@@ -148,5 +156,17 @@ describe('the whole road of a placed player', () => {
         `placed at ${known}`,
       ).toEqual([]);
     }
+  });
+});
+
+describe('a placed player at the road’s end (#1550)', () => {
+  const done = parseProgress(arabicSeed(ARABIC_ROAD.length));
+  const at = (p: typeof done) =>
+    arabicRoad(p, { today: '2026-12-26', partner: 'ready', licensee: true, due: 0 });
+
+  it('isn’t told every step was walked; a player never placed still is', () => {
+    expect(standingLine(at(done))).toBe(`All ${ARABIC_ROAD.length} steps walked`);
+    expect(at(done).skipped).toBeUndefined();
+    expect(standingLine(at({ ...done, placed: LESSON_COUNT }))).toBe('The end of the road');
   });
 });

@@ -330,6 +330,7 @@ export const startOver = (p: ArabicProgress): ArabicProgress => ({
   streak: 0,
   passDay: null,
   placed: 0,
+  ...(p.placed > 0 && { wasPlaced: true }),
   words: { ...p.words, chapter: 1, streak: 0, passDay: null, done: false },
 });
 
