@@ -702,6 +702,21 @@ test('from a room’s panel, a keyboard reaches the failed load and closes it', 
   await expect(own).toBeFocused();
 });
 
+test('the form stands in what a phone’s keyboard leaves', async ({ page }) => {
+  await signedIn(page);
+  await messageServer(page);
+  await page.goto('/guidebook');
+  await openForm(page);
+  await expect(box(page)).toBeVisible();
+  // As a keyboard does: less to see, the window the same.
+  await page.evaluate(() => {
+    const view = window.visualViewport!;
+    Object.defineProperty(view, 'height', { get: () => window.innerHeight - 200 });
+    view.dispatchEvent(new Event('resize'));
+  });
+  await expect(page.locator('.dialog.message')).toHaveAttribute('style', /--below: 200px/);
+});
+
 // ---- The time under the form isn't counted ----
 
 /** The minutes of each session the screen saves. */

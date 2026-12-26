@@ -1,6 +1,6 @@
 // The form over whatever the player is doing (#1555): mounted once, last in App, and opened by any
 // MessageIcon. Settings keeps its own row, with the answers (Report.tsx).
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { supabase } from '../auth/supabase.ts';
 import { reportError } from '../errorReport.ts';
 import { fetchAhead } from '../placeCode.ts';
@@ -11,7 +11,7 @@ import { Reload } from '../ui/Reload.tsx';
 import '../ui/panel.css';
 import type { Client } from './api.ts';
 import { board, fetchBoard } from './boardPart.ts';
-import { fitKeyboard, holdLesson } from './hold.ts';
+import { holdLesson } from './hold.ts';
 import { lastPlace } from './lastPlace.ts';
 import { setMessageOpen, useMessageOpen } from './open.ts';
 
@@ -52,7 +52,6 @@ function Form({
   // Where it was opened: what the line says is what is sent.
   const [place] = useState(lastPlace);
   const dialog = useDialogFocus<HTMLDivElement>();
-  const back = useRef<HTMLDivElement>(null);
   const id = useId();
   useBackStep(() => {
     close();
@@ -80,27 +79,8 @@ function Form({
     // Asked once for each try.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [Board, lost]);
-  useEffect(() => {
-    const view = window.visualViewport;
-    const el = back.current;
-    if (!view || !el) return;
-    const fit = () => fitKeyboard(el, view, window.innerHeight);
-    const shrunk = () => {
-      fit();
-      const at = document.activeElement;
-      if (at?.matches('textarea, select')) at.scrollIntoView({ block: 'nearest' });
-    };
-    fit();
-    view.addEventListener('resize', shrunk);
-    view.addEventListener('scroll', fit);
-    return () => {
-      view.removeEventListener('resize', shrunk);
-      view.removeEventListener('scroll', fit);
-    };
-  }, []);
   return (
     <div
-      ref={back}
       className="dialog message"
       role="presentation"
       // So a click beside the board keeps focus in here, where Escape is heard.
