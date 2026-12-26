@@ -19,6 +19,7 @@ import { Anyway } from '../ui/Reload.tsx';
 import { intoSight, useSaveFirstInEveryTab, type Unsaved } from '../ui/useSaveFirst.ts';
 import type { PlayerState } from './player.ts';
 import { ActionRow, Group, LinkRow, OpenRow, PlainRow, SwitchRow } from './SettingsRows.tsx';
+import { MessageIcon } from '../messages/MessageIcon.tsx';
 import './settings.css';
 
 /** Settings' sharing switch: shown only to a player with a friend (fellowship-build.md §6, 9). */
@@ -121,6 +122,7 @@ export function SettingsPage({
   return (
     <main className="place-screen place-screen--wide" data-ground="wood">
       <BackLink href="/">← Back to the square</BackLink>
+      <MessageIcon />
       <Panel title="Settings" as="h1" titleRef={title} className="settings">
         <div className="settings__columns">
           <div>

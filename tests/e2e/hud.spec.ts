@@ -515,7 +515,7 @@ for (const width of [360, 375]) {
     await page.goto('/');
     await expect(page.locator('.hud__level')).toHaveText(/\d$/);
     await expect(page.locator('.hud__level')).toBeInViewport({ ratio: 1 });
-    await expect(page.locator('.hud__gear')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('link', { name: 'Settings' })).toBeInViewport({ ratio: 1 });
     expect((await page.locator('.hud__who').boundingBox())?.height).toBeLessThan(24);
     await expect(page.locator('.hud__who')).toHaveCSS('text-overflow', 'ellipsis');
   });
