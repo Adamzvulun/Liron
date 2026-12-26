@@ -143,6 +143,38 @@ test.describe('the Market’s small finds (#1418)', () => {
     }
   });
 
+  test('with text at 200%, a ware’s long name stays on the board, its words whole', async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name !== 'phone', 'the phone’s widths; one run is enough');
+    const long = {
+      coat: 'Guildmaster’s coat',
+      vest: 'Embroidered vest',
+      'story-cloak': 'Storyteller’s cloak',
+    };
+    await signedIn(page, [], [], null, [], { gold: 500, ...friends('Basma') });
+    await page.route('**/rest/v1/rpc/market_today', (r) =>
+      r.fulfill({
+        json: {
+          day: '2026-12-26',
+          wares: Object.keys(long).map((id) => ({
+            ...{ id, kind: 'gear', slot: 'torso', rarity: 'rare', price: 60 },
+            ...{ owned: false, affordable: true },
+          })),
+        },
+      }),
+    );
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto('/market');
+      await expect(wareOf(page, long.coat)).toBeVisible();
+      await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+      await page.evaluate(() => document.fonts.ready);
+      for (const name of Object.values(long))
+        expect.soft(await brokenOrOut(wareOf(page, name), name), `${width} px`).toEqual([]);
+    }
+  });
+
   test('120: a ware whose picture can’t load says so, and “Try again” brings it', async ({
     page,
   }) => {

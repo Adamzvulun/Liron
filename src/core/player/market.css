@@ -254,7 +254,7 @@
   .market__thing,
   .market__room,
   .market__shield {
-    grid-row: 1 / span 3;
+    grid-row: 2;
     width: 56px;
     height: 56px;
   }
@@ -264,8 +264,23 @@
   }
 
   .market__price {
-    grid-area: auto / 2;
+    grid-area: 2 / 2;
     justify-self: start;
+  }
+
+  /* The whole ware for the words and what is under them (#1418): a long name, a ware’s or a
+     friend’s, breaks inside a word only where even that is too narrow. */
+  .market__words,
+  .market__more {
+    grid-column: 1 / -1;
+  }
+
+  .market__name {
+    overflow-wrap: break-word;
+  }
+
+  .market .gift__friends > .btn--plain {
+    padding-inline: var(--space-2);
   }
 }
 
