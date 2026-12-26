@@ -615,16 +615,8 @@ for (const [width, height] of [
         await expect.soft.poll(() => hidden(page, id), `${id}, as it opens`).not.toMatch(/px/);
       }
     }
-    // By touch.
-    for (const { id } of opened.signs) {
-      const room = await signRoom(page);
-      const s = room.signs.find((x) => x.id === id) as (typeof room.signs)[number];
-      // Across, then up or down: a slanted drag keeps to one of the two.
-      await drag(page, (room.left + room.right - s.left - s.right) / 2, 0);
-      await drag(page, 0, (room.top + room.bottom - s.top - s.bottom) / 2);
-      await expect.soft.poll(() => hidden(page, id), `${id}, dragged to`).toBe('');
-    }
-    // By keyboard, with the view left at its start and at its end.
+    // By keyboard, with the view left at its start and at its end. Before the touch: what a drag
+    // still has to scroll is added after a `scrollTo`, and left a focused sign under the boards.
     for (const end of [0, 1e6]) {
       await page.locator('.city__view').evaluate((view, y) => view.scrollTo(0, y), end);
       await page.getByRole('heading', { name: 'Waymark', level: 1 }).focus();
@@ -639,6 +631,15 @@ for (const [width, height] of [
         await expect.soft.poll(() => hidden(page, id), `${id}, focused`).toBe('');
       }
       expect(seen.size).toBe(6);
+    }
+    // By touch.
+    for (const { id } of opened.signs) {
+      const room = await signRoom(page);
+      const s = room.signs.find((x) => x.id === id) as (typeof room.signs)[number];
+      // Across, then up or down: a slanted drag keeps to one of the two.
+      await drag(page, (room.left + room.right - s.left - s.right) / 2, 0);
+      await drag(page, 0, (room.top + room.bottom - s.top - s.bottom) / 2);
+      await expect.soft.poll(() => hidden(page, id), `${id}, dragged to`).toBe('');
     }
   });
 }
