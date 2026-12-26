@@ -28,8 +28,8 @@ import { farOpen, farPassed } from '../qso/farStation.ts';
 import { onAirToday, radioDay } from '../qso/onAir.ts';
 import { HOME, roomOf, type RoomId } from './rooms.ts';
 import { SpeedDial } from './SpeedDial.tsx';
-import { StartOver } from './StartOver.tsx';
 import { morseStory } from './storyId.ts';
+import { StartOver } from '../../../core/hall/StartOver.tsx';
 import './hall.css';
 
 // Inside the Signal Tower (#1005, ADR 0070): two rooms in the halls' shared frame. The ground
@@ -343,7 +343,12 @@ export function Hall({
           Your speed couldn’t be saved. Check your connection and try again.
         </p>
       )}
-      <StartOver placed={progress.placed} failed={startFailed} onStart={startAgain} />
+      <StartOver
+        placed={progress.placed}
+        from="K and M"
+        failed={startFailed}
+        onStart={startAgain}
+      />
     </>
   );
 

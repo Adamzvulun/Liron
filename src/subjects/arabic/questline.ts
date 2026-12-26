@@ -3,7 +3,7 @@
 // (Guest). The text is content data in content/arabic/questline.json.
 import * as z from 'zod/mini';
 import questline from '../../../content/arabic/questline.json' with { type: 'json' };
-import type { ArabicProgress } from './progress.ts';
+import { skippedTrials, type ArabicProgress } from './progress.ts';
 import { WORD_CHAPTERS } from './core/wordChapters.ts';
 
 const Trial = z.object({
@@ -77,9 +77,13 @@ export function regularStatus(p: ArabicProgress, number?: number) {
   const w = p.words;
   const reached = w.done ? WORD_CHAPTERS.length : w.chapter;
   const open = REGULARS.filter((r) => r.wordChapter <= reached);
+  // A trial the player was placed past doesn’t hold their place at the table (#1550).
+  const skipped = new Set(skippedTrials(p));
   const regular = number
     ? REGULARS.find((r) => r.number === number)
-    : (open.find((r) => !w.trials.includes(r.number)) ?? open[open.length - 1] ?? REGULARS[0]);
+    : (open.find((r) => !w.trials.includes(r.number) && !skipped.has(r.number)) ??
+      open[open.length - 1] ??
+      REGULARS[0]);
   if (!regular) return undefined;
   const met = new Set(w.met);
   const words = WORD_CHAPTERS[regular.wordChapter - 1]?.words ?? [];
@@ -109,8 +113,11 @@ export function questStatus(p: ArabicProgress) {
     chapter: CHAPTER,
     lit,
     beat: lit > 0 ? CHAPTER.milestones[lit - 1] : undefined,
-    /** Every milestone lit and not yet a guest: the Painted Sign is next. */
-    trialReady: lit >= CHAPTER.lessons && !p.guest,
+    /**
+     * Every milestone lit and not yet a guest: the Painted Sign is next. Not for a player
+     * placed past it, whose Sign waits in Your journey.
+     */
+    trialReady: lit >= CHAPTER.lessons && !p.guest && !skippedTrials(p).includes(CHAPTER.number),
     guest: p.guest,
   };
 }

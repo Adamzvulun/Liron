@@ -28,6 +28,7 @@ describe('the picture behind each station (#1043)', () => {
       write: 'court',
       listen: 'court',
       echo: 'court',
+      skipped: 'court',
       trial: 'court',
       gate: 'inn-table',
       phrases: 'common',

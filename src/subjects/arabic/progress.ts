@@ -2,6 +2,7 @@
 // are to passing it. A lesson is passed at 90% in two sessions in a row, the second on a later
 // day than the first (Adam, 2026-11-04: spaced, not massed; see docs/game/arabic-script-lessons.md).
 import * as z from 'zod/mini';
+import { WORD_CHAPTERS } from './core/wordChapters.ts';
 import { LESSON_COUNT } from './letters.ts';
 
 export const PASS_SCORE = 0.9;
@@ -128,6 +129,13 @@ const Progress = z.object({
   ),
   /** *Spell it* rounds passed at 80% or better (docs/game/arabic-spelling.md, EARS 6). */
   spelled: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+  /**
+   * How much was counted as known when the player was placed (#1550): letter lessons first,
+   * then word chapters. 0 = never placed. Sessions and trials never change it.
+   */
+  placed: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+  /** A placed player went back while a song of theirs was saved: the singer’s corner stays. */
+  songKept: z.optional(z.catch(z.boolean(), false)),
 });
 export type ArabicProgress = z.infer<typeof Progress>;
 
@@ -159,6 +167,7 @@ export const NEW_PROGRESS: ArabicProgress = {
   echo: { heard: [], streak: 0, rounds: 0, shadowed: 0 },
   chat: { name: '', told: {}, chats: 0, best: 0, met: {}, hebrew: null, tips: [] },
   spelled: 0,
+  placed: 0,
 };
 
 /** Reads saved state forgivingly: anything missing or odd falls back to a fresh start. */
@@ -259,12 +268,58 @@ export function applyWordTrial(
   };
 }
 
-/** The word path opens once you're a guest: every letter is yours (#160). */
-export const wordsOpen = (p: ArabicProgress) => p.guest;
+/**
+ * The word path, and the inn’s chat with it, opens once you're a guest: every letter is yours
+ * (#160). Also for a player placed past the letters (#1550), and once a word session was
+ * finished there, so going back takes nothing away.
+ */
+export const wordsOpen = (p: ArabicProgress) =>
+  p.guest || p.placed >= LESSON_COUNT || p.words.sessions > 0;
 
 /** The singer's corner (15.4) opens once chapter 5 of the Long Road In is passed: its trial. */
 export const SONG_CHAPTER = 5;
-export const songOpen = (p: ArabicProgress) => p.words.trials.includes(SONG_CHAPTER);
+export const songOpen = (p: ArabicProgress) =>
+  p.words.trials.includes(SONG_CHAPTER) ||
+  // Road chapter n is word chapter n - 1.
+  p.placed >= LESSON_COUNT + SONG_CHAPTER - 1 ||
+  p.songKept === true;
+
+/**
+ * Places a player who already knows `known` letter lessons, then word chapters (#1550). Saves
+ * nothing and pays nothing. The last word chapter is never skipped: it is the proof.
+ */
+export function place(p: ArabicProgress, known: number): ArabicProgress {
+  const n = Math.max(0, Math.min(Math.floor(known) || 0, LESSON_COUNT + WORD_CHAPTERS.length - 1));
+  return {
+    ...p,
+    lesson: Math.min(n + 1, LESSON_COUNT),
+    done: n >= LESSON_COUNT,
+    placed: n,
+    words: { ...p.words, chapter: Math.max(1, n - LESSON_COUNT + 1) },
+  };
+}
+
+/** The way back: lesson 1 and word chapter 1. Everything earned stays. */
+export const startOver = (p: ArabicProgress): ArabicProgress => ({
+  ...p,
+  lesson: 1,
+  done: false,
+  streak: 0,
+  passDay: null,
+  placed: 0,
+  words: { ...p.words, chapter: 1, streak: 0, passDay: null, done: false },
+});
+
+/**
+ * The road chapters whose trials the player was placed past and hasn't passed, in order: 1 is
+ * the Painted Sign, then the regulars’ (road chapter n is word chapter n - 1).
+ */
+export function skippedTrials(p: ArabicProgress): number[] {
+  if (p.placed < LESSON_COUNT) return [];
+  const passed = new Set(p.words.trials);
+  const regulars = Array.from({ length: p.placed - LESSON_COUNT }, (_, i) => i + 2);
+  return [...(p.guest ? [] : [1]), ...regulars.filter((n) => !passed.has(n))];
+}
 
 /**
  * After a word session: the same gate as the letters, 90% in two sessions in a row, the second

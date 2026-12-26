@@ -3,6 +3,7 @@
 // contracts count (`word-session`, and `word-90` for 90% or better).
 import type { SubjectApi } from '../../../core/subject.ts';
 import { PASS_SCORE, type ArabicProgress } from '../progress.ts';
+import { sendRest, trialEvents } from '../trialEvents.ts';
 import { gradeOf, skillOf, wordXp, type WordQuestion } from './coreWords.ts';
 
 export interface WordAnswer {
@@ -23,6 +24,7 @@ export async function reportWords(
   /** False when more than half was skipped: no daily contract counts it. */
   counts = true,
 ): Promise<void> {
+  const trials = counts ? trialEvents(next) : { now: [], after: [] };
   await api.saveSession({
     state: next,
     reviews: answers.map((a) => ({ itemId: a.question.word.itemId, grade: gradeOf(a.right) })),
@@ -37,10 +39,12 @@ export async function reportWords(
       ? [
           { kind: 'word-session' },
           ...(scoreOfWords(answers) >= PASS_SCORE ? [{ kind: 'word-90' }] : []),
+          ...trials.now.map((kind) => ({ kind })),
         ]
       : [],
     at,
   });
+  await sendRest(api, trials.after);
 }
 
 /**
@@ -56,6 +60,7 @@ export async function reportWordTrial(
   met: ReadonlySet<string> = new Set(answers.map((a) => a.question.word.deck)),
   at = new Date(),
 ): Promise<void> {
+  const trials = trialEvents(next, trial.passed ? trial.road : undefined);
   await api.saveSession({
     state: next,
     // Only words you've met get a review card: a card for one the path hasn't taught yet would
@@ -73,8 +78,9 @@ export async function reportWordTrial(
     events: [
       { kind: 'word-session' },
       ...(scoreOfWords(answers) >= PASS_SCORE ? [{ kind: 'word-90' }] : []),
-      ...(trial.passed ? [{ kind: `trial-${trial.road}` }] : []),
+      ...trials.now.map((kind) => ({ kind })),
     ],
     at,
   });
+  await sendRest(api, trials.after);
 }

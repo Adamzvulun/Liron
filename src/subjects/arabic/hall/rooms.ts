@@ -12,6 +12,7 @@ export const HOME: Partial<Record<string, string>> = {
   listen: 'fountain',
   echo: 'well',
   trial: 'gate',
+  skipped: 'gate',
   gate: 'gate',
   phrases: 'coffee',
   read: 'storyteller',

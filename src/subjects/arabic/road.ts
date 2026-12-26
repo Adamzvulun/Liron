@@ -25,7 +25,7 @@ import { MAX_LINES, LINES_FOR_XP, OLD_FRIEND_CHATS } from './chat/limits.ts';
 import { WORD_CHAPTERS } from './core/wordChapters.ts';
 import { hearOpen } from './echo/hear.ts';
 import { PAIRS } from './echo/pairs.ts';
-import { LESSONS, LETTERS } from './letters.ts';
+import { LESSON_COUNT, LESSONS, LETTERS } from './letters.ts';
 import { NEW_PROGRESS, parseProgress, wordsOpen, type ArabicProgress } from './progress.ts';
 import { CHAPTER, REGULARS } from './questline.ts';
 import {
@@ -184,7 +184,7 @@ export const ARABIC_CHECKS: Record<string, Check> = {
   },
   'sit-with-salim': {
     done: (p) => p.chat.chats >= 1,
-    open: guest,
+    open: wordsOpen,
     complete: chatAtLeast('chats', 1),
   },
   questions: phrases(4),
@@ -205,7 +205,7 @@ export const ARABIC_CHECKS: Record<string, Check> = {
   'rank-traveler': rank('traveler'),
   'three-lines': {
     done: (p) => p.chat.best >= LINES_FOR_XP,
-    open: guest,
+    open: wordsOpen,
     complete: chatAtLeast('best', LINES_FOR_XP),
   },
   'rank-neighbor': rank('neighbor'),
@@ -216,7 +216,7 @@ export const ARABIC_CHECKS: Record<string, Check> = {
   },
   'twenty-evenings': {
     done: (p) => p.chat.chats >= FRIEND_CHATS,
-    open: guest,
+    open: wordsOpen,
     complete: chatAtLeast('chats', FRIEND_CHATS),
   },
   'rank-friend': rank('friend'),
@@ -227,14 +227,14 @@ export const ARABIC_CHECKS: Record<string, Check> = {
   },
   'a-whole-evening': {
     done: (p) => p.chat.best >= MAX_LINES,
-    open: guest,
+    open: wordsOpen,
     complete: chatAtLeast('best', MAX_LINES),
   },
   'rank-local': rank('local'),
   'five-old-friends': {
     done: (p) =>
       Object.values(p.chat.met).filter((n) => n >= OLD_FRIEND_CHATS).length >= STORY_FRIENDS,
-    open: guest,
+    open: wordsOpen,
     complete: (p) =>
       withChat({
         met: {
@@ -396,8 +396,26 @@ export const DECK_DOORS: ReadonlySet<string> = new Set([
 /** Does this step need the deck? */
 export const needsDeck = (s: RoadStep) => s.needs === 'deck' || DECK_DOORS.has(s.door);
 
+/**
+ * Does the step stand before the first one a placed player was put at (their next letter lesson,
+ * or their next word chapter)? False for someone never placed.
+ */
+function beforeStart(s: RoadStep, p: P): boolean {
+  if (!p.placed) return false;
+  const first =
+    p.placed < LESSON_COUNT ? `lesson:${p.placed + 1}` : `pass:${p.placed - LESSON_COUNT + 2}`;
+  return ARABIC_ROAD.indexOf(s) < ARABIC_ROAD.findIndex((x) => x.id === first);
+}
+
+/**
+ * Counted as done but never done: a lesson or word chapter before the start, or another step
+ * there whose own check is still false. The journey must not claim it.
+ */
+export const arabicSkipped = (s: RoadStep, p: P) =>
+  beforeStart(s, p) && (s.kind === 'lesson' || !(s as Built).done(p));
+
 export const arabicRules: RoadRules<P> = {
-  done: (s, p) => (s as Built).done(p),
+  done: (s, p) => (s as Built).done(p) || beforeStart(s, p),
   open: (s, p) => (s as Built).open(p),
   waiting(s, p, ctx): WaitReason | null {
     // An account without the deck keeps its whole road, and its place on it: the steps that read
@@ -484,7 +502,7 @@ function meanwhile(
     'echo',
     'phrases',
     ...(wordsOpen(p) ? ['words'] : []),
-    ...(p.guest && ctx.partner === 'ready' ? ['chat'] : []),
+    ...(wordsOpen(p) && ctx.partner === 'ready' ? ['chat'] : []),
   ].filter((door) => ctx.licensee || !DECK_DOORS.has(door));
   const door = stationOfDay(open, ctx.today);
   // Only without the deck is nothing open: the courtyard itself says why (ADR 0050 §3).

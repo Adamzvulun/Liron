@@ -4,7 +4,7 @@ import { comboBonus } from '../../../core/progress/combo.ts';
 import { gradeFrom } from '../../../core/srs/grades.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { PASS_SCORE, type ArabicProgress } from '../progress.ts';
-import { CHAPTER } from '../questline.ts';
+import { sendRest, trialEvents } from '../trialEvents.ts';
 
 export interface Answer {
   kind: 'listen' | 'read';
@@ -46,6 +46,8 @@ export async function reportSession(
   at = new Date(),
   /** False when more than half was skipped: no daily contract and no gear counts it. */
   counts = true,
+  /** The road chapter of a trial passed just now. */
+  passed?: number,
 ): Promise<void> {
   // Each letter (and mark): graded by how many of the answers that tested it were right.
   const letters = new Map<string, { right: number; asked: number }>();
@@ -54,6 +56,7 @@ export async function reportSession(
       const t = letters.get(l) ?? { right: 0, asked: 0 };
       letters.set(l, { right: t.right + (a.right ? 1 : 0), asked: t.asked + 1 });
     }
+  const trials = counts ? trialEvents(next, passed) : { now: [], after: [] };
   await api.saveSession({
     state: next,
     reviews: [...letters].map(([itemId, t]) => ({ itemId, grade: gradeFrom(t.right, t.asked) })),
@@ -71,10 +74,11 @@ export async function reportSession(
           ...(answers.length && answers.filter((a) => a.right).length / answers.length >= PASS_SCORE
             ? [{ kind: 'letters-90' }]
             : []),
-          // The Painted Sign, once passed, for its gear and chest (ADR 0033); counted once a day.
-          ...(next.guest ? [{ kind: `trial-${CHAPTER.number}` }] : []),
+          // Passed trials, for their gear and chests (ADR 0033); counted once a day.
+          ...trials.now.map((kind) => ({ kind })),
         ]
       : [],
     at,
   });
+  await sendRest(api, trials.after);
 }

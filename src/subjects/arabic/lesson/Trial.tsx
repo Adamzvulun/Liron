@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { LESSON_COUNT } from '../letters.ts';
-import { applyTrial, parseProgress, type ArabicProgress } from '../progress.ts';
+import { applyTrial, parseProgress, skippedTrials, type ArabicProgress } from '../progress.ts';
+import { SkippedResult } from './SkippedResult.tsx';
+import { trialsInOrder } from '../trialEvents.ts';
 import { CHAPTER, questStatus } from '../questline.ts';
 import { ArabicText } from '../ArabicText.tsx';
 import { DECK, wordsFrom, type Word } from '../words.ts';
@@ -23,8 +25,10 @@ type Stage =
 /**
  * The Painted Sign (#43), the trial at the end of "The Long Road In" chapter 1: read the inn's
  * signs, words from every letter, at 90% or better. Passing makes you ضيف, a guest of the house.
+ * With `onLeave` it was faced from Your journey by a player placed past it (#1550): the same
+ * trial, and the lessons stay where they are.
  */
-export function Trial({ api }: { api: SubjectApi }) {
+export function Trial({ api, onLeave }: { api: SubjectApi; onLeave?: () => void }) {
   const replay = usePlayingAgain() !== null;
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [words, setWords] = useState<Word[] | null>(null);
@@ -53,8 +57,10 @@ export function Trial({ api }: { api: SubjectApi }) {
   if (!progress || !words) return <p className="arabic__loading">Lighting the lamps…</p>;
   if (words.length === 0) return <NoDeck what="words" />;
   // Reached by its address before every milestone is lit (code review, 2026-11-04).
-  if (!progress.guest && !questStatus(progress).trialReady)
-    return (
+  if (!onLeave && !progress.guest && !questStatus(progress).trialReady)
+    return skippedTrials(progress).includes(CHAPTER.number) ? (
+      <p className="lesson__card wood-board">{trial.name} is waiting in Your journey.</p>
+    ) : (
       <p className="lesson__card wood-board">
         Not yet: light all {CHAPTER.lessons} milestones on the road first.
       </p>
@@ -87,6 +93,9 @@ export function Trial({ api }: { api: SubjectApi }) {
       answers,
       passed ? trial.xp : 0,
       (performance.now() - startedAt) / 1000,
+      undefined,
+      undefined,
+      passed ? CHAPTER.number : undefined,
     ).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
@@ -137,7 +146,23 @@ export function Trial({ api }: { api: SubjectApi }) {
         />
       )}
       {stage.kind === 'result' && replay && <LettersEnd answers={stage.answers} />}
-      {stage.kind === 'result' && !replay && (
+      {stage.kind === 'result' && !replay && onLeave && (
+        <SkippedResult
+          name={trial.name}
+          score={`${Math.round(scoreOf(stage.answers) * 100)}%`}
+          accuracy={trial.accuracy}
+          passed={stage.passed}
+          xp={xpFor(stage.answers, stage.passed ? trial.xp : 0)}
+          chestWaits={!trialsInOrder(progress).includes(CHAPTER.number)}
+          onAgain={begin}
+          onLeave={onLeave}
+        >
+          <p className="arabic__rank-won">
+            You are <bdi lang="ar">ضيف</bdi>, a guest of the house.
+          </p>
+        </SkippedResult>
+      )}
+      {stage.kind === 'result' && !replay && !onLeave && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">{trial.name}</p>
           <p className="arabic__pct">{Math.round(scoreOf(stage.answers) * 100)}%</p>
