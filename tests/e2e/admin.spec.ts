@@ -443,6 +443,12 @@ test('a failed save shows an alert, and a retry works', async ({ page }) => {
   expect(calls.length).toBeGreaterThanOrEqual(2);
 });
 
+/** The code step is as wide as its content, not squeezed to nothing by what holds it. */
+const codeStepHasItsWidth = (page: Page) =>
+  expect
+    .poll(() => page.locator('.admin-mfa').evaluate((el) => (el as HTMLElement).offsetWidth))
+    .toBeGreaterThan(280);
+
 test('an admin with an authenticator is asked for the code; a wrong one says so, and axe is clean', async ({
   page,
 }) => {
@@ -458,6 +464,7 @@ test('an admin with an authenticator is asked for the code; a wrong one says so,
   const sheet = page.getByRole('dialog', { name: 'Keeper’s room' });
   const input = sheet.getByLabel('6-digit code');
   await expect(input).toHaveAttribute('autocomplete', 'one-time-code');
+  await codeStepHasItsWidth(page);
   await expect(input).toBeFocused();
   await expect(page.getByRole('tablist')).toHaveCount(0);
   await input.fill('123456');
@@ -491,6 +498,7 @@ test('an account with no authenticator is shown the setup, and axe is clean', as
   await expect(page.getByRole('img', { name: /QR code/ })).toBeVisible();
   await expect(page.getByText('JBSWY3DPEHPK3PXP')).toBeVisible();
   await expect(page.getByText(/second authenticator on another device/)).toBeVisible();
+  await codeStepHasItsWidth(page);
   await expect(page.getByLabel('6-digit code')).toBeVisible();
   await fadesDone(page);
   const { violations } = await new AxeBuilder({ page })
@@ -1160,10 +1168,10 @@ test('Health says which services are switched on, asked once; Settings has no su
   await page.reload();
   await page.getByRole('tab', { name: 'Health' }).click();
   await expect(lines).toHaveText([
-    'Sit and talk: ready',
-    'Say it: ready',
-    'Radio operators: ready',
-    'Regulars’ voices: ready',
+    'Sit and talk: set up',
+    'Say it: set up',
+    'Radio operators: set up',
+    'Regulars’ voices: set up',
   ]);
   expect(asked).toBe(2); // once per page
 

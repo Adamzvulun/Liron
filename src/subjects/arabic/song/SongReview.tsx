@@ -3,6 +3,7 @@ import type { Db } from '../../../core/auth/db.ts';
 import { FitWord } from '../ArabicText.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { SpeechError } from '../../../core/speech.ts';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { judge } from '../phrases/understood.ts';
 import { useRecorder } from '../phrases/useRecorder.ts';
@@ -15,7 +16,8 @@ import {
   songGrade,
   songItemId,
   songScore,
-  XP_PER_CARD,
+  songXp,
+  sungBack,
   type Blank,
   type Tries,
 } from './review.ts';
@@ -102,6 +104,7 @@ const SING_PROBLEM: Record<string, string> = {
   'not-set-up': 'The listening isn’t set up here yet.',
   'signed-out': 'Singing checks need a signed-in account.',
   'not-allowed': 'Singing checks need a signed-in account.',
+  resting: 'The singing check is resting for now. You can go on without it.',
 };
 
 /** Sing the line back (#785): one recording goes to Groq like "Say it"; heard or not, no score. */
@@ -168,11 +171,13 @@ function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
 function CardView({
   api,
   card,
+  before,
   onDone,
   onRemove,
 }: {
   api: SubjectApi;
   card: Card;
+  before: readonly boolean[];
   onDone: (tries: Tries[]) => void;
   onRemove: () => Promise<boolean>;
 }) {
@@ -334,6 +339,7 @@ function CardView({
                   ? 'Right this time.'
                   : 'Not this time. Here is the line.'}
             </p>
+            {sungBack(done) && <ComboMark before={before} />}
             <SingCheck api={api} line={card.words.join(' ')} />
             <Button onClick={() => onDone(done)} autoFocus>
               Next
@@ -418,7 +424,7 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
           itemId: c.item,
           score: songScore(got[i] ?? [null]),
         })),
-        xp: got.filter((t) => t.every((x) => x !== null)).length * XP_PER_CARD,
+        xp: songXp(got),
         minutes: (Date.now() - started) / 60000,
         events: [{ kind: 'song-review' }],
         at: new Date(),
@@ -446,7 +452,7 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
   };
 
   const card = Array.isArray(cards) ? cards[all.length] : undefined;
-  const right = all.filter((t) => t.every((x) => x !== null)).length;
+  const right = all.filter(sungBack).length;
   const notSaved = (
     <p className="lesson__warning" role="alert">
       Your review isn’t saved yet. Finish a lesson in the Caravanserai to save it. Don’t close or
@@ -474,6 +480,7 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
             key={card.item}
             api={api}
             card={card}
+            before={all.map(sungBack)}
             onDone={next}
             onRemove={() => remove(card)}
           />
@@ -485,7 +492,7 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
               {right} / {cards.length}
             </p>
             <p>Lines sung back right.</p>
-            {!saveFailed && <p className="arabic__xp">+{right * XP_PER_CARD} XP</p>}
+            {!saveFailed && <p className="arabic__xp">+{songXp(all)} XP</p>}
           </>
         )}
         <Button kind="plain" onClick={onClose}>

@@ -3,6 +3,7 @@ import { configDefaults, defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { sourcesOf } from './src/core/places/sources.ts';
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
 
@@ -15,16 +16,24 @@ export const siteUrl = (env: Record<string, string | undefined> = process.env) =
   env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${env.VERCEL_PROJECT_PRODUCTION_URL}` : '';
 
 /**
- * Names the sign-in screens' built files on the first script's tag, so a signed-out visit can fetch
- * them beside the app instead of after it (#991, public/first.js). Nothing on the dev server.
+ * The first script (public/first.js), built under a hashed name so a later visit already has it
+ * (#137), with the files it asks for beside the app named on its tag: the sign-in screens for a
+ * signed-out visit (#991), the square's picture for a signed-in one. The dev server serves the
+ * file as it is, with no names.
  */
-const signInFiles: Plugin = {
-  name: 'sign-in-files',
+const firstScript: Plugin = {
+  name: 'first-script',
+  apply: 'build',
+  buildStart() {
+    this.emitFile({ type: 'asset', name: 'first.js', source: readFileSync('public/first.js') });
+  },
   transformIndexHtml: {
     order: 'post',
     handler(html, { bundle }) {
       if (!bundle || !html.includes('src="/first.js"')) return html;
-      const chunks = Object.values(bundle).filter((f) => f.type === 'chunk');
+      const all = Object.values(bundle);
+      const chunks = all.filter((f) => f.type === 'chunk');
+      const assets = all.filter((f) => f.type === 'asset');
       const files = new Set<string>();
       const add = (name: string) => {
         const chunk = chunks.find((c) => c.fileName === name);
@@ -36,9 +45,23 @@ const signInFiles: Plugin = {
       const screens = chunks.find((c) => c.facadeModuleId?.endsWith('/auth/AuthScreens.tsx'));
       if (!screens) throw new Error('The sign-in screens have no file of their own');
       add(screens.fileName);
+      const square = sourcesOf('square', (file) => {
+        const path = `assets/places/${file}`;
+        const asset = assets.find((a) => a.originalFileNames.some((n) => n.endsWith(path)));
+        if (!asset) throw new Error(`The build has no ${path}`);
+        return `/${asset.fileName}`;
+      });
+      const first = assets.find((a) => a.names.includes('first.js'));
+      if (!first) throw new Error('The first script has no file');
+      const data = JSON.stringify({
+        sources: square.sources,
+        sizes: square.sizes,
+        srcSet: square.srcSet,
+      }).replaceAll('"', '&quot;');
+      const signIn = [...files].map((f) => `/${f}`).join(' ');
       return html.replace(
         'src="/first.js"',
-        `src="/first.js" data-sign-in="${[...files].map((f) => `/${f}`).join(' ')}"`,
+        `src="/${first.fileName}" data-sign-in="${signIn}" data-square="${data}"`,
       );
     },
   },
@@ -51,7 +74,7 @@ export default defineConfig({
   plugins: [
     react(),
     { name: 'site-url', transformIndexHtml: (html) => html.replaceAll('%SITE%', siteUrl()) },
-    signInFiles,
+    firstScript,
   ],
   build: {
     // A small lit cut-out would otherwise be written into the startup script as text, and so would a

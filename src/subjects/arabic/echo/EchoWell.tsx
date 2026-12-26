@@ -24,6 +24,7 @@ import { HearIt } from './HearIt.tsx';
 import { HEAR_MIN, hearable, hearOpen, hearPool, type HearSentence } from './hear.ts';
 import { Shadowing } from './Shadowing.tsx';
 import './echo.css';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
@@ -171,6 +172,7 @@ export function EchoWell({ api }: { api: SubjectApi }) {
           question={current}
           index={stage.index}
           count={stage.questions.length}
+          before={stage.answers.map((a) => a.right)}
           play={play}
           onAnswered={(right) => advance(stage, [...stage.answers, { question: current, right }])}
           onSkip={() => advance(stage, stage.answers)}
@@ -285,6 +287,7 @@ function Ask({
   question,
   index,
   count,
+  before,
   play: rawPlay,
   onAnswered,
   onSkip,
@@ -292,6 +295,8 @@ function Ask({
   question: PairQuestion;
   index: number;
   count: number;
+  /** Whether each earlier answer was right, for the combo mark. */
+  before: readonly boolean[];
   play: Play;
   onAnswered: (right: boolean) => void;
   onSkip: () => void;
@@ -348,37 +353,40 @@ function Ask({
           </button>
         ))}
       </div>
-      {picked !== null && (
-        <div className="arabic__feedback" aria-live="polite">
-          <p className={picked === question.answer ? 'arabic__good' : 'arabic__bad'}>
-            {picked === question.answer
-              ? 'Right!'
-              : `Not quite: it was ${question.kind === 'one' ? question[question.answer].gloss : pair[question.answer].label}.`}
-          </p>
-          <p>
-            <Ar className="arabic__example">{said.arabic}</Ar> ·{' '}
-            {'latin' in said ? said.latin : said.sound} ·{' '}
-            {'gloss' in said ? said.gloss : said.meaning}
-          </p>
-          {question.kind === 'one' && (
-            <p className="echo__both">
-              {SIDES.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className="arabic__play echo__hear"
-                  onClick={() => play(question[s].audio)}
-                >
-                  ▶ {question[s].gloss}
-                </button>
-              ))}
+      <div className="arabic__feedback" aria-live="polite">
+        {picked !== null && (
+          <>
+            <p className={picked === question.answer ? 'arabic__good' : 'arabic__bad'}>
+              {picked === question.answer
+                ? 'Right!'
+                : `Not quite: it was ${question.kind === 'one' ? question[question.answer].gloss : pair[question.answer].label}.`}
             </p>
-          )}
-          <Button onClick={() => onAnswered(picked === question.answer)} autoFocus>
-            Next
-          </Button>
-        </div>
-      )}
+            {picked === question.answer && <ComboMark before={before} />}
+            <p>
+              <Ar className="arabic__example">{said.arabic}</Ar> ·{' '}
+              {'latin' in said ? said.latin : said.sound} ·{' '}
+              {'gloss' in said ? said.gloss : said.meaning}
+            </p>
+            {question.kind === 'one' && (
+              <p className="echo__both">
+                {SIDES.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className="arabic__play echo__hear"
+                    onClick={() => play(question[s].audio)}
+                  >
+                    ▶ {question[s].gloss}
+                  </button>
+                ))}
+              </p>
+            )}
+            <Button onClick={() => onAnswered(picked === question.answer)} autoFocus>
+              Next
+            </Button>
+          </>
+        )}
+      </div>
     </div>
   );
 }

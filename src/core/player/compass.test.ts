@@ -177,6 +177,22 @@ describe('the compass in the square (the-road.md §6)', () => {
   });
 });
 
+describe('the road’s code (#137)', () => {
+  it('is asked for beside the progress, not after it, and a failure there changes nothing', async () => {
+    const asked: string[] = [];
+    const watching = guilds.map((g) => ({
+      ...g,
+      fetchRoad: () => (asked.push(g.id), Promise.reject(new Error('offline'))),
+    }));
+    let read = () => {};
+    const slow = new Promise<null>((done) => (read = () => done(null)));
+    const lines = loadCompass(watching, { ...sources({}), loadState: () => slow }, day);
+    expect(asked).toEqual(['morse', 'arabic']);
+    read();
+    await expect(lines).resolves.toHaveLength(2);
+  });
+});
+
 describe('the city errand (the-road.md §7)', () => {
   const errands = (chests: number) => cityErrands({ chests }).map((e) => [e.href, e.text]);
 

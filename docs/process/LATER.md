@@ -18,7 +18,6 @@ Checked against the code on 2026-11-17; issue numbers added 2026-11-29 (all park
 
 | Item | Where it was promised | Why it waits | What un-parks it |
 |---|---|---|---|
-| **Kill switches for songs and speech** in the admin dashboard (#862) | [ADR 0066](../decisions/0066-the-admin-dashboard.md), Adam's extras, 2026-12-13 | Adam left them out of the dashboard's first version. | Adam bringing it forward, or a spend spike. |
 
 ## After release 2.0 (Adam, 2026-12-25)
 
