@@ -210,7 +210,11 @@ export function MessagesView({
           type="button"
           className="admin__tab admin-fold"
           aria-expanded={closed}
-          onClick={onFold}
+          // Safari may give a tapped button no focus, and admin.css holds the page by it.
+          onClick={(e) => {
+            e.currentTarget.focus();
+            onFold?.();
+          }}
         >
           {closed ? 'Hide closed' : `Show closed (${done.length})`}
         </button>

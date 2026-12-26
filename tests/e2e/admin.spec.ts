@@ -2334,6 +2334,56 @@ test('Requests’ “Show all” stays where it was, with the bar below it on sc
   expect(await movedBy(fold, hasTouch)).toBeLessThan(2);
 });
 
+// The browser’s own anchoring held a card above the button, which the new cards then pushed away.
+test('Requests’ “Show all”, tapped mid-screen with players below, stays where it was', async ({
+  page,
+  hasTouch,
+}) => {
+  await page.setViewportSize({ width: 412, height: 839 });
+  await crowded(page, 6);
+  const fold = page.locator('#req-fold');
+  await atHeight(fold, 420);
+  expect(await movedBy(fold, hasTouch)).toBeLessThan(2);
+  await expect(fold).toBeInViewport({ ratio: 1 });
+  await expect(fold).toBeFocused();
+});
+
+// Safari may give a tapped button no focus, as a click from a script gives none.
+test('“Show closed” takes the focus on a tap that gave it none', async ({ page }) => {
+  await folds(page, 0);
+  const closed = page.locator('#mail-fold');
+  await closed.dispatchEvent('click');
+  await expect(closed).toHaveAttribute('aria-expanded', 'true');
+  await expect(closed).toBeFocused();
+});
+
+test('an Arabic line after an English one reads from the right, in a message and its answer', async ({
+  page,
+}) => {
+  const both = 'It froze.\nالدرس لا يعمل.';
+  await mailRoom(page, [
+    mail('m1', 'Dana', both),
+    mail('m2', 'Lee', 'Help', { closed_at: '2027-03-02T10:00:00Z', answer: both }),
+  ]);
+  await page.goto('/admin');
+  await page.getByRole('tab', { name: /^People/ }).click();
+  await page.getByRole('button', { name: 'Show closed (1)' }).click();
+  const texts = page.locator('.admin-message__words').filter({ hasText: 'It froze.' });
+  await expect(texts).toHaveCount(2);
+  /** Whether the Arabic line’s period is at its left end, where that line ends. */
+  const endsAtLeft = (el: Element) => {
+    const text = el.firstChild as Text;
+    const x = (i: number) => {
+      const range = document.createRange();
+      range.setStart(text, i);
+      range.setEnd(text, i + 1);
+      return range.getBoundingClientRect().x;
+    };
+    return x(text.length - 1) < x(text.data.indexOf('\n') + 1);
+  };
+  for (const p of await texts.all()) expect(await p.evaluate(endsAtLeft)).toBe(true);
+});
+
 test('Arabic words read from the right: the message, the answer and the answer box', async ({
   page,
 }) => {
