@@ -32,6 +32,8 @@ import { useDeskAudio, type Audio } from './deskAudio.ts';
 import '../lesson/lesson.css';
 import './send.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
@@ -67,6 +69,7 @@ export function SendDrill({
   /** Opens the wire to a friend (task 3.6); offered once the player has a friend. */
   onWire?: () => void;
 }) {
+  const replay = usePlayingAgain() !== null;
   const [hasFriend, setHasFriend] = useState(false);
   useEffect(() => {
     let live = true;
@@ -172,7 +175,9 @@ export function SendDrill({
     <section className="lesson send" aria-label="Sending practice">
       {saveFailed && (
         <p className="lesson__warning" role="alert">
-          Your drill couldn’t be saved. Check your connection and try again.
+          {replay
+            ? REPLAY_NOT_SAVED
+            : 'Your drill couldn’t be saved. Check your connection and try again.'}
         </p>
       )}
       {stage.kind === 'intro' && (
@@ -724,16 +729,20 @@ function LampIntro({
   onBegin: () => void;
   onPractice: () => void;
 }) {
+  const replay = usePlayingAgain() !== null;
   return (
     <div className="lesson__card wood-board lesson__start">
-      <p className="lesson__kicker">Trial · the Keyer’s rank</p>
+      <p className="lesson__kicker">{replay ? 'Trial' : 'Trial · the Keyer’s rank'}</p>
       <h2 className="lesson__title">The Lamp Signal</h2>
       <p>
         The beacon’s lamp has a shutter, and a keyer works it by hand. Send {LAMP_WORDS} common
-        words with the straight key. The tower must read {LAMP_PASS} of them, and your keying must
-        be {Math.round(1200 / KEYER_DIT_MS)} wpm or faster.
+        words with the straight key.
+        {!replay &&
+          ` The tower must read ${LAMP_PASS} of them, and your keying must be ${Math.round(1200 / KEYER_DIT_MS)} wpm or faster.`}
       </p>
-      {passed && <p className="lesson__note">Passed. You can send it again for practice.</p>}
+      {passed && !replay && (
+        <p className="lesson__note">Passed. You can send it again for practice.</p>
+      )}
       {ready ? (
         <Button onClick={onBegin}>Work the lamp</Button>
       ) : (
@@ -741,11 +750,13 @@ function LampIntro({
           Opens once you’ve learned all {MORSE_CHARS.length} characters.
         </p>
       )}
-      <div className="lesson__actions">
-        <Button kind="plain" onClick={onPractice}>
-          Practice sending
-        </Button>
-      </div>
+      {!replay && (
+        <div className="lesson__actions">
+          <Button kind="plain" onClick={onPractice}>
+            Practice sending
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -760,6 +771,30 @@ function LampResultCard({
   onPractice: () => void;
 }) {
   const { text, decoded, result, xp } = stage;
+  const sent = (
+    <dl className="send__compare">
+      <div>
+        <dt>The words</dt>
+        <dd>{text}</dd>
+      </div>
+      <div>
+        <dt>The tower read</dt>
+        <dd>{decoded.text || '—'}</dd>
+      </div>
+    </dl>
+  );
+  if (usePlayingAgain())
+    return (
+      <div className="lesson__card wood-board send__result">
+        <ReplayEnd
+          kind="words"
+          share={result.right / result.total}
+          score={`${result.right} / ${result.total}`}
+        >
+          {sent}
+        </ReplayEnd>
+      </div>
+    );
   return (
     <div className="lesson__card wood-board send__result">
       <p className={`lesson__pct${result.passed ? ' is-good' : ''}`}>
@@ -773,16 +808,7 @@ function LampResultCard({
             ? `The tower needs ${LAMP_PASS} words`
             : `Faster: ${Math.round(1200 / KEYER_DIT_MS)} wpm`}
       </h2>
-      <dl className="send__compare">
-        <div>
-          <dt>The words</dt>
-          <dd>{text}</dd>
-        </div>
-        <div>
-          <dt>The tower read</dt>
-          <dd>{decoded.text || '—'}</dd>
-        </div>
-      </dl>
+      {sent}
       <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
         <Button kind="plain" onClick={onPractice}>

@@ -39,7 +39,7 @@ test.describe('the Koch lesson in the Signal Tower (#31 concept)', () => {
 
     // The result: a score, the gate lamps and each letter's accuracy.
     await expect(page.locator('.lesson__pct')).toBeVisible({ timeout: 20_000 });
-    await expect(page.getByLabel(/of 2 runs at 90%/)).toBeVisible();
+    await expect(page.getByRole('img', { name: /of 2 runs at 90%/ })).toBeVisible();
     await expect(page.getByRole('button', { name: /Next run|Meet U/ })).toBeVisible();
 
     // Progress is saved: the letters met, then the run (state, then each letter's review and

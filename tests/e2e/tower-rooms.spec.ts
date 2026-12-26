@@ -29,7 +29,13 @@ const OPERATOR = {
   ranks: ['listener', 'keyer', 'operator'],
 };
 const LAST_TRIAL = { ...ALL, trials: [1, 2, 3, 4] };
-const RELIT = { ...ALL, trials: [1, 2, 3, 4, 5], ranks: ['listener'] };
+// The bar’s chapter is the road’s (#1578): where a test names it, every step before is walked.
+const walked = (steps: number) => ({
+  ...(morseSeed(steps) as ReturnType<typeof morseSeed> & object),
+  met: [...KOCH],
+});
+/** The beacon relit and the Listener rank taken, chapter 5’s sixteenth drill still to do. */
+const RELIT = { ...walked(54), sending: { drills: 15, ditMs: null } };
 /** Every step of the road done. */
 const END = morseSeed(MORSE_ROAD.length) as object;
 
@@ -459,7 +465,7 @@ test.describe('trials, lamps and the end of the road (#1005)', () => {
     });
 
   test('the last chapter has nine lamps and the Beacon’s Answer at the gate', async ({ page }) => {
-    await arrive(page, { unlocked: 34, met: [...KOCH.slice(0, 34)], trials: [1, 2, 3, 4] });
+    await arrive(page, { ...walked(44), met: [...KOCH.slice(0, 34)] });
     await tab(page, 'Ground floor').click();
     await expect(chapterButton(page)).toHaveAccessibleName('Chapter 5: The Beacon Speaks');
     await expect(lamps(page)).toHaveAccessibleName('2 of 9 lamps lit');
@@ -471,6 +477,9 @@ test.describe('trials, lamps and the end of the road (#1005)', () => {
 
   test('after the last trial the story tells how the beacon was relit', async ({ page }) => {
     await arrive(page, RELIT);
+    // The drill left is in the lamp room; the story and the gate are downstairs.
+    await inRoom(page, 'Lamp room');
+    await tab(page, 'Ground floor').click();
     await inRoom(page, 'Ground floor');
     await expect(sign(page, 'Face')).toHaveCount(0);
     await expect(go(page)).toBeVisible();
@@ -501,7 +510,9 @@ test.describe('trials, lamps and the end of the road (#1005)', () => {
     await expect(room(page).getByRole('button')).toHaveCount(3);
     await expect(room(page).getByRole('button', { name: /not open yet$/ })).toHaveCount(0);
     await chapterButton(page).click();
-    await expect(page.getByRole('dialog').getByText(/The beacon blazes/)).toBeVisible();
+    await expect(
+      page.getByRole('dialog').getByText(MORSE_ROAD.at(-1)?.beat ?? 'no end'),
+    ).toBeVisible();
     await page.keyboard.press('Escape');
     await rankButton(page).click();
     const rank = page.getByRole('dialog', { name: 'Ghost of the Ether' });
