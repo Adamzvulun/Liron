@@ -15,6 +15,7 @@ export const PHONE_SPECS = [
   'silent-recording',
   'admin',
   'admin-history',
+  'again-morse',
   'admin-no-answer',
   'admin-snags',
   'arabic-script',

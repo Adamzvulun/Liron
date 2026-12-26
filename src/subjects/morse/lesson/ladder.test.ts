@@ -10,19 +10,14 @@ const few = scoreCopy(['K', 'M'], ['K', 'M']);
 const poor = scoreCopy(['K', 'M', 'K', 'M'], ['K', 'K', 'K', 'K']);
 // The player’s own evening, wherever the test runs: the game counts local days.
 const day = (n: number) => new Date(2026, 11, n, 20);
-// Forty Winters passed, standard spacing at 20 wpm.
-const open: MorseProgress = { ...NEW_PROGRESS, rankTrials: [FINALE_ID], effWpm: 20 };
+// Forty Winters passed (so every letter is open), standard spacing at 20 wpm.
+const all: MorseProgress = { ...NEW_PROGRESS, unlocked: 41, effWpm: 20 };
+const open: MorseProgress = { ...all, rankTrials: [FINALE_ID] };
 
 describe('the speed ladder (#508)', () => {
   it('stays locked until Forty Winters is passed', () => {
     expect(nextRung(NEW_PROGRESS)).toBeUndefined();
-    const { next, rung } = climb(
-      { ...NEW_PROGRESS, effWpm: 20 },
-      NEW_PROGRESS,
-      good,
-      day(1),
-      false,
-    );
+    const { next, rung } = climb(all, NEW_PROGRESS, good, day(1), false);
     expect([rung, next.ladderDays]).toEqual([null, []]);
     expect(nextRung(open)).toBe(22);
   });
@@ -58,6 +53,11 @@ describe('the speed ladder (#508)', () => {
     expect(climb(open, open, good, day(1), true).next.ladderDays).toEqual([]);
     const spaced = { ...open, effWpm: 12 };
     expect(climb(spaced, spaced, good, day(1), false).next.ladderDays).toEqual([]);
+  });
+
+  it('reads the speed that was played, not a saved one over the ceiling (#1547)', () => {
+    const few10 = { ...open, unlocked: 10 };
+    expect(climb(few10, few10, good, day(1), false).next.ladderDays).toEqual([]);
   });
 
   it('counts at the top open speed only, not at a lowered one', () => {
