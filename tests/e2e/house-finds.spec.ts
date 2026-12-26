@@ -20,6 +20,7 @@ import {
   press,
   said,
   stands,
+  steppedBack,
   tapCell,
 } from './decorating.ts';
 import { expect, expectCrash, test } from './fixtures.ts';
@@ -97,6 +98,7 @@ async function doneAndLeave(page: Page) {
   await expect(button(page, 'Saving…')).toBeVisible();
   await page.goBack();
   await expect(page.locator('.deco__say')).toContainText('is still being saved');
+  await steppedBack(page);
   await page.goBack();
   await expect(button(page, 'Decorate')).toBeVisible();
 }

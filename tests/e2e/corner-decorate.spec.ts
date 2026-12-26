@@ -43,6 +43,7 @@ import {
   everyDiamond,
   linesSaid,
   aMoment,
+  steppedBack,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
@@ -1687,6 +1688,7 @@ test.describe('Back from Decorate', () => {
   async function warned(page: Page) {
     await page.goBack();
     await expect(page.locator('.deco__say')).toHaveText(UNSAVED);
+    await steppedBack(page);
     await lineInSight(page, UNSAVED);
     await expect(diamonds(page)).toHaveCount(COLS * ROWS);
     await expect(page).toHaveURL(HOUSE);
@@ -1811,6 +1813,7 @@ test.describe('Back from Decorate', () => {
       await button(page, 'Done').click();
       await page.goBack();
       await expect(page.locator('.deco__say')).toContainText('is still being saved');
+      await steppedBack(page);
       await page.goBack();
       await closed(page);
       // Not over a room about to change.
@@ -2107,6 +2110,7 @@ test.describe('a save that outlasts its Decorate', () => {
   async function leaveDecorate(page: Page) {
     await page.goBack();
     await expect(page.locator('.deco__say')).toContainText('is still being saved');
+    await steppedBack(page);
     await page.goBack();
     await expect(button(page, 'Decorate')).toBeVisible();
   }

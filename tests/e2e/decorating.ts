@@ -488,6 +488,13 @@ export async function linesSaid(page: Page, css: string) {
   return () => page.evaluate(() => (window as unknown as { lines: string[] }).lines);
 }
 
+/**
+ * After a Back that Decorate refused, its line shows before the app has stepped forward again
+ * (backStep.ts). A Back ahead of that is no player’s: Chrome drops it, and the save it cuts fails.
+ */
+export const steppedBack = (page: Page) =>
+  page.waitForFunction(() => !!(history.state as { wmStep?: number } | null)?.wmStep);
+
 /** A second press counts once the first is too long ago to be a double tap (500 ms). */
 export async function aMoment(page: Page) {
   const then = await page.evaluate(() => performance.now());
