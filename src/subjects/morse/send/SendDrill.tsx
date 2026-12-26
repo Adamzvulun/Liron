@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { parseProgress, unlockedChars, type MorseProgress } from '../lesson/progress.ts';
 import { scoreCopy, type RunScore } from '../lesson/score.ts';
@@ -370,6 +370,86 @@ export function Keying({
     onDone(marks, (last.up - (started.current ?? last.down)) / 1000);
   };
 
+  // The text moves along with the player: the row of the letter asked for is on top of its
+  // window, or second where three rows show. It waits a moment, so the last letter's mark is seen.
+  const words = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const box = words.current;
+    const letters = box?.querySelectorAll<HTMLElement>('.send__char');
+    const here = letters?.[Math.min(sent.length, letters.length - 1)];
+    const last = letters?.[letters.length - 1];
+    if (!box || !here || !last) return;
+    const measure = () =>
+      box.toggleAttribute('data-long', last.offsetTop + last.offsetHeight > box.clientHeight);
+    measure();
+    const follow = () => {
+      measure();
+      const row = here.offsetHeight + parseFloat(getComputedStyle(box).rowGap);
+      box.scrollTop = here.offsetTop - (box.clientHeight > 3 * here.offsetHeight ? row : 0);
+    };
+    const seen =
+      here.offsetTop >= box.scrollTop &&
+      here.offsetTop + here.offsetHeight <= box.scrollTop + box.clientHeight;
+    const wait = setTimeout(follow, seen ? 300 : 0);
+    window.addEventListener('resize', follow);
+    return () => {
+      clearTimeout(wait);
+      window.removeEventListener('resize', follow);
+    };
+    // decoded.text: every letter read brings back a window the player scrolled.
+  }, [sent.length, decoded.text, text]);
+
+  // Where the three buttons wrap, Hear it takes the first row, under the key's middle: a thumb
+  // that slips off the key must not wipe the line. CSS can't tell that a row has wrapped, so it is
+  // measured, and the order is changed in the page itself: Tab goes as the eye does (WCAG 2.4.3).
+  const actions = useRef<HTMLDivElement>(null);
+  const [stacked, setStacked] = useState(false);
+  useLayoutEffect(() => {
+    const row = actions.current;
+    if (!row || free || onEdge) return;
+    const buttons = [...row.querySelectorAll('button')];
+    const measure = () => {
+      // The same sum in either order, so the answer can't flip back and forth.
+      const wide = buttons.reduce((sum, b) => sum + b.getBoundingClientRect().width, 0);
+      const gaps = (buttons.length - 1) * parseFloat(getComputedStyle(row).columnGap || '0');
+      setStacked(wide + gaps > row.getBoundingClientRect().width + 0.1);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(measure);
+    [row, ...buttons].forEach((el) => watch.observe(el));
+    return () => watch.disconnect();
+  }, [free, onEdge]);
+
+  const startOver = (
+    <Button
+      key="over"
+      kind="plain"
+      onClick={() => {
+        setMarks([]);
+        // On the wire the clock runs on: the friend's playback is timed by it.
+        if (!onEdge) started.current = null;
+      }}
+    >
+      {onEdge ? 'Clear' : 'Start over'}
+    </Button>
+  );
+  const hearIt = !free && (
+    <span key="hear" className="send__hear">
+      <Button
+        kind="plain"
+        onClick={() =>
+          void audio()?.player.play(text, {
+            charWpm: Math.min(20, Math.max(8, Math.round(wpmFor(decoded.ditMs)))),
+            effWpm: Math.min(20, Math.max(5, Math.round(wpmFor(decoded.ditMs)))),
+          })
+        }
+      >
+        Hear it
+      </Button>
+    </span>
+  );
+
   let i = 0;
   return (
     <div className="lesson__card wood-board send__desk">
@@ -377,7 +457,13 @@ export function Keying({
         {onEdge ? 'Your key' : free ? 'Key your own words' : 'Key this'}
       </p>
       {!free && (
-        <p className="send__target" aria-label={`Key: ${text}`}>
+        <p
+          className="send__target"
+          ref={words}
+          tabIndex={0}
+          role="group"
+          aria-label={`Key: ${text}`}
+        >
           {text.split(' ').map((group, g) => (
             <span key={g} className="send__group">
               {sendable(group).map((c, k) => {
@@ -403,10 +489,7 @@ export function Keying({
       )}
       <p className="send__read" aria-live="polite">
         <span className="send__read-label">{readLabel}</span>
-        <span className="send__read-text">
-          {decoded.text || (decoded.keying ? '' : '…')}
-          {decoded.keying && <span className="send__keying" aria-label="keying" />}
-        </span>
+        <ReadText label={readLabel} decoded={decoded} />
       </p>
       <Strip marks={marks} downAt={downAt} now={now} />
       <button
@@ -434,30 +517,8 @@ export function Keying({
           <span className="send__touch">Hold to key</span>
         </span>
       </button>
-      <div className="lesson__actions">
-        {!free && (
-          <Button
-            kind="plain"
-            onClick={() =>
-              void audio()?.player.play(text, {
-                charWpm: Math.min(20, Math.max(8, Math.round(wpmFor(decoded.ditMs)))),
-                effWpm: Math.min(20, Math.max(5, Math.round(wpmFor(decoded.ditMs)))),
-              })
-            }
-          >
-            Hear it
-          </Button>
-        )}
-        <Button
-          kind="plain"
-          onClick={() => {
-            setMarks([]);
-            // On the wire the clock runs on: the friend's playback is timed by it.
-            if (!onEdge) started.current = null;
-          }}
-        >
-          {onEdge ? 'Clear' : 'Start over'}
-        </Button>
+      <div className={`lesson__actions${stacked ? ' is-stacked' : ''}`} ref={actions}>
+        {stacked ? [hearIt, startOver] : [startOver, hearIt]}
         {!onEdge && (
           <Button onClick={finishNow} disabled={!marks.length}>
             Done
@@ -465,6 +526,60 @@ export function Keying({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * The line of what was read. Its newest end comes into sight at each letter; a finger, the mouse
+ * wheel or the arrow keys look back.
+ */
+export function ReadText({
+  label,
+  decoded,
+  testId,
+}: {
+  label: string;
+  decoded: Decoded;
+  testId?: string;
+}) {
+  const line = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = line.current;
+    if (!el) return;
+    const end = () => (el.scrollLeft = el.scrollWidth);
+    end();
+    window.addEventListener('resize', end);
+    return () => window.removeEventListener('resize', end);
+  }, [decoded.text, decoded.keying]);
+  // A plain mouse wheel only turns up and down. Not React's onWheel: it can't stop the page.
+  useEffect(() => {
+    const el = line.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      // With Ctrl it zooms the page, a pinch on a trackpad too.
+      if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      // At either end the wheel is the page's again. (A pixel over: scrollLeft may be a fraction.)
+      const more = e.deltaY < 0 ? el.scrollLeft : el.scrollWidth - el.clientWidth - el.scrollLeft;
+      if (more < 1) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, []);
+
+  return (
+    <span
+      className="send__read-text"
+      data-testid={testId}
+      ref={line}
+      tabIndex={0}
+      role="group"
+      aria-label={label}
+    >
+      {decoded.text || (decoded.keying ? '' : '…')}
+      {decoded.keying && <span className="send__keying" aria-label="keying" />}
+    </span>
   );
 }
 

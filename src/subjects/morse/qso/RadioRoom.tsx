@@ -36,7 +36,7 @@ import {
   type Contact,
   type Operator,
 } from './onAir.ts';
-import { FreeTurn, HearTurn, KeyTurn, type Copies as TurnCopies } from './Turns.tsx';
+import { FreeTurn, HearTurn, KeyTurn, type Copies as TurnCopies, Quoted } from './Turns.tsx';
 import '../lesson/lesson.css';
 import '../send/send.css';
 import '../../../core/ui/panel.css';
@@ -515,8 +515,8 @@ function Turn({
           readRight={keyedRight}
           asksAgain={(missed) => (
             <>
-              {op.name} sends <strong>{op.agn}</strong> They read “{missed || '…'}”. Send it once
-              more.
+              {op.name} sends <strong>{op.agn}</strong> They read <Quoted read={missed} />. Send it
+              once more.
             </>
           )}
           onMissed={() => {

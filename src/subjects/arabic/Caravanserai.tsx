@@ -99,6 +99,8 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
   const facts = useRoadFacts();
   const readRoad = useMemo(() => roadReader(facts), [facts]);
   const journey = useMemo(() => arabicJourney(facts), [facts]);
+  /** The step last visited from the journey. */
+  const [visited, setVisited] = useState('');
   const toHall = useCallback(() => show('hall'), [show]);
   const back = useCallback(() => window.history.back(), []);
   const card = cardFor(view);
@@ -126,7 +128,10 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
           place={pictureOf(view)}
           onBack={toHall}
           onOpen={go}
-          onVisit={(door) => visit(DOORS.find((d) => d === door) ?? 'journey')}
+          onVisit={(door, step) => {
+            setVisited(step);
+            visit(DOORS.find((d) => d === door) ?? 'journey');
+          }}
           loading="Lighting the lamps…"
           failed="The inn’s ledger couldn’t be read."
           text={beat}
@@ -157,7 +162,7 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
             ) : view === 'phrases' ? (
               <CoffeeCorner api={api} />
             ) : view === 'echo' ? (
-              <EchoWell api={levelApi} />
+              <EchoWell api={levelApi} shadowFirst={over && visited === 'in-hassans-voice'} />
             ) : view === 'chat' ? (
               <InnChat api={api} />
             ) : view === 'song' ? (
