@@ -50,7 +50,7 @@ describe('the callsign rush (#156)', () => {
 
   it('scores the speeds of the calls copied right', () => {
     const s = summarizeRush(calls);
-    expect(s).toEqual({ score: 42, right: 2, topWpm: 22 });
+    expect(s).toEqual({ score: 42, right: 2, topWpm: 22, comboXp: 0 });
     expect(xpForRush(s)).toBe(2);
     const next = applyRush({ ...NEW_PROGRESS, rush: { runs: 1, best: 50, topWpm: 30 } }, s);
     expect(next.rush).toEqual({ runs: 2, best: 50, topWpm: 30 });

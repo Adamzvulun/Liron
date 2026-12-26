@@ -133,6 +133,8 @@ type World = {
   heads?: object[];
   verdicts?: object[];
   file?: object | null;
+  // Who stands in line for GitHub's places (places.sh).
+  line?: object[];
   checks?: 'green' | 'red' | 'running';
   dirty?: boolean;
   checkpoint?: string;
@@ -189,6 +191,11 @@ function answers(w: World) {
         content: Buffer.from(w.raw ?? JSON.stringify(file)).toString('base64'),
       },
     }),
+    ...(w.line && {
+      'contents/places.json?ref=claude/places': {
+        content: Buffer.from(JSON.stringify({ v: 1, line: w.line, held: [] })).toString('base64'),
+      },
+    }),
     'check-runs': { total_count: 1, check_runs: [run] },
     'pulls/': { mergeable_state: w.dirty ? 'dirty' : 'clean' },
   };
@@ -207,6 +214,28 @@ const built = { prs: [pr(7)], issues: [], pieces: '#7' };
 const head = (need: string) => [{ piece: 7, sha: sha(7), need }];
 
 describe('pulse.sh report: each reason', () => {
+  it('PAUSED: a piece in line for GitHub’s places, with its place in the line', () => {
+    const at = (pr: number, extra: object = {}) => ({
+      ...{ pr, kind: 'full', jobs: 13, sid: '', fix: false, rank: 999, left: false },
+      ...{ joined: ago(30), beat: ago(2) },
+      ...extra,
+    });
+    const world = { ...built, prs: [pr(7, { draft: true })], heads: head('fix') };
+    const line = [at(7), at(8, { joined: ago(40) }), at(9, { beat: ago(16) })];
+    const sentBack = [1, 2, 3].map((n) => ({
+      ...{ piece: 7, sha: sha(n), kind: 'reviewer', pass: false },
+      at: ago(60),
+    }));
+    const out = report({ ...world, line, verdicts: sentBack });
+    expect(out).toMatch(/PAUSED #7: 2nd in line, since \d\d:\d\d UTC/);
+    expect(out).not.toMatch(/FORGOT|STUCK/);
+    expect(reason(out)).toBe('WAITING');
+    // A waiter that died or left is not in line.
+    for (const gone of [{ beat: ago(16) }, { left: true }])
+      expect(report({ ...world, line: [at(7, gone)] })).toContain('FORGOT #7: draft, no builder');
+    expect(report({ ...world, line: [{ ...at(7), sid: '$(x)' }] })).toContain('FORGOT #7');
+  });
+
   it('FINISHED: no listed piece is open', () => {
     const out = report({ pieces: '#7, #8', issues: [] });
     expect(reason(out)).toBe('FINISHED');
