@@ -1,7 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { WarePicture } from '../home/corner/WarePicture.tsx';
 import type { Look } from '../avatar/looks.ts';
-import { NO_ANSWER, type MarketStall, type Ware } from '../progress/store.ts';
+import {
+  NO_ANSWER,
+  NO_ANSWER_PURSE,
+  WARE_GONE,
+  type MarketStall,
+  type Ware,
+} from '../progress/store.ts';
 import { Link } from '../Link.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
@@ -53,6 +59,8 @@ function WareArt({
 const lookWords = (w: Ware) =>
   forHome(w) ? 'See it at home' : w.slot === 'pet' ? 'See it with you' : 'Try it on';
 
+const STILL_UNREAD = 'The stall couldn’t be read again. Check your connection.';
+
 /**
  * The Market's stall (#49): 5 wares a day, bought with gold. The database checks the stock, the
  * price and what you own; the stall only shows what it's told.
@@ -88,19 +96,25 @@ export function Market({
   const moved = useRef(-Infinity);
   // The newest press to buy: an older one that fails late says nothing (#1418).
   const tries = useRef(0);
-  // Why a gift couldn't go, for when its ware has left the stall.
-  const [unsent, setUnsent] = useState<{ id: string; text: string } | null>(null);
+  // What came of a gift, for when its ware has left the stall.
+  const [sent, setSent] = useState<{ id: string; text: string; ok: boolean } | null>(null);
+  // “Try again” is reading.
+  const [asking, setAsking] = useState(false);
+  // Its presses: only the newest one’s read ends the reading.
+  const asks = useRef(0);
   // Words about a ware that is no longer on the stall are said over the wares (#1418).
   const offStall = (of: { id: string; text: string } | null) =>
     of && stall && !stall.wares.some((w) => w.id === of.id) ? of.text : '';
-  const gone = offStall(unsent) || offStall(said);
+  const gone = offStall(sent) || offStall(said);
   const goneLine = useRef<HTMLParagraphElement>(null);
   // A stall already out couldn’t be read again.
   const unread = failed && !!stall;
-  // The wares, and whether that line is over them: either change moves what is under a finger.
-  const board = stall && `${stall.wares.map((w) => w.id).join()} ${unread}`;
+  // The day’s wares and that line: a change of either moves what is under a finger.
+  const board = stall && `${stall.day} ${stall.wares.map((w) => w.id)} ${unread}`;
   // The last of the wares’ controls, or that line’s button, to have the focus.
   const held = useRef<Element>(null);
+  // The ware it was on.
+  const heldWare = useRef<Element>(null);
   const boardWas = useRef(board);
   const rescued = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -123,12 +137,18 @@ export function Market({
     if (at === document.body || (price?.contains(at) && at?.matches(':disabled')))
       price?.focus({ preventScroll: true });
   }, [said]);
-  // What had the focus went, with its ware, the line or old words: on to the first ware.
+  // What had the focus went, with its ware, the line or old words: on to its ware’s way to give,
+  // if that is still there (a friends list closed by a new day), else to the first ware.
   useLayoutEffect(() => {
-    if (held.current?.isConnected !== false || document.activeElement !== document.body) return;
-    rescued.current = wares.current?.querySelector<HTMLElement>('[data-price]') ?? null;
+    const at = document.activeElement;
+    const emptied = at === goneLine.current && !gone;
+    if (!emptied && (held.current?.isConnected !== false || at !== document.body)) return;
+    const own =
+      heldWare.current?.isConnected &&
+      heldWare.current.querySelector<HTMLElement>('.gift__open:enabled');
+    rescued.current = own || (wares.current?.querySelector<HTMLElement>('[data-price]') ?? null);
     rescued.current?.focus({ preventScroll: true });
-  }, [board, said]);
+  }, [board, said, gone]);
   // Your walls and floor, read once a stall with something for the house is out.
   const [home, setHome] = useState<Home>();
   const [reads, setReads] = useState(0);
@@ -209,13 +229,26 @@ export function Market({
     setDrawn((n) => n + 1);
     reread();
   };
-  const load = useCallback(() => void onLoad().then((ok) => setFailed(!ok)), [onLoad]);
+  const load = useCallback(() => onLoad().then((ok) => setFailed(!ok)), [onLoad]);
+  // By hand, so it shows; the reads that come by themselves change nothing until they answer.
+  const again = () => {
+    const mine = ++asks.current;
+    setAsking(true);
+    const done = () => {
+      if (mine === asks.current) setAsking(false);
+    };
+    const late = setTimeout(done, LATE_AFTER_MS);
+    void load().finally(() => {
+      clearTimeout(late);
+      done();
+    });
+  };
   const retry = () => {
     setFailed(false);
-    load();
+    void load();
   };
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
   // The time left is read from the clock at each look, never counted: a phone sleeps.
   const [now, setNow] = useState(Date.now);
@@ -229,6 +262,11 @@ export function Market({
   if (day !== dayShown) {
     setDayShown(day);
     setFailed(false);
+    // Of the failed tries, only these are still true of the new day.
+    const stale = (of: { text: string; ok: boolean }) =>
+      !of.ok && ![NO_ANSWER, NO_ANSWER_PURSE, WARE_GONE].includes(of.text);
+    setSaid((s) => (s && stale(s) ? null : s));
+    setSent((s) => (s && stale(s) ? null : s));
   }
   useLayoutEffect(() => {
     if (!before.current || Date.now() < due.current) before.current = day;
@@ -240,8 +278,14 @@ export function Market({
       const at = Date.now();
       if (due.current && at >= due.current) {
         // Yesterday’s words aren’t said over today’s wares; a buy under way says its own after.
+        // Words that go move the wares: a tap right then buys nothing.
+        if (
+          goneLine.current?.textContent ||
+          wares.current?.querySelector('.market__said:not(:empty)')
+        )
+          moved.current = performance.now();
         setSaid(null);
-        setUnsent(null);
+        setSent(null);
         if (before.current) setMidnight({ from: before.current });
       }
       due.current = nextMidnight(new Date(at));
@@ -260,7 +304,7 @@ export function Market({
   }, []);
   // Reads until the stall’s day has turned; a buy under way is finished first.
   useEffect(() => {
-    if (midnight && buying === null && day === midnight.from) return askAgain(load);
+    if (midnight && buying === null && day === midnight.from) return askAgain(() => void load());
   }, [midnight, buying, day, load]);
   if (!stall) {
     return failed ? (
@@ -279,7 +323,7 @@ export function Market({
   const buy = async (w: Ware, pointer: boolean) => {
     const mine = ++tries.current;
     setBuying(w.id);
-    setUnsent(null);
+    setSent(null);
     // Cleared, so the same words are said again for this press.
     setSaid((s) => (s?.id === w.id ? null : s));
     // No answer yet: the buttons work again, and a late answer still counts (#1418).
@@ -300,9 +344,11 @@ export function Market({
     ? {
         friends: giving.friends,
         give: async (friend, item) => {
-          setUnsent(null);
+          setSent(null);
+          const ware = stall.wares.find((w) => w.id === item) as Ware;
           const problem = await giving.give(friend, item);
-          if (problem) setUnsent({ id: item, text: problem });
+          const text = problem ?? `${wareName(ware)} is on its way to ${friend.name}.`;
+          setSent({ id: item, text, ok: !problem });
           return problem;
         },
       }
@@ -327,8 +373,20 @@ export function Market({
         <p className="market__unread" role="status">
           {unread && (
             <>
-              The stall couldn’t be read again. Check your connection.{' '}
-              <Button kind="plain" onClick={load} onFocus={(e) => (held.current = e.currentTarget)}>
+              {/* Other words while it reads, so a second failure is said again. The longer ones
+                  keep their room, so nothing moves from under a finger. */}
+              <span className="market__unread-words" data-room={STILL_UNREAD}>
+                <span>{asking ? 'Reading the stall…' : STILL_UNREAD}</span>
+              </span>
+              <Button
+                kind="plain"
+                busy={asking}
+                onClick={again}
+                onFocus={(e) => {
+                  held.current = e.currentTarget;
+                  heldWare.current = null;
+                }}
+              >
                 Try again
               </Button>
             </>
@@ -359,7 +417,10 @@ export function Market({
         <ul
           className="market__wares"
           ref={wares}
-          onFocus={(e) => (held.current = e.target)}
+          onFocus={(e) => {
+            held.current = e.target;
+            heldWare.current = e.target.closest('li');
+          }}
           // A held Enter is one press: the shield's Buy stays on, and would buy the next one.
           onKeyDownCapture={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
           // For a moment after a press moves the wares no tap or click lands: the second of a double
@@ -446,6 +507,7 @@ export function Market({
                   {offer && offer.friends.length > 0 && w.kind !== 'functional' && (
                     <GiftOffer
                       item={w.id}
+                      day={stall.day}
                       name={wareName(w)}
                       price={w.price}
                       affordable={affordable}

@@ -14,6 +14,7 @@ import {
   type Wallet,
   Unreachable,
   MARKET_UNREACHED,
+  WARE_GONE,
 } from '../progress/store.ts';
 import { reportError } from '../errorReport.ts';
 import { plaques, type MyAchievements } from '../achievements/achievements.ts';
@@ -178,7 +179,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         : /already owned/.test(m)
           ? 'You already have this.'
           : /not for sale today/.test(m)
-            ? 'That’s gone; the stall has new wares today.'
+            ? WARE_GONE
             : null;
       if (why) {
         // The purse or the stall moved elsewhere: show them as they are (#1418).
