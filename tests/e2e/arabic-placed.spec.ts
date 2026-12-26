@@ -848,3 +848,24 @@ test('a placed player sits with the regular of their own chapter at the inn', as
   await expect(page.getByText(who(2))).toHaveCount(0);
   await expect(page.locator('main')).not.toContainText(/Painted Sign first/);
 });
+
+test('going back keeps the singer’s corner open for someone with a song there', async ({
+  page,
+}) => {
+  await listenForAudio(page);
+  const calls: SubjectCall[] = [];
+  const state = { ...THREE_CHAPTERS, placed: 12, words: { chapter: 5 } };
+  const song = { video_id: 'abcdefghijk', opened_at: '2026-12-01T10:00:00Z', nudge: 0 };
+  await signedIn(page, [], calls, state, ROWS, {
+    song: { songbook: [song], songbook_lines: [], songs: [], song_fixes: [] },
+  });
+  await page.goto('/caravanserai');
+  await openRank(page);
+  await press(page, button(page, BEGINNING));
+  await press(page, button(page, AGAIN));
+  await expect.poll(() => states(calls).at(-1)).toMatchObject({ placed: 0, songKept: true });
+  await page.keyboard.press('Escape');
+  await pastDoubleTap(page);
+  await press(page, page.getByRole('tab', { name: /^Common room/ }));
+  await expect(sign(page, /The singer’s corner/)).toContainText('Your songbook');
+});

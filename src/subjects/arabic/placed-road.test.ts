@@ -1,5 +1,6 @@
 // The road, the journey and the way a placed player is carried along them (#1550).
 import { describe, expect, it } from 'vitest';
+import type { RoadStep } from '../../core/road/road.ts';
 import { arabicJourney } from './journey.tsx';
 import { LESSON_COUNT } from './letters.ts';
 import { NEW_PROGRESS, place } from './progress.ts';
@@ -7,7 +8,7 @@ import { ARABIC_ROAD, arabicDone, arabicRoad } from './road.ts';
 
 const CTX = { today: '2026-12-26', partner: 'ready', licensee: true, due: 0 } as const;
 const journey = arabicJourney({ partner: 'ready', licensee: true });
-const step = (id: string) => ARABIC_ROAD.find((s) => s.id === id)!;
+const step = (id: string) => ARABIC_ROAD.find((s) => s.id === id) as RoadStep;
 const nextId = (known: number) => {
   const now = arabicRoad(place(NEW_PROGRESS, known), CTX).now;
   return now.kind === 'step' ? now.step.id : undefined;
