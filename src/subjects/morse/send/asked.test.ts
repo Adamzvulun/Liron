@@ -341,6 +341,7 @@ const keyGaps = (
   dit: number,
   gap: Gap = spaced([3, 7], dit),
   off: () => number = () => 1,
+  dah = 3 * dit,
 ): Mark[] => {
   const marks: Mark[] = [];
   let t = 0;
@@ -354,7 +355,7 @@ const keyGaps = (
         n++;
         [...code].forEach((e, i) => {
           if (marks.length) t += (i ? dit : before) * off();
-          const up = t + (e === '-' ? 3 : 1) * dit * off();
+          const up = t + (e === '-' ? dah : dit) * off();
           marks.push({ down: t, up });
           t = up;
         });
@@ -726,5 +727,75 @@ describe('the far station, keyed by a hand that stops to think (#1556)', () => {
   it('refuses a line with a letter missed', () => {
     const missed = key(line.replace('NILS', 'NIS'), HANDS.thinker as Hand, 3).marks;
     expect(keyedRight(line, readAsked(missed, line).text)).toBe(false);
+  });
+});
+
+describe('a hand so slow that its dahs pass for a held key (#1556)', () => {
+  const SLOW = [
+    [200, 1000],
+    [250, 1000],
+    [300, 1000],
+    [350, 1100],
+    [400, 1200],
+    [500, 1500],
+  ] as const;
+  const LINES = ['MKM KMK', 'MOM TOT', 'CAT DOG', 'TEA', 'E T', 'T', drill(1), drill(2)];
+
+  it.each(SLOW)('reads right keying at a %i ms dit and a %i ms dah', (dit, dah) => {
+    const wrong: string[] = [];
+    for (const [row, line] of LINES.entries()) {
+      const words = line.split(' ').map(codes);
+      for (const spacing of [SPACINGS[0], SPACINGS[4]]) {
+        for (const rough of [false, true]) {
+          const usual = spaced(spacing, dit);
+          const hand = rough ? uneven(row + 1, usual) : { gap: usual, off: () => 1 };
+          const marks = keyGaps(words, dit, hand.gap, hand.off, dah);
+          for (const startDitMs of [undefined, 100, 200]) {
+            const read = (n: number) =>
+              readAsked(marks.slice(0, n), line, { startDitMs, now: marks[n]?.down });
+            const got = read(marks.length);
+            const where = `${spacing.join('/')}${rough ? ' uneven' : ''}, saved ${startDitMs}`;
+            if (got.text !== line || got.slots.some((s) => s !== 'right'))
+              wrong.push(`${where}: ${line} -> ${got.text}`);
+            // As the screen has it, press by press: a letter shown right stays right.
+            let before = read(0);
+            for (let n = 1; n <= marks.length; n++) {
+              const live = read(n);
+              if (before.slots.some((s, i) => s === 'right' && live.slots[i] !== 'right'))
+                wrong.push(`${where}: ${line}, a right letter lost at press ${n}`);
+              before = live;
+            }
+          }
+        }
+      }
+    }
+    expect(wrong.slice(0, 8)).toEqual([]);
+  });
+
+  it('shows a slow newcomer’s very first T', () => {
+    expect(readAsked(marksOf(1000), 'T').slots).toEqual(['right']);
+    expect(readAsked(marksOf(1200), 'TEA', { now: 2000 }).slots[0]).toBe('right');
+  });
+
+  it('leaves out a held key among an ordinary hand’s letters that are all dahs', () => {
+    const clean = keyGaps('MOM TOT'.split(' ').map(codes), 100);
+    for (const at of [0, 2, clean.length]) {
+      const from = at ? (clean[at - 1]?.up ?? 0) + 500 : 0;
+      const marks = [
+        ...clean.slice(0, at),
+        { down: from, up: from + 1000 },
+        ...clean.slice(at).map((m) => ({ down: m.down + 2000, up: m.up + 2000 })),
+      ];
+      const read = readAsked(marks, 'MOM TOT');
+      expect(read.text, `before press ${at}`).toBe('MOM TOT');
+      expect(read.marks, `before press ${at}`).toHaveLength(clean.length);
+    }
+  });
+
+  it('is not thrown off a slow hand’s dahs by one brush of the key', () => {
+    const marks = keyGaps('CAT DOG'.split(' ').map(codes), 200, undefined, undefined, 1000);
+    const from = (marks.at(-1)?.up ?? 0) + 3000;
+    const read = readAsked([...marks, { down: from, up: from + 20 }], 'CAT DOG');
+    expect(read.slots).toEqual(Array(6).fill('right'));
   });
 });

@@ -42,11 +42,12 @@ const RECENT = 12;
 const RECENT_BETWEEN = 8;
 
 /**
- * A press longer than this is a held key (trying the tone, a thumb left there), not a dah: it
- * joins no letter and says nothing about the speed. The slowest honest dah we key in tests is
- * 900 ms. Someone slower than that is judged by their own dits, once both kinds are heard.
+ * Only a press over this can be a held key (trying the tone, a thumb left there), which joins no
+ * letter and says nothing about the speed. A slow hand’s dahs are longer too, so such a press is
+ * judged by the hand: it is held if over seven times its short presses, or, where the line asks
+ * for no dit to compare with, if no other press is even half as long.
  */
-const LONGEST_MS = 950;
+const LONG_MS = 950;
 
 const median = (xs: readonly number[]) =>
   [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)] ?? 0;
@@ -120,6 +121,16 @@ export function readAsked(
   const dahs: number[] = [];
   const inside: number[] = [];
   const between: number[] = [];
+  // By all the presses, not those read so far: a slow hand’s dits may come after its first dah.
+  const pressed = marks.map((m) => m.up - m.down).sort((a, b) => a - b);
+  // The second shortest, so one brush of the key doesn’t make every long dah a held one.
+  const short = pressed[pressed.length > 2 ? 1 : 0] ?? 0;
+  const noDits = !asked.some((c) => codeFor(c)?.includes('.'));
+  const heldKey = (ms: number) =>
+    ms > LONG_MS &&
+    (ms > 7 * short ||
+      (noDits && pressed.length > 1 && pressed.filter((other) => other >= ms / 2).length < 2));
+
   const out: Reading = {
     text: '',
     marks: [],
@@ -170,7 +181,7 @@ export function readAsked(
     if (!u) {
       const apart = median(groupGaps);
       return (
-        short.every((ms) => ms <= Math.max(350, 3.5 * guess)) &&
+        short.every((ms) => ms <= Math.max(600, 3.5 * guess)) &&
         long.every(
           (ms) =>
             ms >= Math.min(105, 1.05 * guess) &&
@@ -300,8 +311,7 @@ export function readAsked(
 
   let prev: Mark | undefined;
   for (const m of marks) {
-    const u = usual();
-    if (m.up - m.down > Math.max(LONGEST_MS, u?.both ? 4 * u.dit : 0)) continue;
+    if (heldKey(m.up - m.down)) continue;
     if (prev) {
       const gap = m.down - prev.up;
       if (gap > letterGap()) {
