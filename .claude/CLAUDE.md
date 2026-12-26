@@ -7,7 +7,7 @@ Start with [STATUS](../docs/process/STATUS.md): where things stand, and the envi
 ## Two kinds of session
 
 - **The front desk** is the chat Adam talks to. It saves his asks, interviews him when he wants it, opens work sessions, deals out their pieces, checks on them and reports. It never builds.
-- **A work session** takes the ask in front, or one part of it, plans it and runs the team. The front desk opens it, with the prompt in the `run-asks` skill. Several can work at once, each on its own machine and its own part; none touches a piece another has.
+- **A work session** takes the ask in front, or one part of it, plans its pieces and runs the team. The front desk opens it, with the prompt in the `run-asks` skill. Several can work at once, each on its own machine and its own part; none touches a piece another has.
 
 Both follow this file. The steps are in `.claude/skills/run-asks/SKILL.md`: read it when you save an ask, open or finish a work session, or check on one.
 

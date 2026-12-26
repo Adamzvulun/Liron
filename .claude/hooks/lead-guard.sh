@@ -328,7 +328,7 @@ Agent)
     # A hook that runs out of its 10 seconds lets the call through, so the look ends well before.
     # After the outer limit a gh call can live on for ASKS_TIMEOUT, and holds this pipe open.
     why=$(ASKS_TIMEOUT=2 timeout -k 1 6 bash "$(dirname "$(readlink -f "$0")")/../../scripts/asks.sh" planned "${issues[@]}" 2>&1) ||
-      refuse "${why:-the plan of #${issues[*]} could not be read in time: try again}"
+      refuse "${why:-the plan of #${issues[*]} could not be read in time: try again, or name fewer issues}"
     ;;
   esac
   ;;
