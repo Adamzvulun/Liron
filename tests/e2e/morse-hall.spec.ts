@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures.ts';
+import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { listenForMorse, signedIn } from './fake-supabase.ts';
 import { MORSE_ROAD } from '../../src/subjects/morse/road.ts';
 
@@ -32,9 +32,7 @@ test('if the server refuses the day-end filter, the lesson still loads what is d
   expect(asked.some((q) => q.includes('due=lte.'))).toBe(true);
 });
 
-test('the hall shows where the road stands, what is next, and the road so far', async ({
-  page,
-}) => {
+test('the hall shows where the road stands, what is next, and the journey', async ({ page }) => {
   await signedIn(page, [], [], { unlocked: 6, runs: 3 });
   await page.goto('/signal-tower');
   await page.getByRole('button', { name: /^Chapter 1: / }).click();
@@ -57,23 +55,23 @@ test('the hall shows where the road stands, what is next, and the road so far', 
         .map((a) => a.finished),
     ),
   );
-  for (const name of [/the road so far/, /^Next:/]) {
+  for (const name of [/your journey/, /^Next:/]) {
     const box = await quest.getByRole('button', { name }).boundingBox();
     expect(box?.height, String(name)).toBeGreaterThanOrEqual(44);
   }
   await expect(quest.getByRole('button', { name: /^Next:/ })).toBeVisible();
-  // The road so far: what's ahead by name, and every step walked with its line of the tale.
-  await quest.getByRole('button', { name: /the road so far/ }).click();
-  const book = page.getByRole('dialog', { name: 'The Silent Beacon: the road so far' });
-  await expect(
-    book.getByText(`5 of ${MORSE_ROAD.length} steps walked · chapter 1 of 10: Embers`),
-  ).toBeVisible();
-  await expect(book.getByText('The Warm Key')).toBeVisible();
-  await expect(book.getByText('and 67 more')).toBeVisible();
-  await expect(book.getByText('Lamp U')).toBeVisible();
-  await expect(book.getByRole('button', { name: 'Close' })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(book).toHaveCount(0);
+  // The journey: what's ahead by name, and each step done with its line of the tale.
+  await quest.getByRole('button', { name: /your journey/ }).click();
+  const journey = page.getByRole('region', { name: 'Your journey' });
+  await expect(journey).toContainText(`step 4 of ${MORSE_ROAD.length}`);
+  await expect(journey.getByText('The Warm Key')).toBeVisible();
+  await expect(journey.getByText('and 66 more steps')).toBeVisible();
+  await expect(journey.getByText('Lamp U')).toBeVisible();
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: '← Tower hall' }).click();
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: /^Chapter 1: / }).click();
+  await pastDoubleTap(page);
   // "Next" opens the step's own door.
   await quest.getByRole('button', { name: /^Next: Key your first letters/ }).click();
   await expect(page.getByText(/straight key|brass key/i).first()).toBeVisible();

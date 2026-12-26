@@ -24,7 +24,7 @@ import { WORD_CHAPTERS } from '../core/coreWords.ts';
 import { currentPair } from '../echo/pairs.ts';
 import { HALL_DOOR, opensAt } from '../../../core/road/road.ts';
 import { RoadLine } from '../../../core/road/RoadLine.tsx';
-import { ARABIC_ROAD, arabicDone, arabicRoad, FINALE_CHAPTER } from '../road.ts';
+import { ARABIC_ROAD, arabicRoad, FINALE_CHAPTER } from '../road.ts';
 import { useRoadFacts } from '../../../core/road/facts.ts';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { FINALE_STORY, finaleOpen } from '../finale/stranger.ts';
@@ -49,7 +49,8 @@ export type CourtyardDoor =
   | 'echo'
   | 'chat'
   | 'song'
-  | 'gate';
+  | 'gate'
+  | 'journey';
 
 const icon = (paths: ReactNode) => (
   <svg
@@ -298,13 +299,7 @@ export function Courtyard({
           }
         />
       </blockquote>
-      <RoadLine
-        answer={way}
-        steps={ARABIC_ROAD}
-        done={(step) => arabicDone(step, progress)}
-        onOpen={(door) => onOpen(door as CourtyardDoor)}
-        text={(words) => <ArabicText text={words} />}
-      />
+      <RoadLine answer={way} onOpen={(door) => onOpen(door as CourtyardDoor)} />
     </>
   );
 
