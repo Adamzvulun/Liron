@@ -99,6 +99,29 @@ describe('admin_player_history', () => {
     expect(h).toMatchObject({ days_played: 4, minutes: 120, goal_days: 2, streak: 2 });
   });
 
+  it('counts this player’s days and achievements only', async () => {
+    await ledger(1, 4, 20);
+    await earned('first-light', '2027-03-02T10:00:00Z');
+    // Another player, on a day this one has nothing, with an achievement this one lacks.
+    await db.query(
+      `insert into daily_activity (user_id, day, minutes, xp, goal_reached)
+       values ($1, (now() at time zone $2)::date - 3, 60, 700, true)`,
+      [id(2), ZONE],
+    );
+    await db.query(
+      `insert into player_achievements (user_id, achievement_id, earned_at)
+       values ($1, 'week-of-embers', '2027-03-02T11:00:00Z')`,
+      [id(2)],
+    );
+    const h = await asked();
+    expect(h.days[26]).toEqual({ day: await ago(3), minutes: 0, xp: 0 });
+    expect(h.days.map((d) => d.minutes).reduce((a, b) => a + b)).toBe(4);
+    expect(h).toMatchObject({ days_played: 1, minutes: 4, goal_days: 0, achievements: 1 });
+    expect(h.events).toEqual([
+      { day: '2027-03-02', kind: 'achievement', what: 'first-light', key: null },
+    ]);
+  });
+
   it('puts a trial, an achievement, a gift and a reset on the player’s days, newest first', async () => {
     // 20:00 UTC on the 2nd is already the 3rd in Tokyo; 14:59 UTC is still the 2nd.
     await chest('trial', 'arabic:3', '2027-03-02T20:00:00Z');
