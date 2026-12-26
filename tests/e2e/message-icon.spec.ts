@@ -528,6 +528,81 @@ test('a finished room visited again isn’t named by the road’s current chapte
   await expect(page.getByRole('region', { name: 'Your journey' })).toBeVisible();
 });
 
+// ---- The form's own file, loaded apart from the first load ----
+
+const FORM_FILE = /\/assets\/MessageBoard-[^/]*\.js/;
+const paused = (page: Page) => page.locator('html[data-paused]');
+
+test('pressed before the form has come: the lesson waits at once, Escape and Back cancel', async ({
+  page,
+}) => {
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route(FORM_FILE, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await screen('codebook-round')(page);
+  await messageServer(page);
+  const count = async () =>
+    (await page.locator('.place-screen').innerText()).match(/\d+ of \d+/)?.[0];
+  const before = await count();
+  await icon(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(form(page).getByRole('status')).toHaveText('Opening…');
+  await expect(paused(page)).toHaveCount(1);
+  await page.keyboard.press('e');
+  await aMoment(page);
+  await page.keyboard.press('Escape');
+  await expect(form(page)).toHaveCount(0);
+  await expect(paused(page)).toHaveCount(0);
+  await expect(icon(page)).toBeFocused();
+  await aMoment(page);
+  await icon(page).click();
+  await expect(form(page)).toBeVisible();
+  await page.goBack();
+  await expect(form(page)).toHaveCount(0);
+  await expect(paused(page)).toHaveCount(0);
+  await aMoment(page);
+  await openForm(page);
+  arrive();
+  await expect(box(page)).toBeVisible();
+  await expect(paused(page)).toHaveCount(1);
+  await close(page);
+  expect(await count()).toBe(before);
+  await expect(paused(page)).toHaveCount(0);
+});
+
+test('the form that didn’t load is said, the lesson goes on, and it can be asked again', async ({
+  page,
+}) => {
+  let down = true;
+  await page.route(FORM_FILE, (route) => (down ? route.abort() : route.fallback()));
+  await screen('codebook-round')(page);
+  await messageServer(page);
+  const url = page.url();
+  const notice = page.getByRole('alert').filter({ hasText: 'The message form couldn’t open.' });
+  await icon(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(notice).toContainText('Check your connection.');
+  await expect(form(page)).toHaveCount(0);
+  await expect(paused(page)).toHaveCount(0);
+  await expect(icon(page)).toBeFocused();
+  expect(page.url()).toBe(url);
+  // Pressed again while still down: said again, and now with a reload, for a release since.
+  await aMoment(page);
+  await icon(page).click();
+  await expect(notice.getByRole('button', { name: /reload/i })).toBeVisible();
+  await expect(icon(page)).toBeFocused();
+  down = false;
+  await aMoment(page);
+  await notice.getByRole('button', { name: 'Try again' }).click();
+  await expect(box(page)).toBeVisible();
+  await close(page);
+  await expect(notice).toHaveCount(0);
+  await expect(icon(page)).toBeFocused();
+});
+
 // ---- The time under the form isn't counted ----
 
 /** The minutes of each session the screen saves. */

@@ -4,6 +4,7 @@ import { PlaceScreen } from '../city/PlaceScreen.tsx';
 import { lessonsPaused } from '../pause.ts';
 import type { RoadAnswer } from '../road/road.ts';
 import type { Client } from './api.ts';
+import { fetchBoard } from './boardPart.ts';
 import { editDraft, forgetDraft, readDraft, submitDraft } from './draft.ts';
 import { fitKeyboard, holdLesson } from './hold.ts';
 import { lastPlace, onTheSquare, questWords, stoodAt, stoodIn } from './lastPlace.ts';
@@ -24,7 +25,15 @@ const client = {
 } as unknown as Client;
 
 describe('the form over a screen', () => {
-  it('is there only once opened, with the draft in it and the place it was opened at', () => {
+  it('pressed before its file has come, is there to say so and to close', () => {
+    setMessageOpen(true);
+    const html = renderToStaticMarkup(<MessageForm client={client} />);
+    expect(html).toContain('aria-modal="true"');
+    expect(html).toContain('Opening…');
+  });
+
+  it('is there only once opened, with the draft in it and the place it was opened at', async () => {
+    await fetchBoard();
     const draw = () => renderToStaticMarkup(<MessageForm client={client} />);
     expect(draw()).toBe('');
     stoodIn('Signal Tower');
