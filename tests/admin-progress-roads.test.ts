@@ -48,7 +48,7 @@ describe('countRoads', () => {
       [MORSE_ROAD[3]?.id, 1],
     ]);
     expect(arabic(roads).steps).toEqual([
-      { id: ARABIC_ROAD[2]?.id, title: ARABIC_ROAD[2]?.title, players: 1, stalled: 0 },
+      { id: ARABIC_ROAD[2]?.id, title: `A1.3 ${ARABIC_ROAD[2]?.title}`, players: 1, stalled: 0 },
     ]);
   });
 
@@ -127,7 +127,7 @@ describe('playerRoads', () => {
       [row('morse', morseSeed(3), null), row('arabic', arabicSeed(ARABIC_ROAD.length), null)],
       SUBJECTS,
     );
-    expect(r.find((x) => x.subject === 'morse')?.step).toBe(MORSE_ROAD[3]?.title);
+    expect(r.find((x) => x.subject === 'morse')?.step).toBe(`M1.4 ${MORSE_ROAD[3]?.title}`);
     expect(r.find((x) => x.subject === 'arabic')?.step).toBe('Finished');
     expect(r.find((x) => x.subject === 'morse')).toMatchObject({
       done: 3,

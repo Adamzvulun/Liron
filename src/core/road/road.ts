@@ -142,6 +142,9 @@ const WAIT_LINE: Record<WaitReason, (title: string) => string> = {
   deck: () => 'This account can’t read the deck yet: ask whoever invited you to open it.',
 };
 
+/** A waiting step in the player's words. */
+export const waitLine = (reason: WaitReason, title: string) => WAIT_LINE[reason](title);
+
 /** The player's local day, YYYY-MM-DD. */
 export function localDay(now = new Date()): string {
   const two = (n: number) => String(n).padStart(2, '0');
