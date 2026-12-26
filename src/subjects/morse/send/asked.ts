@@ -3,11 +3,14 @@
 // that could honestly be read two ways is read as the letter asked for. Outside that doubtful
 // zone it stands as keyed: H for S, N for A and a missing dah stay wrong.
 //
-// Read from the first press on, never looking ahead, so a letter once read never changes and
-// the live reading and the final one agree. Both zones are the sender's own: typical lengths of
-// their last dits, dahs, gaps inside letters and gaps between them.
+// Read from the first press on, never looking ahead, so a letter once read never changes, and
+// the live reading and the final one have the same letters. Both zones are the sender's own:
+// typical lengths of their last dits, dahs, gaps inside letters and gaps between them.
+//
+// Words are never told apart by pauses (Adam, 2026-12-26): while keying, a space goes in where
+// the line's next word is reached; the final reading shares the letters out over the line's words.
 
-import { codeFor, sendable } from '../code.ts';
+import { codeFor, units } from '../code.ts';
 import { SKIP } from '../lesson/score.ts';
 import {
   BOUNCE_MS,
@@ -48,6 +51,57 @@ const LONGEST_MS = 950;
 const median = (xs: readonly number[]) =>
   [...xs].sort((a, b) => a - b)[Math.floor((xs.length - 1) / 2)] ?? 0;
 
+/** What one wrong word costs when sharing out: more than any number of letter edits. */
+const LOST_WORD = 1000;
+
+/**
+ * Shares the letters read over the line’s words, in order: as many words as possible exactly
+ * right, then the fewest letter edits. An extra letter that repeats its neighbor stays with it
+ * (CATT DOG, CAT DDOG).
+ */
+function shareOut(words: readonly string[][], letters: readonly string[]): string[][] {
+  /** `best[j]`: the least cost of the words so far taking the first j letters. */
+  let best = [0, ...letters.map(() => Infinity)];
+  /** For each word, where its share starts, for each place it can end. */
+  const starts = words.map((word) => {
+    const next = best.map(() => Infinity);
+    const start = best.map(() => 0);
+    best.forEach((cost, from) => {
+      if (cost === Infinity) return;
+      // `row[i]`: the edits between the word’s first i letters and the letters from..to.
+      let row = [0, ...word.map((_, i) => i + 1)];
+      for (let to = from; to <= letters.length; to++) {
+        if (to > from) {
+          const letter = letters[to - 1];
+          const up = [to - from];
+          word.forEach((c, i) => {
+            const paired = (row[i] ?? 0) + (c === letter ? 0 : 1);
+            // A shade cheaper beside its twin than anywhere else.
+            const extra = (row[i + 1] ?? 0) + (c === letter ? 0.9 : 1);
+            up.push(Math.min(paired, extra, (up[i] ?? 0) + 1));
+          });
+          row = up;
+        }
+        const edits = row[word.length] ?? 0;
+        const total = cost + (edits ? LOST_WORD + edits : 0);
+        if (total < (next[to] ?? 0)) {
+          next[to] = total;
+          start[to] = from;
+        }
+      }
+    });
+    best = next;
+    return start;
+  });
+  let end = letters.length;
+  return starts.reduceRight<string[][]>((shares, start) => {
+    const from = start[end] ?? 0;
+    shares.unshift(letters.slice(from, end));
+    end = from;
+    return shares;
+  }, []);
+}
+
 export function readAsked(
   marks: readonly Mark[],
   line: string,
@@ -55,13 +109,12 @@ export function readAsked(
 ): Reading {
   marks = marks.filter((m) => m.up - m.down >= BOUNCE_MS);
   const guess = options.startDitMs ?? START_DIT_MS;
-  const asked: string[] = [];
-  const wordStarts = new Set<number>();
-  for (const word of line.split(' ')) {
-    wordStarts.add(asked.length);
-    // BT shares its code with "=", which is how it is read (#155).
-    asked.push(...sendable(word).map((c) => (c === '<BT>' ? '=' : c)));
-  }
+  const words = line.split(' ').map(units);
+  const asked = words.flat();
+  const wordStarts: number[] = [];
+  words.reduce((at, word) => (wordStarts.push(at), at + word.length), 0);
+  /** The letters read, in order. */
+  const reads: string[] = [];
 
   const dits: number[] = [];
   const dahs: number[] = [];
@@ -79,13 +132,8 @@ export function readAsked(
   /** The letter being keyed: its presses and the gaps inside it. */
   let group: Mark[] = [];
   let groupGaps: number[] = [];
-  /** The letter before: the character of the line it was taken for, and where it is in the text. */
+  /** The furthest character of the line a letter has been taken for. */
   let last = -1;
-  let lastFrom = 0;
-  let lastPaused = false;
-  let lastRead = '';
-  /** The gap that came before it. */
-  let before: number | undefined;
   /** Edits from what has been read to each length of the line. */
   let row = Array.from({ length: asked.length + 1 }, (_, i) => i);
 
@@ -170,15 +218,8 @@ export function readAsked(
     return Math.min(spaces.length ? late : Math.max(late, 4.5 * dit), 6 * dit);
   };
 
-  /** The pause before this letter is a word's, by the sender's own shorter spaces. */
-  const wordPause = () => {
-    const dit = usual()?.dit ?? guess;
-    const letters = between.slice(0, -1).filter((g) => g > 2 * dit && g < 5.5 * dit);
-    return (before ?? 0) > Math.max(5 * dit, letters.length ? 1.5 * Math.min(...letters) : 0);
-  };
-
   /** Which character of the line `read` is (counted from 1), and where the sender now is. */
-  const place = (read: string): { paired: number; next: number; clean: boolean } => {
+  const place = (read: string): { paired: number; next: number } => {
     const next = [(row[0] ?? 0) + 1];
     const paired: number[] = [];
     for (let j = 1; j <= asked.length; j++) {
@@ -198,19 +239,9 @@ export function readAsked(
     // next one's try: a letter that matches nothing, or one already right keyed again.
     const putsRight = asked[found - 1] === read && out.slots[found - 1] !== 'right';
     if (found <= at && !putsRight) found = Math.min(at + 1, asked.length);
-    // A letter that passes both in this word and as a later word's first (that word's last one
-    // missed, say) goes by the pause before it: a word's pause starts a word, a letter's doesn't.
-    if (before !== undefined && found > at) {
-      const paused = wordPause();
-      const starts = (j: number) => wordStarts.has(j - 1);
-      if (starts(found) !== paused) {
-        found = ties.find((j) => j > at && asked[j - 1] === read && starts(j) === paused) ?? found;
-      }
-    }
     // The line ends on a right last letter; after a wrong one it is still asked for.
     const unfinished = found === asked.length && asked[found - 1] !== read && at < asked.length;
-    // Clean: every letter so far is the line's own, in order.
-    return { paired: found, next: unfinished ? found - 1 : found, clean: least === 0 };
+    return { paired: found, next: unfinished ? found - 1 : found };
   };
 
   const commit = () => {
@@ -230,7 +261,7 @@ export function readAsked(
     // A code that is no letter must not read as "?", a character the line may ask for.
     const read = charFor(keyed) === '?' && keyed !== codeFor('?') ? SKIP : charFor(keyed);
 
-    const { paired, next, clean } = place(read);
+    const { paired, next } = place(read);
     const at = paired - 1;
     for (let i = out.next; i < at; i++) out.slots[i] ??= 'wrong';
     if (out.slots[at] !== 'right') out.slots[at] = asked[at] === read ? 'right' : 'wrong';
@@ -238,38 +269,28 @@ export function readAsked(
     out.next = next;
     while (out.slots[out.next] === 'right') out.next++;
 
-    // Spaces are the line's: while every letter is right, a pause, however long, never makes
-    // one. After a slip, a letter that isn't the line's goes by the pause where it could be a
-    // word's first, and one going back to put a letter right starts no word without it.
-    const paused = wordPause();
-    const starts = wordStarts.has(at);
-    const couldStart = starts || [...wordStarts].some((w) => w >= at - 1 && asked[w] === read);
-    const word =
-      out.text !== '' &&
-      (clean
-        ? starts
-        : asked[at] !== read
-          ? paused && couldStart
-          : starts && (at > last || paused));
-    // A word's last letter missed, and the next word starts with it (QTH HAIFA): that letter was
-    // taken as the missed one until this one skips the start. Its space goes in now.
-    if (at === last + 2 && wordStarts.has(last + 1) && lastPaused && lastRead === asked[last + 1]) {
-      out.text = `${out.text.slice(0, lastFrom)} ${out.text.slice(lastFrom)}`;
-    }
-    last = at;
-    lastPaused = paused;
-    lastRead = read;
+    const word = out.text !== '' && wordStarts.some((w) => w > last && w <= at);
+    last = Math.max(last, at);
+    const before = between.at(-1);
     if (before !== undefined) {
       const kind: GapKind = word ? 'word' : 'letter';
       out.gaps.push({ ms: before, kind, ditMs: 0 });
     }
-    lastFrom = out.text.length;
     out.text += (word ? ' ' : '') + read;
+    reads.push(read);
     group.forEach((m, i) => {
       if (i) out.gaps.push({ ms: groupGaps[i - 1] ?? 0, kind: 'element', ditMs: 0 });
       out.marks.push({ ...m, kind: dah[i] ? 'dah' : 'dit', ditMs: 0 });
       (dah[i] ? dahs : dits).push(presses[i] ?? 0);
     });
+    // Only "dahs" heard, but of two clear lengths: the short ones were dits. Else a slow hand that
+    // drops the line's first dah has nothing to tell its dits by.
+    const shortest = Math.min(...dahs);
+    if (!dits.length && Math.max(...dahs) > 2.5 * shortest) {
+      const long = dahs.filter((ms) => ms >= 1.6 * shortest);
+      dits.push(...dahs.filter((ms) => ms < 1.6 * shortest));
+      dahs.splice(0, dahs.length, ...long);
+    }
     // A wrong letter may be two run together, whose space would pass for a gap inside one.
     if (asked[at] === read) inside.push(...groupGaps);
     group = [];
@@ -285,7 +306,6 @@ export function readAsked(
       if (gap > letterGap()) {
         commit();
         between.push(gap);
-        before = gap;
       } else groupGaps.push(gap);
     }
     group.push(m);
@@ -295,6 +315,17 @@ export function readAsked(
     const silence = options.now === undefined ? Infinity : options.now - prev.up;
     if (silence > letterGap()) commit();
     else out.keying = true;
+  }
+
+  if (options.now === undefined) {
+    const shares = shareOut(words, reads).filter((share) => share.length);
+    out.text = shares.map((share) => share.join('')).join(' ');
+    // The gaps agree with the spaces, so Your fist judges the same words.
+    const starts = new Set<number>();
+    shares.reduce((at, share) => (starts.add(at), at + share.length), 0);
+    out.gaps
+      .filter((g) => g.kind !== 'element')
+      .forEach((g, i) => (g.kind = starts.has(i + 1) ? 'word' : 'letter'));
   }
 
   // The speed, from the presses as read (a held key says nothing about it).

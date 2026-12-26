@@ -6,7 +6,7 @@ import { keyedRight } from '../qso/farStation.ts';
 import { readAsked } from './asked.ts';
 import { charFor, decode, type Mark } from './decoder.ts';
 import { drillText } from './drill.ts';
-import { lampText, wordsRight } from './lampSignal.ts';
+import { lampResult, lampText, wordsRight } from './lampSignal.ts';
 
 // Ways of keying by hand (#1556), seeded. The old rule (gaps cut at 2 and 5 dits, no line to
 // read against) beside this one, over 400 drills each:
@@ -306,21 +306,55 @@ describe('reading a line that is on the screen (#1556)', () => {
 
 const codes = (word: string) => sendable(word).map((c) => codeFor(c) ?? '');
 
-/** Clean keying of words given as the codes keyed for them; `gap` says each letter’s wait. */
-const keyGaps = (words: string[][], dit: number, gap?: (n: number) => number): Mark[] => {
+/** Letters and words apart, in dits: the textbook’s 3 and 7, and what hands really do. */
+const SPACINGS = [
+  [3, 7],
+  [3, 4.5],
+  [4, 6],
+  [5, 7],
+  [5, 12],
+  [8, 14],
+] as const;
+const DITS = [60, 100, 150];
+type Spacing = readonly [letter: number, word: number];
+
+/** Each letter’s wait: `n` counts the letters before it, `starts` says it opens a word. */
+type Gap = (n: number, starts: boolean) => number;
+const spaced =
+  ([letter, word]: Spacing, dit: number): Gap =>
+  (_, starts) =>
+    (starts ? word : letter) * dit;
+
+/** An uneven hand: every length 15% off either way, and now and then a stop to think. */
+const uneven = (seed: number, gap: Gap) => {
+  const random = seededRandom(seed);
+  return {
+    gap: (n: number, starts: boolean) =>
+      random() < 0.15 ? Math.max(gap(n, starts), random() * 1500) : gap(n, starts),
+    off: () => 0.85 + 0.3 * random(),
+  };
+};
+
+/** Keying of words given as the codes keyed for them; clean, unless `off` stretches it. */
+const keyGaps = (
+  words: string[][],
+  dit: number,
+  gap: Gap = spaced([3, 7], dit),
+  off: () => number = () => 1,
+): Mark[] => {
   const marks: Mark[] = [];
   let t = 0;
   let n = 0;
   words
     .map((w) => w.filter(Boolean))
     .filter((w) => w.length)
-    .forEach((word, w) =>
+    .forEach((word) =>
       word.forEach((code, l) => {
-        const before = gap ? gap(n) : (l ? 3 : w ? 7 : 0) * dit;
+        const before = gap(n, l === 0);
         n++;
         [...code].forEach((e, i) => {
-          if (marks.length) t += i ? dit : before;
-          const up = t + (e === '-' ? 3 : 1) * dit;
+          if (marks.length) t += (i ? dit : before) * off();
+          const up = t + (e === '-' ? 3 : 1) * dit * off();
           marks.push({ down: t, up });
           t = up;
         });
@@ -330,20 +364,73 @@ const keyGaps = (words: string[][], dit: number, gap?: (n: number) => number): M
 };
 
 /** A row of the table below: letters as keyed, "|" and {AB} as said there. */
-const keyRow = (keyed: string, dit: number): Mark[] => {
+const keyRow = (keyed: string, dit: number, spacing: Spacing, seed?: number): Mark[] => {
   const think = new Set<number>();
-  const starts = new Set<number>();
   let n = 0;
-  const words = keyed.split(' ').map((word) => {
-    starts.add(n);
-    return (word.match(/\|?(\{\w+\}|\w)/g) ?? []).map((token) => {
+  const words = keyed.split(' ').map((word) =>
+    (word.match(/\|?(\{\w+\}|\w)/g) ?? []).map((token) => {
       if (token.startsWith('|')) think.add(n);
       n++;
       return codes(token.replace(/[|{}]/g, '')).join('');
-    });
-  });
-  return keyGaps(words, dit, (i) => (think.has(i) ? 1500 : (starts.has(i) ? 7 : 3) * dit));
+    }),
+  );
+  const usual = spaced(spacing, dit);
+  const gap: Gap = (i, starts) =>
+    think.has(i) ? Math.max(1500, usual(i, starts)) : usual(i, starts);
+  if (seed === undefined) return keyGaps(words, dit, gap);
+  const hand = uneven(seed, gap);
+  return keyGaps(words, dit, hand.gap, hand.off);
 };
+
+const lostWords = (line: string, read: string) => {
+  const words = line.split(' ');
+  return words.length - wordsRight(words, read.split(' '));
+};
+
+/** Every speed at every spacing. */
+const EVERY = DITS.flatMap((dit) =>
+  SPACINGS.map((spacing) => ({ dit, spacing, name: `${dit} ms, ${spacing.join('/')}` })),
+);
+
+const ORDINARY = [
+  'CAT DOG',
+  'CAT DOG SUN',
+  'THE SUN IS UP',
+  'NAME ADAM QTH HAIFA',
+  'CAT TOG',
+  'AT TEA TEN',
+  'I AM A MAN',
+  'SEE EAT TO ODD',
+];
+
+/** One slip in one letter: the line as keyed, what was done, and whether it is that early. */
+function* slipped(line: string) {
+  const words = line.split(' ').map(codes);
+  const firsts = words.map((w) => w[0] ?? '');
+  for (const [w, word] of words.entries()) {
+    for (const [l, code] of word.entries()) {
+      const slips: [string, string[]][] = [
+        ['missing', word.toSpliced(l, 1)],
+        ['doubled', word.toSpliced(l, 0, code)],
+        // Every letter of the line in its place: the neighbors’ are the ones that confuse.
+        ...[...new Set([...words.flat(), ...firsts, '.', '-'])]
+          .filter((c) => c !== code)
+          .map((c): [string, string[]] => [`wrong ${charFor(c)}`, word.toSpliced(l, 1, c)]),
+      ];
+      const next = word[l + 1];
+      if (next) slips.push(['run together', word.toSpliced(l, 2, code + next)]);
+      // Limit: in the line’s first two letters no gap between letters has been heard yet.
+      const early = words.slice(0, w).flat().length + l < 2;
+      for (const [name, put] of slips) {
+        yield {
+          keyed: words.toSpliced(w, 1, put),
+          what: `${line}: ${name} at word ${w + 1} letter ${l + 1}`,
+          early,
+        };
+      }
+    }
+  }
+}
 
 describe('one slip in a line of words (#1556)', () => {
   const of = (line: string) => line.split(' ').map(codes);
@@ -401,99 +488,162 @@ describe('one slip in a line of words (#1556)', () => {
     ['CAT DOG SUN', 'CAT T|OG SUN', 'CAT TOG SUN', 1],
     ['EEL IS UP', 'E|EK IS UP', 'EEK IS UP', 1],
     // A slip, then a word that starts with a doubled letter.
-    ['A LLAMA ATE', 'E L|LAMA ATE', 'E LLAMA ATE', 1],
+    ['AN A LLAMA', 'AN E L|LAMA', 'AN E LLAMA', 1],
     ['CAT EEL', 'CA E|EL', 'CA EEL', 1],
   ];
 
-  it('reads each row as written, keyed slow, medium or fast', () => {
+  it('reads each row as written, at every speed and spacing', () => {
     const wrong: string[] = [];
-    for (const dit of [150, 100, 60]) {
+    for (const { dit, spacing, name } of EVERY) {
       for (const [line, keyed, reads, most] of TABLE) {
-        const got = readAsked(keyRow(keyed, dit), line).text;
-        const words = line.split(' ');
-        const lost = words.length - wordsRight(words, got.split(' '));
-        if (got !== reads || lost > most) wrong.push(`${dit}: ${line} | ${keyed} -> ${got}`);
+        const got = readAsked(keyRow(keyed, dit, spacing), line).text;
+        if (got !== reads || lostWords(line, got) > most)
+          wrong.push(`${name}: ${line} | ${keyed} -> ${got}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('loses no more for any row keyed by an uneven hand that stops to think', () => {
+    const wrong: string[] = [];
+    for (const { dit, spacing, name } of EVERY) {
+      for (const [row, [line, keyed, , most]] of TABLE.entries()) {
+        const got = readAsked(keyRow(keyed, dit, spacing, row + 1), line).text;
+        if (lostWords(line, got) > most) wrong.push(`${name}: ${line} | ${keyed} -> ${got}`);
       }
     }
     expect(wrong).toEqual([]);
   });
 
   it('reads right keying as the line, however long each stop to think', () => {
-    const random = seededRandom(1556);
     const lines = TABLE.map(([line]) => line).concat(
       [1, 2, 3, 4, 5, 6].map(drill),
       [1, 2, 3].map((seed) => lampText(seededRandom(seed))),
     );
     const wrong: string[] = [];
-    for (const dit of [60, 100, 150]) {
-      const some = () => 2.7 * dit + random() * (1500 - 2.7 * dit);
-      for (const line of new Set(lines)) {
-        const letters = units(line).length;
+    for (const { dit, spacing, name } of EVERY) {
+      const usual = spaced(spacing, dit);
+      for (const [row, line] of [...new Set(lines)].entries()) {
+        const words = line.split(' ').map(codes);
+        const hand = uneven(row + 1, usual);
         const ways = [
-          ...Array.from({ length: 6 }, () => some),
-          ...Array.from({ length: letters }, (_, at) => (n: number) => (n === at ? 1500 : 3 * dit)),
+          keyGaps(words, dit, hand.gap, hand.off),
+          ...units(line).map((_, at) =>
+            keyGaps(words, dit, (n, starts) => (n === at ? 1500 : usual(n, starts))),
+          ),
         ];
-        for (const [way, gap] of ways.entries()) {
-          const marks = keyGaps(line.split(' ').map(codes), dit, gap);
-          for (const startDitMs of [undefined, dit]) {
-            const got = readAsked(marks, line, { startDitMs });
-            if (got.text !== line || got.slots.some((s) => s !== 'right'))
-              wrong.push(`${dit}, way ${way}, saved ${startDitMs}: ${line} -> ${got.text}`);
-          }
+        for (const [way, marks] of ways.entries()) {
+          // With a speed saved from earlier drills and without, turn about.
+          const got = readAsked(marks, line, { startDitMs: way % 2 ? dit : undefined });
+          if (got.text !== line || got.slots.some((s) => s !== 'right'))
+            wrong.push(`${name}, way ${way}: ${line} -> ${got.text}`);
         }
       }
     }
     expect(wrong.slice(0, 8)).toEqual([]);
-    expect(wrong).toHaveLength(0);
   });
 
-  // Limit: in the line's first two letters no gap between letters has been heard, so a slip there
-  // can run the first words together, as a beginner's slow letter would.
-  it('never costs two words, whatever the slip and wherever past the first two letters', () => {
-    const lines = [
-      'CAT DOG',
-      'CAT DOG SUN',
-      'THE SUN IS UP',
-      'NAME ADAM QTH HAIFA',
-      'CAT TOG',
-      'AT TEA TEN',
-      'I AM A MAN',
-      'SEE EAT TO ODD',
-    ];
+  it('costs one word at most for one slip past the first two letters', () => {
     const worse: string[] = [];
-    for (const line of lines) {
-      const words = of(line);
-      const letters = line.split(' ');
-      const firsts = words.map((w) => w[0] ?? '');
-      words.forEach((word, w) => {
-        word.forEach((code, l) => {
-          const slips: Record<string, string[]> = {
-            missing: [''],
-            doubled: [code, code],
-            // Every letter of the line in its place: the neighbors' are the ones that confuse.
-            ...Object.fromEntries(
-              [...new Set([...words.flat(), ...firsts, '.', '-'])]
-                .filter((c) => c !== code)
-                .map((c) => [`wrong ${charFor(c)}`, [c]]),
-            ),
-          };
-          const tried = Object.entries(slips).map(
-            ([name, put]) => [name, word.toSpliced(l, 1, ...put)] as const,
-          );
-          const next = word[l + 1];
-          if (next) tried.push(['run together', word.toSpliced(l, 2, code + next)]);
-          for (const [name, slipped] of tried) {
-            const keyed = words.toSpliced(w, 1, slipped);
-            const got = readAsked(keyGaps(keyed, 100), line).text;
-            const lost = letters.length - wordsRight(letters, got.split(' '));
-            const early = words.slice(0, w).flat().length + l < 2;
-            if (lost > 1 && !early)
-              worse.push(`${line}: ${name} at word ${w + 1} letter ${l + 1} -> ${got}`);
-          }
-        });
-      });
+    for (const { dit, spacing, name } of EVERY) {
+      for (const line of ORDINARY) {
+        for (const { keyed, what, early } of slipped(line)) {
+          if (early) continue;
+          const marks = keyGaps(keyed, dit, spaced(spacing, dit));
+          const got = readAsked(marks, line).text;
+          if (lostWords(line, got) > 1) worse.push(`${name}: ${what} -> ${got}`);
+        }
+      }
     }
-    expect(worse).toEqual([]);
+    expect(worse.slice(0, 8)).toEqual([]);
+  });
+
+  it('rarely costs a second word for one slip by an uneven hand', () => {
+    for (const spacing of SPACINGS) {
+      let tried = 0;
+      let worse = 0;
+      for (const dit of DITS) {
+        for (const line of ORDINARY) {
+          for (const { keyed, early } of slipped(line)) {
+            if (early) continue;
+            const hand = uneven(++tried, spaced(spacing, dit));
+            const got = readAsked(keyGaps(keyed, dit, hand.gap, hand.off), line).text;
+            if (lostWords(line, got) > 1) worse++;
+          }
+        }
+      }
+      // Measured: 2 of 1,572 at 3/7, 1 at 3/4.5, none at the wider spacings.
+      expect(worse / tried, spacing.join('/')).toBeLessThan(0.005);
+    }
+  });
+
+  it('costs two words at most for a letter missed in each of two words', () => {
+    const worse: string[] = [];
+    for (const { dit, spacing, name } of EVERY) {
+      for (const line of ORDINARY) {
+        const words = line.split(' ').map(codes);
+        const places = words.flatMap((word, w) => word.map((_, l) => [w, l] as const)).slice(2);
+        for (const [w, l] of places) {
+          for (const [v, k] of places.filter(([v]) => v > w)) {
+            const keyed = words
+              .toSpliced(w, 1, (words[w] ?? []).toSpliced(l, 1))
+              .toSpliced(v, 1, (words[v] ?? []).toSpliced(k, 1));
+            const got = readAsked(keyGaps(keyed, dit, spaced(spacing, dit)), line).text;
+            if (lostWords(line, got) > 2) worse.push(`${name}: ${line} -> ${got}`);
+          }
+        }
+      }
+    }
+    expect(worse.slice(0, 8)).toEqual([]);
+  });
+
+  it('shows no more words than the line has, with gaps to match and the live letters', () => {
+    for (const line of ORDINARY) {
+      for (const { keyed, what } of slipped(line)) {
+        const marks = keyGaps(keyed, 100, spaced([5, 7], 100));
+        const done = readAsked(marks, line);
+        const groups = done.text.split(' ');
+        expect(groups.length, what).toBeLessThanOrEqual(line.split(' ').length);
+        expect(groups, what).not.toContain('');
+        expect(done.gaps.filter((g) => g.kind === 'word').length, what).toBe(groups.length - 1);
+        // The same reading, as the screen has it a long rest later.
+        const live = readAsked(marks, line, { now: 1e9 });
+        expect(units(done.text), what).toEqual(units(live.text));
+      }
+    }
+  });
+
+  // Its dits pass for dahs until a real dah is heard: the words before that are lost, no more.
+  it('reads a slow hand’s dits once two lengths are heard, its first T missed', () => {
+    const wrong: string[] = [];
+    for (const dit of [150, 180, 240]) {
+      for (const spacing of SPACINGS) {
+        for (const line of ['THE SUN IS UP', 'TEA AT TEN', 'TO SEE A CAT']) {
+          const [first = [], ...rest] = line.split(' ').map(codes);
+          const marks = keyGaps([first.slice(1), ...rest], dit, spaced(spacing, dit));
+          const got = readAsked(marks, line).text;
+          if (lostWords(line, got) > 2) wrong.push(`${dit} ms, ${spacing.join('/')}: ${got}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('passes the Lamp Signal with one slip, at every spacing, keyed fast enough', () => {
+    const text = lampText(seededRandom(1));
+    const words = text.split(' ').map(codes);
+    for (const spacing of SPACINGS) {
+      for (const [w, word] of words.entries()) {
+        // Past the first two letters of the line.
+        if (w === 0) continue;
+        const keyed = words.toSpliced(w, 1, word.slice(1));
+        const read = readAsked(keyGaps(keyed, 60, spaced(spacing, 60)), text);
+        expect(lampResult(text, read), `${spacing.join('/')}, word ${w + 1}`).toMatchObject({
+          right: words.length - 1,
+          passed: true,
+        });
+      }
+    }
   });
 
   it('moves past letters already right, so something is always highlighted', () => {
@@ -534,9 +684,15 @@ describe('free keying, with nothing to read it against (#1556)', () => {
 });
 
 describe('the far station, keyed by a hand that stops to think (#1556)', () => {
+  const line = 'R TU NILS UR RST 599 <BT> NAME ADAM <BT> QTH HAIFA K';
+
   it('reads a line keyed right', () => {
-    const line = 'R TU NILS UR RST 599 <BT> NAME ADAM <BT> QTH HAIFA K';
     const read = readAsked(key(line, HANDS.thinker as Hand, 3).marks, line);
     expect(keyedRight(line, read.text)).toBe(true);
+  });
+
+  it('refuses a line with a letter missed', () => {
+    const missed = key(line.replace('NILS', 'NIS'), HANDS.thinker as Hand, 3).marks;
+    expect(keyedRight(line, readAsked(missed, line).text)).toBe(false);
   });
 });
