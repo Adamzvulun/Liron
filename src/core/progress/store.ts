@@ -194,6 +194,12 @@ export const MARKET_UNREACHED =
 /** What a buy or a gift says when its answer is late or lost (#1418). */
 export const NO_ANSWER = 'No answer came. It may still have gone through.';
 
+/** The same for a gift once the purse has been read again: it tells whether it was paid. */
+export const NO_ANSWER_PURSE = 'No answer came. The gold in your purse shows whether it was paid.';
+
+/** What a buy or a gift says when its ware is no longer for sale. */
+export const WARE_GONE = 'That’s gone; the stall has new wares today.';
+
 /** Where progress is kept. Supabase in the app, memory in tests. Not used by subjects directly. */
 export interface ProgressStore {
   /** Adds XP and minutes to a subject, to today and to the wallet; pays gold, gems, chests. */
