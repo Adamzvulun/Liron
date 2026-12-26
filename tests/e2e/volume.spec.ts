@@ -197,7 +197,7 @@ test.describe('what is in Settings', () => {
     await page.goto('/settings');
     await shows(page, FIRST);
     for (const name of KINDS) {
-      await expect(page.getByText(name, { exact: true })).toBeVisible();
+      await expect(row(page, name).getByText(name, { exact: true })).toBeVisible();
       await expect(slider(page, name)).toHaveAttribute('type', 'range');
       await expect(slider(page, name)).toHaveAttribute('min', '0');
       await expect(slider(page, name)).toHaveAttribute('max', '100');
