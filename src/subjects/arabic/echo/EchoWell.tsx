@@ -26,6 +26,8 @@ import { Shadowing } from './Shadowing.tsx';
 import './echo.css';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
@@ -59,7 +61,15 @@ const bare = (s: string) => s.replace(/\s*\(.*?\)/g, '');
  * The echo well (#193, E14): "Hear the difference", ear training on the sounds a Hebrew
  * speaker mixes up, one pair at a time (docs/game/mic-practice.md §2).
  */
-export function EchoWell({ api }: { api: SubjectApi }) {
+export function EchoWell({
+  api,
+  shadowFirst = false,
+}: {
+  api: SubjectApi;
+  /** Opened for a step about shadowing: its card comes first. */
+  shadowFirst?: boolean;
+}) {
+  const replay = usePlayingAgain() !== null;
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [deck, setDeck] = useState<{
     words: Word[];
@@ -98,7 +108,8 @@ export function EchoWell({ api }: { api: SubjectApi }) {
   const start = () =>
     setStage({
       kind: 'round',
-      questions: roundQuestions(progress, deck.words, deck.items, seeded(Date.now())),
+      // A pair played again is that pair alone.
+      questions: roundQuestions(progress, deck.words, deck.items, seeded(Date.now()), replay),
       index: 0,
       answers: [],
       startedAt: performance.now(),
@@ -127,20 +138,28 @@ export function EchoWell({ api }: { api: SubjectApi }) {
   };
 
   const current = stage.kind === 'round' ? stage.questions[stage.index] : undefined;
+  const shadow = (
+    <ShadowStart
+      key="shadow"
+      shadowed={progress.echo.shadowed}
+      onStart={() => setStage({ kind: 'shadow' })}
+    />
+  );
   return (
     <section className="lesson arabic echo" aria-label="The echo well">
       {saveFailed && (
         <p className="lesson__warning" role="alert">
-          Your round couldn’t be saved. Check your connection and try again.
+          {replay
+            ? REPLAY_NOT_SAVED
+            : 'Your round couldn’t be saved. Check your connection and try again.'}
         </p>
       )}
-      {stage.kind === 'start' && (
+      {stage.kind === 'start' && replay && <Start progress={progress} onStart={start} replay />}
+      {stage.kind === 'start' && !replay && (
         <>
+          {shadowFirst && shadow}
           <Start progress={progress} onStart={start} />
-          <ShadowStart
-            shadowed={progress.echo.shadowed}
-            onStart={() => setStage({ kind: 'shadow' })}
-          />
+          {!shadowFirst && shadow}
           <HearStart
             progress={progress}
             pool={deck.hear}
@@ -197,7 +216,15 @@ function PairLetters({ pair }: { pair: SoundPair }) {
   );
 }
 
-function Start({ progress, onStart }: { progress: ArabicProgress; onStart: () => void }) {
+function Start({
+  progress,
+  onStart,
+  replay = false,
+}: {
+  progress: ArabicProgress;
+  onStart: () => void;
+  replay?: boolean;
+}) {
   const pair = currentPair(progress);
   return (
     <div className="lesson__card wood-board lesson__start">
@@ -207,28 +234,32 @@ function Start({ progress, onStart }: { progress: ArabicProgress; onStart: () =>
         <>
           <PairLetters pair={pair} />
           <p>{pair.tip}</p>
-          <p className="arabic__note">
-            Right in a row: {progress.echo.streak} of {HEARD_STREAK}. At {HEARD_STREAK}, you hear
-            them apart and the next pair opens.
-          </p>
+          {!replay && (
+            <p className="arabic__note">
+              Right in a row: {progress.echo.streak} of {HEARD_STREAK}. At {HEARD_STREAK}, you hear
+              them apart and the next pair opens.
+            </p>
+          )}
         </>
       ) : (
         <p>
           You hear all {PAIRS.length} pairs apart. A round now mixes them all, to keep them sharp.
         </p>
       )}
-      <ol className="echo__ladder" aria-label="The pairs">
-        {PAIRS.map((x) => {
-          const heard = progress.echo.heard.includes(x.id);
-          const now = x.id === pair?.id;
-          return (
-            <li key={x.id} className={heard ? 'is-heard' : now ? 'is-now' : ''}>
-              <Ar>{`${x.a.letter.letter} ${x.b.letter.letter}`}</Ar> {x.title}
-              {heard ? ' ✓' : now ? ' · now' : ''}
-            </li>
-          );
-        })}
-      </ol>
+      {!replay && (
+        <ol className="echo__ladder" aria-label="The pairs">
+          {PAIRS.map((x) => {
+            const heard = progress.echo.heard.includes(x.id);
+            const now = x.id === pair?.id;
+            return (
+              <li key={x.id} className={heard ? 'is-heard' : now ? 'is-now' : ''}>
+                <Ar>{`${x.a.letter.letter} ${x.b.letter.letter}`}</Ar> {x.title}
+                {heard ? ' ✓' : now ? ' · now' : ''}
+              </li>
+            );
+          })}
+        </ol>
+      )}
       <Button onClick={onStart}>Listen</Button>
     </div>
   );
@@ -398,16 +429,42 @@ function Result({
   stage: Extract<Stage, { kind: 'result' }>;
   onAgain: () => void;
 }) {
+  const replay = usePlayingAgain() !== null;
   const { answers, heard, next } = stage;
   const right = answers.filter((a) => a.right).length;
   const pair = currentPair(next);
   if (!answers.length)
     return (
       <div className="lesson__card wood-board lesson__start">
-        <p className="lesson__kicker">Round done</p>
+        <p className="lesson__kicker">{replay ? 'Session done' : 'Round done'}</p>
         <p>Nothing was graded: every question was skipped. Your progress is as it was.</p>
         <NextStep onHere={onAgain} />
-        <Button onClick={onAgain}>Another round</Button>
+        {!replay && <Button onClick={onAgain}>Another round</Button>}
+      </div>
+    );
+  if (replay)
+    return (
+      <div className="lesson__card wood-board lesson__start">
+        <ReplayEnd
+          kind="sounds"
+          share={right / answers.length}
+          score={`${right} / ${answers.length}`}
+        >
+          {right < answers.length && (
+            <ul className="arabic__words">
+              {answers
+                .filter((a) => !a.right)
+                .map(({ question: q }, i) => {
+                  const said = q.kind === 'one' ? q[q.answer] : q.word;
+                  return (
+                    <li key={i} className="is-wrong">
+                      <Ar>{said.arabic}</Ar> {'gloss' in said ? said.gloss : said.meaning}
+                    </li>
+                  );
+                })}
+            </ul>
+          )}
+        </ReplayEnd>
       </div>
     );
   return (

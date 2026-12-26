@@ -77,6 +77,9 @@ interface Check {
   open: (p: P) => boolean;
   /** The smallest new progress that finishes the step, never lowering anything (admin seeding). */
   complete: (p: P) => P;
+  /** The phrase set or sound pair the step is about, from 1: what playing it again opens. */
+  set?: number;
+  pair?: number;
   /** The step can't be finished today (a second pass needs a later day). */
   tomorrow?: (p: P, today: string) => boolean;
 }
@@ -112,6 +115,7 @@ const slate = (n: number): Check => ({
   complete: (p) => ({ ...p, written: union(p.written, slateLetters(n)) }),
 });
 const phrases = (set: number): Check => ({
+  set,
   done: (p) => p.phraseSet > set,
   open: always,
   complete: (p) => ({ ...p, phraseSet: Math.max(p.phraseSet, set + 1) }),
@@ -119,6 +123,7 @@ const phrases = (set: number): Check => ({
 const pair = (n: number): Check => {
   const id = PAIRS[n - 1]?.id ?? '';
   return {
+    pair: n,
     done: (p) => p.echo.heard.includes(id),
     open: always,
     complete: (p) => ({

@@ -23,6 +23,8 @@ import { Compare } from './Compare.tsx';
 import type { Heard } from '../../../core/speech.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
@@ -55,6 +57,8 @@ type Stage =
       right: string[];
       marks: boolean[];
       said: string[];
+      /** Asked by ear and not understood. */
+      missed: Phrase[];
       asked: number;
       short: boolean;
       passed: boolean;
@@ -68,6 +72,7 @@ type Stage =
  * yourself. Understanding 90% of a set passes it; every phrase is reviewed with FSRS.
  */
 export function CoffeeCorner({ api }: { api: SubjectApi }) {
+  const replay = usePlayingAgain() !== null;
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [all, setAll] = useState<Phrase[][] | null>(null);
   const [due, setDue] = useState<string[]>([]);
@@ -112,14 +117,15 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
   const set = PHRASE_SETS[setNo - 1];
   const phrases = useMemo(() => all?.[setNo - 1] ?? [], [all, setNo]);
   const allDone = (progress?.phraseSet ?? 1) > PHRASE_SETS.length;
+  // A set played again is that set alone.
   const reviews = useMemo(
     () =>
       (all ?? [])
-        .slice(0, setNo - 1)
+        .slice(0, replay ? 0 : setNo - 1)
         .flat()
         .filter((p) => due.includes(p.id))
         .slice(0, REVIEWS),
-    [all, setNo, due],
+    [all, setNo, due, replay],
   );
 
   if (failed) return <FailedCard>The coffee corner couldn’t load.</FailedCard>;
@@ -161,7 +167,8 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
       phrases.filter((p) => !skipped.includes(p.id)).length,
       phrases.length,
     );
-    setStage({ kind: 'result', right, marks, said, asked, short, passed, nextTitle });
+    const missed = heard.filter((p) => !right.includes(p.id));
+    setStage({ kind: 'result', right, marks, said, missed, asked, short, passed, nextTitle });
     const at = new Date();
     (async () => {
       const reviewGrades = heard.map((p) => {
@@ -207,7 +214,9 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
     <section className="lesson arabic" aria-label="Coffee corner">
       {saveFailed && (
         <p className="lesson__warning" role="alert">
-          Your session couldn’t be saved. Check your connection and try again.
+          {replay
+            ? REPLAY_NOT_SAVED
+            : 'Your session couldn’t be saved. Check your connection and try again.'}
         </p>
       )}
       {stage.kind === 'start' && (
@@ -222,17 +231,19 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
               : set.intro}
           </p>
           <p className="arabic__note">
-            Hear each phrase, understand it by ear, then say it yourself. Understand{' '}
-            {Math.round(SET_PASS * 100)}% to pass the set.
+            Hear each phrase, understand it by ear, then say it yourself.
+            {!replay && ` Understand ${Math.round(SET_PASS * 100)}% to pass the set.`}
             {reviews.length > 0 && ` ${reviews.length} earlier phrases are due for review too.`}
           </p>
           <div className="lesson__actions">
-            <Button
-              kind={phrases.every((p) => progress.phrasesMet.includes(p.id)) ? 'plain' : 'main'}
-              onClick={() => setStage({ kind: 'meet', index: 0 })}
-            >
-              Meet the phrases
-            </Button>
+            {!(replay && phrases.every((p) => progress.phrasesMet.includes(p.id))) && (
+              <Button
+                kind={phrases.every((p) => progress.phrasesMet.includes(p.id)) ? 'plain' : 'main'}
+                onClick={() => setStage({ kind: 'meet', index: 0 })}
+              >
+                Meet the phrases
+              </Button>
+            )}
             {phrases.every((p) => progress.phrasesMet.includes(p.id)) && (
               <Button onClick={() => begin(Date.now())}>Practice</Button>
             )}
@@ -294,7 +305,36 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
           }}
         />
       )}
-      {stage.kind === 'result' && (
+      {stage.kind === 'result' && replay && stage.asked > 0 && (
+        <div className="lesson__card wood-board lesson__start">
+          <ReplayEnd
+            kind="words"
+            share={stage.right.length / stage.asked}
+            score={`${stage.right.length} / ${stage.asked}`}
+          >
+            {stage.missed.length > 0 && (
+              <ul className="arabic__words">
+                {stage.missed.map((p) => (
+                  <li key={p.id} className="is-wrong">
+                    <bdi lang="ar" dir="rtl">
+                      <FitWord>{p.arabic}</FitWord>
+                    </bdi>{' '}
+                    {p.meaning}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ReplayEnd>
+        </div>
+      )}
+      {stage.kind === 'result' && replay && stage.asked === 0 && (
+        <div className="lesson__card wood-board lesson__start">
+          <p className="lesson__kicker">Session done</p>
+          <p>Nothing was graded by ear: every question was skipped.</p>
+          <NextStep />
+        </div>
+      )}
+      {stage.kind === 'result' && !replay && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Coffee corner · done</p>
           {stage.asked > 0 && (
