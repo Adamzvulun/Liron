@@ -55,6 +55,9 @@ export function useStation<V extends string, R extends string>(
     const path = window.location.pathname;
     const onPop = () => {
       if (window.location.pathname !== path) return;
+      // A station opened by its address from a page of ours has no mark: a window over it taking
+      // its own step back (#1555) lands there, and the station stays.
+      if (!marked() && new URLSearchParams(window.location.search).has('open')) return;
       at.current = doors.find((d) => d === marked()) ?? 'hall';
       setView(at.current);
     };

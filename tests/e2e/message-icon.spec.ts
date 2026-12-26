@@ -470,6 +470,193 @@ test('letters typed in a word drill are still there, and no more', async ({ page
   await expect(page.getByRole('button', { name: 'Answer' })).toBeVisible();
 });
 
+test('a lesson reached by “Go” on the square is still there after the form closes', async ({
+  page,
+}) => {
+  await signedIn(page);
+  await messageServer(page);
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Go', exact: true }).or(link(page, 'Go')).first().click();
+  const lesson = page.getByRole('button', { name: 'Begin' });
+  await expect(lesson).toBeVisible();
+  await openForm(page);
+  await close(page);
+  await expect(page).toHaveURL(/\/signal-tower\?open=koch/);
+  await expect(lesson).toBeVisible();
+});
+
+for (const name of ['codebook-round', 'rush'])
+  test(`Enter on the icon in ${name} opens the form and answers nothing`, async ({ page }) => {
+    const saved = savedMinutes(page);
+    await screen(name)(page);
+    await messageServer(page);
+    const drill = () => page.locator('.place-screen').innerText();
+    const before = await drill();
+    await icon(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(form(page)).toBeVisible();
+    await close(page);
+    await expect(icon(page)).toBeFocused();
+    expect((await drill()).match(/\d+ of \d+/)?.[0]).toBe(before.match(/\d+ of \d+/)?.[0]);
+    await expect(page.getByTestId('copied')).toHaveText('Your copy appears here');
+    expect(saved).toEqual([]);
+  });
+
+// ---- The time under the form isn't counted ----
+
+/** The minutes of each session the screen saves. */
+function savedMinutes(page: Page) {
+  const minutes: number[] = [];
+  page.on('request', (r) => {
+    if (r.url().endsWith('/rpc/save_session'))
+      minutes.push((r.postDataJSON() as { p_minutes: number }).p_minutes);
+  });
+  return minutes;
+}
+
+/** Opens the form, lets ten minutes pass under it, and closes it. */
+async function tenMinutesAway(page: Page) {
+  await openForm(page);
+  await page.clock.fastForward('10:00');
+  await close(page);
+}
+
+test('ten minutes under the form are no part of a spelling round’s minutes', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.clock.install();
+  const minutes = savedMinutes(page);
+  await signedIn(page, [], [], { lesson: 8, done: true, met: SLATE_IDS, sessions: 9 }, LESSON_ROWS);
+  await messageServer(page);
+  await page.goto('/caravanserai?open=write');
+  await page.getByRole('button', { name: 'Spell it' }).click();
+  const spelling = page.getByRole('textbox', { name: 'Your spelling, in Arabic' });
+  await expect(spelling).toBeVisible();
+  await tenMinutesAway(page);
+  const done = page.getByText('Spell it · done');
+  // Two wrong tries show the word, so any letters finish the round.
+  for (;;) {
+    await expect(spelling.or(done)).toBeVisible();
+    if (await done.isVisible()) break;
+    for (let i = 0; i < 2; i++) {
+      await spelling.fill('ككك');
+      await page.getByRole('button', { name: 'Check' }).click();
+    }
+    // “Next” takes no press in its first moment.
+    await aMoment(page);
+    await page.getByRole('button', { name: 'Next' }).click();
+  }
+  await expect.poll(() => minutes.length).toBe(1);
+  // Whole minutes or not: ten of them would be in it.
+  expect(minutes[0]).toBeLessThan(5);
+});
+
+test('ten minutes under the form are no part of a Codebook round’s minutes', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.clock.install();
+  const minutes = savedMinutes(page);
+  await screen('codebook-round')(page);
+  await messageServer(page);
+  const key = page.locator('.lesson__pad .lesson__key').first();
+  await expect(key).toBeEnabled({ timeout: 20_000 });
+  await tenMinutesAway(page);
+  const done = page.getByRole('button', { name: 'See the round' });
+  for (let last = false; !last;) {
+    await expect(key).toBeEnabled({ timeout: 20_000 });
+    await key.click();
+    await page.getByRole('button', { name: 'Answer' }).click();
+    await aMoment(page);
+    last = await done.isVisible();
+    // By key: the faked clock is minutes ahead of a tap’s own time, which the button compares.
+    await (last ? done : page.getByRole('button', { name: 'Next word' })).press('Enter');
+  }
+  await expect.poll(() => minutes.length).toBe(1);
+  // Whole minutes or not: ten of them would be in it.
+  expect(minutes[0]).toBeLessThan(5);
+});
+
+// The YouTube stand-in: a player that keeps its state, and what it was asked to do.
+const YT = `
+window.__yt = { calls: [], state: -1 };
+window.YT = { Player: class {
+  constructor(el, o) {
+    const f = document.createElement('iframe');
+    f.title = 'YouTube video player';
+    el.replaceWith(f);
+    window.__yt.player = this;
+    this.changed = (s) => { window.__yt.state = s; o.events.onStateChange?.({ data: s }); };
+    setTimeout(o.events.onReady, 0);
+  }
+  getPlayerState() { return window.__yt.state; }
+  getCurrentTime() { return 1; }
+  getDuration() { return 200; }
+  seekTo() { window.__yt.calls.push('seek'); }
+  playVideo() { window.__yt.calls.push('play'); this.changed(1); }
+  pauseVideo() { window.__yt.calls.push('pause'); this.changed(2); }
+  destroy() {}
+} };
+window.onYouTubeIframeAPIReady();
+`;
+
+test('a playing song is paused under the form, takes no key, and goes on after', async ({
+  page,
+}) => {
+  await page.route('**/iframe_api', (r) => r.fulfill({ contentType: 'text/javascript', body: YT }));
+  await page.route('**/api/song', (r) => r.fulfill({ json: { state: 'ready', settled: true } }));
+  const video = 'abcdefghijk';
+  const song = {
+    songbook: [{ video_id: video, opened_at: '2026-11-28T10:00:00Z', nudge: 0 }],
+    songbook_lines: [],
+    songs: [
+      {
+        video_id: video,
+        title: 'Made-up song',
+        state: 'ready',
+        source: 'lrclib',
+        lines: [{ start: 0, end: 4, ar: 'بيت كبير' }],
+        explained: [],
+        dialect: null,
+      },
+    ],
+    song_fixes: [],
+  };
+  const state = {
+    lesson: 8,
+    done: true,
+    guest: true,
+    ranks: ['guest'],
+    words: { chapter: 6, trials: [2, 3, 4, 5] },
+  };
+  await signedIn(page, [], [], state, [], { song });
+  await messageServer(page);
+  await page.goto('/caravanserai?open=song');
+  const link = page.getByLabel('A YouTube link to a song in Arabic');
+  await link.fill(`https://youtu.be/${video}`);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await expect(page.getByTitle('YouTube video player')).toBeAttached();
+  type Yt = { calls: string[]; state: number; player: { playVideo(): void } };
+  const yt = () =>
+    page.evaluate(() => {
+      const { calls, state } = (window as unknown as { __yt: Yt }).__yt;
+      return { calls: [...calls], state };
+    });
+  // As the player pressing play in the video.
+  await page.evaluate(() => (window as unknown as { __yt: Yt }).__yt.player.playVideo());
+  const typed = await link.inputValue();
+
+  await openForm(page);
+  await expect.poll(async () => (await yt()).state).toBe(2);
+  const paused = await yt();
+  // YouTube’s own keys, typed as words.
+  await box(page).pressSequentially('k j l');
+  for (const key of ['Backspace', 'Enter']) await page.keyboard.press(key);
+  expect(await yt()).toEqual(paused);
+  await expect(link).toHaveValue(typed);
+
+  await close(page);
+  await expect.poll(async () => (await yt()).state).toBe(1);
+  expect((await yt()).calls).toEqual([...paused.calls, 'play']);
+});
+
 // ---- Where it is, and where it isn't ----
 
 test('no icon where nobody is signed in, nor in the keeper’s room', async ({ context }) => {
@@ -484,7 +671,15 @@ test('no icon where nobody is signed in, nor in the keeper’s room', async ({ c
 
 // One of each way a screen puts it at the top (docs/design/message-icon), from screens.ts.
 const LAYOUTS = [
-  ['square', 'square-friends', 'square-done', 'notice-board', 'market', 'arena-challenged'],
+  [
+    'square',
+    'square-friends',
+    'square-done',
+    'notice-board',
+    'market',
+    'arena',
+    'arena-challenged',
+  ],
   ['house', 'corner', 'house-decorate', 'roof', 'roof-decorate', 'wardrobe', 'ledger'],
   ['friend-house', 'friend-roof', 'friend-shelf', 'fellowship', 'settings', 'guidebook'],
   ['tower', 'koch-meet', 'koch-run', 'recognition-round', 'sending-key', 'codebook-round'],
