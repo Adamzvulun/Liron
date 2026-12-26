@@ -29,6 +29,34 @@ async function openLine(
   await page.getByRole('button', { name: `Open a line to ${friend}` }).click();
 }
 
+/** Basma keys PARIS HI to the page, which opens its line first; it must read just that. */
+async function hearBasmaKeyParisHi(page: Page) {
+  const relay = wireRelay();
+  await openLine(page, relay);
+  await expect(page.getByRole('status').filter({ hasText: 'Waiting for Basma' })).toBeVisible();
+  const topic = relay.sent[0]?.topic.replace('realtime:', '') ?? '';
+  const say = (d: 0 | 1, t: number) => relay.say(topic, 'key', { d, t, u: BASMA });
+  // A key-up with no key-down says nothing, but sets the clock: what follows is 2 s early, so a
+  // busy machine can't make a message late, which would stretch a gap by design (ADR 0046).
+  say(0, -2_000);
+  // Keyed cleanly on Basma’s clock: a dit of 80 ms, one dit inside a letter, three after it.
+  const DIT = 80;
+  let t = 0;
+  for (const word of ['PARIS', 'HI']) {
+    for (const letter of word) {
+      for (const element of codeFor(letter) ?? '') {
+        say(1, t);
+        t += element === '.' ? DIT : 3 * DIT;
+        say(0, t);
+        t += DIT;
+      }
+      t += 2 * DIT;
+    }
+    t += 4 * DIT;
+  }
+  await expect(page.getByTestId('wire-heard')).toHaveText('PARIS HI', { timeout: 15_000 });
+}
+
 /** Keys a mark on the space bar for `ms`, then rests `gap` ms. */
 async function key(page: Page, ms: number, gap: number) {
   await page.keyboard.down(' ');
@@ -91,26 +119,19 @@ test.describe('the wire', () => {
         return set(fn, last - performance.now());
       }) as typeof window.setTimeout;
     });
-    const relay = wireRelay();
-    await openLine(page, relay);
-    await expect(page.getByRole('status').filter({ hasText: 'Waiting for Basma' })).toBeVisible();
-    const topic = relay.sent[0]?.topic.replace('realtime:', '') ?? '';
-    // Keyed cleanly on Basma’s clock: a dit of 80 ms, one dit inside a letter, three after it.
-    const DIT = 80;
-    let t = 0;
-    for (const word of ['PARIS', 'HI']) {
-      for (const letter of word) {
-        for (const element of codeFor(letter) ?? '') {
-          relay.say(topic, 'key', { d: 1, t, u: BASMA });
-          t += element === '.' ? DIT : 3 * DIT;
-          relay.say(topic, 'key', { d: 0, t, u: BASMA });
-          t += DIT;
-        }
-        t += 2 * DIT;
-      }
-      t += 4 * DIT;
-    }
-    await expect(page.getByTestId('wire-heard')).toHaveText('PARIS HI', { timeout: 15_000 });
+    await hearBasmaKeyParisHi(page);
+  });
+
+  // A message that comes late gets a timer of no delay, which can run before the one ahead of it.
+  test('timers that fire out of turn still play the friend’s key in order', async ({ page }) => {
+    // Every other timer is 600 ms late, so the ones set after it run first.
+    await page.addInitScript(() => {
+      const set = window.setTimeout.bind(window);
+      let n = 0;
+      window.setTimeout = ((fn: () => void, ms = 0) =>
+        set(fn, ms <= 0 || ms > 5_000 || n++ % 2 ? ms : ms + 600)) as typeof window.setTimeout;
+    });
+    await hearBasmaKeyParisHi(page);
   });
 
   test('a dropped line says so, and comes back by itself', async ({ browser }) => {
