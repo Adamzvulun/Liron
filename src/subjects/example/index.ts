@@ -7,6 +7,7 @@ export const example: SubjectInfo = {
   id: 'example',
   place: 'Example Yard',
   tagline: 'A template for new subjects',
+  teaches: 'Examples',
   guildColor: 'var(--guild-morse)',
 };
 
