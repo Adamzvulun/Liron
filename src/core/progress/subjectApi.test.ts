@@ -742,6 +742,24 @@ describe('a page left behind by a switch (#1146)', () => {
   });
 });
 
+describe('minutes alone, on a page left behind (#1532)', () => {
+  it('are not recorded for the other account', async () => {
+    vi.resetModules();
+    vi.stubGlobal('window', { location: { assign: vi.fn() } });
+    const page = await import('../auth/pageAccount.ts');
+    const { subjectApi: fresh } = await import('./subjectApi.ts');
+    const store = memoryStore();
+    const record = vi.spyOn(store, 'record');
+    const api = fresh({ id: 'morse' }, store);
+    page.isPageAccount('A');
+    page.isPageAccount('B');
+    void api.recordPractice(5);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(record).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('unsent work a screen holds (#1412)', () => {
   it('counts as unsaved, and other tabs are told, until every hold is released once', async () => {
     vi.resetModules();
