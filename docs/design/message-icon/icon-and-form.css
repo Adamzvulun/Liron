@@ -1,0 +1,101 @@
+/* === The icon: what a builder copies === */
+.message-icon.btn { flex: none; width: 48px; min-width: 48px; padding: 0; }
+.message-icon svg { display: block; width: 26px; height: 26px; }
+
+/* Places, Settings, Guidebook, What's new, Lost: right end of the top row, in the flow. */
+.place-screen > .message-icon { float: right; }
+.place-screen > .back { max-width: calc(100% - 56px); }
+.place-screen:has(> .place-scene) > .message-icon { display: none; } /* the hall's frame has its own */
+
+/* The panels of the house: beside "Back to the room", which stays stuck; the icon scrolls. */
+.room-panel__sheet { position: relative; }
+.room-panel__sheet > .message-icon { position: absolute; top: 0; right: 0; }
+.room-panel__sheet > .back { max-width: calc(100% - 56px); }
+
+/* Halls: after the rank, in its slot. */
+.hall-frame__slot { gap: var(--space-2); }
+.hall-frame__slot > .message-icon { pointer-events: auto; }
+.hall-frame--phone .hall-frame__slot { gap: 4px; }
+.hall-frame--phone .hall-frame__slot > .message-icon { width: 44px; min-width: 44px; }
+
+/* Under 390 px the row is full: the tabs give up their empty borders, the sign and the gaps a little. */
+@media (max-width: 389px) {
+  .hall-frame--phone .hall-frame__top { gap: 4px; }
+  .hall-frame--phone .hall-frame__top > .back { padding: 0 4px; }
+  .hall-frame--phone .btn.hall-switch__tab { gap: 2px; border-width: 0; padding: 0 2px; }
+  .hall-frame--phone .btn.hall-frame__rank { min-width: 44px; padding-inline: 0; }
+}
+
+/* The house and the roof: the corner itself, and what stood there one step in or down. */
+.corner > .message-icon {
+  position: absolute;
+  z-index: 1;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+}
+.corner__title { right: calc(max(12px, env(safe-area-inset-right)) + 60px); }
+@media (max-width: 640px), (max-height: 500px) {
+  .corner__things { top: calc(max(12px, env(safe-area-inset-top)) + 54px); }
+}
+/* Sideways there is width, not height: beside it. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .corner__things { top: max(12px, env(safe-area-inset-top)); right: calc(max(12px, env(safe-area-inset-right)) + 56px); }
+}
+/* A failure's line puts them in the strip under the room, in the flow: `static` ignores both. */
+.deco__head > .message-icon { margin-left: auto; }
+.deco__head > .back { max-width: calc(100% - 64px); }
+.deco__head > .deco__title { margin-left: auto; }
+.deco__head > .deco__title + .message-icon { margin-left: 0; }
+
+/* === The form === */
+.dialog.message {
+  /* Set from visualViewport: what the keyboard hides, and how far the phone moved the page. */
+  padding-top: calc(var(--space-4) + var(--above, 0px));
+  padding-bottom: calc(var(--space-4) + var(--below, 0px));
+  container-type: size;
+}
+.message__board.dialog__board {
+  align-items: stretch;
+  max-height: 100cqh;
+  text-align: left;
+}
+.message__board .dialog__title { font-size: var(--text-xl); line-height: 1.2; }
+.message__board .report__box { min-height: 5.5rem; }
+.message__board .report__count { margin-top: calc(-1 * var(--space-2)); }
+.message__foot.dialog__foot { justify-content: stretch; }
+.message__foot.dialog__foot { bottom: calc(-1 * var(--space-4) - 2px); } /* 2 px over the edge, or a sliver of words shows */
+.message__foot > .btn { flex: 1 1 5rem; min-width: 0; }
+/* The keyboard is up, or the text is large: the foot scrolls with the words instead of taking half
+   of what is left. `em` here is the text's own size, so large text gets it too. */
+@container (max-height: 13em) {
+  .message__foot.dialog__foot { position: static; margin-bottom: 0; padding-bottom: 0; animation: none !important; }
+}
+.message__foot { flex-wrap: wrap; gap: var(--space-2); }
+.message__news { flex: 1 0 100%; font-weight: 700; color: var(--cream); }
+.message__news:empty { display: none; } /* build it as .settings__form .panel__note:empty does: absolute, still live */
+
+/* Not new: already in settings.css and messages.css, which load only with Settings; the form must bring them along. */
+.settings__form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.settings__part {
+  padding: var(--space-1) 2px var(--space-4);
+}
+.settings__form,
+.settings__field {
+  width: 100%;
+}
+.settings__field {
+  width: 100%;
+}
+
+/* Scrolled into sight with room for its focus ring, not flush with the edge (as Reload's). */
+.settings__anyway {
+  scroll-margin-block: var(--space-2);
+}
+.report__box { resize: vertical; }
+.report__count { align-self: flex-end; }

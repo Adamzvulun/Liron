@@ -14,13 +14,13 @@ describe('the Signal Tower ledger', () => {
     const l = morseLedger(null, empty);
     expect(l.rows.map((r) => r.value)).toEqual([
       `2 of ${MORSE_CHARS.length}`,
-      '10 wpm',
+      '6 wpm',
       'Opens after Forty Winters',
       'No drill yet',
       '0',
       '0',
       '0',
-      'Hear 10 of 20 wpm · key 0 of 15 wpm',
+      'Hear 6 of 20 wpm · key 0 of 15 wpm',
     ]);
     expect(l.trend).toBe('No reviews this week yet.');
   });
@@ -29,7 +29,7 @@ describe('the Signal Tower ledger', () => {
     const state = {
       ...NEW_PROGRESS,
       unlocked: 12,
-      effWpm: 13.6,
+      effWpm: 9.6,
       sending: { drills: 4, ditMs: 100, fastest: 80 },
       recognition: { ...NEW_PROGRESS.recognition, best: 31 },
       radio: { ...NEW_PROGRESS.radio, contacts: 3 },
@@ -44,14 +44,14 @@ describe('the Signal Tower ledger', () => {
     };
     const l = morseLedger(state, look);
     expect(value(l.rows, 'Characters learned')).toBe(`12 of ${MORSE_CHARS.length}`);
-    expect(value(l.rows, 'Copy speed')).toBe('14 wpm');
+    expect(value(l.rows, 'Copy speed')).toBe('10 wpm');
     // The fastest drill: a dot of 80 ms is 15 words a minute.
     expect(value(l.rows, 'Sending speed')).toBe('15 wpm');
     expect(value(l.rows, 'Recognition best')).toBe('31');
     expect(value(l.rows, 'Contacts logged')).toBe('3');
     expect(value(l.rows, 'Reviews due')).toBe('1');
     expect(l.trend).toBe('This week: 1 new character met, 3 reviews.');
-    expect(value(l.rows, 'Capstone: Forty Winters')).toBe('Hear 14 of 20 wpm · key 15 of 15 wpm');
+    expect(value(l.rows, 'Capstone: Forty Winters')).toBe('Hear 10 of 20 wpm · key 15 of 15 wpm');
   });
 
   it('shows the distance to the capstone, and when it’s passed (task 4.3)', () => {

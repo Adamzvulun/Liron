@@ -635,9 +635,15 @@
   text-overflow: ellipsis;
 }
 
-/* Upright and sideways the seats stand further apart (#1472). */
+/* Sideways and in a small window four are seated and names may be wider, as upright (#1472,
+   #1478). Sideways the paper is narrow at the sides, so a name of eight letters has room. */
 .city--short .city__friend-name {
-  max-width: calc(200px / var(--kn, 1));
+  max-width: calc(208px / var(--kn, 1));
+  padding: 0 calc(3px / var(--kn, 1));
+}
+
+.city--small .city__friend-name {
+  max-width: calc(248px / var(--kn, 1));
 }
 
 .city--pan .city__friend-name {
@@ -647,4 +653,14 @@
 .city__friend:hover .city__friend-name,
 .city__friend:focus-visible .city__friend-name {
   background: var(--brass);
+}
+
+/* A pressed friend or place dims its parts, not itself (#1546): dimmed whole, it stacks as one
+   layer, its name or sign falls behind what it overlaps, and the click goes to nothing. */
+:is(.city__friend, .city__place):active {
+  opacity: 1;
+}
+
+:is(.city__friend, .city__place):active > * {
+  opacity: 0.7;
 }

@@ -47,7 +47,7 @@ sent ──▶ answered      (the friend played a round after it was sent)
   - **For you:** "Adam challenges you to a callsign rush: 534" with **Take it on** (it opens the rush, and the next rush you finish in that tab, signed in as you, answers it) and **Let it go**. While that round is still locked for you (#1170), the row says what opens it (the Gatekeeper for the Codebook; the first digit for the rush) and has **Go to the Signal Tower** where Take it on was: nothing is marked or sent.
   - **Yours:** the challenges you sent, with their state.
   - **Done:** finished challenges, each as two scores side by side with the bests ("Adam 534 · best 610 / You 498 · best 498"). The higher number gets no crown. A player who beat their own best gets a small line saying so.
-  - **With no challenges yet** (#1000): two short lines and one button. With a friend it says both scores stand side by side and starts a challenge (it opens the Codebook), or, while the Codebook is locked, says the Gatekeeper opens it and goes to the Signal Tower; with none it goes to the Fellowship in Your House.
+  - **With no challenges yet** (#1000): two short lines and one button. With a friend it says both scores stand side by side and starts a challenge (it opens the Codebook), or, while the Codebook is locked, says the Gatekeeper opens it and goes to the Signal Tower; with none it goes to the Fellowship in Your House. While no story with challenge rounds is on (#1487), the one with a friend says so instead and goes to “Your stories” in Settings; a friend’s challenge stands as before.
 - **The sign** on the square stops saying "Locked". The Arena is a place like the others: walking in opens `/arena`.
 
 ## 5. Tests

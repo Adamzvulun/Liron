@@ -2,7 +2,8 @@ import { lazy } from 'react';
 import { loadAgain } from '../../core/loadAgain.ts';
 import type { SubjectInfo } from '../../core/subject.ts';
 // The hall loads when you enter it, so the square doesn't wait for it (#124).
-const TowerHall = lazy(() => import('./TowerHall.tsx').then((m) => ({ default: m.TowerHall })));
+const loadHall = loadAgain(() => import('./TowerHall.tsx'), true);
+const TowerHall = lazy(() => loadHall().then((m) => ({ default: m.TowerHall })));
 
 // The Arena asks it for its rounds behind a “Try again” card (#1311).
 const loadRoad = loadAgain(() => import('./road.ts'));
@@ -11,6 +12,7 @@ export const morse: SubjectInfo = {
   id: 'morse',
   place: 'Signal Tower',
   tagline: 'Morse code by sound and light',
+  teaches: 'Morse',
   guildColor: 'var(--guild-morse)',
   building: 'tower',
   quest: { text: 'The Silent Beacon, Chapter 1: hear K and M' },
@@ -31,5 +33,7 @@ export const morse: SubjectInfo = {
   guidebook: () => import('./guide.ts').then((m) => m.chapter()),
   skills: ['receive', 'send', 'head-copy'],
   Hall: TowerHall,
+  fetchHall: loadHall,
+  fetchRoad: loadRoad,
   hallPlaces: ['ground', 'lamp'],
 };

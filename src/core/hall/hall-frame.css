@@ -396,6 +396,12 @@ button.hall-sign:active {
   }
 }
 
+/* A story that is off (#1487). Its line is short, so the chapter's 44 px press area would reach
+   over it: the words stay on top. */
+.hall-next__off {
+  position: relative;
+}
+
 /* A short screen or large text (FLOW in layout.ts): the same elements in the page's flow, which
    scrolls. The way back and the switch, the next step, the picture as a band, then the signs. */
 .hall-frame.hall-frame--flow {
@@ -980,4 +986,10 @@ button.hall-sign:active {
   .hall-thing:focus-visible {
     outline: 3px solid Highlight;
   }
+}
+
+/* The choice of stories is still on its way (#1487): no next step, in its place. */
+.hall-next--unread .hall-next__line,
+.hall-next--unread .hall-next__go {
+  visibility: hidden;
 }

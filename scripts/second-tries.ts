@@ -2,6 +2,8 @@
 //   node scripts/second-tries.ts report JSON   in ci.yml, after a part of the browser tests: the
 //                                              warnings, the job's summary and the count
 //   node scripts/second-tries.ts record SHA... from scripts/merge-when-green.sh: into one open issue
+//   node scripts/second-tries.ts red BRANCH SINCE  from scripts/ready.sh: the spec files that went
+//                                              red on the pull request's runs, one to a line
 // Test titles and error lines are untrusted.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -102,8 +104,10 @@ function report(file: string) {
 
 // --- record: the warnings to the issue ---
 
-// The whole of `record` has this long, so a slow GitHub can't hold the merge script's exit for good.
-const LIMIT = Number(process.env.SECOND_TRIES_LIMIT_MS) || 120_000;
+// The whole of `record` has this long, so a slow GitHub can't hold the merge script's exit for good;
+// `red` reads whole logs, and longer: cut off, it would only refuse.
+const LIMIT =
+  Number(process.env.SECOND_TRIES_LIMIT_MS) || (process.argv[2] === 'red' ? 600_000 : 120_000);
 const end = Date.now() + LIMIT;
 const api = (...args: string[]) => {
   const left = end - Date.now();
@@ -270,16 +274,79 @@ function record(shas: string[]) {
   }
 }
 
+// --- red: the spec files that failed on a pull request's earlier runs, from the jobs' logs ---
+// The log, not the annotations: GitHub keeps only 10 errors of a step and cuts each.
+
+type Job = {
+  id: number;
+  name: string;
+  conclusion: string | null;
+  steps?: { name: string; conclusion: string | null }[];
+};
+
+// shortcut: a run of an older commit that is still going is read only as far as it has got.
+function red(branch: string, since: string) {
+  const runs = pages<{
+    id: number;
+    created_at: string;
+    head_repository: { full_name: string } | null;
+  }>(
+    `actions/workflows/ci.yml/runs?event=pull_request&branch=${encodeURIComponent(branch)}`,
+    (answer) => (answer as { workflow_runs: [] }).workflow_runs,
+  ).filter(
+    (r) =>
+      r.created_at >= since &&
+      `repos/${r.head_repository?.full_name}`.toLowerCase() === REPO.toLowerCase(),
+  );
+  const specs = new Set<string>();
+  for (const run of runs) {
+    // filter=all: a re-run must not hide what the first try said.
+    const jobs = pages<Job>(
+      `actions/runs/${run.id}/jobs?filter=all`,
+      (answer) => (answer as { jobs: Job[] }).jobs,
+    );
+    for (const job of jobs) {
+      const { conclusion, steps = [] } = job;
+      if (!job.name.startsWith('browser (')) continue;
+      if (!['failure', 'timed_out', 'cancelled'].includes(conclusion ?? '')) continue;
+      const bad = steps.filter((s) => !['success', 'skipped', null].includes(s.conclusion));
+      // Red in another step (set-up, install): no test failed.
+      if (bad.length && !bad.some((s) => s.name.startsWith('Run npx playwright test'))) continue;
+      if (conclusion === 'cancelled' && !bad.length) continue;
+      const where = `“${job.name}” of run ${run.id} (job ${job.id})`;
+      // No steps: GitHub never gave it a runner, so there is no log to ask for, now or later.
+      if (!steps.length) {
+        console.error(`${where} ended without a full list of its failed specs: it never started.`);
+        continue;
+      }
+      const log = api(`${REPO}/actions/jobs/${job.id}/logs`);
+      // The runner's own last step: without its line the log is empty or cut short.
+      if (!/^\S+ Cleaning up orphan processes\r?$/m.test(log))
+        throw new Error(`can’t read which specs were red in ${where}: its log isn’t whole`);
+      const found = [...log.matchAll(/› (tests\/e2e\/[\w./-]+\.spec\.ts):\d+:\d+/g)];
+      for (const match of found) specs.add(String(match[1]));
+      // Playwright's closing count says the list is whole. A job that hung, broke before a test or
+      // was cancelled has none: the full run after "ready" runs everything anyway.
+      if (!(found.length && /\s\d+ failed\r?$/m.test(log)))
+        console.error(`${where} ended without a full list of its failed specs.`);
+    }
+  }
+  for (const spec of [...specs].sort()) console.log(spec);
+}
+
 const [mode, ...args] = process.argv.slice(2);
 try {
   if (mode === 'report') report(String(args[0]));
   else if (mode === 'record') record(args);
-  else throw new Error('usage: second-tries.ts report JSON | record SHA...');
+  else if (mode === 'red') red(String(args[0]), String(args[1]));
+  else throw new Error('usage: second-tries.ts report JSON | record SHA... | red BRANCH SINCE');
 } catch (error) {
   console.log(
     mode === 'report'
       ? `::error title=Second tries not reported::${why(error).replaceAll('%', '%25')}`
-      : `SECOND TRIES NOT RECORDED: ${why(error)}`,
+      : mode === 'red'
+        ? why(error)
+        : `SECOND TRIES NOT RECORDED: ${why(error)}`,
   );
   process.exitCode = 1;
 }

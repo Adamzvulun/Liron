@@ -590,6 +590,20 @@
   color: #9fd67e;
 }
 
+.hud__stories {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--cream);
+  font-size: var(--text-sm);
+}
+
+.hud__stories:focus-visible {
+  outline: 3px solid var(--lamplight);
+  outline-offset: 3px;
+}
+
 /* The Notice Board (roadmap A4, #995): the dark board, and what is pinned to it on paper. */
 .notice-board {
   display: grid;

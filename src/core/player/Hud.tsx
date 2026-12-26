@@ -11,7 +11,7 @@ import { Avatar } from '../avatar/Avatar.tsx';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { Link } from '../Link.tsx';
 import { guardPage, guardTap } from './useDialogFocus.ts';
-import { SETTINGS_PATH } from './path.ts';
+import { SETTINGS_PATH, STORIES_HREF } from './path.ts';
 import { DAILY_GOAL_CHOICES, levelProgress, titleForLevel } from '../progress/economy.ts';
 import {
   CoinIcon,
@@ -28,6 +28,7 @@ import type { CompassLine } from './compass.ts';
 import { questRows, shieldNote } from './quests.ts';
 import { useCountUp } from './useCountUp.ts';
 import { shortNumber } from './shortNumber.ts';
+import { MessageIcon } from '../messages/MessageIcon.tsx';
 import './player.css';
 
 /** The keeper's room (ADR 0067): given only to a listed account, so only it gets the button. */
@@ -249,6 +250,8 @@ function Tools({ keeper }: Pick<HudActions, 'keeper'>) {
   }, [keeperOpen]);
   return (
     <div className="hud__tools">
+      {/* None in the keeper’s room. */}
+      {!keeper?.open && <MessageIcon className="hud__gear" />}
       {keeper && (
         <>
           <button
@@ -449,9 +452,12 @@ export function QuestTracker({
   compass,
   contracts = null,
   full = false,
+  on = subjects,
 }: {
   today: NonNullable<PlayerState['today']>;
   subjects: readonly SubjectInfo[];
+  /** The subjects whose story is on (#1487). */
+  on?: readonly SubjectInfo[];
   /** Each guild's compass line, shown in place of its plain line (the-road.md §6). */
   compass?: readonly CompassLine[];
   /** Today's contracts (#46). */
@@ -497,7 +503,7 @@ export function QuestTracker({
         </p>
       )}
       <ul className="hud__questlist">
-        {questRows(subjects, today.goalMinutes, compass, contracts, full).map((q) => {
+        {questRows(subjects, today.goalMinutes, compass, contracts, full, on).map((q) => {
           const line = {
             className: `hud__quest${q.done ? ' is-done' : ''}${q.quiet ? ' is-quiet' : ''}`,
             style: { borderLeftColor: q.color },
@@ -542,6 +548,9 @@ export function QuestTracker({
           );
         })}
       </ul>
+      <Link className="hud__stories" href={STORIES_HREF}>
+        Choose your stories
+      </Link>
     </section>
   );
 }

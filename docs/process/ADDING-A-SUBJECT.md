@@ -2,7 +2,7 @@
 
 How to add a third guild to Waymark, written from the subject contract ([ADR 0019](../decisions/0019-subject-contract.md)) and from how the Signal Tower and the Caravanserai were actually built (task 4.5, #337). Follow it top to bottom. Where a step forces a change in `src/core/`, the kit has a gap; the gaps known today are listed at the end, and fixing them is part of building the third hall.
 
-**Adam picks the subject.** Nothing here starts until he has ([LATER](LATER.md), task 4.5).
+**Adam picks the subject.** Nothing here starts until he has, and nobody raises it with him: he dropped the third hall on 2026-12-25 (#337).
 
 ## 1. Decide, and write it down
 
@@ -14,7 +14,8 @@ How to add a third guild to Waymark, written from the subject contract ([ADR 001
 ## 2. The folder and the registry
 
 - Copy `src/subjects/example/` to `src/subjects/<id>/`. The id is lowercase, stable forever, and used in URLs and storage keys.
-- Fill in its `SubjectInfo` (`src/core/subject.ts`): `id`, `place`, `tagline`, `guildColor`, `building`, `quest`, `welcome`, and later `road`, `ledger`, `skills` and `Hall`.
+- Fill in its `SubjectInfo` (`src/core/subject.ts`): `id`, `place`, `tagline`, `teaches`, `guildColor`, `building`, `quest`, `welcome`, and later `road`, `ledger`, `skills` and `Hall`.
+- A subject with a `building` gets its switch in Settings, “Your stories”, by itself, and is on for everyone (#1487). Switching it off needs contract templates (§5): the database counts a story by them. In the hall of an off story, `HallFrame` puts “Its quests are off” and the button to follow it again in place of the next step, by itself: give the frame its `next`.
 - List it in `src/subjects/index.ts`. `defineSubjects` refuses a bad or repeated id, place or building.
 - **Rules the tests enforce** (`tests/boundaries.test.ts`): a subject imports nothing from another subject, `src/core/` imports no subject, only the scheduler imports ts-fsrs, and site code never imports `sources/` or `scripts/`. Shared code moves to `src/core/`. For example, the finale card's CSS moved to `core/city/finale.css` when both halls needed it.
 

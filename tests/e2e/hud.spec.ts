@@ -103,8 +103,9 @@ test('the HUD shows your name and today’s quests, which lead to their places',
   const quests = page.getByRole('region', { name: 'Quests' });
   await expect(quests).toBeVisible();
   // Two subjects, then the contracts: a summary on the square; on the Notice Board (where the
-  // phone's Quests button leads) each contract, and the daily goal, which is words.
-  await expect(quests.getByRole('link')).toHaveCount(onPhone() ? 5 : 3);
+  // phone's Quests button leads) each contract, and the daily goal, which is words. Each list
+  // ends with the way to “Your stories” (#1487).
+  await expect(quests.getByRole('link')).toHaveCount(onPhone() ? 6 : 4);
   if (onPhone()) await expect(quests.getByText('Practice 15 minutes today')).toBeVisible();
   // A guild's line is its compass: the next step of its road, and a link straight to its door.
   await quests.getByRole('link', { name: /Hear your first two sounds, K and M/ }).click();
@@ -515,7 +516,7 @@ for (const width of [360, 375]) {
     await page.goto('/');
     await expect(page.locator('.hud__level')).toHaveText(/\d$/);
     await expect(page.locator('.hud__level')).toBeInViewport({ ratio: 1 });
-    await expect(page.locator('.hud__gear')).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('link', { name: 'Settings' })).toBeInViewport({ ratio: 1 });
     expect((await page.locator('.hud__who').boundingBox())?.height).toBeLessThan(24);
     await expect(page.locator('.hud__who')).toHaveCSS('text-overflow', 'ellipsis');
   });

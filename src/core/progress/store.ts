@@ -167,6 +167,8 @@ export interface Profile {
   title: string;
   /** Ids of the guide's lines the player has been shown (the-guide.md §4, #407). */
   guideSeen: string[];
+  /** Ids of the subjects whose story the player switched off (#1487). */
+  subjectsOff: string[];
 }
 
 /** Names are 1-40 characters after trimming (the database checks the length too). */
@@ -212,6 +214,11 @@ export interface ProgressStore {
   setAvatar(look: Look): Promise<void>;
   /** Adds ids to what the guide has shown the player; ids already there stay once (#407). */
   markGuideSeen(ids: readonly string[]): Promise<void>;
+  /**
+   * Switches a subject's story off or on (#1487); returns what is off now. The database refuses
+   * to switch the last one off.
+   */
+  setSubject(subjectId: string, on: boolean): Promise<string[]>;
   /**
    * The player's room as saved (task 7.3): read it with `parseLayout`, and show the starter
    * room when it is null or unreadable. Kept raw so the store doesn't load the home's rules.
@@ -330,6 +337,7 @@ export function memoryStore(
     owned: [],
     title: '',
     guideSeen: [],
+    subjectsOff: [],
   };
   /** Achievement ids earned, with when; tests give them through `earnAchievement`. */
   const achieved = new Map<string, string>();
@@ -542,6 +550,11 @@ export function memoryStore(
     },
     async markGuideSeen(ids) {
       profile.guideSeen = [...new Set([...profile.guideSeen, ...ids])].sort();
+    },
+    async setSubject(subjectId, on) {
+      const others = profile.subjectsOff.filter((id) => id !== subjectId);
+      profile.subjectsOff = on ? others : [...others, subjectId];
+      return [...profile.subjectsOff];
     },
     async home(where = 'home') {
       const room = homes.get(where);

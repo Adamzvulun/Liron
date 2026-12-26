@@ -1,3 +1,4 @@
+import { lessonNow } from '../../../core/pause.ts';
 import { Xp } from '../../../core/player/Xp.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NextStep } from '../../../core/road/NextStep.tsx';
@@ -58,7 +59,7 @@ export function LongCopy({
   };
   useEffect(() => {
     let live = true;
-    started.current = performance.now();
+    started.current = lessonNow();
     void play().then(() => live && setPlaying(false));
     return () => {
       live = false;
@@ -71,7 +72,7 @@ export function LongCopy({
     const s = again ? raw / 2 : raw;
     if (onScore) return onScore(s);
     setScore(s);
-    reportLong(api, s, speed.charWpm, (performance.now() - started.current) / 1000).then(
+    reportLong(api, s, speed.charWpm, (lessonNow() - started.current) / 1000).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
     );

@@ -7,6 +7,7 @@ import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { LATE_AFTER_MS, PlaceWait } from '../ui/PlaceWait.tsx';
 import { CoinIcon, ShieldIcon } from './icons.tsx';
+import { askAgain, newWaresIn, nextMidnight } from './newWares.ts';
 import { READING_HOME, UNREAD_HOME, wareName, wareNote, whereIs } from './market.ts';
 import { TryOn, type Home } from './TryOn.tsx';
 import { useBackTidy } from '../ui/backStep.ts';
@@ -94,8 +95,14 @@ export function Market({
     of && stall && !stall.wares.some((w) => w.id === of.id) ? of.text : '';
   const gone = offStall(unsent) || offStall(said);
   const goneLine = useRef<HTMLParagraphElement>(null);
-  const board = stall?.wares.map((w) => w.id).join();
+  // A stall already out couldn’t be read again.
+  const unread = failed && !!stall;
+  // The wares, and whether that line is over them: either change moves what is under a finger.
+  const board = stall && `${stall.wares.map((w) => w.id).join()} ${unread}`;
+  // The last of the wares’ controls, or that line’s button, to have the focus.
+  const held = useRef<Element>(null);
   const boardWas = useRef(board);
+  const rescued = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     // New wares under a finger: a second tap buys nothing.
     if (boardWas.current && boardWas.current !== board) moved.current = performance.now();
@@ -104,8 +111,9 @@ export function Market({
   useLayoutEffect(() => {
     if (!gone) return;
     moved.current = performance.now();
-    // The pressed button went with its ware.
-    if (document.activeElement === document.body) goneLine.current?.focus();
+    // The pressed button went with its ware: the body has the focus, or the ware it was moved to.
+    const at = document.activeElement;
+    if (at === document.body || at === rescued.current) goneLine.current?.focus();
   }, [gone]);
   // Once bought, the Buy button goes or turns off: the keyboard stays on its ware.
   useLayoutEffect(() => {
@@ -115,6 +123,12 @@ export function Market({
     if (at === document.body || (price?.contains(at) && at?.matches(':disabled')))
       price?.focus({ preventScroll: true });
   }, [said]);
+  // What had the focus went, with its ware, the line or old words: on to the first ware.
+  useLayoutEffect(() => {
+    if (held.current?.isConnected !== false || document.activeElement !== document.body) return;
+    rescued.current = wares.current?.querySelector<HTMLElement>('[data-price]') ?? null;
+    rescued.current?.focus({ preventScroll: true });
+  }, [board, said]);
   // Your walls and floor, read once a stall with something for the house is out.
   const [home, setHome] = useState<Home>();
   const [reads, setReads] = useState(0);
@@ -203,6 +217,51 @@ export function Market({
   useEffect(() => {
     load();
   }, [load]);
+  // The time left is read from the clock at each look, never counted: a phone sleeps.
+  const [now, setNow] = useState(Date.now);
+  // The midnight counted to, and the stall’s day from before it.
+  const due = useRef(0);
+  const before = useRef<string>(undefined);
+  const [midnight, setMidnight] = useState<{ from: string }>();
+  const day = stall?.day;
+  // A new day’s stall was read, by whichever way: it is no longer one that couldn’t be.
+  const [dayShown, setDayShown] = useState(day);
+  if (day !== dayShown) {
+    setDayShown(day);
+    setFailed(false);
+  }
+  useLayoutEffect(() => {
+    if (!before.current || Date.now() < due.current) before.current = day;
+  }, [day]);
+  useEffect(() => {
+    let next: ReturnType<typeof setTimeout>;
+    const look = () => {
+      clearTimeout(next);
+      const at = Date.now();
+      if (due.current && at >= due.current) {
+        // Yesterday’s words aren’t said over today’s wares; a buy under way says its own after.
+        setSaid(null);
+        setUnsent(null);
+        if (before.current) setMidnight({ from: before.current });
+      }
+      due.current = nextMidnight(new Date(at));
+      setNow(at);
+      // Just after the words next change, the last minute’s too; never a tight loop.
+      next = setTimeout(look, ((due.current - at) % 60_000) + 50);
+    };
+    look();
+    document.addEventListener('visibilitychange', look);
+    window.addEventListener('focus', look);
+    return () => {
+      clearTimeout(next);
+      document.removeEventListener('visibilitychange', look);
+      window.removeEventListener('focus', look);
+    };
+  }, []);
+  // Reads until the stall’s day has turned; a buy under way is finished first.
+  useEffect(() => {
+    if (midnight && buying === null && day === midnight.from) return askAgain(load);
+  }, [midnight, buying, day, load]);
   if (!stall) {
     return failed ? (
       <p className="place__loading" role="status">
@@ -265,6 +324,16 @@ export function Market({
         <p ref={goneLine} className="market__said" role="status" tabIndex={-1}>
           {gone}
         </p>
+        <p className="market__unread" role="status">
+          {unread && (
+            <>
+              The stall couldn’t be read again. Check your connection.{' '}
+              <Button kind="plain" onClick={load} onFocus={(e) => (held.current = e.currentTarget)}>
+                Try again
+              </Button>
+            </>
+          )}
+        </p>
         {/* In the page before it has words, so they are said as they come. */}
         {needsHome && (
           <p className="market__lost" role="status">
@@ -290,6 +359,7 @@ export function Market({
         <ul
           className="market__wares"
           ref={wares}
+          onFocus={(e) => (held.current = e.target)}
           // A held Enter is one press: the shield's Buy stays on, and would buy the next one.
           onKeyDownCapture={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
           // For a moment after a press moves the wares no tap or click lands: the second of a double
@@ -388,7 +458,7 @@ export function Market({
             );
           })}
         </ul>
-        <p className="panel__note market__dawn">New wares at dawn tomorrow.</p>
+        <p className="panel__note market__dawn">{newWaresIn(new Date(now))}</p>
       </Panel>
       {/* Beside the board, not in it: it is a container, which can hold a fixed child inside. */}
       {trying && (

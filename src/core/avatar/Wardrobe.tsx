@@ -30,10 +30,15 @@ import {
   type Look,
   type SlotId,
 } from './looks.ts';
-import { setLookLost } from './lostLook.ts';
+import { lookSave, setLookLost } from './lostLook.ts';
 import './wardrobe.css';
 
 type Part = 'build' | 'skin' | 'face' | 'hair' | 'hairColour' | 'beard';
+
+/** The line under the buttons, brought into sight when it says something. */
+const inSight = (line: HTMLElement | null) => {
+  if (line?.textContent) line.scrollIntoView({ block: 'nearest' });
+};
 
 /**
  * The customiser in Your House (#29): a mirror with a live preview, the look's options, and
@@ -80,6 +85,7 @@ export function Wardrobe({
   // Turning the phone changes what scrolls (wardrobe.css, the same query), which loses the place:
   // the tile or “still to find” last chosen or focused is brought back.
   const last = useRef<Element>(null);
+  const line = useRef<HTMLParagraphElement>(null);
   const keep = (e: SyntheticEvent) => {
     const tile = (e.target as Element).closest('label, summary');
     if (tile) last.current = tile;
@@ -88,6 +94,8 @@ export function Wardrobe({
   useEffect(() => {
     // Braces: what it returns would be taken for the effect’s cleanup.
     last.current?.scrollIntoView({ block: 'center' });
+    // A line that is up wins the place.
+    inSight(line.current);
   }, [tall]);
   const choose = (next: Look) => {
     current.current = next;
@@ -104,7 +112,6 @@ export function Wardrobe({
   // half a second is the second tap of a double tap (#1398).
   const closingRef = useContext(CloseGuardContext);
   const asked = useRef(0);
-  const line = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (!closingRef) return;
     closingRef.current = (at) => {
@@ -121,10 +128,20 @@ export function Wardrobe({
     };
   });
   // Whatever the line answers with comes into sight: with large text it starts under the fold.
+  useEffect(() => inSight(line.current), [status]);
+  // And stays in sight when the phone turns or the window is resized. By width alone: a phone's
+  // own bars change the height while you scroll, which mustn't pull you back.
+  // shortcut: a window made only shorter can still hide the line; follow height too if it’s met.
   useEffect(() => {
-    if (status !== 'idle' && status !== 'saving')
-      line.current?.scrollIntoView({ block: 'nearest' });
-  }, [status]);
+    let width = window.innerWidth;
+    const resized = () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      inSight(line.current);
+    };
+    window.addEventListener('resize', resized);
+    return () => window.removeEventListener('resize', resized);
+  }, []);
   // Still open? Back here, what was told of a lost save is over.
   const here = useRef(true);
   useEffect(() => {
@@ -138,12 +155,13 @@ export function Wardrobe({
     // Also set here: a look changed because samples went away wasn't chosen through `choose`.
     const sent = (current.current = look);
     setStatus('saving');
+    const tell = lookSave();
     // No answer yet: say so, and let Save be pressed again (#1418).
     const late = setTimeout(() => current.current === sent && setStatus('late'), LATE_AFTER_MS);
     const ok = await onSave(sent);
     clearTimeout(late);
     // A later save that lands clears what an earlier one said.
-    setLookLost(!ok && !here.current);
+    tell(!ok && !here.current);
     if (current.current === sent) setStatus(ok ? 'saved' : 'failed');
   };
 

@@ -29,7 +29,13 @@ const OPERATOR = {
   ranks: ['listener', 'keyer', 'operator'],
 };
 const LAST_TRIAL = { ...ALL, trials: [1, 2, 3, 4] };
-const RELIT = { ...ALL, trials: [1, 2, 3, 4, 5], ranks: ['listener'] };
+// The bar’s chapter is the road’s (#1578): where a test names it, every step before is walked.
+const walked = (steps: number) => ({
+  ...(morseSeed(steps) as ReturnType<typeof morseSeed> & object),
+  met: [...KOCH],
+});
+/** The beacon relit and the Listener rank taken, chapter 5’s sixteenth drill still to do. */
+const RELIT = { ...walked(54), sending: { drills: 15, ditMs: null } };
 /** Every step of the road done. */
 const END = morseSeed(MORSE_ROAD.length) as object;
 
@@ -459,7 +465,7 @@ test.describe('trials, lamps and the end of the road (#1005)', () => {
     });
 
   test('the last chapter has nine lamps and the Beacon’s Answer at the gate', async ({ page }) => {
-    await arrive(page, { unlocked: 34, met: [...KOCH.slice(0, 34)], trials: [1, 2, 3, 4] });
+    await arrive(page, { ...walked(44), met: [...KOCH.slice(0, 34)] });
     await tab(page, 'Ground floor').click();
     await expect(chapterButton(page)).toHaveAccessibleName('Chapter 5: The Beacon Speaks');
     await expect(lamps(page)).toHaveAccessibleName('2 of 9 lamps lit');
@@ -471,6 +477,9 @@ test.describe('trials, lamps and the end of the road (#1005)', () => {
 
   test('after the last trial the story tells how the beacon was relit', async ({ page }) => {
     await arrive(page, RELIT);
+    // The drill left is in the lamp room; the story and the gate are downstairs.
+    await inRoom(page, 'Lamp room');
+    await tab(page, 'Ground floor').click();
     await inRoom(page, 'Ground floor');
     await expect(sign(page, 'Face')).toHaveCount(0);
     await expect(go(page)).toBeVisible();
@@ -501,7 +510,9 @@ test.describe('trials, lamps and the end of the road (#1005)', () => {
     await expect(room(page).getByRole('button')).toHaveCount(3);
     await expect(room(page).getByRole('button', { name: /not open yet$/ })).toHaveCount(0);
     await chapterButton(page).click();
-    await expect(page.getByRole('dialog').getByText(/The beacon blazes/)).toBeVisible();
+    await expect(
+      page.getByRole('dialog').getByText(MORSE_ROAD.at(-1)?.beat ?? 'no end'),
+    ).toBeVisible();
     await page.keyboard.press('Escape');
     await rankButton(page).click();
     const rank = page.getByRole('dialog', { name: 'Ghost of the Ether' });
@@ -616,48 +627,28 @@ test.describe('the panels (#1005)', () => {
           .map((a) => a.finished),
       ),
     );
-    for (const name of [/the road so far/, /^Next:/]) {
+    for (const name of [/your journey/, /^Next:/]) {
       const box = await panel.getByRole('button', { name }).boundingBox();
       expect(box?.height ?? 0, String(name)).toBeGreaterThanOrEqual(24);
     }
   });
 
-  test('the road so far closes back to the story, and Next goes from there', async ({ page }) => {
+  test('the journey closes back to the hall, and Next goes from the story', async ({ page }) => {
     await arrive(page, AT_THE_KEY);
     await chapterButton(page).click();
     const panel = page.getByRole('dialog', { name: 'Chapter 1: Embers' });
-    await panel.getByRole('button', { name: /the road so far/ }).click();
-    const book = page.getByRole('dialog', { name: 'The Silent Beacon: the road so far' });
-    await expect(book.getByRole('button', { name: 'Close' })).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(book).toHaveCount(0);
-    await expect(panel).toBeVisible();
+    await panel.getByRole('button', { name: /your journey/ }).click();
+    await expect(page.getByRole('region', { name: 'Your journey' })).toBeVisible();
+    await pastTheDoubleTap(page);
+    await toHall(page).click();
+    await expect(chapterButton(page)).toBeFocused();
+    await pastTheDoubleTap(page);
+    await chapterButton(page).click();
     await panel.getByRole('button', { name: /^Next: Key your first letters/ }).click();
     await expect(page.getByRole('heading', { name: 'Send with your own hand' })).toBeVisible();
     await toHall(page).click();
     await inRoom(page, 'Lamp room');
   });
-
-  for (const [hall, path] of [
-    ['the Signal Tower', '/signal-tower'],
-    ['the Caravanserai', '/caravanserai'],
-  ] as const)
-    test(`Escape shuts only the road so far after a click on its words, ${hall}`, async ({
-      page,
-    }) => {
-      await signedIn(page);
-      await page.goto(path);
-      await chapterButton(page).click();
-      const opener = page.getByRole('button', { name: /the road so far/ });
-      await opener.click();
-      const book = page.getByRole('dialog', { name: /the road so far$/ });
-      await book.getByText(/steps walked/).click();
-      await page.keyboard.press('Escape');
-      await expect(book).toHaveCount(0);
-      // The story it was opened from is still there, and the focus is back on what opened it.
-      await expect(page.getByRole('dialog', { name: /^Chapter 1: / })).toBeVisible();
-      await expect(opener).toBeFocused();
-    });
 
   test('a locked sign says why, by click and by keyboard, and gives the focus back', async ({
     page,
@@ -720,91 +711,6 @@ test.describe('the panels (#1005)', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
-
-  // Each hall partway down its road, so there is a long book to scroll.
-  for (const [hall, path, state] of [
-    ['the Signal Tower', '/signal-tower', morseSeed(20) as object],
-    ['the Caravanserai', '/caravanserai', arabicSeed(20) as object],
-  ] as const)
-    for (const text of [16, 32])
-      test(`no words of the road so far lie beside or under Close, ${hall}, text ${text}px`, async ({
-        page,
-      }) => {
-        const cdp = await page.context().newCDPSession(page);
-        await cdp.send('Page.setFontSizes', { fontSizes: { standard: text } });
-        await page.setViewportSize({ width: 360, height: 640 });
-        await signedIn(page, [], [], state);
-        await page.goto(path);
-        await chapterButton(page).click();
-        await page.getByRole('button', { name: /the road so far/ }).click();
-        const book = page.getByRole('dialog', { name: /the road so far$/ });
-        await expect(book.getByRole('button', { name: 'Close' })).toBeFocused();
-        // Every few pixels down the book: the lines of words that show at the button's height.
-        const beside = await book.evaluate((el) => {
-          const close = el.querySelector('button') as HTMLElement;
-          const found = new Set<string>();
-          for (let top = 0; top < el.scrollHeight - el.clientHeight; top += 23) {
-            el.scrollTop = top;
-            const c = close.getBoundingClientRect();
-            const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-            for (let node = words.nextNode(); node; node = words.nextNode()) {
-              if (close.contains(node)) continue;
-              const range = document.createRange();
-              range.selectNodeContents(node);
-              for (const r of range.getClientRects()) {
-                const from = Math.max(r.top, c.top);
-                const to = Math.min(r.bottom, c.bottom);
-                if (to - from < 1) continue;
-                const hit = document.elementFromPoint(r.x + r.width / 2, (from + to) / 2);
-                if (hit === node.parentElement) found.add(node.textContent ?? '');
-              }
-            }
-          }
-          return [...found];
-        });
-        expect(beside).toEqual([]);
-      });
-
-  for (const [hall, path, state] of [
-    ['the Signal Tower', '/signal-tower', morseSeed(20) as object],
-    ['the Caravanserai', '/caravanserai', arabicSeed(20) as object],
-  ] as const)
-    for (const [width, height] of [
-      [360, 640],
-      [640, 360],
-    ] as const)
-      test(`Close stays in sight in the road so far, ${hall} at ${width}x${height}, text at double size (#1194)`, async ({
-        page,
-      }) => {
-        const cdp = await page.context().newCDPSession(page);
-        await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
-        await page.setViewportSize({ width, height });
-        await signedIn(page, [], [], state);
-        await page.goto(path);
-        await chapterButton(page).click();
-        await page.getByRole('button', { name: /the road so far/ }).click();
-        const book = page.getByRole('dialog', { name: /the road so far$/ });
-        const close = book.getByRole('button', { name: 'Close' });
-        await expect(close).toBeFocused();
-        const down = await book.evaluate((el) => {
-          el.scrollTop = el.scrollHeight;
-          return el.scrollTop;
-        });
-        expect(down, 'long enough to scroll').toBeGreaterThan(0);
-        await expect(close).toBeInViewport({ ratio: 1 });
-        // Nothing drawn over it, and it takes a small part of the screen.
-        const seen = await close.evaluate((el) => {
-          const r = el.getBoundingClientRect();
-          return {
-            on: el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)),
-            share: (r.width * r.height) / (innerWidth * innerHeight),
-          };
-        });
-        expect(seen.on).toBe(true);
-        expect(seen.share).toBeLessThan(0.1);
-        await close.click();
-        await expect(book).toHaveCount(0);
-      });
 
   test('on a small phone each chapter’s story opens at its title (from playing #1002)', async ({
     page,

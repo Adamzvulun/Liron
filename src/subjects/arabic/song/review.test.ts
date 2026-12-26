@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { ReviewStatus } from '../../../core/subject.ts';
-import { makeBlanks, parseSongItem, pickDue, songGrade, songItemId, songScore } from './review.ts';
+import {
+  makeBlanks,
+  parseSongItem,
+  pickDue,
+  songGrade,
+  songItemId,
+  songScore,
+  songXp,
+  sungBack,
+  type Tries,
+} from './review.ts';
 
 // Made-up lines: no real lyrics live in git.
 const SONG = ['بيت كبير جدا', 'قمر وشمس', 'نجمة بعيدة'];
@@ -89,5 +99,31 @@ describe('pickDue', () => {
       'c',
       'd',
     ]);
+  });
+});
+
+describe('Sing it back’s XP, with combos (#570)', () => {
+  // R: right first time, S: on the second try, M: missed.
+  const cards = (run: string): Tries[][] =>
+    [...run].map((c) => [c === 'R' ? 1 : c === 'S' ? 2 : null]);
+
+  it('counts a card only when every blank was right, on either try', () => {
+    expect([[1], [2], [1, 2], [null], [1, null]].map((t) => sungBack(t as Tries[]))).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it.each([
+    ['an empty round', '', 0],
+    ['4 a card, on either try', 'RSM', 8],
+    ['the combo at five', 'RSRSR', 22],
+    ['a miss breaks the run', 'RRRRMRRRR', 32],
+    ['at most three combos', 'R'.repeat(25), 106],
+  ])('%s', (_, run, xp) => {
+    expect(songXp(cards(run))).toBe(xp);
   });
 });

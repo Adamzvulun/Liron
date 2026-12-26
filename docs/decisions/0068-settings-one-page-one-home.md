@@ -18,7 +18,7 @@ Today the page is 1,749 px tall on a phone, with ten sections and no groups. The
    - a. **The hourglass in the top bar only** (recommended). It sits where the goal is shown.
    - b. Settings only. Two taps further from the number it changes.
    - c. Both, with Settings' row leading to the hourglass's panel. Still two doors to one thing, which is what Adam noticed.
-3. **The Services list** ("ready", "not set up on this site")
+3. **The Services list** ("set up", "not set up on this site")
    - a. **Move it to the keeper's room, Health** (recommended). It is for whoever runs the site.
    - b. Keep it. Players can't act on it, and each feature already says so when it isn't available.
 
@@ -30,3 +30,4 @@ Today the page is 1,749 px tall on a phone, with ten sections and no groups. The
 - Credits stay reachable from Settings, one tap in, which keeps the CC BY-SA credit in the app.
 - Deleting an account keeps every step it has today.
 - Undoing it: each part is its own PR and can be reverted alone. Nothing in the database changes.
+- Since #1531 the Sound group holds four volume sliders where it had two switches ([sound.md](../design/sound.md)).

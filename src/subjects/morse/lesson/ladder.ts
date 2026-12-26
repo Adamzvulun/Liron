@@ -3,7 +3,7 @@
 // two sessions on different days (Koch's gate, as in the lessons).
 import { localDay } from '../../../core/road/road.ts';
 import { finalePassed } from '../qso/fortyWinters.ts';
-import { charWpmOf, topSpeed, type MorseProgress } from './progress.ts';
+import { charWpmOf, speedOf, topSpeed, type MorseProgress } from './progress.ts';
 import { GATE_ACCURACY, GATE_RUNS, type RunScore } from './score.ts';
 
 export const RUNGS = [22, 25, 28, 30, 35] as const;
@@ -36,7 +36,7 @@ export function climb(
     !warmup &&
     score.played >= minChars &&
     charWpmOf(before) === top &&
-    before.effWpm >= top &&
+    speedOf(before).effWpm >= top &&
     score.accuracy >= GATE_ACCURACY;
   if (!counts || before.ladderDays.includes(day)) return { next, rung: null };
   const days = [...before.ladderDays, day];

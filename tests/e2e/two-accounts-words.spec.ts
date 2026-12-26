@@ -179,20 +179,36 @@ test('a switch refused, on Settings opened again, says why and offers the way in
   await expect(page.getByRole('button', { name: 'Sign in to another account' })).toBeVisible();
 });
 
-test('a switch refused while the player is on the square is still explained', async ({ page }) => {
-  await besideKeeper(page);
-  await refusesKeeper(page);
-  await page.goto('/');
-  const answer = await slowSwitch(page);
-  await page.getByRole('link', { name: 'Back to the square' }).click();
-  answer();
-  // Over once the refused account is off the device.
-  await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), KEPT)).toBeNull();
-  const said = announced(page, SIGN_IN_AGAIN);
-  // Told on the square, or else on Settings the next time it is opened.
-  if (!(await said.isVisible())) await page.getByRole('link', { name: 'Settings' }).click();
-  await inSight(said);
-});
+// Settings opens with the word already waiting: it is seen without scrolling, on every size.
+for (const [size, width, height, text] of [
+  ['as it is', 0, 0, 100],
+  ['320 px wide', 320, 568, 100],
+  ['sideways', 844, 390, 100],
+  ['with 200% text', 320, 568, 225],
+] as const)
+  test(`a switch refused while the player is on the square is still explained, ${size}`, async ({
+    page,
+  }) => {
+    if (width) await page.setViewportSize({ width, height });
+    await besideKeeper(page);
+    await refusesKeeper(page);
+    await page.goto('/');
+    // The root is 112.5% of the browser’s size, so twice that is 225% (#1217).
+    if (text !== 100)
+      await page.addStyleTag({ content: `:root { font-size: ${text}% !important }` });
+    const answer = await slowSwitch(page);
+    await page.getByRole('link', { name: 'Back to the square' }).click();
+    answer();
+    // Over once the refused account is off the device.
+    await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), KEPT)).toBeNull();
+    const said = announced(page, SIGN_IN_AGAIN);
+    // Told on the square, or else on Settings the next time it is opened.
+    if (!(await said.isVisible())) {
+      await page.getByRole('link', { name: 'Settings' }).click();
+      await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+    }
+    await inSight(said);
+  });
 
 test('a second tab left on Settings doesn’t say the account couldn’t be saved', async ({
   page,

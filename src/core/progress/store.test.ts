@@ -152,4 +152,58 @@ describe('memoryStore', () => {
       ['morse', second],
     ]);
   });
+
+  it('keeps which stories are off, and hands out a copy', async () => {
+    const store = memoryStore();
+    const off = async () => (await store.profile()).subjectsOff;
+    expect(await off()).toEqual([]);
+    expect(await store.setSubject('morse', false)).toEqual(['morse']);
+    expect(await off()).toEqual(['morse']);
+    // The same one off twice is off once.
+    expect(await store.setSubject('morse', false)).toEqual(['morse']);
+    // The database refuses to switch the last one off; this store knows no list of them.
+    expect(await store.setSubject('arabic', false)).toEqual(['morse', 'arabic']);
+    const back = await store.setSubject('morse', true);
+    expect(back).toEqual(['arabic']);
+    back.push('morse');
+    expect(await off()).toEqual(['arabic']);
+    expect(await store.setSubject('arabic', true)).toEqual([]);
+    expect(await off()).toEqual([]);
+  });
+
+  it('lists the subjects practiced, the latest first', async () => {
+    const store = memoryStore();
+    await store.loadState('beacon'); // only looked at: not practiced
+    await store.record('morse', 5, 1);
+    await store.record('arabic', 5, 1);
+    expect(await store.practiced()).toEqual(['arabic', 'morse']);
+    await store.record('morse', 5, 1);
+    expect(await store.practiced()).toEqual(['morse', 'arabic']);
+  });
+
+  it('sums up one subject’s cards, and no other’s', async () => {
+    const store = memoryStore();
+    const at = new Date('2026-11-04T10:00:00Z');
+    const { review } = answer(at, at);
+    const card = { ...review.card, scheduled_days: 3, reps: 2 };
+    await store.saveReview('morse', 'k', { ...review, card }, at);
+    await store.saveReview('morse', 'new', review, at);
+    await store.saveReview('arabic', 'ba', review, at);
+    expect(await store.cardSummary('morse')).toEqual([
+      { itemId: 'k', interval: 3, reps: 2 },
+      { itemId: 'new', interval: 0, reps: 0 },
+    ]);
+  });
+
+  it('takes a roof layout only once the roof is open, and hands out a copy', async () => {
+    const store = memoryStore();
+    const layout = { v: 1 } as unknown as Parameters<typeof store.saveHome>[0];
+    await expect(store.saveHome(layout, 'roof')).rejects.toThrow('roof closed');
+    expect(await store.home('roof')).toBeNull();
+    await store.saveHome(layout);
+    const kept = await store.home();
+    expect(kept).toEqual(layout);
+    expect(kept).not.toBe(await store.home());
+    expect(await store.home('roof')).toBeNull();
+  });
 });

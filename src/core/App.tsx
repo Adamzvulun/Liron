@@ -25,6 +25,9 @@ import { fetchPicturesWhenIdle } from './places/pictures.ts';
 import { placeAt, residentsOf, type PlaceId } from './city/layout.ts';
 import type { Rounds } from './fellowship/Arena.tsx';
 import { PlaceScreen } from './city/PlaceScreen.tsx';
+import { onScreen } from './messages/lastPlace.ts';
+import { MessageForm } from './messages/MessageForm.tsx';
+import { MessageIcon } from './messages/MessageIcon.tsx';
 import { ErrorBoundary, PlaceBoundary, QuietBoundary } from './ErrorBoundary.tsx';
 import { Link } from './Link.tsx';
 import { navigate, useHistoryState, usePath } from './router.ts';
@@ -33,6 +36,8 @@ import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
 import { Hud, QuestTracker } from './player/Hud.tsx';
 import { SquareNext } from './player/SquareNext.tsx';
+import { isOff, roadsOn, roundsOff, useStoriesOn } from './player/stories.ts';
+import { FollowContext } from './hall/follow.ts';
 import { LevelUp } from './player/LevelUp.tsx';
 import { createPlayer, usePlayer, type Player } from './player/player.ts';
 import {
@@ -44,16 +49,18 @@ import {
 } from './player/compass.ts';
 import {
   milestoneDue,
+  offersCheck,
   milestoneErrand,
   offeredOn,
   rememberOffered,
 } from './milestone/milestone.ts';
 import { loadLedger, type LedgerSources } from './player/ledger.ts';
-import { firstPageClosed } from './player/firstPage.ts';
+import { firstPageClosed, firstPageDue } from './player/firstPage.ts';
 import { ADMIN_PATH } from './admin/path.ts';
 import { guardButtons } from './player/useDialogFocus.ts';
 import { levelOf, openRoom } from './admin/room.ts';
 import { SETTINGS_PATH } from './player/path.ts';
+import { NEWS_PATH } from './news/path.ts';
 import { KeeperSheet } from './admin/KeeperSheet.tsx';
 import { useAdminListed } from './admin/keeper.ts';
 import { GUIDEBOOK_PATH, GuideContext } from './guide/context.ts';
@@ -79,6 +86,7 @@ import { laterLive, laterWire } from './fellowship/liveLinks.ts';
 import type { Giving } from './fellowship/GiftOffer.tsx';
 import type { Layout, RoomId } from './home/layout.ts';
 import { functionServices } from './services.ts';
+import { fetchPlaceCodeWhenQuiet, views } from './placeCode.ts';
 import { ASSUMED_FACTS, readFacts, RoadFactsContext, type RoadFacts } from './road/facts.ts';
 import { functionSpeech } from './speech.ts';
 import { armSound, cue, setAmbient } from './sound/sound.ts';
@@ -97,8 +105,6 @@ const loadGateScreens = () =>
 const nobodyIn = document.querySelector('link[data-sign-in]') !== null;
 if (nobodyIn) loadGateScreens().catch(() => {});
 
-// The house, the market and the board load when you go there, not with the square (#137).
-const views = () => import('./placeViews.tsx');
 const Welcome = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.Welcome })));
 const PlaceCard = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.PlaceCard })));
 const Guidebook = lazy(() =>
@@ -115,6 +121,7 @@ const SettingsPage = lazy(() =>
     };
   }),
 );
+const WhatsNew = lazy(() => import('./news/WhatsNew.tsx').then((m) => ({ default: m.WhatsNew })));
 const Admin = lazy(() => import('./admin/Admin.tsx').then((m) => ({ default: m.Admin })));
 const Introduce = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.Introduce })));
 const FirstPage = lazy(() =>
@@ -469,6 +476,8 @@ function AuthGate() {
           <>
             <PageNotice />
             <Lobby player={player} userId={auth.session.user.id} />
+            {/* Last, so it is the dialog on top (useDialogFocus). */}
+            <MessageForm />
           </>
         )
       );
@@ -541,6 +550,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     moved.current = true;
   }, [player, path]);
   const today = state.today?.day;
+  // The subjects whose story is on (#1487): what asks for the player reads this, what was earned
+  // (names, hall signs, the chest shelf, the Arena's locks) the full list.
+  const off = state.profile?.subjectsOff;
+  const on = useStoriesOn(subjects, off);
   // Bumped when a milestone check is saved, so the ledger reads its new point.
   const [checked, setChecked] = useState(0);
   const readLedger = useCallback(
@@ -564,7 +577,6 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       ([done, days]) => {
         const anchor = done.at(-1)?.day ?? days[0]?.day ?? null;
         if (!milestoneDue({ today, anchor, offeredOn: offeredOn() })) return;
-        rememberOffered(today);
         setOfferCheck(true);
       },
       () => undefined,
@@ -603,17 +615,27 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   }, [player]);
   // Read again on every move, so coming back from a hall shows the step just done.
   const unpaid = state.contracts?.contracts.flatMap((c) => (c.paid || !c.subject ? [] : c.subject));
-  const read = useCompass(subjects, compassSources, state.today?.day, unpaid ?? [], path);
-  const roads = read ?? NO_LINES;
-  const roadsFailed = read?.length === 0 && subjects.some((s) => s.road && s.building);
+  const read = useCompass(subjects, compassSources, state.today?.day, unpaid ?? [], path, on);
+  const roads = useMemo(() => (read ? roadsOn(read, on) : NO_LINES), [read, on]);
+  const roadsFailed =
+    read !== null && roads.length === 0 && !!on?.some((s) => s.road && s.building);
+  // Once it shows, not again for 7 days.
+  const offering = offersCheck(offerCheck, roads);
+  useEffect(() => {
+    if (offering && today) rememberOffered(today);
+  }, [offering, today]);
   // Unopened chests, once the wallet and profile are read.
   const chests = state.wallet && state.profile ? state.chests.length : null;
   // The guilds' lines, then the city's own errands (the-road.md §7).
   const compass = [
     ...roads,
     ...(chests === null ? [] : cityErrands({ chests })),
-    ...(offerCheck ? [milestoneErrand()] : []),
+    ...(offering ? [milestoneErrand()] : []),
   ];
+  // On the square with the roads read, the code of the place the road points to is asked for once
+  // all is quiet (#137).
+  const pointed = path === '/' && read ? compass[0]?.href : undefined;
+  useEffect(() => (pointed ? fetchPlaceCodeWhenQuiet(pointed, subjects) : undefined), [pointed]);
   // Back on the square after a step: that guild's building lights up, with a bell (task 4.6).
   const [lit, setLit] = useState<PlaceId[]>([]);
   useEffect(() => {
@@ -691,7 +713,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   };
   // The first page (§8): for a player with no step done anywhere, until closed on this device.
   const [closed, setClosed] = useState(firstPageClosed);
-  const welcome = !closed && roads.length > 0 && roads.every((r) => !r.started);
+  const welcome = firstPageDue(closed, off, roads);
   // Nour's welcome (the-guide.md §3.2, #409): after the first step, or after "Look around the
   // square first", once, on any device (guide_seen on the account).
   const profile = state.profile;
@@ -725,6 +747,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
             owned: state.profile.owned.length,
             forRoom: state.profile.owned.filter(isForRoom).length,
             friends: friends.length,
+            rounds: !roundsOff(subjects, on),
             roads: roads.map((r) => ({
               hall: placeAt(r.href.split('?')[0] ?? ''),
               done: r.done ?? 0,
@@ -816,7 +839,19 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
               }
             >
               <ArenaBackdrop />
-              <Arena source={challenges} today={today ?? localDay()} rounds={challengeRounds} />
+              {/* Not before the choice is read: an empty board would send to an off hall. */}
+              {on || state.error ? (
+                <Arena
+                  source={challenges}
+                  today={today ?? localDay()}
+                  rounds={challengeRounds}
+                  off={roundsOff(subjects, on)}
+                />
+              ) : (
+                <PlaceWait of="answer" className="place__loading">
+                  Opening the gates…
+                </PlaceWait>
+              )}
             </Suspense>
           </PlaceBoundary>
         </PlaceScreen>
@@ -838,7 +873,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     ledger: today && (
       <Ledger
         onLoad={readLedger}
-        roads={roads}
+        // Every road: the ledger keeps what was earned in a story that is off.
+        roads={read ?? NO_LINES}
         check={
           <Suspense fallback={null}>
             <MilestoneCheck
@@ -950,7 +986,17 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                 <Suspense fallback={<p className="place__loading">Opening the doors…</p>}>
                   <RoadFactsContext.Provider value={facts}>
                     <LookContext.Provider value={state.profile?.avatar ?? DEFAULT_LOOK}>
-                      <Hall api={api} />
+                      <FollowContext
+                        value={
+                          !on && !state.error
+                            ? 'unread'
+                            : isOff(on, resident.id)
+                              ? () => player.setSubject(resident.id, true)
+                              : null
+                        }
+                      >
+                        <Hall api={api} />
+                      </FollowContext>
                     </LookContext.Provider>
                   </RoadFactsContext.Provider>
                 </Suspense>
@@ -975,6 +1021,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                   <QuestTracker
                     today={state.today}
                     subjects={subjects}
+                    on={on ?? []}
                     compass={read === null ? undefined : compass}
                     contracts={state.contracts}
                     full
@@ -1055,6 +1102,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   }
   const settingsActions = {
     onNameChange: player.setDisplayName,
+    onSubjectChange: player.setSubject,
     onPasswordChange: changePassword,
     sharing,
     invites,
@@ -1075,7 +1123,19 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       <>
         <ErrorBoundary key="settings" inApp>
           <Suspense fallback={null}>
-            <SettingsPage state={state} {...settingsActions} />
+            <SettingsPage state={state} subjects={subjects} {...settingsActions} />
+          </Suspense>
+        </ErrorBoundary>
+        {celebrations}
+      </>
+    );
+  }
+  if (path === NEWS_PATH) {
+    return (
+      <>
+        <ErrorBoundary key="whats-new" inApp>
+          <Suspense fallback={null}>
+            <WhatsNew player={player} />
           </Suspense>
         </ErrorBoundary>
         {celebrations}
@@ -1104,6 +1164,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
         <SquareNext
           today={state.today}
           subjects={subjects}
+          on={on ?? []}
           compass={unread ? NO_LINES : compass}
           contracts={unread ? null : state.contracts}
           failed={unread || roadsFailed}
@@ -1153,10 +1214,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
           <Suspense fallback={null}>
             {welcomeDue || asked === 'welcome' ? (
               <Welcome
-                onDone={() => {
+                onDone={(ids) => {
                   setHushed(true);
                   setAsked(null);
-                  void player.markGuideSeen([GUIDE_IDS.welcome]);
+                  // Not on a replay: that would mark a release the player hasn’t read.
+                  if (!seen?.has(GUIDE_IDS.welcome)) void player.markGuideSeen(ids);
                 }}
               />
             ) : (
@@ -1192,9 +1254,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
 /** An address that isn't a place in Waymark. */
 function Lost() {
   useTitle('Lost?');
+  useEffect(() => onScreen('a page that doesn’t exist'), []);
   return (
     <main className="place-screen behind-window" data-ground="cobble">
       <PlacePicture place="gate" />
+      <MessageIcon />
       <h1 className="place-screen__title wood-board">Lost?</h1>
       <p className="place-screen__soon wood-board">
         There’s no such place in Waymark. <Link href="/">Back to the square</Link>

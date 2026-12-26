@@ -747,15 +747,17 @@ test.describe('trying a ware before buying it (#1280)', () => {
     // The last line at the start is market.spec’s (#1288). Here the board is at its tallest: with
     // a friends list open, and after a buy (not both at once: the design promises no room for it).
     await page.setViewportSize({ width: 1600, height: 880 });
+    // The last half minute: the longest the last line gets.
+    await page.clock.setFixedTime(new Date(2026, 10, 2, 23, 59, 30));
     await page.goto('/market');
-    const dawn = page.getByText('New wares at dawn tomorrow.');
+    const last = page.getByText('New wares in less than a minute');
     await tarboosh.getByRole('button', { name: 'Give to a friend' }).click();
     await expect(list).toBeVisible();
-    await expect(dawn, 'with a friends list open').toBeInViewport({ ratio: 1 });
+    await expect(last, 'with a friends list open').toBeInViewport({ ratio: 1 });
     await page.goto('/market');
     await button(page, 'Buy Red tarboosh for 60 gold').click();
     await expect(page.getByText('Red tarboosh is yours.')).toBeVisible();
-    await expect(dawn, 'after a buy').toBeInViewport({ ratio: 1 });
+    await expect(last, 'after a buy').toBeInViewport({ ratio: 1 });
   });
 
   test('on a phone the pictures fit, small, with large text and on its side', async ({

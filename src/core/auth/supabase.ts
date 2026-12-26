@@ -2,7 +2,7 @@ import { AuthClient } from '@supabase/auth-js';
 import { PostgrestClient } from '@supabase/postgrest-js';
 import { loadAgain } from '../loadAgain.ts';
 import { reloadIfStale } from '../staleTab.ts';
-import { deviceStorage } from './accounts.ts';
+import { deviceStorage, signedInId } from './accounts.ts';
 import { readSupabaseConfig, type SupabaseConfig } from './config.ts';
 import type { Db } from './db.ts';
 import { isOwn, linkForAnother, ownSession, pageFetch } from './pageAccount.ts';
@@ -18,6 +18,12 @@ export const waitingLink =
   globalThis.navigator && 'locks' in navigator
     ? linkForAnother(globalThis.window?.location.hash ?? '')
     : '';
+
+/**
+ * The account signed in as the page opened, which that link waits behind (#1440). Read here: the
+ * screen that waits loads later, and another link can land in between.
+ */
+export const waitingBehind = signedInId();
 
 /** A part loaded when first asked for, and shared from then on. A failed load isn't kept here. */
 function later<T>(load: () => Promise<T>, failed?: (e: unknown) => void): () => Promise<T> {

@@ -1,8 +1,10 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { pixels, ratio } from './contrast.ts';
 import { doublePress, heldEnter } from './second-tap.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 import { STARTER } from '../../src/core/home/layout.ts';
+import { NOTES } from '../../src/core/home/notes.ts';
 import { floorPoint } from '../../src/core/home/corner/grid.ts';
 
 // The Fellowship in Your House (task 3.1, #326) and a friend's house (tasks 3.2 and 7.9, #327, #444).
@@ -501,9 +503,10 @@ test.describe('leaving a note says in sight what became of it', () => {
     size: (typeof SIZES)[number],
     answer: (route: Route) => unknown,
     name = 'Basma',
+    left: Record<string, string> = {},
   ) {
     await page.clock.install();
-    const extras = withFellowship({ friends: [friendCard(BASMA, name)] });
+    const extras = withFellowship({ friends: [friendCard(BASMA, name)], left });
     await signedIn(page, [], [], undefined, [], extras);
     await page.route('**/rest/v1/rpc/leave_note', answer);
     await page.setViewportSize(size);
@@ -809,6 +812,242 @@ test.describe('leaving a note says in sight what became of it', () => {
       expect(new Set(sent).size).toBe(1);
     });
   }
+
+  // The small finds (#1433).
+  const reopen = async (page: Page, box: Locator) => {
+    await box.getByText('← Back to the room').click();
+    await expect(box).toHaveCount(0);
+    await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
+    await expect(box.locator('.notes__pick').first()).toBeVisible();
+    await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+  };
+
+  for (const [width, height, text, name] of [
+    [390, 844, 200, 'Christopher Robinson'],
+    [320, 568, 100, 'Wilhelmina Featherstonehaugh-Cholmondley'],
+  ] as const) {
+    test(`a double tap at the end of the list sends one note, at ${width}x${height}, ${text}% text`, async ({
+      page,
+      hasTouch,
+    }) => {
+      const sent: unknown[] = [];
+      const { box, phrases } = await letterboxAt(
+        page,
+        { width, height, text },
+        (route) => {
+          sent.push(route.request().postDataJSON().p_note);
+          return route.fulfill({ json: null });
+        },
+        name,
+        { [BASMA]: 'window' },
+      );
+      await expect(box.getByRole('status')).toHaveText(
+        `Today you left ${name} a note: I sat a while by your window.`,
+      );
+      await box.evaluate((el) => (el.scrollTop = el.scrollHeight));
+      await doublePress(page, phrases.filter({ hasText: 'I liked your room.' }), hasTouch);
+      await expect(box.getByRole('status')).toHaveText(`Your note is in ${name}’s letterbox.`);
+      expect([...new Set(sent)]).toEqual(['liked']);
+    });
+  }
+
+  for (const size of [
+    { width: 390, height: 844, text: 200 },
+    { width: 320, height: 568, text: 100 },
+    { width: 844, height: 390, text: 100 },
+  ]) {
+    test(`a phrase tapped at the top is answered clear of the way back, at ${size.width}x${size.height}, ${size.text}% text`, async ({
+      page,
+    }) => {
+      const sent: unknown[] = [];
+      const { box, phrases } = await letterboxAt(page, size, (route) => {
+        sent.push(route.request().postDataJSON().p_note);
+        return route.fulfill({ json: null });
+      });
+      const phrase = phrases.filter({ hasText: /The weather.s nice today\./ });
+      // Scrolled until only its last 30px show at the top, under and beside the way back.
+      await phrase.evaluate((el) => {
+        const panel = el.closest('.room-panel');
+        if (panel) panel.scrollTop += el.getBoundingClientRect().bottom - 30;
+      });
+      const [at, back] = [await rect(phrase), await rect(box.locator('.room-panel__close'))];
+      const [x, y] = [(back.right + at.right) / 2, 20];
+      expect(x).toBeGreaterThan(back.right);
+      await page.mouse.click(x, y);
+      const line = box.getByText(SENT, { exact: true }).filter({ visible: true }).first();
+      await expect(line).toBeVisible();
+      // Points along its first line of words that something else is drawn over, of 9.
+      const covered = () =>
+        line.evaluate((el) => {
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const [first] = range.getClientRects();
+          if (!first) return 9;
+          let n = 0;
+          for (const across of [0.02, 0.3, 0.6]) {
+            for (const down of [0.15, 0.5, 0.85]) {
+              const on = document.elementFromPoint(
+                first.x + first.width * across,
+                first.y + first.height * down,
+              );
+              if (!el.contains(on)) n++;
+            }
+          }
+          return n;
+        });
+      await expect.poll(covered).toBe(0);
+      // And the list having moved, a second tap there sends no other phrase.
+      await page.mouse.click(x, y);
+      await page.waitForTimeout(600);
+      expect([...new Set(sent)]).toEqual(['weather']);
+    });
+  }
+
+  // Without that room the list slides up as the line goes: under a second tap, on touch.
+  test('the “Today you left” line keeps its room at the first press', async ({ page }) => {
+    const { box, phrases } = await letterboxAt(page, PHONE, () => {}, 'Basma', {
+      [BASMA]: 'window',
+    });
+    await expect(box.getByRole('status')).toContainText('Today you left Basma a note');
+    const height = () => box.evaluate((el) => [el.scrollHeight, el.clientHeight] as const);
+    const [before, window] = await height();
+    // It scrolls, so its height is what is in it.
+    expect(before).toBeGreaterThan(window);
+    await phrases.first().click();
+    await expect(box.getByRole('status')).toHaveText(SENDING);
+    const [button, answer] = [
+      await rect(phrases.first()),
+      await rect(box.locator('.notes__answer')),
+    ];
+    // All that is new is the answer and the gap over it. `scrollHeight` is a whole number.
+    const grown = (await height())[0] - before;
+    expect(Math.abs(grown - (answer.bottom - button.bottom))).toBeLessThan(1);
+  });
+
+  test('opened again, it claims no note until the letterbox has answered', async ({ page }) => {
+    const { box, phrases } = await letterboxAt(
+      page,
+      PHONE,
+      (route) => route.fulfill({ json: null }),
+      'Basma',
+      { [BASMA]: 'window' },
+    );
+    await expect(box.getByRole('status')).toContainText('Today you left Basma a note');
+    // As in a tab left open overnight, on a line that is slow or gone.
+    let asked = 0;
+    await page.route('**/rest/v1/rpc/my_note_for', () => void asked++);
+    await reopen(page, box);
+    await expect.poll(() => asked).toBeGreaterThan(0);
+    await expect(box.getByRole('status')).toHaveText('');
+    await expect(phrases.and(box.locator('[aria-pressed="true"]'))).toHaveCount(0);
+  });
+
+  test('a double tap on one phrase sends it once', async ({ page, hasTouch }) => {
+    const sent: unknown[] = [];
+    const { box, phrases } = await letterboxAt(page, PHONE, (route) => {
+      sent.push(route.request().postDataJSON().p_note);
+      return route.fulfill({ json: null });
+    });
+    await doublePress(page, phrases.first(), hasTouch);
+    await expect(box.getByRole('status')).toHaveText(SENT);
+    expect(sent).toHaveLength(1);
+  });
+
+  test('the status line is there to be heard before a note is pressed', async ({ page }) => {
+    let release = () => {};
+    const { box, phrases } = await letterboxAt(page, PHONE, async (route) => {
+      await new Promise<void>((r) => (release = r));
+      await route.fulfill({ json: null });
+    });
+    // A screen reader reads out changes to a status it already has, not one that arrives with them.
+    await expect(box.getByRole('status')).toHaveCount(1);
+    await expect(box.getByRole('status')).toHaveText('');
+    await phrases.first().click();
+    await expect(box.getByRole('status')).toHaveText(SENDING);
+    release();
+    await expect(box.getByRole('status')).toHaveText(SENT);
+  });
+
+  test('back to the room and in again while a note is on its way, it still says Sending', async ({
+    page,
+  }) => {
+    const held: Route[] = [];
+    const { box, phrases } = await letterboxAt(page, PHONE, (route) => void held.push(route));
+    await phrases.nth(1).click();
+    await expect.poll(() => held.length).toBe(1);
+    await reopen(page, box);
+    await expect(box.getByRole('status')).toHaveText(SENDING);
+    await nth(held, 0).fallback();
+    await expect(box.getByRole('status')).toContainText('Basma');
+    await expect(box.getByRole('status')).not.toHaveText(SENDING);
+    await expect(phrases.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  test('a note that lands late, after leaving and coming back, is not told as another', async ({
+    page,
+  }) => {
+    const held: Route[] = [];
+    const { box, phrases } = await letterboxAt(page, PHONE, (route) => void held.push(route));
+    await phrases.nth(1).click();
+    await expect.poll(() => held.length).toBe(1);
+    await reopen(page, box);
+    // Forced: whether it takes this press while the first is still out is left to the fix.
+    await phrases.nth(2).click({ force: true });
+    await page.waitForTimeout(600);
+    // The newest lands first and the oldest last: what the database keeps is that one.
+    let saved = '';
+    for (const route of [...held].reverse()) {
+      saved = route.request().postDataJSON().p_note;
+      const answered = page.waitForResponse((r) => r.request() === route.request());
+      await route.fallback();
+      await (await answered).finished();
+    }
+    const kept = phrases.nth(NOTES.findIndex((n) => n.id === saved));
+    await expect(kept).toHaveAttribute('aria-pressed', 'true');
+    await expect(box.locator('.notes__pick[aria-pressed="true"]')).toHaveCount(1);
+    const words = NOTES.find((n) => n.id === saved)?.english;
+    // The status may say it was sent, but never name another note.
+    await expect(box.getByRole('status')).toHaveText(
+      new RegExp(`^(${SENT}|Today you left Basma a note: ${words})$`),
+    );
+  });
+
+  test('a keyboard sees where it is on the pressed phrase', async ({ page }) => {
+    const { box, phrases } = await letterboxAt(page, PHONE, (route) =>
+      route.fulfill({ json: null }),
+    );
+    /** Pixels that change by 3:1 as the keyboard’s focus comes, in lines of 1px around it. */
+    const ringOn = async (i: number) => {
+      const phrase = phrases.nth(i);
+      const focus = async () => {
+        await phrases.nth(i - 1).focus();
+        await page.keyboard.press('Tab');
+        await expect(phrase).toBeFocused();
+      };
+      await focus();
+      await page.mouse.move(0, 0);
+      const r = await rect(phrase);
+      const clip = { x: r.x - 8, y: r.y - 8, width: r.width + 16, height: r.height + 16 };
+      const on = await pixels(phrase, clip);
+      // The dialog keeps the focus, so it is sent to the way back, far from the phrase.
+      await box
+        .locator('.room-panel__close')
+        .evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+      const off = await pixels(phrase, clip);
+      let changed = 0;
+      for (let p = 0; p < on.data.length; p += 4) {
+        if (ratio(on.data.slice(p, p + 3), off.data.slice(p, p + 3)) >= 3) changed++;
+      }
+      const scale = on.width / clip.width;
+      return changed / (2 * (r.width + r.height) * scale * scale);
+    };
+    // The measure itself: a phrase not pressed shows its focus today.
+    expect(await ringOn(3)).toBeGreaterThanOrEqual(1);
+    await phrases.nth(1).focus();
+    await page.keyboard.press('Enter');
+    await seenAt(box, phrases.nth(1), SENT);
+    expect(await ringOn(1)).toBeGreaterThanOrEqual(1);
+  });
 });
 
 test.describe('the party feed and sharing (task 3.3)', () => {
@@ -861,7 +1100,7 @@ test.describe('the party feed and sharing (task 3.3)', () => {
     await expect(page.getByRole('region', { name: 'Word in the square' })).toHaveCount(0);
     await page.goto('/');
     await page.getByRole('link', { name: 'Settings' }).click();
-    await expect(page.getByRole('switch', { name: 'Clicks and chimes' })).toBeVisible();
+    await expect(page.getByRole('slider', { name: 'Clicks and chimes' })).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Share my milestones' })).toHaveCount(0);
     // Nor a heading over nothing: they can't invite either.
     await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();

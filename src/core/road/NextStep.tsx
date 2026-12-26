@@ -1,7 +1,8 @@
 // The first button at the end of every session, trial and round (docs/game/the-road.md §6):
 // "Next: ⟨the road's next step⟩", going straight to that step's door, under the title and the
 // line of story of any step this session finished. Outside a hall it shows nothing, or only the
-// screen’s own button if it was given that one (`again`).
+// screen’s own button if it was given that one (`again`). A step played again (replay.ts) ends
+// with that screen's two buttons instead.
 import {
   useCallback,
   useContext,
@@ -13,9 +14,12 @@ import {
 } from 'react';
 import { HALL_DOOR } from './road.ts';
 import { RoadHereContext, type RoadHere, type RoadReading } from './roadHere.ts';
+import { PlayAgainButtons } from './PlayAgainButtons.tsx';
+import { usePlayingAgain } from './replay.ts';
 import { Button } from '../ui/Button.tsx';
 import { guardPage } from '../player/useDialogFocus.ts';
 import { focusStation } from '../ui/screenFocus.ts';
+import { questWords, stoodAt } from '../messages/lastPlace.ts';
 import './road.css';
 
 /** The hall's side: remembers what was done when a door was opened. */
@@ -25,8 +29,16 @@ export function RoadGuide({
   read,
   go,
   text,
+  names,
+  visiting = false,
   children,
-}: Omit<RoadHere, 'before' | 'again'> & { children: ReactNode }) {
+}: Omit<RoadHere, 'before' | 'again'> & {
+  /** What each door is called, for a message sent from behind it (#1555). */
+  names: Readonly<Record<string, string>>;
+  /** A room opened from the journey is no part of the road's current chapter. */
+  visiting?: boolean;
+  children: ReactNode;
+}) {
   const [before, setBefore] = useState<{ view: string; ids: ReadonlySet<string> } | null>(null);
   // Read once per door, not again when `read` changes: the road's facts can arrive mid-session,
   // and a step finished by then would never be announced (review, 2026-11-19).
@@ -60,6 +72,23 @@ export function RoadGuide({
     guardPage();
     return focusStation();
   }, [view, opened]);
+  // Where a message says it was sent from (#1555), read again for each opening.
+  useEffect(() => {
+    let live = true;
+    const name = names[view] ?? '';
+    if (visiting) return stoodAt(`${name}, from your journey`);
+    let leave = () => {};
+    void loadState().then(
+      (state) => {
+        if (live) leave = stoodAt(questWords(reader.current(state).answer, view, name));
+      },
+      () => {},
+    );
+    return () => {
+      live = false;
+      leave();
+    };
+  }, [view, opened, loadState, names, visiting]);
   const seen = useCallback(
     (ids: ReadonlySet<string>) =>
       setBefore((b) => (b?.view === view ? { view, ids: new Set([...b.ids, ...ids]) } : b)),
@@ -101,6 +130,7 @@ export function NextStep({
   told?: string;
 }) {
   const here = useContext(RoadHereContext);
+  const playing = usePlayingAgain();
   const [now, setNow] = useState<RoadReading | null>(null);
   /** The steps this screen announces, fixed when it reads the road (it tells the hall, below). */
   const [finished, setFinished] = useState<RoadReading['done'] | null>(null);
@@ -159,6 +189,8 @@ export function NextStep({
       </Button>
     );
   };
+  // A step played again finishes nothing and goes nowhere on the road.
+  if (playing) return <PlayAgainButtons />;
   const text = here?.text ?? ((w: string) => w);
   // Each in its own place, so the screen's button stays the same one when the road arrives.
   return (

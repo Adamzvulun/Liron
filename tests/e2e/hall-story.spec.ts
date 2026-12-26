@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { fakeSession, signedIn, STORY_SEEN_KEY, type Extras } from './fake-supabase.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
-import { MORSE_ROAD, morseSeed } from '../../src/subjects/morse/road.ts';
+import { MORSE_ROAD, MORSE_ROAD_CHAPTERS, morseSeed } from '../../src/subjects/morse/road.ts';
 import { CHAPTERS } from '../../src/subjects/morse/questline.ts';
 import questline from '../../content/arabic/questline.json' with { type: 'json' };
 
@@ -60,6 +60,12 @@ const EMBERS = 'Chapter 1: Embers';
 const UPPER = 'Chapter 2: The Upper Stair';
 const lamp = (letter: string) => CHAPTERS[0]?.lamps.get(letter) ?? `no lamp for ${letter}`;
 const KM = { unlocked: 2, met: ['K', 'M'], runs: 1 };
+// The hall tells the chapter the road stands in (#1578), so these have every step before walked.
+const seed = (walked: number) => morseSeed(walked) as object;
+/** The first lamp of chapter 2 is lit, or its first two. */
+const atP = { ...seed(11), unlocked: 9, met: [...'KMURESNAP'] };
+const atT = { ...seed(11), unlocked: 10, met: [...'KMURESNAPT'] };
+const road = (n: number) => MORSE_ROAD_CHAPTERS[n - 1];
 
 const toLessons = async (page: Page) => {
   await page
@@ -119,7 +125,7 @@ for (const [on, width, height, button] of [
       await shut(page, 'Escape');
 
       await toLessons(page);
-      Object.assign(state, { unlocked: 9, met: [...'KMURESNAP'], trials: [1] });
+      Object.assign(state, atP);
       await backToTower(page);
       await opens(page, UPPER, CHAPTERS[1]?.intro ?? 'no intro');
       await page.keyboard.press('Escape');
@@ -150,7 +156,7 @@ test('a part in between waits behind the name; a new chapter and the end open', 
   await page.reload();
   await staysClear(page);
 
-  Object.assign(state, { unlocked: 9, met: [...'KMURESNAP'], trials: [1] });
+  Object.assign(state, atP);
   await page.reload();
   await opens(page, UPPER, CHAPTERS[1]?.intro ?? 'no intro');
   await expect(story(page)).toContainText(CHAPTERS[1]?.lamps.get('P') ?? 'no lamp for P');
@@ -159,9 +165,9 @@ test('a part in between waits behind the name; a new chapter and the end open', 
   await staysClear(page);
 
   // The whole road walked: the last words, once.
-  Object.assign(state, morseSeed(MORSE_ROAD.length));
+  Object.assign(state, seed(MORSE_ROAD.length));
   await page.reload();
-  await expect(story(page)).toContainText('The beacon blazes');
+  await expect(story(page)).toContainText(MORSE_ROAD.at(-1)?.beat ?? 'no end');
   await shut(page, 'Escape');
   await page.reload();
   await staysClear(page);
@@ -175,7 +181,7 @@ test('a part in between waits behind the name; a new chapter and the end open', 
     };
   }, STORY_SEEN_KEY);
   for (const key of Object.keys(state)) Reflect.deleteProperty(state, key);
-  Object.assign(state, { unlocked: 17, met: [], trials: [1, 2], runs: 1 });
+  Object.assign(state, seed(21));
   await page.reload();
   await staysClear(page);
   await chapterButton(page).click();
@@ -191,11 +197,25 @@ test('a chapter whose first lamp the hall never saw still opens with its beginni
   await shut(page, 'Close');
 
   // The trial's result leads straight on to the next station, so two lamps are lit on return.
-  Object.assign(state, { unlocked: 10, met: [...'KMURESNAPT'], trials: [1] });
+  Object.assign(state, atT);
   await page.reload();
   await opens(page, UPPER, CHAPTERS[1]?.intro ?? 'no intro');
   await expect(story(page)).toContainText(CHAPTERS[1]?.lamps.get('T') ?? 'no lamp for T');
   await expect(story(page).locator('blockquote')).toHaveCount(2);
+  await shut(page, 'Escape');
+  await page.reload();
+  await staysClear(page);
+});
+
+test('a chapter past the lamps opens once, under its own name', async ({ page }) => {
+  const state: Record<string, unknown> = { ...KM };
+  await arrive(page, TOWER, state);
+  await opens(page, EMBERS, lamp('M'));
+  await shut(page, 'Close');
+
+  Object.assign(state, seed(59));
+  await page.reload();
+  await opens(page, `Chapter 7: ${road(7)?.title}`, road(7)?.intro ?? 'no intro');
   await shut(page, 'Escape');
   await page.reload();
   await staysClear(page);

@@ -10,6 +10,8 @@ import {
 import type { SubjectInfo } from '../subject.ts';
 import { useTitle } from '../useTitle.ts';
 import { guardTap } from '../player/useDialogFocus.ts';
+import { stoodIn } from '../messages/lastPlace.ts';
+import { MessageIcon } from '../messages/MessageIcon.tsx';
 import { BackLink } from '../ui/BackLink.tsx';
 import { PLAQUES, type PlaceId } from './layout.ts';
 
@@ -66,7 +68,10 @@ export function PlaceScreen({
 }) {
   const [step, setStep] = useState<Step | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  const name = named ?? resident?.place ?? (place === 'arena' ? 'The Arena' : PLAQUES[place].title);
+  const own = resident?.place ?? (place === 'arena' ? 'The Arena' : PLAQUES[place].title);
+  const name = named ?? own;
+  // Only a friend's house is named otherwise.
+  useEffect(() => stoodIn(named ? 'A friend’s house' : own), [named, own]);
   useEffect(() => title.current?.focus(), [place, named]);
   useTitle(name);
   return (
@@ -91,6 +96,7 @@ export function PlaceScreen({
       ) : (
         <BackLink href={back.href}>← {back.to}</BackLink>
       )}
+      <MessageIcon />
       <h1 className="place-screen__title" tabIndex={-1} ref={title}>
         {name}
       </h1>

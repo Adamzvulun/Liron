@@ -4,7 +4,7 @@
 # role runs as its own agent type. Subagents (agent_type set) pass.
 # Exit 2 blocks the tool call; the reason on stderr goes back to the session.
 # It also refuses, for every agent, a merge or a push to dev or main that skips
-# scripts/merge-when-green.sh.
+# scripts/merge-when-green.sh, and starting the delete of the old branches.
 #
 # The Bash check is a tripwire against habit, not a sandbox: it sees redirects, tee, sed -i,
 # perl -i, cp, mv and rm, and misses the rest (scripts, variables, find -delete). A false
@@ -17,7 +17,7 @@ verdicts="only the record-verdict hook writes waymark-verdicts"
 input=$(cat)
 if ! tool=$(jq -er '.tool_name' <<<"$input" 2>/dev/null); then
   # Unreadable call: fail closed only if it names an editing tool.
-  grep -qE '"(Write|Edit|MultiEdit|NotebookEdit|mcp__[A-Za-z0-9_-]*(merge_pull_request|enable_pr_auto_merge))"' <<<"$input" &&
+  grep -qE '"(Write|Edit|MultiEdit|NotebookEdit|mcp__[A-Za-z0-9_-]*(merge_pull_request|enable_pr_auto_merge|actions_run_trigger|run_workflow))"' <<<"$input" &&
     refuse "the lead guard couldn't read this tool call"
   exit 0
 fi
@@ -227,6 +227,7 @@ each_command() {
     R | I) redirect=$kind ;;
     S)
       set -- "${words[@]}"
+      full=("$@") # with the assignments and wrappers stripped below
       words=()
       redirect=''
       while [ $# -gt 0 ]; do
@@ -251,11 +252,61 @@ each_command() {
   done <<<"$split"
 }
 
+# Deleting the old branches (#1477) is the owner's press alone, and a session's GitHub calls go out
+# under the owner's name, so the workflow can't tell them apart. Refused for every agent: starting
+# it, and running its script for real. A guard against mistakes, not against a hidden command.
+deleting="only the owner starts Delete old branches, on GitHub (the Actions tab); a session never does"
+confirmed=''
+# An id hides which workflow it is, so any bare number counts.
+named() { [[ ${1##*/} == delete-branches.yml || ${1,,} == 'delete old branches' || $1 =~ ^[0-9]+$ ]]; }
+check_delete() {
+  local cmd=${1##*/} a next='' which='' sure=$confirmed
+  local -a args=()
+  shift
+  case "$cmd" in
+  gh | curl | wget)
+    for a; do
+      # For gh, a flag's value is text to send (a comment), not the endpoint.
+      if [[ $a == *actions/workflows/*/dispatches* ]] && { [ "$cmd" != gh ] || [[ -z $next && $a != -* ]]; }; then
+        which=${a#*actions/workflows/}
+        ! named "${which%%/dispatches*}" || refuse "$deleting"
+      fi
+      if [ -n "$next" ]; then next=''; continue; fi
+      case "$a" in
+      -f | -F | --field | --raw-field | -r | --ref | -R | --repo | -X | --method | -H | --header | \
+        -q | --jq | -t | --template | -p | --preview | --input | --hostname | --cache) next=skip ;;
+      -*) ;;
+      *) args+=("$a") ;;
+      esac
+    done
+    [[ $cmd != gh || ${args[0]-} != workflow || ${args[1]-} != run ]] || ! named "${args[2]-}" || refuse "$deleting"
+    ;;
+  export)
+    for a; do [[ $a != CONFIRM=?* ]] || confirmed=1; done
+    ;;
+  # The script itself, a shell running it, or what is left of `env -u X ...`.
+  delete-branches.sh | bash | sh | zsh | source | . | -*)
+    # CONFIRM counts only before the script's name, where it is an assignment.
+    for a in "${full[@]}"; do
+      [[ $a != CONFIRM=?* ]] || sure=1
+      [[ ${a##*/} != delete-branches.sh ]] || { [ -z "$sure" ] || refuse "$deleting"; break; }
+    done
+    ;;
+  esac
+}
+
 case "$tool" in
 mcp__*merge_pull_request | mcp__*enable_pr_auto_merge) refuse "$merging" ;;
+mcp__*actions_run_trigger | mcp__*run_workflow)
+  # The older tool has no method; a method that isn't run_workflow starts nothing new.
+  method=$(jq -r '.tool_input.method // "run_workflow"' <<<"$input")
+  [ "$method" != run_workflow ] || ! named "$(jq -r '.tool_input.workflow_id // empty' <<<"$input")" ||
+    refuse "$deleting"
+  ;;
 Bash)
   split=$(jq -r '.tool_input.command // empty' <<<"$input" | tokens)
   each_command check_merge
+  each_command check_delete
   ;;
 esac
 [ -z "$(jq -r '.agent_type // empty' <<<"$input")" ] || exit 0

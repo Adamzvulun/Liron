@@ -63,7 +63,7 @@ test.describe('accessibility (ADR 0051)', () => {
     // Every row that opens, open at once: each stays open while the next one is pressed.
     const closed = page.locator('main [aria-expanded="false"]');
     const count = await closed.count();
-    expect(count).toBe(5); // Name, Invite a friend, Credits, Password, Another account
+    expect(count).toBe(6); // Name, Invite a friend, Report a problem, Credits, Password, Another account
     for (let left = count; left > 0; left--) await closed.first().click();
     await page.getByRole('button', { name: 'Create invite link' }).click();
     await expect(page.getByLabel('Invite link')).toBeVisible();

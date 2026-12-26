@@ -37,6 +37,9 @@ test.describe('The echo well (#193)', () => {
   test('a round of ten is asked, answered and saved on its pair', async ({ page }) => {
     const calls: SubjectCall[] = [];
     await signedIn(page, [], calls, { lesson: 2, echo: { heard: [], streak: 4 } }, ROWS);
+    // The questions are drawn from the time: a fixed one, so the five right never fall in a row
+    // (that would be a combo, and 7 XP).
+    await page.clock.setFixedTime(new Date('2026-11-28T12:00:05Z'));
     await page.goto('/caravanserai?open=echo');
     await page.getByRole('button', { name: 'Listen' }).click();
     for (let i = 0; i < 10; i++) {

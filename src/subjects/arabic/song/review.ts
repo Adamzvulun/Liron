@@ -1,5 +1,6 @@
 // Kept song lines as review cards (#527, docs/game/song-karaoke.md EARS 13): `song:<videoId>:<line>`.
 // The line's text is read from the shared song at review time, never copied into a card.
+import { comboBonus } from '../../../core/progress/combo.ts';
 import type { ReviewGrade, ReviewStatus } from '../../../core/subject.ts';
 import { normalizeArabic } from '../phrases/understood.ts';
 import { shuffle } from '../core/coreWords.ts';
@@ -11,6 +12,10 @@ export const KEEP_MAX = 10;
 export const SONG_CARDS = 10;
 /** XP for each card answered right. */
 export const XP_PER_CARD = 4;
+/** A card is right when every blank was, on either try. */
+export const sungBack = (tries: readonly (1 | 2 | null)[]) => tries.every((t) => t !== null);
+export const songXp = (cards: readonly (readonly (1 | 2 | null)[])[]) =>
+  cards.filter(sungBack).length * XP_PER_CARD + comboBonus(cards.map(sungBack));
 /** A card with this many reviews or more hides two words. */
 export const TWO_BLANKS_AT = 3;
 

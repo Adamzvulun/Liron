@@ -488,6 +488,12 @@ describe('private content (ADR 0023)', () => {
     await expect(api.privateContent('../profiles')).rejects.toThrow(RangeError);
     await expect(api.mediaUrl('../../secret')).rejects.toThrow(RangeError);
     await expect(api.mediaUrl('lingualism-pcav/../x')).rejects.toThrow(RangeError);
+    for (const source of ['A-deck', 'a', 'a'.repeat(41), 7 as unknown as string]) {
+      await expect(api.privateContent(source)).rejects.toThrow(/Invalid content source/);
+    }
+    for (const path of ['/a.mp3', 'a b.mp3', 'a'.repeat(257), ['a.mp3'] as unknown as string]) {
+      await expect(api.mediaUrl(path)).rejects.toThrow(/Invalid media path/);
+    }
     // Only files a loaded pack of this subject names (security review L2).
     await expect(api.mediaUrl('lingualism-pcav/pcav01-1.mp3')).rejects.toThrow(/doesn't name/);
     await api.privateContent('lingualism-pcav');
@@ -738,6 +744,24 @@ describe('a page left behind by a switch (#1146)', () => {
     expect(page.lostRound()).toBe('morse');
     expect(answered).not.toHaveBeenCalled();
     expect(unsentWork()).toBe(false); // nothing here can be saved, so a reload costs nothing
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('minutes alone, on a page left behind (#1532)', () => {
+  it('are not recorded for the other account', async () => {
+    vi.resetModules();
+    vi.stubGlobal('window', { location: { assign: vi.fn() } });
+    const page = await import('../auth/pageAccount.ts');
+    const { subjectApi: fresh } = await import('./subjectApi.ts');
+    const store = memoryStore();
+    const record = vi.spyOn(store, 'record');
+    const api = fresh({ id: 'morse' }, store);
+    page.isPageAccount('A');
+    page.isPageAccount('B');
+    void api.recordPractice(5);
+    await new Promise((done) => setTimeout(done, 20));
+    expect(record).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 });

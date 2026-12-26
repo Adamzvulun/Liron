@@ -66,13 +66,14 @@ export function DeleteDialog({ source, onClose }: { source: AccountSource; onClo
           Delete your account?
         </h2>
         <p>
-          This removes your progress, your room, your notes and chats, your login, and any request
-          to join the testing made with your email. Your friends keep their own, and lose you from
-          their list. Songs you added, and your fixes and pasted lyrics, stay in the shared songs
-          without your name.
+          This removes your progress, your room, your notes and chats, your messages to Adam, your
+          login, and any request to join the testing made with your email. Your friends keep their
+          own, and lose you from their list. Songs you added, and your fixes and pasted lyrics, stay
+          in the shared songs without your name.
         </p>
         <p className="delete__final">
-          It is final. There is no undo, and no one can bring it back.
+          It is final. There is no undo. A copy stays in our locked weekly backup for up to 90 days,
+          then it is gone too.
         </p>
         <Button kind="plain" busy={saving} onClick={() => void keep()}>
           {saving ? 'Saving…' : 'Download my data first'}

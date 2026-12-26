@@ -114,7 +114,8 @@ describe('the word drill (#154)', () => {
       score: 1,
       itemSeed: 1100,
     });
-    expect(report.xp).toBe(20);
+    // 2 a word, and the two combos of ten in a row (#570).
+    expect(report.xp).toBe(24);
     expect(report.minutes).toBe(1.5);
     expect(report.events).toEqual([{ kind: 'words-round' }, { kind: 'words-perfect' }]);
   });

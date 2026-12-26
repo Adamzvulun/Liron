@@ -45,7 +45,7 @@ The Silent Beacon teaches the 41 characters one at a time. E12 is the next step:
 5. The round's results:
    - each word is a spaced-repetition review: right is Good, right after AGN is Hard, wrong is Again
    - each word is a result in the `head-copy` rating skill (Glicko-2, ADR 0024), with common words seeded easier than shorthand (my choice: rank 1–50 at 900, the others at 1000, Q-codes and prosigns at 1100)
-   - XP is 2 per right word, so a round of 10 takes about 1.5 minutes and pays about 10 XP a minute (economy guideline)
+   - XP is 2 per right word, so a round of 10 takes about 1.5 minutes and pays about 10 XP a minute (economy guideline), plus [combos](economy.md)
    - session events `words-round`, and `words-perfect` for 10 out of 10, which the daily contracts "Play 2 Codebook rounds" and "Copy a whole Codebook round right" count
 
 ## The callsign rush (#156)

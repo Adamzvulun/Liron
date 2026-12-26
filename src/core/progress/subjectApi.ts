@@ -32,7 +32,7 @@ import type { WireApi } from '../fellowship/wire.ts';
 import { NO_WIRE } from '../fellowship/liveLinks.ts';
 import { SpeechError, type SpeechSource } from '../speech.ts';
 import { holdReloadWhile, holdRound } from '../staleTab.ts';
-import { ContentPack, Media } from '../content/schema.ts';
+import { MEDIA_PATH, MEDIA_PATH_MAX, PACK_SOURCE } from '../content/patterns.ts';
 
 const MAX_XP = 10_000; // per call; the same limits are enforced again in the database
 const MAX_MINUTES = 240;
@@ -105,7 +105,9 @@ export function subjectApi<State extends object>(
   };
   /** The content source, once `path` is checked: a safe path some loaded pack of ours names. */
   const checkedSource = (path: string): Promise<ContentSource> => {
-    if (!Media.shape.path.safeParse(path).success || path.split('/').includes('..')) {
+    // `test` would read a non-string as its text.
+    const safe = typeof path === 'string' && path.length <= MEDIA_PATH_MAX && MEDIA_PATH.test(path);
+    if (!safe || path.split('/').includes('..')) {
       return Promise.reject(new RangeError(`Invalid media path: "${String(path)}"`));
     }
     if (!content) return Promise.reject(new Error('No content source in this app'));
@@ -380,7 +382,8 @@ export function subjectApi<State extends object>(
       // A screen left open for hours counts as the most one call may report, so the rest of
       // the save (state, reviews, XP) isn't reported as failed (2026-11-04 QA review, B6).
       const whole = Math.round(Math.min(minutes, MAX_MINUTES));
-      if (whole > 0) onAward(await store.record(id, 0, whole));
+      // Held and checked like a save: a step played again sends its minutes this way.
+      if (whole > 0) onAward(await settle(sending(undefined, () => store.record(id, 0, whole))));
     },
     saveSession(report) {
       const going = [...(report.reviews ?? [])]; // a copy: each save has its own entry
@@ -489,7 +492,7 @@ export function subjectApi<State extends object>(
       return new Map([...stored].map(([item, r]) => [item, toSkillRating(r, now)]));
     },
     privateContent(source) {
-      if (!ContentPack.shape.source.safeParse(source).success) {
+      if (typeof source !== 'string' || !PACK_SOURCE.test(source)) {
         return Promise.reject(new RangeError(`Invalid content source: "${String(source)}"`));
       }
       if (!content) return Promise.reject(new Error('No content source in this app'));

@@ -7,9 +7,12 @@ import { seeded } from '../lesson/questions.ts';
 import { isSecondTap } from '../doubleTap.ts';
 import { dilate, FREE_PASS, gridFrom, scoreTrace, TRACE_PASS, type TraceScore } from './trace.ts';
 import { drawGlyph, FONT, GRID, glyphGrid, PAD } from './glyph.ts';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
+import { comboBonus } from '../../../core/progress/combo.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { lessonNow } from '../../../core/pause.ts';
 import { Spell } from './Spell.tsx';
 import { spellOpen } from './spell.ts';
 
@@ -49,6 +52,9 @@ function slateLetters(p: ArabicProgress, seed: number): Letter[] {
 
 /** Writing is slow: 4 XP per good shape keeps the slate near 10 XP a minute (2026-11-04 review). */
 const XP_PER_SHAPE = 4;
+const passed = (a: Attempt) => a.score.passed;
+const xpOf = (all: Attempt[]) =>
+  all.filter(passed).length * XP_PER_SHAPE + comboBonus(all.map(passed));
 export function Slate({ api }: { api: SubjectApi }) {
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [failed, setFailed] = useState(false);
@@ -57,7 +63,7 @@ export function Slate({ api }: { api: SubjectApi }) {
   const [step, setStep] = useState<Step>('trace');
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [score, setScore] = useState<TraceScore | null>(null);
-  const [started] = useState(() => Date.now());
+  const [started] = useState(() => lessonNow());
   const [saved, setSaved] = useState<'no' | 'yes' | 'failed'>('no');
   /** Once every letter is met, the slate asks which practice; null until it's chosen. */
   const [practice, setPractice] = useState<'trace' | 'spell' | null>(null);
@@ -124,8 +130,8 @@ export function Slate({ api }: { api: SubjectApi }) {
       await api.saveSession({
         ...(state && { state }),
         results: [...byLetter].map(([itemId, score]) => ({ skill: 'write', itemId, score })),
-        xp: all.filter((a) => a.score.passed).length * XP_PER_SHAPE,
-        minutes: (Date.now() - started) / 60000,
+        xp: xpOf(all),
+        minutes: (lessonNow() - started) / 60000,
         events: [{ kind: 'slate' }],
         at,
       });
@@ -202,6 +208,7 @@ export function Slate({ api }: { api: SubjectApi }) {
                       ? 'Some of the letter is missing.'
                       : 'Too much ink outside the letter.'}
               </p>
+              {score.passed && <ComboMark before={attempts.map(passed)} />}
               <Button onClick={next} autoFocus>
                 Next
               </Button>
@@ -216,9 +223,7 @@ export function Slate({ api }: { api: SubjectApi }) {
             {attempts.filter((a) => a.score.passed).length} / {attempts.length}
           </p>
           <p>Shapes that looked right. Writing helps the letters stick when you read.</p>
-          <p className="arabic__xp">
-            +{attempts.filter((a) => a.score.passed).length * XP_PER_SHAPE} XP
-          </p>
+          <p className="arabic__xp">+{xpOf(attempts)} XP</p>
           <NextStep />
         </div>
       )}

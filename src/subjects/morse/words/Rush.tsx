@@ -12,8 +12,10 @@ import {
   xpForRush,
   type RushCall,
 } from './rush.ts';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { lessonNow } from '../../../core/pause.ts';
 
 // The callsign rush (#156): a made-up callsign plays at the rush's speed, with standard spacing.
 // Type it and press Enter: right makes the next one 2 wpm faster, a miss 2 wpm slower.
@@ -46,7 +48,7 @@ export function Rush({
   const started = useRef(0);
 
   useEffect(() => {
-    started.current = performance.now();
+    started.current = lessonNow();
     return () => player.current?.close();
   }, []);
 
@@ -72,7 +74,7 @@ export function Rush({
     setFlash(done);
     setTyped('');
     if (all.length >= size) {
-      onDone(all, (performance.now() - started.current) / 1000);
+      onDone(all, (lessonNow() - started.current) / 1000);
       return;
     }
     setListening(true);
@@ -129,13 +131,24 @@ export function Rush({
             </span>
           )}
         </div>
-        {flash && (
-          <p className={`words__flash ${rushRight(flash) ? 'is-right' : 'is-wrong'}`}>
-            {rushRight(flash)
-              ? `${flash.call} ✓ faster`
-              : `${flash.call}: you copied ${flash.typed} · slower`}
-          </p>
-        )}
+        {/* The keys under this row don’t move when a result or the mark comes (words.css). */}
+        <div className="words__last">
+          <div className="words__row">
+            {flash && (
+              <p className={`words__flash ${rushRight(flash) ? 'is-right' : 'is-wrong'}`}>
+                {rushRight(flash)
+                  ? `${flash.call} ✓ faster`
+                  : `${flash.call}: you copied ${flash.typed} · slower`}
+              </p>
+            )}
+            {/* Only the mark is read out: the line would talk over the next call. */}
+            <div aria-live="polite">
+              {flash && rushRight(flash) && (
+                <ComboMark before={calls.slice(0, -1).map(rushRight)} />
+              )}
+            </div>
+          </div>
+        </div>
         <p className="lesson__keys">On a keyboard: type it · Enter to answer</p>
       </div>
       <div className="lesson__pad" aria-label="Letter keys">

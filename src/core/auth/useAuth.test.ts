@@ -95,6 +95,39 @@ it('a link that waited still leads to “Set your password”', async () => {
   await vi.waitFor(() => expect(set).toHaveBeenCalledWith({ status: 'setPassword', session }));
 });
 
+// auth-js tells every tab of a reset link opened in one of them (#1440).
+it('a reset link opened in another tab doesn’t ask this one for a password', async () => {
+  vi.stubGlobal('window', {
+    location: { hash: '' },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  const session = { user: { id: 'A' } };
+  page.getSession = async () => ({ data: { session } });
+  useAuth();
+  await vi.waitFor(() => expect(set).toHaveBeenCalledWith({ status: 'signedIn', session }));
+  set.mockClear();
+  page.hear('PASSWORD_RECOVERY', session);
+  expect(set.mock.calls).toEqual([[{ status: 'signedIn', session }]]);
+});
+
+// Signed out after “Forgot password?”: if the link’s tab closes early, this one still asks (#1440).
+it('a reset link opened in another tab still asks a signed-out tab for the password', async () => {
+  vi.stubGlobal('window', {
+    location: { hash: '' },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  vi.stubGlobal('localStorage', { getItem: () => null });
+  page.getSession = async () => ({ data: { session: null } });
+  useAuth();
+  await vi.waitFor(() => expect(set).toHaveBeenCalledWith({ status: 'signedOut' }));
+  set.mockClear();
+  const session = { user: { id: 'A' } };
+  page.hear('PASSWORD_RECOVERY', session);
+  expect(set.mock.calls).toEqual([[{ status: 'setPassword', session }]]);
+});
+
 const KEPT = 'waymark-other-account';
 const entry = (userId: string, token = 'r', from = '') =>
   JSON.stringify({ userId, name: '', access_token: 'a', refresh_token: token, from });

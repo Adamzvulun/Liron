@@ -28,6 +28,7 @@ type Loaded<T> = T | null | 'error';
 export function HomeView({
   data,
   waiting,
+  messages,
   errors,
   usage,
   go,
@@ -35,6 +36,8 @@ export function HomeView({
 }: {
   data: Loaded<Overview>;
   waiting: Loaded<number>;
+  /** Open messages. */
+  messages: Loaded<number>;
   errors: Loaded<ErrorGroup[]>;
   usage: Loaded<Usage>;
   go: (tab: Tab) => void;
@@ -57,15 +60,17 @@ export function HomeView({
     tile('Minutes this week', minutes, w && sum(w.before, 'minutes')),
     tile('New this week', joined, w && sum(w.before, 'joined')),
   ];
-  const sources = [waiting, errors, usage];
+  const sources = [waiting, messages, errors, usage];
   const list = needs(
     typeof waiting === 'number' ? waiting : 0,
     Array.isArray(errors) ? errors : null,
     typeof usage === 'object' ? usage : null,
     now,
+    typeof messages === 'number' ? messages : 0,
   );
   const failed = [
     waiting === 'error' && 'requests',
+    messages === 'error' && 'messages',
     errors === 'error' && 'errors',
     usage === 'error' && 'limits',
   ].filter(Boolean);
@@ -181,14 +186,30 @@ function useRpc<T>(name: string, args?: object) {
   return data;
 }
 
-export function Home({ waiting, go }: { waiting: Loaded<number>; go: (tab: Tab) => void }) {
+export function Home({
+  waiting,
+  messages,
+  go,
+}: {
+  waiting: Loaded<number>;
+  messages: Loaded<number>;
+  go: (tab: Tab) => void;
+}) {
   const [now] = useState(Date.now);
   const data = useRpc<Overview>('admin_overview');
   const usage = useRpc<Usage>('admin_usage');
   const errors = useRpc<ErrorGroup[]>('admin_errors', { p_days: 1 });
   return (
     <>
-      <HomeView data={data} waiting={waiting} errors={errors} usage={usage} go={go} now={now} />
+      <HomeView
+        data={data}
+        waiting={waiting}
+        messages={messages}
+        errors={errors}
+        usage={usage}
+        go={go}
+        now={now}
+      />
       <Progress />
     </>
   );

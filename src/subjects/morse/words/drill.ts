@@ -2,6 +2,7 @@
 // scoring, the state after a round, the report); the screen is WordDrill.tsx. Design:
 // docs/game/morse-words.md.
 
+import { comboBonus } from '../../../core/progress/combo.ts';
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
 import type { ReviewGrade, SubjectApi } from '../../../core/subject.ts';
 import type { MorseProgress } from '../lesson/progress.ts';
@@ -89,8 +90,9 @@ export function shuffle<T>(list: readonly T[], random: () => number): T[] {
   return out;
 }
 
-/** XP: 2 for each word copied right (about 10 a minute, docs/game/economy.md). */
-export const xpForWords = (attempts: readonly WordAttempt[]) => attempts.filter(isRight).length * 2;
+/** XP: 2 for each word copied right (about 10 a minute, docs/game/economy.md), plus combos. */
+export const xpForWords = (attempts: readonly WordAttempt[]) =>
+  attempts.filter(isRight).length * 2 + comboBonus(attempts.map(isRight));
 
 /**
  * The state after a round: rounds played, the most words right in one round, and each prosign

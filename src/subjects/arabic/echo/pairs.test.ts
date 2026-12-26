@@ -131,6 +131,13 @@ describe('sound pairs (#193)', () => {
     expect(one.every((q) => q.pair.id === 'ain-hamza')).toBe(true);
   });
 
+  it('asks one pair alone when it is played again (#1533)', () => {
+    const p = withEcho({ heard: ['hah-heh'] });
+    const qs = roundQuestions(p, WORDS, [], rand, true);
+    expect(qs.length).toBeGreaterThan(0);
+    expect([...new Set(qs.map((q) => q.pair.id))]).toEqual(['ain-hamza']);
+  });
+
   it('counts a streak on the pair you’re training, and opens the next at 20 in a row', () => {
     const pair = byId('hah-heh');
     const q = (id = 'hah-heh'): PairQuestion => ({

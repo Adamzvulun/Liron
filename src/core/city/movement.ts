@@ -1,5 +1,5 @@
 // The square's small life (#1042): where it can run, and the player's switch for it
-// (WCAG 2.2.2), kept on this device like the sound switches.
+// (WCAG 2.2.2), kept on this device like the volumes.
 import { useSyncExternalStore } from 'react';
 
 /** A mouse, and no asking for less motion. */

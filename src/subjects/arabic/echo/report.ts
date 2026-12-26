@@ -1,6 +1,7 @@
 // Reports a round at the echo well (#193) in one save (ADR 0031): the state (pairs heard and the
 // streak), a listen rating per answer on its pair (`pair:hah-heh`), XP, practice time and the
 // events for contracts and achievements (#197); and a shadowing round (#194).
+import { comboBonus } from '../../../core/progress/combo.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { ArabicProgress } from '../progress.ts';
 import { XP_PER_RIGHT, type PairQuestion, type SoundPair } from './pairs.ts';
@@ -14,7 +15,12 @@ export interface PairAnswer {
 }
 
 export const xpOfRound = (answers: readonly PairAnswer[]) =>
-  answers.filter((a) => a.right).length * XP_PER_RIGHT;
+  answers.filter((a) => a.right).length * XP_PER_RIGHT + comboBonus(answers.map((a) => a.right));
+
+/** A sentence is right for a combo when both its parts are. */
+export const heardWhole = (a: { meaning: boolean; order: boolean }) => a.meaning && a.order;
+export const xpOfHear = (answers: readonly { meaning: boolean; order: boolean }[]) =>
+  answers.length * XP_PER_SENTENCE + comboBonus(answers.map(heardWhole));
 
 export async function reportRound(
   api: SubjectApi,
@@ -68,7 +74,7 @@ export async function reportShadow(
 /**
  * A Hear it round (#503), in one save: a review per sentence (both parts right is Good, one is
  * Hard, neither Again) and a `listen` result per part, on the sentence's item, 3 XP a sentence
- * and the events `hear-round` and `hear-90`. Only sentences answered are sent; skipped ones aren't
+ * plus combos, and the events `hear-round` and `hear-90`. Only sentences answered are sent; skipped ones aren't
  * graded.
  */
 export async function reportHear(
@@ -91,7 +97,7 @@ export async function reportHear(
         score: right ? 1 : 0,
       })),
     ),
-    xp: answers.length * XP_PER_SENTENCE,
+    xp: xpOfHear(answers),
     minutes: seconds / 60,
     events: enoughAnswered(answers.length, asked) ? hearEvents(hearScore(answers)) : [],
     at,

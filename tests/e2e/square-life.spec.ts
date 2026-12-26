@@ -295,7 +295,7 @@ test('there is no switch where nothing can move', async ({ page }, info) => {
   if (info.project.name !== 'phone') await page.emulateMedia({ reducedMotion: 'reduce' });
   await openSquare(page);
   await page.getByRole('link', { name: 'Settings' }).click();
-  await expect(page.getByRole('switch', { name: 'Sounds of each place' })).toBeVisible();
+  await expect(page.getByRole('slider', { name: 'Sounds of each place' })).toBeVisible();
   await expect(page.getByRole('switch', { name: 'Movement on the square' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Sound', exact: true })).toBeVisible();
 });

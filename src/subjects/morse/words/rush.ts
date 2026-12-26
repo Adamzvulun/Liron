@@ -3,6 +3,7 @@
 // Design: docs/game/morse-words.md.
 
 import road from '../../../../content/morse/road.json' with { type: 'json' };
+import { comboBonus } from '../../../core/progress/combo.ts';
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { MorseProgress } from '../lesson/progress.ts';
@@ -67,6 +68,8 @@ export interface RushSummary {
   right: number;
   /** The fastest call copied right (0 if none). */
   topWpm: number;
+  /** The XP from combos (docs/game/economy.md). */
+  comboXp: number;
 }
 
 export function summarizeRush(calls: readonly RushCall[]): RushSummary {
@@ -75,11 +78,12 @@ export function summarizeRush(calls: readonly RushCall[]): RushSummary {
     score: right.reduce((s, c) => s + c.wpm, 0),
     right: right.length,
     topWpm: right.reduce((m, c) => Math.max(m, c.wpm), 0),
+    comboXp: comboBonus(calls.map(rushRight)),
   };
 }
 
 /** XP: about 10 a minute (docs/game/economy.md); a rush of 25 calls takes about 2 minutes. */
-export const xpForRush = (s: RushSummary) => Math.round(s.right * 0.8);
+export const xpForRush = (s: RushSummary) => Math.round(s.right * 0.8) + s.comboXp;
 
 export function applyRush(p: MorseProgress, s: RushSummary): MorseProgress {
   return {

@@ -22,8 +22,12 @@ import {
   FRIEND_SCALE,
   FRIEND_SPOTS,
   computerSeats,
+  ROOMY,
   SHORT,
+  STRIP,
+  STRIP_FRIEND_SPOTS,
   SHORT_FRIEND_SPOTS,
+  SMALL_FRIEND_SPOTS,
   NOUR_SPOT,
   stepToward,
   WALK_MS,
@@ -49,9 +53,11 @@ import { useMedia } from '../useMedia.ts';
 import type { Spot } from '../guide/introductions.ts';
 import { PLACE_ICONS } from '../ui/icons.ts';
 import { NOUR, NOUR_LOOK } from '../guide/nour.ts';
+import { fetchPlaceCode, headingFor } from '../placeCode.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { fetchPicturesAhead, fileUrl } from '../places/pictures.ts';
 import { SquareLife } from './SquareLife.tsx';
+import { onScreen } from '../messages/lastPlace.ts';
 import './city.css';
 
 /** The dock: the word under each picture, and the name read out, which begins with it. */
@@ -189,6 +195,7 @@ export function City({
   const [walk, setWalk] = useState<{ dx: number; dy: number } | null>(null);
   const walkTo = (id: PlaceId, href: string) => (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || walk) return;
+    fetchPlaceCode(href, subjects); // at the tap, not after the walk (#137)
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     e.preventDefault();
     setWalk(stepToward(SQUARE.places[id].path));
@@ -205,6 +212,7 @@ export function City({
   };
   const walking = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(walking.current), []);
+  useEffect(() => onScreen('the square'), []);
   // The window picks the layout: the phone's bar and dock change the view's own height. The root
   // element's box, unlike innerHeight, holds while a phone's address bar or keyboard comes and goes.
   const [ref, { scale, x, y, pan, more, box: covers, words }, center] = useStage(
@@ -212,8 +220,11 @@ export function City({
     document.documentElement,
   );
   const short = useMedia(SHORT) && !pan;
+  const strip = useMedia(STRIP);
+  const roomy = useMedia(ROOMY);
   const narrow = useMedia('(max-width: 899px)');
-  const seats = pan ? FRIEND_SPOTS : short ? SHORT_FRIEND_SPOTS : computerSeats(scale);
+  const sideways = strip ? STRIP_FRIEND_SPOTS : SHORT_FRIEND_SPOTS;
+  const seats = pan ? FRIEND_SPOTS : short ? sideways : computerSeats(scale, roomy);
   // Turning the phone takes four friends off the square: focus on one of them goes to the heading.
   const heading = useRef<HTMLHeadingElement>(null);
   const leaving = useCallback((friend: HTMLAnchorElement | null) => {
@@ -263,18 +274,23 @@ export function City({
   const signs = pan ? UPRIGHT_SIGN_SPOTS : SIGN_SPOTS[short ? 'small' : 'wide'];
   const k = signScale(scale, words);
   const residents = residentsOf(subjects);
-  // The pointer over a place's way in, a press or the keyboard's focus: its rooms are wanted now.
-  // Not fetched from the idle square: the first visit's load limit (ADR 0071). A move, not an
-  // enter: that also fires when the square arrives under a pointer that is only resting.
-  const headingTo = (id: PlaceId) => {
-    const go = () => fetchPicturesAhead(residents.get(id)?.hallPlaces ?? []);
+  // The pointer over a place's way in, a press or the keyboard's focus: its code and rooms are
+  // wanted now.
+  // The rooms are not fetched from the idle square: the first visit's load limit (ADR 0071).
+  // A move, not an enter: that also fires when the square arrives under a resting pointer.
+  const headingTo = (id: Spot) => {
+    const code = headingFor(id === 'arena' ? '/arena' : PLACE_PATHS[id], subjects);
+    const go = () => {
+      if (id !== 'arena') fetchPicturesAhead(residents.get(id)?.hallPlaces ?? []);
+      code.onFocus();
+    };
     return { onPointerMove: go, onPointerDown: go, onFocus: go };
   };
   return (
     <main
       ref={city}
       // So large against the picture, a sign is its badge alone (under an ordinary phone’s width).
-      className={`city${pan ? ' city--pan' : ''}${short ? ' city--short' : ''}${k > (pan ? TINY : TINY_WIDE) ? ' city--tiny' : ''}${pan || short || narrow ? ' city--slim' : ''}`}
+      className={`city${pan ? ' city--pan' : ''}${short ? ' city--short' : ''}${seats === SMALL_FRIEND_SPOTS ? ' city--small' : ''}${k > (pan ? TINY : TINY_WIDE) ? ' city--tiny' : ''}${pan || short || narrow ? ' city--slim' : ''}`}
     >
       {/* Focusable for a dialog that closes with nowhere to go back to (useDialogFocus). */}
       <h1 ref={heading} className="visually-hidden" tabIndex={-1}>
@@ -333,7 +349,7 @@ export function City({
               const box = boxOf(id);
               const resident = id === 'arena' ? undefined : residents.get(id);
               const name = resident?.place ?? (id === 'arena' ? 'The Arena' : PLAQUES[id].title);
-              const ahead = id === 'arena' ? undefined : headingTo(id);
+              const ahead = headingTo(id);
               return (
                 <Link
                   key={id}
@@ -343,7 +359,7 @@ export function City({
                   className={`city__place city__place--${id}`}
                   // Upright, a keyboard brings the sign into the view: the outline alone may leave it cut.
                   onFocus={(e) => {
-                    ahead?.onFocus();
+                    ahead.onFocus();
                     if (!pan || !e.currentTarget.matches(':focus-visible')) return;
                     const plaque = e.currentTarget.querySelector('.city__plaque');
                     plaque?.scrollIntoView({ inline: 'center', block: 'nearest' });

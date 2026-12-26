@@ -13,6 +13,7 @@ export type SpeechProblem =
   | 'not-set-up'
   | 'signed-out'
   | 'not-allowed'
+  | 'resting'
   | 'failed';
 
 export class SpeechError extends Error {
@@ -44,6 +45,7 @@ const KNOWN: readonly SpeechProblem[] = [
   'signed-out',
   // The check is only for the deck's licensee (ADR 0014); retrying won't help (review, 2026-11-15).
   'not-allowed',
+  'resting',
 ];
 
 /** Our Vercel function, signed in with the learner's current access token. */

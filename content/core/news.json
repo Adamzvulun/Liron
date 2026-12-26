@@ -1,0 +1,180 @@
+{
+  "releases": [
+    {
+      "version": "2.5.0",
+      "groups": [
+        {
+          "title": "A word to Adam",
+          "lines": [
+            "Found a bug, or have an idea? Press the speech bubble at the top right of the screen and write to Adam, without leaving what you’re doing.",
+            "Most lessons wait while you write, and the message says where you were."
+          ]
+        },
+        {
+          "title": "Recording your voice",
+          "lines": [
+            "On an iPhone, hearing Morse first should no longer keep you from recording in the Caravanserai. If it still does, tell Adam with the speech bubble.",
+            "When the microphone doesn’t start, the screen now says so and you can try again. Before, it could say the microphone was off when it wasn’t."
+          ]
+        },
+        {
+          "title": "Finding your way",
+          "lines": [
+            "This page now tells everything new since you last looked, newest first.",
+            "Under Your stories in Settings, each hall now says what it teaches: Morse at the Signal Tower, Arabic at the Caravanserai."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "2.3.0",
+      "groups": [
+        {
+          "title": "Morse",
+          "lines": [
+            "Keying Morse on a phone: the key, the letter to send, what the tower reads and Done now stay on one screen, upright or sideways, and a long line moves along with you.",
+            "When you have a line to send, Hear it has taken Start over’s place in the middle, so a slip of the thumb there plays the line instead of wiping it."
+          ]
+        },
+        {
+          "title": "Your journey",
+          "lines": [
+            "In the Caravanserai, play a finished lesson again from your journey: letters lessons, phrase sets, sound pairs, word chapters, regulars’ trials and the Painted Sign. Your road stays where it is."
+          ]
+        },
+        {
+          "title": "The Market",
+          "lines": [
+            "The Market tells you how long until its new wares arrive, in hours and minutes. Leave it open and the new wares come by themselves at midnight, your time."
+          ]
+        },
+        {
+          "title": "The square",
+          "lines": [
+            "A press near the edge of a friend’s name or a place’s sign now opens that one. Before, it could do nothing, or open the place beside it."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "2.2.0",
+      "groups": [
+        {
+          "title": "Morse",
+          "lines": [
+            "Morse lessons are gentler: the pause between letters starts twice as long, and it can only get so short until you learn more letters.",
+            "A run is one minute instead of two. You keep every letter, trial and reward."
+          ]
+        },
+        {
+          "title": "Your journey",
+          "lines": [
+            "In the Signal Tower, you can play a finished lesson again: open your journey and press Play again. It counts as practice time and changes nothing on your road.",
+            "In both halls, the bar at the bottom now names the chapter you are really in, the same one your journey shows. Pressing its name opens that chapter’s story."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "2.1.0",
+      "groups": [
+        {
+          "title": "Your stories",
+          "lines": [
+            "Follow Arabic, Morse, or both. Choose in Settings, under Your stories.",
+            "A story you switch off stops asking for you. What you earned stays, and you can follow it again any time."
+          ]
+        },
+        {
+          "title": "Learning",
+          "lines": [
+            "In each guild hall, tap the chapter’s name, then the step count, to see your journey by chapters.",
+            "You can visit finished rooms again from there.",
+            "Five right in a row now earns 2 extra XP in eight more activities, such as Spell it, the coffee corner and the callsign rush, up to three times a round."
+          ]
+        },
+        {
+          "title": "Sound",
+          "lines": [
+            "Settings now has volume sliders for voices, Morse, clicks and chimes, and the sounds of each place.",
+            "If your phone won’t let Waymark set how loud voices are, use the phone’s volume buttons."
+          ]
+        },
+        {
+          "title": "A word to Adam",
+          "lines": [
+            "Report a problem or send an idea from Settings, under Help. If Adam answers, you read it there.",
+            "Adam, who runs Waymark, reads the messages you send."
+          ]
+        },
+        {
+          "title": "What’s new",
+          "lines": [
+            "This page is new. It tells what is new since you last looked, and what is planned."
+          ]
+        },
+        {
+          "title": "On the square",
+          "lines": [
+            "Your friends’ names are easier to read on a phone held sideways and in small computer windows.",
+            "On a slow phone, the square’s picture now comes sooner on a first visit, and the two halls and the Market open sooner the first time."
+          ]
+        },
+        {
+          "title": "Your House",
+          "lines": [
+            "If your newest look can’t be saved, an earlier save no longer hides the message."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "2.0.0",
+      "groups": [
+        {
+          "title": "The city",
+          "lines": [
+            "The square and its places are redrawn, and so are the travelers, clothes and pets.",
+            "A bar at the bottom of the square says what to do next.",
+            "Each guild hall now has two rooms.",
+            "You can try wares on, or see them at home, before you buy."
+          ]
+        },
+        {
+          "title": "Your House",
+          "lines": [
+            "A larger house and roof, seen from the corner. Walk around, sit down and decorate."
+          ]
+        },
+        {
+          "title": "Finding your way",
+          "lines": [
+            "Meet Nour, the lamplighter, who shows you around.",
+            "The Guidebook is now a book with pictures.",
+            "Settings has a page of its own."
+          ]
+        },
+        {
+          "title": "Learning",
+          "lines": [
+            "Eleven new regulars at the inn, and example sentences for 162 of the newest words.",
+            "Five right in a row in Instant Recognition earns 2 extra XP, up to three times a round."
+          ]
+        },
+        {
+          "title": "Easier and safer",
+          "lines": [
+            "Many fixes for large text, small screens, keyboards and quick double taps.",
+            "You can keep two accounts on one device and switch between them.",
+            "Adam, who runs Waymark, can see your name, email, progress and activity, never your notes, recordings or pasted lyrics."
+          ]
+        }
+      ]
+    }
+  ],
+  "planned": [
+    "Sing along with a song, and see how you did.",
+    "Recordings for the phrases that don’t have one yet.",
+    "More Arabic words."
+  ]
+}

@@ -111,7 +111,7 @@ test.describe('Forty Winters, the Silent Beacon’s finale', () => {
     await page.getByRole('button', { name: /^Chapter \d+: / }).click();
     await expect(
       page.getByRole('button', {
-        name: `Step ${MORSE_ROAD.length} of ${MORSE_ROAD.length} · the road so far`,
+        name: `Step ${MORSE_ROAD.length} of ${MORSE_ROAD.length} · your journey`,
       }),
     ).toBeVisible();
     await page

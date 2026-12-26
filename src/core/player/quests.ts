@@ -97,8 +97,12 @@ export function contractQuests(
   subjects: readonly SubjectInfo[],
   today: TodaysContracts | null,
   full: boolean,
+  /** The subjects whose story is on. A paid contract keeps its line and name without (#1487). */
+  on: readonly SubjectInfo[] = subjects,
 ): Quest[] {
-  const contracts = today?.contracts ?? [];
+  const contracts = (today?.contracts ?? []).filter(
+    (c) => c.paid || !c.subject || on.some((s) => s.id === c.subject),
+  );
   if (!contracts.length) return [];
   if (!full) {
     const done = contracts.filter((c) => c.paid).length;
@@ -139,10 +143,11 @@ export function questRows(
   compass: readonly CompassLine[] | undefined,
   contracts: TodaysContracts | null,
   full: boolean,
+  on: readonly SubjectInfo[] = subjects,
 ): Quest[] {
-  const lines = todaysQuests(subjects, goalMinutes, compass);
+  const lines = todaysQuests(on, goalMinutes, compass);
   return [
     ...(full ? lines : lines.filter((q) => q.giver !== 'Daily goal')),
-    ...contractQuests(subjects, contracts, full),
+    ...contractQuests(subjects, contracts, full, on),
   ];
 }

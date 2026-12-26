@@ -1,4 +1,5 @@
-import { expect, expectCrash, press, test } from './fixtures.ts';
+import { readFileSync } from 'node:fs';
+import { expect, expectCrash, pastDoubleTap, press, test } from './fixtures.ts';
 import {
   FAKE_SUPABASE_URL,
   fakeSupabase,
@@ -14,6 +15,12 @@ import { cardId, GUIDE_IDS } from '../../src/core/guide/seen.ts';
 import { PLACE_CARDS } from '../../src/core/guide/words.ts';
 import { CARD_KEYS as MORSE_CARDS } from '../../src/subjects/morse/guide.ts';
 import { CARD_KEYS as ARABIC_CARDS } from '../../src/subjects/arabic/guide.ts';
+
+/** What a first welcome saves (#1600): itself, and the release the player started with. */
+const NEWEST = (
+  JSON.parse(readFileSync('content/core/news.json', 'utf8')) as { releases: { version: string }[] }
+).releases[0]?.version;
+const WELCOMED = [`news:${NEWEST?.replaceAll('.', '-')}`, 'welcome'];
 
 /** The narrowest phone, or a laptop. */
 const smallest = (page: import('@playwright/test').Page, project: string) =>
@@ -106,7 +113,7 @@ test.describe('Nour’s welcome', () => {
     await card.getByRole('button', { name: 'Got it' }).click();
     await expect(card).toHaveCount(0);
     expect(await point(page)).toBeNull();
-    await expect.poll(() => updates).toContainEqual({ guide_seen: ['welcome'] });
+    await expect.poll(() => updates).toContainEqual({ guide_seen: WELCOMED });
     // Nothing more in this visit; saved on the account, so the next visit has no welcome, only
     // Nour's first introduction.
     await page.reload();
@@ -131,7 +138,7 @@ test.describe('Nour’s welcome', () => {
     await expect(card).toHaveCount(0);
     expect(await point(page)).toBeNull();
     await expect(keeper(page)).toHaveCSS('outline-style', 'none');
-    await expect.poll(() => updates).toContainEqual({ guide_seen: ['welcome'] });
+    await expect.poll(() => updates).toContainEqual({ guide_seen: WELCOMED });
     await page.reload();
     await expect(card.getByRole('status')).toHaveText(/The Notice Board has today’s quests/);
   });
@@ -519,6 +526,7 @@ test.describe('the Guidebook', () => {
     await page.goto('/guidebook');
     const { entry } = book(page);
     await page.getByRole('link', { name: '← Back to the square' }).focus();
+    await page.keyboard.press('Tab'); // the message icon (#1555)
     await page.keyboard.press('Tab');
     const tile = entry('Finding your way');
     await expect(tile).toBeFocused();
@@ -1046,6 +1054,9 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
     await fromSettings(page);
     const { entry, title, turn } = book(page);
     // Chosen at the foot of the contents, read back to a page listed well above it.
+    // A moment, as a player: the entry can lie where Settings had the Guidebook’s row (#1487),
+    // and a tap on that spot at once is the second of a double tap.
+    await pastDoubleTap(page);
     await entry('Your data, and leaving').click();
     for (const name of PAGES.slice(PAGES.indexOf('The Market'), -1).reverse()) {
       await nextPress(page);
@@ -1351,6 +1362,7 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
     await clearOfRibbon(page);
     // The keyboard meets things as the eye does: a phone shows the wait first, wide the contents.
     await page.getByRole('link', { name: '← Back to the square' }).focus();
+    await page.keyboard.press('Tab'); // the message icon, across from the way back (#1555)
     await page.keyboard.press('Tab');
     await expect(phone ? late(page) : book(page).entry('Finding your way')).toBeFocused();
     await page.getByRole('link', { name: '← Back to the square' }).focus();

@@ -65,6 +65,7 @@ window.YT = { Player: class {
   getCurrentTime() { return window.__yt.time; }
   getDuration() { return window.__yt.duration; }
   seekTo(s) { window.__yt.calls.push(['seekTo', s]); }
+  setVolume(v) { window.__yt.calls.push(['volume', v]); }
   playVideo() { window.__yt.calls.push(['play']); }
   pauseVideo() { window.__yt.calls.push(['pause']); }
   destroy() {}

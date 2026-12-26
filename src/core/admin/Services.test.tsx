@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { ServicesView } from './Services.tsx';
 
 describe('the services in Health', () => {
-  it('lists each one as ready or not', () => {
+  it('lists each one as set up or not', () => {
     const html = renderToStaticMarkup(
       <ServicesView data={{ say: true, talk: false, radio: true, voice: false }} />,
     );
     expect([...html.matchAll(/<li>(.*?)<\/li>/g)].map((m) => m[1])).toEqual([
       'Sit and talk: not set up on this site',
-      'Say it: ready',
-      'Radio operators: ready',
+      'Say it: set up',
+      'Radio operators: set up',
       'Regulars’ voices: not set up on this site',
     ]);
   });

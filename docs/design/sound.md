@@ -1,6 +1,6 @@
 # The city's sound and motion (task 4.6, #338)
 
-Every sound is made in the browser with Web Audio, like the Morse tones: no audio files, nothing to license. The synthesizer is `src/core/sound/citySound.ts`. It loads on the player's first tap, so the square's startup code only carries the switches (`sound.ts`).
+Every sound is made in the browser with Web Audio, like the Morse tones: no audio files, nothing to license. The synthesizer is `src/core/sound/citySound.ts`. It loads on the player's first tap, so the square's startup code only carries the volumes (`sound.ts`).
 
 ## What plays
 
@@ -10,15 +10,27 @@ Every sound is made in the browser with Web Audio, like the Morse tones: no audi
 | Reward | Daily goal reached, a chest opened, something bought | Two bell notes a fifth apart |
 | Level up | The level-up card | A rising arpeggio to the octave |
 | Step | A step on the road is done | One soft bell |
-| A place's bed | While you are in it, if switched on | Noise shaped into water (the square and the board), a hearth (Your House) or a far-off murmur (the market), swelling slowly |
+| A place's bed | While you are in it, if its slider is up | Noise shaped into water (the square and the board), a hearth (Your House) or a far-off murmur (the market), swelling slowly |
 
 Every sound is quiet: no note above a tenth of full volume, and no bed above 5% (tested).
 
 ## Rules
 
 - **Nothing plays before the first tap** on a page: browsers require it, and a game shouldn't make noise you didn't ask for. Tested.
-- **Two switches in Settings:** "Clicks and chimes" (on by default) and "Sounds of each place" (off by default: a bed is something you choose). They are kept on the device, like the first page, and stay across reloads. With both off, no audio context is ever made. Tested.
-- **The halls are quiet.** Their sounds are the lessons: a click over a Morse character would get in the way of hearing it. The switches don't touch lesson audio; Settings says so. *Decision made in Adam's place, 2026-11-17: he can ask for the switch to silence lessons too.*
+- **Four sliders in Settings (#1531),** 0 to 100 in steps of 10, kept on the device (`waymark:sound`). 100% is as loud as each sound was made; nothing goes louder. The gain is today’s times (percent / 100)². A choice from the two switches that came before is carried over.
+
+| Slider | What it moves | Starts at |
+|---|---|---|
+| Voices | Recordings, spoken lines, your own recording played back, songs | 100% |
+| Morse (`tones` in code) | Lessons, drills, the key’s tone, the radio and its noise | 100% |
+| Clicks and chimes | Presses and rewards | 100% |
+| Sounds of each place | The bed in the square, house, market and board | Off: a bed is something you choose |
+
+- **One answer to “how loud”:** `loudness(kind)` in `sound.ts`, asked by every player. Morse gets a gain at the end of its chain, only below 100%, and the key’s tone takes it in its level. A recording gets `element.volume` (`recording()`), never a trip through Web Audio for it (WebKit bug 221334). A song gets YouTube’s `setVolume`, only once the Voices slider has been moved: YouTube keeps a volume of its own.
+- **iPhone** ignores a page’s volume for recordings (`:volume-locked`): a line pointing to the phone’s buttons stands in place of the Voices slider.
+- **Letting go of a slider** plays a short sample at the new level: a chime, a keyed tone (short then long), or the square’s bed for a moment. Voices have none: no recording is at hand without a download. The keyed tone comes from the city’s synthesizer, so the iPhone silent switch mutes the sample though not the lessons.
+- With both city sliders at Off, the square makes no audio context. Tested.
+- **The halls are quiet:** no clicks or beds there, since their sounds are the lessons. At Off, Voices and Morse warn that lessons will be silent.
 - **The silent switch on iPhone mutes the city's sounds,** as it does any app's clicks. Lessons ask to play through it (`src/core/audio.ts`); the city doesn’t.
 
 ## Motion

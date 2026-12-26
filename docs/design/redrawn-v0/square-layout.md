@@ -8,8 +8,8 @@ The look is [redrawn-v0](README.md), unchanged. This page says only where things
 | Mode | When | Signs | Friends | Top |
 |---|---|---|---|---|
 | **Upright** | `city--pan` | upright set | eight, `FRIEND_SPOTS` | two rows |
-| **Sideways** | `city--short` (500 px tall or less) | small set | four, `SHORT_FRIEND_SPOTS` | one row, 44 px |
-| **Computer** | the rest | wide set | eight, `WIDE_FRIEND_SPOTS` | one row, 60 px |
+| **Sideways** | `city--short` (500 px tall or less) | small set | four, `SHORT_FRIEND_SPOTS`, two each side of you (#1478); 500 px tall or less and at least 7:2, `STRIP_FRIEND_SPOTS`, where the Signal Tower’s sign comes down | one row, 44 px |
+| **Computer** | the rest | wide set | eight, `WIDE_FRIEND_SPOTS`; a small window (stage scale under 0.372: under 893 px wide and 670 px tall) seats four, `SMALL_FRIEND_SPOTS`, `city--small` (under 31em of browser text tall, so at 200%, the back row of `WIDE_FRIEND_SPOTS`, clear of the taller bar: the names stand as before #1478, so “passes under your feet” and “24 × 24 px” don’t hold there) | one row, 60 px |
 
 ## 1. Signs
 **Size:** a sign is drawn in stage pixels at the approved size (name 27) and grows to keep its name at 14 px, or, on a computer and a sideways phone, at the size it had before the camera stood back: `signScale` and `wordScale` in `city/layout.ts`. Past `TINY` (upright) or `TINY_WIDE` a sign is its badge alone.
@@ -26,14 +26,15 @@ The look is [redrawn-v0](README.md), unchanged. This page says only where things
 
 ## 2. Names under friends
 - 18 stage pixels, at least **12 px** on the screen (#1472): `kn = max(1, 12 / (18 × scale))`, scaled from the tag's top middle. Today they are about 5 px on the smallest phones, held either way.
-- At most 170 stage pixels wide (`max-width: calc(170px / kn)`), 146 sideways, 230 upright, then "…". The spots are far enough apart that neighbors can't meet, whatever the name. The whole name stays in the link's label.
+- At most 170 stage pixels wide (`max-width: calc(170px / kn)`), 208 sideways, 248 in a small computer window, 230 upright, then "…". From 568 px wide up, names can’t meet one another, whatever they are. Sideways and in a small window the first friend’s name passes under your feet, each name stays off the middle of every friend’s figure, and each friend keeps at least 24 × 24 px to tap; sideways the paper has 3 stage px at the sides, not 8 (#1478). The whole name stays in the link's label.
 - Tag: `top: calc(100% - 17px)`, line height 1.2, no padding above or below, 8 / kn at the sides, paper `#F9E9C4`.
 - **Upright spots** (#1472) are two beside you on the circle (870 and 1340, at 850), three on its front rim (at 1060) and three below (at 1270), each row at 1160, 920 and 1400.
 
 ## 3. The bar
-Its design and place stay. Two widths change:
+Its design and place stay. Three widths change:
 - sideways: `max(46vw, 17rem)`, and never past the window less 8 px a side (#1327). Only 568 px wide gains: the longest line is 66 px high instead of 83 and leaves the names free.
 - computer, 501 to 600 px tall: `min(46vw, 100vh)`, for very wide, low windows.
+- narrow computer windows (600 px wide or less and 600 tall or less, or 720 and 540): 19rem, never past the window less 8 px a side. At 46vw a long line made the bar climb over the friends’ names (#1478). With large browser text (the window under 31em tall, so at 200% always) it stays at 46vw, where the Market’s sign is clear.
 
 ## 4. The top
 Dark boards as approved (`wood.svg`, `wood-mid.svg` for the gear): the plate, the purse, the gear.
@@ -76,7 +77,9 @@ The view shows **1400** stage pixels across (`UPRIGHT_SHOWN`), over a taller pic
 - **The meeting (#963), the welcome’s first step:** a taller card with a 92 px portrait, the buttons under the words; on a computer 520 px wide, from 200 px left of the middle. On a sideways phone, and on a computer window where the tall card would lie on Nour’s ring or a sign (44em high or less, 50em when 9:5 or wider, or 52em when 979 px wide or less), a 72 px portrait with the buttons beside the words, 4 px from the top over the top bar, which steps aside for this step (hidden and out of the Tab order; from 1600 px wide it stands clear and stays). The words are the size of the next steps’, except 14 px on a phone held sideways (500 px high or less) and at 348 to 363 px wide and 640 to 719 px high, where the card would cover more. In a window under 310 px wide the portrait is 44 px. On an upright phone under 348 px wide or under 640 px high (both grow with the browser’s text size) it lies over the dock, and the dock’s links are out of the Tab order. For half a second after a press on one of the welcome’s cards, another press does nothing (a double press would land on what stood under the card); keys are not held.
 
 ## Not at zero
-Measured before the camera stood back (#1472).
+Measured before the camera stood back (#1472), except where a point says otherwise.
+- **Names over a friend’s figure** (#1478): a name may cross the edge of another friend’s figure, never its middle or face.
+- **1050 × 300** (#1478): with the longest line in the bar, the first friend’s name touches the bar by under 1 px.
 - **The warning about unsaved work** (a press on Reload while the roads can't be read) takes the place of the line over it, beside the buttons where there is room, everywhere but an upright phone: at 1280 × 800 it covers no part of your figure (#1296), and no sign is under the bar at 740 × 300, 667 × 320 or 640 × 360. With both halls named the bar is 75 px high at 740 × 300 and 92 px at the other two, against 52 with a step. A notice to the whole page lies over the top bar there until it is closed, so the square keeps its height.
   - In sideways windows narrower than 465 px (measured at 440 × 320) the unsaved warning lies over a corner of the House's and the Market's boards, 7 × 17 and 8 × 24 px; the badge above each still opens it. The halls' boards are clear.
   - **With large text** (#1327) the warning's words scroll where they must, with a line at their foot while there is more (only in browsers that can tie an animation to scrolling); the keyboard reaches them, and Reload and Quests stay outside what scrolls. At 16 px text nothing scrolls and no bar changes size. Measured with both halls named:

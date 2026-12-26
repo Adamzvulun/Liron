@@ -245,12 +245,16 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
     },
     async profile() {
       const [{ data, error }, items] = await Promise.all([
-        client.from('profiles').select('display_name, avatar, title, guide_seen').maybeSingle<{
-          display_name: string;
-          avatar: unknown;
-          title: string | null;
-          guide_seen: string[] | null;
-        }>(),
+        client
+          .from('profiles')
+          .select('display_name, avatar, title, guide_seen, subjects_off')
+          .maybeSingle<{
+            display_name: string;
+            avatar: unknown;
+            title: string | null;
+            guide_seen: string[] | null;
+            subjects_off: string[] | null;
+          }>(),
         client.from('owned_items').select('item_id').returns<{ item_id: string }[]>(),
       ]);
       if (error) throw new Error(`Couldn't read your profile: ${error.message}`);
@@ -262,6 +266,7 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
         owned,
         title: data?.title ?? '',
         guideSeen: data?.guide_seen ?? [],
+        subjectsOff: data?.subjects_off ?? [],
       };
     },
     async achievements() {
@@ -294,6 +299,13 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
     async markGuideSeen(ids) {
       if (ids.length === 0) return;
       await call('guide_mark', { p_ids: [...ids] }, 'remember what the guide showed');
+    },
+    async setSubject(subjectId, on) {
+      return await call<string[]>(
+        'set_subject',
+        { p_subject: subjectId, p_on: on },
+        'save your stories',
+      );
     },
     home: (where = 'home') => call<unknown>('my_home', { p_room: where }, 'read your home'),
     async homeHeld() {

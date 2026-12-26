@@ -7,8 +7,21 @@
 # A copy this worktree didn't push (another machine's, or lost work) is never replaced, unless HEAD
 # already holds it. What it pushed is noted in its git dir, under waymark-backup/.
 #
+# A project's settings can name another branch prefix than claude/ (scripts/asks.sh).
+#
 # Usage: backup-work.sh
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+# Without asks.sh beside it the prefix is the usual one. Read in a subshell: a bad settings file
+# ends it (asks.sh exits), and the work is still backed up.
+prefix=claude/
+if [ -f "$root/scripts/asks.sh" ]; then
+  # shellcheck disable=SC2154 # asks.sh sets it
+  if named=$(source "$root/scripts/asks.sh" && echo "$branch_prefix"); then
+    prefix=$named
+  else
+    echo "backup-work: the settings couldn’t be read; copying branches under $prefix" >&2
+  fi
+fi
 tmp=$(mktemp -d) || exit 1
 trap 'rm -rf "${tmp:?}"' EXIT
 
@@ -27,7 +40,7 @@ secret() {
 
 # usage: copy <worktree> <name>
 copy() {
-  local dir=$1 ref=refs/heads/claude/backup-$2 head tree held commit path files
+  local dir=$1 ref=refs/heads/${prefix}backup-$2 head tree held commit path files
   local note dirty='' theirs='' how
   local -x GIT_INDEX_FILE=$tmp/index
   rm -f "${tmp:?}/index"
@@ -92,9 +105,9 @@ dir=''
 while IFS= read -r line; do
   case $line in
   'worktree '*) dir=${line#worktree } ;;
-  'branch refs/heads/claude/backup-'*) ;;
-  'branch refs/heads/claude/'*)
-    name=${line#branch refs/heads/claude/}
+  "branch refs/heads/${prefix}backup-"*) ;;
+  "branch refs/heads/$prefix"*)
+    name=${line#"branch refs/heads/$prefix"}
     copy "$dir" "$name" || failed+=("$name")
     ;;
   esac

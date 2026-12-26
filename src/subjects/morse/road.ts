@@ -306,7 +306,7 @@ export const morseRules: RoadRules<MorseProgress> = {
 export const morseSeed = (n: number): unknown =>
   JSON.parse(JSON.stringify(seedTo(MORSE_ROAD, morseRules, n, NEW_PROGRESS)));
 
-/** Is this step done? For tests and "the road so far". */
+/** Is this step done? For tests and a hall’s journey. */
 export const morseDone = (step: RoadStep, p: MorseProgress) => morseRules.done(step, p);
 
 const STATION_LINE: Record<string, string> = {

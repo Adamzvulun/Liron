@@ -49,9 +49,12 @@ test('the sending drill marks the letter to key next', async ({ page }) => {
 });
 
 test('a switch in Settings is the system’s own, so on and off look different', async ({ page }) => {
-  await signedIn(page);
+  // The switch left in Settings: sharing, which is there with a friend.
+  await signedIn(page, [], [], null, [], {
+    fellowship: { friends: [friendCard('00000000-0000-4000-8000-0000000000b1', 'Basma')] },
+  });
   await page.goto('/settings');
-  const sound = page.getByRole('switch', { name: 'Clicks and chimes' });
+  const sound = page.getByRole('switch', { name: 'Share my milestones' });
   // The painted block loses its colors here; the platform's box draws its own tick.
   await expect(sound).toHaveCSS('appearance', 'auto');
   await expect(sound).toBeChecked();
@@ -277,6 +280,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await signedIn(page);
       await page.goto('/guidebook');
       await page.getByRole('link', { name: '← Back to the square' }).focus();
+      await page.keyboard.press('Tab'); // the message icon (#1555)
       await page.keyboard.press('Tab');
       // This is also the open page, which keeps colors of its own.
       const first = page.locator('.guidebook__entry').first();
@@ -409,7 +413,7 @@ const drawnBySystem = async (page: Page, board: Locator) => {
   await page.emulateMedia({ forcedColors: 'active' });
 };
 
-test('the first page, a lesson card, the rooms’ switch and the road book are the system’s', async ({
+test('the first page, a lesson card, the rooms’ switch and the journey are the system’s', async ({
   page,
 }) => {
   await signedIn(page, [], [], null, [], { firstPage: true });
@@ -423,8 +427,8 @@ test('the first page, a lesson card, the rooms’ switch and the road book are t
   // A tab's 6px sides are a thin edge, not two black bars.
   await expect(rooms.getByRole('tab').first()).toHaveCSS('border-image-source', /gradient/);
   await page.getByRole('button', { name: /^Chapter 1: / }).click();
-  await page.getByRole('button', { name: /the road so far/ }).click();
-  await drawnBySystem(page, page.locator('.road__book'));
+  await page.getByRole('button', { name: /your journey/ }).click();
+  await drawnBySystem(page, page.locator('.journey'));
 });
 
 // An alpha of 0, whatever color the system names.
@@ -685,9 +689,9 @@ test('the corner room’s keyboard ring keeps its inner line (#1332)', async ({ 
   await page.goto('/house?view=corner');
   const room = page.getByRole('group', { name: /^Your room, seen/ });
   await expect(page.locator('.corner__loading')).toHaveCount(0);
-  // Reached by the keyboard: from the title, past the way back and the stairs.
+  // Reached by the keyboard: from the title, past the way back, the stairs and the message icon.
   await expect(page.getByRole('button', { name: 'The roof…' })).toBeVisible();
-  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
   await expect(room).toBeFocused();
   const ring = await room.evaluate((el) => {
     const s = getComputedStyle(el, '::after');
@@ -801,3 +805,19 @@ for (const size of [16, 32]) {
       ).toBeGreaterThanOrEqual(3);
   });
 }
+
+test('the message icon is drawn in the system’s color, on white too', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light' });
+  await signedIn(page);
+  await page.goto('/market');
+  const drawing = page.locator('.message-icon svg');
+  await expect(drawing).toBeVisible();
+  const [stroke, text] = await drawing.evaluate((svg) => {
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.color = 'CanvasText';
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return [getComputedStyle(svg).stroke, color];
+  });
+  expect(stroke).toBe(text);
+});

@@ -27,4 +27,34 @@ describe('loading a file that failed (#1311)', () => {
     // The second go went to the address, not to the import() the browser has given up on.
     expect(load).toHaveBeenCalledOnce();
   });
+
+  it('asks a missing stylesheet again with a screen only, and says it is missing', async () => {
+    // A page where one sheet failed, and fails again when asked.
+    let fail: (e: { target: unknown }) => void = () => {};
+    vi.stubGlobal('document', {
+      addEventListener: (_: string, f: typeof fail) => (fail = f),
+    });
+    class Sheet {
+      rel = 'stylesheet';
+      href = 'hall.css';
+      onerror = () => {};
+      cloneNode = () => new Sheet();
+      replaceWith = (next: Sheet) => queueMicrotask(() => next.onerror());
+    }
+    vi.stubGlobal('HTMLLinkElement', Sheet);
+    const told = vi.fn();
+    vi.stubGlobal('window', { dispatchEvent: told });
+    vi.resetModules();
+    const fresh = await import('./loadAgain.ts');
+    const words = fresh.loadAgain(() => Promise.resolve('words'));
+    const hall = fresh.loadAgain(() => Promise.resolve('hall'), true);
+    await fresh.loadAgain(() => Promise.resolve('first'))(); // from here failures are noted
+    fail({ target: new Sheet() });
+    await expect(words()).resolves.toBe('words');
+    await expect(hall()).rejects.toThrow('Unable to preload CSS');
+    expect(told).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'vite:preloadError', payload: expect.any(Error) }),
+    );
+    vi.unstubAllGlobals();
+  });
 });

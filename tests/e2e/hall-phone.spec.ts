@@ -331,6 +331,7 @@ const look = (page: Page) =>
       ...named('the room switch', document.querySelector('[role="tablist"]')),
       ...named('the rank', rankButton),
       ...named('the next step’s bar', bar),
+      ...named('the message icon', document.querySelector('.hall-frame .message-icon')),
     ];
 
     // Open room: what is neither a bar, a tag, a panel nor a painted sign.
@@ -947,9 +948,10 @@ test('check 5: larger text and the smallest windows get the shelf, every station
       for (const [i, a] of seen.bars.entries())
         for (const b of seen.bars.slice(i + 1))
           if (overlap(a.box, b.box)) bad(`${a.name} lies over ${b.name}`);
-      // The top: the rank at the end of the way back's row, the two rooms across the width below.
+      // The top: the rank at the end of the way back's row, then the message icon (#1555), the two
+      // rooms across the width below.
       const [back, tabs, flag] = seen.bars.map((b) => b.box) as [Box, Box, Box];
-      if (Math.abs(middle(flag)[1] - middle(back)[1]) > 3 || flag.r < width - 12)
+      if (Math.abs(middle(flag)[1] - middle(back)[1]) > 3 || flag.r < width - 70)
         bad('the rank is not at the end of the way back’s row');
       if (tabs.t < back.b - 1 || tabs.r - tabs.l < width - 24)
         bad('the rooms are not across the width under it');
@@ -1347,6 +1349,7 @@ test('check 9: no text under 12 px, with the tags and with the shelf', async ({ 
 
 type At = [x: number, y: number, width: number, height: number];
 /** Where the signs and the bar stood before this change (#1295), in CSS px. */
+// The message icon (#1555) took the end of the top row, so the rank stands that much to the left.
 const BEFORE: Record<string, Record<string, At>> = {
   'Courtyard, 600x900': {
     'The Stranger at the Gate': [185, 138, 230, 106],
@@ -1356,7 +1359,8 @@ const BEFORE: Record<string, Record<string, At>> = {
     'The echo well': [365, 635, 230, 106],
     Square: [12, 12, 111, 46],
     'the room switch': [185, 12, 231, 54],
-    'the rank': [452, 12, 136, 46],
+    'the rank': [423, 12, 117, 46],
+    'the message icon': [544, 12, 44, 46],
     'the next step’s bar': [8, 806, 584, 82],
   },
   'Courtyard, 1280x720': {
@@ -1367,7 +1371,8 @@ const BEFORE: Record<string, Record<string, At>> = {
     'The echo well': [952, 509, 215, 106],
     Square: [12, 12, 111, 46],
     'the room switch': [506, 12, 267, 54],
-    'the rank': [1104, 12, 164, 46],
+    'the rank': [1048, 12, 164, 46],
+    'the message icon': [1220, 12, 48, 46],
     'the next step’s bar': [250, 643, 780, 65],
   },
   'Courtyard, 844x390': {
@@ -1378,7 +1383,8 @@ const BEFORE: Record<string, Record<string, At>> = {
     'The echo well': [8, 611, 201, 106],
     Square: [8, 8, 111, 46],
     'the room switch': [8, 62, 828, 54],
-    'the rank': [700, 8, 136, 46],
+    'the rank': [644, 8, 136, 46],
+    'the message icon': [788, 8, 48, 46],
     'the next step’s bar': [32, 124, 780, 64],
   },
   'Common room, 600x900': {
@@ -1388,7 +1394,8 @@ const BEFORE: Record<string, Record<string, At>> = {
     'The storyteller': [339, 631, 230, 106],
     Square: [12, 12, 111, 46],
     'the room switch': [175, 12, 250, 54],
-    'the rank': [452, 12, 136, 46],
+    'the rank': [433, 12, 107, 46],
+    'the message icon': [544, 12, 44, 46],
     'the next step’s bar': [8, 806, 584, 82],
   },
   'Common room, 1280x720': {
@@ -1398,7 +1405,8 @@ const BEFORE: Record<string, Record<string, At>> = {
     'The storyteller': [932, 508, 215, 106],
     Square: [12, 12, 111, 46],
     'the room switch': [497, 12, 286, 54],
-    'the rank': [1104, 12, 164, 46],
+    'the rank': [1048, 12, 164, 46],
+    'the message icon': [1220, 12, 48, 46],
     'the next step’s bar': [250, 643, 780, 65],
   },
   'Common room, 844x390': {
@@ -1408,7 +1416,8 @@ const BEFORE: Record<string, Record<string, At>> = {
     'The storyteller': [635, 497, 201, 106],
     Square: [8, 8, 111, 46],
     'the room switch': [8, 62, 828, 54],
-    'the rank': [700, 8, 136, 46],
+    'the rank': [644, 8, 136, 46],
+    'the message icon': [788, 8, 48, 46],
     'the next step’s bar': [32, 124, 780, 64],
   },
   'Ground floor, 600x900': {
@@ -1416,7 +1425,8 @@ const BEFORE: Record<string, Record<string, At>> = {
     'Instant Recognition': [347, 631, 230, 106],
     Square: [12, 12, 111, 46],
     'the room switch': [187, 12, 225, 54],
-    'the rank': [463, 12, 125, 46],
+    'the rank': [431, 12, 109, 46],
+    'the message icon': [544, 12, 44, 46],
     'the next step’s bar': [8, 824, 584, 64],
   },
   'Ground floor, 1280x720': {
@@ -1424,7 +1434,8 @@ const BEFORE: Record<string, Record<string, At>> = {
     'Instant Recognition': [892, 509, 215, 106],
     Square: [12, 12, 111, 46],
     'the room switch': [510, 12, 261, 54],
-    'the rank': [1116, 12, 152, 46],
+    'the rank': [1060, 12, 152, 46],
+    'the message icon': [1220, 12, 48, 46],
     'the next step’s bar': [250, 643, 780, 65],
   },
   'Ground floor, 844x390': {
@@ -1432,7 +1443,8 @@ const BEFORE: Record<string, Record<string, At>> = {
     'Instant Recognition': [217, 497, 201, 106],
     Square: [8, 8, 111, 46],
     'the room switch': [8, 62, 828, 54],
-    'the rank': [711, 8, 125, 46],
+    'the rank': [655, 8, 125, 46],
+    'the message icon': [788, 8, 48, 46],
     'the next step’s bar': [32, 124, 780, 64],
   },
   'Lamp room, 600x900': {
@@ -1441,7 +1453,8 @@ const BEFORE: Record<string, Record<string, At>> = {
     'Radio Room': [365, 354, 230, 106],
     Square: [12, 12, 111, 46],
     'the room switch': [178, 12, 244, 54],
-    'the rank': [463, 12, 125, 46],
+    'the rank': [431, 12, 109, 46],
+    'the message icon': [544, 12, 44, 46],
     'the next step’s bar': [8, 824, 584, 64],
   },
   'Lamp room, 1280x720': {
@@ -1450,7 +1463,8 @@ const BEFORE: Record<string, Record<string, At>> = {
     'Radio Room': [1009, 409, 215, 106],
     Square: [12, 12, 111, 46],
     'the room switch': [500, 12, 280, 54],
-    'the rank': [1116, 12, 152, 46],
+    'the rank': [1060, 12, 152, 46],
+    'the message icon': [1220, 12, 48, 46],
     'the next step’s bar': [250, 643, 780, 65],
   },
   'Lamp room, 844x390': {
@@ -1459,7 +1473,8 @@ const BEFORE: Record<string, Record<string, At>> = {
     'Radio Room': [426, 497, 201, 106],
     Square: [8, 8, 111, 46],
     'the room switch': [8, 62, 828, 54],
-    'the rank': [711, 8, 125, 46],
+    'the rank': [655, 8, 125, 46],
+    'the message icon': [788, 8, 48, 46],
     'the next step’s bar': [32, 124, 780, 64],
   },
 };

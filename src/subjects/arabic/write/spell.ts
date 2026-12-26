@@ -1,4 +1,5 @@
 // Spell it (#519, docs/game/arabic-spelling.md): type a taught word, checked on its letters only.
+import { comboBonus } from '../../../core/progress/combo.ts';
 import type { ReviewGrade, SessionEvent } from '../../../core/subject.ts';
 import { SLATE_IDS } from '../ranks.ts';
 import { normalizeArabic } from '../phrases/understood.ts';
@@ -19,6 +20,10 @@ export const spellEvents = (share: number, counts = true): SessionEvent[] =>
   counts ? [{ kind: 'spell-round' }, ...(share >= SPELL_90 ? [{ kind: 'spell-90' }] : [])] : [];
 /** XP for each word spelled, on either try. */
 export const XP_PER_WORD = 4;
+/** Right on either try counts, for the XP and the combo. */
+export const spelled = (a: { tries: 1 | 2 | null }) => a.tries !== null;
+export const spellXp = (answered: readonly { tries: 1 | 2 | null }[]) =>
+  answered.filter(spelled).length * XP_PER_WORD + comboBonus(answered.map(spelled));
 
 /** Spell it opens once every letter has been met. */
 export const spellOpen = (met: readonly string[]) => SLATE_IDS.every((id) => met.includes(id));

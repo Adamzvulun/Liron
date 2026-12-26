@@ -47,6 +47,9 @@ export async function countRoads(
   return Promise.all(counts);
 }
 
+/** One player's roads as their page holds them. */
+export type Roads = Awaited<ReturnType<typeof playerRoads>> | 'loading' | 'error';
+
 /** Where one player stands on each subject's road: the step's title, 'Finished', or null when never started; `done` of `total` steps. */
 export async function playerRoads(
   rows: readonly ProgressRow[],

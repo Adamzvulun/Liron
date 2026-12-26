@@ -104,8 +104,8 @@ Button: **Request an invitation**
 - **Do I need to know any Arabic or Morse first?** No. Arabic starts with the first letter, and Morse with the first two sounds.
 - **How much time does it take?** Your daily goal starts at 15 minutes, and you can set it anywhere from 5 to 60.
 - **What do I need?** A phone or a computer with a browser. Headphones help for Morse.
-- **Who can see what I do?** Friends you add can see your progress and your room, and when you visit together they see where you walk. A word you correct in a song is shared with all players. Your messages to the regulars, the radio room and the coach are sent to AI services so they can reply. Adam, who runs Waymark, sees your name, email, progress and activity, never your notes, recordings or pasted lyrics. Nothing is sold.
-- **Can I take my data and leave?** Yes. In Settings you can download a file of your progress, reviews, room and notes, or delete your account.
+- **Who can see what I do?** Friends you add can see your progress and your room, and when you visit together they see where you walk. A word you correct in a song is shared with all players. Your messages to the regulars, the radio room and the coach are sent to AI services so they can reply. Adam, who runs Waymark, sees your name, email, progress, activity and the messages you send him, never your notes, recordings or pasted lyrics. Nothing is sold.
+- **Can I take my data and leave?** Yes. In Settings you can download a file of your progress, reviews, room, notes and messages, or delete your account.
 - **Who makes Waymark?** Adam, as a personal project. To suggest a new hall, use the form above.
 
 *(Check before shipping: whether the free answer should say more about later, and whether "a personal project" is how Adam wants to put it. Both are Adam's call.)*

@@ -3,6 +3,7 @@ import { expect, leftBeforeTheMiss, removedByRelease, test, fadesDone } from './
 import { openStation } from './inn.ts';
 import { deckWord, listenForAudio, played, signedIn, type SubjectCall } from './fake-supabase.ts';
 import { pressLog, watchPresses } from './press-log.ts';
+import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import mak from '../../content/arabic/maknuune-words.json' with { type: 'json' };
 import grammar from '../../content/arabic/grammar.json' with { type: 'json' };
@@ -274,7 +275,9 @@ test.describe('Arabic word lessons (#160)', () => {
   }) => {
     const calls: SubjectCall[] = [];
     // Chapter 1 passed: Salim the carter's trial is ready. The fake deck has 8 of its words.
-    const state = { ...GUEST, words: { chapter: 2, cards: ['grammar:no-is'] } };
+    // Chapter 1 walked to its trial:2, so the road, and the bar with it, stands in chapter 2.
+    const walked = arabicSeed(ARABIC_ROAD.findIndex((step) => step.id === 'trial:2')) as object;
+    const state = { ...walked, words: { chapter: 2, cards: ['grammar:no-is'] } };
     await signedIn(page, [], calls, state, ROWS);
     await page.goto('/caravanserai');
     await expect(

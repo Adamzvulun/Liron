@@ -1,5 +1,6 @@
 import type { Browser, Locator, Page } from '@playwright/test';
 import { expect, roundOver, test } from './fixtures.ts';
+import { safari } from './engine.ts';
 import { FAKE_SUPABASE_URL, signedIn, TODAY, WALLET } from './fake-supabase.ts';
 
 // A dialog's focus and keys (#1194, #1209 point 2).
@@ -455,18 +456,6 @@ test('words that change while the mouse is held don’t take the focus', async (
 
 /** What opens a dialog, and that dialog's main button. */
 const OPENERS = {
-  'the road book': async (page: Page) => {
-    await signedIn(page, [], [], { unlocked: 6, runs: 3 });
-    await page.goto('/signal-tower');
-    await page.getByRole('button', { name: /^Chapter 1: / }).click();
-    await settle(page); // the chapter’s panel has only just opened
-    const book = page.getByRole('dialog', { name: /the road so far$/ });
-    return {
-      opener: page.getByRole('button', { name: /· the road so far$/ }),
-      dialog: book,
-      go: book.getByRole('button', { name: 'Close' }),
-    };
-  },
   '“5 minutes a day”': async (page: Page) => {
     await signedIn(page);
     await page.goto('/');
@@ -494,6 +483,22 @@ for (const [name, at] of Object.entries(OPENERS)) {
     await expect(dialog).toHaveCount(0);
   });
 }
+
+test('a doubled Enter on the road line opens the journey and presses nothing on it', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], { unlocked: 6, runs: 3 });
+  await page.goto('/signal-tower');
+  await page.getByRole('button', { name: /^Chapter 1: / }).click();
+  await settle(page); // the chapter’s panel has only just opened
+  await page.getByRole('button', { name: /· your journey$/ }).focus();
+  await page.keyboard.press('Enter');
+  const journey = page.getByRole('region', { name: 'Your journey' });
+  await expect(journey.getByRole('heading', { name: 'Your journey' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await settle(page);
+  await expect(journey.getByRole('button', { expanded: true })).toHaveCount(1);
+});
 
 test('a held or doubled press on a panel’s Close doesn’t open it again', async ({ page }) => {
   await signedIn(page, [], [], { unlocked: 6, runs: 3 });
@@ -584,6 +589,7 @@ test('after a tap, a title chosen by key keeps the focus and its ring', async ({
   await panel.getByText('Your title', { exact: true }).tap();
   // By key from here: Tab to the titles, an arrow chooses one, which disables them while saving.
   await page.keyboard.press('Tab'); // from the panel itself: the way back comes first
+  await page.keyboard.press('Tab'); // then the message icon (#1555)
   await page.keyboard.press('Tab');
   await expect(panel.getByRole('radio', { name: 'Your level’s title' })).toBeFocused();
   await page.keyboard.press('ArrowRight');
@@ -871,7 +877,9 @@ for (const { name, from, to, press } of [
     test.setTimeout(60_000);
     await untilQuick(browser, async (page) => {
       await page.setViewportSize({ width: 390, height: 844 });
-      await signedIn(page);
+      // A price may lie under the second tap: with too little gold it is disabled, gets no
+      // mousedown to count, and would press nothing with no guard at all (#1080).
+      await signedIn(page, [], [], null, [], { gold: 900 });
       await page.goto(from);
       const link = press(page);
       await link.scrollIntoViewIfNeeded();
@@ -925,6 +933,77 @@ for (const [url, step] of [
     });
   });
 }
+
+// With gold for the price under the finger, the button is live. CDP stamps the presses, and the guard
+// reads the stamp: the second comes 400 ms (then 700 ms) on, however slow the machine (#1080).
+test('a double tap on the Market’s sign buys nothing, a later tap on the price does', async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(safari, 'stamped through Chromium’s own protocol');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signedIn(page, [], [], null, [], { gold: 900 });
+  let buys = 0;
+  page.on('request', (request) => {
+    if (request.url().endsWith('/rpc/buy_item')) buys++;
+  });
+  const cdp = await page.context().newCDPSession(page);
+  for (const [gap, guarded] of [
+    [400, true],
+    [700, false],
+  ] as const) {
+    await page.goto('/');
+    const link = page.locator('a.city__place--market .city__plaque');
+    await link.scrollIntoViewIfNeeded();
+    await link.click({ trial: true });
+    const box = await link.boundingBox();
+    if (!box) throw new Error('no link');
+    // High and left on the sign, where the first price comes to lie: a mouse, unlike a finger, isn’t
+    // drawn to a button it just misses.
+    const spot = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.25 };
+    await page.evaluate(() => {
+      const clicks: [boolean, boolean][] = [];
+      Object.assign(window, { clicks });
+      // Heard after the guard, which cancels what it stops.
+      addEventListener(
+        'click',
+        (e) => clicks.push([!!(e.target as Element).closest('.market__buy'), e.defaultPrevented]),
+        true,
+      );
+    });
+    const clicks = () =>
+      page.evaluate(() => (window as unknown as { clicks: [boolean, boolean][] }).clicks);
+    const tap = (at: number) => {
+      const timestamp = at / 1000;
+      const mouse = { ...spot, button: 'left', clickCount: 1, timestamp } as const;
+      // The finger’s two are sent together: a stalled page mustn’t make a long press of them.
+      return hasTouch
+        ? Promise.all([
+            cdp.send('Input.dispatchTouchEvent', {
+              type: 'touchStart',
+              touchPoints: [spot],
+              timestamp,
+            }),
+            cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [], timestamp }),
+          ])
+        : cdp
+            .send('Input.dispatchMouseEvent', { type: 'mousePressed', ...mouse })
+            .then(() => cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...mouse }));
+    };
+    const first = Date.now();
+    await tap(first);
+    await expect(page.locator('.market__buy').first()).toBeEnabled();
+    await tap(first + gap);
+    // The second click was on a price, and the guard stopped it or let it be.
+    await expect.poll(async () => (await clicks())[1]).toEqual([true, guarded]);
+    if (guarded) {
+      expect(buys).toBe(0);
+      await expect(page.getByText('900 gold', { exact: true })).toBeVisible();
+    } else {
+      await expect.poll(() => buys).toBe(1);
+    }
+  }
+});
 
 for (const what of ['a tap elsewhere', 'a key press'] as const)
   test(`${what} ends a double tap: the next on the first spot arrives`, async ({

@@ -76,6 +76,23 @@ export function scoreCopy(played: readonly string[], copied: readonly string[]):
   return { results, right, played: n, extra, accuracy: n ? right / total : 0, byChar };
 }
 
+/**
+ * What the end of a replayed copy run shows. The line turns on the percent as printed (89.6% reads
+ * 90%); the gate and the trials never read this.
+ */
+export function replayResult({ right, played, extra, accuracy }: RunScore) {
+  const pct = Math.round(accuracy * 100);
+  return {
+    share: pct / 100,
+    score: `${pct}%`,
+    detail: extra ? `${right} of ${played} right · ${extra} extra` : undefined,
+    line:
+      right === played && pct < 90
+        ? 'Good practice. You typed more letters than were sent.'
+        : undefined,
+  };
+}
+
 /** Koch gate (ADR 0028): two runs in a row at 90% or better. */
 export const GATE_ACCURACY = 0.9;
 export const GATE_RUNS = 2;
@@ -88,5 +105,5 @@ export function passesGate(recentAccuracies: readonly number[]): boolean {
 /** Farnsworth steps after a run (docs/game/morse-lessons.md). */
 export function nextEffectiveWpm(current: number, accuracy: number, charWpm: number): number {
   const step = accuracy >= 0.95 ? 1 : accuracy < 0.85 ? -1 : 0;
-  return Math.min(charWpm, Math.max(6, current + step));
+  return Math.min(charWpm, Math.max(5, current + step));
 }

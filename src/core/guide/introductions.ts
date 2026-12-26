@@ -19,6 +19,8 @@ export interface IntroFacts {
   forRoom: number;
   /** How many friends stand in the player's Fellowship. */
   friends: number;
+  /** Whether a story with challenge rounds is on (#1487). */
+  rounds: boolean;
   /** Each guild's road: the hall it is walked in, and how many of its steps are done. */
   roads: readonly { hall: PlaceId | undefined; done: number }[];
 }
@@ -53,8 +55,8 @@ const ORDER: readonly ((f: IntroFacts) => Introduction | null)[] = [
     const other = f.roads.find((r) => r.done === 0 && r.hall);
     return other?.hall ? at(GUIDE_IDS.otherHall, other.hall) : null;
   },
-  // 6. The Arena: a friend to challenge, and five steps done.
-  (f) => (f.friends > 0 && stepsDone(f) >= 5 ? at(GUIDE_IDS.arena, 'arena') : null),
+  // 6. The Arena: a friend to challenge, five steps done, and rounds in a story that is on.
+  (f) => (f.rounds && f.friends > 0 && stepsDone(f) >= 5 ? at(GUIDE_IDS.arena, 'arena') : null),
   // 7. The ledger and trophies, in Your House: once there's a road behind the player (ten
   //    steps, a stand-in: the square doesn't read ranks, and a first rank can come at once).
   (f) => (stepsDone(f) >= 10 ? at(GUIDE_IDS.ledger, 'house') : null),

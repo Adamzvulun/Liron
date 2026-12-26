@@ -14,7 +14,7 @@ export const SPEEDS = [18, 20, 22, 25, 28, 30] as const;
 export const START_CHAR_WPM = 20;
 /** Rungs with an event of their own: the title at 25 and the gear at 30. */
 const RUNG_EVENTS: Record<number, string> = { 25: 'ladder-25', 30: 'trial-ladder-30' };
-export const START_EFF_WPM = 10;
+export const START_EFF_WPM = 6;
 /** Away this long, and the first run is a warm-up that can't unlock anything. */
 export const WARMUP_AFTER_MS = 24 * 60 * 60 * 1000;
 const KOCH = MORSE_CHARS.map((c) => c.char);
@@ -22,7 +22,7 @@ const KOCH = MORSE_CHARS.map((c) => c.char);
 const progressSchema = z.object({
   /** How many characters are unlocked, in Koch order (2 = K and M). */
   unlocked: z.catch(z.number().check(z.int(), z.minimum(2), z.maximum(KOCH.length)), 2),
-  effWpm: z.catch(z.number().check(z.minimum(6), z.maximum(35)), START_EFF_WPM),
+  effWpm: z.catch(z.number().check(z.minimum(5), z.maximum(35)), START_EFF_WPM),
   /** Character speed the ladder has earned (18 to 35); an old save reads as 20. */
   charWpm: z.catch(z.number().check(z.int(), z.minimum(18), z.maximum(35)), START_CHAR_WPM),
   /** A speed the player chose on the tower's dial, which beats `charWpm`; null is automatic. */
@@ -112,11 +112,25 @@ export const topSpeed = (p: MorseProgress) => Math.max(START_CHAR_WPM, ...p.rung
 /** The character speed everything plays at: the override, else the automatic speed, never past the ladder. */
 export const charWpmOf = (p: MorseProgress) => Math.min(p.override ?? p.charWpm, topSpeed(p));
 
+/** The fastest overall speed for the letters open (#1547); with all of them, only the letters' own. */
+export function ceilingFor(unlocked: number): number {
+  if (unlocked >= KOCH.length) return Infinity;
+  if (unlocked <= 8) return 8;
+  if (unlocked <= 16) return 10;
+  if (unlocked <= 24) return 12;
+  if (unlocked <= 32) return 15;
+  return 18;
+}
+
 /** The speed to play at: character speed as set, Farnsworth spacing automatic below it. */
 export const speedOf = (p: MorseProgress) => ({
   charWpm: charWpmOf(p),
-  effWpm: Math.min(p.effWpm, charWpmOf(p)),
+  effWpm: Math.min(p.effWpm, charWpmOf(p), ceilingFor(p.unlocked)),
 });
+
+/** The speed to save after a run: one step from the speed played, under the ceiling by then. */
+const speedAfter = (p: MorseProgress, accuracy: number, unlocked: number) =>
+  Math.min(ceilingFor(unlocked), nextEffectiveWpm(speedOf(p).effWpm, accuracy, charWpmOf(p)));
 
 export const unlockedChars = (p: MorseProgress) => KOCH.slice(0, p.unlocked);
 /** The newest character, if it's new to the runs (not in lesson 1, where both are new). */
@@ -174,12 +188,13 @@ export function applyRun(
   }
   const recent = warmup ? p.recent : [...p.recent, score.accuracy].slice(-20);
   const unlockedNow = !warmup && passesGate(recent) && p.unlocked < KOCH.length && !pendingTrial(p);
+  const unlocked = unlockedNow ? p.unlocked + 1 : p.unlocked;
   return {
     unlockedNow,
     next: {
       ...p,
-      unlocked: unlockedNow ? p.unlocked + 1 : p.unlocked,
-      effWpm: nextEffectiveWpm(p.effWpm, score.accuracy, charWpmOf(p)),
+      unlocked,
+      effWpm: speedAfter(p, score.accuracy, unlocked),
       recent: unlockedNow ? [] : recent,
       accuracy,
       lastRunAt: at.toISOString(),
@@ -199,12 +214,14 @@ export function applyTrial(
   const { next } = applyRun(p, score, at, true);
   const passed = score.played >= chapter.trial.chars && score.accuracy >= chapter.trial.accuracy;
   if (!passed) return { next, passed };
+  const unlocked = Math.min(KOCH.length, p.unlocked + 1);
   return {
     passed,
     next: {
       ...next,
       trials: [...p.trials, chapter.number],
-      unlocked: Math.min(KOCH.length, p.unlocked + 1),
+      unlocked,
+      effWpm: speedAfter(p, score.accuracy, unlocked),
       recent: [],
     },
   };

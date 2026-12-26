@@ -209,6 +209,10 @@ export function answer(
   };
 }
 
+/** The chapter a hall's bar names: where the road stands, and its last once walked (#1578). */
+export const standingChapter = (answer: RoadAnswer, chapters: readonly RoadChapter[]) =>
+  answer.position?.chapter ?? (chapters[chapters.length - 1] as RoadChapter);
+
 /** “The Gatekeeper” inside a sentence: “the Gatekeeper”. */
 export const inSentence = (name: string) => name.replace(/^The /, 'the ');
 

@@ -65,3 +65,5 @@ Four things need deciding: how the page is built, how it sits in front of the ap
 **2026-12-10:** the first script is built (#748): `public/first.js`, a classic script in `index.html`'s head, sends a signed-out visit to `/` to `/welcome/` before the bundle runs (the browser may still start fetching it ahead). `App.tsx`'s redirect stays as the fallback.
 
 **2026-12-22:** the sign-in screens left the startup script (#991). On any other page a signed-out visit opens, `public/first.js` fetches them beside the app, so the form comes at nearly the same moment (1.79 s against 1.78 on a slowed phone); the build writes their file names on the script's tag (`vite.config.ts`).
+
+**2026-12-25:** the build serves the first script under a hashed name in `/assets`, so a later visit already has it (#137). The dev server serves `public/first.js` as it is. For a signed-in visit to `/` it also asks for the square’s picture beside the app: the file the screen will show, by the rules `src/core/places/sources.ts` gives both.

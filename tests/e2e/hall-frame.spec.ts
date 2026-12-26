@@ -210,8 +210,8 @@ async function tabStops(page: Page) {
       if (e === document.body) return null;
       const r = e.getBoundingClientRect();
       return {
-        // A sign's name is its title; a button's, its words.
-        name: (e.textContent ?? '').split('.')[0] ?? '',
+        // A sign's name is its title; a button's, its words, or its label if it has none.
+        name: (e.textContent || e.getAttribute('aria-label') || '').split('.')[0] ?? '',
         top: r.top + scrollY,
         left: r.left,
         height: r.height,
@@ -226,10 +226,15 @@ test('Tab goes in the order the eye reads, on a phone, a computer and a short sc
   page,
 }) => {
   const RANK = 'Your rank: Ghost of the Ether';
+  const ICON = 'Report a problem or send an idea';
   for (const [width, height, start] of [
-    [360, 640, ['← Square', 'Ground floor', RANK, 'Lessons']],
-    [1280, 720, ['← Square', 'Ground floor', RANK, 'Lessons']],
-    [915, 412, ['← Square', RANK, 'Ground floor', 'Chapter 2: The Upper Stair', 'Go', 'Lessons']],
+    [360, 640, ['← Square', 'Ground floor', RANK, ICON, 'Lessons']],
+    [1280, 720, ['← Square', 'Ground floor', RANK, ICON, 'Lessons']],
+    [
+      915,
+      412,
+      ['← Square', RANK, ICON, 'Ground floor', 'Chapter 2: The Upper Stair', 'Go', 'Lessons'],
+    ],
   ] as const) {
     await open(page, width, height);
     const stops = await tabStops(page);

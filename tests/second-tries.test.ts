@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Browser tests that passed only on a second try (#1370): scripts/second-tries.ts.
 const script = resolve('scripts/second-tries.ts');
@@ -34,6 +34,9 @@ const run = (args: string[], env: Record<string, string> = {}) => {
     summary: readFileSync(at('summary'), 'utf8'),
   };
 };
+
+// Each test starts node and its fake GitHub: on a busy machine that passes 5 seconds (#1480).
+vi.setConfig({ testTimeout: 30_000 });
 
 describe('report', () => {
   const spec = (title: string, status: string, message = 'Error: boom') => ({
@@ -133,7 +136,7 @@ describe('record', () => {
 const fs = require('fs');
 const world = JSON.parse(fs.readFileSync(${JSON.stringify(at('world.json'))}));
 if (world === 'down') process.exit(1);
-if (world.slow) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000);
+if (world.slow) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60_000);
 const args = process.argv.slice(3);
 const path = args.find((a) => a.startsWith('repos/'));
 const out = (x) => process.stdout.write(JSON.stringify(x));
@@ -347,6 +350,7 @@ else out(page([...(world.issues || []), ...(posted().length ? world.lateIssues |
     expect(recorded()).toContain('`closes`');
   });
 
+  // The fake waits past the test’s limit: a script that doesn’t cut it off fails here (#1480).
   it('gives up as a whole, loudly, when GitHub is too slow', () => {
     github({ slow: true });
     const done = run(['record', 'aaaa'], { SECOND_TRIES_LIMIT_MS: '500' });

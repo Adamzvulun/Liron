@@ -44,7 +44,7 @@ The lamplight is the same in all four: `radial-gradient(ellipse at 50% -10%, rgb
 | Your House | `ground--wood` below a plaster band (`#c9b089` to `#b89c74`, top third) on wide screens; wood only on a phone. |
 | The Market | `ground--cobble`. |
 | Dialogs' backdrop (level-up, rank-up, chest) | Stays a dark scrim, but warm: `rgba(20, 12, 6, 0.72)`, not a blue-black. |
-| Long pages (grammar book, the road so far, Settings) | The place's ground runs the full scroll height (`background-attachment: scroll`, pattern repeating), so no band of plain color shows between or after cards. |
+| Long pages (grammar book, the journey, Settings) | The place's ground runs the full scroll height (`background-attachment: scroll`, pattern repeating), so no band of plain color shows between or after cards. |
 
 ## 5. How to know it's done (task 1.5's test, made exact)
 
