@@ -159,6 +159,7 @@ test('on a phone: after Morse, the Caravanserai records in the same visit, and s
 
   // Leave while it records.
   await hang(page, true);
+  await pastDoubleTap(page);
   await shadowButton(page).click();
   await expect.poll(async () => (await takes(page)).at(-1)).toBe('start play-and-record');
   await page.getByRole('button', { name: '← Caravanserai' }).click();
@@ -245,7 +246,11 @@ async function sayItHeard(page: Page, text: string) {
   await page.route('**/api/understood', (r) => r.fulfill({ json: { text, left: 29 } }));
 }
 
-const stopTake = (page: Page) => page.getByRole('button', { name: '■ Stop' }).click();
+// Stop takes the record button’s place: a player’s pause, or it is a double tap (#1412).
+const stopTake = async (page: Page) => {
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: '■ Stop' }).click();
+};
 
 /** The four screens with a microphone button, and what each said of a refusal before #1585. */
 const SCREENS = [
@@ -339,6 +344,8 @@ for (const screen of SCREENS) {
     await expect(page.getByText(DIDNT_START, { exact: true })).toBeVisible();
     await expect(page.getByText(screen.refused, { exact: true })).toHaveCount(0);
 
+    // Shadowing's button swaps even when the microphone fails: a second tap, not a double one.
+    if (screen.name === 'Shadowing') await pastDoubleTap(page);
     await screen.mic(page).click();
     await screen.records(page);
     await expect(page.getByText(DIDNT_START)).toHaveCount(0);
@@ -378,6 +385,7 @@ test('a take the microphone missed leaves “Listen back” at the last recordin
   await shadowButton(page).click();
   await expect(listenBack(page)).toBeVisible();
   await failNext(page, 'NotReadableError');
+  await pastDoubleTap(page);
   await shadowButton(page).click();
   await expect(page.getByText(DIDNT_START, { exact: true })).toBeVisible();
   await expect(listenBack(page)).toBeVisible();
@@ -411,6 +419,8 @@ for (const screen of SCREENS)
     await expect(page.getByText(DIDNT_START)).toHaveCount(0);
     await expect.poll(() => sessionType(page)).not.toBe('play-and-record');
 
+    // Shadowing's button swaps even when the microphone fails: a second tap, not a double one.
+    if (screen.name === 'Shadowing') await pastDoubleTap(page);
     await screen.mic(page).click();
     await screen.records(page);
     await expect(page.getByText(said, { exact: true })).toHaveCount(0);

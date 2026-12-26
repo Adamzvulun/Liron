@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
 // The Signal Tower's stations on a small phone with large text (#1217).
@@ -137,6 +137,8 @@ for (const large of [false, true])
     await expect(page.locator('.lesson__letters span')).toHaveCount(23);
     if (large) await doubled(page);
     await page.getByRole('button', { name: 'Begin' }).click();
+    // “I’ve got it” comes where Begin was: at once, it is a double tap (#1586).
+    await pastDoubleTap(page);
     await page.getByRole('button', { name: 'I’ve got it' }).click();
     await expect(page.locator('.lesson__choice')).toHaveCount(3);
     await page.evaluate(() => document.fonts.ready);
