@@ -118,6 +118,10 @@ const states = (calls: SubjectCall[]) =>
     .filter((c) => c.rpc === 'save_subject_state')
     .map((c) => (c.args as { p_state: Record<string, unknown> }).p_state);
 
+/** The next save’s answer. Asked for before the press; a page loaded again sooner cuts it off. */
+const answered = (page: Page, rpc: 'save_session' | 'save_subject_state') =>
+  page.waitForResponse((r) => r.url().endsWith(`/rpc/${rpc}`));
+
 async function press(page: Page, to: Locator) {
   await expect(to).toBeVisible();
   await to.click();
@@ -547,6 +551,7 @@ test('their own trial passed first: the reward is told of, and sent again once t
   await press(page, page.getByRole('tab', { name: /^Common room/ }));
   await press(page, sign(page, new RegExp(trialName(3))));
   await expect(heading(page, trialName(3))).toBeVisible();
+  const own = answered(page, 'save_session');
   await sitRegular(page, 2);
   await expect.poll(() => sent.length).toBe(1);
   expect(kinds(sent[0])).toContain('trial-3');
@@ -554,10 +559,13 @@ test('their own trial passed first: the reward is told of, and sent again once t
   await expect(result(page)).toContainText(/chest|reward/i);
   await expect(result(page)).toContainText(/journey/i);
 
+  await own;
   await page.goto('/caravanserai?open=skipped');
   await expect(heading(page, trialName(1))).toBeVisible();
+  const sign1 = answered(page, 'save_session');
   await sitSign(page, true);
   await expect.poll(() => sent.length).toBeGreaterThan(1);
+  await sign1;
   await page.goto('/caravanserai?open=skipped');
   await expect(heading(page, trialName(2))).toBeVisible();
   await sitRegular(page, 1);
@@ -669,8 +677,10 @@ test('back to the beginning: asked once more, then lesson 1, with everything ear
   expect(states(calls)).toEqual([]);
 
   await press(page, button(page, BEGINNING));
+  const saved = answered(page, 'save_subject_state');
   await press(page, button(page, AGAIN));
   await expect.poll(() => states(calls).length).toBe(1);
+  await saved;
   expect(states(calls)[0]).toMatchObject({
     ...PLAYED,
     lesson: 1,
@@ -736,10 +746,12 @@ test('a way back that can’t be saved says so and moves nothing; then it works'
   await pastDoubleTap(page);
   await openRank(page);
   await press(page, button(page, BEGINNING));
+  const saved = answered(page, 'save_subject_state');
   await press(page, button(page, AGAIN));
   await expect
     .poll(() => states(calls).at(-1))
     .toMatchObject({ lesson: 1, placed: 0, words: { chapter: 1, sessions: 1 } });
+  await saved;
   await page.keyboard.press('Escape');
   await expect(barChapter(page)).toHaveText(chapterName(1));
   await page.goto('/caravanserai?open=words');

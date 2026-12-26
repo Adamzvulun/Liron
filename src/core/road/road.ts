@@ -148,6 +148,9 @@ const WAIT_LINE: Record<WaitReason, (title: string) => string> = {
   earlier: (t) => `${t} waits for something from before your start.`,
 };
 
+/** A waiting step in the player's words. */
+export const waitLine = (reason: WaitReason, title: string) => WAIT_LINE[reason](title);
+
 /** The player's local day, YYYY-MM-DD. */
 export function localDay(now = new Date()): string {
   const two = (n: number) => String(n).padStart(2, '0');

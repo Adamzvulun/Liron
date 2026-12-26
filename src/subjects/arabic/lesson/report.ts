@@ -58,7 +58,7 @@ export async function reportSession(
     }
   // The Painted Sign, once passed, rides every letters session (ADR 0033).
   const usual = next.guest ? [1] : [];
-  const trials = counts ? trialEvents(next, usual, passed) : { now: [], after: [] };
+  const trials = trialEvents(next, usual, passed);
   await api.saveSession({
     state: next,
     reviews: [...letters].map(([itemId, t]) => ({ itemId, grade: gradeFrom(t.right, t.asked) })),
@@ -82,5 +82,5 @@ export async function reportSession(
       : [],
     at,
   });
-  await sendRest(api, trials.after);
+  if (counts) await sendRest(api, trials.after);
 }

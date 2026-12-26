@@ -249,8 +249,11 @@ test('the choice is gone after a first run', async ({ page }) => {
   await player(page, { unlocked: 2, met: ['K', 'M'] });
   await page.goto('/signal-tower?open=koch&run=short');
   await expect(button(page, OFFER)).toBeVisible();
+  // The score shows before the run is saved: a reload now would cut the save off.
+  const saved = page.waitForResponse((r) => SAVE.test(r.url()));
   await round(page, () => button(page, BEGINNING).click(), 0);
   await expect(page.locator('.lesson__pct')).toBeVisible();
+  await saved;
   await expect(button(page, OFFER)).toHaveCount(0);
   await page.goto('/signal-tower?open=koch&run=short');
   await expect(lessonOne(page)).toBeVisible();

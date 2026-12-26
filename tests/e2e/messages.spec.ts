@@ -396,7 +396,7 @@ test('the privacy words name messages, and say what is true of backups', async (
   await start(page);
   // Any space between the words: the front page's source wraps the sentence over lines.
   const sentence = new RegExp(
-    'name, email, progress, activity and the messages you send (Adam|him), never your notes, recordings or pasted lyrics\\.'.replaceAll(
+    'name, email, progress, settings, activity and the messages you send (Adam|him), never your notes, recordings or pasted lyrics\\.'.replaceAll(
       ' ',
       '\\s+',
     ),

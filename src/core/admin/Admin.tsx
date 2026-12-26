@@ -13,6 +13,7 @@ import { Requests } from './Requests.tsx';
 import { Messages } from './Messages.tsx';
 import { Home } from './Home.tsx';
 import { Test } from './Test.tsx';
+import { testKept } from './test.ts';
 import { useHistoryState } from '../router.ts';
 import { playerOf } from './room.ts';
 import { Leaving } from './Leaving.tsx';
@@ -30,7 +31,8 @@ const ICONS: Record<(typeof TABS)[number], string> = {
 function AdminTabs({ services }: { services?: ServicesSource }) {
   // An opened player, from the history entry (room.ts): People shows them alone.
   const player = playerOf(useHistoryState());
-  const [at, setAt] = useState(() => (player ? 1 : 0));
+  // Back from a step the keeper opened (#1554) lands on Tools, where it was opened from.
+  const [at, setAt] = useState(() => (testKept() ? TABS.indexOf('Tools') : player ? 1 : 0));
   // Back or Forward can change who is open from another section: show it, or nothing seems to happen.
   const [was, setWas] = useState(player);
   if (was !== player) {

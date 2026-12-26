@@ -30,7 +30,11 @@ const DID: Partial<Record<string, string>> = {
   delete: 'You deleted their account',
   close_message: 'You closed a message from them',
   delete_message: 'You deleted a message from them',
+  set_name: 'You changed their name',
 };
+
+/** A story as the keeper reads it. */
+export const STORIES: Partial<Record<string, string>> = { morse: 'Morse code', arabic: 'Arabic' };
 
 function chestText(source: string, key: string): string {
   if (source === 'trial') {
@@ -68,6 +72,18 @@ export function eventText({ kind, what, key }: HistoryEvent): string {
   if (what === 'reset_progress') {
     const story = NAMES[key ?? '']?.replace(/ road$/, '') ?? key;
     return story ? `You reset their ${story} progress` : 'You reset their progress';
+  }
+  if (what === 'set_goal') {
+    const [from, to] = (key ?? '').split(' → ');
+    return to
+      ? `You changed their daily goal from ${from} to ${to} minutes`
+      : 'You changed their daily goal';
+  }
+  if (what === 'set_stories') {
+    const [, id = '', to] = /^(\w+): \w+ → (on|off)$/.exec(key ?? '') ?? [];
+    return to
+      ? `You switched ${to} ${STORIES[id] ?? id} for them`
+      : 'You changed the stories they follow';
   }
   return DID[what] ?? what;
 }
