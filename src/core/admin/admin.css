@@ -1372,4 +1372,9 @@
   .admin-switch__state {
     text-align: left;
   }
+
+  /* So each name sits with its own block, not the one above. */
+  .admin-switch + .admin-switch {
+    margin-top: var(--space-5);
+  }
 }

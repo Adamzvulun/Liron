@@ -351,6 +351,17 @@ for (const width of [320, 390, 412])
         )
         .toEqual([true, true]);
     }
+    // Each name sits closer to its own switch, under it, than to the one above.
+    const gaps = await health.locator('.admin-switch').evaluateAll((rows) =>
+      rows.slice(1).map((row, i) => {
+        const above = rows[i]?.querySelector('input')?.getBoundingClientRect().bottom ?? 0;
+        const name = row.firstElementChild?.getBoundingClientRect();
+        const own = row.querySelector('input')?.getBoundingClientRect().top ?? 0;
+        return { above: (name?.top ?? 0) - above, own: own - (name?.bottom ?? 0) };
+      }),
+    );
+    expect(gaps).toHaveLength(2);
+    for (const gap of gaps) expect.soft(gap.above, 'above a name').toBeGreaterThan(gap.own);
     await holds(page, health, 'Health');
     // A figure with no room beside its name goes under it, whole, rather than in a thin column.
     expect(
