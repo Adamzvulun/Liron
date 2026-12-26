@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect } from './fixtures.ts';
+import { expect, pastDoubleTap } from './fixtures.ts';
 import {
   deckWord,
   emailLinkFragment,
@@ -216,7 +216,11 @@ const at =
   async (page) => {
     await player(page, structuredClone(seed));
     await page.goto(path);
-    for (const step of steps) await press(page, step);
+    for (const [i, step] of steps.entries()) {
+      // The next button may sit where the last one was: a press there at once is a double tap.
+      if (i) await pastDoubleTap(page);
+      await press(page, step);
+    }
     await see(page, ready);
   };
 
