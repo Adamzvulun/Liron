@@ -102,6 +102,7 @@ export const PHONE_SPECS = [
   'switch-account',
   'two-accounts-words',
   'visiting-live',
+  'volume',
   'welcome',
   'wire',
 ];

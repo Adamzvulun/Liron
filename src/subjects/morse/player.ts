@@ -8,6 +8,7 @@
 //   to the speakers; things it starts can be stopped with `life.onEnd`. See qso/band.ts.
 
 import { newAudioContext } from '../../core/audio.ts';
+import { toSpeakers } from '../../core/sound/sound.ts';
 import { schedule, type Fist, type PlayedChar, type Speed } from './timing.ts';
 
 /** Rise and fall of each key-down, in seconds. ~5 ms is the usual choice for click-free CW. */
@@ -102,7 +103,7 @@ export class MorsePlayer {
     const route = settings.route ?? this.options.route;
     const life: PlayLife = { startsAt, endsAt, onEnd: (f) => cleanups.push(f) };
     const out = route?.(key, ctx, life) ?? key;
-    out.connect(ctx.destination);
+    const end = toSpeakers(out, ctx, 'tones');
 
     osc.start(startsAt - ramp);
     osc.stop(endsAt);
@@ -113,6 +114,7 @@ export class MorsePlayer {
       osc.disconnect();
       key.disconnect();
       if (out !== key) out.disconnect();
+      if (end !== out) end.disconnect();
       for (const f of cleanups.splice(0)) f();
       if (this.current === playback) this.current = undefined;
       finish();
