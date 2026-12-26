@@ -488,6 +488,12 @@ describe('private content (ADR 0023)', () => {
     await expect(api.privateContent('../profiles')).rejects.toThrow(RangeError);
     await expect(api.mediaUrl('../../secret')).rejects.toThrow(RangeError);
     await expect(api.mediaUrl('lingualism-pcav/../x')).rejects.toThrow(RangeError);
+    for (const source of ['A-deck', 'a', 'a'.repeat(41), 7 as unknown as string]) {
+      await expect(api.privateContent(source)).rejects.toThrow(/Invalid content source/);
+    }
+    for (const path of ['/a.mp3', 'a b.mp3', 'a'.repeat(257), ['a.mp3'] as unknown as string]) {
+      await expect(api.mediaUrl(path)).rejects.toThrow(/Invalid media path/);
+    }
     // Only files a loaded pack of this subject names (security review L2).
     await expect(api.mediaUrl('lingualism-pcav/pcav01-1.mp3')).rejects.toThrow(/doesn't name/);
     await api.privateContent('lingualism-pcav');

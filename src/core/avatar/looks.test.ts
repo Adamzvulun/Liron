@@ -24,7 +24,7 @@ describe('avatar looks', () => {
 
   it('reads a malformed look, own or a friend’s, as the default instead of throwing (review, 2026-11-19)', () => {
     expect(parseOthersLook([0])).toEqual(DEFAULT_LOOK);
-    // An unknown value becomes the default for that part (the schema's own rule).
+    // An unknown value becomes the default for that part (the reader's own rule).
     expect(parseOthersLook({ build: 5 }).build).toBe(DEFAULT_LOOK.build);
     expect(parseLook('look')).toEqual(DEFAULT_LOOK);
   });
