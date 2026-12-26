@@ -120,6 +120,7 @@ export const playMorse = async (page: Page, answered = async () => {}) => {
 export const startArabic = async (page: Page) => {
   await page.goto('/caravanserai');
   await page.getByRole('button', { name: /The scribe’s table/ }).click();
+  await page.getByRole('button', { name: 'Start from the beginning' }).click();
   await expect(page.getByText('Meet a letter · 1 of 8')).toBeVisible();
 };
 
