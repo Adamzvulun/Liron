@@ -98,6 +98,21 @@
   font-size: 26px;
   letter-spacing: 0.12em;
   white-space: pre;
+  /* Room for the focus ring, inside the box, without moving the letters. */
+  margin-inline: -6px;
+  padding-inline: 6px;
+}
+
+/* Hear it's wrapper is nothing while the three buttons share a row, and the whole first row once
+   they don't (Keying). */
+.send__hear {
+  display: contents;
+}
+
+.is-stacked > .send__hear {
+  display: flex;
+  flex-basis: 100%;
+  justify-content: center;
 }
 
 /* The reset's ring would be cut off by the desk's grid. */
@@ -438,13 +453,17 @@ kbd {
     }
 
     /* A long missed reading is cut, so Done stays on the screen. All of it is still read out. */
+    .qso__cut {
+      display: inline;
+    }
+
     .qso__read {
-      display: inline-block;
-      max-width: min(12em, 60vw);
+      position: absolute;
+      width: 1px;
+      height: 1px;
       overflow: hidden;
-      text-overflow: ellipsis;
+      clip-path: inset(50%);
       white-space: nowrap;
-      vertical-align: bottom;
     }
 
     /* Two lines, whatever it says: the key stays put when the friend comes on. */
@@ -670,7 +689,7 @@ kbd {
     }
 
     > .send__read {
-      grid-template-columns: fit-content(45%) minmax(0, 1fr);
+      grid-template-columns: fit-content(60%) minmax(0, 1fr); /* “The tower reads”, whole */
       align-items: center;
       gap: 8px;
     }

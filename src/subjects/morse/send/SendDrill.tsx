@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { parseProgress, unlockedChars, type MorseProgress } from '../lesson/progress.ts';
 import { scoreCopy, type RunScore } from '../lesson/score.ts';
@@ -394,6 +394,57 @@ export function Keying({
     // decoded.text: every letter read brings back a window the player scrolled.
   }, [sent.length, decoded.text, text]);
 
+  // Where the three buttons wrap, Hear it takes the first row, under the key's middle: a thumb
+  // that slips off the key must not wipe the line. CSS can't tell that a row has wrapped, so it is
+  // measured, and the order is changed in the page itself: Tab goes as the eye does (WCAG 2.4.3).
+  const actions = useRef<HTMLDivElement>(null);
+  const [stacked, setStacked] = useState(false);
+  useLayoutEffect(() => {
+    const row = actions.current;
+    if (!row || free || onEdge) return;
+    const buttons = [...row.querySelectorAll('button')];
+    const measure = () => {
+      // The same sum in either order, so the answer can't flip back and forth.
+      const wide = buttons.reduce((sum, b) => sum + b.getBoundingClientRect().width, 0);
+      const gaps = (buttons.length - 1) * parseFloat(getComputedStyle(row).columnGap || '0');
+      setStacked(wide + gaps > row.getBoundingClientRect().width + 0.1);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(measure);
+    [row, ...buttons].forEach((el) => watch.observe(el));
+    return () => watch.disconnect();
+  }, [free, onEdge]);
+
+  const startOver = (
+    <Button
+      key="over"
+      kind="plain"
+      onClick={() => {
+        setMarks([]);
+        // On the wire the clock runs on: the friend's playback is timed by it.
+        if (!onEdge) started.current = null;
+      }}
+    >
+      {onEdge ? 'Clear' : 'Start over'}
+    </Button>
+  );
+  const hearIt = !free && (
+    <span key="hear" className="send__hear">
+      <Button
+        kind="plain"
+        onClick={() =>
+          void audio()?.player.play(text, {
+            charWpm: Math.min(20, Math.max(8, Math.round(wpmFor(decoded.ditMs)))),
+            effWpm: Math.min(20, Math.max(5, Math.round(wpmFor(decoded.ditMs)))),
+          })
+        }
+      >
+        Hear it
+      </Button>
+    </span>
+  );
+
   let i = 0;
   return (
     <div className="lesson__card wood-board send__desk">
@@ -461,30 +512,8 @@ export function Keying({
           <span className="send__touch">Hold to key</span>
         </span>
       </button>
-      <div className="lesson__actions">
-        <Button
-          kind="plain"
-          onClick={() => {
-            setMarks([]);
-            // On the wire the clock runs on: the friend's playback is timed by it.
-            if (!onEdge) started.current = null;
-          }}
-        >
-          {onEdge ? 'Clear' : 'Start over'}
-        </Button>
-        {!free && (
-          <Button
-            kind="plain"
-            onClick={() =>
-              void audio()?.player.play(text, {
-                charWpm: Math.min(20, Math.max(8, Math.round(wpmFor(decoded.ditMs)))),
-                effWpm: Math.min(20, Math.max(5, Math.round(wpmFor(decoded.ditMs)))),
-              })
-            }
-          >
-            Hear it
-          </Button>
-        )}
+      <div className={`lesson__actions${stacked ? ' is-stacked' : ''}`} ref={actions}>
+        {stacked ? [hearIt, startOver] : [startOver, hearIt]}
         {!onEdge && (
           <Button onClick={finishNow} disabled={!marks.length}>
             Done
@@ -522,7 +551,11 @@ export function ReadText({
     const el = line.current;
     if (!el) return;
     const wheel = (e: WheelEvent) => {
-      if (el.scrollWidth <= el.clientWidth || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      // With Ctrl it zooms the page, a pinch on a trackpad too.
+      if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      // At either end the wheel is the page's again. (A pixel over: scrollLeft may be a fraction.)
+      const more = e.deltaY < 0 ? el.scrollLeft : el.scrollWidth - el.clientWidth - el.scrollLeft;
+      if (more < 1) return;
       e.preventDefault();
       el.scrollLeft += e.deltaY;
     };

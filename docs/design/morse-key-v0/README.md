@@ -38,12 +38,13 @@ What the tower reads is one line. Its end stays in sight and older letters leave
 
 - The reading, the strip and the window have fixed heights.
 - The wire's line has room for two lines whatever it says (four at large text). A very long name ends in "…".
-- At the second try in Far Station and the radio room, a long missed reading is cut to one line with “…” on a phone, so Done stays on the screen. All of it is still read out. On a computer it wraps.
+- At the second try in Far Station and the radio room, a long missed reading is cut to its start and “…” inside its quotes on a phone, so Done stays on the screen. All of it is still read out. On a computer it wraps.
 - The alert about a failed save goes under the desk (`order: 1`), small on a short screen so it is seen whole: the key's top stays, its foot gives.
 
 ## What gives, and where
 
 - **Start over is now first, then Hear it, then Done.** The middle button is right under the thumb: a slip there now plays the text instead of wiping it. Done is at least 16 px from the key.
+- **Where the three don’t fit one row** (larger text), Hear it takes the first row alone and Start over and Done stand under it, so a slip off the key never wipes the line. The row is measured, not guessed from a width, and Tab follows what is seen. Your own news (Start over, Done) and the wire (Clear) have no third button: Start over or Clear is under the key’s middle there, as before.
 - **"Turn 4 of 8…"** is out of sight up to 620 px high, sideways and at large text. It is still read out.
 - **"Key this"** goes where the sentence above already says so. The finale's sentence no longer repeats the reply the desk shows; it is still read out.
 - **200% text at 320 x 568:** drills, words and Lamp Signal fit whole. In the other places the desk fits one screen, but the sentence above it doesn't fit with it: the player scrolls past the sentence, and Done can be under the edge until then (seen on the second try, and on your own news). The strip is thin, the wire’s “Basma keys” takes two lines, and the letters to key don't grow, as today.

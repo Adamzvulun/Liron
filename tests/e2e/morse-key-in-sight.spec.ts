@@ -397,8 +397,12 @@ test.describe('The key is in sight (#1557)', () => {
       // No word gap: once the line is long enough, a rest that long ends the turn by itself.
       await keyIn('ET'.repeat(55));
       await expect(page.getByText(asks)).toBeVisible();
-      // All of it is still there to be read out.
-      await expect(page.locator('.qso__say')).toHaveText(/“[ET]{100,}”/);
+      // All of it is still there to be read out; what is seen is cut inside its two quotes.
+      await expect(page.locator('.qso__say')).toContainText(/[ET]{100,}/);
+      await expect(page.locator('.qso__say')).toHaveText(/“[ET]+…[ET]+”\. Send it once more\./);
+      await expect(page.locator('.qso__cut')).toBeVisible();
+      await expect(page.locator('.qso__cut')).toHaveText(/^[ET]{8,}…$/);
+      expect((await page.locator('.qso__read').boundingBox())?.width).toBeLessThanOrEqual(1);
       expect(await sweep(page, desk(page))).toEqual(CLEAN);
     });
 
@@ -627,14 +631,138 @@ test.describe('The key is in sight (#1557)', () => {
       await expect.poll(() => shows('newest'), { message: 'the next letter' }).toBe(true);
     }
 
+    // The wheel is left to the page where the line can't use it: a zoom, or past its end.
+    const taken = await mine.evaluate((el) => {
+      const wheel = (deltaY: number, ctrlKey = false) => {
+        const e = new WheelEvent('wheel', { deltaY, ctrlKey, cancelable: true });
+        el.dispatchEvent(e);
+        return e.defaultPrevented;
+      };
+      el.scrollLeft = 0;
+      const atStart = { back: wheel(-100), zoom: wheel(100, true), on: wheel(100) };
+      el.scrollLeft = el.scrollWidth;
+      return { ...atStart, past: wheel(100) };
+    });
+    expect(taken).toEqual({ back: false, zoom: false, on: true, past: false });
+
     // The keyboard: Tab reaches the line, and the arrows move along it.
     await mine.focus();
     await expect(mine).toBeFocused();
+    // The ring is inside the box, so the first letter needs room from its edge.
+    const room = await mine.evaluate((el) => {
+      el.scrollLeft = 0;
+      const range = document.createRange();
+      range.setStart(el.firstChild as Text, 0);
+      range.setEnd(el.firstChild as Text, 1);
+      return range.getBoundingClientRect().left - el.getBoundingClientRect().left;
+    });
+    expect(room).toBeGreaterThanOrEqual(5);
     for (let i = 0; i < 60; i++) await page.keyboard.press('ArrowLeft');
     await expect.poll(() => shows('first'), { message: 'by keyboard' }).toBe(true);
     expect(await key(page).boundingBox(), 'the key, after the arrows').toEqual(before);
     await keyIn('E');
     await expect.poll(() => shows('newest'), { message: 'the letter after' }).toBe(true);
+  });
+
+  /** The browser's text at `percent` (morse-large-text.spec.ts: the root is 112.5% of it). */
+  async function textAt(page: Page, percent: number) {
+    await page.addStyleTag({
+      content: `:root { font-size: ${(112.5 * percent) / 100}% !important }`,
+    });
+    await page.evaluate(() => document.fonts.ready);
+  }
+
+  for (const [width, height, percent] of [
+    [320, 568, 100],
+    [320, 568, 130],
+    [320, 568, 150],
+    [320, 568, 200],
+    [360, 740, 130],
+    [360, 740, 150],
+    [360, 740, 200],
+    [393, 659, 150],
+    [393, 659, 200],
+  ] as const)
+    test(`a thumb that slips under the key keeps the line (${width}x${height}, ${percent}% text)`, async ({
+      page,
+    }, info) => {
+      onPhoneOnly(info);
+      await page.setViewportSize({ width, height });
+      await openDrill(page);
+      await textAt(page, percent);
+      const mine = page.locator('.send__desk .send__read-text');
+      await (
+        await hand(page)
+      )('EEE');
+      await expect(mine).toHaveText(/E/);
+      const read = await mine.innerText();
+      await key(page).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      const pad = await key(page).boundingBox();
+      if (!pad) throw new Error('no key');
+      await page.mouse.click(pad.x + pad.width / 2, pad.y + pad.height + 30);
+      await page.waitForTimeout(200);
+      expect(await mine.innerText()).toBe(read);
+    });
+
+  test('at every width and text size, Hear it is under the key’s middle, and Tab goes as seen', async ({
+    page,
+  }, info) => {
+    onPhoneOnly(info);
+    test.setTimeout(150_000);
+    await small(page);
+    await openDrill(page);
+    const faults: string[] = [];
+    const rows = new Set<boolean>();
+    for (const percent of [100, 115, 130, 150, 175, 200]) {
+      await textAt(page, percent);
+      for (let width = 320; width <= 640; width += 8) {
+        await page.setViewportSize({ width, height: 740 });
+        const seen = await page.evaluate(async () => {
+          // Two frames: the row is measured after the resize.
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          const pad = (document.querySelector('.send__key') as Element).getBoundingClientRect();
+          const all = [...document.querySelectorAll('.send__desk .lesson__actions button')].map(
+            (b) => ({ name: b.textContent, r: b.getBoundingClientRect() }),
+          );
+          const [x, y] = [pad.left + pad.width / 2, pad.bottom + 30];
+          return {
+            dom: all.map((b) => b.name).join(),
+            eye: [...all]
+              .sort((a, b) => a.r.top - b.r.top || a.r.left - b.r.left)
+              .map((b) => b.name)
+              .join(),
+            under: all.find(
+              (b) => b.r.left <= x && x <= b.r.right && b.r.top <= y && y <= b.r.bottom,
+            )?.name,
+            firstRow: all.filter((b) => b.r.top === Math.min(...all.map((o) => o.r.top))).length,
+            wide: document.documentElement.scrollWidth > innerWidth,
+          };
+        });
+        const stacked = seen.firstRow < 3;
+        rows.add(stacked);
+        const order = stacked ? 'Hear it,Start over,Done' : 'Start over,Hear it,Done';
+        if (
+          seen.dom !== order ||
+          seen.eye !== order ||
+          seen.under === 'Start over' ||
+          (stacked && seen.firstRow !== 1) ||
+          seen.wide
+        )
+          faults.push(`${width} at ${percent}%: ${JSON.stringify(seen)}`);
+      }
+    }
+    expect(faults).toEqual([]);
+    expect(rows.size, 'both one row and two were seen').toBe(2);
+  });
+
+  test('sideways on a narrow phone, what the tower reads keeps its whole name', async ({
+    page,
+  }, info) => {
+    onPhoneOnly(info);
+    await page.setViewportSize({ width: 568, height: 320 });
+    await openDrill(page);
+    const label = page.locator('.send__desk .send__read-label');
+    expect(await label.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   });
 
   // 200% text on the smallest phone (morse-large-text.spec.ts).

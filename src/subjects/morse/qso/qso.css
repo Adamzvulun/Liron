@@ -18,6 +18,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The short form of a long one, for phones (send.css). */
+.qso__cut {
+  display: none;
+}
+
 .qso__say strong,
 .qso__progress strong {
   letter-spacing: 0.08em;
