@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { lessonNow } from '../../../core/pause.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { parseProgress, type MorseProgress } from '../lesson/progress.ts';
 import { START_DIT_MS } from '../send/decoder.ts';
@@ -87,7 +88,7 @@ export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => vo
       at: 0,
       copies: {},
       reads: [],
-      started: performance.now(),
+      started: lessonNow(),
     });
   };
 
@@ -108,7 +109,7 @@ export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => vo
       result,
       xp: first ? FAR_XP.pass : FAR_XP.try,
     });
-    const seconds = (performance.now() - s.started) / 1000;
+    const seconds = (lessonNow() - s.started) / 1000;
     // The pass is kept only once it is saved: a retry after a failed save must still send the
     // rank trial's event, or its gear would never come.
     reportFar(api, progress, next, result, seconds).then(

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { pauseLessons } from '../../../core/pause.ts';
 import { RecorderCore, type RecorderState } from './useRecorder.ts';
 
 function fakeStream() {
@@ -25,6 +26,7 @@ function setup(opts: { failMake?: boolean; deny?: boolean } = {}) {
         });
       }),
   };
+  let made: { state: string } | undefined;
   const make = () => {
     if (opts.failMake) throw new Error('no recorder');
     const rec = {
@@ -35,11 +37,18 @@ function setup(opts: { failMake?: boolean; deny?: boolean } = {}) {
       start() {
         this.state = 'recording';
       },
+      pause() {
+        this.state = 'paused';
+      },
+      resume() {
+        this.state = 'recording';
+      },
       stop() {
         this.state = 'inactive';
         this.onstop?.();
       },
     };
+    made = rec;
     return rec as unknown as MediaRecorder;
   };
   const states: RecorderState[] = [];
@@ -56,7 +65,7 @@ function setup(opts: { failMake?: boolean; deny?: boolean } = {}) {
     r.forEach((f) => f());
     await new Promise((ok) => setTimeout(ok, 0));
   };
-  return { core, opened, states, blobs, answer };
+  return { core, opened, states, blobs, answer, made: () => made };
 }
 
 describe('RecorderCore (security review M4)', () => {
@@ -113,5 +122,21 @@ describe('RecorderCore (security review M4)', () => {
     t.core.dispose();
     expect(t.opened[0]?.track.stopped).toBe(true);
     expect(t.blobs).toHaveLength(0);
+  });
+});
+
+describe('RecorderCore, a paused lesson (#1555)', () => {
+  it('records nothing while paused, also when the microphone opens meanwhile', async () => {
+    const t = setup();
+    const resume = pauseLessons();
+    void t.core.start();
+    await t.answer();
+    expect(t.made()?.state).toBe('paused');
+    resume();
+    expect(t.made()?.state).toBe('recording');
+    const again = pauseLessons();
+    expect(t.made()?.state).toBe('paused');
+    again();
+    t.core.dispose();
   });
 });

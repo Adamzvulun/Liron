@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lessonNow } from '../../../core/pause.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import {
   applyWordSession,
@@ -197,14 +198,14 @@ export function WordLessons({
 
   const road = regularStatus(progress);
   const faceTrial = (regular: Regular, now: number) => {
-    setStarted(now);
+    setStarted(lessonNow());
     // Words you've met first: a trial tests what the path taught you.
     const all = shuffle(chapters[regular.wordChapter - 1] ?? [], seeded(now));
     const words = [...all.filter((w) => met.has(w.deck)), ...all.filter((w) => !met.has(w.deck))];
     ask(words.slice(0, regular.trial.words), now, regular);
   };
 
-  const finishTrial = (regular: Regular, answers: WordAnswer[], now: number) => {
+  const finishTrial = (regular: Regular, answers: WordAnswer[]) => {
     const { next, passed } = applyWordTrial(
       progress,
       regular.number,
@@ -219,7 +220,7 @@ export function WordLessons({
       next,
       answers,
       { road: regular.number, xp: regular.trial.xp, passed },
-      (now - started) / 1000,
+      (lessonNow() - started) / 1000,
       met,
     ).then(
       () => setSaveFailed(false),
@@ -233,7 +234,7 @@ export function WordLessons({
   };
 
   const begin = (now: number) => {
-    setStarted(now);
+    setStarted(lessonNow());
     const { words, fresh } = pickSession(chapters, chapterNo, met, due, seeded(now), size);
     // A grammar card comes first when this chapter brings one you haven't read (#162).
     const card = cardDue(grammar, progress);
@@ -241,7 +242,7 @@ export function WordLessons({
     else practice(words, fresh, now);
   };
 
-  const finish = (answers: WordAnswer[], asked: number, now: number) => {
+  const finish = (answers: WordAnswer[], asked: number) => {
     const skipped = asked - answers.length;
     // Nothing graded: nothing is saved, and the pass stays where it was.
     if (!answers.length) {
@@ -265,16 +266,16 @@ export function WordLessons({
     // Just reviewed: not due again for "Another session" (review, 2026-11-15).
     setDue(without(answers));
     setStage({ kind: 'result', answers, passed, sameDay, skipped });
-    reportWords(api, next, answers, passed, (now - started) / 1000, undefined, counts).then(
+    reportWords(api, next, answers, passed, (lessonNow() - started) / 1000, undefined, counts).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
   };
 
-  const advance = (at: Extract<Stage, { kind: 'ask' }>, answers: WordAnswer[], now: number) => {
+  const advance = (at: Extract<Stage, { kind: 'ask' }>, answers: WordAnswer[]) => {
     if (at.index + 1 < at.questions.length) setStage({ ...at, index: at.index + 1, answers });
-    else if (at.trial) finishTrial(at.trial, answers, now);
-    else finish(answers, at.questions.length, now);
+    else if (at.trial) finishTrial(at.trial, answers);
+    else finish(answers, at.questions.length);
   };
 
   const current = stage.kind === 'ask' ? stage.questions[stage.index] : undefined;
@@ -520,11 +521,9 @@ export function WordLessons({
           play={play}
           pool={pool}
           before={stage.answers.map((a) => a.right)}
-          onAnswered={(right, now) =>
-            advance(stage, [...stage.answers, { question: current, right }], now)
-          }
+          onAnswered={(right) => advance(stage, [...stage.answers, { question: current, right }])}
           // A trial has no skip: only Try again, or leave.
-          onSkip={stage.trial ? undefined : (now) => advance(stage, stage.answers, now)}
+          onSkip={stage.trial ? undefined : () => advance(stage, stage.answers)}
         />
       )}
       {stage.kind === 'result' && stage.trial && (
@@ -909,8 +908,8 @@ function Ask({
   pool: readonly CoreWord[];
   /** The answers so far, for the combo mark. */
   before: readonly boolean[];
-  onAnswered: (right: boolean, now: number) => void;
-  onSkip: ((now: number) => void) | undefined;
+  onAnswered: (right: boolean) => void;
+  onSkip: (() => void) | undefined;
 }) {
   const sound = useSound(rawPlay);
   const { play } = sound;
@@ -937,7 +936,7 @@ function Ask({
         </button>
       )}
       {kind === 'listen' && (
-        <SoundNotice sound={sound} onSkip={deaf && onSkip ? () => onSkip(Date.now()) : undefined} />
+        <SoundNotice sound={sound} onSkip={deaf && onSkip ? () => onSkip() : undefined} />
       )}
       {kind === 'read' && (
         <bdi
@@ -1001,7 +1000,7 @@ function Ask({
           {kind !== 'listen' && <SoundNotice sound={sound} />}
           <WordCard word={word} play={play} pool={pool} />
           <SayWord key={word.deck} word={word} play={play} />
-          <Button onClick={() => onAnswered(picked === question.answer, Date.now())} autoFocus>
+          <Button onClick={() => onAnswered(picked === question.answer)} autoFocus>
             Next
           </Button>
         </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { lessonNow } from '../../../core/pause.ts';
 import type { Item } from '../../../core/content/schema.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { coreWordsFrom } from '../core/coreWords.ts';
@@ -55,7 +56,7 @@ export function Shadowing({
   const [lines, setLines] = useState<ShadowLine[] | null>(null);
   const [index, setIndex] = useState(0);
   const [judged, setJudged] = useState<Judged[]>([]);
-  const [startedAt] = useState(() => performance.now());
+  const [startedAt] = useState(() => lessonNow());
   const [saveFailed, setSaveFailed] = useState(false);
   const player = usePlayer(api, lines?.map((l) => l.audio) ?? []);
 
@@ -117,7 +118,7 @@ export function Shadowing({
     if (index + 1 < lines.length) return;
     const next = applyShadow(progress, all.length);
     onSaved(next);
-    reportShadow(api, next, all, (performance.now() - startedAt) / 1000).then(
+    reportShadow(api, next, all, (lessonNow() - startedAt) / 1000).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
     );

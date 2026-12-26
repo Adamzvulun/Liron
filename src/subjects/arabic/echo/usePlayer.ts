@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { newAudioContext, newRecording, wakeAudio } from '../../../core/audio.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { linkCache, stallClock } from '../lesson/useAudio.ts';
 
@@ -106,7 +107,7 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
 
   const speaker = useCallback(
     async (path: string, rate: number) => {
-      const audio = new Audio(await links()(path));
+      const audio = newRecording(await links()(path));
       audio.playbackRate = rate;
       audio.preservesPitch = true;
       return audio;
@@ -135,7 +136,7 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
           end('failed');
           news.stall?.();
         });
-      const settled = () => clearTimeout(stall);
+      const settled = () => stall?.();
       const run = async (): Promise<Ending> => {
         try {
           const ok = await start([await speaker(path, rate)], mine, {
@@ -177,7 +178,7 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
   /** Your recording (a blob URL in this tab). */
   const playMine = useCallback(
     async (url: string) => {
-      await start([new Audio(url)], cut());
+      await start([newRecording(url)], cut());
     },
     [start, cut],
   );
@@ -193,13 +194,13 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
         return;
       }
       if (turnNow !== turn.current) return;
-      const mine = new Audio(url);
+      const mine = newRecording(url);
       try {
         // Our own recording is same-origin, so it can go through a panner.
-        ctx.current ??= new AudioContext();
+        ctx.current ??= newAudioContext();
         const pan = new StereoPannerNode(ctx.current, { pan: MINE_PAN });
         ctx.current.createMediaElementSource(mine).connect(pan).connect(ctx.current.destination);
-        if (ctx.current.state === 'suspended') await ctx.current.resume();
+        if (ctx.current.state === 'suspended') await wakeAudio(ctx.current);
       } catch {
         // No Web Audio: both still play, side by side in the middle.
       }

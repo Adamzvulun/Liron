@@ -7,7 +7,7 @@
 // - `route` (E16: noise, fading, interference) gets the keyed tone and returns the node to send
 //   to the speakers; things it starts can be stopped with `life.onEnd`. See qso/band.ts.
 
-import { newAudioContext } from '../../core/audio.ts';
+import { newAudioContext, wakeAudio } from '../../core/audio.ts';
 import { schedule, type Fist, type PlayedChar, type Speed } from './timing.ts';
 
 /** Rise and fall of each key-down, in seconds. ~5 ms is the usual choice for click-free CW. */
@@ -68,7 +68,7 @@ export class MorsePlayer {
     const ctx = (this.ctx ??= newAudioContext());
     // A live context starts suspended until a tap. (An offline one, for tests, is left alone.)
     const live = typeof AudioContext !== 'undefined' && ctx instanceof AudioContext;
-    if (live && ctx.state === 'suspended') await ctx.resume();
+    if (live && ctx.state === 'suspended') await wakeAudio(ctx);
     return ctx;
   }
 
