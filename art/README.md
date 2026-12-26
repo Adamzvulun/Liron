@@ -76,6 +76,13 @@ Scripts named `_*.py` there are shared by every piece. **After an edit to them, 
 
 The Guidebook's pictures are crops of finished ones, cut by `python3 art/guidebook/crop.py` (only Pillow) into `src/assets/guide/`. The three from the square (the compass, the Caravanserai, the Tower) are cut by `draw.py square` instead, from its render at twice the size, so that they stay sharp; `crop.py` only notes which square they belong to. Your House’s is its starter room, laid from the corner view’s walls, floor and pieces. Run it after redrawing the square, the Market, the Arena, the Notice Board’s wall, that room or the letterbox; `tests/guide-pictures.test.ts` fails until you do.
 
+## The gold drawing while Waymark opens
+```bash
+~/.venvs/waymark-art/bin/pip install mathutils==5.1.0 numpy==2.5.5 scipy==1.18.1 opencv-python-headless==5.1.0.95 pillow==13.0.0 fonttools==4.69.1 brotli==1.2.1
+~/.venvs/waymark-art/bin/python art/opening/draw.py
+```
+It writes `src/core/opening/opening.html`: the square's lines from the model in `scene.py`, the name from the Rakkas font in `node_modules` (run `npm ci` first) and the words. `bpy` isn't needed. It takes under a minute. These are the versions it was last drawn with; others may move a line. Run it after the square changes; `tests/opening-drawing.test.ts` fails when a place or the compass is no longer under its lines.
+
 `art/draw.py wares` draws the Market's wares as cut-outs into `art/out/` (not in git). The app has no use for them yet.
 
 ## The people's parts
