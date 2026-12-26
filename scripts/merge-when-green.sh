@@ -110,7 +110,9 @@ release_notes() {
   grep -qvE '^((docs|\.claude|scripts|\.github|tests)/|(src|supabase|plugins)/.*\.test\.tsx?$)' \
     <<<"$files" || return 0
   open=$(gh api "repos/$repo/pulls?state=open&base=dev&per_page=100&page=1" \
-    --jq '"read", (if length < 100 then .[] else error("cut off") end
+    --jq '"read", (if type == "array" and length < 100 then .[] else error("no list, or cut off") end
+      # Our own branches only: the repo is public, and a fork must not hold our pieces.
+      | select((.head.repo.full_name // "" | ascii_downcase) == ("'"$repo"'" | ascii_downcase))
       | "\(.number) \(.head.sha) \(.body // "" | split("\n")
           | any(.[]; startswith("Lands before:") and test("#'"$pr"'([^0-9]|$)")))")') &&
     [[ $open == read* ]] || unread "the open pull requests into dev"
@@ -141,7 +143,7 @@ release_notes() {
     exit 1
   done <<<"$open"
 }
-# Asked here, so that a refused merge costs no wait and no place, and again right before the merge.
+# Asked here, so that a refused merge costs no wait and no place, and again after the wait.
 release_notes
 # On the way out from here on, merged or not (not from the refusals above): browser tests that passed
 # only on a second try go into their issue (docs/process/CI.md). It never changes what was decided.
@@ -327,11 +329,12 @@ while :; do
     tested=$tip
   fi
   checkpoint
+  # Several slow calls, so before the last look (#1236).
+  release_notes
   look
   [ "$tip" != "$tested" ] || break
 done
 # Asked again: a review may have asked for changes during the wait.
 scripts/verdict-ok.sh "$sha" "origin/$base"
-release_notes
 gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method="$method" -f sha="$sha" \
   -f commit_title="$title" -f commit_message="$message" --jq '"merged: \(.merged)"'

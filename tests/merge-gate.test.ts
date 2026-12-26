@@ -389,6 +389,12 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
   *head.ref*) echo feature ;;
   *.draft*) cat "${calls}.draft" 2>/dev/null || echo false ;;
   *pulls\\?state=open*)
+  # dev moves during the call that brings calls.moves-open down to 0.
+  n=$(cat "${calls}.moves-open" 2>/dev/null || echo 0)
+  if [ "$n" -gt 0 ]; then
+    echo $((n - 1)) >"${calls}.moves-open"
+    [ "$n" != 1 ] || git -C "${repo}" update-ref refs/heads/dev "$(git -C "${repo}" commit-tree 'dev^{tree}' -p dev -m moved)"
+  fi
   # Page 1 of the open pull requests into dev; none unless a test says so.
   [ -f "${calls}.open" ] || { echo '[]' | jq -r "$filter"; exit; }
   jq -r "$filter" "${calls}.open" ;;
@@ -776,16 +782,23 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
       const NOTES = 'b'.repeat(40);
       const MORE = 'c'.repeat(40);
       const FORK = 'd'.repeat(40);
-      const version = (at: string, v: string) =>
-        answer(`pkg-${at}`, {
-          content: Buffer.from(JSON.stringify({ version: v })).toString('base64'),
-        });
-      type Open = { number: number; body?: string | null; head: { sha: string } };
+      // As GitHub: the base64 comes in lines of 60.
+      const version = (at: string, v: string) => {
+        const text = JSON.stringify({ name: 'a name long enough for a second line', version: v });
+        const content = Buffer.from(text).toString('base64').replace(/.{60}/g, '$&\n');
+        answer(`pkg-${at}`, { content });
+      };
+      type Head = { sha: string; repo: { full_name: string } | null };
+      type Open = { number: number; body?: string | null; head: Head };
       const open = (...list: Open[]) => answer('open', list as unknown as object);
       const notes = (body: string | null = null, number = 2, at = NOTES): Open => ({
         number,
         body,
-        head: { sha: at },
+        head: { sha: at, repo: { full_name: 'Adamzvulun/Liron' } },
+      });
+      const from = (full_name: string | null): Open => ({
+        ...notes(),
+        head: { sha: NOTES, repo: full_name === null ? null : { full_name } },
       });
       const log = () => readFileSync(calls, 'utf8');
       /** The piece under test: these files, on top of a dev that has version 2.1.0. */
@@ -945,13 +958,40 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
         expect(merged()).toBe(false);
       });
 
+      it('tests the two together when dev moves during the last look at the notes', () => {
+        piece('src/core/logic.ts');
+        open();
+        put('.git/gh-calls.moves-open', '2');
+        const said = merge();
+        expect(said).toContain('testing the two together');
+        expect(said).toContain('merged: true');
+        expect(readFileSync(`${calls}.pushed`, 'utf8')).toContain(
+          `${git('rev-parse', 'dev')} ${sha}`,
+        );
+      });
+
+      it.each(['someone/Liron', null])('is not held by the notes of a fork (%s)', (name) => {
+        piece('src/core/logic.ts');
+        open(from(name));
+        merges();
+        // Nor by one whose package.json can't be read.
+        put(`.git/gh-calls.pkg-${NOTES}`, 'not json');
+        merges();
+      });
+
+      it('knows its own repo in any letter case', () => {
+        piece('src/core/logic.ts');
+        open(from('adamzvulun/LIRON'));
+        waits();
+      });
+
       it.each(['open', `pkg-${NOTES}`, `pkg-${FORK}`, 'compare'])(
         'refuses on an unreadable %s',
         (name) => {
           piece('src/core/logic.ts');
           for (const text of ['not json', '', '{}', null]) {
-            // No file for the list means none open; `{}` there is a list with nothing in it.
-            if (name === 'open' && (text === null || text === '{}')) continue;
+            // No file for the list means none open.
+            if (name === 'open' && text === null) continue;
             if (text === null) rmSync(`${calls}.${name}`);
             else put(`.git/gh-calls.${name}`, text);
             waits('NOT MERGED: couldn');
@@ -961,7 +1001,8 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
 
       it('refuses a list that may be cut off', () => {
         piece('src/core/logic.ts');
-        open(...Array.from({ length: 100 }, (_, i) => notes(null, i + 2)));
+        // Forks count: the page is full whoever opened them.
+        open(...Array.from({ length: 100 }, (_, i) => ({ ...from('a/fork'), number: i + 2 })));
         waits("NOT MERGED: couldn't read the open pull requests");
       });
 
