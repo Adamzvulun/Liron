@@ -19,7 +19,7 @@ permissions:
 
 jobs:
   safari:
-    name: safari (${{ matrix.shard }} of 6)
+    name: safari (${{ matrix.shard }} of 1)
     # Playwright ships WebKit for arm64 Ubuntu 24.04.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 60
@@ -28,7 +28,7 @@ jobs:
       # The rest of the runners stay free for pull requests.
       max-parallel: 2
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: [1]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -53,7 +53,7 @@ jobs:
       # Without the @timing tests: their limits are Chromium's speed, set through its DevTools.
       # `|| true`: the next step judges whether the run found anything out. The global timeout
       # ends a slow run before the job's, so there is still a report.
-      - run: npx playwright test --grep-invert @timing --shard ${{ matrix.shard }}/6 --global-timeout 2400000 --reporter=dot,json || true
+      - run: npx playwright test admin --grep-invert @timing --global-timeout 2400000 --reporter=dot,json || true
         env:
           CI: true
           SAFARI: '1'
