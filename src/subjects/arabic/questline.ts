@@ -70,14 +70,16 @@ export const WORDS_PER_MILESTONE = 10;
 /**
  * Where the regulars stand (#161), for a guest: the first regular whose trial you haven't
  * passed, among the word chapters you've reached. Milestones light as you meet the chapter's
- * words; the trial opens once the chapter itself is passed.
+ * words; the trial opens once the chapter itself is passed. With `number`, that regular's own
+ * standing: the hall tells the chapter the road stands in (#1578).
  */
-export function regularStatus(p: ArabicProgress) {
+export function regularStatus(p: ArabicProgress, number?: number) {
   const w = p.words;
   const reached = w.done ? WORD_CHAPTERS.length : w.chapter;
   const open = REGULARS.filter((r) => r.wordChapter <= reached);
-  const regular =
-    open.find((r) => !w.trials.includes(r.number)) ?? open[open.length - 1] ?? REGULARS[0];
+  const regular = number
+    ? REGULARS.find((r) => r.number === number)
+    : (open.find((r) => !w.trials.includes(r.number)) ?? open[open.length - 1] ?? REGULARS[0]);
   if (!regular) return undefined;
   const met = new Set(w.met);
   const words = WORD_CHAPTERS[regular.wordChapter - 1]?.words ?? [];
