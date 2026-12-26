@@ -13,10 +13,12 @@ import {
   weightsFor,
   type MorseProgress,
 } from './progress.ts';
-import { Run } from './Lesson.tsx';
+import { Review, Run } from './Lesson.tsx';
 import type { RunScore } from './score.ts';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { CHAPTERS } from '../questline.ts';
@@ -31,6 +33,7 @@ type Stage =
 export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }) {
   const player = useMemo(() => new MorsePlayer(), []);
   useEffect(() => () => player.close(), [player]);
+  const replay = usePlayingAgain() !== null;
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -88,19 +91,28 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
     <section className="lesson" aria-label={`Trial: ${trial.name}`}>
       {saveFailed && (
         <p className="lesson__warning" role="alert">
-          Your trial couldn’t be saved. Check your connection and try again.
+          {replay
+            ? REPLAY_NOT_SAVED
+            : 'Your trial couldn’t be saved. Check your connection and try again.'}
         </p>
       )}
       {stage.kind === 'intro' && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Chapter {chapter.number} · Trial</p>
           <h2 className="lesson__title">{trial.name}</h2>
-          <p>{trial.text}</p>
-          <p className="lesson__note">
-            {trial.chars} characters · {Math.round(trial.accuracy * 100)}% to pass
-            <span className="round-xp"> · </span>
-            <Xp>{trial.xp}</Xp>
-          </p>
+          {replay ? (
+            // The trial's own words name the mark and the gate.
+            <p>{trial.chars} characters. Type or tap each one as you hear it.</p>
+          ) : (
+            <>
+              <p>{trial.text}</p>
+              <p className="lesson__note">
+                {trial.chars} characters · {Math.round(trial.accuracy * 100)}% to pass
+                <span className="round-xp"> · </span>
+                <Xp>{trial.xp}</Xp>
+              </p>
+            </>
+          )}
           <Button
             onClick={() => {
               void player.unlock();
@@ -122,7 +134,18 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
           onDone={finish}
         />
       )}
-      {stage.kind === 'result' && (
+      {stage.kind === 'result' && replay && (
+        <div className="lesson__card wood-board lesson__start">
+          <ReplayEnd
+            kind="letters"
+            share={stage.score.accuracy}
+            score={`${Math.round(stage.score.accuracy * 100)}%`}
+          >
+            <Review score={stage.score} player={player} charWpm={speed.charWpm} />
+          </ReplayEnd>
+        </div>
+      )}
+      {stage.kind === 'result' && !replay && (
         <div className="lesson__card wood-board lesson__start">
           <p className={`lesson__pct${stage.passed ? ' is-good' : ''}`}>
             {Math.round(stage.score.accuracy * 100)}%
