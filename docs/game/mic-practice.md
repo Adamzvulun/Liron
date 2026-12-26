@@ -40,7 +40,7 @@ The sounds that matter for a Hebrew speaker, from hardest to easiest:
 - **One pair at a time,** in the order above, 8 pairs in all. A round is 10 questions; up to 3 are "which one?". A pair is "heard" after 20 right in a row on it. Then the next one opens, and in each round 3 questions come from heard pairs (they don't move the streak). Once all are heard, a round mixes them all.
 - **Saved:** a **listen** rating per pair (`pair:hah-heh`), and the `echo` progress: the pairs heard, the streak, and the rounds.
 - **Open from the start (my call):** it's listening only, and each sound has a Latin label, so it doesn't wait for the script lessons.
-- **XP:** 1 per right answer (a question takes about 6 seconds, so about 10 XP a minute, as the economy asks).
+- **XP:** 1 per right answer, plus [combos](economy.md) (a question takes about 6 seconds, so about 10 XP a minute, as the economy asks).
 
 ## 3. Shadowing
 You hear a short deck sentence, then press "Shadow" and speak **along with** the speaker while it plays again. The recording starts with the playback and stops with it.

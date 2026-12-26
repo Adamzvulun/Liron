@@ -17,7 +17,7 @@ import { markWords } from './mark.ts';
 import { RETRY_SECONDS, stepNudge } from './plan.ts';
 import { KEEP_MAX, wordsOf } from './review.ts';
 import { currentLine, currentWord } from './timing.ts';
-import { loadYouTube, YT_HOST, type YtPlayer } from './youtube.ts';
+import { holdVideo, loadYouTube, YT_HOST, type YtPlayer } from './youtube.ts';
 import './song.css';
 
 /** The shared songbook's row, by explicit columns (`select *` is denied on songs). */
@@ -167,6 +167,7 @@ export function Karaoke({
     if (!mount) return;
     const el = document.createElement('div');
     mount.replaceChildren(el);
+    const hold = holdVideo();
     setPhase('asking');
     setSong(null);
     setApprox([]);
@@ -196,7 +197,14 @@ export function Karaoke({
         width: '100%',
         height: '100%',
         playerVars: { playsinline: 1, rel: 0 },
-        events: { onReady: ready, onError: (e) => alive() && setPlayerError(e.data) },
+        events: {
+          onReady: () => {
+            if (alive()) hold.ready(p);
+            ready();
+          },
+          onStateChange: hold.changed,
+          onError: (e) => alive() && setPlayerError(e.data),
+        },
       });
       player.current = p;
       await opened;
@@ -270,6 +278,7 @@ export function Karaoke({
 
     return () => {
       stopRun();
+      hold.off();
       player.current?.destroy();
       player.current = null;
       mount.replaceChildren();
@@ -565,7 +574,8 @@ export function Karaoke({
           <p className="arabic__sr-only" aria-live="polite" lang="ar" dir="rtl">
             {announce ? (lines[lit.line]?.ar ?? '') : ''}
           </p>
-          {explainFailed && (
+          {/* Nothing to say when every line has its meaning: a resting call failed for nothing. */}
+          {explainFailed && lines.some((_, i) => !explained[i]) && (
             <p className="song__small">
               The meanings couldn’t be written yet. They’ll fill in later.
             </p>
