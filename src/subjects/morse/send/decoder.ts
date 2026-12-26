@@ -69,8 +69,8 @@ export const HELD = 8;
 /** Gap cut-offs in dits when the sender's own gaps don't say (standard timing is 1:3:7). */
 const LETTER_ABOVE = 2;
 const WORD_ABOVE = 5;
-/** A pause this long (in dits) is a rest, and says nothing about spacing. */
-const REST_ABOVE = 30;
+/** A pause counts for at most this many times the middle one of those over 5 dits. */
+const REST_CAP = 3;
 /** Word pauses are at least this much longer than letter pauses (standard: 7 to 3). */
 const WORDS_APART = 1.6;
 
@@ -170,16 +170,20 @@ function cutsFor(gaps: readonly number[], dit: number): { letter: number; word: 
   const inside = twoGroups(logs, Math.log(dit), Math.log(3 * dit));
   if (!inside || inside.apart < TWO_KINDS) return usual;
   const letter = Math.min(4.5 * dit, Math.max(1.6 * dit, Math.exp(inside.cut)));
-  // A pause over 5 dits is a word's, unless most of this sender's pauses between letters and
-  // words are that long and they are of two sizes: then the shorter are between letters.
+  // A pause over 5 dits is a word's, unless this sender's pauses between letters and words are
+  // nearly all that long and of two sizes: then the shorter are between letters.
+  const plain = { letter, word: usual.word };
   const close = gaps.filter((g) => g > letter && g <= usual.word).length;
-  const wide = gaps.filter((g) => g > usual.word && g < REST_ABOVE * dit).map(Math.log);
-  const spaced =
-    wide.length > close ? twoGroups(wide, Math.min(...wide), Math.max(...wide)) : undefined;
-  return {
-    letter,
-    word: spaced && spaced.apart >= WORDS_APART ? Math.exp(spaced.cut) : usual.word,
-  };
+  const wide = gaps.filter((g) => g > usual.word).sort((x, y) => x - y);
+  if (wide.length <= 1.5 * close) return plain;
+  // A rest counts as one long word pause: uncapped, it would be a size of its own.
+  const cap = REST_CAP * (wide[Math.floor((wide.length - 1) / 2)] ?? 0);
+  const capped = wide.map((g) => Math.log(Math.min(g, cap)));
+  const sizes = twoGroups(capped, Math.min(...capped), Math.max(...capped));
+  if (!sizes || sizes.apart < WORDS_APART) return plain;
+  // Beside ordinary letter pauses, one long one alone is more likely a pause to think.
+  if (close && capped.filter((l) => l > sizes.cut).length < 2) return plain;
+  return { letter, word: Math.exp(sizes.cut) };
 }
 
 export interface DecodeOptions {

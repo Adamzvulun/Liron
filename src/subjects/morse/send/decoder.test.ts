@@ -133,7 +133,7 @@ describe('the straight-key decoder (#36)', () => {
     };
     expect(right(0.2)).toBeGreaterThanOrEqual(895);
     // Chosen, under 2.5.0’s 844 of these: the letter cut that costs it lets a beginner’s close letters be read.
-    expect(right(0.3)).toBeGreaterThanOrEqual(690);
+    expect(right(0.3)).toBeGreaterThanOrEqual(710);
   });
 
   it('reads words whole when letter pauses are far over 5 dits (#1638)', () => {
@@ -158,6 +158,37 @@ describe('the straight-key decoder (#36)', () => {
       );
       expect(decode(later).text, `${rest}`).toBe('NAME ADAM QTH HAIFA');
     }
+  });
+
+  /** `text` with a pause of `dits` in place of the one before `rest` starts. */
+  const think = (text: string, rest: string, dits: number, letter = 3, word = 7) => {
+    const marks = key(text, 100, { letter, word });
+    const at = marks.length - key(rest, 100).length;
+    const by = dits * 100 - ((marks[at]?.down ?? 0) - (marks[at - 1]?.up ?? 0));
+    return marks.map((m, i) => (i < at ? m : { down: m.down + by, up: m.up + by }));
+  };
+
+  it('keeps short words apart around one pause to think (#1638)', () => {
+    expect(decode(think('U R OK', 'OK', 14)).text).toBe('U R OK');
+    expect(decode(think('R R UR FB', 'FB', 15)).text).toBe('R R UR FB');
+  });
+
+  it('keeps one-letter words apart around two pauses to think (#1638)', () => {
+    const marks = think('R R UR FB', 'UR FB', 12);
+    const at = key('R R UR', 100).length;
+    const by = 500;
+    const twice = marks.map((m, i) => (i < at ? m : { down: m.down + by, up: m.up + by }));
+    expect(decode(twice).text).toBe('R R UR FB');
+  });
+
+  it('counts a rest as one long word pause, not a size of its own (#1638)', () => {
+    const text = 'NAME ADAM QTH HAIFA';
+    expect(decode(think(text, 'QTH HAIFA', 25, 6, 12)).text).toBe(text);
+  });
+
+  it('reads very long word pauses as word pauses (#1638)', () => {
+    const text = 'NAME ADAM QTH HAIFA';
+    expect(decode(key(text, 100, { letter: 8, word: 32 })).text).toBe(text);
   });
 
   it('keeps wide-spaced words whole around a long rest (#1638)', () => {
