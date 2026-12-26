@@ -390,3 +390,28 @@ test('a take the microphone missed leaves “Listen back” at the last recordin
   await listenBack(page).getByRole('button', { name: '▶ Speaker' }).click();
   await expect(page.locator('body')).toHaveAttribute('data-rate', '0.75');
 });
+
+const NO_MIC: Record<string, string> = {
+  'a kept song line': 'No microphone found.',
+  'the innkeeper’s table': 'No microphone found. Type your line instead.',
+};
+
+for (const screen of SCREENS)
+  test(`${screen.name}: with no microphone it says so, and a press asks again`, async ({
+    page,
+  }) => {
+    await fakeSafari(page);
+    await screen.open(page);
+    await failNext(page, 'NotFoundError');
+    await screen.mic(page).click();
+    // Say it yourself and Shadowing keep the line they had for no microphone.
+    const said = NO_MIC[screen.name] ?? screen.refused;
+    await expect(page.getByText(said, { exact: true })).toBeVisible();
+    await expect(page.getByText(DIDNT_START)).toHaveCount(0);
+    await expect.poll(() => sessionType(page)).not.toBe('play-and-record');
+
+    await screen.mic(page).click();
+    await screen.records(page);
+    await expect(page.getByText(said, { exact: true })).toHaveCount(0);
+    expect((await takes(page)).map((e) => e.split(' ')[0])).toEqual(['refused', 'start', 'stop']);
+  });

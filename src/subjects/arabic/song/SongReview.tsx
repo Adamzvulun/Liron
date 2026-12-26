@@ -158,6 +158,11 @@ function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
       {rec.state === 'denied' && (
         <p className="song__small">The microphone is off for this site.</p>
       )}
+      {rec.state === 'missing' && (
+        <p className="song__small" role="alert">
+          No microphone found.
+        </p>
+      )}
       {rec.state === 'failed' && (
         <p className="song__small" role="alert">
           {MIC_FAILED}

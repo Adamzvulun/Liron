@@ -241,7 +241,7 @@ function ShadowCard({
           Hear it first. Then press Shadow and say it at the same time as the speaker, not after.
         </p>
       )}
-      {!mic && (
+      {(!mic || rec.state === 'missing') && (
         <p className="arabic__note">
           No microphone, so no recording: speak along anyway, and judge it by feel.
         </p>

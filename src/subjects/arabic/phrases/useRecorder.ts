@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { holdForRecording } from '../../../core/audio.ts';
 import { lessonsPaused, onPause } from '../../../core/pause.ts';
 
-export type RecorderState = 'idle' | 'starting' | 'recording' | 'denied' | 'failed' | 'unsupported';
+export type RecorderState =
+  'idle' | 'starting' | 'recording' | 'denied' | 'missing' | 'failed' | 'unsupported';
 
 /** What a screen says of `failed`: not refused, so the next try may work (#1585). */
 export const MIC_FAILED = 'The microphone didn’t start. Try again.';
@@ -77,7 +78,9 @@ export class RecorderCore {
       letGo();
       const name = (e as { name?: unknown } | null)?.name;
       const refused = name === 'NotAllowedError' || name === 'SecurityError';
-      if (!this.disposed) this.onState(refused ? 'denied' : 'failed');
+      // No microphone at all: trying again helps only once one is plugged in.
+      const why = name === 'NotFoundError' ? 'missing' : 'failed';
+      if (!this.disposed) this.onState(refused ? 'denied' : why);
       return false;
     }
   }

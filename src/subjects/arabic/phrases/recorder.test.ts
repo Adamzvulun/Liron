@@ -235,6 +235,7 @@ describe('RecorderCore, iPhone’s audio session', () => {
   it.each([
     ['NotAllowedError', 'denied'],
     ['SecurityError', 'denied'],
+    ['NotFoundError', 'missing'],
     ['NotReadableError', 'failed'],
     ['AbortError', 'failed'],
     ['InvalidStateError', 'failed'],

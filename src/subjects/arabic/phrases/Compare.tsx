@@ -56,7 +56,7 @@ export function Compare({
       {rec.url && rec.blob && check && (
         <UnderstoodCheck key={rec.url} audio={rec.blob} target={target} check={check} />
       )}
-      {rec.state === 'denied' && (
+      {(rec.state === 'denied' || rec.state === 'missing') && (
         <p className="arabic__note">
           No microphone, so no recording: say it aloud and compare by ear.
         </p>

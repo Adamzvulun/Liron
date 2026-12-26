@@ -77,6 +77,11 @@ export function SayLine({
       {rec.state === 'denied' && (
         <p className="arabic__note">The microphone is off for this site. Type your line instead.</p>
       )}
+      {rec.state === 'missing' && (
+        <p className="arabic__note" role="alert">
+          No microphone found. Type your line instead.
+        </p>
+      )}
       {rec.state === 'failed' && (
         <p className="arabic__note" role="alert">
           {MIC_FAILED}
