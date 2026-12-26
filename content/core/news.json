@@ -1,6 +1,36 @@
 {
   "releases": [
     {
+      "version": "2.3.0",
+      "groups": [
+        {
+          "title": "Morse",
+          "lines": [
+            "Keying Morse on a phone: the key, the letter to send, what the tower reads and Done now stay on one screen, upright or sideways, and a long line moves along with you.",
+            "When you have a line to send, Hear it has taken Start over’s place in the middle, so a slip of the thumb there plays the line instead of wiping it."
+          ]
+        },
+        {
+          "title": "Your journey",
+          "lines": [
+            "In the Caravanserai, play a finished lesson again from your journey: letters lessons, phrase sets, sound pairs, word chapters, regulars’ trials and the Painted Sign. Your road stays where it is."
+          ]
+        },
+        {
+          "title": "The Market",
+          "lines": [
+            "The Market tells you how long until its new wares arrive, in hours and minutes. Leave it open and the new wares come by themselves at midnight, your time."
+          ]
+        },
+        {
+          "title": "The square",
+          "lines": [
+            "A press near the edge of a friend’s name or a place’s sign now opens that one. Before, it could do nothing, or open the place beside it."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.2.0",
       "groups": [
         {
@@ -117,7 +147,6 @@
     }
   ],
   "planned": [
-    "Play a finished Caravanserai lesson again from your journey.",
     "Sing along with a song, and see how you did.",
     "Recordings for the phrases that don’t have one yet.",
     "More Arabic words."
