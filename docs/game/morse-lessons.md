@@ -130,6 +130,7 @@ Built overnight on 2026-11-03 while Adam was away (his instruction: keep going a
   - The prices of this, each with what you would see:
     - One word on its own with long pauses between its letters reads split, as in 2.5.0: `PARIS` keyed 7 dits apart reads `P A R I S`, and a quick first letter only makes it `PA R I S`.
     - Wide-spaced words can read split after one quicker letter: `PARIS SEA` at 6 dits between letters and 12 between words reads whole, but with 4 dits after the `P` it reads `PA R I S S E A`.
+    - Long pauses between letters, with word pauses less than 1.6 times as long, read as separate letters, as in 2.5.0: `PARIS SEA` at 8 dits between letters and 12 between words reads `P A R I S S E A`.
     - With no ordinary letter pause to compare, one long pause can read the others as between letters: `I A M` with 7 dits and then 14 reads `IA M`.
     - A letter pause close to your word pauses can let a pause to think merge words: `U R OK` with 4.9 dits between `O` and `K` and 14 before them reads `UR OK`.
     - A pause to think inside a word shows as a space, and if it was your only ordinary letter pause, others can go: `U R OK` with 14 dits between `O` and `K` reads `URO K`.
