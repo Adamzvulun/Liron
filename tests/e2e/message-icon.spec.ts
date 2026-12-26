@@ -582,6 +582,22 @@ for (const [path, name] of [
     await expect(place(page)).toHaveText(name);
   });
 
+test('a step played again is named, with its own chapter', async ({ page }) => {
+  await signedIn(page, [], [], morseSeed(13) as object);
+  await messageServer(page);
+  await page.goto('/signal-tower?open=journey');
+  const rows = page.locator('.journey .settings__press[aria-expanded="false"]');
+  const again = page.getByRole('button', { name: /^Play again: / }).first();
+  // Chapter 1’s, finished, while the road stands in chapter 2.
+  await rows.first().click();
+  const title = (await again.getAttribute('aria-label'))?.replace('Play again: ', '');
+  await aMoment(page);
+  await again.click();
+  await aMoment(page);
+  await openForm(page);
+  await expect(place(page)).toHaveText(`Signal Tower, chapter 1, ${title}`);
+});
+
 test('Space on the icon in a Koch run opens the form and adds no gap to the copy', async ({
   page,
 }) => {
@@ -710,7 +726,8 @@ test('the form stands in what a phone’s keyboard leaves', async ({ page }) => 
   await expect(box(page)).toBeVisible();
   // As a keyboard does: less to see, the window the same.
   await page.evaluate(() => {
-    const view = window.visualViewport!;
+    const view = window.visualViewport;
+    if (!view) return;
     Object.defineProperty(view, 'height', { get: () => window.innerHeight - 200 });
     view.dispatchEvent(new Event('resize'));
   });
