@@ -10,6 +10,16 @@ export function setLookLost(lost: boolean) {
   showing.forEach((look) => look());
 }
 
+let saves = 0;
+
+/** Counts a save as it is sent: only the newest one’s outcome is told, however they answer. */
+export function lookSave() {
+  const mine = ++saves;
+  return (lost: boolean) => {
+    if (mine === saves) setLookLost(lost);
+  };
+}
+
 export const useLookLost = () =>
   useSyncExternalStore(
     (look) => {
