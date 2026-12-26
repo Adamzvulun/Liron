@@ -74,17 +74,18 @@ esac
 
 repo=${GITHUB_REPOSITORY:-Adamzvulun/Liron}
 
-# What is going on GitHub besides this run, into $tmp/busy (empty: quiet). Fails, with $why, when
-# it can't tell.
+# What is going on GitHub besides this workflow, into $tmp/busy (empty: quiet). Fails, with $why,
+# when it can't tell. Its own runs are left out by path: one runs at a time, and a second start
+# that `concurrency` holds behind this one would otherwise be waited for until the refusal.
 # shortcut: only the newest 100 runs are read; page on if one can stay unfinished behind 100 others.
 look() {
   local json places
   json=$(gh api "repos/$repo/actions/runs?per_page=100") &&
-    jq -rs --arg me "${GITHUB_RUN_ID:-}" '
+    jq -rs '
       if length != 1 or (.[0].workflow_runs | type != "array"
         or any(.[]; (.id | type) != "number" or (.status | type) != "string"))
       then error("not a list of runs")
-      else .[0].workflow_runs[] | select(.status != "completed" and (.id | tostring) != $me)
+      else .[0].workflow_runs[] | select(.status != "completed" and .path != ".github/workflows/delete-branches.yml")
         | "  run \(.name), \(.status): \(.html_url)" | gsub("[[:cntrl:]]"; " ")
       end' <<<"$json" >"$tmp/busy" ||
     { why="couldn't read the runs on GitHub (see the log)"; return 1; }

@@ -30,7 +30,6 @@ const env = {
   GIT_COMMITTER_NAME: 't',
   GIT_COMMITTER_EMAIL: 't@example.invalid',
   GITHUB_STEP_SUMMARY: '',
-  GITHUB_RUN_ID: '111',
 };
 const git = (dir: string, ...args: string[]) =>
   execFileSync('git', ['-C', dir, ...args], { env, encoding: 'utf8' }).trim();
@@ -147,13 +146,15 @@ cat "$f"`,
       const file = join(base, 'slept');
       return existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n') : [];
     },
-    runs: (...runs: [id: number, status: string][]) =>
+    // Another workflow's run unless told; a path of null is a run that names none.
+    runs: (...runs: [id: number, status: string, path?: string | null][]) =>
       writeFileSync(
         join(base, 'runs'),
         JSON.stringify({
-          workflow_runs: runs.map(([id, status]) => ({
+          workflow_runs: runs.map(([id, status, path = '.github/workflows/ci.yml']) => ({
             id,
             status,
+            path,
             name: 'CI',
             html_url: `https://example.invalid/runs/${id}`,
           })),
@@ -374,13 +375,21 @@ describe('delete-branches.sh waits for a quiet moment', { timeout: 60_000 }, () 
     expect(repo.slept()).toHaveLength(40);
   });
 
-  it('doesn’t count its own run', () => {
+  // GitHub holds a second start of the button until this run ends: waiting for it never ends.
+  it('doesn’t count its own workflow: this run, and a second start held behind it', () => {
+    const own = '.github/workflows/delete-branches.yml';
     const repo = setup();
-    repo.runs([111, 'in_progress']);
+    repo.runs([111, 'in_progress', own], [112, 'pending', own]);
     const out = repo.run(PHRASE);
     expect(repo.slept()).toEqual([]);
     expect(out.status).toBe(0);
     expect(repo.heads()).toEqual(KEPT);
+  });
+
+  it('counts a run that names no workflow', () => {
+    const repo = setup();
+    repo.runs([5, 'in_progress', null]);
+    refused(repo, 'run CI, in_progress: https://example.invalid/runs/5');
   });
 
   it.each([
