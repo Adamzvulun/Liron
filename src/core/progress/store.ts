@@ -173,6 +173,8 @@ export interface Profile {
 
 /** Names are 1-40 characters after trimming (the database checks the length too). */
 export const MAX_NAME_LENGTH = 40;
+/** A name as it is saved: trimmed, and runs of spaces made one. */
+export const cleanName = (name: string) => name.trim().replace(/\s+/g, ' ');
 
 /** FSRS's state number for a card in long-term review (0 new, 1 learning, 2 review, 3 relearning). */
 export const REVIEW_STATE = 2;
@@ -193,6 +195,12 @@ export const MARKET_UNREACHED =
 
 /** What a buy or a gift says when its answer is late or lost (#1418). */
 export const NO_ANSWER = 'No answer came. It may still have gone through.';
+
+/** The same for a gift once the purse has been read again: it tells whether it was paid. */
+export const NO_ANSWER_PURSE = 'No answer came. The gold in your purse shows whether it was paid.';
+
+/** What a buy or a gift says when its ware is no longer for sale. */
+export const WARE_GONE = 'That’s gone; the stall has new wares today.';
 
 /** Where progress is kept. Supabase in the app, memory in tests. Not used by subjects directly. */
 export interface ProgressStore {

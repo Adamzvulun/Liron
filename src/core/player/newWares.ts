@@ -12,7 +12,8 @@ export function newWaresIn(now: Date): string {
   const minutes = Math.ceil(left / 60_000);
   const h = Math.floor(minutes / 60);
   const min = minutes % 60;
-  return `New wares in ${[h && `${h} h`, min && `${min} min`].filter(Boolean).join(' ')}`;
+  // A no-break space: a number never parts from its unit.
+  return `New wares in ${[h && `${h}\u00a0h`, min && `${min}\u00a0min`].filter(Boolean).join(' ')}`;
 }
 
 /** When to read the stall after midnight, while it is still the old day's: a phone a little ahead. */
