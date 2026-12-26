@@ -59,6 +59,8 @@ function WareArt({
 const lookWords = (w: Ware) =>
   forHome(w) ? 'See it at home' : w.slot === 'pet' ? 'See it with you' : 'Try it on';
 
+const STILL_UNREAD = 'The stall couldn’t be read again. Check your connection.';
+
 /**
  * The Market's stall (#49): 5 wares a day, bought with gold. The database checks the stock, the
  * price and what you own; the stall only shows what it's told.
@@ -107,10 +109,12 @@ export function Market({
   const goneLine = useRef<HTMLParagraphElement>(null);
   // A stall already out couldn’t be read again.
   const unread = failed && !!stall;
-  // The day’s wares and that line’s words: a change of either moves what is under a finger.
-  const board = stall && `${stall.day} ${stall.wares.map((w) => w.id)} ${unread} ${asking}`;
+  // The day’s wares and that line: a change of either moves what is under a finger.
+  const board = stall && `${stall.day} ${stall.wares.map((w) => w.id)} ${unread}`;
   // The last of the wares’ controls, or that line’s button, to have the focus.
   const held = useRef<Element>(null);
+  // The ware it was on.
+  const heldWare = useRef<Element>(null);
   const boardWas = useRef(board);
   const rescued = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
@@ -133,12 +137,16 @@ export function Market({
     if (at === document.body || (price?.contains(at) && at?.matches(':disabled')))
       price?.focus({ preventScroll: true });
   }, [said]);
-  // What had the focus went, with its ware, the line or old words: on to the first ware.
+  // What had the focus went, with its ware, the line or old words: on to its ware’s way to give,
+  // if that is still there (a friends list closed by a new day), else to the first ware.
   useLayoutEffect(() => {
     const at = document.activeElement;
     const emptied = at === goneLine.current && !gone;
     if (!emptied && (held.current?.isConnected !== false || at !== document.body)) return;
-    rescued.current = wares.current?.querySelector<HTMLElement>('[data-price]') ?? null;
+    const own =
+      heldWare.current?.isConnected &&
+      heldWare.current.querySelector<HTMLElement>('.gift__open:enabled');
+    rescued.current = own || (wares.current?.querySelector<HTMLElement>('[data-price]') ?? null);
     rescued.current?.focus({ preventScroll: true });
   }, [board, said, gone]);
   // Your walls and floor, read once a stall with something for the house is out.
@@ -365,15 +373,19 @@ export function Market({
         <p className="market__unread" role="status">
           {unread && (
             <>
-              {/* Other words while it reads, so a second failure is said again. */}
-              {asking
-                ? 'Reading the stall…'
-                : 'The stall couldn’t be read again. Check your connection.'}{' '}
+              {/* Other words while it reads, so a second failure is said again. The longer ones
+                  keep their room, so nothing moves from under a finger. */}
+              <span className="market__unread-words" data-room={STILL_UNREAD}>
+                <span>{asking ? 'Reading the stall…' : STILL_UNREAD}</span>
+              </span>
               <Button
                 kind="plain"
                 busy={asking}
                 onClick={again}
-                onFocus={(e) => (held.current = e.currentTarget)}
+                onFocus={(e) => {
+                  held.current = e.currentTarget;
+                  heldWare.current = null;
+                }}
               >
                 Try again
               </Button>
@@ -405,7 +417,10 @@ export function Market({
         <ul
           className="market__wares"
           ref={wares}
-          onFocus={(e) => (held.current = e.target)}
+          onFocus={(e) => {
+            held.current = e.target;
+            heldWare.current = e.target.closest('li');
+          }}
           // A held Enter is one press: the shield's Buy stays on, and would buy the next one.
           onKeyDownCapture={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
           // For a moment after a press moves the wares no tap or click lands: the second of a double

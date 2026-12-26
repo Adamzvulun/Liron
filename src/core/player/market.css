@@ -70,6 +70,28 @@
   position: absolute;
 }
 
+/* The line over the wares is as big while it reads as after it failed. */
+.market__unread {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+
+.market__unread-words {
+  display: grid;
+}
+
+.market__unread-words > span,
+.market__unread-words::after {
+  grid-area: 1 / 1;
+}
+
+.market__unread-words::after {
+  content: attr(data-room);
+  visibility: hidden;
+}
+
 .market__words {
   display: flex;
   flex-direction: column;

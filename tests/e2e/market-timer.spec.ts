@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, friendCard, signedIn, STALL } from './fake-supabase.ts';
 
@@ -466,6 +466,39 @@ test.describe('the time left until new wares (#1545)', () => {
     await expect(again).not.toHaveAttribute('aria-busy');
   });
 
+  // 200% text: the root is 112.5% of the browser’s size, so twice that is 225%.
+  for (const [text, root] of [
+    ['100%', '112.5%'],
+    ['200%', '225%'],
+  ]) {
+    test(`“Try again” stays under the finger while it reads, text at ${text}`, async ({ page }) => {
+      const { unread, again, hold } = await unreadStall(page);
+      await page.addStyleTag({ content: `:root { font-size: ${root} !important }` });
+      await again.focus();
+      const box = (el: Locator) =>
+        el.evaluate((e) => e.getBoundingClientRect().toJSON() as DOMRect);
+      const where = async () => ({
+        ...(await box(again)),
+        ware: (await box(page.locator('.market__ware').first())).y,
+      });
+      const before = await where();
+      const same = async (when: string) => {
+        const now = await where();
+        for (const k of ['x', 'y', 'width', 'height', 'ware'] as const)
+          expect(Math.abs(now[k] - before[k]), `${k} ${when}`).toBeLessThanOrEqual(1);
+      };
+      const answer = hold();
+      await again.press('Enter');
+      await expect(unread).toContainText('Reading the stall…');
+      await same('while reading');
+      // Only what is so is read out: the room held for the longer words is not.
+      expect(await unread.ariaSnapshot()).not.toContain('couldn’t be read');
+      answer();
+      await expect(again).not.toHaveAttribute('aria-busy');
+      await same('after it failed again');
+    });
+  }
+
   const BASMA = { friends: [friendCard('00000000-0000-0000-0000-0000000000f1', 'Basma')] };
   const wareOf = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name });
   /** Gives a ware to Basma with the clock held: a moment passes after the list opens. */
@@ -493,7 +526,10 @@ test.describe('the time left until new wares (#1545)', () => {
     await expect(sent).toHaveCount(0);
     await expect(list).toHaveCount(0);
     await expect(buy(page, 'Red tarboosh')).toBeVisible();
-    expect(await onTheBody(page), 'focus was lost').toBe(false);
+    // The keyboard stays by its ware, on the list’s way back in.
+    await expect(
+      wareOf(page, 'Indigo dye').getByRole('button', { name: 'Give to a friend' }),
+    ).toBeFocused();
   });
 
   for (const [day, which] of [
