@@ -908,34 +908,93 @@ test('going back keeps the singer’s corner open for someone with a song there'
   await expect(sign(page, /The singer’s corner/)).toContainText('Your songbook');
 });
 
-test('going back shows lesson 1 at once, while the hall still asks for their songs', async ({
+/** Placed past the singer’s corner with its trial not passed: going back asks for their songs. */
+const PAST_SONGS = { ...THREE_CHAPTERS, placed: 12, words: { chapter: 5 } };
+const SONGBOOK = /\/rest\/v1\/songbook\?/;
+const CLAIM = 'Your lessons start again from lesson 1.';
+const gate = () => {
+  let open = () => {};
+  const held = new Promise<void>((done) => (open = done));
+  return { held, open };
+};
+
+test('going back waits for their songs, then is saved before any door can read', async ({
   page,
 }) => {
-  await listenForAudio(page);
+  test.setTimeout(90_000);
   const calls: SubjectCall[] = [];
-  await signedIn(page, [], calls, { ...THREE_CHAPTERS, placed: 12, words: { chapter: 5 } }, ROWS);
-  await page.goto('/caravanserai');
-  await openRank(page);
-  let asked = 0;
-  let answer = () => {};
-  const held = new Promise<void>((done) => (answer = done));
-  await page.route(/\/rest\/v1\/songbook\?/, async (route) => {
-    // The first try can't ask at all: nothing moves.
-    if (++asked === 1) return route.fulfill({ status: 500, json: { message: 'offline' } });
-    await held;
+  await signedInPlaced(page, PAST_SONGS, calls);
+  const songs = gate();
+  await page.route(SONGBOOK, async (route) => {
+    await songs.held;
     return route.fulfill({ json: [{ video_id: 'abcdefghijk' }] });
   });
+  const save = gate();
+  await page.route(/\/rpc\/save_subject_state$/, async (route) => {
+    await save.held;
+    return route.fallback();
+  });
+  await page.goto('/caravanserai');
+  await openRank(page);
+  // Not offered until it can be saved at once.
+  await expect(button(page, BEGINNING)).toHaveCount(0);
+  songs.open();
+  await press(page, button(page, BEGINNING));
+  await press(page, button(page, AGAIN));
+  await expect(page.getByText(CLAIM)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await pastDoubleTap(page);
+  await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
+  await press(page, sign(page, /The scribe’s table/));
+  // The table waits for the save on its way, rather than read the old place.
+  await expect(page.getByText('Lighting the lamps…')).toBeVisible();
+  save.open();
+  await playOn(page, answerLetters, true, page.locator('.arabic__pct'));
+  await expect.poll(() => states(calls).length).toBeGreaterThan(1);
+  expect(states(calls).at(-1)).toMatchObject({ lesson: 1, placed: 0, songKept: true });
+});
+
+test('the songs question fails: a press asks again, and nothing is saved until it answers', async ({
+  page,
+}) => {
+  const calls: SubjectCall[] = [];
+  await signedInPlaced(page, PAST_SONGS, calls);
+  let asked = 0;
+  const third = gate();
+  await page.route(SONGBOOK, async (route) => {
+    // The hall’s own question and the first press fail.
+    if (++asked <= 2) return route.fulfill({ status: 500, json: { message: 'offline' } });
+    if (asked === 3) await third.held;
+    return route.fulfill({ json: [{ video_id: 'abcdefghijk' }] });
+  });
+  await page.goto('/caravanserai');
+  await openRank(page);
   await press(page, button(page, BEGINNING));
   await press(page, button(page, AGAIN));
   await expect(page.getByRole('alert')).toContainText(/couldn’t/i);
-  await expect.poll(() => states(calls).at(-1)).toMatchObject({ placed: 12 });
+  await expect(page.getByText(CLAIM)).toHaveCount(0);
+  expect(states(calls)).toEqual([]);
 
+  // Answered only after they have left the hall: too late to save over what they do now.
   await press(page, button(page, BEGINNING));
   await press(page, button(page, AGAIN));
-  await expect.poll(() => asked).toBe(2);
-  await expect(page.getByText('Your lessons start again from lesson 1.')).toBeFocused();
-  await expect(button(page, BEGINNING)).toHaveCount(0);
-  answer();
+  await expect.poll(() => asked).toBe(3);
+  await expect(page.getByText(CLAIM)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await pastDoubleTap(page);
+  await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
+  await press(page, sign(page, /The scribe’s table/));
+  const answered = page.waitForResponse(SONGBOOK);
+  third.open();
+  await answered;
+  await press(page, button(page, /Caravanserai$/));
+  await expect.poll(() => asked).toBe(4);
+  expect(states(calls)).toEqual([]);
+
+  await openRank(page);
+  await press(page, button(page, BEGINNING));
+  await press(page, button(page, AGAIN));
+  await expect(page.getByText(CLAIM)).toBeFocused();
   await expect.poll(() => states(calls).at(-1)).toMatchObject({ placed: 0, songKept: true });
 });
 

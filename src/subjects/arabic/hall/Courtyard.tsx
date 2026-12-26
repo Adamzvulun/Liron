@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Cutout } from '../../../core/hall/Cutout.tsx';
 import { HallFrame, type HallRoom } from '../../../core/hall/HallFrame.tsx';
 import { spotStyle } from '../../../core/hall/layout.ts';
@@ -96,6 +96,9 @@ async function songsSaved(): Promise<boolean> {
   return (mine.data as unknown[]).length > 0;
 }
 
+/** Would going back shut the singer’s corner, were no song of theirs saved there? */
+const shuts = (p: ArabicProgress) => songOpen(p) && !songOpen(startOver(p));
+
 /** An Arabic run of text inside English. */
 const Ar = ({ children }: { children: string }) => (
   <bdi lang="ar" dir="rtl" className="khan__ar">
@@ -126,10 +129,29 @@ export function Courtyard({
   const [ratings, setRatings] = useState<ReadonlyMap<string, SkillRating>>(new Map());
   const facts = useRoadFacts();
   const [startFailed, setStartFailed] = useState(false);
+  /** Whether a song keeps the singer’s corner open on the way back; asked only if it matters. */
+  const [song, setSong] = useState<boolean | 'asking' | 'unknown'>(false);
+  const askingAgain = useRef(false);
+  const inHall = useRef(true);
   useEffect(() => {
     let live = true;
+    inHall.current = true;
     api.loadState().then(
-      (s) => live && setProgress(parseProgress(s)),
+      (s) => {
+        if (!live) return;
+        const p = parseProgress(s);
+        setProgress(p);
+        // Asked now, so the press saves at once: a door can’t wait for a save not yet sent.
+        if (!shuts(p)) return;
+        setSong('asking');
+        songsSaved().then(
+          (kept) => live && setSong(kept),
+          (error: unknown) => {
+            console.error(error);
+            if (live) setSong('unknown');
+          },
+        );
+      },
       () => live && setFailed(true),
     );
     // The ratings only add a line in the rank's panel (#180): without them it says none yet.
@@ -139,6 +161,7 @@ export function Courtyard({
     );
     return () => {
       live = false;
+      inHall.current = false;
     };
   }, [api]);
   if (failed) return <FailedCard>The inn’s ledger couldn’t be read.</FailedCard>;
@@ -152,20 +175,31 @@ export function Courtyard({
   };
 
   const startAgain = async () => {
+    if (askingAgain.current) return;
     setStartFailed(false);
-    let next = startOver(progress);
-    // Shown before anything is asked, so the way back can’t be pressed twice.
+    let kept = song === true;
+    if (song === 'unknown') {
+      askingAgain.current = true;
+      try {
+        kept = await songsSaved();
+      } catch (error) {
+        console.error(error);
+        setStartFailed(true);
+        return;
+      } finally {
+        askingAgain.current = false;
+      }
+      // Gone from the hall meanwhile: saved now, it would land on top of what they do there.
+      if (!inHall.current) return;
+    }
+    const next = { ...startOver(progress), ...(kept && { songKept: true }) };
     setProgress(next);
     try {
-      // Placed past the singer’s corner: it stays open if a song of theirs would be shut away.
-      if (songOpen(progress) && !songOpen(next) && (await songsSaved())) {
-        next = { ...next, songKept: true };
-        setProgress(next);
-      }
-      await api.saveState(next);
+      // On its way at once, so a door opened now waits for it.
+      await api.saveState(next, { keep: false });
     } catch (error) {
       console.error(error);
-      // A refused state is kept for the next door (subjectApi), so the old one is written back.
+      // It may have landed with only the answer lost, so the old state is written back.
       // Waited for, so it can't land on top of a second try.
       await api.saveState(progress).catch((e: unknown) => console.error(e));
       setProgress(progress);
@@ -343,12 +377,14 @@ export function Courtyard({
           : `${known} / ${lettersUpTo(LESSONS.length).length} letters`}
       </p>
       <Ratings ratings={ratings} />
-      <StartOver
-        placed={progress.placed}
-        from="lesson 1"
-        failed={startFailed}
-        onStart={() => void startAgain()}
-      />
+      {song !== 'asking' && (
+        <StartOver
+          placed={progress.placed}
+          from="lesson 1"
+          failed={startFailed}
+          onStart={() => void startAgain()}
+        />
+      )}
     </>
   );
 
