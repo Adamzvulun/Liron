@@ -1100,7 +1100,7 @@ test.describe('the party feed and sharing (task 3.3)', () => {
     await expect(page.getByRole('region', { name: 'Word in the square' })).toHaveCount(0);
     await page.goto('/');
     await page.getByRole('link', { name: 'Settings' }).click();
-    await expect(page.getByRole('switch', { name: 'Clicks and chimes' })).toBeVisible();
+    await expect(page.getByRole('slider', { name: 'Clicks and chimes' })).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Share my milestones' })).toHaveCount(0);
     // Nor a heading over nothing: they can't invite either.
     await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();

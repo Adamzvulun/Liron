@@ -1,5 +1,6 @@
 import { FitWord } from '../ArabicText.tsx';
 import { useEffect, useRef, useState } from 'react';
+import { recording } from '../../../core/sound/sound.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { PartnerError, type CoachTip, type InnTurn } from '../../../core/partner.ts';
 import { leftBehind } from '../../../core/auth/pageAccount.ts';
@@ -105,7 +106,9 @@ function HearIt({
   // A refused play() (a browser that no longer counts the tap) keeps the button: the audio is kept.
   const play = (url: string) => {
     setState('idle');
-    new Audio(url).play().catch(() => undefined);
+    recording(url)
+      .play()
+      .catch(() => undefined);
   };
   const press = () => {
     if (state === 'loading') return;

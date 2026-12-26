@@ -103,7 +103,8 @@
 
 /* Tab scrolls to what takes the focus only; this brings the rest of its row, and the ring, with it. */
 .settings__press,
-.settings__switch {
+.settings__switch,
+.settings__slider {
   scroll-margin-block: var(--space-6) calc(3 * var(--space-6));
 }
 
@@ -232,6 +233,82 @@
   }
 }
 
+/* A volume: its name and level, and the slider across the row under them. */
+.settings__name {
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+
+.settings__value {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.settings__slider {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .settings__slider {
+    height: 44px;
+  }
+}
+
+.settings__slider::-webkit-slider-runnable-track {
+  height: 8px;
+  background: var(--stone);
+}
+
+.settings__slider::-moz-range-track {
+  height: 8px;
+  background: var(--stone);
+}
+
+/* The switch's block, on a track. */
+.settings__slider::-webkit-slider-thumb {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  margin-top: -8px;
+  border: 3px solid var(--board-line);
+  border-radius: 0;
+  outline: 2px solid var(--cream);
+  outline-offset: -5px;
+  background: var(--teal);
+  appearance: none;
+}
+
+.settings__slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--board-line);
+  border-radius: 0;
+  outline: 2px solid var(--cream);
+  outline-offset: -5px;
+  background: var(--teal);
+}
+
+.settings__slider:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+@container (max-width: 10em) {
+  .settings__value {
+    grid-column: 1;
+    text-align: left;
+  }
+}
+
 /* What a row opens. */
 .settings__part,
 .settings__form {
@@ -321,5 +398,24 @@
 
   .settings__switch::after {
     display: none;
+  }
+
+  /* The track and thumb are flat colors too: the system's ink, which forced colors keeps. */
+  .settings__slider::-webkit-slider-runnable-track {
+    background: Highlight;
+  }
+
+  .settings__slider::-moz-range-track {
+    background: Highlight;
+  }
+
+  .settings__slider::-webkit-slider-thumb {
+    border-color: CanvasText;
+    background: Highlight;
+  }
+
+  .settings__slider::-moz-range-thumb {
+    border-color: CanvasText;
+    background: Highlight;
   }
 }

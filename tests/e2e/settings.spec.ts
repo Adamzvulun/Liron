@@ -56,12 +56,14 @@ test('a row opens and closes from the keyboard, right under itself, and keeps th
 });
 
 test('a press anywhere on a row counts, its line and its right end too', async ({ page }) => {
-  const clicks = page.getByRole('switch', { name: 'Clicks and chimes' });
-  const was = await clicks.isChecked();
-  const row = await page.getByText('Clicks and chimes').locator('..').boundingBox();
+  const share = page.getByRole('switch', { name: 'Share my milestones' });
+  const was = await share.isChecked();
+  const line = page.locator('.settings__row', { has: share });
+  await line.scrollIntoViewIfNeeded();
+  const row = await line.boundingBox();
   if (!row) throw new Error('no row');
   await page.mouse.click(row.x + row.width / 2, row.y + row.height - 6);
-  await expect(clicks).toBeChecked({ checked: !was });
+  await expect(share).toBeChecked({ checked: !was });
   await page.getByText('Where our words come from').click({ force: true });
   await expect(page.getByRole('link', { name: 'Maknuune' })).toBeVisible();
 });
@@ -79,8 +81,9 @@ for (const width of [320, 412, 640, 1280])
         .locator('.settings__row', { hasText: 'Movement on the square' })
         .evaluateAll((rows) => rows.reduce((h, row) => h + row.getBoundingClientRect().height, 0));
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
-      // With “Your stories” (#1487), Report a problem (#1515) and What’s new (#1511): 1,518 measured.
-      expect(height - extra).toBeLessThan(1532);
+      // With “Your stories” (#1487), Report a problem (#1515) and What’s new (#1511), and #1531's
+      // two switch rows (101 px on a phone) become four slider rows (317 px): 1,734 measured.
+      expect(height - extra).toBeLessThan(1748);
     }
     for (const row of await page.locator('.settings__row').all())
       expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
