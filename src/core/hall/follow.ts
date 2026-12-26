@@ -2,5 +2,8 @@
 // subject has to know.
 import { createContext } from 'react';
 
-/** Follows this hall's story again, resolving false if it couldn't be saved. Null while it is on. */
-export const FollowContext = createContext<(() => Promise<boolean>) | null>(null);
+/**
+ * Follows this hall's story again, resolving false if it couldn't be saved. Null while it is on,
+ * 'unread' while the choice is still on its way: the bar holds its place and asks for nothing.
+ */
+export const FollowContext = createContext<(() => Promise<boolean>) | 'unread' | null>(null);

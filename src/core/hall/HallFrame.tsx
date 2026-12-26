@@ -234,12 +234,19 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
   }, [userId, subject, storyId]);
   // The story is off (#1487): the bar says so, and offers it again where Go was.
   const follow = useContext(FollowContext);
-  const off = follow !== null;
+  const unread = follow === 'unread';
+  const off = typeof follow === 'function';
+  // The buttons come as the choice does: a double tap under way there presses nothing.
+  const wasUnread = useRef(unread);
+  useLayoutEffect(() => {
+    if (wasUnread.current && !unread) guardTap();
+    wasUnread.current = unread;
+  }, [unread]);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   const sending = useRef(false);
   const followAgain = () => {
-    if (!follow || sending.current) return;
+    if (!off || sending.current) return;
     sending.current = true;
     // Go comes where this button was: the second of a double tap presses nothing.
     guardTap();
@@ -393,6 +400,8 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
   const bar = next && (
     <NextBar
       key="next"
+      // Hidden, not gone: the bar keeps its size, and there is nothing to read out or press.
+      className={unread ? 'hall-next--unread' : undefined}
       icon={next.icon}
       heading={
         <Button

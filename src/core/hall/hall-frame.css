@@ -987,3 +987,9 @@ button.hall-sign:active {
     outline: 3px solid Highlight;
   }
 }
+
+/* The choice of stories is still on its way (#1487): no next step, in its place. */
+.hall-next--unread .hall-next__line,
+.hall-next--unread .hall-next__go {
+  visibility: hidden;
+}

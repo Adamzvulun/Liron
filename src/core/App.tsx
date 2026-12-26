@@ -980,7 +980,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     <LookContext.Provider value={state.profile?.avatar ?? DEFAULT_LOOK}>
                       <FollowContext
                         value={
-                          isOff(on, resident.id) ? () => player.setSubject(resident.id, true) : null
+                          !on && !state.error
+                            ? 'unread'
+                            : isOff(on, resident.id)
+                              ? () => player.setSubject(resident.id, true)
+                              : null
                         }
                       >
                         <Hall api={api} />

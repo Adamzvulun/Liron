@@ -98,6 +98,9 @@ interface Account {
   save: 'works' | 'fails' | 'hangs';
   /** How long the profile takes to arrive, in ms. */
   slow: number;
+  /** The profile is answered when this resolves. */
+  gate?: Promise<unknown>;
+  unread?: true;
 }
 const account = (off: string[] = [], guide: string[] = GUIDE_SAID): Account => ({
   off,
@@ -119,6 +122,8 @@ async function play(
   await page.route('**/rest/v1/profiles*', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     await new Promise((done) => setTimeout(done, server.slow));
+    await server.gate;
+    if (server.unread) return route.fulfill({ status: 500, json: { message: 'boom' } });
     const row = {
       display_name: 'Adam',
       title: '',
@@ -799,4 +804,75 @@ test('the Arena says it is opening while the choice of stories is still on its w
   await page.goto('/arena');
   await expect(page.locator('.place-wait--answer')).toHaveText('Opening the gates…');
   await expect(page.locator('.place-wait--answer')).toHaveCount(0, { timeout: 10_000 });
+});
+
+/** The hall's bar, opened by its link while the choice of stories is still on its way. */
+async function early(page: Page, server: Account, story: Story) {
+  let answer = () => {};
+  server.gate = new Promise<void>((done) => (answer = done));
+  await play(page, server);
+  await page.goto(story.path);
+  const chapter = page.locator('.hall-next__chapter');
+  await expect(chapter).toBeVisible();
+  const line = page.locator('.hall-next__line');
+  const go = page.locator('.hall-next__go');
+  // Nothing that asks for the player, seen or read out, and nothing to press.
+  await expect(line).toBeHidden();
+  await expect(go).toBeHidden();
+  await expect(follow(page)).toHaveCount(0);
+  await expect(offLine(page)).toHaveCount(0);
+  return { answer, chapter, line, go, bar: page.locator('.hall-next') };
+}
+
+for (const story of [MORSE, ARABIC]) {
+  test(`${story.hall} on a slow line, off: no next step flashes up before “${FOLLOW}”`, async ({
+    page,
+  }) => {
+    const { answer, chapter, go } = await early(page, account([story.id]), story);
+    await chapter.focus();
+    answer();
+    await expect(follow(page)).toBeVisible();
+    await expect(offLine(page)).toBeVisible();
+    await expect(go).toHaveCount(0);
+    await expect(chapter).toBeFocused();
+  });
+
+  test(`${story.hall} on a slow line, on: the next step comes where the bar held its place`, async ({
+    page,
+  }) => {
+    const { answer, chapter, line, go, bar } = await early(page, account(), story);
+    await chapter.focus();
+    const before = await box(bar);
+    answer();
+    await expect(line).toBeVisible();
+    await expect(go).toBeVisible();
+    expect(await box(bar)).toEqual(before);
+    await expect(chapter).toBeFocused();
+  });
+}
+
+test('a tap just before the choice arrives, and its second, don’t follow the story', async ({
+  page,
+}) => {
+  const server = account(['morse']);
+  const { answer, go } = await early(page, server, MORSE);
+  // Where Go stands, and “Follow this story again” will: the bar’s right end.
+  await page.exposeFunction('answerNow', answer);
+  await page.evaluate(() => {
+    const { answerNow } = window as unknown as { answerNow: () => void };
+    addEventListener('click', () => answerNow(), { once: true });
+  });
+  await doublePress(page, go, onPhone(), { gap: 300 });
+  await expect(follow(page)).toBeVisible();
+  expect(server.saves).toEqual([]);
+});
+
+test('a choice that can’t be read leaves the hall’s bar as it was', async ({ page }) => {
+  const server = account(['morse']);
+  server.unread = true;
+  await play(page, server);
+  await page.goto(MORSE.path);
+  await expect(page.locator('.hall-next__line')).toBeVisible();
+  await expect(page.locator('.hall-next__go')).toBeVisible();
+  await expect(follow(page)).toHaveCount(0);
 });
