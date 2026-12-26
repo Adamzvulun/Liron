@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import {
   MAX_NAME_LENGTH,
+  cleanName,
   type Award,
   type Chest,
   type ChestContents,
@@ -14,6 +15,7 @@ import {
   type Wallet,
   Unreachable,
   MARKET_UNREACHED,
+  WARE_GONE,
 } from '../progress/store.ts';
 import { reportError } from '../errorReport.ts';
 import { plaques, type MyAchievements } from '../achievements/achievements.ts';
@@ -178,7 +180,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         : /already owned/.test(m)
           ? 'You already have this.'
           : /not for sale today/.test(m)
-            ? 'That’s gone; the stall has new wares today.'
+            ? WARE_GONE
             : null;
       if (why) {
         // The purse or the stall moved elsewhere: show them as they are (#1418).
@@ -370,7 +372,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     },
     /** Saves the player's name (trimmed, at most 40 characters). Returns false if refused. */
     async setDisplayName(name: string): Promise<boolean> {
-      const clean = name.trim().replace(/\s+/g, ' ');
+      const clean = cleanName(name);
       if (clean.length > MAX_NAME_LENGTH) return false;
       const before = state.profile;
       // With no save running, the name shown is the saved one.

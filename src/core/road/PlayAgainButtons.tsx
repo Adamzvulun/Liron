@@ -16,7 +16,7 @@ export function PlayAgainButtons() {
     <>
       <Button onClick={playing.back}>Back to your journey</Button>
       <Button kind="plain" onClick={playing.again}>
-        Play again
+        {playing.first ? 'Play once more' : 'Play again'}
       </Button>
     </>
   );
