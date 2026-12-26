@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { DEFAULT_LOOK } from '../avatar/looks.ts';
+import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { memoryStore, Unreachable } from '../progress/store.ts';
 import { subjectApi } from '../progress/subjectApi.ts';
 import { supabaseStore } from '../progress/supabaseStore.ts';
@@ -794,6 +794,85 @@ describe('the player’s look', () => {
     await offline.load();
     expect(await offline.setAvatar(DEFAULT_LOOK)).toBe(false);
     expect(offline.getSnapshot().profile?.avatar).toEqual(look);
+  });
+
+  it('keeps a newer saved look when an older save fails after it', async () => {
+    const store = memoryStore();
+    let fail = () => {};
+    vi.spyOn(store, 'setAvatar').mockImplementationOnce(
+      () => new Promise((_, no) => (fail = () => no(new Error('offline')))),
+    );
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    const older = player.setAvatar({ ...DEFAULT_LOOK, hair: 'curly' });
+    await player.setAvatar({ ...DEFAULT_LOOK, hair: 'long' });
+    fail();
+    expect(await older).toBe(false);
+    expect(player.getSnapshot().profile?.avatar.hair).toBe('long');
+  });
+
+  /** Saves the looks one after another, each left to be answered by hand. */
+  async function slow(...hairs: Look['hair'][]) {
+    const store = memoryStore();
+    const answers: ((ok: boolean) => void)[] = [];
+    vi.spyOn(store, 'setAvatar').mockImplementation(
+      () =>
+        new Promise(
+          (done, no) => void answers.push((ok) => (ok ? done() : no(new Error('offline')))),
+        ),
+    );
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    const saves = hairs.map((hair) => player.setAvatar({ ...DEFAULT_LOOK, hair }));
+    const answer = async (i: number, ok: boolean) => {
+      answers[i]?.(ok);
+      await saves[i];
+    };
+    return { answer, hair: () => player.getSnapshot().profile?.avatar.hair };
+  }
+
+  it('keeps a name saved while the look was out, when the look fails', async () => {
+    const store = memoryStore();
+    let fail = () => {};
+    vi.spyOn(store, 'setAvatar').mockImplementationOnce(
+      () => new Promise((_, no) => (fail = () => no(new Error('offline')))),
+    );
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    const saving = player.setAvatar({ ...DEFAULT_LOOK, hair: 'curly' });
+    await player.setDisplayName('Adam');
+    fail();
+    expect(await saving).toBe(false);
+    expect(player.getSnapshot().profile?.displayName).toBe('Adam');
+  });
+
+  it('goes back to the saved look when the newer save fails and then the older', async () => {
+    const { answer, hair } = await slow('curly', 'long');
+    await answer(1, false);
+    expect(hair()).toBe('curly');
+    await answer(0, false);
+    expect(hair()).toBe(DEFAULT_LOOK.hair);
+  });
+
+  it('ends on the stored look after three saves, whatever works and in any order', async () => {
+    const picked = ['curly', 'long', 'bun'] as const;
+    const orders = [
+      [0, 1, 2],
+      [0, 2, 1],
+      [1, 0, 2],
+      [1, 2, 0],
+      [2, 0, 1],
+      [2, 1, 0],
+    ];
+    for (let mask = 0; mask < 8; mask++) {
+      const works = picked.map((_, i) => (mask & (1 << i)) !== 0);
+      const held = picked.filter((_, i) => works[i]).at(-1) ?? DEFAULT_LOOK.hair;
+      for (const order of orders) {
+        const { answer, hair } = await slow(...picked);
+        for (const i of order) await answer(i, works[i] ?? false);
+        expect(hair(), `${works.join()} answered ${order.join()}`).toBe(held);
+      }
+    }
   });
 });
 
