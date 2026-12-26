@@ -858,6 +858,31 @@ test('after a click on Start over or Hear it, or a form closed by mouse, Space k
   await keys('the form, closed by mouse');
 });
 
+test('a click there, then keying with the mouse on the brass key: Space still keys', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'a computer');
+  await sitAtKey(page);
+  const both = async (after: string) => {
+    await morseKey(page).click({ delay: 60 });
+    await page.keyboard.press('Space', { delay: 60 });
+    await expect(reading(page), after).toHaveText(/^([IAMN]|[ET] ?[ET])$/);
+    await expect(form(page), after).toHaveCount(0);
+  };
+  await inDrill(page, 'Start over').click();
+  await both('a click on Start over');
+  await inDrill(page, 'Start over').click();
+  await aMoment(page);
+  await inDrill(page, 'Hear it').click();
+  await both('a click on Hear it');
+  await inDrill(page, 'Start over').click();
+  await aMoment(page);
+  await openForm(page);
+  await close(page);
+  await both('the form, closed by mouse');
+});
+
 test('“Hear it” in the sending drill is silent under the form', async ({ page }) => {
   await listenForTones(page);
   await sitAtKey(page);

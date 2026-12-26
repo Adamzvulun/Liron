@@ -2,8 +2,8 @@
 // brought to by keyboard still takes it, as buttons do. One a click or tap left the focus on
 // doesn’t (#1574). `:focus-visible` can’t tell at the key press: the press itself turns it on.
 
-/** The button a finger or mouse used last. */
-let pointed: Element | null = null;
+/** Buttons a finger or mouse used, until the keyboard reaches them again. */
+const pointed = new WeakSet<Element>();
 /** The last press was one inside a dialog: what gets the focus back was left by it. */
 let fromDialog = false;
 
@@ -14,7 +14,8 @@ if (typeof document !== 'undefined') {
     ({ target }) => {
       if (!(target instanceof Element)) return;
       fromDialog = inDialog(target);
-      if (!fromDialog) pointed = target.closest('button');
+      const button = target.closest('button');
+      if (button && !fromDialog) pointed.add(button);
     },
     true,
   );
@@ -24,9 +25,8 @@ if (typeof document !== 'undefined') {
     ({ target }) => {
       if (!(target instanceof Element)) return;
       // Reached by Tab, or given back after a key: the keyboard’s again.
-      if (target.matches(':focus-visible')) {
-        if (target === pointed) pointed = null;
-      } else if (fromDialog && !inDialog(target)) pointed = target;
+      if (target.matches(':focus-visible')) pointed.delete(target);
+      else if (fromDialog && !inDialog(target)) pointed.add(target);
     },
     true,
   );
@@ -39,7 +39,7 @@ if (typeof document !== 'undefined') {
 export function spaceIsForButton(target: EventTarget | null): boolean {
   const button = target instanceof Element ? target.closest('button') : null;
   if (!button) return false;
-  if (button !== pointed) return true;
+  if (!pointed.has(button)) return true;
   button.blur();
   return false;
 }
