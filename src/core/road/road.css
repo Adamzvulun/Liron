@@ -234,3 +234,9 @@ button.road__next:focus-visible {
 :not(.lesson__actions) > .road-next__go {
   margin-bottom: 12px;
 }
+
+/* What was missed on a replay's end card (ReplayEnd): full width in a centered one. */
+.lesson__missed {
+  align-self: stretch;
+  margin-bottom: var(--space-3);
+}

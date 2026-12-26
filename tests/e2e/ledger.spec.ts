@@ -50,7 +50,7 @@ test.describe('the ledger in Your House (#314)', () => {
     await page.goto('/house#ledger');
     const tower = page.getByRole('region', { name: 'Signal Tower' });
     await expect(tower).toContainText('Characters learned12 of');
-    await expect(tower).toContainText('Copy speed14 wpm');
+    await expect(tower).toContainText('Copy speed10 wpm');
     await expect(tower).toContainText('Sending speed15 wpm');
     await expect(tower).toContainText('Recognition best31');
     await expect(tower).toContainText('This week: 1 new character met, 2 reviews.');

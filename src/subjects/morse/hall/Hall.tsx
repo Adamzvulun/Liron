@@ -8,6 +8,7 @@ import type { HallStation } from '../../../core/hall/StationSign.tsx';
 import type { SkillRating, SubjectApi } from '../../../core/subject.ts';
 import {
   charWpmOf,
+  speedOf,
   parseProgress,
   pendingTrial,
   unlockedChars,
@@ -26,7 +27,7 @@ import { farOpen, farPassed } from '../qso/farStation.ts';
 import { onAirToday, radioDay } from '../qso/onAir.ts';
 import { HOME, roomOf, type RoomId } from './rooms.ts';
 import { SpeedDial } from './SpeedDial.tsx';
-import { morseStoryId } from './storyId.ts';
+import { morseStory } from './storyId.ts';
 import './hall.css';
 
 // Inside the Signal Tower (#1005, ADR 0070): two rooms in the halls' shared frame. The ground
@@ -275,23 +276,18 @@ export function Hall({
     },
   ];
 
-  /** The chapter's trial is behind you: only after the last chapter, the beacon relit. */
-  const passed = !!quest && progress.trials.includes(quest.chapter.number);
-  const storyId = morseStoryId(progress);
-  const story = (heldStart: boolean) =>
-    quest && (
-      <>
-        <p>Main questline · {quest.chapter.questline}</p>
-        {/* At its start the chapter's opening comes before the first lamp's line (#1009). */}
-        {(heldStart || storyId?.endsWith(':intro')) && quest.beat && (
-          <blockquote className="tower__beat">{quest.chapter.intro}</blockquote>
-        )}
-        <blockquote className="tower__beat">
-          {passed ? quest.chapter.outro : (quest.beat ?? quest.chapter.intro)}
-        </blockquote>
-        <RoadLine answer={road} onOpen={(door) => onOpen(door as HallDoor)} />
-      </>
-    );
+  const told = morseStory(progress, road);
+  const story = (heldStart: boolean) => (
+    <>
+      <p>Main questline · {road.questline}</p>
+      {/* At its start the chapter's opening comes before the first lamp's line (#1009). */}
+      {(heldStart || told.id.endsWith(':intro')) && told.line !== told.intro && (
+        <blockquote className="tower__beat">{told.intro}</blockquote>
+      )}
+      <blockquote className="tower__beat">{told.line}</blockquote>
+      <RoadLine answer={road} onOpen={(door) => onOpen(door as HallDoor)} />
+    </>
+  );
 
   const standing = (
     <>
@@ -318,8 +314,7 @@ export function Hall({
         <div>
           <dt>Speed</dt>
           <dd>
-            {Math.min(progress.effWpm, charWpmOf(progress))}{' '}
-            <small>wpm, letters at {charWpmOf(progress)}</small>
+            {speedOf(progress).effWpm} <small>wpm, letters at {charWpmOf(progress)}</small>
           </dd>
         </div>
       </dl>
@@ -346,11 +341,9 @@ export function Hall({
         next={{
           room: roomOf(nowDoor),
           icon: ICONS.lessons,
-          chapter: quest
-            ? `Chapter ${quest.chapter.number}: ${quest.chapter.title}`
-            : road.questline,
+          chapter: `Chapter ${told.number}: ${told.title}`,
           story,
-          storyId: storyId ? { subject: api.subjectId, id: storyId } : undefined,
+          storyId: { subject: api.subjectId, id: told.id },
           line: road.now.kind === 'step' ? road.now.step.invite : road.now.line,
           onGo: nowDoor === HALL_DOOR ? undefined : () => onOpen(nowDoor as HallDoor),
         }}
