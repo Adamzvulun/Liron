@@ -239,6 +239,7 @@ export function Message({ client = supabase }: { client?: Client | null }) {
     // Nothing to replace, or our own is there: `post` settles that one and sends nothing.
     if (on === null || (on !== 'unread' && maybe.current === said && on.text.trim() === said))
       return postIt(c);
+    setAsking(false); // Clear may have been pressed while the board was read
     setReplacing(on === 'unread' ? 'unread' : 'up');
     setFocus('msg-post-keep');
     return null;

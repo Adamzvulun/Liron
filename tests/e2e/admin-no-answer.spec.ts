@@ -638,3 +638,29 @@ test('after a Post that didn’t arrive, posting again asks before it replaces (
   await expect(panel.getByText('Posted.')).toBeVisible();
   expect(posts).toBe(2);
 });
+
+test('Clear pressed while Post still reads the board leaves one question (#1415)', async ({
+  page,
+}) => {
+  await listed(page, true);
+  let release = () => {};
+  const slow = new Promise<void>((done) => (release = done));
+  // The read at the press is held; the one that shows the board is not.
+  let hold = false;
+  await page.route('**/rest/v1/announcements*', async (route) => {
+    if (hold) await slow;
+    await route.fulfill({ json: [{ text: 'Old news' }] });
+  });
+  const panel = await open(page, 'Tools');
+  await panel.getByLabel('Message', { exact: true }).fill('Tonight');
+  await expect(panel.getByText('Old news')).toBeVisible();
+  hold = true;
+  await panel.getByRole('button', { name: 'Post' }).click();
+  await pastDoubleTap(page);
+  await panel.getByRole('button', { name: 'Clear' }).click();
+  await expect(panel.getByRole('button', { name: 'Yes, clear' })).toBeVisible();
+  release();
+  await expect(panel.getByRole('button', { name: 'Yes, post' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Yes, clear' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Keep', exact: true })).toHaveCount(1);
+});

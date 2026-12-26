@@ -3,7 +3,8 @@
 import type { Locator, Page, Route } from '@playwright/test';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import { expect, pastDoubleTap, test } from './fixtures.ts';
-import { listed, noHistory, thirtyDays } from './keeper.ts';
+import { atAal1, listed, noHistory, thirtyDays } from './keeper.ts';
+import { fakeSession } from './fake-supabase.ts';
 
 const SCREEN = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } };
 
@@ -557,6 +558,50 @@ test('87: after a Try again that fails too, Escape still closes the room', async
   await again.press('Enter');
   await expect(room(page).locator('.admin-door')).toBeFocused();
   await expect(again).toBeVisible();
+  await pastDoubleTap(page);
+  await page.keyboard.press('Escape');
+  await expect(room(page)).toHaveCount(0);
+});
+
+test('87: when Try again leads to the code screen, the code box has the focus', async ({
+  page,
+}) => {
+  await atAal1(page, [{ id: 'f1', factor_type: 'totp', status: 'verified' }]);
+  let mended = false;
+  await rpc(page, 'is_admin', (route) =>
+    mended
+      ? route.fulfill({ json: false })
+      : route.fulfill({ status: 500, json: { message: 'boom' } }),
+  );
+  await page.goto('/admin');
+  const again = room(page).getByRole('button', { name: 'Try again' });
+  await expect(again).toBeVisible();
+  mended = true;
+  await press(page, again);
+  const box = room(page).getByLabel('6-digit code');
+  await expect(box).toBeVisible();
+  await expect(box).toBeFocused();
+});
+
+test('87: after Verify opens the room, the keyboard is still in it', async ({ page }) => {
+  await atAal1(page, [{ id: 'f1', factor_type: 'totp', status: 'verified' }]);
+  let verified = false;
+  await rpc(page, 'is_admin', (route) => route.fulfill({ json: verified }));
+  await page.route('**/auth/v1/factors/f1/challenge', (route) =>
+    route.fulfill({ json: { id: 'c1', type: 'totp', expires_at: 4102444800 } }),
+  );
+  await page.route('**/auth/v1/factors/f1/verify', (route) => {
+    verified = true;
+    return route.fulfill({ json: fakeSession() });
+  });
+  await page.route('**/auth/v1/token?grant_type=refresh_token', (route) =>
+    route.fulfill({ json: fakeSession() }),
+  );
+  await page.goto('/admin');
+  await room(page).getByLabel('6-digit code').fill('123456');
+  await press(page, room(page).getByRole('button', { name: 'Verify' }));
+  await expect(room(page).getByRole('tab')).toHaveCount(4);
+  await expect(room(page).getByRole('button', { name: 'Close the keeper’s room' })).toBeFocused();
   await pastDoubleTap(page);
   await page.keyboard.press('Escape');
   await expect(room(page)).toHaveCount(0);

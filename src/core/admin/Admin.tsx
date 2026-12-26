@@ -143,20 +143,26 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
 
 /**
  * The door while it is asked at, and when that fails: one box, so the keyboard keeps its place from
- * one to the other. Once it opens, that place goes back to the sheet's first stop, its × (#1415).
+ * one to the other. It takes a place that fell (Verify goes with its screen), and once it opens
+ * hands it to the sheet's first stop, its ×, unless the screen behind has taken it (#1415).
  */
 function Door({ children }: { children: ReactNode }) {
   const at = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = at.current;
+    if (document.activeElement === document.body) el?.focus();
     return () => {
       if (!el?.contains(document.activeElement)) return;
       const sheet = el.closest('[role="dialog"]');
-      queueMicrotask(() => sheet?.querySelector<HTMLElement>('[data-autofocus]')?.focus());
+      // By then the code box has taken its own focus.
+      queueMicrotask(() => {
+        if (document.activeElement === document.body)
+          sheet?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+      });
     };
   }, []);
   return (
-    <div ref={at} className="admin-door">
+    <div ref={at} className="admin-door" tabIndex={-1}>
       {children}
     </div>
   );
