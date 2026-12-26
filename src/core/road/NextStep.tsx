@@ -1,7 +1,8 @@
 // The first button at the end of every session, trial and round (docs/game/the-road.md §6):
 // "Next: ⟨the road's next step⟩", going straight to that step's door, under the title and the
 // line of story of any step this session finished. Outside a hall it shows nothing, or only the
-// screen’s own button if it was given that one (`again`).
+// screen’s own button if it was given that one (`again`). A step played again (replay.ts) ends
+// with that screen's two buttons instead.
 import {
   useCallback,
   useContext,
@@ -13,6 +14,8 @@ import {
 } from 'react';
 import { HALL_DOOR } from './road.ts';
 import { RoadHereContext, type RoadHere, type RoadReading } from './roadHere.ts';
+import { PlayAgainButtons } from './PlayAgainButtons.tsx';
+import { usePlayingAgain } from './replay.ts';
 import { Button } from '../ui/Button.tsx';
 import { guardPage } from '../player/useDialogFocus.ts';
 import { focusStation } from '../ui/screenFocus.ts';
@@ -101,6 +104,7 @@ export function NextStep({
   told?: string;
 }) {
   const here = useContext(RoadHereContext);
+  const playing = usePlayingAgain();
   const [now, setNow] = useState<RoadReading | null>(null);
   /** The steps this screen announces, fixed when it reads the road (it tells the hall, below). */
   const [finished, setFinished] = useState<RoadReading['done'] | null>(null);
@@ -159,6 +163,8 @@ export function NextStep({
       </Button>
     );
   };
+  // A step played again finishes nothing and goes nowhere on the road.
+  if (playing) return <PlayAgainButtons />;
   const text = here?.text ?? ((w: string) => w);
   // Each in its own place, so the screen's button stays the same one when the road arrives.
   return (

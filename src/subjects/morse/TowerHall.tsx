@@ -5,6 +5,8 @@ import type { SubjectApi } from '../../core/subject.ts';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Hall, type HallDoor } from './hall/Hall.tsx';
 import { HOME, pictureOf, roomOf } from './hall/rooms.ts';
+import { Journey } from '../../core/road/Journey.tsx';
+import { morseJourney } from './journey.tsx';
 import { useStation } from '../../core/station.ts';
 import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { KochLesson } from './lesson/Lesson.tsx';
@@ -47,6 +49,7 @@ const DOORS: readonly HallDoor[] = [
   'radio',
   'wire',
   'beacon',
+  'journey',
 ];
 
 /**
@@ -55,7 +58,7 @@ const DOORS: readonly HallDoor[] = [
  * Codebook's words (#154), and the rank trials: the Lamp Signal (#175), the Night Watch (#179) and
  * the Far Station (#178), and the Radio Room on the air (E16). Opening a door with ?open=koch, ?open=recognition, ?open=trial,
  * ?open=sending, ?open=lamp, ?open=words, ?open=watch, ?open=far or ?open=radio in the address goes straight
- * there (for tests). For an admin, &level=<n> adds the lesson (koch, recognition) or chapter (trial, words)
+ * there (for tests), and ?open=journey to the road’s own screen. For an admin, &level=<n> adds the lesson (koch, recognition) or chapter (trial, words)
  * to view; anyone else's is ignored. The finale, Forty Winters (task 4.2), opens with ?open=beacon.
  */
 export function TowerHall({ api }: { api: SubjectApi }) {
@@ -66,7 +69,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
   const [opened] = useState<'hall' | HallDoor>(() =>
     opening === 'rush' ? 'words' : (DOORS.find((d) => d === opening) ?? 'hall'),
   );
-  const { view, show, room, setRoom, left } = useStation(opened, DOORS, roomOf);
+  const { view, show, visit, over, room, setRoom, left } = useStation(opened, DOORS, roomOf);
   // Counts doors opened from a result screen, so the same door opens afresh.
   const [round, setRound] = useState(0);
   // The admin check runs once, and only when a level is asked for; the doors wait for it.
@@ -87,6 +90,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
     [show],
   );
   const toHall = useCallback(() => show('hall'), [show]);
+  const back = useCallback(() => window.history.back(), []);
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
@@ -97,8 +101,24 @@ export function TowerHall({ api }: { api: SubjectApi }) {
           room={room}
           onRoom={setRoom}
           onOpen={show}
-          from={HOME[left]}
+          from={left === 'journey' ? left : HOME[left]}
           firstVisit={firstVisit}
+        />
+      </RetryBoundary>
+    );
+  if (view === 'journey')
+    return (
+      <RetryBoundary>
+        <Journey
+          api={api}
+          read={morseJourney}
+          hall="Tower hall"
+          place={pictureOf(view)}
+          onBack={toHall}
+          onOpen={go}
+          onVisit={(door) => visit(DOORS.find((d) => d === door) ?? 'journey')}
+          loading="Lighting the lamps…"
+          failed="The tower’s records couldn’t be read."
         />
       </RetryBoundary>
     );
@@ -106,7 +126,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
     <>
       {firstVisit}
       <StationPicture place={pictureOf(view)} />
-      <StepBack to="Tower hall" onBack={toHall} />
+      <StepBack to={over ? 'Your journey' : 'Tower hall'} onBack={over ? back : toHall} />
       {/* The road is inside, so it is read again too; a first-visit card is not. */}
       <RetryBoundary key={view}>
         <RoadGuide view={view} loadState={loadState} read={readRoad} go={go}>
