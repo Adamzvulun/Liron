@@ -798,19 +798,19 @@ export function CornerDecorate({
               <Reload calm="Reloading loses your changes." />
             </p>
           )}
-          <div className="deco__actions deco__actions--piece" inert={saving}>
+          <div className="deco__actions deco__actions--piece">
             {d.turnable && held && (
-              <Button kind="plain" onClick={d.spin}>
+              <Button kind="plain" busy={saving} onClick={d.spin}>
                 Turn {the(held.def)}
               </Button>
             )}
             {held && d.storable && (
-              <Button kind="plain" onClick={(e) => first(e) && store(e.detail > 0)}>
+              <Button kind="plain" busy={saving} onClick={(e) => first(e) && store(e.detail > 0)}>
                 Store {the(held.def)}
               </Button>
             )}
             {held && (
-              <Button kind="plain" onClick={(e) => first(e) && putBack()}>
+              <Button kind="plain" busy={saving} onClick={(e) => first(e) && putBack()}>
                 Put it back
               </Button>
             )}
@@ -831,8 +831,14 @@ export function CornerDecorate({
             )}
           </p>
           {/* Scrolls by itself, so the tray keeps its place while the line above is shown. */}
-          <div className="deco__more" inert={saving}>
-            <StylePickers styles={d.styles} draft={draft} onPick={d.setStyle} samples={samples} />
+          <div className="deco__more">
+            <StylePickers
+              styles={d.styles}
+              draft={draft}
+              onPick={d.setStyle}
+              samples={samples}
+              waits={saving}
+            />
             <Panel title="In the tray">
               <div ref={tray}>
                 {(sampleRoof || samples.length > 0) && <SampleNote roof={sampleRoof} />}
@@ -844,6 +850,7 @@ export function CornerDecorate({
                       <li key={def.id}>
                         <Button
                           kind="plain"
+                          busy={saving}
                           data-id={def.id}
                           onClick={(e) => {
                             if (!first(e)) return;

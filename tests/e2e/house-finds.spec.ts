@@ -178,6 +178,77 @@ test('A: “Try again for the roof” says it is reading, and says a second fail
   await expect(again).toBeFocused();
 });
 
+/** Every read of a room fails, the next roof read after `hold()` only when let go. */
+async function bothUnread(page: Page) {
+  let held: Promise<void> | null = null;
+  await page.route('**/rest/v1/rpc/my_home', async (route) => {
+    if (route.request().postData()?.includes('roof')) await held;
+    await route.fulfill({ status: 500, json: {} });
+  });
+  return () => {
+    let fail = () => {};
+    held = new Promise<void>((done) => (fail = done));
+    return () => {
+      held = null;
+      fail();
+    };
+  };
+}
+
+/** “Try again for the roof”, twice, under the room’s own failure line: said every time. */
+async function retriesSaid(page: Page, hold: () => () => Promise<void> | void, roomLine: RegExp) {
+  const again = button(page, 'Try again for the roof');
+  const unread = said(page, 'Couldn’t read your roof either.');
+  const reading = said(page, 'Reading your roof…');
+  await expect(again).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText(roomLine);
+  // Nothing of the roof until it is asked for.
+  await expect(page.getByText(/your roof(…| either)/)).toHaveCount(0);
+  for (const turn of [1, 2]) {
+    const fail = hold();
+    await aMoment(page);
+    await again.click();
+    await expect(reading, `press ${turn}`).toBeVisible();
+    await expect(unread).toHaveCount(0);
+    await fail();
+    await expect(unread, `press ${turn}`).toBeVisible();
+    await expect(reading).toHaveCount(0);
+    await expect(page.getByRole('alert')).toContainText(roomLine);
+  }
+}
+
+test('A: with the room unread too, “Try again for the roof” is still answered (#1417)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await signedIn(page, [], [], null, [], { owned: OWNED });
+  const hold = await bothUnread(page);
+  await page.goto('/house');
+  await retriesSaid(page, hold, /Your room couldn’t be loaded/);
+});
+
+test('A: and while a save still hangs over both reads (#1417)', async ({ page, isMobile }) => {
+  await page.clock.install();
+  await house(page);
+  await moveChest(page, isMobile);
+  await holdSave(page);
+  await doneAndLeave(page);
+  await toSquare(page).click();
+  await page
+    .getByRole('link', { name: /Your House/ })
+    .first()
+    .click();
+  await page.clock.runFor(11_000);
+  const again = button(page, 'Try again for the roof');
+  await expect(again).toBeVisible();
+  // Each read waits its ten seconds for the save, and gives up.
+  await retriesSaid(
+    page,
+    () => () => page.clock.runFor(11_000),
+    /Your last change may not be saved yet/,
+  );
+});
+
 for (const failsFirst of [false, true])
   test(`A: a bought roof read ${failsFirst ? 'after a failed try' : 'at the next try'} takes “reload to see it” with it (#1417)`, async ({
     page,
@@ -312,6 +383,12 @@ test.describe('E: the room shows what is being saved (#1441)', () => {
   }
 });
 
+/** The room as `moveChest` leaves it. */
+const movedChest: Layout = {
+  ...STARTER,
+  pieces: STARTER.pieces.map((p) => (p.id === 'home:chest' ? at(p.id, 6, 6) : p)),
+};
+
 test('M1: while “Saving…”, the room takes no move that the answer would drop (#1441)', async ({
   page,
   isMobile,
@@ -338,11 +415,7 @@ test('M1: while “Saving…”, the room takes no move that the answer would dr
 test('M1: nor does a piece in your hand as you press Done (#1441)', async ({ page, isMobile }) => {
   await house(page);
   await moveChest(page, isMobile);
-  const moved: Layout = {
-    ...STARTER,
-    pieces: STARTER.pieces.map((p) => (p.id === 'home:chest' ? at(p.id, 6, 6) : p)),
-  };
-  await lift(page, isMobile, moved, 'home:chest');
+  await lift(page, isMobile, movedChest, 'home:chest');
   const answer = await holdSave(page);
   await button(page, 'Done').click();
   await expect(button(page, 'Saving…')).toBeVisible();
@@ -362,6 +435,18 @@ test('M1: nor does a piece in your hand as you press Done (#1441)', async ({ pag
     await expect(button(page, 'Put it back')).toBeVisible();
     await stands(page, 'home:chest', [6, 6]);
   };
+  // Each looks and reads as waiting, keeps the focus it is given, and stays where it was.
+  const art = (name: string) =>
+    button(page, name).evaluate((el) => getComputedStyle(el).borderImageSource);
+  for (const name of ['Store the travel chest', 'Put it back', 'Pick up the chair']) {
+    await expect(button(page, name)).toBeDisabled();
+    // Drawn as Cancel is, which waits too.
+    expect(await art(name)).toBe(await art('Cancel'));
+  }
+  await button(page, 'Put it back').focus();
+  await page.keyboard.press('Enter');
+  await unchanged();
+  await expect(button(page, 'Put it back')).toBeFocused();
   await tap('Pick up the chair');
   await unchanged();
   await tap('Store the travel chest');
@@ -373,6 +458,27 @@ test('M1: nor does a piece in your hand as you press Done (#1441)', async ({ pag
   await unchanged();
   await answer(true);
   await expect(button(page, 'Decorate')).toBeVisible();
+});
+
+test('M1: a save that fails gives the buttons back, where they were (#1441)', async ({
+  page,
+  isMobile,
+}) => {
+  await house(page, { owned: [...OWNED, ...STYLES.map((s) => s.id)] });
+  await moveChest(page, isMobile);
+  await lift(page, isMobile, movedChest, 'home:chest');
+  const names = ['Store the travel chest', 'Put it back', 'Pick up the chair'];
+  const places = () =>
+    Promise.all(names.map((n) => button(page, n).evaluate((el) => (el as HTMLElement).offsetTop)));
+  const before = await places();
+  const answer = await holdSave(page);
+  await button(page, 'Done').click();
+  const wallpaper = page.getByRole('combobox', { name: /^Wallpaper/ });
+  await expect(wallpaper).toBeDisabled();
+  expect(await places()).toEqual(before);
+  await answer(false);
+  await expect(wallpaper).toBeEnabled();
+  for (const name of names) await expect(button(page, name)).toBeEnabled();
 });
 
 /** The Wardrobe from the room, a new hair picked and saved, then closed again. */

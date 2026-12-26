@@ -195,6 +195,7 @@ export function CornerHouse({
                 ? UNREAD_ROOF
                 : ''
       }
+      roofAsked={where === 'home' && roofs.rereading !== null}
       onDecorated={where === 'roof' ? roofs.setRoof : keepHome}
       onReread={() => {
         setSaves((n) => n + 1);
@@ -205,7 +206,10 @@ export function CornerHouse({
       onMove={where === 'roof' && roofs.sample ? undefined : move}
       whoIsHome={companyLine(guests, where)}
       news={news}
-      note={[lookLost, roofs.said === UNREAD_ROOF ? '' : roofs.said].filter(Boolean).join(' ')}
+      // While it reads again, “Reload the page to see it” waits.
+      note={[lookLost, roofs.said === UNREAD_ROOF || roofs.rereading ? '' : roofs.said]
+        .filter(Boolean)
+        .join(' ')}
       sampleRoof={where === 'roof' && roofs.sample}
       // A step on: an older line has been seen.
       onStep={() => {
@@ -220,7 +224,7 @@ export function CornerHouse({
         ) : unreadRoof ? (
           <Button
             kind="plain"
-            busy={roofs.rereading}
+            busy={!!roofs.rereading}
             onClick={() => {
               retried.current = true;
               roofs.retry();

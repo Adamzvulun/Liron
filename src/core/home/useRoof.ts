@@ -7,6 +7,8 @@ import { parseLayout, ROOF_PRICE, type Layout, type RoomId } from './layout.ts';
 
 export const UNREAD_ROOF = 'Couldn’t read your roof. Try again in a moment.';
 export const REREADING_ROOF = 'Reading your roof…';
+/** Under the room’s own failure line, which says what to do. */
+export const UNREAD_ROOF_TOO = 'Couldn’t read your roof either.';
 const UNSEEN_ROOF = 'The roof is yours. Reload the page to see it.';
 export const READING_ROOF = 'Your roof is still being read.';
 /** Here, not in player.ts: the first load has no room for it. */
@@ -90,7 +92,8 @@ export function useRoof(
   const [sample, setSample] = useState(false);
   const [reads, setReads] = useState(0);
   // “Try again for the roof” was pressed: said while it reads, and a failure is said again.
-  const [rereading, setRereading] = useState(false);
+  // Null until it is first pressed.
+  const [rereading, setRereading] = useState<boolean | null>(null);
   const retrying = useRef(false);
   // `#roof` opens the roof once: a later read (the samples switched) moves nobody.
   const wasRead = useRef(false);
@@ -109,7 +112,7 @@ export function useRoof(
         const moved = left() || wentOn.current;
         if (!live) return;
         retrying.current = false;
-        setRereading(false);
+        setRereading((was) => was && false);
         const l = raw === null ? null : parseLayout(raw);
         if (!l && raw !== null) return untold();
         // A failed read's line goes with a good one.
@@ -127,7 +130,7 @@ export function useRoof(
         if (!wasRead.current) untold();
         else if (retrying.current) setSaid(UNREAD_ROOF);
         retrying.current = false;
-        setRereading(false);
+        setRereading((was) => was && false);
         // Read or not, the link has had its turn: a later good read moves nobody.
         wasRead.current = true;
       },

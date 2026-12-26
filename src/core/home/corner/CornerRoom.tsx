@@ -75,7 +75,7 @@ import { artOf, pieceAt, REACH, SMALL, SMALL_REACH, within } from './hit.ts';
 import { CornerDecorate } from './CornerDecorate.tsx';
 import { cellName } from './decorate.ts';
 import { pendingSave, sendRoom, usePending, useLanded, useLostSave } from './lostSave.ts';
-import { ROOF_OPENED, ROOF_YOURS, UNREAD_ROOF, useTold } from '../useRoof.ts';
+import { ROOF_OPENED, ROOF_YOURS, UNREAD_ROOF, UNREAD_ROOF_TOO, useTold } from '../useRoof.ts';
 import { useCornerDecorate } from './useCornerDecorate.ts';
 import { MessageIcon } from '../../messages/MessageIcon.tsx';
 import './corner-room.css';
@@ -168,6 +168,7 @@ export function CornerRoom({
   elsewhere = null,
   roofUnread,
   roofLine = '',
+  roofAsked = false,
   onSave,
   onReread,
   notice,
@@ -201,6 +202,8 @@ export function CornerRoom({
   roofUnread?: boolean | 'loading';
   /** Why the roof isn’t here: it stays said for as long as that is so. */
   roofLine?: string;
+  /** The player has asked for the roof again, so its answer is said whatever else is. */
+  roofAsked?: boolean;
   /** Saves a decorated room (§6). */
   onSave?: (room: Layout, where: RoomId) => Promise<void>;
   /** A round with samples was saved: read the rooms again (#1249). */
@@ -1370,13 +1373,15 @@ export function CornerRoom({
                     // “Decorate it” only where there is a Decorate to press.
                     <span>{canDecorate ? noted : noted.replace(ROOF_OPENED, ROOF_YOURS)}</span>
                   )}
-                  {/* Under the room’s own failure line, the roof’s would only move it. */}
-                  {roofTold && !unreadHere && (layout || roofTold === UNREAD_ROOF) && (
-                    <span>
-                      {(lostRoom || noted) && ' '}
-                      {roofTold}
-                    </span>
-                  )}
+                  {/* Under the room’s own failure line, the roof’s would only move it: said
+                      there only once asked for. */}
+                  {roofTold &&
+                    (roofAsked || (!unreadHere && (layout || roofTold === UNREAD_ROOF))) && (
+                      <span>
+                        {(lostRoom || noted) && ' '}
+                        {unreadHere && roofTold === UNREAD_ROOF ? UNREAD_ROOF_TOO : roofTold}
+                      </span>
+                    )}
                 </>
               )}
             </p>
