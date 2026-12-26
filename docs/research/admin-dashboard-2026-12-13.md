@@ -21,7 +21,7 @@ Decision record: [ADR 0066](../decisions/0066-the-admin-dashboard.md). Epics and
 
 ## What the code has today (checked 2026-12-13)
 
-- **Requests:** the landing page form (`welcome/form.js`) posts to `api/testing.ts`, which writes `testing_requests` (name, email, learn, consent time; 50 a day; no player can read it). Adam reads it in the Supabase Table Editor and invites by hand (RUNNING.md, *People who ask to join*).
+- **Requests:** the landing page form (`public/welcome-form.js`) posts to `api/testing.ts`, which writes `testing_requests` (name, email, learn, consent time; 50 a day; no player can read it). Adam reads it in the Supabase Table Editor and invites by hand (RUNNING.md, *People who ask to join*).
 - **Ways in:** sign-ups are off (ADR 0016). Supabase's built-in mail reaches only the project team, 2 an hour. Invite links from Settings (`api/join.ts`, ADR 0052) make an account with the secret key.
 - **No admin role exists.** The only special account is the content licensee (`content_licensees`, `is_content_licensee()`).
 - **Progress:** `subject_progress(user_id, subject_id, xp, minutes, state jsonb)`; the road position is worked out in the browser: `walk()` (`src/core/road/road.ts`) takes the first step whose `done(step, p)` is false, with per-subject rules in `src/subjects/morse/road.ts` and `src/subjects/arabic/road.ts`. `save_subject_state(p_subject, p_state)` (security definer) writes the player's own state and checks only that it is an object, so a test account can be put anywhere with no server change.

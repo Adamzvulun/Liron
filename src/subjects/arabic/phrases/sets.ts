@@ -1,33 +1,36 @@
+import { comboBonus } from '../../../core/progress/combo.ts';
+import { enoughAnswered } from '../progress.ts';
 // The coffee corner's survival phrases (#45): small sets of the deck's own phrases, picked for
 // a first week of daily life (content/arabic/phrases.json lists the deck ids, plus our own four
 // under `own`; the deck's phrases stay private, ADR 0011). Each phrase carries its recording, its Arabic, the deck's
 // Latin, the Hebrew bridge made from that Latin, and its meaning.
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import type { Item } from '../../../core/content/schema.ts';
 import pack from '../../../../content/arabic/phrases.json' with { type: 'json' };
 import { dropGroups, latinToHebrew } from './hebrew.ts';
 
 const PhraseSet = z.object({
-  order: z.number().int().positive(),
+  order: z.number().check(z.int(), z.positive()),
   title: z.string(),
   intro: z.string(),
-  items: z.array(z.string()).min(4),
+  items: z.array(z.string()).check(z.minLength(4)),
   /** Our own meaning where the deck's needs context: who it's said to, what it's for (#125). */
-  glosses: z.record(z.string(), z.string()).default({}),
+  glosses: z._default(z.record(z.string(), z.string()), {}),
   /** Our own Latin where the deck's gives two forms ("laʔ/lā"). */
-  latin: z.record(z.string(), z.string()).default({}),
+  latin: z._default(z.record(z.string(), z.string()), {}),
   /** Our own phrases the deck lacks (#566): ids `own:…`, recorded with a made voice, served from /audio/. */
-  own: z
-    .record(
-      z.string().startsWith('own:'),
+  own: z._default(
+    z.record(
+      z.string().check(z.startsWith('own:')),
       z.object({
         arabic: z.string(),
         latin: z.string(),
         meaning: z.string(),
-        audio: z.string().startsWith('/audio/'),
+        audio: z.string().check(z.startsWith('/audio/')),
       }),
-    )
-    .default({}),
+    ),
+    {},
+  ),
 });
 export type PhraseSet = z.infer<typeof PhraseSet>;
 
@@ -113,5 +116,24 @@ export function understandQuestions(
 /** XP for passing a set, on top of 2 per phrase understood and 2 per phrase said. */
 export const SET_BONUS = 20;
 /** About 10 XP a minute over a 6–8 minute round (2026-11-04 review). */
-export const coffeeXp = (understood: number, said: number, passed: boolean) =>
-  2 * understood + 2 * said + (passed ? SET_BONUS : 0);
+export const coffeeXp = (byEar: readonly boolean[], said: number, passed: boolean) =>
+  2 * byEar.filter(Boolean).length + comboBonus(byEar) + 2 * said + (passed ? SET_BONUS : 0);
+
+/** A round's daily contract and event: none when too few of the set's phrases were answered. */
+export const coffeeEvents = (counts: boolean) => (counts ? [{ kind: 'coffee' }] : []);
+
+/**
+ * Whether a round passes its set: enough of the set's phrases understood, out of those asked.
+ * A phrase skipped because its recording couldn't play isn't asked (#1373).
+ */
+export function setPassed(
+  phrases: readonly { id: string }[],
+  right: readonly string[],
+  skipped: readonly string[],
+): boolean {
+  const asked = phrases.filter((p) => !skipped.includes(p.id));
+  return (
+    enoughAnswered(asked.length, phrases.length) &&
+    asked.filter((p) => right.includes(p.id)).length >= Math.ceil(asked.length * SET_PASS)
+  );
+}

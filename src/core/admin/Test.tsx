@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
 import { PLACE_PATHS } from '../city/layout.ts';
+import { samplesShown, setSamples } from '../fellowship/samples.ts';
+import { SignInAgain } from './SignInAgain.tsx';
 import { practiceHref, putAt, unlockAll, type TestSubject } from './test.ts';
 
 /** What is being asked to confirm: the index of a step, the start or everything. */
@@ -14,12 +16,21 @@ const buttonOf = (a: Exclude<Asking, null>) =>
 function Confirm({ text, onYes, onKeep }: { text: string; onYes: () => void; onKeep: () => void }) {
   return (
     <>
-      <span role="status">{text}</span>
-      <button id="test-yes" type="button" className="admin__tab" onClick={onYes}>
-        Yes, do it
-      </button>
-      <button type="button" className="admin__tab" onClick={onKeep}>
+      {/* The buttons' description, so it is read as focus lands; a status filled on arrival isn't. */}
+      <span id="test-ask" className="tool__ask">
+        {text}
+      </span>
+      <button
+        id="test-keep"
+        type="button"
+        className="admin__tab"
+        aria-describedby="test-ask"
+        onClick={onKeep}
+      >
         Keep
+      </button>
+      <button type="button" className="admin__tab" aria-describedby="test-ask" onClick={onYes}>
+        Yes, do it
       </button>
     </>
   );
@@ -40,6 +51,8 @@ export function TestView({
   onDo,
   onDoor,
   onLevel,
+  samples = false,
+  onTakeAway,
 }: {
   roads: TestSubject[] | null | 'error';
   at: string;
@@ -54,6 +67,9 @@ export function TestView({
   onDo: (n: number | 'all') => void;
   onDoor: (d: string) => void;
   onLevel: (l: string) => void;
+  /** Whether the samples are on. */
+  samples?: boolean;
+  onTakeAway?: () => void;
 }) {
   if (roads === null) return <p className="place__loading">Loading the roads…</p>;
   if (roads === 'error') return <p role="alert">Couldn’t load the roads. Try again later.</p>;
@@ -79,13 +95,14 @@ export function TestView({
       </label>
       <div role="status">{said}</div>
       {failed && <p role="alert">{failed}</p>}
+      <SignInAgain after={failed} />
       <div className="tool__actions">
         {asking === 'all' || asking === 'start' ? (
           <Confirm
             text={
               asking === 'all'
-                ? 'Finish every step of every road?'
-                : `Send ${s.place} back to the very start?`
+                ? 'Finish every step of every road? This replaces your own saved progress in every place and can’t be undone. Sample friends, challenges, achievements, titles, gear, furniture, wallpapers, floors and the roof will show too, for you only.'
+                : `Send ${s.place} back to the very start? This replaces your own saved progress there and can’t be undone.`
             }
             onYes={() => onDo(asking === 'all' ? 'all' : 0)}
             onKeep={() => onAsk(null)}
@@ -110,6 +127,11 @@ export function TestView({
             >
               Unlock everything
             </button>
+            {samples && (
+              <button type="button" className="admin__tab" disabled={busy} onClick={onTakeAway}>
+                Take the samples away
+              </button>
+            )}
           </>
         )}
       </div>
@@ -159,7 +181,7 @@ export function TestView({
                       <span className="tool__step">{step.title}</span>
                       {asking === i ? (
                         <Confirm
-                          text={`Put ${s.place} at “${step.title}”?`}
+                          text={`Put ${s.place} at “${step.title}”? This replaces your own saved progress there and can’t be undone.`}
                           onYes={() => onDo(i)}
                           onKeep={() => onAsk(null)}
                         />
@@ -202,7 +224,7 @@ const loadRoads = (): Promise<TestSubject[]> =>
     ),
   );
 
-export function Test({ client = supabase }: { client?: Pick<SupabaseClient, 'rpc'> | null }) {
+export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> | null }) {
   const [roads, setRoads] = useState<TestSubject[] | null | 'error'>(null);
   const [at, setAt] = useState('');
   const [asking, setAsking] = useState<Asking>(null);
@@ -212,6 +234,18 @@ export function Test({ client = supabase }: { client?: Pick<SupabaseClient, 'rpc
   const [door, setDoor] = useState('');
   const [level, setLevel] = useState('1');
   const [focus, setFocus] = useState<string | null>(null);
+  const [samples, setShown] = useState(false);
+  useEffect(() => {
+    if (!client) return;
+    let live = true;
+    samplesShown(client).then(
+      (on) => live && setShown(on),
+      (e: unknown) => console.warn('samples: the switch couldn’t be read', e),
+    );
+    return () => {
+      live = false;
+    };
+  }, [client]);
   useEffect(() => {
     let live = true;
     loadRoads().then(
@@ -230,8 +264,8 @@ export function Test({ client = supabase }: { client?: Pick<SupabaseClient, 'rpc
   const shownDoor = doors.includes(door) ? door : (doors[0] ?? '');
 
   const ask = (a: Asking) => {
-    // Confirm takes focus; Keep hands it back to the button that asked.
-    setFocus(a === null ? (asking === null ? null : buttonOf(asking)) : 'test-yes');
+    // The safe answer takes focus; Keep hands it back to the button that asked.
+    setFocus(a === null ? (asking === null ? null : buttonOf(asking)) : 'test-keep');
     setAsking(a);
   };
   const run = async (n: number | 'all') => {
@@ -245,7 +279,14 @@ export function Test({ client = supabase }: { client?: Pick<SupabaseClient, 'rpc
     try {
       if (n === 'all') {
         await unlockAll(client, roads);
-        setSaid('Done: every step of every road is finished.');
+        // Only once every road is saved.
+        const on = await setSamples(client, true);
+        if (on) setShown(true);
+        setSaid(
+          on
+            ? 'Done: every step of every road is finished. Sample friends, challenges, achievements, titles, gear, furniture, wallpapers, floors and the roof now show on this device, for you only.'
+            : 'Done: every step of every road is finished. This browser couldn’t switch the samples on.',
+        );
       } else {
         await putAt(client, s, n);
         setSaid(
@@ -259,8 +300,21 @@ export function Test({ client = supabase }: { client?: Pick<SupabaseClient, 'rpc
     }
     setBusy(false);
   };
+  const takeAway = async () => {
+    if (!client || busy) return;
+    setSaid(null);
+    setFailed(null);
+    if (await setSamples(client, false)) {
+      setShown(false);
+      setSaid('Done: the samples are gone.');
+      // Its button leaves with them.
+      setFocus('test-all');
+    } else setFailed('Couldn’t take the samples away. Try again.');
+  };
   return (
     <TestView
+      samples={samples}
+      onTakeAway={() => void takeAway()}
       roads={client ? roads : 'error'}
       at={s?.id ?? at}
       asking={asking}

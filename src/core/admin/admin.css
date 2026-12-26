@@ -27,7 +27,8 @@
 
 .admin-stats__tiles {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  /* At most two, and one where big text leaves no room for two. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(6rem, 40%)), 1fr));
   gap: 8px;
   margin: 0;
 }
@@ -50,6 +51,7 @@
 }
 
 .admin-chart {
+  container-type: inline-size;
   margin: 14px 0 0;
   padding: 10px 12px;
   background: var(--vellum);
@@ -63,6 +65,15 @@
   justify-content: space-between;
   gap: 8px;
   font-weight: 700;
+}
+
+/* Only in a card narrow for its text (big text on a small screen), the read-out goes under the
+   title, and breaks rather than leave the card. A phone at normal size is over 11em. */
+@container (max-width: 10em) {
+  .admin-chart figcaption {
+    flex-wrap: wrap;
+    overflow-wrap: anywhere;
+  }
 }
 
 .admin-chart__plot {
@@ -129,6 +140,12 @@
   font-size: 0.8rem;
 }
 
+.admin-services {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: var(--text-sm);
+}
+
 .admin-progress {
   margin-top: 18px;
 }
@@ -171,8 +188,14 @@
   white-space: nowrap;
 }
 
+/* Where big text leaves no room beside its name, the figure goes under it. */
+.admin-usage__label > :first-child {
+  flex: 1 1 4rem;
+}
+
 .admin-usage__label {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
   font-size: 0.9rem;
@@ -305,9 +328,18 @@
 .admin__nav {
   order: 2;
   display: flex;
+  /* Big text: a tab that no longer fits goes under the others, whole. */
+  flex-wrap: wrap;
   margin: auto -16px 0;
   background: #2a170c;
   border-top: 2px solid rgb(138 90 51 / 70%);
+}
+
+/* The bar at the bottom comes first in the page's order, so the browser holds it still while
+   closed messages open below their button, which jumps off the screen. Only then: Requests’ list
+   opens above its button, and Requests.tsx puts that one back itself. */
+.admin:has(#mail-fold:focus) .admin__nav {
+  overflow-anchor: none;
 }
 
 .admin__navtab {
@@ -384,6 +416,7 @@
 
   .admin__nav {
     order: 0;
+    flex-wrap: nowrap;
     flex-direction: column;
     flex: 0 0 200px;
     align-self: flex-start;
@@ -497,7 +530,8 @@
   text-decoration: none;
 }
 
-.admin__tab--go:disabled {
+.admin__tab:disabled,
+.admin__tab[aria-disabled='true'] {
   background: var(--stone);
   box-shadow: none;
   opacity: 0.7;
@@ -531,6 +565,11 @@
   border-top: 1px solid var(--ink);
 }
 
+.tool__ask {
+  flex-basis: 100%;
+  font-weight: 700;
+}
+
 .tool__step {
   flex: 1 1 10ch;
   overflow-wrap: anywhere;
@@ -556,6 +595,11 @@
   border-radius: var(--radius-card);
   background: var(--vellum);
   overflow-wrap: anywhere;
+}
+
+.admin__entry:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
 }
 
 .admin__entry::before {
@@ -712,7 +756,7 @@
   place-items: center;
   border: 3px solid var(--ink);
   border-radius: 50%;
-  background: var(--ember-ink);
+  background: var(--wood);
   color: var(--vellum);
   font-weight: 800;
 }
@@ -731,12 +775,29 @@
 
 .admin-card__btns .admin__tab {
   flex: 1;
+  /* Big text: a button that can't hold its word goes under the others. */
+  min-width: min-content;
   min-height: 48px;
 }
 
 .admin-card__ask {
   flex-basis: 100%;
   font-weight: 700;
+}
+
+.admin-card .admin-card__answer:not(:empty) {
+  margin-top: 8px;
+  font-weight: 700;
+}
+
+.admin-card h3:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
+.admin-fold {
+  width: 100%;
+  margin-top: 12px;
 }
 
 .admin__tab--primary {
@@ -803,6 +864,24 @@
   }
 }
 
+/* Players' messages (#1516): their words as typed, however long one of them runs. */
+.admin-card .admin-message__words {
+  margin: 8px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  /* Each line goes its own way, as in the box. */
+  unicode-bidi: plaintext;
+}
+
+.admin-card .admin-message__sent {
+  margin-bottom: 8px;
+  font-size: var(--text-xs);
+}
+
+.admin-message__label {
+  font-weight: 700;
+}
+
 /* Home (#916): the needs-you strip, the tiles' change line, the heading over the graphs. */
 .admin-need {
   margin-bottom: 12px;
@@ -819,10 +898,6 @@
   font-size: 0.85rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-}
-
-.admin-need h2 {
-  color: var(--ember-ink);
 }
 
 .admin-need ul {
@@ -949,6 +1024,11 @@
   margin: 0;
 }
 
+/* A long name with no space in it breaks, rather than widen the page. */
+.admin-head h2 {
+  overflow-wrap: anywhere;
+}
+
 .admin-head h2:focus-visible {
   outline: var(--outline-ui);
   outline-offset: 2px;
@@ -1008,6 +1088,10 @@
 
 .admin-act h4 {
   margin: 0;
+}
+
+.admin-act__answer {
+  scroll-margin-block: 16px;
 }
 
 .admin-act__fields {
@@ -1079,8 +1163,9 @@
   color: var(--vellum);
 }
 
+/* Still red while it waits; it fades as much as every other disabled button. */
 .admin-danger__go:disabled {
-  opacity: 0.6;
+  background: var(--ember-ink);
 }
 
 @media (min-width: 900px) {
@@ -1094,7 +1179,219 @@
     grid-template-columns: auto 1fr auto;
   }
 
+  /* Beside the figures, the name keeps a column as wide as its longest word, as far as a share of
+     the screen: with every letter a place to break, the figures took the room. */
+  .admin-head h2 {
+    max-width: 45vw;
+    overflow-wrap: break-word;
+  }
+
   .admin-roads {
     grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  }
+}
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  /* As specific as the amber and red states, or they stay. */
+  .admin-usage__meter .admin-usage__bar {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  /* On the bar itself: its inner parts ignore it. The frame still takes the system's color. */
+  .admin-roads__bar {
+    forced-color-adjust: none;
+    border-color: CanvasText;
+    background: Canvas;
+  }
+
+  /* The track too: the site's own cream is too close to the fill in a dark scheme. */
+  .admin-roads__bar::-webkit-progress-bar {
+    background: Canvas;
+  }
+
+  .admin-roads__bar::-webkit-progress-value {
+    background: Highlight;
+  }
+
+  .admin-roads__bar::-moz-progress-bar {
+    background: Highlight;
+  }
+}
+
+/* The way back where there is no room's head to hold it: on parchment, the dark wood behind its
+   cream words is named, as the drawn face can't be read. */
+.admin__panel .admin-players__back {
+  background-color: var(--wood);
+  background-clip: padding-box;
+}
+
+/* In the room's head: a chevron and plain gold words, as approved (player-phone.png). */
+.keeper__back .admin-players__back {
+  --btn-art: none;
+  --btn-words: var(--lamplight);
+  border-width: 0;
+  margin-left: calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  /* The picture’s 20px is between two steps of the scale: the title’s, whose place this takes. */
+  font-size: var(--text-xl);
+}
+
+/* Drawn, at the picture’s size: the letter is kept for the button’s name. */
+.keeper__back .admin-players__chevron {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  margin-inline: 8px 1px;
+  overflow: hidden;
+  color: transparent;
+  border-left: 2.5px solid var(--btn-words);
+  border-bottom: 2.5px solid var(--btn-words);
+  rotate: 45deg;
+}
+
+.keeper__back .admin-players__back:focus-visible {
+  outline: 3px solid var(--lamplight);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+
+/* The keeper's switches for the paid services (#862). */
+.admin-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-height: 44px;
+}
+
+.admin-switch > :first-child {
+  flex: 1;
+  font-weight: 700;
+}
+
+/* Room for the longest word, so the row holds still while one is saved. */
+.admin-switch__state {
+  min-width: 4.5em;
+  text-align: right;
+}
+
+/* The wood is a border image, which a contrast check can't see: the same wood as a color under it. */
+.btn.admin-retry {
+  background-color: var(--board);
+  background-clip: padding-box;
+}
+
+/* The block is 32 px tall: 44 px to tap, inside its border, moving nothing. */
+.admin-switch .settings__switch::before {
+  position: absolute;
+  inset: -9px 0;
+  content: '';
+}
+
+.admin-switch .settings__switch:focus-visible {
+  outline: var(--outline-ui);
+}
+
+.admin-services + div {
+  margin-top: var(--space-3);
+}
+
+/* Big text on a phone (#1459): measured in the text’s own size, so at the usual size nothing here
+   applies, down to a 320 px screen. */
+/* Not the code step: its width comes from its content, which containment would take away. */
+.admin__panel:not(.admin-mfa) {
+  container-type: inline-size;
+}
+
+@container (max-width: 11em) {
+  /* The initials’ circle grows with them, and a button is never narrower than its words. */
+  .admin-card__av {
+    width: 2.4em;
+    height: 2.4em;
+  }
+
+  .admin-card__btns .admin__tab {
+    flex: 1 0 auto;
+  }
+
+  /* The name has the card’s whole width, under the initials. */
+  .admin-head {
+    padding-inline: 6px;
+  }
+
+  .admin-head > div {
+    grid-column: 1 / -1;
+  }
+
+  .admin-card--row,
+  .admin-card__top {
+    flex-wrap: wrap;
+  }
+
+  .admin-card__open,
+  .admin-card__top > div {
+    flex-basis: 100%;
+  }
+
+  /* Three columns don’t fit: each step, then its figures under it. */
+  .admin-progress .admin-progress__table,
+  .admin-progress .admin-progress__table :is(caption, tbody, tr, th, td) {
+    display: block;
+  }
+
+  .admin-progress .admin-progress__table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .admin-progress .admin-progress__table tbody tr {
+    border-bottom: 1px solid var(--ink);
+  }
+
+  .admin-progress .admin-progress__table tbody :is(th, td) {
+    padding-block: 2px;
+    border-bottom: 0;
+  }
+
+  /* Read out from the column’s heading already, so empty for a screen reader. */
+  .admin-progress .admin-progress__table td:nth-of-type(1):not([colspan])::before {
+    content: 'Players: ';
+    content: 'Players: ' / '';
+  }
+
+  .admin-progress .admin-progress__table td:nth-of-type(2)::before {
+    content: 'Stalled: ';
+    content: 'Stalled: ' / '';
+  }
+}
+
+/* A name from the public sign-up form may be one long word: it breaks, rather than widen the page. */
+.admin-card__ask,
+.admin-act__fields label {
+  overflow-wrap: anywhere;
+}
+
+/* Big text (#1459’s measure): a switch’s name has the whole row, its word and block under it. */
+@container (max-width: 11em) {
+  .admin-switch > :first-child {
+    flex-basis: 100%;
+  }
+
+  .admin-switch__state {
+    text-align: left;
+  }
+
+  /* So each name sits with its own block, not the one above. */
+  .admin-switch + .admin-switch {
+    margin-top: var(--space-5);
   }
 }

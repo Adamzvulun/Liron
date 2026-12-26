@@ -26,3 +26,7 @@ graphify-out/
 # art/: the drawing scripts' leftovers
 __pycache__/
 art/out/
+
+# Planted bugs (#1089): reports, and the copy of the project Stryker works in
+/reports/
+/.stryker-tmp/

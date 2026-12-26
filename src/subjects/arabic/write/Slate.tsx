@@ -1,18 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
+import { useMedia } from '../../../core/useMedia.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { lettersUpTo, LESSONS, type Letter } from '../letters.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
 import { seeded } from '../lesson/questions.ts';
+import { isSecondTap } from '../doubleTap.ts';
 import { dilate, FREE_PASS, gridFrom, scoreTrace, TRACE_PASS, type TraceScore } from './trace.ts';
 import { drawGlyph, FONT, GRID, glyphGrid, PAD } from './glyph.ts';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
+import { comboBonus } from '../../../core/progress/combo.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { Spell } from './Spell.tsx';
 import { spellOpen } from './spell.ts';
 
 /** Letters in a slate session; each is traced, then written from memory. */
 export const SLATE_LETTERS = 5;
 const INK = 22;
+/** How far (CSS px) a second tap’s finger can wobble before it is a stroke. */
+const WOBBLE = 10;
 
 type Step = 'trace' | 'free';
 interface Attempt {
@@ -44,6 +51,9 @@ function slateLetters(p: ArabicProgress, seed: number): Letter[] {
 
 /** Writing is slow: 4 XP per good shape keeps the slate near 10 XP a minute (2026-11-04 review). */
 const XP_PER_SHAPE = 4;
+const passed = (a: Attempt) => a.score.passed;
+const xpOf = (all: Attempt[]) =>
+  all.filter(passed).length * XP_PER_SHAPE + comboBonus(all.map(passed));
 export function Slate({ api }: { api: SubjectApi }) {
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [failed, setFailed] = useState(false);
@@ -73,12 +83,7 @@ export function Slate({ api }: { api: SubjectApi }) {
     };
   }, [api]);
 
-  if (failed)
-    return (
-      <p className="lesson__card wood-board">
-        The inn’s ledger couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The inn’s ledger couldn’t be read.</FailedCard>;
   if (!progress) return <p className="arabic__loading">Lighting the lamps…</p>;
   if (!letters.length)
     return (
@@ -124,7 +129,7 @@ export function Slate({ api }: { api: SubjectApi }) {
       await api.saveSession({
         ...(state && { state }),
         results: [...byLetter].map(([itemId, score]) => ({ skill: 'write', itemId, score })),
-        xp: all.filter((a) => a.score.passed).length * XP_PER_SHAPE,
+        xp: xpOf(all),
         minutes: (Date.now() - started) / 60000,
         events: [{ kind: 'slate' }],
         at,
@@ -202,6 +207,7 @@ export function Slate({ api }: { api: SubjectApi }) {
                       ? 'Some of the letter is missing.'
                       : 'Too much ink outside the letter.'}
               </p>
+              {score.passed && <ComboMark before={attempts.map(passed)} />}
               <Button onClick={next} autoFocus>
                 Next
               </Button>
@@ -216,9 +222,7 @@ export function Slate({ api }: { api: SubjectApi }) {
             {attempts.filter((a) => a.score.passed).length} / {attempts.length}
           </p>
           <p>Shapes that looked right. Writing helps the letters stick when you read.</p>
-          <p className="arabic__xp">
-            +{attempts.filter((a) => a.score.passed).length * XP_PER_SHAPE} XP
-          </p>
+          <p className="arabic__xp">+{xpOf(attempts)} XP</p>
           <NextStep />
         </div>
       )}
@@ -242,8 +246,20 @@ export function Pad({
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const inkRef = useRef<HTMLCanvasElement | null>(null);
-  const drawing = useRef<{ x: number; y: number } | null>(null);
+  /** The one pointer writing: where it last was, and where a held-back press began. */
+  const drawing = useRef<{
+    id: number;
+    x: number;
+    y: number;
+    held: { x: number; y: number } | null;
+    /** A touch’s: the ink before it, for a pen to bring back. */
+    before: { ink: ImageData; inked: boolean } | null;
+  } | null>(null);
+  const recolored = useRef(false);
   const [inked, setInked] = useState(false);
+  // Either change redraws the pad at once; the second is for a theme changed inside high contrast.
+  const high = useMedia('(forced-colors: active)');
+  useMedia('(prefers-color-scheme: dark)');
 
   // The ink lives on its own canvas at the pad's size, so the check never sees the guide.
   const ink = () => {
@@ -256,14 +272,47 @@ export function Pad({
     return inkRef.current;
   };
 
+  // Windows high contrast (#1314): the browser repaints the pad, never what a canvas drew.
+  // A canvas also keeps the first theme's system colors, so CSS resolves them for it.
+  const system = (name: string) => {
+    const c = ref.current;
+    if (!c) return name;
+    c.style.color = name;
+    const color = getComputedStyle(c).color;
+    // Left on, it colors the pad's forced frame too.
+    c.style.color = '';
+    return color;
+  };
+  const inkColor = () => (high ? system('CanvasText') : '#2a170c');
+
   const paint = () => {
     const c = ref.current;
     const g = c?.getContext('2d');
     if (!c || !g) return;
     g.clearRect(0, 0, PAD, PAD);
-    if (guide || score)
-      drawGlyph(g, letter, score ? 'rgba(46,143,90,0.35)' : 'rgba(42,23,12,0.16)');
+    // High contrast turned on or off, or its theme changed: the ink already drawn follows.
+    const own = ink().getContext('2d');
+    if (own && (high || recolored.current)) {
+      own.save();
+      own.globalCompositeOperation = 'source-in';
+      own.fillStyle = inkColor();
+      own.fillRect(0, 0, PAD, PAD);
+      own.restore();
+      recolored.current = high;
+    }
+    if (!high) {
+      if (guide || score)
+        drawGlyph(g, letter, score ? 'rgba(46,143,90,0.35)' : 'rgba(42,23,12,0.16)');
+      g.drawImage(ink(), 0, 0);
+      return;
+    }
+    // The system's colors can be close to each other, so the shapes differ too: the guide is a
+    // dashed line under your ink, the letter after Check a whole line over it, edged to show.
+    if (guide && !score) drawGlyph(g, letter, system('GrayText'), { width: 3, dash: [8, 6] });
     g.drawImage(ink(), 0, 0);
+    if (!score) return;
+    drawGlyph(g, letter, system('Canvas'), { width: 8 });
+    drawGlyph(g, letter, system('Highlight'), { width: 4 });
   };
 
   useEffect(() => {
@@ -284,7 +333,7 @@ export function Pad({
   const stroke = (from: { x: number; y: number }, to: { x: number; y: number }) => {
     const g = ink().getContext('2d');
     if (!g) return;
-    g.strokeStyle = '#2a170c';
+    g.strokeStyle = inkColor();
     g.lineWidth = INK;
     g.lineCap = 'round';
     g.lineJoin = 'round';
@@ -293,6 +342,15 @@ export function Pad({
     g.lineTo(to.x, to.y);
     g.stroke();
     paint();
+  };
+  const dot = (p: { x: number; y: number }) => {
+    // A line of no length paints nothing, round caps or not: a hair's length is the dot (#1323).
+    stroke(p, { x: p.x + 0.01, y: p.y });
+    setInked(true);
+  };
+  // Up, canceled or capture lost: the pad is free again.
+  const lift = (e: React.PointerEvent) => {
+    if (drawing.current?.id === e.pointerId) drawing.current = null;
   };
 
   return (
@@ -304,26 +362,52 @@ export function Pad({
         height={PAD}
         aria-label={guide ? 'Trace the letter here' : 'Write the letter here'}
         onPointerDown={(e) => {
-          if (score) return;
+          // Only the main button writes: a right or middle click leaves nothing.
+          if (score || e.button !== 0) return;
+          // A second finger or a resting palm waits (#1329). Capture, not the ref, says whether
+          // the first is still there, so a lift that never arrived can't block the pad.
+          const writing = drawing.current;
+          // A pen takes over from a touch: the palm usually lands first, and its ink goes.
+          const busy = !!writing && e.currentTarget.hasPointerCapture(writing.id);
+          const palm = busy && e.pointerType === 'pen' ? writing?.before : null;
+          if (busy && !palm) return;
+          const g = ink().getContext('2d');
+          if (palm) {
+            g?.putImageData(palm.ink, 0, 0);
+            setInked(palm.inked);
+            paint();
+          }
+          const before =
+            e.pointerType === 'touch' && g ? { ink: g.getImageData(0, 0, PAD, PAD), inked } : null;
           e.currentTarget.setPointerCapture(e.pointerId);
           const p = at(e);
-          drawing.current = p;
-          stroke(p, p);
-          setInked(true);
+          // A double tap on “Next” lands here: no dot, unless it moves off and is a stroke.
+          const held = isSecondTap(e) ? { x: e.clientX, y: e.clientY } : null;
+          drawing.current = { id: e.pointerId, ...p, held, before };
+          if (!held) dot(p);
         }}
         onPointerMove={(e) => {
-          if (!drawing.current) return;
+          const from = drawing.current;
+          if (from?.id !== e.pointerId) return;
+          if (from.held) {
+            if (Math.hypot(e.clientX - from.held.x, e.clientY - from.held.y) < WOBBLE) return;
+            from.held = null;
+            setInked(true);
+          }
           const p = at(e);
-          stroke(drawing.current, p);
-          drawing.current = p;
+          stroke(from, p);
+          drawing.current = { ...from, ...p };
         }}
-        onPointerUp={() => (drawing.current = null)}
-        onPointerCancel={() => (drawing.current = null)}
+        onPointerUp={lift}
+        onPointerCancel={lift}
+        onLostPointerCapture={lift}
       />
       <div className="lesson__actions">
         <Button
           kind="plain"
           onClick={() => {
+            // Ends a stroke still held, so a pen can’t bring back what was cleared.
+            drawing.current = null;
             ink().getContext('2d')?.clearRect(0, 0, PAD, PAD);
             setInked(false);
             onClear();

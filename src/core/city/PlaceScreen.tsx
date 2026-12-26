@@ -8,9 +8,11 @@ import {
   type ReactNode,
 } from 'react';
 import type { SubjectInfo } from '../subject.ts';
+import { useTitle } from '../useTitle.ts';
+import { guardTap } from '../player/useDialogFocus.ts';
+import { stoodIn } from '../messages/lastPlace.ts';
 import { BackLink } from '../ui/BackLink.tsx';
-import { PLAQUES } from './layout.ts';
-import type { PlaceId } from './painter.js';
+import { PLAQUES, type PlaceId } from './layout.ts';
 
 /** What each place stands on (docs/design/grounds.md). */
 const GROUND: Record<PlaceId | 'arena', string> = {
@@ -65,25 +67,31 @@ export function PlaceScreen({
 }) {
   const [step, setStep] = useState<Step | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  const name = named ?? resident?.place ?? (place === 'arena' ? 'The Arena' : PLAQUES[place].title);
+  const own = resident?.place ?? (place === 'arena' ? 'The Arena' : PLAQUES[place].title);
+  const name = named ?? own;
+  // Only a friend's house is named otherwise.
+  useEffect(() => stoodIn(named ? 'A friend’s house' : own), [named, own]);
   useEffect(() => title.current?.focus(), [place, named]);
-  // The tab and the history list name the place, not only the app.
-  useEffect(() => {
-    document.title = `${name} – Waymark`;
-    return () => {
-      document.title = 'Waymark';
-    };
-  }, [name]);
+  useTitle(name);
   return (
     <main
       className={`place-screen${wide ? ' place-screen--wide' : ''}`}
       data-ground={GROUND[place]}
+      data-place={place}
       // A hall's sounds are its lessons: no clicks over them (task 4.6).
       data-sound={resident ? 'quiet' : undefined}
       style={{ borderTopColor: resident?.guildColor }}
     >
       {step ? (
-        <BackLink onClick={step.onBack}>← {step.to}</BackLink>
+        <BackLink
+          onClick={() => {
+            step.onBack();
+            // It is no link: its double tap’s second finds the way to the square there (#1194).
+            guardTap();
+          }}
+        >
+          ← {step.to}
+        </BackLink>
       ) : (
         <BackLink href={back.href}>← {back.to}</BackLink>
       )}

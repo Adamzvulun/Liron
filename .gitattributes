@@ -1,2 +1,2 @@
 graphify-out/graph.json merge=graphify
-art/*.py text eol=lf
+art/**/*.py text eol=lf

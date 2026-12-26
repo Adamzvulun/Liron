@@ -21,6 +21,11 @@ const subject = (id: string, hall: string | null = `/${id}-hall`): TestSubject =
     levels: { koch: 5, words: 2 },
   },
 });
+/** The database's answer, shaped as the client's call: awaited, or cut off by a signal. */
+const answer = (error: { message: string } | null) => {
+  const call = Promise.resolve({ error });
+  return Object.assign(call, { abortSignal: () => call });
+};
 const ROADS = [subject('morse'), subject('arabic')];
 const noop = () => {};
 const view = (over: Partial<Parameters<typeof TestView>[0]> = {}) =>
@@ -64,6 +69,14 @@ describe('the Test tab view', () => {
     // The first step is asked about as index 0, not mistaken for "no question".
     expect(view({ asking: 0 })).toContain('Put MORSE at “First lamp”?');
   });
+  it('each question says it replaces your own progress, with the safe answer first', () => {
+    for (const asking of [0, 'start', 'all'] as const) {
+      const html = view({ asking });
+      expect(html).toMatch(/replaces your own saved progress.*can’t be undone/);
+      expect(html.match(/aria-describedby="test-ask"/g)).toHaveLength(2);
+      expect(html.indexOf('>Keep<')).toBeLessThan(html.indexOf('>Yes, do it<'));
+    }
+  });
   it('speaks in a status region and shows errors as alerts', () => {
     expect(view({ said: 'Done: you’re at it.' })).toContain('role="status">Done: you’re at it.');
     expect(view({ failed: 'Couldn’t save morse: boom' })).toContain(
@@ -101,29 +114,36 @@ describe('practiceHref', () => {
 
 describe('saving', () => {
   it('writes the seed with a subject and a state only: no player', async () => {
-    const rpc = vi.fn().mockResolvedValue({ error: null });
-    await putAt({ rpc }, subject('morse'), 2);
+    const rpc = vi.fn(() => answer(null));
+    await putAt({ rpc } as never, subject('morse'), 2);
     expect(rpc).toHaveBeenCalledWith('save_subject_state', {
       p_subject: 'morse',
       p_state: { at: 2 },
     });
   });
   it('unlocks every road to its last step, and says which one failed', async () => {
-    const rpc = vi.fn().mockResolvedValue({ error: null });
-    await unlockAll({ rpc }, ROADS);
-    expect(rpc.mock.calls.map((c) => [c[1].p_subject, c[1].p_state])).toEqual([
+    const rpc = vi.fn(() => answer(null));
+    await unlockAll({ rpc } as never, ROADS);
+    expect(
+      (rpc.mock.calls as unknown as [string, Record<string, unknown>][]).map((c) => [
+        c[1].p_subject,
+        c[1].p_state,
+      ]),
+    ).toEqual([
       ['morse', { at: 3 }],
       ['arabic', { at: 3 }],
     ]);
     const bad = vi
       .fn()
-      .mockResolvedValueOnce({ error: null })
-      .mockResolvedValueOnce({ error: { message: 'boom' } });
-    await expect(unlockAll({ rpc: bad }, ROADS)).rejects.toThrow(
+      .mockReturnValueOnce(answer(null))
+      .mockReturnValueOnce(answer({ message: 'boom' }));
+    await expect(unlockAll({ rpc: bad } as never, ROADS)).rejects.toThrow(
       'Saved morse; Couldn’t save arabic: boom',
     );
     // Nothing saved before the failure: no "Saved" prefix.
-    const first = vi.fn().mockResolvedValue({ error: { message: 'boom' } });
-    await expect(unlockAll({ rpc: first }, ROADS)).rejects.toThrow(/^Couldn’t save morse: boom$/);
+    const first = vi.fn(() => answer({ message: 'boom' }));
+    await expect(unlockAll({ rpc: first } as never, ROADS)).rejects.toThrow(
+      /^Couldn’t save morse: boom$/,
+    );
   });
 });

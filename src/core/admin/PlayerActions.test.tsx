@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { PlayerActionsView } from './PlayerActions.tsx';
-import { giftArgs, refusalText } from './playerGift.ts';
+import { send } from './messageApi.ts';
+import { giftArgs, giftFor, giftPaid, giftRefusal, refusalText, unpaid } from './playerGift.ts';
 
 const draw = (o: Partial<Parameters<typeof PlayerActionsView>[0]> = {}) =>
   renderToStaticMarkup(
@@ -17,6 +18,8 @@ const draw = (o: Partial<Parameters<typeof PlayerActionsView>[0]> = {}) =>
       gems=""
       note=""
       valid={false}
+      giving={false}
+      giftResult={null}
       result={null}
       onAsk={() => {}}
       onReset={() => {}}
@@ -68,8 +71,10 @@ describe('the player actions', () => {
     expect(html).toContain('Reset Morse road for this player?');
     expect(html).toContain('Yes, reset');
     expect(html).toContain('>Keep<');
-    expect(draw({ result: { ok: true, text: 'Done' } })).toContain('role="status">Done');
-    expect(draw({ result: { ok: false, text: 'No' } })).toContain('role="alert">No');
+    expect(draw({ result: { card: 'reset', ok: true, text: 'Done' } })).toContain(
+      'role="status">Done',
+    );
+    expect(draw({ result: { card: 'reset', ok: false, text: 'No' } })).toContain('role="alert">No');
   });
 });
 
@@ -99,13 +104,28 @@ describe('access and delete', () => {
     expect(danger).not.toContain('Switch off');
     expect(html.slice(0, html.indexOf('admin-danger"'))).not.toContain('Delete account');
   });
-  it('shows the result after the danger box, not inside the gift card', () => {
-    const html = draw({ result: { ok: false, text: 'No' } });
-    expect(html.indexOf('role="alert"')).toBeGreaterThan(html.indexOf('admin-danger"'));
-    expect(html.indexOf('role="status"></p>')).toBeGreaterThan(html.indexOf('admin-danger"'));
+  it('shows a gift’s answer beside Give, inside the gift card', () => {
+    const card = (o: Parameters<typeof draw>[0]) => draw(o).split('</section>')[0];
+    expect(card({ giftResult: { ok: true, text: 'Gave' } })).toContain('role="status">Gave');
+    expect(card({ giftResult: { ok: false, text: 'No' } })).toContain('role="alert">No');
+    expect(card({ giving: true, busy: true, valid: true })).toMatch(
+      /<button[^>]*aria-disabled="true"[^>]*>Giving…/,
+    );
+  });
+  it('shows each action’s answer inside its own card', () => {
+    for (const [card, id] of [
+      ['reset', 'act-reset'],
+      ['access', 'act-access'],
+      ['delete', 'act-danger'],
+    ] as const) {
+      const html = draw({ result: { card, ok: false, text: 'No' } });
+      const section = html.split('</section>').find((s) => s.includes(`id="${id}"`));
+      expect(section, card).toContain('role="alert">No');
+      expect(html.match(/role="alert"/g)).toHaveLength(1);
+    }
   });
   it('after a delete shows only the status line', () => {
-    const html = draw({ gone: true, result: { ok: true, text: 'Deleted Noa.' } });
+    const html = draw({ gone: true, result: { card: 'delete', ok: true, text: 'Deleted Noa.' } });
     expect(html).toBe('<p role="status">Deleted Noa.</p>');
   });
 });
@@ -123,5 +143,40 @@ describe('refusalText', () => {
   });
   it('always renders the status region, empty until there is a result', () => {
     expect(draw()).toContain('<p role="status"></p>');
+  });
+});
+
+describe('a gift that may already be paid', () => {
+  beforeEach(() => unpaid.clear());
+  it('keeps every unconfirmed key until its own gift is paid', () => {
+    const a = giftFor({ p_gold: 1 }).key;
+    const b = giftFor({ p_gold: 2 }).key;
+    expect(b).not.toBe(a);
+    expect(giftFor({ p_gold: 1 }).key).toBe(a);
+    giftPaid({ p_gold: 2 });
+    expect(giftFor({ p_gold: 1 }).key).toBe(a);
+    expect(giftFor({ p_gold: 2 }).key).not.toBe(b);
+  });
+  // A client that never settles: the request, or the sign-in token it waits for first.
+  const stuck = { rpc: () => ({ abortSignal: () => new Promise(() => {}) }) };
+  it('stops waiting at the limit even when the call itself never settles', async () => {
+    const stop = new AbortController();
+    const sent = send(stuck as never, 'admin_gift', {}, stop.signal);
+    stop.abort();
+    await expect(sent).rejects.toThrow('AbortError');
+  });
+  it('says it couldn’t confirm, unless the sign-in is what failed', () => {
+    for (const m of ['AbortError', 'canceling statement due to statement timeout', ''])
+      expect(giftRefusal(m, '5 gold'), m).toContain('Couldn’t confirm the gift of 5 gold');
+    for (const m of ['JWT expired', 'permission denied for function admin_gift'])
+      expect(giftRefusal(m, '5 gold'), m).toContain('Sign in again');
+    expect(giftRefusal('player not found', '5 gold')).toContain('5 gold was refused');
+  });
+  it('says a refused retry speaks of this try only', () => {
+    for (const m of ['player not found', 'JWT expired']) {
+      expect(giftRefusal(m, '5 gold', true), m).toContain('this try only');
+      expect(giftRefusal(m, '5 gold'), m).not.toContain('this try only');
+    }
+    expect(giftRefusal('', '5 gold', true)).toContain('same reason');
   });
 });

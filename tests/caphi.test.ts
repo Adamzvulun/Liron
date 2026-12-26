@@ -55,8 +55,16 @@ describe('caphiToLatin (#777)', () => {
     ['شجرة', 'sh a J a r a , s a j a r a', 'šajara, sajara', 'שַגַ׳רַא, סַגַ׳רַא'],
   ];
 
-  it.each(samples)('%s: %s', (_ar, caphi, latin, hebrew) => {
-    expect(caphiToLatin(caphi)).toBe(latin);
-    expect(latinToHebrew(latin)).toBe(hebrew);
+  it('writes each sample in Latin and Hebrew letters', () => {
+    expect(samples).not.toEqual([]);
+    for (const [ar, caphi, latin, hebrew] of samples) {
+      const row = `${ar}: ${caphi}`;
+      try {
+        expect.soft(caphiToLatin(caphi), row).toBe(latin);
+        expect.soft(latinToHebrew(latin), row).toBe(hebrew);
+      } catch (e) {
+        expect.soft(e, row).toBeUndefined(); // an unknown symbol throws: name the word, go on
+      }
+    }
   });
 });

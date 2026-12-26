@@ -31,6 +31,7 @@ test.describe('The Lamp Signal (#175)', () => {
     const sent = saves(page);
     await signedIn(page, [], [], listener);
     await page.goto('/signal-tower');
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await page.getByRole('button', { name: /Trial · The Lamp Signal/ }).click();
     await page.getByRole('button', { name: 'Trial · The Lamp Signal' }).click();
     await page.getByRole('button', { name: 'Work the lamp' }).click();

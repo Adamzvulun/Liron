@@ -20,11 +20,18 @@
   },
   "include": [
     "../vite.config.ts",
+    "../vitest.planted.config.ts",
     "../playwright.config.ts",
     "../api",
     "../supabase/tests",
+    "../supabase/races",
+    "../vitest.races.config.ts",
     "../tests",
     "."
   ],
-  "exclude": ["../tests/e2e/place-picture"]
+  "exclude": [
+    "../tests/e2e/place-picture",
+    "../tests/e2e/hall-frame",
+    "../tests/e2e/finale-picture"
+  ]
 }

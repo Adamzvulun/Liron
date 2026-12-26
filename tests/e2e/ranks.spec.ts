@@ -27,13 +27,11 @@ test.describe('Guild ranks (#174)', () => {
     const save = sent[0];
     expect(save?.p_events).toEqual([{ kind: 'rank-guest', count: 1 }]);
     expect((save?.p_state as { ranks: string[] }).ranks).toEqual(['guest']);
-    // Taken: the banner now points at the next rank.
-    await expect(
-      page
-        .getByText(/Traveler(: 0 \/ 4| · 0 of 4)/)
-        .filter({ visible: true })
-        .first(),
-    ).toBeVisible();
+    // Taken: the rank's panel now points at the next rank.
+    await page.getByRole('button', { name: /^Your rank:\s*Guest$/ }).click();
+    await expect(page.getByRole('dialog', { name: 'Guest' })).toContainText(
+      /Traveler(: 0 \/ 4| · 0 of 4)/,
+    );
   });
 
   test('Escape puts the rank off without saving, but not while it saves (#995)', async ({
@@ -82,25 +80,24 @@ test.describe('Guild ranks (#174)', () => {
   test('a rank already taken shows no card', async ({ page }) => {
     await signedIn(page, [], [], { lesson: 8, done: true, guest: true, ranks: ['guest'] });
     await page.goto('/caravanserai');
-    await expect(
-      page
-        .getByText(/Traveler(: 0 \/ 4| · 0 of 4)/)
-        .filter({ visible: true })
-        .first(),
-    ).toBeVisible();
+    const button = page.getByRole('button', { name: /^Your rank:\s*Guest$/ });
+    await expect(button).toBeVisible();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+    await button.click();
+    await expect(page.getByRole('dialog', { name: 'Guest' })).toContainText(
+      /Traveler(: 0 \/ 4| · 0 of 4)/,
+    );
   });
 });
 
 test.describe('Skill ratings beside the rank (#180)', () => {
-  test('the courtyard shows the read and listen ratings next to the rank', async ({ page }) => {
+  test('the rank’s panel shows the read and listen ratings', async ({ page }) => {
     await signedIn(page, [], [], { lesson: 8, done: true, guest: true, ranks: ['guest'] }, [], {
       ratings: { arabic: { read: 1240, listen: 1180 } },
     });
     await page.goto('/caravanserai');
-    await expect(
-      page.getByLabel('Your skill ratings').filter({ visible: true }).first(),
-    ).toHaveText('Read 1,240 · Listen 1,180');
+    await page.getByRole('button', { name: /^Your rank:/ }).click();
+    await expect(page.getByLabel('Your skill ratings')).toHaveText('Read 1,240 · Listen 1,180');
   });
 
   test('a skill with no results yet says so, and none at all says when they come', async ({
@@ -110,20 +107,20 @@ test.describe('Skill ratings beside the rank (#180)', () => {
       ratings: { arabic: { read: 1105 } },
     });
     await page.goto('/caravanserai');
-    await expect(
-      page.getByLabel('Your skill ratings').filter({ visible: true }).first(),
-    ).toHaveText('Read 1,105 · Listen not yet');
+    await page.getByRole('button', { name: /^Your rank:/ }).click();
+    await expect(page.getByLabel('Your skill ratings')).toHaveText('Read 1,105 · Listen not yet');
     await signedIn(page, [], [], { lesson: 8, done: true, guest: true, ranks: ['guest'] });
     await page.goto('/caravanserai');
-    await expect(
-      page.getByLabel('Your skill ratings').filter({ visible: true }).first(),
-    ).toHaveText('Skill ratings appear after your first sessions.');
+    await page.getByRole('button', { name: /^Your rank:/ }).click();
+    await expect(page.getByLabel('Your skill ratings')).toHaveText(
+      'Skill ratings appear after your first sessions.',
+    );
   });
 
   test('the tower shows the receive rating beside the rank', async ({ page }) => {
     await signedIn(page, [], [], { unlocked: 5 }, [], { ratings: { morse: { receive: 1240 } } });
     await page.goto('/signal-tower');
-    const guild = page.getByLabel('Your standing in the guild').filter({ visible: true }).first();
-    await expect(guild.getByText('1,240')).toBeVisible();
+    await page.getByRole('button', { name: /^Your rank:/ }).click();
+    await expect(page.getByRole('dialog').getByText('1,240')).toBeVisible();
   });
 });

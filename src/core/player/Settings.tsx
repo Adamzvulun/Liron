@@ -1,22 +1,35 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
-import { PlaceBoundary } from '../ErrorBoundary.tsx';
-import { Link } from '../Link.tsx';
-import { BackLink } from '../ui/BackLink.tsx';
-import { GUIDEBOOK_PATH } from '../guide/context.ts';
-import { MAX_NAME_LENGTH } from '../progress/store.ts';
-import type { PlayerState } from './player.ts';
-import { serviceLines, type ServicesSource } from '../services.ts';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type Ref } from 'react';
+import { guardTap } from './useDialogFocus.ts';
+import { DeleteDialog, type AccountSource } from '../account/DeleteDialog.tsx';
+import type { Switcher } from '../auth/accounts.ts';
+import { setMovement, useLively, useMovement } from '../city/movement.ts';
+import { InviteError, inviteLink, type InviteSource } from '../auth/invites.ts';
 import { MIN_PASSWORD, passwordProblem } from '../auth/password.ts';
 import { PasswordField } from '../auth/PasswordField.tsx';
-import { InviteError, inviteLink, type InviteSource } from '../auth/invites.ts';
-import type { Switcher } from '../auth/accounts.ts';
-import type { AccountSource } from '../account/DangerZone.tsx';
-import { setSound, useSoundSettings } from '../sound/sound.ts';
+import { GUIDEBOOK_PATH } from '../guide/context.ts';
+import { NEWS_PATH } from '../news/path.ts';
+import { Report } from '../messages/Report.tsx';
+import { MAX_NAME_LENGTH } from '../progress/store.ts';
+import { sample, setVolume, useVolumes, volumeLocked, type Volume } from '../sound/sound.ts';
+import { BackLink } from '../ui/BackLink.tsx';
+import { useTitle } from '../useTitle.ts';
+import type { SubjectInfo } from '../subject.ts';
+import { storiesOn } from './stories.ts';
+import { Button } from '../ui/Button.tsx';
+import { Panel } from '../ui/Panel.tsx';
+import { Anyway } from '../ui/Reload.tsx';
+import { intoSight, useSaveFirstInEveryTab, type Unsaved } from '../ui/useSaveFirst.ts';
+import { inTime, type PlayerState } from './player.ts';
+import {
+  ActionRow,
+  Group,
+  LinkRow,
+  OpenRow,
+  PlainRow,
+  SliderRow,
+  SwitchRow,
+} from './SettingsRows.tsx';
 import './settings.css';
-
-const DangerZone = lazy(() =>
-  import('../account/DangerZone.tsx').then((m) => ({ default: m.DangerZone })),
-);
 
 /** Settings' sharing switch: shown only to a player with a friend (fellowship-build.md §6, 9). */
 export interface SharingSource {
@@ -34,137 +47,588 @@ export interface SettingsActions {
   onPasswordChange?: (password: string) => Promise<string | null>;
   /** Sharing your milestones with friends (task 3.3); absent with no database. */
   sharing?: SharingSource;
-  /** Which AI services this site has switched on (#316); absent where there is no server. */
-  services?: ServicesSource;
   /** Invite links (ADR 0052); shown only to a player who may make them. */
   invites?: InviteSource;
   /** Downloading your data and deleting the account (#500); absent with no database. */
   account?: AccountSource;
   /** Switching to the other account kept on this device (#925); absent with no database. */
   switching?: Switcher;
+  /** Switches a subject's story (#1487); resolves false if it couldn't be saved. */
+  onSubjectChange?: (subjectId: string, on: boolean) => Promise<boolean>;
 }
 
-/** Settings, a page of its own (not an overlay on the square, which a phone can't hold): who you are, and signing out. */
-export function SettingsPage({ state, ...actions }: { state: PlayerState } & SettingsActions) {
-  // A new screen takes focus, as the place screens do; the gear that opened it is gone.
-  const title = useRef<HTMLHeadingElement>(null);
-  useEffect(() => title.current?.focus(), []);
-  return (
-    <main className="place-screen" data-ground="cobble">
-      <BackLink href="/">← Back to the square</BackLink>
-      <h1 className="place-screen__title" tabIndex={-1} ref={title}>
-        Settings
-      </h1>
-      <div className="hud__panel hud__page" role="group" aria-label="Settings">
-        <SettingsPanel state={state} {...actions} />
-      </div>
-    </main>
-  );
+/** The ways out of this account, which load the page afresh. */
+type Way = 'out' | 'switch' | 'add';
+function wouldLose(doing: string, { here, there }: Unsaved) {
+  const whose = here ? 'Your progress' : 'Your progress in another tab';
+  const finish = !there
+    ? here
+    : !here
+      ? `${there} there`
+      : `${here} in this tab, and ${there} in another tab,`;
+  return `${whose} isn’t all saved yet, and ${doing} now would lose it. Finish ${finish} to save it.`;
 }
 
-function SettingsPanel({
+/**
+ * With something unsaved, in this tab or another (#1376), a way out leaves nothing yet (#1244): `warned` is the one pressed last,
+ * whose row says so. A page left behind by another tab holds nothing unsent, so it isn't asked.
+ */
+function useWayOut(held: boolean) {
+  const { unsaved, mayLeave } = useSaveFirstInEveryTab();
+  const [asked, setAsked] = useState<Way | null>(null);
+  // Looking at the other tabs takes a moment, in which a second tap must not go twice.
+  const looking = useRef(false);
+  return {
+    warned: unsaved && !held ? asked : null,
+    /** The sentence under the row pressed. */
+    warning: (doing: string) => unsaved && wouldLose(doing, unsaved),
+    leave: (way: Way, go: () => void) => {
+      if (looking.current) return;
+      looking.current = true;
+      // Asked only when something would be lost: `unsaved` stays on up to 1 s after a save lands.
+      void mayLeave().then((may) => {
+        looking.current = false;
+        setAsked(may ? null : way);
+        if (may) go();
+      });
+    },
+    /**
+     * For what else leaves, forgets or deletes an account: nothing while a way out is looking, or
+     * a quick second tap lands on the row below (#1425). Not disabled, which would flicker.
+     */
+    unlessLooking: (run: () => void) => () => {
+      if (!looking.current) run();
+    },
+    /** Takes the warning away: before going on anyway, which may fail and warn again. */
+    drop: () => setAsked(null),
+  };
+}
+
+type WayOut = ReturnType<typeof useWayOut>;
+
+/**
+ * Settings, a page of its own (not an overlay on the square, which a phone can't hold): six
+ * groups of rows, and a long part opens under its row (ADR 0068). A setting is set here or
+ * somewhere else, never in two places.
+ */
+export function SettingsPage({
   state,
   onNameChange,
   onSignOut,
-  services,
   onPasswordChange,
   sharing,
   invites,
   account,
   switching,
-}: { state: PlayerState } & SettingsActions) {
+  subjects = [],
+  onSubjectChange,
+}: { state: PlayerState; subjects?: readonly SubjectInfo[] } & SettingsActions) {
+  // A new screen takes focus, as the place screens do; the gear that opened it is gone.
+  const title = useRef<HTMLHeadingElement>(null);
+  const storiesHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    // The quests list's link lands on “Your stories” (#1487).
+    const to = window.location.hash === '#stories' ? storiesHeading.current : null;
+    to?.scrollIntoView();
+    (to ?? title.current)?.focus({ preventScroll: !!to });
+  }, []);
+  useTitle('Settings');
+  const name = state.profile?.displayName ?? '';
+  // No account action during a switch: a sign-out would not be heard (useAuth), and the rest
+  // would act on the account being left (#1111).
+  const held = useSyncExternalStore(switching?.watch ?? noWatch, switching?.held ?? notHeld);
+  const out = useWayOut(held);
   return (
-    <>
-      <section className="hud__section" aria-label="Profile">
-        <NameField name={state.profile?.displayName ?? ''} onNameChange={onNameChange} />
-      </section>
-      <section className="hud__section hud__goalrow" aria-label="Guidebook">
-        <span className="hud__rowlabel">Guidebook</span>
-        <span className="hud__rowvalue">What everything in the city is for</span>
-        <Link className="hud__textbutton hud__guidebook" href={GUIDEBOOK_PATH}>
-          Open
-        </Link>
-      </section>
-      <SoundRows />
-      {sharing && <SharingRow source={sharing} />}
-      {invites && <InviteRows source={invites} />}
-      {services && <ServicesRows source={services} />}
-      <CreditsRows />
-      <section className="hud__section" aria-label="Account">
-        {onPasswordChange && <PasswordRows onPasswordChange={onPasswordChange} />}
-        {switching && <SwitchRows switching={switching} />}
-        <button type="button" className="hud__signout" onClick={onSignOut}>
-          Sign out
-        </button>
-      </section>
-      {account && (
-        <PlaceBoundary what="This part">
-          <Suspense fallback={null}>
-            <DangerZone source={account} />
-          </Suspense>
-        </PlaceBoundary>
-      )}
-    </>
+    <main className="place-screen place-screen--wide" data-ground="wood">
+      <BackLink href="/">← Back to the square</BackLink>
+      <Panel title="Settings" as="h1" titleRef={title} className="settings">
+        <div className="settings__columns">
+          <div>
+            <Group title="You" icon="person">
+              <NameRow
+                note={state.profile && (name || 'Not set yet')}
+                name={name}
+                onNameChange={onNameChange}
+              />
+            </Group>
+            {onSubjectChange && (
+              <StoriesGroup
+                heading={storiesHeading}
+                stories={subjects.filter((s) => s.building)}
+                off={state.profile?.subjectsOff}
+                onSubjectChange={onSubjectChange}
+              />
+            )}
+            <SoundGroup />
+            <FriendsGroup sharing={sharing} invites={invites} />
+          </div>
+          <div>
+            <Group title="Help" icon="help">
+              <LinkRow
+                title="Guidebook"
+                note="What everything in the city is for"
+                href={GUIDEBOOK_PATH}
+              />
+              <LinkRow
+                title="What’s new"
+                note="The latest changes, and what’s planned"
+                href={NEWS_PATH}
+              />
+              <Report />
+              <OpenRow title="Credits" note="Where our words come from">
+                <Credits />
+              </OpenRow>
+            </Group>
+            <Group title="Account" icon="lock">
+              {onPasswordChange && <PasswordRow onPasswordChange={onPasswordChange} held={held} />}
+              {switching && <SwitchRows switching={switching} held={held} out={out} />}
+              <PlainRow
+                title="What Adam, who runs Waymark, can see"
+                note="Your name, email, progress, activity and the messages you send Adam, never your notes, recordings or pasted lyrics."
+              />
+              {account && <DownloadRow source={account} />}
+              <ActionRow
+                title="Sign out"
+                disabled={held}
+                onClick={() => out.leave('out', onSignOut)}
+                note={out.warned === 'out' && out.warning('signing out')}
+                anyway={
+                  out.warned === 'out'
+                    ? {
+                        label: 'Sign out anyway',
+                        onPress: out.unlessLooking(() => {
+                          out.drop();
+                          onSignOut();
+                        }),
+                      }
+                    : undefined
+                }
+              />
+              {account && <DeleteRow source={account} held={held} out={out} />}
+            </Group>
+          </div>
+        </div>
+      </Panel>
+    </main>
   );
 }
 
-/** Settings' "Switch to …" (#925): the other account kept here, or a way to keep this one and sign in to another. */
-function SwitchRows({ switching }: { switching: Switcher }) {
-  const [other, setOther] = useState(switching.other());
-  const [note, setNote] = useState('');
+const noWatch = () => () => {};
+const notHeld = () => false;
+
+/**
+ * A save's failure is kept by its row, which outlives the part under it: closing the row doesn't
+ * lose the news. Only the latest try speaks.
+ */
+function useSaveFailure() {
+  const [failed, setFailed] = useState('');
+  const latest = useRef(0);
+  const attempt = async (save: () => Promise<string>) => {
+    const mine = ++latest.current;
+    setFailed('');
+    const said = await save();
+    if (mine === latest.current) setFailed(said);
+    return said;
+  };
+  return { failed, attempt, clear: () => setFailed('') };
+}
+
+function NameRow({
+  note,
+  name,
+  onNameChange,
+}: {
+  note: string | null;
+  name: string;
+  onNameChange: SettingsActions['onNameChange'];
+}) {
+  const { failed, attempt, clear } = useSaveFailure();
+  const save = async (draft: string) =>
+    !(await attempt(async () =>
+      (await onNameChange(draft)) ? '' : 'Couldn’t save your name. Try again.',
+    ));
+  return (
+    <OpenRow title="Name" note={note} closedNote={failed}>
+      <NameField name={name} failed={failed} onEdit={clear} onNameChange={save} />
+    </OpenRow>
+  );
+}
+
+function PasswordRow({
+  onPasswordChange,
+  held,
+}: {
+  held: boolean;
+  onPasswordChange: NonNullable<SettingsActions['onPasswordChange']>;
+}) {
+  const { failed, attempt } = useSaveFailure();
+  // Kept here, not in the form, which closing the row throws away.
+  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const sending = useRef(false);
+  const save = async (password: string) => {
+    if (held || sending.current) return; // held: a switch is running, however the form was sent
+    sending.current = true;
+    setState('saving');
+    const refused = await attempt(async () => (await onPasswordChange(password)) ?? '');
+    sending.current = false;
+    setState(refused ? 'idle' : 'saved');
+  };
+  return (
+    <OpenRow
+      title="Password"
+      closedNote={failed || (state === 'saved' ? PASSWORD_SAVED : '')}
+      // Closing a part that has said it starts it over.
+      onToggle={(open) => !open && state === 'saved' && setState('idle')}
+    >
+      <PasswordForm
+        held={held}
+        failed={failed}
+        busy={state === 'saving'}
+        saved={state === 'saved'}
+        onSave={(password) => void save(password)}
+      />
+    </OpenRow>
+  );
+}
+
+const VOLUMES: [Volume, string][] = [
+  ['voices', 'Voices'],
+  ['tones', 'Morse'],
+  ['clicks', 'Clicks and chimes'],
+  ['places', 'Sounds of each place'],
+];
+
+/** A switch per hall (#1487); the last one on stays on. */
+export function StoriesGroup({
+  heading,
+  stories,
+  off,
+  onSubjectChange,
+}: {
+  heading?: Ref<HTMLHeadingElement>;
+  stories: readonly SubjectInfo[];
+  /** Undefined until the profile is read: no switch can say how it stands. */
+  off: readonly string[] | undefined;
+  onSubjectChange: NonNullable<SettingsActions['onSubjectChange']>;
+}) {
+  const [saving, setSaving] = useState<{ id: string; on: boolean } | null>(null);
+  const [failed, setFailed] = useState<{ id: string; on: boolean } | null>(null);
+  // One save at a time, so two switches can't both be the other's "last one".
+  const sending = useRef(false);
+  const followed = storiesOn(stories, off ?? []);
+  return (
+    <Group title="Your stories" icon="stories" heading={heading}>
+      {stories.map((s) => {
+        // The profile isn’t read: the halls are named, as the name’s row is, with nothing said.
+        if (!off) return <PlainRow key={s.id} title={s.place} note={null} />;
+        const isOn = !off.includes(s.id);
+        const stays = isOn && followed.length === 1;
+        // Gone by itself if the save lands after all.
+        const couldnt = failed?.id === s.id && failed.on !== isOn;
+        return (
+          <SwitchRow
+            key={s.id}
+            title={s.place}
+            note={
+              couldnt ? 'Couldn’t save that. Try again.' : stays && 'At least one story stays on.'
+            }
+            checked={saving?.id === s.id ? saving.on : isOn}
+            busy={saving?.id === s.id}
+            stays={stays}
+            held={saving !== null && saving.id !== s.id}
+            onChange={(on) => {
+              if (sending.current) return;
+              sending.current = true;
+              // The second of a double tap comes after a quick answer: it presses nothing.
+              guardTap();
+              setSaving({ id: s.id, on });
+              setFailed(null);
+              void onSubjectChange(s.id, on).then((ok) => {
+                sending.current = false;
+                setSaving(null);
+                if (!ok) setFailed({ id: s.id, on });
+              });
+            }}
+          />
+        );
+      })}
+    </Group>
+  );
+}
+
+/** The volumes (#1531) and the square's movement (#1042), kept on this device. */
+function SoundGroup() {
+  const volumes = useVolumes();
+  const [locked] = useState(volumeLocked);
+  const movement = useMovement();
+  const lively = useLively();
+  return (
+    <Group title={lively ? 'Sound and movement' : 'Sound'} icon="sound">
+      {VOLUMES.map(([kind, title]) =>
+        kind === 'voices' && locked ? (
+          <div key={kind} className="settings__row settings__note">
+            Voices: use your phone’s volume buttons.
+          </div>
+        ) : (
+          <SliderRow
+            key={kind}
+            title={title}
+            note={
+              !volumes[kind] && (kind === 'voices' || kind === 'tones') && 'Lessons will be silent.'
+            }
+            value={volumes[kind]}
+            onChange={(v) => setVolume(kind, v)}
+            onRelease={() => sample(kind)}
+          />
+        ),
+      )}
+      {/* Only where there is movement to stop: not on touch or with reduced motion. */}
+      {lively && (
+        <SwitchRow
+          title="Movement on the square"
+          note="Smoke and lamplight, on a computer."
+          checked={movement}
+          onChange={setMovement}
+        />
+      )}
+    </Group>
+  );
+}
+
+/** Sharing, for a player with a friend, and inviting, for one who may; with neither, nothing. */
+function FriendsGroup({ sharing, invites }: Pick<SettingsActions, 'sharing' | 'invites'>) {
+  const [share, setShare] = useState<{ friends: boolean; on: boolean } | null>(null);
+  const [problem, setProblem] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [mayInvite, setMayInvite] = useState(false);
+  const writes = useRef({ taps: 0, open: 0, wanted: false, doubt: false });
+  /** Shows what a read found. Not known is shown on: never call a player private who may not be. */
+  const show = (read: { on: boolean } | null | 'late') => {
+    const held = read && read !== 'late' ? read.on : null;
+    setShare((s) => s && { ...s, on: held ?? true });
+    if (held === null)
+      setProblem('Couldn’t check whether that saved, so you may be sharing. Reload to see.');
+    else setProblem(held === writes.current.wanted ? '' : 'Couldn’t save that. Try again.');
+  };
+  useEffect(() => {
+    let live = true;
+    void sharing?.load().then((s) => live && setShare(s));
+    return () => {
+      live = false;
+    };
+  }, [sharing]);
+  useEffect(() => {
+    let live = true;
+    void invites
+      ?.canInvite()
+      .then((yes) => live && setMayInvite(yes))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [invites]);
+  const shares = sharing && share?.friends;
+  if (!shares && !mayInvite) return null;
+  return (
+    <Group title="Friends" icon="friends">
+      {shares && (
+        <SwitchRow
+          title="Share my milestones"
+          note={
+            problem ||
+            'Ranks, trials, achievements and long streaks, on the Notice Board. Off removes them all.'
+          }
+          checked={share.on}
+          busy={saving}
+          onChange={(on) => {
+            const w = writes.current;
+            w.taps++;
+            w.wanted = on;
+            if (w.open++) w.doubt = true;
+            setShare({ ...share, on });
+            setProblem('');
+            setSaving(true);
+            const write = sharing.set(on);
+            // A write given up on can still land, even over a newer one: once all are in, ask again.
+            void write.then(async () => {
+              if (--w.open || !w.doubt) return;
+              w.doubt = false;
+              const tap = w.taps;
+              const read = await inTime(sharing.load());
+              if (tap === w.taps) show(read);
+            });
+            void inTime(write).then(async (ok) => {
+              if (ok === 'late') w.doubt = true;
+              // Only the answer may be lost: ask what is held before saying it didn't save.
+              if (ok !== true) show(ok === 'late' ? ok : await inTime(sharing.load()));
+              setSaving(false);
+            });
+          }}
+        />
+      )}
+      {invites && mayInvite && (
+        <OpenRow title="Invite a friend" note="A link that works once, for 7 days">
+          <Invite source={invites} />
+        </OpenRow>
+      )}
+    </Group>
+  );
+}
+
+/**
+ * Switching accounts (#925): the other account kept here, one tap away, or a way to keep this one
+ * and sign in to another.
+ */
+function SwitchRows({ switching, held, out }: { switching: Switcher; held: boolean; out: WayOut }) {
+  // Read as it is now: another tab can change what is kept while this screen is open.
+  const other = useSyncExternalStore(switching.watch, () => switching.other()?.name ?? null);
+  const kept = other !== null;
+  // Held by the switcher, not here: it is still said when Settings is left and opened again.
+  const note = useSyncExternalStore(switching.watch, switching.said);
   const [busy, setBusy] = useState(false);
+  const rows = useRef<HTMLDivElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const [gone, setGone] = useState(0);
+  // The row that was pressed is gone: the keyboard goes on from the one in its place.
+  useEffect(() => {
+    if (gone) rows.current?.querySelector('button')?.focus();
+  }, [gone]);
   const go = (run: () => Promise<string | null>) => {
-    if (busy) return;
+    if (busy || held) return;
     setBusy(true);
-    setNote('');
     void run().then((m) => {
       if (m === null) return; // the page is reloading: the button stays off
       setBusy(false);
-      setNote(m);
-      setOther(switching.other());
+      if (kept && !switching.other()) setGone((n) => n + 1);
     });
   };
+  const switchNow = () => go(switching.switchTo);
+  const addNow = () => go(switching.addAnother);
+  // A failure may stand below the fold of a phone, so bring it into sight.
+  // A frame later: a word already waiting as the page opens must come after the title takes the
+  // focus, which scrolls back up to it.
+  useEffect(() => {
+    if (!note) return;
+    const frame = requestAnimationFrame(() => rows.current?.scrollIntoView({ block: 'nearest' }));
+    return () => cancelAnimationFrame(frame);
+  }, [note]);
   return (
-    <div className="hud__switch-account">
-      <button
-        type="button"
-        className="hud__switchbutton"
-        disabled={busy}
-        onClick={() => go(other ? switching.switchTo : switching.addAnother)}
-      >
-        {other ? `Switch to ${other.name || 'the other account'}` : 'Sign in to another account'}
-      </button>
-      <p className="hud__switchnote" role="status">
-        {note ||
-          (other
-            ? 'This account stays signed in here until you sign out of it.'
-            : 'This account stays signed in on this device. Sign in to the other one, then switch between them here.')}
-      </p>
-      {other && (
-        <button
-          type="button"
-          className="hud__textbutton"
-          onClick={() => {
-            switching.forget();
-            setOther(null);
-            setNote('');
-          }}
+    <div ref={rows}>
+      {kept ? (
+        <>
+          <ActionRow
+            title={`Switch to ${other || 'the other account'}`}
+            note={
+              busy || held
+                ? 'Switching…'
+                : (out.warned === 'switch' && out.warning('switching')) ||
+                  note ||
+                  'This account stays signed in here until you sign out of it'
+            }
+            busy={busy || held}
+            onClick={() => out.leave('switch', switchNow)}
+            anyway={
+              out.warned === 'switch'
+                ? {
+                    label: 'Switch anyway',
+                    onPress: out.unlessLooking(() => {
+                      out.drop();
+                      switchNow();
+                    }),
+                  }
+                : undefined
+            }
+          />
+          <ActionRow
+            title={`Forget ${other || 'the other account'}`}
+            note="Takes it off this device"
+            disabled={held}
+            onClick={out.unlessLooking(() => {
+              out.drop();
+              switching.forget();
+              setGone((n) => n + 1);
+            })}
+          />
+        </>
+      ) : (
+        <OpenRow
+          title="Another account"
+          note={held ? 'Switching…' : note || 'Sign in to a second one on this device'}
         >
-          Forget {other.name || 'this account'}
-        </button>
+          <p className="panel__note">This account stays signed in. Switch between the two here.</p>
+          <Button
+            kind="plain"
+            ref={addButton}
+            busy={busy || held}
+            onClick={() => out.leave('add', addNow)}
+          >
+            Sign in to another account
+          </Button>
+          {/* There before its words, so they are read out as they come. */}
+          <p className="panel__note" role="status">
+            {out.warned === 'add' && out.warning('switching')}
+          </p>
+          {out.warned === 'add' && (
+            <div className="settings__anyway" ref={intoSight}>
+              <Anyway
+                back={addButton}
+                onPress={out.unlessLooking(() => {
+                  out.drop();
+                  addNow();
+                })}
+              >
+                Go on anyway
+              </Anyway>
+            </div>
+          )}
+        </OpenRow>
       )}
     </div>
   );
 }
 
-/** Settings' credits (#780): Maknuune's CC BY-SA 4.0 asks for the source, the license and the changes. */
-function CreditsRows() {
+/** Your data to keep (#500). */
+function DownloadRow({ source }: { source: AccountSource }) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    setNote('Saving…');
+    setBusy(true);
+    const ok = await source.download();
+    setBusy(false);
+    setNote(ok ? 'Saved to your downloads.' : 'Couldn’t save it. Try again.');
+  };
   return (
-    <section className="hud__section" aria-labelledby="hud-credits">
-      <h2 id="hud-credits" className="hud__rowlabel hud__serviceshead">
-        Credits
-      </h2>
-      <p className="hud__service">
+    <ActionRow
+      title="Download my data"
+      note={note || 'One file with your progress, reviews, room, notes and messages, yours to keep'}
+      busy={busy}
+      onClick={() => void download()}
+    />
+  );
+}
+
+/** Deleting the account (#500), which is final: the dialog asks for the password and a word. */
+function DeleteRow({ source, held, out }: { source: AccountSource; held: boolean; out: WayOut }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <>
+      <ActionRow
+        title="Delete my account"
+        danger
+        disabled={held}
+        onClick={out.unlessLooking(() => setAsking(true))}
+      />
+      {asking && <DeleteDialog source={source} onClose={() => setAsking(false)} />}
+    </>
+  );
+}
+
+/** Settings' credits (#780): Maknuune's CC BY-SA 4.0 asks for the source, the license and the changes. */
+function Credits() {
+  return (
+    <>
+      <p className="panel__note">
         The Arabic word path after chapter 113 uses{' '}
         <a
           href="https://sites.google.com/nyu.edu/palestine-lexicon"
@@ -185,121 +649,11 @@ function CreditsRows() {
         : filtered, ranked and reformatted (the ranking counts words in the Levanti dataset), and
         read by a made voice.
       </p>
-      <p className="hud__service">
-        The fonts are Rakkas, Cinzel, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew, under
-        the SIL Open Font License.
+      <p className="panel__note">
+        The fonts are Rakkas, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew, under the SIL
+        Open Font License.
       </p>
-    </section>
-  );
-}
-
-/** The city's sound switches (task 4.6), kept on this device. Lessons keep their own sound. */
-function SoundRows() {
-  const sound = useSoundSettings();
-  return (
-    <section className="hud__section" aria-labelledby="hud-sound">
-      <h2 id="hud-sound" className="hud__rowlabel hud__serviceshead">
-        Sound
-      </h2>
-      <label className="hud__switch">
-        <input
-          type="checkbox"
-          role="switch"
-          checked={sound.effects}
-          onChange={(e) => setSound({ effects: e.target.checked })}
-        />
-        Clicks and chimes
-      </label>
-      <label className="hud__switch">
-        <input
-          type="checkbox"
-          role="switch"
-          checked={sound.ambient}
-          onChange={(e) => setSound({ ambient: e.target.checked })}
-        />
-        Sounds of each place
-      </label>
-      <p className="hud__switchnote">Lessons play their own sound either way.</p>
-    </section>
-  );
-}
-
-/** "Share my milestones with friends" (task 3.3): only for a player who has a friend. */
-function SharingRow({ source }: { source: SharingSource }) {
-  const [state, setState] = useState<{ friends: boolean; on: boolean } | null>(null);
-  const [note, setNote] = useState('');
-  useEffect(() => {
-    let live = true;
-    void source.load().then((s) => live && setState(s));
-    return () => {
-      live = false;
-    };
-  }, [source]);
-  if (!state?.friends) return null;
-  return (
-    <section className="hud__section" aria-labelledby="hud-sharing">
-      <h2 id="hud-sharing" className="hud__rowlabel hud__serviceshead">
-        Fellowship
-      </h2>
-      <label className="hud__switch">
-        <input
-          type="checkbox"
-          role="switch"
-          checked={state.on}
-          onChange={(e) => {
-            const on = e.target.checked;
-            setState({ ...state, on });
-            setNote('');
-            void source.set(on).then((ok) => {
-              if (ok) return;
-              setState({ ...state, on: !on });
-              setNote('Couldn’t save that. Try again.');
-            });
-          }}
-        />
-        Share my milestones with friends
-      </label>
-      <p className="hud__switchnote" role="status">
-        {note ||
-          'Ranks, trials, achievements and long streaks, on the Notice Board. Switching off removes what you already shared.'}
-      </p>
-    </section>
-  );
-}
-
-/**
- * Which of the site's AI services are switched on (#316), so a player knows before walking to
- * a station that can't answer. Asked when Settings opens.
- */
-function ServicesRows({ source }: { source: ServicesSource }) {
-  const [lines, setLines] = useState<ReturnType<typeof serviceLines> | null | 'failed'>(null);
-  useEffect(() => {
-    let live = true;
-    void source().then((s) => live && setLines(s ? serviceLines(s) : 'failed'));
-    return () => {
-      live = false;
-    };
-  }, [source]);
-  return (
-    <section className="hud__section" aria-labelledby="hud-services">
-      <h2 id="hud-services" className="hud__rowlabel hud__serviceshead">
-        Services
-      </h2>
-      {lines === null && <p className="hud__service">Checking…</p>}
-      {lines === 'failed' && <p className="hud__service">Couldn’t check right now.</p>}
-      {Array.isArray(lines) && (
-        <ul className="hud__services">
-          {lines.map((l) => (
-            <li key={l.name} className="hud__service">
-              {l.name}:{' '}
-              <strong className={l.ready ? 'is-ready' : undefined}>
-                {l.ready ? 'ready' : 'not set up on this site'}
-              </strong>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
+    </>
   );
 }
 
@@ -307,18 +661,13 @@ function ServicesRows({ source }: { source: ServicesSource }) {
  * "Invite a friend" (ADR 0052): a link that makes one account, shown only to an inviter. Share
  * opens the phone's own share sheet (WhatsApp, Messages…); Copy link works everywhere.
  */
-function InviteRows({ source }: { source: InviteSource }) {
-  const [allowed, setAllowed] = useState(false);
+function Invite({ source }: { source: InviteSource }) {
   const [ready, setReady] = useState(true);
   const [link, setLink] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
   useEffect(() => {
     let live = true;
-    void source
-      .canInvite()
-      .then((yes) => live && setAllowed(yes))
-      .catch(() => {});
     void source
       .ready()
       .then((yes) => live && setReady(yes))
@@ -327,7 +676,6 @@ function InviteRows({ source }: { source: InviteSource }) {
       live = false;
     };
   }, [source]);
-  if (!allowed) return null;
   const create = async () => {
     setBusy(true);
     setStatus('');
@@ -364,25 +712,17 @@ function InviteRows({ source }: { source: InviteSource }) {
     }
   };
   return (
-    <section className="hud__section" aria-labelledby="hud-invite">
-      <h2 id="hud-invite" className="hud__rowlabel">
-        Invite a friend
-      </h2>
+    <>
       {!ready && (
-        <p className="hud__fieldhint">
+        <p className="panel__note">
           Invite links aren’t set up on this site yet: its server needs the Supabase secret key
           (docs/process/FRIENDS.md).
         </p>
       )}
-      {ready && (
-        <p className="hud__fieldhint">
-          Each link creates one account and works for 7 days. Whoever joins with it becomes your
-          friend.
-        </p>
-      )}
+      {ready && <p className="panel__note">Whoever joins with it becomes your friend.</p>}
       {link && (
         <input
-          className="hud__invitelink"
+          className="panel__input settings__link"
           type="text"
           readOnly
           aria-label="Invite link"
@@ -390,92 +730,84 @@ function InviteRows({ source }: { source: InviteSource }) {
           onFocus={(e) => e.target.select()}
         />
       )}
-      <div className="hud__passwordbuttons">
+      <div className="settings__buttons">
         {link && typeof navigator.share === 'function' && (
-          <button type="button" className="hud__textbutton" onClick={() => void share()}>
+          <Button kind="plain" onClick={() => void share()}>
             Share
-          </button>
+          </Button>
         )}
         {link && (
-          <button type="button" className="hud__textbutton" onClick={() => void copy()}>
+          <Button kind="plain" onClick={() => void copy()}>
             Copy link
-          </button>
+          </Button>
         )}
         {ready && (
-          <button
-            type="button"
-            className="hud__textbutton"
-            disabled={busy}
-            onClick={() => void create()}
+          <Button
+            kind="plain"
+            busy={busy}
+            // One link a press (#1458): a held Enter repeats after the answer is in, and so may a
+            // double tap’s second.
+            onKeyDown={(e) => e.repeat && e.key === 'Enter' && e.preventDefault()}
+            onClick={() => {
+              guardTap();
+              void create();
+            }}
           >
             {busy ? 'Creating…' : link ? 'Create another link' : 'Create invite link'}
-          </button>
+          </Button>
         )}
       </div>
       {status && (
-        <p className="hud__fieldstatus" role="status">
+        <p className="panel__note" role="status">
           {status}
         </p>
       )}
-    </section>
+    </>
   );
 }
 
-/** "Change password" (#324): closed until asked for, so the panel stays short. */
-function PasswordRows({
-  onPasswordChange,
+/** For what stands where the button just pressed was: the keyboard goes on from there. */
+const takeFocus = (e: HTMLElement | null) => e?.focus();
+
+const PASSWORD_SAVED = 'Password changed. Use it next time you sign in.';
+
+/** Changing the password (#324). Opening the row again starts over. */
+function PasswordForm({
+  failed,
+  held,
+  busy,
+  saved,
+  onSave,
 }: {
-  onPasswordChange: NonNullable<SettingsActions['onPasswordChange']>;
+  held: boolean;
+  failed: string;
+  busy: boolean;
+  saved: boolean;
+  onSave: (password: string) => void;
 }) {
   const hintId = useId();
-  const [open, setOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
-  const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState('');
-  if (!open) {
+  if (saved) {
     return (
-      <>
-        <button
-          type="button"
-          className="hud__textbutton hud__password"
-          onClick={() => setOpen(true)}
-        >
-          Change password
-        </button>
-        {status && (
-          <p className="hud__fieldstatus" role="status">
-            {status}
-          </p>
-        )}
-      </>
+      <p className="panel__note settings__done" tabIndex={-1} ref={takeFocus}>
+        {PASSWORD_SAVED}
+      </p>
     );
   }
-  const save = async () => {
+  const save = () => {
+    if (busy) return;
     const problem = passwordProblem(password, again);
-    if (problem) {
-      setStatus(problem);
-      return;
-    }
-    setBusy(true);
-    setStatus('');
-    const refused = await onPasswordChange(password);
-    setBusy(false);
-    if (refused) {
-      setStatus(refused);
-      return;
-    }
-    setPassword('');
-    setAgain('');
-    setOpen(false);
-    setStatus('Password changed. Use it next time you sign in.');
+    setStatus(problem ?? '');
+    if (!problem) onSave(password);
   };
   return (
     <form
-      className="hud__field hud__passwordform"
+      className="settings__form"
       onSubmit={(e) => {
         e.preventDefault();
-        void save();
+        save();
       }}
     >
       <PasswordField
@@ -485,10 +817,9 @@ function PasswordRows({
         describedBy={hintId}
         value={password}
         onChange={setPassword}
-        className=""
-        inputClassName=""
+        className="settings__field"
       />
-      <span id={hintId} className="hud__fieldhint">
+      <span id={hintId} className="panel__note">
         At least {MIN_PASSWORD} characters.
       </span>
       <PasswordField
@@ -496,26 +827,13 @@ function PasswordRows({
         autoComplete="new-password"
         value={again}
         onChange={setAgain}
-        className=""
-        inputClassName=""
+        className="settings__field"
       />
-      <div className="hud__passwordbuttons">
-        <button type="submit" className="hud__textbutton" disabled={busy}>
-          {busy ? 'Saving…' : 'Save new password'}
-        </button>
-        <button
-          type="button"
-          className="hud__textbutton"
-          onClick={() => {
-            setOpen(false);
-            setStatus('');
-          }}
-        >
-          Cancel
-        </button>
-      </div>
-      <span className="hud__fieldstatus" role="status">
-        {status}
+      <Button type="submit" kind="plain" busy={busy || held}>
+        {busy ? 'Saving…' : 'Save new password'}
+      </Button>
+      <span className="panel__note" role="status">
+        {status || failed}
       </span>
     </form>
   );
@@ -523,9 +841,13 @@ function PasswordRows({
 
 function NameField({
   name,
+  failed,
+  onEdit,
   onNameChange,
 }: {
   name: string;
+  failed: string;
+  onEdit: () => void;
   onNameChange: SettingsActions['onNameChange'];
 }) {
   const [draft, setDraft] = useState(name);
@@ -540,19 +862,20 @@ function NameField({
   }
   const save = async () => {
     if (!typed || draft.trim() === name) return;
-    setStatus((await onNameChange(draft)) ? 'Saved' : 'Couldn’t save your name. Try again.');
+    setStatus((await onNameChange(draft)) ? 'Saved' : '');
   };
   return (
     <form
-      className="hud__field"
+      className="settings__form"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
       }}
     >
-      <label>
+      <label className="settings__field">
         Your name
         <input
+          className="panel__input"
           value={draft}
           maxLength={MAX_NAME_LENGTH}
           autoComplete="nickname"
@@ -560,13 +883,14 @@ function NameField({
             setDraft(e.target.value);
             setTyped(true);
             setStatus('');
+            onEdit();
           }}
           onBlur={() => void save()}
         />
       </label>
-      <span className="hud__fieldhint">Shown beside your portrait.</span>
-      <span className="hud__fieldstatus" role="status">
-        {status}
+      <span className="panel__note">Shown beside your portrait.</span>
+      <span className="panel__note" role="status">
+        {failed || status}
       </span>
     </form>
   );

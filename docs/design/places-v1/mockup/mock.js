@@ -26,7 +26,7 @@ if(at==='khan'||at==='inn'){
  if(at==='khan'){
   const [s,y0]=ph?fit(.66,235):[Math.max(W/1920,H/1080),0].map((v,i,a)=>i?(1080-H/a[0])*.55:v);
   const ext=`<rect x="-200" y="1070" width="2400" height="900" fill="#BE946A"/>${rays(1070,1900,'#8F6A48',3)}${[1150,1260,1400,1580].map(y=>`<path d="M-200 ${y}H2200" stroke="#8F6A48" stroke-width="3"/>`).join('')}<path d="M1138 1060 C1170 1190 1130 1400 980 1640 L1520 1640 C1500 1380 1440 1190 1358 1060Z" fill="#DDB888" stroke="#8F6A48" stroke-width="4"/>`;
-  bg(defs+(ph?ext:'')+k.back+paintMilestones(2,8),s,960,y0);
+  bg(defs+(ph?ext:'')+k.back,s,960,y0);
   const c=[['The scribe’s table','Lesson 1 · <span lang="ar">ا ب ت ن ي</span>'],['The slate','Write your letters'],['The fountain','Listen: which letter?'],['The echo well','Hear ḥ or h']];
   if(ph){part(S.slate,X(.25),R1,104,c[1]);part(S.fountain,X(.74),R1,150,c[2]);part(S.scribe,X(.29),R2,196,c[0]);part(S.well,X(.78),R2,100,c[3])}
   else{part(S.slate,X(.37),H*.68,112,c[1]);part(S.fountain,X(.67),H*.69,190,c[2]);part(S.scribe,X(.15),H*.775,310,c[0]);part(S.well,X(.88),H*.775,130,c[3])}
@@ -47,13 +47,11 @@ if(at==='tower'||at==='top'){
  const t=paintedTower(),S=t.stations,defs=`<defs>${t.defs}</defs>`;
  if(at==='tower'){
   const [s,y0]=ph?fit(.46,-250):[Math.max(W/1920,H/1080),0].map((v,i,a)=>i?(1080-H/a[0])*.6:v);
-  const e=bg(defs+(ph?`<rect x="-100" y="-400" width="2200" height="500" fill="#2b1a10"/><g>${boards(1060,900,'#5d3820','#3a2213')}</g>`:'')+`<g id="b">${t.back}</g>${t.gate.shut}`,s,960,y0);
+  const e=bg(defs+(ph?`<rect x="-100" y="-400" width="2200" height="500" fill="#2b1a10"/><g>${boards(1060,900,'#5d3820','#3a2213')}</g>`:'')+`<g id="b">${t.back}</g>${t.gate}`,s,960,y0);
   // the story's scroll and the rank's cloth come off the wall
   for(const n of [...e.querySelector('#b').children]){let b;try{b=n.getBBox()}catch{continue}
    const c=[b.x+b.width/2,b.y+b.height/2];if((n.tagName==='circle'&&c[0]<640&&c[1]<730)||(b.x<100&&b.y<200&&b.width>100&&b.width<600&&b.height<120))n.dataset.cut=1;if(b.width<620&&b.height<640&&((c[0]>40&&c[0]<570&&c[1]>90&&c[1]<720&&(b.width>480||b.height>480||b.width<40||(b.x<90&&b.width>300)))||(c[0]>1440&&c[0]<1740&&c[1]>80&&c[1]<540)))n.dataset.cut=1}
   if(!ph||1)e.querySelectorAll('[data-cut]').forEach(n=>n.remove());
-  const L='PTLWIJZF'.split(''),sp=lampSpots(8);let o='';sp.forEach((p,i)=>{const on=i<5;o+=`<g transform="translate(${p.x} ${p.y})">${on?`<radialGradient id="tg"><stop offset="0" stop-color="#FFE7A0" stop-opacity=".9"/><stop offset="1" stop-color="#FFD36B" stop-opacity="0"/></radialGradient><circle r="95" fill="url(#tg)"/>`:''}<path d="M0 -40V-60H-24V-48" fill="none" ${OUT(6)}/><circle r="33" fill="${on?'#FFD36B':'#4d3f34'}" stroke="${on?INK:'#9A7A44'}" stroke-width="5"/><text y="12" text-anchor="middle" font-family="Fg,Cz" font-weight="900" font-size="34" fill="${INK}">${on?L[i]:''}</text></g>`});
-  e.insertAdjacentHTML('beforeend',o);
   const c=[['Lessons','Lesson 11 · Add W','now'],['Instant Recognition','Name it before it fades']];
   if(ph){part(S.lessons,X(.27),R2,196,c[0]);part(S.recognition,X(.75),R2,140,c[1])}
   else{part(S.lessons,X(.17),H*.775,370,c[0]);part(S.recognition,X(.83),H*.775,245,c[1])}

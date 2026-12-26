@@ -2,6 +2,8 @@
 // and slower after a miss (overspeed practice). Pure rules here; the screen is in WordDrill.tsx.
 // Design: docs/game/morse-words.md.
 
+import road from '../../../../content/morse/road.json' with { type: 'json' };
+import { comboBonus } from '../../../core/progress/combo.ts';
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { MorseProgress } from '../lesson/progress.ts';
@@ -17,8 +19,15 @@ export const OVERSPEED_WPM = 30;
 const isDigit = (c: string) => /^[0-9]$/.test(c);
 const isLetter = (c: string) => /^[A-Z]$/.test(c);
 
-/** The rush opens with the first digit (5, in chapter 3): every real callsign has one. */
+/** The rush opens with the first digit: every real callsign has one. */
 export const rushOpen = (unlocked: readonly string[]) => unlocked.some(isDigit);
+/** That digit and its chapter, from the road's lamps. */
+const [firstDigit] = road.items.flatMap(({ type, data }) =>
+  type === 'road-lamps' && 'chars' in data
+    ? (data.chars ?? []).filter(isDigit).map((char) => ({ char, chapter: data.chapter }))
+    : [],
+);
+export const FIRST_DIGIT = `your first digit (${firstDigit?.char}, in chapter ${firstDigit?.chapter}): every callsign has one.`;
 
 /**
  * A made-up callsign from unlocked characters, shaped like a real one: a prefix of one letter,
@@ -59,6 +68,8 @@ export interface RushSummary {
   right: number;
   /** The fastest call copied right (0 if none). */
   topWpm: number;
+  /** The XP from combos (docs/game/economy.md). */
+  comboXp: number;
 }
 
 export function summarizeRush(calls: readonly RushCall[]): RushSummary {
@@ -67,11 +78,12 @@ export function summarizeRush(calls: readonly RushCall[]): RushSummary {
     score: right.reduce((s, c) => s + c.wpm, 0),
     right: right.length,
     topWpm: right.reduce((m, c) => Math.max(m, c.wpm), 0),
+    comboXp: comboBonus(calls.map(rushRight)),
   };
 }
 
 /** XP: about 10 a minute (docs/game/economy.md); a rush of 25 calls takes about 2 minutes. */
-export const xpForRush = (s: RushSummary) => Math.round(s.right * 0.8);
+export const xpForRush = (s: RushSummary) => Math.round(s.right * 0.8) + s.comboXp;
 
 export function applyRush(p: MorseProgress, s: RushSummary): MorseProgress {
   return {

@@ -1,5 +1,5 @@
 import { Xp } from '../../../core/player/Xp.tsx';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { unlockedChars, type MorseProgress } from '../lesson/progress.ts';
 import { MorsePlayer } from '../player.ts';
 import {
@@ -12,6 +12,7 @@ import {
   xpForRush,
   type RushCall,
 } from './rush.ts';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 
@@ -89,7 +90,8 @@ export function Rush({
     [submit, listening, keys],
   );
 
-  useEffect(() => {
+  // Layout effect: a key can arrive as soon as typing is on screen, before a plain effect runs.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // Enter on a focused button presses it, except a letter key: after tapping letters, Enter
@@ -128,13 +130,24 @@ export function Rush({
             </span>
           )}
         </div>
-        {flash && (
-          <p className={`words__flash ${rushRight(flash) ? 'is-right' : 'is-wrong'}`}>
-            {rushRight(flash)
-              ? `${flash.call} ✓ faster`
-              : `${flash.call}: you copied ${flash.typed} · slower`}
-          </p>
-        )}
+        {/* The keys under this row don’t move when a result or the mark comes (words.css). */}
+        <div className="words__last">
+          <div className="words__row">
+            {flash && (
+              <p className={`words__flash ${rushRight(flash) ? 'is-right' : 'is-wrong'}`}>
+                {rushRight(flash)
+                  ? `${flash.call} ✓ faster`
+                  : `${flash.call}: you copied ${flash.typed} · slower`}
+              </p>
+            )}
+            {/* Only the mark is read out: the line would talk over the next call. */}
+            <div aria-live="polite">
+              {flash && rushRight(flash) && (
+                <ComboMark before={calls.slice(0, -1).map(rushRight)} />
+              )}
+            </div>
+          </div>
+        </div>
         <p className="lesson__keys">On a keyboard: type it · Enter to answer</p>
       </div>
       <div className="lesson__pad" aria-label="Letter keys">
@@ -194,7 +207,8 @@ export function RushSummaryCard({
     <div className="lesson__card wood-board words__result">
       <p className="lesson__kicker">Rush finished</p>
       <p className="lesson__score">
-        Score {s.score} · {s.right} of {calls.length} calls · <Xp>{xpForRush(s)}</Xp>
+        Score {s.score} · {s.right} of {calls.length} calls
+        <Xp>{xpForRush(s)}</Xp>
       </p>
       {(isBest || best > 0 || s.topWpm > 0) && (
         <p className="lesson__note words__best">

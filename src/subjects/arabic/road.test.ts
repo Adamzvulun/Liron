@@ -117,6 +117,13 @@ function upTo(id?: string): ArabicProgress {
 }
 
 describe('The Long Road In as a road', () => {
+  it('names no regular in a chat card: any of them can be at the table (#1412)', () => {
+    const names = REGULARS.map((r) => r.who.split(/[ ,]/)[0] ?? '');
+    const said = ARABIC_ROAD.filter((s) => s.title === 'Three Lines').map((s) => s.beat ?? '');
+    expect(said).toHaveLength(1);
+    expect(names.filter((n) => said[0]?.includes(n))).toEqual([]);
+  });
+
   it('has a check for every written step, and a step for every check', () => {
     const written = pack.items.filter((i) => i.type === 'road-step').map((i) => i.id.slice(5));
     expect([...written].sort()).toEqual(Object.keys(ARABIC_CHECKS).sort());
@@ -193,6 +200,17 @@ describe('The Long Road In as a road', () => {
     // Tomorrow the lesson is the next step again.
     expect(arabicRoad(p, { ...ctx, today: '2026-11-17' }).now).toMatchObject({
       step: { id: 'lesson:1' },
+    });
+  });
+
+  // The whole of a long description makes a line too tall for a sideways phone’s bar (#1010).
+  it('calls a regular by name alone, without what the story says of them', () => {
+    const marwan = REGULARS.find((r) => r.who.startsWith('Marwan,'));
+    const p0 = upTo(`pass:${marwan?.number}`);
+    const p = { ...p0, words: { ...p0.words, streak: 1, passDay: TODAY } };
+    expect(arabicRoad(p, ctx).now).toMatchObject({
+      why: 'regular',
+      line: 'Tonight: sit with Marwan while the words settle.',
     });
   });
 

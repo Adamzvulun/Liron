@@ -2,6 +2,7 @@
 // scoring, the state after a round, the report); the screen is WordDrill.tsx. Design:
 // docs/game/morse-words.md.
 
+import { comboBonus } from '../../../core/progress/combo.ts';
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
 import type { ReviewGrade, SubjectApi } from '../../../core/subject.ts';
 import type { MorseProgress } from '../lesson/progress.ts';
@@ -33,6 +34,9 @@ export const gradeOf = (a: WordAttempt): ReviewGrade =>
 
 /** The Word Room opens once the Gatekeeper (chapter I's trial) is passed. */
 export const wordsOpen = (p: MorseProgress) => p.trials.includes(1);
+/** What to say while it isn't; `where` names the way for a reader outside the Tower. */
+export const codebookLocked = (where = '') =>
+  `The Codebook is locked. Pass the Gatekeeper, chapter I’s trial, ${where}to open it.`;
 
 /**
  * The words of a round, in the order they play:
@@ -86,8 +90,9 @@ export function shuffle<T>(list: readonly T[], random: () => number): T[] {
   return out;
 }
 
-/** XP: 2 for each word copied right (about 10 a minute, docs/game/economy.md). */
-export const xpForWords = (attempts: readonly WordAttempt[]) => attempts.filter(isRight).length * 2;
+/** XP: 2 for each word copied right (about 10 a minute, docs/game/economy.md), plus combos. */
+export const xpForWords = (attempts: readonly WordAttempt[]) =>
+  attempts.filter(isRight).length * 2 + comboBonus(attempts.map(isRight));
 
 /**
  * The state after a round: rounds played, the most words right in one round, and each prosign

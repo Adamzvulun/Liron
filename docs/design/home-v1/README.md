@@ -1,6 +1,6 @@
 # Your House, reworked: the proposal (2026-12-21)
 
-**Status:** accepted by Adam on 2026-12-22, being built (#989), not shown yet. Decision: [ADR 0069](../../decisions/0069-your-house-seen-from-the-corner.md). Drawn as throwaway code outside the app, with the site's fonts; the final art will be finer.
+**Status:** accepted by Adam on 2026-12-22 and built (#989): it is the only view of a house (#1029). Decision: [ADR 0069](../../decisions/0069-your-house-seen-from-the-corner.md). Drawn as throwaway code outside the app, with the site's fonts; the final art will be finer.
 
 ## The room
 ![The room on a wide screen, seen from the corner](wide.jpg)
@@ -11,7 +11,7 @@ Clips: [wide](walk-wide.mp4), [phone](walk-phone.mp4). Eight moments of about ha
 
 ![Eight frames of the new walk](walk-frames.jpg)
 
-Today, for comparison: the same still picture in every frame.
+The old view, for comparison: the same still picture in every frame.
 
 ![Six frames of today's walk](walk-today.jpg)
 
@@ -27,4 +27,4 @@ Simple shapes and quick lighting, so it looks rougher than a finished one would.
 - The figure wears one outfit. Sitting and turning are not drawn.
 
 ## Running it
-In `mockup/`, make a `fonts.css` with `@font-face` rules named `Cz` (Cinzel) and `Al` (Alegreya Sans) from `node_modules/@fontsource`, then `python3 -m http.server 4199` and open `/index.html?live`. `walk.cjs` takes the frames. `three.html` needs a bundled `three.js` beside it.
+In `mockup/`, make a `fonts.css` with `@font-face` rules named `Cz` (Cinzel) and `Al` (Alegreya Sans) from `@fontsource` (Cinzel is no longer a dependency: fetch it with `npm pack @fontsource/cinzel@5.3.0`), then `python3 -m http.server 4199` and open `/index.html?live`. `walk.cjs` takes the frames. `three.html` needs a bundled `three.js` beside it.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../../../core/auth/db.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { latinToHebrew } from '../phrases/hebrew.ts';
@@ -17,7 +17,7 @@ import { markWords } from './mark.ts';
 import { RETRY_SECONDS, stepNudge } from './plan.ts';
 import { KEEP_MAX, wordsOf } from './review.ts';
 import { currentLine, currentWord } from './timing.ts';
-import { loadYouTube, YT_HOST, type YtPlayer } from './youtube.ts';
+import { loadYouTube, setVoices, YT_HOST, type YtPlayer } from './youtube.ts';
 import './song.css';
 
 /** The shared songbook's row, by explicit columns (`select *` is denied on songs). */
@@ -72,7 +72,7 @@ export function Karaoke({
 }: {
   video: string;
   api: SubjectApi;
-  db: SupabaseClient;
+  db: Db;
   sing: SongSource;
   known: ReadonlySet<string>;
   met: ReadonlySet<string>;
@@ -201,6 +201,7 @@ export function Karaoke({
       player.current = p;
       await opened;
       if (!alive()) return 0;
+      setVoices(p);
       setPlayerUp(true);
       // The length is 0 until YouTube knows it.
       let seconds = p.getDuration();
@@ -255,7 +256,7 @@ export function Karaoke({
       if (!heard) return;
       const { answer, attempt } = heard;
       if (answer.state === 'failed')
-        return setPhase({ say: FAILURES[answer.failure ?? ''] ?? PROBLEM_TEXT.failed });
+        return setPhase({ say: FAILURES[answer.failure ?? ''] ?? PROBLEM_TEXT.server });
       setSong(answer);
       setPhase('ready');
       // A song heard by ear is settled once, then every line is explained.
@@ -395,9 +396,9 @@ export function Karaoke({
       setPasteSaid({
         bad: true,
         text:
-          problem === 'too-many-pastes'
-            ? PROBLEM_TEXT[problem]
-            : 'The lyrics couldn’t be saved. Check your connection and try again.',
+          problem === 'failed'
+            ? 'The lyrics couldn’t be saved. Check your connection and try again.'
+            : PROBLEM_TEXT[problem],
       });
     }
     setPasteBusy(false);
@@ -565,7 +566,8 @@ export function Karaoke({
           <p className="arabic__sr-only" aria-live="polite" lang="ar" dir="rtl">
             {announce ? (lines[lit.line]?.ar ?? '') : ''}
           </p>
-          {explainFailed && (
+          {/* Nothing to say when every line has its meaning: a resting call failed for nothing. */}
+          {explainFailed && lines.some((_, i) => !explained[i]) && (
             <p className="song__small">
               The meanings couldn’t be written yet. They’ll fill in later.
             </p>
@@ -580,7 +582,7 @@ export function Karaoke({
           )}
           {keepError && (
             <p className="lesson__warning" role="alert">
-              That line couldn’t be kept. Check your connection and try again.
+              That line couldn’t be kept. Try again in a moment.
             </p>
           )}
           <ol className="song__list">

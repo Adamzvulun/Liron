@@ -159,3 +159,22 @@
   justify-items: center;
   gap: 8px;
 }
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  .echo__ladder li.is-heard,
+  .echo__tile.is-right,
+  .echo__tile.is-wrong {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  /* The one being played: a heavy line under it, not the done ones' fill. */
+  .echo__ladder li.is-now {
+    border-color: Highlight;
+    text-decoration: underline;
+    text-decoration-thickness: 4px;
+  }
+}

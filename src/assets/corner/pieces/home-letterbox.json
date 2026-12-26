@@ -1,0 +1,48 @@
+{
+  "states": [
+    "mail"
+  ],
+  "size": [
+    1,
+    1
+  ],
+  "views": {
+    "left": {
+      "file": "home-letterbox.left.avif",
+      "box": [
+        -27.5,
+        -76.25,
+        75.0,
+        100.0
+      ]
+    },
+    "left.mail": {
+      "file": "home-letterbox.left.mail.avif",
+      "box": [
+        -27.5,
+        -76.25,
+        75.0,
+        100.0
+      ]
+    },
+    "right": {
+      "file": "home-letterbox.right.avif",
+      "box": [
+        -48.125,
+        -76.25,
+        75.625,
+        100.0
+      ]
+    },
+    "right.mail": {
+      "file": "home-letterbox.right.mail.avif",
+      "box": [
+        -48.125,
+        -76.25,
+        75.625,
+        100.0
+      ]
+    }
+  },
+  "hash": "c0dfd034f681aca903c92fbb93e4994eeadfbe522fcc95518dac2dccbbf6fd5f"
+}

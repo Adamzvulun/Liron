@@ -20,22 +20,27 @@ const load = (path: string) => JSON.parse(readFileSync(path, 'utf8')) as unknown
 const pack = (path: string) => ContentPack.parse(load(join(CONTENT, path)));
 
 describe('content/', () => {
-  // The Maknuune word list and chapter titles are not packs; they have their own checks (ADR 0065, #814).
+  // The Maknuune word list, chapter titles and What’s new are not packs; they have their own checks
+  // (ADR 0065, #814; src/core/news/releases.ts, #1511).
   const files = jsonFiles(CONTENT).filter(
-    (f) => !/maknuune-(words|voiced|chapters)\.json$/.test(f),
+    (f) => !/maknuune-(words|voiced|chapters)\.json$|core[\\/]news\.json$/.test(f),
   );
 
-  it('has content to check', () => {
-    expect(files.length).toBeGreaterThan(0);
+  it('is all valid public packs, each in the right folder', () => {
+    expect(files).not.toEqual([]);
+    for (const file of files) {
+      const row = relative(ROOT, file);
+      try {
+        const data = load(file);
+        expect.soft(checkPack(data, { public: true }), row).toEqual([]);
+        expect
+          .soft(relative(CONTENT, file).split(/[\\/]/)[0], row)
+          .toBe((data as { subject: string }).subject);
+      } catch (e) {
+        expect.soft(e, row).toBeUndefined(); // not JSON: name the file, check the rest
+      }
+    }
   });
-
-  for (const file of files) {
-    it(`${relative(ROOT, file)} is a valid public pack in the right folder`, () => {
-      const data = load(file);
-      expect(checkPack(data, { public: true })).toEqual([]);
-      expect(relative(CONTENT, file).split(/[\\/]/)[0]).toBe((data as { subject: string }).subject);
-    });
-  }
 });
 
 describe('checkPack', () => {

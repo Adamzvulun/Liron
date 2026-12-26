@@ -2,6 +2,8 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { GuideChapter } from '../src/core/subject.ts';
 import { fill } from '../src/core/guide/numbers.ts';
+import { NOTES_KEEP } from '../src/subjects/morse/qso/chatter.ts';
+import { SONG_CHAPTER, TOLD_KEPT } from '../src/subjects/arabic/progress.ts';
 import { GUIDEBOOK, INTRODUCTIONS, PLACE_CARDS, WELCOME } from '../src/core/guide/words.ts';
 
 // Every word the guide says, on one page for Adam to read in one go (#413). The page is made
@@ -22,7 +24,7 @@ async function page(): Promise<string> {
     '',
     ...WELCOME.lines.map((l, n) => `${n + 1}. ${l.text}`),
     '',
-    `Buttons: ${WELCOME.next} · ${WELCOME.done} · ${WELCOME.skip}`,
+    `Buttons: ${WELCOME.begin} · ${WELCOME.next} · ${WELCOME.done} · ${WELCOME.skip}`,
     '',
     '## Introductions, one at a time (§3.3)',
     '',
@@ -46,7 +48,14 @@ async function page(): Promise<string> {
   }
   out.push('', `## The ${GUIDEBOOK.title} (§3.5)`, '');
   out.push(`Buttons: ${GUIDEBOOK.tour} · ${GUIDEBOOK.go}`);
-  for (const c of GUIDEBOOK.chapters) out.push('', `### ${c.title}`, '', fill(c.text));
+  out.push('', GUIDEBOOK.kept);
+  out.push('', `Headings: ${Object.values(GUIDEBOOK.groups).join(' · ')}`);
+  out.push('', `Over a page’s facts: ${GUIDEBOOK.facts}`);
+  for (const c of GUIDEBOOK.chapters) {
+    out.push('', `### ${c.title}`, '', fill(c.lede));
+    if (c.parts) out.push('', ...c.parts.map((p) => `- **${fill(p.title)}:** ${fill(p.text)}`));
+    if (c.facts) out.push('', ...c.facts.map((f) => `- ${fill(f)}`));
+  }
   return `${out.join('\n')}\n`;
 }
 
@@ -62,6 +71,17 @@ describe('the guide’s words page (#413)', () => {
     const made = await page();
     if (process.env.GUIDE_WORDS === 'write') writeFileSync(PAGE, made);
     expect(readFileSync(PAGE, 'utf8')).toBe(made);
+  });
+
+  it('names the chapter that opens the singer’s corner as the code sets it (#974)', async () => {
+    expect(await page()).toContain(`opens after chapter ${SONG_CHAPTER} of the Long Road In`);
+  });
+
+  it('says how many of your lines each regular keeps, as the code does (#974)', async () => {
+    expect(await page()).toContain(`the last ${TOLD_KEPT} things you said to each regular`);
+    expect(await page()).toContain(
+      `the last ${NOTES_KEEP} pieces of news you keyed to each operator`,
+    );
   });
 
   it('speaks of the world, not the software', async () => {

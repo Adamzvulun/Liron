@@ -1,4 +1,4 @@
-import { expect, test } from './fixtures.ts';
+import { expect, leaving, test } from './fixtures.ts';
 import {
   emailLinkFragment,
   FAKE_SUPABASE_URL,
@@ -12,6 +12,7 @@ test('logged out, you see the login screen and not the lobby', async ({ page }) 
   await fakeSupabase(page);
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page).toHaveTitle('Sign in – Waymark'); // #1001: each screen names its tab
   await expect(page.getByRole('heading', { name: 'Signal Tower' })).toHaveCount(0);
 });
 
@@ -47,6 +48,27 @@ test('the right password opens the lobby, and the session survives a reload', as
   await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
 });
 
+for (const [name, picture] of [
+  ['blocked', 'abort'],
+  ['still on its way', 'hang'],
+] as const) {
+  test(`with the gate's picture ${name}, signing in works (#1047)`, async ({ page }) => {
+    await fakeSupabase(page);
+    const asked: string[] = [];
+    await page.route(/gate[\w-]*\.avif/, (route) => {
+      asked.push(route.request().url());
+      if (picture === 'abort') return route.abort();
+    });
+    // `load` waits for pictures, so it would never come for one that hangs.
+    await page.goto('/login', { waitUntil: 'domcontentloaded' });
+    await page.getByLabel('Email').fill('adam@example.com');
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+    await expect.poll(() => asked.length).toBeGreaterThan(0);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
+  });
+}
+
 test('"forgot your password?" opens its own step, which confirms without saying whether the account exists', async ({
   page,
 }) => {
@@ -62,6 +84,7 @@ test('"forgot your password?" opens its own step, which confirms without saying 
   await page.getByLabel('Email').fill('someone@example.com');
   await page.getByRole('button', { name: 'Forgot your password?' }).click();
   await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
+  await expect(page).toHaveTitle('Reset your password – Waymark');
   await expect(page.getByLabel('Email')).toHaveValue('someone@example.com');
   await page.getByRole('button', { name: 'Send reset email' }).click();
   // Supabase's own mail reaches only the projects' owner, so friends are told who can help (#324).
@@ -120,11 +143,11 @@ test('a player changes their password in Settings (#324)', async ({ page }) => {
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.getByRole('link', { name: 'Settings' }).click();
-  await page.getByRole('button', { name: 'Change password' }).click();
+  await page.getByRole('button', { name: 'Password', exact: true }).click();
   const fresh = page.getByLabel('New password', { exact: true });
   await expect(fresh).toHaveAccessibleDescription('At least 8 characters.');
   await fresh.fill('a long new password');
-  // Typing stops short of the Show button: Settings' own padding doesn't undo its room.
+  // Typing stops short of the Show button: the field's own padding doesn't undo its room.
   const room = await fresh.evaluate((e) => parseFloat(getComputedStyle(e).paddingRight));
   const button = await page.getByRole('button', { name: 'Show new password' }).boundingBox();
   expect(room).toBeGreaterThanOrEqual(button?.width ?? Infinity);
@@ -134,7 +157,7 @@ test('a player changes their password in Settings (#324)', async ({ page }) => {
   expect(updates).toEqual([]);
   await page.getByLabel('Confirm password', { exact: true }).fill('a long new password');
   await page.getByRole('button', { name: 'Save new password' }).click();
-  await expect(page.getByText('Password changed. Use it next time you sign in.')).toBeVisible();
+  await expect(page.getByText('Password changed. Use it next time you sign in.')).toBeFocused();
   expect(updates).toEqual([expect.objectContaining({ password: 'a long new password' })]);
   await expect(page.getByLabel('New password', { exact: true })).toHaveCount(0);
 });
@@ -158,6 +181,66 @@ test('signing out returns to the landing page and stays there after a reload', a
     .click();
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
 });
+
+// The page that signed out is on its way to `/`: what it loads meanwhile is dropped, and a
+// missing file would reload the page over the trip (#1445).
+test('signing out never draws the sign-in form on the way to the front page', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  const { drawn } = await leaving(page);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/welcome\/$/);
+  expect(await drawn()).toBeNull();
+});
+
+test('a sign-out in another tab takes this one to the front page the same way', async ({
+  page,
+  context,
+}) => {
+  const other = await context.newPage();
+  for (const tab of [page, other]) {
+    await signedIn(tab);
+    await tab.goto('/login');
+    await tab.getByRole('link', { name: 'Settings' }).click();
+    await expect(tab.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  }
+  const { drawn } = await leaving(other);
+  await page.getByRole('button', { name: 'Sign out' }).click();
+  await expect(other).toHaveURL(/\/welcome\/$/);
+  expect(await drawn()).toBeNull();
+});
+
+// Offline on an iPhone, or Stop: the page stays, so it must still offer a way back in.
+for (const from of ['/settings', '/']) {
+  test(`signed out with no way to leave ${from}, the sign-in form comes`, async ({
+    page,
+    context,
+  }) => {
+    await page.clock.install();
+    const other = await context.newPage();
+    await signedIn(page);
+    await signedIn(other);
+    await page.goto('/login');
+    await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
+    if (from === '/settings') await page.getByRole('link', { name: 'Settings' }).click();
+    await other.goto('/login');
+    await other.getByRole('link', { name: 'Settings' }).click();
+    let tried = false;
+    await page.route(
+      (url) => url.pathname === '/',
+      (route) => {
+        tried = true;
+        return route.abort('aborted');
+      },
+    );
+    await other.getByRole('button', { name: 'Sign out' }).click();
+    await expect.poll(() => tried).toBe(true);
+    await expect(page.getByText('Opening the gates…')).toBeVisible();
+    await page.clock.fastForward(10_000);
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  });
+}
 
 for (const type of ['invite', 'recovery'] as const) {
   test(`a ${type} email link asks for a new password twice, then opens the lobby`, async ({
@@ -210,4 +293,22 @@ test('a slow sign-in check says so instead of showing an empty screen', async ({
   renew();
   await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
   await expect(page.getByText('Opening the gates…')).toHaveCount(0);
+});
+
+// A save that rejects (the sign-in can't be stored) must not leave the button busy (#1191).
+test('a new password that can’t be kept says so, and the button works again', async ({ page }) => {
+  await fakeSupabase(page, []);
+  await page.goto(`/${emailLinkFragment('invite')}`);
+  await expect(page.getByRole('heading', { name: 'Set your password' })).toBeVisible();
+  await page.evaluate(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+  });
+  await page.getByLabel('New password', { exact: true }).fill('a long new password');
+  await page.getByLabel('Confirm password', { exact: true }).fill('a long new password');
+  const save = page.getByRole('button', { name: 'Save new password' });
+  await save.click();
+  await expect(page.getByText('Couldn’t save the password. Try again.')).toBeVisible();
+  await expect(save).toBeEnabled();
 });

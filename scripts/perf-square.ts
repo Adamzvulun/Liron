@@ -5,7 +5,7 @@
 // Stop any old preview first (`pkill -f "vite preview"`): --strictPort would exit silently.
 // Builds nothing itself: it serves ./dist with `vite preview`, loads `/` signed in against the
 // fake Supabase of the e2e tests (Pixel 7, CPU 4x slower), idles 5 s and prints, per run, the
-// long tasks, the longest main-thread task, `city:paint`, and the layout tasks that script forced.
+// long tasks, the longest main-thread task and the layout tasks that script forced.
 import { spawn } from 'node:child_process';
 import { chromium, devices, type Browser } from '@playwright/test';
 import { signedIn } from '../tests/e2e/fake-supabase.ts';
@@ -49,9 +49,6 @@ async function run(browser: Browser) {
   await page.waitForTimeout(5000);
   const events: Ev[] = JSON.parse((await browser.stopTracing()).toString()).traceEvents;
   const longs: number[] = await page.evaluate(() => (window as any).longs);
-  const paint: number = await page.evaluate(() =>
-    Math.round(performance.getEntriesByName('city:paint').at(0)?.duration ?? -1),
-  );
   await context.close();
   // The main thread: the one that evaluated the first script.
   const tasks = events.filter((e) => e.name === 'RunTask' && e.ph === 'X' && e.dur);
@@ -92,7 +89,6 @@ async function run(browser: Browser) {
       drawnMs: drawn,
       longTasks: longs,
       startupTaskMs: ms(longest.dur!),
-      cityPaintMs: paint,
       tasks: top.map((t) => ({ ms: ms(t.dur!), ownTimeByEvent: Object.fromEntries(breakdown(t)) })),
       widestLayoutMs: ms(widest?.dur ?? 0),
       widestLayoutForcedByScript: widest ? forced(widest) : null,

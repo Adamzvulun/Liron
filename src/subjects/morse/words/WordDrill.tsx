@@ -1,5 +1,5 @@
 import { Xp } from '../../../core/player/Xp.tsx';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { MorsePlayer } from '../player.ts';
 import {
@@ -20,6 +20,7 @@ import {
   wordsOpen,
   xpForWords,
   type WordAttempt,
+  codebookLocked,
 } from './drill.ts';
 import { LongCopy } from './LongCopy.tsx';
 import { Rush, RushSummaryCard } from './Rush.tsx';
@@ -40,6 +41,7 @@ import {
 import {
   applyRush,
   reportRush,
+  FIRST_DIGIT,
   rushOpen,
   RUSH_START_WPM,
   summarizeRush,
@@ -48,10 +50,15 @@ import {
 import { COPY_BEHIND_WPM } from './longCopy.ts';
 import '../lesson/lesson.css';
 import './words.css';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { ChallengeOffer } from '../../../core/fellowship/ChallengeOffer.tsx';
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { BookIcon } from '../../../core/player/icons.tsx';
 
 // The Codebook (#154): head copy of whole words. A word plays once; you type it when the sound
 // has ended. AGN plays it again, once, for half credit. Q-codes, abbreviations and prosigns show
@@ -85,6 +92,7 @@ export function WordDrill({
   /** Open on the Night Watch's door, or straight into a rush (a challenge taken on, task 3.4). */
   start?: 'watch' | 'rush';
 }) {
+  const replay = usePlayingAgain() !== null;
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -96,6 +104,7 @@ export function WordDrill({
   const [longLine, setLongLine] = useState(0);
   /** The last round as scored for challenges (task 3.4); null until it's recorded. */
   const [scored, setScored] = useState<ScoredRound | null>(null);
+  const reports = useRef(0);
   const [rushResult, setRushResult] = useState<{ calls: RushCall[]; bestBefore: number } | null>(
     null,
   );
@@ -149,6 +158,19 @@ export function WordDrill({
     });
   }, [api]);
 
+  const showScored = useCallback((report: Promise<ScoredRound | null>) => {
+    const mine = ++reports.current;
+    setScored(null);
+    report.then(
+      (round) => {
+        setSaveFailed(false);
+        // A reply that comes late must not show, or resend, under a newer round (#1377).
+        if (mine === reports.current) setScored(round);
+      },
+      () => setSaveFailed(true),
+    );
+  }, []);
+
   const finish = useCallback(
     (attempts: WordAttempt[], seconds: number) => {
       const before = latest.current;
@@ -158,16 +180,9 @@ export function WordDrill({
       setProgress(next);
       setRound(null);
       setResult(attempts);
-      setScored(null);
-      reportWords(api, next, attempts, seconds).then(
-        (round) => {
-          setSaveFailed(false);
-          setScored(round);
-        },
-        () => setSaveFailed(true),
-      );
+      showScored(reportWords(api, next, attempts, seconds));
     },
-    [api],
+    [api, showScored],
   );
 
   const beginWatch = useCallback(() => {
@@ -218,26 +233,15 @@ export function WordDrill({
       setProgress(next);
       setRushing(false);
       setRushResult({ calls, bestBefore: before.rush.best });
-      setScored(null);
-      reportRush(api, next, calls, before.rush.best, charWpmOf(before), seconds).then(
-        (round) => {
-          setSaveFailed(false);
-          setScored(round);
-        },
-        () => setSaveFailed(true),
-      );
+      showScored(reportRush(api, next, calls, before.rush.best, charWpmOf(before), seconds));
     },
-    [api],
+    [api, showScored],
   );
 
   if (failed) {
-    return (
-      <p className="lesson__card wood-board">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
-  if (!progress) return <p className="lesson__loading">Opening the codebook…</p>;
+  if (!progress) return <p className="lesson__loading">Opening the Codebook…</p>;
 
   const open = openWords(unlockedChars(progress));
 
@@ -245,7 +249,9 @@ export function WordDrill({
     <section className="lesson words" aria-label="The Codebook">
       {saveFailed && (
         <p className="lesson__warning" role="alert">
-          Your last round couldn’t be saved. Your next round will try again.
+          {replay
+            ? REPLAY_NOT_SAVED
+            : 'Your last round couldn’t be saved. Your next round will try again.'}
         </p>
       )}
       {longLine > 0 ? (
@@ -292,7 +298,7 @@ export function WordDrill({
       ) : (
         <div className="lesson__card wood-board lesson__start">
           <span className="lesson__lamp lesson__lamp--small" aria-hidden="true">
-            📖
+            <BookIcon />
           </span>
           <h2 className="lesson__title">The Codebook</h2>
           {wordsOpen(progress) ? (
@@ -327,9 +333,7 @@ export function WordDrill({
                   </Button>
                 </>
               ) : (
-                <p className="lesson__note">
-                  Opens with your first digit (5, in chapter 3): every callsign has one.
-                </p>
+                <p className="lesson__note">Opens with {FIRST_DIGIT}</p>
               )}
               <h3 className="words__subtitle">The Long Copy</h3>
               {watchOpen(progress, MORSE_CHARS.length) ? (
@@ -350,7 +354,7 @@ export function WordDrill({
               )}
             </>
           ) : (
-            <p>The codebook is locked. Pass the Gatekeeper, chapter I’s trial, to open it.</p>
+            <p>{codebookLocked()}</p>
           )}
         </div>
       )}
@@ -387,6 +391,7 @@ function Copy({
   const [attempts, setAttempts] = useState<WordAttempt[]>([]);
   const player = useRef<MorsePlayer | null>(null);
   const started = useRef(0);
+  const answeredAt = useRef(0);
   /** Counts plays, so only the latest one's end lets you type. */
   const plays = useRef(0);
   const word = words[n];
@@ -420,6 +425,7 @@ function Copy({
     const copy = typedNow.current;
     if (!word || step !== 'typing' || !copy) return;
     setAttempts((a) => [...a, { word, typed: copy, again }]);
+    answeredAt.current = performance.now();
     setStep('answered');
   }, [word, step, again]);
 
@@ -456,7 +462,8 @@ function Copy({
     [step, next, submit, keys, setTyped],
   );
 
-  useEffect(() => {
+  // Layout effect: a key can arrive as soon as typing is on screen, before a plain effect runs.
+  useLayoutEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       // Enter on a focused button presses it, except a letter key: after tapping letters, Enter
@@ -490,23 +497,30 @@ function Copy({
           {step === 'listening' && ' · listening…'}
           {step === 'typing' && ' · type what you heard'}
         </p>
-        {answered ? (
-          <div className={`words__answer ${isRight(last) ? 'is-right' : 'is-wrong'}`}>
-            <p className="words__played">{written(word)}</p>
-            <p className="words__verdict">
-              {isRight(last)
-                ? scoreOf(last) < 1
-                  ? 'Right, on the second hearing.'
-                  : 'Right.'
-                : `You copied ${last.typed || 'nothing'}.`}
-            </p>
-            {word.meaning && (
-              <p className="words__meaning">
-                <span>{KIND_LABEL[word.kind]}</span> {word.meaning}
-              </p>
-            )}
-          </div>
-        ) : (
+        {/* On the page before the verdict, so it and a combo are announced. */}
+        <div aria-live="polite">
+          {answered && (
+            <>
+              <div className={`words__answer ${isRight(last) ? 'is-right' : 'is-wrong'}`}>
+                <p className="words__played">{written(word)}</p>
+                <p className="words__verdict">
+                  {isRight(last)
+                    ? scoreOf(last) < 1
+                      ? 'Right, on the second hearing.'
+                      : 'Right.'
+                    : `You copied ${last.typed || 'nothing'}.`}
+                </p>
+                {word.meaning && (
+                  <p className="words__meaning">
+                    <span>{KIND_LABEL[word.kind]}</span> {word.meaning}
+                  </p>
+                )}
+              </div>
+              {!watch && isRight(last) && <ComboMark before={attempts.slice(0, -1).map(isRight)} />}
+            </>
+          )}
+        </div>
+        {!answered && (
           <div className="lesson__copied words__typed" aria-live="off" data-testid="copied">
             {typed ? (
               <span>{typed}</span>
@@ -521,7 +535,13 @@ function Copy({
       </div>
       {answered ? (
         <div className="lesson__actions">
-          <Button onClick={next}>
+          <Button
+            onClick={(e) => {
+              // As in Panel: a double tap's second tap on Answer can land here. Keys work at once.
+              if (e.detail > 0 && e.timeStamp - answeredAt.current < 400) return;
+              next();
+            }}
+          >
             {n + 1 >= words.length ? (watch ? 'End the watch' : 'See the round') : 'Next word'}
           </Button>
         </div>
@@ -590,7 +610,8 @@ function Summary({
     <div className="lesson__card wood-board words__result">
       <p className="lesson__kicker">Round finished</p>
       <p className="lesson__score">
-        {right} of {attempts.length} words · <Xp>{xpForWords(attempts)}</Xp>
+        {right} of {attempts.length} words
+        <Xp>{xpForWords(attempts)}</Xp>
       </p>
       <ul className="words__list">
         {attempts.map((a, i) => (
@@ -625,16 +646,19 @@ function WatchIntro({
   onBegin: () => void;
   onPractice: () => void;
 }) {
+  const replay = usePlayingAgain() !== null;
   return (
     <div className="lesson__card wood-board lesson__start">
-      <p className="lesson__kicker">Trial · the Telegraphist’s rank</p>
+      <p className="lesson__kicker">{replay ? 'Trial' : 'Trial · the Telegraphist’s rank'}</p>
       <h2 className="lesson__title">The Night Watch</h2>
       <p>
         All night the wire talks, and the watch copies it in their head. {WATCH_WORDS} common words
-        at a full {wpm} wpm, each heard once. There is no AGN on the night wire. Copy {WATCH_PASS}{' '}
-        of them.
+        at a full {wpm} wpm, each heard once. There is no AGN on the night wire.
+        {!replay && ` Copy ${WATCH_PASS} of them.`}
       </p>
-      {passed && <p className="lesson__note">Passed. You can keep the watch again for practice.</p>}
+      {passed && !replay && (
+        <p className="lesson__note">Passed. You can keep the watch again for practice.</p>
+      )}
       {ready ? (
         <Button onClick={onBegin}>Keep the watch</Button>
       ) : (
@@ -642,11 +666,13 @@ function WatchIntro({
           Opens once you’ve learned all {MORSE_CHARS.length} characters.
         </p>
       )}
-      <div className="lesson__actions">
-        <Button kind="plain" onClick={onPractice}>
-          Practice in the Codebook
-        </Button>
-      </div>
+      {!replay && (
+        <div className="lesson__actions">
+          <Button kind="plain" onClick={onPractice}>
+            Practice in the Codebook
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -666,6 +692,28 @@ function WatchResultCard({
   onAgain: () => void;
   onPractice: () => void;
 }) {
+  const list = (
+    <ul className="words__list">
+      {attempts.map((a, i) => (
+        <li key={i} className={isRight(a) ? 'is-right' : 'is-wrong'}>
+          <strong>{written(a.word)}</strong>
+          {!isRight(a) && <span> you copied {a.typed}</span>}
+        </li>
+      ))}
+    </ul>
+  );
+  if (usePlayingAgain())
+    return (
+      <div className="lesson__card wood-board words__result">
+        <ReplayEnd
+          kind="words"
+          share={result.right / result.total}
+          score={`${result.right} / ${result.total}`}
+        >
+          {list}
+        </ReplayEnd>
+      </div>
+    );
   return (
     <div className="lesson__card wood-board words__result">
       <p className={`lesson__pct${result.passed ? ' is-good' : ''}`}>
@@ -677,15 +725,8 @@ function WatchResultCard({
           ? 'Dawn, and nothing missed'
           : `The watch needs ${WATCH_PASS} of ${WATCH_WORDS}`}
       </h2>
-      <ul className="words__list">
-        {attempts.map((a, i) => (
-          <li key={i} className={isRight(a) ? 'is-right' : 'is-wrong'}>
-            <strong>{written(a.word)}</strong>
-            {!isRight(a) && <span> you copied {a.typed}</span>}
-          </li>
-        ))}
-      </ul>
-      <p className="lesson__note">+{xp} XP</p>
+      {list}
+      <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
         <Button kind="plain" onClick={onPractice}>
           Practice in the Codebook

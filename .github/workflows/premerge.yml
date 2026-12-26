@@ -1,0 +1,22 @@
+# The test of a merge before it happens (#1236, docs/process/CI.md). When dev has moved since a pull
+# request's green run, scripts/merge-when-green.sh pushes dev with the pull request in it to
+# claude/premerge-<pr> and waits for this run. claude/ branches deploy nothing (ADR 0057).
+name: Premerge
+
+on:
+  push:
+    branches: ['claude/premerge-*']
+
+# A newer merge pushed to the same branch makes the older run useless.
+concurrency:
+  group: premerge-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  merge:
+    uses: ./.github/workflows/ci.yml
+    with:
+      unit-only: true

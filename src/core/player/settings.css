@@ -1,272 +1,421 @@
-/* Settings (#966): a page of its own, loaded when it opens. */
-.hud__signout:focus-visible,
-.hud__switchbutton:focus-visible,
-.hud__textbutton:focus-visible {
-  outline: 3px solid var(--lamplight);
-  outline-offset: 3px;
+/* Settings (#967, #968, ADR 0068): six groups of rows on one board, in two columns where there is
+   room. The columns are fixed, so a row that opens moves only what is under it. */
+.settings {
+  margin-top: var(--space-4);
 }
 
-/* The settings panel */
-.hud__section + .hud__section {
-  padding-top: 14px;
-  border-top: 1px solid rgb(138 90 51 / 55%);
+.settings__group + .settings__group {
+  margin-top: var(--space-5);
 }
 
-.hud__goalrow {
-  display: grid;
-  grid-template-columns: 1fr auto;
+.settings__columns > div + div {
+  margin-top: var(--space-5);
+}
+
+.settings__heading {
+  display: flex;
   align-items: center;
-  gap: 2px 12px;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-1);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 400;
+  line-height: 1.2;
 }
 
-.hud__rowlabel {
-  font-size: 15px;
-  font-weight: 700;
-  color: #c9b48e;
+/* Focus lands here from the quests list’s link; as the page’s title, it draws no ring. */
+.settings__heading:focus {
+  outline: none;
 }
 
-.hud__rowvalue {
-  grid-column: 1;
-  font-size: 17px;
-  font-weight: 800;
-  color: var(--vellum);
-}
-
-.hud__textbutton {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  min-height: 40px;
-  padding: 0 14px;
-  border: 2px solid var(--ink);
-  border-radius: 10px;
-  background: rgb(243 226 188 / 12%);
-  color: var(--parchment);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-/* The Guidebook's row opens a page, so its button is a link drawn as one. */
-.hud__guidebook {
-  display: inline-flex;
-  align-items: center;
-  align-self: center;
+.settings__badge {
+  flex: none;
   box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  border: 2px solid var(--board-line);
+  border-radius: 50%;
+  outline: 2px solid var(--cream);
+  outline-offset: -4px;
+  background: var(--teal);
+  fill: none;
+  stroke: var(--cream-pale);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.settings__badge--person,
+.settings__badge--friends {
+  fill: var(--cream-pale);
+  stroke: none;
+}
+
+.settings__lock {
+  fill: var(--cream-pale);
+}
+
+.settings__badge--sound {
+  background: var(--red);
+}
+
+.settings__badge--friends {
+  background: var(--violet);
+}
+
+.settings__badge--help {
+  background: var(--plank);
+}
+
+/* The title and its line on the left, the arrow or the switch on the right. */
+.settings__row {
+  container-type: inline-size;
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: center;
+  align-items: center;
+  column-gap: var(--space-3);
+  box-sizing: border-box;
+  min-height: 50px;
+  padding: var(--space-1) 2px;
+  border-top: 2px dashed var(--board-dash);
+}
+
+.settings__press,
+.settings__row > strong {
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.settings__press {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cream);
+  font-family: inherit;
+  font-size: inherit;
+  text-align: left;
   text-decoration: none;
-}
-
-.hud__textbutton:hover {
-  background: rgb(243 226 188 / 22%);
-}
-
-.hud__field,
-.hud__field label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 15px;
-  font-weight: 700;
-  color: #c9b48e;
-}
-
-.hud__field input {
-  min-height: 44px;
-  padding: 0 10px;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  background: var(--parchment);
-  color: var(--ink);
-  font: inherit;
-  font-size: 17px;
-  font-weight: 800;
-}
-
-.hud__fieldhint {
-  font-size: 13px;
-  font-weight: 600;
-  color: #b8a37d;
-}
-
-.hud__switch-account {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  margin-bottom: 12px;
-}
-
-.hud__switchbutton {
-  width: 100%;
-  min-height: 44px;
-  border: 2px solid var(--lamplight);
-  border-radius: 12px;
-  background: linear-gradient(#f3c85f, #c98f26);
-  color: #2a170c;
-  font: inherit;
-  font-weight: 800;
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 
-.hud__switchbutton:disabled {
+/* Tab scrolls to what takes the focus only; this brings the rest of its row, and the ring, with it. */
+.settings__press,
+.settings__switch,
+.settings__slider {
+  scroll-margin-block: var(--space-6) calc(3 * var(--space-6));
+}
+
+.settings__press--danger {
+  color: var(--coral);
+}
+
+/* The whole row is what you press; a little wider, so its focus ring clears the words. */
+.settings__press::after {
+  position: absolute;
+  inset: 0 calc(-1 * var(--space-2));
+  content: '';
+}
+
+/* Only for a mouse: a phone keeps a tapped element hovered. */
+@media (hover: hover) {
+  .settings__press:not(:disabled, [aria-disabled='true']):hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+}
+
+.settings__press:focus-visible {
+  outline: none;
+}
+
+.settings__press:focus-visible::after {
+  outline: 3px solid var(--gold);
+  outline-offset: -1px;
+}
+
+.settings__press:disabled,
+.settings__press[aria-disabled='true'] {
   opacity: 0.6;
   cursor: wait;
 }
 
-/* Signing out ends the session: set apart at the foot, quieter than the panel's own controls. */
-.hud__signout {
-  width: 100%;
-  min-height: 44px;
-  border: 2px solid #b5523b;
-  border-radius: 12px;
-  background: none;
-  color: #f0a48f;
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
+.settings__note {
+  grid-column: 1;
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  color: var(--cream-soft);
+  overflow-wrap: anywhere;
 }
 
-.hud__signout:hover {
-  background: rgb(181 82 59 / 18%);
+.settings__arrow,
+.settings__switch {
+  grid-column: 2;
+  grid-row: 1 / span 2;
 }
 
-/* Settings: which AI services the site has switched on (#316). */
-.hud__switch {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  font-size: 16px;
-  color: var(--vellum);
-  cursor: pointer;
+.settings__arrow {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  /* Turned, it paints above the row's press layer: the press must go through it. */
+  pointer-events: none;
 }
 
-/* A brass toggle: the knob slides right and the track lights when on. */
-.hud__switch input {
+.is-open > .settings__arrow {
+  transform: rotate(90deg);
+}
+
+/* A block that slides in its slot. */
+.settings__switch {
   position: relative;
-  flex: none;
-  width: 46px;
-  height: 26px;
+  box-sizing: border-box;
+  width: 60px;
+  height: 32px;
   margin: 0;
-  border: 2px solid var(--ink);
-  border-radius: 13px;
-  background: #5a4632;
+  border: 3px solid var(--board-line);
+  background: var(--board-deep);
   appearance: none;
   cursor: pointer;
   transition: background-color 0.15s;
 }
 
-.hud__switch input::after {
+.settings__switch::after {
   position: absolute;
   top: 2px;
+  bottom: 2px;
   left: 2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--vellum);
-  box-shadow: 0 1px 0 var(--ink);
+  box-sizing: border-box;
+  width: 24px;
+  border: 2px solid var(--board-line);
+  background: var(--cream);
   content: '';
   transition: transform 0.15s;
 }
 
-.hud__switch input:checked {
-  background: var(--brass);
+.settings__switch[aria-disabled='true'] {
+  cursor: wait;
 }
 
-.hud__switch input:checked::after {
-  transform: translateX(20px);
+/* The last story on: nothing to wait for. */
+.settings__switch[aria-disabled='true']:not([aria-busy]) {
+  cursor: default;
 }
 
-.hud__switch input:focus-visible {
-  outline: 3px solid var(--lamplight);
+.settings__switch[data-held] {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.settings__switch:checked {
+  background: var(--teal);
+}
+
+.settings__switch:checked::after {
+  transform: translateX(26px);
+}
+
+.settings__switch:focus-visible {
+  outline: 3px solid var(--gold);
   outline-offset: 2px;
 }
 
+/* Large text on a narrow phone: the switch goes under its title, and words stay whole. */
+@container (max-width: 10em) {
+  .settings__switch {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+  }
+}
+
+/* A volume: its name and level, and the slider across the row under them. */
+.settings__name {
+  font-weight: 800;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+}
+
+.settings__value {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.settings__slider {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .settings__slider {
+    height: 44px;
+  }
+}
+
+.settings__slider::-webkit-slider-runnable-track {
+  height: 8px;
+  background: var(--stone);
+}
+
+.settings__slider::-moz-range-track {
+  height: 8px;
+  background: var(--stone);
+}
+
+/* The switch's block, on a track. */
+.settings__slider::-webkit-slider-thumb {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  margin-top: -8px;
+  border: 3px solid var(--board-line);
+  border-radius: 0;
+  outline: 2px solid var(--cream);
+  outline-offset: -5px;
+  background: var(--teal);
+  appearance: none;
+}
+
+.settings__slider::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 24px;
+  height: 24px;
+  border: 3px solid var(--board-line);
+  border-radius: 0;
+  outline: 2px solid var(--cream);
+  outline-offset: -5px;
+  background: var(--teal);
+}
+
+.settings__slider:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: 2px;
+}
+
+@container (max-width: 10em) {
+  .settings__value {
+    grid-column: 1;
+    text-align: left;
+  }
+}
+
+/* What a row opens. */
+.settings__part,
+.settings__form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.settings__part {
+  padding: var(--space-1) 2px var(--space-4);
+}
+
+.settings__part a {
+  color: var(--cream);
+  /* At least 24 px to tap; on an inline link this moves no line. */
+  padding-block: var(--space-1);
+}
+
+.settings__form,
+.settings__field {
+  width: 100%;
+}
+
+/* Scrolled into sight with room for its focus ring, not flush with the edge (as Reload's). */
+.settings__anyway {
+  scroll-margin-block: var(--space-2);
+}
+
+/* Takes no room, but stays a live region: what lands in it later is still read out. */
+.settings__part > .panel__note:empty,
+.settings__form .panel__note:empty {
+  position: absolute;
+}
+
+.settings__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-md);
+  font-weight: 700;
+  color: var(--cream-soft);
+}
+
+.settings__link {
+  text-overflow: ellipsis;
+}
+
+.settings__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.settings__done {
+  outline: none;
+}
+
+@media (min-width: 900px) {
+  .settings {
+    padding: var(--space-3) var(--space-5);
+  }
+
+  .settings__columns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-6);
+  }
+
+  .settings__columns > div + div {
+    margin-top: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .hud__switch input,
-  .hud__switch input::after {
+  .settings__switch,
+  .settings__switch::after {
     transition: none;
   }
 }
 
-.hud__switchnote {
-  margin: 2px 0 0;
-  font-size: 14px;
-  color: #c9b48e;
-}
+/* High contrast drops flat colors, which is all this switch has: the system's own instead. */
+@media (forced-colors: active) {
+  .settings__switch {
+    appearance: auto;
+  }
 
-.hud__serviceshead {
-  margin: 0 0 4px;
-  font-family: inherit;
-}
+  .settings__switch::after {
+    display: none;
+  }
 
-.hud__services {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
+  /* The track and thumb are flat colors too: the system's ink, which forced colors keeps. */
+  .settings__slider::-webkit-slider-runnable-track {
+    background: Highlight;
+  }
 
-.hud__service {
-  margin: 0;
-  font-size: 16px;
-  color: var(--vellum);
-}
+  .settings__slider::-moz-range-track {
+    background: Highlight;
+  }
 
-.hud__service strong {
-  font-weight: 800;
-  color: #c9b48e;
-}
+  .settings__slider::-webkit-slider-thumb {
+    border-color: CanvasText;
+    background: Highlight;
+  }
 
-.hud__service strong.is-ready {
-  color: var(--lamplight);
-}
-
-/* "Change password" (#324): a quiet text button until asked for, then a small form. */
-.hud__password {
-  align-self: flex-start;
-  margin-bottom: 10px;
-}
-
-.hud__passwordform {
-  margin-bottom: 12px;
-}
-
-.hud__passwordbuttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-/* "Invite a friend" (ADR 0052): the link, ready to copy. */
-.hud__invitelink {
-  width: 100%;
-  min-height: 44px;
-  margin: 8px 0;
-  padding: 0 10px;
-  border: 2px solid var(--ink);
-  border-radius: 8px;
-  background: var(--parchment);
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  text-overflow: ellipsis;
-}
-
-.hud__invitelink:focus-visible {
-  outline: 3px solid var(--brass);
-  outline-offset: 2px;
-}
-
-#hud-invite + .hud__fieldhint {
-  margin: 4px 0 8px;
-}
-
-/* Settings as a page: the panel look, in the page's flow. */
-.hud__page {
-  position: static;
-  width: auto;
-  max-height: none;
-  margin-top: 16px;
-  overflow: visible;
-  animation: none;
+  .settings__slider::-moz-range-thumb {
+    border-color: CanvasText;
+    background: Highlight;
+  }
 }

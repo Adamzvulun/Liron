@@ -1,7 +1,8 @@
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
-import { cellFeet } from '../../src/core/home/projection.ts';
+import { floorPoint } from '../../src/core/home/corner/grid.ts';
+import { onScreen } from './decorating.ts';
 
 // The square's frame budget (#123, ADR 0025 amended). The square was slow because small
 // animations ran under full-stage blend modes and hovering re-filtered a whole building.
@@ -19,9 +20,8 @@ type Measured = { p95: number; compositor: number; raster: number };
 
 /**
  * How many times the reference's compositor work the square may cost, still and while hovered.
- * Best of three, 4x CPU, reference 99-164 ms/s:
- * - The square: idle 3.5x locally, 2.5-2.8x on CI; hover 5.2x locally, 3.3-4.0x on CI.
- * - The square before #123: idle 7.2x, hover 8.9x (and hover frame p95 50 ms, raster 76 ms/s).
+ * The ceilings were set for the painted square, which moved and glowed; the one picture
+ * (#1041) is far under them (hover 2 ms/s against a reference of 560).
  * Hover's frame gaps are not compared: CI composites in software, so with the mouse moving they
  * show the runner's compositing speed (33-67 ms for the same square), not the square's.
  */
@@ -29,12 +29,8 @@ const IDLE_RATIO = 5;
 const HOVER_RATIO = 7;
 /**
  * The rasteriser's work while hovering, also against the reference's compositor work, because
- * it too slows with the runner. Since #137 the hover pass points at each place in turn and
- * pauses, as a person does, instead of sweeping across the square. Measured that way, locally:
- * - The square: 0.33-0.41 (50-54 ms/s), nearly all of it the gold glow blurred as it appears.
- * - The square before #137: 0.57-0.67 (91-98 ms/s): each hover made the building a layer of its
- *   own and drew it again. (The old sweep read 0.22-0.25 and missed that; the square before
- *   #123 read 0.72 on the sweep.)
+ * it too slows with the runner. The hover pass points at each place in turn and pauses, as a
+ * person does (#137); a sign's ring is all there is to draw.
  */
 const HOVER_RASTER_RATIO = 0.5;
 /**
@@ -137,131 +133,92 @@ const reference = (page: Page, on: boolean, scene = '.city') =>
   );
 
 test.describe('the city square stays fast (#123)', () => {
-  test('only small sprite layers animate, and nothing blends or filters on hover', async ({
-    page,
-  }) => {
-    await openSquare(page);
-    const report = await page.evaluate(() => {
-      const city = document.querySelector('.city');
-      const stage = document.querySelector('.city__stage');
-      if (!city || !stage) throw new Error('no city square');
-      // Ambient motion only: one-off transitions (the HUD's XP bar filling in) don't count.
-      const ambient = stage
-        .getAnimations({ subtree: true })
-        .filter((a) => a instanceof CSSAnimation);
-      const animations = ambient.map((a) => {
-        const effect = a.effect as KeyframeEffect;
-        const el = effect.target as Element;
-        const props = new Set(
-          effect
-            .getKeyframes()
-            .flatMap((k) =>
-              Object.keys(k).filter(
-                (p) => !['offset', 'easing', 'composite', 'computedOffset'].includes(p),
-              ),
-            ),
-        );
-        return {
-          sprite: el.classList.contains('city__sprite'),
-          insideSvg: !!el.closest('svg'),
-          props: [...props],
-        };
-      });
-      const blended = [...city.querySelectorAll('*')].filter(
-        (el) => getComputedStyle(el).mixBlendMode !== 'normal',
-      ).length;
-      return { animations, blended };
-    });
-    // A touch screen keeps the square still (the next test); a mouse sees it move.
-    const still = await page.evaluate(() => matchMedia('(hover: none)').matches);
-    if (still) expect(report.animations).toEqual([]);
-    else expect(report.animations.length).toBeGreaterThan(5);
-    for (const a of report.animations) {
-      expect(a.sprite).toBe(true);
-      expect(a.insideSvg).toBe(false);
-      for (const p of a.props) expect(['transform', 'opacity']).toContain(p);
-    }
-    expect(report.blended).toBe(0);
-
-    // Hovering is for a mouse; a touch screen's square is still pictures (the next tests).
-    if (still) return;
-    const place = page.locator('.city__place--caravanserai');
-    await place.hover();
-    await expect(place.locator('.city__glow')).toHaveCSS('opacity', '1');
-    // A layer of its own before the hover, so lifting it never draws the building again (#137).
-    expect(await place.evaluate((el) => getComputedStyle(el).willChange)).toBe('transform');
-    expect(await place.evaluate((el) => getComputedStyle(el).filter)).toBe('none');
-  });
-
-  test('a phone keeps the square still, as one picture: layers crashed Safari on an iPhone', async ({
+  test('the square is one still picture: nothing but its small life moves, blends, filters or has a layer', async ({
     page,
   }, info) => {
-    test.skip(info.project.name !== 'phone', 'a touch screen only');
     await openSquare(page);
-    // The phone project is a touch screen that can't hover, as an iPhone is.
-    expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
+    await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+    // With a mouse the windows breathe and smoke rises (#1042): that life and nothing else, by
+    // opacity and transform. A touch screen has none of it.
+    const mouse = info.project.name !== 'phone';
+    if (mouse) await expect(page.locator('.square-life__glow')).toHaveCount(4);
     const report = await page.evaluate(() => {
-      const stage = document.querySelector('.city__stage') as HTMLElement;
+      const stage = document.querySelector('.city__stage');
+      if (!stage) throw new Error('no city square');
+      const all = [...stage.querySelectorAll('*')];
       return {
-        // Nothing asks for a layer of its own…
-        // (a plaque's ::after glow too: missed until 2026-12-15, and it made each place a layer)
-        layers: [...stage.querySelectorAll('*')].flatMap((el) =>
+        // Each moving piece was a layer of its own, and in Safari everything drawn over one
+        // becomes a layer too: that crashed an iPhone (2026-11-21).
+        // Counted by what moves: one puff too many, or a friend that smokes, fails.
+        moving: stage
+          .getAnimations({ subtree: true })
+          .filter((a) => a instanceof CSSAnimation)
+          .flatMap((a) => {
+            const effect = a.effect as KeyframeEffect;
+            const props = effect
+              .getKeyframes()
+              .flatMap((frame) =>
+                Object.keys(frame).filter(
+                  (k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k),
+                ),
+              );
+            const who = effect.target?.getAttribute('class');
+            return [...new Set(props)].map(
+              (k) => `${who} ${(a as CSSAnimation).animationName} ${k}`,
+            );
+          })
+          .reduce<Record<string, number>>((n, key) => ({ ...n, [key]: (n[key] ?? 0) + 1 }), {}),
+        layers: all.flatMap((el) =>
           [null, '::before', '::after']
             .filter((pseudo) => getComputedStyle(el, pseudo).willChange !== 'auto')
             .map((pseudo) => `${el.getAttribute('class')}${pseudo ?? ''}`),
         ),
-        // …and nothing moves, so nothing is drawn over a moving piece, which in Safari makes a
-        // layer of everything above it, each the size of the stage.
-        moving: stage
-          .getAnimations({ subtree: true })
-          .filter((a) => a instanceof CSSAnimation)
-          .map((a) => (a as CSSAnimation).animationName),
+        blended: [...document.querySelectorAll('.city, .city *')].filter(
+          (el) => getComputedStyle(el).mixBlendMode !== 'normal',
+        ).length,
+        // The people's own shading is theirs (#1039 redraws them).
+        filtered: all.filter(
+          (el) =>
+            (el.matches('[filter]') || getComputedStyle(el).filter !== 'none') &&
+            !el.closest('.city__avatar, .city__friend, .city__nour'),
+        ).length,
+        pictures: stage.querySelectorAll('img').length,
       };
     });
-    expect(report).toEqual({ layers: [], moving: [] });
-  });
+    expect(report).toEqual({
+      // Three puffs for the one chimney.
+      moving: mouse
+        ? {
+            'square-life__glow square-glow opacity': 4,
+            'square-life__puff square-smoke opacity': 3,
+            'square-life__puff square-smoke transform': 3,
+          }
+        : {},
+      layers: [],
+      blended: 0,
+      filtered: 0,
+      // The square's own, and with a mouse the four lit cut-outs.
+      pictures: mouse ? 5 : 1,
+    });
 
-  test('a phone gets the square as pictures, with no live filters: they crashed Safari too', async ({
-    page,
-  }, info) => {
-    test.skip(info.project.name !== 'phone', 'a touch screen only');
-    await openSquare(page);
-    const report = await page.evaluate(async () => {
-      const stage = document.querySelector('.city__stage') as HTMLElement;
-      const pictures = [...stage.querySelectorAll<HTMLImageElement>('img.city__picture')];
-      await Promise.all(pictures.map((p) => p.decode()));
-      return {
-        // Each filtered shape kept a full-size buffer in Safari; inside an image it is drawn once.
-        filtered: [...stage.querySelectorAll('[filter]')].filter((el) => !el.closest('defs'))
-          .length,
-        pictures: pictures.length,
-        drawn: pictures.every((p) => p.naturalWidth > 0),
-      };
-    });
-    expect(report).toEqual({ filtered: 0, pictures: expect.any(Number), drawn: true });
-    expect(report.pictures).toBeGreaterThanOrEqual(8);
-    // Each picture carries only the gradients, filters and patterns it uses (defsFor in
-    // square.ts). One left out still draws, but with a plain fill, so look for any `#id` a
-    // picture points at that it doesn't define.
-    const missing = await page.evaluate(async () => {
-      const out: string[] = [];
-      const imgs = [...document.querySelectorAll<HTMLImageElement>('img.city__picture')];
-      for (const img of imgs) {
-        const xml = await (await fetch(img.src)).text();
-        const doc = new DOMParser().parseFromString(xml, 'image/svg+xml');
-        const ids = new Set([...doc.querySelectorAll('[id]')].map((el) => el.id));
-        for (const [, id] of xml.matchAll(/(?:url\(|href=")#([\w-]+)/g))
-          if (!ids.has(id ?? '')) out.push(`${img.parentElement?.className ?? '?'}: #${id}`);
-      }
-      return [...new Set(out)];
-    });
-    expect(missing).toEqual([]);
-    // A tap on the building itself, not its plaque, still opens it.
-    const tower = page.locator('.city__place--tower .city__hit');
-    const box = await tower.boundingBox();
-    if (!box) throw new Error('no tower');
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-    await expect(page).toHaveURL(/\/signal-tower$/);
+    // Nor when a place answers: a filtered building was drawn again on every hover (#123).
+    if (info.project.name === 'phone') return;
+    const filters = (place: Locator) =>
+      place.evaluate((link) => [
+        ...new Set([link, ...link.querySelectorAll('*')].map((el) => getComputedStyle(el).filter)),
+      ]);
+    const places = await page.locator('a.city__place').all();
+    expect(places).toHaveLength(6);
+    for (const place of places) {
+      await place.locator('h2').hover();
+      expect(await filters(place), 'under the mouse').toEqual(['none']);
+      await page.mouse.move(2, 2);
+      await place.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(place).toBeFocused();
+      expect(await filters(place), 'in focus').toEqual(['none']);
+    }
   });
 
   test(
@@ -338,30 +295,35 @@ test.describe('the room in Your House stays fast too (#440)', () => {
       test.setTimeout(120_000);
       await signedIn(page);
       await page.goto('/house');
-      const stage = page.locator('.room__stage');
+      const stage = page.locator('.corner__scene');
       await expect(stage).toHaveAttribute('data-at', '0,4');
-      await page.locator('.room').scrollIntoViewIfNeeded();
       await page.waitForTimeout(500);
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-      const box = await stage.boundingBox();
-      if (!box) throw new Error('no room');
-      const scale = box.width / 1920;
-      // Back and forth along the front row and the middle of the room, never standing still.
-      const cells = [cellFeet(9, 4), cellFeet(4, 2), cellFeet(10, 2), cellFeet(3, 4)];
+      // Back and forth across the room, never standing still. On a wide screen the view doesn't
+      // move, so each square's point on the screen is found once.
+      const cells = [
+        [9, 6],
+        [4, 8],
+        [10, 9],
+        [3, 7],
+      ] as const;
+      const points: (readonly [number, number])[] = [];
+      for (const [col, row] of cells)
+        points.push(await onScreen(page, floorPoint(col + 0.5, row + 0.5)));
       const walking = async (i: number) => {
-        const [x, y] = cells[i % cells.length] ?? [960, 900];
-        await page.mouse.click(box.x + x * scale, box.y + y * scale);
+        const [x, y] = points[i % points.length] ?? [0, 0];
+        await page.mouse.click(x, y);
         await page.waitForTimeout(700);
       };
       const still = () => page.waitForTimeout(100);
 
       const runs = { ref: [] as Measured[], walk: [] as Measured[] };
       for (let i = 0; i < 3; i++) {
-        await reference(page, true, '.place-screen');
+        await reference(page, true, '.corner');
         await page.waitForTimeout(500);
         runs.ref.push(await measure(page, browser, 2000, still));
-        await reference(page, false, '.place-screen');
+        await reference(page, false, '.corner');
         await page.waitForTimeout(1000);
         runs.walk.push(await measure(page, browser, 2800, walking));
       }

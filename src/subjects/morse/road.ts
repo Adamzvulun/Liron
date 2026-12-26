@@ -2,7 +2,7 @@
 // of the Signal Tower as one ordered list of steps, each with a check on the saved progress.
 // The words are content (content/morse/road.json, and the lamps and trials of questline.json);
 // the checks are here. Loaded lazily by index.ts, so the square stays small.
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import pack from '../../../content/morse/road.json' with { type: 'json' };
 import {
   answer,
@@ -39,9 +39,9 @@ import { CHAPTERS } from './questline.ts';
 import { GHOST_DIT_MS, GHOST_WPM, KEYER_DIT_MS, MORSE_RANKS, morseStanding } from './ranks.ts';
 import { LAMP_ID, lampOpen, lampPassed } from './send/lampSignal.ts';
 import { PROSIGNS } from './words.ts';
-import { wordsOpen } from './words/drill.ts';
+import { codebookLocked, wordsOpen } from './words/drill.ts';
 import { WATCH_ID, watchOpen, watchPassed } from './words/nightWatch.ts';
-import { rushOpen } from './words/rush.ts';
+import { FIRST_DIGIT, rushOpen } from './words/rush.ts';
 
 /** The hall's doors a step may open (Hall.tsx's `HallDoor`, and the hall itself). */
 export const MORSE_DOORS = [
@@ -62,20 +62,23 @@ const KOCH = MORSE_CHARS.map((c) => c.char);
 const ALL = KOCH.length;
 
 const StepData = z.object({
-  chapter: z.number().int().positive(),
+  chapter: z.number().check(z.int(), z.positive()),
   kind: z.enum(['lesson', 'visit', 'practice', 'trial', 'rank', 'finale']),
   door: z.enum(MORSE_DOORS),
-  title: z.string().min(1),
-  invite: z.string().min(1),
-  beat: z.string().optional(),
+  title: z.string().check(z.minLength(1)),
+  invite: z.string().check(z.minLength(1)),
+  beat: z.optional(z.string()),
 });
-const LampsData = z.object({ chapter: z.number().int().positive(), chars: z.array(z.string()) });
-const TrialData = z.object({ chapter: z.number().int().positive() });
+const LampsData = z.object({
+  chapter: z.number().check(z.int(), z.positive()),
+  chars: z.array(z.string()),
+});
+const TrialData = z.object({ chapter: z.number().check(z.int(), z.positive()) });
 const ChapterData = z.object({
-  number: z.number().int().positive(),
-  title: z.string().min(1),
-  intro: z.string().optional(),
-  outro: z.string().optional(),
+  number: z.number().check(z.int(), z.positive()),
+  title: z.string().check(z.minLength(1)),
+  intro: z.optional(z.string()),
+  outro: z.optional(z.string()),
 });
 
 const slug = (id: string) => id.replace(/^road:/, '');
@@ -112,6 +115,13 @@ const withWords = (n: number) => (p: MorseProgress) => ({
   words: { ...p.words, rounds: Math.max(p.words.rounds, n) },
 });
 const codebook = (p: MorseProgress) => wordsOpen(p);
+/** Each challenge round: null when it is open, else what opens it (#1000, #1170). */
+export const morseChallenges = (state: unknown) => {
+  const p = parseProgress(state);
+  const locked = wordsOpen(p) ? null : codebookLocked('in the Signal Tower, ');
+  const noDigit = rushOpen(unlockedChars(p)) ? null : `The rush opens with ${FIRST_DIGIT}`;
+  return { words: locked, rush: locked ?? noDigit };
+};
 const rush = (p: MorseProgress) => wordsOpen(p) && rushOpen(unlockedChars(p));
 const room = (p: MorseProgress) => farPassed(p);
 
@@ -296,7 +306,7 @@ export const morseRules: RoadRules<MorseProgress> = {
 export const morseSeed = (n: number): unknown =>
   JSON.parse(JSON.stringify(seedTo(MORSE_ROAD, morseRules, n, NEW_PROGRESS)));
 
-/** Is this step done? For tests and "the road so far". */
+/** Is this step done? For tests and a hall’s journey. */
 export const morseDone = (step: RoadStep, p: MorseProgress) => morseRules.done(step, p);
 
 const STATION_LINE: Record<string, string> = {

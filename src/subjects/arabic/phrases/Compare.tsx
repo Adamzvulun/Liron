@@ -2,6 +2,7 @@
 // understand me?" check (ADR 0014). Used by the coffee corner and the word path (#195).
 import { useState } from 'react';
 import { SpeechError, type Heard, type SpeechProblem } from '../../../core/speech.ts';
+import { recording } from '../../../core/sound/sound.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { judge, type Verdict } from './understood.ts';
 import { useRecorder } from './useRecorder.ts';
@@ -20,7 +21,7 @@ export function Compare({
   audio: string;
   /** What should be said, in Arabic, for the "understood" check. */
   target: string;
-  play: (path: string) => void;
+  play: (path: string) => unknown;
   check?: (audio: Blob) => Promise<Heard>;
 }) {
   const rec = useRecorder();
@@ -47,7 +48,7 @@ export function Compare({
           <Button kind="plain" onClick={() => play(audio)}>
             ▶ Speaker
           </Button>
-          <Button kind="plain" onClick={() => void new Audio(rec.url ?? '').play()}>
+          <Button kind="plain" onClick={() => void recording(rec.url ?? '').play()}>
             ▶ You
           </Button>
         </>
@@ -72,6 +73,7 @@ const PROBLEMS: Record<SpeechProblem, string> = {
   'not-set-up': 'The check isn’t set up yet. Judge it by ear.',
   'signed-out': 'Sign in again to use the check.',
   'not-allowed': 'The check isn’t open to your account. Judge it by ear.',
+  resting: 'The check is resting for now. Judge it by ear.',
   failed: 'Couldn’t check that one. Try again, or judge it by ear.',
 };
 

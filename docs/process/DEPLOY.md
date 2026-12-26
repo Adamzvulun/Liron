@@ -50,7 +50,7 @@ Set them in **Settings → Environment Variables**, never in git (`.env*` is git
 | `api/services.ts` | Tells a signed-in player which of the above are switched on (#316): four true-or-false answers, never a key or anything about one | Reads whether the two keys exist | Nothing: no AI call. It asks Supabase whose token it was sent, and the browser keeps the answer for five minutes |
 | `api/missing.ts` | The 404 for a file under `/assets/` that a release removed, sent so the browser doesn't keep it for a year (#990) | None | Nothing; one of the month's function calls |
 
-After adding or removing a key, open **Settings → Services** on the site: it should say "ready" or "not set up on this site" for each line.
+After adding or removing a key, open **the keeper's room → Health → Services** on the site: it should say "set up" or "not set up on this site" for each line.
 
 ## Free-plan limits (checked 2026-11-02 on vercel.com/docs)
 - 100 deployments/day, 1 build at a time, 45 min per build.
@@ -66,8 +66,8 @@ Branches: [ADR 0015](../decisions/0015-branches-and-environments.md). Releases c
 
 **The steps, the same every time:**
 1. Every task of the release is merged into `dev` and its issue closed.
-2. The full local checks for a release pass on `dev` ([CI](CI.md), Locally), and Adam has had the dev site to check.
-3. `package.json` carries the version, and `docs/process/releases/vX.Y.Z.md` says what a player gets, in plain words, each claim checked against an ADR or the code. `tests/version.test.ts` fails until the version matches the newest notes. Grep all of `docs/`, ADRs included, case-insensitive, for the shipped features' old status words (🧪, "built on dev", "switched off", "planned"), and give the reviewer the claims with their sources and the grep's hits.
+2. [The checkpoint](CI.md#the-checkpoint-on-dev-1109) is green on that commit of `dev` (it runs everything a release runs), and Adam has had the dev site to check.
+3. `package.json` carries the version, and `docs/process/releases/vX.Y.Z.md` says what a player gets, in plain words, each claim checked against an ADR or the code. Write the release’s short lines in [What’s new](../../content/core/news.json) and the same under “In short” in the notes, take what shipped out of `planned`, and show Adam that list. `tests/version.test.ts` fails until the version matches the newest notes, and until each release’s lines in `news.json` equal its notes’ “In short”, which stands right before “What a player gets”. A fix release gives its groups titles of their own, such as “Fixes in 2.0.1”, because they stand above the X.Y.0’s groups on the page. The same PR changes the “Last release” line in `backup.yml`, so its merge takes a [fresh backup](RUNNING.md). Grep all of `docs/`, ADRs included, case-insensitive, for the shipped features' old status words (🧪, "built on dev", "switched off", "planned"), and give the reviewer the claims with their sources and the grep's hits.
 4. Open a PR from `dev` into `main` titled `Release vX.Y.Z — Name`. CI runs everything on it: every spec on desktop and phone, and the accessibility checks.
 5. **Adam's part:** for an X.0, the [release checklist](release-checklist.md), extended for what's new; otherwise a short list of the new things only. Problems found now are fixed on `dev`, which the PR carries.
 6. `reviewer` passes the head of `dev` that is being released, and `tester` plays it: the merge script refuses without both (run `git fetch --unshallow origin` first: a cloud clone lacks the history it compares). Each change was reviewed on its way into `dev`, so this review covers what releasing adds: the version, the notes and each claim in them, the migrations in order, and the live site's settings the release needs. When CI is green, it is merged with a **merge commit**. The `Release tags` workflow tags `main` with `vX.Y.Z` and publishes its GitHub Release ([CI](CI.md)).
@@ -100,4 +100,8 @@ Done 2026-11-17; kept for its one-time steps.
 
 ## The link preview card
 
-`index.html` carries Open Graph tags, so a link shows a card in WhatsApp, Messages and the like. The card is `public/og-image.png`, drawn from the sign-in gate by `node scripts/og-image.ts`. Apps want the card's whole address: at build time Vite fills `%SITE%` from `VERCEL_PROJECT_PRODUCTION_URL`, a variable Vercel sets by itself (the live site's shortest address, its own domain once it has one). Nothing to add in Vercel. Previews are behind Vercel Authentication, so only the live site's links show the card.
+`index.html` carries Open Graph tags, so a link shows a card in WhatsApp, Messages and the like. The card is `public/og-image.png`, drawn from the city gate's picture by `node scripts/og-image.ts`. Apps want the card's whole address: at build time Vite fills `%SITE%` from `VERCEL_PROJECT_PRODUCTION_URL`, a variable Vercel sets by itself (the live site's shortest address, its own domain once it has one). Nothing to add in Vercel. Previews are behind Vercel Authentication, so only the live site's links show the card.
+
+## The front page's pictures
+
+`welcome/` shows the city, so its pictures change when the city does. The square, the two halls and the house (`welcome/img/`) are taken from the app by `FRONT_PICTURES=write npx playwright test front-pictures --project=desktop`, and Nour (`welcome/nour.svg`) is written by `node scripts/nour-svg.ts`. Look at the pictures after. To take one of them alone, add `-g` and its name (`-g house`).

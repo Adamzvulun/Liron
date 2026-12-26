@@ -3,13 +3,19 @@ import { nextTab, TABS } from './gate.ts';
 import { adminStep, type MfaClient, type Step } from './mfa.ts';
 import { MfaStep } from './MfaStep.tsx';
 import { Errors } from './Errors.tsx';
+import type { ServicesSource } from '../services.ts';
+import { ServicesPanel } from './Services.tsx';
 import { UsagePanel } from './Usage.tsx';
 import { Message } from './Message.tsx';
 import { Players } from './Players.tsx';
 import { Log } from './Log.tsx';
 import { Requests } from './Requests.tsx';
+import { Messages } from './Messages.tsx';
 import { Home } from './Home.tsx';
 import { Test } from './Test.tsx';
+import { useHistoryState } from '../router.ts';
+import { playerOf } from './room.ts';
+import { Leaving } from './Leaving.tsx';
 import './admin.css';
 
 const ICONS: Record<(typeof TABS)[number], string> = {
@@ -21,14 +27,25 @@ const ICONS: Record<(typeof TABS)[number], string> = {
 };
 
 /** Sections per the WAI-ARIA tabs pattern: arrows, Home and End move; only the chosen tab is in the tab order. A bar at the bottom on a phone, a rail at the side from 900 px (admin.css). */
-function AdminTabs() {
-  const [at, setAt] = useState(0);
+function AdminTabs({ services }: { services?: ServicesSource }) {
+  // An opened player, from the history entry (room.ts): People shows them alone.
+  const player = playerOf(useHistoryState());
+  const [at, setAt] = useState(() => (player ? 1 : 0));
+  // Back or Forward can change who is open from another section: show it, or nothing seems to happen.
+  const [was, setWas] = useState(player);
+  if (was !== player) {
+    setWas(player);
+    setAt(1);
+  }
   // Requests waiting, reported by the Requests panel's own load (no second fetch); null until it lands.
   const [waiting, setWaiting] = useState<number | 'error' | null>(null);
-  const badge = (name: string) => (name === 'People' && typeof waiting === 'number' ? waiting : 0);
+  // The same for open messages.
+  const [open, setOpen] = useState<number | 'error' | null>(null);
+  const known = (n: number | 'error' | null) => (typeof n === 'number' ? n : 0);
+  const badge = (name: string) => (name === 'People' ? known(waiting) + known(open) : 0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKey = (e: KeyboardEvent) => {
-    const to = nextTab(e.key, at, TABS.length);
+    const to = nextTab(e, at, TABS.length);
     if (to === null) return;
     e.preventDefault();
     setAt(to);
@@ -37,6 +54,7 @@ function AdminTabs() {
   return (
     <main className="place-screen admin" data-ground="cobble">
       <h1 className="visually-hidden">Admin</h1>
+      <Leaving />
       <div role="tablist" aria-label="Admin" className="admin__nav" onKeyDown={onKey}>
         {TABS.map((name, i) => (
           <button
@@ -78,6 +96,7 @@ function AdminTabs() {
           {name === 'Home' ? (
             <Home
               waiting={waiting}
+              messages={open}
               go={(t) => {
                 const to = TABS.indexOf(t);
                 setAt(to);
@@ -86,13 +105,18 @@ function AdminTabs() {
             />
           ) : name === 'People' ? (
             <>
-              <Requests onCount={setWaiting} />
-              <Players />
+              {/* Hidden, not gone: a card keeps the answer to its Accept. */}
+              <div hidden={!!player}>
+                <Requests onCount={setWaiting} />
+                <Messages onCount={setOpen} />
+              </div>
+              <Players active={i === at} />
             </>
           ) : name === 'Health' ? (
             <>
               <Errors />
               <UsagePanel />
+              <ServicesPanel source={services} />
             </>
           ) : (
             <>
@@ -112,15 +136,18 @@ export function AdminView({
   step,
   lost,
   client,
+  services,
   onStep,
 }: {
   step: Step | null;
   lost: ReactNode;
   client: MfaClient | null;
+  /** What's switched on, for Health. */
+  services?: ServicesSource;
   onStep: () => void;
 }): ReactNode {
   if (step === null) return <p className="place__loading">Knocking at the door…</p>;
-  if (step.kind === 'tabs') return <AdminTabs />;
+  if (step.kind === 'tabs') return <AdminTabs services={services} />;
   if (step.kind === 'lost' || !client) return lost;
   return (
     <MfaStep
@@ -131,7 +158,15 @@ export function AdminView({
   );
 }
 
-export function Admin({ client, lost }: { client: MfaClient | null; lost: ReactNode }) {
+export function Admin({
+  client,
+  lost,
+  services,
+}: {
+  client: MfaClient | null;
+  lost: ReactNode;
+  services?: ServicesSource;
+}) {
   const [step, setStep] = useState<Step | null>(client ? null : { kind: 'lost' });
   const [round, setRound] = useState(0);
   useEffect(() => {
@@ -147,6 +182,7 @@ export function Admin({ client, lost }: { client: MfaClient | null; lost: ReactN
       step={step}
       lost={lost}
       client={client}
+      services={services}
       onStep={() => {
         setStep(null);
         setRound((n) => n + 1);

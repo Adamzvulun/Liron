@@ -1,11 +1,9 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 
 export type Message = { id: number; text: string };
 
 /** The newest current message, or null: a failed load shows nothing, the square never breaks. */
-export async function loadAnnouncement(
-  client: Pick<SupabaseClient, 'from'>,
-): Promise<Message | null> {
+export async function loadAnnouncement(client: Pick<Db, 'from'>): Promise<Message | null> {
   try {
     const { data, error } = await client
       .from('announcements')

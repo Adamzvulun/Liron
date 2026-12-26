@@ -1,4 +1,4 @@
-import { PORTRAIT, SIZES, pictureSources, type PlaceId } from './pictures.ts';
+import { pictureSources, type PlaceId } from './pictures.ts';
 import './place-picture.css';
 
 /**
@@ -7,16 +7,24 @@ import './place-picture.css';
  * the picture arrives, and for good if it never does.
  */
 export function PlacePicture({ place }: { place: PlaceId }) {
-  const { ground, src, srcSet, tall } = pictureSources(place);
+  const { ground, src, srcSet, sizes, sources } = pictureSources(place);
   return (
     // Keyed: another place starts from its own ground and fades in again.
     <picture key={place} className="place-picture" style={{ backgroundColor: ground }}>
-      {tall && <source media={PORTRAIT} srcSet={tall} />}
+      {sources.map(([media, url]) => (
+        <source key={media} media={media} srcSet={url} />
+      ))}
       <img
         src={src}
         srcSet={srcSet}
-        sizes={SIZES}
+        sizes={sizes}
         alt=""
+        // The square is the first screen: its picture goes ahead of the rest.
+        fetchPriority={place === 'square' ? 'high' : 'auto'}
+        // Already here (back from a hall): shown at once, with no fade from the bare ground.
+        ref={(img) => {
+          if (img?.complete && img.naturalWidth) img.classList.add('place-picture--in');
+        }}
         onLoad={(e) => e.currentTarget.classList.add('place-picture--in')}
       />
     </picture>

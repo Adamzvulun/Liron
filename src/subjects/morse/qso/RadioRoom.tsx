@@ -35,13 +35,14 @@ import {
   type Contact,
   type Operator,
 } from './onAir.ts';
-import { FreeTurn, HearTurn, KeyTurn, type Copies as TurnCopies } from './Turns.tsx';
+import { FreeTurn, HearTurn, KeyTurn, type Copies as TurnCopies, Quoted } from './Turns.tsx';
 import '../lesson/lesson.css';
 import '../send/send.css';
 import '../../../core/ui/panel.css';
 import './qso.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 // The Radio Room on the air (E16): after the Far Station, a few operators call CQ each day. Pick
 // one, work the contact turn by turn, and it goes in your logbook. Rules in onAir.ts, the band's
@@ -105,11 +106,7 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar: () => void }
   }, [api]);
 
   if (failed) {
-    return (
-      <p className="lesson__card wood-board">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
   if (!progress) return <p className="lesson__loading">Warming up the radio…</p>;
 
@@ -517,8 +514,8 @@ function Turn({
           readRight={keyedRight}
           asksAgain={(missed) => (
             <>
-              {op.name} sends <strong>{op.agn}</strong> They read “{missed || '…'}”. Send it once
-              more.
+              {op.name} sends <strong>{op.agn}</strong> They read <Quoted read={missed} />. Send it
+              once more.
             </>
           )}
           onMissed={() => {
@@ -604,7 +601,7 @@ function Log({
           At {stage.wpm} wpm with no repeats: a Signal Master’s contact.
         </p>
       )}
-      <p className="lesson__note">+{result.logged ? RADIO_XP.logged : RADIO_XP.try} XP</p>
+      <p className="lesson__note round-xp">+{result.logged ? RADIO_XP.logged : RADIO_XP.try} XP</p>
       <div className="lesson__actions">
         <Button kind="plain" onClick={onLeave}>
           The Radio Room

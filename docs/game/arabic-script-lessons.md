@@ -96,17 +96,16 @@ Code: `src/subjects/arabic/`. Each step below is the design above, made real.
   - **Reviewed words (#125):** lessons 1–3 use only the words listed in `content/arabic/lesson-words.json`, with our own glosses where the deck's English needs context (إنْتَ "you (to a man)"). **Few and useful first** (Adam, 2026-11-09): 10, 12 and 16 words, not every word the letters can spell (18, 43 and 137). Chosen first are the words a beginner uses every day: pronouns, question words, "no", "because", "I want", family, today, and a few foods. The deck's own level tags guided the choice, most of them A1. Countries, months, loanwords like Twitter or euro, and rare words like prose wait. Every deck word left out has a reason in the file. **Lessons 4–8 (2026-11-10):** reviewed the same way, 18, 20, 20, 18 and 12 words (of 218, 442, 463, 251 and 42), chosen from the word path's first chapters, so each gloss is the path's own: *thank you*, *what*, *why*, *tea*; *yes*, *we*, *water*, *bread*; *how*, *with*, *coffee*, *village*; *zero*, *breakfast*, *bus*, *money*; *on*, *hospital*, *music*. The Painted Sign trial draws on these reviewed words too. **The echo well has its own, wider pool** (Adam's choice, 2026-11-10): the short lists alone would have left it 0–6 words per sound.
   - **Romanisation:** the deck's grammar tags ("lúwaz [pl.]") are stripped everywhere.
   - **Homographs:** words with the same letters but different vowel marks (لُوَز tonsils, لوْز almonds) are both kept and never shown bare in Read. A spelling with no marks next to a marked one (برد beside برْد) is dropped, since nothing tells it apart.
-- **The courtyard** (`hall/paintKhan.ts`, `hall/Courtyard.tsx`, #42) replaces the simple hall. It's the approved concept, painted in the browser at 1920×1080 with one perspective camera:
+- **The hall** (`hall/Courtyard.tsx`, #42, in two rooms since #1008 and [ADR 0070](../decisions/0070-two-rooms-in-each-hall.md)) is two pictures in the halls’ shared frame, a sign on each station. Behind a station stands the picture of its room, or the innkeeper’s table up close (`pictureOf` in `hall/rooms.ts`).
   - **Scribe's table:** your lesson.
   - **Fountain:** a Listen-only round of 12. It's practice: it feeds reviews, ratings and XP but never passes a lesson.
   - **Storyteller:** a Read-only round of 12, the same kind of practice.
   - **Slate:** tracing and writing the letters you've met.
   - **Coffee corner:** phrases (#80, #82, #85).
-  - On an upright phone, the courtyard pans and the same things follow below it as cards.
 - **"The Long Road In", chapter I** (#43, `content/arabic/questline.json`, `questline.ts`):
-  - The road has a milestone per lesson. Each passed lesson lights one, and its story beat shows on the scroll.
+  - The road has a milestone per lesson. Each passed lesson lights one, and its story beat shows in the story panel.
   - When all 8 are lit, the gate opens on **the Painted Sign** (`lesson/Trial.tsx`). You read 30 words from every letter, and 90% passes.
-  - Passing pays +50 XP and makes you ضيف (Guest) on the house banner. Before that you're غريب (Stranger).
+  - Passing pays +50 XP and makes you ضيف (Guest) at the rank button. Before that you're غريب (Stranger).
   - The chapter covers all 8 lessons, not 1–3 as section 6 first said: one milestone per lesson reads better on the road.
 - **Vowel marks** (#40, `content/arabic/marks.json`, `marks.ts`):
   - **Taught as the design above says:** fatha, kasra and damma in lesson 1; sukun in 2; shadda in 3; tanween in 5. Each is a "Meet a vowel mark" card after the lesson's letters. The card shows the mark on ب ت ن, its Hebrew twin (patah, hiriq, kubutz, shva, dagesh), a note and deck words that carry it.
@@ -123,7 +122,7 @@ Code: `src/subjects/arabic/`. Each step below is the design above, made real.
     - Both the font's letter and your ink are read onto a 64×64 grid.
     - It passes if you covered enough of the letter (75% tracing, 55% from memory), kept your ink near it (at most 25% or 40% outside, with a margin for a shaky hand), **and gave every dot ink of its own**. The letter's separate small parts (its dots, or ك's inner stroke) each need ink within 2 cells (tracing) or 4 cells (from memory) of the 64-cell grid, off the body. Otherwise it says "Don't forget the dots." Without this, a body alone covered about 89% of ب and passed (full review, concern 4).
     - There's no stroke order. That's honest about what a rough check can tell, and it keeps us free of handwriting AI.
-  - **Saved:** a **write** rating per letter (a pass from memory counts more than a traced one), 4 XP per good shape (2 before 2026-11-04), and practice minutes. Like the fountain and the storyteller, it's practice: it never passes a lesson.
+  - **Saved:** a **write** rating per letter (a pass from memory counts more than a traced one), 4 XP per good shape (2 before 2026-11-04) plus [combos](economy.md), and practice minutes. Like the fountain and the storyteller, it's practice: it never passes a lesson.
 - **Hebrew choices fade to recordings** (`LATIN_AFTER` in `lesson/questions.ts`; changed 2026-11-04, review decision 4):
   - **When:** once every letter of a word was taught at least 2 lessons ago, its Read question asks **"Which recording says it?"**. Four play buttons hold the word's recording and three other readable words of about the same length. You play them, then press "This one". After a wrong pick, the right recording plays, and the buttons keep playing after you answer.
   - **Why:** Latin was a third script for a Hebrew reader. Picking the sound itself tests reading without it and trains the ear on the deck's speaker.

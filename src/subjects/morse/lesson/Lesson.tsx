@@ -19,12 +19,16 @@ import {
   type MorseProgress,
 } from './progress.ts';
 import { climb } from './ladder.ts';
-import { GATE_RUNS, scoreCopy, SKIP, type RunScore } from './score.ts';
+import { GATE_RUNS, replayResult, scoreCopy, SKIP, type RunScore } from './score.ts';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 
-// The Koch receive lesson (#31): meet each new character, copy two-minute runs, and light the
+// The Koch receive lesson (#31): meet each new character, copy one-minute runs, and light the
 // next lamp after two runs in a row at 90% (docs/game/morse-lessons.md, ADR 0028). Progress is
 // the Morse subject's saved state; every run feeds spaced repetition, the receive rating and XP.
 
@@ -33,11 +37,11 @@ const KOCH = MORSE_CHARS.map((c) => c.char);
 
 type Stage =
   | { kind: 'start' }
-  | { kind: 'meet'; char: string; step: 'listen' | 'drill' }
+  | { kind: 'meet'; char: string; step: 'listen' | 'drill'; answered?: boolean }
   | { kind: 'run'; warmup: boolean }
   | { kind: 'result'; score: RunScore; passed: boolean; warmup: boolean; rung: number | null };
 
-/** `?run=short` makes a run 4 seconds instead of 2 minutes (for tests: enough for a few letters). */
+/** `?run=short` makes a run 4 seconds instead of one minute (for tests: enough for a few letters). */
 const runSeconds = () =>
   typeof location !== 'undefined' && new URLSearchParams(location.search).get('run') === 'short'
     ? 4
@@ -47,12 +51,16 @@ export function KochLesson({ api }: { api: SubjectApi }) {
   const player = useMemo(() => new MorsePlayer(), []);
   useEffect(() => () => player.close(), [player]);
   const [seconds] = useState(runSeconds);
+  const replay = usePlayingAgain() !== null;
 
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [due, setDue] = useState<Set<string>>(new Set());
   const [stage, setStage] = useState<Stage>({ kind: 'start' });
+  // A letter being met is saved when done: before its first answer there is nothing to lose.
+  const inRound = stage.kind === 'run' || (stage.kind === 'meet' && !!stage.answered);
+  useEffect(() => (inRound ? api.holdRound() : undefined), [api, inRound]);
 
   useEffect(() => {
     let live = true;
@@ -68,12 +76,15 @@ export function KochLesson({ api }: { api: SubjectApi }) {
     };
   }, [api]);
 
+  // A press that changes the card takes its button with it: the focus goes to the new title,
+  // not to the page or a ring round the whole lesson (#1413).
+  const view = stage.kind === 'meet' ? `${stage.char} ${stage.step}` : stage.kind;
+  useEffect(() => {
+    if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
+  }, [view]);
+
   if (failed) {
-    return (
-      <p className="lesson__card wood-board">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
   if (!progress) return <p className="lesson__loading">Lighting the lamps…</p>;
 
@@ -117,7 +128,8 @@ export function KochLesson({ api }: { api: SubjectApi }) {
       warmup,
       runSeconds() === RUN_SECONDS ? undefined : 1, // a test's short run
     );
-    setProgress(next);
+    // A replay saves none of this, so its header stays as it was.
+    if (!replay) setProgress(next);
     setStage({ kind: 'result', score, passed: unlockedNow, warmup, rung });
     reportRun(api, next, score, unlockedNow, seconds, at).then(
       () => setSaveFailed(false),
@@ -143,7 +155,9 @@ export function KochLesson({ api }: { api: SubjectApi }) {
       </header>
       {saveFailed && (
         <p className="lesson__warning" role="alert">
-          Your last run couldn’t be saved. It will be kept with the next one that saves.
+          {replay
+            ? REPLAY_NOT_SAVED
+            : 'Your last run couldn’t be saved. It will be kept with the next one that saves.'}
         </p>
       )}
 
@@ -155,6 +169,7 @@ export function KochLesson({ api }: { api: SubjectApi }) {
           warmup={isWarmup(progress, new Date())}
           trial={pendingTrial(progress)?.trial.name}
           allLit={progress.unlocked >= MORSE_CHARS.length}
+          replay={replay}
           onBegin={begin}
         />
       )}
@@ -166,7 +181,9 @@ export function KochLesson({ api }: { api: SubjectApi }) {
           known={unlocked.filter((c) => c !== stage.char)}
           player={player}
           charWpm={speed.charWpm}
+          effWpm={speed.effWpm}
           onListened={() => setStage({ ...stage, step: 'drill' })}
+          onAnswer={() => setStage({ ...stage, answered: true })}
           onDone={() => doneMeeting(stage.char)}
         />
       )}
@@ -214,6 +231,7 @@ function StartCard({
   warmup,
   trial,
   allLit,
+  replay,
   onBegin,
 }: {
   lessonNo: number;
@@ -224,10 +242,12 @@ function StartCard({
   trial?: string;
   /** Every character learned and no trial left: runs keep the ear, and light nothing. */
   allLit: boolean;
+  /** A lamp played again: nothing here counts. */
+  replay: boolean;
   onBegin: () => void;
 }) {
   // While a trial holds the gate, runs are practice; promising a lamp misled (review, 2026-11-15).
-  if (trial) {
+  if (trial && !replay) {
     return (
       <div className="lesson__card wood-board lesson__start">
         <h2 className="lesson__title">Practice your letters</h2>
@@ -239,7 +259,7 @@ function StartCard({
       </div>
     );
   }
-  if (allLit) {
+  if (allLit && !replay) {
     return (
       <div className="lesson__card wood-board lesson__start">
         <h2 className="lesson__title">Keep your ear sharp</h2>
@@ -264,8 +284,8 @@ function StartCard({
         {lessonNo === 1 ? 'Hear K and M' : `Add ${newChars.map(charLabel).join(' and ')}`}
       </h2>
       <p>
-        Characters play at full speed. Type or tap each one as you hear it. Two runs in a row at 90%
-        light the next lamp.
+        Characters play at full speed. Type or tap each one as you hear it.
+        {!replay && ' Two runs in a row at 90% light the next lamp.'}
       </p>
       {warmup ? (
         <p className="lesson__note">Welcome back. The first run is a warm-up for your ear.</p>
@@ -284,7 +304,9 @@ function Meet({
   known,
   player,
   charWpm,
+  effWpm,
   onListened,
+  onAnswer,
   onDone,
 }: {
   char: string;
@@ -292,12 +314,14 @@ function Meet({
   known: string[];
   player: MorsePlayer;
   charWpm: number;
+  effWpm: number;
   onListened: () => void;
+  onAnswer: () => void;
   onDone: () => void;
 }) {
   const hear = useCallback(
-    (text: string) => player.play(text, { charWpm, effWpm: 8 }),
-    [player, charWpm],
+    (text: string) => player.play(text, { charWpm, effWpm }),
+    [player, charWpm, effWpm],
   );
   useEffect(() => {
     if (step === 'listen') void hear(`${char} ${char} ${char}`);
@@ -306,7 +330,7 @@ function Meet({
   if (step === 'listen') {
     return (
       <div className="lesson__card wood-board lesson__meet">
-        <p className="lesson__kicker">New sound</p>
+        <h2 className="lesson__kicker">New sound</h2>
         <span className="lesson__lamp" aria-live="polite">
           {char}
         </span>
@@ -320,18 +344,20 @@ function Meet({
       </div>
     );
   }
-  return <Drill char={char} known={known} hear={hear} onDone={onDone} />;
+  return <Drill char={char} known={known} hear={hear} onAnswer={onAnswer} onDone={onDone} />;
 }
 
 function Drill({
   char,
   known,
   hear,
+  onAnswer,
   onDone,
 }: {
   char: string;
   known: string[];
   hear: (text: string) => Promise<unknown>;
+  onAnswer: () => void;
   onDone: () => void;
 }) {
   const choices = useMemo(() => [char, ...known.slice(-2)].sort(), [char, known]);
@@ -349,6 +375,7 @@ function Drill({
 
   const choose = (c: string) => {
     if (feedback) return;
+    onAnswer();
     const right = c === answer;
     setFeedback(right ? 'right' : 'wrong');
     setPicked(c);
@@ -367,9 +394,9 @@ function Drill({
 
   return (
     <div className="lesson__card wood-board lesson__meet">
-      <p className="lesson__kicker">
+      <h2 className="lesson__kicker">
         Which one was it? {trial + 1} / {MEET_TRIALS}
-      </p>
+      </h2>
       <div className="lesson__choices">
         {choices.map((c) => (
           <button
@@ -499,9 +526,9 @@ export function Run({
         >
           <span style={{ width: `${progress * 100}%` }} />
         </div>
-        <p className="lesson__kicker">
+        <h2 className="lesson__kicker">
           {playing ? 'Listening… copy what you hear' : 'Run finished'}
-        </p>
+        </h2>
         <div className="lesson__copied" aria-live="off" data-testid="copied">
           {groups.length ? (
             groups.map((g, i) => <span key={i}>{g}</span>)
@@ -570,23 +597,29 @@ function Result({
   onUnlock: () => void;
 }) {
   const pct = Math.round(score.accuracy * 100);
-  const groups: RunScore['results'][] = [];
-  for (let i = 0; i < score.results.length; i += GROUP_SIZE)
-    groups.push(score.results.slice(i, i + GROUP_SIZE));
-  const hear = (c: string) => void player.play(c, { charWpm });
-  const letters = [...score.byChar.entries()].sort(
-    (a, b) => KOCH.indexOf(a[0]) - KOCH.indexOf(b[0]),
-  );
+  const review = <Review score={score} player={player} charWpm={charWpm} />;
+  if (usePlayingAgain())
+    return (
+      <div className="lesson__card wood-board lesson__start">
+        <ReplayEnd kind="letters" {...replayResult(score)}>
+          {review}
+        </ReplayEnd>
+      </div>
+    );
 
   return (
     <div className="lesson__result">
       <div className="lesson__card wood-board lesson__score">
         <p className={`lesson__pct${score.accuracy >= 0.9 ? ' is-good' : ''}`}>{pct}%</p>
-        <p className="lesson__kicker">
+        <h2 className="lesson__kicker">
           {score.right} of {score.played} right
           {score.extra > 0 ? ` · ${score.extra} extra` : ''}
-        </p>
-        <div className="lesson__gate" aria-label={`${runsAtGate} of ${GATE_RUNS} runs at 90%`}>
+        </h2>
+        <div
+          className="lesson__gate"
+          role="img"
+          aria-label={`${runsAtGate} of ${GATE_RUNS} runs at 90%`}
+        >
           {Array.from({ length: GATE_RUNS }, (_, i) => (
             <span key={i} className={i < runsAtGate ? 'is-lit' : undefined} />
           ))}
@@ -617,52 +650,75 @@ function Result({
                       ? 'One more run at 90% lights the next lamp.'
                       : 'Keep going: two runs in a row at 90% light the next lamp.'}
             </p>
-            <NextStep onHere={onAgain} />
-            <Button onClick={onAgain}>Next run</Button>
+            <NextStep onHere={onAgain} again="Next run" />
           </>
         )}
       </div>
 
-      <div className="lesson__card wood-board lesson__review">
-        <h3 className="lesson__subtitle">What played · what you copied</h3>
-        <p className="lesson__keys">Tap a red letter to hear it again.</p>
-        <div className="lesson__groups">
-          {groups.map((g, i) => (
-            <span key={i} className="lesson__group">
-              {g.map((r, j) =>
-                r.right ? (
-                  <span key={j} className="lesson__cell">
-                    {r.char}
-                  </span>
-                ) : (
-                  <button
-                    key={j}
-                    type="button"
-                    className="lesson__cell is-miss"
-                    onClick={() => hear(r.char)}
-                    aria-label={`${r.char}, you copied ${r.copied && r.copied !== SKIP ? r.copied : 'nothing'}. Hear ${r.char}`}
-                  >
-                    {r.char}
-                    <small>{r.copied || '–'}</small>
-                  </button>
-                ),
-              )}
-            </span>
-          ))}
-        </div>
-        <h3 className="lesson__subtitle">Each letter</h3>
-        <ul className="lesson__bars">
-          {letters.map(([c, t]) => (
-            <li key={c}>
-              <span className="lesson__bar-char">{c}</span>
-              <span className="lesson__bar">
-                <span style={{ width: `${(t.right / t.played) * 100}%` }} />
-              </span>
-              <span className="lesson__bar-pct">{Math.round((t.right / t.played) * 100)}%</span>
-            </li>
-          ))}
-        </ul>
-      </div>
+      <div className="lesson__card wood-board lesson__review">{review}</div>
     </div>
+  );
+}
+
+/** A run's review: what played against what you copied, then each letter. */
+export function Review({
+  score,
+  player,
+  charWpm,
+}: {
+  score: RunScore;
+  player: MorsePlayer;
+  charWpm: number;
+}) {
+  const groups: RunScore['results'][] = [];
+  for (let i = 0; i < score.results.length; i += GROUP_SIZE)
+    groups.push(score.results.slice(i, i + GROUP_SIZE));
+  const hear = (c: string) => void player.play(c, { charWpm });
+  const letters = [...score.byChar.entries()].sort(
+    (a, b) => KOCH.indexOf(a[0]) - KOCH.indexOf(b[0]),
+  );
+  return (
+    <>
+      <h3 className="lesson__subtitle">What played · what you copied</h3>
+      {score.results.some((r) => !r.right) && (
+        <p className="lesson__keys">Tap a red letter to hear it again.</p>
+      )}
+      <div className="lesson__groups">
+        {groups.map((g, i) => (
+          <span key={i} className="lesson__group">
+            {g.map((r, j) =>
+              r.right ? (
+                <span key={j} className="lesson__cell">
+                  {r.char}
+                </span>
+              ) : (
+                <button
+                  key={j}
+                  type="button"
+                  className="lesson__cell is-miss"
+                  onClick={() => hear(r.char)}
+                  aria-label={`${r.char}, you copied ${r.copied && r.copied !== SKIP ? r.copied : 'nothing'}. Hear ${r.char}`}
+                >
+                  {r.char}
+                  <small>{r.copied || '–'}</small>
+                </button>
+              ),
+            )}
+          </span>
+        ))}
+      </div>
+      <h3 className="lesson__subtitle">Each letter</h3>
+      <ul className="lesson__bars">
+        {letters.map(([c, t]) => (
+          <li key={c}>
+            <span className="lesson__bar-char">{c}</span>
+            <span className="lesson__bar">
+              <span style={{ width: `${(t.right / t.played) * 100}%` }} />
+            </span>
+            <span className="lesson__bar-pct">{Math.round((t.right / t.played) * 100)}%</span>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

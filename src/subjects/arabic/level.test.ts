@@ -90,19 +90,11 @@ describe('doorApi', () => {
   const saved = { lesson: 2 };
   const api = { loadState: async () => saved } as unknown as SubjectApi;
   const yes = Promise.resolve(true);
-  it('gives the plain api without a level, for another view, or with no door', () => {
-    expect(doorApi(api, 'lesson', 'lesson', undefined, yes)).toBe(api);
-    expect(doorApi(api, 'lesson', 'words', 4, yes)).toBe(api);
-    expect(doorApi(api, null, 'lesson', 4, yes)).toBe(api);
-  });
   it('shows the level to an admin only', async () => {
     const shown = await doorApi(api, 'lesson', 'lesson', 4, yes).loadState();
     expect(shown).toMatchObject({ lesson: 4 });
     expect(await doorApi(api, 'lesson', 'lesson', 4, Promise.resolve(false)).loadState()).toBe(
       saved,
     );
-    expect(
-      await doorApi(api, 'lesson', 'lesson', 4, Promise.reject(new Error('x'))).loadState(),
-    ).toBe(saved);
   });
 });

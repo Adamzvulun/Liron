@@ -7,37 +7,33 @@ import { describe, expect, it } from 'vitest';
 
 /** Sizes that skip the scale, per file: [font sizes, corner radii, pills among those radii]. */
 const LEFT: Record<string, [fonts: number, radii: number, pills: number]> = {
-  'src/core/App.css': [6, 3, 0],
-  'src/core/account/account.css': [3, 3, 0],
+  'src/core/App.css': [5, 0, 0],
   'src/core/achievements/achievements.css': [7, 0, 0],
   'src/core/admin/admin.css': [23, 10, 3],
   'src/core/admin/keeper.css': [2, 0, 0],
   'src/core/auth/auth.css': [1, 0, 0],
   'src/core/avatar/wardrobe.css': [5, 2, 0],
-  'src/core/city/city.css': [9, 6, 1],
+  'src/core/city/city.css': [6, 3, 1],
   'src/core/city/finale.css': [0, 1, 0],
   'src/core/fellowship/fellowship.css': [0, 2, 0],
   'src/core/guide/guide.css': [6, 1, 0],
-  'src/core/guide/guidebook.css': [2, 2, 0],
-  'src/core/home/room.css': [5, 7, 3],
+  'src/core/home/room.css': [0, 3, 0],
   'src/core/milestone/milestone.css': [1, 0, 0],
   'src/core/player/firstPage.css': [4, 0, 0],
-  'src/core/player/player.css': [22, 9, 1],
-  'src/core/player/settings.css': [9, 6, 0],
-  'src/core/road/road.css': [7, 1, 0],
+  'src/core/player/player.css': [17, 5, 0],
+  'src/core/road/road.css': [5, 1, 0],
   'src/core/theme.css': [3, 0, 0],
-  'src/subjects/arabic/arabic.css': [71, 0, 0],
+  'src/subjects/arabic/arabic.css': [32, 0, 0],
   'src/subjects/arabic/echo/echo.css': [6, 0, 0],
   'src/subjects/arabic/finale/stranger.css': [3, 0, 0],
-  'src/subjects/arabic/hall/khan.css': [23, 3, 0],
+  'src/subjects/arabic/hall/khan.css': [1, 0, 0],
   'src/subjects/arabic/song/song.css': [5, 0, 0],
-  'src/subjects/morse/hall/hall.css': [26, 2, 1],
-  'src/subjects/morse/lesson/lesson.css': [19, 0, 0],
+  'src/subjects/morse/lesson/lesson.css': [10, 0, 0],
   'src/subjects/morse/qso/finale.css': [1, 0, 0],
   'src/subjects/morse/qso/qso.css': [5, 0, 0],
-  'src/subjects/morse/recognition/recognition.css': [5, 0, 0],
-  'src/subjects/morse/send/send.css': [6, 1, 0],
-  'src/subjects/morse/words/words.css': [5, 0, 0],
+  'src/subjects/morse/recognition/recognition.css': [2, 0, 0],
+  'src/subjects/morse/send/send.css': [4, 1, 0],
+  'src/subjects/morse/words/words.css': [1, 0, 0],
 };
 
 /** The declarations in a sheet that set `property` (a pattern) to something `ok` doesn't allow. */
@@ -84,18 +80,21 @@ describe('the design scale', () => {
     ).toEqual([0, 0, 0]);
   });
 
-  it.each(sheets)('%s has no more sizes of its own than before', (file) => {
-    const now = count(readFileSync(file, 'utf8'));
-    const listed = LEFT[file] ?? [0, 0, 0];
-    const what = '[font sizes, corner radii, pills]';
-    now.forEach((n, i) => {
-      expect(n, `${file} ${what}: use the scale in src/core/theme.css`).toBeLessThanOrEqual(
-        listed[i] ?? 0,
-      );
-    });
-    expect(now, `${file} ${what}: fewer than listed, well done: lower LEFT to match`).toEqual(
-      listed,
-    );
+  it('has no more sizes of its own than before, in any sheet', () => {
+    expect(sheets).not.toEqual([]);
+    for (const file of sheets) {
+      const now = count(readFileSync(file, 'utf8'));
+      const listed = LEFT[file] ?? [0, 0, 0];
+      const what = '[font sizes, corner radii, pills]';
+      now.forEach((n, i) => {
+        expect
+          .soft(n, `${file} ${what}: use the scale in src/core/theme.css`)
+          .toBeLessThanOrEqual(listed[i] ?? 0);
+      });
+      expect
+        .soft(now, `${file} ${what}: fewer than listed, well done: lower LEFT to match`)
+        .toEqual(listed);
+    }
   });
 
   it('grows with the reader’s own text size: the root is a share of it, not a fixed size', () => {

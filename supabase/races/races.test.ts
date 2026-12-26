@@ -1,0 +1,503 @@
+// Calls that overlap, on a real Postgres with two connections (#1091, ADR 0075): PGlite has one.
+// Run with RACES_DATABASE_URL set (docs/process/CI.md). Each run makes its own database and drops it.
+// The order is fixed, not left to luck: A calls and holds its transaction, B calls and is seen
+// waiting, A goes on, and then we look.
+import { randomUUID } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import pg from 'pg';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+const root = join(import.meta.dirname, '..');
+const server = process.env.RACES_DATABASE_URL;
+const database = `races_${process.pid}_${Date.now()}`;
+const PAUSE = 4242; // the advisory lock a test holds to stop a call half way
+
+const open: pg.Client[] = [];
+async function connect(url: string) {
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  return client;
+}
+function url() {
+  const u = new URL(server ?? '');
+  u.pathname = `/${database}`;
+  return u.href;
+}
+/** A connection as the server's owner, for setting up and looking. */
+let db: pg.Client;
+/** A connection as a signed-in player (or an admin past the second factor). */
+async function as(uid: string) {
+  const client = await connect(url());
+  open.push(client);
+  await client.query(
+    `select set_config('request.jwt.claim.sub', $1, false),
+            set_config('request.jwt.claims', '{"aal":"aal2"}', false)`,
+    [uid],
+  );
+  await client.query('set role authenticated');
+  return client;
+}
+
+async function rows<T = Record<string, unknown>>(sql: string, params: unknown[] = []) {
+  return (await db.query(sql, params)).rows as T[];
+}
+const one = async (sql: string, params: unknown[] = []) =>
+  Object.values((await rows(sql, params))[0] ?? {})[0];
+
+async function player() {
+  const id = randomUUID();
+  await rows(`insert into auth.users (id, email) values ($1, $2)`, [id, `${id}@x.com`]);
+  await rows(`insert into wallets (user_id) values ($1) on conflict do nothing`, [id]);
+  return id;
+}
+/** The player's own date, as the functions read it. */
+async function today(uid: string) {
+  await rows(`select set_config('request.jwt.claim.sub', $1, false)`, [uid]);
+  return one(`select public.player_today()::text`);
+}
+
+/** Starts a call and returns once it waits for a lock, or has already finished. */
+async function start(client: pg.Client, sql: string, params: unknown[] = []) {
+  const { processID } = client as unknown as { processID: number };
+  let done = false;
+  const result = client
+    .query(sql, params)
+    .then(
+      () => 'ok',
+      (e: Error) => e.message,
+    )
+    .finally(() => (done = true));
+  const until = Date.now() + 10_000;
+  while (!done) {
+    const waiting = await one(
+      `select count(*)::int from pg_stat_activity where pid = $1 and wait_event_type = 'Lock'`,
+      [processID],
+    );
+    if (waiting) return { waited: true, result };
+    if (Date.now() > until) throw new Error(`neither waiting nor done: ${sql}`);
+  }
+  return { waited: false, result };
+}
+
+/** A calls inside an open transaction, B calls, A commits. What B's call answered. */
+async function overlap(
+  a: pg.Client,
+  first: [string, unknown[]?],
+  b: pg.Client,
+  second: [string, unknown[]?] = first,
+  between: () => Promise<unknown> = async () => {},
+) {
+  await a.query('begin');
+  await a.query(...first);
+  await between();
+  const call = await start(b, ...second);
+  await a.query('commit');
+  return { waited: call.waited, answer: await call.result };
+}
+
+/** A is stopped by a trigger just after its write to `table`, B calls, then both go on. */
+async function paused(
+  table: string,
+  when: string,
+  a: pg.Client,
+  first: [string, unknown[]?],
+  b: pg.Client,
+  second: [string, unknown[]?],
+) {
+  await rows(`create or replace function public.races_pause() returns trigger language plpgsql
+    as $$ begin perform pg_advisory_xact_lock(${PAUSE}); return new; end $$`);
+  await rows(`create trigger races_pause after ${when} execute function public.races_pause()`);
+  try {
+    await rows(`select pg_advisory_lock(${PAUSE})`);
+    const one = await start(a, ...first);
+    const two = await start(b, ...second);
+    await rows(`select pg_advisory_unlock(${PAUSE})`);
+    return { waited: one.waited && two.waited, answers: [await one.result, await two.result] };
+  } finally {
+    await rows(`select pg_advisory_unlock_all()`);
+    await rows(`drop trigger races_pause on ${table}`);
+  }
+}
+
+beforeAll(async () => {
+  // A missing server fails the run; it is never skipped.
+  if (!server) throw new Error('RACES_DATABASE_URL is not set: these tests need a real Postgres');
+  const owner = await connect(server);
+  await owner.query(`create database ${database}`);
+  await owner.end();
+  db = await connect(url());
+  // Roles belong to the whole server, so they may be there from an earlier run.
+  const shim = readFileSync(join(root, 'tests', 'supabase-shim.sql'), 'utf8').replace(
+    /^create role (\w+) nologin;$/gm,
+    'do $$$$ begin create role $1 nologin; exception when duplicate_object then null; end $$$$;',
+  );
+  await db.query(shim);
+  const dir = join(root, 'migrations');
+  for (const f of readdirSync(dir).sort())
+    if (f.endsWith('.sql')) await db.query(readFileSync(join(dir, f), 'utf8'));
+});
+afterEach(async () => {
+  await Promise.all(open.splice(0).map((c) => c.end()));
+});
+afterAll(async () => {
+  if (!db) return;
+  await db.end();
+  const owner = await connect(server ?? '');
+  await owner.query(`drop database ${database} with (force)`);
+  await owner.end();
+});
+
+describe('two calls at once', () => {
+  it('one missed day takes one shield, not two', async () => {
+    const uid = await player();
+    await rows(`update wallets set streak_shields = 2 where user_id = $1`, [uid]);
+    await rows(
+      `insert into daily_activity (user_id, day, minutes, goal_reached)
+       values ($1, $2::date - 2, 30, true)`,
+      [uid, await today(uid)],
+    );
+    const b = await overlap(await as(uid), ['select today_status()'], await as(uid));
+    expect(b.answer).toBe('ok');
+    expect(await one(`select streak_shields from wallets where user_id = $1`, [uid])).toBe(1);
+    expect(b.waited).toBe(true);
+  });
+
+  it('a story switched off beside a payment keeps the paid contract', async () => {
+    const uid = await player();
+    await rows(`insert into subject_progress (user_id, subject_id, xp) values ($1, 'morse', 10)`, [
+      uid,
+    ]);
+    const b = await as(uid);
+    await b.query('select todays_contracts()');
+    // A plain payment, with no wallet lock: only the delete’s own guard protects the row.
+    const a = await connect(url());
+    open.push(a);
+    const call = await overlap(
+      a,
+      [
+        `update daily_contracts set paid_gold = 10, paid_at = now() where user_id = $1 and slot = 2`,
+        [uid],
+      ],
+      b,
+      [`select set_subject('morse', false)`],
+    );
+    expect(call.answer).toBe('ok');
+    expect(
+      await one(
+        `select count(*)::int from daily_contracts where user_id = $1 and paid_gold is not null`,
+        [uid],
+      ),
+    ).toBe(1);
+    expect(call.waited).toBe(true);
+  });
+
+  it('a new player’s board beside their first save keeps all 3 contracts', async () => {
+    const uid = await player();
+    const b = await overlap(
+      await as(uid),
+      [`select save_session('morse', gen_random_uuid(), null, '[]', '[]', 10, 1)`],
+      await as(uid),
+      ['select todays_contracts()'],
+    );
+    expect(b.answer).toBe('ok');
+    expect(await one(`select count(*)::int from daily_contracts where user_id = $1`, [uid])).toBe(
+      3,
+    );
+    expect(b.waited).toBe(true);
+  });
+
+  /** Friends of `uid`, and a scored round for each of them and for `uid`. */
+  async function friends(uid: string, count: number) {
+    const all = [uid];
+    for (let i = 0; i < count; i++) {
+      const other = await player();
+      await rows(
+        `insert into friendships (low, high, asked_by, accepted_at)
+         values (least($1::uuid, $2), greatest($1::uuid, $2), $1, now())`,
+        [uid, other],
+      );
+      all.push(other);
+    }
+    const kind = await one(`select kind from round_kinds order by kind limit 1`);
+    const round = new Map<string, string>();
+    for (const id of all) {
+      const session = randomUUID();
+      await rows(
+        `insert into saved_sessions (user_id, session_id, subject_id) values ($1, $2, 'morse')`,
+        [id, session],
+      );
+      await rows(
+        `insert into round_scores (user_id, session_id, kind, score) values ($1, $2, $3, 1)`,
+        [id, session, kind],
+      );
+      round.set(id, session);
+    }
+    return { others: all.slice(1), round, kind };
+  }
+  const challenged = (
+    from: string,
+    to: string,
+    round: Map<string, string>,
+  ): [string, unknown[]] => ['select send_challenge($1, $2)', [to, round.get(from)]];
+  const sent = (from: string, to: string, kind: unknown, n: number) =>
+    rows(
+      `insert into challenges (kind, from_id, to_id, from_score)
+       select $1, $2, $3, 1 from generate_series(1, $4)`,
+      [kind, from, to, n],
+    );
+
+  it('two friends challenging each other at once can’t pass the 3 open a pair', async () => {
+    const me = await player();
+    const { others, round, kind } = await friends(me, 1);
+    const you = others[0] as string;
+    await sent(me, you, kind, 2);
+    const b = await overlap(
+      await as(me),
+      challenged(me, you, round),
+      await as(you),
+      challenged(you, me, round),
+    );
+    expect(b.answer).toBe('too many open challenges');
+    expect(
+      await one(`select count(*)::int from challenges where from_id in ($1, $2)`, [me, you]),
+    ).toBe(3);
+    expect(b.waited).toBe(true);
+  });
+
+  it('challenges to two friends at once can’t pass the 10 a day', async () => {
+    const me = await player();
+    const { others, round, kind } = await friends(me, 3);
+    const [x, y, z] = others as [string, string, string];
+    await sent(me, x, kind, 9);
+    const b = await overlap(
+      await as(me),
+      challenged(me, y, round),
+      await as(me),
+      challenged(me, z, round),
+    );
+    expect(b.answer).toBe("that's enough for today");
+    expect(await one(`select count(*)::int from challenges where from_id = $1`, [me])).toBe(10);
+    expect(b.waited).toBe(true);
+  });
+
+  it('two friends who queue behind one lock don’t deadlock each other', async () => {
+    const me = await player();
+    const { others, round } = await friends(me, 1);
+    const [low, high] = [me, others[0] as string].sort() as [string, string];
+    const key = `hashtextextended('challenge:' || $1::text, 0)`;
+    await rows(`select pg_advisory_lock(${key})`, [low]);
+    const first = await start(await as(low), ...challenged(low, high, round));
+    const second = await start(await as(high), ...challenged(high, low, round));
+    await rows(`select pg_advisory_unlock(${key})`, [low]);
+    expect([await first.result, await second.result]).toEqual(['ok', 'ok']);
+    expect(first.waited && second.waited).toBe(true);
+  });
+
+  it('a gift sent twice with one key pays once; another key pays again', async () => {
+    const admin = await player();
+    const uid = await player();
+    await rows(`insert into admins (user_id) values ($1)`, [admin]);
+    const gift = (key: string): [string, unknown[]] => [
+      `select admin_gift($1, 100, 5, 'bug', $2)`,
+      [uid, key],
+    ];
+    const key = randomUUID();
+    const a = await as(admin);
+    const b = await overlap(a, gift(key), await as(admin));
+    expect(b.answer).toBe('ok');
+    expect(await one(`select gold from wallets where user_id = $1`, [uid])).toBe(100);
+    expect(b.waited).toBe(true);
+    await a.query(...gift(randomUUID()));
+    expect(await one(`select gold from wallets where user_id = $1`, [uid])).toBe(200);
+    expect(await one(`select count(*)::int from admin_actions where target_id = $1`, [uid])).toBe(
+      2,
+    );
+  });
+});
+
+describe('calls that lock the same rows don’t deadlock', () => {
+  it('opening a chest beside buying the item inside it', async () => {
+    const uid = await player();
+    await rows(`update wallets set gold = 100000 where user_id = $1`, [uid]);
+    const item = await one(
+      `select id from items where chest_item(milestone, kind) and kind <> 'functional' order by id limit 1`,
+    );
+    // Today's wares and the chest's draw are fixed: only this item is left to own.
+    await rows(`create or replace function public.market_stock(p_day date) returns text[]
+      language sql stable set search_path = '' as $$ select array['${String(item)}'] $$`);
+    await rows(
+      `insert into owned_items (user_id, item_id, source)
+       select $1, id, 'chest' from items where chest_item(milestone, kind) and id <> $2`,
+      [uid, item],
+    );
+    await rows(`update chest_drops set gear_chance = 1, shield_chance = 0`);
+    const chest = await one(
+      `insert into chests (user_id, kind, source, source_key)
+       select $1, kind, 'trial', 'races' from chest_drops order by kind limit 1 returning id`,
+      [uid],
+    );
+    const { waited, answers } = await paused(
+      'owned_items',
+      `insert on owned_items for each row when (new.source = 'chest')`,
+      await as(uid),
+      ['select open_chest($1)', [chest]],
+      await as(uid),
+      ['select buy_item($1)', [item]],
+    );
+    expect(answers).toEqual(['ok', 'already owned']);
+    expect(waited).toBe(true);
+  });
+
+  const save: [string, unknown[]] = [
+    `select save_session('morse', gen_random_uuid(), null, '[]', '[]', 0, 1)`,
+    [],
+  ];
+
+  it('the contract board beside a save that pays the same contract', async () => {
+    const uid = await player();
+    await rows(`insert into subject_progress (user_id, subject_id, xp) values ($1, 'morse', 10)`, [
+      uid,
+    ]);
+    const a = await as(uid);
+    await a.query('select todays_contracts()');
+    await rows(`insert into daily_activity (user_id, day, minutes) values ($1, $2, 300)`, [
+      uid,
+      await today(uid),
+    ]);
+    await rows(
+      `insert into subject_events (user_id, day, subject_id, kind, count)
+       values ($1, $2, 'morse', 'session', 100)`,
+      [uid, await today(uid)],
+    );
+    const { waited, answers } = await paused(
+      'daily_contracts',
+      'update on daily_contracts for each row',
+      a,
+      ['select todays_contracts()'],
+      await as(uid),
+      save,
+    );
+    expect(answers).toEqual(['ok', 'ok']);
+    expect(waited).toBe(true);
+  });
+
+  it('two saves of one subject, one with its state and one without', async () => {
+    const uid = await player();
+    const { waited, answers } = await paused(
+      'subject_progress',
+      'insert or update on subject_progress for each row',
+      await as(uid),
+      [`select save_session('morse', gen_random_uuid(), '{}', '[]', '[]', 10, 1)`],
+      await as(uid),
+      save,
+    );
+    expect(answers).toEqual(['ok', 'ok']);
+    expect(waited).toBe(true);
+  });
+
+  it('the achievements screen beside a save that earns the same one', async () => {
+    const uid = await player();
+    await rows(
+      `insert into daily_activity (user_id, day, minutes) values ($1, $2::date - 10, 1000)`,
+      [uid, await today(uid)],
+    );
+    const { waited, answers } = await paused(
+      'player_achievements',
+      'insert on player_achievements for each row',
+      await as(uid),
+      ['select my_achievements()'],
+      await as(uid),
+      save,
+    );
+    expect(answers).toEqual(['ok', 'ok']);
+    expect(waited).toBe(true);
+  });
+
+  it('two stories switched off at once: one is refused, so one stays on', async () => {
+    const uid = await player();
+    const b = await overlap(await as(uid), [`select set_subject('morse', false)`], await as(uid), [
+      `select set_subject('arabic', false)`,
+    ]);
+    expect(b.answer).toBe('at least one story stays on');
+    expect(await one(`select subjects_off from profiles where id = $1`, [uid])).toEqual(['morse']);
+    expect(b.waited).toBe(true);
+  });
+
+  it('a story switched off beside a save that pays one of its contracts', async () => {
+    const uid = await player();
+    await rows(`insert into subject_progress (user_id, subject_id, xp) values ($1, 'morse', 10)`, [
+      uid,
+    ]);
+    const b = await as(uid);
+    await b.query('select todays_contracts()');
+    await rows(
+      `insert into subject_events (user_id, day, subject_id, kind, count)
+       select $1, $2, 'morse', t.kind, 100 from contract_templates t
+       where t.subject_id = 'morse' group by t.kind`,
+      [uid, await today(uid)],
+    );
+    const { waited, answers } = await paused(
+      'daily_contracts',
+      'update on daily_contracts for each row',
+      await as(uid),
+      save,
+      b,
+      [`select set_subject('morse', false)`],
+    );
+    expect(answers).toEqual(['ok', 'ok']);
+    expect(
+      await one(
+        `select count(*)::int from daily_contracts where user_id = $1 and paid_gold is not null`,
+        [uid],
+      ),
+    ).toBe(2);
+    expect(waited).toBe(true);
+  });
+
+  it('a new goal that pays the daily chest beside a story switched off', async () => {
+    const uid = await player();
+    await rows(`insert into daily_activity (user_id, day, minutes) values ($1, $2, 30)`, [
+      uid,
+      await today(uid),
+    ]);
+    const { waited, answers } = await paused(
+      'profiles',
+      'update of daily_goal_minutes on profiles for each row',
+      await as(uid),
+      ['select set_daily_goal(5)'],
+      await as(uid),
+      [`select set_subject('morse', false)`],
+    );
+    expect(answers).toEqual(['ok', 'ok']);
+    expect(waited).toBe(true);
+  });
+
+  it.each([
+    ['a player’s 6th message', 4, 0],
+    ['the site’s 101st message', 0, 99],
+  ])('%s, beside the one before it, is not written', async (_, own, others) => {
+    await rows(`delete from player_messages`);
+    const uid = await player();
+    const other = await player();
+    const fill = (who: string, n: number) =>
+      rows(
+        `insert into player_messages (id, player_id, kind, body, place, version, user_agent, screen)
+         select gen_random_uuid(), $1, 'bug', 'x', '', '', '', '' from generate_series(1, $2::int)`,
+        [who, n],
+      );
+    await fill(uid, own);
+    await fill(other, others);
+    const send = `select send_message($1, 'bug', 'x', '', '', '', '')`;
+    const a = await as(uid);
+    // The player's cap takes the same player twice; the site's, one with room of their own.
+    const b = await as(own ? uid : await player());
+    await a.query('begin');
+    await a.query(send, [randomUUID()]);
+    const call = await start(b, send, [randomUUID()]);
+    await a.query('commit');
+    expect(call.waited).toBe(true);
+    expect(await call.result).toBe('ok');
+    expect(await one(`select count(*)::int from player_messages`)).toBe(own + others + 1);
+  });
+});

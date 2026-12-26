@@ -9,6 +9,11 @@
   color: #f6e7c4;
 }
 
+/* The lost page shows here when the admin check fails: its gate would cover the × (#1047). */
+.keeper .place-picture {
+  display: none;
+}
+
 .keeper__head {
   display: flex;
   align-items: center;
@@ -49,4 +54,18 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+
+.keeper__back:empty {
+  display: none;
+}
+
+/* With the way back there, the title is for screen readers only: it still names the window. */
+.keeper__back:not(:empty) + .keeper__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

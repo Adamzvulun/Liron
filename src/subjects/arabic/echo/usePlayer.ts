@@ -1,6 +1,23 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { recording } from '../../../core/sound/sound.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
-import { linkCache } from '../lesson/useAudio.ts';
+import { linkCache, stallClock } from '../lesson/useAudio.ts';
+
+/** What a play says on its way: it resolves only when the recording has ended. */
+export interface PlayNews {
+  /** It has started to sound (or the page was left behind and holds nothing back). */
+  start?: () => void;
+  /** The browser didn't start it by itself. */
+  blocked?: () => void;
+  /** Nothing STALL_MS after the first try of this recording. */
+  stall?: () => void;
+}
+
+/**
+ * How a play ended: `stopped` before it made a sound (nothing was heard and nothing is wrong),
+ * `failed` when it couldn't play or is still not there after STALL_MS.
+ */
+export type Ending = 'played' | 'failed' | 'stopped';
 
 /** How far to the right your own voice sits when you hear both together. */
 export const MINE_PAN = 0.6;
@@ -41,12 +58,22 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
   // one starts, or when the screen closes, stays silent instead of playing over it (review,
   // 2026-11-15).
   const turn = useRef(0);
-  const stop = useCallback(() => {
+  /** Ends the wait of a play that hasn't sounded yet. */
+  const waiting = useRef<(() => void) | null>(null);
+  const clock = useRef(stallClock());
+  const cut = useCallback(() => {
+    waiting.current?.();
+    waiting.current = null;
     turn.current += 1;
     for (const a of playing.current) a.pause();
     playing.current = [];
     return turn.current;
   }, []);
+  /** Stop, Next and leaving: the 10 seconds start afresh. A new play only cuts the last one. */
+  const stop = useCallback(() => {
+    clock.current.reset();
+    cut();
+  }, [cut]);
   useEffect(
     () => () => {
       stop();
@@ -57,19 +84,22 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
   );
 
   /** False when a recording wouldn't play (not when the browser held back an autoplay). */
-  const start = useCallback(async (audios: HTMLAudioElement[], mine: number) => {
+  const start = useCallback(async (audios: HTMLAudioElement[], mine: number, news?: PlayNews) => {
     if (mine !== turn.current) return true;
     playing.current = audios;
     const done = Promise.all(audios.map(whenDone));
     try {
       await Promise.all(audios.map((a) => a.play()));
+      if (mine === turn.current) news?.start?.();
     } catch (e) {
       // No sound (the browser refused): the sentence is still on screen. A paused element that
       // never played fires no 'pause', so this doesn't wait for one (review, 2026-11-19).
       for (const a of audios) a.pause();
       // A newer play stopped this one mid-start (an AbortError): not a broken recording.
       if (mine !== turn.current) return true;
-      return e instanceof DOMException && e.name === 'NotAllowedError';
+      const refused = e instanceof DOMException && e.name === 'NotAllowedError';
+      if (refused) news?.blocked?.();
+      return refused;
     }
     await done;
     return true;
@@ -77,7 +107,7 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
 
   const speaker = useCallback(
     async (path: string, rate: number) => {
-      const audio = new Audio(await links()(path));
+      const audio = recording(await links()(path));
       audio.playbackRate = rate;
       audio.preservesPitch = true;
       return audio;
@@ -85,32 +115,78 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
     [links],
   );
 
-  /** The speaker at `rate`; resolves when it ends, with false if it couldn't play. */
+  /** The speaker at `rate`; resolves when it ends, is stopped unheard, or couldn't play. */
   const play = useCallback(
-    async (path: string, rate = 1) => {
-      const mine = stop();
-      try {
-        return await start([await speaker(path, rate)], mine);
-      } catch {
-        // No link (offline): nothing to play, unless a newer play took over.
-        return mine !== turn.current;
-      }
+    (path: string, rate = 1, news?: PlayNews) => {
+      const mine = cut();
+      // The link or the recording may never arrive, so a stop or a stall answers for them.
+      let end: (how: Ending) => void = () => {};
+      const ended = new Promise<Ending>((resolve) => (end = resolve));
+      waiting.current = () => end('stopped');
+      const sounding = () => {
+        if (mine === turn.current) waiting.current = null;
+      };
+      const stall =
+        news?.stall &&
+        clock.current.wait(path, () => {
+          if (mine !== turn.current) return;
+          clock.current.reset();
+          // “Try again” asks for a new link instead of waiting on this one.
+          links().forget(path);
+          end('failed');
+          news.stall?.();
+        });
+      const settled = () => clearTimeout(stall);
+      const run = async (): Promise<Ending> => {
+        try {
+          const ok = await start([await speaker(path, rate)], mine, {
+            start: () => {
+              settled();
+              sounding();
+              clock.current.reset();
+              news?.start?.();
+            },
+            blocked: () => {
+              settled();
+              sounding();
+              clock.current.reset();
+              news?.blocked?.();
+            },
+          });
+          // The next play asks for a new link, or “Try again” would load the same one.
+          if (!ok) {
+            clock.current.reset();
+            links().forget(path);
+          }
+          return ok ? 'played' : 'failed';
+        } catch (e) {
+          // No link (offline): nothing to play, unless a newer play took over, or the page was left
+          // behind by a switch and can save nothing anyway.
+          const left = e instanceof Error && e.name === 'PageLeftError';
+          if (mine === turn.current) clock.current.reset();
+          if (left && mine === turn.current) news?.start?.();
+          return mine !== turn.current || left ? 'played' : 'failed';
+        } finally {
+          settled();
+        }
+      };
+      return Promise.race([run(), ended]);
     },
-    [speaker, start, stop],
+    [links, speaker, start, cut],
   );
 
   /** Your recording (a blob URL in this tab). */
   const playMine = useCallback(
     async (url: string) => {
-      await start([new Audio(url)], stop());
+      await start([recording(url)], cut());
     },
-    [start, stop],
+    [start, cut],
   );
 
   /** Both at once: the speaker in the middle, you a little to the right. */
   const together = useCallback(
     async (path: string, rate: number, url: string) => {
-      const turnNow = stop();
+      const turnNow = cut();
       let theirs: HTMLAudioElement;
       try {
         theirs = await speaker(path, rate);
@@ -118,7 +194,7 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
         return;
       }
       if (turnNow !== turn.current) return;
-      const mine = new Audio(url);
+      const mine = recording(url);
       try {
         // Our own recording is same-origin, so it can go through a panner.
         ctx.current ??= new AudioContext();
@@ -130,7 +206,7 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
       }
       await start([theirs, mine], turnNow);
     },
-    [speaker, start, stop],
+    [speaker, start, cut],
   );
 
   return { play, playMine, together, stop };

@@ -31,6 +31,26 @@
   unicode-range: U+0030-0039, U+2018-201D;
 }
 
+/* No browser-blue flash on a tap (#1143): what is pressed dims instead. `:where` leaves any closer
+   rule on top. */
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+:where(
+    a,
+    button,
+    summary,
+    select,
+    label.settings__press,
+    [type='checkbox'],
+    [type='radio'],
+    [role='button'],
+    [role='tab']
+  ):where(:active):where(:not(:disabled, [aria-disabled='true'])) {
+  opacity: 0.7;
+}
+
 :root {
   --ink: #24160e;
   --parchment: #f3e2bc;
@@ -87,6 +107,14 @@
   --text-xl: calc(22rem / 18);
   --text-2xl: calc(28rem / 18);
   --text-3xl: 2rem;
+  /* A title's ceiling: the longest word in the content stands whole in a station's card (100vw
+     less 84px). Only large text on a small phone reaches it (#1186). */
+  --title-fit: calc((100vw - 84px) / 6.4);
+  /* Scale steps under that ceiling. A button's frame leaves its words less room than a title's. */
+  --title-3xl: min(var(--text-3xl), var(--title-fit));
+  --title-2xl: min(var(--text-2xl), var(--title-fit));
+  --title-xl: min(var(--text-xl), var(--title-fit));
+  --title-button: min(var(--text-lg), var(--title-fit) * 0.8);
 
   --space-1: 4px;
   --space-2: 8px;
@@ -114,6 +142,24 @@
   color: var(--vellum);
   /* Under the page's ground (grounds.css), for the moment before it paints. */
   background: #2a1a10;
+}
+
+/* A station’s titles, and every button on an Arabic start or result card, take the steps under the
+   ceiling. */
+.lesson__title {
+  --text-2xl: var(--title-2xl);
+}
+
+.dialog__title {
+  --text-3xl: var(--title-3xl);
+}
+
+.arabic .lesson__subtitle {
+  --text-xl: var(--title-xl);
+}
+
+.arabic .lesson__start .btn {
+  --text-lg: var(--title-button);
 }
 
 * {
@@ -158,6 +204,17 @@ a:not([class]) {
   border: 14px solid transparent;
   border-image: url('./art/board.svg') 28 fill / 14px;
   color: var(--cream);
+}
+
+/* High contrast leaves a drawn board brown, under the system's dark ring and edges (#1217): a thin
+   line in the system's color instead, in the frame's own room. A clear border would turn solid. */
+@media (forced-colors: active) {
+  .wood-board {
+    border-image: linear-gradient(CanvasText 0 0) 1 / 2px;
+    /* Some boards set a frame width of their own, which would be a black bar. */
+    border-image-width: 2px !important;
+    background: Canvas;
+  }
 }
 
 /* The combo mark (ComboMark), in every subject. */

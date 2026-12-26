@@ -1,14 +1,40 @@
 /* HUD, after the city concept (docs/design/concept-v0/Main.dc.html), issue #26. */
 .hud {
-  display: grid;
-  gap: 12px 16px;
-  align-items: start;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
 }
 
+/* The plate gives way; the purse and the gear never shrink, so the gear is always whole (#1145). */
 .hud__player {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 340px;
+  height: 60px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 8px;
+  padding: 0 4px;
+  border-width: 8px;
+  border-image-width: 8px;
+  font-size: var(--text-md);
+}
+
+.city--slim .hud {
+  align-items: center;
+  gap: 8px;
+}
+
+.city--slim .hud__player {
+  flex: 1;
+  max-width: none;
+  height: 44px;
+  gap: 6px;
+  padding: 0 2px;
+  border-width: 5px;
+  border-image-width: 5px;
+  font-size: var(--text-sm);
 }
 
 .hud__portrait {
@@ -16,15 +42,18 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  width: 84px;
-  height: 84px;
+  width: 36px;
+  height: 36px;
   overflow: hidden;
-  border: 5px solid var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 50%;
   background: var(--guild-morse);
-  box-shadow:
-    inset 0 0 0 5px var(--brass),
-    0 5px 0 var(--ink);
+  box-shadow: inset 0 0 0 2px var(--brass);
+}
+
+.city--slim .hud__portrait {
+  width: 30px;
+  height: 30px;
 }
 
 .hud__face {
@@ -32,8 +61,6 @@
   height: 100%;
 }
 
-.hud__plate,
-.hud__chip,
 .hud__quests:where(:not(.wood-board)),
 .hud__panel {
   border: 3px solid var(--ink);
@@ -47,20 +74,25 @@
 }
 
 .hud__plate {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
+  flex: 1;
   min-width: 0;
-  padding: 10px 18px;
-  border-radius: var(--radius-card);
+  line-height: 1.2;
 }
 
+/* "Name, Title" on one line: cut with "…", never wrapped. */
 .hud__who {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-weight: 800;
-  font-size: 21px;
+}
+
+.hud__name {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  vertical-align: bottom;
+  text-overflow: ellipsis;
 }
 
 .hud__title,
@@ -69,15 +101,26 @@
   font-weight: 600;
 }
 
-.hud__name + .hud__title::before,
-.hud__title + .hud__level::before {
-  content: '\00a0·\00a0';
+.hud__name + .hud__title::before {
+  content: ', ';
 }
 
 .hud__xp {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.city--slim .hud__xp {
+  font-size: var(--text-xs);
+}
+
+.hud__xp .hud__bar {
+  min-width: 24px;
+  height: 10px;
+  border-width: 2px;
 }
 
 .hud__bar {
@@ -101,7 +144,6 @@
   background: linear-gradient(#ffc58a, #f2a65a 50%, #c4693a);
 }
 
-.hud__xptext,
 .hud__goalnums {
   font-size: 16px;
   font-weight: 700;
@@ -109,53 +151,75 @@
   white-space: nowrap;
 }
 
-.hud__banner {
-  display: none;
-  padding: 4px 30px 8px;
-  border: 4px solid var(--ink);
-  border-radius: 16px;
-  background: linear-gradient(#9a6438, #5a341a 55%, #3e200c);
-  box-shadow:
-    inset 0 0 0 3px #c78a3e,
-    inset 0 6px 0 rgb(255 220 160 / 35%),
-    0 6px 0 var(--ink),
-    0 14px 24px rgb(30 12 4 / 50%);
-  font-family: var(--font-display);
-  font-variant-numeric: lining-nums;
-  font-weight: 900;
-  font-size: 42px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: #ffe3a3;
-  text-shadow: 0 4px 0 var(--ink);
+.hud__purse {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  min-height: 48px;
+  margin-left: auto;
+  padding: 0 6px;
+  border-width: 8px;
+  border-image-width: 8px;
+  font-size: var(--text-md);
 }
 
-.hud__purse {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+.city--slim .hud__purse {
+  min-height: 44px;
+  gap: 8px;
+  padding: 0 2px;
+  border-width: 6px;
+  border-image-width: 6px;
+  font-size: var(--text-sm);
 }
 
 .hud__chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 6px 16px;
-  border-radius: 999px;
+  gap: 5px;
   font-weight: 800;
-  font-size: 20px;
   font-variant-numeric: tabular-nums lining-nums;
+  white-space: nowrap;
+}
+
+.city--slim .hud__chip svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* A phone's numbers are short and without units; the labels read out keep them exact. */
+.hud__short,
+.city--slim :is(.hud__long, .hud__unit) {
+  display: none;
+}
+
+.city--slim .hud__short {
+  display: inline;
 }
 
 /* The daily goal: a chip with an hourglass that fills as you practice; it opens the goal panel. */
 .hud__chip--goal {
+  position: relative;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 40px;
+  margin-block: -6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
   font: inherit;
   font-weight: 800;
-  font-size: 20px;
   font-variant-numeric: tabular-nums lining-nums;
   cursor: pointer;
+}
+
+/* 44 px to press, on a row of 40. */
+.hud__chip--goal::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
 }
 
 .hud__chip--goal:hover,
@@ -168,27 +232,37 @@
 }
 
 .hud__tools {
+  flex: none;
   display: flex;
   gap: 10px;
-  margin-left: auto;
 }
 
-.city--pan .hud__tools {
+.city--slim .hud__tools {
   gap: 6px;
+}
+
+/* A failed load: the tools stand alone, in their usual place. */
+.hud__tools:only-child {
+  margin-left: auto;
 }
 
 .hud__gear {
   display: grid;
   place-items: center;
-  width: 52px;
-  height: 52px;
+  width: 48px;
+  height: 48px;
   border: 3px solid var(--ink);
-  border-radius: 14px;
+  border-radius: 10px;
   background: linear-gradient(#8a5a33, #4e2c16);
   box-shadow:
     inset 0 2px 0 rgb(255 214 150 / 45%),
     0 4px 0 var(--ink);
   cursor: pointer;
+}
+
+.city--slim .hud__gear {
+  width: 44px;
+  height: 44px;
 }
 
 .hud__gear[aria-expanded='true'] {
@@ -208,7 +282,7 @@
   outline-offset: 3px;
 }
 
-/* A panel dropped from the purse: the daily goal. Settings' page takes its look too. */
+/* A panel dropped from the purse: the daily goal. */
 .hud__panel {
   position: absolute;
   right: 0;
@@ -221,7 +295,7 @@
   padding: 14px 16px 18px;
   border-radius: var(--radius-card);
   animation: hud-drop 140ms ease-out;
-  /* Settings is longer than a short screen: the panel scrolls inside itself, the page behind doesn't.
+  /* On a short screen the panel scrolls inside itself, the page behind doesn't.
      svh, not dvh: the panel's own height stays steady as the phone's browser bar moves. */
   max-height: calc(100vh - 128px);
   max-height: calc(100svh - 128px);
@@ -427,7 +501,7 @@
   flex-basis: 100%;
 }
 
-.hud__quest:hover .hud__questtext {
+.hud__quest:where(a):hover .hud__questtext {
   color: var(--lamplight);
 }
 
@@ -486,12 +560,6 @@
   color: #c9b48e;
 }
 
-.hud__error {
-  margin: 0;
-  color: var(--lamplight);
-  font-weight: 700;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .hud__fill {
     transition: none;
@@ -522,6 +590,20 @@
   color: #9fd67e;
 }
 
+.hud__stories {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--cream);
+  font-size: var(--text-sm);
+}
+
+.hud__stories:focus-visible {
+  outline: 3px solid var(--lamplight);
+  outline-offset: 3px;
+}
+
 /* The Notice Board (roadmap A4, #995): the dark board, and what is pinned to it on paper. */
 .notice-board {
   display: grid;
@@ -541,6 +623,17 @@
   padding: var(--space-3);
   border-radius: 0;
   background: none;
+}
+
+/* Large text on a small phone: the day's minutes go under the title, or the page scrolls
+   sideways (#1414). */
+.notice-board .hud__questhead {
+  flex-wrap: wrap;
+}
+
+/* A Tab that scrolls leaves room for the whole focus ring at the window's edge (#1414). */
+.notice-board :is(a, button, input, select, textarea, summary, [tabindex]) {
+  scroll-margin-block: var(--space-3);
 }
 
 .notice-board .hud__queststitle {
@@ -583,8 +676,9 @@
   filter: none;
 }
 
-.notice-board .hud__quest:hover .hud__questtext {
-  color: #8e2e35;
+.notice-board .hud__quest:where(a):hover .hud__questtext {
+  color: var(--ink); /* the dark HUD's hover color can't be read on paper */
+  text-decoration: underline;
 }
 
 .notice-board .hud__questprogress {
@@ -597,10 +691,6 @@
 
 .notice-board .hud__quest.is-done .hud__questprogress {
   color: #3f7a2a;
-}
-
-.notice-board .hud__quest:focus-visible {
-  outline-color: var(--ink);
 }
 
 /* The road's compass (docs/game/the-road.md §6). In the Quests panel a waiting step is a quiet
@@ -623,79 +713,31 @@
   color: #6a4a32;
 }
 
-/* On a phone the panel is behind the dock, so the compass gets its own line under the purse
-   (App.css shows it there). */
-.hud__compass {
-  display: none;
-}
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  /* The dark wood goes and the drawing keeps its cream: nothing left to see on white. */
+  .hud__gear {
+    background: Canvas;
+  }
 
-.hud__compassrow {
-  display: flex;
-  align-items: stretch;
-  gap: 6px;
-}
+  .hud__gear svg {
+    stroke: CanvasText;
+  }
 
-.hud__compassline {
-  flex: 1;
-  min-width: 0;
-  min-height: 44px;
-  display: block;
-  padding: 0 10px;
-  overflow: hidden;
-  border: 3px solid var(--ink);
-  border-left: 8px solid;
-  border-radius: 10px;
-  background: linear-gradient(#4e3220, #2a170c);
-  box-shadow: 0 3px 0 var(--ink);
-  color: #f6e7c4;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 38px;
-  text-decoration: none;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+  /* The notice board takes the board's ground away (above), and the painting showed through
+     (#1217). */
+  .notice-board .hud__quests {
+    background: Canvas;
+  }
 
-.hud__compassline.is-quiet {
-  font-weight: 600;
-  color: #d8c6a0;
-}
+  .hud__fill {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 
-.hud__compassgiver {
-  color: var(--lamplight);
-}
-
-.hud__compassmore {
-  flex: none;
-  width: 44px;
-  min-height: 44px;
-  border: 3px solid var(--ink);
-  border-radius: 10px;
-  background: linear-gradient(#4e3220, #2a170c);
-  box-shadow: 0 3px 0 var(--ink);
-  color: #ffe3a3;
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-
-.hud__compassmore[aria-expanded='true'] {
-  background: #2a170c;
-  box-shadow: none;
-  transform: translateY(3px);
-}
-
-.hud__compassrest {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 6px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.hud__compassline:focus-visible,
-.hud__compassmore:focus-visible {
-  outline: 3px solid var(--lamplight);
-  outline-offset: 2px;
+  .hud__goalchoice[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }

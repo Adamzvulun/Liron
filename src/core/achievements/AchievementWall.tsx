@@ -47,6 +47,7 @@ export function AchievementWall({
   const all = plaques(mine);
   const earned = all.filter((p) => p.earned).length;
   const titles = earnedTitles(mine);
+  const samples = all.filter((p) => p.sample);
   const wear = async (t: string) => {
     setStatus('saving');
     setStatus((await onWear(t).catch(() => false)) ? 'idle' : 'failed');
@@ -55,7 +56,12 @@ export function AchievementWall({
     <Panel title="Achievements" className="trophies">
       <p className="trophies__count" role="status">
         {mine ? (
-          `${earned} of ${all.length} earned`
+          `${earned - samples.length} of ${all.length} earned` +
+          (samples.length === 0
+            ? ''
+            : samples.length === 1
+              ? '. The other one is shown as a sample.'
+              : `. The other ${samples.length} are shown as samples.`)
         ) : failed ? (
           <>
             The wall couldn’t be read.{' '}
@@ -80,7 +86,10 @@ export function AchievementWall({
                 disabled={status === 'saving'}
                 onChange={() => void wear(t)}
               />
-              <span>{t || 'Your level’s title'}</span>
+              <span>
+                {t || 'Your level’s title'}
+                {samples.some((p) => p.title === t) && ' (Sample)'}
+              </span>
             </label>
           ))}
         </div>
@@ -101,7 +110,9 @@ export function AchievementWall({
             <span className="trophies__name">{p.name}</span>
             <span className="trophies__text">{p.text}</span>
             {p.earned ? (
-              <span className="trophies__done">Earned</span>
+              <span className="trophies__done">
+                {p.sample ? 'Sample: not earned yet' : 'Earned'}
+              </span>
             ) : (
               p.target > 1 && (
                 <span className="trophies__progress">

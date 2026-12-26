@@ -38,7 +38,7 @@ A round is **8 sentences**. Each one goes like this:
 7. Each sentence shall be an FSRS item `hear:pcav:<n>`. Both parts right is Good, one part right is Hard, neither is Again.
 8. Each answer shall count as a result in the `listen` skill, so it moves the listening rating.
 9. When a round ends, the system shall send the event `hear-round`, and `hear-90` at 90% or better. The daily contract "Hear 2 rounds at the echo well" (15 gold) shall be offered once the player has finished a round on an earlier day.
-    Each sentence answered pays 3 XP, as shadowing does. In the long evenings (ADR 0048), the compass can name *Hear it* when the echo well is the station of the day.
+    Each sentence answered pays 3 XP, as shadowing does, plus [combos](economy.md). In the long evenings (ADR 0048), the compass can name *Hear it* when the echo well is the station of the day.
 10. Where the player has no deck (ADR 0050), the system shall show *Hear it* closed, with the same line as the other deck stations.
 11. The content shall hold deck ids only, never a deck sentence's text (ADR 0011).
 
@@ -57,10 +57,15 @@ A round is **8 sentences**. Each one goes like this:
 
 | Case | What happens |
 |---|---|
-| The recording fails to load | "This one won't play", then skip it. The round goes on with 7, and the skip isn't graded. |
+| The recording fails to load | "This one won’t play", with *Try again* and *Skip it*, by the rule below. A failed *Try again* leaves the keyboard on it. |
 | Fewer than 8 sentences qualify | The round has as many as qualify. With fewer than 4 it stays locked, with a line saying why. |
 | The same word twice in a sentence | Either copy fits either place. |
 | The player leaves mid-round | Nothing is saved for unanswered sentences (ADR 0031: one save per session). |
+
+### A recording that can’t play, on any Arabic screen
+
+- **Skipping:** a question asked by ear is never graded unheard. Its choices wait for the recording; after a failure, or 10 seconds with nothing, the player can *Try again* or *Skip it* (a trial has no skip). A skipped question counts neither way, and an answer already given stands. A double tap on *Skip it* skips one question. With several recordings on a card, the line names the ones missing. The line stays with its card, and once it has gone its place is kept, so the choices don’t move under a finger.
+- **More than half skipped:** when fewer than half of a round was answered (at the coffee corner, of the set’s phrases), the answers are saved but the round passes nothing. No such round counts for a road step or a daily contract (letters, words, spelling, coffee corner, sound pairs, *Hear it*); a sound pair heard by right answers stays heard. *Hear it*’s meanings wait for the recording like any question by ear.
 
 ## Out of scope (kept, not dropped)
 

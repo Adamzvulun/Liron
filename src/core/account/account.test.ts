@@ -1,6 +1,9 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-import { describe, expect, it, vi } from 'vitest';
+import type { Db } from '../auth/db.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { deviceStorage } from '../auth/accounts.ts';
 import { deleteAccount, deleteWordOk, MY_TABLES, readMyData } from './account.ts';
+
+afterEach(() => vi.unstubAllGlobals());
 
 /** A client that records what it was asked and answers from `rows` / `rpcs`. */
 function fake(opts: { signIn?: { error: object | null }; rpc?: { error: object | null } } = {}) {
@@ -28,12 +31,14 @@ function fake(opts: { signIn?: { error: object | null }; rpc?: { error: object |
       );
     }),
     auth: {
-      getSession: () => Promise.resolve({ data: { session: { user: { email: 'a@x.com' } } } }),
+      getSession: vi.fn(() =>
+        Promise.resolve({ data: { session: { user: { email: 'a@x.com' } } } }),
+      ),
       signInWithPassword: vi.fn(() => Promise.resolve(opts.signIn ?? { error: null })),
       signOut: vi.fn(() => Promise.resolve({})),
     },
   };
-  return { client: client as unknown as SupabaseClient, calls, raw: client };
+  return { client: client as unknown as Db, calls, raw: client };
 }
 
 describe('readMyData', () => {
@@ -48,10 +53,21 @@ describe('readMyData', () => {
       'my_song_fixes',
       'fellowship',
       'my_records',
+      'my_messages',
     ]);
     expect((data.review_log as unknown[]).length).toBe(1003);
     expect(calls).toContain('review_log@1000');
     expect(data.my_notes).toEqual([]);
+  });
+
+  it('puts the player’s messages in the file, with the answers (#1514)', async () => {
+    const { client, raw } = fake();
+    const sent = [{ body: 'it’s stuck', answer: 'Fixed.' }];
+    raw.rpc.mockImplementation((name: string) =>
+      Promise.resolve({ data: name === 'my_messages' ? (sent as never) : null, error: null }),
+    );
+    expect((await readMyData(client)).my_messages).toEqual(sent);
+    expect(raw.rpc).toHaveBeenCalledWith('my_messages');
   });
 
   it('throws rather than hand over a file with a table missing', async () => {
@@ -98,7 +114,7 @@ describe('readMyData paging', () => {
         return query;
       },
       rpc: () => Promise.resolve({ data: null, error: null }),
-    } as unknown as SupabaseClient;
+    } as unknown as Db;
     const got = (await readMyData(client)).review_cards as typeof all;
     expect(got).toHaveLength(2500);
     expect(new Set(got.map((r) => r.item_id)).size).toBe(2500);
@@ -123,6 +139,36 @@ describe('deleteAccount', () => {
     expect(raw.auth.signOut).toHaveBeenCalled();
   });
 
+  // useAuth waits for a switch in another tab before it ends the entry: too late.
+  it('ends the entry kept for the deleted account before signing out (#1111)', async () => {
+    const stored = new Map([
+      ['waymark-other-account', '{"userId":"A","access_token":"a","refresh_token":"r"}'],
+    ]);
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => stored.get(k) ?? null,
+      removeItem: (k: string) => void stored.delete(k),
+    });
+    const { client, raw } = fake();
+    raw.auth.getSession.mockResolvedValueOnce({
+      data: { session: { user: { id: 'A', email: 'a@x.com' } } },
+    } as never);
+    const kept: number[] = [];
+    raw.auth.signOut.mockImplementationOnce(async () => (kept.push(stored.size), {}));
+    expect(await deleteAccount(client, 'pw')).toBeNull();
+    expect(kept).toEqual([0]);
+  });
+
+  it('sends no password on a page another account has taken over (#1146)', async () => {
+    vi.resetModules(); // a page of its own
+    const { isPageAccount } = await import('../auth/pageAccount.ts');
+    const { deleteAccount } = await import('./account.ts');
+    isPageAccount('someone-else');
+    const { client, raw } = fake();
+    const said = await deleteAccount(client, 'pw');
+    expect(raw.auth.signInWithPassword).not.toHaveBeenCalled();
+    expect(said).toBe('Sign in again first, then try once more.');
+  });
+
   it('deletes nothing when the password is wrong', async () => {
     const { client, raw } = fake({ signIn: { error: { code: 'invalid_credentials' } } });
     expect(await deleteAccount(client, 'nope')).toBe('That password isn’t right.');
@@ -136,9 +182,48 @@ describe('deleteAccount', () => {
     expect(await deleteAccount(client, 'pw')).toBeNull();
   });
 
+  it('signs out though the browser refuses the goodbye note (#1210)', async () => {
+    vi.stubGlobal('sessionStorage', {
+      setItem: () => {
+        throw new Error('SecurityError');
+      },
+    });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { client, raw } = fake();
+    expect(await deleteAccount(client, 'pw')).toBeNull();
+    expect(raw.auth.signOut).toHaveBeenCalledWith({ scope: 'local' });
+    logged.mockRestore();
+  });
+
   it('stays signed in when the database refuses', async () => {
     const { client, raw } = fake({ rpc: { error: { message: 'x' } } });
     expect(await deleteAccount(client, 'pw')).toMatch(/Nothing was removed/);
     expect(raw.auth.signOut).not.toHaveBeenCalled();
+  });
+});
+
+describe('deleteAccount answered late (#1191)', () => {
+  it('signs nobody back in and deletes nothing after a sign-out', async () => {
+    const KEY = 'sb-127-auth-token';
+    const session = JSON.stringify({ user: { id: 'A' } });
+    const stored = new Map([[KEY, session]]);
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => void stored.set(k, v),
+      removeItem: (k: string) => void stored.delete(k),
+      get length() {
+        return stored.size;
+      },
+      key: (n: number) => [...stored.keys()][n] ?? null,
+    });
+    const { client, raw } = fake();
+    raw.auth.signInWithPassword.mockImplementationOnce(async () => {
+      stored.clear(); // signed out in another tab meanwhile
+      deviceStorage()?.setItem(KEY, session); // as auth-js stores what it was answered
+      return { error: null };
+    });
+    expect(await deleteAccount(client, 'pw')).toEqual(expect.stringMatching(/Nothing was removed/));
+    expect(raw.rpc).not.toHaveBeenCalled();
+    expect(stored.has(KEY)).toBe(false);
   });
 });

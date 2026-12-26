@@ -1,5 +1,6 @@
 {
   "autoCompactWindow": 300000,
+  "subagentPromptCacheTtl": "1h",
   "env": {
     "GRAPHIFY_QUERY_LOG_DISABLE": "1"
   },
@@ -37,7 +38,7 @@
         ]
       },
       {
-        "matcher": "mcp__.*(merge_pull_request|enable_pr_auto_merge)",
+        "matcher": "mcp__.*(merge_pull_request|enable_pr_auto_merge|actions_run_trigger|run_workflow)",
         "hooks": [
           {
             "type": "command",

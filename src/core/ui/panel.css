@@ -27,6 +27,7 @@
 
 h1.panel__title {
   font-size: var(--text-2xl);
+  outline: none;
 }
 
 /* A second line, or a word to the reader. */
@@ -81,6 +82,9 @@ h1.panel__title {
   place-items: center;
   padding: var(--space-4);
   outline: none;
+  /* The wheel stops here and doesn't scroll the page behind (#1209). */
+  overflow: hidden;
+  overscroll-behavior: contain;
   background: rgb(20 14 10 / 72%);
   animation: dialog-fade 250ms ease-out;
 }
@@ -104,13 +108,25 @@ h1.panel__title {
   width: min(100%, 420px);
   max-height: calc(100dvh - 2 * var(--space-4));
   overflow: auto;
+  /* A link scrolled to by Tab stops above the button. */
+  scroll-padding-bottom: 5rem;
   padding: var(--space-4);
   text-align: center;
   animation: dialog-pop 450ms cubic-bezier(0.2, 1.4, 0.4, 1);
 }
 
+/* A button keeps the height of its words: the column would squeeze large text to 46 px (#1209). */
+.dialog__board > .btn {
+  flex-shrink: 0;
+}
+
 .dialog__board p {
   margin: 0;
+}
+
+/* Named for a screen reader; its parts stay the board’s own. */
+.dialog__words {
+  display: contents;
 }
 
 .dialog__kicker {
@@ -120,10 +136,21 @@ h1.panel__title {
 .dialog__title {
   margin: 0;
   font-family: var(--font-display);
+  /* A long word shrinks to fit large text on a small phone before it breaks (#1217). */
   font-size: var(--text-3xl);
+  overflow-wrap: anywhere;
   font-weight: 400;
   line-height: 1.1;
   color: var(--cream);
+}
+
+/* A short screen: wider and closer set, so more shows above the button. */
+@media (max-height: 32em) {
+  .dialog__board {
+    width: min(100%, 36rem);
+    gap: var(--space-1);
+    padding-top: var(--space-1);
+  }
 }
 
 /* What you got: each with its picture. */
@@ -145,9 +172,91 @@ h1.panel__title {
   gap: var(--space-2);
 }
 
+/* Its picture keeps its size when the line beside it wraps. */
+.dialog__rewards li svg {
+  flex: none;
+}
+
+.dialog__foot {
+  position: sticky;
+  /* Down over the board's padding, so no words show under the button. */
+  bottom: calc(-1 * var(--space-4));
+  display: flex;
+  flex: none;
+  justify-content: center;
+  align-self: stretch;
+  margin-bottom: calc(-1 * var(--space-4));
+  padding: var(--space-2) 0 var(--space-4);
+  background: var(--board);
+}
+
+/* An edge over a stuck strip while more lies below, gone at the end; no edge where nothing
+   scrolls, or the browser can't tell. The last 9 px hide only blank space. `!important`: it's a
+   state, not motion, so reduced motion keeps it. */
+.dialog__foot,
+.firstpage__foot {
+  animation: dialog-more linear !important;
+  animation-timeline: scroll() !important;
+  animation-range: 0 calc(100% - 9px) !important;
+}
+
+/* The first page's button is not last, so how far the page can still scroll says nothing. It is
+   stuck over words while the buttons after it are still more than 11 px below the screen. */
+.firstpage__card {
+  timeline-scope: --firstpage-ways;
+}
+
+.firstpage__ways {
+  view-timeline: --firstpage-ways;
+}
+
+.firstpage__foot {
+  animation-fill-mode: backwards !important;
+  animation-timeline: --firstpage-ways !important;
+  animation-range: entry -12px entry -11px !important;
+}
+
+@keyframes dialog-more {
+  0%,
+  99% {
+    box-shadow: 0 -10px 8px -4px rgb(0 0 0 / 55%);
+  }
+
+  100% {
+    box-shadow: none;
+  }
+}
+
+/* High contrast draws no shadow: a line instead, taking no room. */
+@media (forced-colors: active) {
+  .dialog__foot,
+  .firstpage__foot {
+    border-top: 0 solid CanvasText;
+  }
+
+  @keyframes dialog-more {
+    0%,
+    99% {
+      padding-top: calc(var(--space-2) - 2px);
+      border-top-width: 2px;
+    }
+  }
+}
+
+/* A question with two answers: side by side, or one under the other. */
+.dialog__foot--two {
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .dialog__go {
   min-width: min(12rem, 100%);
-  margin-top: var(--space-2);
+  /* It is stuck inside the board's scroll padding: without this, focusing it scrolls the card to
+     its end. */
+  scroll-margin-bottom: -5rem;
+  /* axe can't read the drawn face (border-image): the gold under the words says what they're on. */
+  background-clip: padding-box;
+  background-color: var(--gold);
 }
 
 @keyframes dialog-fade {

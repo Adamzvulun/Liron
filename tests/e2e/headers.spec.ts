@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { openStation } from './inn.ts';
 import { FAKE_SUPABASE_URL, lessonWord, signedIn } from './fake-supabase.ts';
 
 // The live site's security headers (vercel.json, security review M3). `vite preview` doesn't
@@ -77,7 +78,7 @@ test('the live site’s security headers are complete and break nothing', async 
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
   await page.goto('/caravanserai');
-  await page.getByRole('button', { name: /The storyteller/ }).click();
+  await openStation(page, 'Common room', /The storyteller/);
   await page.getByRole('button', { name: 'Begin' }).click();
   const sounds = page.getByRole('group', { name: 'Recordings' });
   if (await sounds.isVisible()) {

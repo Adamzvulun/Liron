@@ -1,7 +1,7 @@
 // What the Signal Tower remembers about your Koch lessons (#31), and what a finished run does
 // to it. Saved as the Morse subject's state (ADR 0019); the platform never looks inside.
 
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import { gradeFrom } from '../../../core/srs/grades.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { MORSE_CHARS } from '../code.ts';
@@ -14,77 +14,81 @@ export const SPEEDS = [18, 20, 22, 25, 28, 30] as const;
 export const START_CHAR_WPM = 20;
 /** Rungs with an event of their own: the title at 25 and the gear at 30. */
 const RUNG_EVENTS: Record<number, string> = { 25: 'ladder-25', 30: 'trial-ladder-30' };
-export const START_EFF_WPM = 10;
+export const START_EFF_WPM = 6;
 /** Away this long, and the first run is a warm-up that can't unlock anything. */
 export const WARMUP_AFTER_MS = 24 * 60 * 60 * 1000;
 const KOCH = MORSE_CHARS.map((c) => c.char);
 
 const progressSchema = z.object({
   /** How many characters are unlocked, in Koch order (2 = K and M). */
-  unlocked: z.number().int().min(2).max(KOCH.length).catch(2),
-  effWpm: z.number().min(6).max(35).catch(START_EFF_WPM),
+  unlocked: z.catch(z.number().check(z.int(), z.minimum(2), z.maximum(KOCH.length)), 2),
+  effWpm: z.catch(z.number().check(z.minimum(5), z.maximum(35)), START_EFF_WPM),
   /** Character speed the ladder has earned (18 to 35); an old save reads as 20. */
-  charWpm: z.number().int().min(18).max(35).catch(START_CHAR_WPM),
+  charWpm: z.catch(z.number().check(z.int(), z.minimum(18), z.maximum(35)), START_CHAR_WPM),
   /** A speed the player chose on the tower's dial, which beats `charWpm`; null is automatic. */
-  override: z.number().int().min(18).max(30).nullable().catch(null),
+  override: z.catch(z.nullable(z.number().check(z.int(), z.minimum(18), z.maximum(30))), null),
   /** Speed-ladder rungs opened (22, 25, 28, 30, 35 wpm), by ladder.ts. */
-  rungs: z.array(z.number().int().min(22).max(35)).catch([]),
+  rungs: z.catch(z.array(z.number().check(z.int(), z.minimum(22), z.maximum(35))), []),
   /** The days (YYYY-MM-DD) of copy runs that count toward the next rung, since the last one opened. */
-  ladderDays: z
-    .array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/))
-    .max(2)
-    .catch([]),
+  ladderDays: z.catch(
+    z.array(z.string().check(z.regex(/^\d{4}-\d{2}-\d{2}$/))).check(z.maxLength(2)),
+    [],
+  ),
   /** Accuracy of the latest runs since the last unlock (0 to 1). */
-  recent: z.array(z.number().min(0).max(1)).max(20).catch([]),
+  recent: z.catch(z.array(z.number().check(z.minimum(0), z.maximum(1))).check(z.maxLength(20)), []),
   /** Characters whose introduction you've done. */
-  met: z.array(z.string()).catch([]),
+  met: z.catch(z.array(z.string()), []),
   /** Each character's accuracy, smoothed over runs (0 to 1). */
-  accuracy: z.record(z.string(), z.number().min(0).max(1)).catch({}),
-  lastRunAt: z.string().nullable().catch(null),
-  runs: z.number().int().min(0).catch(0),
+  accuracy: z.catch(z.record(z.string(), z.number().check(z.minimum(0), z.maximum(1))), {}),
+  lastRunAt: z.catch(z.nullable(z.string()), null),
+  runs: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
   /** Questline chapters whose trial is passed (#34). */
-  trials: z.array(z.number().int().positive()).catch([]),
+  trials: z.catch(z.array(z.number().check(z.int(), z.positive())), []),
   /** Guild ranks you've taken (#174): their rank-up card is seen and their event sent. */
-  ranks: z.array(z.string()).catch([]),
+  ranks: z.catch(z.array(z.string()), []),
   /** Rank trials passed (E13): `lamp-signal` (#175), `night-watch` (#179), later `far-station`. */
-  rankTrials: z.array(z.string()).catch([]),
+  rankTrials: z.catch(z.array(z.string()), []),
   /** Prosigns copied right in the Codebook (#178), by id (`prosign:ar`): the Operator learns all. */
-  prosigns: z.array(z.string()).catch([]),
+  prosigns: z.catch(z.array(z.string()), []),
   /** Instant Recognition (#32): personal best, rounds played, each letter's reaction time. */
-  recognition: z
-    .object({
-      best: z.number().int().min(0).catch(0),
-      rounds: z.number().int().min(0).catch(0),
-      avgMs: z.record(z.string(), z.number().min(0)).catch({}),
-    })
-    .catch({ best: 0, rounds: 0, avgMs: {} }),
+  recognition: z.catch(
+    z.object({
+      best: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+      rounds: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+      avgMs: z.catch(z.record(z.string(), z.number().check(z.minimum(0))), {}),
+    }),
+    { best: 0, rounds: 0, avgMs: {} },
+  ),
   /**
    * Sending drills (#36): how many, your dit length (your keying speed) from the last one, and
    * the shortest dit of any drill, which the ranks read (a slow drill later doesn't undo it;
    * saved since 2026-11-15, so older progress falls back to the last dit).
    */
-  sending: z
-    .object({
-      drills: z.number().int().min(0).catch(0),
-      ditMs: z.number().min(20).max(400).nullable().catch(null),
-      fastest: z.number().min(20).max(400).optional().catch(undefined),
-    })
-    .catch({ drills: 0, ditMs: null }),
+  sending: z.catch(
+    z.object({
+      drills: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+      ditMs: z.catch(z.nullable(z.number().check(z.minimum(20), z.maximum(400))), null),
+      fastest: z.catch(z.optional(z.number().check(z.minimum(20), z.maximum(400))), undefined),
+    }),
+    { drills: 0, ditMs: null },
+  ),
   /** The word drill (#154): rounds played, and the most words copied right in one round. */
-  words: z
-    .object({
-      rounds: z.number().int().min(0).catch(0),
-      best: z.number().int().min(0).catch(0),
-    })
-    .catch({ rounds: 0, best: 0 }),
+  words: z.catch(
+    z.object({
+      rounds: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+      best: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+    }),
+    { rounds: 0, best: 0 },
+  ),
   /** The callsign rush (#156): runs, best score, and the fastest call copied right. */
-  rush: z
-    .object({
-      runs: z.number().int().min(0).catch(0),
-      best: z.number().int().min(0).catch(0),
-      topWpm: z.number().int().min(0).catch(0),
-    })
-    .catch({ runs: 0, best: 0, topWpm: 0 }),
+  rush: z.catch(
+    z.object({
+      runs: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+      best: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+      topWpm: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+    }),
+    { runs: 0, best: 0, topWpm: 0 },
+  ),
   /** The Radio Room on the air (E16): your station and the logbook. */
   radio: radioSchema,
 });
@@ -108,11 +112,25 @@ export const topSpeed = (p: MorseProgress) => Math.max(START_CHAR_WPM, ...p.rung
 /** The character speed everything plays at: the override, else the automatic speed, never past the ladder. */
 export const charWpmOf = (p: MorseProgress) => Math.min(p.override ?? p.charWpm, topSpeed(p));
 
+/** The fastest overall speed for the letters open (#1547); with all of them, only the letters' own. */
+export function ceilingFor(unlocked: number): number {
+  if (unlocked >= KOCH.length) return Infinity;
+  if (unlocked <= 8) return 8;
+  if (unlocked <= 16) return 10;
+  if (unlocked <= 24) return 12;
+  if (unlocked <= 32) return 15;
+  return 18;
+}
+
 /** The speed to play at: character speed as set, Farnsworth spacing automatic below it. */
 export const speedOf = (p: MorseProgress) => ({
   charWpm: charWpmOf(p),
-  effWpm: Math.min(p.effWpm, charWpmOf(p)),
+  effWpm: Math.min(p.effWpm, charWpmOf(p), ceilingFor(p.unlocked)),
 });
+
+/** The speed to save after a run: one step from the speed played, under the ceiling by then. */
+const speedAfter = (p: MorseProgress, accuracy: number, unlocked: number) =>
+  Math.min(ceilingFor(unlocked), nextEffectiveWpm(speedOf(p).effWpm, accuracy, charWpmOf(p)));
 
 export const unlockedChars = (p: MorseProgress) => KOCH.slice(0, p.unlocked);
 /** The newest character, if it's new to the runs (not in lesson 1, where both are new). */
@@ -170,12 +188,13 @@ export function applyRun(
   }
   const recent = warmup ? p.recent : [...p.recent, score.accuracy].slice(-20);
   const unlockedNow = !warmup && passesGate(recent) && p.unlocked < KOCH.length && !pendingTrial(p);
+  const unlocked = unlockedNow ? p.unlocked + 1 : p.unlocked;
   return {
     unlockedNow,
     next: {
       ...p,
-      unlocked: unlockedNow ? p.unlocked + 1 : p.unlocked,
-      effWpm: nextEffectiveWpm(p.effWpm, score.accuracy, charWpmOf(p)),
+      unlocked,
+      effWpm: speedAfter(p, score.accuracy, unlocked),
       recent: unlockedNow ? [] : recent,
       accuracy,
       lastRunAt: at.toISOString(),
@@ -195,12 +214,14 @@ export function applyTrial(
   const { next } = applyRun(p, score, at, true);
   const passed = score.played >= chapter.trial.chars && score.accuracy >= chapter.trial.accuracy;
   if (!passed) return { next, passed };
+  const unlocked = Math.min(KOCH.length, p.unlocked + 1);
   return {
     passed,
     next: {
       ...next,
       trials: [...p.trials, chapter.number],
-      unlocked: Math.min(KOCH.length, p.unlocked + 1),
+      unlocked,
+      effWpm: speedAfter(p, score.accuracy, unlocked),
       recent: [],
     },
   };

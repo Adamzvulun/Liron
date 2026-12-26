@@ -4,6 +4,9 @@ import { GEAR } from '../avatar/looks.ts';
 import type { Rank, RankStanding } from './ranks.ts';
 import './ranks.css';
 
+// It arrives at the end of a panel that opens at its top: bring it above the button.
+const intoView = (el: HTMLElement | null) => el?.scrollIntoView?.({ block: 'nearest' });
+
 /**
  * The rank-up moment (#174): a card over the hall when you've earned a rank you haven't taken
  * yet. Taking it saves the rank and sends its event (ADR 0035); the database gives its gear.
@@ -64,7 +67,7 @@ export function RankUp({
         </p>
       )}
       {state === 'failed' && (
-        <p className="rankup__warning" role="alert">
+        <p ref={intoView} className="rankup__warning" role="alert">
           Your rank couldn’t be saved. Check your connection and try again.
         </p>
       )}

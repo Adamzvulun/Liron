@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
-import { BEACON_STAGE, paintBeacon } from '../../../core/city/paintBeacon.ts';
-import { pictureUrl } from '../../../core/city/picture.ts';
+import { FinalePicture } from '../../../core/places/FinalePicture.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { parseProgress, type MorseProgress } from '../lesson/progress.ts';
 import { decode, START_DIT_MS } from '../send/decoder.ts';
@@ -27,6 +26,7 @@ import '../send/send.css';
 import './qso.css';
 import '../../../core/city/finale.css';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import './finale.css';
 
 // Forty Winters (tasks 4.2 and 4.3; ADR 0047): the Silent Beacon's last step. Hear the far voice
@@ -64,11 +64,7 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
   }, [api]);
 
   if (failed) {
-    return (
-      <p className="lesson__card wood-board">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
   if (!progress) return <p className="lesson__loading">Climbing to the lantern room…</p>;
 
@@ -269,7 +265,7 @@ function Missed({
           {!result.fast && <small>15 wpm or faster</small>}
         </li>
       </ul>
-      <p className="lesson__note">+{xp} XP</p>
+      <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
         <NextStep onHere={onAgain} />
         <Button onClick={onAgain}>Listen again</Button>
@@ -280,17 +276,16 @@ function Missed({
 
 /** The finale screen: worth reaching. */
 function Finale({ xp, onRoom }: { xp: number; onRoom?: () => void }) {
-  const picture = useMemo(() => pictureUrl('beacon', BEACON_STAGE, paintBeacon), []);
   return (
     <div className="lesson__card wood-board finale__card">
-      <img className="finale__picture" src={picture} alt={FINALE_STORY.screen} />
+      <FinalePicture place="beacon" light="light" alt={FINALE_STORY.screen} />
       <p className="lesson__kicker">The Silent Beacon · the end of the road</p>
       <h2 className="lesson__title">{FINALE_STORY.title}</h2>
       <p className="finale__epilogue">{FINALE_STORY.epilogue}</p>
       <p className="finale__reward">
         You are <strong>Keeper of the Hour</strong>. The beacon lens is in your wardrobe.
       </p>
-      <p className="lesson__note">+{xp} XP</p>
+      <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
         {onRoom && <Button onClick={onRoom}>Somebody is calling: the Radio Room</Button>}
       </div>

@@ -1,16 +1,9 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { preparedDatabase } from './database.ts';
 
 // The private-testing sign-ups (Phase 16.7, ADR 0060): no player touches the table; only the
 // server's key calls request_testing(), which holds the duplicate check and the 50-a-day cap.
-const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 
 let db: PGlite;
 
@@ -34,9 +27,7 @@ const ask = (email: string, name = 'Sam', learn: string | null = null) =>
 const total = () => db.query<{ n: number }>('select count(*)::int n from testing_requests');
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
 });
 beforeEach(() => db.exec('begin'));
 afterEach(() => db.exec('rollback'));

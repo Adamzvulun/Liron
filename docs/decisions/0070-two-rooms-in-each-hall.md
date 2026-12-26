@@ -1,6 +1,6 @@
 # 0070 — Two rooms in each hall, and words that don't shrink with the painting
 
-- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Not built yet.
+- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Both halls are built (#1005, #1008).
 - **Date:** 2026-12-21
 - **Look:** [places-v1](../design/places-v1/README.md).
 - **Changes:** how the halls and the square place their words. Keeps [0025](0025-city-painted-in-the-browser.md)'s painting in the browser.
@@ -24,9 +24,11 @@ Option 3, with one rule everywhere: **the painting holds things, and the words s
 - **Signal Tower:** the *Ground floor* (Lessons, Instant Recognition, the stair, its lamps and the trial's gate) and the *Lamp room* (Codebook, Sending, Radio Room).
 - **One bar for the next step**, at the bottom of each hall and of the square, with **Go**. The chapter's name opens the story.
 - **The rank** is a button that opens a panel.
-- **The hall opens on the room with the next step**, and a dot marks it from the other room. Coming back from a station returns to that station's room.
-- **The story opens by itself once** when a new part of it arrives, so it isn't missed behind a tap.
-- **The square:** the Quests panel becomes the bar and a **Quests** button. On a phone the square settles on three stops.
+- **A short screen or large text** (2026-12-23, #1005; an upright phone has its own answer, below): where the bars would cover the signs, the hall stops being one fixed screen. The same elements go into the page's flow and it scrolls, so nothing is covered or cut (WCAG 1.4.4, 1.4.10, 2.4.11). The threshold and its reasons are `FLOW` in `src/core/hall/layout.ts`.
+- **An upright phone** (2026-12-24, #1295; narrower than 600 px): the room fills the screen with your own figure in it, and the things themselves are the buttons, each with a small name tag (gold and a mark for the next step, gray and a padlock when locked). Where the tags don't fit (larger text, or a window under about 360 px wide or 528 px high), a shelf under the room lists the stations with a small picture and name. It never becomes the scrolling list. The limits are `PHONE` and `SHELF` in `src/core/hall/layout.ts`.
+- **The hall opens on the room with the next step**, and a dot marks it from the other room. A trial that waits opens its own room instead. Coming back from a station returns to that station's room.
+- **The story opens by itself once** at a chapter's start, and at its end where the hall stays on that chapter (elsewhere the trial's own screen tells it) (#1009), so those aren't missed behind a tap. A start held back (something else in front), or one the hall never visited, opens on a later visit in the same chapter; a player who already knew the hall, mid-chapter with nothing remembered on the device, gets nothing until the next. The parts in between stay behind the chapter's name.
+- **The square:** the Quests panel becomes the bar and a **Quests** button. On a phone the square settles on three stops. *Update (#1472):* the camera stands further back and the stops are gone.
 
 ## Consequences
 - Every station keeps its address, its door and its progress. Nothing saved changes.

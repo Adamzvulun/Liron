@@ -131,7 +131,22 @@
   font-family: var(--font-display);
   font-size: var(--text-2xl);
   letter-spacing: 0.1em;
+}
+
+.fellowship__plate span {
   white-space: nowrap;
+}
+
+/* Large text on a phone: the letters close up and the plate thins, so half a code still fits. */
+.fellowship__mine {
+  container-type: inline-size;
+}
+
+@container (max-width: 10em) {
+  .fellowship__plate {
+    padding-inline: 2px;
+    letter-spacing: 0;
+  }
 }
 
 .fellowship__input {
@@ -165,6 +180,11 @@
 .friend-house__line,
 .friend-house__note {
   margin: 0;
+}
+
+/* “Try again” under a house that couldn’t be reached. */
+.friend-house__note + .btn {
+  margin-top: var(--space-3);
 }
 
 .friend-house__trophies {
@@ -218,11 +238,29 @@
 .notes__said {
   margin: 0;
 }
-.notes__said:empty {
-  display: none;
-}
-.notes__said {
+.notes__said,
+.notes__answer {
   font-weight: 700;
+}
+/* Under the pressed phrase (#1397): every answer in one cell, the tallest sizes it. */
+.notes__answer {
+  display: grid;
+  margin: 6px 0 0;
+  /* Clear of the way back stuck at the top: the panel’s padding, then the button’s height. */
+  scroll-margin-block: calc(16px + max(46px, 16px + 1.25rem)) 8px;
+}
+.notes__answer > * {
+  grid-area: 1 / 1;
+}
+.notes__room {
+  visibility: hidden;
+}
+.notes__said--unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 .notes__list,
 .notes__received {
@@ -256,7 +294,13 @@
   outline: 3px solid var(--brass);
   outline-offset: 2px;
 }
-.notes__pick:disabled {
+/* Focus on the pressed phrase: the brass moves in, and the app’s ring goes round it (WCAG 2.4.7). */
+.notes__pick[aria-pressed='true']:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 5px;
+  box-shadow: 0 0 0 3px var(--brass);
+}
+.notes__pick[aria-disabled='true'] {
   cursor: default;
 }
 .notes__arabic {

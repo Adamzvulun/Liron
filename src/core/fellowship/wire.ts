@@ -2,9 +2,11 @@
 // Realtime channel per friendship, `wire:<low id>:<high id>`, which only the two friends may
 // join (migration 20270103000000_the_wire.sql). What goes over it is the key's edges, each with
 // the sender's own clock, and a short "here" now and then, so each side knows the other is on
-// the line. Nothing is stored.
+// the line; each says who sent it. Nothing is stored.
 
-import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import type { RealtimeChannel } from '@supabase/realtime-js';
+import { ownSession } from '../auth/pageAccount.ts';
+import type { Db } from '../auth/db.ts';
 
 /** One edge of the friend's key: down or up, at `t` ms on their clock since their line opened. */
 export interface KeyEdge {
@@ -61,7 +63,7 @@ export class LineWatch {
 
   constructor(private readonly onState: (s: WireState) => void) {}
 
-  /** The channel's own status, as supabase-js reports it. */
+  /** The channel's own status, as realtime-js reports it. */
   status(status: string, now: number) {
     if (status === 'SUBSCRIBED') {
       this.joined = true;
@@ -117,7 +119,7 @@ export class LineWatch {
 }
 
 export function supabaseWire(
-  client: SupabaseClient,
+  client: Db,
   friends: () => Promise<{ id: string; name: string }[]>,
 ): WireApi {
   return {
@@ -136,9 +138,17 @@ export function supabaseWire(
       };
       const watch = new LineWatch(h.onState);
       let channel: RealtimeChannel | null = null;
+      let live: Awaited<ReturnType<Db['live']>> | null = null;
+      let me: string | undefined;
       const now = () => performance.now();
       const say = (event: string, payload: Record<string, unknown> = {}) =>
-        void channel?.send({ type: 'broadcast', event, payload });
+        // `u` says who sent it: your own other tabs are on this line too (#1302).
+        void channel?.send({ type: 'broadcast', event, payload: { ...payload, u: me } });
+      // Only the friend's, or an older tab's, which names no sender.
+      const theirs = (p: unknown) => {
+        const u = (p as { u?: unknown } | null | undefined)?.u;
+        return u === undefined || u === friendId;
+      };
       let lastHere = 0;
       const timer = setInterval(() => {
         watch.tick(now());
@@ -150,26 +160,27 @@ export function supabaseWire(
       }, 1_000);
 
       void (async () => {
-        const { data } = await client.auth.getSession();
-        const me = data.session?.user.id;
+        me = (await ownSession(client))?.user.id;
         if (closed) return;
         if (!me) {
           h.onState('failed');
           return;
         }
-        await client.realtime.setAuth();
+        live = await client.live();
+        await live.setAuth();
         if (closed) return;
-        channel = client.channel(wireTopic(me, friendId), {
+        channel = live.channel(wireTopic(me, friendId), {
           config: { private: true, broadcast: { self: false } },
         });
         channel
           .on('broadcast', { event: 'key' }, ({ payload }) => {
-            const p = payload as { d?: unknown; t?: unknown };
-            if (typeof p.t !== 'number' || !Number.isFinite(p.t)) return;
+            const p = payload as { d?: unknown; t?: unknown } | null | undefined;
+            if (!theirs(p) || typeof p?.t !== 'number' || !Number.isFinite(p.t)) return;
             watch.heard(now());
             h.onEdge({ down: p.d === 1, t: p.t });
           })
-          .on('broadcast', { event: 'here' }, () => {
+          .on('broadcast', { event: 'here' }, ({ payload }) => {
+            if (!theirs(payload)) return;
             const first = watch.state !== 'open';
             watch.heard(now());
             // Answer a newcomer at once, so both sides open together.
@@ -178,7 +189,9 @@ export function supabaseWire(
               say('here');
             }
           })
-          .on('broadcast', { event: 'bye' }, () => watch.left(now()))
+          .on('broadcast', { event: 'bye' }, ({ payload }) => {
+            if (theirs(payload)) watch.left(now());
+          })
           .subscribe((status) => {
             watch.status(status, now());
             if (status === 'SUBSCRIBED') {
@@ -198,7 +211,7 @@ export function supabaseWire(
           if (channel?.state === 'joined') say('bye');
           const c = channel;
           channel = null;
-          if (c) void client.removeChannel(c);
+          if (c) void live?.removeChannel(c);
         },
       };
     },

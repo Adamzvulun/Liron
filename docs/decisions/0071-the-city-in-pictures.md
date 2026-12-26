@@ -1,6 +1,6 @@
 # 0071 — The city as pictures, its people still painted by the app
 
-- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Being built (#1033): the scripts and their command (#1036) and the component that shows a picture (#1037) are done; no screen uses them yet.
+- **Status:** Accepted (2026-12-22). Adam: "Yes to all, continue building". Built (#1033): every place shows pictures, and the painters of places are deleted (#1050). People are still painted by the app.
 - **Date:** 2026-12-22
 - **Look:** [redrawn-v0, B2](../design/redrawn-v0/README.md), Adam approved the redrawn city and its people ([A3](../design/redrawn-v0/README.md#a3-the-approved-look-with-new-signs-paths-and-people-2026-12-22)) on 2026-12-22. B2 puts every screen in the dark wood he asked for, and he said yes to it as drawn the same day.
 - **Replaces:** the main choice of [0025](0025-city-painted-in-the-browser.md), that the app paints the city itself, for places. People stay as 0025 has them. In [0069](0069-your-house-seen-from-the-corner.md) it replaces the painted SVG room and the line that cards and the mirror keep today's front view. In [0070](0070-two-rooms-in-each-hall.md) it replaces painting in the browser. The rest of both stands.
@@ -38,11 +38,11 @@ At an iPhone's size (393 × 852 at 3×), in Chromium, 2026-12-22, with [measure.
 
 **What this can't tell.** Chromium is not Safari. An iPhone keeps a bitmap for each picture today's square is made of, so today's true number there is probably higher. A real iPhone settles it: [#984](https://github.com/Adamzvulun/Liron/issues/984).
 
-**File sizes** (AVIF at quality 60, kB):
+**File sizes** (AVIF at quality 60, the square at 44 and its upright pictures at 50; kB):
 
 | | Computer, 1920 × 1080 | Phone |
 |---|---|---|
-| Square | 202 | 278 (2560 × 1440; the phone sees part of it at a time) |
+| Square (#1472) | 183 (1920 × 1350), or 263 (2560 × 1800) on a large or dense screen | 139 on its side (1700 × 1195); upright 153 (1080 × 1800, a phone) or 251 (1440 × 2400, an upright window from 600 px wide) |
 | Courtyard / Common room | 162 / 108 | 103 / 68 |
 | Ground floor / Lamp room | 116 / 91 | 71 / 56 |
 | Your House / Market | 58 / 130 | 45 / not measured again (66 on 2026-12-22, before the last fixes) |
@@ -51,7 +51,7 @@ At an iPhone's size (393 × 852 at 3×), in Chromium, 2026-12-22, with [measure.
 Option 1.
 
 **Places are pictures.**
-- One picture per room and shape of screen: 1920 × 1080 for a computer (2560 × 1440 for the square, on sharp screens and phones), 780 × 1688 for a phone.
+- One picture per room and shape of screen: 1920 × 1080 for a computer, 780 × 1688 for a phone. The square, seen from further back (#1472), reaches past its stage: 1920 × 1350 for a computer (2560 × 1800 on a large or dense computer screen or a large tablet), 1700 × 1195 for every phone on its side, and 1080 × 1800 for an upright phone, however dense, and 1440 × 2400 for an upright window from 600 px wide. The two smaller ones are there for a phone’s memory: opened, a picture takes width × height × 4 bytes, and theirs is 8.1 and 7.8 MB, where 1920 × 1080 took 8.3. A picture shown whole on a card has sizes of its own: the beacon 1200 × 800 and 640 × 800, the Stranger’s table 1200 × 800 and 640 × 640.
 - **AVIF only.** The app's own build already asks for Safari 16.4, Chrome 111, Edge 111 and Firefox 114 (Vite 8's default), and by caniuse's figures 99.5% of the use of those versions can show AVIF. The rest is Edge 111 to 120: they get the plain ground and every working sign. A second format would double the files for them.
 - They are ordinary built files with a hash in the name, so a browser keeps them for good and a changed picture gets a new name. `vercel.json` already allows and caches them.
 
@@ -61,13 +61,13 @@ The approved people are cut 3D shapes, and they can still be SVG. A script turns
 - **Dressing:** legs, arms, body, head and each piece of clothing are drawn on their own and stacked, so a piece can be changed or dyed.
 - **Turning:** the back view comes from the same model turned around. The other two directions are mirrored, which also mirrors the side the light falls on.
 - **Moving:** arms and legs swing on their own points.
-- **Size:** 76 to 111 shapes a person in one piece, up to 129 in parts (today's figure is about 64), and 6 to 8 kB compressed for a dressed one. A piece's shapes are data the app loads when someone on the screen wears it, so the startup script doesn't grow. Until a figure's shapes are there its place stays empty, then the whole figure shows.
+- **Size:** 76 to 111 shapes a person in one piece, up to 129 in parts (today's figure is about 64), and 6 to 8 kB compressed for a dressed one. A piece's shapes are data the app loads when someone on the screen wears it, so the startup script doesn't grow. Until a figure's shapes are there its place stays empty, then the whole figure shows. Every head, face, hair, beard and headscarf is one file, loaded once (71 kB, 17 kB compressed): one person’s share is under 4 kB, but eight friends wear many of them, and one request and one parse are lighter on a phone than a dozen small ones.
 
 **What moves or changes sits on top as small pieces:**
 
 | | How |
 |---|---|
-| Lamps on the stair, milestones, a lit window | A small cut-out of the lit thing, shown by opacity. The dark one is in the big picture |
+| Lamps on the stair, milestones, a lit window | A small cut-out of the lit thing, shown by opacity. The dark one is in the big picture. On the square the approved picture is already lit, so there the cut-out is a stronger light |
 | Smoke, a flame | One small layer each, moving by `transform` and `opacity` only (0025's rule stays) |
 | A place under the mouse | Its sign answers. A building no longer lifts or glows, because it is part of one picture |
 | World events | The bunting stays SVG over the picture |
@@ -76,7 +76,7 @@ The approved people are cut 3D shapes, and they can still be SVG. A script turns
 
 **Words are never in a picture.** Signs, names and buttons are page text in their place from the first paint (ADR 0070).
 
-**Slow or broken loading:** the page first shows the ground's color with every sign and link working, then the picture fades in. If it never comes, the page still works. The square's picture is asked for as soon as the app knows a player is signed in. A hall's pictures are fetched when the square is idle, and not when the player's browser asks to save data.
+**Slow or broken loading:** the page first shows the ground's color with every sign and link working, then the picture fades in. If it never comes, the page still works. The square's picture is asked for by the first script when a signed-in player opens the square, beside the app (#137; ADR 0060), and otherwise as soon as the app knows a player is signed in. A hall's pictures are asked for at the first sign that the player is going there: the pointer over its sign, a press or the keyboard's focus; the other room's on entering at the latest. A place’s code is asked for at the same signs, and the code (not the pictures) of the place the road points to once the square is quiet (#137). Nothing is asked for ahead when the browser asks to save data. Cut-outs show only with their picture. (Changed 2026-12-23, #1005: the idle square was to fetch them, which put a first visit over its limit and gains almost nothing. Measured with an empty cache, the picture was there when the hall was on slow and normal 4G; only a computer on slow 4G showed the plain color, for 0.12 s. The test's saved state answers at once, and a hall opened by its address wasn't timed.)
 
 **The source lives in the repo, in `art/`:** the scripts, one command that draws a named place, and a list with each picture's size, its places' positions and a hash of the scripts that made it. A unit test compares the hashes, so a changed script with an old picture fails. That is the answer to 0025's "file to keep in step". CI never runs Blender.
 

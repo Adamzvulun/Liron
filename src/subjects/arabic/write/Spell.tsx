@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { ArabicKeys } from '../chat/LineInput.tsx';
+import { useShowNewest } from '../chat/useShowNewest.ts';
 import { seeded } from '../lesson/questions.ts';
 import { useAudio } from '../lesson/useAudio.ts';
+import { SoundNotice } from '../lesson/Sound.tsx';
+import { useSound } from '../lesson/useSound.ts';
 import { NoDeck } from '../NoDeck.tsx';
-import { parseProgress } from '../progress.ts';
+import { enoughAnswered, parseProgress } from '../progress.ts';
 import { DECK, wordsFrom, type Word } from '../words.ts';
 import {
   isSpelledRight,
@@ -16,8 +21,10 @@ import {
   spellItemId,
   spellEvents,
   spellScore,
+  spellAnswered,
   SPELL_PASS,
-  XP_PER_WORD,
+  spelled,
+  spellXp,
   type Cluster,
 } from './spell.ts';
 
@@ -50,8 +57,9 @@ export function Spell({ api }: { api: SubjectApi }) {
   const [failed, setFailed] = useState(false);
   const [index, setIndex] = useState(0);
   const [typed, setTyped] = useState('');
+  const box = useShowNewest(typed);
   const [shown, setShown] = useState<Shown | null>(null);
-  const [tried, setTried] = useState<Tries[]>([]);
+  const [tried, setTried] = useState<(Tries | 'skip')[]>([]);
   const [started] = useState(() => Date.now());
   const [saved, setSaved] = useState<'no' | 'yes' | 'failed'>('no');
   const [empty, setEmpty] = useState(false);
@@ -85,42 +93,44 @@ export function Spell({ api }: { api: SubjectApi }) {
   }, [api]);
 
   const upcoming = useMemo(() => round?.map((w) => w.audio) ?? [], [round]);
-  const play = useAudio(api, upcoming);
+  const sound = useSound(useAudio(api, upcoming), String(index));
+  const { play } = sound;
 
-  if (failed)
-    return (
-      <p className="lesson__card wood-board">
-        The slate couldn’t be loaded. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The slate couldn’t be loaded.</FailedCard>;
   if (!round) return <p className="arabic__loading">Lighting the lamps…</p>;
   if (empty) return <NoDeck what="words" />;
 
   const word = round[index];
   const done = index >= round.length;
-  const right = tried.filter((t) => t !== null).length;
+  const answered = spellAnswered(round, tried);
+  const right = answered.filter(spelled).length;
 
-  const finish = (all: Tries[]) => {
-    const share = all.filter((t) => t !== null).length / round.length;
+  const finish = (all: (Tries | 'skip')[]) => {
+    const graded = spellAnswered(round, all);
+    // Every word skipped: nothing is saved.
+    if (!graded.length) return;
+    const correct = graded.filter(spelled).length;
+    const share = correct / graded.length;
+    const counts = enoughAnswered(graded.length, round.length);
     (async () => {
       await api.saveSession({
-        reviews: round.map((w, i) => ({
-          itemId: spellItemId(w),
-          grade: spellGrade(all[i] ?? null),
+        reviews: graded.map((a) => ({
+          itemId: spellItemId(a.word),
+          grade: spellGrade(a.tries),
         })),
-        results: round.map((w, i) => ({
+        results: graded.map((a) => ({
           skill: 'write',
-          itemId: spellItemId(w),
-          score: spellScore(all[i] ?? null),
+          itemId: spellItemId(a.word),
+          score: spellScore(a.tries),
         })),
-        xp: all.filter((t) => t !== null).length * XP_PER_WORD,
+        xp: spellXp(graded),
         minutes: (Date.now() - started) / 60000,
-        events: spellEvents(share),
+        events: spellEvents(share, counts),
         at: new Date(),
       });
       // Three passed rounds open the inn on the Arabic keyboard (EARS 6). If only this write
       // fails, the round is saved but not counted; the player sees the save message.
-      if (share >= SPELL_PASS) {
+      if (share >= SPELL_PASS && counts) {
         const p = parseProgress(await api.loadState());
         await api.saveState({ ...p, spelled: p.spelled + 1 });
       }
@@ -131,15 +141,18 @@ export function Spell({ api }: { api: SubjectApi }) {
   };
 
   const check = () => {
-    if (!word || shown?.kind === 'done') return;
+    if (!word || shown?.kind === 'done' || (shown === null && sound.deaf([word.audio]))) return;
     const wrong = shown?.kind === 'wrong';
     if (isSpelledRight(word.arabic, typed)) setShown({ kind: 'done', tries: wrong ? 2 : 1 });
     else setShown(wrong ? { kind: 'done', tries: null } : { kind: 'wrong' });
   };
 
   const next = () => {
-    if (shown?.kind !== 'done') return;
-    const all = [...tried, shown.tries];
+    if (shown?.kind === 'done') advance(shown.tries);
+  };
+
+  const advance = (tries: Tries | 'skip') => {
+    const all = [...tried, tries];
     setTried(all);
     setShown(null);
     setTyped('');
@@ -157,17 +170,29 @@ export function Spell({ api }: { api: SubjectApi }) {
         )}
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Spell it · done</p>
-          <p className="arabic__pct">
-            {right} / {round.length}
-          </p>
-          <p>Words spelled right. Spelling helps you read and write them.</p>
-          <p className="arabic__xp">+{right * XP_PER_WORD} XP</p>
+          {answered.length ? (
+            <>
+              <p className="arabic__pct">
+                {right} / {answered.length}
+              </p>
+              <p>
+                {enoughAnswered(answered.length, round.length)
+                  ? 'Words spelled right. Spelling helps you read and write them.'
+                  : 'More than half were skipped, so this round counts only as practice.'}
+              </p>
+              <p className="arabic__xp">+{spellXp(answered)} XP</p>
+            </>
+          ) : (
+            <p>Nothing was graded: every word was skipped. Your progress is as it was.</p>
+          )}
           <NextStep />
         </div>
       </section>
     );
   if (!word) return null;
 
+  // A try already made stands: only a word with nothing shown yet can be skipped or held back.
+  const deaf = shown === null && sound.deaf([word.audio]);
   const marks = markLetters(word.arabic, typed);
   return (
     <section className="lesson arabic" aria-label="Spell it">
@@ -179,6 +204,7 @@ export function Spell({ api }: { api: SubjectApi }) {
         <button type="button" className="arabic__listen" onClick={() => play(word.audio)}>
           ▶ Hear it
         </button>
+        <SoundNotice sound={sound} onSkip={deaf ? () => advance('skip') : undefined} />
         <form
           className="arabic__chat-form arabic__spell-form"
           onSubmit={(e) => {
@@ -187,6 +213,7 @@ export function Spell({ api }: { api: SubjectApi }) {
           }}
         >
           <input
+            ref={box}
             lang="ar"
             dir="rtl"
             aria-label="Your spelling, in Arabic"
@@ -197,7 +224,7 @@ export function Spell({ api }: { api: SubjectApi }) {
             onChange={(e) => setTyped(e.target.value)}
           />
           {shown?.kind !== 'done' && (
-            <Button type="submit" disabled={!typed.trim()}>
+            <Button type="submit" disabled={!typed.trim() || deaf}>
               Check
             </Button>
           )}
@@ -219,6 +246,9 @@ export function Spell({ api }: { api: SubjectApi }) {
                     ? 'Right this time.'
                     : 'Not this time. Here it is.'}
               </p>
+              {shown.tries !== null && (
+                <ComboMark before={spellAnswered(round.slice(0, index), tried).map(spelled)} />
+              )}
               <p className="arabic__spell-full" lang="ar" dir="rtl">
                 {word.arabic}
               </p>
@@ -229,13 +259,7 @@ export function Spell({ api }: { api: SubjectApi }) {
             </>
           )}
         </div>
-        {shown?.kind !== 'done' && (
-          <ArabicKeys
-            punctuation={false}
-            onType={(c) => setTyped((t) => t + c)}
-            onDelete={() => setTyped((t) => [...t].slice(0, -1).join(''))}
-          />
-        )}
+        {shown?.kind !== 'done' && <ArabicKeys punctuation={false} box={box} />}
       </div>
     </section>
   );

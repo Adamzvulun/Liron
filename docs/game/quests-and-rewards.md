@@ -13,7 +13,7 @@ Drafted on 2026-11-04. **Adam approved the draft and its Notice Board concept on
 
 ## 1. Daily contracts (#46)
 - **Where they come from:** each subject offers contract *templates* as data, e.g. Morse: "pass a Koch run at 90%", "beat your Instant Recognition best", "key a sending drill at 80%"; Arabic: "learn a new letter", "review 15 letters", "read 10 words". The platform adds habit templates: "practise 15 minutes", "practise two subjects today".
-- **Picking 3 a day:** seeded by your id and the date, so the board is the same all day on every device. There's always 1 habit contract, then 1 from each subject you've started (two if you have only one subject). Never a contract for a subject you haven't opened.
+- **Picking 3 a day:** seeded by your id and the date, so the board is the same all day on every device, until you switch a story off (#1486; economy.md). There's always 1 habit contract, then 1 from each subject you've started (two if you have only one subject). Never a contract for a subject you haven't opened.
 - **How a contract knows it's done:** subjects already report minutes, XP, reviews and ratings. Subject-specific moments (a run passed, a letter unlocked, a trial passed) need one new call in the subject contract: `api.reportEvent(kind, data)`, stored per day. Morse already has these moments in code (`reportRun`, `reportRound`, `reportDrill`), so it's a few lines per subject.
 - **Paying out:** a database function checks the day's events and pays once, the same way the daily chest is paid today (ADR 0021). That keeps payouts honest without trusting the browser.
 - **Rewards:** about **15 gold** per contract (habit 10, harder ones 20), so 3 contracts roughly double a day's gold (about 30 from XP now). All 3 open the contract chest.
@@ -49,7 +49,7 @@ Drafted on 2026-11-04. **Adam approved the draft and its Notice Board concept on
   | Epic | 450 | about a week |
   | Streak shield | 120 | 2 days |
 
-- **As built (#49):** the stall is the Market building's screen, not a panel on the Notice Board. Each ware shows your traveler wearing it; what you can't afford says how much more gold you need; what you own says "Yours".
+- **As built (#49):** the stall is the Market building's screen, not a panel on the Notice Board. Each ware is shown as the thing itself (#1045), a dye as its cloth; what you can’t afford says how much more gold you need; what you own says "Yours".
 - **Owning things:** a new `owned_items` table. The avatar then reads unlocks from the database, which `docs/game/avatar.md` already plans ("once E10 lets players earn items, unlocks should live in the database").
 - **Streak shield:** you can hold 2. On a missed day, one is used up and the streak survives. This changes the streak rule in ADR 0021, so it needs its own ADR.
 

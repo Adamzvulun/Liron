@@ -2,8 +2,7 @@
 // Nour introduces the first place in this list whose moment has come and which hasn't been
 // introduced, and that place wears the "new" mark until the player goes in. Every place stays
 // open the whole time: this only decides what Nour points at next.
-import { PLACE_PATHS, PLAQUES, STAGE } from '../city/layout.ts';
-import type { PlaceId } from '../city/painter';
+import { PLACE_PATHS, type PlaceId } from '../city/layout.ts';
 import { visitPath } from '../fellowship/fellowship.ts';
 import { CHEAPEST_WARE } from '../player/compass.ts';
 import { GUIDE_IDS } from './seen.ts';
@@ -20,6 +19,8 @@ export interface IntroFacts {
   forRoom: number;
   /** How many friends stand in the player's Fellowship. */
   friends: number;
+  /** Whether a story with challenge rounds is on (#1487). */
+  rounds: boolean;
   /** Each guild's road: the hall it is walked in, and how many of its steps are done. */
   roads: readonly { hall: PlaceId | undefined; done: number }[];
 }
@@ -54,8 +55,8 @@ const ORDER: readonly ((f: IntroFacts) => Introduction | null)[] = [
     const other = f.roads.find((r) => r.done === 0 && r.hall);
     return other?.hall ? at(GUIDE_IDS.otherHall, other.hall) : null;
   },
-  // 6. The Arena: a friend to challenge, and five steps done.
-  (f) => (f.friends > 0 && stepsDone(f) >= 5 ? at(GUIDE_IDS.arena, 'arena') : null),
+  // 6. The Arena: a friend to challenge, five steps done, and rounds in a story that is on.
+  (f) => (f.rounds && f.friends > 0 && stepsDone(f) >= 5 ? at(GUIDE_IDS.arena, 'arena') : null),
   // 7. The ledger and trophies, in Your House: once there's a road behind the player (ten
   //    steps, a stand-in: the square doesn't read ranks, and a first rank can come at once).
   (f) => (stepsDone(f) >= 10 ? at(GUIDE_IDS.ledger, 'house') : null),
@@ -87,15 +88,3 @@ const VISITING = visitPath('');
 /** Whether the player is inside the introduced place (R8): its path, or a page under it. */
 export const isInside = (intro: Introduction, path: string) =>
   !path.startsWith(VISITING) && (path === intro.href || path.startsWith(`${intro.href}/`));
-
-/**
- * Where Nour's card goes on a wide screen while it introduces `spot`. It sits bottom left,
- * which on the square covers the stage's lower-left quarter: a place whose sign stands there
- * (the House) would be hidden while Nour talks about it, so that card goes bottom right. A
- * phone always puts the card under the HUD (guide.css), so this only matters on a wide screen.
- */
-export function cardSide(spot: Spot): 'left' | 'right' {
-  if (spot === 'arena') return 'left';
-  const { x, y } = PLAQUES[spot];
-  return x < STAGE.width / 2 && y > STAGE.height * 0.78 ? 'right' : 'left';
-}

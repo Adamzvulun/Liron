@@ -1,18 +1,11 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 import { MY_TABLES, NOT_INCLUDED } from '../../src/core/account/account.ts';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { preparedDatabase } from './database.ts';
 
 // Two players, one database (task 2.4, #325; fellowship-build.md §6, tests 1 and 2). Every list
 // below is read from the database itself, so a new table or function can't slip past: it fails
 // here until someone looks at it and adds it on purpose.
-const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 
 const A = '00000000-0000-0000-0000-0000000000a1';
 const B = '00000000-0000-0000-0000-0000000000b2';
@@ -65,6 +58,8 @@ const PLAYER_TABLES: Record<string, string> = {
   home_notes: 'visitor_id',
   // The error log (task 10.1): written through report_error() only, read by nobody here.
   error_log: 'player_id',
+  // Messages to the keeper (#1514): sent and read through functions only.
+  player_messages: 'player_id',
   // The songbook (task 15.3a): a player’s own rows; the songs themselves are shared below.
   songbook: 'user_id',
   songbook_lines: 'user_id',
@@ -97,6 +92,7 @@ const SHARED_TABLES = [
   'inviters',
   'items',
   'round_kinds',
+  'service_switches',
   'site_usage',
   'subject_event_kinds',
   'subjects',
@@ -126,6 +122,9 @@ const CALLABLE: Record<string, string> = {
   'admin_errors(p_days integer)': 'admins only (aal2); error counts by message, no player ids',
   'admin_mark_error_fixed(p_message text, p_version text)':
     'admins only (aal2); marks one error group fixed, it must exist in error_log, logged (#937)',
+  'admin_service_switches()': 'admins only (aal2); which paid services rest, no names (#862)',
+  'admin_set_service(p_service text, p_resting boolean)':
+    'admins only (aal2); rests or wakes one service, a real change logged (#862)',
   'admin_error_stack(p_id bigint)': 'admins only (aal2); one error row’s stack',
   'admin_actions_list(p_limit integer)':
     'admins only (aal2); the action log with the target’s name, no ids',
@@ -135,12 +134,14 @@ const CALLABLE: Record<string, string> = {
   'admin_clear_announcement()': 'admins only (aal2); ends the current messages, logged',
   'admin_reset_progress(p_player uuid, p_subject text)':
     'admins only (aal2); clears one road’s state for a player who isn’t an admin, keeps XP, logged (#852)',
-  'admin_gift(p_player uuid, p_gold integer, p_gems integer, p_note text)':
-    'admins only (aal2); up to 1,000 gold and 50 gems a call, note required, logged (#852)',
+  'admin_gift(p_player uuid, p_gold integer, p_gems integer, p_note text, p_key uuid)':
+    'admins only (aal2); up to 1,000 gold and 50 gems a call, note required, logged, once a key (#852, #1091)',
   'admin_overview()': 'admins only (aal2); counts, no names',
   'admin_players()': 'admins only (aal2); the player list, no typed text (#850)',
   'admin_player_progress(p_id uuid)':
     'admins only (aal2); one player’s road states, same whitelist (#850)',
+  'admin_player_history(p_id uuid, p_limit integer)':
+    'admins only (aal2); one player’s days, totals and dated list, nothing they typed (#1552)',
   'admin_progress()': 'admins only (aal2); each road’s state without typed text, no ids (#847)',
   'admin_usage()': 'admins only (aal2); money and limits, no names',
   'admin_log(p_action text, p_target uuid, p_note text)': 'admins only (aal2); appends one log row',
@@ -166,6 +167,8 @@ const CALLABLE: Record<string, string> = {
   'save_subject_state(p_subject text, p_state jsonb)': 'the caller’s own state',
   'set_daily_goal(p_minutes integer)': 'the caller’s own goal, from a fixed list',
   'set_time_zone(p_zone text)': 'the caller’s own profile',
+  'set_subject(p_subject text, p_on boolean)':
+    'the caller’s own stories and unpaid contracts; never the last story off (#1486)',
   'set_title(p_title text)': 'the caller’s own title, from what they earned',
   'guide_mark(p_ids text[])': 'appends ids to the caller’s own guide_seen (#407)',
   // The home (task 7.3, homes.test.ts).
@@ -197,6 +200,14 @@ const CALLABLE: Record<string, string> = {
   'remove_friend(p_other uuid)': 'only a pair the caller is in',
   'report_error(p_message text, p_stack text, p_route text, p_version text, p_user_agent text)':
     'writes one capped row under the caller’s own id',
+  'send_message(p_id uuid, p_kind text, p_body text, p_place text, p_version text, p_user_agent text, p_screen text)':
+    'the caller’s own message, once an id; 5 a player and 100 for the site a day (#1514)',
+  'my_messages()': 'the caller’s own messages and the answers to them',
+  'admin_messages()': 'admins only (aal2); every message with its sender’s name, no ids of players',
+  'admin_close_message(p_id uuid, p_answer text)':
+    'admins only (aal2); closes and answers one message, logged without the words',
+  'admin_delete_message(p_id uuid)':
+    'admins only (aal2); deletes one message, logged without the words',
   'delete_my_account()': 'deletes the caller’s own login, and with it every row of theirs (#500)',
   'fellowship()': 'the caller’s card and accepted friends’ cards, with §3’s fields only',
   'fellowship_requests()': 'requests to the caller: name and look only',
@@ -328,14 +339,14 @@ async function seed(id: string) {
     `insert into song_pastes (video_id, user_id) values ('AAAAAAAAAAA', $1)`,
     `insert into error_log (player_id, message, stack, route, version, user_agent)
        values ($1, 'boom', '', '/', '1', '')`,
+    `insert into player_messages (id, player_id, kind, body, place, version, user_agent, screen)
+       values (gen_random_uuid(), $1, 'bug', 'x', '', '', '', '')`,
   ];
   for (const sql of statements) await db.query(sql, [id]);
 }
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
   await db.query('insert into auth.users (id, email) values ($1, $2)', [T, 't@example.com']);
   for (const [id, email] of [
     [A, 'a@example.com'],

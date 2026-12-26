@@ -17,11 +17,13 @@ type Props = {
   fmt: (n: number) => string;
   /** Column heading of the hidden table. */
   column: string;
+  /** Whose days these are, before “days” in the label; '' for a player's own. */
+  zone?: string;
 };
 
 /** Hand-written SVG chart (ADR 0067): date ticks, a 0 and max axis, a tap, hover or arrow key
  *  reads a day, and a hidden table carries the numbers. Colors come from the game's tokens. */
-export function Chart({ title, days, kind, fmt, column }: Props) {
+export function Chart({ title, days, kind, fmt, column, zone = 'UTC ' }: Props) {
   const n = days.length;
   const [picked, setPicked] = useState<number | null>(null);
   if (n === 0) return null;
@@ -31,7 +33,7 @@ export function Chart({ title, days, kind, fmt, column }: Props) {
   const band = PW / n;
   const cx = (i: number) => L + band * (i + 0.5);
   const y = (v: number) => T + PH - (v / scale) * PH;
-  const label = `${title}, last ${n} UTC ${n === 1 ? 'day' : 'days'}: most ${fmt(max)}, latest ${fmt((days[n - 1] as Day).value)}.`;
+  const label = `${title}, last ${n} ${zone}${n === 1 ? 'day' : 'days'}: most ${fmt(max)}, latest ${fmt((days[n - 1] as Day).value)}.`;
   const pts = days.map((d, i) => `${cx(i)},${y(d.value)}`);
   const at = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -106,23 +108,26 @@ export function Chart({ title, days, kind, fmt, column }: Props) {
         <span className="visually-hidden">{readOut(chosen, fmt)}. </span>
         Tap a day to read it
       </p>
-      <table className="visually-hidden">
-        <caption>{title}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Day</th>
-            <th scope="col">{column}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {days.map((d) => (
-            <tr key={d.day}>
-              <th scope="row">{d.day}</th>
-              <td>{d.value}</td>
+      {/* The box is hidden, not the table: a table won’t shrink to it, and drags the panel. */}
+      <div className="visually-hidden">
+        <table>
+          <caption>{title}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              <th scope="col">{column}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {days.map((d) => (
+              <tr key={d.day}>
+                <th scope="row">{d.day}</th>
+                <td>{d.value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

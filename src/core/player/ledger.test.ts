@@ -40,6 +40,21 @@ describe('this week', () => {
     expect(weekOf({ cards: [], week: [], due: 0 }, 'word:')).toEqual({ reviews: 0, met: 0 });
   });
 
+  it('counts as new only a card whose every review fell in this week', () => {
+    const look = {
+      // Two new (every review this week), one old, one never reviewed.
+      cards: [
+        card('word:a', 1, 2),
+        card('word:b', 1, 1),
+        card('word:c', 9, 3),
+        card('word:d', 0, 0),
+      ],
+      week: ['word:a', 'word:a', 'word:b', 'word:b', 'word:c', 'word:d'],
+      due: 0,
+    };
+    expect(weekOf(look, 'word:').met).toBe(2);
+  });
+
   it('says the week in words', () => {
     const noun = { one: 'word', many: 'words' };
     expect(trendLine({ reviews: 40, met: 12 }, noun)).toBe(
@@ -68,6 +83,17 @@ describe('the habit', () => {
       today,
     );
     expect(h).toEqual({ days30: 4, weekMinutes: 15, longestRun: 4 });
+  });
+
+  it('counts the minutes of the 7th day back, and none of a day after today', () => {
+    const h = habitOf(
+      [
+        { day: '2026-11-18', minutes: 50 },
+        { day: '2026-11-11', minutes: 7 },
+      ],
+      today,
+    );
+    expect(h).toMatchObject({ days30: 1, weekMinutes: 7 });
   });
 
   it('shows honest zeros for a new player', () => {

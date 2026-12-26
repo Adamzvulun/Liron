@@ -57,6 +57,9 @@ function setup(issues: object[] | null) {
     'gh',
     `case "$*" in
 *PATCH*) [ -z "$FAIL_PATCH" ] || exit 1; cat >"${dir}/patch.json" ;;
+*'state=open&labels=part&'*)
+  [ -z "$FAIL_PARTS" ] || exit 1
+  cat "${dir}/parts.json" 2>/dev/null || echo '[]' ;;
 *'/issues?'*) cat "${dir}/list.json" ;;
 *) cat "${dir}/one.json" ;;
 esac`,
@@ -64,6 +67,15 @@ esac`,
   // Stand-ins for session-start, so nothing is installed or built.
   fake('uv', 'echo 0.9.108');
   fake('graphify', 'echo 0.9.108');
+  // session-start looks once a second for its (fake, instant) build to end. The first 30 looks of a
+  // repo come fast; the rest take their second, so a slow machine still has the time it needs.
+  fake(
+    'sleep',
+    `[ "$1" = 1 ] || exec /bin/sleep "$@"
+echo >>"${dir}/slept"
+[ "$(wc -l <"${dir}/slept")" -gt 30 ] && exec /bin/sleep 1
+exec /bin/sleep 0.02`,
+  );
   if (issues) writeFileSync(join(dir, 'list.json'), JSON.stringify(issues));
 
   const env = (extra: Record<string, string> = {}) => ({
@@ -89,11 +101,12 @@ esac`,
         typeof input === 'string' ? input : JSON.stringify({ session_id: 's1', ...input }),
         extra,
       ),
-    start: (input: object | string = '') =>
+    start: (input: object | string = '', extra: Record<string, string> = {}) =>
       run(
         '.claude/hooks/session-start.sh',
         [],
         typeof input === 'string' ? input : JSON.stringify(input),
+        extra,
       ),
     mark(file: string, text: string) {
       mkdirSync(state, { recursive: true });
@@ -223,11 +236,19 @@ describe('asks.sh claim', () => {
     ['> words\n', '> words\n- **Session:** session_me\n'],
     ['', '- **Session:** session_me\n'],
     [null, '- **Session:** session_me\n'],
-    ['- **Session:** session_old', '- **Session:** session_me'],
+    ['- **Session:** none', '- **Session:** session_me'],
     ['- **Session:** session_me\n', '- **Session:** session_me\n'],
   ])('adds or replaces the line in %j', (body, expected) => {
     const out = claim(issue(7, { body, labels: ['ask:working'] }));
     expect(out.patch).toEqual({ body: expected, labels: ['ask', 'ask:working'] });
+  });
+
+  it('refuses an ask another session has', () => {
+    for (const id of ['session_them', 'cse_them']) {
+      const out = claim(issue(7, { body: held(id) }));
+      expect(out).toMatchObject({ status: 2, patch: null, marked: false });
+      expect(out.stderr).toContain(`${id} has it`);
+    }
   });
 
   it.each([
@@ -289,8 +310,10 @@ describe('keep-going.sh', () => {
     for (const body of ['- **Next:** x\n', held('none')]) {
       const out = setup([issue(3, { body })]).stop();
       expect(out.status).toBe(2);
-      expect(out.stderr).toContain('Ask 3 has no work session: start one (skill `run-asks`).');
-      expect(out.stderr).toContain('Only the front desk opens one. If you are a work session');
+      expect(out.stderr).toContain(
+        "Ask 3 has no work session: if one is open and hasn't said ready (skill `run-asks`)",
+      );
+      expect(out.stderr).toContain('only if there is none, open one');
     }
   });
 
@@ -300,20 +323,77 @@ describe('keep-going.sh', () => {
     expect(setup(mine).stop(again).status).toBe(2);
   });
 
+  describe('a session with a part', () => {
+    const part = {
+      ...issue(9, { body: held('cse_me') }),
+      labels: [{ name: 'part' }],
+    };
+    const chat = (asks: object[], parts: object[] = [part]) => {
+      const repo = setup(asks);
+      repo.mark('role', 'work\n');
+      writeFileSync(join(repo.dir, 'parts.json'), JSON.stringify(parts));
+      return repo;
+    };
+
+    it('is held on it, with or without an ask in front', () => {
+      for (const asks of [theirs, [issue(4)], []]) {
+        const out = chat(asks).stop();
+        expect(out.status).toBe(2);
+        expect(out.stderr).toContain('Part #9 still has work: Title 9');
+        expect(out.stderr).toContain('Next: go');
+        expect(out.stderr).toContain('close the part and tell the front desk');
+      }
+      const tired = chat(theirs);
+      tired.mark('compactions-s1', '2\n');
+      expect(tired.stop().stderr).toContain('`Part 9: ready for the next session`');
+    });
+
+    it('is let go once it is closed, or the parts can’t be read', () => {
+      expect(chat(theirs, []).stop().status).toBe(0);
+      const out = chat(theirs).stop({}, { FAIL_PARTS: '1' });
+      expect(out.status).toBe(0);
+      expect(out.stderr).toContain("couldn't read the parts");
+      // The holds that were there before stay.
+      const next = chat([issue(4)]).stop({}, { FAIL_PARTS: '1' });
+      expect(next.status).toBe(2);
+      expect(next.stderr).toContain('nobody has it');
+    });
+  });
+
   it('lets the front desk stop while another session has the ask', () => {
     expect(setup(theirs).stop().status).toBe(0);
   });
 
   it('lets a finished work session stop', () => {
-    for (const issues of [theirs, [issue(4)]]) {
-      const repo = setup(issues);
-      repo.mark('role', 'work\n');
-      expect(repo.stop().status).toBe(0);
-    }
+    const other = setup(theirs);
+    other.mark('role', 'work\n');
+    expect(other.stop().status).toBe(0);
     // Still its own ask: the marker doesn't free it.
     const repo = setup(mine);
     repo.mark('role', 'work\n');
     expect(repo.stop().status).toBe(2);
+  });
+
+  it('sends a work session on to an ask nobody has, once per ask, until compacted twice', () => {
+    const repo = setup([issue(4)]);
+    repo.mark('role', 'work\n');
+    repo.mark('compactions-s1', '1\n');
+    const out = repo.stop();
+    expect(out.status).toBe(2);
+    expect(out.stderr).toContain('Ask #4 "Title 4" is next and nobody has it');
+    expect(out.stderr).toContain('scripts/asks.sh claim 4');
+    expect(repo.stop().status).toBe(0);
+    const next = (n: number) =>
+      writeFileSync(join(repo.dir, 'list.json'), JSON.stringify([issue(n)]));
+    next(5);
+    expect(repo.stop({ stop_hook_active: true }).status).toBe(2);
+    next(6);
+    repo.mark('compactions-s1', '2\n');
+    expect(repo.stop().status).toBe(0);
+    // A chat without the role mark is still reminded.
+    const chat = setup([issue(4)]);
+    chat.mark('compactions-s1', '2\n');
+    expect(chat.stop().status).toBe(2);
   });
 
   it('lets it stop with nothing in front, for a subagent, or while a task runs', () => {
@@ -327,6 +407,19 @@ describe('keep-going.sh', () => {
     expect(setup(mine).stop({}, { CLAUDE_CODE_REMOTE_SESSION_ID: '' }).status).toBe(0);
   });
 
+  it('doesn’t wait for the backup loop, which never ends', () => {
+    const task = (command: string) => ({ type: 'shell', status: 'running', command });
+    const loop = task('while scripts/backup-work.sh; do sleep 600; done');
+    expect(setup(mine).stop({ background_tasks: [loop] }).status).toBe(2);
+    for (const other of [{ type: 'subagent', status: 'running' }, task('npx vitest run')])
+      expect(setup(mine).stop({ background_tasks: [loop, other] }).status).toBe(0);
+  });
+
+  it('doesn’t wait for the watcher either', () => {
+    const watcher = { type: 'shell', status: 'running', command: 'scripts/pulse.sh watch' };
+    expect(setup(mine).stop({ background_tasks: [watcher] }).status).toBe(2);
+  });
+
   it('lets it stop with a note when the asks can’t be read', () => {
     const out = setup(null).stop();
     expect(out.status).toBe(0);
@@ -335,6 +428,101 @@ describe('keep-going.sh', () => {
 });
 
 describe('session-start.sh', () => {
+  const mine = '- **Session:** session_me (the front desk)\r\n';
+  const labeled = (n: number, label: string, body: string, extra: Extra = {}) => ({
+    ...issue(n, { ...extra, body }),
+    labels: [{ name: label }],
+  });
+  const facts = (issues: object[], input: object = { source: 'compact', session_id: 's1' }) => {
+    const repo = setup(null);
+    writeFileSync(join(repo.dir, 'file.json'), JSON.stringify(issues));
+    return repo.start(input, { ASKS_JSON: join(repo.dir, 'file.json') });
+  };
+  const head = 'Facts from GitHub';
+  const notes = [
+    labeled(5, 'ask', `ask words\r\n$(echo run) \`id\`\r\n${mine}`),
+    labeled(6, 'part', 'part words\n- **Session:** cse_me\n'),
+    labeled(7, 'front-desk', `desk words\n${mine}`),
+    labeled(8, 'ask', 'other chat\n- **Session:** session_meeting\n'),
+    labeled(9, 'ask', `a stranger\n${mine}`, { login: 'stranger' }),
+    labeled(10, 'bug', `no such label\n${mine}`),
+  ];
+
+  it('prints this chat’s own issues after a compaction and a /clear, as data', () => {
+    for (const source of ['compact', 'clear']) {
+      const out = facts(notes, { source, session_id: 's1' });
+      expect(out.status, source).toBe(0);
+      expect(out.stdout, source).toContain(`${head} now`);
+      expect(out.stdout, source).toContain('before your summary');
+      expect(out.stdout, source).toContain('$(echo run) `id`\n');
+      for (const n of [5, 6, 7]) expect(out.stdout).toContain(`----- issue #${n}: Title ${n}`);
+      for (const n of [5, 6, 7]) expect(out.stdout).toContain(`----- end of issue #${n} -----`);
+      expect(out.stdout).toContain('part words');
+      expect(out.stdout).toContain('desk words');
+      for (const not of ['other chat', 'a stranger', 'no such label'])
+        expect(out.stdout).not.toContain(not);
+    }
+  }, 30_000);
+
+  it('prints no facts on startup or resume, for a helper, or with no issue of its own', () => {
+    for (const input of [
+      { source: 'startup' },
+      { source: 'resume' },
+      { source: 'compact', agent_id: 'a1' },
+      { source: 'clear', agent_id: 'a1' },
+    ]) {
+      const out = facts(notes, { session_id: 's1', ...input });
+      expect(out.stdout, JSON.stringify(input)).toContain('Session setup');
+      expect(out.stdout, JSON.stringify(input)).not.toContain(head);
+    }
+    expect(facts(notes.slice(3)).stdout).not.toContain(head);
+  }, 60_000);
+
+  it('cuts at 9,000 characters and names the issues to read in full', () => {
+    const long = (n: number) => labeled(n, 'ask', `${mine}${'é'.repeat(6000)}`);
+    const out = facts([long(5), long(6), long(7)]).stdout;
+    const printed = out.slice(out.indexOf(head), out.indexOf('Session setup'));
+    expect(printed.length).toBeLessThanOrEqual(9000);
+    expect(printed.length).toBeGreaterThan(8900);
+    expect(printed).toMatch(/cut at 9000 characters.*#6, #7 in full/);
+  });
+
+  it('keeps the whole output under 10,000 characters, with the facts, the rules and the status', () => {
+    const repo = setup(null);
+    const skill = '.claude/skills/ponytail/SKILL.md';
+    mkdirSync(dirname(join(repo.dir, skill)), { recursive: true });
+    copyFileSync(join(root, skill), join(repo.dir, skill));
+    const long = (n: number) => labeled(n, 'ask', `${mine}${'é'.repeat(6000)}`);
+    const list = [long(5), long(6), long(7)];
+    writeFileSync(join(repo.dir, 'list.json'), JSON.stringify(list));
+    const compact = { source: 'compact', session_id: 's1' };
+    repo.start(compact);
+    // The second one adds the line about moving on.
+    const out = repo.start(compact, { CLAUDE_CODE_AUTO_COMPACT_WINDOW: '200000' }).stdout;
+    expect(out.length).toBeLessThanOrEqual(10_000);
+    expect(out).toContain('Compacted 2 times');
+    expect(out).toContain(`${head} now`);
+    expect(out).toContain('#6, #7 in full');
+    expect(out).toContain('PONYTAIL MODE ACTIVE');
+    expect(out).toContain('# Ponytail');
+    expect(out).toContain('Session setup:');
+    expect(out.length).toBeGreaterThan(9000);
+  }, 30_000);
+
+  it('says in one line that GitHub can’t be read, and goes on, on an error or a hang', () => {
+    for (const body of ['exit 1', 'exec /bin/sleep 30']) {
+      const repo = setup(null);
+      repo.fake('gh', body);
+      const began = Date.now();
+      const out = repo.start({ source: 'clear', session_id: 's1' });
+      expect(Date.now() - began, body).toBeLessThan(20_000);
+      expect(out.status, body).toBe(0);
+      const lines = out.stdout.split('\n').filter((line) => line.startsWith(head));
+      expect(lines, body).toEqual([expect.stringContaining('can’t be read')]);
+      expect(out.stdout, body).toContain('Session setup');
+    }
+  }, 60_000);
+
   it('counts compactions per session and says when to move', () => {
     const repo = setup([]);
     const moved = /Compacted (\d+) times/;
@@ -345,6 +533,20 @@ describe('session-start.sh', () => {
     expect(repo.start(compact).stdout).toMatch('Compacted 3 times');
     expect(repo.start({ ...compact, session_id: 's2' }).stdout).not.toMatch(moved);
     expect(readFileSync(join(repo.state, 'compactions-s1'), 'utf8')).toBe('3\n');
+  }, 30_000);
+
+  it('counts the chat’s own compactions, not a helper’s, which carry the same id', () => {
+    const repo = setup([]);
+    const count = () => readFileSync(join(repo.state, 'compactions-s1'), 'utf8');
+    const own = { source: 'compact', session_id: 's1' };
+    const helper = { ...own, agent_id: 'a1', agent_type: 'builder' };
+    repo.start(own);
+    expect(repo.start(helper).stdout).not.toMatch('Compacted');
+    expect(count()).toBe('1\n');
+    expect(repo.start(own).stdout).toMatch('Compacted 2 times');
+    // A chat started as an agent has the type and no id: still the chat's own.
+    repo.start({ ...own, agent_type: 'builder' });
+    expect(count()).toBe('3\n');
   }, 30_000);
 
   it('keeps the count inside its folder', () => {

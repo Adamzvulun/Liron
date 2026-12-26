@@ -18,6 +18,7 @@ import '../lesson/lesson.css';
 import './recognition.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 // Instant Recognition (#32): a character plays, you press it before the lamp goes out. Only
 // characters unlocked in the Koch lessons are used. Each round saves the personal best and each
@@ -93,11 +94,7 @@ export function Recognition({ api }: { api: SubjectApi }) {
   }, [api]);
 
   if (failed) {
-    return (
-      <p className="lesson__card wood-board">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
   if (!progress) return <p className="lesson__loading">Lighting the lamps…</p>;
   const chars = unlockedChars(progress);
@@ -302,13 +299,15 @@ function Round({
           {feedback ? feedback.char : ''}
         </span>
         <p className="ir__feedback">
-          {feedback
-            ? feedback.right
-              ? `${feedback.ms} ms`
-              : `It was ${feedback.char}`
-            : current
-              ? 'Which letter?'
-              : ' '}
+          <span>
+            {feedback
+              ? feedback.right
+                ? `${feedback.ms} ms`
+                : `It was ${feedback.char}`
+              : current
+                ? 'Which letter?'
+                : ' '}
+          </span>
         </p>
         <ComboLine feedback={feedback} />
       </div>
@@ -350,7 +349,12 @@ function Summary({
           {summary.avgMs > 0 && <> · {summary.avgMs} ms on average</>}
         </p>
         <p className="lesson__keys">
-          {best > 0 && <>Your best: {best} · </>}
+          {best > 0 && (
+            <>
+              Your best: {best}
+              <span className="round-xp"> · </span>
+            </>
+          )}
           <Xp>{xp}</Xp>
         </p>
         <NextStep onHere={onAgain} />

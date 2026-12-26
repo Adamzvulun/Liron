@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ChestContents } from '../progress/store.ts';
-import { chestName, lootOf, type Loot, type ShelfChest } from './chests.ts';
+import { chestName, type ShelfChest } from './chests.ts';
+import { lootOf, type Loot } from './loot.ts';
 import { Button } from '../ui/Button.tsx';
 import { DialogPanel, Panel } from '../ui/Panel.tsx';
-import { CoinIcon, GearIcon, GemIcon, ShieldIcon } from './icons.tsx';
+import { CoinIcon, GemIcon, ShieldIcon } from './icons.tsx';
 import './chests.css';
 
 /**
@@ -63,7 +64,19 @@ export function ChestShelf({
   const [opening, setOpening] = useState<string | null>(null);
   const [opened, setOpened] = useState<ChestContents | null>(null);
   const [stuck, setStuck] = useState(false);
+  const rows = useRef<HTMLUListElement>(null);
+  /** Where the opened chest hung, and whether it has been collected. */
+  const from = useRef(0);
+  const collected = useRef(false);
+  // After Collect, on to the chest that followed it (the last one when none did). An effect: the
+  // dialog gives its own focus back first.
+  useEffect(() => {
+    if (opened || !collected.current) return;
+    const opens = rows.current?.querySelectorAll<HTMLElement>('.chests__open');
+    opens?.[Math.min(from.current, opens.length - 1)]?.focus();
+  }, [opened]);
   const open = async (id: string) => {
+    from.current = shelf.findIndex((c) => c.id === id);
     setOpening(id);
     setStuck(false);
     const contents = await onOpen(id);
@@ -72,11 +85,15 @@ export function ChestShelf({
     else setStuck(true);
   };
   // Opening your last chest empties the shelf, but its opening scene still has to show.
-  const scene = opened && <ChestOpening contents={opened} onDone={() => setOpened(null)} />;
+  const done = () => {
+    collected.current = true;
+    setOpened(null);
+  };
+  const scene = opened && <ChestOpening contents={opened} onDone={done} />;
   if (!shelf.length) return scene || null;
   return (
     <Panel title="Chests">
-      <ul className="panel__rows">
+      <ul id="chests" className="panel__rows" ref={rows}>
         {shelf.map(({ id, ...c }, i) => (
           <li key={id ?? 'today'} className={`chests__item${id ? '' : ' is-locked'}`}>
             <ChestArt kind={c.kind} seals={c.seals} />
@@ -112,10 +129,9 @@ export function ChestShelf({
   );
 }
 
-const ICONS: Record<Loot['icon'], () => React.JSX.Element> = {
+const ICONS: Record<NonNullable<Loot['icon']>, () => React.JSX.Element> = {
   coin: CoinIcon,
   gem: GemIcon,
-  gear: GearIcon,
   shield: ShieldIcon,
 };
 
@@ -138,10 +154,10 @@ export function ChestOpening({
       <ChestArt kind={contents.kind} open />
       <ul className="dialog__rewards chestopen__loot" aria-label="Inside">
         {lootOf(contents).map((l, i) => {
-          const Icon = ICONS[l.icon];
+          const Icon = l.icon && ICONS[l.icon];
           return (
             <li key={l.key} className={`chestopen__item chestopen__item--${i + 1}`}>
-              <Icon />
+              {Icon && <Icon />}
               {l.text}
             </li>
           );

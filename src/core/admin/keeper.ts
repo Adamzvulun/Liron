@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 
 /** Whether this account is on the keepers' list (admin_listed, #841). Any error is no (ADR 0067). */
-export async function adminListed(client: Pick<SupabaseClient, 'rpc'>): Promise<boolean> {
+export async function adminListed(client: Pick<Db, 'rpc'>): Promise<boolean> {
   try {
     const { data, error } = await client.rpc('admin_listed');
     return !error && data === true;
@@ -12,7 +12,7 @@ export async function adminListed(client: Pick<SupabaseClient, 'rpc'>): Promise<
 }
 
 /** Asked once per signed-in session; null while asking. */
-export function useAdminListed(client: Pick<SupabaseClient, 'rpc'> | null | undefined) {
+export function useAdminListed(client: Pick<Db, 'rpc'> | null | undefined) {
   const [listed, setListed] = useState<boolean | null>(client ? null : false);
   useEffect(() => {
     if (!client) return;

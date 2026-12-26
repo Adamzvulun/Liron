@@ -16,6 +16,8 @@ export interface CompassLine {
   href: string;
   /** What to do now. */
   text: string;
+  /** The chapter of the step to do now; none once the road is walked, and on an errand. */
+  chapter?: number;
   /** Where the player stands: "Step 14 of 74". An errand has none. */
   progress?: string;
   /** A step the road is waiting on, said plainly. */
@@ -67,6 +69,8 @@ async function find(
 ): Promise<Found | null> {
   if (!subject.road || !subject.building) return null;
   try {
+    // Beside the read, not after it (#137). A failure here is asked for again by `road`.
+    subject.fetchRoad?.().catch(() => {});
     const [state, facts] = await Promise.all([
       sources.loadState(subject.id),
       sources.facts?.().catch(() => ASSUMED_FACTS) ?? ASSUMED_FACTS,
@@ -118,6 +122,7 @@ function line(f: Found, first: boolean): CompassLine {
     color: subject.guildColor,
     href: doorHref(subject, now.kind === 'step' ? now.step.door : now.door),
     text: now.kind === 'step' ? now.step.invite : now.line,
+    ...(now.kind === 'step' && { chapter: now.step.chapter }),
     progress: road.position
       ? `Step ${road.position.index + 1} of ${road.steps}`
       : `${road.questline}: the road is walked`,
@@ -134,15 +139,20 @@ export async function loadCompass(
   subjects: readonly SubjectInfo[],
   sources: CompassSources,
   day: CompassDay,
+  /** The subjects whose story is on; all of them when left out. */
+  on: readonly SubjectInfo[] = subjects,
 ): Promise<CompassLine[]> {
-  const [found, practiced] = await Promise.all([
+  const [all, practiced] = await Promise.all([
     Promise.all(subjects.map((s) => find(s, sources, day))),
     sources.practiced().catch(() => []),
   ]);
-  return inOrder(
-    found.filter((f) => f !== null),
-    practiced,
-  ).map((f, i) => line(f, i === 0));
+  const found = all.filter((f) => f !== null);
+  const followed = (f: Found) => on.includes(f.subject);
+  // The rest come after, for the ledger only: App.tsx takes them out of everything else.
+  return [
+    ...inOrder(found.filter(followed), practiced).map((f, i) => line(f, i === 0)),
+    ...found.filter((f) => !followed(f)).map((f) => line(f, false)),
+  ];
 }
 
 /** The compass, read again whenever `when` changes (e.g. on coming back to the square). */
@@ -154,21 +164,26 @@ export function useCompass(
   /** Subjects with an unpaid contract today. */
   unpaid: readonly string[],
   when: unknown,
-): readonly CompassLine[] {
-  const [lines, setLines] = useState<readonly CompassLine[]>([]);
+  /** The subjects whose story is on; null until known, and nothing is read before. */
+  on: readonly SubjectInfo[] | null = subjects,
+): readonly CompassLine[] | null {
+  // Null until read: no lines after that means that no road could be.
+  const [lines, setLines] = useState<readonly CompassLine[] | null>(null);
   // As text, so a new list with the same subjects doesn't read everything again.
   const contracts = unpaid.join(',');
   useEffect(() => {
-    if (!today) return;
+    if (!today || !on) return;
     let live = true;
-    void loadCompass(subjects, sources, {
-      today,
-      contracts: contracts ? contracts.split(',') : [],
-    }).then((c) => live && setLines(c));
+    void loadCompass(
+      subjects,
+      sources,
+      { today, contracts: contracts ? contracts.split(',') : [] },
+      on,
+    ).then((c) => live && setLines(c));
     return () => {
       live = false;
     };
-  }, [subjects, sources, today, contracts, when]);
+  }, [subjects, sources, today, contracts, when, on]);
   return lines;
 }
 
@@ -198,4 +213,13 @@ export function cityErrands(player: { chests: number }): CompassLine[] {
       started: true,
     },
   ];
+}
+
+/** The hall the next step is in: the Next bar's badge and the square's gold sign. An errand has
+ * none. */
+export function nextBuilding(
+  compass: readonly CompassLine[],
+  subjects: readonly SubjectInfo[],
+): SubjectInfo['building'] {
+  return subjects.find((s) => s.id === compass[0]?.subject)?.building;
 }

@@ -3,6 +3,7 @@
 // {name}; a test fails on a name that isn't here.
 import home from '../../../content/core/home.json' with { type: 'json' };
 import items from '../../../content/core/items.json' with { type: 'json' };
+import { FRIEND_SPOTS, SHORT_FRIEND_SPOTS } from '../city/layout.ts';
 import { CHEAPEST_WARE } from '../player/compass.ts';
 import {
   DAILY_CHEST_GOLD,
@@ -35,6 +36,8 @@ export const NUMBERS: Readonly<Record<string, number>> = {
   floorPieces: room?.caps.floor ?? NaN,
   wallPieces: room?.caps.wall ?? NaN,
   roofPrice: roof?.price ?? NaN,
+  friendSpots: FRIEND_SPOTS.length,
+  shortFriendSpots: SHORT_FRIEND_SPOTS.length,
 };
 
 /** A page's text with its numbers in. Throws on a name that isn't a number here. */

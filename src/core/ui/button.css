@@ -62,6 +62,22 @@
   box-shadow: 0 0 0 3px var(--cream-pale);
 }
 
+/* The ring of what a station gives the focus: its title, else its card (the named region around
+   it is far wider). Paint only: room made by padding would wrap a title that fills its card. */
+.lesson h2:focus-visible,
+p.lesson__card:focus-visible,
+section.lesson:focus-visible,
+section.lesson:focus-visible > .lesson__card {
+  outline: 3px solid var(--cream-pale);
+  outline-offset: 4px;
+  /* Brought into sight, the ring comes too. */
+  scroll-margin-block: var(--space-2);
+}
+
+section.lesson:focus-visible:has(> .lesson__card) {
+  outline: none;
+}
+
 .btn:disabled,
 .btn[aria-disabled='true'] {
   cursor: default;
@@ -92,4 +108,10 @@
     border-color: GrayText;
     color: GrayText;
   }
+}
+
+/* Buttons stacked on a station's card, in either subject (#997). The way on already leaves its
+   own gap below (road.css). */
+.lesson__start > .btn:not(.road-next__go) + :is(.btn, .lesson__actions) {
+  margin-top: var(--space-3);
 }

@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { wireWaiting } from '../../../core/fellowship/sampleWords.ts';
 import { Link } from '../../../core/Link.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { WireLink, WireState } from '../../../core/fellowship/wire.ts';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { decode, START_DIT_MS, type Mark } from '../send/decoder.ts';
 import { useDeskAudio, type Audio } from '../send/deskAudio.ts';
-import { Keying, Strip } from '../send/SendDrill.tsx';
+import { Keying, Strip, ReadText } from '../send/SendDrill.tsx';
 import { Sidetone } from '../send/sidetone.ts';
 import { Playback } from './playback.ts';
 import '../lesson/lesson.css';
@@ -25,6 +27,7 @@ export function Wire({ api }: { api: SubjectApi }) {
   const audio = useDeskAudio();
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [friend, setFriend] = useState<Friend | null>(null);
+  const [failed, setFailed] = useState(false);
   /** Counts lines opened, so "Try again" opens a fresh one. */
   const [attempt, setAttempt] = useState(0);
 
@@ -32,13 +35,14 @@ export function Wire({ api }: { api: SubjectApi }) {
     let live = true;
     api.wire.friends().then(
       (f) => live && setFriends(f),
-      () => live && setFriends([]),
+      () => live && setFailed(true),
     );
     return () => {
       live = false;
     };
   }, [api]);
 
+  if (failed) return <FailedCard>Your friends couldn’t be read.</FailedCard>;
   if (!friends) return <p className="lesson__loading">Checking the lines…</p>;
 
   if (friend) {
@@ -92,12 +96,13 @@ export function Wire({ api }: { api: SubjectApi }) {
   );
 }
 
-function stateLine(state: WireState, name: string): string {
+function stateLine(state: WireState, friend: Friend): string {
+  const { name } = friend;
   switch (state) {
     case 'connecting':
       return 'Opening the line…';
     case 'waiting':
-      return `Your line is open. Waiting for ${name} to open theirs.`;
+      return wireWaiting(friend);
     case 'open':
       return `${name} is on the line.`;
     case 'dropped':
@@ -193,15 +198,12 @@ function Line({
         aria-live="polite"
       >
         <span className="wire__lamp" aria-hidden="true" />
-        {stateLine(state, friend.name)}
+        <span className="wire__words">{stateLine(state, friend)}</span>
       </p>
       <div className="lesson__card wood-board wire__theirs">
         <p className="send__read" aria-live="polite">
           <span className="send__read-label">{friend.name} keys</span>
-          <span className="send__read-text" data-testid="wire-heard">
-            {heard.text || (heard.keying ? '' : '…')}
-            {heard.keying && <span className="send__keying" aria-label="keying" />}
-          </span>
+          <ReadText label={`${friend.name} keys`} decoded={heard} testId="wire-heard" />
         </p>
         <Strip marks={[...marks]} downAt={held} now={now} />
       </div>

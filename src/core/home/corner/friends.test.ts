@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+import { inRoom } from '../live.ts';
+import { onSeat } from './friends.ts';
+import { GRIDS } from './grid.ts';
+import { withFigure } from './pictures.ts';
+
+describe('a friend in the corner room (#1026)', () => {
+  it('is kept anywhere on its room’s floor, and never off it', () => {
+    const at = (col: number, row: number, room: 'home' | 'roof' = 'home') => ({
+      id: 'a',
+      room,
+      at: [col, row] as const,
+      seat: null,
+    });
+    for (const room of ['home', 'roof'] as const) {
+      const { cols, rows } = GRIDS[room];
+      expect(inRoom(at(cols - 1, rows - 1, room)), room).toBe(true);
+      expect(inRoom(at(cols, 0, room)), room).toBe(false);
+      expect(inRoom(at(0, rows, room)), room).toBe(false);
+    }
+  });
+
+  it('is drawn over a seat seen from the front, and behind one turned away', () => {
+    const piece = { id: 'home-chair', box: [0, 0, 1, 1], at: [3, 4], size: [1, 1] };
+    const order: (typeof piece | number)[] = [0, piece];
+    onSeat(order as never, 0, 'home-chair', true);
+    expect(order).toEqual([piece, 0]);
+    onSeat(order as never, 0, 'home-chair', false);
+    expect(order).toEqual([0, piece]);
+  });
+
+  it('is drawn behind you on a shared square, and in front from a nearer one', () => {
+    expect(withFigure([], [1, 1], undefined, false, [[1, 1]])).toEqual([0, null]);
+    expect(withFigure([], [1, 1], undefined, false, [[1, 2]])).toEqual([null, 0]);
+  });
+});

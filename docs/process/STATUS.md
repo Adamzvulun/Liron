@@ -2,12 +2,12 @@
 
 Where Waymark stands, and the facts of the environment it is built in. One page: rewrite a line here, don't add a history. What is being worked on is in [the asks](https://github.com/Adamzvulun/Liron/issues?q=is%3Aissue+is%3Aopen+label%3Aask+sort%3Acreated-asc), oldest first (`scripts/asks.sh list`). How the work runs is in [CLAUDE.md](../../.claude/CLAUDE.md).
 
-**Last updated:** 2026-12-22.
+**Last updated:** 2026-12-26.
 
 ## Where we are
 
-- **Live: v1.18.0** (2026-12-12), at waymarrk.com. Arabic is 297 steps in 126 chapters, Morse 75 steps in 10, each to its finale, with the city, Your House, the Market, the Notice Board, the Arena, friends and songs around them. What each release brought: [releases](releases/).
-- **On `dev`, not live:** the keeper's room (`/admin`), which is v1.19.0 and waits for Adam's word ([#861](https://github.com/Adamzvulun/Liron/issues/861)), and the first steps of [the new look](../research/the-new-look-2026-12-22.md#the-one-build-order).
+- **Live: v2.0.0** (2026-12-25), the redrawn city, at waymarrk.com. Arabic is 297 steps in 126 chapters, Morse 75 steps in 10, each to its finale, with the city, Your House, the Market, the Notice Board, the Arena, friends and songs around them, and the keeper's room (`/admin`). What it brought and what isn't proven: [its notes](releases/v2.0.0.md); each release: [releases](releases/).
+- **On `dev`, not live: 2.1.0,** which waits for Adam’s word: choosing your stories, messages to Adam, the What’s new page, your journey, friends’ names on small screens, the combo in more activities, volume sliders, faster first loads, and switches for songs and speech ([notes](releases/v2.1.0.md)). **And 2.2.0:** gentler Morse lessons, a finished Signal Tower lesson played again, and one chapter name in the hall and the journey ([notes](releases/v2.2.0.md)). In the live 2.0.0, your own figure still covers part of a friend’s name on a phone held sideways ([#1478](https://github.com/Adamzvulun/Liron/issues/1478)).
 - **Kept for later, on purpose:** [LATER.md](LATER.md).
 
 ## Where things are
@@ -28,6 +28,6 @@ Free tiers only. The exception is paid Gemini and the Claude API for the songs (
 - **Keys** are set in the environment, never asked for in chat: `GEMINI_API_KEY` (free), `GROQ_KEY` (that is its name here, not `GROQ_API_KEY`), and two for the songs test. The proxy adds Supabase's and Vercel's own tokens: send `Authorization: Bearer proxy-injected`. A new key loads only in a new session.
 - **npm:** Node 22's npm crashes when it resolves vitest's optional peers. Installing from the lockfile works; to change a dependency run `npx -y npm@12.2.1 install …`. Versions are exact, and at least two weeks old.
 - **Playwright** stays at the pre-installed version (1.63.0); never run `playwright install`.
-- **Worktrees:** link `node_modules` from the main checkout, and give each its own `E2E_PORT`.
+- **Worktrees:** link `node_modules` from the main checkout, and give each its own `E2E_PORT`. When the lockfile differs, `rm node_modules` (the link) before `npm ci`: through the link it empties the main checkout's, for every worktree.
 - **Free limits:** Gemini counts per project, not per key; `gemini-3.6-flash` gives 20 requests a day and answers 503 when busy. Its paid prices double on 2027-01-01. Groq gives 2,000 requests a day and 7,200 seconds of audio an hour.
 - **The deck's format** (`.apkg`, zstd inside): `sources/research/gemini-speech/prep.py`, where the sources are present.

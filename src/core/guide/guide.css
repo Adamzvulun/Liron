@@ -1,35 +1,35 @@
-/* Nour speaking (the-guide.md §3.2): a dark board at the bottom of the square; on a phone,
-   just under the HUD. Never a dialog: the square stays usable around it. */
+/* Nour speaking (the-guide.md §3.2): a dark board in one row, where the keeper's message goes;
+   on an upright phone in the next step's place. Never a dialog: the square stays usable around
+   it (docs/design/redrawn-v0/square-layout.md, rule 8). */
 .guide {
   position: fixed;
   z-index: 8;
-  left: 16px;
-  bottom: 16px;
+  top: 82px;
+  left: 50%;
+  translate: -50%;
   box-sizing: border-box;
-  width: min(calc(100% - 32px), 460px);
+  width: min(640px, 100% - 32px);
   display: flex;
   gap: 12px;
-  align-items: flex-start;
+  align-items: center;
   padding: 4px;
 }
 
-/* Away from the sign Nour talks about (introductions.ts, cardSide). */
-.guide--right {
-  left: auto;
-  right: 16px;
+.city--short .guide {
+  top: 4px;
+  width: min(760px, 100% - 16px);
 }
 
-/* A phone puts the card just under the HUD, over the sky. Above the dock it hid the ground,
-   where every place Nour introduces stands: on a 375×667 screen it covered the Notice Board
-   whole while Nour talked about it. The HUD's box (the overlay, relative on a phone) is its
-   anchor, so it follows the HUD's height. */
 .city--pan .guide {
   position: absolute;
-  top: calc(100% + 8px);
-  bottom: auto;
+  top: auto;
+  bottom: 0;
   left: 8px;
   right: 8px;
+  translate: none;
   width: auto;
+  gap: 8px;
+  padding: 0;
 }
 
 .guide__face {
@@ -44,29 +44,208 @@
 .guide__body {
   flex: 1;
   min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 8px;
+  align-items: center;
 }
 
 .guide__name {
+  grid-area: 1 / 1;
   margin: 0;
   font-family: var(--font-display);
   font-size: 18px;
 }
 
 .guide__text {
-  margin: 2px 0 10px;
+  grid-area: 2 / 1;
+  margin: 2px 0 0;
   font-size: 17px;
   line-height: 1.4;
 }
 
 .guide__buttons {
+  grid-area: 1 / 2 / span 2 / auto;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
 
+/* Upright: the name and the buttons on the first line, the words under them. */
+.city--pan .guide__buttons {
+  grid-area: 1 / 2;
+}
+
+.city--pan .guide__text {
+  grid-area: 2 / 1 / auto / -1;
+}
+
+/* Meeting Nour (#963): a big portrait, the job under the name, the buttons under the words. */
+.guide.guide--meet {
+  align-items: flex-start;
+  padding: 8px;
+  /* Very large text: the card scrolls; the arrows scroll it from a button. */
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
+}
+
+/* On a computer: from 200 px left of the middle, well clear of the Arena's sign (fonts, and so
+   signs, differ by a few px between machines), and wide enough that the words take three lines
+   and leave room over the signs under it. */
+.city:not(.city--pan) .guide.guide--meet {
+  left: max(16px, 50% - 200px);
+  translate: none;
+  width: min(520px, 100% - max(16px, 50% - 200px) - 16px);
+}
+
+.guide.guide--meet .guide__face {
+  width: 92px;
+  height: 92px;
+}
+
+.guide__job {
+  grid-area: 2 / 1;
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--lamplight);
+}
+
+.guide.guide--meet .guide__text {
+  grid-area: 3 / 1 / auto / -1;
+}
+
+/* A button moves down a row, or wraps its words, before it spills. */
+.guide.guide--meet .guide__buttons {
+  grid-area: 4 / 1 / auto / -1;
+  margin-top: 8px;
+  flex-wrap: wrap;
+  padding: 0 5px 5px; /* room for the focus ring: a scrolling card clips at its edge */
+}
+
+/* Upright: tight, since Nour stands just above the card. */
+.city--pan .guide.guide--meet {
+  padding: 0;
+  border-width: 8px; /* the board's frame stays 14 px; the words reach into it */
+  max-height: 100%;
+}
+
+.city--pan .guide--meet .guide__job {
+  line-height: 1.25;
+}
+
+/* The words keep the next steps' size (`.city--pan .guide__text`, below), set close so the card
+   stays under Nour. */
+.city--pan .guide.guide--meet .guide__text {
+  line-height: 1.2;
+}
+
+/* Except at 348 to 363 px wide and 640 to 719 px high, where they wrap once more and the card
+   would reach the ring: 14 px there. */
+@media (min-width: 21.75em) and (max-width: 22.6875em) and (min-height: 40em) and (max-height: 44.9375em) {
+  .city--pan .guide--meet .guide__name,
+  .city--pan .guide.guide--meet .guide__text {
+    font-size: var(--text-sm);
+  }
+}
+
+.city--pan .guide.guide--meet .guide__buttons {
+  margin: 0 0 0 -105px; /* under the portrait too (92 px and the gap): one row */
+}
+
+/* Narrow or low phones: the card lies over the dock for this one step, or it would lie on Nour.
+   In em (347 and 639 px), so larger browser text counts as a lower phone. The covered links leave
+   the Tab order; the dock stays painted behind the card's edges. */
+@media (max-width: 21.6875em), (max-height: 39.9375em) {
+  .city--pan .guide.guide--meet {
+    bottom: -62px;
+    max-height: calc(100% + 62px);
+  }
+
+  .city--pan:has(.guide--meet) .city__dock > * {
+    visibility: hidden;
+  }
+}
+
+/* A computer 720 px tall (#1472): the square stands further back and its signs higher, so the
+   tall card is wider, with the buttons beside the words, and ends above them. */
+@media (min-width: 62em) and (max-height: 46em) {
+  .city:not(.city--pan) .guide.guide--meet {
+    left: 50%;
+    translate: -50%;
+    width: min(760px, 100% - 16px);
+  }
+
+  .city:not(.city--pan) .guide.guide--meet .guide__text {
+    grid-area: 3 / 1;
+  }
+
+  .city:not(.city--pan) .guide.guide--meet .guide__buttons {
+    grid-area: 1 / 2 / span 3 / auto;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 0;
+  }
+}
+
+/* A sideways phone, or a computer window where the tall card would lie on Nour's ring or a sign
+   (a wide one shows the signs higher, a narrow one has the Arena's nearer the middle): a smaller
+   portrait, the buttons beside the words. In em, so it follows the browser's text size. */
+@media (max-height: 500px),
+  (max-height: 44em),
+  (min-aspect-ratio: 9/5) and (max-height: 50em),
+  (max-width: 979px) and (max-height: 52em) {
+  .city:not(.city--pan) .guide.guide--meet {
+    top: 4px;
+    left: 50%;
+    translate: -50%;
+    width: min(760px, 100% - 16px);
+    padding: 0;
+    border-width: 8px;
+    max-height: calc(100dvh - 8px);
+  }
+
+  .city:not(.city--pan) .guide.guide--meet .guide__face {
+    width: 72px;
+    height: 72px;
+  }
+
+  .city:not(.city--pan) .guide.guide--meet .guide__text {
+    grid-area: 3 / 1;
+    line-height: 1.25;
+  }
+
+  /* One over the other, so the words get the width. */
+  .city:not(.city--pan) .guide.guide--meet .guide__buttons {
+    grid-area: 1 / 2 / span 3 / auto;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 0;
+  }
+}
+
+/* A sideways phone: at the next steps' 17 px the compact card would cover more of the signs. */
+@media (max-height: 31.25em) {
+  .city:not(.city--pan) .guide.guide--meet .guide__text {
+    font-size: var(--text-sm);
+  }
+}
+
+/* The compact card lies over the top bar, so the bar steps aside for this one step, out of the Tab
+   order too (step two brings it back). From 100em (1600 px) the plate and the purse stand clear. */
+@media (max-height: 500px) and (max-width: 100em),
+  (max-height: 44em) and (max-width: 100em),
+  (min-aspect-ratio: 9/5) and (max-height: 50em) and (max-width: 100em),
+  (max-width: 979px) and (max-height: 52em) {
+  .city:not(.city--pan):has(.guide--meet) .lobby__top {
+    visibility: hidden;
+  }
+}
+
 /* What a line points at: a thick lamplit ring with a dark edge, so it reads on any ground and
    not by color alone, and a slow pulse (none with reduced motion). */
-:root[data-guide-point='compass'] :is(.hud__compass, .hud__quests),
+:root[data-guide-point='nour'] .city__nour,
+:root[data-guide-point='compass'] .square-next.is-in,
 :root[data-guide-point='top-bar'] :is(.hud__player, .hud__purse),
 :root[data-guide-point='places'] :is(.city__plaque, .city__dock) {
   outline: 4px solid var(--lamplight);
@@ -74,6 +253,26 @@
   box-shadow: 0 0 0 10px rgb(36 22 14 / 55%);
   border-radius: 12px;
   animation: guide-point 1.6s ease-in-out infinite;
+}
+
+/* Nour's ring holds still on a touch screen: nothing on the square moves for good there. */
+@media (hover: none) {
+  :root[data-guide-point='nour'] .city__nour {
+    animation: none;
+  }
+}
+
+/* A keyboard's mark still shows on the ringed Nour. */
+:root[data-guide-point='nour'] .city__nour:focus-visible {
+  outline-color: var(--ink);
+  box-shadow: 0 0 0 12px var(--lamplight);
+}
+
+/* High contrast drops the shadow and picks the colors: the shape has to say it. */
+@media (forced-colors: active) {
+  :root[data-guide-point='nour'] .city__nour:focus-visible {
+    outline: 8px double;
+  }
 }
 
 /* The dock sits on the screen's edge: its ring goes inside, and holds still. */
@@ -84,12 +283,26 @@
   animation: none;
 }
 
-/* A phone keeps the card short, so the square shows above it. */
-.city--pan .guide {
-  gap: 10px;
-  padding: 0;
+/* A phone's next-step bar is the window's own width: its ring goes inside too. */
+:root[data-guide-point='compass'] .city--pan .square-next {
+  outline-offset: -6px;
+  box-shadow: none;
+  border-radius: 0;
+  animation: none;
 }
 
+/* A sideways phone: while she rings the places or the top bar the next step steps aside, and
+   talking of the top bar she stands low (#1011). */
+:root:is([data-guide-point='top-bar'], [data-guide-point='places']) .city--short .square-next {
+  visibility: hidden;
+}
+
+:root[data-guide-point='top-bar'] .city--short .guide {
+  top: auto;
+  bottom: 16px;
+}
+
+/* A phone keeps the card short, so the square shows above it. */
 .city--pan .guide__face {
   width: 44px;
   height: 44px;
@@ -100,9 +313,59 @@
 }
 
 .city--pan .guide__text {
-  margin-bottom: 6px;
   font-size: 15px;
   line-height: 1.35;
+}
+
+/* A very narrow upright phone (a small one zoomed in): her face and name, then the words and the
+   buttons on rows of their own, and the card scrolls if it is higher than its room. */
+@container (max-width: 309px) {
+  .city--pan .guide {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  .city--pan .guide__body {
+    display: contents;
+  }
+
+  .city--pan .guide__name {
+    grid-area: 1 / 2;
+  }
+
+  .city--pan .guide__face {
+    grid-area: 1 / 1;
+  }
+
+  .city--pan .guide__text {
+    grid-area: 2 / 1 / auto / -1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .city--pan .guide__buttons {
+    grid-area: 3 / 1 / auto / -1;
+    flex-wrap: wrap;
+  }
+}
+
+/* The meeting there too: the small face beside the name and the job, the buttons under the words. */
+@container (max-width: 309px) {
+  .city--pan .guide.guide--meet .guide__face {
+    grid-area: 1 / 1 / span 2;
+    width: 44px;
+    height: 44px;
+  }
+
+  .city--pan .guide--meet .guide__job {
+    grid-area: 2 / 2;
+  }
+
+  .city--pan .guide.guide--meet .guide__buttons {
+    margin: 4px 0 0;
+  }
 }
 
 @keyframes guide-point {
@@ -112,7 +375,8 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  :root[data-guide-point='compass'] :is(.hud__compass, .hud__quests),
+  :root[data-guide-point='nour'] .city__nour,
+  :root[data-guide-point='compass'] .square-next.is-in,
   :root[data-guide-point='top-bar'] :is(.hud__player, .hud__purse),
   :root[data-guide-point='places'] :is(.city__plaque, .city__dock) {
     animation: none;
@@ -162,4 +426,20 @@
   grid-column: 2;
   grid-row: 2 / span 2;
   align-self: end;
+  white-space: nowrap;
+}
+
+/* A sideways phone: less frame above and below, so three lines end above the signs (#1472). */
+.city--short .guide.wood-board:not(.guide--meet) {
+  padding-block: 4px;
+  border-block-width: 4px;
+  border-image-width: 4px 14px;
+}
+
+/* The narrowest wrap to three lines: up to the very top, with no padding. */
+@container (max-width: 639px) {
+  :root:not([data-guide-point='top-bar']) .city--short .guide.wood-board:not(.guide--meet) {
+    top: 0;
+    padding-block: 0;
+  }
 }

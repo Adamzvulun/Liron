@@ -1,15 +1,45 @@
-import { useEffect, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { useEffect, useRef, useState, type Ref } from 'react';
+import { ownSession } from '../auth/pageAccount.ts';
+import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
-import { MAX_GEMS, MAX_GOLD, MAX_NOTE, giftArgs, refusalText } from './playerGift.ts';
+import {
+  GIFT_WAIT_MS,
+  MAX_GEMS,
+  MAX_GOLD,
+  MAX_NOTE,
+  giftArgs,
+  giftFor,
+  giftPaid,
+  giftRefusal,
+  maybePaid,
+  notPaid,
+  refusalText,
+} from './playerGift.ts';
 import { NAMES } from './players.ts';
+import { giftAmounts } from './history.ts';
 import { send } from './messageApi.ts';
 import { manageUser } from './requests.ts';
+import { useDraft } from './draft.ts';
+import { SIGNED_OUT, trouble, waiting } from './noAnswer.ts';
+import { SignInAgain } from './SignInAgain.tsx';
 
-type Client = Pick<SupabaseClient, 'rpc' | 'auth'>;
+type Client = Pick<Db, 'rpc' | 'auth'>;
 /** What must be typed to delete: the player’s name, or “delete” when they have none. */
 const confirmWord = (name: string) => name || 'delete';
 type Result = { ok: boolean; text: string } | null;
+/** The card an action was pressed in, where its answer goes. */
+type Card = 'reset' | 'access' | 'delete';
+
+/** Always on the page, so a screen reader hears it fill. */
+function Answer({ id, result, ref }: { id: string; result: Result; ref?: Ref<HTMLDivElement> }) {
+  return (
+    <div id={id} ref={ref} className="admin-act__answer">
+      <p role="status">{result?.ok ? result.text : ''}</p>
+      {result && !result.ok && <p role="alert">{result.text}</p>}
+      <SignInAgain after={result?.text} />
+    </div>
+  );
+}
 
 export function PlayerActionsView({
   name,
@@ -23,7 +53,10 @@ export function PlayerActionsView({
   gems,
   note,
   valid,
+  giving,
+  giftResult,
   result,
+  answerRef,
   onAsk,
   onReset,
   onField,
@@ -44,7 +77,11 @@ export function PlayerActionsView({
   gems: string;
   note: string;
   valid: boolean;
-  result: Result;
+  giving: boolean;
+  giftResult: Result;
+  result: (NonNullable<Result> & { card: Card }) | null;
+  /** The gift’s answer on the page, to tell whether the keeper can see it. */
+  answerRef?: Ref<HTMLDivElement>;
   onAsk: (subject: string | null) => void;
   onReset: (subject: string) => void;
   onField: (f: 'gold' | 'gems' | 'note', v: string) => void;
@@ -54,6 +91,9 @@ export function PlayerActionsView({
   onTyped: (v: string) => void;
   onDelete: () => void;
 }) {
+  const answer = (card: Card) => (
+    <Answer id={`${card}-answer`} result={result?.card === card ? result : null} />
+  );
   if (gone) return <p role="status">{result?.text}</p>;
   return (
     <>
@@ -91,11 +131,13 @@ export function PlayerActionsView({
         <button
           type="button"
           className="admin__tab admin__tab--primary"
-          disabled={!valid}
+          // Not `disabled`: that drops keyboard focus while the gift is on its way.
+          aria-disabled={!valid || busy || undefined}
           onClick={onGift}
         >
-          Give
+          {giving ? 'Giving…' : 'Give'}
         </button>
+        <Answer id="gift-answer" result={giftResult} ref={answerRef} />
       </section>
       <section className="admin-card admin-act" aria-labelledby="act-reset">
         <h4 id="act-reset">Reset a road</h4>
@@ -106,7 +148,12 @@ export function PlayerActionsView({
               {asking === subject ? (
                 <>
                   <span role="status">Reset {NAMES[subject] ?? subject} for this player?</span>{' '}
-                  <button type="button" className="admin__tab" onClick={() => onReset(subject)}>
+                  <button
+                    type="button"
+                    className="admin__tab"
+                    aria-disabled={busy || undefined}
+                    onClick={() => onReset(subject)}
+                  >
                     Yes, reset
                   </button>{' '}
                   <button
@@ -131,6 +178,7 @@ export function PlayerActionsView({
             </li>
           ))}
         </ul>
+        {answer('reset')}
       </section>
       <section className="admin-card admin-act" aria-labelledby="act-access">
         <h4 id="act-access">Access and account</h4>
@@ -142,7 +190,8 @@ export function PlayerActionsView({
           <button
             type="button"
             className="admin__tab"
-            disabled={busy}
+            // Not `disabled`, as with Give.
+            aria-disabled={busy || undefined}
             onClick={() => onAccess(false)}
           >
             Switch off
@@ -150,12 +199,13 @@ export function PlayerActionsView({
           <button
             type="button"
             className="admin__tab"
-            disabled={busy}
+            aria-disabled={busy || undefined}
             onClick={() => onAccess(true)}
           >
             Switch on
           </button>
         </div>
+        {answer('access')}
       </section>
       <section className="admin-danger" aria-labelledby="act-danger">
         <h4 id="act-danger">Danger</h4>
@@ -202,9 +252,8 @@ export function PlayerActionsView({
             Delete account
           </button>
         )}
+        {answer('delete')}
       </section>
-      <p role="status">{result?.ok ? result.text : ''}</p>
-      {result && !result.ok && <p role="alert">{result.text}</p>}
     </>
   );
 }
@@ -215,6 +264,8 @@ export function PlayerActions({
   roads,
   client = supabase,
   onManaged,
+  onGifted,
+  onChanged,
 }: {
   player: string;
   name: string;
@@ -222,10 +273,17 @@ export function PlayerActions({
   client?: Client | null;
   /** Tells the page what changed, so its list and header stay true. */
   onManaged?: (action: 'ban' | 'unban' | 'delete') => void;
+  /** A gift was paid: the amounts shown are old. */
+  onGifted?: () => void;
+  /** A gift, reset or access switch was answered, or wasn't: it may have gone through either way. */
+  onChanged?: () => void;
 }) {
   const [asking, setAsking] = useState<string | null>(null);
   const [form, setForm] = useState({ gold: '', gems: '', note: '' });
-  const [result, setResult] = useState<Result>(null);
+  const [giving, setGiving] = useState(false);
+  const [giftResult, setGiftResult] = useState<Result>(null);
+  const [result, setResult] = useState<(NonNullable<Result> & { card: Card }) | null>(null);
+  const answer = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [typed, setTyped] = useState('');
@@ -235,48 +293,146 @@ export function PlayerActions({
   useEffect(() => {
     if (focus) document.getElementById(focus.id)?.focus();
   }, [focus, asking]);
+  // The answer comes into view by the smallest scroll, with no motion. Focus stays on Give, so no
+  // field (or a phone's keyboard) takes its place.
+  useEffect(() => {
+    if (giftResult) document.getElementById('gift-answer')?.scrollIntoView({ block: 'nearest' });
+  }, [giftResult]);
+  useEffect(() => {
+    if (result)
+      document.getElementById(`${result.card}-answer`)?.scrollIntoView({ block: 'nearest' });
+  }, [result]);
+  // A “Gave …” that arrived out of sight: its key is forgotten once it has been on screen.
+  const unseen = useRef<object | null>(null);
+  useEffect(() => {
+    if (!answer.current) return;
+    const watch = new IntersectionObserver((seen) => {
+      if (!unseen.current || !seen.some((e) => e.isIntersecting)) return;
+      giftPaid(unseen.current);
+      unseen.current = null;
+    });
+    watch.observe(answer.current);
+    return () => watch.disconnect();
+  }, []);
   const args = giftArgs(player, form.gold, form.gems, form.note);
+  useDraft(
+    'gift',
+    !gone && !giving && !!(form.gold || form.gems || form.note),
+    !!args && maybePaid(args),
+  );
   const manage = (action: 'ban' | 'unban' | 'delete', ok: string, after?: () => void) => {
     if (!client || busy) return; // a double tap sends once
     setBusy(true);
     setResult(null);
-    client.auth
-      .getSession()
-      .then(({ data }) => {
-        if (!data.session) throw new Error('signed out');
-        return manageUser(action, player, data.session.access_token);
+    const card = action === 'delete' ? 'delete' : 'access';
+    ownSession(client)
+      .then((session) => {
+        if (!session) throw new Error('signed out');
+        return manageUser(action, player, session.access_token);
       })
       .then(() => {
-        setResult({ ok: true, text: ok });
+        setResult({ card, ok: true, text: ok });
         after?.();
         onManaged?.(action);
       })
       .catch((e: unknown) => {
         const text = e instanceof Error ? e.message : '';
+        const why = trouble(text);
         setResult({
+          card,
           ok: false,
-          text: text.endsWith(' 403')
-            ? 'Couldn’t do that: this is an admin, or you.'
-            : text.endsWith(' 404')
-              ? 'That account no longer exists.'
-              : 'Couldn’t do that. Try again later.',
+          text:
+            why === 'signedOut'
+              ? `${SIGNED_OUT}, so nothing was changed.`
+              : why === 'noAnswer'
+                ? 'No answer. That may have gone through.'
+                : text.endsWith(' 403')
+                  ? 'Couldn’t do that: this is an admin, or you.'
+                  : text.endsWith(' 404')
+                    ? 'That account no longer exists.'
+                    : 'Couldn’t do that. Try again later.',
         });
       })
-      .finally(() => setBusy(false));
+      .finally(() => {
+        setBusy(false);
+        if (action !== 'delete') onChanged?.();
+      });
   };
-  const run = (fn: string, a: Record<string, unknown>, ok: string, after?: () => void) => {
+  const run = (fn: string, a: Record<string, unknown>, ok: string) => {
     if (!client || busy) return; // a double tap sends once
     setBusy(true);
     setResult(null);
-    send(client, fn, a)
+    send(client, fn, a, waiting())
       .then(() => {
-        setResult({ ok: true, text: ok });
-        after?.();
+        setResult({ card: 'reset', ok: true, text: ok });
       })
-      .catch((e: unknown) =>
-        setResult({ ok: false, text: refusalText(e instanceof Error ? e.message : '') }),
-      )
-      .finally(() => setBusy(false));
+      .catch((e: unknown) => {
+        console.warn('player: reset', e);
+        const message = e instanceof Error ? e.message : '';
+        const why = trouble(message);
+        setResult({
+          card: 'reset',
+          ok: false,
+          text:
+            why === 'signedOut'
+              ? `${SIGNED_OUT}, so nothing was reset.`
+              : why === 'noAnswer'
+                ? 'No answer. The road may have been reset.'
+                : refusalText(message),
+        });
+      })
+      .finally(() => {
+        setBusy(false);
+        onChanged?.();
+      });
+  };
+  const give = () => {
+    if (!client || busy || !args) return; // a double tap sends once
+    unseen.current = null;
+    const sent = giftFor(args);
+    const was = form;
+    const gift = giftAmounts(args.p_gold, args.p_gems).join(' and ');
+    if (sent.late) {
+      // Say so and send nothing. The form empties, so a double tap can’t send a second one.
+      giftPaid(args);
+      setForm({ gold: '', gems: '', note: '' });
+      setGiftResult({
+        ok: true,
+        text: `Your earlier gift of ${gift} with that reason had already gone through, so nothing more was sent. To give it a second time, fill it in again.`,
+      });
+      return;
+    }
+    sent.tries++;
+    setBusy(true);
+    setGiving(true);
+    setGiftResult(null);
+    send(client, 'admin_gift', { ...args, p_key: sent.key }, AbortSignal.timeout(GIFT_WAIT_MS))
+      .then(() => {
+        // Nobody to see it (the page left, or its tab hidden): the key stays, to say so next time.
+        if (answer.current?.getClientRects().length) giftPaid(args);
+        else {
+          sent.late = true;
+          unseen.current = args;
+        }
+        onGifted?.();
+        setGiftResult({ ok: true, text: `Gave ${gift}.` });
+        // Only what was sent is cleared: what was typed meanwhile stays.
+        setForm((o) => ({
+          gold: o.gold === was.gold ? '' : o.gold,
+          gems: o.gems === was.gems ? '' : o.gems,
+          note: o.note === was.note ? '' : o.note,
+        }));
+      })
+      .catch((e: unknown) => {
+        const message = e instanceof Error ? e.message : '';
+        if (notPaid(message)) sent.tries--;
+        setGiftResult({ ok: false, text: giftRefusal(message, gift, sent.tries > 0) });
+      })
+      .finally(() => {
+        setBusy(false);
+        setGiving(false);
+        onChanged?.();
+      });
   };
   return (
     <PlayerActionsView
@@ -289,12 +445,16 @@ export function PlayerActions({
       asking={asking}
       {...form}
       valid={args !== null}
+      giving={giving}
+      giftResult={giftResult}
       result={result}
+      answerRef={answer}
       onAsk={(s) => {
         setAsking(s);
         setFocus({ id: s ? 'reset-keep' : `reset-${asking}` });
       }}
       onReset={(s) => {
+        if (busy) return; // the question stays until it can be answered
         setAsking(null);
         setFocus({ id: `reset-${s}` });
         run('admin_reset_progress', { p_player: player, p_subject: s }, `Reset ${NAMES[s] ?? s}.`);
@@ -311,13 +471,7 @@ export function PlayerActions({
         manage('delete', `Deleted ${name || 'the account'}.`, () => setGone(true))
       }
       onField={(f, v) => setForm((o) => ({ ...o, [f]: v }))}
-      onGift={() =>
-        args &&
-        run('admin_gift', args, `Gave ${args.p_gold} gold and ${args.p_gems} gems.`, () => {
-          setForm({ gold: '', gems: '', note: '' });
-          setFocus({ id: 'gift-gold' }); // Give is disabled again, so focus would be lost
-        })
-      }
+      onGift={give}
     />
   );
 }

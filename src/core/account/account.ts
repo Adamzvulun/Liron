@@ -1,5 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { ownSession } from '../auth/pageAccount.ts';
+import type { Db } from '../auth/db.ts';
+import { asOwner, signOutHere } from '../auth/accounts.ts';
 import { signInRefused } from '../auth/signIn.ts';
+import { GOODBYE_KEY } from './goodbye.ts';
 
 // Take your data and leave (task 10.2, #500): the player's own rows, read with their own session
 // under row-level security, and deleting the account through the database (docs/process/FRIENDS.md).
@@ -41,6 +44,7 @@ const MY_CALLS = [
   'my_song_fixes',
   'fellowship',
   'my_records',
+  'my_messages',
 ] as const;
 /**
  * Player tables left out of the file, and why. supabase/tests/isolation.test.ts checks that every
@@ -51,7 +55,7 @@ export const NOT_INCLUDED: Record<string, string> = {
   speech_checks: 'a daily counter',
   song_checks: 'a daily counter',
   partner_replies: 'a daily counter',
-  chat_lines: 'a daily counter; chats themselves aren’t stored',
+  chat_lines: 'a daily counter; whole chats aren’t saved',
   voice_lines: 'a daily counter; the voices aren’t stored',
   content_licensees: 'the licence switch',
   fellowship_limits: 'a daily counter',
@@ -66,12 +70,13 @@ export const NOT_INCLUDED: Record<string, string> = {
   friendships: 'in the file as fellowship',
   song_claims: 'a daily counter',
   song_pastes: 'a counter: no one can read it',
+  player_messages: 'in the file as my_messages',
   error_log: 'our own crash log: no one can read it, and it holds nothing you typed',
 };
 const PAGE = 1000;
 
 /** The player's own rows, by table (and the lists friends wrote to them). Throws if any read fails. */
-export async function readMyData(client: SupabaseClient): Promise<Record<string, unknown>> {
+export async function readMyData(client: Db): Promise<Record<string, unknown>> {
   const data: Record<string, unknown> = {};
   for (const [table, ...order] of MY_TABLES) {
     const rows: unknown[] = [];
@@ -104,9 +109,6 @@ export function saveJson(name: string, data: unknown) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-/** Set once an account is gone, so the next page shows the goodbye. `public/first.js` reads it too. */
-export const GOODBYE_KEY = 'waymark:goodbye';
-
 /** What the player must type to confirm the deletion. */
 export const DELETE_WORD = 'DELETE';
 /** Whether the typed word counts: exactly DELETE, in capitals (spaces around it are forgiven). */
@@ -116,15 +118,14 @@ export const deleteWordOk = (typed: string) => typed.trim() === DELETE_WORD;
  * Deletes the signed-in account after asking for the password again; null when it's gone, else
  * what to tell the player. Nothing is deleted unless the password was right. There is no undo.
  */
-export async function deleteAccount(
-  client: SupabaseClient,
-  password: string,
-): Promise<string | null> {
+export async function deleteAccount(client: Db, password: string): Promise<string | null> {
   try {
-    const { data } = await client.auth.getSession();
-    const email = data.session?.user.email;
-    if (!email) return 'Sign in again first, then try once more.';
-    const again = await client.auth.signInWithPassword({ email, password });
+    // Null on a page another account has taken over: no password goes out for that one (#1146).
+    const user = (await ownSession(client))?.user;
+    const email = user?.email;
+    if (!user || !email) return 'Sign in again first, then try once more.';
+    // Answered after a Sign out or a Switch, it rejects: nothing is signed back in or deleted.
+    const again = await asOwner(() => client.auth.signInWithPassword({ email, password }));
     if (again.error)
       return again.error.code === 'invalid_credentials' || again.error.status === 400
         ? 'That password isn’t right.'
@@ -133,9 +134,14 @@ export async function deleteAccount(
     if (error) return 'Couldn’t delete your account. Nothing was removed. Try again.';
     // The account is gone: whatever fails now must not say otherwise.
     try {
-      // Read by the page that follows, which says goodbye.
-      globalThis.sessionStorage?.setItem(GOODBYE_KEY, '1');
-      await client.auth.signOut({ scope: 'local' });
+      // Read by the page that follows, which says goodbye. With site data blocked it throws, and
+      // signing out must still follow (#1210).
+      try {
+        globalThis.sessionStorage?.setItem(GOODBYE_KEY, '1');
+      } catch (e) {
+        console.error('Waymark: keeping the goodbye note failed', e);
+      }
+      await signOutHere(client, user.id);
     } catch {
       // The login is already deleted; the next page load finds no session.
     }
@@ -145,8 +151,8 @@ export async function deleteAccount(
   }
 }
 
-/** What Settings' danger area calls, bound to the signed-in client. */
-export const supabaseAccount = (client: SupabaseClient) => ({
+/** What Settings' last rows call, bound to the signed-in client. */
+export const supabaseAccount = (client: Db) => ({
   download: () =>
     readMyData(client).then(
       (data) => {

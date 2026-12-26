@@ -42,6 +42,8 @@
 
 /* Gifts in the Market: a quiet way to pick a friend under a ware. */
 .gift {
+  /* A long one-word name breaks inside its ware's column. */
+  overflow-wrap: anywhere;
   display: grid;
   gap: var(--space-1);
   justify-items: inherit;
@@ -61,7 +63,26 @@
   gap: var(--space-2);
 }
 
+/* The ring stands clear of the words. */
+.gift__friends:focus-visible {
+  outline-offset: 4px;
+}
+
+/* In the flow before it has words: a change of `position` as they come stops the browser holding
+   the reader's place, and what is on screen jumps. */
+.gift__friends ~ .market__said:empty {
+  position: static;
+}
+
 .gift__ask {
   flex-basis: 100%;
   margin: 0;
+}
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  .together__rope > span {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
 }

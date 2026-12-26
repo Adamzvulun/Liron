@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { CoinIcon } from '../player/icons.tsx';
+import { leagueRule } from './sampleWords.ts';
 import {
   leagueVsLast,
   ordinal,
@@ -95,10 +96,7 @@ export function WeeklyLeague({
             {problem}
           </p>
         )}
-        <p className="panel__note">
-          Each week’s top 3 earn 30 gold, the next 5 earn 20, and the next 5 earn 10. Collect it
-          here the week after.
-        </p>
+        <p className="panel__note">{leagueRule(league.rows)}</p>
       </div>
     </Panel>
   );

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import { Spark } from './charts.tsx';
 import { supabase } from '../auth/supabase.ts';
 import { isHappening, markFixed } from './errorFixed.ts';
@@ -15,7 +15,7 @@ export type ErrorGroup = {
   /** Counts for the last 14 UTC days, oldest first. */
   per_day?: number[];
 };
-type Client = Pick<SupabaseClient, 'rpc'>;
+type Client = Pick<Db, 'rpc'>;
 type State = ErrorGroup[] | 'loading' | 'error';
 
 const keyOf = (g: ErrorGroup) => `${g.message}\n${g.version}`;

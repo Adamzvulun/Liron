@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { parseProgress, unlockedChars, type MorseProgress } from '../lesson/progress.ts';
 import { scoreCopy, type RunScore } from '../lesson/score.ts';
@@ -32,7 +32,10 @@ import { useDeskAudio, type Audio } from './deskAudio.ts';
 import '../lesson/lesson.css';
 import './send.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 // The telegraph table (#35, #36, #37): key a short text with the space bar or the brass key,
 // hear it as you key, watch the tower read it, then see how clean your fist is.
@@ -66,6 +69,7 @@ export function SendDrill({
   /** Opens the wire to a friend (task 3.6); offered once the player has a friend. */
   onWire?: () => void;
 }) {
+  const replay = usePlayingAgain() !== null;
   const [hasFriend, setHasFriend] = useState(false);
   useEffect(() => {
     let live = true;
@@ -95,11 +99,7 @@ export function SendDrill({
   }, [api]);
 
   if (failed) {
-    return (
-      <p className="lesson__card wood-board">
-        The tower’s records couldn’t be read. Check your connection and reload the page.
-      </p>
-    );
+    return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
   if (!progress) return <p className="lesson__loading">Lighting the lamps…</p>;
   const letters = unlockedChars(progress);
@@ -175,7 +175,9 @@ export function SendDrill({
     <section className="lesson send" aria-label="Sending practice">
       {saveFailed && (
         <p className="lesson__warning" role="alert">
-          Your drill couldn’t be saved. Check your connection and try again.
+          {replay
+            ? REPLAY_NOT_SAVED
+            : 'Your drill couldn’t be saved. Check your connection and try again.'}
         </p>
       )}
       {stage.kind === 'intro' && (
@@ -368,6 +370,86 @@ export function Keying({
     onDone(marks, (last.up - (started.current ?? last.down)) / 1000);
   };
 
+  // The text moves along with the player: the row of the letter asked for is on top of its
+  // window, or second where three rows show. It waits a moment, so the last letter's mark is seen.
+  const words = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const box = words.current;
+    const letters = box?.querySelectorAll<HTMLElement>('.send__char');
+    const here = letters?.[Math.min(sent.length, letters.length - 1)];
+    const last = letters?.[letters.length - 1];
+    if (!box || !here || !last) return;
+    const measure = () =>
+      box.toggleAttribute('data-long', last.offsetTop + last.offsetHeight > box.clientHeight);
+    measure();
+    const follow = () => {
+      measure();
+      const row = here.offsetHeight + parseFloat(getComputedStyle(box).rowGap);
+      box.scrollTop = here.offsetTop - (box.clientHeight > 3 * here.offsetHeight ? row : 0);
+    };
+    const seen =
+      here.offsetTop >= box.scrollTop &&
+      here.offsetTop + here.offsetHeight <= box.scrollTop + box.clientHeight;
+    const wait = setTimeout(follow, seen ? 300 : 0);
+    window.addEventListener('resize', follow);
+    return () => {
+      clearTimeout(wait);
+      window.removeEventListener('resize', follow);
+    };
+    // decoded.text: every letter read brings back a window the player scrolled.
+  }, [sent.length, decoded.text, text]);
+
+  // Where the three buttons wrap, Hear it takes the first row, under the key's middle: a thumb
+  // that slips off the key must not wipe the line. CSS can't tell that a row has wrapped, so it is
+  // measured, and the order is changed in the page itself: Tab goes as the eye does (WCAG 2.4.3).
+  const actions = useRef<HTMLDivElement>(null);
+  const [stacked, setStacked] = useState(false);
+  useLayoutEffect(() => {
+    const row = actions.current;
+    if (!row || free || onEdge) return;
+    const buttons = [...row.querySelectorAll('button')];
+    const measure = () => {
+      // The same sum in either order, so the answer can't flip back and forth.
+      const wide = buttons.reduce((sum, b) => sum + b.getBoundingClientRect().width, 0);
+      const gaps = (buttons.length - 1) * parseFloat(getComputedStyle(row).columnGap || '0');
+      setStacked(wide + gaps > row.getBoundingClientRect().width + 0.1);
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(measure);
+    [row, ...buttons].forEach((el) => watch.observe(el));
+    return () => watch.disconnect();
+  }, [free, onEdge]);
+
+  const startOver = (
+    <Button
+      key="over"
+      kind="plain"
+      onClick={() => {
+        setMarks([]);
+        // On the wire the clock runs on: the friend's playback is timed by it.
+        if (!onEdge) started.current = null;
+      }}
+    >
+      {onEdge ? 'Clear' : 'Start over'}
+    </Button>
+  );
+  const hearIt = !free && (
+    <span key="hear" className="send__hear">
+      <Button
+        kind="plain"
+        onClick={() =>
+          void audio()?.player.play(text, {
+            charWpm: Math.min(20, Math.max(8, Math.round(wpmFor(decoded.ditMs)))),
+            effWpm: Math.min(20, Math.max(5, Math.round(wpmFor(decoded.ditMs)))),
+          })
+        }
+      >
+        Hear it
+      </Button>
+    </span>
+  );
+
   let i = 0;
   return (
     <div className="lesson__card wood-board send__desk">
@@ -375,7 +457,13 @@ export function Keying({
         {onEdge ? 'Your key' : free ? 'Key your own words' : 'Key this'}
       </p>
       {!free && (
-        <p className="send__target" aria-label={`Key: ${text}`}>
+        <p
+          className="send__target"
+          ref={words}
+          tabIndex={0}
+          role="group"
+          aria-label={`Key: ${text}`}
+        >
           {text.split(' ').map((group, g) => (
             <span key={g} className="send__group">
               {sendable(group).map((c, k) => {
@@ -401,10 +489,7 @@ export function Keying({
       )}
       <p className="send__read" aria-live="polite">
         <span className="send__read-label">{readLabel}</span>
-        <span className="send__read-text">
-          {decoded.text || (decoded.keying ? '' : '…')}
-          {decoded.keying && <span className="send__keying" aria-label="keying" />}
-        </span>
+        <ReadText label={readLabel} decoded={decoded} />
       </p>
       <Strip marks={marks} downAt={downAt} now={now} />
       <button
@@ -432,30 +517,8 @@ export function Keying({
           <span className="send__touch">Hold to key</span>
         </span>
       </button>
-      <div className="lesson__actions">
-        {!free && (
-          <Button
-            kind="plain"
-            onClick={() =>
-              void audio()?.player.play(text, {
-                charWpm: Math.min(20, Math.max(8, Math.round(wpmFor(decoded.ditMs)))),
-                effWpm: Math.min(20, Math.max(5, Math.round(wpmFor(decoded.ditMs)))),
-              })
-            }
-          >
-            Hear it
-          </Button>
-        )}
-        <Button
-          kind="plain"
-          onClick={() => {
-            setMarks([]);
-            // On the wire the clock runs on: the friend's playback is timed by it.
-            if (!onEdge) started.current = null;
-          }}
-        >
-          {onEdge ? 'Clear' : 'Start over'}
-        </Button>
+      <div className={`lesson__actions${stacked ? ' is-stacked' : ''}`} ref={actions}>
+        {stacked ? [hearIt, startOver] : [startOver, hearIt]}
         {!onEdge && (
           <Button onClick={finishNow} disabled={!marks.length}>
             Done
@@ -463,6 +526,60 @@ export function Keying({
         )}
       </div>
     </div>
+  );
+}
+
+/**
+ * The line of what was read. Its newest end comes into sight at each letter; a finger, the mouse
+ * wheel or the arrow keys look back.
+ */
+export function ReadText({
+  label,
+  decoded,
+  testId,
+}: {
+  label: string;
+  decoded: Decoded;
+  testId?: string;
+}) {
+  const line = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = line.current;
+    if (!el) return;
+    const end = () => (el.scrollLeft = el.scrollWidth);
+    end();
+    window.addEventListener('resize', end);
+    return () => window.removeEventListener('resize', end);
+  }, [decoded.text, decoded.keying]);
+  // A plain mouse wheel only turns up and down. Not React's onWheel: it can't stop the page.
+  useEffect(() => {
+    const el = line.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      // With Ctrl it zooms the page, a pinch on a trackpad too.
+      if (e.ctrlKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      // At either end the wheel is the page's again. (A pixel over: scrollLeft may be a fraction.)
+      const more = e.deltaY < 0 ? el.scrollLeft : el.scrollWidth - el.clientWidth - el.scrollLeft;
+      if (more < 1) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener('wheel', wheel, { passive: false });
+    return () => el.removeEventListener('wheel', wheel);
+  }, []);
+
+  return (
+    <span
+      className="send__read-text"
+      data-testid={testId}
+      ref={line}
+      tabIndex={0}
+      role="group"
+      aria-label={label}
+    >
+      {decoded.text || (decoded.keying ? '' : '…')}
+      {decoded.keying && <span className="send__keying" aria-label="keying" />}
+    </span>
   );
 }
 
@@ -591,7 +708,7 @@ function Result({
           </div>
         )}
       </dl>
-      <p className="lesson__note">+{xp} XP</p>
+      <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
         <NextStep onHere={onAgain} />
         <Button onClick={onAgain}>Key another</Button>
@@ -612,16 +729,20 @@ function LampIntro({
   onBegin: () => void;
   onPractice: () => void;
 }) {
+  const replay = usePlayingAgain() !== null;
   return (
     <div className="lesson__card wood-board lesson__start">
-      <p className="lesson__kicker">Trial · the Keyer’s rank</p>
+      <p className="lesson__kicker">{replay ? 'Trial' : 'Trial · the Keyer’s rank'}</p>
       <h2 className="lesson__title">The Lamp Signal</h2>
       <p>
         The beacon’s lamp has a shutter, and a keyer works it by hand. Send {LAMP_WORDS} common
-        words with the straight key. The tower must read {LAMP_PASS} of them, and your keying must
-        be {Math.round(1200 / KEYER_DIT_MS)} wpm or faster.
+        words with the straight key.
+        {!replay &&
+          ` The tower must read ${LAMP_PASS} of them, and your keying must be ${Math.round(1200 / KEYER_DIT_MS)} wpm or faster.`}
       </p>
-      {passed && <p className="lesson__note">Passed. You can send it again for practice.</p>}
+      {passed && !replay && (
+        <p className="lesson__note">Passed. You can send it again for practice.</p>
+      )}
       {ready ? (
         <Button onClick={onBegin}>Work the lamp</Button>
       ) : (
@@ -629,11 +750,13 @@ function LampIntro({
           Opens once you’ve learned all {MORSE_CHARS.length} characters.
         </p>
       )}
-      <div className="lesson__actions">
-        <Button kind="plain" onClick={onPractice}>
-          Practice sending
-        </Button>
-      </div>
+      {!replay && (
+        <div className="lesson__actions">
+          <Button kind="plain" onClick={onPractice}>
+            Practice sending
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -648,6 +771,30 @@ function LampResultCard({
   onPractice: () => void;
 }) {
   const { text, decoded, result, xp } = stage;
+  const sent = (
+    <dl className="send__compare">
+      <div>
+        <dt>The words</dt>
+        <dd>{text}</dd>
+      </div>
+      <div>
+        <dt>The tower read</dt>
+        <dd>{decoded.text || '—'}</dd>
+      </div>
+    </dl>
+  );
+  if (usePlayingAgain())
+    return (
+      <div className="lesson__card wood-board send__result">
+        <ReplayEnd
+          kind="words"
+          share={result.right / result.total}
+          score={`${result.right} / ${result.total}`}
+        >
+          {sent}
+        </ReplayEnd>
+      </div>
+    );
   return (
     <div className="lesson__card wood-board send__result">
       <p className={`lesson__pct${result.passed ? ' is-good' : ''}`}>
@@ -661,17 +808,8 @@ function LampResultCard({
             ? `The tower needs ${LAMP_PASS} words`
             : `Faster: ${Math.round(1200 / KEYER_DIT_MS)} wpm`}
       </h2>
-      <dl className="send__compare">
-        <div>
-          <dt>The words</dt>
-          <dd>{text}</dd>
-        </div>
-        <div>
-          <dt>The tower read</dt>
-          <dd>{decoded.text || '—'}</dd>
-        </div>
-      </dl>
-      <p className="lesson__note">+{xp} XP</p>
+      {sent}
+      <p className="lesson__note round-xp">+{xp} XP</p>
       <div className="lesson__actions">
         <Button kind="plain" onClick={onPractice}>
           Practice sending

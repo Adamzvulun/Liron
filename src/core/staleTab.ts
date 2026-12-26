@@ -1,4 +1,6 @@
 /// <reference types="vite/client" />
+import { pageOwner } from './auth/pageAccount.ts';
+
 // A tab left open across a release asks for script files the new release no longer has (#990).
 // The screen that needed one reloads the page once, which brings the new release. Only screens
 // that can't open without the file ask for this: a file that loads in the middle of a lesson
@@ -11,13 +13,108 @@ const ONCE_A_MINUTE_MS = 60_000;
 /** The errors Vite raised because a script or style file didn't load. */
 const missing = new WeakSet<object>();
 /** Says whether something would be lost by a reload now, one per subject (subjectApi.ts). */
-const unsent = new Set<() => boolean>();
+const unsent = new Map<() => boolean, string>();
 
-// shortcut: only subjects' saves hold it; the room, the look, the milestone row and a song's timing
+// shortcut: only subjects' saves and `holdUnsaved` hold it; the room, the look, the milestone row and a song's timing
 // don't. Register those too if one is ever lost to a reload.
-export function holdReloadWhile(busy: () => boolean): void {
-  unsent.add(busy);
+export function holdReloadWhile(busy: () => boolean, place: string): () => void {
+  unsent.set(busy, place);
+  return tellOtherTabs(busy, place);
 }
+
+// Signing out in one tab loses what the others hold (#1376). A tab holds a Web Lock while it has
+// something unsaved: the browser answers for it, also when it is asleep, and frees it when the tab
+// closes. A question over BroadcastChannel would get no answer from a sleeping tab.
+// shortcut: a browser without Web Locks asks about its own tab only.
+const LOCKS = 'waymark:unsaved:';
+// A round under way is kept apart: only an emailed link asks about it (#1431).
+const ROUNDS = 'waymark:round:';
+const thisTab = Math.random().toString(36).slice(2);
+
+/** Takes or drops this tab's lock for one subject; to be called whenever `busy` may have changed. */
+function tellOtherTabs(busy: () => boolean, place: string, kind = LOCKS, over?: AbortSignal) {
+  let drop: (() => void) | null = null;
+  const tell = (hold = busy()) => {
+    if (!('locks' in navigator) || hold === (drop !== null)) return;
+    if (!hold) {
+      drop?.();
+      drop = null;
+      return;
+    }
+    const until = new Promise<void>((done) => (drop = done));
+    const name = `${kind}${pageOwner()}:${thisTab}:${place}`;
+    // Async, so a browser that throws on asking rejects like one that refuses: the save goes on.
+    const ask = async () => navigator.locks.request(name, { mode: 'shared' }, () => until);
+    ask().catch((e: unknown) =>
+      console.error('Waymark: other tabs weren’t told of unsaved work', e),
+    );
+  };
+  // A page kept for the Back button isn't an open tab, and a held lock would stop it being kept.
+  const hide = () => tell(false);
+  const show = () => tell();
+  globalThis.window?.addEventListener?.('pagehide', hide);
+  globalThis.window?.addEventListener?.('pageshow', show);
+  over?.addEventListener('abort', () => {
+    tell(false);
+    globalThis.window?.removeEventListener?.('pagehide', hide);
+    globalThis.window?.removeEventListener?.('pageshow', show);
+  });
+  return () => tell();
+}
+
+/** Marks a round under way in this tab, until the returned function is called. */
+export function holdRound(place: string): () => void {
+  const round = new AbortController();
+  tellOtherTabs(() => true, place, ROUNDS, round.signal)();
+  return () => round.abort();
+}
+
+/** How long a way out waits to hear about other tabs: it may never be answered. */
+const ASK_MS = 1000;
+
+/** The places where other tabs hold one of `kinds` for `owner`; `unanswered` if the browser can't say. */
+async function elsewhere(owner: string, kinds: string[], unanswered: string[]): Promise<string[]> {
+  if (!('locks' in navigator)) return [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const late = new Promise<LockManagerSnapshot>((done) => {
+      timer = setTimeout(() => {
+        console.error('Waymark: no answer about other tabs');
+        done({});
+      }, ASK_MS);
+    });
+    const { held } = await Promise.race([navigator.locks.query(), late]);
+    if (!held) return unanswered;
+    const ours = kinds.map((kind) => `${kind}${owner}:`);
+    const places = held.flatMap(({ name = '' }) => {
+      const start = ours.find((o) => name.startsWith(o));
+      const [tab, place] = start ? name.slice(start.length).split(':') : [];
+      return place && tab !== thisTab ? [place] : [];
+    });
+    return [...new Set(places)];
+  } catch (e) {
+    console.error('Waymark: couldn’t ask about other tabs', e);
+    return unanswered;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** The places where other open tabs of this account hold something unsaved. */
+export const unsentElsewhere = () => elsewhere(pageOwner(), [LOCKS], []);
+
+/**
+ * What an emailed link for another account would lose of `owner`'s (#1431): unsaved work and
+ * rounds under way. `unanswered` is returned when the browser can't say.
+ */
+export const workElsewhere = (owner: string, unanswered: string[] = []) =>
+  elsewhere(owner, [LOCKS, ROUNDS], unanswered);
+
+/** The places where a reload now would lose something. */
+export const unsentPlaces = () => [...unsent].filter(([busy]) => busy()).map(([, place]) => place);
+
+/** Whether a reload now would lose something. */
+export const unsentWork = () => unsentPlaces().length > 0;
 
 export function watchForMissingFiles(): void {
   window.addEventListener('vite:preloadError', (e) => missing.add(e.payload));
@@ -29,7 +126,7 @@ export function watchForMissingFiles(): void {
  */
 export function reloadIfStale(error: unknown): void {
   if (typeof error !== 'object' || error === null || !missing.has(error)) return;
-  if (!navigator.onLine || [...unsent].some((busy) => busy())) return;
+  if (!navigator.onLine || unsentWork()) return;
   try {
     if (Date.now() - Number(sessionStorage.getItem(RELOADED_AT)) < ONCE_A_MINUTE_MS) return;
     sessionStorage.setItem(RELOADED_AT, String(Date.now()));

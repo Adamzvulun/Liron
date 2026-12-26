@@ -77,6 +77,7 @@ describe('the compass in the square (the-road.md §6)', () => {
         color: 'morse',
         href: '/signal-tower?open=koch',
         text: 'Do step 1.',
+        chapter: 1,
         progress: 'Step 1 of 10',
         quiet: false,
         started: false,
@@ -116,6 +117,8 @@ describe('the compass in the square (the-road.md §6)', () => {
     );
     expect(asked).toEqual(['arabic']);
     expect(lines[1]).toMatchObject({ text: '7 due', progress: 'The Tale: the road is walked' });
+    // A walked road has no chapter to name on the bar (#1010).
+    expect(lines[1]?.chapter).toBeUndefined();
   });
 
   it('a step done in the hall itself links to the hall, and a road that fails is left out', async () => {
@@ -171,6 +174,22 @@ describe('the compass in the square (the-road.md §6)', () => {
       ['morse', false],
       ['arabic', true],
     ]);
+  });
+});
+
+describe('the road’s code (#137)', () => {
+  it('is asked for beside the progress, not after it, and a failure there changes nothing', async () => {
+    const asked: string[] = [];
+    const watching = guilds.map((g) => ({
+      ...g,
+      fetchRoad: () => (asked.push(g.id), Promise.reject(new Error('offline'))),
+    }));
+    let read = () => {};
+    const slow = new Promise<null>((done) => (read = () => done(null)));
+    const lines = loadCompass(watching, { ...sources({}), loadState: () => slow }, day);
+    expect(asked).toEqual(['morse', 'arabic']);
+    read();
+    await expect(lines).resolves.toHaveLength(2);
   });
 });
 

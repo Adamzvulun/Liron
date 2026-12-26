@@ -19,7 +19,7 @@ Adam's ask (2026-12-22): "You are the lead project manager. You are going to bui
 | Lead project manager and architect | Claude, the main session | Interviews Adam, plans, decides how, assigns, merges, reports. Doesn't write app code |
 | Researcher | agent | Facts, prices, licenses, how others do it |
 | Designer | agent (new) | Pictures and layouts, always from what Adam approved |
-| Builder | agent, up to 3 at once | Code with its tests, each in its own copy of the repo |
+| Builder | agent, one per issue that can start | Code with its tests, each in its own copy of the repo |
 | Tester | agent (new) | Writes the player journeys before seeing the code, then plays them in the real app, phone and desktop |
 | Reviewer | agent | Reads each change with fresh eyes. A second pass for accounts, player data and paid services |
 
@@ -42,7 +42,7 @@ Claude stops Adam only for money, shared data, something that can't be undone, a
 |---|---|---|
 | Claude can't build alone | A hook refuses the main session's edits to app code; builders pass | Tried in a throwaway project: works |
 | Claude can't stop while an ask has work it can do | A Stop hook reads the asks | Tried: works. Claude Code lets a stop through after 8 refusals in a row. It must also allow waiting on a running agent: to build and test |
-| Work resumes after a usage limit or a stall | An hourly wake-up while an ask is open, removed when none is | The scheduling tool exists; recovery from a limit is to be tested |
+| Work resumes after a usage limit or a stall | An hourly wake-up. Since #1506 it stays when no ask is open, to refresh Adam's dashboard | The scheduling tool exists; recovery from a limit is to be tested |
 | No merge without a review of that exact commit | The merge script asks for the reviewer's verdict, and the tester's for a change players see | Built ([CI](../process/CI.md)) |
 | No merge on a red check, no direct push to `main` or `dev` | GitHub's own branch rules (free; both branches are unprotected today) | Adam said yes; not on until he imports [the file](../../.github/rulesets/checked-work-only.json) ([#1085](https://github.com/Adamzvulun/Liron/issues/1085)) |
 
@@ -53,7 +53,7 @@ Which ask is in front is worked out by a script, `scripts/asks.sh`, not by memor
 Adam, 2026-12-22: "The goal is that you can work autonomously for hours without my input. That means that you need to find a way to open new sessions. […] 300,000 tokens for auto compact is okay."
 
 - **The front desk** is the one chat Adam talks to. It saves asks, interviews him when he wants it, opens the work sessions, checks on them and reports. It never builds, so it stays light.
-- **A work session** starts fresh, takes the ask in front, plans it and runs the agents. Compaction stays at 300,000 tokens. After the second one it finishes the step in hand, pushes, writes the next step into the ask and tells the front desk, which opens the next.
+- **A work session** starts fresh, takes the ask in front, plans it and runs the agents. Compaction stays at 300,000 tokens. After the second one it finishes the step in hand, pushes, writes the next step into the ask and tells the front desk, which opens the next and archives the finished one. Until then it goes on from ask to ask, so Adam's chat list shows two Waymark chats (#1102).
 - **Why the front desk opens every one:** the platform lets sessions open each other at most 8 deep (read from the session's own record, `lineage.limit`). A chain runs out; that stopped W258 on 2026-12-22. Opened side by side from one place, they stay 1 deep.
 - **Nothing is retold.** A new session's prompt is always the same short text: which ask, and where to read. What it needs is in the ask, its issues and the code.
 - **An hourly check** at the front desk replaces a session that stopped or stalled.

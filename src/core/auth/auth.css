@@ -5,19 +5,14 @@
   max-width: 440px;
   margin: 0 auto;
   padding: 48px 16px;
-  isolation: isolate;
 }
 
 .auth__brand {
-  margin: 0 0 24px;
+  margin: 0 0 var(--space-5);
+  padding: 0 var(--space-4);
   font-family: var(--font-display);
-  font-variant-numeric: lining-nums;
-  font-weight: 900;
   font-size: clamp(40px, 10vw, 56px);
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--lamplight);
-  text-shadow: 0 4px 0 var(--ink);
+  line-height: 1.3;
 }
 
 .auth__panel {

@@ -2,7 +2,7 @@
 // of the Caravanserai as one ordered list of steps, each with a check on the saved progress.
 // The words are content (content/arabic/road.json, and the milestones and regulars of
 // questline.json); the checks are here. Loaded lazily by index.ts, so the square stays small.
-import { z } from 'zod';
+import * as z from 'zod/mini';
 import pack from '../../../content/arabic/road.json' with { type: 'json' };
 import {
   answer,
@@ -57,16 +57,19 @@ export const ARABIC_DOORS = [
 ] as const;
 
 const StepData = z.object({
-  chapter: z.number().int().positive(),
+  chapter: z.number().check(z.int(), z.positive()),
   kind: z.enum(['lesson', 'visit', 'practice', 'trial', 'rank', 'finale']),
   door: z.enum(ARABIC_DOORS),
-  title: z.string().min(1),
-  invite: z.string().min(1),
-  beat: z.string().optional(),
-  needs: z.enum(['partner', 'deck']).optional(),
+  title: z.string().check(z.minLength(1)),
+  invite: z.string().check(z.minLength(1)),
+  beat: z.optional(z.string()),
+  needs: z.optional(z.enum(['partner', 'deck'])),
 });
-const LessonData = z.object({ lesson: z.number().int().positive() });
-const RangeData = z.object({ from: z.number().int().min(2), to: z.number().int().min(2) });
+const LessonData = z.object({ lesson: z.number().check(z.int(), z.positive()) });
+const RangeData = z.object({
+  from: z.number().check(z.int(), z.minimum(2)),
+  to: z.number().check(z.int(), z.minimum(2)),
+});
 
 type P = ArabicProgress;
 interface Check {
@@ -74,6 +77,9 @@ interface Check {
   open: (p: P) => boolean;
   /** The smallest new progress that finishes the step, never lowering anything (admin seeding). */
   complete: (p: P) => P;
+  /** The phrase set or sound pair the step is about, from 1: what playing it again opens. */
+  set?: number;
+  pair?: number;
   /** The step can't be finished today (a second pass needs a later day). */
   tomorrow?: (p: P, today: string) => boolean;
 }
@@ -109,6 +115,7 @@ const slate = (n: number): Check => ({
   complete: (p) => ({ ...p, written: union(p.written, slateLetters(n)) }),
 });
 const phrases = (set: number): Check => ({
+  set,
   done: (p) => p.phraseSet > set,
   open: always,
   complete: (p) => ({ ...p, phraseSet: Math.max(p.phraseSet, set + 1) }),
@@ -116,6 +123,7 @@ const phrases = (set: number): Check => ({
 const pair = (n: number): Check => {
   const id = PAIRS[n - 1]?.id ?? '';
   return {
+    pair: n,
     done: (p) => p.echo.heard.includes(id),
     open: always,
     complete: (p) => ({
@@ -408,7 +416,7 @@ export const arabicRules: RoadRules<P> = {
 export const arabicSeed = (n: number): unknown =>
   JSON.parse(JSON.stringify(seedTo(ARABIC_ROAD, arabicRules, n, NEW_PROGRESS)));
 
-/** Is this step done? For tests and "the road so far". */
+/** Is this step done? For tests and a hall’s journey. */
 export const arabicDone = (step: RoadStep, p: P) => arabicRules.done(step, p);
 
 /** What the compass says when nothing in the courtyard can be done without the deck. */
@@ -452,7 +460,9 @@ function meanwhile(
   }
   // The road waits a day on a word chapter: its regular is at the table.
   const at = steps[position];
-  const who = at?.id.startsWith('pass:') && REGULARS.find((r) => r.number === at.chapter)?.who;
+  // By name alone: with all the story says of them, the line is too long for the square’s bar.
+  const who =
+    at?.id.startsWith('pass:') && REGULARS.find((r) => r.number === at.chapter)?.who.split(',')[0];
   if (who && ctx.partner === 'ready') {
     return {
       door: 'chat',

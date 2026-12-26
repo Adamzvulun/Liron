@@ -1,4 +1,4 @@
-// The welcome (the-guide.md §3.2, #409): three lines from Nour, the first time a player is on the
+// The welcome (the-guide.md §3.2, #409): four steps with Nour, the first time a player is on the
 // square after their first step. Loaded only when it is due, like the first page.
 import { SpeechCard } from './SpeechCard.tsx';
 import { FirstVisit } from './FirstVisit.tsx';
@@ -9,9 +9,11 @@ export function Welcome({ onDone }: { onDone: () => void }) {
   return (
     <SpeechCard
       lines={WELCOME.lines}
+      begin={WELCOME.begin}
       next={WELCOME.next}
       done={WELCOME.done}
       skip={WELCOME.skip}
+      hold
       onDone={onDone}
     />
   );
@@ -21,15 +23,7 @@ export function Welcome({ onDone }: { onDone: () => void }) {
  * One introduction (the-guide.md §3.3, #410): Nour's line about the place wearing the new mark.
  * Got it closes it for this visit; going into the place is what introduces it.
  */
-export function Introduce({
-  id,
-  side,
-  onDone,
-}: {
-  id: string;
-  side?: 'left' | 'right';
-  onDone: () => void;
-}) {
+export function Introduce({ id, onDone }: { id: string; onDone: () => void }) {
   const text = INTRODUCTIONS.lines[id];
   if (!text) return null;
   return (
@@ -38,7 +32,6 @@ export function Introduce({
       lines={[{ text }]}
       next={INTRODUCTIONS.done}
       done={INTRODUCTIONS.done}
-      side={side}
       onDone={onDone}
     />
   );

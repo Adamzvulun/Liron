@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
+import { grows } from './grows.ts';
 
 // The Radio Room on the air (E16): after the Far Station, operators call CQ each day. Keying a
 // whole contact right is too slow for a test, so this checks the door, setting up your station,
@@ -58,30 +59,80 @@ async function keyThree(page: Page) {
 }
 
 test.describe('The Radio Room on the air (E16)', () => {
+  test('names, the log’s count and the copy field grow with the text (#1217)', async ({ page }) => {
+    const radio = {
+      call: 'MI2RK',
+      name: 'ADAM',
+      qth: 'HAIFA',
+      contacts: 0,
+      cleanFast: false,
+      log: [],
+    };
+    await signedIn(page, [], [], { ...operator, radio });
+    await page.goto('/signal-tower?open=radio');
+    await grows(page, '.qso__op h3', '.qso__count strong');
+    await page
+      .getByRole('button', { name: /^Answer / })
+      .first()
+      .click();
+    await grows(page, '.qso__field input');
+  });
+
+  test('the operators’ names fit a small phone at 200% text (#1217)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const radio = {
+      call: 'MI2RK',
+      name: 'ADAM',
+      qth: 'HAIFA',
+      contacts: 0,
+      cleanFast: false,
+      log: [],
+    };
+    await signedIn(page, [], [], { ...operator, radio });
+    await page.goto('/signal-tower?open=radio');
+    await expect(page.getByRole('heading', { name: 'Marta, a schoolteacher' })).toBeVisible();
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await page.evaluate(() => document.fonts.ready);
+    const over = await page.evaluate(() => {
+      const right = (s: string) => document.querySelector(s)?.getBoundingClientRect().right ?? 0;
+      return {
+        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        past: Math.max(0, right('.qso__room') - right('section.qso')),
+      };
+    });
+    expect(over).toEqual({ sideways: 0, past: 0 });
+  });
+
   test('stays shut until the Far Station is passed', async ({ page }) => {
     await signedIn(page, [], [], keyer);
     await page.goto('/signal-tower?open=radio');
     await expect(
       page.getByText(/come on the air once you’ve worked the Far Station/),
     ).toBeVisible();
-    // Both stand in the Radio Room's own painted room (roadmap A5), not the tower hall.
+    // Both stand in the Radio Room's own picture (#1044), not the tower's.
     const room = page.locator('.hall-backdrop[data-hall="radio"]');
-    await expect(room.locator('img')).toHaveJSProperty('complete', true);
+    await expect(room.locator('picture img')).toHaveClass(/place-picture--in/);
     await page.getByRole('button', { name: 'The Far Station' }).click();
     await expect(page.getByRole('heading', { name: 'The Far Station' })).toBeVisible();
     await expect(room).toHaveCount(1);
     await page.getByRole('button', { name: '← Tower hall' }).click();
-    // The lessons sit at the listening desk (A6); the trials face the tower hall.
-    await page.goto('/signal-tower?open=koch');
-    await expect(page.locator('.hall-backdrop[data-hall="desk"]')).toHaveCount(1);
-    await page.goto('/signal-tower?open=trial');
-    await expect(page.locator('.hall-backdrop[data-hall="tower"]')).toHaveCount(1);
+    // The lessons sit at the listening desk (#1043); the trials face the ground floor.
+    for (const [open, hall] of [
+      ['koch', 'desk'],
+      ['trial', 'ground'],
+    ]) {
+      await page.goto(`/signal-tower?open=${open}`);
+      await expect(page.locator(`.hall-backdrop[data-hall="${hall}"] picture img`)).toHaveClass(
+        /place-picture--in/,
+      );
+    }
   });
 
   test('set up your station, answer a CQ, ask for QRS, and log the try', async ({ page }) => {
     const sent = saves(page);
     await signedIn(page, [], [], operator);
     await page.goto('/signal-tower');
+    await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await page.getByRole('button', { name: /Radio Room.*On the air · 3 calling/ }).click();
 
     // Your station: a name and a town, letters only, and a callsign to keep.
@@ -218,4 +269,34 @@ test.describe('The Radio Room on the air (E16)', () => {
     expect(radio.notes).toEqual({ marta: ['CAT CAUGHT A MOUSE'] });
     expect(radio.told).toEqual({ marta: [heard] });
   });
+
+  for (const width of [390, 320])
+    test(`a long town to key breaks between letters at ${width} px (#1374)`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const radio = {
+        call: 'MI2RK',
+        name: 'ADAM',
+        qth: 'LLANFAIRPG',
+        contacts: 0,
+        cleanFast: false,
+        log: [],
+      };
+      await signedIn(page, [], [], { ...operator, radio });
+      await page.goto('/signal-tower?open=radio');
+      await page.getByRole('button', { name: 'Answer MARTA' }).click();
+      await page.getByLabel('Their call').fill('qm2rta');
+      await page.getByRole('button', { name: 'Over' }).click();
+      await keyOnce(page);
+      await keyOnce(page);
+      await page.getByLabel('Signal report (RST)').fill('579');
+      await page.getByLabel('Their name').fill('MARTA');
+      await page.getByLabel('Their town (QTH)').fill('PORTO');
+      await page.getByRole('button', { name: 'Over' }).click();
+      await expect(page.getByText(/Turn 4 of 8/)).toBeVisible();
+      await expect(page.locator('.send__target')).toHaveAttribute('aria-label', /LLANFAIRPG/);
+      const wider = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(wider).toBe(0);
+    });
 });

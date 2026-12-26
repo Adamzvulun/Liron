@@ -36,9 +36,7 @@ const state: PlayerState = {
   market: null,
 } as unknown as PlayerState;
 const hud = (keeper?: Parameters<typeof Hud>[0]['keeper']) =>
-  renderToStaticMarkup(
-    <Hud state={state} subjects={[]} keeper={keeper} onGoalChange={async () => true} />,
-  );
+  renderToStaticMarkup(<Hud state={state} keeper={keeper} onGoalChange={async () => true} />);
 
 describe('the keeper button in the purse', () => {
   it('is absent without the keeper prop (not listed, an error, a guest)', () => {
@@ -58,9 +56,7 @@ describe('the keeper button in the purse', () => {
 
 describe('the sheet', () => {
   it('is a modal dialog with a named close button that takes focus first', () => {
-    const html = renderToStaticMarkup(
-      <KeeperSheet client={null} lost={<p>Lost?</p>} onClose={() => {}} />,
-    );
+    const html = renderToStaticMarkup(<KeeperSheet client={null} lost={<p>Lost?</p>} />);
     expect(html).toContain('role="dialog"');
     expect(html).toContain('aria-modal="true"');
     expect(html).toMatch(/<button[^>]*aria-label="Close the keeper’s room"[^>]*data-autofocus/);

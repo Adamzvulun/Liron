@@ -4,13 +4,7 @@ import { visitPath } from '../fellowship/fellowship.ts';
 import { CHEAPEST_WARE } from '../player/compass.ts';
 import home from '../../../content/core/home.json' with { type: 'json' };
 import items from '../../../content/core/items.json' with { type: 'json' };
-import {
-  cardSide,
-  isForRoom,
-  isInside,
-  nextIntroduction,
-  type IntroFacts,
-} from './introductions.ts';
+import { isForRoom, isInside, nextIntroduction, type IntroFacts } from './introductions.ts';
 import { GUIDE_IDS } from './seen.ts';
 import { INTRODUCTIONS, PLACE_CARDS } from './words.ts';
 
@@ -20,6 +14,7 @@ const newcomer: IntroFacts = {
   owned: 0,
   forRoom: 0,
   friends: 0,
+  rounds: true,
   roads: [
     { hall: 'tower', done: 1 },
     { hall: 'caravanserai', done: 0 },
@@ -188,10 +183,11 @@ describe('the platform’s first-visit cards (#411)', () => {
   });
 });
 
-describe('where Nour’s card goes on a wide screen', () => {
-  it('moves right only for the House, whose sign the card would cover', () => {
-    expect(cardSide('house')).toBe('right');
-    for (const spot of ['tower', 'caravanserai', 'board', 'market', 'arena'] as const)
-      expect(cardSide(spot)).toBe('left');
+describe('the Arena with its story off (#1487)', () => {
+  it('is not introduced while no story with challenge rounds is on', () => {
+    const roads = [{ hall: 'caravanserai' as const, done: 5 }];
+    const seen = [GUIDE_IDS.welcome, GUIDE_IDS.board, GUIDE_IDS.fellowship];
+    expect(next({ friends: 1, roads }, seen)?.[1]).toBe('arena');
+    expect(next({ friends: 1, roads, rounds: false }, seen)).toBeNull();
   });
 });

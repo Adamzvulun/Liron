@@ -12,6 +12,11 @@
   margin: 0 0 8px;
 }
 
+/* The paste card’s title is a kicker: spaced as the card’s paragraphs are. */
+.song__paste h2 {
+  margin: 0 0 12px;
+}
+
 .song__small {
   margin: 0 0 6px;
   font-size: 15px;
@@ -74,10 +79,8 @@
 }
 
 .song__dots {
-  width: 14px;
-  height: 14px;
+  border: 7px solid; /* the words' own color; a border also shows in forced colors */
   border-radius: 50%;
-  background: var(--ember);
   animation: song-pulse 1.2s ease-in-out infinite;
 }
 
@@ -248,4 +251,13 @@
   justify-content: flex-start;
   width: 100%;
   text-align: start;
+}
+
+/* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */
+@media (forced-colors: active) {
+  .song__word.is-lit {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
 }

@@ -49,7 +49,7 @@ it('leaves any other error to the error page', () => {
 
 it('keeps the page while a save is still on its way', () => {
   let busy = true;
-  tab.holdReloadWhile(() => busy);
+  tab.holdReloadWhile(() => busy, 'Signal Tower');
   tab.reloadIfStale(missingFile());
   expect(reload).not.toHaveBeenCalled();
   busy = false;
@@ -84,7 +84,7 @@ async function subject() {
     if (!line.up) throw new Error('offline');
   };
   const api = subjectApi<{ n: number }>(
-    { id: 'morse' },
+    { id: 'morse', place: 'Signal Tower' },
     {
       ...base,
       saveState: async (...a) => (await go(), base.saveState(...a)),
@@ -117,6 +117,22 @@ it('keeps the page while a session’s XP is held, and not once it’s through',
   line.up = true;
   await api.saveSession({ xp: 5 });
   expect(await tries()).toBe(1);
+});
+
+// What the warning's “finish a lesson in …” rests on (#1273).
+it('names the hall after a round saved without state, until a lesson saves the state', async () => {
+  const { api, line } = await subject();
+  const places = async () => {
+    await vi.advanceTimersByTimeAsync(0);
+    return tab.unsentPlaces();
+  };
+  line.up = false;
+  await expect(api.saveSession({ state: { n: 1 }, xp: 5 })).rejects.toThrow('offline');
+  line.up = true;
+  await api.saveSession({ xp: 5 });
+  expect(await places()).toEqual(['Signal Tower']);
+  await api.saveSession({ state: { n: 2 }, xp: 5 });
+  expect(await places()).toEqual([]);
 });
 
 it('keeps the page until the last of two overlapping saves is through', async () => {

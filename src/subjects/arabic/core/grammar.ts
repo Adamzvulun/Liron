@@ -3,14 +3,16 @@
 // (content/arabic/grammar.json); the examples are deck sentences, read from the private deck
 // with their recordings (ADR 0011).
 import type { Item } from '../../../core/content/schema.ts';
+import { loadAgain } from '../../../core/loadAgain.ts';
 import type { ArabicProgress } from '../progress.ts';
 import { line, type DeckLine } from './coreWords.ts';
 import type { GrammarCardData } from './grammarCards.ts';
 
 export type { GrammarCardData } from './grammarCards.ts';
 
+const grammarCards = loadAgain(() => import('./grammarCards.ts'));
 /** The cards' text, loaded with the word lessons (#137). */
-export const loadGrammarCards = () => import('./grammarCards.ts').then((m) => m.GRAMMAR_CARDS);
+export const loadGrammarCards = () => grammarCards().then((m) => m.GRAMMAR_CARDS);
 
 export interface GrammarCard extends GrammarCardData {
   /** The examples the deck has, with their recordings. */

@@ -1,16 +1,18 @@
 # Avatar: the paper doll
 
-The player's character (#28) and the wardrobe in Your House (#29). Art direction: [ADR 0006](../decisions/0006-art-direction.md) (paper-doll layers; amendment 3, painted rendering). Adam approved the concept on 2026-11-03 ("looks good for now, we can add more stuff later").
+The player's character (#28) and the wardrobe in Your House (#29). The look is A3's cut people ([the picture](../design/redrawn-v0/A3-people.jpg), [ADR 0071](../decisions/0071-the-city-in-pictures.md)): flat faceted shapes, the same on every screen since #1039. Adam approved the first concept on 2026-11-03 ("looks good for now, we can add more stuff later").
 
 ## Where the code lives
 - [`src/core/avatar/looks.ts`](../../src/core/avatar/looks.ts): every option and gear item, as data. **Add options and items here.**
-- [`src/core/avatar/paint.ts`](../../src/core/avatar/paint.ts): paints a look as SVG markup in a 200×320 box (feet on y = 300). New items need art here, and a test fails if an item has none.
-- [`src/core/avatar/Avatar.tsx`](../../src/core/avatar/Avatar.tsx): the component. `view="full"` gives the whole figure (city, Your House); `view="portrait"` gives head and shoulders (HUD).
-- [`src/core/avatar/Wardrobe.tsx`](../../src/core/avatar/Wardrobe.tsx): the customizer in Your House.
-- **In the city:** the painter only paints the ground shadow, and `City.tsx` places the figure at `AVATAR_SPOT` (`layout.ts`). The painter still draws the 60 random numbers the old figure used, so the scene after it stays exactly as approved.
+- `src/core/avatar/parts/` and `pieces/`: the shapes of the bodies and of each piece of gear, written by [`art/people/`](../../art/README.md). A new item needs its file in `pieces/`, and a test fails if it has none.
+- [`src/core/avatar/figure.ts`](../../src/core/avatar/figure.ts): stacks the shapes of a look into SVG, in a 200×320 box (feet on y = 300): front, back, sitting, holding Nour's pole.
+- [`src/core/avatar/shapes.ts`](../../src/core/avatar/shapes.ts): loads only the shapes someone on the screen needs, one data file each (fetched, not imported: a failed import can stay failed until the page reloads), and asks again after a failure.
+- [`src/core/avatar/Avatar.tsx`](../../src/core/avatar/Avatar.tsx): the component. `view="full"` gives the whole figure (city, Your House); `view="portrait"` gives head and shoulders (HUD, cards). It keeps the old look on screen until the new one is whole.
+- [`src/core/avatar/Wardrobe.tsx`](../../src/core/avatar/Wardrobe.tsx): the customizer in Your House. Closing it with a look that isn’t saved says so first, and a second press closes, and the browser’s Back is such a press (#1407); a save that fails after you have closed it is told in the room (#1398). On a low window, such as a phone on its side, only the choices scroll and Save and Undo stay in sight.
+- **In the city:** `City.tsx` places the figure, with its ground shadow, at `AVATAR_SPOT` (`layout.ts`), over the square’s picture.
 
 ## Layers, back to front
-Back gear, back hair, legs, feet, torso, satchel or cloak front, hand gear, arms and hands, ears and head, face, beard, front hair or headscarf, head gear, then the companion. A headscarf also hides the long hair's back layer.
+Back hair, legs, torso, arms, then the head with its face, beard and hair or headscarf; from behind, the arms come before the torso. Each piece of gear is drawn over the parts it covers, in the order legs, feet, torso, back, hand, head, and turns with them. A companion stands beside the person, on the side of the empty hand.
 
 ## Options (v0)
 | Part | Choices |
@@ -50,7 +52,7 @@ Back gear, back hair, legs, feet, torso, satchel or cloak front, hand gear, arms
 
 The kufi, shawl, gold-stitched sirwal, gilded slippers, falconer's glove and water skin came on 2026-11-11 (migration `20261206000000_more_wares.sql`), one more for each slot.
 
-**Companions (2026-11-11):** a pet that sits at your feet, on the viewer's right, inside the avatar's box (so the city and Your House show it; the HUD portrait doesn't). They're gear in the `pet` slot, sold and found like the wares: sand cat and desert hedgehog (common), fennec fox (rare), camel calf (epic). Migration `20261207000000_companions.sql` adds the slot to the `items` check.
+**Companions (2026-11-11):** a pet beside you, on the side of your empty hand, so it never covers what you hold (the city and the wardrobe show it, the portraits don't; in Your House it walks on its own). They're gear in the `pet` slot, sold and found like the wares: sand cat and desert hedgehog (common), fennec fox (rare), camel calf (epic). Migration `20261207000000_companions.sql` adds the slot to the `items` check.
 
 **Rank gear (#176, ADR 0035):** six pieces only a rank gives, never sold or found in a chest: Listener's ear-cups, Keyer's brass key, Operator's coat, Night-watch lantern, Sash of the house and Traveler's keffiyeh. See [ranks and achievements](ranks-and-achievements.md#4-rank-gear).
 

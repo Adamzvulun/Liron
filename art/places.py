@@ -29,9 +29,11 @@ def house(o):
     for s in(-1,1): beam((s*W2*.3,y-.03,h),(s*.0,y-.03,h+rise*.52),B*.85,wd,.09)
     box(0,y-.03,h+rise*.5,B*.85,.09,rise*.45,wd)
     cyl(0,y+.06,h+rise*.33,.46,.18,wd,rot=(90,0,0),n=36); cyl(0,y-.1,h+rise*.33,.34,.06,gl,rot=(90,0,0),n=36,em=1,lw=.7); box(0,y-.18,h+rise*.33-.34,.07,.03,.68,wd,0); box(0,y-.18,h+rise*.33-.035,.68,.03,.07,wd,0)
-    with at(W2*.25,d*.62,h+rise*.25): box(0,0,0,.85,.85,rise*.72,st); box(0,0,rise*.72,1.08,1.08,.2,tint(st,.85)); cyl(0,0,rise*.72+.2,.22,.36,'#C4603F')
+    cx,cy,cz=W2*.25,d*.62,h+rise*.25
+    with at(cx,cy,cz): box(0,0,0,.85,.85,rise*.72,st); box(0,0,rise*.72,1.08,1.08,.2,tint(st,.85)); cyl(0,0,rise*.72+.2,.22,.36,'#C4603F')
     gable(W2,d+.3,h+.17,rise,rf,wd,ov,o.get('rows',6),o.get('tw',.62),o.get('sag',0),o.get('round',1))
     beam((-1.0,-.05,2.3),(-1.0,-.62,2.3),.09,'#3B2A20'); lantern(-1.0,-.6,1.68,1.0)
+    return cx,cy,cz+rise*.72+.56   # the mouth of the chimney's pot
 def tower(o):
     st=o['tstone']; r0,r1,H,lr=o['tower']; rf=o['troof']; wd=o['beam']; gl=o['glass']; rr=lambda z:r0+(r1-r0)*(z/H)**.75
     lathe(0,0,0,[(r0+.28,0),(r0+.28,.28),(r0+.1,.4)],tint(st,.86)); lathe(0,0,.1,[(rr(H*i/10),H*i/10) for i in range(11)],st,48); q=random.Random(6)

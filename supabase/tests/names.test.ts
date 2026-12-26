@@ -1,15 +1,11 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
+import type { PGlite } from '@electric-sql/pglite';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { preparedDatabase } from './database.ts';
 
 // Every new player starts with a name from content/core/names.json (Adam, 2026-11-22).
 const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 const pack = JSON.parse(
   readFileSync(join(root, '..', 'content', 'core', 'names.json'), 'utf8'),
 ) as { items: { data: { name: string } }[] };
@@ -18,9 +14,7 @@ const NAMES = pack.items.map((i) => i.data.name).sort();
 let db: PGlite;
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
 });
 
 const user = (n: number) => `00000000-0000-0000-0000-${String(n).padStart(12, '0')}`;

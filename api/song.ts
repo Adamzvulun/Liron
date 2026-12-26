@@ -5,7 +5,8 @@
  *
  * Ops: `lookup` (title, LRCLIB's rough timing), `listen` (Gemini hears the video), `settle` (a
  * second listen and Claude settle a song heard by ear), `explain` (meanings, Latin, glosses),
- * `fix` and `undo` (a player's word fix). Each call makes at most one upstream AI attempt per
+ * `fix` and `undo` (a player's word fix). While the keeper rests Songs (#862), every op is refused
+ * except `lookup` of a song already `ready`. Each call makes at most one upstream AI attempt per
  * step; the corner's retries drive the next (so no call outlives Vercel's time limit).
  * The songbook lives in Supabase, written only here through the secret key after the player's
  * token is checked.
@@ -45,6 +46,7 @@ export type Failure =
   | 'too-many-fixes'
   | 'too-many-pastes'
   | 'bad-word'
+  | 'resting'
   | 'failed';
 
 const STATUS: Record<Failure, number> = {
@@ -61,6 +63,7 @@ const STATUS: Record<Failure, number> = {
   'too-many-fixes': 429,
   'too-many-pastes': 429,
   'bad-word': 422,
+  resting: 503,
   failed: 502,
 };
 
@@ -72,6 +75,7 @@ const BY_EAR_FIRST = 'gemini-4-hydrogen';
 const EXPLAIN_GEMINI = 'gemini-3.5-flash-lite';
 const GROQ_MODEL = 'openai/gpt-oss-120b';
 const CLAUDE_MODEL = 'claude-opus-5-5';
+const CLAUDE_MAX_TOKENS = 16_000;
 // Room for pasted lyrics: 8000 letters, two bytes each in Arabic.
 const MAX_BODY = 20_000;
 const MAX_LYRICS = 8000;
@@ -574,18 +578,33 @@ export function validateSettled(v: unknown, a: readonly string[]) {
   return out;
 }
 
-/** Claude's cost in millionths of a dollar, at $4 in, $20 out, $0.2 cache read, $5 cache write per million. */
-export const spendMicro = (u: Rec | undefined) =>
-  Math.ceil(
-    Number(u?.input_tokens ?? 0) * 4 +
-      Number(u?.output_tokens ?? 0) * 20 +
-      Number(u?.cache_read_input_tokens ?? 0) * 0.2 +
-      Number(u?.cache_creation_input_tokens ?? 0) * 5,
+/**
+ * Claude's cost in millionths of a dollar, at $4 in, $20 out, $0.2 cache read, $5 cache write per
+ * million. After a fallback, `usage` shows the last attempt only and `iterations` every one; a
+ * fallback model costs $5, $25, $0.5 and $6.25.
+ */
+export const spendMicro = (u: Rec | undefined): number => {
+  if (Array.isArray(u?.iterations) && u.iterations.length)
+    return (u.iterations as Rec[]).reduce((sum, i) => sum + attemptMicro(i), 0);
+  return attemptMicro(u);
+};
+
+const attemptMicro = (u: Rec | undefined) => {
+  const [input, output, read, write] =
+    u?.model && u.model !== CLAUDE_MODEL ? [5, 25, 0.5, 6.25] : [4, 20, 0.2, 5];
+  return Math.ceil(
+    Number(u?.input_tokens ?? 0) * input +
+      Number(u?.output_tokens ?? 0) * output +
+      Number(u?.cache_read_input_tokens ?? 0) * read +
+      Number(u?.cache_creation_input_tokens ?? 0) * write,
   );
+};
+
+const budgetMicro = (env: Env) =>
+  Math.floor((Number(env.SONGS_CLAUDE_MONTHLY_USD) || 10) * 1_000_000);
 
 /** Claude is used while this month's spend is under 80% of the budget. */
-export const claudeAllowed = (spentMicro: number, env: Env) =>
-  spentMicro < 0.8 * (Number(env.SONGS_CLAUDE_MONTHLY_USD) || 10) * 1_000_000;
+export const claudeAllowed = (spentMicro: number, env: Env) => spentMicro < 0.8 * budgetMicro(env);
 
 // ---- one explanation per distinct line ---------------------------------------------------
 
@@ -723,10 +742,44 @@ export async function askListen(
   return { busy, answered: text !== null || !!refused, heard, lines: lines?.length ? lines : null };
 }
 
-/** Claude's JSON answer, with its cost counted. Null on a refusal, a cut-off or any failure. */
+/** Claude wasn't called: the budget has no room, or couldn't be read (fails closed). */
+const NO_BUDGET = Symbol('no budget');
+
+/**
+ * Claude's JSON answer, its cost counted: the most the call can cost is reserved first, so calls
+ * at the same moment can't pass the budget together, then settled to the real cost. Null on a
+ * refusal, a cut-off or any failure.
+ */
 async function askClaude(c: Ctx, system: string, user: string, schema: { type: string }) {
   const key = c.env.ANTHROPIC_API_KEY;
   if (!key) return null;
+  const body = JSON.stringify({
+    model: CLAUDE_MODEL,
+    max_tokens: CLAUDE_MAX_TOKENS,
+    fallbacks: 'default',
+    output_config: {
+      effort: 'low',
+      format: { type: 'json_schema', schema: closedSchema(schema) },
+    },
+    system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
+    messages: [{ role: 'user', content: user }],
+  });
+  // Worst case: Opus 5.5 then one fallback, each at most a token per byte sent as a cache write ($5 + $6.25) and every token out ($20 + $25).
+  const reserved =
+    Math.ceil(new TextEncoder().encode(body).length * (5 + 6.25)) + CLAUDE_MAX_TOKENS * (20 + 25);
+  const month = await c
+    .rpc('reserve_song_spend', {
+      p_micro: reserved,
+      p_line: Math.ceil(0.8 * budgetMicro(c.env)),
+      p_budget: budgetMicro(c.env),
+    })
+    .catch((e: unknown) => console.error('song: budget not reserved', e));
+  if (typeof month !== 'string') return NO_BUDGET;
+  // A failed settle leaves the reservation counted.
+  const settle = (micro: number) =>
+    c
+      .rpc('settle_song_spend', { p_month: month, p_reserved: reserved, p_actual: micro })
+      .catch((e: unknown) => console.error('song: budget not settled', e));
   try {
     const res = await c.f('https://api.anthropic.com/v1/messages', {
       method: 'POST',
@@ -739,20 +792,12 @@ async function askClaude(c: Ctx, system: string, user: string, schema: { type: s
           'anthropic-workspace-id': c.env.ANTHROPIC_WORKSPACE_ID,
         }),
       },
-      body: JSON.stringify({
-        model: CLAUDE_MODEL,
-        max_tokens: 16000,
-        fallbacks: 'default',
-        output_config: {
-          effort: 'low',
-          format: { type: 'json_schema', schema: closedSchema(schema) },
-        },
-        system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
-        messages: [{ role: 'user', content: user }],
-      }),
+      body,
       signal: AbortSignal.timeout(EXPLAIN_MS),
     });
     if (!res.ok) {
+      // A refused request isn't billed. A server error might have been, except 529 (overloaded).
+      if (res.status < 500 || res.status === 529) await settle(0);
       // Shown in Vercel's logs: a bad key or setting would otherwise fall back to Gemini unseen.
       console.error(
         'song: Claude refused',
@@ -766,11 +811,13 @@ async function askClaude(c: Ctx, system: string, user: string, schema: { type: s
       usage?: Rec;
       content?: { type?: string; text?: string }[];
     } | null;
+    // No usage, no known cost: the reservation stays.
     if (!j) return null;
-    await c.rpc('add_song_spend', { p_micro: spendMicro(j.usage) }).catch(() => {});
+    if (j.usage) await settle(spendMicro(j.usage));
     if (j.stop_reason === 'refusal' || j.stop_reason === 'max_tokens') return null;
     return parseJson(j.content?.find((b) => b.type === 'text')?.text);
-  } catch {
+  } catch (e) {
+    console.error('song: Claude failed', e);
     return null;
   }
 }
@@ -834,7 +881,7 @@ export async function explainBatch(c: Ctx, texts: readonly string[], hasFix: boo
   const user = explainUser(texts);
   // Claude first; Gemini only for lines with no player's fix (ADR 0038); Groq last.
   const chain: (() => Promise<unknown>)[] = [
-    () => claudeOn(c).then((on) => (on ? askClaude(c, EXPLAIN_RULES, user, EXPLAIN_SCHEMA) : null)),
+    () => askClaude(c, EXPLAIN_RULES, user, EXPLAIN_SCHEMA),
     ...(gk && !hasFix ? [() => geminiExplain(c, gk, user)] : []),
     ...(qk ? [() => groqExplain(c, qk, user)] : []),
   ];
@@ -1187,13 +1234,16 @@ export async function settleHeard(
     heard,
     second.lines.map((l) => l.ar),
   );
-  return validateSettled(await askClaude(c, SETTLE_RULES, user, SETTLE_SCHEMA), heard);
+  const settled = await askClaude(c, SETTLE_RULES, user, SETTLE_SCHEMA);
+  if (settled !== NO_BUDGET) return validateSettled(settled, heard);
+  // The listen is paid: the settle comes back only if the next open will stop before paying again.
+  return (await claudeOn(c)) ? null : ('busy' as const);
 }
 
 /**
  * A second listen by the other model, then Claude settles the two transcripts word by word.
  * The first listen's times stay. begin_settle lets one settle run per song (release_settle
- * gives it back when the second listen was busy).
+ * gives it back when the second listen was busy, or the budget reached 80% during it).
  */
 async function settle(c: Ctx, video: string, attempt: number) {
   const key = c.env.GEMINI_SONGS_API_KEY;
@@ -1336,9 +1386,32 @@ export async function handle(request: Request, env: Env, fetchFn: F = fetch): Pr
   if (!isVideoId(body.video)) return fail('bad-link');
   const video = body.video;
 
-  const user = await signedInUser(fetchFn, url, pub, token);
+  const c = songCtx(env, fetchFn, '', url, secret);
+  const [user, resting] = await Promise.all([
+    signedInUser(fetchFn, url, pub, token),
+    songsResting(c),
+  ]);
   if (user === 'signed-out' || user === 'failed') return fail(user);
-  return dispatch(songCtx(env, fetchFn, user, url, secret), video, body);
+  // Unread, it refuses: the switch guards spending.
+  if (resting === null) return fail('failed');
+  return dispatch({ ...c, user }, video, body, resting);
+}
+
+/**
+ * The keeper's switch for songs (#862), or null when it can't be read. No table yet means on: a
+ * release may put this code up before the migration, and nobody can have rested songs by then.
+ */
+async function songsResting(c: Ctx): Promise<boolean | null> {
+  try {
+    const [row] = await c.rows('service_switches?service=eq.songs&select=resting');
+    if (typeof row?.resting === 'boolean') return row.resting;
+    console.error('song: no switch row for songs');
+  } catch (e) {
+    console.error('song: the songs switch could not be read', e);
+    // PostgREST's own code for a table it doesn't have; a bare 404 stays closed.
+    if (e instanceof Error && e.cause === 'PGRST205') return false;
+  }
+  return null;
 }
 
 /** The caller's user id from Supabase Auth, or why there is none. */
@@ -1390,7 +1463,10 @@ function songCtx(env: Env, fetchFn: F, user: string, url: string, secret: string
         headers,
         signal: AbortSignal.timeout(8000),
       });
-      if (!res.ok) throw new Error(`${path}: ${res.status}`);
+      if (!res.ok) {
+        const body = (await res.json().catch(() => null)) as unknown;
+        throw new Error(`${path}: ${res.status}`, { cause: isRec(body) ? body.code : undefined });
+      }
       const list = (await res.json().catch(() => null)) as unknown;
       return Array.isArray(list) ? list.filter(isRec) : [];
     },
@@ -1398,10 +1474,23 @@ function songCtx(env: Env, fetchFn: F, user: string, url: string, secret: string
 }
 
 /** One op of a signed-in call; a refusal from Postgres becomes its failure code. */
-async function dispatch(c: Ctx, video: string, body: Record<string, unknown>): Promise<Response> {
+async function dispatch(
+  c: Ctx,
+  video: string,
+  body: Record<string, unknown>,
+  resting: boolean,
+): Promise<Response> {
   const user = c.user;
   const duration = int(body.duration, 1, 36_000);
   try {
+    if (resting) {
+      // A finished song still opens: the corner gets its lines from `lookup`, and nothing is asked.
+      const row = body.op === 'lookup' ? await songRow(c, video) : undefined;
+      if (row?.state !== 'ready') return fail('resting');
+      // For a ready song the claim only puts it in the player's songbook, which keeping needs.
+      const got = await claimed(c, video, String(row.title), Number(row.duration_s));
+      return got instanceof Response ? got : fail('failed');
+    }
     switch (body.op) {
       case 'lookup':
         return duration ? await lookup(c, video, duration) : fail('bad-request');

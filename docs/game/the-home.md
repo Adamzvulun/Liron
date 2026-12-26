@@ -17,20 +17,32 @@ Today Your House is a painted picture with panels stacked over it: the wardrobe,
 
 ## 3. The room
 
-- **The view.** It keeps today's painting: one vanishing point, low and warm, lit by a lantern ([ADR 0006](../decisions/0006-art-direction.md)). The back wall, the window onto the square and the side walls stay fixed. Everything that stands on the floor becomes a separate piece.
-- **The floor grid.** The floor is **12 cells across and 5 deep**. The cells are drawn in perspective from the existing vanishing point (`floorAt` in `paintHouse.ts`), so they shrink toward the back wall.
-  - A cell is walkable, holds a piece, or is the door.
-  - The house grows to 14 × 10 ([ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md)). The database takes it already (#1016, migration `20270318000000_bigger_house.sql`); the app stays at 12 × 5 until #1029 and leaves a piece past that out of the picture.
-  - The door is at the front, at the bottom edge. You come in through it.
-- **The back wall** has **6 wall slots**, three on each side of the window: pictures, the trophy shelf, a clock, a banner.
-  - A wall piece hangs in 1 to 3 neighboring slots on one side (the shelf takes 3).
-  - You use what hangs there from the first free cell below it, walking out from the wall: the lantern hangs over the bed, so you reach it from the foot of the bed.
-- **Depth.**
-  - Pieces and avatars are drawn back to front, by the row they stand on.
-  - An avatar in row 4 is drawn behind a cupboard in row 5.
-  - An avatar is scaled by its row, at 70% at the back wall and 100% at the front.
-- **The starter room.** Every player starts with the pieces the house already has: the bed, the cupboard, the chest, the lantern, the rug, the shelf and the picture over the bed. They are arranged as in today's painting, so the house looks the same the first time it opens. Two new pieces join them, in the same style: a **writing desk** under the shelf (the ledger) and a **letterbox** by the window (the fellowship). See [the concept renders](../design/home-v0/README.md).
-- **How a piece moves.** Each piece is painted once, where it stands in the starter room. Moved, it is scaled toward the vanishing point by its new depth and set down on its new cells (`projection.ts`). It shows its side toward the middle of the room, and turns itself when moved across the middle.
+- **The view.** Your house, and a friend’s, are seen from the corner ([ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md)): two walls, the floor and the lamp’s light, low and warm ([ADR 0006](../decisions/0006-art-direction.md)).
+- **The floor grid.** The house and the roof are **18 squares across and 13 deep**. A square is walkable, holds a piece, or is the door, on the left wall.
+- **The walls** have **6 wall places**, three on each side of the window: pictures, the trophy shelf, a clock, a banner.
+  - A wall piece hangs in 1 to 3 neighboring places on one wall (the shelf takes 3).
+  - You use what hangs there from the first free square straight out from it, in the app and in `save_home`.
+- **The starter room.** Every player starts with the bed, the cupboard (column 13), the chest, the lantern, the rug, the shelf and the picture over the bed, a **writing desk** (the ledger) and a **letterbox** (the fellowship). A room saved earlier is never rewritten.
+- **The Market** shows what is for your house with this view’s own walls, floor and pieces, on your walls and floor; “See it at home” has your figure in it (#1365). The first view (one vanishing point, 12 × 5) was deleted in #1366.
+- **The browser’s Back** closes what is open over your room, a friend’s or the Market (a panel, the roof’s offer, a try-on), as its own way out does; the next Back leaves the place (#1407, `src/core/ui/backStep.ts`).
+
+### What you see
+
+Your House (`/house`) shows your saved room as [ADR 0069](../decisions/0069-your-house-seen-from-the-corner.md) has it: the walls, the floor, the lamp's light, the figure and every piece of furniture, on the floor or on either wall, which the figure walks around (over the rugs). The walk there (#1023) is driven by distance, so a planted foot stays put (a turn, which mirrors the figure, shifts it about 9 stage pixels, or 10 on the broad build): the figure speeds up and slows down at the ends, turns at corners, and takes a new tap or arrow key from where the figure is (a held key stops it just ahead when let go). A new way turns only past both feet, up to a square on. The pet follows a square behind, hopping from square to square (only as far as it moves). Under `prefers-reduced-motion` there is no walk, and no frames run in a hidden tab. It shows 1,000 to 1,250 of the stage’s height, twice the screen’s in px: a step back on a tall screen, while a phone on its side keeps the nearer view; on the roof it steps back less where tall lines below (large text) would cover the front of the floor. An upright phone or tablet sees it from farther (ADR 0069, #1473): from the back corner to the front one between the buttons, a finger slides to the sides, and a near miss still counts. The old `?view=corner` link opens the same.
+
+Its pieces do what §5 says (#1024): you tap a piece as it is painted, or use "In this room", and the gold button names what you last went to use, until you walk on, and otherwise what the figure stands beside (beside two, the one you face, and a press toward one turns you). A panel or a line that is more than about two seconds' walk away comes as you set off; a seat and the lantern wait for you to get there. The figure sits on every seat, facing as the seat does; from behind there is no sitting pose, so the body comes down to the seat and the legs aren't drawn. A friend's note puts mail in the letterbox, an earned achievement puts trophies on the shelf, and the coziness line is at the bottom. While you sit, the gold button and that seat’s entry say “get up”. The pet goes by the look the figure is drawn in, so it stays in sight while a new piece of the look loads (#1387). Until the room is in there is no “In this room” and no coziness line. A room that couldn’t be read shows its walls and floor with no furniture and no coziness, and “In this room” keeps the four things that open a panel, which open at once. A friend's room, and friends walking by, are there too (#1026, §17). So is the roof (#1027, §16): "Up to the roof" and "Down to your room" sit under the way back, as do the offer to open it and, in a friend's house, "Up to their roof"; you walk and sit on its 18 × 13 squares, as in the house, and it is one picture with the city around it, so a screen wider than it shows less of its height; above, the view passes the picture’s edge by what the buttons cover, and the sky goes on. A room or a roof left changed by Decorate stays so after a climb. On a short screen or with large text the coziness line is its name alone, and how many more new things the next name needs is under “In this room”; the view keeps the figure clear of the buttons. With very little height for the text’s size, the lines sit at the bottom of the screen and move up when the gold button comes; while friends’ names are there, the coziness line is heard only, and on the shortest upright screens it always is, and the names wait while the gold button shows. That is only where “In this room” is there to say it too; the line that a roof is a sample always stays written. The open list starts under the ways out and ends over the gold button where there is room for both. A friend’s house says whose it is under "In this room" on a phone or a short screen.
+
+Decorating there (#1025, and on the roof #1027) is §6 on the 18 × 13 floor, the roof’s as the room’s, and **Done** saves it: the buttons read “Saving…” until it lands, and a save that fails keeps your changes and Decorate open (“Couldn’t save your room. Try again in a moment.”). With no answer in 10 seconds the buttons come back and the line says the room may not be saved yet (a new Decorate then starts from what was sent, never from anything older); saves are sent one after another, so an older one can’t land last, and a late answer closes Decorate only if nothing was done since. Cancel puts the room back. With changes not saved, the browser’s Back and “← Back to the square” stay the first time and say so; the second time leaves them. While it is saving they say that first, and the save goes on; one that fails after you left is said when the room shows, unless the page was reloaded (#1387). A room that couldn’t be read can be walked in but not decorated, so the real one is kept; while the roof can’t be read, nothing that may stand up there is offered downstairs. A round with the keeper’s samples never saves them, and both rooms are read again after it. The room is drawn without the figure; each square is a diamond and a button, at least 24 px both ways; a finger or a mouse drag moves the view and never sets a piece down, and stops while some floor is still in sight; the arrows move from diamond to diamond, and a held piece moves one square with each. While a wall piece is held, the six wall places are marked, each a named button that hangs it, and the arrows step between the places it fits; the diamond at a place’s foot hangs it too. Picking a wall piece up from the tray or by keyboard brings a free place into view and focuses it; a finger or mouse that takes one off the wall leaves the view where it is. The second press of a double tap does nothing. A screen reader also hears, out of sight, whether a held piece fits where an arrow takes it, and where a piece was set down. Before a piece is held a line says to tap one, and with every wall place taken a line says so. A refused place is outlined and crossed out over every piece. Whenever the controls’ line changes, the controls scroll to it, and the tray, which scrolls by itself, keeps its place. Each hanging piece is a button of its own, so a keyboard can take it down. On the roof it is furniture only, with no wallpaper or floor to choose; each floor knows what the other holds as Done left it; and when your room can’t be read, the roof says it can’t be decorated.
+
+- **The two walls.** The left wall runs along the 13 rows of column 0 and holds the door on row 4. The right wall runs along the 18 columns of row 0 and holds the window, between columns 5 and 8.
+- **The six wall places** keep their number and their side of the window:
+
+| Place | Before | Now |
+|---|---|---|
+| 0, 1, 2 | back wall, left of the window | left wall, rows 2, 1 and 0 |
+| 3, 4, 5 | back wall, right of the window | right wall, columns 9, 10 and 11 |
+
+So the lantern, the picture and the letterbox stay over the bed, and the shelf stays where it was.
 
 ## 4. Walking
 
@@ -38,7 +50,7 @@ Today Your House is a painted picture with panels stacked over it: the wardrobe,
 - **Tap a piece:** the avatar walks to the cell in front of it and the piece does its thing (§5).
 - **Arrow keys or WASD:** one cell per press. Enter or Space uses the piece you face.
 - **Speed and motion:** about 4 cells a second. The walk animates `transform` only. Under `prefers-reduced-motion` the avatar moves straight to the cell, with no stepping.
-- **On a phone:** the room pans like the square (`useStage`) and follows the avatar.
+- **On a phone:** the view follows the figure, and held upright a finger slides it (§3).
 - **The companion** (your pet) follows one cell behind.
 
 ## 5. What the pieces do
@@ -56,13 +68,13 @@ Today Your House is a painted picture with panels stacked over it: the wardrobe,
 
 - **A panel opens over the room** as a dialog, with its focus kept inside and given back (`useDialogFocus`). Closing it leaves you standing by the piece.
 - **Today's addresses still work.** `/house` opens the room. A link to the wardrobe opens the room with the wardrobe open.
-- **A plain list.** "In this room" lists every piece that does something, as buttons. It is for the keyboard, for screen readers, and for anyone who'd rather not walk. Using an entry walks there and opens it, so the room never has to be walked to be used.
+- **A plain list.** "In this room" lists every piece that does something, as buttons. It is for the keyboard, for screen readers, and for anyone who'd rather not walk. Using an entry walks there and opens it, so the room never has to be walked to be used. A screen reader hears sitting down and getting up, the lantern, where a walk by arrow ended or what stopped it, and a friend sitting down or getting up.
 
 ## 6. Decorating
 
 - **Decorate** (a button in the room, yours only) shows the grid and a tray of the pieces you own but haven't placed.
-- **To place a piece,** tap it in the tray (or in the room), then tap a cell. Dragging works too, but is never needed ([XAG 107](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/107)). On a keyboard, the arrows move the held piece and Enter sets it down.
-- **Cells light green or red** under the piece as it moves, for the cells it would cover.
+- **To place a piece,** tap it in the tray (or in the room), then tap a cell. A drag moves the view and never moves a piece, so nothing needs dragging ([XAG 107](https://learn.microsoft.com/en-us/gaming/accessibility/xbox-accessibility-guidelines/107)). On a keyboard, the arrows move the held piece and Enter sets it down.
+- **A held piece** shows the cells it would cover; a refused place is outlined and crossed out.
 - **A piece faces the middle of the room** and turns itself as it crosses it. A Flip button, and four facings, would need more drawings of every piece, so they wait.
 - **Rules,** checked in the browser as you place and again by the database when you save:
   - A piece covers its footprint, 1×1 to 3×4 cells (a rug up to 6×3), and every cell must be free floor.
@@ -70,6 +82,7 @@ Today Your House is a painted picture with panels stacked over it: the wardrobe,
   - At most **20 floor pieces** and **6 wall pieces**. Rugs lie under everything and don't block, but they count. The wallpaper and the floor are styles, not pieces, and don't count.
   - The cupboard, the shelf, the desk and the letterbox can be moved but not stored, so the four panels always have a home.
 - **Done** saves. **Cancel** puts everything back as it was. Nothing is saved piece by piece.
+- **The keeper's samples** (#1216, #1249; [ADR 0066](../decisions/0066-the-admin-dashboard.md)): after "Unlock everything" the tray also has every piece they don't own, and the pickers every wallpaper and floor, marked "Sample", and the roof is open, said to be a sample. They are kept in that browser over the saved room: a save sends only the keeper's own, friends see the real rooms, and they don't count for coziness.
 
 ## 7. Furniture in the economy
 
@@ -99,7 +112,7 @@ Today Your House is a painted picture with panels stacked over it: the wardrobe,
   - the card it already gives.
   - Nothing about what they own but haven't placed.
 - *Built in 7.10 ([#445](https://github.com/Adamzvulun/Liron/issues/445)), the guide:* Nour's eighth introduction points at Your House once the player owns something for the room ("You have something new for your room. In Your House, tap Decorate and set it wherever you like."). The Guidebook's "Your House" page covers walking, the four pieces, Decorate, the caps (`{floorPieces}` and `{wallPieces}`, read from `home.json`) and visits; the Market and Fellowship pages mention the room. All in `guide-words.md` for Adam's read (#413).
-- *Built in 7.9 ([#444](https://github.com/Adamzvulun/Liron/issues/444)):* `FriendHouse` draws the friend's room from `home_of` (the starter room if they never decorated) with the same `Room` as your own, given a `host`: they stand still on the free cell nearest the window (`byTheWindow`), which you can't walk through; tapping them says they're glad you came by. The list "In this room" says "see their trophies" for the shelf, which opens their card as a panel; the cupboard, desk and letterbox only "look", with a line written for a visitor (`visit` in `home.json`, also on the bed, the bookcase and the banners, whose lines say "your"). No Decorate button, nothing saved. FRIENDS.md says what a friend sees.
+- *Built in 7.9 ([#444](https://github.com/Adamzvulun/Liron/issues/444)):* `FriendHouse` draws the friend's room from `home_of` (the starter room if they never decorated) with the same room as your own (`CornerRoom` since #1029), given a `host`: they stand still on the free cell nearest the window (`byTheWindow`), which you can't walk through; tapping them says they're glad you came by. The list "In this room" says "see their trophies" for the shelf, which opens their card as a panel; the cupboard, desk and letterbox only "look", with a line written for a visitor (`visit` in `home.json`, also on the bed, the bookcase and the banners, whose lines say "your"). No Decorate button, nothing saved. FRIENDS.md says what a friend sees.
 
 ## 9. Later, in order, not cut
 
@@ -126,7 +139,7 @@ Today Your House is a painted picture with panels stacked over it: the wardrobe,
 ## 11. Acceptance, in the browser
 
 - **A new player:**
-  - **Given** a new account, **when** it opens Your House, **then** the room looks as today's painting does, with the avatar inside the door and four things that open something.
+  - **Given** a new account, **when** it opens Your House, **then** the room is the starter room, with the avatar inside the door and four things that open something.
   - **Given** that room, **when** the player taps the cupboard, **then** the avatar walks to it and the wardrobe opens. **When** it closes, focus is back on the room.
 - **Decorating:**
   - **Given** a chair bought at the Market, **when** the player places it and presses Done, **then** it is there after a reload, and on another device.
@@ -134,7 +147,7 @@ Today Your House is a painted picture with panels stacked over it: the wardrobe,
 - **Visiting and safety:**
   - **Given** two friends, **when** one visits, **then** they walk in as themselves, see the other's layout, and find no Decorate button and nothing that changes it.
   - **Given** a stranger, **when** they open a visit address, **then** "This door is closed", and the database test shows they read no layout.
-- **Phones and speed:** on a phone, the room pans, walking by tapping works, no live filter is drawn, and the frame budget holds while walking.
+- **Phones and speed:** on a phone, the view follows the figure, walking by tapping works, no live filter is drawn, and the frame budget holds while walking.
 
 ## 12. What could go wrong (pre-mortem)
 
@@ -176,31 +189,30 @@ The first of §9's later items: "stopped by" and a guestbook, built as notes.
 - **What turns:** the chair four ways (facing the room, right, the wall, left) and the window seat two (facing the room or the wall). The rest look the same from any side (the bench, the cushion, the stove) or stand against a wall (the bed, the desk, the bookcase), so they don't turn. Each piece's turns are data: `turns` in `content/core/home.json`.
 - **In Decorate:** holding a piece that turns shows **Turn the chair**, and R does the same. The line says which way it now faces ("The chair, facing the wall."). A turned piece keeps its turn as it moves. Facing the room again, it faces the middle as before.
 - **In a layout:** `facing` was `left` or `right`, set by where a piece stands, and both mean "facing the room". They keep that meaning, so no saved room changes and nothing is rewritten. The new values are `away`, `to-left` and `to-right` (migration `20270121000000_facings.sql`; `save_home` accepts the five).
-- **Painted:** each turn is its own painting in `paintFurniture.ts`. A piece right of the middle is mirrored (projection.ts, moveFloor), so paintHome swaps the two side turns first and the chair still looks the way it was turned. The look was checked on both sides of the room.
-- **Known:** someone sitting on a chair turned away is still drawn facing you.
-- **Tests:** `decorate.test.ts` (the order, keeping a turn, what turns); `paintHome.test.ts` (four paintings, the mirror swap); the fixture's turned chair, which `save_home` takes (homes.test.ts); `home.spec.ts` (Turn, saved, no Turn for the chest).
+- **Drawn:** each turn is its own picture (`art/corner/pieces/`).
+- **Tests:** `decorate.test.ts` (the order, keeping a turn, what turns); `corner-furniture-pictures.test.ts` (the pictures); the fixture's turned chair, which `save_home` takes (homes.test.ts); `home.spec.ts` (Turn, saved, no Turn for the chest).
 
 
 ## 16. The roof, a second room (task 8.4, #472)
 
-- **What it is:** a flat roof above the house at dusk, opened once for **15 gems**. Two neighbors' walls stand at the back, with a string of little lights between them and the city's rooftops and the Signal Tower beyond a low wall. Low parapets run along both sides. You come up through a hatch at the door's cell, front left. Painted in `paintRoof.ts` on the same grid and projection as the house, so every piece stands and hangs there as it does indoors.
+- **What it is:** a flat roof above the house at dusk, opened once for **15 gems**. Two neighbors' walls stand at the back, with a string of little lights between them and the city's rooftops and the Signal Tower beyond a low wall. Low parapets run along both sides. You come up through a hatch at the door's cell, front left. Drawn by `art/corner/roof.py` on the house’s grid, so every piece stands and hangs there as it does indoors.
 - **Why 15 gems:** gems are scarce. The 24 achievements paid 60 in all (25 and 63 since the speed ladder), and chests give one now and then. Nothing spent them before. 15 is a real goal that most players reach within a few weeks of play, not a wall.
 - **Opening it:** under your room, **The roof…** says what it is, its price and how many gems you have. **Open the roof for 15 gems** is greyed out until you have enough, with how many more you need. Once it's open, **Up to the roof** and **Down to your room** take the stairs. `/house#roof` opens on the roof.
-- **Its rules:** the same 12 × 5 grid, caps and wall slots as the house (the slots fall on the two walls). Only furniture goes up: the starter pieces stay in the house, so the roof needs none of the four panels. It keeps its own lime wash and slabs; bought wallpapers and floors are for indoors. **A piece stands in one room at a time:** the tray leaves out what's in the other room, and a save that would put a piece in both is refused ("The chair is up on the roof. Store it there first.").
+- **Its rules:** the same grid, caps and wall slots as the house (18 × 13; the wall places are on the two walls). Only furniture goes up: the starter pieces stay in the house, so the roof needs none of the four panels. It keeps its own lime wash and slabs; bought wallpapers and floors are for indoors. **A piece stands in one room at a time:** the tray leaves out what's in the other room, and a save that would put a piece in both is refused ("The chair is up on the roof. Store it there first.").
 - **Coziness** counts both rooms together, the roof's own lime and slabs as nothing new.
 - **Friends** see your roof once it's open: **Up to their roof** in their house. You stand by the low wall, as you stand by the window indoors.
-- **In the database** (migration `20270122000000_roof.sql`): a row of `homes` per room (`room` is `home` or `roof`). `open_roof()` takes the gems and gives the empty roof in one transaction, once. `save_home`, `my_home` and `home_of` take the room (the house by default, so an old tab still works). `home_refusal` checks either room (since #1016 the house's floor there is 14 × 10, the roof's still 12 × 5), and save_home takes a per-player lock so two rooms saved at once can't both hold a piece. The roof's shape, starter and price are constants, kept equal to `content/core/home.json` by `homes.test.ts`.
-- **Tests:** `layout.test.ts` and `layouts.fixture.ts` (the roof's cases, checked by both the browser and `save_home`); `homes.test.ts` (opening, the price, one room per piece, coziness, friends); `home.spec.ts` (the offer, the stairs, decorating the roof, a friend's roof); the axe suite.
+- **In the database** (migration `20270122000000_roof.sql`): a row of `homes` per room (`room` is `home` or `roof`). `open_roof()` takes the gems and gives the empty roof in one transaction, once. `save_home`, `my_home` and `home_of` take the room (the house by default, so an old tab still works). `home_refusal` checks either room (since #1294 both floors there are 18 × 13), and save_home takes a per-player lock so two rooms saved at once can't both hold a piece. The roof's shape, starter and price are constants, kept equal to `content/core/home.json` by `homes.test.ts`.
+- **Tests:** `layout.test.ts` and `layouts.fixture.ts` (the roof's cases, checked by both the browser and `save_home`); `homes.test.ts` (opening, the price, one room per piece, coziness, friends); `home.spec.ts` (the offer, the stairs, decorating the roof, a friend's roof); `corner-roof.spec.ts` (the same from the corner view, decorating with it); the axe suite.
 - **Known:** the stairs are buttons, not a painted stair in the room.
 
 ## 17. Visiting together, live (task 9.1, #482)
 
 The last of §9's later items, on the wire's Realtime ([ADR 0056](../decisions/0056-visiting-together-live.md), built on [ADR 0046](../decisions/0046-the-wire.md)).
 
-- **What a player sees:** in a friend's house, when the friend is home too, they walk, sit and climb where they really are, instead of standing by the window. A line under the room says "Basma is home.", or "Basma is home, up on the roof." when they're in the other room. At home, a friend who comes by walks in your room, and a line says "Basma is here." (or "Basma is up on your roof."). Tapping a friend makes them wave. Nobody blocks anybody's way, and a friend on your cell stands half a step aside.
-- **A friend who isn't home** stands by the window, as before.
+- **What a player sees:** in a friend's house, when the friend is home too, they walk, sit and climb where they really are, instead of standing by the window. A line under the room says "Basma is home.", or "Basma is home, up on the roof." when they're in the other room; with no way up after them, it says only that they're home (#1283). At home, a friend who comes by walks in your room, and a line says "Basma is here." (or "Basma is up on your roof."). Tapping a friend makes them wave. A friend who is home blocks nobody's way, and one on your square stands on a whole free square beside yours, on the side your pet leaves free; two friends on one square do the same between them. A screen reader hears who comes, who changes floor and who has left, each once: someone gone for under 8 seconds hasn’t left (#1332).
+- **A friend who isn't home** stands by the window, as before, and is in the way there (not of someone already standing on that square).
 - **How:** a private channel per friendship, `visit:<low id>:<high id>`. Only the two friends may join (`may_use_wire` takes the new name, migration `20270123000000_visiting_live.sql`). A guest opens the line to their host. At home, your house opens one to each friend (at most 40), so whoever comes by is seen.
-- **What goes over it:** whose house you're in, which room, the cell and the seat. You say it once as each line opens (and again 3 seconds later), then every 5 seconds and on every step only to a friend in the same house, and "bye" when you leave; a house nobody visits sends nothing more. Silence for 16 seconds means they've gone. Nothing is stored, and nothing is said while you're out of a house.
-- **What a friend learns:** that you're home, and where you stand, only while they're in a house too. FRIENDS.md says so.
+- **What goes over it:** whose house you're in, which room, the cell, who sent it (#1270), when you last did something in that tab (#1303, ADR 0056) and the seat: the seat’s own square (`q`) and the way faced (`f`) (ADR 0069). It walks a sitting friend to a square their seat is used from. You say it once as each line opens (and again 3 seconds later), then every 5 seconds and on every step only to a friend in the same house, and "bye" when you leave; a house nobody visits sends nothing more (but with several tabs, one that starts speaking again says "here" once). Silence for 16 seconds means they've gone. With several tabs open you're in one place for each friend, the tab you last did something in; your other tabs say nothing to that friend until it is gone or you use them, except to ask "who" after a friend they still show and haven't heard for 12 seconds (ADR 0056). Visiting Basma in one tab with your own house open in another, a third friend still sees you at home. Nothing is stored, and nothing is said while you're out of a house.
+- **What a friend learns:** that you're home, and where you stand, only while they're in a house too. Their browser also gets the time you last did something in the house, which isn't shown. FRIENDS.md says so.
 - **Known:** two guests in one house see the host but not each other. Decorating hides everyone but the room.
-- **Tests:** `liveLink.test.ts` (what is said and heard, who is in the house, the lines), `fellowship.test.ts` (who may join a `visit:` line), `visiting-live.spec.ts` (two pages over the fake Realtime: walking, the roof, leaving, a host who isn't home).
+- **Tests:** `liveLink.test.ts` (what is said and heard, who is in the house, the lines), `fellowship.test.ts` (who may join a `visit:` line), `visiting-live.spec.ts` (two pages over the fake Realtime, walking, sitting, the roof, leaving, a host who isn't home), `friends.test.ts` and `use.test.ts` (the seats).

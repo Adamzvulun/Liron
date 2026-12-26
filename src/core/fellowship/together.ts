@@ -2,7 +2,8 @@
 // (migration 20270102000000_fellowship_quests_and_gifts.sql); this file reads what it says and
 // makes the words.
 
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
+import { NO_ANSWER, Unreachable } from '../progress/store.ts';
 
 /** This week's quest for you and your friends together. */
 export interface FellowshipQuest {
@@ -52,6 +53,7 @@ export type TogetherProblem =
   | 'not-done'
   | 'not-helped'
   | 'collected'
+  | 'sample'
   | 'failed';
 
 export class TogetherError extends Error {
@@ -150,6 +152,8 @@ const QUEST_LINES: Record<string, (target: number) => string> = {
   'together-hours': (t) => `Learn for ${t / 60} hours between you`,
   'inn-talk': (t) => `Have ${t} chats at the inn between you`,
   'rush-rounds': (t) => `Finish ${t} callsign rushes between you`,
+  // The keeper's sample quest (#1216): never collectable.
+  sample: (t) => `A sample quest: learn for ${t} minutes between you`,
 };
 
 export function questLine(q: Pick<FellowshipQuest, 'id' | 'metric' | 'target'>): string {
@@ -175,10 +179,12 @@ const PROBLEMS: readonly TogetherProblem[] = [
   'collected',
 ];
 
-export function supabaseTogether(client: SupabaseClient): TogetherSource {
+export function supabaseTogether(client: Db): TogetherSource {
   const call = async (fn: string, args?: Record<string, unknown>) => {
-    const { data, error } = await client.rpc(fn, args);
+    const { data, error, status } = await client.rpc(fn, args);
     if (error) {
+      // Status 0: the request or its answer was lost, so it may have been done (#1305).
+      if (status === 0) throw new Unreachable(`Fellowship ${fn}: ${error.message}`);
       const hint = (error as { hint?: string }).hint;
       throw new TogetherError(PROBLEMS.find((p) => p === hint) ?? 'failed');
     }
@@ -204,9 +210,16 @@ export function supabaseTogether(client: SupabaseClient): TogetherSource {
 }
 
 /** What to say when a gift couldn't be given. */
-export function giftProblem(e: unknown, friend: string): string {
+export function giftProblem(e: unknown, friend: string, purseRead = false): string {
+  // No list of gifts sent can be read, so only the purse can say whether it was paid (#1418).
+  if (e instanceof Unreachable)
+    return purseRead
+      ? 'No answer came. The gold in your purse shows whether it was paid.'
+      : NO_ANSWER;
   const p = e instanceof TogetherError ? e.problem : 'failed';
   switch (p) {
+    case 'sample':
+      return `${friend} is only a sample, so nothing was sent or paid.`;
     case 'owned':
       return `${friend} already has it.`;
     case 'gold':

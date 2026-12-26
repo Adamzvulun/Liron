@@ -1,13 +1,14 @@
 import type { ComponentType } from 'react';
 import type { PartnerAsk, PartnerReply } from './partner.ts';
 import type { Heard } from './speech.ts';
-import type { RoundsApi } from './fellowship/challenges.ts';
+import type { RoundKind, RoundsApi } from './fellowship/challenges.ts';
 import type { WireApi } from './fellowship/wire.ts';
 import type { ReviewGrade, ReviewPhase } from './srs/scheduler.ts';
 import type { SkillRating } from './rating/ratings.ts';
 import type { Item, Lesson } from './content/schema.ts';
 import type { RoadAnswer, RoadContext } from './road/road.ts';
 import type { LedgerAnswer, LedgerLook } from './player/ledger.ts';
+import type { PlaceId as PictureId } from './places/pictures.ts';
 
 export type { ReviewGrade, ReviewPhase, SkillRating };
 
@@ -37,7 +38,10 @@ export interface SubjectQuest {
 export interface SubjectInfo {
   /** Stable id, used in URLs and storage keys. Never change it once used. */
   id: string;
-  /** The subject's place in the city, shown as a sign (always capitals). */
+  /**
+   * The subject's place in the city, shown as a sign (always capitals). The unsaved-progress
+   * warning says “finish a lesson in the <place>”, so a finished lesson there must save its state.
+   */
   place: string;
   /** What you learn there, in plain words. */
   tagline: string;
@@ -58,6 +62,10 @@ export interface SubjectInfo {
    * “Climb the Signal Tower”.
    */
   welcome?: string;
+  /** Asks for the code of its hall, before the player is through the door (#137). */
+  fetchHall?: () => Promise<unknown>;
+  /** Asks for the code `road` needs, so it comes beside the progress it reads (#137). */
+  fetchRoad?: () => Promise<unknown>;
   /**
    * Its road (docs/game/the-road.md): where the learner stands on its one linear story and the
    * one thing to do now, from its own saved state and what the platform knows about today.
@@ -75,6 +83,11 @@ export interface SubjectInfo {
    * from its saved state and the cards the platform hands it. Async so it loads lazily.
    */
   ledger?: (state: unknown, look: LedgerLook) => Promise<LedgerAnswer>;
+  /**
+   * Its challenge rounds, from its saved state (#1000, #1170): per kind, null when it is open,
+   * else the words for what opens it. Only a subject with scored rounds has one.
+   */
+  challenges?: (state: unknown) => Promise<Partial<Record<RoundKind, string | null>>>;
   /** Its part of the milestone check, loaded when the check opens (docs/game/milestone-check.md). */
   milestone?: () => Promise<MilestoneKit>;
   /**
@@ -94,6 +107,8 @@ export interface SubjectInfo {
    */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each subject has its own state
   Hall?: ComponentType<{ api: SubjectApi<any> }>;
+  /** The pictures its hall's rooms are drawn on: fetched as the player heads there. */
+  hallPlaces?: readonly PictureId[];
 }
 
 /** A subject's road as the admin's Test tab uses it. */
@@ -136,6 +151,8 @@ export interface ReviewStatus {
   phase: ReviewPhase;
   reps: number;
   lapses: number;
+  /** A review of it isn't saved yet (on its way, or held), so the item isn't due meanwhile. */
+  waiting?: boolean;
 }
 
 /** The platform's totals for one subject. */
@@ -206,6 +223,13 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
   /** Replaces the subject's saved state. */
   saveState(state: State): Promise<void>;
   /**
+   * Says a round is under way, with answers not saved yet, until the returned function is called:
+   * an emailed link for another account asks before it would end it (#1431).
+   */
+  holdRound(): () => void;
+  /** Marks unsent work a screen holds, until the returned function is called. */
+  holdUnsaved(): () => void;
+  /**
    * Spaced repetition (ADR 0022). Records how well the learner knew an item (any stable id the
    * subject chooses, up to 128 characters) and returns when it's due again.
    */
@@ -213,6 +237,7 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
   /**
    * Items due for review now (or at `now`), most overdue first. `only` asks about those items
    * alone (at most 200), so a station's reviews aren't crowded out by the subject's other due cards.
+   * One whose review still waits to be saved is left out, as `reviewStatus` marks it waiting.
    */
   dueItems(options?: {
     limit?: number;

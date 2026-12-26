@@ -18,3 +18,16 @@
 .place-picture img.place-picture--in {
   opacity: 1;
 }
+
+/* A whole screen in front of a picture, the gate's (#1047). The picture is as tall as the window
+   gets (lvh), so it doesn't rescale as a phone's address bar slides. */
+.behind-window {
+  isolation: isolate;
+}
+
+.behind-window > .place-picture {
+  position: fixed;
+  inset: auto 0 0;
+  height: 100vh;
+  height: 100lvh;
+}

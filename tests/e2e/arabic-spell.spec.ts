@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures.ts';
 import { lessonWord, signedIn, type SaveSessionArgs, type SubjectCall } from './fake-supabase.ts';
+import { secondTap } from './second-tap.ts';
 import { SLATE_IDS } from '../../src/subjects/arabic/ranks.ts';
 import { REVIEWS } from '../../src/subjects/arabic/words.ts';
 
@@ -32,6 +33,39 @@ test.describe('Spell it (#519)', () => {
     await expect(page.getByRole('button', { name: 'Spell it' })).toHaveCount(0);
   });
 
+  test('the box follows the letters our keys add (#1217)', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 839 });
+    await signedIn(page, [], [], ALL_MET, ROWS);
+    await page.goto('/caravanserai?open=write');
+    await page.getByRole('button', { name: 'Spell it' }).click();
+    const keys = page.getByRole('group', { name: 'Arabic keyboard' }).getByRole('button');
+    for (let i = 0; i < 20; i++) await keys.nth(i).click();
+    const box = page.getByRole('textbox', { name: 'Your spelling, in Arabic' });
+    const at = () =>
+      box.evaluate((i) => ({
+        over: i.scrollWidth - i.clientWidth,
+        unseen: i.scrollWidth - i.clientWidth - Math.abs(i.scrollLeft),
+      }));
+    const typed = await at();
+    expect(typed.over).toBeGreaterThan(0);
+    expect(typed.unseen).toBeLessThanOrEqual(1);
+    // Scrolled back by hand, it stays there while the page changes around the same letters.
+    await box.evaluate((i) => {
+      i.scrollLeft = 0;
+    });
+    await page.getByRole('button', { name: 'Check' }).click();
+    await expect(page.getByRole('group', { name: 'The right spelling' })).toBeVisible();
+    expect(await box.evaluate((i) => i.scrollLeft)).toBe(0);
+    // With the caret in the middle, a letter of ours goes there.
+    const before = await box.inputValue();
+    await box.evaluate((i: HTMLInputElement) => {
+      i.focus();
+      i.setSelectionRange(3, 3);
+    });
+    await keys.nth(0).click();
+    await expect(box).toHaveValue(`${before.slice(0, 3)}ا${before.slice(3)}`);
+  });
+
   test('a round: marks dropped, a wrong try shows the letters, a second the whole word', async ({
     page,
   }, testInfo) => {
@@ -54,6 +88,9 @@ test.describe('Spell it (#519)', () => {
     const first = arabicOf(await meaning());
     const wrong = first.replace(/^./, first.startsWith('ب') ? 'ت' : 'ب');
     const keys = page.getByRole('group', { name: 'Arabic keyboard' });
+    // A double tap's second half, as after “Next”, types nothing (#1217).
+    await secondTap(page, keys.getByRole('button', { name: 'ب', exact: true }));
+    await expect(box).toHaveValue('');
     for (const c of wrong) await keys.getByRole('button', { name: c, exact: true }).click();
     await expect(box).toHaveValue(wrong);
     await page.getByRole('button', { name: 'Check' }).click();

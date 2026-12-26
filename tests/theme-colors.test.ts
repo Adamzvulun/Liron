@@ -47,21 +47,38 @@ const WORDS: Record<string, string[]> = {
 };
 
 describe('the colors of the look', () => {
-  for (const [ground, words] of Object.entries(WORDS))
-    for (const word of words)
-      it(`${word} on ${ground} reads at 4.5 to 1`, () => {
-        expect(contrast(word, ground)).toBeGreaterThanOrEqual(4.5);
-      });
+  it('every word on its ground reads at 4.5 to 1', () => {
+    const pairs = Object.entries(WORDS).flatMap(([ground, words]) =>
+      words.map((word) => [word, ground] as const),
+    );
+    expect(pairs).not.toEqual([]);
+    for (const [word, ground] of pairs) {
+      const row = `${word} on ${ground}`;
+      try {
+        expect.soft(contrast(word, ground), row).toBeGreaterThanOrEqual(4.5);
+      } catch (e) {
+        expect.soft(e, row).toBeUndefined(); // no such token: name the pair, check the rest
+      }
+    }
+  });
 
-  it.each([
-    ['board', ['board', 'board-line', 'board-edge']],
-    ['button-main', ['gold', 'gold-ink']],
-    ['button-plain', ['plank', 'board-line', 'plank-edge']],
-    ['button-off', ['plank-off', 'board-line', 'plank-off-edge']],
-  ])('the drawn %s has the colors of its tokens', (file, tokens) => {
-    const drawn = readFileSync(`src/core/art/${file}.svg`, 'utf8')
-      .toLowerCase()
-      .match(/#\w{6}/g);
-    expect(drawn).toEqual(tokens.map(token));
+  it('the drawn art has the colors of its tokens', () => {
+    const art: [string, string[]][] = [
+      ['board', ['board', 'board-line', 'board-edge']],
+      ['button-main', ['gold', 'gold-ink']],
+      ['button-plain', ['plank', 'board-line', 'plank-edge']],
+      ['button-off', ['plank-off', 'board-line', 'plank-off-edge']],
+    ];
+    expect(art).not.toEqual([]);
+    for (const [file, tokens] of art) {
+      try {
+        const drawn = readFileSync(`src/core/art/${file}.svg`, 'utf8')
+          .toLowerCase()
+          .match(/#\w{6}/g);
+        expect.soft(drawn, file).toEqual(tokens.map(token));
+      } catch (e) {
+        expect.soft(e, file).toBeUndefined();
+      }
+    }
   });
 });

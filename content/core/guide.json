@@ -10,9 +10,10 @@
       "data": {
         "lines": [
           {
-            "point": "compass",
-            "text": "Welcome to Waymark. I’m Nour; I light the lamps here. This line always says what to do next."
+            "point": "nour",
+            "text": "I’m Nour. I light the lamps in Waymark, and I show new travelers around. Whenever you wonder what something is, tap me, here by the compass."
           },
+          { "point": "compass", "text": "This line always says what to do next." },
           {
             "point": "top-bar",
             "text": "Up top: your level, your gold and gems, and your streak, the days in a row you’ve met your daily goal."
@@ -22,6 +23,7 @@
             "text": "Every building is a place you can go into. I’ll show you each one when it’s useful."
           }
         ],
+        "begin": "Show me around",
         "next": "Next",
         "done": "Got it",
         "skip": "Skip"
@@ -52,7 +54,7 @@
       "data": {
         "board": {
           "title": "The Notice Board",
-          "text": "Today’s quests and daily goal are posted here, with the contracts that pay gold. Chests you’ve earned wait on the shelf."
+          "text": "Today’s quests and daily goal are posted here, with the contracts that pay gold. Chests you’ve earned wait here until you open them."
         },
         "market": {
           "title": "The Market",
@@ -76,76 +78,283 @@
         "title": "Guidebook",
         "tour": "Show me around again",
         "go": "Take me there",
+        "kept": "Kept by Nour, the lamplighter.",
+        "groups": {
+          "city": "The city",
+          "guilds": "The guilds",
+          "earn": "What you earn",
+          "know": "Good to know"
+        },
+        "facts": "Good to know",
         "chapters": [
           {
             "id": "way",
+            "group": "city",
             "title": "Finding your way",
-            "text": "The line at the top of the square always says the one thing to do next. Each guild has a road, a story walked one step at a time, and the line follows the guild you practiced last. Every building is open: go in whenever you like."
+            "lede": "The square always says what to do next: in the bar at the bottom, with Go to take you there.",
+            "facts": [
+              "Each guild has a road, a story walked one step at a time.",
+              "In a hall, tap the chapter’s name and then the step count to open your journey, where you can visit finished rooms again.",
+              "The first step shown is from the guild you practiced last, unless that guild has no new step for you.",
+              "Every building is open: go in whenever you like.",
+              "A story you switch off under Your stories in Settings stops asking for you, and its hall stays open."
+            ]
           },
           {
             "id": "board",
+            "group": "city",
             "title": "The Notice Board",
-            "text": "Today’s quests and your daily goal are posted here. Once you’ve practiced in a guild, each day brings three contracts, small tasks that pay gold; finish all three for a chest. Chests wait on the shelf until you open them.",
+            "lede": "Today’s quests and your daily goal are posted here.",
+            "parts": [
+              {
+                "title": "Contracts",
+                "text": "Once you’ve practiced in a guild, each day brings three contracts, small tasks that pay gold. Finish all three for a chest."
+              },
+              {
+                "title": "Chests",
+                "text": "Chests wait on the Notice Board until you open them."
+              }
+            ],
             "place": "board"
           },
           {
             "id": "market",
+            "group": "city",
             "title": "The Market",
-            "text": "Five wares are set out each day, the same for everyone: gear for your traveler from {cheapestWare} gold up, a dye, a streak shield, and something for your room: furniture, a wallpaper or a floor. You can also buy any of them but the shield as a gift for a friend.",
+            "lede": "Five wares are set out each day, the same for everyone.",
+            "parts": [
+              {
+                "title": "For your traveler",
+                "text": "Gear from {cheapestWare} gold up, and a dye."
+              },
+              {
+                "title": "For your streak",
+                "text": "A streak shield."
+              },
+              {
+                "title": "For your room",
+                "text": "Furniture, a wallpaper or a floor."
+              }
+            ],
+            "facts": ["You can also buy any of them but the shield as a gift for a friend."],
             "place": "market"
           },
           {
             "id": "house",
+            "group": "city",
             "title": "Your House",
-            "text": "Your own room: tap the floor or use the arrow keys to walk, and tap a piece to use it. The cupboard dresses your traveler, the desk keeps your ledger, the shelf your trophies, and the letterbox the Fellowship. Decorate moves anything in the room, turns a chair, and sets out the furniture, wallpapers and floors you own; Done keeps it, Cancel puts it all back, and each new thing you set out makes the room cozier for good. A room holds up to {floorPieces} pieces on the floor and {wallPieces} on the wall, and the way from the door must stay open; for {roofPrice} gems, stairs open a roof above it, a second room for your furniture. Friends can visit, walk around your room and leave a note in your letterbox (a short ready-made line, one a day), but only you can change it; when you’re both home, you see each other walk.",
+            "lede": "Your own room: tap the floor or use the arrow keys to walk, and tap a piece to use it.",
+            "parts": [
+              {
+                "title": "Cupboard",
+                "text": "The cupboard dresses your traveler.",
+                "picture": "home-cupboard.room"
+              },
+              {
+                "title": "Desk",
+                "text": "The desk keeps your ledger.",
+                "picture": "home-desk.room"
+              },
+              {
+                "title": "Shelf",
+                "text": "The shelf holds your trophies.",
+                "picture": "home-shelf.left.trophies"
+              },
+              {
+                "title": "Letterbox",
+                "text": "The letterbox opens the Fellowship.",
+                "picture": "home-letterbox.left"
+              },
+              {
+                "title": "Decorate",
+                "text": "Decorate moves anything in the room, turns a chair, and sets out the furniture, wallpapers and floors you own. Done keeps it, and Cancel puts it all back. Each new thing you set out makes the room cozier for good."
+              },
+              {
+                "title": "Visitors",
+                "text": "Friends can visit, walk around your room and leave a note in your letterbox (a short ready-made line, one a day). Only you can change the room. When you’re both home, you see each other walk."
+              }
+            ],
+            "facts": [
+              "A room holds up to {floorPieces} pieces on the floor and {wallPieces} on the wall.",
+              "The way from the door must stay open.",
+              "For {roofPrice} gems, stairs open a roof above the room, a second room for your furniture."
+            ],
             "place": "house"
           },
           {
             "id": "fellowship",
+            "group": "city",
             "title": "The Fellowship",
-            "text": "Your friends are here, with what they’ve been up to. Add one by typing their friend code, and you’re friends once they accept. If Settings shows Invite a friend, its link lets someone make their own account and be your friend at once. Friends stand in the square, and tapping one visits their house: their room as they arranged it.",
+            "lede": "Your friends are here, with what they’ve been up to.",
+            "parts": [
+              {
+                "title": "Friend code",
+                "text": "Add a friend by typing their friend code, and you’re friends once they accept."
+              },
+              {
+                "title": "Invite a friend",
+                "text": "If Settings shows Invite a friend, its link lets someone make their own account and be your friend at once."
+              },
+              {
+                "title": "Visits",
+                "text": "Up to {friendSpots} friends stand in the square ({shortFriendSpots} on a phone held sideways, or in a small window wider than it is tall), and tapping one visits their house: their room as they arranged it. The letterbox in Your House lists all your friends."
+              }
+            ],
             "place": "house"
           },
           {
             "id": "arena",
+            "group": "city",
             "title": "The Arena",
-            "text": "Challenge a friend to beat your score, or take on one they’ve sent you. A challenge waits a week for its answer.",
+            "lede": "Challenge a friend to beat your score, or take on one they’ve sent you.",
+            "facts": ["A challenge waits a week for its answer."],
             "place": "arena"
           },
           {
             "id": "xp",
+            "group": "earn",
             "title": "XP and levels",
-            "text": "Every lesson and drill earns XP, and XP raises your level. Reaching a level pays {goldPerLevel} gold times the level, every {xpPerGold} XP earns a gold coin, and every {gemEveryLevels}th level brings a gem."
+            "lede": "Lessons and drills earn XP, and XP raises your level.",
+            "parts": [
+              {
+                "title": "Gold as you go",
+                "text": "Every {xpPerGold} XP earns a gold coin."
+              },
+              {
+                "title": "New levels",
+                "text": "Reaching a level pays {goldPerLevel} gold times the level, and every {gemEveryLevels}th level brings a gem."
+              }
+            ]
           },
           {
             "id": "gold",
+            "group": "earn",
             "title": "Gold and gems",
-            "text": "Gold buys gear, furniture and streak shields at the Market. Gems are rarer: one every {gemEveryLevels}th level, one in the daily chest on every {streakGemEvery}th day of a streak, some for achievements, and now and then one in a chest. For {roofPrice} gems you can open the roof of your house, a second room."
+            "lede": "Gold buys gear, furniture and streak shields at the Market.",
+            "parts": [
+              {
+                "title": "Gems",
+                "text": "Gems are rarer: one every {gemEveryLevels}th level, one in the daily chest on every {streakGemEvery}th day of a streak, some for achievements, and now and then one in a chest."
+              },
+              {
+                "title": "The roof",
+                "text": "For {roofPrice} gems you can open the roof of your house, a second room."
+              }
+            ]
           },
           {
             "id": "streak",
+            "group": "earn",
             "title": "Your streak",
-            "text": "The streak counts the days in a row you’ve met your daily goal. A streak shield saves it on a day you miss: it costs {shieldPrice} gold at the Market, and you can hold {maxShields}. Days 7, 30 and 100 of a streak each bring a chest."
+            "lede": "The streak counts the days in a row you’ve met your daily goal.",
+            "parts": [
+              {
+                "title": "Streak shields",
+                "text": "A shield covers a day you miss. It costs {shieldPrice} gold at the Market, and you can hold {maxShields}."
+              },
+              {
+                "title": "Chests",
+                "text": "Days 7, 30 and 100 of a streak each bring a chest."
+              }
+            ],
+            "facts": [
+              "If you miss more days in a row than you have shields, the streak starts over."
+            ]
           },
           {
             "id": "goal",
+            "group": "earn",
             "title": "The daily goal",
-            "text": "Choose how many minutes to practice each day, from {goalMin} to {goalMax}: tap the goal in the top bar to change it. Reaching it pays the daily chest, {dailyChestGold} gold, with a gem on every {streakGemEvery}th day of a streak."
+            "lede": "Choose how many minutes to practice each day, from {goalMin} to {goalMax}.",
+            "parts": [
+              {
+                "title": "Changing it",
+                "text": "Tap the goal in the top bar."
+              },
+              {
+                "title": "The daily chest",
+                "text": "Reaching your goal pays {dailyChestGold} gold, with a gem on every {streakGemEvery}th day of a streak."
+              }
+            ]
           },
           {
             "id": "songs",
+            "group": "know",
             "title": "Songs",
-            "text": "In the singer’s corner at the caravanserai, paste a YouTube link and the song is written down, timed and explained for you. What leaves Waymark: the song’s title and length go to LRCLIB to look for its lyrics. The video’s link, its title and its lyrics go to Google’s Gemini and Anthropic’s Claude, and to Groq, which explains lines as a backup and writes down a line you sing back. Nothing else you type goes, except a word you fix or lyrics you paste, which become part of the shared song. YouTube sees the video play, as it would on YouTube itself; songs are shared with every signed-in player: a song anyone has opened opens at once for everyone, and you can start 5 new songs a day."
+            "lede": "In the singer’s corner at the Caravanserai, paste a YouTube link to a song in Arabic. Waymark tries to write it down, time it and explain it.",
+            "parts": [
+              {
+                "title": "YouTube",
+                "text": "Gets the video’s link and gives Waymark its title. The video plays in YouTube’s own player, so YouTube sees it play."
+              },
+              {
+                "title": "LRCLIB",
+                "text": "Gets the song’s title, to look for its lyrics."
+              },
+              {
+                "title": "Google’s Gemini",
+                "text": "Gets the video’s link, with any lyrics LRCLIB found, to listen to the song. It can also explain lines when Claude doesn’t."
+              },
+              {
+                "title": "Anthropic’s Claude",
+                "text": "Gets the song’s lines in writing, to explain them and to settle words that two listens heard differently."
+              },
+              {
+                "title": "Groq",
+                "text": "Gets lines to explain as a backup. When you sing a line back, it gets your recording and writes it down."
+              }
+            ],
+            "facts": [
+              "The corner opens after chapter 5 of the Long Road In.",
+              "Apart from the link, nothing you type is sent out except a word you fix or lyrics you paste, which become part of the shared song.",
+              "Every signed-in player shares the songs, and once a song is ready it opens at once for everyone.",
+              "You can start up to 5 new songs a day, and the whole site has a daily limit too."
+            ]
           },
           {
             "id": "ranks",
+            "group": "earn",
             "title": "Ranks and achievements",
-            "text": "Each guild has ranks, earned as you walk its road and pass its trials. Achievements are milestones across Waymark: they pay gems, and some give a title to wear under your name."
+            "lede": "Each guild has ranks, and there are achievements across Waymark.",
+            "parts": [
+              {
+                "title": "Ranks",
+                "text": "Earned as you walk a guild’s road and pass its trials."
+              },
+              {
+                "title": "Achievements",
+                "text": "Milestones that pay gems, and some give a title to wear under your name."
+              }
+            ]
           },
           {
             "id": "leaving",
+            "group": "know",
             "title": "Your data, and leaving",
-            "text": "Settings has a danger area at the bottom. Download my data saves one file with your progress, reviews, room and notes, yours to keep. Delete my account removes all of it for good, asks for your password and the word DELETE first, and can’t be undone. Your friends keep their own and lose you from their list. Chat lines and the crash log aren’t in the file."
+            "lede": "Download my data and Delete my account are in Settings, under Account.",
+            "parts": [
+              {
+                "title": "Download my data",
+                "text": "Saves one file with your progress, reviews, room, notes and messages to Adam, yours to keep."
+              },
+              {
+                "title": "Your chats",
+                "text": "Whole chats aren’t saved. Some of your words are, and they’re in the file: your names and town, the last 3 things you said to each regular at the inn, the last 3 pieces of news you keyed to each operator in the Radio Room, your line in each Coach’s tip kept for practice, and song words you fixed."
+              },
+              {
+                "title": "Your messages to Adam",
+                "text": "In Settings, under Help, Report a problem or send an idea. Your words go with your name, the last place you visited, the version, and your browser and window size. Only Adam, who runs Waymark, reads them."
+              },
+              {
+                "title": "Delete my account",
+                "text": "Removes your account, progress, reviews, room, notes and messages to Adam for good, and any request to join the testing made with your email. It asks for your password and the word DELETE first, and can’t be undone. A copy stays in our locked weekly backup for up to 90 days, then it is gone too."
+              }
+            ],
+            "facts": [
+              "The crash log isn’t in the downloaded file.",
+              "Your friends keep their own things and lose you from their list.",
+              "Songs you added, and words or lyrics you fixed or pasted, stay in the shared songs without your name."
+            ]
           }
         ]
       }

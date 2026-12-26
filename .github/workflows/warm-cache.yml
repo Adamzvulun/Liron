@@ -1,8 +1,8 @@
 # Fills CI's caches where every PR can read them (2026-11-19).
 # A PR's run can restore caches from its own merge ref, its base branch and the default branch
-# (`dev`), but never from another PR (docs.github.com, "Dependency caching"). CI runs only on PRs,
+# (`dev`), but never from another PR (docs.github.com, "Dependency caching"). CI ran only on PRs then,
 # so nothing ever saved node_modules or Chromium at `dev`'s scope, and every new PR paid `npm ci`
-# (40 s) and the browser download (25 s) in each of its four jobs. This job saves both on `dev`.
+# (40 s) and the browser download (25 s) in each of its jobs. This job saves both on `dev`.
 # When both are already there it only looks them up (about 20 s); it does the work only when
 # package-lock.json changed. Numbers in docs/process/CI.md.
 name: Warm cache

@@ -1,5 +1,5 @@
 import { parseLook } from '../avatar/looks.ts';
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import type {
   Award,
   Chest,
@@ -9,7 +9,7 @@ import type {
   ProgressStore,
   Today,
 } from './store.ts';
-import { REVIEW_STATE } from './store.ts';
+import { REVIEW_STATE, Unreachable } from './store.ts';
 import type { StoredRating } from '../rating/ratings.ts';
 
 interface RatingRow {
@@ -98,10 +98,12 @@ const toAward = (r: AwardRow): Award => ({
  * which update the subject, today, the wallet and the streak in one transaction. Reads rely on
  * row-level security: a user only ever sees their own rows.
  */
-export function supabaseStore(client: SupabaseClient): ProgressStore {
+export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): ProgressStore {
   const call = async <T>(fn: string, args: object, what: string): Promise<T> => {
-    const { data, error } = await client.rpc(fn, args);
-    if (error) throw new Error(`Couldn't ${what}: ${error.message}`);
+    const { data, error, status } = await client.rpc(fn, args);
+    // supabase-js gives status 0 when the request or its answer is lost, in every browser.
+    const CallError = status ? Error : Unreachable;
+    if (error) throw new CallError(`Couldn't ${what}: ${error.message}`);
     return data as T;
   };
   const row = async (subjectId: string) => {
@@ -243,12 +245,16 @@ export function supabaseStore(client: SupabaseClient): ProgressStore {
     },
     async profile() {
       const [{ data, error }, items] = await Promise.all([
-        client.from('profiles').select('display_name, avatar, title, guide_seen').maybeSingle<{
-          display_name: string;
-          avatar: unknown;
-          title: string | null;
-          guide_seen: string[] | null;
-        }>(),
+        client
+          .from('profiles')
+          .select('display_name, avatar, title, guide_seen, subjects_off')
+          .maybeSingle<{
+            display_name: string;
+            avatar: unknown;
+            title: string | null;
+            guide_seen: string[] | null;
+            subjects_off: string[] | null;
+          }>(),
         client.from('owned_items').select('item_id').returns<{ item_id: string }[]>(),
       ]);
       if (error) throw new Error(`Couldn't read your profile: ${error.message}`);
@@ -260,6 +266,7 @@ export function supabaseStore(client: SupabaseClient): ProgressStore {
         owned,
         title: data?.title ?? '',
         guideSeen: data?.guide_seen ?? [],
+        subjectsOff: data?.subjects_off ?? [],
       };
     },
     async achievements() {
@@ -292,6 +299,13 @@ export function supabaseStore(client: SupabaseClient): ProgressStore {
     async markGuideSeen(ids) {
       if (ids.length === 0) return;
       await call('guide_mark', { p_ids: [...ids] }, 'remember what the guide showed');
+    },
+    async setSubject(subjectId, on) {
+      return await call<string[]>(
+        'set_subject',
+        { p_subject: subjectId, p_on: on },
+        'save your stories',
+      );
     },
     home: (where = 'home') => call<unknown>('my_home', { p_room: where }, 'read your home'),
     async homeHeld() {

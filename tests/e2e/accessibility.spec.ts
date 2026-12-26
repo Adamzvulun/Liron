@@ -1,17 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
-import {
-  deckWord,
-  emailLinkFragment,
-  fakeSupabase,
-  friendCard,
-  GREETINGS,
-  lessonWord,
-  pathWord,
-  signedIn,
-} from './fake-supabase.ts';
-import pack from '../../content/arabic/core-words.json' with { type: 'json' };
+import { expect, test, fadesDone } from './fixtures.ts';
+import { ground, ratio } from './contrast.ts';
+import { emailLinkFragment, fakeSupabase, friendCard, signedIn } from './fake-supabase.ts';
+import { BASMA, MORSE, SCREENS, VIEWS } from './screens.ts';
 import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
 
 // Every screen (the Caravanserai's views each with their own content, below) against WCAG 2.2 A and AA (2.2 since #691), with axe-core (ADR 0051). Adam, 2026-11-19: "not
@@ -20,96 +12,11 @@ import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
 // PR into `dev`.
 const release = !process.env.CI || process.env.PHONE_ALL === '1';
 
-const MORSE = { unlocked: 24, met: [...'KMURESNAPTLWI.JZ=FOY,VG5'], trials: [1, 2] };
-const BASMA = '00000000-0000-0000-0000-0000000000b2';
-
-// The Caravanserai's views need a deck, or each shows only "the deck's words haven't been loaded".
-// Seeds as in each feature's own spec; `ready` is a control only the real view has.
-const LESSON_ROWS = ['بيت', 'تين', 'أنا', 'بنت', 'نبي', 'يابا', 'بنّ', 'تبن', 'باب', 'بابا'].map(
-  (arabic, i) => lessonWord(i + 1, arabic, `word ${i + 1}`),
-);
-const ARABIC = ['نعم', 'لا', 'شكرا', 'عفوا', 'آسف', 'مرحبا', 'صباح', 'أهلا'];
-const WORD_ROWS = (pack.items[0]?.data.words ?? []).slice(0, 8).map((w, i) => ({
-  ...deckWord(i + 1, ARABIC[i] ?? 'كلمة', w.gloss),
-  item_id: w.deck,
-}));
-const ECHO_ROWS = ['حسك', 'حشك', 'حسن', 'حكم', 'حشم', 'هسك', 'هشك', 'هسن', 'هكم', 'هشم'].map(
-  (arabic, i) => ({
-    ...pathWord(i + 1, arabic, `word ${i + 1}`),
-    data: {
-      ...pathWord(i + 1, arabic, `word ${i + 1}`).data,
-      pronunciation: i < 5 ? 'ɧask' : 'hask',
-    },
-  }),
-);
-const GUEST = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
-const MET5 = ['letter:alef', 'letter:beh', 'letter:teh', 'letter:noon', 'letter:yeh'];
-const VIEWS = [
-  { view: 'lesson', state: null, rows: LESSON_ROWS, ready: /^Meet a letter · 1 of 8$/ },
-  { view: 'listen', state: { lesson: 4, met: [] }, rows: LESSON_ROWS, ready: 'Begin' },
-  { view: 'read', state: { lesson: 4, met: [] }, rows: LESSON_ROWS, ready: 'Begin' },
-  { view: 'write', state: { lesson: 1, met: MET5 }, rows: LESSON_ROWS, ready: 'Trace the letter' },
-  { view: 'phrases', state: null, rows: GREETINGS, ready: 'At the door' },
-  { view: 'words', state: GUEST, rows: WORD_ROWS, ready: 'Chapter 1' },
-  {
-    view: 'trial',
-    state: { lesson: 8, done: true, sessions: 20 },
-    rows: LESSON_ROWS,
-    ready: 'Read the sign',
-  },
-  {
-    view: 'regular',
-    state: { ...GUEST, words: { chapter: 2 } },
-    rows: WORD_ROWS,
-    ready: 'Begin the trial',
-  },
-  {
-    view: 'chat',
-    state: { ...GUEST, chat: { hebrew: false } },
-    rows: [],
-    ready: 'Who will you sit with?',
-  },
-  { view: 'echo', state: { lesson: 2 }, rows: ECHO_ROWS, ready: 'ḥ or h' },
-  {
-    view: 'gate',
-    state: { ...GUEST, ranks: ['guest', 'storyteller'] },
-    rows: [],
-    // The gate's button, not its title: the title shows on the locked gate too.
-    ready: 'Go to the gate',
-  },
-];
-
-const SCREENS = [
-  '/',
-  '/signal-tower',
-  '/caravanserai',
-  '/notice-board',
-  '/house',
-  '/house#wardrobe',
-  '/house#trophies',
-  '/house#ledger',
-  '/house#fellowship',
-  '/market',
-  '/arena',
-  '/guidebook',
-  '/nowhere',
-  '/signal-tower?open=koch',
-  '/signal-tower?open=sending',
-  '/signal-tower?open=words',
-  '/signal-tower?open=lamp',
-  '/signal-tower?open=watch',
-  '/signal-tower?open=rush',
-  '/signal-tower?open=radio',
-  '/signal-tower?open=far',
-  '/signal-tower?open=wire',
-  '/signal-tower?open=beacon',
-  '/signal-tower?open=trial',
-];
-
 /** What axe finds on the page as it stands, one line per problem and element. */
 async function problems(page: Page): Promise<string[]> {
   // Let the screen settle: paintings fade in, and a door opens after its data arrives.
   await page.waitForLoadState('networkidle');
+  await fadesDone(page);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
@@ -151,7 +58,13 @@ test.describe('accessibility (ADR 0051)', () => {
     await signedIn(page, [], [], MORSE, [], { invites: { inviter: true } });
     await page.goto('/');
     await page.getByRole('link', { name: 'Settings' }).click();
-    await page.getByRole('button', { name: 'Change password' }).click();
+    await expect(page.getByRole('button', { name: 'Invite a friend' })).toBeVisible();
+    expect(await problems(page)).toEqual([]);
+    // Every row that opens, open at once: each stays open while the next one is pressed.
+    const closed = page.locator('main [aria-expanded="false"]');
+    const count = await closed.count();
+    expect(count).toBe(6); // Name, Invite a friend, Report a problem, Credits, Password, Another account
+    for (let left = count; left > 0; left--) await closed.first().click();
     await page.getByRole('button', { name: 'Create invite link' }).click();
     await expect(page.getByLabel('Invite link')).toBeVisible();
     expect(await problems(page)).toEqual([]);
@@ -161,11 +74,48 @@ test.describe('accessibility (ADR 0051)', () => {
     await signedIn(page, [], [], null, [], { firstPage: true, guideSeen: [] });
     await page.goto('/');
     await page.getByRole('button', { name: 'Look around the square first' }).click();
-    await expect(page.getByRole('region', { name: 'Nour, the lamplighter' })).toBeVisible();
+    const meeting = page.getByRole('region', { name: 'Nour, the lamplighter' });
+    // The meeting card itself, not an older first line.
+    await expect(meeting.getByText('The lamplighter', { exact: true })).toBeVisible();
+    await expect(meeting.getByRole('button', { name: 'Show me around' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
     await page.goto('/market');
     await expect(page.getByRole('region', { name: 'About The Market' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
+  });
+
+  test('the first visit to Your House, with the card up and closed (#1283)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { guideSeen: [] });
+    await page.goto('/house');
+    const got = page.getByRole('button', { name: 'Got it' });
+    await expect(got).toBeVisible();
+    await expect(page.locator('.corner__loading')).toHaveCount(0);
+    // Upright, the gold button stands on the plain ground below the room. Its face is a border
+    // image, which axe can't see, so it measures the words against that ground: read the screen.
+    const gold = page.locator('.corner__slot .btn--main');
+    const words = await gold.evaluate((b) => getComputedStyle(b).color.match(/\d+/g)?.map(Number));
+    expect(ratio(words ?? [], await ground(gold))).toBeGreaterThanOrEqual(4.5);
+    const unseen = 'color-contrast (serious): .btn--main';
+    expect((await problems(page)).filter((line) => line !== unseen)).toEqual([]);
+    await got.click();
+    await expect(got).toHaveCount(0);
+    expect(await problems(page)).toEqual([]);
+  });
+
+  test('the Market: a ware tried on, and seen at home (#1280)', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    await page.goto('/market');
+    for (const [opens, name] of [
+      ['Try it on: Red tarboosh', 'Red tarboosh'],
+      ['See it at home: Chair', 'Chair'],
+    ] as const) {
+      await page.getByRole('button', { name: opens, exact: true }).click();
+      const dialog = page.getByRole('dialog', { name });
+      await expect(dialog.getByRole('img')).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+    }
   });
 
   test('the home: decorating, a friend’s room and their shelf (v1.4)', async ({ page }) => {
@@ -183,6 +133,7 @@ test.describe('accessibility (ADR 0051)', () => {
     await page.goto(`/house/visit/${BASMA}`);
     await expect(page.getByRole('group', { name: /^Basma’s room/ })).toBeVisible();
     expect(await problems(page)).toEqual([]);
+    await page.getByRole('button', { name: 'In this room', exact: true }).click();
     await page.getByRole('button', { name: 'Shelf: see their trophies' }).click();
     await expect(page.getByRole('dialog', { name: 'Basma’s trophies' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
@@ -213,6 +164,7 @@ test.describe('accessibility (ADR 0051)', () => {
     await expect(page.getByRole('heading', { name: 'Notes in your letterbox' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
     await page.goto(`/house/visit/${BASMA}`);
+    await page.getByRole('button', { name: 'In this room', exact: true }).click();
     await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
     await expect(page.getByRole('dialog', { name: 'Basma’s letterbox' })).toBeVisible();
     expect(await problems(page)).toEqual([]);
@@ -239,6 +191,24 @@ test.describe('accessibility (ADR 0051)', () => {
     await page.getByRole('button', { name: 'Up to their roof' }).click();
     await expect(page.getByRole('group', { name: /^Basma’s roof/ })).toBeVisible();
     expect(await problems(page)).toEqual([]);
+  });
+
+  test('Decorate seen from the corner, in the room and on the roof (#1331)', async ({ page }) => {
+    await signedIn(page, [], [], MORSE, [], { owned: ['home-chair'], roof: ROOF_STARTER });
+    for (const [address, name] of [
+      ['/house?view=corner', /^Your room, decorating/],
+      ['/house?view=corner#roof', /^Your roof, decorating/],
+    ] as const) {
+      // Away and back: from one address to the other would not load the page again.
+      await page.goto('/notice-board');
+      await page.goto(address);
+      await page.getByRole('button', { name: 'Decorate' }).click();
+      await page.getByRole('group', { name }).waitFor();
+      expect(await problems(page)).toEqual([]);
+      await page.getByRole('button', { name: 'Pick up the chair' }).click();
+      await expect(page.getByRole('button', { name: 'Put it back' })).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+    }
   });
 
   test('the singer’s corner (15.7)', async ({ page }) => {

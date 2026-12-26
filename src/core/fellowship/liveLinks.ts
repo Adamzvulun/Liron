@@ -1,7 +1,7 @@
 // The two links that need a live connection, the wire (wire.ts) and visiting together
 // (home/liveLink.ts), load when one is first opened, not with the square (#991). Until then these
 // stand in: a caller gets its link at once, and what it said meanwhile is passed on.
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Db } from '../auth/db.ts';
 import type { LiveApi, LiveLink, Standing } from '../home/liveLink.ts';
 import { reloadIfStale } from '../staleTab.ts';
 import type { WireApi, WireLink } from './wire.ts';
@@ -16,7 +16,7 @@ export const NO_WIRE: WireApi = {
 };
 
 export function laterWire(
-  client: SupabaseClient,
+  client: Db,
   friends: WireApi['friends'],
   load = () => import('./wire.ts'),
 ): WireApi {
@@ -47,10 +47,7 @@ export function laterWire(
   };
 }
 
-export function laterLive(
-  client: SupabaseClient,
-  load = () => import('../home/liveLink.ts'),
-): LiveApi {
+export function laterLive(client: Db, load = () => import('../home/liveLink.ts')): LiveApi {
   return {
     join(house, friends, onMates) {
       let link: LiveLink | null = null;

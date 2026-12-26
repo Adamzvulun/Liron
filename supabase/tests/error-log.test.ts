@@ -1,16 +1,9 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { preparedDatabase } from './database.ts';
 
 // Our own error log (task 10.1, #499; ADR 0058): field caps, 20 rows a player a day, one row per
 // message a day, the newest 2,000 kept, and nobody reading the table through the API.
-const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 
 const A = '00000000-0000-0000-0000-0000000000a1';
 const B = '00000000-0000-0000-0000-0000000000b2';
@@ -40,9 +33,7 @@ const rows = async (sql = 'select * from error_log order by id') =>
   (await db.query<Record<string, unknown>>(sql)).rows;
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
   for (const id of [A, B]) {
     await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${id}@x.com`]);
   }

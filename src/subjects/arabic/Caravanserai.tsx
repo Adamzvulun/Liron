@@ -2,11 +2,13 @@ import { cardFor } from './guide.ts';
 import { FirstVisit } from '../../core/guide/FirstVisit.tsx';
 import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react';
 import type { SubjectApi } from '../../core/subject.ts';
-import { HallBackdrop } from '../../core/city/HallBackdrop.tsx';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Courtyard, type CourtyardDoor } from './hall/Courtyard.tsx';
-import { KHAN_STAGE, wholeCourtyard } from './hall/paintKhan.ts';
-import { INN_TABLE_STAGE, paintInnTable } from './hall/paintInnTable.ts';
+import { HOME, pictureOf, roomOf } from './hall/rooms.ts';
+import { Journey } from '../../core/road/Journey.tsx';
+import { arabicJourney } from './journey.tsx';
+import { useStation } from '../../core/station.ts';
+import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { ScriptLesson } from './lesson/ScriptLesson.tsx';
 import { Trial } from './lesson/Trial.tsx';
 import { Slate } from './write/Slate.tsx';
@@ -19,11 +21,13 @@ import { StrangerAtTheGate } from './finale/StrangerAtTheGate.tsx';
 import { RoadGuide } from '../../core/road/NextStep.tsx';
 import type { RoadReading } from '../../core/road/roadHere.ts';
 import { ArabicText } from './ArabicText.tsx';
+import { useNoDoubleTap } from './doubleTap.ts';
 import { localDay, parseProgress } from './progress.ts';
 import { adminFor, doorApi, parseLevel } from './level.ts';
 import { supabase } from '../../core/auth/supabase.ts';
 import { ARABIC_ROAD, arabicDone, arabicRoad } from './road.ts';
 import { useRoadFacts, type RoadFacts } from '../../core/road/facts.ts';
+import { RetryBoundary } from '../../core/ui/FailedCard.tsx';
 import './arabic.css';
 
 /** Where a saved state stands on the road, for the "Next" button after a session. */
@@ -40,8 +44,7 @@ const roadReader =
 const beat = (words: string): ReactNode => <ArabicText text={words} />;
 
 type View = 'hall' | CourtyardDoor;
-const VIEWS: readonly View[] = [
-  'hall',
+const DOORS: readonly CourtyardDoor[] = [
   'lesson',
   'listen',
   'read',
@@ -54,10 +57,12 @@ const VIEWS: readonly View[] = [
   'chat',
   'song',
   'gate',
+  'journey',
 ];
+const VIEWS: readonly View[] = ['hall', ...DOORS];
 
 /**
- * Inside the Caravanserai: the painted courtyard (#42), and behind its stations the script
+ * Inside the Caravanserai: the hall's two rooms (#1008), and behind its stations the script
  * lesson, the fountain's listening, the storyteller's reading (#38–#41) and the Painted Sign
  * (#43), the slate's writing (#41), the coffee corner's phrases (#45) and the innkeeper's word
  * lessons (#160) with the regulars' trials (#161) and chats (E17). ?open=lesson (or listen, read, write, phrases,
@@ -66,10 +71,12 @@ const VIEWS: readonly View[] = [
  * anyone else's is ignored.
  */
 export function Caravanserai({ api }: { api: SubjectApi }) {
+  useNoDoubleTap();
   const [opening] = useState(() =>
     typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('open'),
   );
-  const [view, setView] = useState<View>(() => VIEWS.find((v) => v === opening) ?? 'hall');
+  const [opened] = useState<View>(() => VIEWS.find((v) => v === opening) ?? 'hall');
+  const { view, show, visit, over, room, setRoom, left } = useStation(opened, DOORS, roomOf);
   // The admin check runs once, and only when a level is asked for; the doors wait for it.
   const [asked] = useState(() =>
     typeof location === 'undefined' ? undefined : parseLevel(location.search, opening),
@@ -82,66 +89,95 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
   // Counts doors opened from a result screen, so the same door opens afresh.
   const [round, setRound] = useState(0);
   const loadState = useCallback(() => api.loadState(), [api]);
-  const go = useCallback((door: string) => {
-    setView(VIEWS.find((v) => v === door) ?? 'hall');
-    setRound((n) => n + 1);
-  }, []);
+  const go = useCallback(
+    (door: string) => {
+      show(VIEWS.find((v) => v === door) ?? 'hall');
+      setRound((n) => n + 1);
+    },
+    [show],
+  );
   const facts = useRoadFacts();
   const readRoad = useMemo(() => roadReader(facts), [facts]);
-  const toHall = useCallback(() => setView('hall'), []);
+  const journey = useMemo(() => arabicJourney(facts), [facts]);
+  /** The step last visited from the journey. */
+  const [visited, setVisited] = useState('');
+  const toHall = useCallback(() => show('hall'), [show]);
+  const back = useCallback(() => window.history.back(), []);
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
     return (
-      <>
-        {firstVisit}
-        <Courtyard api={api} onOpen={setView} />
-      </>
+      <RetryBoundary>
+        <Courtyard
+          api={api}
+          room={room}
+          onRoom={setRoom}
+          onOpen={show}
+          from={left === 'journey' ? left : HOME[left]}
+          firstVisit={firstVisit}
+        />
+      </RetryBoundary>
+    );
+  if (view === 'journey')
+    return (
+      <RetryBoundary>
+        <Journey
+          api={api}
+          read={journey}
+          hall="Caravanserai"
+          place={pictureOf(view)}
+          onBack={toHall}
+          onOpen={go}
+          onVisit={(door, step) => {
+            setVisited(step);
+            visit(DOORS.find((d) => d === door) ?? 'journey');
+          }}
+          loading="Lighting the lamps…"
+          failed="The inn’s ledger couldn’t be read."
+          text={beat}
+        />
+      </RetryBoundary>
     );
   return (
-    <RoadGuide view={view} loadState={loadState} read={readRoad} go={go} text={beat}>
+    <>
       {firstVisit}
-      {/* The word lessons and the regulars' trials sit at the innkeeper's table (roadmap A6). */}
-      {view === 'words' ||
-      view === 'regular' ||
-      view === 'chat' ||
-      view === 'song' ||
-      view === 'gate' ? (
-        <HallBackdrop id="inn" {...INN_TABLE_STAGE} paint={paintInnTable} />
-      ) : (
-        <HallBackdrop id="khan" {...KHAN_STAGE} paint={wholeCourtyard} />
-      )}
-      <StepBack to="Courtyard" onBack={toHall} />
-      <Fragment key={round}>
-        {view === 'trial' ? (
-          <Trial api={api} />
-        ) : view === 'write' ? (
-          <Slate api={api} />
-        ) : view === 'phrases' ? (
-          <CoffeeCorner api={api} />
-        ) : view === 'echo' ? (
-          <EchoWell api={levelApi} />
-        ) : view === 'chat' ? (
-          <InnChat api={api} />
-        ) : view === 'song' ? (
-          <SingersCorner api={api} />
-        ) : view === 'gate' ? (
-          <StrangerAtTheGate api={api} onTable={() => go('chat')} />
-        ) : view === 'words' || view === 'regular' ? (
-          <WordLessons
-            key={view}
-            api={levelApi}
-            trial={view === 'regular'}
-            onChat={() => setView('chat')}
-          />
-        ) : (
-          <ScriptLesson
-            key={view}
-            api={levelApi}
-            only={view === 'listen' || view === 'read' ? view : undefined}
-          />
-        )}
-      </Fragment>
-    </RoadGuide>
+      <StationPicture place={pictureOf(view)} />
+      <StepBack to={over ? 'Your journey' : 'Caravanserai'} onBack={over ? back : toHall} />
+      {/* The road is inside, so it is read again too; a first-visit card is not. */}
+      <RetryBoundary key={view}>
+        <RoadGuide view={view} loadState={loadState} read={readRoad} go={go} text={beat}>
+          <Fragment key={round}>
+            {view === 'trial' ? (
+              <Trial api={api} />
+            ) : view === 'write' ? (
+              <Slate api={api} />
+            ) : view === 'phrases' ? (
+              <CoffeeCorner api={api} />
+            ) : view === 'echo' ? (
+              <EchoWell api={levelApi} shadowFirst={over && visited === 'in-hassans-voice'} />
+            ) : view === 'chat' ? (
+              <InnChat api={api} />
+            ) : view === 'song' ? (
+              <SingersCorner api={api} />
+            ) : view === 'gate' ? (
+              <StrangerAtTheGate api={api} onTable={() => go('chat')} />
+            ) : view === 'words' || view === 'regular' ? (
+              <WordLessons
+                key={view}
+                api={levelApi}
+                trial={view === 'regular'}
+                onChat={() => show('chat')}
+              />
+            ) : (
+              <ScriptLesson
+                key={view}
+                api={levelApi}
+                only={view === 'listen' || view === 'read' ? view : undefined}
+              />
+            )}
+          </Fragment>
+        </RoadGuide>
+      </RetryBoundary>
+    </>
   );
 }

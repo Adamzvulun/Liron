@@ -9,7 +9,7 @@ The orchestrator's short work list. **PLAN.md and the GitHub issues stay the sou
 - **The new look, everything Adam said go to** (2026-12-22, "Yes to all, continue building"; HANDOFF 253; so far HANDOFF 258). Build in this order, his open work, ahead of list 1: [the new look](../research/the-new-look-2026-12-22.md#the-one-build-order).
     1. Done 2026-12-22: #1034 a squashed button; #990 an open tab breaks at a release; #972 (approved) a false line on gems
     2. #987 a professional base, first part, in dark wood: #991 (PR #1061), #992 (a note: yes, see list 2), #993, #1038 (the colors, the board, Rakkas titles); #994 (one Button), #995 (one Panel, the core screens on it), #1051 to #1053 (the stations and the last cream boxes, PRs #1070 and #1071), #996 (one way back): all done
-    3. #964 Settings (approved, ADR 0068): #965 and #966 done (PR #1073), then #967 to #970
+    3. #964 Settings (approved, ADR 0068): done on `dev` (#965 to #970)
     4. #1033 the new look (ADR 0071) with #988 the halls and the square (ADR 0070): #1036, #1037, #1019, #1054, #1020 to #1022, #1039 to #1041, #1055, #1042, #1002 to #1013, #1048, #1049
     5. #961 meet Nour first (approved): #962, #963
     6. #989 Your House (ADR 0069): #1014 to #1018, #1023 to #1029

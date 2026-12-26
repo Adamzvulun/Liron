@@ -1,13 +1,10 @@
+/* The square's top (docs/design/redrawn-v0/square-layout.md, rule 4): the plate, the purse, the
+   gear. Only the name plate gives way. */
 .lobby__top {
   position: absolute;
-  top: 16px;
+  top: 14px;
   left: 16px;
   right: 16px;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 16px;
 }
 
 /* Only the HUD's panels take clicks; the gaps between them belong to the city. */
@@ -20,179 +17,43 @@
   pointer-events: auto;
 }
 
-/* Wide screens: the concept's layout (#26). The player top left, the banner in the middle,
-   the purse and settings top right, today's quests under them. */
-@media (min-width: 900px) {
-  .lobby__top .hud {
-    flex: 1;
-    grid-template-columns: minmax(0, auto) 1fr auto;
-    grid-template-areas:
-      'player banner purse'
-      '. . quests';
-  }
-
-  .lobby__top .hud__player {
-    grid-area: player;
-  }
-
-  .lobby__top .hud__banner {
-    grid-area: banner;
-    justify-self: center;
-  }
-
-  .lobby__top .hud__purse {
-    grid-area: purse;
-    flex-wrap: nowrap;
-  }
-
-  .lobby__top .hud__quests {
-    grid-area: quests;
-    justify-self: end;
-    width: 360px;
-  }
+/* Under 900 px, upright or sideways (City.tsx says which). */
+.city--slim .lobby__top {
+  top: 4px;
+  left: 8px;
+  right: 8px;
 }
 
-/* A short screen (a phone held sideways): today's quests stay on the Notice Board, so the
-   square isn't hidden behind them. */
-@media (max-height: 500px) {
-  .lobby__top .hud__quests {
-    display: none;
-  }
-}
-
-@media (min-width: 1400px) {
-  .lobby__top .hud__banner {
-    display: block;
-  }
-}
-
-/* Phones held upright (#27): a slim HUD, so the square gets the screen. One row for who you
-   are, one for the purse and today's goal; the quests are behind the dock's Quests button. */
-.city--pan .lobby__top {
-  position: static;
-  padding: 6px 8px;
-}
-
-.city--pan .hud {
-  flex: 1;
-  grid-template-columns: 1fr;
-  gap: 6px;
-}
-
-.city--pan .hud__quests,
-.city--pan .hud__banner {
-  display: none;
-}
-
-/* min-width: the line never widens the bar. It may take two lines, so the next step is read
-   whole (a third of the road's invites don't fit on one line of a 412-pixel phone); only a
-   longer one is cut short. */
-.city--pan .hud__compass {
-  display: block;
-  min-width: 0;
-}
-
-.city--pan .hud__compassline {
-  display: -webkit-box;
-  /* One line sits in the middle of the 44-pixel button; two make it taller. */
-  padding: 9px 10px;
-  line-height: 19px;
-  white-space: normal;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+/* Upright, the purse has a row of its own, as tall before its numbers arrive as after. */
+.city--pan .lobby__top .hud {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'player tools'
+    'purse purse';
+  gap: 4px 6px;
 }
 
 .city--pan .hud__player {
-  gap: 8px;
+  grid-area: player;
 }
 
-.city--pan .hud__portrait {
-  width: 40px;
-  height: 40px;
-  border-width: 3px;
-  box-shadow:
-    inset 0 0 0 3px var(--brass),
-    0 3px 0 var(--ink);
+.city--pan .hud__tools {
+  grid-area: tools;
 }
 
-.city--pan .hud__plate {
-  flex: 1;
-  flex-direction: row;
-  align-items: center;
-  gap: 10px;
-  padding: 4px 10px;
-  border-radius: 10px;
-}
-
-.city--pan .hud__who {
-  flex-wrap: nowrap;
-  font-size: 15px;
-  white-space: nowrap;
-}
-
-.city--pan .hud__name {
-  overflow: hidden;
-  max-width: 8em;
-  text-overflow: ellipsis;
-}
-
-.city--pan .hud__xp {
-  flex: 1;
-  gap: 6px;
-}
-
-.city--pan .hud__bar {
-  min-width: 40px;
-  height: 10px;
-  border-width: 2px;
-}
-
-.city--pan .hud__xptext {
-  font-size: 13px;
-}
-
-/* One row while it fits; a long-time player's chips (five-figure gold, shields) wrap rather
-   than push the settings button off the screen: the buttons end the row, wrapping with the
-   last chip (the keeper's key, when shown, comes first; #911). */
-.city--pan .hud__purse {
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.city--pan .hud__chip {
-  min-height: 34px;
-  white-space: nowrap;
-  gap: 5px;
-  padding: 2px 8px;
+.city--pan .lobby__top .hud__purse {
+  grid-area: purse;
+  justify-content: space-between;
+  margin: 0;
   font-size: 14px;
-  box-shadow:
-    inset 0 0 0 2px #8a5a33,
-    0 3px 0 var(--ink);
 }
 
-.city--pan .hud__chip svg {
-  width: 18px;
-  height: 18px;
-}
-
-.city--pan .hud__chip--goal {
-  display: inline-flex;
-}
-
-/* The settings button keeps a whole thumb's 44px (WCAG 2.5.5), slim bar or not. */
-.city--pan .hud__gear {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
-}
-
-/* The narrowest phones (320px): the chips drop their units ("2", not "2 days"; their labels
-   still say it) and the plate its rank title ("Adam · Lv 3"), so the bar fits the screen. */
-@media (max-width: 359px) {
-  .city--pan .hud__unit,
-  .city--pan .hud__title {
-    display: none;
+/* Under 300 px the purse may take a second row, and the message starts below both. */
+@container (max-width: 299px) {
+  .city--pan .lobby__top .hud__purse {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
   }
 }
 
@@ -245,7 +106,7 @@
     margin-bottom: 12px;
   }
 
-  .place-screen:has(> .hall-backdrop) > .place-screen__title,
+  .place-screen:has(> .hall-backdrop):not([data-place='market']) > .place-screen__title,
   .place-screen:has(> .hall-backdrop) > .place-screen__tagline {
     position: absolute;
     width: 1px;
@@ -257,7 +118,46 @@
   }
 }
 
-/* A station's screen keeps its hall's painting behind it, under the cards but above the page. */
+/* Inside a station with more room (a computer), the hall's name is one small line, so the lesson
+   starts on the first screen (#997). The tagline stays for screen readers. On a phone both are
+   hidden, above. */
+@media (min-width: 641px) and (min-height: 501px) {
+  .place-screen:has(
+    > :is(
+      [data-hall='court'],
+      [data-hall='common'],
+      [data-hall='inn'],
+      [data-hall='desk'],
+      [data-hall='radio'],
+      [data-hall='ground']
+    )
+  ) {
+    padding-top: var(--space-3);
+
+    /* On a board of its own: gold alone is lost over the bright parts of a painting. */
+    > .place-screen__title {
+      width: fit-content;
+      margin: var(--space-2) auto;
+      padding: 0 var(--space-3);
+      border-radius: var(--radius-small);
+      background: var(--board);
+      font-size: var(--text-lg);
+      text-shadow: none;
+    }
+
+    > .place-screen__tagline {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+  }
+}
+
+/* A screen keeps its picture behind it, under the cards but above the page. */
 .place-screen:has(> .hall-backdrop) {
   isolation: isolate;
 }
@@ -270,45 +170,69 @@
   pointer-events: none;
 }
 
-/* The hall's painting behind a station (roadmap A1): still, blurred, and darkened toward the
-   bottom so the cards and the text between them stay easy to read. */
-.hall-backdrop img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  /* Sepia takes the painting's night sky to lamplit brown: behind a card it is a ground, and
-     no ground is blue (docs/design/grounds.md). */
-  filter: blur(5px) sepia(0.7) saturate(0.85);
-  transform: scale(1.04);
+/* A place's picture (#1046) is as tall as the window gets (lvh), so it doesn't rescale as a
+   phone's address bar slides in and out, like the gate's (places/place-picture.css). */
+.hall-backdrop:has(> picture) {
+  bottom: auto;
+  height: 100vh;
+  height: 100lvh;
 }
 
-.hall-backdrop::after {
-  content: '';
+/* The Market's board heads its own screen (#1045): while it is on the page, the title is for
+   screen readers at every size. Until then, and if the stall can't be read, the title stays, on a
+   board of its own since the street is in daylight. The way back sits as it does on a phone from
+   the start, so it doesn't move when the board arrives. */
+.place-screen[data-place='market']:has(> .hall-backdrop) {
+  padding-top: 12px;
+
+  > .back {
+    margin-bottom: 12px;
+  }
+
+  > .place-screen__title {
+    width: fit-content;
+    max-width: 100%;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-small);
+    background: var(--board);
+    text-shadow: none;
+  }
+}
+
+.place-screen[data-place='market']:has(> .market) > .place-screen__title {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgb(30 18 9 / 62%) 0%, rgb(20 12 6 / 80%) 100%);
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
-/* Your House (A2), the Market (A3), the Notice Board (A4), the Radio Room (A5) and the two
-   station close-ups (A6: the innkeeper's table, the listening desk) are places of their own,
-   not a hall seen from a station: less blur and a lighter veil, so the room or the lane still
-   reads around the cards. */
-.hall-backdrop[data-hall='house'] img,
-.hall-backdrop[data-hall='market'] img,
-.hall-backdrop[data-hall='board'] img,
-.hall-backdrop[data-hall='radio'] img,
-.hall-backdrop[data-hall='inn'] img,
-.hall-backdrop[data-hall='desk'] img {
-  filter: blur(2px) sepia(0.6) saturate(0.9);
-}
+/* The Arena, the Notice Board and the Market stand in daylight: words with no panel get a board
+   (#1046, #1045). */
+.place-screen:is([data-place='arena'], [data-place='board'], [data-place='market']) {
+  :is(.place__loading, .arena__note) {
+    width: fit-content;
+    max-width: 100%;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-small);
+    background: var(--board);
+  }
 
-.hall-backdrop[data-hall='house']::after,
-.hall-backdrop[data-hall='market']::after,
-.hall-backdrop[data-hall='board']::after,
-.hall-backdrop[data-hall='radio']::after,
-.hall-backdrop[data-hall='inn']::after,
-.hall-backdrop[data-hall='desk']::after {
-  background: linear-gradient(180deg, rgb(30 18 9 / 35%) 0%, rgb(20 12 6 / 62%) 100%);
+  /* On a phone the title is for screen readers once the picture is up, the Market's once its
+     board is (above). */
+  @media (min-width: 641px) and (min-height: 501px) {
+    > .place-screen__title {
+      width: fit-content;
+      max-width: 100%;
+      padding: 0 var(--space-3);
+      border-radius: var(--radius-small);
+      background: var(--board);
+      text-shadow: none;
+    }
+  }
 }
 
 .place-screen__title {
@@ -330,10 +254,34 @@
   font-weight: 700;
 }
 
+/* On a page in front of the gate the title stands on a board of its own (#1047). */
+.behind-window > .place-screen__title {
+  width: fit-content;
+  margin-inline: auto;
+  padding: 0 var(--space-4);
+  font-weight: 400;
+  letter-spacing: normal;
+  text-align: center;
+  text-transform: none;
+  color: var(--cream);
+  text-shadow: none;
+}
+
+/* The error page's button has a line of its own, so it isn't squeezed under the way back. */
+.behind-window > .place-screen__soon > button {
+  display: block;
+  margin-top: var(--space-3);
+}
+
 .place-screen__soon {
   margin: 0;
   padding: var(--space-3);
   font-size: 18px;
+}
+
+/* 44 px to tap, without moving the lines. */
+.place-screen__soon a {
+  padding-block: 13px;
 }
 
 /* While the sign-in is checked: it fades in only if the wait is long enough to notice. */
@@ -353,30 +301,157 @@
   }
 }
 
-/* The words stand on the gate's light, so they carry their own dark plate. */
 .app__loading p {
   display: inline-block;
   margin: 0;
-  padding: 8px 16px;
-  border-radius: 10px;
-  background: rgb(30 18 9 / 85%);
+  padding: 0 var(--space-3);
 }
 
-/* The admin's message to all (#853): a small card under the top bar. */
-.announce {
-  flex: 0 0 100%;
-  max-width: 440px;
-  margin-inline: auto;
-  pointer-events: auto;
+/* The keeper's message to all (#853): over the roofs, right under the top, moving nothing
+   (square-layout.md, rule 5). */
+/* Scoped to the square: the page's own notice (auth/pageNotice.css) shares the class. */
+.city .announce {
+  position: absolute;
+  z-index: 4;
+  top: 82px;
+  left: 50%;
+  translate: -50%;
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 0 4px;
+  gap: var(--space-2);
+  width: max-content;
+  max-width: min(440px, 100% - 16px);
+  padding: 0 2px;
+  border-width: 8px;
+  border-image-width: 8px;
 }
 
-.announce__text {
+.city--pan .announce {
+  top: 98px;
+  left: 8px;
+  right: 8px;
+  translate: none;
+  width: auto;
+  max-width: none;
+}
+
+.city--short .announce {
+  top: 52px;
+  left: auto;
+  right: 8px;
+  translate: none;
+  width: max(30vw, 13rem);
+}
+
+/* Opened in full, it stops above the next step's bar and scrolls. On a very low window (a phone at
+   200% zoom) it keeps room for some lines and lies over the bar. */
+.city .announce--open {
+  align-items: flex-start;
+  max-height: max(calc(100% - 82px - 11rem), min(10rem, 100dvh - 82px - 4px));
+  overflow-y: auto;
+}
+
+.city--pan .announce--open {
+  max-height: max(calc(100% - 98px), min(10rem, 100dvh - 98px - 4px));
+}
+
+/* Sideways, opened: a broad card, over the signs and the bar. */
+.city--short .announce--open {
+  width: min(440px, 100% - 16px);
+  max-height: max(calc(100% - 52px - 7rem), min(10rem, 100dvh - 52px - 4px));
+}
+
+/* The button never scrolls away: board.svg's own color stops the words showing through. */
+.city .announce--open .announce__act {
+  position: sticky;
+  top: 0;
+  bottom: 0;
+  text-align: right;
+  background: var(--board);
+}
+
+/* A narrow sideways phone keeps the card above the signs: two lines, as upright. */
+@container (max-width: 639px) {
+  .city.city--short .announce__text {
+    -webkit-line-clamp: 2;
+  }
+}
+
+/* A narrow sideways phone: one row at the left, between the top and the signs under it (#1472).
+   The line is whole for a screen reader, and More opens it. */
+@container (max-width: 640px) {
+  .city.city--short .announce.wood-board:not(.announce--open) {
+    top: 48px;
+    left: 8px;
+    right: auto;
+    width: 282px;
+    height: 44px;
+    border-block-width: 4px;
+    border-image-width: 4px 8px;
+  }
+
+  .city.city--short .announce:not(.announce--open) .announce__text {
+    -webkit-line-clamp: 1;
+    font-size: var(--text-sm);
+  }
+
+  .city.city--short .announce:not(.announce--open) .announce__act .btn {
+    min-height: 44px;
+    margin-block: -4px;
+  }
+}
+
+/* Under 320 px there is little room beside the button (opened, or Close at once): the words take
+   the full width and the button a row of its own. */
+@container (max-width: 319px) {
+  .city--pan .announce:not(:has([aria-expanded='false'])) {
+    flex-wrap: wrap;
+  }
+
+  .city--pan .announce:not(:has([aria-expanded='false'])) .announce__text {
+    flex: 999 1 12rem;
+  }
+
+  .city--pan .announce:not(:has([aria-expanded='false'])) .announce__act {
+    flex: 1 0 auto;
+    text-align: right;
+  }
+}
+
+/* Below the purse’s second row. */
+@container (max-width: 299px) {
+  .city--pan .announce {
+    top: 142px;
+  }
+
+  .city--pan .announce--open {
+    max-height: max(calc(100% - 142px), min(10rem, 100dvh - 142px - 4px));
+  }
+}
+
+/* It waits while Nour speaks. */
+.city:has(.guide) .announce {
+  display: none;
+}
+
+.city .announce__text {
   flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   margin: 0;
+  font-size: 15px;
+  line-height: 1.3;
   overflow-wrap: anywhere;
+}
+
+.city--short .announce__text {
+  -webkit-line-clamp: 3;
+}
+
+.announce--open .announce__text {
+  display: block;
 }

@@ -37,7 +37,7 @@ Four things need deciding: how the page is built, how it sits in front of the ap
 
 **In front of the app: option (1).**
 - Signed out on `/`: the app replaces the address with `/welcome/`, unless the address has a hash (a reset link's answer), which needs the gate. Vercel serves real files before rewrites, so `dist/welcome/index.html` is served despite the catch-all. 16.5 checks this on a preview deploy, with and without the trailing slash.
-- `/login` shows today's gate (`LoginScreen` over `GateScene`). The page's **Sign in** button goes there. Signed in on `/login`, the app goes to `/`.
+- `/login` shows today's gate (`LoginScreen` in front of the gate). The page's **Sign in** button goes there. Signed in on `/login`, the app goes to `/`.
 - `/join#code` is unchanged. Signed in, `/` stays the city. Signed-in players can still reach the page from a link in the Guidebook.
 - *Claude's choice:* the cost is that the app's JS loads before the redirect on a signed-out `/`. 16.5 measures it. If it's slow, a tiny inline check is not allowed (CSP), so the fix would be a small first script of our own.
 
@@ -45,7 +45,7 @@ Four things need deciding: how the page is built, how it sits in front of the ap
 - A table `testing_requests`: a name (up to 80 characters), an email address (up to 254, unique, stored lowercase), an optional "what would you like to learn?" (up to 300), the consent time and the creation time. No IP address is stored.
 - Row-level security is on, with no policies, so no player can read or write it. Only `api/testing.ts` writes, with the server's secret key, in the pattern of `api/join.ts`. Adam reads the rows in Supabase's Table Editor. *Amended by [0066](0066-the-admin-dashboard.md): the dashboard's Requests tab reads them.*
 - Against abuse, with no CAPTCHA service: a hidden honeypot field, the body capped at 2 kB, input validated, the consent box required, and a table-wide cap of 50 new rows a day, checked in the database. A repeat email gets the same thank-you as a new one, so the form can't be used to check whether someone has signed up.
-- Kept only to invite people. A row is deleted on request, or once the person is invited or turned down (Adam does this in the Table Editor). *Amended by [0066](0066-the-admin-dashboard.md): Accept and Decline on the dashboard's Requests tab delete the row.* The page says so in one line beside the button.
+- Kept only to invite people. A row is deleted on request, or once the person is invited or turned down (Adam does this in the Table Editor). *Amended by [0066](0066-the-admin-dashboard.md): Accept and Decline on the dashboard's Requests tab delete the row. So does deleting an account with that email (#1166).* The page says so in one line beside the button.
 - No emails are sent, to Adam or to the person. That would need an email service: a separate question.
 
 **Analytics: Vercel Web Analytics, on the landing page only**, with no npm package. It's one deferred script tag, `/_vercel/insights/script.js`, served from our own origin, so the CSP doesn't change. The snippet's inline `window.va` queue stub is left out, since the page never calls `va()` and page views are counted without it. The app gets no analytics unless Adam asks. 16.5 checks on a preview deploy that the script is served ahead of the rewrite.
@@ -65,3 +65,5 @@ Four things need deciding: how the page is built, how it sits in front of the ap
 **2026-12-10:** the first script is built (#748): `public/first.js`, a classic script in `index.html`'s head, sends a signed-out visit to `/` to `/welcome/` before the bundle runs (the browser may still start fetching it ahead). `App.tsx`'s redirect stays as the fallback.
 
 **2026-12-22:** the sign-in screens left the startup script (#991). On any other page a signed-out visit opens, `public/first.js` fetches them beside the app, so the form comes at nearly the same moment (1.79 s against 1.78 on a slowed phone); the build writes their file names on the script's tag (`vite.config.ts`).
+
+**2026-12-25:** the build serves the first script under a hashed name in `/assets`, so a later visit already has it (#137). The dev server serves `public/first.js` as it is. For a signed-in visit to `/` it also asks for the square’s picture beside the app: the file the screen will show, by the rules `src/core/places/sources.ts` gives both.

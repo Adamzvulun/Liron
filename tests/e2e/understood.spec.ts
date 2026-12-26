@@ -1,13 +1,19 @@
+import { onChromium } from './engine.ts';
 import { expect, test } from './fixtures.ts';
+import { openStation } from './inn.ts';
 import { GREETINGS, signedIn } from './fake-supabase.ts';
 
 // "Would they understand me?" (ADR 0014) in the coffee corner, with Chromium's fake microphone
 // (a beep) allowed without a prompt, and our function (api/understood.ts) faked.
 test.use({
   permissions: ['microphone'],
-  launchOptions: {
-    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
-  },
+  launchOptions: onChromium({
+    args: [
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
+      '--disable-best-effort-tasks', // as in playwright.config.ts, which this replaces
+    ],
+  }),
 });
 
 test('sends a recording to Groq only when asked, and shows what it heard', async ({ page }) => {
@@ -24,7 +30,7 @@ test('sends a recording to Groq only when asked, and shows what it heard', async
     return route.fulfill(answer);
   });
   await page.goto('/caravanserai');
-  await page.getByRole('button', { name: /Coffee corner/ }).click();
+  await openStation(page, 'Common room', /Coffee corner/);
   await page.getByRole('button', { name: 'Meet the phrases' }).click();
   // Meeting a phrase has the recorder but no check.
   await page.getByRole('button', { name: '● Record yourself' }).click();

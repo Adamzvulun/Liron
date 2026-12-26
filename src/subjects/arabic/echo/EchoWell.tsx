@@ -4,7 +4,9 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { Ar } from '../lesson/ScriptLesson.tsx';
 import { seeded } from '../lesson/questions.ts';
 import { useAudio } from '../lesson/useAudio.ts';
-import { parseProgress, type ArabicProgress } from '../progress.ts';
+import { SoundNotice } from '../lesson/Sound.tsx';
+import { useSound, type Play } from '../lesson/useSound.ts';
+import { enoughAnswered, parseProgress, type ArabicProgress } from '../progress.ts';
 import { DECK, ECHO_POOL, wordsFrom, type Word } from '../words.ts';
 import {
   applyRound,
@@ -22,8 +24,12 @@ import { HearIt } from './HearIt.tsx';
 import { HEAR_MIN, hearable, hearOpen, hearPool, type HearSentence } from './hear.ts';
 import { Shadowing } from './Shadowing.tsx';
 import './echo.css';
+import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 
 type Stage =
@@ -37,7 +43,14 @@ type Stage =
       answers: PairAnswer[];
       startedAt: number;
     }
-  | { kind: 'result'; answers: PairAnswer[]; heard: SoundPair | null; next: ArabicProgress };
+  | {
+      kind: 'result';
+      answers: PairAnswer[];
+      heard: SoundPair | null;
+      next: ArabicProgress;
+      /** More than half skipped: it isn’t counted as a round. */
+      short: boolean;
+    };
 
 const secondsSince = (t: number) => (performance.now() - t) / 1000;
 const SIDES: readonly Side[] = ['a', 'b'];
@@ -48,7 +61,15 @@ const bare = (s: string) => s.replace(/\s*\(.*?\)/g, '');
  * The echo well (#193, E14): "Hear the difference", ear training on the sounds a Hebrew
  * speaker mixes up, one pair at a time (docs/game/mic-practice.md §2).
  */
-export function EchoWell({ api }: { api: SubjectApi }) {
+export function EchoWell({
+  api,
+  shadowFirst = false,
+}: {
+  api: SubjectApi;
+  /** Opened for a step about shadowing: its card comes first. */
+  shadowFirst?: boolean;
+}) {
+  const replay = usePlayingAgain() !== null;
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [deck, setDeck] = useState<{
     words: Word[];
@@ -79,12 +100,7 @@ export function EchoWell({ api }: { api: SubjectApi }) {
     };
   }, [api]);
 
-  if (failed)
-    return (
-      <p className="lesson__card wood-board">
-        The well’s rope couldn’t be found. Check your connection and reload the page.
-      </p>
-    );
+  if (failed) return <FailedCard>The well’s rope couldn’t be found.</FailedCard>;
   if (!progress || !deck) return <p className="arabic__loading">Lowering the bucket…</p>;
   // Every round and every sentence here is the deck's: without it, say so before the rope.
   if (deck.items.length === 0) return <NoDeck what="words" />;
@@ -92,37 +108,58 @@ export function EchoWell({ api }: { api: SubjectApi }) {
   const start = () =>
     setStage({
       kind: 'round',
-      questions: roundQuestions(progress, deck.words, deck.items, seeded(Date.now())),
+      // A pair played again is that pair alone.
+      questions: roundQuestions(progress, deck.words, deck.items, seeded(Date.now()), replay),
       index: 0,
       answers: [],
       startedAt: performance.now(),
     });
 
-  const finish = (answers: PairAnswer[], startedAt: number) => {
-    const { next, heard } = applyRound(progress, answers);
+  const finish = (answers: PairAnswer[], asked: number, startedAt: number) => {
+    // Every question skipped: nothing is saved.
+    if (!answers.length) {
+      setStage({ kind: 'result', answers, heard: null, next: progress, short: true });
+      return;
+    }
+    const counts = enoughAnswered(answers.length, asked);
+    const { next, heard } = applyRound(progress, answers, counts);
     setProgress(next);
-    setStage({ kind: 'result', answers, heard, next });
-    reportRound(api, next, answers, heard, secondsSince(startedAt)).then(
+    setStage({ kind: 'result', answers, heard, next, short: !counts });
+    const seconds = secondsSince(startedAt);
+    reportRound(api, next, answers, heard, seconds, undefined, counts).then(
       () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
   };
 
+  const advance = (at: Extract<Stage, { kind: 'round' }>, answers: PairAnswer[]) => {
+    if (at.index + 1 >= at.questions.length) finish(answers, at.questions.length, at.startedAt);
+    else setStage({ ...at, index: at.index + 1, answers });
+  };
+
   const current = stage.kind === 'round' ? stage.questions[stage.index] : undefined;
+  const shadow = (
+    <ShadowStart
+      key="shadow"
+      shadowed={progress.echo.shadowed}
+      onStart={() => setStage({ kind: 'shadow' })}
+    />
+  );
   return (
     <section className="lesson arabic echo" aria-label="The echo well">
       {saveFailed && (
         <p className="lesson__warning" role="alert">
-          Your round couldn’t be saved. Check your connection and try again.
+          {replay
+            ? REPLAY_NOT_SAVED
+            : 'Your round couldn’t be saved. Check your connection and try again.'}
         </p>
       )}
-      {stage.kind === 'start' && (
+      {stage.kind === 'start' && replay && <Start progress={progress} onStart={start} replay />}
+      {stage.kind === 'start' && !replay && (
         <>
+          {shadowFirst && shadow}
           <Start progress={progress} onStart={start} />
-          <ShadowStart
-            shadowed={progress.echo.shadowed}
-            onStart={() => setStage({ kind: 'shadow' })}
-          />
+          {!shadowFirst && shadow}
           <HearStart
             progress={progress}
             pool={deck.hear}
@@ -147,19 +184,17 @@ export function EchoWell({ api }: { api: SubjectApi }) {
           onLeave={() => setStage({ kind: 'start' })}
         />
       )}
-      {stage.kind === 'round' && stage.questions.length === 0 && <NoDeck what="words" />}
+      {stage.kind === 'round' && stage.questions.length === 0 && <NoDeck what="words" says />}
       {stage.kind === 'round' && current && (
         <Ask
           key={stage.index}
           question={current}
           index={stage.index}
           count={stage.questions.length}
+          before={stage.answers.map((a) => a.right)}
           play={play}
-          onAnswered={(right) => {
-            const answers = [...stage.answers, { question: current, right }];
-            if (stage.index + 1 >= stage.questions.length) finish(answers, stage.startedAt);
-            else setStage({ ...stage, index: stage.index + 1, answers });
-          }}
+          onAnswered={(right) => advance(stage, [...stage.answers, { question: current, right }])}
+          onSkip={() => advance(stage, stage.answers)}
         />
       )}
       {stage.kind === 'result' && <Result stage={stage} onAgain={start} />}
@@ -181,7 +216,15 @@ function PairLetters({ pair }: { pair: SoundPair }) {
   );
 }
 
-function Start({ progress, onStart }: { progress: ArabicProgress; onStart: () => void }) {
+function Start({
+  progress,
+  onStart,
+  replay = false,
+}: {
+  progress: ArabicProgress;
+  onStart: () => void;
+  replay?: boolean;
+}) {
   const pair = currentPair(progress);
   return (
     <div className="lesson__card wood-board lesson__start">
@@ -191,28 +234,32 @@ function Start({ progress, onStart }: { progress: ArabicProgress; onStart: () =>
         <>
           <PairLetters pair={pair} />
           <p>{pair.tip}</p>
-          <p className="arabic__note">
-            Right in a row: {progress.echo.streak} of {HEARD_STREAK}. At {HEARD_STREAK}, you hear
-            them apart and the next pair opens.
-          </p>
+          {!replay && (
+            <p className="arabic__note">
+              Right in a row: {progress.echo.streak} of {HEARD_STREAK}. At {HEARD_STREAK}, you hear
+              them apart and the next pair opens.
+            </p>
+          )}
         </>
       ) : (
         <p>
           You hear all {PAIRS.length} pairs apart. A round now mixes them all, to keep them sharp.
         </p>
       )}
-      <ol className="echo__ladder" aria-label="The pairs">
-        {PAIRS.map((x) => {
-          const heard = progress.echo.heard.includes(x.id);
-          const now = x.id === pair?.id;
-          return (
-            <li key={x.id} className={heard ? 'is-heard' : now ? 'is-now' : ''}>
-              <Ar>{`${x.a.letter.letter} ${x.b.letter.letter}`}</Ar> {x.title}
-              {heard ? ' ✓' : now ? ' · now' : ''}
-            </li>
-          );
-        })}
-      </ol>
+      {!replay && (
+        <ol className="echo__ladder" aria-label="The pairs">
+          {PAIRS.map((x) => {
+            const heard = progress.echo.heard.includes(x.id);
+            const now = x.id === pair?.id;
+            return (
+              <li key={x.id} className={heard ? 'is-heard' : now ? 'is-now' : ''}>
+                <Ar>{`${x.a.letter.letter} ${x.b.letter.letter}`}</Ar> {x.title}
+                {heard ? ' ✓' : now ? ' · now' : ''}
+              </li>
+            );
+          })}
+        </ol>
+      )}
       <Button onClick={onStart}>Listen</Button>
     </div>
   );
@@ -271,17 +318,25 @@ function Ask({
   question,
   index,
   count,
-  play,
+  before,
+  play: rawPlay,
   onAnswered,
+  onSkip,
 }: {
   question: PairQuestion;
   index: number;
   count: number;
-  play: (path: string) => void;
+  /** Whether each earlier answer was right, for the combo mark. */
+  before: readonly boolean[];
+  play: Play;
   onAnswered: (right: boolean) => void;
+  onSkip: () => void;
 }) {
+  const sound = useSound(rawPlay);
+  const { play } = sound;
   const [picked, setPicked] = useState<Side | null>(null);
   const audio = audioOf(question);
+  const deaf = picked === null && sound.deaf([audio]);
   const played = useRef(false);
   useEffect(() => {
     if (!played.current) {
@@ -310,13 +365,14 @@ function Ask({
       <button type="button" className="arabic__listen" onClick={() => play(audio)}>
         ▶ Play it again
       </button>
+      <SoundNotice sound={sound} onSkip={deaf ? onSkip : undefined} />
       <div className="arabic__choices is-words echo__choices" role="group" aria-label="Choices">
         {SIDES.map((s) => (
           <button
             key={s}
             type="button"
             className={`arabic__choice echo__choice${state(s)}`}
-            disabled={picked !== null}
+            disabled={picked !== null || !sound.heard(audio)}
             onClick={() => setPicked(s)}
           >
             <Ar className="echo__glyph">
@@ -328,37 +384,40 @@ function Ask({
           </button>
         ))}
       </div>
-      {picked !== null && (
-        <div className="arabic__feedback" aria-live="polite">
-          <p className={picked === question.answer ? 'arabic__good' : 'arabic__bad'}>
-            {picked === question.answer
-              ? 'Right!'
-              : `Not quite: it was ${question.kind === 'one' ? question[question.answer].gloss : pair[question.answer].label}.`}
-          </p>
-          <p>
-            <Ar className="arabic__example">{said.arabic}</Ar> ·{' '}
-            {'latin' in said ? said.latin : said.sound} ·{' '}
-            {'gloss' in said ? said.gloss : said.meaning}
-          </p>
-          {question.kind === 'one' && (
-            <p className="echo__both">
-              {SIDES.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  className="arabic__play echo__hear"
-                  onClick={() => play(question[s].audio)}
-                >
-                  ▶ {question[s].gloss}
-                </button>
-              ))}
+      <div className="arabic__feedback" aria-live="polite">
+        {picked !== null && (
+          <>
+            <p className={picked === question.answer ? 'arabic__good' : 'arabic__bad'}>
+              {picked === question.answer
+                ? 'Right!'
+                : `Not quite: it was ${question.kind === 'one' ? question[question.answer].gloss : pair[question.answer].label}.`}
             </p>
-          )}
-          <Button onClick={() => onAnswered(picked === question.answer)} autoFocus>
-            Next
-          </Button>
-        </div>
-      )}
+            {picked === question.answer && <ComboMark before={before} />}
+            <p>
+              <Ar className="arabic__example">{said.arabic}</Ar> ·{' '}
+              {'latin' in said ? said.latin : said.sound} ·{' '}
+              {'gloss' in said ? said.gloss : said.meaning}
+            </p>
+            {question.kind === 'one' && (
+              <p className="echo__both">
+                {SIDES.map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className="arabic__play echo__hear"
+                    onClick={() => play(question[s].audio)}
+                  >
+                    ▶ {question[s].gloss}
+                  </button>
+                ))}
+              </p>
+            )}
+            <Button onClick={() => onAnswered(picked === question.answer)} autoFocus>
+              Next
+            </Button>
+          </>
+        )}
+      </div>
     </div>
   );
 }
@@ -370,15 +429,53 @@ function Result({
   stage: Extract<Stage, { kind: 'result' }>;
   onAgain: () => void;
 }) {
+  const replay = usePlayingAgain() !== null;
   const { answers, heard, next } = stage;
   const right = answers.filter((a) => a.right).length;
   const pair = currentPair(next);
+  if (!answers.length)
+    return (
+      <div className="lesson__card wood-board lesson__start">
+        <p className="lesson__kicker">{replay ? 'Session done' : 'Round done'}</p>
+        <p>Nothing was graded: every question was skipped. Your progress is as it was.</p>
+        <NextStep onHere={onAgain} />
+        {!replay && <Button onClick={onAgain}>Another round</Button>}
+      </div>
+    );
+  if (replay)
+    return (
+      <div className="lesson__card wood-board lesson__start">
+        <ReplayEnd
+          kind="sounds"
+          share={right / answers.length}
+          score={`${right} / ${answers.length}`}
+        >
+          {right < answers.length && (
+            <ul className="arabic__words">
+              {answers
+                .filter((a) => !a.right)
+                .map(({ question: q }, i) => {
+                  const said = q.kind === 'one' ? q[q.answer] : q.word;
+                  return (
+                    <li key={i} className="is-wrong">
+                      <Ar>{said.arabic}</Ar> {'gloss' in said ? said.gloss : said.meaning}
+                    </li>
+                  );
+                })}
+            </ul>
+          )}
+        </ReplayEnd>
+      </div>
+    );
   return (
     <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">Round done</p>
       <p className="arabic__pct">
         {right} / {answers.length}
       </p>
+      {stage.short && !heard && (
+        <p>More than half were skipped, so this round counts only as practice.</p>
+      )}
       {heard ? (
         <>
           <p className="echo__heard">You hear {heard.title} apart now!</p>

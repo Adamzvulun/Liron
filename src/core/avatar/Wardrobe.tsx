@@ -1,6 +1,17 @@
-import { useRef, useState, type ReactNode } from 'react';
+import {
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type SyntheticEvent,
+} from 'react';
+import { LockIcon } from '../player/icons.tsx';
 import { Button } from '../ui/Button.tsx';
+import { CloseGuardContext } from '../ui/closeGuard.ts';
 import { Panel } from '../ui/Panel.tsx';
+import { LATE_AFTER_MS } from '../ui/PlaceWait.tsx';
+import { useMedia } from '../useMedia.ts';
 import { Avatar } from './Avatar.tsx';
 import {
   BEARDS,
@@ -19,9 +30,15 @@ import {
   type Look,
   type SlotId,
 } from './looks.ts';
+import { lookSave, setLookLost } from './lostLook.ts';
 import './wardrobe.css';
 
 type Part = 'build' | 'skin' | 'face' | 'hair' | 'hairColour' | 'beard';
+
+/** The line under the buttons, brought into sight when it says something. */
+const inSight = (line: HTMLElement | null) => {
+  if (line?.textContent) line.scrollIntoView({ block: 'nearest' });
+};
 
 /**
  * The customiser in Your House (#29): a mirror with a live preview, the look's options, and
@@ -31,22 +48,55 @@ type Part = 'build' | 'skin' | 'face' | 'hair' | 'hairColour' | 'beard';
 export function Wardrobe({
   look: saved,
   owned: ownedIds = [],
+  samples = [],
   name,
   onSave,
 }: {
   look: Look;
   /** Ids of the items the player owns (ADR 0033). */
   owned?: readonly string[];
+  /** Ids the keeper may try on without owning them (#1216): marked, and never saved. */
+  samples?: readonly string[];
   name: string;
   onSave: (look: Look) => Promise<boolean>;
 }) {
   const [look, setLook] = useState(saved);
-  const owned = new Set(ownedIds);
-  const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
+  const owned = new Set([...ownedIds, ...samples]);
+  const isSample = (id?: string) => !!id && samples.includes(id) && !ownedIds.includes(id);
+  const wearsSample = [...Object.values(look.gear), look.dye].some(isSample);
+  // 'leaving': told once that closing drops the look.
+  const [status, setStatus] = useState<'idle' | 'saving' | 'late' | 'saved' | 'failed' | 'leaving'>(
+    'idle',
+  );
+  // A piece that is no longer yours to wear (the samples were taken away while this was open)
+  // goes back to what is saved. Other choices stay, and so does the focus on them.
+  const stale = (id: string | undefined, kept?: string) =>
+    !!id && id !== kept && !owned.has(id) && !GEAR.some((g) => g.starter && g.id === id);
+  if (stale(look.dye, saved.dye) || SLOTS.some((s) => stale(look.gear[s.id], saved.gear[s.id]))) {
+    const gear = { ...look.gear };
+    for (const { id } of SLOTS) if (stale(gear[id], saved.gear[id])) gear[id] = saved.gear[id];
+    setLook({ ...look, gear, dye: stale(look.dye, saved.dye) ? saved.dye : look.dye });
+    setStatus('idle');
+  }
   // Compared by content: a reloaded look lists its gear in another order (review, 2026-11-19).
   const changed = lookKey(look) !== lookKey(saved);
   // The look being worn now: a save that answers after another change doesn't say "Saved".
   const current = useRef(look);
+  // Turning the phone changes what scrolls (wardrobe.css, the same query), which loses the place:
+  // the tile or “still to find” last chosen or focused is brought back.
+  const last = useRef<Element>(null);
+  const line = useRef<HTMLParagraphElement>(null);
+  const keep = (e: SyntheticEvent) => {
+    const tile = (e.target as Element).closest('label, summary');
+    if (tile) last.current = tile;
+  };
+  const tall = useMedia('(max-width: 760px) and (min-height: 34em)');
+  useEffect(() => {
+    // Braces: what it returns would be taken for the effect’s cleanup.
+    last.current?.scrollIntoView({ block: 'center' });
+    // A line that is up wins the place.
+    inSight(line.current);
+  }, [tall]);
   const choose = (next: Look) => {
     current.current = next;
     setLook(next);
@@ -58,10 +108,60 @@ export function Wardrobe({
   };
   const wear = (slot: SlotId, item?: string) =>
     choose({ ...look, gear: { ...look.gear, [slot]: item } });
+  // Closing with a look that isn’t saved says so first, and the next press closes. One within
+  // half a second is the second tap of a double tap (#1398).
+  const closingRef = useContext(CloseGuardContext);
+  const asked = useRef(0);
+  useEffect(() => {
+    if (!closingRef) return;
+    closingRef.current = (at) => {
+      if (!changed) return true;
+      // Each press starts the half second again, so quick taps never add up to leaving.
+      const soon = at - asked.current < 500;
+      asked.current = at;
+      if (status === 'leaving') return !soon;
+      setStatus('leaving');
+      return false;
+    };
+    return () => {
+      closingRef.current = null;
+    };
+  });
+  // Whatever the line answers with comes into sight: with large text it starts under the fold.
+  useEffect(() => inSight(line.current), [status]);
+  // And stays in sight when the phone turns or the window is resized. By width alone: a phone's
+  // own bars change the height while you scroll, which mustn't pull you back.
+  // shortcut: a window made only shorter can still hide the line; follow height too if it’s met.
+  useEffect(() => {
+    let width = window.innerWidth;
+    const resized = () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      inSight(line.current);
+    };
+    window.addEventListener('resize', resized);
+    return () => window.removeEventListener('resize', resized);
+  }, []);
+  // Still open? Back here, what was told of a lost save is over.
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    setLookLost(false);
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const save = async () => {
-    const sent = look;
+    // Also set here: a look changed because samples went away wasn't chosen through `choose`.
+    const sent = (current.current = look);
     setStatus('saving');
+    const tell = lookSave();
+    // No answer yet: say so, and let Save be pressed again (#1418).
+    const late = setTimeout(() => current.current === sent && setStatus('late'), LATE_AFTER_MS);
     const ok = await onSave(sent);
+    clearTimeout(late);
+    // A later save that lands clears what an earlier one said.
+    tell(!ok && !here.current);
     if (current.current === sent) setStatus(ok ? 'saved' : 'failed');
   };
 
@@ -75,20 +175,31 @@ export function Wardrobe({
         </div>
 
         <div className="wardrobe__actions">
-          <Button busy={status === 'saving'} disabled={!changed} onClick={() => void save()}>
+          <Button
+            busy={status === 'saving'}
+            disabled={!changed && status !== 'late' && status !== 'failed'}
+            onClick={() => void save()}
+          >
             {status === 'saving' ? 'Saving…' : 'Save my look'}
           </Button>
           <Button kind="plain" disabled={!changed} onClick={() => choose(saved)}>
             Undo changes
           </Button>
-          <p className="wardrobe__status" role="status">
-            {status === 'saved' && 'Saved. The city sees your new look.'}
+          <p ref={line} className="wardrobe__status" role="status">
+            {status === 'leaving' &&
+              changed &&
+              'Your new look isn’t saved. Press Save my look to keep it, or go back again to leave without it.'}
+            {status === 'saved' &&
+              (wearsSample
+                ? 'Saved. Samples aren’t sent, so friends don’t see them.'
+                : 'Saved. The city sees your new look.')}
+            {status === 'late' && 'No answer came. Your new look may still have been saved.'}
             {status === 'failed' && 'Couldn’t save your look. Try again.'}
           </p>
         </div>
       </div>
 
-      <div className="wardrobe__options">
+      <div className="wardrobe__options" onFocus={keep} onClick={keep}>
         <Panel title="Look">
           <Choice label="Build">
             {BUILDS.map((b) => (
@@ -211,6 +322,12 @@ export function Wardrobe({
           </Choice>
         </Panel>
         <Panel title="Gear">
+          {samples.length > 0 && (
+            <p className="wardrobe__hint">
+              Gear and dyes marked “Sample” aren’t yours yet. What you try on stays on this device,
+              and friends see only your own.
+            </p>
+          )}
           {SLOTS.map((slot) => {
             const items = GEAR.filter((g) => g.slot === slot.id);
             return (
@@ -231,6 +348,7 @@ export function Wardrobe({
                       checked={look.gear[slot.id] === item.id}
                       onChange={() => wear(slot.id, item.id)}
                       label={item.name}
+                      sample={isSample(item.id)}
                       wide
                     />
                   ))}
@@ -259,6 +377,7 @@ export function Wardrobe({
                 checked={look.dye === d.id}
                 onChange={() => dyeWith(d.id)}
                 label={d.label}
+                sample={isSample(d.id)}
                 swatch
               >
                 <span
@@ -290,7 +409,7 @@ function ToFind({ items }: { items: readonly { id: string; name: string; earn: s
   return (
     <details className="wardrobe__tofind">
       <summary>
-        <LockIcon />
+        <LockIcon className="wardrobe__lock" />
         {items.length} still to find
       </summary>
       <div className="wardrobe__lockedgrid">
@@ -299,15 +418,6 @@ function ToFind({ items }: { items: readonly { id: string; name: string; earn: s
         ))}
       </div>
     </details>
-  );
-}
-
-function LockIcon() {
-  return (
-    <svg className="wardrobe__lock" aria-hidden="true" viewBox="0 0 24 28">
-      <path d="M6 12 V8 a6 6 0 0 1 12 0 V12" fill="none" stroke="currentColor" strokeWidth="3.5" />
-      <rect x="2" y="12" width="20" height="14" rx="3" fill="currentColor" />
-    </svg>
   );
 }
 
@@ -340,6 +450,7 @@ function Option({
   label,
   swatch,
   wide,
+  sample,
   children,
 }: {
   group: string;
@@ -348,6 +459,7 @@ function Option({
   label: string;
   swatch?: boolean;
   wide?: boolean;
+  sample?: boolean;
   children?: ReactNode;
 }) {
   const cls = [
@@ -362,6 +474,7 @@ function Option({
       <input type="radio" name={group} checked={checked} onChange={onChange} />
       {children}
       <span className={swatch ? 'visually-hidden' : 'wardrobe__label'}>{label}</span>
+      {sample && <span className="wardrobe__sample">Sample</span>}
     </label>
   );
 }

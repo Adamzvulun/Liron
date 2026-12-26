@@ -1,9 +1,8 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   FURNITURE_PIECES,
+  parseLayout,
   ROOF,
   ROOF_PRICE,
   ROOF_STARTER,
@@ -14,15 +13,10 @@ import {
 } from '../../src/core/home/layout.ts';
 import { heldOf, withHeld } from '../../src/core/home/cozy.ts';
 import { BAD, EXTRA, GOOD, ROOF_BAD, ROOF_GOOD } from '../../src/core/home/layouts.fixture.ts';
+import { preparedDatabase } from './database.ts';
 
 // Homes in the database (task 7.3, #438; docs/game/the-home.md R7 and R9, ADR 0055). save_home
 // must accept and refuse exactly what the browser's checkLayout does, on the same cases.
-const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 
 const A = '00000000-0000-0000-0000-0000000000a1';
 const B = '00000000-0000-0000-0000-0000000000b2';
@@ -66,13 +60,11 @@ async function refusal(who: string, layout: unknown, room = 'home'): Promise<unk
     expect(err.message).toBe('home refused');
     return JSON.parse(err.detail ?? 'null');
   }
-  throw new Error('saved');
+  return 'saved';
 }
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
   for (const id of [A, B, C]) {
     await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${id}@x.com`]);
   }
@@ -134,20 +126,11 @@ describe('the room in the database', () => {
 describe('save_home refuses what checkLayout refuses (layouts.fixture.ts)', () => {
   for (const { name, layout } of GOOD)
     it(`saves ${name}`, async () => {
-      await save(A, layout);
+      await expect(save(A, layout)).resolves.toBe('');
       expect(await as(A, 'select my_home()')).toEqual(layout);
     });
 
-  // The database's floor is already 14 × 10 (#1016) and the browser's 12 × 5 until #1029: these
-  // two are refused by the browser only until then.
-  const wider = ['off the edge of the floor', 'a chair that walls in the door'];
-  for (const { name, layout } of BAD.filter((b) => wider.includes(b.name)))
-    it(`saves ${name}, in the bigger house`, async () => {
-      await save(A, layout);
-      expect(await as(A, 'select my_home()')).toEqual(layout);
-    });
-
-  for (const { name, layout, refusal: why } of BAD.filter((b) => !wider.includes(b.name)))
+  for (const { name, layout, refusal: why } of BAD)
     it(`refuses ${name}, and saves nothing`, async () => {
       expect(await refusal(A, layout)).toEqual(why);
       expect(await as(A, 'select my_home()')).toEqual(STARTER);
@@ -179,55 +162,61 @@ describe('save_home refuses what checkLayout refuses (layouts.fixture.ts)', () =
   });
 });
 
-describe('the bigger house (#1016, ADR 0069)', () => {
+describe('the larger house and roof (#1016, #1294, ADR 0069)', () => {
   const pieceAt = (id: string, at: [number, number]) => ({
     ...STARTER,
     pieces: [...STARTER.pieces, { id, at, facing: 'left' }],
   });
-
-  it('saves a piece in the far square', async () => {
-    const layout = pieceAt('home-chair', [13, 9]);
-    await save(A, layout);
-    expect(await as(A, 'select my_home()')).toEqual(layout);
+  const onRoof = (id: string, at: [number, number]) => ({
+    ...ROOF_STARTER,
+    pieces: [{ id, at, facing: 'left' }],
   });
-
-  it('refuses a piece past either edge, and saves nothing', async () => {
-    for (const at of [
-      [14, 0],
-      [0, 10],
-    ] as [number, number][])
-      expect(await refusal(A, pieceAt('home-chair', at))).toEqual({
-        why: 'off-floor',
-        id: 'home-chair',
-      });
-    expect(await as(A, 'select my_home()')).toEqual(STARTER);
-  });
-
-  it('still refuses a way that is cut off, with the new floor walled off too', async () => {
-    // The chest below the door and a chair beside it leave the door nowhere to go.
-    const layout = {
-      ...STARTER,
-      pieces: [
-        ...STARTER.pieces.map((p) => (p.id === 'home:chest' ? { ...p, at: [0, 5] } : p)),
-        { id: 'home-chair', at: [1, 4], facing: 'left' },
-      ],
-    };
-    expect(await refusal(A, layout)).toEqual({ why: 'cut-off', id: 'home:desk' });
-    expect(await as(A, 'select my_home()')).toEqual(STARTER);
-  });
-
-  it('keeps the roof at 12 × 5', async () => {
+  const openRoof = async () => {
     await db.query('update wallets set gems = $2 where user_id = $1', [A, ROOF_PRICE]);
     await as(A, 'select open_roof()');
-    for (const at of [
-      [13, 9],
-      [12, 0],
-      [0, 5],
-    ] as [number, number][]) {
-      const layout = { ...ROOF_STARTER, pieces: [{ id: 'home-chair', at, facing: 'left' }] };
-      expect(await refusal(A, layout, 'roof')).toEqual({ why: 'off-floor', id: 'home-chair' });
-    }
-  });
+  };
+  const PLACES = [
+    ['home', pieceAt, STARTER, 'select my_home()'],
+    ['roof', onRoof, ROOF_STARTER, "select my_home('roof')"],
+  ] as const;
+
+  // The two pieces more than a square big that the edges need, past what the fixture owns.
+  beforeEach(() =>
+    db.query(
+      `insert into owned_items (user_id, item_id, source)
+       values ($1, 'home-bench', 'market'), ($1, 'home-table', 'market')
+       on conflict do nothing`,
+      [A],
+    ),
+  );
+
+  for (const [room, furnish, empty, read] of PLACES) {
+    it(`saves a piece in the far square of the ${room}, and one two squares big`, async () => {
+      if (room === 'roof') await openRoof();
+      // A bench is 3 × 1 and a table 2 × 2: each ends on the last square of an edge.
+      for (const layout of [
+        furnish('home-chair', [17, 12]),
+        furnish('home-bench', [15, 12]),
+        furnish('home-table', [16, 11]),
+      ]) {
+        await expect(save(A, layout, room).then(() => 'saved')).resolves.toBe('saved');
+        expect(await as(A, read)).toEqual(layout);
+      }
+    });
+
+    it(`refuses a piece past either edge of the ${room}, and saves nothing`, async () => {
+      if (room === 'roof') await openRoof();
+      for (const [id, at] of [
+        ['home-chair', [18, 0]],
+        ['home-chair', [0, 13]],
+        ['home-bench', [16, 12]],
+        ['home-table', [17, 11]],
+        ['home-table', [16, 12]],
+      ] as [string, [number, number]][])
+        expect(await refusal(A, furnish(id, at), room)).toEqual({ why: 'off-floor', id });
+      expect(await as(A, read)).toEqual(empty);
+    });
+  }
 });
 
 describe('reading homes (R9)', () => {
@@ -244,6 +233,25 @@ describe('reading homes (R9)', () => {
     // A friend who never decorated shows the starter room; nobody at all shows nothing.
     expect(await as(A, 'select home_of($1)', [B])).toEqual(STARTER);
     expect(await as(A, 'select home_of($1)', ['00000000-0000-0000-0000-0000000000ff'])).toBeNull();
+  });
+
+  it('reads back a room saved before the rules changed, as it was', async () => {
+    // The starter room of then, the cupboard at column 12, and a room today's rule refuses:
+    // opening checks nothing, so both come back with every piece on its square.
+    const then = {
+      ...STARTER,
+      pieces: STARTER.pieces.map((p) => (p.id === 'home:cupboard' ? { ...p, at: [11, 0] } : p)),
+    };
+    const refused = BAD.find((b) => b.name === 'the lantern on the left wall, cut off')?.layout;
+    for (const old of [then, refused]) {
+      await db.query(
+        `insert into homes (user_id, layout) values ($1, $2::jsonb)
+         on conflict (user_id, room) do update set layout = excluded.layout`,
+        [A, JSON.stringify(old)],
+      );
+      expect(parseLayout(await as(A, 'select my_home()'))).toEqual(old);
+      expect(parseLayout(await as(B, 'select home_of($1)', [A]))).toEqual(old);
+    }
   });
 
   it('keeps the table to its owner, and writes only through save_home', async () => {
@@ -313,7 +321,7 @@ describe('the roof (task 8.4, §16)', () => {
       expect(err.message).toBe('home refused');
       return JSON.parse(err.detail ?? 'null');
     }
-    throw new Error('saved');
+    return 'saved';
   }
 
   it('is the roof and its price in content/core/home.json', async () => {

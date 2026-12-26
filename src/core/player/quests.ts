@@ -2,7 +2,7 @@
 // platform adds the daily contract. Subject lines carry no reward until quests are real (E10,
 // #46), so the board never promises what nothing pays (2026-11-04 review). Once a subject's road
 // is loaded, its line is the compass instead (docs/game/the-road.md). Below them come today's
-// contracts (#46): each on the Notice Board, one summary line in the HUD.
+// contracts (#46): each on the Notice Board, one summary line in the square's list.
 import { PLACE_PATHS } from '../city/layout.ts';
 import type { TodaysContracts } from '../progress/store.ts';
 import type { SubjectInfo, SubjectQuest } from '../subject.ts';
@@ -31,15 +31,17 @@ export interface Quest extends SubjectQuest {
 
 /**
  * The guilds' lines, then the daily goal. A guild whose road is loaded shows its compass (the
- * one thing to do now, docs/game/the-road.md §6) in the compass's order; until then, or without
- * a road, it shows its plain line.
+ * one thing to do now, docs/game/the-road.md §6) in the compass's order. A guild without a road
+ * shows its plain line; one whose road couldn't be read has no row: its opening step
+ * would pass for the player's (#1012).
  */
 export function todaysQuests(
   subjects: readonly SubjectInfo[],
   goalMinutes: number,
-  compass: readonly CompassLine[] = [],
+  /** Undefined until the roads are read. */
+  compass?: readonly CompassLine[],
 ): Quest[] {
-  const onRoad = compass.map((c) => ({
+  const onRoad = (compass ?? []).map((c) => ({
     key: c.subject,
     giver: c.giver,
     text: c.text,
@@ -50,8 +52,17 @@ export function todaysQuests(
     color: c.color,
   }));
   const plain = subjects.flatMap((s) =>
-    s.quest && s.building && !compass.some((c) => c.subject === s.id)
-      ? [{ ...s.quest, giver: s.place, href: PLACE_PATHS[s.building], color: s.guildColor }]
+    s.quest && s.building && !(compass && (s.road || compass.some((c) => c.subject === s.id)))
+      ? [
+          {
+            ...s.quest,
+            // The compass line's key too: a new one would redraw the row and drop its focus.
+            key: s.id,
+            giver: s.place,
+            href: PLACE_PATHS[s.building],
+            color: s.guildColor,
+          },
+        ]
       : [],
   );
   return [
@@ -80,14 +91,18 @@ export function shieldNote(today: { streak: number; shieldedDays: number }): str
 
 /**
  * Today's contracts (ADR 0032): one line each on the Notice Board (`full`), or one line in the
- * HUD saying how many are done and what's left to earn.
+ * square's list saying how many are done and what's left to earn.
  */
 export function contractQuests(
   subjects: readonly SubjectInfo[],
   today: TodaysContracts | null,
   full: boolean,
+  /** The subjects whose story is on. A paid contract keeps its line and name without (#1487). */
+  on: readonly SubjectInfo[] = subjects,
 ): Quest[] {
-  const contracts = today?.contracts ?? [];
+  const contracts = (today?.contracts ?? []).filter(
+    (c) => c.paid || !c.subject || on.some((s) => s.id === c.subject),
+  );
   if (!contracts.length) return [];
   if (!full) {
     const done = contracts.filter((c) => c.paid).length;
@@ -116,4 +131,23 @@ export function contractQuests(
       done: c.paid,
     };
   });
+}
+
+/**
+ * The rows of the Quests list. The Notice Board (`full`) has every contract and the daily goal; on
+ * the square the hourglass is the goal's one home (#965).
+ */
+export function questRows(
+  subjects: readonly SubjectInfo[],
+  goalMinutes: number,
+  compass: readonly CompassLine[] | undefined,
+  contracts: TodaysContracts | null,
+  full: boolean,
+  on: readonly SubjectInfo[] = subjects,
+): Quest[] {
+  const lines = todaysQuests(on, goalMinutes, compass);
+  return [
+    ...(full ? lines : lines.filter((q) => q.giver !== 'Daily goal')),
+    ...contractQuests(subjects, contracts, full, on),
+  ];
 }

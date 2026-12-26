@@ -40,7 +40,7 @@ describe('the Requests panel', () => {
     }
     expect(html).not.toContain('Yes, decline');
     expect(html).toContain('Wants to learn <b>Arabic</b>');
-    expect(html.match(/<h3>/g)).toHaveLength(2);
+    expect(html.match(/<h3 /g)).toHaveLength(2);
   });
   it('asks before declining, for that row only', () => {
     const html = draw(ROWS, 'b');
@@ -48,21 +48,38 @@ describe('the Requests panel', () => {
     expect(html).not.toContain('Decline Dana?');
     expect(html.match(/Yes, decline/g)).toHaveLength(1);
   });
-  it('offers Accept beside Decline, and turns that row’s buttons off while it sends', () => {
-    const html = renderToStaticMarkup(
+  const answered = (answers: Parameters<typeof RequestsView>[0]['answers']) =>
+    renderToStaticMarkup(
       <RequestsView
         rows={ROWS}
         asking={null}
         failed={false}
-        busy="a"
+        answers={answers}
         onAsk={() => {}}
         onDecline={() => {}}
       />,
     );
+  it('offers Accept beside Decline, and holds that card’s buttons while it sends', () => {
+    const html = answered({ a: 'sending' });
     expect(html).toContain('Accept Lee');
     expect(html).toContain('Sending…');
     expect(html).not.toContain('Accept Dana');
-    expect(html.match(/disabled=""/g)).toHaveLength(2);
+    expect(html.match(/disabled="/g)).toHaveLength(2);
+  });
+  it('says each card’s answer on it, and counts only those still waiting', () => {
+    const html = answered({ a: 'sent', b: 'failed' });
+    expect(html).toContain('1 waiting');
+    expect(html).toContain('Invite sent.');
+    expect(html).toContain('Couldn’t send the invite. Try again.');
+    expect(html).not.toContain('Accept Dana');
+    expect(html).toContain('Accept Lee');
+    expect(answered({ a: 'silent' })).toContain('No answer yet. The invite may have gone out.');
+  });
+  it('shows two cards, and offers the rest', () => {
+    const many = [...ROWS, { ...(ROWS[0] as SignUp), id: 'c', name: 'Kim' }];
+    expect(draw(many)).toContain('Show all 3');
+    expect(draw(many)).not.toContain('Kim');
+    expect(draw(ROWS)).not.toContain('Show all');
   });
   it('acceptRequest sends only the id and the token, and reads already', async () => {
     const fetchFn = vi.fn(async () => Response.json({ already: true }));

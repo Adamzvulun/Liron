@@ -1,14 +1,16 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { asOwner } from '../auth/accounts.ts';
+import type { Db } from '../auth/db.ts';
 import { isAdmin } from './gate.ts';
+import { trouble } from './noAnswer.ts';
 
 /** What the /admin page shows: the tabs, the lost page, the code box, or the first-time setup. */
 export type Step =
   { kind: 'tabs' } | { kind: 'lost' } | { kind: 'code'; factorId: string } | { kind: 'enroll' };
 
-export type MfaClient = Pick<SupabaseClient, 'rpc'> & {
-  auth: Pick<SupabaseClient['auth'], 'refreshSession'> & {
+export type MfaClient = Pick<Db, 'rpc'> & {
+  auth: Pick<Db['auth'], 'refreshSession'> & {
     mfa: Pick<
-      SupabaseClient['auth']['mfa'],
+      Db['auth']['mfa'],
       | 'getAuthenticatorAssuranceLevel'
       | 'listFactors'
       | 'enroll'
@@ -67,20 +69,29 @@ export async function startEnroll(client: MfaClient): Promise<Enrollment | null>
   }
 }
 
+/** 'noAnswer' when nothing came back, so the code was never judged. */
+const unheard = (e: unknown) =>
+  trouble(
+    e instanceof Error || (e && typeof e === 'object') ? String((e as Error).message) : '',
+  ) === 'noAnswer'
+    ? ('noAnswer' as const)
+    : false;
+
 /** True when the code was right (the session is then refreshed to aal2, best effort); a malformed code isn't even sent. */
 export async function verifyCode(
   client: MfaClient,
   factorId: string,
   code: string,
-): Promise<boolean> {
+): Promise<boolean | 'noAnswer'> {
   if (!/^\d{6}$/.test(code)) return false;
   try {
-    const { error } = await client.auth.mfa.challengeAndVerify({ factorId, code });
-    if (error) return false;
+    const { error } = await asOwner(() => client.auth.mfa.challengeAndVerify({ factorId, code }));
+    if (error) return unheard(error);
     // The code was right. If the refresh fails, adminStep re-checks and decides; it isn't a wrong code.
     await client.auth.refreshSession();
     return true;
-  } catch {
-    return false;
+  } catch (e) {
+    console.warn('mfa: verify', e);
+    return unheard(e);
   }
 }

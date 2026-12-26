@@ -1,15 +1,8 @@
-import { PGlite } from '@electric-sql/pglite';
-import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { preparedDatabase } from './database.ts';
 
 // Invite links (ADR 0052): who may make one, and how the server uses one.
-const root = join(import.meta.dirname, '..');
-const shim = readFileSync(join(import.meta.dirname, 'supabase-shim.sql'), 'utf8');
-const migrations = readdirSync(join(root, 'migrations'))
-  .filter((f) => f.endsWith('.sql'))
-  .sort()
-  .map((f) => readFileSync(join(root, 'migrations', f), 'utf8'));
 
 const ADAM = '00000000-0000-0000-0000-0000000000a1';
 const BASMA = '00000000-0000-0000-0000-0000000000b2';
@@ -53,9 +46,7 @@ const newUser = (id: string, email: string) =>
   run('insert into auth.users (id, email) values ($1, $2)', [id, email]);
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(shim);
-  for (const m of migrations) await db.exec(m);
+  db = await preparedDatabase();
   // Adam's account is the project's first; Basma's comes after.
   for (const [id, email] of [
     [ADAM, 'adam@x.com'],

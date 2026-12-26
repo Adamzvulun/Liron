@@ -84,8 +84,12 @@ export interface Extras {
   guideSeen?: string[];
   /** Leave the first page showing for a new player (the-road.md §8). */
   firstPage?: boolean;
+  /** Let a hall's story open by itself, as for a player who hasn't seen it (#1009). */
+  unseenStory?: boolean;
   /** Item ids the player owns. */
   owned?: string[];
+  /** `buy_item` or `give_item`: done the first time, but the answer never arrives (#1305). */
+  lose?: string[];
   /** Overrides for today's status, e.g. shields held. */
   today?: Partial<typeof TODAY>;
   /** Unopened chests (ADR 0033). Each opens to 30 gold, a gem, the boots and a shield. */
@@ -106,6 +110,8 @@ export interface Extras {
   progress?: Record<string, number>;
   /** The title worn at the start ('' for none). */
   title?: string;
+  /** The look saved on the profile, as the database holds it; the default look if absent. */
+  avatar?: unknown;
   /** The player's name, if not PROFILE's ('' for a player who hasn't chosen one). */
   name?: string;
   /**
@@ -165,6 +171,8 @@ export interface Extras {
   held?: string[];
   /** The player's saved room (task 7.3), as `my_home` returns it; `save_home` replaces it. */
   home?: unknown;
+  /** The stories switched off as the page opens (#1487). */
+  subjectsOff?: string[];
 }
 
 /** A friend's card as the database returns it (fellowship-build.md §3). */
@@ -253,11 +261,18 @@ export async function fakeSupabase(
   // The Market's purchases (#49): what was bought, and the gold spent.
   const bought: string[] = [];
   let spent = 0;
+  let subjectsOff = extras.subjectsOff ?? [];
+  const lost = new Set<string>();
+  const loses = (fn: string) => {
+    if (!extras.lose?.includes(fn) || lost.has(fn)) return false;
+    lost.add(fn);
+    return true;
+  };
   const board = () => {
     const contracts = CONTRACTS.map((c) => {
       const progress = Math.min(c.target, events.get(c.kind) ?? 0);
       return { ...c, progress, paid: progress >= c.target };
-    });
+    }).filter((c) => c.paid || !c.subject || !subjectsOff.includes(c.subject));
     const earned = contracts.filter((c) => c.paid).reduce((sum, c) => sum + c.gold, 0);
     return { contracts, gold: (extras.gold ?? WALLET.gold) + earned - spent };
   };
@@ -300,7 +315,10 @@ export async function fakeSupabase(
       return route.fulfill({ json: extras.licensee ?? true });
     }
     if (url.pathname === '/rest/v1/rpc/today_status') {
-      return route.fulfill({ json: { ...TODAY, ...extras.today } });
+      const streak_shields =
+        (extras.today?.streak_shields ?? TODAY.streak_shields) +
+        bought.filter((b) => b === 'streak-shield').length;
+      return route.fulfill({ json: { ...TODAY, ...extras.today, streak_shields } });
     }
     if (url.pathname === '/rest/v1/chests') {
       return route.fulfill({ json: (extras.chests ?? []).filter((c) => !opened.has(c.id)) });
@@ -489,6 +507,7 @@ export async function fakeSupabase(
         case 'give_item': {
           const ware = STALL.find((w) => w.id === args?.p_item);
           if (ware) spent += ware.price;
+          if (loses('give_item')) return route.abort('connectionreset');
           return route.fulfill({ json: board().gold });
         }
         case 'my_records':
@@ -543,11 +562,13 @@ export async function fakeSupabase(
           return route.fulfill({ json: null });
       }
     }
+    if (url.pathname === '/rest/v1/rpc/my_messages') return route.fulfill({ json: [] });
     if (url.pathname === '/rest/v1/rpc/my_achievements') {
       return route.fulfill({
         json: {
           title,
-          gems: WALLET.gems,
+          // The wallet's own, as the database answers: a room that reads them sets it (#1027).
+          gems: extras.gems ?? WALLET.gems,
           achievements: ACHIEVEMENTS.map((a) => ({
             id: a.id,
             progress: extras.earned?.includes(a.id)
@@ -593,6 +614,23 @@ export async function fakeSupabase(
       guideSeen = [...new Set([...guideSeen, ...p_ids])].sort();
       profileUpdates.push({ guide_seen: guideSeen });
       return route.fulfill({ json: null });
+    }
+    if (url.pathname === '/rest/v1/rpc/set_subject') {
+      const { p_subject, p_on } = route.request().postDataJSON() as {
+        p_subject: string;
+        p_on: boolean;
+      };
+      const off = subjectsOff.filter((id) => id !== p_subject);
+      if (!p_on) off.push(p_subject);
+      // As the database does: one story stays on.
+      if (off.includes('morse') && off.includes('arabic')) {
+        return route.fulfill({
+          status: 400,
+          json: { code: 'P0001', hint: 'last-story', message: 'at least one story stays on' },
+        });
+      }
+      subjectsOff = off;
+      return route.fulfill({ json: off });
     }
     if (url.pathname === '/rest/v1/rpc/set_title') {
       const { p_title } = route.request().postDataJSON() as { p_title: string };
@@ -640,6 +678,7 @@ export async function fakeSupabase(
       }
       bought.push(ware.id);
       spent += ware.price;
+      if (loses('buy_item')) return route.abort('connectionreset');
       const shields =
         (extras.today?.streak_shields ?? TODAY.streak_shields) +
         bought.filter((b) => b === 'streak-shield').length;
@@ -858,9 +897,11 @@ export async function fakeSupabase(
       const profile = {
         ...PROFILE,
         ...(extras.name !== undefined && { display_name: extras.name }),
+        ...(extras.avatar !== undefined && { avatar: extras.avatar }),
         title,
         share_milestones: extras.fellowship?.sharing ?? true,
         guide_seen: guideSeen,
+        subjects_off: subjectsOff,
       };
       return route.fulfill({ json: single ? profile : [profile] });
     }
@@ -1016,7 +1057,13 @@ export async function morseRuns(page: Page, ditSeconds: number): Promise<string[
     });
 }
 
-/** Starts the page already logged in, the way a returning visitor would be. */
+/** Where a hall remembers the story it has shown (#1009): `<this><user id>:<subject id>`. */
+export const STORY_SEEN_KEY = 'waymark:story-seen:';
+
+/**
+ * Starts the page already logged in, the way a returning visitor would be. A hall's story doesn't
+ * open by itself, as it would cover the stations; `extras.unseenStory` lets it.
+ */
 export async function signedIn(
   page: Page,
   profileUpdates: unknown[] = [],
@@ -1038,11 +1085,22 @@ export async function signedIn(
     },
     [STORAGE_KEY, fakeSession(extras.me?.id), extras.firstPage ?? false] as const,
   );
+  // Which story is "seen" depends on the progress, so no one stored value says it: the key can't
+  // be read instead, and a story that storage throws for is never opened by itself.
+  if (!extras.unseenStory) {
+    await page.addInitScript((prefix) => {
+      const read = Storage.prototype.getItem;
+      Storage.prototype.getItem = function (key: string) {
+        if (key.startsWith(prefix)) throw new DOMException('blocked', 'SecurityError');
+        return read.call(this, key);
+      };
+    }, STORY_SEEN_KEY);
+  }
 }
 
 /** The URL fragment Supabase puts on the links it emails (implicit flow). */
-export function emailLinkFragment(type: 'invite' | 'recovery') {
-  const s = fakeSession();
+export function emailLinkFragment(type: 'invite' | 'recovery', id?: string) {
+  const s = fakeSession(id);
   return `#access_token=${s.access_token}&refresh_token=${s.refresh_token}&expires_in=3600&expires_at=${s.expires_at}&token_type=bearer&type=${type}`;
 }
 
