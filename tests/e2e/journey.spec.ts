@@ -388,7 +388,7 @@ test.describe('where you stand (#1532)', () => {
     await pastDoubleTap(page);
     await roadLine(page).click();
     await arrived(page, TOWER);
-    await expect(journey(page)).toContainText(line('The Silent Beacon · all 75 steps done'));
+    await expect(journey(page)).toContainText(line('The Silent Beacon · All 75 steps walked'));
     await expect(shut(page)).toHaveCount(10);
     await expect(opened(page)).toHaveCount(0);
     await expect(journey(page).getByRole('listitem')).toHaveCount(0);
@@ -418,7 +418,7 @@ test.describe('where you stand (#1532)', () => {
     await expect(journey(page).getByText('You have walked the whole road.')).toBeVisible({
       timeout: 2000,
     });
-    await expect(journey(page)).toContainText(line('The Long Road In · all 297 steps done'));
+    await expect(journey(page)).toContainText(line('The Long Road In · All 297 steps walked'));
     await expect(shut(page)).toHaveCount(18);
     await expect(opened(page)).toHaveCount(0);
     await expect(chapter(page, 'Chapters 111 to 120')).toHaveAccessibleDescription(
@@ -435,14 +435,19 @@ test.describe('where you stand (#1532)', () => {
       const s = ARABIC_ROAD.find((x) => x.id === id);
       await expect(visit(page, s?.title ?? id)).toBeVisible();
     }
-    for (const title of ['Milestone 1', 'At the Door', 'The Echo Well', 'Rank: Guest']) {
-      const its = journey(page)
-        .getByRole('listitem')
-        .filter({ has: page.getByText(title, { exact: true }) });
-      await expect(its).toHaveCount(1);
-      await expect(its.getByRole('button')).toHaveCount(0);
+    // A lesson, a phrase set and a sound pair are played again (#1533); a rank has nothing to open.
+    for (const title of ['Milestone 1', 'At the Door', 'The Echo Well']) {
+      const again = journey(page).getByRole('button', {
+        name: `Play again: ${title}`,
+        exact: true,
+      });
+      await expect(again).toBeVisible();
     }
-    await expect(journey(page).getByRole('button', { name: /^Play again/ })).toHaveCount(0);
+    const rank = journey(page)
+      .getByRole('listitem')
+      .filter({ has: page.getByText('Rank: Guest', { exact: true }) });
+    await expect(rank).toHaveCount(1);
+    await expect(rank.getByRole('button')).toHaveCount(0);
   });
 });
 

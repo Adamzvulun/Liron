@@ -190,16 +190,17 @@ function pairQuestions(
 
 /**
  * A round: mostly the pair you're training, with a few from pairs you've heard mixed in. Once
- * every pair is heard, a round mixes them all.
+ * every pair is heard, a round mixes them all. `alone`: the pair you're training and no other.
  */
 export function roundQuestions(
   p: ArabicProgress,
   words: readonly Word[],
   items: readonly Item[],
   rand: Rand,
+  alone = false,
 ): PairQuestion[] {
   const current = currentPair(p);
-  const heard = PAIRS.filter((x) => p.echo.heard.includes(x.id));
+  const heard = alone ? [] : PAIRS.filter((x) => p.echo.heard.includes(x.id));
   if (!current) {
     const each = Math.ceil(ROUND / PAIRS.length) + 1;
     const all = PAIRS.flatMap((x) => pairQuestions(x, words, items, each, rand));

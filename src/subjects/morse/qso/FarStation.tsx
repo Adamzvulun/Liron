@@ -22,7 +22,7 @@ import {
   type QsoResult,
   type QsoStep,
 } from './farStation.ts';
-import { HearTurn, KeyTurn, type Copies as TurnCopies } from './Turns.tsx';
+import { HearTurn, KeyTurn, type Copies as TurnCopies, Quoted } from './Turns.tsx';
 import '../lesson/lesson.css';
 import '../send/send.css';
 import './qso.css';
@@ -272,7 +272,8 @@ function Answer({
       readRight={keyedRight}
       asksAgain={(missed) => (
         <>
-          The far station sends <strong>AGN?</strong> It read “{missed || '…'}”. Send it once more.
+          The far station sends <strong>AGN?</strong> It read <Quoted read={missed} />. Send it once
+          more.
         </>
       )}
       onDone={onDone}
