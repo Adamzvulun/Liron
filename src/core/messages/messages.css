@@ -277,3 +277,10 @@
 .message__board:focus {
   outline: none;
 }
+
+/* After a failed load: “Reload” on its own line, not in the sentence. */
+.message__board [role='status'] .btn {
+  display: flex;
+  width: fit-content;
+  margin-top: var(--space-2);
+}
