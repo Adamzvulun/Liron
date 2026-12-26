@@ -1,5 +1,5 @@
 import { Xp } from '../../../core/player/Xp.tsx';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { MorsePlayer } from '../player.ts';
 import { schedule } from '../timing.ts';
@@ -9,6 +9,7 @@ import {
   parseProgress,
   pendingTrial,
   reportRun,
+  skippedTrials,
   unlockedChars,
   weightsFor,
   type MorseProgress,
@@ -17,7 +18,7 @@ import { Review, Run } from './Lesson.tsx';
 import { replayResult, type RunScore } from './score.ts';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
-import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
@@ -26,14 +27,32 @@ import { CHAPTERS } from '../questline.ts';
 // A chapter's trial (#34): with every lamp lit, copy the trial's characters (50) at its accuracy
 // (90%) to open the gate. Passing unlocks the next chapter's first character and pays the
 // trial's XP; failing costs nothing but the attempt.
+// `skipped` (#1548) is the first trial of a chapter the player was placed past: the letters up to
+// that chapter's end, the same XP, and the lesson stays where it is.
 
 type Stage =
   { kind: 'intro' } | { kind: 'run' } | { kind: 'result'; score: RunScore; passed: boolean };
 
-export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }) {
+export function Trial({
+  api,
+  onLeave,
+  skipped = false,
+}: {
+  api: SubjectApi;
+  onLeave: () => void;
+  skipped?: boolean;
+}) {
+  // A double tap on the way back to the journey would go back twice.
+  const gone = useRef(false);
+  const leave = () => {
+    if (gone.current) return;
+    gone.current = true;
+    onLeave();
+  };
   const player = useMemo(() => new MorsePlayer(), []);
   useEffect(() => () => player.close(), [player]);
   const replay = usePlayingAgain() !== null;
+  const before = useDoneBefore();
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -48,28 +67,40 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
         if (!live) return;
         const p = parseProgress(s);
         setProgress(p);
-        setChapter(pendingTrial(p));
+        setChapter(skipped ? skippedTrials(p)[0] : pendingTrial(p));
       },
       () => live && setFailed(true),
     );
     return () => {
       live = false;
     };
-  }, [api]);
+  }, [api, skipped]);
 
   if (failed) {
     return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   }
   if (!progress) return <p className="lesson__loading">Lighting the lamps…</p>;
   if (!chapter) {
-    return (
+    return skipped ? (
+      <div className="lesson__card wood-board lesson__start">
+        <p>No trial from before your start is waiting.</p>
+        <Button onClick={leave}>Back to your journey</Button>
+      </div>
+    ) : (
       <p className="lesson__card wood-board">
         No gate is closed right now. Light the next lamps first.
       </p>
     );
   }
   const { trial } = chapter;
-  const unlocked = unlockedChars(progress);
+  // A skipped trial plays its own chapter's letters and those before, not all that are open now.
+  const end = CHAPTERS.slice(0, chapter.number).reduce((n, c) => n + c.letters.length, 0);
+  const played = skipped ? { ...progress, unlocked: end } : progress;
+  const unlocked = unlockedChars(played);
+  // The database pays a trial's chest only after the one before it.
+  const chestWaits = CHAPTERS.some(
+    (c) => c.number < chapter.number && !progress.trials.includes(c.number),
+  );
   const speed = speedOf(progress);
 
   const finish = (score: RunScore) => {
@@ -100,12 +131,20 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Chapter {chapter.number} · Trial</p>
           <h2 className="lesson__title">{trial.name}</h2>
-          {replay ? (
+          {before ? (
             // The trial's own words name the mark and the gate.
             <p>{trial.chars} characters. Type or tap each one as you hear it.</p>
           ) : (
             <>
-              <p>{trial.text}</p>
+              {skipped ? (
+                // The trial's own words are about a gate that is shut; this player is past it.
+                <p>
+                  The letters up to the end of chapter {chapter.number}. Type or tap each one as you
+                  hear it.
+                </p>
+              ) : (
+                <p>{trial.text}</p>
+              )}
               <p className="lesson__note">
                 {trial.chars} characters · {Math.round(trial.accuracy * 100)}% to pass
                 <span className="round-xp"> · </span>
@@ -126,7 +165,7 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
       {stage.kind === 'run' && (
         <Run
           unlocked={unlocked}
-          weights={weightsFor(progress, new Set())}
+          weights={weightsFor(played, new Set())}
           speed={speed}
           seconds={0}
           count={trial.chars}
@@ -150,7 +189,33 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
             {stage.score.right} of {stage.score.played} right
             {stage.score.extra > 0 ? ` · ${stage.score.extra} extra` : ''}
           </p>
-          {stage.passed ? (
+          {skipped ? (
+            <>
+              <h2 className="lesson__title">{stage.passed ? 'Trial passed' : 'Not this time'}</h2>
+              {stage.passed ? (
+                <>
+                  <p className="lesson__note">
+                    <Xp>{trial.xp}</Xp>
+                  </p>
+                  <p>Your lessons stay where they are.</p>
+                  <Button onClick={leave}>Back to your journey</Button>
+                </>
+              ) : (
+                <>
+                  <p>
+                    {trial.name} needs {Math.round(trial.accuracy * 100)}%. Try again now, or come
+                    back to it later.
+                  </p>
+                  <div className="lesson__actions">
+                    <Button kind="plain" onClick={leave}>
+                      Back to your journey
+                    </Button>
+                    <Button onClick={() => setStage({ kind: 'run' })}>Try again</Button>
+                  </div>
+                </>
+              )}
+            </>
+          ) : stage.passed ? (
             <>
               <h2 className="lesson__title">The gate opens</h2>
               <p>{chapter.outro}</p>
@@ -161,6 +226,12 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave: () => void }
                   ? 'every lamp in the tower is lit'
                   : 'a new chapter begins'}
               </p>
+              {chestWaits && (
+                <p>
+                  This trial’s chest comes once you pass the earlier trials too. They’re in Your
+                  journey.
+                </p>
+              )}
               <NextStep told={chapter.outro} />
               <Button onClick={onLeave}>Back to the tower hall</Button>
             </>

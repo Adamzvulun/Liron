@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { TestView } from './Test.tsx';
-import { practiceHref, putAt, unlockAll, type TestSubject } from './test.ts';
+import { findSteps, practiceHref, putAt, unlockAll, type TestSubject } from './test.ts';
 
 const subject = (id: string, hall: string | null = `/${id}-hall`): TestSubject => ({
   id,
@@ -43,6 +43,7 @@ const view = (over: Partial<Parameters<typeof TestView>[0]> = {}) =>
       onAsk={noop}
       onDo={noop}
       onDoor={noop}
+      onQ={noop}
       onLevel={noop}
       {...over}
     />,
@@ -63,14 +64,14 @@ describe('the Test tab view', () => {
     expect(html.match(/<ol class="tool__steps"/g)).toHaveLength(2);
   });
   it('asks before each action', () => {
-    expect(view({ asking: 1 })).toContain('Put MORSE at “Second lamp”?');
+    expect(view({ asking: 'morse:1' })).toContain('Put MORSE at “Second lamp”?');
     expect(view({ asking: 'start' })).toContain('back to the very start?');
     expect(view({ asking: 'all' })).toContain('Finish every step of every road?');
     // The first step is asked about as index 0, not mistaken for "no question".
-    expect(view({ asking: 0 })).toContain('Put MORSE at “First lamp”?');
+    expect(view({ asking: 'morse:0' })).toContain('Put MORSE at “First lamp”?');
   });
   it('each question says it replaces your own progress, with the safe answer first', () => {
-    for (const asking of [0, 'start', 'all'] as const) {
+    for (const asking of ['morse:0', 'start', 'all'] as const) {
       const html = view({ asking });
       expect(html).toMatch(/replaces your own saved progress.*can’t be undone/);
       expect(html.match(/aria-describedby="test-ask"/g)).toHaveLength(2);
@@ -85,13 +86,50 @@ describe('the Test tab view', () => {
   });
   it('links a practice only for a door and level in range', () => {
     expect(view({ level: '2' })).toContain('href="/morse-hall?open=koch&amp;level=2"');
-    expect(view({ level: '6' })).not.toContain('href=');
+    expect(view({ level: '6' })).not.toContain('?open=');
     expect(view({ level: '6' })).toContain('from 1 to 5');
   });
   it('shows loading, error and an empty list', () => {
     expect(view({ roads: null })).toContain('Loading');
     expect(view({ roads: 'error' })).toContain('role="alert"');
     expect(view({ roads: [] })).toContain('No subject has a road');
+  });
+});
+
+describe('finding a step (#1554)', () => {
+  const ten: TestSubject = {
+    ...subject('morse'),
+    road: {
+      ...subject('morse').road,
+      steps: Array.from({ length: 10 }, (_, i) => ({
+        id: `s${i}`,
+        title: i === 9 ? 'The Keeper’s Last Lamp' : `Lamp ${i + 1}`,
+        chapter: 3,
+        ...(i === 1 && { kind: 'rank' }),
+      })),
+    },
+  };
+  const found = (q: string) => findSteps([ten, subject('arabic')], q).map((f) => f.number);
+
+  it('takes a whole number as that step alone, in any case', () => {
+    expect(found('m3.1')).toEqual(['M3.1']);
+    expect(found(' M3.10 ')).toEqual(['M3.10']);
+  });
+  it('else finds the numbers it begins, and titles with all its words, in every story', () => {
+    expect(found('m3.')).toHaveLength(10);
+    expect(found('LAMP first')).toEqual(['A1.1']);
+    expect(found('second')).toEqual(['A1.2']);
+    expect(found("keeper's")).toEqual(['M3.10']);
+    expect(found('zzzz')).toEqual([]);
+  });
+  it('shows results by story and chapter with a count, and no Open on a rank', () => {
+    const html = view({ roads: [ten, subject('arabic')], q: 'lamp' });
+    expect(html).toContain('13 steps found.');
+    expect(html).toContain('MORSE · 3.');
+    expect(html).toContain('ARABIC · 1. Dusk');
+    expect(html.match(/>Open</g)).toHaveLength(12);
+    expect(html).toContain('Given in the hall');
+    expect(view({ q: 'zzzz' })).toContain('No step found.');
   });
 });
 

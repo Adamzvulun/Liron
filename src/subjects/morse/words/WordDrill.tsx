@@ -52,7 +52,7 @@ import '../lesson/lesson.css';
 import './words.css';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
-import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { ChallengeOffer } from '../../../core/fellowship/ChallengeOffer.tsx';
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
@@ -230,13 +230,16 @@ export function WordDrill({
       const before = latest.current;
       if (!before) return;
       const next = applyRush(before, summarizeRush(calls));
-      latest.current = next;
-      setProgress(next);
+      // A replay saves none of this, so no best it shows is beaten by it.
+      if (!replay) {
+        latest.current = next;
+        setProgress(next);
+      }
       setRushing(false);
       setRushResult({ calls, bestBefore: before.rush.best });
       showScored(reportRush(api, next, calls, before.rush.best, charWpmOf(before), seconds));
     },
-    [api, showScored],
+    [api, replay, showScored],
   );
 
   if (failed) {
@@ -287,7 +290,7 @@ export function WordDrill({
           calls={rushResult.calls}
           best={progress.rush.best}
           charWpm={charWpmOf(progress)}
-          isBest={summarizeRush(rushResult.calls).score > rushResult.bestBefore}
+          isBest={!replay && summarizeRush(rushResult.calls).score > rushResult.bestBefore}
           onAgain={startRush}
         >
           {scored && <ChallengeOffer rounds={api.rounds} round={scored} />}
@@ -309,7 +312,8 @@ export function WordDrill({
                 type it. Ask for <strong>AGN</strong> to hear it again, for half credit.
               </p>
               <p className="lesson__note">
-                {open.length} words open · a round is 10 words
+                {open.length} {open.length === 1 ? 'word' : 'words'} open · a round is{' '}
+                {Math.min(open.length, ROUND_WORDS)} {open.length === 1 ? 'word' : 'words'}
                 {progress.words.best > 0 && ` · your best: ${progress.words.best} of 10`}
               </p>
               <Button onClick={() => void start()} disabled={starting}>
@@ -647,7 +651,7 @@ function WatchIntro({
   onBegin: () => void;
   onPractice: () => void;
 }) {
-  const replay = usePlayingAgain() !== null;
+  const replay = useDoneBefore();
   return (
     <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">{replay ? 'Trial' : 'Trial · the Telegraphist’s rank'}</p>

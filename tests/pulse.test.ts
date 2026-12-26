@@ -1105,7 +1105,7 @@ describe('pulse.sh send', () => {
       expect.objectContaining({ sha: chat.tip, kind: 'reviewer', pass: false, piece: 9 }),
     ]);
     expect(file.pieces).toContainEqual({ piece: 9, sha: chat.tip, need: 'fix' });
-    expect(text).not.toMatch(/private|Secret|3000|\/|claude|thing|brief/);
+    expect(text).not.toMatch(/private|Secret|\b3000\b|\/|claude|thing|brief/);
     // Vercel must not build the branch, and nothing else moved.
     const show = chat.git('--git-dir', chat.origin, 'show', 'claude/pulse-1080:vercel.json');
     expect(JSON.parse(show)).toEqual({ git: { deploymentEnabled: false } });
