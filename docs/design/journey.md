@@ -6,7 +6,7 @@
 ## The way in and back
 - `road__count` in the story panel stays as it is; its words become "Step 14 of 75 · **your journey**". A press closes the panel and opens the station `journey` (`useStation`).
 - After “Visit again” the way back, then “← Your journey”, leads to the journey, with the same rows open and the focus on that button; the next one leads to the hall. “Go” is Next: Back from its room leads to the hall.
-- A reload inside a visited room, or a step played again, shows the journey, its rows as they were left; a reload of the journey shows the hall. The row holding the step you left from is open even if a visit finished its chapter.
+- A reload inside a visited room, or a step played again, shows the journey, its rows as they were left (a skipped trial, #1548, stays); a reload of the journey shows the hall. The row holding the step you left from is open even if a visit finished its chapter.
 - The screen: `StationPicture` (Tower `desk`, Caravanserai `court`), `StepBack` ("← Tower hall", "← Caravanserai"), then one `Panel`, `className="settings journey"`, title "Your journey" (`h2`; the hall's name stays the `h1`).
 - Back in the hall the focus goes to the chapter's name in the bar (`hall-next__chapter`): the panel that held the line is gone, and doesn't open again.
 - Under the title, a `panel__note`: "The Silent Beacon · step 14 of 75 · chapter 2 of 10". Finished: "The Silent Beacon · All 75 steps walked", the panel's words.
