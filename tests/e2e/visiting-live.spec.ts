@@ -1011,6 +1011,44 @@ test.describe('the corner room before the switch (#1332)', () => {
     await Promise.all([guest, other, host].map((p) => p.context().close()));
   });
 
+  // #1387, point 2.
+  test('two friends on one seat are each seen, and each waves to their own tap', async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    const { guest, other, host } = await trio(browser);
+    await home(host);
+    await visit(guest);
+    await visit(other);
+    for (const page of [guest, other]) {
+      await pick(page, 'Bed: sit down');
+      await expect(scene(page)).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
+    }
+    const boxes = () =>
+      Promise.all((['Adam', 'Carim'] as const).map((name) => friend(host, name).boundingBox()));
+    await expect
+      .poll(async () => {
+        const [a, b] = await boxes();
+        return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+      })
+      .toBeGreaterThan(10);
+    for (const name of ['Adam', 'Carim'] as const) {
+      // A point of their own drawing that nothing is drawn over.
+      const on = await friend(host, name).evaluate((g) => {
+        const r = g.getBoundingClientRect();
+        for (let y = r.top + 2; y < r.bottom; y += 4)
+          for (let x = r.left + 2; x < r.right; x += 4)
+            if (document.elementFromPoint(x, y)?.closest('[data-friend]') === g)
+              return [x, y] as const;
+        return null;
+      });
+      expect(on, `${name} can be tapped`).not.toBeNull();
+      await host.mouse.click(...(on as readonly [number, number]));
+      await expect(host.getByText(`${name} waves.`)).toBeVisible();
+    }
+    await Promise.all([guest, other, host].map((p) => p.context().close()));
+  });
+
   test('a screen reader hears who comes and who goes, once each', async ({ browser }) => {
     test.setTimeout(60_000);
     const { relay, guest, host } = await pair(browser);
