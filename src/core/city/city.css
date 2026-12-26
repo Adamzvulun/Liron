@@ -83,7 +83,7 @@
 }
 
 .city__outline polygon,
-.city__plaque {
+.city__plaque > * {
   pointer-events: visiblePainted;
   cursor: pointer;
 }
@@ -99,6 +99,8 @@
   align-items: center;
   width: max-content;
   margin: 0;
+  /* The air beside the badge and post takes no press (#1594): only what is drawn does. */
+  pointer-events: none;
   color: var(--gold-ink);
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
@@ -157,6 +159,19 @@
   padding: 0 7px;
   border: 10px solid transparent;
   border-image: url('../art/sign.svg') 28 fill / 10px;
+}
+
+/* A finger on the board's top left corner is moved up toward Your House's outline, where nothing
+   is drawn (seen at 640×360, #1594): the air just over that corner is the board's, for a finger. */
+@media (pointer: coarse) {
+  .city__plaque--board .city__board::before {
+    content: '';
+    position: absolute;
+    left: -10px;
+    top: -20px;
+    width: 30px;
+    height: 20px;
+  }
 }
 
 /* What to do next, and nothing else, is gold. */
@@ -227,11 +242,6 @@
 
 .city--tiny:not(.city--pan) .city__plaque--house {
   margin: calc(var(--k) * -25px) 0 0 calc(var(--k) * 9px);
-}
-
-/* The hidden board's box, and the air beside it, would take the next badge's taps. */
-.city--tiny .city__plaque {
-  pointer-events: none;
 }
 
 .city--tiny .city__badge {
@@ -582,6 +592,7 @@
   position: absolute;
   display: block;
   text-decoration: none;
+  pointer-events: none;
 }
 
 /* Nour by the compass (#406): a button, so a keyboard reaches them too. */
@@ -592,6 +603,18 @@
   border: 0;
   background: none;
   cursor: pointer;
+  pointer-events: none;
+}
+
+/* A press takes what is drawn of a figure, never its empty box, which lay over the neighbors
+   (#1594). The soft shadows are not the figure. */
+:is(.city__friend, .city__nour) svg *,
+.city__friend-name {
+  pointer-events: visiblePainted;
+}
+
+:is(.city__friend, .city__nour) svg ellipse:is([opacity='.18'], [opacity='.25']) {
+  pointer-events: none;
 }
 
 .city__nour svg {

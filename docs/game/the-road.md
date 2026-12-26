@@ -420,7 +420,7 @@ There were two more, for the Market (“You have gold. The Market is open.”) a
 
 ## 8. The first page
 
-Shown before the square to a player with no step done on any road. It closes for good with the first finished step, so it needs no saved flag. It can also be closed (“Look around the square first”), and then it is not shown again on that device (a flag in the browser's storage, nothing saved to the account). Whoever has a story switched off never gets it, also on a new device: they have chosen already (#1487).
+Shown before the square to a player with no step done on any road. It closes for good with the first finished step, so it needs no saved flag. It can also be closed (“Look around the square first”), and then that account is not shown it again on that device (a flag per account in the browser’s storage, nothing saved to the account itself). Whoever has a story switched off never gets it, also on a new device: they have chosen already (#1487).
 
 > **Waymark**
 >
