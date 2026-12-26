@@ -1,6 +1,25 @@
 {
   "releases": [
     {
+      "version": "2.4.0",
+      "groups": [
+        {
+          "title": "A word to Adam",
+          "lines": [
+            "Found a bug, or have an idea? Press the speech bubble at the top right of any screen and write to Adam, without leaving what you’re doing.",
+            "Most lessons wait while you write, and the message says where you were, so you don’t have to explain."
+          ]
+        },
+        {
+          "title": "Recording your voice",
+          "lines": [
+            "On an iPhone, hearing Morse first should no longer keep you from recording in the Caravanserai. If it still does, tell Adam with the speech bubble.",
+            "When the microphone doesn’t start, the screen now says so and you can try again. Before, it could say the microphone was off when it wasn’t."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.3.0",
       "groups": [
         {
