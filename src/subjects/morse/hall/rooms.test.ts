@@ -33,6 +33,7 @@ describe('the picture behind each station (#1043)', () => {
     expect(Object.fromEntries(Object.keys(HOME).map((d) => [d, pictureOf(d)]))).toEqual({
       koch: 'desk',
       recognition: 'desk',
+      skipped: 'ground',
       trial: 'ground',
       sending: 'desk',
       lamp: 'desk',
