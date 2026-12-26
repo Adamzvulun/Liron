@@ -125,7 +125,8 @@ function line(f: Found, first: boolean): CompassLine {
     ...(now.kind === 'step' && { chapter: now.step.chapter }),
     progress: road.position
       ? `Step ${road.position.index + 1} of ${road.steps}`
-      : `${road.questline}: the road is walked`,
+      : // Placed past some steps, they were never walked (#1549).
+        `${road.questline}: ${road.skipped ? 'the end of the road' : 'the road is walked'}`,
     ...(road.waiting && { waiting: road.waiting.line }),
     quiet: !first && !f.started,
     started: f.started,

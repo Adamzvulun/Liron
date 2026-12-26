@@ -5,7 +5,10 @@ import { MORSE_CHARS } from '../code.ts';
 import { CHAPTERS } from '../questline.ts';
 
 export const ROUND_LETTERS = 30;
-/** Of a later chapter's round, the letters that are its own; the rest come from before it. */
+/**
+ * Of a later chapter's round, the letters that are its own. The rest are the last ones before it,
+ * each once: the whole chapter before, which a round may never ask about itself.
+ */
 const OWN_LETTERS = 22;
 const KOCH = MORSE_CHARS.map((c) => c.char);
 
@@ -26,7 +29,7 @@ export function search([first, second, third]: readonly boolean[]):
   return { known: endOf(second ? (third ? 5 : 4) : third ? 3 : 2) };
 }
 
-/** A round about one chapter: each of its letters at least twice, the rest mostly its own too. */
+/** A round about one chapter: mostly its own letters, each at least twice. */
 export function roundLetters(chapter: number, random: () => number = Math.random): string[] {
   const before = KOCH.slice(0, endOf(chapter - 1));
   const own = KOCH.slice(before.length, endOf(chapter));
@@ -37,7 +40,7 @@ export function roundLetters(chapter: number, random: () => number = Math.random
     ...own,
     ...own,
     ...some(own, mine - 2 * own.length),
-    ...some(before, ROUND_LETTERS - mine),
+    ...before.slice(-(ROUND_LETTERS - mine)),
   ];
   for (let i = letters.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));

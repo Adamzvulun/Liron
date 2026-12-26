@@ -11,7 +11,7 @@ import { charLabel, MORSE_CHARS } from '../code.ts';
 import { MorsePlayer } from '../player.ts';
 import { CHAPTERS } from '../questline.ts';
 import { GROUP_SIZE, type RunPlan } from './build.ts';
-import { endOf, roundLetters, search } from './entrance.ts';
+import { endOf, ROUND_LETTERS, roundLetters, search } from './entrance.ts';
 import { Run } from './Lesson.tsx';
 import {
   notBegun,
@@ -70,10 +70,11 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
 
   const underWay = view !== 'before';
   useEffect(() => (underWay ? api.holdRound() : undefined), [api, underWay]);
+  const begun = progress !== null && !notBegun(progress);
   // As in the lessons: a card that takes its button with it hands the focus to the new title.
   useEffect(() => {
     if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
-  }, [view]);
+  }, [view, begun]);
 
   if (failed) return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
   if (!progress) return <p className="lesson__loading">Lighting the lamps…</p>;
@@ -93,6 +94,8 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
   const finish = (score: RunScore) => {
     const all = [...passed, score.accuracy >= GATE_ACCURACY];
     setPassed(all);
+    // A tap meant for a letter key mustn’t press what the next card puts there.
+    guardTap();
     setView('chapter' in search(all) ? 'between' : 'end');
   };
 
@@ -124,9 +127,7 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
       return (
         <div key="begun" className="lesson__card wood-board lesson__start">
           <h2 className="lesson__title">You’ve already started</h2>
-          <p>
-            This test is for the start, before your first lesson run. Your place stays as it is.
-          </p>
+          <p>This test is only for the start. Your place stays as it is.</p>
           <Button onClick={onLeave}>Back to the tower hall</Button>
         </div>
       );
@@ -136,8 +137,8 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
         <div key="before" className="lesson__card wood-board lesson__start">
           <h2 className="lesson__title">Show what you know</h2>
           <p>
-            Up to 3 rounds of {roundLetters(1).length} letters, about 3 minutes. Type or tap each
-            one as you hear it.
+            Up to 3 rounds of {ROUND_LETTERS} letters, about 3 minutes. Type or tap each one as you
+            hear it.
           </p>
           <p className="lesson__note">
             Nothing is saved until the end, and you can leave at any time.

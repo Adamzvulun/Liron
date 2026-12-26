@@ -43,6 +43,23 @@ describe('a round’s letters', () => {
   );
 });
 
+describe('what the end claims', () => {
+  it('every letter of a chapter counted as known was played in a round that was passed', () => {
+    const walk = (passed: boolean[], heard: Set<string>, random: () => number) => {
+      const next = search(passed);
+      if ('known' in next) {
+        const missing = KOCH.slice(0, next.known).filter((c) => !heard.has(c));
+        expect(missing, `passed ${passed.join()}`).toEqual([]);
+        return;
+      }
+      const letters = roundLetters(next.chapter, random);
+      walk([...passed, true], new Set([...heard, ...letters]), random);
+      walk([...passed, false], heard, random);
+    };
+    for (let seed = 1; seed <= 50; seed++) walk([], new Set(), seededRandom(seed));
+  });
+});
+
 describe('who is offered the test', () => {
   it('nothing saved, or two letters only met, is not begun', () => {
     expect(notBegun(parseProgress(null))).toBe(true);

@@ -663,6 +663,49 @@ test('a double tap on “Start here”, and another while a slow save is out, sa
   await savedOnce(page, sent, at(8, 10));
 });
 
+test('begun elsewhere meanwhile: “Start here” says so, on its title, and sends nothing', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  const sent = await player(page);
+  await page.goto('/signal-tower?open=entrance');
+  await takeTest(page, [
+    [2, 0],
+    [1, 30],
+  ]);
+  await page.route('**/rest/v1/subject_progress*', (route) => {
+    const row = { xp: 0, minutes: 0, state: { unlocked: 13, runs: 1 } };
+    const single = route.request().headers()['accept']?.includes('vnd.pgrst.object');
+    return route.fulfill({ json: single ? row : [row] });
+  });
+  await press(page, button(page, HERE));
+  await expect(page.getByRole('heading', { name: 'You’ve already started' })).toBeFocused();
+  await page.waitForTimeout(1000);
+  expect(sent).toEqual([]);
+});
+
+test('a tap meant for a letter key, as the round ends, presses no button of the next card', async ({
+  page,
+}) => {
+  await player(page);
+  await page.goto('/signal-tower?open=entrance');
+  await expect(button(page, TEST)).toBeVisible();
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60_000);
+  await button(page, TEST).click();
+  // The line is over; the last moment to type is on the held clock.
+  await expect(page.getByRole('heading', { name: 'Run finished' })).toBeVisible();
+  const tap = (on: string) =>
+    page.locator(on).first().dispatchEvent('click', { detail: 1, clientX: 100, clientY: 100 });
+  // Within a double tap of the 1.2 s that round has left.
+  await page.clock.runFor(1000);
+  await tap('.lesson__key');
+  await page.clock.runFor(250);
+  await expect(button(page, 'Start round 2')).toBeVisible();
+  await tap('main .btn--main');
+  await expect(running(page)).toHaveCount(0);
+  await expect(button(page, 'Start round 2')).toBeVisible();
+});
+
 // ---- keyboard, phone, and the scan -------------------------------------------------------------
 
 /** Tab until the focus is on it. */

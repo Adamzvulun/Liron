@@ -18,6 +18,7 @@ const road = (state: unknown, ctx: RoadContext): RoadAnswer => {
   const s = (state ?? { at: 0 }) as {
     at: number | 'waiting' | 'closed' | 'done';
     door?: string;
+    skipped?: boolean;
   };
   const position = (index: number) => ({
     index,
@@ -26,7 +27,7 @@ const road = (state: unknown, ctx: RoadContext): RoadAnswer => {
     inChapter: index + 1,
     ofChapter: 10,
   });
-  const base = { questline: 'The Tale', steps: 10, chapters: 1 };
+  const base = { questline: 'The Tale', steps: 10, chapters: 1, skipped: s.skipped };
   if (typeof s.at === 'number') {
     return {
       ...base,
@@ -119,6 +120,12 @@ describe('the compass in the square (the-road.md §6)', () => {
     expect(lines[1]).toMatchObject({ text: '7 due', progress: 'The Tale: the road is walked' });
     // A walked road has no chapter to name on the bar (#1010).
     expect(lines[1]?.chapter).toBeUndefined();
+  });
+
+  it('a player placed past some steps isn’t told the road was walked (#1549)', async () => {
+    const states = { morse: { at: 'done', skipped: true } };
+    const [line] = await loadCompass([tower], sources(states), day);
+    expect(line?.progress).toBe('The Tale: the end of the road');
   });
 
   it('a step done in the hall itself links to the hall, and a road that fails is left out', async () => {
