@@ -378,6 +378,13 @@ test('the tower’s word round: five words in a row', async ({ page }) => {
     await page.keyboard.press('Enter');
     await expect(page.locator('.words__verdict')).toHaveText(i < 6 ? /^Right/ : /^You copied/);
     await mark(page, i === 4);
+    if (i === 4) {
+      const combo = page.locator('.combo-mark');
+      await expect(combo).toHaveCSS('margin-bottom', '0px');
+      const box = await page.locator('.words__answer').boundingBox();
+      const at = await combo.boundingBox();
+      expect((at?.y ?? 0) - ((box?.y ?? 0) + (box?.height ?? 0)), 'space above').toBeCloseTo(8, 0);
+    }
     await page.keyboard.press('Enter');
   }
   await expect(page.getByText('Round finished')).toBeVisible();

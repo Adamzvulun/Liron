@@ -164,9 +164,14 @@
   align-items: baseline;
 }
 
+/* The word round’s mark and the rush’s: the same space above, none below. */
+.lesson__copy .combo-mark {
+  margin: 8px 0 0;
+}
+
 /* The space from the line is the mark’s own, so a line without one stays centered. */
 .lesson__copy .words__row .combo-mark {
-  margin: 8px 0 0 var(--space-2);
+  margin-inline-start: var(--space-2);
 }
 
 /* Large text, too narrow for both: the mark has its own line, and its room is held, unseen,
