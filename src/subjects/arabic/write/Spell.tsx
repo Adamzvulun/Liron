@@ -11,7 +11,7 @@ import { useAudio } from '../lesson/useAudio.ts';
 import { SoundNotice } from '../lesson/Sound.tsx';
 import { useSound } from '../lesson/useSound.ts';
 import { NoDeck } from '../NoDeck.tsx';
-import { enoughAnswered, parseProgress } from '../progress.ts';
+import { enoughAnswered, metIds, parseProgress } from '../progress.ts';
 import { DECK, wordsFrom, type Word } from '../words.ts';
 import {
   isSpelledRight,
@@ -68,7 +68,7 @@ export function Spell({ api }: { api: SubjectApi }) {
     let live = true;
     Promise.all([api.loadState(), api.privateContent(DECK), api.dueItems({ limit: 500 })]).then(
       async ([state, pack, due]) => {
-        const met = new Set(parseProgress(state).met);
+        const met = new Set(metIds(parseProgress(state)));
         const words = wordsFrom(pack.items);
         // Which words are new: of the rest, those with no card yet.
         const dueIds = new Set(due.map((d) => d.itemId));

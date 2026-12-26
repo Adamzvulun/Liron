@@ -869,3 +869,40 @@ test('going back keeps the singer’s corner open for someone with a song there'
   await press(page, page.getByRole('tab', { name: /^Common room/ }));
   await expect(sign(page, /The singer’s corner/)).toContainText('Your songbook');
 });
+
+// ---- What being placed opens, and what it waits for
+
+test('placed past the letters: the slate and Spell it are theirs to use', async ({ page }) => {
+  await signedInPlaced(page, ALL_LETTERS);
+  await page.goto('/caravanserai?open=write');
+  await expect(heading(page, 'What will you write?')).toBeVisible();
+  await expect(button(page, 'Spell it')).toBeVisible();
+  await button(page, 'Spell it').click();
+  await expect(page.getByText(/Spell it · word 1 of/)).toBeVisible();
+});
+
+test('placed in the letters: the slate offers the letters of the lessons they knew', async ({
+  page,
+}) => {
+  await signedInPlaced(page, IN_LETTERS);
+  await page.goto('/caravanserai?open=write');
+  await expect(heading(page, 'Trace the letter')).toBeVisible();
+});
+
+test('a rank behind a skipped trial names it, and says where it is', async ({ page }) => {
+  const at = arabicSeed(stepNo('rank-traveler') - 1) as object;
+  await signedInPlaced(page, { ...at, placed: 9, guest: false, ranks: [] });
+  await page.goto('/caravanserai');
+  await press(page, rankButton(page));
+  await expect(page.getByRole('dialog')).toContainText(
+    `Next: Guest · 1 of 2 · Pass ${trialName(1).replace(/^The /, 'the ')}`,
+  );
+  await page.keyboard.press('Escape');
+  await pastDoubleTap(page);
+  const line = `Guest waits: Pass ${trialName(1).replace(/^The /, 'the ')}. It’s in Your journey.`;
+  await press(page, barChapter(page));
+  await expect(page.getByText(line)).toBeVisible();
+  await roadLine(page).click();
+  await arrived(page);
+  await expect(journey(page).locator('[aria-current="step"]')).toContainText(line);
+});

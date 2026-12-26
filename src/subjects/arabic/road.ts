@@ -26,7 +26,14 @@ import { WORD_CHAPTERS } from './core/wordChapters.ts';
 import { hearOpen } from './echo/hear.ts';
 import { PAIRS } from './echo/pairs.ts';
 import { LESSON_COUNT, LESSONS, LETTERS } from './letters.ts';
-import { NEW_PROGRESS, parseProgress, wordsOpen, type ArabicProgress } from './progress.ts';
+import {
+  metIds,
+  NEW_PROGRESS,
+  parseProgress,
+  skippedTrials,
+  wordsOpen,
+  type ArabicProgress,
+} from './progress.ts';
 import { CHAPTER, REGULARS } from './questline.ts';
 import {
   ARABIC_RANKS,
@@ -111,7 +118,7 @@ const withChapterMet = (wc: number) => (p: P) => ({
 const slate = (n: number): Check => ({
   done: (p) => slateLetters(n).every((id) => p.written.includes(id)),
   // The slate offers the letters you've met.
-  open: (p) => slateLetters(n).every((id) => p.met.includes(id)),
+  open: (p) => slateLetters(n).every((id) => metIds(p).includes(id)),
   complete: (p) => ({ ...p, written: union(p.written, slateLetters(n)) }),
 });
 const phrases = (set: number): Check => ({
@@ -143,7 +150,7 @@ const rank = (id: string): Check => ({
   open: (p) => heldRanks(ARABIC_RANKS, arabicStanding(p)).some((r) => r.id === id),
   complete: (p) => ({ ...p, ranks: union(p.ranks, [id]) }),
 });
-const metLetters = (p: P) => p.met.length > 0;
+const metLetters = (p: P) => metIds(p).length > 0;
 
 /** The written steps' checks, by id. Every check only ever goes from false to true. */
 export const ARABIC_CHECKS: Record<string, Check> = {
@@ -151,7 +158,8 @@ export const ARABIC_CHECKS: Record<string, Check> = {
   // (review, 2026-11-19). A save from before that, with coffee-corner sessions and no letter
   // met, sees this step undone once: true to what was done, and it stays done from then on.
   'a-few-letters': {
-    done: metLetters,
+    // What was really met: being placed is not doing this step.
+    done: (p) => p.met.length > 0,
     open: always,
     complete: (p) => ({ ...p, sessions: Math.max(p.sessions, 1), met: union(p.met, lettersTo(1)) }),
   },
@@ -414,10 +422,41 @@ function beforeStart(s: RoadStep, p: P): boolean {
 export const arabicSkipped = (s: RoadStep, p: P) =>
   beforeStart(s, p) && (s.kind === 'lesson' || !(s as Built).done(p));
 
+/**
+ * A step a placed player can’t go on from by the road alone: a rank (or the finale, which needs
+ * the last rank) that waits on something they were put past, or a count of words with no chapter left and skipped trials still to give them.
+ */
+const heldBack = (s: RoadStep, p: P) =>
+  p.placed > 0 &&
+  !(s as Built).done(p) &&
+  (s.kind === 'rank' || s.kind === 'finale'
+    ? !(s as Built).open(p)
+    : s.id.endsWith('thousand-words') && p.words.done && skippedTrials(p).length > 0);
+
+/** What the road says of such a step: what is wanted, and where the trials are. */
+function earlierLine(p: P, step: RoadStep): string {
+  const { next, checks } = arabicStanding(p);
+  if (step.kind !== 'rank' && step.kind !== 'finale')
+    return 'No word chapter is left: the trials in Your journey count their words.';
+  const want = checks.find((c) => !c.done)?.text ?? '';
+  const skipped = skippedTrials(p);
+  const trial = [CHAPTER, ...REGULARS].some(
+    (c) => skipped.includes(c.number) && want.endsWith(c.trial.name.replace(/^the /i, '')),
+  );
+  const where = trial
+    ? ' It’s in Your journey.'
+    : skipped.length && want.includes('words')
+      ? ' The trials in Your journey count their words.'
+      : '';
+  return `${next?.name} waits: ${want}.${where}`;
+}
+
 export const arabicRules: RoadRules<P> = {
   done: (s, p) => (s as Built).done(p) || beforeStart(s, p),
-  open: (s, p) => (s as Built).open(p),
+  // A step held back counts as open, so the road stops at it and says why.
+  open: (s, p) => (s as Built).open(p) || heldBack(s, p),
   waiting(s, p, ctx): WaitReason | null {
+    if (heldBack(s, p)) return 'earlier';
     // An account without the deck keeps its whole road, and its place on it: the steps that read
     // the deck wait, and say why (ADR 0050 §3).
     if (!ctx.licensee && needsDeck(s)) return 'deck';
@@ -521,7 +560,9 @@ function meanwhile(
 export function arabicRoad(state: unknown, ctx: RoadContext): RoadAnswer {
   const p = parseProgress(state);
   const w = walk(ARABIC_ROAD, p, arabicRules, ctx);
-  return answer(QUESTLINE, ARABIC_ROAD, ARABIC_ROAD_CHAPTERS, w, () =>
+  const out = answer(QUESTLINE, ARABIC_ROAD, ARABIC_ROAD_CHAPTERS, w, () =>
     meanwhile(p, ctx, ARABIC_ROAD, w.position),
   );
+  if (out.waiting?.reason === 'earlier') out.waiting.line = earlierLine(p, out.waiting.step);
+  return out;
 }

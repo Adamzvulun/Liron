@@ -11,11 +11,12 @@ import {
   PASSES_NEEDED,
   songOpen,
   SONG_CHAPTER,
+  skippedTrials,
   startOver,
   wordsOpen,
   type ArabicProgress,
 } from '../progress.ts';
-import { questStatus, regularStatus } from '../questline.ts';
+import { CHAPTER, questStatus, regularStatus } from '../questline.ts';
 import { RankUp } from '../../../core/ranks/RankUp.tsx';
 import { heldRanks, needLine } from '../../../core/ranks/ranks.ts';
 import { ARABIC_RANKS, arabicStanding } from '../ranks.ts';
@@ -333,7 +334,8 @@ export function Courtyard({
             {' · '}
           </>
         )}
-        {progress.guest
+        {/* Placed past the Painted Sign, the letters are all known: the Sign is what's left. */}
+        {progress.guest || skippedTrials(progress).includes(CHAPTER.number)
           ? needLine(here)
           : `${known} / ${lettersUpTo(LESSONS.length).length} letters`}
       </p>

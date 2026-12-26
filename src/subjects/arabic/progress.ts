@@ -3,7 +3,7 @@
 // day than the first (Adam, 2026-11-04: spaced, not massed; see docs/game/arabic-script-lessons.md).
 import * as z from 'zod/mini';
 import { WORD_CHAPTERS } from './core/wordChapters.ts';
-import { LESSON_COUNT } from './letters.ts';
+import { LESSON_COUNT, LETTERS } from './letters.ts';
 
 export const PASS_SCORE = 0.9;
 export const PASSES_NEEDED = 2;
@@ -133,7 +133,10 @@ const Progress = z.object({
    * How much was counted as known when the player was placed (#1550): letter lessons first,
    * then word chapters. 0 = never placed. Sessions and trials never change it.
    */
-  placed: z.catch(z.number().check(z.int(), z.minimum(0)), 0),
+  placed: z.catch(
+    z.number().check(z.int(), z.minimum(0), z.maximum(LESSON_COUNT + WORD_CHAPTERS.length - 1)),
+    0,
+  ),
   /** A placed player went back while a song of theirs was saved: the singer’s corner stays. */
   songKept: z.optional(z.catch(z.boolean(), false)),
 });
@@ -240,7 +243,10 @@ export function applyTrial(
   accuracy: number,
 ): { next: ArabicProgress; passed: boolean } {
   const passed = !p.guest && score >= accuracy;
-  return { passed, next: { ...p, guest: p.guest || passed, sessions: p.sessions + 1 } };
+  // For a placed player every letter is written down as met, so going back takes none away.
+  const met =
+    passed && p.placed > 0 ? [...new Set([...p.met, ...LETTERS.map((l) => l.id)])] : p.met;
+  return { passed, next: { ...p, met, guest: p.guest || passed, sessions: p.sessions + 1 } };
 }
 
 /**
@@ -254,6 +260,10 @@ export function applyWordTrial(
   accuracy: number,
 ): { next: ArabicProgress; passed: boolean } {
   const passed = !p.words.trials.includes(road) && score >= accuracy;
+  // A placed player never met the chapter’s words one by one: the trial counts them. Anyone
+  // else passed the chapter first, which needs every one of them.
+  const words =
+    passed && p.placed > 0 ? (WORD_CHAPTERS[road - 2]?.words ?? []).map((w) => w.deck) : [];
   return {
     passed,
     next: {
@@ -262,6 +272,7 @@ export function applyWordTrial(
       words: {
         ...p.words,
         sessions: p.words.sessions + 1,
+        met: [...new Set([...p.words.met, ...words])],
         trials: passed ? [...p.words.trials, road] : p.words.trials,
       },
     },
@@ -275,6 +286,15 @@ export function applyWordTrial(
  */
 export const wordsOpen = (p: ArabicProgress) =>
   p.guest || p.placed >= LESSON_COUNT || p.words.sessions > 0;
+
+/**
+ * The letters that open what met letters open (the slate, spelling, the fountain, the
+ * storyteller): those met, and for a placed player those of the lessons counted as known.
+ */
+export const metIds = (p: ArabicProgress): readonly string[] =>
+  p.placed > 0
+    ? [...new Set([...p.met, ...LETTERS.filter((l) => l.lesson <= p.placed).map((l) => l.id)])]
+    : p.met;
 
 /** The singer's corner (15.4) opens once chapter 5 of the Long Road In is passed: its trial. */
 export const SONG_CHAPTER = 5;

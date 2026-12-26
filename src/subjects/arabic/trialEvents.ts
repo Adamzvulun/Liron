@@ -25,11 +25,17 @@ const parts = <T>(list: readonly T[], size: number) =>
   );
 
 /**
+ * Only a player who could have passed one out of order is sent them again: one placed, or with
+ * trials not in rising order (they are kept in the order passed). Anyone else gets `usual`, what
+ * the save always carried.
+ *
  * `now` goes with the session's own save, `after` in saves of their own. A pass that fills a gap
  * sends them all at once. Every other save carries one part of them, the next part each time: so
  * a save that failed, or a player who left halfway, is made up over the next few sessions.
  */
-export function trialEvents(p: ArabicProgress, passed?: number) {
+export function trialEvents(p: ArabicProgress, usual: readonly number[], passed?: number) {
+  const inOrder = p.words.trials.every((n, i, list) => i === 0 || n > (list[i - 1] as number));
+  if (p.placed === 0 && inOrder) return { now: kinds(usual), after: [] as string[][] };
   const all = trialsInOrder(p);
   // Trials after the one just passed were waiting for it.
   if (passed !== undefined && passed < all.length) {

@@ -56,7 +56,9 @@ export async function reportSession(
       const t = letters.get(l) ?? { right: 0, asked: 0 };
       letters.set(l, { right: t.right + (a.right ? 1 : 0), asked: t.asked + 1 });
     }
-  const trials = counts ? trialEvents(next, passed) : { now: [], after: [] };
+  // The Painted Sign, once passed, rides every letters session (ADR 0033).
+  const usual = next.guest ? [1] : [];
+  const trials = counts ? trialEvents(next, usual, passed) : { now: [], after: [] };
   await api.saveSession({
     state: next,
     reviews: [...letters].map(([itemId, t]) => ({ itemId, grade: gradeFrom(t.right, t.asked) })),

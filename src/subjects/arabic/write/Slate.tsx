@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMedia } from '../../../core/useMedia.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { lettersUpTo, LESSONS, type Letter } from '../letters.ts';
-import { parseProgress, type ArabicProgress } from '../progress.ts';
+import { metIds, parseProgress, type ArabicProgress } from '../progress.ts';
 import { seeded } from '../lesson/questions.ts';
 import { isSecondTap } from '../doubleTap.ts';
 import { dilate, FREE_PASS, gridFrom, scoreTrace, TRACE_PASS, type TraceScore } from './trace.ts';
@@ -32,7 +32,7 @@ interface Attempt {
 function slateLetters(p: ArabicProgress, seed: number): Letter[] {
   const rand = seeded(seed);
   const met = lettersUpTo(p.done ? LESSONS.length : p.lesson).filter(
-    (l) => p.met.includes(l.id) && l.letter.length === 1,
+    (l) => metIds(p).includes(l.id) && l.letter.length === 1,
   );
   const newest = met.filter((l) => l.lesson === Math.max(...met.map((m) => m.lesson)));
   // Then the letters you've never written from memory (#174), then the rest.
@@ -93,7 +93,7 @@ export function Slate({ api }: { api: SubjectApi }) {
     );
 
   if (practice === 'spell') return <Spell api={api} />;
-  if (practice === null && spellOpen(progress.met))
+  if (practice === null && spellOpen(metIds(progress)))
     return (
       <section className="lesson arabic" aria-label="The slate">
         <div className="lesson__card wood-board lesson__start">

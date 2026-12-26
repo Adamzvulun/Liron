@@ -46,8 +46,11 @@ export interface RoadContext {
   contractDoor?: string;
 }
 
-/** Why a step waits: a later day, the partner's day spent or not set up, or no deck (ADR 0050). */
-export type WaitReason = 'tomorrow' | 'spent' | 'off' | 'deck';
+/**
+ * Why a step waits: a later day, the partner's day spent or not set up, no deck (ADR 0050), or
+ * something a placed player was put past (#1550), which the subject says in its own words.
+ */
+export type WaitReason = 'tomorrow' | 'spent' | 'off' | 'deck' | 'earlier';
 
 export interface RoadRules<P> {
   done(step: RoadStep, p: P): boolean;
@@ -140,6 +143,7 @@ const WAIT_LINE: Record<WaitReason, (title: string) => string> = {
   spent: (t) => `The regulars have talked enough for one day. Tomorrow: ${t}.`,
   off: () => 'Nobody is at the table on this site yet.',
   deck: () => 'This account can’t read the deck yet: ask whoever invited you to open it.',
+  earlier: (t) => `${t} waits for something from before your start.`,
 };
 
 /** The player's local day, YYYY-MM-DD. */
