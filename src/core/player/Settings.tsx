@@ -482,8 +482,12 @@ function SwitchRows({ switching, held, out }: { switching: Switcher; held: boole
   const switchNow = () => go(switching.switchTo);
   const addNow = () => go(switching.addAnother);
   // A failure may stand below the fold of a phone, so bring it into sight.
+  // A frame later: a word already waiting as the page opens must come after the title takes the
+  // focus, which scrolls back up to it.
   useEffect(() => {
-    if (note) rows.current?.scrollIntoView({ block: 'nearest' });
+    if (!note) return;
+    const frame = requestAnimationFrame(() => rows.current?.scrollIntoView({ block: 'nearest' }));
+    return () => cancelAnimationFrame(frame);
   }, [note]);
   return (
     <div ref={rows}>
