@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { SubjectApi } from '../../../core/subject.ts';
 import { parseProgress, unlockedChars, type MorseProgress } from '../lesson/progress.ts';
 import { scoreCopy, type RunScore } from '../lesson/score.ts';
+import { readAsked } from './asked.ts';
 import { decode, START_DIT_MS, wpmFor, type Decoded, type Mark } from './decoder.ts';
 import { analyseFist, STEADY, type Fist, type Measure } from './fist.ts';
 import {
@@ -123,8 +124,7 @@ export function SendDrill({
     void audio()?.tone.unlock();
     setStage({ kind: 'keying', text: lampText(), lamp: true });
   };
-  const finishLamp = (text: string, marks: Mark[], seconds: number) => {
-    const decoded = decode(marks, { startDitMs });
+  const finishLamp = (text: string, decoded: Decoded, seconds: number) => {
     const result = lampResult(text, decoded);
     const first = result.passed && !lampPassed(progress);
     const next = applyLamp(progress, result);
@@ -146,8 +146,7 @@ export function SendDrill({
     );
   };
 
-  const finish = (text: string, marks: Mark[], seconds: number, words?: boolean) => {
-    const decoded = decode(marks, { startDitMs });
+  const finish = (text: string, decoded: Decoded, seconds: number, words?: boolean) => {
     const score = scoreCopy(units(text), units(decoded.text));
     const fist = analyseFist(decoded);
     // A drill the tower mostly couldn't read says little about your speed: keep the last one.
@@ -224,10 +223,10 @@ export function SendDrill({
           text={stage.text}
           startDitMs={startDitMs}
           audio={audio}
-          onDone={(marks, seconds) =>
+          onDone={(read, seconds) =>
             stage.lamp
-              ? finishLamp(stage.text, marks, seconds)
-              : finish(stage.text, marks, seconds, stage.words)
+              ? finishLamp(stage.text, read, seconds)
+              : finish(stage.text, read, seconds, stage.words)
           }
         />
       )}
@@ -257,7 +256,8 @@ export function Keying({
   text: string;
   startDitMs: number;
   audio: () => Audio | null;
-  onDone: (marks: Mark[], seconds: number) => void;
+  /** What the tower read, the same reading the screen showed. */
+  onDone: (read: Decoded, seconds: number) => void;
   /**
    * Key anything (the Radio Room's own-news turn, ADR 0037): no line to copy, so it never ends
    * by itself; Done ends it. `text` is ignored.
@@ -351,24 +351,35 @@ export function Keying({
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  const decoded = decode(marks, { startDitMs, now });
-  const target = units(text);
-  const sent = units(decoded.text);
-
-  // Done when every letter is in and the key has rested for a word gap.
-  const last = marks[marks.length - 1];
-  const rested = last && downAt === null && now - last.up > 7 * decoded.ditMs;
-  useEffect(() => {
-    if (free || finished.current || !rested || sent.length < target.length || !last) return;
-    finished.current = true;
-    onDone(marks, (last.up - (started.current ?? last.down)) / 1000);
-  }, [free, rested, sent.length, target.length, marks, last, onDone]);
+  // With a line to key, it is read against it. A held key stops the clock: the gap before it
+  // is over, so a letter still being keyed isn't read early and then taken back.
+  const read = (now?: number) =>
+    free
+      ? { ...decode(marks, { startDitMs, now }), slots: [], next: 0, current: undefined }
+      : readAsked(marks, text, { startDitMs, now });
+  const decoded = read(downAt ?? now);
 
   const finishNow = () => {
+    const last = marks[marks.length - 1];
     if (finished.current || !last) return;
     finished.current = true;
-    onDone(marks, (last.up - (started.current ?? last.down)) / 1000);
+    onDone(read(), (last.up - (started.current ?? last.down)) / 1000);
   };
+
+  // Done when the last letter asked for is in and the key has rested for a word gap.
+  const last = marks[marks.length - 1];
+  const over =
+    !free &&
+    last !== undefined &&
+    downAt === null &&
+    now - last.up > 7 * decoded.ditMs &&
+    !decoded.keying &&
+    decoded.next === decoded.slots.length;
+  useEffect(() => {
+    if (over) finishNow();
+    // finishNow reads the latest marks; it only needs to run when the line is over.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [over]);
 
   // The text moves along with the player: the row of the letter asked for is on top of its
   // window, or second where three rows show. It waits a moment, so the last letter's mark is seen.
@@ -376,7 +387,7 @@ export function Keying({
   useEffect(() => {
     const box = words.current;
     const letters = box?.querySelectorAll<HTMLElement>('.send__char');
-    const here = letters?.[Math.min(sent.length, letters.length - 1)];
+    const here = letters?.[Math.min(decoded.next, letters.length - 1)];
     const last = letters?.[letters.length - 1];
     if (!box || !here || !last) return;
     const measure = () =>
@@ -397,7 +408,7 @@ export function Keying({
       window.removeEventListener('resize', follow);
     };
     // decoded.text: every letter read brings back a window the player scrolled.
-  }, [sent.length, decoded.text, text]);
+  }, [decoded.next, decoded.text, text]);
 
   // Where the three buttons wrap, Hear it takes the first row, under the key's middle: a thumb
   // that slips off the key must not wipe the line. CSS can't tell that a row has wrapped, so it is
@@ -468,15 +479,8 @@ export function Keying({
             <span key={g} className="send__group">
               {sendable(group).map((c, k) => {
                 const at = i++;
-                const got = sent[at];
-                const cls =
-                  got === undefined
-                    ? at === sent.length
-                      ? ' is-current'
-                      : ''
-                    : got === (c === '<BT>' ? '=' : c)
-                      ? ' is-right'
-                      : ' is-wrong';
+                const slot = decoded.slots[at];
+                const cls = at === decoded.current ? ' is-current' : slot ? ` is-${slot}` : '';
                 return (
                   <span key={k} className={`send__char${cls}`}>
                     {c}

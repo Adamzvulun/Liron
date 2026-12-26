@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../../core/ui/Button.tsx';
-import { decode } from '../send/decoder.ts';
 import type { Audio } from '../send/deskAudio.ts';
 import { Keying } from '../send/SendDrill.tsx';
 
@@ -188,8 +187,7 @@ export function KeyTurn({
         text={text}
         startDitMs={startDitMs}
         audio={audio}
-        onDone={(marks) => {
-          const read = decode(marks, { startDitMs }).text;
+        onDone={({ text: read }) => {
           if (readRight(text, read) || missed !== null) onDone(read);
           else {
             setMissed(read);
@@ -230,7 +228,7 @@ export function FreeTurn({
         free
         startDitMs={startDitMs}
         audio={audio}
-        onDone={(marks) => onDone(decode(marks, { startDitMs }).text)}
+        onDone={(read) => onDone(read.text)}
       />
       <div className="lesson__actions">
         <Button kind="plain" onClick={() => onDone('')}>
