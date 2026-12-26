@@ -70,6 +70,7 @@ The square always says what to do next: in the bar at the bottom, with Go to tak
 - Each guild has a road, a story walked one step at a time.
 - The first step shown is from the guild you practiced last, unless that guild has no new step for you.
 - Every building is open: go in whenever you like.
+- A story you switch off under Your stories in Settings stops asking for you, and its hall stays open.
 
 ### The Notice Board
 

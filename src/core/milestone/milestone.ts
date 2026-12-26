@@ -45,6 +45,10 @@ export const milestoneErrand = (): CompassLine => ({
   started: true,
 });
 
+/** The check is offered only with a road, of a story that is on (#1487), to ask about. */
+export const offersCheck = (due: boolean, roads: readonly { started: boolean }[]) =>
+  due && roads.some((r) => r.started);
+
 const OFFERED = 'waymark:milestone-offered';
 
 /** The day the check was last offered on this device (anything but a date is ignored). */

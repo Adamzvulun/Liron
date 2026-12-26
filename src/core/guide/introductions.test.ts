@@ -14,6 +14,7 @@ const newcomer: IntroFacts = {
   owned: 0,
   forRoom: 0,
   friends: 0,
+  rounds: true,
   roads: [
     { hall: 'tower', done: 1 },
     { hall: 'caravanserai', done: 0 },
@@ -179,5 +180,14 @@ describe('the platform’s first-visit cards (#411)', () => {
     for (const { text } of Object.values(PLACE_CARDS)) {
       expect(text.split(/(?<=[.!?])\s+/).length).toBeLessThanOrEqual(2);
     }
+  });
+});
+
+describe('the Arena with its story off (#1487)', () => {
+  it('is not introduced while no story with challenge rounds is on', () => {
+    const roads = [{ hall: 'caravanserai' as const, done: 5 }];
+    const seen = [GUIDE_IDS.welcome, GUIDE_IDS.board, GUIDE_IDS.fellowship];
+    expect(next({ friends: 1, roads }, seen)?.[1]).toBe('arena');
+    expect(next({ friends: 1, roads, rounds: false }, seen)).toBeNull();
   });
 });

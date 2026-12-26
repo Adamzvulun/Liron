@@ -45,6 +45,6 @@ Once every 4 weeks, the compass offers **The milestone check**, in Your House, n
 ## How it was built
 
 - **Where:** a page under the ledger in the House's Ledger panel. The compass line links to it. The check covers each guild you've started, six statements then the probe, and saves each guild's row as its probe ends.
-- **Offer:** 28 days after the last check, or after your first day of practice. The compass offers it once, remembered on this device; not again for 7 days. The page stays open in the ledger at any time.
+- **Offer:** 28 days after the last check, or after your first day of practice. The compass offers it once, remembered on this device; not again for 7 days. It asks about, and is offered for, stories that are on only (#1487). The page stays open in the ledger at any time.
 - **Rows:** `milestone_checks`, one row per subject per day, written by `save_milestone_check` only. The first check ever gives one wooden chest (`milestone` source, once per player).
 - **Statements:** `content/<subject>/milestone.json`. The probes are in each subject (`MilestoneProbe.tsx`) and rate and review nothing.
