@@ -7,8 +7,8 @@
 // How it reads (after looking at how software decoders do it, e.g. cwirc's and the morse-codec
 // crate): every key-down is a dit or a dah, and every gap an element, letter or word gap, judged
 // against the sender's own. Standard timing is 1:3:7 (dit = 1, dah = 3; gaps: 1 inside a
-// character, 3 between characters, 7 between words); the gap cut-offs sit where the sender's
-// own gaps part, or at 2 and 5 dits until they do.
+// character, 3 between characters, 7 between words); the gap cut-offs are 2 and 5 dits, and move
+// where the sender's own gaps clearly part elsewhere.
 //
 // Decoders that learn the dit one element at a time can talk themselves into a mistake: a slow
 // sender's first dit, read as a dah, teaches them the wrong speed. The whole drill is re-read on
@@ -69,6 +69,12 @@ export const HELD = 8;
 /** Gap cut-offs in dits when the sender's own gaps don't say (standard timing is 1:3:7). */
 const LETTER_ABOVE = 2;
 const WORD_ABOVE = 5;
+/** A pause counts for at most this many times the middle one of those over 5 dits. */
+const REST_CAP = 3;
+/** A step of this many times up from the longest pause of 5 dits or less already parts letters from words. */
+const CLEAR_STEP = 1.45;
+/** Word pauses are at least this much longer than letter pauses (standard: 7 to 3). */
+const WORDS_APART = 1.6;
 
 // Prosigns read as `<AR>`, `<SK>`, `<KN>` (#155), unless a taught character has the same code:
 // BT's -...- stays "=", as Koch teaches it.
@@ -141,34 +147,45 @@ export function ditFrom(
   return clampDit((2 * mean(dits) + mean(dahs) / 3) / 3);
 }
 
+/** Sorts logs of gap lengths into a short and a long group, starting from the middles `a` and `b`. */
+function twoGroups(logs: readonly number[], a: number, b: number) {
+  let cut = (a + b) / 2;
+  for (let i = 0; i < 12; i++) {
+    const lo = logs.filter((l) => l <= cut);
+    const hi = logs.filter((l) => l > cut);
+    if (!lo.length || !hi.length) return undefined;
+    a = mean(lo);
+    b = mean(hi);
+    cut = (a + b) / 2;
+  }
+  return { cut, apart: Math.exp(b - a) };
+}
+
 /**
  * Where free keying, with no line to read it against, splits letters and words: from the
- * sender's own gaps, in two groups on the log of their lengths.
+ * sender's own gaps.
  */
 function cutsFor(gaps: readonly number[], dit: number): { letter: number; word: number } {
   const usual = { letter: LETTER_ABOVE * dit, word: WORD_ABOVE * dit };
   // Long rests say nothing about the space between letters.
   const logs = gaps.filter((g) => g < 12 * dit).map((g) => Math.log(Math.max(1, g)));
-  let a = Math.log(dit);
-  let b = Math.log(3 * dit);
-  let cut = (a + b) / 2;
-  for (let i = 0; i < 12; i++) {
-    const lo = logs.filter((l) => l <= cut);
-    const hi = logs.filter((l) => l > cut);
-    if (!lo.length || !hi.length) return usual;
-    a = mean(lo);
-    b = mean(hi);
-    cut = (a + b) / 2;
-  }
-  if (b - a < Math.log(TWO_KINDS)) return usual;
-  const letter = Math.min(4.5 * dit, Math.max(1.6 * dit, Math.exp(cut)));
-  // Someone who leaves long gaps between letters leaves longer ones between words.
-  const longer = gaps.filter((g) => g > letter).sort((x, y) => x - y);
-  const typical = longer[Math.floor((longer.length - 1) / 3)] ?? 0;
-  // Long gaps all alike and about a word's standard seven dits are word gaps, between words of
-  // one letter (R R): nothing says the letters are far apart.
-  const alike = (longer[0] ?? 0) > 5.5 * dit && (longer.at(-1) ?? 0) < 1.5 * (longer[0] ?? 0);
-  return { letter, word: typical > 4 * dit && !alike ? 1.6 * typical : usual.word };
+  const inside = twoGroups(logs, Math.log(dit), Math.log(3 * dit));
+  if (!inside || inside.apart < TWO_KINDS) return usual;
+  const letter = Math.min(4.5 * dit, Math.max(1.6 * dit, Math.exp(inside.cut)));
+  // Words part at 5 dits unless the pauses over it are of two sizes, and the shorter then are
+  // between letters. It takes both of these even to look: they outnumber the ordinary pauses
+  // between letters, and no clear step already parts them from the longest ordinary one.
+  const plain = { letter, word: usual.word };
+  const close = gaps.filter((g) => g > letter && g <= usual.word);
+  const wide = gaps.filter((g) => g > usual.word).sort((x, y) => x - y);
+  if (wide.length <= close.length) return plain;
+  if (close.length && (wide[0] ?? 0) >= CLEAR_STEP * Math.max(...close)) return plain;
+  // A rest counts as one long word pause: uncapped, it would be a size of its own.
+  const cap = REST_CAP * (wide[Math.floor((wide.length - 1) / 2)] ?? 0);
+  const capped = wide.map((g) => Math.log(Math.min(g, cap)));
+  const sizes = twoGroups(capped, Math.min(...capped), Math.max(...capped));
+  if (!sizes || sizes.apart < WORDS_APART) return plain;
+  return { letter, word: Math.exp(sizes.cut) };
 }
 
 export interface DecodeOptions {
