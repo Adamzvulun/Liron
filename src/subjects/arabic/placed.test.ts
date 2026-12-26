@@ -242,6 +242,7 @@ describe('startOver', () => {
       streak: 0,
       passDay: null,
       placed: 0,
+      songKept: true,
       words: { ...p.words, chapter: 1, streak: 0, passDay: null },
     });
   });
@@ -252,11 +253,20 @@ describe('startOver', () => {
     expect(startOver(NEW_PROGRESS)).not.toHaveProperty('wasPlaced');
   });
 
-  it('keeps the word path open after a word session, and closes the singer’s corner', () => {
+  it('keeps the word path open after a word session', () => {
     expect(wordsOpen(startOver({ ...p, guest: false }))).toBe(true);
-    expect(songOpen(startOver(p))).toBe(false);
-    expect(songOpen({ ...startOver(p), songKept: true })).toBe(true);
-    expect(songOpen(startOver({ ...p, words: { ...p.words, trials: [5] } }))).toBe(true);
+  });
+
+  it('leaves the singer’s corner as it was: open stays open, however often; shut stays shut', () => {
+    // Placed past it, or its trial passed.
+    for (const open of [p, { ...NEW_PROGRESS, words: { ...NEW_PROGRESS.words, trials: [5] } }]) {
+      expect(songOpen(open)).toBe(true);
+      expect(songOpen(startOver(open))).toBe(true);
+      expect(songOpen(startOver(startOver(open)))).toBe(true);
+    }
+    const shut = place(NEW_PROGRESS, L + 3);
+    expect(songOpen(shut)).toBe(false);
+    expect(songOpen(startOver(shut))).toBe(false);
   });
 });
 

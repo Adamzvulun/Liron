@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Cutout } from '../../../core/hall/Cutout.tsx';
 import { HallFrame, type HallRoom } from '../../../core/hall/HallFrame.tsx';
 import { spotStyle } from '../../../core/hall/layout.ts';
@@ -33,7 +33,6 @@ import { FINALE_STORY, finaleOpen } from '../finale/stranger.ts';
 import { HOME, roomOf, type RoomId } from './rooms.ts';
 import { arabicStory } from './storyId.ts';
 import { StartOver } from '../../../core/hall/StartOver.tsx';
-import { supabase } from '../../../core/auth/supabase.ts';
 import './khan.css';
 
 // Inside the Caravanserai (#1008, ADR 0070): two rooms in the halls' shared frame. The courtyard
@@ -88,17 +87,6 @@ const ICONS: Record<string, ReactNode> = {
   trial: icon(<path d="M5 21V3l13 4.5L5 12" />),
 };
 
-/** Has the player a song of their own at the singer’s corner? */
-async function songsSaved(): Promise<boolean> {
-  if (!supabase) return false;
-  const mine = await supabase.from('songbook').select('video_id').limit(1);
-  if (mine.error) throw mine.error;
-  return (mine.data as unknown[]).length > 0;
-}
-
-/** Would going back shut the singer’s corner, were no song of theirs saved there? */
-const shuts = (p: ArabicProgress) => songOpen(p) && !songOpen(startOver(p));
-
 /** An Arabic run of text inside English. */
 const Ar = ({ children }: { children: string }) => (
   <bdi lang="ar" dir="rtl" className="khan__ar">
@@ -129,29 +117,10 @@ export function Courtyard({
   const [ratings, setRatings] = useState<ReadonlyMap<string, SkillRating>>(new Map());
   const facts = useRoadFacts();
   const [startFailed, setStartFailed] = useState(false);
-  /** Whether a song keeps the singer’s corner open on the way back; asked only if it matters. */
-  const [song, setSong] = useState<boolean | 'asking' | 'unknown'>(false);
-  const askingAgain = useRef(false);
-  const inHall = useRef(true);
   useEffect(() => {
     let live = true;
-    inHall.current = true;
     api.loadState().then(
-      (s) => {
-        if (!live) return;
-        const p = parseProgress(s);
-        setProgress(p);
-        // Asked now, so the press saves at once: a door can’t wait for a save not yet sent.
-        if (!shuts(p)) return;
-        setSong('asking');
-        songsSaved().then(
-          (kept) => live && setSong(kept),
-          (error: unknown) => {
-            console.error(error);
-            if (live) setSong('unknown');
-          },
-        );
-      },
+      (s) => live && setProgress(parseProgress(s)),
       () => live && setFailed(true),
     );
     // The ratings only add a line in the rank's panel (#180): without them it says none yet.
@@ -161,7 +130,6 @@ export function Courtyard({
     );
     return () => {
       live = false;
-      inHall.current = false;
     };
   }, [api]);
   if (failed) return <FailedCard>The inn’s ledger couldn’t be read.</FailedCard>;
@@ -175,24 +143,8 @@ export function Courtyard({
   };
 
   const startAgain = async () => {
-    if (askingAgain.current) return;
     setStartFailed(false);
-    let kept = song === true;
-    if (song === 'unknown') {
-      askingAgain.current = true;
-      try {
-        kept = await songsSaved();
-      } catch (error) {
-        console.error(error);
-        setStartFailed(true);
-        return;
-      } finally {
-        askingAgain.current = false;
-      }
-      // Gone from the hall meanwhile: saved now, it would land on top of what they do there.
-      if (!inHall.current) return;
-    }
-    const next = { ...startOver(progress), ...(kept && { songKept: true }) };
+    const next = startOver(progress);
     setProgress(next);
     try {
       // On its way at once, so a door opened now waits for it.
@@ -377,14 +329,12 @@ export function Courtyard({
           : `${known} / ${lettersUpTo(LESSONS.length).length} letters`}
       </p>
       <Ratings ratings={ratings} />
-      {song !== 'asking' && (
-        <StartOver
-          placed={progress.placed}
-          from="lesson 1"
-          failed={startFailed}
-          onStart={() => void startAgain()}
-        />
-      )}
+      <StartOver
+        placed={progress.placed}
+        from="lesson 1"
+        failed={startFailed}
+        onStart={() => void startAgain()}
+      />
     </>
   );
 

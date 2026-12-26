@@ -137,7 +137,7 @@ const Progress = z.object({
     z.number().check(z.int(), z.minimum(0), z.maximum(LESSON_COUNT + WORD_CHAPTERS.length - 1)),
     0,
   ),
-  /** A placed player went back while a song of theirs was saved: the singer’s corner stays. */
+  /** A placed player went back with the singer’s corner open: it stays. */
   songKept: z.optional(z.catch(z.boolean(), false)),
   /** Set by being placed, and kept on the way back: the trial events stay sent again. */
   wasPlaced: z.optional(z.catch(z.boolean(), false)),
@@ -331,6 +331,7 @@ export const startOver = (p: ArabicProgress): ArabicProgress => ({
   passDay: null,
   placed: 0,
   ...(p.placed > 0 && { wasPlaced: true }),
+  ...(songOpen(p) && { songKept: true }),
   words: { ...p.words, chapter: 1, streak: 0, passDay: null, done: false },
 });
 
