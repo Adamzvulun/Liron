@@ -226,6 +226,69 @@ export function SwitchRow({
   );
 }
 
+/** A volume, 0 to 100 in steps of 10. */
+export function SliderRow({
+  title,
+  note,
+  value,
+  onChange,
+  onRelease,
+}: {
+  title: string;
+  note?: ReactNode;
+  value: number;
+  onChange: (value: number) => void;
+  /** Let go, after `onChange` has the new value. */
+  onRelease: () => void;
+}) {
+  const id = useId();
+  // Where the slider is before it is let go. A finger that lands on the track moves it at once,
+  // even when it is only starting to scroll the page; the browser then cancels the pointer. So
+  // nothing is chosen until the browser's `change` (which React folds into every move).
+  const [held, setHeld] = useState<number | null>(null);
+  const moved = useRef<number | null>(null);
+  const move = (to: number | null) => {
+    moved.current = to;
+    setHeld(to);
+  };
+  const shown = held ?? value;
+  const said = shown ? `${shown}%` : 'Off';
+  return (
+    <div className="settings__row">
+      <label className="settings__name" htmlFor={id}>
+        {title}
+      </label>
+      <span className="settings__value" aria-hidden="true">
+        {said}
+      </span>
+      <input
+        id={id}
+        className="settings__slider"
+        type="range"
+        min={0}
+        max={100}
+        step={10}
+        value={shown}
+        aria-valuetext={said}
+        aria-describedby={`${id}-note`}
+        onChange={(e) => move(Number(e.target.value))}
+        onPointerCancel={() => move(null)}
+        ref={(el) => {
+          const letGo = () => {
+            if (moved.current === null) return;
+            onChange(moved.current);
+            move(null);
+            onRelease();
+          };
+          el?.addEventListener('change', letGo);
+          return () => el?.removeEventListener('change', letGo);
+        }}
+      />
+      <Rest id={`${id}-note`} note={note} />
+    </div>
+  );
+}
+
 /** Something to know, with nothing to press. */
 export function PlainRow({ title, note }: { title: string; note: ReactNode }) {
   return (

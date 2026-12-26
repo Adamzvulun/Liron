@@ -67,7 +67,7 @@ const ARABIC_ROWS: Row[] = [
 
 const MORSE_ROWS: Row[] = [
   ['unlocked', 5, 1, 99, 2.5],
-  ['effWpm', 6.5, 5, 36, '12'],
+  ['effWpm', 5, 4, 36, '12'],
   ['charWpm', 35, 17, 36, 20.5],
   ['override', 30, 17, 31, 20.5],
   ['rungs', [22, 35], [21], [36], null],
