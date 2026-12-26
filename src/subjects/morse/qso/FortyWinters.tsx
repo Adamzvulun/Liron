@@ -274,14 +274,14 @@ function Missed({
 /** The finale screen: worth reaching. */
 function Finale({ xp, onRoom }: { xp: number; onRoom?: () => void }) {
   // Opened by the keeper (#1554): nothing is won, so nothing is claimed.
-  const opened = usePlayingAgain() !== null;
+  const replay = usePlayingAgain() !== null;
   return (
     <div className="lesson__card wood-board finale__card">
       <FinalePicture place="beacon" light="light" alt={FINALE_STORY.screen} />
       <p className="lesson__kicker">The Silent Beacon · the end of the road</p>
       <h2 className="lesson__title">{FINALE_STORY.title}</h2>
       <p className="finale__epilogue">{FINALE_STORY.epilogue}</p>
-      {!opened && (
+      {!replay && (
         <>
           <p className="finale__reward">
             You are <strong>Keeper of the Hour</strong>. The beacon lens is in your wardrobe.
