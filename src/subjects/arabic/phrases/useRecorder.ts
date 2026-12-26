@@ -145,12 +145,12 @@ export function useRecorder() {
     };
   }, [supported]);
 
-  // The record button and Stop trade places: the second of a double tap, or a held Enter, must
-  // not end the new take or start another (#1412).
+  // Record turns into Stop: a double tap, or Enter held where focus stays, must not end it (#1412).
   const start = useCallback(async () => {
     const recording = (await core.current?.start()) ?? false;
     // Only then: a start that failed changes no button, and the next try is taken.
     if (recording) {
+      guardPage();
       guardTap();
     }
     return recording;

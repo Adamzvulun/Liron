@@ -520,6 +520,20 @@ test.describe('a held Enter at the microphone', () => {
     await expect(stopButton(page)).toBeVisible();
   });
 
+  // Some browsers keep the focus on the disabled button; here it is put back by hand.
+  test('a key still held as “Record yourself” turns to “Stop” doesn’t end the take', async ({
+    page,
+  }) => {
+    await sayIt().open(page);
+    await sayIt().mic(page).focus();
+    await page.keyboard.down('Enter');
+    await stopButton(page).focus();
+    // Down again with no release: a held key’s repeat.
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    expect(await recorded(page), 'the take goes on').toEqual(['start']);
+  });
+
   test('on “Stop”, it ends the take and starts no other', async ({ page }) => {
     await sayIt().open(page);
     await sayIt().mic(page).click();
