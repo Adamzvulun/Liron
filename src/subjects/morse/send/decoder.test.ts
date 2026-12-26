@@ -133,7 +133,7 @@ describe('the straight-key decoder (#36)', () => {
     };
     expect(right(0.2)).toBeGreaterThanOrEqual(895);
     // Chosen, under 2.5.0’s 844 of these: the letter cut that costs it lets a beginner’s close letters be read.
-    expect(right(0.3)).toBeGreaterThanOrEqual(710);
+    expect(right(0.3)).toBeGreaterThanOrEqual(720);
   });
 
   it('reads words whole when letter pauses are far over 5 dits (#1638)', () => {
@@ -179,6 +179,45 @@ describe('the straight-key decoder (#36)', () => {
     const by = 500;
     const twice = marks.map((m, i) => (i < at ? m : { down: m.down + by, up: m.up + by }));
     expect(decode(twice).text).toBe('R R UR FB');
+  });
+
+  /** `text` with these pauses between its words, in dits; letters 3 dits apart. */
+  const spoken = (text: string, pauses: readonly number[], letter = 3) => {
+    let t = 0;
+    return text.split(' ').flatMap((word, w) => {
+      const marks = key(word, 100, { letter });
+      if (w) t += (pauses[w - 1] ?? 7) * 100;
+      const at = t;
+      t += marks.at(-1)?.up ?? 0;
+      return marks.map((m) => ({ down: at + m.down, up: at + m.up }));
+    });
+  };
+
+  it('leaves ordinary pauses alone when a clear step already parts them (#1638)', () => {
+    for (const pauses of [
+      [14, 14, 7, 7],
+      [5.6, 12, 5.6, 8.4],
+    ]) {
+      expect(decode(spoken('R R UR FB K', pauses)).text).toBe('R R UR FB K');
+    }
+  });
+
+  it('keeps standard words while most letter pauses are ordinary ones (#1638)', () => {
+    const marks = spoken('NAME ADAM QTH HAIFA', [6, 12, 12], 4.5);
+    expect(decode(marks).text).toBe('NAME ADAM QTH HAIFA');
+  });
+
+  it('reads uneven word pauses of one size as word pauses (#1638)', () => {
+    expect(decode(spoken('R R R K', [6, 8, 7])).text).toBe('R R R K');
+  });
+
+  it('reads wide-spaced words whole beside one shorter letter pause (#1638)', () => {
+    const marks = key('PARIS SEA', 100, { letter: 6, word: 12 });
+    // The pause after the P, at 5 dits.
+    const at = key('P', 100).length;
+    const by = 100;
+    const one = marks.map((m, i) => (i < at ? m : { down: m.down - by, up: m.up - by }));
+    expect(decode(one).text).toBe('PARIS SEA');
   });
 
   it('counts a rest as one long word pause, not a size of its own (#1638)', () => {
