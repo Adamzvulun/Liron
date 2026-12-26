@@ -985,6 +985,25 @@ for (const [width, height] of [...MOUSE, ...FINGER]) {
   });
 }
 
+// Of eight, the sixth stands by Nour, whose button is drawn after the friends.
+for (const [width, height] of MOUSE) {
+  test(`at ${width}x${height} the sixth of eight names goes to that friend from its left end`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'a computer seats eight');
+    await page.setViewportSize({ width, height });
+    await player(page, {}, { fellowship: { friends: FRIENDS } });
+    await page.goto('/');
+    await settled(page);
+    await expect(page.locator('.city__friend')).toHaveCount(FRIENDS.length);
+    await onlyRecord(page);
+    const sixth = FRIENDS[5] as (typeof FRIENDS)[number];
+    const name = page.locator('.city__friend-name').nth(5);
+    const points = await spots(name, sixth.name, ['left'], [0.5]);
+    expect(await pressed(page, `/house/visit/${sixth.id}`, points)).toEqual([]);
+  });
+}
+
 // The middle of each sign by finger and by keyboard is proven above (“a tap on each sign…”,
 // “Enter on each place…”). This is the rest of the sign, the mouse with it.
 for (const [width, height] of [...MOUSE, [1920, 1080] as const, ...FINGER]) {
