@@ -10,6 +10,8 @@ export const asking = async (page: Page, answer: boolean | 'error') => {
       ? route.fulfill({ status: 500, json: { message: 'boom' } })
       : route.fulfill({ json: answer }),
   );
+  // No messages unless a spec has some: unanswered, the panel would raise an alert of its own.
+  await page.route('**/rest/v1/rpc/admin_messages', (route) => route.fulfill({ json: [] }));
 };
 
 // The keeper's room (#911, ADR 0067): a sheet over the city, opened from the purse.
@@ -59,3 +61,71 @@ export const atAal1 = async (page: Page, factors: object[]) => {
     }),
   );
 };
+
+/** Every answer the keeper's room asks for, so that no section says it couldn't load (screens.ts
+ *  and the big-text test). */
+export function keeperAnswers(days: object[], who: object): Record<string, unknown> {
+  return {
+    admin_overview: {
+      players: 1234,
+      joined_7d: 5,
+      active_today: 2,
+      active_7d: 7,
+      active_30d: 9,
+      minutes_7d: 80,
+      days,
+    },
+    admin_progress: [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }],
+    admin_requests: [{ id: 'r1', learn: 'Arabic', ...who }],
+    admin_messages: [
+      {
+        id: 'm1',
+        name: 'Dana',
+        kind: 'bug',
+        body: 'The lantern stays dark.\nhttps://example.com/a-very-long-address-with-no-break-in-it-at-all',
+        place: '/caravanserai',
+        version: '2.1.0',
+        user_agent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36',
+        screen: '390x844',
+        created_at: '2027-03-01T10:00:00Z',
+        closed_at: null,
+        answer: null,
+      },
+    ],
+    admin_players: [{ id: '1', last_day: '2027-03-04', level: 3, gold: 5, gems: 1, ...who }],
+    admin_player_progress: [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }],
+    admin_usage: {
+      songs_spent_micro: 2500000,
+      groq_used: 1500,
+      groq_cap: 1500,
+      speech_at_cap: 1,
+      speech_cap: 100,
+      song_at_cap: 0,
+      song_cap: 30,
+      testing_requests: 2,
+      testing_cap: 50,
+      db_bytes: 212 * 1024 * 1024,
+      db_cap_bytes: 500 * 1024 * 1024,
+    },
+    admin_errors: [
+      {
+        message: 'Cannot read properties of undefined (reading “somethingVeryLong”)',
+        version: '1.4',
+        n: 5,
+        players: 2,
+        last_seen: '2027-03-05T10:00:00Z',
+        route: '/caravanserai',
+        example_id: 42,
+        per_day: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 1, 1],
+      },
+    ],
+    admin_actions_list: [
+      {
+        at: '2027-03-05T10:00:00Z',
+        action: 'decline_request',
+        note: 'domain example.com',
+        target_name: null,
+      },
+    ],
+  };
+}

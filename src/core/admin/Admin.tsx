@@ -10,6 +10,7 @@ import { Message } from './Message.tsx';
 import { Players } from './Players.tsx';
 import { Log } from './Log.tsx';
 import { Requests } from './Requests.tsx';
+import { Messages } from './Messages.tsx';
 import { Home } from './Home.tsx';
 import { Test } from './Test.tsx';
 import { useHistoryState } from '../router.ts';
@@ -38,7 +39,10 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
   }
   // Requests waiting, reported by the Requests panel's own load (no second fetch); null until it lands.
   const [waiting, setWaiting] = useState<number | 'error' | null>(null);
-  const badge = (name: string) => (name === 'People' && typeof waiting === 'number' ? waiting : 0);
+  // The same for open messages.
+  const [open, setOpen] = useState<number | 'error' | null>(null);
+  const known = (n: number | 'error' | null) => (typeof n === 'number' ? n : 0);
+  const badge = (name: string) => (name === 'People' ? known(waiting) + known(open) : 0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const onKey = (e: KeyboardEvent) => {
     const to = nextTab(e, at, TABS.length);
@@ -92,6 +96,7 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
           {name === 'Home' ? (
             <Home
               waiting={waiting}
+              messages={open}
               go={(t) => {
                 const to = TABS.indexOf(t);
                 setAt(to);
@@ -103,6 +108,7 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
               {/* Hidden, not gone: a card keeps the answer to its Accept. */}
               <div hidden={!!player}>
                 <Requests onCount={setWaiting} />
+                <Messages onCount={setOpen} />
               </div>
               <Players active={i === at} />
             </>
