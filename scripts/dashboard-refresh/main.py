@@ -316,9 +316,10 @@ def child(what, args, **how):
     return done.stdout
 
 
-def private(path):
-    # dashboard.sh’s own rule for what may hold private numbers.
-    child('refused', ['bash', os.path.join(SCRIPTS, 'dashboard.sh'), '--check', path])
+def private(paths):
+    # dashboard.sh’s own rule for what may hold private numbers, all in one start of it.
+    checks = [x for p in paths for x in ('--check', p)]
+    child('refused', ['bash', os.path.join(SCRIPTS, 'dashboard.sh'), *checks])
 
 
 def open_page(a):
@@ -360,9 +361,8 @@ def run(a):
     words = read_words(a.words)
     page, source, data, extra, rows, full, (listed, listed_at, _) = open_page(a)
     targets = [os.path.realpath(os.path.join(page, p)) for p in WRITTEN]
-    for t in targets:
-        private(t)
-        private(os.path.join(os.path.dirname(t), '.part-XXXXXX.' + os.path.basename(t)))
+    private([p for t in targets
+             for p in (t, os.path.join(os.path.dirname(t), '.part-XXXXXX.' + os.path.basename(t)))])
     try:
         with open(os.path.join(page, 'index.html'), encoding='utf-8') as f:
             font = re.search(r'data:font/woff2;base64,([A-Za-z0-9+/=]+)', f.read())
