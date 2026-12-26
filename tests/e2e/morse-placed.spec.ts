@@ -361,19 +361,42 @@ test('a way back that can’t be saved says so and moves nothing; then it works'
   await openRank(page);
   const saves = /\/rpc\/(save_session|save_subject_state)$/;
   let refused = 0;
-  await page.route(saves, (route) => {
-    refused++;
+  let release = () => {};
+  const slow = new Promise<void>((done) => (release = done));
+  await page.route(saves, async (route) => {
+    // The second is the old place being written back: held, so nothing is offered before it ends.
+    if (++refused === 2) await slow;
     return route.fulfill({ status: 500, json: { message: 'offline' } });
   });
   await press(page, button(page, BEGINNING));
   await press(page, button(page, AGAIN));
-  await expect.poll(() => refused).toBeGreaterThan(0);
+  await expect.poll(() => refused).toBe(2);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(button(page, BEGINNING)).toHaveCount(0);
+  release();
   await expect(page.getByRole('alert')).toContainText(/couldn’t|not saved|try again|connection/i);
   await page.keyboard.press('Escape');
   await expect(barChapter(page)).toHaveText(CH3);
   await expect(button(page, /Lessons.*Add the equals sign/)).toBeVisible();
 
+  // The next door reads the old place too, while saves are refused and once they work.
+  const throughLessons = async () => {
+    await pastDoubleTap(page);
+    await press(page, button(page, /Lessons.*Add the equals sign/));
+    await expect(page.locator('.lesson__badge')).toHaveText('Lesson 16');
+    await press(page, button(page, '← Tower hall'));
+    await expect(barChapter(page)).toHaveText(CH3);
+  };
+  await throughLessons();
   await page.unroute(saves);
+  await throughLessons();
+  // And so does the next save.
+  await openRank(page);
+  await press(page, button(page, 'Auto'));
+  await expect
+    .poll(() => states(calls).at(-1))
+    .toMatchObject({ unlocked: 17, placed: 16, recent: [0.95] });
+  await page.keyboard.press('Escape');
   await pastDoubleTap(page);
   await openRank(page);
   await press(page, button(page, BEGINNING));

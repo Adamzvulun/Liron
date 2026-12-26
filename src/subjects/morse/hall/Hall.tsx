@@ -160,8 +160,11 @@ export function Hall({
     const next = startOver(progress);
     setProgress(next);
     setStartFailed(false);
-    api.saveState(next).catch((error: unknown) => {
+    api.saveState(next).catch(async (error: unknown) => {
       console.error(error);
+      // A refused state is kept for the next door (subjectApi), so the old one is written back.
+      // Waited for, so it can't land on top of a second try.
+      await api.saveState(progress).catch((e: unknown) => console.error(e));
       setProgress((cur) => (cur ? { ...cur, unlocked, placed, recent } : cur));
       setStartFailed(true);
     });
