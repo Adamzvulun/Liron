@@ -9,7 +9,7 @@ import {
   played,
   signedIn,
 } from './fake-supabase.ts';
-import { secondTap } from './second-tap.ts';
+import { doubleOntoResult, secondTap } from './second-tap.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import { tipId } from '../../src/subjects/arabic/chat/innChat.ts';
 
@@ -1411,4 +1411,31 @@ test('the song review’s vowel marks stay inside its answers at 200% text (#121
   await textAt(page, 200);
   for (const choice of await choices.all())
     expect.soft(await inkOnBorder(page, choice), await choice.innerText()).toBe(0);
+});
+
+// The last “Next” of a word session stands where the result’s button comes on a phone (#1412).
+test.describe('the table’s last “Next”, pressed twice (#1412)', () => {
+  test.use({ hasTouch: true, viewport: { width: 412, height: 839 } });
+
+  for (const by of ['finger', 'mouse'])
+    test(`by ${by}: the result stays to be read, and a later press goes on`, async ({ page }) => {
+      let saves = 0;
+      page.on('request', (r) => {
+        if (r.url().endsWith('/rpc/save_session')) saves++;
+      });
+      await signedIn(page, [], [], guestState, [...wordRows, sentence]);
+      await page.goto('/caravanserai?open=words&run=short');
+      for (const name of ['Start a session', 'Got it', 'Next word', 'Next word', 'Practice'])
+        await page.getByRole('button', { name, exact: true }).click();
+      const next = page.getByRole('button', { name: 'Next', exact: true });
+      for (let i = 1; i <= 3; i++) {
+        await expect(page.getByText(new RegExp(`· ${i} of 3$`))).toBeVisible();
+        await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
+        if (i < 3) await next.click();
+      }
+      const done = page.getByText('The innkeeper’s table · done');
+      await doubleOntoResult(page, next, done, by === 'finger');
+      await expect(done).toHaveCount(0);
+      expect(saves).toBe(1);
+    });
 });

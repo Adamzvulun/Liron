@@ -1,6 +1,13 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { lessonWord, signedIn, type SaveSessionArgs, type SubjectCall } from './fake-supabase.ts';
-import { secondTap } from './second-tap.ts';
+import {
+  GREETINGS,
+  lessonWord,
+  signedIn,
+  type SaveSessionArgs,
+  type SubjectCall,
+} from './fake-supabase.ts';
+import { doubleOntoResult, heldEnter, secondTap } from './second-tap.ts';
 import { SLATE_IDS } from '../../src/subjects/arabic/ranks.ts';
 import { REVIEWS } from '../../src/subjects/arabic/words.ts';
 
@@ -156,4 +163,64 @@ test.describe('Spell it (#519)', () => {
     expect(results.every((r) => r.skill === 'write')).toBe(true);
     expect(results.map((r) => r.score).sort()).toEqual([0, 0.5, 1, 1, 1, 1, 1, 1]);
   });
+});
+
+// A double press on the last “Next” also took the road’s button that comes up under it (#1412).
+test.describe('Spell it’s last “Next”, pressed twice (#1412)', () => {
+  // A phone’s width on both: there the upper half of “Next” is where the result’s button comes.
+  test.use({ hasTouch: true, viewport: { width: 412, height: 839 } });
+
+  /** A round with every word right, up to its last “Next”. Returns what counts its saves. */
+  async function toLastNext(page: Page) {
+    const sent: string[] = [];
+    page.on('request', (r) => {
+      if (r.url().endsWith('/rpc/save_session')) sent.push(r.url());
+    });
+    // With the greetings, so the road’s next step has its first set to show.
+    await signedIn(page, [], [], ALL_MET, [...ROWS, ...GREETINGS]);
+    await page.goto('/caravanserai?open=write');
+    await page.getByRole('button', { name: 'Spell it' }).click();
+    const box = page.getByRole('textbox', { name: 'Your spelling, in Arabic' });
+    const next = page.getByRole('button', { name: 'Next', exact: true });
+    for (let i = 1; i <= 8; i++) {
+      await expect(page.getByText(`Spell it · word ${i} of 8`)).toBeVisible();
+      const heading = (await page.getByRole('heading', { level: 2 }).textContent()) ?? '';
+      await box.fill(arabicOf(heading.replace(/^Spell “|”$/g, '')));
+      await page.getByRole('button', { name: 'Check' }).click();
+      await expect(page.getByText('Right!')).toBeVisible();
+      if (i < 8) await next.click();
+    }
+    return { next, saves: () => sent.length };
+  }
+
+  /** The road’s next step, the coffee corner, is open. */
+  const wentOn = (page: Page) =>
+    expect(page.getByRole('heading', { name: 'At the door' })).toBeVisible();
+
+  for (const by of ['finger', 'mouse'])
+    test(`by ${by}: the result stays to be read, and a later press goes on`, async ({ page }) => {
+      const { next, saves } = await toLastNext(page);
+      const done = page.getByText('Spell it · done');
+      await doubleOntoResult(page, next, done, by === 'finger', 0.25);
+      await wentOn(page);
+      expect(saves()).toBe(1);
+    });
+
+  // Passes without the fix: the focus leaves with “Next”. Kept so that a fix keeps it so.
+  for (const how of ['doubled', 'held'])
+    test(`Enter ${how} stays on the result, and a later Enter goes on`, async ({ page }) => {
+      const { next, saves } = await toLastNext(page);
+      if (how === 'held') await heldEnter(page, next);
+      else {
+        await next.press('Enter');
+        await page.waitForTimeout(120);
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(600);
+      }
+      await expect(page.getByText('Spell it · done')).toBeVisible();
+      await expect(page.getByText('8 / 8')).toBeVisible();
+      expect(saves()).toBe(1);
+      await page.locator('.road-next__go').press('Enter');
+      await wentOn(page);
+    });
 });

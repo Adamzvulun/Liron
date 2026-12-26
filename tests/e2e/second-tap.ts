@@ -1,4 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
+import { expect } from './fixtures.ts';
 
 /** A double tap whose first press is on a button that goes, with `answer` under it, as after
  * “Next” (#1217). The button is a throwaway one, so the spot doesn't hang on the screen's layout. */
@@ -24,17 +25,18 @@ export async function secondTap(page: Page, answer: Locator) {
 /**
  * Presses on one spot, two 120 ms apart unless told otherwise, as a player’s finger or mouse makes
  * them: a mouse’s later ones say which they are (`detail` 2, 3), which `mouse.click`s don’t.
+ * `down` is where on the button, from 0 (its top) to 1.
  */
 export async function doublePress(
   page: Page,
   on: Locator,
   touch: boolean,
-  { times = 2, gap = 120 } = {},
+  { times = 2, gap = 120, down = 0.5 } = {},
 ) {
   await on.scrollIntoViewIfNeeded();
   const box = await on.boundingBox();
   if (!box) throw new Error('nothing to press');
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const [x, y] = [box.x + box.width / 2, box.y + box.height * down];
   if (!touch) await page.mouse.move(x, y);
   // Each press is sent at its time, its answer awaited at the end: the answer waits for the page,
   // and a slow one (drawing what the first press opened) would stretch the gap past a double tap.
@@ -47,6 +49,32 @@ export async function doublePress(
   await Promise.all(sent);
   // Long enough for what a later press did to show, or to be sent.
   await page.waitForTimeout(600);
+  return { x, y };
+}
+
+/**
+ * A double press on `last`, what ends an activity (#1412): the player stays on the result, with
+ * the road’s button under the spot pressed. A later press there then takes that button.
+ */
+export async function doubleOntoResult(
+  page: Page,
+  last: Locator,
+  done: Locator,
+  touch: boolean,
+  down = 0.5,
+) {
+  const { x, y } = await doublePress(page, last, touch, { down });
+  await expect(done, 'the double press left the result').toBeInViewport();
+  const on = page.locator('.road-next__go');
+  await expect(on).toBeInViewport();
+  // Or the double press proved nothing: a changed layout needs a spot of its own.
+  const under = await page.evaluate(
+    ([x, y]) => !!document.elementFromPoint(x, y)?.closest('.road-next__go'),
+    [x, y] as const,
+  );
+  expect(under, 'the road’s button lies under the spot').toBe(true);
+  if (touch) await page.touchscreen.tap(x, y);
+  else await page.mouse.click(x, y);
 }
 
 /** Enter held on `on` for about a second (21 repeats: 1.2 s), repeating as a real key does. */
