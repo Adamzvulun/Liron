@@ -57,6 +57,15 @@ export function search(
 }
 
 /**
+ * Where a test cut short ends, by “Stop here” or a round with nothing to ask: what was passed, with
+ * every round still to come counted as not.
+ */
+export function reached(letters: readonly boolean[], words: readonly boolean[]): number {
+  const next = search([...letters, false, false, false], [...words, false, false, false]);
+  return 'known' in next ? next.known : 0;
+}
+
+/**
  * 7 of 8 letters and 9 of 10 words pass, judged on what was answered (a recording that couldn’t
  * play is skipped). At most half of a round needs a recording, so none is ever asked again.
  */

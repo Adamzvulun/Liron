@@ -8,6 +8,7 @@ import { DOOR_NAMES, HOME, pictureOf, roomOf } from './hall/rooms.ts';
 import { Journey } from '../../core/road/Journey.tsx';
 import { arabicJourney } from './journey.tsx';
 import { useStation } from '../../core/station.ts';
+import { dropBackStep } from '../../core/ui/backStep.ts';
 import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { ScriptLesson } from './lesson/ScriptLesson.tsx';
 import { Trial } from './lesson/Trial.tsx';
@@ -113,6 +114,8 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
   const [visited, setVisited] = useState('');
   const toHall = useCallback(() => show('hall'), [show]);
   const back = useCallback(() => window.history.back(), []);
+  // The entry a card holds open (“Start earlier”) goes first: one history step at a time.
+  const stepBack = useCallback(() => dropBackStep(over ? back : toHall), [over, back, toHall]);
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
@@ -152,7 +155,7 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
     <>
       {firstVisit}
       <StationPicture place={pictureOf(view)} />
-      <StepBack to={over ? 'Your journey' : 'Caravanserai'} onBack={over ? back : toHall} />
+      <StepBack to={over ? 'Your journey' : 'Caravanserai'} onBack={stepBack} />
       {/* The road is inside, so it is read again too; a first-visit card is not. */}
       <RetryBoundary key={view}>
         <RoadGuide

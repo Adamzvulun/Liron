@@ -892,6 +892,72 @@ test('Back on “Start earlier” shows the result again, and every way out reac
   await savedOnce(page, sent, 0);
 });
 
+test('“← Caravanserai” on “Start earlier” asks one history step at a time', async ({ page }) => {
+  test.setTimeout(90_000);
+  await player(page);
+  await atTheDoor(page);
+  await takeLetters(page, LOW);
+  await atEnd(page);
+  await press(page, button(page, EARLIER));
+  // Browsers differ in what two steps asked for at once come to.
+  await page.evaluate(() => {
+    const go = history.go.bind(history);
+    const step = history.back.bind(history);
+    let under = false;
+    addEventListener('popstate', () => (under = false), true);
+    const asked = () => {
+      if (under) document.body.dataset['overlapped'] = 'yes';
+      under = true;
+    };
+    history.go = (n) => (asked(), go(n));
+    history.back = () => (asked(), step());
+  });
+  await press(page, button(page, /^← /));
+  await expect(rooms(page)).toBeVisible();
+  await page.waitForTimeout(500);
+  await expect(rooms(page)).toBeVisible();
+  await expect(page.locator('body')).not.toHaveAttribute('data-overlapped', 'yes');
+  expect(await page.evaluate(() => [history.state?.station, history.state?.wmStep])).toEqual([
+    undefined,
+    undefined,
+  ]);
+});
+
+// ---- A deck too thin to ask -------------------------------------------------------------------
+
+test('a first round with nothing to ask starts them at lesson 1, not past the letters', async ({
+  page,
+}) => {
+  // One word, of the last lesson’s letters: no round before it can ask anything.
+  const last = LESSONS.at(-1)?.letters.find((l) => l.letter.length === 1)?.letter ?? '';
+  const sent = await player(page, null, [row(1, LETTER_IDS[0] ?? '', last + last)]);
+  await atTheDoor(page);
+  await press(page, button(page, TEST));
+  await expect(page.getByRole('heading', { name: 'You start at lesson 1' })).toBeVisible();
+  await pastDoubleTap(page);
+  await press(page, button(page, HERE));
+  await expect(rooms(page)).toBeVisible();
+  await savedOnce(page, sent, 0);
+});
+
+test('a later round with nothing to ask keeps what was passed', async ({ page }) => {
+  test.setTimeout(90_000);
+  // No core word of chapters 11 to 40, so the round about them is empty.
+  const late = new Set(WORD_CHAPTERS.slice(10, 40).flatMap((c) => c.words.map((w) => w.deck)));
+  await player(
+    page,
+    null,
+    ROWS.filter((r) => !late.has(r.item_id)),
+  );
+  await atTheDoor(page);
+  await takeLetters(page, ALL_LETTERS);
+  await press(page, await wordsNext(page));
+  await round(page, 10, W.pass);
+  await press(page, await between(page));
+  await atEnd(page);
+  await expect(main(page)).toContainText(/word chapter\s*11\b/i);
+});
+
 // ---- Leaving, failing and hurrying
 
 test('left between rounds or in one, nothing is sent, and the test starts afresh', async ({
@@ -1122,6 +1188,30 @@ test('a double tap on “Start here”, and another while a slow save is out, sa
   if (await button(page, HERE).isVisible())
     await button(page, HERE).click({ force: true, timeout: 500 });
   await expect(rooms(page)).toBeVisible({ timeout: 10_000 });
+  await savedOnce(page, sent, 1);
+});
+
+test('left while the save is out, the hall shows once it lands, saved once', async ({ page }) => {
+  test.setTimeout(90_000);
+  const sent = await player(page);
+  await page.goto('/caravanserai');
+  await press(page, scribe(page));
+  await press(page, button(page, OFFER));
+  await takeLetters(page, LOW);
+  await atEnd(page);
+  let release = () => {};
+  const held = new Promise<void>((done) => (release = done));
+  await page.route(SAVE, async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await press(page, button(page, HERE));
+  await press(page, button(page, /^← /));
+  // The hall waits for the save that is out before it reads where they stand.
+  release();
+  await expect(rooms(page)).toBeVisible();
+  await page.waitForTimeout(1000);
+  await expect(rooms(page)).toBeVisible();
   await savedOnce(page, sent, 1);
 });
 

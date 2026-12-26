@@ -5,7 +5,7 @@ import { inHebrew, LESSONS, lettersOf } from '../letters.ts';
 import { marksUpTo } from '../marks.ts';
 import { notBegun, parseProgress } from '../progress.ts';
 import type { Word } from '../words.ts';
-import { earlierStarts, lettersRound, passes, search, wordsRound } from './entrance.ts';
+import { earlierStarts, lettersRound, passes, reached, search, wordsRound } from './entrance.ts';
 import { seeded } from './questions.ts';
 
 const asked = (letters: boolean[], words: boolean[]) => {
@@ -68,6 +68,19 @@ describe('the search', () => {
     const all = [...ends].sort((a, b) => a - b);
     for (const known of all)
       expect(earlierStarts(known)).toEqual(all.filter((n) => n > 0 && n < known));
+  });
+});
+
+describe('a test cut short, by “Stop here” or a round with nothing to ask', () => {
+  it.each([
+    [[], [], 0],
+    [[F], [], 0],
+    [[T], [], 4],
+    [[T, T], [], 8],
+    [[T, T], [T], 18],
+    [[T, T], [T, F], 18],
+  ] as const)('after letters %j and words %j starts at %i', (letters, words, known) => {
+    expect(reached(letters, words)).toBe(known);
   });
 });
 
@@ -139,6 +152,18 @@ describe('a letters round', () => {
       }
       // A round never loses more than half to recordings, so none is ever asked again.
       expect(round.filter((q) => q.kind === 'listen').length).toBeLessThanOrEqual(4);
+    }
+  });
+});
+
+describe('a deck too thin for a late round', () => {
+  it('still asks no one to choose between recordings', () => {
+    const early = DECK.filter((w) => w.letters.every((l) => l.lesson <= 4));
+    for (let seed = 1; seed <= 30; seed++) {
+      const round = lettersRound(early, { from: 4, to: 6 }, seeded(seed), 'sound');
+      const read = round.filter((q) => q.kind === 'read');
+      expect(read.length).toBeGreaterThan(0);
+      expect(read.map((q) => q.script)).toEqual(read.map(() => 'he'));
     }
   });
 });

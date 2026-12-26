@@ -19,6 +19,7 @@ import {
   earlierStarts,
   lettersRound,
   passes,
+  reached,
   ROUND_SIZE,
   search,
   wordsRound,
@@ -59,8 +60,6 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
   const [index, setIndex] = useState(0);
   /** This round's answers; a skipped question leaves none. */
   const [answers, setAnswers] = useState<boolean[]>([]);
-  /** “Stop here”: the letters are done, and the words are left to the lessons. */
-  const [stopped, setStopped] = useState(false);
   const [busy, setBusy] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const saving = useRef(false);
@@ -124,11 +123,8 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
             questions: lettersRound(deck.words, next, Math.random, progress.knownChoices),
           }
         : { part: 'words', questions: wordsRound(deck.chapters, next, Math.random) };
-    // shortcut: a deck with no words to ask ends the test where it got; no real deck is that thin.
-    if (!questions.questions.length) {
-      setStopped(true);
-      return go('end');
-    }
+    // A deck with nothing to ask here ends the test at what was passed.
+    if (!questions.questions.length) return go('end');
     setRound(questions);
     setIndex(0);
     setAnswers([]);
@@ -239,13 +235,7 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
               start at the first one.
             </p>
             <Button onClick={startRound}>Start the words</Button>
-            <Button
-              kind="plain"
-              onClick={() => {
-                setStopped(true);
-                go('end');
-              }}
-            >
+            <Button kind="plain" onClick={() => go('end')}>
               Stop here
             </Button>
           </div>
@@ -262,7 +252,7 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
         </div>
       );
     }
-    return end('known' in next && !stopped ? next.known : LESSON_COUNT);
+    return end(reached(passed.letters, passed.words));
   };
 
   const end = (known: number) => {
