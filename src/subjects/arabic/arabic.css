@@ -67,6 +67,13 @@
   color: var(--cream-soft);
 }
 
+/* A card's small line that is also its heading (a replay's “Session done”). */
+.arabic h2.lesson__kicker {
+  margin: 0 0 12px;
+  font-family: var(--font-ui);
+  line-height: inherit;
+}
+
 .arabic .lesson__title,
 .arabic .lesson__subtitle {
   max-width: 100%;
@@ -451,7 +458,10 @@
   font-weight: 800;
 }
 
-.arabic__pct {
+/* `.lesson__pct` and the heading below are ReplayEnd’s: the tower’s lesson.css styles them, but
+   the inn can’t count on it being loaded. */
+.arabic__pct,
+.arabic .lesson__pct {
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;

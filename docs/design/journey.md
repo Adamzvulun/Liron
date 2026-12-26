@@ -9,7 +9,7 @@
 - A reload inside a visited room, or a step played again, shows the journey, its rows as they were left; a reload of the journey shows the hall. The row holding the step you left from is open even if a visit finished its chapter.
 - The screen: `StationPicture` (Tower `desk`, Caravanserai `court`), `StepBack` ("← Tower hall", "← Caravanserai"), then one `Panel`, `className="settings journey"`, title "Your journey" (`h2`; the hall's name stays the `h1`).
 - Back in the hall the focus goes to the chapter's name in the bar (`hall-next__chapter`): the panel that held the line is gone, and doesn't open again.
-- Under the title, a `panel__note`: "The Silent Beacon · step 14 of 75 · chapter 2 of 10". Finished: "The Silent Beacon · all 75 steps done".
+- Under the title, a `panel__note`: "The Silent Beacon · step 14 of 75 · chapter 2 of 10". Finished: "The Silent Beacon · All 75 steps walked", the panel's words.
 
 ## The chapters
 Settings' open-in-place row (`settings__row`, `__press`, `__note`, `__arrow`, `is-open`, `settings__part`), first chapter at the top. The button sits in an `h3`; it has `aria-expanded`, and the note describes it. Several can be open. The note is plain text here, not `role="status"`.
@@ -44,7 +44,7 @@ An `ol` with real numbers (`<li value={14}>`), so a gap shows what was skipped.
 
 ## Playing again
 - `StepBack` says "← Your journey". Under it, over the card, from the first screen to the end: "Playing again: your road stays where it is." The core draws it, not each lesson.
-- **The end** keeps the lesson's own card: "Session done", the score, a line, the letters missed. The line is the one practice rounds have: "Sharp. Those letters are settling in." from 90%, else "Good practice. The letters you missed are below."
+- **The end** keeps the lesson's own card: "Session done", the score, a line, the letters missed. The line is the one practice rounds have: "Sharp. Those letters are settling in." from 90%, else "Good practice. The letters you missed are below." Phrases, word chapters and a regular's trial say "words", sound pairs "sounds", both with "What you missed is below."
 - Then `lesson__actions`: "Back to your journey" (gold, the way on), "Play again" (`plain`). No `NextStep`, no XP line.
 - The journey comes back with the same rows open, scrolled to that step, the focus on its button.
 

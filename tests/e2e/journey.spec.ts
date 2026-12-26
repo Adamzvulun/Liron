@@ -378,7 +378,7 @@ test.describe('where you stand (#1532)', () => {
     await pastDoubleTap(page);
     await roadLine(page).click();
     await arrived(page, TOWER);
-    await expect(journey(page)).toContainText(line('The Silent Beacon · all 75 steps done'));
+    await expect(journey(page)).toContainText(line('The Silent Beacon · All 75 steps walked'));
     await expect(shut(page)).toHaveCount(10);
     await expect(opened(page)).toHaveCount(0);
     await expect(journey(page).getByRole('listitem')).toHaveCount(0);

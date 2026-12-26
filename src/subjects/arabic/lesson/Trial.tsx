@@ -7,9 +7,10 @@ import { ArabicText } from '../ArabicText.tsx';
 import { DECK, wordsFrom, type Word } from '../words.ts';
 import { readQuestions, seeded, type Question, sessionAudio } from './questions.ts';
 import { reportSession, scoreOf, xpFor, type Answer } from './report.ts';
-import { Practice } from './ScriptLesson.tsx';
+import { LettersEnd, Practice } from './ScriptLesson.tsx';
 import { useAudio } from './useAudio.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
+import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
@@ -24,6 +25,7 @@ type Stage =
  * signs, words from every letter, at 90% or better. Passing makes you ضيف, a guest of the house.
  */
 export function Trial({ api }: { api: SubjectApi }) {
+  const replay = usePlayingAgain() !== null;
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [words, setWords] = useState<Word[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -96,15 +98,18 @@ export function Trial({ api }: { api: SubjectApi }) {
     <section className="lesson arabic" aria-label="Trial">
       {saveFailed && (
         <p className="lesson__warning" role="alert">
-          Your trial couldn’t be saved. Check your connection and try again.
+          {replay
+            ? REPLAY_NOT_SAVED
+            : 'Your trial couldn’t be saved. Check your connection and try again.'}
         </p>
       )}
       {stage.kind === 'start' && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Trial · {CHAPTER.questline} · Chapter 1</p>
           <h2 className="lesson__title">{trial.name}</h2>
-          <p>{trial.text}</p>
-          {progress.guest && (
+          {/* The trial’s own words name the mark and what passing gives. */}
+          <p>{replay ? `Read ${trial.words} words from all your letters.` : trial.text}</p>
+          {!replay && progress.guest && (
             <p className="arabic__note">You’re already a guest here. This run is practice.</p>
           )}
           <Button onClick={begin}>Read the sign</Button>
@@ -131,7 +136,8 @@ export function Trial({ api }: { api: SubjectApi }) {
           }}
         />
       )}
-      {stage.kind === 'result' && (
+      {stage.kind === 'result' && replay && <LettersEnd answers={stage.answers} />}
+      {stage.kind === 'result' && !replay && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">{trial.name}</p>
           <p className="arabic__pct">{Math.round(scoreOf(stage.answers) * 100)}%</p>

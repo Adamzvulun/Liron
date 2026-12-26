@@ -89,12 +89,12 @@ const PAIR_ROWS = [
   return { ...row, data: { ...row.data, pronunciation: latin } };
 });
 
-const LETTERS = [...'بتنسمكلر'];
-/** Eight words of each of the first three word chapters, under the path's own ids. */
+const LETTERS = [...'بتنسمكلرهد'];
+/** Ten words (one wrong of them is still 90%) of each of the first three word chapters, under the path's own ids. */
 const chapterWords = (chapter: number) =>
-  (WORD_CHAPTERS[chapter - 1]?.words ?? []).slice(0, 8).map((w, i) => {
+  (WORD_CHAPTERS[chapter - 1]?.words ?? []).slice(0, 10).map((w, i) => {
     const arabic = `${LETTERS[i] ?? ''}${LETTERS[chapter] ?? ''}و`;
-    const row = deckWord((chapter - 1) * 8 + i + 1, arabic, w.gloss);
+    const row = deckWord((chapter - 1) * 10 + i + 1, arabic, w.gloss);
     return { gloss: w.gloss, arabic, row: { ...row, item_id: w.deck } };
   });
 const PATH_ROWS = [1, 2, 3].flatMap((c) => chapterWords(c).map((w) => w.row));
@@ -586,7 +586,27 @@ test.describe('each kind of step, played again (#1533)', () => {
       await expect(barChapter(page)).toBeVisible();
     });
 
-  test('left by the browser’s Back; a reload stays in it; then one Back is the hall', async ({
+  for (const kind of KINDS)
+    test(`${kind.name}: one wrong, 90% or better, and it is still listed`, async ({ page }) => {
+      await openJourney(page, kind.state, kind.rows, kind.due);
+      await (await toPlayAgain(page, kind.step)).click();
+      await begin(page, kind);
+      let missed = false;
+      const oneWrong: Turn = (on, kicker, _good, next) => {
+        const asked = !/^(Meet|New word|Say it)/.test(kicker);
+        const good = !asked || missed;
+        missed ||= asked;
+        return kind.turn(on, kicker, good, next);
+      };
+      await playOn(page, oneWrong, true, endBack(page));
+      await expect(page.locator('.lesson__card')).toHaveText(
+        new RegExp(
+          `Session done\\s*(9\\d%|\\d+ / \\d+)\\s*${literal(kind.lines[0])}[\\s\\S]*[\\u0600-\\u06ff]`,
+        ),
+      );
+    });
+
+  test('left by the browser’s Back or by a reload, the journey; then one Back is the hall', async ({
     page,
   }) => {
     const kind = lessonKind('a-few-letters', AT_LESSON_3);
@@ -598,14 +618,9 @@ test.describe('each kind of step, played again (#1533)', () => {
       await firstCard(page, kind);
       await begin(page, kind);
       await playOn(page, kind.turn, true, endBack(page), { screens: 2 });
+      // A reload shows the journey too (docs/design/journey.md, “The way in and back”).
       if (leave === 'back') await page.goBack();
-      else {
-        // The history entry keeps the replay (core): it starts over, still guarded.
-        await page.reload();
-        await firstCard(page, kind);
-        await pastDoubleTap(page);
-        await wayBack(page).click();
-      }
+      else await page.reload();
       await backAt(page, row);
     }
     onlyMinutes(writes);
