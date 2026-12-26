@@ -903,6 +903,45 @@ test.describe('leaving a note says in sight what became of it', () => {
     });
   }
 
+  // Without that room the list slides up as the line goes: under a second tap, on touch.
+  test('the “Today you left” line keeps its room at the first press', async ({ page }) => {
+    const { box, phrases } = await letterboxAt(page, PHONE, () => {}, 'Basma', {
+      [BASMA]: 'window',
+    });
+    await expect(box.getByRole('status')).toContainText('Today you left Basma a note');
+    const height = () => box.evaluate((el) => [el.scrollHeight, el.clientHeight] as const);
+    const [before, window] = await height();
+    // It scrolls, so its height is what is in it.
+    expect(before).toBeGreaterThan(window);
+    await phrases.first().click();
+    await expect(box.getByRole('status')).toHaveText(SENDING);
+    const [button, answer] = [
+      await rect(phrases.first()),
+      await rect(box.locator('.notes__answer')),
+    ];
+    // All that is new is the answer and the gap over it. `scrollHeight` is a whole number.
+    const grown = (await height())[0] - before;
+    expect(Math.abs(grown - (answer.bottom - button.bottom))).toBeLessThan(1);
+  });
+
+  test('opened again, it claims no note until the letterbox has answered', async ({ page }) => {
+    const { box, phrases } = await letterboxAt(
+      page,
+      PHONE,
+      (route) => route.fulfill({ json: null }),
+      'Basma',
+      { [BASMA]: 'window' },
+    );
+    await expect(box.getByRole('status')).toContainText('Today you left Basma a note');
+    // As in a tab left open overnight, on a line that is slow or gone.
+    let asked = 0;
+    await page.route('**/rest/v1/rpc/my_note_for', () => void asked++);
+    await reopen(page, box);
+    await expect.poll(() => asked).toBeGreaterThan(0);
+    await expect(box.getByRole('status')).toHaveText('');
+    await expect(phrases.and(box.locator('[aria-pressed="true"]'))).toHaveCount(0);
+  });
+
   test('a double tap on one phrase sends it once', async ({ page, hasTouch }) => {
     const sent: unknown[] = [];
     const { box, phrases } = await letterboxAt(page, PHONE, (route) => {

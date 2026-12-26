@@ -59,9 +59,10 @@ function newPost() {
       shown = { ...shown, ...next };
       showing.forEach((look) => look());
     },
-    /** Opened again with nothing on its way: it starts unpressed. Called before anyone watches. */
+    /** Opened again with nothing on its way: unpressed, and claiming no note until asked (the day
+     * may be over). Called before anyone watches. */
     rest() {
-      if (!shown.busy) shown = { ...shown, ...UNPRESSED };
+      if (!shown.busy) shown = { ...shown, left: null, ...UNPRESSED };
     },
     watch(look: () => void) {
       showing.add(look);
