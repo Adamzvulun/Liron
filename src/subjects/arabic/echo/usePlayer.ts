@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
+import { recording } from '../../../core/sound/sound.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { linkCache, stallClock } from '../lesson/useAudio.ts';
 
@@ -106,7 +107,7 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
 
   const speaker = useCallback(
     async (path: string, rate: number) => {
-      const audio = new Audio(await links()(path));
+      const audio = recording(await links()(path));
       audio.playbackRate = rate;
       audio.preservesPitch = true;
       return audio;
@@ -177,7 +178,7 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
   /** Your recording (a blob URL in this tab). */
   const playMine = useCallback(
     async (url: string) => {
-      await start([new Audio(url)], cut());
+      await start([recording(url)], cut());
     },
     [start, cut],
   );
@@ -193,7 +194,7 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
         return;
       }
       if (turnNow !== turn.current) return;
-      const mine = new Audio(url);
+      const mine = recording(url);
       try {
         // Our own recording is same-origin, so it can go through a panner.
         ctx.current ??= new AudioContext();

@@ -10,7 +10,7 @@ import { GUIDEBOOK_PATH } from '../guide/context.ts';
 import { NEWS_PATH } from '../news/path.ts';
 import { Report } from '../messages/Report.tsx';
 import { MAX_NAME_LENGTH } from '../progress/store.ts';
-import { setSound, useSoundSettings } from '../sound/sound.ts';
+import { sample, setVolume, useVolumes, volumeLocked, type Volume } from '../sound/sound.ts';
 import { BackLink } from '../ui/BackLink.tsx';
 import { useTitle } from '../useTitle.ts';
 import type { SubjectInfo } from '../subject.ts';
@@ -20,7 +20,15 @@ import { Panel } from '../ui/Panel.tsx';
 import { Anyway } from '../ui/Reload.tsx';
 import { intoSight, useSaveFirstInEveryTab, type Unsaved } from '../ui/useSaveFirst.ts';
 import { inTime, type PlayerState } from './player.ts';
-import { ActionRow, Group, LinkRow, OpenRow, PlainRow, SwitchRow } from './SettingsRows.tsx';
+import {
+  ActionRow,
+  Group,
+  LinkRow,
+  OpenRow,
+  PlainRow,
+  SliderRow,
+  SwitchRow,
+} from './SettingsRows.tsx';
 import './settings.css';
 
 /** Settings' sharing switch: shown only to a player with a friend (fellowship-build.md §6, 9). */
@@ -283,6 +291,13 @@ function PasswordRow({
   );
 }
 
+const VOLUMES: [Volume, string][] = [
+  ['voices', 'Voices'],
+  ['tones', 'Morse'],
+  ['clicks', 'Clicks and chimes'],
+  ['places', 'Sounds of each place'],
+];
+
 /** A switch per hall (#1487); the last one on stays on. */
 export function StoriesGroup({
   heading,
@@ -341,24 +356,32 @@ export function StoriesGroup({
   );
 }
 
-/** The city's switches (task 4.6, #1042), kept on this device. */
+/** The volumes (#1531) and the square's movement (#1042), kept on this device. */
 function SoundGroup() {
-  const sound = useSoundSettings();
+  const volumes = useVolumes();
+  const [locked] = useState(volumeLocked);
   const movement = useMovement();
   const lively = useLively();
   return (
     <Group title={lively ? 'Sound and movement' : 'Sound'} icon="sound">
-      <SwitchRow
-        title="Clicks and chimes"
-        checked={sound.effects}
-        onChange={(effects) => setSound({ effects })}
-      />
-      <SwitchRow
-        title="Sounds of each place"
-        note="Lessons play their own sound either way"
-        checked={sound.ambient}
-        onChange={(ambient) => setSound({ ambient })}
-      />
+      {VOLUMES.map(([kind, title]) =>
+        kind === 'voices' && locked ? (
+          <div key={kind} className="settings__row settings__note">
+            Voices: use your phone’s volume buttons.
+          </div>
+        ) : (
+          <SliderRow
+            key={kind}
+            title={title}
+            note={
+              !volumes[kind] && (kind === 'voices' || kind === 'tones') && 'Lessons will be silent.'
+            }
+            value={volumes[kind]}
+            onChange={(v) => setVolume(kind, v)}
+            onRelease={() => sample(kind)}
+          />
+        ),
+      )}
       {/* Only where there is movement to stop: not on touch or with reduced motion. */}
       {lively && (
         <SwitchRow

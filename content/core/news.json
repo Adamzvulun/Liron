@@ -19,6 +19,13 @@
           ]
         },
         {
+          "title": "Sound",
+          "lines": [
+            "Settings now has volume sliders for voices, Morse, clicks and chimes, and the sounds of each place.",
+            "If your phone won’t let Waymark set how loud voices are, use the phone’s volume buttons."
+          ]
+        },
+        {
           "title": "A word to Adam",
           "lines": [
             "Report a problem or send an idea from Settings, under Help. If Adam answers, you read it there.",
@@ -36,6 +43,12 @@
           "lines": [
             "Your friends’ names are easier to read on a phone held sideways and in small computer windows.",
             "On a slow phone, the square’s picture now comes sooner on a first visit, and the two halls and the Market open sooner the first time."
+          ]
+        },
+        {
+          "title": "Your House",
+          "lines": [
+            "If your newest look can’t be saved, an earlier save no longer hides the message."
           ]
         }
       ]
@@ -86,7 +99,6 @@
   ],
   "planned": [
     "Play a finished lesson again from your journey.",
-    "Volume sliders for voices, Morse and the city’s sounds.",
     "Sing along with a song, and see how you did.",
     "Recordings for the phrases that don’t have one yet.",
     "More Arabic words."
