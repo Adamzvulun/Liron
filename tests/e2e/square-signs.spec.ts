@@ -259,7 +259,6 @@ const invites = ARABIC_ROAD.map((s) => s.invite);
 const LONGEST = invites.reduce((a, b) => (b.length > a.length ? b : a));
 const AT_LONGEST = invites.indexOf(LONGEST);
 
-/** Everything at its longest: friends, names, the step, the player, the gold and an event. */
 /** The message icon (#1555) takes its own presses, and lies over no sign or name in view. */
 const iconAndPlaces = (page: Page) =>
   page.evaluate(() => {
@@ -289,6 +288,7 @@ const iconAndPlaces = (page: Page) =>
     return wrong;
   });
 
+/** Everything at its longest: friends, names, the step, the player, the gold and an event. */
 const full = (page: Page) =>
   player(
     page,
