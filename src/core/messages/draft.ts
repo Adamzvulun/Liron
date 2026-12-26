@@ -3,7 +3,7 @@
 // the words can be personal. A page is for one account (#1142), so a reload drops it with it.
 import { useSyncExternalStore } from 'react';
 import { sender, type Client, type Kind, type Outcome } from './api.ts';
-import { lastPlace } from './lastPlace.ts';
+import { lastVisited } from './lastPlace.ts';
 
 export type News = Outcome | 'blank' | 'sending' | '';
 
@@ -51,7 +51,7 @@ export const useDraft = () => useSyncExternalStore(watchDraft, readDraft, readDr
 export const editDraft = (part: { kind?: Kind; words?: string }) =>
   set({ ...part, news: draft.news === 'sending' ? draft.news : '' });
 
-export async function submitDraft(client: Client, place = lastPlace()): Promise<void> {
+export async function submitDraft(client: Client, place = lastVisited()): Promise<void> {
   const { kind, words, news } = draft;
   const trimmed = words.trim();
   if (!trimmed) {

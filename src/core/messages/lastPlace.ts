@@ -8,12 +8,15 @@ let finer = '';
 export const stoodIn = (place: string) => {
   last = place;
 };
-/** While the square is up it is the place; gone to Settings, the last place visited still is. */
-let square = false;
-export function onTheSquare(): () => void {
-  square = true;
+/**
+ * The square, Settings and the pages that are no place: while one is up it is what a message says,
+ * and the last place visited stays. Returns the way to leave it.
+ */
+let up = '';
+export function onScreen(name: string): () => void {
+  up = name;
   return () => {
-    square = false;
+    if (up === name) up = '';
   };
 }
 /** Returns the way to leave it, which takes nothing from a screen that came after. */
@@ -24,8 +27,8 @@ export function stoodAt(words: string): () => void {
   };
 }
 /** Cut as the database cuts it, so the form says what is sent. */
-export const lastPlace = () =>
-  square ? 'the square' : (finer ? `${last}, ${finer}` : last).slice(0, 60);
+export const lastVisited = () => (finer ? `${last}, ${finer}` : last).slice(0, 60);
+export const lastPlace = () => up || lastVisited();
 
 /**
  * “chapter 1, The First Two Sounds”: the road’s step when this door is where it is done, else the

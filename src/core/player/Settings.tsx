@@ -21,6 +21,7 @@ import { Anyway } from '../ui/Reload.tsx';
 import { intoSight, useSaveFirstInEveryTab, type Unsaved } from '../ui/useSaveFirst.ts';
 import { inTime, type PlayerState } from './player.ts';
 import { ActionRow, Group, LinkRow, OpenRow, PlainRow, SwitchRow } from './SettingsRows.tsx';
+import { onScreen } from '../messages/lastPlace.ts';
 import { MessageIcon } from '../messages/MessageIcon.tsx';
 import './settings.css';
 
@@ -119,6 +120,7 @@ export function SettingsPage({
   // A new screen takes focus, as the place screens do; the gear that opened it is gone.
   const title = useRef<HTMLHeadingElement>(null);
   const storiesHeading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => onScreen('Settings'), []);
   useEffect(() => {
     // The quests list's link lands on “Your stories” (#1487).
     const to = window.location.hash === '#stories' ? storiesHeading.current : null;

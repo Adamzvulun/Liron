@@ -802,3 +802,19 @@ for (const size of [16, 32]) {
       ).toBeGreaterThanOrEqual(3);
   });
 }
+
+test('the message icon is drawn in the system’s color, on white too', async ({ page }) => {
+  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light' });
+  await signedIn(page);
+  await page.goto('/market');
+  const drawing = page.locator('.message-icon svg');
+  await expect(drawing).toBeVisible();
+  const [stroke, text] = await drawing.evaluate((svg) => {
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.color = 'CanvasText';
+    const color = getComputedStyle(probe).color;
+    probe.remove();
+    return [getComputedStyle(svg).stroke, color];
+  });
+  expect(stroke).toBe(text);
+});

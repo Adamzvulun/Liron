@@ -142,7 +142,7 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
       <RetryBoundary key={view}>
         <RoadGuide
           view={view}
-          names={DOOR_NAMES}
+          names={DOOR_NAMES satisfies Record<Exclude<CourtyardDoor, 'journey'>, string>}
           visiting={over}
           loadState={loadState}
           read={readRoad}

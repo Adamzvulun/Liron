@@ -7,7 +7,7 @@ import type { Client } from './api.ts';
 import { fetchBoard } from './boardPart.ts';
 import { editDraft, forgetDraft, readDraft, submitDraft } from './draft.ts';
 import { fitKeyboard, holdLesson } from './hold.ts';
-import { lastPlace, onTheSquare, questWords, stoodAt, stoodIn } from './lastPlace.ts';
+import { lastPlace, onScreen, questWords, stoodAt, stoodIn } from './lastPlace.ts';
 import { MessageForm } from './MessageForm.tsx';
 import { setMessageOpen } from './open.ts';
 
@@ -143,7 +143,7 @@ describe('where a message says it is from', () => {
 
   it('says the square on it, and the last place visited again from Settings', () => {
     stoodIn('Your House');
-    const leave = onTheSquare();
+    const leave = onScreen('the square');
     expect(lastPlace()).toBe('the square');
     leave();
     expect(lastPlace()).toBe('Your House');

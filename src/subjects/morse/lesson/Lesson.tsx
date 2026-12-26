@@ -488,6 +488,8 @@ export function Run({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Space on the message icon opens the form (#1555): it is no gap in the copy.
+      if (e.key === ' ' && e.target instanceof Element && e.target.closest('.message-icon')) return;
       const k = e.key.toUpperCase();
       if (unlocked.includes(k)) add(k);
       else if (e.key === ' ') add(SKIP);

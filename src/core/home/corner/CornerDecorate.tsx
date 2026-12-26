@@ -42,6 +42,7 @@ import { artOf, pieceAt } from './hit.ts';
 import { roomScene, TOP, type Drawn } from './pictures.ts';
 import { PLACES, type Place } from './places.ts';
 import { WALL_PLACES } from './walls.ts';
+import { stoodAt } from '../../messages/lastPlace.ts';
 import { MessageIcon } from '../../messages/MessageIcon.tsx';
 import './decorate.css';
 
@@ -491,6 +492,7 @@ export function CornerDecorate({
   const now = roomKey(held?.was ? { ...draft, pieces: [...draft.pieces, held.was] } : draft);
   // A piece in the hand counts as something done.
   const latest = useRef(now);
+  useEffect(() => stoodAt('decorating'), []);
   useEffect(() => {
     latest.current = held ? '' : now;
   });

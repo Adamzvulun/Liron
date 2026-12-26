@@ -99,6 +99,17 @@ describe('a paused lesson’s sound (#1555)', () => {
     made.state = 'closed';
   });
 
+  it('holds one still waking, which reads as suspended', () => {
+    const ctx = make();
+    ctx.state = 'suspended';
+    ctx.resume.mockImplementationOnce(() => new Promise<undefined>(() => {}));
+    void wakeAudio(ctx as unknown as AudioContext);
+    const resume = pauseLessons();
+    expect(ctx.suspend).toHaveBeenCalledTimes(1);
+    ctx.state = 'closed';
+    resume();
+  });
+
   it('isn’t woken by a tap on the form', () => {
     const target = new EventTarget();
     const ctx = { state: 'suspended', resume: vi.fn(async () => {}) };
@@ -178,6 +189,19 @@ describe('a paused lesson’s recordings (#1555)', () => {
     expect(one.fake.started).toBeGreaterThan(0);
     expect(two.fake.started).toBe(0);
     one.audio.pause();
+  });
+
+  it('tells the screen when a held one is refused as the lesson goes on', async () => {
+    const { audio, fake } = make();
+    await audio.play();
+    const failed = vi.fn();
+    audio.addEventListener('error', failed);
+    const resume = pauseLessons();
+    fake.slow = true;
+    resume();
+    fake.refuse?.(new DOMException('not allowed', 'NotAllowedError'));
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledTimes(1));
+    audio.pause();
   });
 
   it('doesn’t fail one paused while still starting', async () => {

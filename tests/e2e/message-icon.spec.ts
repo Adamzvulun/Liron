@@ -528,6 +528,74 @@ test('a finished room visited again isn’t named by the road’s current chapte
   await expect(page.getByRole('region', { name: 'Your journey' })).toBeVisible();
 });
 
+// ---- Every screen says its own name ----
+
+const place = (page: Page) => form(page).locator('strong');
+
+test('Settings is what its icon sends, and its own row still says the place visited last', async ({
+  page,
+}) => {
+  await signedIn(page);
+  const server = await messageServer(page);
+  await page.goto('/');
+  await link(page, /^Market: /).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Market' })).toBeVisible();
+  await home(page).click();
+  await link(page, 'Settings').click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
+  // Settings' link and its icon share a corner: a tap this soon is the second of a double tap.
+  await aMoment(page);
+  await openForm(page);
+  await expect(place(page)).toHaveText('Settings');
+  await box(page).fill('From the icon');
+  await button(page, 'Send').click();
+  await expect(said(page, SENT)).toBeVisible();
+  await close(page);
+  await page
+    .getByRole('button', { name: NAME, exact: true })
+    .and(page.locator('[aria-expanded]'))
+    .click();
+  const row = page.getByRole('main');
+  await row.getByRole('textbox', { name: 'Your message' }).fill('From the row');
+  await row.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.poll(() => server.calls.map((c) => c.p_place)).toEqual(['Settings', 'Market']);
+});
+
+for (const [path, name] of [
+  ['/settings', 'Settings'],
+  ['/guidebook', 'Guidebook'],
+  ['/whats-new', 'What’s new'],
+  ['/nowhere', 'a page that doesn’t exist'],
+  ['/house#roof', 'Your roof'],
+  ['/house#ledger', 'Your House, Ledger'],
+] as const)
+  test(`the form on ${path} says it is from ${name}`, async ({ page }) => {
+    if (path.endsWith('roof')) await screen('roof')(page);
+    else await signedIn(page);
+    await messageServer(page);
+    if (!path.endsWith('roof')) await page.goto(path);
+    const panel = page.getByRole('dialog', { name: 'Ledger' });
+    if (path.endsWith('ledger')) await expect(panel).toBeVisible();
+    else await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await aMoment(page);
+    await openForm(page, path.endsWith('ledger') ? panel.locator('.message-icon') : icon(page));
+    await expect(place(page)).toHaveText(name);
+  });
+
+test('Space on the icon in a Koch run opens the form and adds no gap to the copy', async ({
+  page,
+}) => {
+  await screen('koch-run')(page);
+  await messageServer(page);
+  const copied = page.getByTestId('copied');
+  const before = await copied.innerText();
+  await icon(page).focus();
+  await page.keyboard.press('Space');
+  await expect(form(page)).toBeVisible();
+  await close(page);
+  await expect(copied).toHaveText(before);
+});
+
 // ---- The form's own file, loaded apart from the first load ----
 
 const FORM_FILE = /\/assets\/MessageBoard-[^/]*\.js/;

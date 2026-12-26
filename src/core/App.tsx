@@ -25,6 +25,7 @@ import { fetchPicturesWhenIdle } from './places/pictures.ts';
 import { placeAt, residentsOf, type PlaceId } from './city/layout.ts';
 import type { Rounds } from './fellowship/Arena.tsx';
 import { PlaceScreen } from './city/PlaceScreen.tsx';
+import { onScreen } from './messages/lastPlace.ts';
 import { MessageForm } from './messages/MessageForm.tsx';
 import { MessageIcon } from './messages/MessageIcon.tsx';
 import { ErrorBoundary, PlaceBoundary, QuietBoundary } from './ErrorBoundary.tsx';
@@ -1252,6 +1253,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
 /** An address that isn't a place in Waymark. */
 function Lost() {
   useTitle('Lost?');
+  useEffect(() => onScreen('a page that doesn’t exist'), []);
   return (
     <main className="place-screen behind-window" data-ground="cobble">
       <PlacePicture place="gate" />

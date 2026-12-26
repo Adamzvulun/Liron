@@ -284,3 +284,14 @@
   width: fit-content;
   margin-top: var(--space-2);
 }
+
+/* Windows high contrast, as the gear (#998): the wood goes and a cream drawing is lost on white. */
+@media (forced-colors: active) {
+  .message-icon.btn {
+    background: Canvas;
+  }
+
+  .message-icon svg {
+    stroke: CanvasText;
+  }
+}

@@ -7,7 +7,7 @@ import { answeredLine, day, myMessages, type Client, type Message } from './api.
 import { putAway, submitDraft, useDraft } from './draft.ts';
 import { Fields } from './Fields.tsx';
 import { said } from './said.ts';
-import { lastPlace } from './lastPlace.ts';
+import { lastVisited } from './lastPlace.ts';
 import './messages.css';
 
 /** "Report a problem or send an idea" in Settings (#1515); nothing with no database. */
@@ -63,7 +63,7 @@ function ReportRow({ client }: { client: Client }) {
       >
         <Fields kind={kind} words={words} />
         <p className="panel__note">
-          Sent with your name, the last place you visited ({lastPlace()}), the version (
+          Sent with your name, the last place you visited ({lastVisited()}), the version (
           {__APP_VERSION__}), and your browser and window size. Only Adam, who runs Waymark, reads
           it.
         </p>
