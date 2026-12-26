@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
+import * as z from 'zod/mini';
+import pack from '../../../content/core/achievements.json' with { type: 'json' };
 import { ACHIEVEMENTS, earnedTitles, plaques } from './achievements.ts';
+
+// The app trusts the file, so it is checked here (#1611).
+const AchievementData = z.strictObject({
+  order: z.int().check(z.positive()),
+  name: z.string(),
+  text: z.string(),
+  condition: z.looseObject({ kind: z.string(), n: z.int().check(z.positive()) }),
+  gems: z.int().check(z.minimum(1), z.maximum(5)),
+  title: z.optional(z.string()),
+});
 
 describe('achievements (#177)', () => {
   it('reads every achievement from content, in order, each with a target', () => {
@@ -10,6 +22,32 @@ describe('achievements (#177)', () => {
     // Every title is someone's to earn, once.
     const titles = ACHIEVEMENTS.flatMap((a) => (a.title ? [a.title] : []));
     expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  it('has only well-formed achievements in content', () => {
+    const items = pack.items.filter((i) => i.type === 'achievement');
+    expect(items).toHaveLength(ACHIEVEMENTS.length);
+    for (const i of items) expect(AchievementData.safeParse(i.data).error, i.id).toBeUndefined();
+  });
+
+  it('reads them as the schema did', () => {
+    const parsed = pack.items
+      .filter((i) => i.type === 'achievement')
+      .map((i) => ({ id: i.id, ...AchievementData.parse(i.data) }));
+    expect(ACHIEVEMENTS).toStrictEqual(parsed.sort((a, b) => a.order - b.order));
+  });
+
+  it('refuses a wrong one', () => {
+    const good = pack.items[0]?.data;
+    for (const wrong of [
+      { gems: 6 },
+      { order: 0 },
+      { name: undefined },
+      { condition: { kind: 'streak', n: 0 } },
+      { titel: 'the Typo' },
+    ]) {
+      expect(AchievementData.safeParse({ ...good, ...wrong }).success).toBe(false);
+    }
   });
 
   it('joins the player’s progress, and lists only the titles earned', () => {

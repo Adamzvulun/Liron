@@ -182,3 +182,58 @@ for (const [width, height] of [
     await expect(button).toBeInViewport({ ratio: 1 });
     await button.click({ trial: true });
   });
+
+// #1601: with its subject in each button, the first page still holds on a short or small screen.
+for (const [width, height, large] of [
+  [640, 360, false],
+  [844, 390, false],
+  [320, 568, false],
+  [320, 568, true],
+  [375, 667, true],
+] as const)
+  test(`each first-page button holds its subject, whole: ${width} × ${height}${large ? ' at 200% text' : ''}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    if (large) await largeText(page);
+    await signedIn(page, [], [], null, [], { firstPage: true });
+    await page.goto('/');
+    const first = page.getByRole('dialog', { name: 'Waymark' });
+    const main = first.getByRole('link', { name: 'Climb the Signal Tower' });
+    await expect(main).toBeFocused();
+    await expect(main.getByText('Morse', { exact: true })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await fadesDone(page);
+    if (!large) {
+      await expect(first.getByRole('heading', { name: 'Waymark' })).toBeInViewport({ ratio: 1 });
+      await expect(main).toBeInViewport({ ratio: 1 });
+    }
+    for (const [name, subject] of [
+      ['Climb the Signal Tower', 'Morse'],
+      ['Or sit down at the Caravanserai', 'Arabic'],
+    ] as const) {
+      const way = first.getByRole('link', { name });
+      await way.scrollIntoViewIfNeeded();
+      await expect(way).toBeInViewport({ ratio: 1 });
+      await expect(way.getByText(subject, { exact: true })).toBeInViewport({ ratio: 1 });
+      // Every line inside the button’s own box, and nothing lying over it.
+      const spill = await way.evaluate((a) => {
+        const edge = a.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(a);
+        return [...range.getClientRects()].filter(
+          (r) =>
+            r.width > 1 &&
+            (r.left < edge.left - 1 ||
+              r.right > edge.right + 1 ||
+              r.top < edge.top - 1 ||
+              r.bottom > edge.bottom + 1),
+        ).length;
+      });
+      expect(spill).toBe(0);
+      await way.click({ trial: true });
+    }
+    expect(
+      await page.locator('.firstpage').evaluate((e) => e.scrollWidth - e.clientWidth),
+    ).toBeLessThanOrEqual(0);
+  });

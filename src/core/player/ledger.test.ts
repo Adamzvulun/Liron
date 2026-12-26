@@ -113,6 +113,7 @@ describe('loading', () => {
     id,
     place: id,
     tagline: '',
+    teaches: 't',
     guildColor: 'red',
     ledger,
   });

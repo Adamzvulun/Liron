@@ -49,6 +49,7 @@ const guild = (id: string, building: 'tower' | 'caravanserai'): SubjectInfo => (
   id,
   place: id === 'morse' ? 'Signal Tower' : 'Caravanserai',
   tagline: 't',
+  teaches: 't',
   guildColor: id,
   building,
   road: async (state, ctx) => road(state, ctx),
@@ -74,6 +75,7 @@ describe('the compass in the square (the-road.md §6)', () => {
       {
         subject: 'morse',
         giver: 'Signal Tower',
+        teaches: 't',
         color: 'morse',
         href: '/signal-tower?open=koch',
         text: 'Do step 1.',

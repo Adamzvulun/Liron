@@ -1,5 +1,3 @@
-import * as z from 'zod/mini';
-
 // The paper-doll avatar (#28, ADR 0006): base layers and gear slots are data. Painting is in
 // figure.ts, from the shapes art/people/ writes; the customiser in Your House (#29) offers what is listed here.
 
@@ -423,31 +421,26 @@ export const DYES = [
 ] as const;
 export type DyeId = (typeof DYES)[number]['id'];
 
-const ids = <T extends readonly { id: string }[]>(list: T) =>
-  list.map((o) => o.id) as [T[number]['id'], ...T[number]['id'][]];
+type IdOf<T extends readonly { id: string }[]> = T[number]['id'];
 
-/** The look saved in `profiles.avatar`. Unknown or missing fields fall back to the default. */
-export const lookSchema = z.object({
-  build: z.catch(z.enum(ids(BUILDS)), 'average'),
-  skin: z.catch(z.enum(ids(SKINS)), 'sand'),
-  face: z.catch(z.enum(ids(FACES)), 'cheerful'),
-  hair: z.catch(z.enum(ids(HAIRS)), 'crop'),
-  hairColour: z.catch(z.enum(ids(HAIR_COLOURS)), 'brown'),
-  beard: z.catch(z.enum(ids(BEARDS)), 'none'),
+/** The look saved in `profiles.avatar`, as `parseLook` reads it. */
+export interface Look {
+  build: IdOf<typeof BUILDS>;
+  skin: IdOf<typeof SKINS>;
+  face: IdOf<typeof FACES>;
+  hair: IdOf<typeof HAIRS>;
+  hairColour: IdOf<typeof HAIR_COLOURS>;
+  beard: IdOf<typeof BEARDS>;
   /** A headscarf's cloth, or none. */
-  scarf: z.catch(z.optional(z.enum(ids(SCARVES))), undefined),
+  scarf?: IdOf<typeof SCARVES> | undefined;
   /** The tunic's dye, if the player owns one (#49). */
-  dye: z.catch(z.optional(z.enum(ids(DYES))), undefined),
-  gear: z.catch(
-    z.object(
-      Object.fromEntries(
-        SLOTS.map((s) => [s.id, z.catch(z.optional(z.string()), undefined)]),
-      ) as Record<SlotId, z.ZodMiniCatch<z.ZodMiniOptional<z.ZodMiniString>>>,
-    ),
-    {},
-  ),
-});
-export type Look = z.infer<typeof lookSchema>;
+  dye?: DyeId | undefined;
+  gear: Partial<Record<SlotId, string | undefined>>;
+}
+
+/** `value` if it is one of the list's ids. */
+const oneOf = <T extends string>(list: readonly { id: T }[], value: unknown): T | undefined =>
+  list.find((o) => o.id === value)?.id;
 
 /** The look a new player starts with: the traveler from the city concept. */
 export const DEFAULT_LOOK: Look = {
@@ -486,21 +479,35 @@ export function parseLook(raw: unknown, owned: ReadonlySet<string> = new Set()):
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || Object.keys(raw).length === 0) {
     return DEFAULT_LOOK;
   }
-  const parsed = lookSchema.safeParse(raw);
-  if (!parsed.success) return DEFAULT_LOOK;
-  const look = parsed.data;
-  const gear: Look['gear'] = {};
-  for (const [slot, item] of Object.entries(look.gear) as [SlotId, string | undefined][]) {
-    const found = GEAR.find((g) => g.id === item);
-    if (found && found.slot === slot && canWear(found, owned)) gear[slot] = item;
+  // Read by hand, not with zod, which the first load would then carry (#1611).
+  const saved = raw as Record<string, unknown>;
+  const look: Look = {
+    build: oneOf(BUILDS, saved.build) ?? 'average',
+    skin: oneOf(SKINS, saved.skin) ?? 'sand',
+    face: oneOf(FACES, saved.face) ?? 'cheerful',
+    hair: oneOf(HAIRS, saved.hair) ?? 'crop',
+    hairColour: oneOf(HAIR_COLOURS, saved.hairColour) ?? 'brown',
+    beard: oneOf(BEARDS, saved.beard) ?? 'none',
+    // Written only where the saved look had the key.
+    ...('scarf' in saved && { scarf: oneOf(SCARVES, saved.scarf) }),
+    gear: {},
+  };
+  const worn = saved.gear;
+  if (worn && typeof worn === 'object' && !Array.isArray(worn)) {
+    for (const { id: slot } of SLOTS) {
+      const item = (worn as Record<string, unknown>)[slot];
+      const found = GEAR.find((g) => g.id === item);
+      if (found && found.slot === slot && canWear(found, owned)) look.gear[slot] = found.id;
+    }
   }
-  const { dye, ...rest } = look;
-  return dye && owned.has(dye) ? { ...rest, gear, dye } : { ...rest, gear };
+  const dye = oneOf(DYES, saved.dye);
+  if (dye && owned.has(dye)) look.dye = dye;
+  return look;
 }
 
 /**
  * Reads someone else's look: a friend's, for their card and their house (fellowship-build.md
- * §1 trap 3). It is another person's input, so it goes through the same schema as your own,
+ * §1 trap 3). It is another person's input, so it goes through the same reader as your own,
  * and gear and dye are kept only if they exist in the catalog, in the right slot. Ownership
  * isn't checked: what a friend may wear is theirs to know.
  */
