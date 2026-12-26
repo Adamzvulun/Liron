@@ -462,6 +462,11 @@
 }
 
 @container (max-height: 19em) {
+  /* Set close: two lost saves at once still end under the buttons at the top (#1441). */
+  .corner__said {
+    line-height: 1.2;
+  }
+
   .corner__more {
     position: absolute;
     width: 1px;

@@ -2237,7 +2237,7 @@ test.describe('a save that outlasts its Decorate', () => {
     await stands(page, 'home:chest', [6, 6]);
   });
 
-  test('a save that lands and moves your seat gets you up, at the door', async ({ page }) => {
+  test('a save that fails and moves your seat back gets you up, at the door', async ({ page }) => {
     await signedIn(page, [], [], null, [], { owned: OWNED, home: CHAIR });
     await page.goto('/');
     await page.goto('/house?view=corner');
@@ -2250,22 +2250,23 @@ test.describe('a save that outlasts its Decorate', () => {
     const held = new Promise<void>((done) => (answer = done));
     await page.route('**/rest/v1/rpc/save_home', async (route) => {
       await held;
-      await route.fallback();
+      await route.fulfill({ status: 500, json: {} });
     });
     await button(page, 'Done').click();
     await leaveDecorate(page);
+    await stands(page, 'home-chair', [6, 7]);
     const news = await linesSaid(page, '.corner__news');
     await button(page, 'In this room').click();
     await button(page, 'Chair: sit down').click();
     await expect(scene(page)).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
     answer();
-    await stands(page, 'home-chair', [6, 7]);
+    await stands(page, 'home-chair', [2, 6]);
     await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
     await expect(scene(page)).toHaveAttribute('data-at', '0,4');
     await expect.poll(news).toEqual(['You sit down on the chair.', 'You get up.']);
   });
 
-  test('a save that lands and moves the seat you walk to stops you sitting there', async ({
+  test('a save that fails and moves the seat you walk to stops you sitting there', async ({
     page,
   }) => {
     await page.clock.install();
@@ -2281,17 +2282,18 @@ test.describe('a save that outlasts its Decorate', () => {
     const held = new Promise<void>((done) => (answer = done));
     await page.route('**/rest/v1/rpc/save_home', async (route) => {
       await held;
-      await route.fallback();
+      await route.fulfill({ status: 500, json: {} });
     });
     await button(page, 'Done').click();
     await leaveDecorate(page);
+    await stands(page, 'home-chair', [6, 7]);
     // The clock stands still, and the walk with it.
     await page.clock.pauseAt(Date.now() + 60_000);
     await button(page, 'In this room').click();
     await button(page, 'Chair: sit down').click();
     await expect(scene(page)).toHaveAttribute('data-walking', /.*/);
     answer();
-    await stands(page, 'home-chair', [6, 7]);
+    await stands(page, 'home-chair', [2, 6]);
     await page.clock.runFor(10_000);
     await expect(scene(page)).not.toHaveAttribute('data-walking', /.*/);
     await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);

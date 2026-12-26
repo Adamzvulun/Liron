@@ -74,7 +74,7 @@ import { besideIn, seatOn, standsFor } from './use.ts';
 import { artOf, pieceAt, REACH, SMALL, SMALL_REACH, within } from './hit.ts';
 import { CornerDecorate } from './CornerDecorate.tsx';
 import { cellName } from './decorate.ts';
-import { pendingSave, sendRoom, useLanded, useLostSave } from './lostSave.ts';
+import { pendingSave, sendRoom, usePending, useLanded, useLostSave } from './lostSave.ts';
 import { ROOF_OPENED, ROOF_YOURS, UNREAD_ROOF, useTold } from '../useRoof.ts';
 import { useCornerDecorate } from './useCornerDecorate.ts';
 import { MessageIcon } from '../../messages/MessageIcon.tsx';
@@ -167,11 +167,12 @@ export function CornerRoom({
   where = 'home',
   elsewhere = null,
   roofUnread,
+  roofLine = '',
   onSave,
   onReread,
   notice,
   onDecorated,
-  onDecorate,
+  onStep,
   over,
   note,
   sampleRoof,
@@ -196,16 +197,18 @@ export function CornerRoom({
   /** What is in the player's other room. Without it there is no Decorate: null while it is being
    * read, 'unread' when it can't be, which is said here. */
   elsewhere?: readonly string[] | 'unread' | null;
-  /** The roof couldn’t be read, so `elsewhere` is only what may be up there. */
-  roofUnread?: boolean;
+  /** The roof couldn’t be read, or not yet, so `elsewhere` is only what may be up there. */
+  roofUnread?: boolean | 'loading';
+  /** Why the roof isn’t here: it stays said for as long as that is so. */
+  roofLine?: string;
   /** Saves a decorated room (§6). */
   onSave?: (room: Layout, where: RoomId) => Promise<void>;
   /** A round with samples was saved: read the rooms again (#1249). */
   onReread?: () => void;
   /** Lines and cards of the app's own, under the room: it covers none of them. */
   notice?: ReactNode;
-  /** Decorate was pressed. */
-  onDecorate?: () => void;
+  /** You walked on or pressed Decorate: an older line is done with. */
+  onStep?: () => void;
   /** The room as Decorate left it, to be shown again after a climb. */
   onDecorated?: (room: Layout) => void;
   /** Lies over the room (the roof's offer). */
@@ -248,8 +251,11 @@ export function CornerRoom({
   const heading = `${whose} ${where === 'roof' ? 'roof' : visiting ? 'house' : 'House'}`;
   const uses = visiting ? VISITING : USES;
   // A room that can't be read shows walls and floor, and says so: no furniture is made up (#1387).
-  const [layout, setLayout] = useState<Layout | null>(null);
+  const [landedRoom, setLayout] = useState<Layout | null>(null);
   const [unreadHere, setUnread] = useState<boolean | 'saving'>(false);
+  // A save on its way is the room shown (#1441); should it fail, the last that landed is.
+  const coming = usePending(where);
+  const layout = (!visiting && !unreadHere && landedRoom && coming) || landedRoom;
   const wasRead = useRef(false);
   useEffect(() => {
     let live = true;
@@ -472,7 +478,7 @@ export function CornerRoom({
     frame.current = requestAnimationFrame(step);
   };
 
-  const { decorating, setDecorating, button: decorateButton } = useCornerDecorate();
+  const { decorating, setDecorating, button: decorateButton, wayOutRef } = useCornerDecorate();
   // What you last went to use: the gold button names it until you walk on or choose another.
   const [used, setUsed] = useState<string | null>(null);
   useEffect(() => {
@@ -515,6 +521,7 @@ export function CornerRoom({
   // Apart, so a line that comes second leaves the first as it is, and it isn't read again.
   const [lostRoom, hushRoom] = useTold(cozier, decorating);
   const [noted, hushNoted] = useTold(note ?? '', decorating);
+  const [roofTold] = useTold(roofLine, decorating);
   const hush = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(hush.current), []);
   const tell = (line: string) => {
@@ -546,6 +553,7 @@ export function CornerRoom({
       turned.current = null;
       hushRoom();
       hushNoted();
+      onStep?.();
     }
     setTo(cell);
     // A walk brings a slid view back to the figure: at once only with reduced motion.
@@ -751,7 +759,7 @@ export function CornerRoom({
     walk.current = arrive(walk.current);
     setListed(false);
     setCozier('');
-    onDecorate?.();
+    onStep?.();
     setDecorating(true);
   };
   /** The saved room is the room now; furniture may stand where you stood. */
@@ -775,10 +783,10 @@ export function CornerRoom({
    * The room has changed under you: your walk is left alone, if it still can be. Off a seat, or a
    * walk to one, that moved or went: you’d sit in the air.
    */
-  const settle = (room: Layout) => {
+  const settle = (room: Layout, old: Layout) => {
     const id = seat.current?.id ?? (then.current && used);
     const where = (l: Layout | null) => JSON.stringify(l?.pieces.find((p) => p.id === id));
-    const moved = !!id && where(room) !== where(layout);
+    const moved = !!id && where(room) !== where(old);
     if (moved) then.current = null;
     const [x, y] = walk.current.route.cells.at(-1) ?? door;
     if (!moved && walkable(room, grid)(x, y)) return;
@@ -790,9 +798,22 @@ export function CornerRoom({
     // Never your furniture in a friend’s house.
     if (visiting || !wasRead.current) return;
     setLayout(room);
-    settle(room);
   });
+  // The room shown changes as a save is sent, lands or fails: each time it is walked in anew.
+  const walkedIn = useRef(layout);
+  useEffect(() => {
+    if (decorating) return;
+    const was = walkedIn.current;
+    walkedIn.current = layout;
+    if (!was || !layout || was === layout) return;
+    settle(layout, was);
+    show();
+    // `settle` and `show` are this render’s own.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layout, decorating]);
   const decorated = (room: Layout) => {
+    // Late, you may have gone to the way out meanwhile: the focus stays on it.
+    wayOutRef.current = !!document.activeElement?.closest('.deco__head a');
     landed(room);
     toDoor();
     setDecorating(false);
@@ -968,6 +989,7 @@ export function CornerRoom({
   const named = (def: PieceDef) =>
     thingName(def, seated?.id === def.id && !seen.moving ? { ...uses, sit: 'get up' } : uses);
   const [listed, setListed] = useState(false);
+  const listName = where === 'roof' ? 'On the roof' : 'In this room';
   const cozy = held === null ? null : coziness(held);
   useLayoutEffect(() => {
     if (!listed) return;
@@ -1086,7 +1108,7 @@ export function CornerRoom({
     return (
       <CornerDecorate
         where={where}
-        layout={from ?? layout}
+        layout={from ?? landedRoom ?? layout}
         owned={owned}
         samples={samples}
         tall={byFinger ? place.tall : undefined}
@@ -1291,7 +1313,7 @@ export function CornerRoom({
                 aria-expanded={listed}
                 onClick={() => setListed((was) => !was)}
               >
-                In this room
+                {listName}
               </Button>
             )}
             {visiting && (
@@ -1301,7 +1323,7 @@ export function CornerRoom({
               </p>
             )}
             {listed && (
-              <nav ref={showFirst} className="corner__list" aria-label="In this room">
+              <nav ref={showFirst} className="corner__list" aria-label={listName}>
                 <ul>
                   {things.map((def) => (
                     <li key={def.id}>
@@ -1337,10 +1359,16 @@ export function CornerRoom({
                 <>
                   {lostRoom && <span>{lostRoom}</span>}
                   {lostRoom && noted && ' '}
-                  {/* Under the room’s own failure line, the roof’s would only move it. */}
-                  {noted && !(unreadHere && noted === UNREAD_ROOF) && (
+                  {noted && (
                     // “Decorate it” only where there is a Decorate to press.
                     <span>{canDecorate ? noted : noted.replace(ROOF_OPENED, ROOF_YOURS)}</span>
+                  )}
+                  {/* Under the room’s own failure line, the roof’s would only move it. */}
+                  {roofTold && !unreadHere && (layout || roofTold === UNREAD_ROOF) && (
+                    <span>
+                      {(lostRoom || noted) && ' '}
+                      {roofTold}
+                    </span>
                   )}
                 </>
               )}

@@ -16,6 +16,8 @@ import {
   editing,
   lift,
   piece,
+  pointOn,
+  press,
   said,
   stands,
   tapCell,
@@ -210,6 +212,29 @@ test.describe('E: the room shows what is being saved (#1441)', () => {
       await expect(button(page, 'Pick up the chair')).toHaveCount(0);
     });
   }
+});
+
+test('M1: while “Saving…”, the room takes no move that the answer would drop (#1441)', async ({
+  page,
+  isMobile,
+}) => {
+  await house(page);
+  await moveChest(page, isMobile);
+  const answer = await holdSave(page);
+  await button(page, 'Done').click();
+  await expect(button(page, 'Saving…')).toBeVisible();
+  // A pick and a set down, neither of which may happen.
+  const moved: Layout = {
+    ...STARTER,
+    pieces: STARTER.pieces.map((p) => (p.id === 'home:chest' ? at(p.id, 6, 6) : p)),
+  };
+  await press(page, isMobile, await pointOn(page, isMobile, moved, 'home:chest'));
+  await tapCell(page, isMobile, [5, 7]);
+  await aMoment(page);
+  await expect(button(page, 'Put it back')).toHaveCount(0);
+  await stands(page, 'home:chest', [6, 6]);
+  await answer(true);
+  await expect(button(page, 'Decorate')).toBeVisible();
 });
 
 /** The Wardrobe from the room, a new hair picked and saved, then closed again. */

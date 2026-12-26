@@ -1,6 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { reportError } from './errorReport.ts';
 import { PlacePicture } from './places/PlacePicture.tsx';
+import { BackLink } from './ui/BackLink.tsx';
 import { Reload } from './ui/Reload.tsx';
 import { reloadIfStale } from './staleTab.ts';
 
@@ -62,7 +63,8 @@ export class ErrorBoundary extends Component<
  * (review, 2026-11-15). A failed load stays failed until the page reloads, so it offers that.
  */
 export class PlaceBoundary extends Component<
-  { children: ReactNode; what?: string },
+  /** `back` where the place has no screen of its own around it: the card brings the way back. */
+  { children: ReactNode; what?: string; back?: boolean },
   { failed: boolean }
 > {
   state = { failed: false };
@@ -79,11 +81,21 @@ export class PlaceBoundary extends Component<
 
   render() {
     if (!this.state.failed) return this.props.children;
-    return (
-      <p className="place__loading" role="alert">
+    const card = (
+      <p
+        className={this.props.back ? 'place-screen__soon wood-board' : 'place__loading'}
+        role="alert"
+      >
         {this.props.what ?? 'This place'} couldn’t open.{' '}
         <Reload anyway calm="Your saved progress is safe." />
       </p>
+    );
+    if (!this.props.back) return card;
+    return (
+      <main className="place-screen" data-ground="cobble">
+        <BackLink href="/">← Back to the square</BackLink>
+        {card}
+      </main>
     );
   }
 }

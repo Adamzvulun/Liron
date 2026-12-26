@@ -2,9 +2,11 @@
 // open it, what was said about it, and which of the two rooms you're in.
 import { useEffect, useRef, useState } from 'react';
 import { sampleRoofs } from '../fellowship/samples.ts';
+import { SAVE_WAIT_MS } from './savesFirst.ts';
 import { parseLayout, ROOF_PRICE, type Layout, type RoomId } from './layout.ts';
 
 export const UNREAD_ROOF = 'Couldn’t read your roof. Reload the page to try again.';
+export const READING_ROOF = 'Your roof is still being read.';
 /** Here, not in player.ts: the first load has no room for it. */
 export const UNREAD_PURSE = 'Your records couldn’t be read. Check your connection.';
 export const ROOF_YOURS = 'The roof is yours.';
@@ -78,6 +80,10 @@ export function useRoof(
   const [said, setSaid] = useState('');
   const [asking, setAsking] = useState(false);
   const [opening, setOpening] = useState(false);
+  // No answer to the purchase yet: the offer says so and can be pressed again (the server
+  // takes the price once, open_roof).
+  const [late, setLate] = useState(false);
+  const tries = useRef(0);
   // The keeper's sample of a roof that isn't open (#1249): set with the roof, from the read itself.
   const [sample, setSample] = useState(false);
   const [reads, setReads] = useState(0);
@@ -129,11 +135,22 @@ export function useRoof(
 
   const open = async () => {
     if (!onOpenRoof) return;
+    const mine = ++tries.current;
     setOpening(true);
+    setLate(false);
     // The same refusal twice is still news the second time.
     setSaid('');
     const left = gone();
+    const wait = setTimeout(() => {
+      setOpening(false);
+      setLate(true);
+    }, SAVE_WAIT_MS);
     const no = await onOpenRoof();
+    clearTimeout(wait);
+    // A newer press has its own answer to come: an older failure says nothing.
+    if (mine !== tries.current && no !== null) return void left();
+    setOpening(true);
+    setLate(false);
     // '' is a lost answer with the gems unread too (player.ts).
     const why = no === '' ? UNREAD_PURSE : no;
     // The offer stays, and stays busy, until the new roof is read: it can't be bought again. Read
@@ -191,6 +208,7 @@ export function useRoof(
     asking,
     setAsking,
     opening,
+    late,
     open,
     climb,
   };

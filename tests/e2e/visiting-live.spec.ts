@@ -100,9 +100,9 @@ async function tapSquare(page: Page, square: Square) {
 
 /** Picks a thing from "In this room", kept behind its button. */
 async function pick(page: Page, name: string) {
-  await page.getByRole('button', { name: 'In this room', exact: true }).click();
+  await page.getByRole('button', { name: /^(In this room|On the roof)$/ }).click();
   await page
-    .getByRole('navigation', { name: 'In this room' })
+    .getByRole('navigation', { name: /^(In this room|On the roof)$/ })
     .getByRole('button', { name, exact: true })
     .click();
 }
@@ -599,7 +599,7 @@ test.describe('a friend in the corner room (#1026)', () => {
       ).toEqual([]);
     };
     await check('their room');
-    await guest.getByRole('button', { name: 'In this room', exact: true }).click();
+    await guest.getByRole('button', { name: /^(In this room|On the roof)$/ }).click();
     await check('with the list');
     await guest.getByRole('button', { name: 'Letterbox: leave a note', exact: true }).click();
     await expect(guest.getByRole('dialog', { name: 'Basma’s letterbox' })).toBeVisible({
@@ -1252,9 +1252,11 @@ test.describe('the corner room before the switch (#1332)', () => {
       const over = await overFigure(me(host));
       expect(over.filter((line) => !/^Coziness:.*: [0-4]px²$/.test(line))).toEqual([]);
       expect(await reached(host)).toEqual([]);
-      const list = host.getByRole('button', { name: 'In this room' });
+      const list = host.getByRole('button', { name: /^(In this room|On the roof)$/ });
       await list.click();
-      await expect(host.getByRole('navigation', { name: 'In this room' })).toBeVisible();
+      await expect(
+        host.getByRole('navigation', { name: /^(In this room|On the roof)$/ }),
+      ).toBeVisible();
       // Each line at the foot shows whole or not at all.
       const cut = await host.evaluate(() => {
         const a = (document.querySelector('.corner__list') as HTMLElement).getBoundingClientRect();
