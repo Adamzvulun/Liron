@@ -131,8 +131,9 @@ export function TowerHall({ api }: { api: SubjectApi }) {
       <RetryBoundary key={view}>
         <RoadGuide
           view={view}
-          names={DOOR_NAMES} visiting={over}
-         
+          names={DOOR_NAMES}
+          visiting={over}
+
           loadState={loadState}
           read={readRoad}
           go={go}
