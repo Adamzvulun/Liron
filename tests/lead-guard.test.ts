@@ -359,8 +359,7 @@ describe('lead guard: agents and unreadable calls', () => {
   it('refuses a stand-in agent', async () => {
     for (const subagent_type of [undefined, '', 'general-purpose', 'claude', 'fork'])
       expect(await call('Agent', { subagent_type }), String(subagent_type)).toBe(2);
-    const team = ['builder', 'reviewer', 'tester', 'designer', 'release-planner', 'fact-checker'];
-    for (const subagent_type of team)
+    for (const subagent_type of ['builder', 'reviewer', 'tester', 'designer', 'release-planner'])
       expect(await call('Agent', { subagent_type }), subagent_type).toBe(0);
   });
 

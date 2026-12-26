@@ -42,6 +42,7 @@ Bash)
   path='/?(repos|search)/[A-Za-z0-9_./?=:+,-]*'
   filter="'[^']*'|\"[^\"]*\"|\\.[][A-Za-z0-9_.]*" # unquoted starts with a dot, so no glob makes a flag
   gh_read="^ *gh +api( +(--paginate|(--jq|-q) +($filter)|$path|'$path'|\"$path\"))+ *\$"
+  dots='/\.\.($|[/? "'\''])' # a whole `..` segment would step out of repos/ and search/; dev...main stays
   env_word='(^|[^A-Za-z0-9_.])env($|[^A-Za-z0-9_])' # jq's env would print the session's tokens
   IFS='|' read -ra parts <<<"$cmd"
   for p in "${parts[@]}"; do
@@ -59,8 +60,8 @@ Bash)
       ;;
     wc | ls | cat | head | tail | grep) ;;
     gh) [ "$3" = --gh-reads ] || { echo "blocked: 'gh' isn't on this agent's read-only list" >&2; exit 2; }
-      [[ $p =~ $gh_read && ! $p =~ $env_word ]] ||
-      { echo "blocked: only 'gh api [--paginate] [--jq <filter>] repos/...' (no other flag, no pipe or env in the filter)" >&2; exit 2; } ;;
+      [[ $p =~ $gh_read && ! $p =~ $env_word && ! $p =~ $dots ]] ||
+      { echo "blocked: only 'gh api [--paginate] [--jq <filter>] repos/...' (no other flag, no .. in the path, no pipe or env in the filter)" >&2; exit 2; } ;;
     *) echo "blocked: '${w[0]}' isn't on this agent's read-only list" >&2; exit 2 ;;
     esac
   done
