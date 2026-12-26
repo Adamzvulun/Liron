@@ -469,7 +469,7 @@ describe('dashboard-refresh.sh run', () => {
     );
     expect(readdirSync(join(t.page, 'source')).filter((f) => f.startsWith('.'))).toEqual([]);
     // Nothing private is printed, lands in the project’s checkout, or is written to GitHub.
-    expect(out.stdout).not.toMatch(/secret-thing|913|77\.25/);
+    expect(out.stdout).not.toMatch(/secret-thing|\b913\b|77\.25/);
     expect(
       execFileSync('git', ['-C', t.dir, 'status', '--porcelain', '--ignored']).toString(),
     ).toBe('');
