@@ -1,11 +1,11 @@
 // Building a copy run (docs/game/morse-lessons.md): random groups of 5 from the unlocked
-// characters, enough to fill about two minutes of sound at the current speed.
+// characters, enough to fill about one minute of sound at the current speed.
 
 import { schedule, type Speed } from '../timing.ts';
 
 export const GROUP_SIZE = 5;
 /** Sound per run, in seconds. Two runs in a row is the gate (ADR 0028). */
-export const RUN_SECONDS = 120;
+export const RUN_SECONDS = 60;
 /** Share of the run given to the newest character while it's new. */
 export const NEW_CHAR_SHARE = 0.25;
 
