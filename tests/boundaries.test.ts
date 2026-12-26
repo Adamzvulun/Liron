@@ -134,3 +134,28 @@ describe('subject boundaries', () => {
     expect(violations(file, `import { subjects } from '../subjects/index.ts';`)).toEqual([]);
   });
 });
+
+// The first load has no zod (#1611): one static import anywhere in it brings the library back.
+describe('the first load', () => {
+  // Static imports and re-exports only: `import type` is erased and `import()` loads later.
+  const STATIC = /^(?:import|export)(?!\s+type\b)(?:\s+[^'";]*?\s+from)?\s*['"]([^'"]+)['"]/gm;
+
+  it('reaches no zod from main.tsx', () => {
+    const seen = new Set([join(SRC, 'main.tsx')]);
+    const zod: string[] = [];
+    // A relative import the walk can’t follow would hide whatever is behind it.
+    const unfollowed: string[] = [];
+    for (const file of seen) {
+      for (const [, spec = ''] of readFileSync(file, 'utf8').matchAll(STATIC)) {
+        if (/^zod\b/.test(spec)) zod.push(relative(SRC, file));
+        if (!spec.startsWith('.')) continue;
+        if (/\.tsx?$/.test(spec)) seen.add(resolve(dirname(file), spec));
+        else if (!/\.(css|json)$/.test(spec)) unfollowed.push(`${relative(SRC, file)}: ${spec}`);
+      }
+    }
+    // The walk got past main.tsx.
+    expect(seen).toContain(join(CORE, 'progress', 'subjectApi.ts'));
+    expect(unfollowed).toEqual([]);
+    expect(zod).toEqual([]);
+  });
+});

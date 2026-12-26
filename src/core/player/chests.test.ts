@@ -8,6 +8,7 @@ const tower: SubjectInfo = {
   id: 'morse',
   place: 'Signal Tower',
   tagline: 't',
+  teaches: 't',
   guildColor: 'red',
   building: 'tower',
 };
