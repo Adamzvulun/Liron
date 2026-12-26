@@ -8,6 +8,7 @@ import { supabase } from '../auth/supabase.ts';
 import { dayText, initials, searchPlayers, type Player } from './players.ts';
 import { PlayerRoads } from './Progress.tsx';
 import { PlayerActions } from './PlayerActions.tsx';
+import { PlayerHistory, Where } from './PlayerHistory.tsx';
 import { playerRoads, type ProgressRow } from './progress.ts';
 
 type Roads = Awaited<ReturnType<typeof playerRoads>> | 'loading' | 'error';
@@ -118,6 +119,8 @@ export function PlayerPage({
   onBack,
   onManaged,
   onGifted,
+  changes = 0,
+  onChanged,
   active = true,
 }: {
   player: Player;
@@ -127,6 +130,9 @@ export function PlayerPage({
   active?: boolean;
   onManaged?: (action: 'ban' | 'unban' | 'delete') => void;
   onGifted?: () => void;
+  changes?: number;
+  /** An action on this page was answered: what is shown about them may be old. */
+  onChanged?: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -160,6 +166,8 @@ export function PlayerPage({
           Level {player.level} · {player.gold.toLocaleString('en-US')} gold · Gems: {player.gems}
         </p>
       </section>
+      {typeof roads !== 'string' && <Where roads={roads} />}
+      <PlayerHistory player={player.id} changes={changes} />
       <h3 className="admin-keeper__h">Roads</h3>
       {roads === 'loading' ? (
         <p role="status">Loading the roads…</p>
@@ -174,6 +182,7 @@ export function PlayerPage({
         roads={subjects.map((s) => ({ subject: s.id }))}
         onManaged={onManaged}
         onGifted={onGifted}
+        onChanged={onChanged}
       />
     </div>
   );
@@ -187,6 +196,7 @@ export function Players({ active = true }: { active?: boolean }) {
   const [open, setOpen] = useState<Player | null>(null);
   const [roads, setRoads] = useState<{ id: string; roads: Roads } | null>(null);
   const [gifts, setGifts] = useState(0);
+  const [changes, setChanges] = useState(0);
   const room = useContext(RoomContext);
   // Leaving their page forgets them: Forward must not bring a deleted player back.
   const [opened, setOpened] = useState(id);
@@ -213,17 +223,25 @@ export function Players({ active = true }: { active?: boolean }) {
   useEffect(() => {
     if (!supabase || !id) return;
     let live = true;
-    const got = (r: Roads) => live && setRoads({ id, roads: r });
+    // A failed ask again leaves the roads already shown.
+    const got = (r: Roads) =>
+      live &&
+      setRoads((old) =>
+        r === 'error' && old?.id === id && old.roads !== 'error' ? old : { id, roads: r },
+      );
     void Promise.resolve(supabase.rpc('admin_player_progress', { p_id: id }))
       .then(({ data, error }) => {
         if (error || !data) throw new Error('no roads');
         return playerRoads(data as ProgressRow[], subjects);
       })
-      .then(got, () => got('error'));
+      .then(got, (e: unknown) => {
+        console.warn('player: roads', e);
+        got('error');
+      });
     return () => {
       live = false;
     };
-  }, [id]);
+  }, [id, changes]);
   // An entry for someone who isn't there (gone since, or the list didn't load): step off it.
   const nobody = !!id && !shown && list !== null;
   useEffect(() => {
@@ -258,6 +276,8 @@ export function Players({ active = true }: { active?: boolean }) {
           active={active}
           roads={roads?.id === id ? roads.roads : 'loading'}
           onGifted={() => setGifts((n) => n + 1)}
+          changes={changes}
+          onChanged={() => setChanges((n) => n + 1)}
           onBack={() => (room ? room.ask(1) : window.history.back())}
           onManaged={(action) => {
             // Keep the list true without a reload: a deleted player leaves it, a switch flips its flag.

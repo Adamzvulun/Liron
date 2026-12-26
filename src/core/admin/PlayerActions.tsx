@@ -264,6 +264,7 @@ export function PlayerActions({
   client = supabase,
   onManaged,
   onGifted,
+  onChanged,
 }: {
   player: string;
   name: string;
@@ -273,6 +274,8 @@ export function PlayerActions({
   onManaged?: (action: 'ban' | 'unban' | 'delete') => void;
   /** A gift was paid: the amounts shown are old. */
   onGifted?: () => void;
+  /** A gift, reset or access switch was answered, or wasn't: it may have gone through either way. */
+  onChanged?: () => void;
 }) {
   const [asking, setAsking] = useState<string | null>(null);
   const [form, setForm] = useState({ gold: '', gems: '', note: '' });
@@ -349,7 +352,10 @@ export function PlayerActions({
                     : 'Couldn’t do that. Try again later.',
         });
       })
-      .finally(() => setBusy(false));
+      .finally(() => {
+        setBusy(false);
+        if (action !== 'delete') onChanged?.();
+      });
   };
   const run = (fn: string, a: Record<string, unknown>, ok: string) => {
     if (!client || busy) return; // a double tap sends once
@@ -374,7 +380,10 @@ export function PlayerActions({
                 : refusalText(message),
         });
       })
-      .finally(() => setBusy(false));
+      .finally(() => {
+        setBusy(false);
+        onChanged?.();
+      });
   };
   const give = () => {
     if (!client || busy || !args) return; // a double tap sends once
@@ -421,6 +430,7 @@ export function PlayerActions({
       .finally(() => {
         setBusy(false);
         setGiving(false);
+        onChanged?.();
       });
   };
   return (

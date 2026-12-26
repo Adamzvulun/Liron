@@ -587,6 +587,11 @@
   overflow-wrap: anywhere;
 }
 
+.admin__entry:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: 2px;
+}
+
 .admin__entry::before {
   content: '';
   position: absolute;
