@@ -141,3 +141,16 @@ describe('the browser tests’ parts', () => {
     );
   });
 });
+
+describe('a stalled or crawling fetch (#1573)', () => {
+  it('is given up by git in every job, and no job or step sets another limit', () => {
+    // Every line that sets either one, wherever it is: the workflow’s own two and no other.
+    const lines = yml.match(/^(?![ \t]*#).*GIT_HTTP_LOW_SPEED.*$/gm);
+    expect(lines?.map((line) => line.replace(/ *#.*/, ''))).toEqual([
+      '  GIT_HTTP_LOW_SPEED_LIMIT: 1000000',
+      '  GIT_HTTP_LOW_SPEED_TIME: 30',
+    ]);
+    // And those two are in the top-level `env`.
+    expect(/^env:\n((?: {2}.*\n)+)/m.exec(yml)?.[1]).toContain('GIT_HTTP_LOW_SPEED_TIME: 30');
+  });
+});
