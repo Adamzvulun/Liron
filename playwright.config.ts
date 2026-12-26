@@ -66,6 +66,8 @@ export const PHONE_SPECS = [
   'messages',
   'milestone-check',
   'morse-hall',
+  'morse-key-in-sight',
+  'morse-key-window',
   'morse-large-text',
   'morse-lesson',
   'morse-recognition',

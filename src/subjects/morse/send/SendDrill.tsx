@@ -365,6 +365,30 @@ export function Keying({
     onDone(marks, (last.up - (started.current ?? last.down)) / 1000);
   };
 
+  // The text moves along with the player: the row of the letter asked for is on top of its
+  // window, or second where three rows show. It waits a moment, so the last letter's mark is seen.
+  const words = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const box = words.current;
+    const letters = box?.querySelectorAll<HTMLElement>('.send__char');
+    const here = letters?.[Math.min(sent.length, letters.length - 1)];
+    if (!box || !here) return;
+    const follow = () => {
+      const row = here.offsetHeight + parseFloat(getComputedStyle(box).rowGap);
+      box.scrollTop = here.offsetTop - (box.clientHeight > 3 * here.offsetHeight ? row : 0);
+    };
+    const seen =
+      here.offsetTop >= box.scrollTop &&
+      here.offsetTop + here.offsetHeight <= box.scrollTop + box.clientHeight;
+    const wait = setTimeout(follow, seen ? 300 : 0);
+    window.addEventListener('resize', follow);
+    return () => {
+      clearTimeout(wait);
+      window.removeEventListener('resize', follow);
+    };
+    // decoded.text: every letter read brings back a window the player scrolled.
+  }, [sent.length, decoded.text, text]);
+
   let i = 0;
   return (
     <div className="lesson__card wood-board send__desk">
@@ -372,7 +396,13 @@ export function Keying({
         {onEdge ? 'Your key' : free ? 'Key your own words' : 'Key this'}
       </p>
       {!free && (
-        <p className="send__target" aria-label={`Key: ${text}`}>
+        <p
+          className="send__target"
+          ref={words}
+          tabIndex={0}
+          role="group"
+          aria-label={`Key: ${text}`}
+        >
           {text.split(' ').map((group, g) => (
             <span key={g} className="send__group">
               {sendable(group).map((c, k) => {
@@ -430,6 +460,16 @@ export function Keying({
         </span>
       </button>
       <div className="lesson__actions">
+        <Button
+          kind="plain"
+          onClick={() => {
+            setMarks([]);
+            // On the wire the clock runs on: the friend's playback is timed by it.
+            if (!onEdge) started.current = null;
+          }}
+        >
+          {onEdge ? 'Clear' : 'Start over'}
+        </Button>
         {!free && (
           <Button
             kind="plain"
@@ -443,16 +483,6 @@ export function Keying({
             Hear it
           </Button>
         )}
-        <Button
-          kind="plain"
-          onClick={() => {
-            setMarks([]);
-            // On the wire the clock runs on: the friend's playback is timed by it.
-            if (!onEdge) started.current = null;
-          }}
-        >
-          {onEdge ? 'Clear' : 'Start over'}
-        </Button>
         {!onEdge && (
           <Button onClick={finishNow} disabled={!marks.length}>
             Done

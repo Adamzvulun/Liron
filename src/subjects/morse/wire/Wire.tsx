@@ -198,7 +198,7 @@ function Line({
         aria-live="polite"
       >
         <span className="wire__lamp" aria-hidden="true" />
-        {stateLine(state, friend)}
+        <span className="wire__words">{stateLine(state, friend)}</span>
       </p>
       <div className="lesson__card wood-board wire__theirs">
         <p className="send__read" aria-live="polite">
