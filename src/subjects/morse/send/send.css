@@ -116,7 +116,8 @@
 }
 
 /* Without Hear it (your own words, the wire), a slip under the key's middle must land on nothing:
-   the buttons keep to the two ends, and their words wrap before they reach the middle (#1598).
+   the buttons keep to the two ends, and their words wrap well short of the middle: a finger near a
+   button presses it (#1598).
    A button that wraps does not make its neighbor taller, which pushed Done off a small screen. */
 .send__desk .lesson__actions.is-ends {
   flex-wrap: nowrap;
@@ -125,7 +126,7 @@
 
   > .btn {
     min-width: 0;
-    max-width: 45%;
+    max-width: 40%;
     overflow-wrap: anywhere;
   }
 }

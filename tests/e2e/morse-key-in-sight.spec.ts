@@ -1290,4 +1290,41 @@ test.describe('A slip under the key loses nothing (#1598)', () => {
           await expect(button(page, still)).toBeVisible();
           await expect(mine).toHaveText(read, { useInnerText: true });
         });
+
+  // A phone gives a tap near a button to that button, which a mouse click never shows.
+  for (const [place, open, still, width, height, percent] of [
+    ['your own news', openNews, 'Skip: no news today', 320, 568, 150],
+    ['your own news', openNews, 'Skip: no news today', 320, 568, 200],
+    ['your own news', openNews, 'Skip: no news today', 393, 659, 200],
+    ['the wire', openWire, 'Hang up', 320, 568, 200],
+  ] as const)
+    test(`${place}, a finger (${width}x${height}, ${percent}% text)`, async ({ page }, info) => {
+      onPhoneOnly(info);
+      await page.setViewportSize({ width, height });
+      await open(page);
+      await page.addStyleTag({
+        content: `:root { font-size: ${(112.5 * percent) / 100}% !important }`,
+      });
+      await page.evaluate(() => document.fonts.ready);
+      const mine = page.locator('.send__desk .send__read-text');
+      await (
+        await hand(page)
+      )('EEE');
+      await expect(mine).toHaveText(/E/);
+      await page.waitForTimeout(800);
+      const read = await mine.innerText();
+      for (const aside of [0, -10, 10]) {
+        await key(page).evaluate((el) =>
+          el.scrollIntoView({ block: 'center', behavior: 'instant' }),
+        );
+        const pad = await key(page).boundingBox();
+        if (!pad) throw new Error('no key');
+        const [x, y] = [pad.x + pad.width / 2 + aside, pad.y + pad.height + 30];
+        expect(y, 'the tap is on the screen').toBeLessThan(height);
+        await page.touchscreen.tap(x, y);
+        await page.waitForTimeout(300);
+        await expect(button(page, still), `${aside} px aside`).toBeVisible();
+        await expect(mine, `${aside} px aside`).toHaveText(read, { useInnerText: true });
+      }
+    });
 });
