@@ -15,6 +15,9 @@ type State = LogEntry[] | 'loading' | 'error';
 const WORDS: Partial<Record<string, string>> = {
   close_message: 'Closed a message',
   delete_message: 'Deleted a message',
+  // The switches' flips (#862).
+  service_rest: 'Switched off',
+  service_wake: 'Switched on',
 };
 
 const dayTitle = (at: string) =>

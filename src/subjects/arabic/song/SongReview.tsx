@@ -104,6 +104,7 @@ const SING_PROBLEM: Record<string, string> = {
   'not-set-up': 'The listening isn’t set up here yet.',
   'signed-out': 'Singing checks need a signed-in account.',
   'not-allowed': 'Singing checks need a signed-in account.',
+  resting: 'The singing check is resting for now. You can go on without it.',
 };
 
 /** Sing the line back (#785): one recording goes to Groq like "Say it"; heard or not, no score. */
