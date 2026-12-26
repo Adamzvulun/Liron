@@ -171,6 +171,24 @@ test('Your journey claims nothing that wasn’t played, and offers one skipped t
   expect(calls.filter((c) => c.rpc === 'save_subject_state')).toEqual([]);
 });
 
+test('a skipped lesson played to its end offers “Play once more”, never “again”', async ({
+  page,
+}) => {
+  await readyToRun(page);
+  await signedIn(page, [], [], { ...PLACED, met: [...'KMURESNAPTLWI.JZ='] });
+  await page.goto('/signal-tower');
+  await toJourney(page);
+  await openChapter(page, CH1);
+  await press(page, button(page, 'Play: Lamp U'));
+  await press(page, button(page, 'Begin'));
+  await expect(async () => {
+    await page.clock.runFor(1200);
+    await expect(page.getByText('Session done', { exact: true })).toBeVisible({ timeout: 100 });
+  }).toPass({ intervals: [100], timeout: 20_000 });
+  await expect(button(page, 'Play once more')).toBeVisible();
+  await expect(button(page, 'Play again')).toHaveCount(0);
+});
+
 test('the skipped trials, passed from the journey in order: each pays, the lessons stay put', async ({
   page,
 }) => {
@@ -278,6 +296,29 @@ test('a gate waits while two trials are skipped: each has its own door, and the 
   const result = page.getByRole('region', { name: /^Trial: / });
   await expect(result).toContainText(
     'This trial’s chest comes once you pass the earlier trials too. They’re in Your journey.',
+  );
+});
+
+test('one earlier trial skipped: the chest waits for “it”', async ({ page }) => {
+  test.setTimeout(90_000);
+  await readyToRun(page);
+  // Placed at chapter 2, and every lamp of it lit since: only the first trial was skipped.
+  await signedIn(page, [], [], { unlocked: 16, placed: 8 });
+  await page.goto('/signal-tower');
+  await press(page, button(page, /Face The Warden of the Stair/));
+  await copy(page, 'Face the trial', true);
+  await expect(page.getByRole('region', { name: /^Trial: / })).toContainText(
+    'This trial’s chest comes once you pass the earlier trial too. It’s in Your journey.',
+  );
+});
+
+test('a message sent from a skipped trial says so', async ({ page }) => {
+  await signedIn(page, [], [], PLACED);
+  await page.goto('/signal-tower?open=skipped');
+  await expect(trialHeading(page, 'The Gatekeeper')).toBeVisible();
+  await press(page, button(page, 'Report a problem or send an idea'));
+  await expect(page.getByRole('dialog').locator('strong')).toHaveText(
+    'Signal Tower, chapter 3, A skipped trial',
   );
 });
 

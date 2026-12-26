@@ -42,7 +42,7 @@ An `ol` with real numbers (`<li value={14}>`), so a gap shows what was skipped.
 - A ten, opened: `border-left: 2px solid var(--board-dash)`, `padding: 0 0 var(--space-3) var(--space-3)`.
 - `.playing-again`: centered, `fit-content`, `--board`, `--cream`, `--radius-small`, padding `--space-1` `--space-3`, `--text-sm` 700, `--space-3` below.
 
-## A player placed further on (#1548)
+## A player placed further on (#1548, #1550)
 - A step before the start that was never done (`skipped`) shows no story, and its button says “Play” or “Visit”, without “again”; played, the line reads “Practice: your road stays where it is.” and the end offers “Play once more”.
 - The first skipped trial has “Face the trial”, taken for real; the later ones have no button yet.
 - A chapter with such steps says “Before your start”, or “3 of 11 steps done · the rest before your start”, never “All … done”; a finished road then says it has reached its end, not that you walked it all.
@@ -52,6 +52,9 @@ An `ol` with real numbers (`<li value={14}>`), so a gap shows what was skipped.
 - **The end** keeps the lesson's own card: "Session done", the score, a line, what was missed (a copy run always shows its letters). The line is the one practice rounds have: "Sharp. Those letters are settling in." from 90%, else "Good practice. The letters you missed are below." Phrases, word chapters and a regular's trial say "Those words", sound pairs "Those sounds"; a contact "Sharp. That contact went well." Under 90% these say "Good practice. What you missed is below." The line turns on the percent as printed. A copy run with extra letters also shows "N of M right · K extra" under its score, and with every letter right but under 90%: "Good practice. You typed more letters than were sent."
 - Then `lesson__actions`: "Back to your journey" (gold, the way on), "Play again" (`plain`). No `NextStep`, no XP line.
 - The journey comes back with the same rows open, scrolled to that step, the focus on its button.
+
+## The keeper's Open (#1554)
+The Test tab's **Open** plays any step, finished or not, at `<hall>?step=<step id>`, in place of the hall and in the same frame as Playing again (`core/road/Playing.tsx`). The way back says "← Keeper’s room" and the line "Opened from the keeper’s room: nothing here is saved." Start screens show as a first meeting; ends are a replay's, with "Back to the keeper’s room", and show no XP or pass. A step the account can't use says why instead. Nothing is saved, minutes included (`openedApi`); the AI partner is the real one.
 
 ## Don't
 - List chapters not reached, or show their titles, stories or a lock.

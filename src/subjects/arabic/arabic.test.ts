@@ -542,4 +542,23 @@ describe('reporting a session', () => {
     await reportSession(api, guest, answers.slice(0, 1), 0, 60, undefined, false);
     expect(reports).toEqual([expect.objectContaining({ events: [] })]);
   });
+
+  it('sends the trials that don’t fit one save only for a round that counts (#1550)', async () => {
+    // Placed, and the pass of trial 2 fills the gap before 59 more.
+    const trials = Array.from({ length: 59 }, (_, i) => i + 2);
+    const placed = { ...NEW_PROGRESS, guest: true, placed: 1 };
+    const next = { ...placed, words: { ...placed.words, trials } };
+    const saves = async (counts: boolean) => {
+      const sent: unknown[][] = [];
+      const api = {
+        saveSession: async (r: { events: unknown[] }) => void sent.push(r.events),
+      } as unknown as SubjectApi;
+      await reportSession(api, next, answers, 0, 60, undefined, counts, 2);
+      return sent;
+    };
+    expect(await saves(false)).toEqual([[]]);
+    const counted = await saves(true);
+    expect(counted).toHaveLength(2);
+    expect(counted[1]).toEqual(Array.from({ length: 15 }, (_, i) => ({ kind: `trial-${i + 46}` })));
+  });
 });

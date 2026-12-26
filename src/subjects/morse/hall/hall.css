@@ -72,18 +72,3 @@
     color: HighlightText;
   }
 }
-
-/* The way back under the dial (#1548), and its question. */
-.tower__back {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.tower__back-ways {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-}

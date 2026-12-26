@@ -12,7 +12,7 @@ import { LESSONS } from './letters.ts';
 import { atLevel } from './level.ts';
 import { marksOfLesson } from './marks.ts';
 import { CoffeeCorner } from './phrases/CoffeeCorner.tsx';
-import { parseProgress, type ArabicProgress } from './progress.ts';
+import { parseProgress, skippedTrials, type ArabicProgress } from './progress.ts';
 import { REGULARS } from './questline.ts';
 import {
   ARABIC_CHECKS,
@@ -20,6 +20,7 @@ import {
   ARABIC_ROAD_CHAPTERS,
   arabicDone,
   arabicRoad,
+  arabicSkipped,
 } from './road.ts';
 
 /** The lesson that plays a finished step again, and the progress it is played with. */
@@ -57,6 +58,8 @@ function replayOf(step: RoadStep, p: ArabicProgress): Omit<Replay, 'place'> | nu
 /** How a finished step is gone to again (core/road/replay.ts says how to give a Replay). */
 export function arabicAgain(step: RoadStep, p: ArabicProgress): Again {
   if (step.kind === 'rank') return null;
+  // A skipped trial isn't played: it is faced for real (`face` below).
+  if (skippedTrials(p).some((n) => step.id === `trial:${n}`)) return null;
   const replay = replayOf(step, p);
   if (replay) return { ...replay, place: pictureOf(step.door) };
   // A lesson or trial with no Replay has no button: its room would count it again.
@@ -73,5 +76,8 @@ export const arabicJourney =
       chapters: ARABIC_ROAD_CHAPTERS,
       done: (step) => arabicDone(step, p),
       again: (step) => arabicAgain(step, p),
+      skipped: (step) => arabicSkipped(step, p),
+      // One at a time and in order: the database counts a trial only after the one before it.
+      face: (step) => (step.id === `trial:${skippedTrials(p)[0]}` ? 'skipped' : undefined),
     };
   };
