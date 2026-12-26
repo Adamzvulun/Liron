@@ -3,6 +3,7 @@
 import type { CoachTip, InnChatAsk, InnTurn } from '../../../core/partner.ts';
 import { TOLD_KEPT, type ArabicProgress } from '../progress.ts';
 import { REGULARS, regularStatus, type Regular } from '../questline.ts';
+import { wordsOpen } from '../progress.ts';
 import { inHebrewVowelled } from '../marks.ts';
 import { LETTERS } from '../letters.ts';
 import type { Item } from '../../../core/content/schema.ts';
@@ -26,7 +27,7 @@ export const typesHebrew = (p: ArabicProgress) => p.chat.hebrew ?? p.spelled < S
 
 /** Who sits at the table: the regular of your road now, and every regular whose trial you've passed. */
 export function regularsToTalkTo(p: ArabicProgress): Regular[] {
-  if (!p.guest) return [];
+  if (!wordsOpen(p)) return [];
   const now = regularStatus(p)?.regular;
   return REGULARS.filter((r) => r.number === now?.number || p.words.trials.includes(r.number));
 }

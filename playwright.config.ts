@@ -19,6 +19,7 @@ export const PHONE_SPECS = [
   'admin-history',
   'again-arabic',
   'again-morse',
+  'arabic-placed',
   'morse-placed',
   'morse-entrance',
   'admin-no-answer',
