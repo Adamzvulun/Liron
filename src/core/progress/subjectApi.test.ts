@@ -16,6 +16,16 @@ describe('subjectApi', () => {
     expect((await store.wallet()).xp).toBe(7);
   });
 
+  it('drops a state saved with keep: false that doesn’t get through (#1549)', async () => {
+    const store = memoryStore();
+    await store.saveState('morse', { unlocked: 2 });
+    const save = vi.spyOn(store, 'saveState').mockRejectedValueOnce(new Error('offline'));
+    const api = subjectApi({ id: 'morse' }, store);
+    await expect(api.saveState({ unlocked: 17 }, { keep: false })).rejects.toThrow('offline');
+    expect(save).toHaveBeenCalledOnce();
+    expect(await api.loadState()).toEqual({ unlocked: 2 });
+  });
+
   it('refuses invalid subject ids', () => {
     expect(() => subjectApi({ id: 'Morse' }, memoryStore())).toThrow(/Invalid subject id/);
   });

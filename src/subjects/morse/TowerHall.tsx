@@ -10,6 +10,7 @@ import { morseJourney } from './journey.tsx';
 import { useStation } from '../../core/station.ts';
 import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { KochLesson } from './lesson/Lesson.tsx';
+import { Entrance } from './lesson/Entrance.tsx';
 import { Recognition } from './recognition/Recognition.tsx';
 import { Trial } from './lesson/Trial.tsx';
 import { FarStation } from './qso/FarStation.tsx';
@@ -39,6 +40,7 @@ function readRoad(state: unknown): RoadReading {
 
 const DOORS: readonly HallDoor[] = [
   'koch',
+  'entrance',
   'recognition',
   'trial',
   'skipped',
@@ -59,7 +61,8 @@ const DOORS: readonly HallDoor[] = [
  * Codebook's words (#154), and the rank trials: the Lamp Signal (#175), the Night Watch (#179) and
  * the Far Station (#178), and the Radio Room on the air (E16). Opening a door with ?open=koch, ?open=recognition, ?open=trial,
  * ?open=sending, ?open=lamp, ?open=words, ?open=watch, ?open=far, ?open=radio or
- * ?open=skipped (the first trial a placed player was put past, #1548) in the address goes straight
+ * ?open=skipped (the first trial a placed player was put past, #1548) or ?open=entrance (the
+ * entrance test, #1549) in the address goes straight
  * there (for tests), and ?open=journey to the road’s own screen. For an admin, &level=<n> adds the lesson (koch, recognition) or chapter (trial, words)
  * to view; anyone else's is ignored. The finale, Forty Winters (task 4.2), opens with ?open=beacon.
  */
@@ -136,7 +139,8 @@ export function TowerHall({ api }: { api: SubjectApi }) {
       <RetryBoundary key={view}>
         <RoadGuide view={view} loadState={loadState} read={readRoad} go={go}>
           <Fragment key={round}>
-            {view === 'koch' && <KochLesson api={levelApi} />}
+            {view === 'koch' && <KochLesson api={levelApi} onTest={() => go('entrance')} />}
+            {view === 'entrance' && <Entrance api={api} onLeave={toHall} />}
             {view === 'recognition' && <Recognition api={levelApi} />}
             {view === 'sending' && <SendDrill api={api} onWire={() => go('wire')} />}
             {view === 'lamp' && <SendDrill api={api} start="lamp" />}

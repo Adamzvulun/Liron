@@ -175,6 +175,10 @@ export function pendingTrial(p: MorseProgress): Chapter | undefined {
   return undefined;
 }
 
+/** Morse isn't begun: only such a player is offered the entrance test (#1549). */
+export const notBegun = (p: MorseProgress) =>
+  p.unlocked === 2 && !p.placed && !p.runs && !p.trials.length;
+
 /** Starts a player who knows the first `known` letters at the lesson after them. Saves nothing. */
 export function place(p: MorseProgress, known: number): MorseProgress {
   if (known < 2) return { ...p, unlocked: 2, placed: 0 };

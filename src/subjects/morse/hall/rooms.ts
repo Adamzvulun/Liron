@@ -8,6 +8,7 @@ export type RoomId = 'ground' | 'lamp';
 /** Door to the station's point in places.json. */
 export const HOME: Partial<Record<string, string>> = {
   koch: 'lessons',
+  entrance: 'lessons',
   recognition: 'instant',
   trial: 'gate',
   skipped: 'gate',

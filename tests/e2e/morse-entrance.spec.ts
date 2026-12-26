@@ -458,7 +458,7 @@ for (const path of PATHS)
     await savedOnce(page, sent, at(path.known, path.wpm));
 
     if (!path.hall) {
-      await expect(button(page, /^Face .*The Beacon’s Answer$/)).toBeVisible();
+      await expect(button(page, /^Face The Beacon’s Answer/)).toBeVisible();
       return;
     }
     const [chapter, sign, next] = path.hall;
@@ -833,7 +833,13 @@ test('each card of the test passes an accessibility scan', async ({ page }) => {
     page,
     () => button(page, TEST).click(),
     30,
-    () => scan('a round'),
+    async () => {
+      // The clock is held for the round, and the scanner waits on timers: step it along.
+      let done = false;
+      const scanned = scan('a round').finally(() => (done = true));
+      while (!done) await page.clock.runFor(1);
+      await scanned;
+    },
   );
   const second = await between(page, 2);
   await scan('between rounds');

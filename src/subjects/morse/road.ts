@@ -379,11 +379,13 @@ function bestLine(door: string, p: MorseProgress): string | null {
 /** Where a player stands on The Silent Beacon, and the one thing to do now. */
 export function morseRoad(state: unknown, ctx: RoadContext): RoadAnswer {
   const p = parseProgress(state);
-  return answer(
+  const road = answer(
     QUESTLINE,
     MORSE_ROAD,
     MORSE_ROAD_CHAPTERS,
     walk(MORSE_ROAD, p, morseRules, ctx),
     () => meanwhile(p, ctx),
   );
+  // Placed: what is behind the start was never walked (#1549).
+  return p.placed ? { ...road, skipped: true } : road;
 }

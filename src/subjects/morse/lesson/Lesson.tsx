@@ -3,7 +3,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { charLabel, MORSE_CHARS } from '../code.ts';
 import { MorsePlayer } from '../player.ts';
 import { schedule } from '../timing.ts';
-import { buildRun, GROUP_SIZE, RUN_SECONDS } from './build.ts';
+import { buildRun, GROUP_SIZE, RUN_SECONDS, type RunPlan } from './build.ts';
 import {
   applyRun,
   pendingTrial,
@@ -11,6 +11,7 @@ import {
   isWarmup,
   newestChar,
   nextChar,
+  notBegun,
   parseProgress,
   reportRun,
   toMeet as charsToMeet,
@@ -24,6 +25,7 @@ import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
+import { guardTap } from '../../../core/player/useDialogFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
@@ -47,7 +49,7 @@ const runSeconds = () =>
     ? 4
     : RUN_SECONDS;
 
-export function KochLesson({ api }: { api: SubjectApi }) {
+export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => void }) {
   const player = useMemo(() => new MorsePlayer(), []);
   useEffect(() => () => player.close(), [player]);
   const [seconds] = useState(runSeconds);
@@ -171,6 +173,7 @@ export function KochLesson({ api }: { api: SubjectApi }) {
           allLit={progress.unlocked >= MORSE_CHARS.length}
           replay={replay}
           onBegin={begin}
+          onTest={!replay && notBegun(progress) ? onTest : undefined}
         />
       )}
       {stage.kind === 'meet' && (
@@ -233,6 +236,7 @@ function StartCard({
   allLit,
   replay,
   onBegin,
+  onTest,
 }: {
   lessonNo: number;
   newChars: string[];
@@ -245,6 +249,8 @@ function StartCard({
   /** A lamp played again: nothing here counts. */
   replay: boolean;
   onBegin: () => void;
+  /** The way to the entrance test (#1549), for a player who hasn't begun. */
+  onTest?: () => void;
 }) {
   // While a trial holds the gate, runs are practice; promising a lamp misled (review, 2026-11-15).
   if (trial && !replay) {
@@ -292,7 +298,19 @@ function StartCard({
       ) : (
         gateDone > 0 && <p className="lesson__note">1 of 2 runs done. One more at 90%.</p>
       )}
-      <Button onClick={onBegin}>Begin</Button>
+      <Button onClick={onBegin}>{onTest ? 'Start from the beginning' : 'Begin'}</Button>
+      {onTest && (
+        <Button
+          kind="plain"
+          onClick={() => {
+            // The second tap of a double tap must not start the test.
+            guardTap();
+            onTest();
+          }}
+        >
+          I already know some
+        </Button>
+      )}
     </div>
   );
 }
@@ -439,8 +457,11 @@ export function Run({
   seconds,
   count,
   player,
+  plan: given,
   onDone,
 }: {
+  /** The letters to play, instead of a run built here (the entrance test). */
+  plan?: RunPlan;
   unlocked: string[];
   newChar?: string;
   weights: ReadonlyMap<string, number>;
@@ -452,7 +473,7 @@ export function Run({
   onDone: (score: RunScore) => void;
 }) {
   const plan = useMemo(
-    () => buildRun(unlocked, speed, { newChar, weights, seconds, count }),
+    () => given ?? buildRun(unlocked, speed, { newChar, weights, seconds, count }),
     // A new run each time the component mounts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
