@@ -9,9 +9,7 @@ import { dayText, initials, searchPlayers, type Player } from './players.ts';
 import { PlayerRoads } from './Progress.tsx';
 import { PlayerActions } from './PlayerActions.tsx';
 import { PlayerHistory } from './PlayerHistory.tsx';
-import { playerRoads, type ProgressRow } from './progress.ts';
-
-type Roads = Awaited<ReturnType<typeof playerRoads>> | 'loading' | 'error';
+import { playerRoads, type ProgressRow, type Roads } from './progress.ts';
 
 /** The elements around `el`, one of which scrolls it. */
 const above = (el: Element | null): Element[] =>

@@ -1,17 +1,14 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
-import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import { ACHIEVEMENTS } from '../achievements/achievements.ts';
 import { Chart } from './charts.tsx';
 import { byDay, type PlayerHistory as History } from './history.ts';
 import { dayText, NAMES } from './players.ts';
-import type { playerRoads } from './progress.ts';
+import type { Roads } from './progress.ts';
 
 const PAGE = 20;
 const plural = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
-
-type Roads = Awaited<ReturnType<typeof playerRoads>> | 'loading' | 'error';
 
 /** The step each story is on, from the roads, and when it was last played, from the history. */
 export function Where({ roads, played }: { roads: Roads; played?: History['played'] }) {
@@ -153,18 +150,20 @@ export function PlayerHistory({
   player,
   roads,
   changes,
-  client = supabase,
 }: {
   player: string;
   roads: Roads;
   /** Counts what the keeper did on this page: each one asks again. */
   changes: number;
-  client?: Pick<Db, 'rpc'> | null;
 }) {
   const [want, setWant] = useState({ limit: PAGE, tries: 0 });
-  const [shown, setShown] = useState<{ history: History; limit: number } | null>(null);
-  const [failed, setFailed] = useState(!client);
-  const [answered, setAnswered] = useState('');
+  const [shown, setShown] = useState<{
+    history: History;
+    limit: number;
+    changes: number;
+  } | null>(null);
+  // Which ask was answered last, so a new one takes the old failure words away and can bring them back.
+  const [answered, setAnswered] = useState({ ask: '', ok: true });
   const asking = `${want.tries} ${changes}`;
   const heading = useRef<HTMLHeadingElement>(null);
   const more = useRef<HTMLButtonElement>(null);
@@ -173,16 +172,15 @@ export function PlayerHistory({
   const [focus, setFocus] = useState<{ row: number } | null>(null);
   const rows = useRef(0);
   useEffect(() => {
-    if (!client) return;
+    if (!supabase) return;
     let live = true;
     const failure = (e: unknown) => {
       if (!live) return;
       console.warn('player: history', e);
-      setFailed(true);
-      setAnswered(asking);
+      setAnswered({ ask: asking, ok: false });
     };
     void Promise.resolve(
-      client.rpc('admin_player_history', { p_id: player, p_limit: want.limit }),
+      supabase.rpc('admin_player_history', { p_id: player, p_limit: want.limit }),
     ).then(({ data, error }) => {
       if (error || !data) return failure(error);
       if (!live) return;
@@ -191,23 +189,24 @@ export function PlayerHistory({
       if (!history.more && more.current && document.activeElement === more.current)
         setFocus({ row: rows.current });
       rows.current = history.events.length;
-      setShown({ history, limit: want.limit });
-      setFailed(false);
-      setAnswered(asking);
+      setShown({ history, limit: want.limit, changes });
+      setAnswered({ ask: asking, ok: true });
     }, failure);
     return () => {
       live = false;
     };
-  }, [client, player, want, asking]);
+  }, [player, want, changes, asking]);
   useEffect(() => {
     if (!focus) return;
     const row = list.current?.querySelector<HTMLElement>(`[data-row="${focus.row}"]`);
     (row ?? heading.current)?.focus();
   }, [focus]);
-  const busy = !!client && answered !== asking;
+  const busy = !!supabase && answered.ask !== asking;
+  const failed = !supabase || (!busy && !answered.ok);
   return (
     <>
-      <Where roads={roads} played={shown?.history.played} />
+      {/* A history from before the keeper’s last action may date a road that has since been reset. */}
+      <Where roads={roads} played={shown?.changes === changes ? shown.history.played : undefined} />
       <HistoryView
         history={shown?.history ?? null}
         failed={failed}
