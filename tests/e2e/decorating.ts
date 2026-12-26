@@ -490,7 +490,8 @@ export async function linesSaid(page: Page, css: string) {
 
 /**
  * After a Back that Decorate refused, its line shows before the app has stepped forward again
- * (backStep.ts). A Back ahead of that is no player’s: Chrome drops it, and the save it cuts fails.
+ * (backStep.ts). Chrome drops a Back ahead of that and cuts the save: dev too. Only a very slow
+ * phone’s player is that fast, and stays in Decorate, draft kept.
  */
 export const steppedBack = (page: Page) =>
   page.waitForFunction(() => !!(history.state as { wmStep?: number } | null)?.wmStep);
