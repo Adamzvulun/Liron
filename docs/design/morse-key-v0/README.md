@@ -1,6 +1,6 @@
 # The keying desk on one screen (#1557)
 
-**Status:** ready to build. The look and the pieces are the approved ones (dark wood, B2 in [redrawn-v0](../redrawn-v0/README.md)); only sizes, spacing, the buttons' order and how a long text moves are new.
+**Status:** built (`send.css` under `src/subjects/morse/send/` holds the layout). The look and the pieces are the approved ones (dark wood, B2 in [redrawn-v0](../redrawn-v0/README.md)); only sizes, spacing, the buttons’ order and how a long text moves are new.
 
 On a phone the station fills the screen exactly, so there is nothing to scroll. All above the key has one height from the start, and the key takes what is left.
 
@@ -10,10 +10,7 @@ On a phone the station fills the screen exactly, so there is nothing to scroll. 
 ![A long text moving along](moving.jpg)
 ![On a computer, the Lamp Signal](computer.jpg)
 
-## To build
-
-- [desk.css](desk.css) goes into `send.css` whole, just before its "Windows high contrast" block. The `.send__char` sizes in the old `max-width: 560px` block and the 200 px key in the `pointer: coarse` block may stay: this comes after them.
-- [markup.diff](markup.diff) is the markup: the window's scroll, the buttons' order, one `<span>` in `Wire.tsx`. `FortyWinters.tsx`, `Turns.tsx` and `TowerHall.tsx` don't change.
+## The layout
 
 | Where | Query | Layout |
 |---|---|---|
@@ -39,7 +36,7 @@ What the tower reads is one line. Its end stays in sight and older letters leave
 
 - The reading, the strip and the window have fixed heights.
 - The wire's line has room for two lines whatever it says (four at large text). A very long name ends in "…".
-- The alert about a failed save goes under the desk (`order: 1`): the key's top stays, its foot gives.
+- The alert about a failed save goes under the desk (`order: 1`), small on a short screen so it is seen whole: the key's top stays, its foot gives.
 
 ## What gives, and where
 
