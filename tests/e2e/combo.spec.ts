@@ -493,6 +493,5 @@ for (const [width, height, root] of [
     const tops = places.map((p) => Math.round(p.key - Math.max(0, p.line - one)));
     // Beside the mark, the first result still brings its line, as it did before the combo.
     const held = root ? tops : tops.slice(1);
-    console.log(width, root, JSON.stringify(places.map((p) => Math.round(p.key))), tops.join());
     expect(held).toEqual(held.map(() => held[0]));
   });
