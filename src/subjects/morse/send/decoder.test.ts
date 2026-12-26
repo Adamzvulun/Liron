@@ -9,10 +9,17 @@ import { analyseFist } from './fist.ts';
 function key(
   text: string,
   dit: number,
-  shape: { dah?: number; element?: number; letter?: number; word?: number; jitter?: number } = {},
+  shape: {
+    dah?: number;
+    element?: number;
+    letter?: number;
+    word?: number;
+    jitter?: number;
+    seed?: number;
+  } = {},
 ): Mark[] {
-  const { dah = 3, element = 1, letter = 3, word = 7, jitter = 0 } = shape;
-  const random = seededRandom(7);
+  const { dah = 3, element = 1, letter = 3, word = 7, jitter = 0, seed = 7 } = shape;
+  const random = seededRandom(seed);
   const wobble = (ms: number) => ms * (1 + (random() * 2 - 1) * jitter);
   const marks: Mark[] = [];
   let t = 0;
@@ -105,6 +112,62 @@ describe('the straight-key decoder (#36)', () => {
       });
       expect(decode(marks).text, waits.join()).toBe('PARIS');
     }
+  });
+
+  it('reads words apart when letter pauses are no longer than 5 dits (#1638)', () => {
+    expect(decode(key('I A M HI', 100, { letter: 5, word: 10 })).text).toBe('I A M HI');
+    for (const [letter, word] of [
+      [4.5, 7],
+      [5, 7],
+      [5, 8],
+    ] as const) {
+      expect(decode(key('PARIS SEA', 100, { letter, word })).text).toBe('PARIS SEA');
+    }
+  });
+
+  it('keeps uneven one-letter words apart (#1638)', () => {
+    const right = (jitter: number) => {
+      let n = 0;
+      for (let seed = 1; seed <= 900; seed++) {
+        if (decode(key('I A M HI', 100, { jitter, seed })).text === 'I A M HI') n++;
+      }
+      return n;
+    };
+    expect(right(0.2)).toBeGreaterThanOrEqual(895);
+    // Chosen: fixed cuts at 2 and 5 dits get about 800 here. The rest is the price of the
+    // letter cut that follows a beginner, and of word pauses that happen to fall in two sizes.
+    expect(right(0.3)).toBeGreaterThanOrEqual(690);
+  });
+
+  it('reads words whole when letter pauses are far over 5 dits (#1638)', () => {
+    for (const [letter, word] of [
+      [6, 12],
+      [7, 14],
+      [8, 16],
+    ] as const) {
+      for (const text of ['PARIS SEA', 'THE TOWER IS LIT TONIGHT']) {
+        expect(decode(key(text, 100, { letter, word })).text).toBe(text);
+      }
+    }
+  });
+
+  it('keeps standard word pauses when one pause is to think (#1638)', () => {
+    for (const rest of [12, 20]) {
+      const marks = key('NAME ADAM QTH HAIFA', 100);
+      // The space before QTH.
+      const at = key('NAME ADAM', 100).length;
+      const later = marks.map((m, i) =>
+        i < at ? m : { down: m.down + rest * 100, up: m.up + rest * 100 },
+      );
+      expect(decode(later).text, `${rest}`).toBe('NAME ADAM QTH HAIFA');
+    }
+  });
+
+  it('keeps wide-spaced words whole around a long rest (#1638)', () => {
+    const marks = key('NAME ADAM QTH HAIFA', 100, { letter: 6, word: 12 });
+    const at = key('NAME ADAM', 100).length;
+    const later = marks.map((m, i) => (i < at ? m : { down: m.down + 10_000, up: m.up + 10_000 }));
+    expect(decode(later).text).toBe('NAME ADAM QTH HAIFA');
   });
 
   it('reads prosigns as one character, but -...- stays "=" (#155)', () => {
