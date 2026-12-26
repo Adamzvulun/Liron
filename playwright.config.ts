@@ -71,6 +71,7 @@ export const PHONE_SPECS = [
   'levelup',
   'load-budget',
   'market',
+  'market-finds',
   'market-try',
   'market-timer',
   'message-icon',
