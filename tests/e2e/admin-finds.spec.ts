@@ -1,0 +1,660 @@
+// The keeper's room's small finds (#1415), each named by its number there, played on a phone and a
+// computer.
+import type { Locator, Page, Route } from '@playwright/test';
+import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
+import { expect, pastDoubleTap, test } from './fixtures.ts';
+import { listed, noHistory, thirtyDays } from './keeper.ts';
+
+const SCREEN = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } };
+
+test.beforeEach(async ({ page }, info) => {
+  await page.setViewportSize(info.project.name === 'phone' ? SCREEN.phone : SCREEN.desktop);
+});
+
+// ---------------------------------------------------------------------------------------------
+// The made-up database
+
+const NOA = '22222222-2222-2222-2222-222222222222';
+const noa = {
+  id: NOA,
+  name: 'Noa',
+  email: 'noa@example.com',
+  created_at: '2027-03-01T10:00:00Z',
+  last_day: '2027-03-04',
+  level: 3,
+  gold: 5,
+  gems: 1,
+  banned: false,
+};
+const days = thirtyDays(() => ({ minutes: 0, xp: 0 })).map(({ day }) => ({
+  day,
+  active: 2,
+  minutes: 20,
+  joined: 0,
+  errors: 0,
+}));
+const overview = (players: number) => ({
+  players,
+  joined_7d: 0,
+  active_today: 1,
+  active_7d: 2,
+  active_30d: 2,
+  minutes_7d: 140,
+  days,
+});
+const usage = (over: Partial<Record<'groq_used' | 'testing_requests', number>> = {}) => ({
+  songs_spent_micro: 0,
+  groq_used: 1,
+  groq_cap: 100,
+  speech_at_cap: 0,
+  speech_cap: 100,
+  song_at_cap: 0,
+  song_cap: 30,
+  testing_requests: 1,
+  testing_cap: 100,
+  db_bytes: 1024,
+  db_cap_bytes: 524288000,
+  ...over,
+});
+const NEAR = usage({ groq_used: 95, testing_requests: 90 });
+const problem = (n: number) => ({
+  message: `TypeError: broken lantern ${n}`,
+  version: '2.1.0',
+  n: 3,
+  players: 2,
+  last_seen: new Date(Date.now() - 60_000).toISOString(),
+  route: '/caravanserai',
+  example_id: n,
+  per_day: Array.from({ length: 14 }, () => 1),
+});
+const request = {
+  id: 'r1',
+  name: 'Asker',
+  email: 'asker@example.com',
+  learn: 'Arabic',
+  created_at: '2027-03-01T10:00:00Z',
+};
+const message = {
+  id: 'm1',
+  name: 'Dana',
+  kind: 'bug',
+  body: 'The lantern stays dark.',
+  place: '/caravanserai',
+  version: '2.1.0',
+  user_agent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/130.0 Safari/537.36',
+  screen: '390x844',
+  created_at: '2027-03-01T10:00:00Z',
+  closed_at: null,
+};
+
+const rpc = (page: Page, fn: string, handler: (route: Route) => unknown) =>
+  page.route(`**/rest/v1/rpc/${fn}`, async (route) => {
+    await handler(route);
+  });
+const answers = async (page: Page, all: Record<string, unknown>) => {
+  for (const [fn, json] of Object.entries(all))
+    await rpc(page, fn, (route) => route.fulfill({ json }));
+};
+
+/** A keeper with one player and nothing wrong; a test changes what it needs on top. */
+const keeper = async (page: Page) => {
+  await listed(page, true);
+  await answers(page, {
+    admin_overview: overview(3),
+    admin_progress: [],
+    admin_usage: usage(),
+    admin_errors: [],
+    admin_requests: [],
+    admin_players: [noa],
+    admin_player_progress: [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }],
+    admin_actions_list: [],
+    // The switches read, so the only “Try again” on Health is the failed load's.
+    admin_service_switches: ['songs', 'say', 'sing'].map((service) => ({
+      service,
+      resting: false,
+    })),
+  });
+};
+
+/** `fn` fails until `mend` is called, then answers `json`. */
+const broken = async (page: Page, fn: string, json: unknown) => {
+  let mended = false;
+  await rpc(page, fn, (route) =>
+    mended ? route.fulfill({ json }) : route.fulfill({ status: 500, json: { message: 'boom' } }),
+  );
+  return () => {
+    mended = true;
+  };
+};
+
+// ---------------------------------------------------------------------------------------------
+// Getting about
+
+const room = (page: Page) => page.getByRole('dialog', { name: 'Keeper’s room' });
+const panel = (page: Page, name: Tab) => room(page).getByRole('tabpanel', { name });
+type Tab = 'Home' | 'People' | 'Health' | 'Tools';
+
+const openRoom = async (page: Page, tab: Tab = 'Home') => {
+  await page.goto('/admin');
+  await room(page)
+    .getByRole('tab', { name: new RegExp(`^${tab}`) })
+    .click();
+};
+const goTab = async (page: Page, tab: Tab) => {
+  // The app ignores a press hard on the heels of the last (#1194).
+  await pastDoubleTap(page);
+  await room(page)
+    .getByRole('tab', { name: new RegExp(`^${tab}`) })
+    .click();
+};
+const openNoa = async (page: Page) => {
+  await openRoom(page, 'People');
+  await panel(page, 'People')
+    .getByRole('button', { name: /^Noa\b/ })
+    .filter({ visible: true })
+    .click();
+  await expect(panel(page, 'People').getByRole('heading', { name: 'Noa' })).toBeVisible();
+};
+const press = async (page: Page, button: Locator) => {
+  await pastDoubleTap(page);
+  await button.click();
+};
+const deleteNoa = async (page: Page) => {
+  await page.route('**/api/admin', (route) => route.fulfill({ json: { ok: true } }));
+  const people = panel(page, 'People');
+  await press(page, people.getByRole('button', { name: 'Delete account' }));
+  await people.getByLabel(/^Delete this account for good/).fill('Noa');
+  await press(page, people.getByRole('button', { name: 'Yes, delete' }));
+  await expect(people.getByText('Deleted Noa.')).toBeVisible();
+};
+
+/** 200% text, as the other keeper specs ask for it. */
+const bigText = (page: Page, size = '225%') =>
+  page.addStyleTag({ content: `:root { font-size: ${size} !important }` });
+
+const slide = (of: Locator) => of.evaluate((el) => el.scrollWidth - el.clientWidth);
+
+// ---------------------------------------------------------------------------------------------
+// 41. Switch off asks first
+
+test('41: Switch off asks first, Keep leaves access on, and only Yes switches it off', async ({
+  page,
+}) => {
+  await keeper(page);
+  const sent: string[] = [];
+  await page.route('**/api/admin', (route) => {
+    sent.push((route.request().postDataJSON() as { action: string }).action);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await openNoa(page);
+  const people = panel(page, 'People');
+  await press(page, people.getByRole('button', { name: 'Switch off' }));
+  const keep = people.getByRole('button', { name: 'Keep', exact: true });
+  await expect(keep, 'the keeper is asked first').toBeVisible();
+  expect(sent).toEqual([]);
+  await press(page, keep);
+  await expect(keep).toHaveCount(0);
+  expect(sent).toEqual([]);
+  await press(page, people.getByRole('button', { name: 'Switch off' }));
+  await press(page, people.getByRole('button', { name: /^Yes/ }));
+  await expect(people.getByText('Access is off.')).toBeVisible();
+  expect(sent).toEqual(['ban']);
+});
+
+// ---------------------------------------------------------------------------------------------
+// 45. A load that failed can be tried again
+
+const FAILED_LOADS: {
+  what: string;
+  fn: string;
+  json: unknown;
+  tab: Tab | 'player';
+  shows: (page: Page) => Locator;
+}[] = [
+  {
+    what: 'the numbers on Home',
+    fn: 'admin_overview',
+    json: overview(1234),
+    tab: 'Home',
+    shows: (page) => panel(page, 'Home').getByText('1,234'),
+  },
+  {
+    what: 'the road numbers on Home',
+    fn: 'admin_progress',
+    json: [],
+    tab: 'Home',
+    shows: (page) => panel(page, 'Home').getByRole('table', { name: /Morse road: where/ }),
+  },
+  {
+    what: 'the players',
+    fn: 'admin_players',
+    json: [noa],
+    tab: 'People',
+    shows: (page) =>
+      panel(page, 'People')
+        .getByRole('button', { name: /^Noa\b/ })
+        .filter({ visible: true }),
+  },
+  {
+    what: 'the requests',
+    fn: 'admin_requests',
+    json: [request],
+    tab: 'People',
+    shows: (page) => panel(page, 'People').getByText('asker@example.com'),
+  },
+  {
+    what: 'the messages',
+    fn: 'admin_messages',
+    json: [message],
+    tab: 'People',
+    shows: (page) => panel(page, 'People').getByText('The lantern stays dark.'),
+  },
+  {
+    what: 'the errors',
+    fn: 'admin_errors',
+    json: [problem(1)],
+    tab: 'Health',
+    shows: (page) => panel(page, 'Health').getByText('TypeError: broken lantern 1'),
+  },
+  {
+    what: 'the limits',
+    fn: 'admin_usage',
+    json: usage(),
+    tab: 'Health',
+    shows: (page) => panel(page, 'Health').getByRole('meter', { name: 'Database size' }),
+  },
+  {
+    what: 'the log',
+    fn: 'admin_actions_list',
+    json: [],
+    tab: 'Tools',
+    shows: (page) => panel(page, 'Tools').getByText('Nothing has been logged yet.'),
+  },
+  {
+    what: 'a player’s roads',
+    fn: 'admin_player_progress',
+    json: [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }],
+    tab: 'player',
+    shows: (page) => panel(page, 'People').getByRole('progressbar', { name: 'Morse road' }),
+  },
+  {
+    what: 'a player’s history',
+    fn: 'admin_player_history',
+    json: noHistory(),
+    tab: 'player',
+    shows: (page) => panel(page, 'People').getByText('Hasn’t played yet.'),
+  },
+  {
+    what: 'a player’s settings',
+    fn: 'admin_player_settings',
+    json: { name: 'Noa', goal: 15, off: [] },
+    tab: 'player',
+    shows: (page) => panel(page, 'People').getByRole('button', { name: '15 minutes a day' }),
+  },
+];
+
+for (const { what, fn, json, tab, shows } of FAILED_LOADS)
+  test(`45: when ${what} can’t load, Try again loads them`, async ({ page }) => {
+    await keeper(page);
+    const mend = await broken(page, fn, json);
+    if (tab === 'player') await openNoa(page);
+    else await openRoom(page, tab);
+    const here = panel(page, tab === 'player' ? 'People' : tab);
+    await expect(here.getByText(/Couldn’t (load|check)/).first()).toBeVisible();
+    const again = here.getByRole('button', { name: 'Try again' });
+    await expect(again, 'a way to try again').toBeVisible();
+    mend();
+    await press(page, again);
+    await expect(shows(page)).toBeVisible();
+    await expect(here.getByText(/Couldn’t (load|check)/)).toHaveCount(0);
+  });
+
+// ---------------------------------------------------------------------------------------------
+// 82. The screen follows what was just done
+
+test('82: after Delete account, nothing of the player stays on the screen', async ({ page }) => {
+  await keeper(page);
+  await openNoa(page);
+  const people = panel(page, 'People');
+  await expect(people.getByRole('progressbar', { name: 'Morse road' })).toBeVisible();
+  await deleteNoa(page);
+  await expect(people.getByRole('progressbar')).toHaveCount(0);
+  await expect(people.getByRole('button', { name: '15 minutes a day' })).toHaveCount(0);
+  await expect(people.getByText(noa.email, { exact: false }).filter({ visible: true })).toHaveCount(
+    0,
+  );
+});
+
+test('82: after Delete account, Home counts one player fewer', async ({ page }) => {
+  await keeper(page);
+  let players = 3;
+  await rpc(page, 'admin_overview', (route) => route.fulfill({ json: overview(players) }));
+  await openNoa(page);
+  players = 2;
+  await deleteNoa(page);
+  await goTab(page, 'Home');
+  const tile = panel(page, 'Home')
+    .locator('.admin-stats__tile')
+    .filter({ has: page.getByText('Players', { exact: true }) });
+  await expect(tile.getByRole('definition')).toHaveText(/^2/);
+});
+
+test('82: after Mark as fixed, Home no longer asks about that error', async ({ page }) => {
+  await keeper(page);
+  let errors = [problem(1)];
+  await rpc(page, 'admin_errors', (route) => route.fulfill({ json: errors }));
+  await rpc(page, 'admin_mark_error_fixed', (route) => {
+    errors = [];
+    return route.fulfill({ json: null });
+  });
+  await openRoom(page);
+  const home = panel(page, 'Home');
+  await expect(home.getByRole('button', { name: /Errors in the last day/ })).toBeVisible();
+  await goTab(page, 'Health');
+  await press(page, panel(page, 'Health').getByRole('button', { name: 'Mark as fixed' }));
+  await expect(panel(page, 'Health').getByText(/as fixed\./)).toBeVisible();
+  await goTab(page, 'Home');
+  await expect(home.getByText('Nothing needs you right now.')).toBeVisible();
+  await expect(home.getByRole('button', { name: /in the last day/ })).toHaveCount(0);
+});
+
+test('82: after Reset, the road numbers on Home are the new ones', async ({ page }) => {
+  await keeper(page);
+  let rows = [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }];
+  await rpc(page, 'admin_progress', (route) => route.fulfill({ json: rows }));
+  await rpc(page, 'admin_reset_progress', (route) => {
+    rows = [];
+    return route.fulfill({ json: null });
+  });
+  await openRoom(page);
+  const morse = panel(page, 'Home').getByRole('table', { name: /Morse road: where/ });
+  await expect(morse.getByRole('rowheader')).toHaveCount(1);
+  await goTab(page, 'People');
+  const people = panel(page, 'People');
+  await people
+    .getByRole('button', { name: /^Noa\b/ })
+    .filter({ visible: true })
+    .click();
+  await press(page, people.getByRole('button', { name: 'Reset Morse road' }));
+  await press(page, people.getByRole('button', { name: 'Yes, reset' }));
+  await expect(people.getByText('Reset Morse road.')).toBeVisible();
+  await goTab(page, 'Home');
+  await expect(morse.getByText('No players on this road yet.')).toBeVisible();
+});
+
+// ---------------------------------------------------------------------------------------------
+// 83. What a press did shows where the keeper is looking
+
+test('83: after “Put me here” far down the list, the “Done” words are on the screen', async ({
+  page,
+}) => {
+  await keeper(page);
+  await openRoom(page, 'Tools');
+  const tools = panel(page, 'Tools');
+  const far = tools.getByRole('button', { name: /^Put me here:/ }).nth(30);
+  await press(page, far);
+  await press(page, tools.getByRole('button', { name: 'Yes, do it' }));
+  const done = tools.getByText(/^Done: you’re at/);
+  await expect(done).toBeAttached();
+  await expect(done).toBeInViewport({ ratio: 1 });
+});
+
+test('83: “Near a limit” on Home brings that limit onto the screen', async ({ page }) => {
+  await keeper(page);
+  await answers(page, {
+    admin_usage: usage({ testing_requests: 90 }),
+    admin_errors: Array.from({ length: 8 }, (_, i) => problem(i + 1)),
+  });
+  await openRoom(page);
+  await press(page, panel(page, 'Home').getByRole('button', { name: /Near a limit/ }));
+  const health = panel(page, 'Health');
+  await expect(health.getByText('TypeError: broken lantern 8')).toBeVisible();
+  await expect(
+    health.getByRole('meter', { name: 'Testing sign-ups, last 24 hours' }),
+  ).toBeInViewport({ ratio: 1 });
+});
+
+// ---------------------------------------------------------------------------------------------
+// 84. The message that is up
+
+test('84: with a message up, Tools shows its words and the day it ends', async ({ page }) => {
+  await keeper(page);
+  await page.route('**/rest/v1/announcements*', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 1,
+          at: '2027-03-01T12:00:00Z',
+          text: 'The well is closed for mending.',
+          until: '2027-03-12T12:00:00Z',
+        },
+      ],
+    }),
+  );
+  await openRoom(page, 'Tools');
+  const tools = panel(page, 'Tools');
+  await expect(tools.getByText('The well is closed for mending.')).toBeVisible();
+  await expect(tools.getByText(/Mar(ch)? 12\b/)).toBeVisible();
+});
+
+// ---------------------------------------------------------------------------------------------
+// 85. A gift that can't be sent says why
+
+for (const [what, gold, why, says] of [
+  ['with more gold than one gift can hold', '5000', 'For the fair', /1,?000/],
+  ['with no reason', '5', '', /why|reason/i],
+] as const)
+  test(`85: Give ${what} says what is wrong, and sends nothing`, async ({ page }) => {
+    await keeper(page);
+    let sent = 0;
+    await rpc(page, 'admin_gift', (route) => {
+      sent++;
+      return route.fulfill({ json: null });
+    });
+    await openNoa(page);
+    const people = panel(page, 'People');
+    await people.getByLabel(/^Gold/).fill(gold);
+    await people.getByLabel(/^Why/).fill(why);
+    // Give is marked disabled today, yet takes the press.
+    await pastDoubleTap(page);
+    await people.getByRole('button', { name: 'Give', exact: true }).click({ force: true });
+    // Read out to a screen reader, not only drawn.
+    await expect(
+      people.locator('[role="alert"], [role="status"]').filter({ hasText: says }),
+    ).toBeVisible();
+    expect(sent).toBe(0);
+  });
+
+// ---------------------------------------------------------------------------------------------
+// 86. "Needs you" without the numbers
+
+test('86: when only the numbers fail, “Needs you” still shows what waits', async ({ page }) => {
+  await keeper(page);
+  await answers(page, { admin_requests: [request] });
+  await broken(page, 'admin_overview', null);
+  await openRoom(page);
+  const home = panel(page, 'Home');
+  await expect(home.getByText(/Couldn’t load the numbers/)).toBeVisible();
+  await expect(home.getByRole('button', { name: /Request waiting/ })).toBeVisible();
+});
+
+// ---------------------------------------------------------------------------------------------
+// 87. The keeper check fails
+
+test('87: when the keeper check fails, Try again opens the room', async ({ page }) => {
+  await keeper(page);
+  const mend = await broken(page, 'is_admin', true);
+  await page.goto('/admin');
+  const again = room(page).getByRole('button', { name: 'Try again' });
+  await expect(again, 'a way to try again').toBeVisible();
+  mend();
+  await press(page, again);
+  await expect(room(page).getByRole('tab')).toHaveCount(4);
+});
+
+// ---------------------------------------------------------------------------------------------
+// 91. The stack's button says what it will do
+
+test('91: an open stack’s button says Hide stack, and closing it says Show stack', async ({
+  page,
+}) => {
+  await keeper(page);
+  await answers(page, { admin_errors: [problem(1)], admin_error_stack: 'at lantern (a.js:1:2)' });
+  await openRoom(page, 'Health');
+  const health = panel(page, 'Health');
+  await press(page, health.getByRole('button', { name: 'Show stack' }));
+  await expect(health.getByText('at lantern (a.js:1:2)')).toBeVisible();
+  const hide = health.getByRole('button', { name: 'Hide stack' });
+  await expect(hide).toHaveAttribute('aria-expanded', 'true');
+  await press(page, hide);
+  await expect(health.getByText('at lantern (a.js:1:2)')).toBeHidden();
+  await expect(health.getByRole('button', { name: 'Show stack' })).toBeVisible();
+});
+
+// ---------------------------------------------------------------------------------------------
+// The keyboard
+
+test('Tab stays in the room on a phone, in every section', async ({ page }) => {
+  await page.setViewportSize(SCREEN.phone);
+  await keeper(page);
+  await openRoom(page);
+  for (const tab of ['Home', 'People', 'Health', 'Tools'] as const) {
+    await goTab(page, tab);
+    await expect(panel(page, tab).getByText(/Loading|Counting|Checking|Reading/)).toHaveCount(0);
+    // More presses than Home, Health or People have stops; Tools' long list of steps is left early.
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press('Tab');
+      const out = await page.evaluate(() => {
+        const at = document.activeElement;
+        return at?.closest('[role="dialog"]')
+          ? null
+          : (at?.getAttribute('aria-label') ?? at?.textContent?.slice(0, 40) ?? 'nothing');
+      });
+      expect(out, `${tab}, Tab press ${i + 1} left the room for`).toBeNull();
+    }
+  }
+});
+
+test('after Delete account, the keyboard is still in the room', async ({ page }) => {
+  await keeper(page);
+  await openNoa(page);
+  await deleteNoa(page);
+  await expect
+    .poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')), {
+      message: 'focus is in the room, not on the page behind',
+    })
+    .toBe(true);
+});
+
+for (const [width, height] of [
+  [390, 720],
+  [320, 720],
+] as const)
+  test(`deleting a message at ${width}x${height} and 200% text: “Yes, delete” is on the screen`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await keeper(page);
+    await answers(page, { admin_messages: [message] });
+    await openRoom(page, 'People');
+    await bigText(page);
+    const ask = panel(page, 'People').getByRole('button', { name: 'Delete message from Dana' });
+    await ask.focus();
+    await pastDoubleTap(page);
+    await page.keyboard.press('Enter');
+    const yes = panel(page, 'People').getByRole('button', { name: 'Yes, delete' });
+    await expect(yes).toBeFocused();
+    await expect(yes).toBeInViewport({ ratio: 1 });
+  });
+
+// ---------------------------------------------------------------------------------------------
+// Home doesn't slide sideways
+
+for (const width of [900, 1024])
+  test(`five things under “Needs you” at ${width} px: Home doesn’t slide sideways`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await keeper(page);
+    await answers(page, {
+      admin_requests: [request],
+      admin_messages: [message],
+      admin_errors: [problem(1)],
+      admin_usage: NEAR,
+    });
+    await openRoom(page);
+    const home = panel(page, 'Home');
+    await expect(home.locator('.admin-need li')).toHaveCount(5);
+    expect(await slide(home), 'pixels Home slides').toBeLessThanOrEqual(0);
+    await expect(home.locator('.admin-need li').last()).toBeInViewport({ ratio: 1 });
+  });
+
+test('at 320 px with 20 px browser text, the longest step title doesn’t slide Home', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await keeper(page);
+  const step = ARABIC_ROAD.findIndex((s) => s.title.includes('Clockmender'));
+  await answers(page, {
+    admin_progress: [{ subject_id: 'arabic', state: arabicSeed(step), last_day: '2027-03-04' }],
+  });
+  await openRoom(page);
+  // 20 px where the browser's own is 16: the app's 112.5% grows with it.
+  await bigText(page, '140.625%');
+  const home = panel(page, 'Home');
+  await expect(home.getByRole('rowheader', { name: /Clockmender/ })).toBeVisible();
+  await expect.poll(() => slide(home), { message: 'pixels Home slides' }).toBeLessThanOrEqual(0);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Left from #1411
+
+test('after a reset whose reload fails, “Where they are” says it may be out of date', async ({
+  page,
+}) => {
+  await keeper(page);
+  let reset = false;
+  await rpc(page, 'admin_player_progress', (route) =>
+    reset
+      ? route.fulfill({ status: 500, json: { message: 'boom' } })
+      : route.fulfill({ json: [{ subject_id: 'morse', state: {}, last_day: '2027-03-04' }] }),
+  );
+  await rpc(page, 'admin_reset_progress', (route) => {
+    reset = true;
+    return route.fulfill({ json: null });
+  });
+  await openNoa(page);
+  const people = panel(page, 'People');
+  await press(page, people.getByRole('button', { name: 'Reset Morse road' }));
+  await press(page, people.getByRole('button', { name: 'Yes, reset' }));
+  await expect(people.getByText(/These may be out of date/).first()).toBeVisible();
+  // The words between the “Where they are” heading and the next one.
+  const where = people.getByRole('heading', { level: 3, name: 'Where they are' });
+  await expect
+    .poll(() =>
+      where.evaluate((start) => {
+        const range = document.createRange();
+        range.setStartAfter(start);
+        const next = [...(start.closest('[role="tabpanel"]')?.querySelectorAll('h3') ?? [])].find(
+          (h) => h.textContent === 'History',
+        );
+        if (next) range.setEndBefore(next);
+        return range.toString();
+      }),
+    )
+    .toMatch(/out of date/i);
+});
+
+test('at 320x568, the daily goal’s “Saving…” is on the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await keeper(page);
+  // Never answered: the save stays on its way.
+  await rpc(page, 'admin_set_player', () => {});
+  await openNoa(page);
+  const people = panel(page, 'People');
+  await press(page, people.getByRole('button', { name: '5 minutes a day', exact: true }));
+  await press(page, people.getByRole('button', { name: /^Yes/ }));
+  const saving = people.getByText('Saving…');
+  await expect(saving).toBeAttached();
+  await expect(saving).toBeInViewport({ ratio: 1 });
+});
