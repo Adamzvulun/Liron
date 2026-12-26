@@ -1,8 +1,16 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, leftBeforeTheMiss, removedByRelease, test, fadesDone } from './fixtures.ts';
+import {
+  expect,
+  leftBeforeTheMiss,
+  pastDoubleTap,
+  removedByRelease,
+  test,
+  fadesDone,
+} from './fixtures.ts';
 import { openStation } from './inn.ts';
 import { deckWord, listenForAudio, played, signedIn, type SubjectCall } from './fake-supabase.ts';
 import { pressLog, watchPresses } from './press-log.ts';
+import { heldEnter } from './second-tap.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import mak from '../../content/arabic/maknuune-words.json' with { type: 'json' };
@@ -186,6 +194,26 @@ test.describe('Arabic word lessons (#160)', () => {
         .map((w) => `word:${w.deck}`)
         .sort(),
     );
+  });
+
+  test('a held Enter on “Next word” moves one word on and never presses “Practice” (#1412)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], GUEST, ROWS);
+    await page.goto('/caravanserai?open=words&run=short');
+    await page.getByRole('button', { name: 'Start a session' }).click();
+    await page.getByRole('button', { name: 'Got it' }).click();
+    await expect(page.getByText('New word · 1 of 3')).toBeVisible();
+    await pastDoubleTap(page);
+    await heldEnter(page, page.getByRole('button', { name: 'Next word' }));
+    await expect(page.getByText('New word · 2 of 3')).toBeVisible();
+
+    // A press of its own goes on, to the last word and then to the practice.
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('New word · 3 of 3')).toBeVisible();
+    await pastDoubleTap(page);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText(/^(Listen|Read|Recall) · 1 of 3$/)).toBeVisible();
   });
 
   test('a script missing in the middle of a lesson doesn’t reload the page (#990)', async ({

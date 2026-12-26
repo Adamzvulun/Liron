@@ -3,6 +3,7 @@ import { onChromium } from './engine.ts';
 import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { deckWord, signedIn, type Extras } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
+import { doublePress, lastTwoTaps, watchTaps } from './second-tap.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 
 // Recording after the app has asked iPhone Safari for “playback” sound (#1585), and what each
@@ -415,3 +416,76 @@ for (const screen of SCREENS)
     await expect(page.getByText(said, { exact: true })).toHaveCount(0);
     expect((await takes(page)).map((e) => e.split(' ')[0])).toEqual(['refused', 'start', 'stop']);
   });
+
+/** The speaker goes on until it is stopped, so a take that ends with it ends at a press only. */
+const longSpeaker = (page: Page) =>
+  page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      this.loop = true;
+      return play.call(this);
+    };
+  });
+
+/** What the recorder did: each `start` and `stop`, in order. */
+const recorded = async (page: Page) => (await takes(page)).map((e) => e.split(' ')[0]);
+const stopButton = (page: Page) => page.getByRole('button', { name: '■ Stop' });
+
+// A microphone button turns into another one under the finger (#1412).
+test.describe('a double tap on a phone', () => {
+  test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+
+  test.beforeEach(async ({ page }) => {
+    await fakeSafari(page);
+    await longSpeaker(page);
+    await watchTaps(page);
+  });
+
+  for (const [name, again] of [
+    ['Say it yourself', /^● Record again$/],
+    // A sentence’s first take.
+    ['Shadowing', /^● Shadow at/],
+  ] as const)
+    test(`${name}: on Stop, it leaves the recording stopped and the take kept`, async ({
+      page,
+    }) => {
+      const screen = SCREENS.find((s) => s.name === name);
+      if (!screen) throw new Error(`no screen ${name}`);
+      await screen.open(page);
+      // The mic button may lie where the last press was.
+      await pastDoubleTap(page);
+      await screen.mic(page).tap();
+      await expect.poll(() => recorded(page)).toEqual(['start']);
+      await pastDoubleTap(page);
+
+      const { x, y } = await doublePress(page, stopButton(page), true, { gap: 250 });
+      // Or the test proves nothing: the second tap met the button that records.
+      expect(await lastTwoTaps(page)).toEqual(['■ Stop', expect.stringMatching(again)]);
+      expect(await recorded(page), 'the microphone stayed off').toEqual(['start', 'stop']);
+      await expect(stopButton(page)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: '▶ You' })).toBeVisible();
+
+      // A tap meant for it records again.
+      await page.touchscreen.tap(x, y);
+      await expect.poll(() => recorded(page)).toEqual(['start', 'stop', 'start']);
+      await expect(stopButton(page)).toBeVisible();
+    });
+
+  for (const screen of SCREENS)
+    test(`${screen.name}: on the mic button, it starts one take that goes on recording`, async ({
+      page,
+    }) => {
+      await screen.open(page);
+      await pastDoubleTap(page);
+      const { x, y } = await doublePress(page, screen.mic(page), true, { gap: 250 });
+      // Or the test proves nothing: the second tap met Stop.
+      expect((await lastTwoTaps(page))[1]).toBe('■ Stop');
+      expect(await recorded(page), 'the take goes on').toEqual(['start']);
+      await expect(stopButton(page)).toBeVisible();
+
+      // A tap meant for Stop ends it.
+      await page.touchscreen.tap(x, y);
+      await expect.poll(() => recorded(page)).toEqual(['start', 'stop']);
+      await expect(stopButton(page)).toHaveCount(0);
+    });
+});

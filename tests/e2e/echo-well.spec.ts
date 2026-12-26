@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures.ts';
 import { openStation } from './inn.ts';
 import { pathWord, signedIn, type SubjectCall } from './fake-supabase.ts';
+import { heldEnter } from './second-tap.ts';
 
 // The echo well (#193): "Hear the difference", ear training on sound pairs. Made-up deck-like
 // words (not the deck's own), romanized the deck's way: ɧ for ح, h for ه. They borrow word-path
@@ -66,6 +67,22 @@ test.describe('The echo well (#193)', () => {
     const right = rated.filter((r) => (r.args as { p_score: number }).p_score === 1).length;
     expect(right).toBe(5);
     await expect(page.getByText('+5 XP')).toBeVisible();
+  });
+
+  test('a held Enter on an answer doesn’t also press “Next” (#1412)', async ({ page }) => {
+    await signedIn(page, [], [], { lesson: 2 }, ROWS);
+    await page.goto('/caravanserai?open=echo');
+    await page.getByRole('button', { name: 'Listen' }).click();
+    const strong = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
+    await expect(strong).toContainText('ḥ, strong');
+    await expect(strong).toBeEnabled();
+    await heldEnter(page, strong);
+    // Still on the first question, with its answer to read.
+    await expect(page.getByText('Which sound? · 1 of 10')).toBeVisible();
+    await expect(page.getByText(/^(Right!|Not quite: it was .+\.)$/)).toBeVisible();
+
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Which sound? · 2 of 10')).toBeVisible();
   });
 
   test('a mostly skipped round says it was only practice (#1373)', async ({ page }) => {
