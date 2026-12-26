@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, expectCrash, pastDoubleTap, press, test } from './fixtures.ts';
 import {
   FAKE_SUPABASE_URL,
@@ -14,6 +15,12 @@ import { cardId, GUIDE_IDS } from '../../src/core/guide/seen.ts';
 import { PLACE_CARDS } from '../../src/core/guide/words.ts';
 import { CARD_KEYS as MORSE_CARDS } from '../../src/subjects/morse/guide.ts';
 import { CARD_KEYS as ARABIC_CARDS } from '../../src/subjects/arabic/guide.ts';
+
+/** What a first welcome saves (#1600): itself, and the release the player started with. */
+const NEWEST = (
+  JSON.parse(readFileSync('content/core/news.json', 'utf8')) as { releases: { version: string }[] }
+).releases[0]?.version;
+const WELCOMED = [`news:${NEWEST?.replaceAll('.', '-')}`, 'welcome'];
 
 /** The narrowest phone, or a laptop. */
 const smallest = (page: import('@playwright/test').Page, project: string) =>
@@ -106,7 +113,7 @@ test.describe('Nour’s welcome', () => {
     await card.getByRole('button', { name: 'Got it' }).click();
     await expect(card).toHaveCount(0);
     expect(await point(page)).toBeNull();
-    await expect.poll(() => updates).toContainEqual({ guide_seen: ['welcome'] });
+    await expect.poll(() => updates).toContainEqual({ guide_seen: WELCOMED });
     // Nothing more in this visit; saved on the account, so the next visit has no welcome, only
     // Nour's first introduction.
     await page.reload();
@@ -131,7 +138,7 @@ test.describe('Nour’s welcome', () => {
     await expect(card).toHaveCount(0);
     expect(await point(page)).toBeNull();
     await expect(keeper(page)).toHaveCSS('outline-style', 'none');
-    await expect.poll(() => updates).toContainEqual({ guide_seen: ['welcome'] });
+    await expect.poll(() => updates).toContainEqual({ guide_seen: WELCOMED });
     await page.reload();
     await expect(card.getByRole('status')).toHaveText(/The Notice Board has today’s quests/);
   });

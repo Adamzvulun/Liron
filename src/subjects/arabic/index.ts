@@ -10,6 +10,7 @@ export const arabic: SubjectInfo = {
   id: 'arabic',
   place: 'Caravanserai',
   tagline: 'Spoken Palestinian Arabic',
+  teaches: 'Arabic',
   guildColor: 'var(--guild-arabic)',
   building: 'caravanserai',
   quest: {
