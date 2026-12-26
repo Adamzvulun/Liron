@@ -94,6 +94,7 @@ describe('HomeView', () => {
       <HomeView
         data={o}
         waiting={0}
+        messages={0}
         errors={[]}
         usage={calm}
         go={() => {}}
@@ -126,6 +127,19 @@ describe('HomeView', () => {
     expect(html).toContain('Errors in the last day');
     expect(html).not.toContain('Nothing needs you');
   });
+  it('counts messages apart from requests, and says when they couldn’t be checked', () => {
+    const o = data(days(() => ({})));
+    const one = show(o, { waiting: 2, messages: 1 });
+    expect(one).toContain('Requests waiting');
+    expect(one).toContain('Message waiting');
+    expect(show(o, { messages: 2 })).toContain('Messages waiting');
+    expect(show(o, { messages: 'error' })).toContain('Couldn’t check messages.');
+    expect(show(o, { messages: null })).toContain('Checking…');
+    expect(needs(2, [], calm, TODAY, 2).map((x) => [x.key, x.n, x.tab, x.tone])).toEqual([
+      ['requests', '2', 'People', 'gold'],
+      ['messages', '2', 'People', 'gold'],
+    ]);
+  });
   const tile = (html: string, name: string) =>
     html.match(new RegExp(`<dt>${name}</dt><dd>(.*?)</dd>`))?.[1] ?? '';
   it('shows a tile change up, down and none against the 7 days before', () => {
@@ -149,7 +163,7 @@ describe('HomeView', () => {
   });
   it('shows no change with fewer than 14 days, and the loading and error states', () => {
     expect(show(data(days(() => ({})).slice(0, 10)))).not.toContain('last week');
-    const bare = { waiting: 0, errors: [], usage: calm, go: () => {} };
+    const bare = { waiting: 0, messages: 0, errors: [], usage: calm, go: () => {} };
     expect(renderToStaticMarkup(<HomeView data={null} {...bare} now={NOW} />)).toContain(
       'Counting',
     );

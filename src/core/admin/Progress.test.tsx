@@ -28,7 +28,7 @@ describe('the road numbers', () => {
     expect(html.match(/<table/g)).toHaveLength(2);
     for (const t of ['Morse road', 'First lamp', 'Finished', 'Stalled']) expect(html).toContain(t);
     expect(html).not.toContain('Second lamp');
-    expect(html).toContain('<td>–</td>');
+    expect(html).toContain('<td role="cell">–</td>');
     expect(html).toContain('No players on this road yet.');
   });
   it('shows loading and error states', () => {

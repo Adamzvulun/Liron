@@ -49,27 +49,39 @@ export function ProgressView({ roads }: { roads: RoadCount[] | null | 'error' })
     <div className="admin-progress">
       {roads.map((r) => {
         const rows = [...r.steps, r.finished].filter((s) => s.players > 0);
+        // The roles are spelled out: with big text the CSS stacks the table, and some browsers then
+        // forget it is one.
         return (
-          <table key={r.subject} className="admin-progress__table">
+          <table key={r.subject} className="admin-progress__table" role="table">
             <caption>{NAMES[r.subject] ?? r.subject}: where players stand</caption>
-            <thead>
-              <tr>
-                <th scope="col">Step</th>
-                <th scope="col">Players</th>
-                <th scope="col">Stalled</th>
+            <thead role="rowgroup">
+              <tr role="row">
+                <th scope="col" role="columnheader">
+                  Step
+                </th>
+                <th scope="col" role="columnheader">
+                  Players
+                </th>
+                <th scope="col" role="columnheader">
+                  Stalled
+                </th>
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {rows.length === 0 ? (
-                <tr>
-                  <td colSpan={3}>No players on this road yet.</td>
+                <tr role="row">
+                  <td colSpan={3} role="cell">
+                    No players on this road yet.
+                  </td>
                 </tr>
               ) : (
                 rows.map((s) => (
-                  <tr key={s.id}>
-                    <th scope="row">{s.title}</th>
-                    <td>{s.players}</td>
-                    <td>{s === r.finished ? '–' : s.stalled}</td>
+                  <tr key={s.id} role="row">
+                    <th scope="row" role="rowheader">
+                      {s.title}
+                    </th>
+                    <td role="cell">{s.players}</td>
+                    <td role="cell">{s === r.finished ? '–' : s.stalled}</td>
                   </tr>
                 ))
               )}
