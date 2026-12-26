@@ -30,6 +30,13 @@ describe('achievements (#177)', () => {
     for (const i of items) expect(AchievementData.safeParse(i.data).error, i.id).toBeUndefined();
   });
 
+  it('reads them as the schema did', () => {
+    const parsed = pack.items
+      .filter((i) => i.type === 'achievement')
+      .map((i) => ({ id: i.id, ...AchievementData.parse(i.data) }));
+    expect(ACHIEVEMENTS).toStrictEqual(parsed.sort((a, b) => a.order - b.order));
+  });
+
   it('refuses a wrong one', () => {
     const good = pack.items[0]?.data;
     for (const wrong of [

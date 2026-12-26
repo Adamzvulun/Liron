@@ -26,7 +26,8 @@ describe('zod under a CSP that forbids eval', () => {
     try {
       const z = await import('zod/mini');
       expect(z.config().jitless).toBe(true);
-      expect(z.object({ a: z.string() }).parse({ a: 'b' })).toEqual({ a: 'b' });
+      // What zod’s compiled objects ask before they build a function; `zod/mini` objects don’t.
+      expect(z.core.util.allowsEval.value).toBe(false);
       expect(made).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();

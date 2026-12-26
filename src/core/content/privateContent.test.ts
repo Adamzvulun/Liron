@@ -76,6 +76,15 @@ describe('the private deck', () => {
     await expect(loadPrivatePack(client, 'arabic', 'deck')).rejects.toThrow('invalid_format');
   });
 
+  it('refuses a row that isn’t a well-formed lesson', async () => {
+    const lesson = { lesson_id: 'l1', title: '', position: 1, items: ['w00000'], tags: [] };
+    const { client } = fakeClient((table) => ({
+      data: table === 'content_lessons' ? [lesson] : [],
+      error: null,
+    }));
+    await expect(loadPrivatePack(client, 'arabic', 'deck')).rejects.toThrow('too_small');
+  });
+
   it('says which source failed', async () => {
     const { client } = fakeClient(() => ({ data: null, error: { message: 'denied' } }));
     await expect(loadPrivatePack(client, 'arabic', 'deck')).rejects.toThrow(
