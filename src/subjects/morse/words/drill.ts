@@ -6,6 +6,7 @@ import { comboBonus } from '../../../core/progress/combo.ts';
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
 import type { ReviewGrade, SubjectApi } from '../../../core/subject.ts';
 import type { MorseProgress } from '../lesson/progress.ts';
+import { CHAPTERS } from '../questline.ts';
 import { wordSeed, type MorseWord } from '../words.ts';
 
 export const ROUND_WORDS = 10;
@@ -32,8 +33,12 @@ export const scoreOf = (a: WordAttempt) => (isRight(a) ? (a.again ? 0.5 : 1) : 0
 export const gradeOf = (a: WordAttempt): ReviewGrade =>
   isRight(a) ? (a.again ? 'hard' : 'good') : 'again';
 
-/** The Word Room opens once the Gatekeeper (chapter I's trial) is passed. */
-export const wordsOpen = (p: MorseProgress) => p.trials.includes(1);
+/**
+ * The Word Room opens once the Gatekeeper (chapter I's trial) is passed, or for a player placed
+ * past chapter I. A round once played keeps it open, so starting over takes nothing away.
+ */
+export const wordsOpen = (p: MorseProgress) =>
+  p.trials.includes(1) || p.placed >= (CHAPTERS[0]?.letters.length ?? 0) || p.words.rounds > 0;
 /** What to say while it isn't; `where` names the way for a reader outside the Tower. */
 export const codebookLocked = (where = '') =>
   `The Codebook is locked. Pass the Gatekeeper, chapter I’s trial, ${where}to open it.`;

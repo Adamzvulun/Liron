@@ -111,6 +111,7 @@ Adam approved the hall, the story text and the trial rewards on 2026-11-03.
   - The trial is 50 characters from all your letters, and passes at 90% or better.
   - Passing unlocks the next chapter's first letter and pays bonus XP: 50 for the Gatekeeper, 75 for the Warden of the Stair.
   - Failing costs only the attempt. The run still counts as practice (reviews, ratings, speed).
+- **A player placed further on** (`placed`, #1548) takes the trials of the chapters behind them when they like, from Your journey, in order (`?open=skipped`): the letters up to that chapter's end, the same XP and chest, and the lesson stays. A trial passed at the gate first gets its XP at once and its chest once those are passed. While placed, the rank panel has “Start from the beginning”: the lesson goes back to 1 and everything earned stays.
 - **Ranks don't come from trials.** They follow discovery 04 (Adam, 2026-11-03).
 
 ## Sending at the telegraph table (#35, #36, #37)

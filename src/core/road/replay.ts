@@ -86,6 +86,8 @@ export interface PlayingAgain {
   back(): void;
   /** The same step from its start. */
   again(): void;
+  /** A step never done (#1548): nothing on screen calls it “again”. */
+  first?: boolean;
 }
 
 export const PlayingAgainContext = createContext<PlayingAgain | null>(null);

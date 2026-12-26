@@ -41,6 +41,12 @@ export interface JourneyData {
   done: (step: RoadStep) => boolean;
   /** Asked only of a finished step. */
   again: (step: RoadStep) => Again;
+  /** Counted as done because the player started past it, but never done. */
+  skipped?: (step: RoadStep) => boolean;
+  /** Done and counted, but not yet played: its button doesn't say “again”. */
+  unplayed?: (step: RoadStep) => boolean;
+  /** The door behind which this skipped trial is taken now, for real; else undefined. */
+  face?: (step: RoadStep) => string | undefined;
 }
 
 export interface JourneyProps {
@@ -110,7 +116,8 @@ function Loaded({
   onVisit,
   text = (w) => w,
 }: Omit<JourneyProps, 'read' | 'loading' | 'failed'> & { data: JourneyData }) {
-  const { answer, steps, chapters, done, again } = data;
+  const { answer, steps, chapters, done, again, skipped = () => false, face } = data;
+  const never = (s: RoadStep) => skipped(s) || !!data.unplayed?.(s);
   const here = answer.position?.index ?? -1;
   const journey = journeyRows(steps, chapters, done, here);
   const id = useId();
@@ -210,6 +217,7 @@ function Loaded({
         api={api}
         replay={replay}
         place={replay.place ?? place}
+        first={step !== undefined && never(step)}
         back={back}
         again={restart}
       />
@@ -266,6 +274,16 @@ function Loaded({
     </>
   );
 
+  /** How many of these steps were passed over; a chapter lists all of them. */
+  const passedOver = (c: JourneyChapter) =>
+    c.list.filter((i) => steps[i] && skipped(steps[i])).length;
+  /** The note of a chapter, or a ten, the player started past: it claims only what was done. */
+  const startedPast = (did: number, of: number) =>
+    did === 0
+      ? 'Before your start'
+      : `${did} of ${of} ${count(of)} done · the rest before your start`;
+  const anySkipped = steps.some(skipped);
+
   const current = (s: RoadStep) => {
     const { now, waiting } = answer;
     const line = now.kind === 'step' ? now.step.invite : now.line;
@@ -294,29 +312,47 @@ function Loaded({
     );
   };
 
-  const visit = (s: RoadStep) => {
+  const visit = (s: RoadStep, door = s.door) => {
     keep(s.id);
-    onVisit(s.door, s.id);
+    onVisit(door, s.id);
   };
 
-  const words = (way: Again) => (way === 'visit' ? 'Visit again' : 'Play again');
+  /** The one button of a finished step, or none. */
+  const wayOf = (s: RoadStep) => {
+    const door = face?.(s);
+    // Its title says “Trial: …” already, so the button's name doesn't say it twice.
+    if (door)
+      return {
+        label: 'Face the trial',
+        name: s.title.replace(/^Trial: /, ''),
+        press: () => visit(s, door),
+      };
+    const way = s.kind === 'rank' ? null : again(s);
+    if (!way) return null;
+    const word = way === 'visit' ? 'Visit' : 'Play';
+    return {
+      name: s.title,
+      label: never(s) ? word : `${word} again`,
+      press: () => (way === 'visit' ? visit(s) : play(s.id)),
+    };
+  };
 
   const walked = (s: RoadStep) => {
-    const way = s.kind === 'rank' ? null : again(s);
+    const way = wayOf(s);
     return (
       <div className="journey__step">
         <div>
           <span className="road__step">{s.title}</span>
-          {s.beat && <span className="road__beat">{text(s.beat)}</span>}
+          {s.beat && !skipped(s) && <span className="road__beat">{text(s.beat)}</span>}
         </div>
         {way && (
           <Button
             kind="plain"
             // Said outright: from a hidden part, a browser puts a space before the colon.
-            aria-label={`${words(way)}: ${s.title}`}
-            onClick={() => (way === 'visit' ? visit(s) : play(s.id))}
+            aria-label={`${way.label}: ${way.name}`}
+            onClick={way.press}
           >
-            {words(way)}
+            {way.label}
           </Button>
         )}
       </div>
@@ -329,10 +365,12 @@ function Loaded({
       Title,
       `Chapter ${c.number}: ${c.title}`,
       c.here
-        ? `${c.done} of ${c.of} ${count(c.of)} done · you are here`
-        : c.done === c.of
-          ? allDone(c.of)
-          : `${c.done} of ${c.of} ${count(c.of)} done early`,
+        ? `${c.done - passedOver(c)} of ${c.of} ${count(c.of)} done · you are here`
+        : passedOver(c)
+          ? startedPast(c.done - passedOver(c), c.of)
+          : c.done === c.of
+            ? allDone(c.of)
+            : `${c.done} of ${c.of} ${count(c.of)} done early`,
       () => (
         <ol className="journey__steps">
           {c.list.map((i) => {
@@ -376,18 +414,21 @@ function Loaded({
           <p className="panel__note">
             {answer.questline} ·{' '}
             {here < 0
-              ? standingLine(answer)
+              ? anySkipped
+                ? 'The end of the road'
+                : standingLine(answer)
               : `step ${here + 1} of ${steps.length} · chapter ${journey.chapter} of ${journey.chapters}`}
           </p>
           <div className="journey__rows">
             {journey.rows.map((r) => {
               if (!('chapters' in r)) return chapter(r, 'h3');
               const [first, last] = [r.chapters[0]?.number, r.chapters.at(-1)?.number];
+              const past = r.chapters.reduce((n, c) => n + passedOver(c), 0);
               return row(
                 `t${first}`,
                 'h3',
                 `Chapters ${first} to ${last}`,
-                allDone(r.steps),
+                past ? startedPast(r.steps - past, r.steps) : allDone(r.steps),
                 () => <div className="journey__ten">{r.chapters.map((c) => chapter(c, 'h4'))}</div>,
               );
             })}
@@ -409,7 +450,13 @@ function Loaded({
               )}
             </>
           )}
-          {here < 0 && <p className="panel__note">You have walked the whole road.</p>}
+          {here < 0 && (
+            <p className="panel__note">
+              {anySkipped
+                ? 'You have reached the end of the road.'
+                : 'You have walked the whole road.'}
+            </p>
+          )}
         </Panel>
       </div>
     </>
@@ -421,19 +468,22 @@ function Playing({
   api,
   replay,
   place,
+  first,
   back,
   again,
 }: {
   api: SubjectApi;
   replay: Replay;
   place: PlaceId;
+  /** A step never done: nothing here is “again”. */
+  first: boolean;
   back: () => void;
   again: () => void;
 }) {
   // Both fixed as it opens: a lesson reads its api once.
   const [guarded] = useState(() => replayApi(api, replay.state));
   const [lesson] = useState(() => replay.render);
-  const value = useMemo(() => ({ back, again }), [back, again]);
+  const value = useMemo(() => ({ back, again, first }), [back, again, first]);
   useEffect(() => {
     // A key that opened this, held or doubled, takes nothing in it.
     guardPage();
@@ -443,7 +493,9 @@ function Playing({
     <>
       <StationPicture place={place} />
       <StepBack to="Your journey" onBack={back} />
-      <p className="playing-again">Playing again: your road stays where it is.</p>
+      <p className="playing-again">
+        {first ? 'Practice' : 'Playing again'}: your road stays where it is.
+      </p>
       <PlayingAgainContext value={value}>{lesson(guarded)}</PlayingAgainContext>
     </>
   );

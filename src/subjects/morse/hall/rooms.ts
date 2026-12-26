@@ -10,6 +10,7 @@ export const DOOR_NAMES = {
   koch: 'Lessons',
   recognition: 'Instant Recognition',
   trial: 'Trial',
+  skipped: 'A skipped trial',
   sending: 'Sending',
   lamp: 'The Lamp Signal',
   words: 'Codebook',
@@ -25,6 +26,7 @@ export const HOME: Partial<Record<string, string>> = {
   koch: 'lessons',
   recognition: 'instant',
   trial: 'gate',
+  skipped: 'gate',
   sending: 'sending',
   lamp: 'sending',
   wire: 'sending',
@@ -44,5 +46,5 @@ export const roomOf = (door: string): RoomId | undefined => {
 /** The picture behind a station's screen (#1043, #1044). */
 export const pictureOf = (door: string): PlaceId => {
   if (HOME[door] === 'radio') return 'radio';
-  return door === 'trial' ? 'ground' : 'desk';
+  return door === 'trial' || door === 'skipped' ? 'ground' : 'desk';
 };

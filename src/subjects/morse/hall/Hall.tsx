@@ -11,6 +11,7 @@ import {
   speedOf,
   parseProgress,
   pendingTrial,
+  startOver,
   unlockedChars,
   type MorseProgress,
 } from '../lesson/progress.ts';
@@ -27,6 +28,7 @@ import { farOpen, farPassed } from '../qso/farStation.ts';
 import { onAirToday, radioDay } from '../qso/onAir.ts';
 import { HOME, roomOf, type RoomId } from './rooms.ts';
 import { SpeedDial } from './SpeedDial.tsx';
+import { StartOver } from './StartOver.tsx';
 import { morseStory } from './storyId.ts';
 import './hall.css';
 
@@ -38,6 +40,7 @@ export type HallDoor =
   | 'koch'
   | 'recognition'
   | 'trial'
+  | 'skipped'
   | 'sending'
   | 'lamp'
   | 'words'
@@ -112,6 +115,7 @@ export function Hall({
   const [ratings, setRatings] = useState<ReadonlyMap<string, SkillRating>>(new Map());
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [startFailed, setStartFailed] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -148,6 +152,21 @@ export function Hall({
       console.error(error);
       setProgress((cur) => (cur ? { ...cur, override: previous } : cur)); // the dial snaps back
       setSaveFailed(true);
+    });
+  };
+
+  const startAgain = () => {
+    const { unlocked, placed, recent } = progress;
+    const next = startOver(progress);
+    setProgress(next);
+    setStartFailed(false);
+    api.saveState(next).catch(async (error: unknown) => {
+      console.error(error);
+      // A refused state is kept for the next door (subjectApi), so the old one is written back.
+      // Waited for, so it can't land on top of a second try.
+      await api.saveState(progress).catch((e: unknown) => console.error(e));
+      setProgress((cur) => (cur ? { ...cur, unlocked, placed, recent } : cur));
+      setStartFailed(true);
     });
   };
 
@@ -324,6 +343,7 @@ export function Hall({
           Your speed couldn’t be saved. Check your connection and try again.
         </p>
       )}
+      <StartOver placed={progress.placed} failed={startFailed} onStart={startAgain} />
     </>
   );
 
