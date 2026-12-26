@@ -1395,3 +1395,25 @@
     margin-top: var(--space-5);
   }
 }
+
+/* A player's settings (#1553). */
+.admin-settings__ask {
+  display: grid;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.admin-settings__ask p {
+  margin: 0;
+}
+
+/* Two to a row where they fit, and the present one filled: the ring alone is faint on a card. */
+.admin-act__row.admin-settings__goals {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5em), 1fr));
+}
+
+.admin-settings__goals .admin__tab[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--vellum);
+}
