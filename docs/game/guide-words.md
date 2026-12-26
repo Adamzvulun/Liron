@@ -175,7 +175,7 @@ Download my data and Delete my account are in Settings, under Account.
 
 - **Download my data:** Saves one file with your progress, reviews, room, notes and messages to Adam, yours to keep.
 - **Your chats:** Whole chats aren’t saved. Some of your words are, and they’re in the file: your names and town, the last 3 things you said to each regular at the inn, the last 3 pieces of news you keyed to each operator in the Radio Room, your line in each Coach’s tip kept for practice, and song words you fixed.
-- **Your messages to Adam:** In Settings, under Help, Report a problem or send an idea. Your words go with your name, the last place you visited, the version, and your browser and window size. Only Adam, who runs Waymark, reads them.
+- **Your messages to Adam:** The speech bubble at the top of a screen, or in Settings, under Help, Report a problem or send an idea. Your words go with your name, where you are or the last place you visited, with your chapter and lesson when you are in one, the version, and your browser and window size. Nothing you typed or recorded in a lesson goes along. Only Adam, who runs Waymark, reads them.
 - **Delete my account:** Removes your account, progress, reviews, room, notes and messages to Adam for good, and any request to join the testing made with your email. It asks for your password and the word DELETE first, and can’t be undone. A copy stays in our locked weekly backup for up to 90 days, then it is gone too.
 
 - The crash log isn’t in the downloaded file.

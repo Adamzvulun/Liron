@@ -4,7 +4,7 @@ import { Fragment, useCallback, useMemo, useState } from 'react';
 import type { SubjectApi } from '../../core/subject.ts';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Hall, type HallDoor } from './hall/Hall.tsx';
-import { HOME, pictureOf, roomOf } from './hall/rooms.ts';
+import { DOOR_NAMES, HOME, pictureOf, roomOf } from './hall/rooms.ts';
 import { useStation } from '../../core/station.ts';
 import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { KochLesson } from './lesson/Lesson.tsx';
@@ -109,7 +109,7 @@ export function TowerHall({ api }: { api: SubjectApi }) {
       <StepBack to="Tower hall" onBack={toHall} />
       {/* The road is inside, so it is read again too; a first-visit card is not. */}
       <RetryBoundary key={view}>
-        <RoadGuide view={view} loadState={loadState} read={readRoad} go={go}>
+        <RoadGuide view={view} names={DOOR_NAMES} loadState={loadState} read={readRoad} go={go}>
           <Fragment key={round}>
             {view === 'koch' && <KochLesson api={levelApi} />}
             {view === 'recognition' && <Recognition api={levelApi} />}

@@ -3,6 +3,7 @@ import { BackLink } from '../ui/BackLink.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { useTitle } from '../useTitle.ts';
 import { latest, NEWS } from './releases.ts';
+import { MessageIcon } from '../messages/MessageIcon.tsx';
 import '../player/settings.css';
 import './whats-new.css';
 
@@ -16,6 +17,7 @@ export function WhatsNew() {
   return (
     <main className="place-screen whats-new-screen" data-ground="wood">
       <BackLink href="/">← Back to the square</BackLink>
+      <MessageIcon />
       <Panel title="What’s new" as="h1" titleRef={title} className="settings whats-new">
         <section className="settings__group">
           <h2 className="settings__heading">New in {minor}</h2>

@@ -81,7 +81,7 @@ for (const [name, place] of STOPS)
     await expect(form(page)).toContainText('0 / 1,000');
     await expect(form(page)).toContainText(/Please leave out passwords and other people.s/);
     const line = form(page).getByText('Sent with your name');
-    await expect(line).toContainText('Nothing you typed or recorded in the lesson goes along.');
+    await expect(line).toContainText('Nothing you typed or recorded in a lesson goes along.');
     const told = await line.innerText();
     await box(page).fill(`Seen from ${name}`);
     await button(page, 'Send').click();
@@ -236,6 +236,8 @@ test('by keyboard: it holds the focus, and Escape, Close and Back give it back',
   await back();
 
   await page.keyboard.press('Enter');
+  // As in every dialog, an Enter this soon after it opens presses nothing (#1194).
+  await aMoment(page);
   await button(page, 'Close').press('Enter');
   await back();
 
@@ -491,8 +493,10 @@ const LAYOUTS = [
 ];
 
 /** What is wrong with the icon on the screen as it is now. */
-const measure = (page: Page) =>
-  page.evaluate(async () => {
+const measure = async (page: Page) => {
+  // A window of the house takes no press in its first half second.
+  await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+  return page.evaluate(async () => {
     await document.fonts.ready;
     window.scrollTo(0, 0);
     await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
@@ -533,6 +537,7 @@ const measure = (page: Page) =>
     }
     return found;
   });
+};
 
 LAYOUTS.forEach((names, part) => {
   test(`the icon covers nothing: 320 px, sideways, 200% text (${part + 1})`, async ({

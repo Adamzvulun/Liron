@@ -51,7 +51,7 @@ export const useDraft = () => useSyncExternalStore(watchDraft, readDraft, readDr
 export const editDraft = (part: { kind?: Kind; words?: string }) =>
   set({ ...part, news: draft.news === 'sending' ? draft.news : '' });
 
-export async function submitDraft(client: Client): Promise<void> {
+export async function submitDraft(client: Client, place = lastPlace()): Promise<void> {
   const { kind, words, news } = draft;
   const trimmed = words.trim();
   if (!trimmed) {
@@ -60,7 +60,7 @@ export async function submitDraft(client: Client): Promise<void> {
     return;
   }
   send ??= sender(client);
-  const going = send(kind, trimmed, lastPlace());
+  const going = send(kind, trimmed, place);
   set({ news: 'sending' });
   const outcome = await going;
   if (!outcome) return;

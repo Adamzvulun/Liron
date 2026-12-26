@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { charLabel, MORSE_CHARS } from '../code.ts';
-import { lessonNow, lessonsPaused, lessonTimeout } from '../../../core/pause.ts';
+import { lessonNow, lessonTimeout } from '../../../core/pause.ts';
 import { MorsePlayer } from '../player.ts';
 import { schedule } from '../timing.ts';
 import { buildRun, GROUP_SIZE, RUN_SECONDS } from './build.ts';
@@ -487,8 +487,7 @@ export function Run({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // Keys typed into a form over the lesson are its own.
-      if (e.ctrlKey || e.metaKey || e.altKey || lessonsPaused()) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toUpperCase();
       if (unlocked.includes(k)) add(k);
       else if (e.key === ' ') add(SKIP);

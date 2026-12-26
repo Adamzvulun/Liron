@@ -2,7 +2,7 @@ import { Xp } from '../../../core/player/Xp.tsx';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
-import { lessonNow, lessonsPaused, lessonTimeout } from '../../../core/pause.ts';
+import { lessonNow, lessonTimeout } from '../../../core/pause.ts';
 import { MorsePlayer } from '../player.ts';
 import { charWpmOf, parseProgress, unlockedChars, type MorseProgress } from '../lesson/progress.ts';
 import { applyRound, reportRound, xpForRound } from './report.ts';
@@ -257,8 +257,7 @@ function Round({
       250,
     );
     const onKey = (e: KeyboardEvent) => {
-      // Keys typed into a form over the lesson are its own.
-      if (e.ctrlKey || e.metaKey || e.altKey || lessonsPaused()) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const k = e.key.toUpperCase();
       if (!chars.includes(k)) return;
       e.preventDefault();

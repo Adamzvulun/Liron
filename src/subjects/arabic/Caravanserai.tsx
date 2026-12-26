@@ -4,7 +4,7 @@ import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { SubjectApi } from '../../core/subject.ts';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Courtyard, type CourtyardDoor } from './hall/Courtyard.tsx';
-import { HOME, pictureOf, roomOf } from './hall/rooms.ts';
+import { DOOR_NAMES, HOME, pictureOf, roomOf } from './hall/rooms.ts';
 import { useStation } from '../../core/station.ts';
 import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { ScriptLesson } from './lesson/ScriptLesson.tsx';
@@ -118,7 +118,14 @@ export function Caravanserai({ api }: { api: SubjectApi }) {
       <StepBack to="Caravanserai" onBack={toHall} />
       {/* The road is inside, so it is read again too; a first-visit card is not. */}
       <RetryBoundary key={view}>
-        <RoadGuide view={view} loadState={loadState} read={readRoad} go={go} text={beat}>
+        <RoadGuide
+          view={view}
+          names={DOOR_NAMES}
+          loadState={loadState}
+          read={readRoad}
+          go={go}
+          text={beat}
+        >
           <Fragment key={round}>
             {view === 'trial' ? (
               <Trial api={api} />

@@ -277,6 +277,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await signedIn(page);
       await page.goto('/guidebook');
       await page.getByRole('link', { name: '← Back to the square' }).focus();
+      await page.keyboard.press('Tab'); // the message icon (#1555)
       await page.keyboard.press('Tab');
       // This is also the open page, which keeps colors of its own.
       const first = page.locator('.guidebook__entry').first();
@@ -685,9 +686,9 @@ test('the corner room’s keyboard ring keeps its inner line (#1332)', async ({ 
   await page.goto('/house?view=corner');
   const room = page.getByRole('group', { name: /^Your room, seen/ });
   await expect(page.locator('.corner__loading')).toHaveCount(0);
-  // Reached by the keyboard: from the title, past the way back and the stairs.
+  // Reached by the keyboard: from the title, past the way back, the stairs and the message icon.
   await expect(page.getByRole('button', { name: 'The roof…' })).toBeVisible();
-  for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Tab');
   await expect(room).toBeFocused();
   const ring = await room.evaluate((el) => {
     const s = getComputedStyle(el, '::after');

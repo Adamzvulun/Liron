@@ -78,6 +78,7 @@ import { cellName } from './decorate.ts';
 import { pendingSave, sendRoom, useLanded, useLostSave } from './lostSave.ts';
 import { ROOF_OPENED, ROOF_YOURS, UNREAD_ROOF, useTold } from '../useRoof.ts';
 import { useCornerDecorate } from './useCornerDecorate.ts';
+import { MessageIcon } from '../../messages/MessageIcon.tsx';
 import './corner-room.css';
 
 /** Where the room is seen from farther and dragged by finger: an upright phone or tablet. */
@@ -1122,6 +1123,7 @@ export function CornerRoom({
           </BackLink>
           {!strip && more}
         </div>
+        <MessageIcon />
         <div
           className="corner__room"
           role="group"
