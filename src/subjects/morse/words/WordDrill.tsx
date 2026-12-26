@@ -309,7 +309,8 @@ export function WordDrill({
                 type it. Ask for <strong>AGN</strong> to hear it again, for half credit.
               </p>
               <p className="lesson__note">
-                {open.length} words open · a round is 10 words
+                {open.length} {open.length === 1 ? 'word' : 'words'} open · a round is{' '}
+                {Math.min(open.length, ROUND_WORDS)} {open.length === 1 ? 'word' : 'words'}
                 {progress.words.best > 0 && ` · your best: ${progress.words.best} of 10`}
               </p>
               <Button onClick={() => void start()} disabled={starting}>
