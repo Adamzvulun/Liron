@@ -27,7 +27,7 @@ import type { Rounds } from './fellowship/Arena.tsx';
 import { PlaceScreen } from './city/PlaceScreen.tsx';
 import { ErrorBoundary, PlaceBoundary, QuietBoundary } from './ErrorBoundary.tsx';
 import { Link } from './Link.tsx';
-import { navigate, useHistoryState, usePath } from './router.ts';
+import { navigate, useHistoryState, usePath, useSearch } from './router.ts';
 import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
 import { Announcement } from './city/Announcement.tsx';
@@ -119,6 +119,7 @@ const SettingsPage = lazy(() =>
   }),
 );
 const WhatsNew = lazy(() => import('./news/WhatsNew.tsx').then((m) => ({ default: m.WhatsNew })));
+const Opened = lazy(() => import('./road/Opened.tsx'));
 const Admin = lazy(() => import('./admin/Admin.tsx').then((m) => ({ default: m.Admin })));
 const Introduce = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.Introduce })));
 const FirstPage = lazy(() =>
@@ -497,6 +498,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     [userId, myName],
   );
   const path = usePath();
+  // The keeper's Open (#1554): a step of this hall, in place of the hall.
+  const opening = new URLSearchParams(useSearch()).get('step');
   // Asked once a session (ADR 0067); /admin opens the sheet for a listed account only.
   const listed = useAdminListed(supabase);
   const keeperOpen = levelOf(useHistoryState(), path) > 0 && listed === true;
@@ -990,7 +993,13 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                               : null
                         }
                       >
-                        <Hall api={api} />
+                        {opening === null ? (
+                          <Hall api={api} />
+                        ) : (
+                          <Opened key={opening} subject={resident} api={api} step={opening}>
+                            <Hall api={api} />
+                          </Opened>
+                        )}
                       </FollowContext>
                     </LookContext.Provider>
                   </RoadFactsContext.Provider>

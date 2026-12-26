@@ -14,10 +14,15 @@
 // 4. It must not promise that a failed save is kept (“It will be kept with the next one that
 //    saves”, the Koch lesson): under the guard nothing is sent later. Say REPLAY_NOT_SAVED.
 // Core draws the line over the lesson, the way back, and starts it afresh for “Play again”.
+//
+// THE KEEPER'S OPEN (#1554) plays any step the same way on openedApi, which keeps nothing at all.
+// A subject's `openStep` says what a step draws. Its ends are a replay's (usePlayingAgain); what
+// comes before shows as a first meeting, so a start screen asks useDoneBefore instead.
 import { createContext, useContext, type ReactNode } from 'react';
 import { NO_ROUNDS } from '../fellowship/challenges.ts';
 import { NO_WIRE } from '../fellowship/liveLinks.ts';
 import { PartnerError } from '../partner.ts';
+import { rateResult, toSkillRating } from '../rating/ratings.ts';
 import type { PlaceId } from '../places/pictures.ts';
 import type { SubjectApi } from '../subject.ts';
 
@@ -81,7 +86,50 @@ export function replayApi<S extends object>(api: SubjectApi<S>, state: object): 
   };
 }
 
+/**
+ * The api of a step the keeper opened (#1554): nothing is saved, minutes included, and what a
+ * lesson saves is answered as saved. The partner and voice are the real ones. Every member is
+ * written out here too, for the same reason as above.
+ */
+export function openedApi<S extends object>(api: SubjectApi<S>, state: object): SubjectApi<S> {
+  const nothing = async () => {};
+  const rated = () => {
+    const at = new Date();
+    const { learner, item } = rateResult(null, null, 1, at);
+    return { learner: toSkillRating(learner, at), item: toSkillRating(item, at) };
+  };
+  return {
+    subjectId: api.subjectId,
+    saveSession: nothing,
+    recordPractice: nothing,
+    saveState: nothing,
+    awardXP: nothing,
+    recordReview: async () => ({ due: new Date(), phase: 'learning', reps: 1, lapses: 0 }),
+    recordResult: async () => rated(),
+    loadState: async () => structuredClone(state) as S,
+    holdRound: () => api.holdRound(),
+    // Nothing of it will ever be sent, so there is nothing to warn about on leaving.
+    holdUnsaved: () => () => {},
+    progressSummary: () => api.progressSummary(),
+    dueItems: (options) => api.dueItems(options),
+    reviewStatus: (ids) => api.reviewStatus(ids),
+    skillRatings: () => api.skillRatings(),
+    itemRatings: (skill, ids) => api.itemRatings(skill, ids),
+    privateContent: (source) => api.privateContent(source),
+    mediaUrl: (path) => api.mediaUrl(path),
+    mediaUrls: (paths) => api.mediaUrls(paths),
+    transcribe: (audio, use) => api.transcribe(audio, use),
+    partner: (ask) => api.partner(ask),
+    voice: (regular, text) => api.voice(regular, text),
+    voiceOn: () => api.voiceOn(),
+    rounds: NO_ROUNDS,
+    wire: NO_WIRE,
+  };
+}
+
 export interface PlayingAgain {
+  /** The keeper opened it (#1554): not a step done before. */
+  opened?: boolean;
   /** Back to the journey, where the step was. */
   back(): void;
   /** The same step from its start. */
@@ -90,8 +138,14 @@ export interface PlayingAgain {
 
 export const PlayingAgainContext = createContext<PlayingAgain | null>(null);
 
-/** Not null while a finished step is played again. */
+/** Not null while a step is played off the road: again, or opened by the keeper. */
 export const usePlayingAgain = () => useContext(PlayingAgainContext);
+
+/** A finished step played again: not one the keeper opened, which starts as the first time. */
+export function useDoneBefore() {
+  const playing = useContext(PlayingAgainContext);
+  return playing !== null && !playing.opened;
+}
 
 export const REPLAY_NOT_SAVED = 'Your practice minutes couldn’t be saved.';
 

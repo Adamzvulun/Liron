@@ -497,6 +497,8 @@
   color: var(--ink);
   font: inherit;
   font-weight: 500;
+  /* The search box's own clear cross is drawn for the light field. */
+  color-scheme: light;
 }
 
 .tool__field :focus-visible {
@@ -559,7 +561,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: 8px;
   padding: 6px 0;
   border-top: 1px solid var(--ink);
@@ -570,8 +572,13 @@
   font-weight: 700;
 }
 
+.tool__number {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 .tool__step {
-  flex: 1 1 10ch;
+  flex: 1 1 18ch;
   overflow-wrap: anywhere;
 }
 

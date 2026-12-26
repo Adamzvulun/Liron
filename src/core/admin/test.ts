@@ -1,4 +1,5 @@
 import type { Db } from '../auth/db.ts';
+import { numberSteps } from '../road/number.ts';
 import type { TestRoad } from '../subject.ts';
 import { send } from './messageApi.ts';
 import { SIGNED_OUT, trouble, waiting } from './noAnswer.ts';
@@ -62,4 +63,50 @@ export function practiceHref(s: TestSubject, door: string, level: number): strin
   if (!s.hall || max === undefined || !Number.isInteger(level) || level < 1 || level > max)
     return null;
   return `${s.hall}?open=${encodeURIComponent(door)}&level=${level}`;
+}
+
+/** A step among all the stories' (#1554): its story, its place on the road and its number. */
+export interface Found {
+  story: TestSubject;
+  i: number;
+  number: string;
+  step: TestSubject['road']['steps'][number];
+}
+
+export const stepsOf = (story: TestSubject): Found[] =>
+  numberSteps(story.id, story.road.steps).map((s, i) => ({ story, i, ...s }));
+
+const plain = (text: string) => text.toLowerCase().replaceAll('’', "'").trim();
+
+/**
+ * A step's number typed whole (any case) is that step alone, so M3.1 never brings M3.10.
+ * Anything else: the numbers it begins, and the titles that have all its words.
+ */
+export function findSteps(stories: readonly TestSubject[], text: string): Found[] {
+  const q = plain(text);
+  const all = stories.flatMap(stepsOf);
+  const exact = all.filter((f) => plain(f.number) === q);
+  if (exact.length) return exact;
+  const words = q.split(/\s+/);
+  return all.filter(
+    (f) => plain(f.number).startsWith(q) || words.every((w) => plain(f.step.title).includes(w)),
+  );
+}
+
+/** What the room's history entry keeps of the Test tab, so Back from an opened step finds it. */
+export interface Kept {
+  q: string;
+  subject: string;
+  /** `<story>-<step>`: the Open that takes the focus. */
+  open: string;
+}
+
+export const testKept = (): Kept | undefined =>
+  typeof window === 'undefined'
+    ? undefined
+    : (window.history.state as { keeper?: { test?: Kept } } | null)?.keeper?.test;
+
+export function keepTest(test: Kept) {
+  const state = (window.history.state ?? {}) as { keeper?: object };
+  window.history.replaceState({ ...state, keeper: { ...state.keeper, test } }, '');
 }

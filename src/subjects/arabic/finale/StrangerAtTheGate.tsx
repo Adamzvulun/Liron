@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { PlayAgainButtons } from '../../../core/road/PlayAgainButtons.tsx';
+import { usePlayingAgain } from '../../../core/road/replay.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { PartnerError, type InnTurn, type Verdict } from '../../../core/partner.ts';
 import { FinalePicture } from '../../../core/places/FinalePicture.tsx';
@@ -554,17 +556,24 @@ function Verdicts({ verdict }: { verdict: Verdict }) {
 
 /** The finale screen: worth reaching. */
 function Finale({ xp, onTable }: { xp: number; onTable?: () => void }) {
+  // Opened by the keeper (#1554): nothing is won, so nothing is claimed.
+  const opened = usePlayingAgain() !== null;
   return (
     <div className="lesson__card wood-board finale__card">
       <FinalePicture place="stranger-table" alt={FINALE_STORY.screen} />
       <p className="lesson__kicker">The Long Road In · the end of the road</p>
       <h2 className="lesson__title">{FINALE_STORY.title}</h2>
       <p className="finale__epilogue">{FINALE_STORY.epilogue}</p>
-      <p className="finale__reward">
-        You are <strong>Keeper of the Table</strong>. The innkeeper’s pen is in your wardrobe.
-      </p>
-      <p className="arabic__xp">+{xp} XP</p>
+      {!opened && (
+        <>
+          <p className="finale__reward">
+            You are <strong>Keeper of the Table</strong>. The innkeeper’s pen is in your wardrobe.
+          </p>
+          <p className="arabic__xp">+{xp} XP</p>
+        </>
+      )}
       <div className="lesson__actions">
+        <PlayAgainButtons />
         {onTable && <Button onClick={onTable}>The table is never empty: sit and talk</Button>}
       </div>
     </div>

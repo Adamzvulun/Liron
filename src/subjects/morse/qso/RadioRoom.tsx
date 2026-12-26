@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { usePlayingAgain } from '../../../core/road/replay.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { charWpmOf, parseProgress, type MorseProgress } from '../lesson/progress.ts';
 import { START_DIT_MS } from '../send/decoder.ts';
@@ -87,7 +88,7 @@ type Stage =
       cleanFast: boolean;
     };
 
-export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar: () => void }) {
+export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void }) {
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -224,7 +225,7 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar: () => void }
           <p className="lesson__note">
             The operators come on the air once you’ve worked the Far Station.
           </p>
-          <Button onClick={onFar}>The Far Station</Button>
+          {onFar && <Button onClick={onFar}>The Far Station</Button>}
         </div>
       ) : !station || stage.kind === 'setup' ? (
         <Setup
@@ -353,7 +354,7 @@ function Room({
 }: {
   progress: MorseProgress;
   onAnswer: (op: Operator) => void;
-  onFar: () => void;
+  onFar?: () => void;
   onRename: () => void;
 }) {
   const { radio } = progress;
@@ -427,9 +428,11 @@ function Room({
           <Button kind="plain" onClick={onRename}>
             Change name or town
           </Button>
-          <Button kind="plain" onClick={onFar}>
-            The Far Station (trial)
-          </Button>
+          {onFar && (
+            <Button kind="plain" onClick={onFar}>
+              The Far Station (trial)
+            </Button>
+          )}
         </div>
       </div>
     </>
@@ -542,6 +545,7 @@ function Log({
   const steps = contactSteps(contact);
   const fields = steps.flatMap((s) => (s.kind === 'hear' ? s.fields : []));
   const keys = steps.flatMap((s) => (s.kind === 'key' ? [s.text] : []));
+  const replay = usePlayingAgain() !== null;
   return (
     <div className="lesson__card wood-board send__result">
       <p className={`lesson__pct${result.logged ? ' is-good' : ''}`}>
@@ -596,7 +600,7 @@ function Log({
           )}
         </p>
       )}
-      {stage.cleanFast && (
+      {stage.cleanFast && !replay && (
         <p className="lesson__note">
           At {stage.wpm} wpm with no repeats: a Signal Master’s contact.
         </p>

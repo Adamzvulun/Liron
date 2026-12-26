@@ -240,3 +240,9 @@ button.road__next:focus-visible {
   align-self: stretch;
   margin-bottom: var(--space-3);
 }
+
+/* A step the keeper opened saves nothing, so it shows no XP (#1554). */
+.opened .round-xp,
+.opened .arabic__xp {
+  display: none;
+}

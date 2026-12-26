@@ -2,6 +2,7 @@ import { FitWord } from '../ArabicText.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { recording } from '../../../core/sound/sound.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { usePlayingAgain } from '../../../core/road/replay.ts';
 import { PartnerError, type CoachTip, type InnTurn } from '../../../core/partner.ts';
 import { leftBehind } from '../../../core/auth/pageAccount.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
@@ -177,6 +178,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
     'idle',
   );
   /** Whether the Coach's tips are saved: only then does it say so. */
+  const replay = usePlayingAgain() !== null;
   const [kept, setKept] = useState(false);
   /** Review items due now (only the Coach's `tip:` ones matter here). */
   const [due, setDue] = useState<readonly { itemId: string }[]>([]);
@@ -556,7 +558,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
                     ))}
                   </ol>
                 )}
-                {coach.length > 0 && kept && (
+                {coach.length > 0 && kept && !replay && (
                   <p className="arabic__note">
                     Kept for practice: they’ll come back at this table.
                   </p>

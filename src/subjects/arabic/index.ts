@@ -27,6 +27,7 @@ export const arabic: SubjectInfo = {
       levels: l.LEVEL_MAX,
     };
   },
+  openStep: () => import('./open.tsx').then((m) => m.openArabic),
   ledger: (state, look) => import('./ledger.ts').then((m) => m.arabicLedger(state, look)),
   milestone: () => import('./milestone.ts').then((m) => m.kit),
   guidebook: () => import('./guide.ts').then((m) => m.chapter()),

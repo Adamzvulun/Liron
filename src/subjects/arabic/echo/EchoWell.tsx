@@ -26,7 +26,7 @@ import { Shadowing } from './Shadowing.tsx';
 import './echo.css';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
-import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
@@ -70,6 +70,7 @@ export function EchoWell({
   shadowFirst?: boolean;
 }) {
   const replay = usePlayingAgain() !== null;
+  const before = useDoneBefore();
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [deck, setDeck] = useState<{
     words: Word[];
@@ -109,7 +110,7 @@ export function EchoWell({
     setStage({
       kind: 'round',
       // A pair played again is that pair alone.
-      questions: roundQuestions(progress, deck.words, deck.items, seeded(Date.now()), replay),
+      questions: roundQuestions(progress, deck.words, deck.items, seeded(Date.now()), before),
       index: 0,
       answers: [],
       startedAt: performance.now(),
@@ -154,8 +155,8 @@ export function EchoWell({
             : 'Your round couldn’t be saved. Check your connection and try again.'}
         </p>
       )}
-      {stage.kind === 'start' && replay && <Start progress={progress} onStart={start} replay />}
-      {stage.kind === 'start' && !replay && (
+      {stage.kind === 'start' && before && <Start progress={progress} onStart={start} replay />}
+      {stage.kind === 'start' && !before && (
         <>
           {shadowFirst && shadow}
           <Start progress={progress} onStart={start} />

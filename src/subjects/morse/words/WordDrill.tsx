@@ -52,7 +52,7 @@ import '../lesson/lesson.css';
 import './words.css';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
-import { REPLAY_NOT_SAVED, usePlayingAgain } from '../../../core/road/replay.ts';
+import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { ChallengeOffer } from '../../../core/fellowship/ChallengeOffer.tsx';
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
@@ -646,7 +646,7 @@ function WatchIntro({
   onBegin: () => void;
   onPractice: () => void;
 }) {
-  const replay = usePlayingAgain() !== null;
+  const replay = useDoneBefore();
   return (
     <div className="lesson__card wood-board lesson__start">
       <p className="lesson__kicker">{replay ? 'Trial' : 'Trial · the Telegraphist’s rank'}</p>

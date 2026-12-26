@@ -15,6 +15,7 @@ import {
   type RoundSummary,
 } from './game.ts';
 import '../lesson/lesson.css';
+import { usePlayingAgain } from '../../../core/road/replay.ts';
 import './recognition.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
@@ -335,6 +336,7 @@ function Summary({
   xp: number;
   onAgain: () => void;
 }) {
+  const replay = usePlayingAgain() !== null;
   const slowest = [...summary.byChar.entries()].sort(
     (a, b) => (b[1].right ? b[1].avgMs : 1e9) - (a[1].right ? a[1].avgMs : 1e9),
   );
@@ -343,7 +345,7 @@ function Summary({
       <div className="lesson__card wood-board lesson__score">
         <p className="lesson__pct is-good">{summary.points}</p>
         <p className="lesson__kicker">points</p>
-        {isBest && <p className="lesson__note">New personal best!</p>}
+        {isBest && !replay && <p className="lesson__note">New personal best!</p>}
         <p>
           {summary.right} of {summary.answered} right
           {summary.avgMs > 0 && <> · {summary.avgMs} ms on average</>}
@@ -358,7 +360,8 @@ function Summary({
           <Xp>{xp}</Xp>
         </p>
         <NextStep onHere={onAgain} />
-        <Button onClick={onAgain}>Play again</Button>
+        {/* Off the road, NextStep has its own “Play again”. */}
+        {!replay && <Button onClick={onAgain}>Play again</Button>}
       </div>
       <div className="lesson__card wood-board lesson__review">
         <h3 className="lesson__subtitle">Slowest letters first</h3>

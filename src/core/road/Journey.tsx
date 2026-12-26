@@ -19,9 +19,10 @@ import type { SubjectApi } from '../subject.ts';
 import { Button } from '../ui/Button.tsx';
 import { FailedCard } from '../ui/FailedCard.tsx';
 import { Panel } from '../ui/Panel.tsx';
-import { focusStation, isLost, moveFocus } from '../ui/screenFocus.ts';
+import { isLost, moveFocus } from '../ui/screenFocus.ts';
 import { journeyRows, rowsHolding, type JourneyChapter } from './journey.ts';
-import { PlayingAgainContext, replayApi, type Again, type Replay } from './replay.ts';
+import { Playing } from './Playing.tsx';
+import { replayApi, type Again } from './replay.ts';
 import {
   HALL_DOOR,
   standingLine,
@@ -206,6 +207,9 @@ function Loaded({
         api={api}
         replay={replay}
         place={replay.place ?? place}
+        guard={replayApi}
+        to="Your journey"
+        line="Playing again: your road stays where it is."
         back={back}
         again={restart}
       />
@@ -408,39 +412,6 @@ function Loaded({
           {here < 0 && <p className="panel__note">You have walked the whole road.</p>}
         </Panel>
       </div>
-    </>
-  );
-}
-
-/** A finished step played again: the lesson on the guard, under the line that says so. */
-function Playing({
-  api,
-  replay,
-  place,
-  back,
-  again,
-}: {
-  api: SubjectApi;
-  replay: Replay;
-  place: PlaceId;
-  back: () => void;
-  again: () => void;
-}) {
-  // Both fixed as it opens: a lesson reads its api once.
-  const [guarded] = useState(() => replayApi(api, replay.state));
-  const [lesson] = useState(() => replay.render);
-  const value = useMemo(() => ({ back, again }), [back, again]);
-  useEffect(() => {
-    // A key that opened this, held or doubled, takes nothing in it.
-    guardPage();
-    return focusStation();
-  }, []);
-  return (
-    <>
-      <StationPicture place={place} />
-      <StepBack to="Your journey" onBack={back} />
-      <p className="playing-again">Playing again: your road stays where it is.</p>
-      <PlayingAgainContext value={value}>{lesson(guarded)}</PlayingAgainContext>
     </>
   );
 }
