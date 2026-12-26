@@ -33,7 +33,6 @@ import { FINALE_STORY, finaleOpen } from '../finale/stranger.ts';
 import { HOME, roomOf, type RoomId } from './rooms.ts';
 import { arabicStory } from './storyId.ts';
 import { StartOver } from '../../../core/hall/StartOver.tsx';
-import { supabase } from '../../../core/auth/supabase.ts';
 import './khan.css';
 
 // Inside the Caravanserai (#1008, ADR 0070): two rooms in the halls' shared frame. The courtyard
@@ -87,14 +86,6 @@ const ICONS: Record<string, ReactNode> = {
   ),
   trial: icon(<path d="M5 21V3l13 4.5L5 12" />),
 };
-
-/** Has the player a song of their own at the singer’s corner? */
-async function songsSaved(): Promise<boolean> {
-  if (!supabase) return false;
-  const mine = await supabase.from('songbook').select('video_id').limit(1);
-  if (mine.error) throw mine.error;
-  return (mine.data as unknown[]).length > 0;
-}
 
 /** An Arabic run of text inside English. */
 const Ar = ({ children }: { children: string }) => (
@@ -153,19 +144,14 @@ export function Courtyard({
 
   const startAgain = async () => {
     setStartFailed(false);
-    let next = startOver(progress);
-    // Shown before anything is asked, so the way back can’t be pressed twice.
+    const next = startOver(progress);
     setProgress(next);
     try {
-      // Placed past the singer’s corner: it stays open if a song of theirs would be shut away.
-      if (songOpen(progress) && !songOpen(next) && (await songsSaved())) {
-        next = { ...next, songKept: true };
-        setProgress(next);
-      }
-      await api.saveState(next);
+      // On its way at once, so a door opened now waits for it.
+      await api.saveState(next, { keep: false });
     } catch (error) {
       console.error(error);
-      // A refused state is kept for the next door (subjectApi), so the old one is written back.
+      // It may have landed with only the answer lost, so the old state is written back.
       // Waited for, so it can't land on top of a second try.
       await api.saveState(progress).catch((e: unknown) => console.error(e));
       setProgress(progress);

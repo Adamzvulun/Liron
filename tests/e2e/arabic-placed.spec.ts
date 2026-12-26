@@ -887,16 +887,15 @@ test('a placed player sits with the regular of their own chapter at the inn', as
   await expect(page.locator('main')).not.toContainText(/Painted Sign first/);
 });
 
-test('going back keeps the singer’s corner open for someone with a song there', async ({
+/** Past the singer’s corner, its trial not passed. */
+const PAST_SONGS = { ...THREE_CHAPTERS, placed: 12, words: { chapter: 5 } };
+
+test('going back keeps the singer’s corner open, with no song there to ask after', async ({
   page,
 }) => {
-  await listenForAudio(page);
   const calls: SubjectCall[] = [];
-  const state = { ...THREE_CHAPTERS, placed: 12, words: { chapter: 5 } };
-  const song = { video_id: 'abcdefghijk', opened_at: '2026-12-01T10:00:00Z', nudge: 0 };
-  await signedIn(page, [], calls, state, ROWS, {
-    song: { songbook: [song], songbook_lines: [], songs: [], song_fixes: [] },
-  });
+  await signedInPlaced(page, PAST_SONGS, calls);
+  page.on('request', (r) => expect(r.url()).not.toContain('/rest/v1/songbook'));
   await page.goto('/caravanserai');
   await openRank(page);
   await press(page, button(page, BEGINNING));
@@ -908,35 +907,33 @@ test('going back keeps the singer’s corner open for someone with a song there'
   await expect(sign(page, /The singer’s corner/)).toContainText('Your songbook');
 });
 
-test('going back shows lesson 1 at once, while the hall still asks for their songs', async ({
+test('going back on a slow line: the scribe’s table opened at once waits, then has lesson 1', async ({
   page,
 }) => {
-  await listenForAudio(page);
+  test.setTimeout(90_000);
   const calls: SubjectCall[] = [];
-  await signedIn(page, [], calls, { ...THREE_CHAPTERS, placed: 12, words: { chapter: 5 } }, ROWS);
+  await signedInPlaced(page, PAST_SONGS, calls);
+  let save = () => {};
+  const held = new Promise<void>((done) => (save = done));
+  await page.route(/\/rpc\/save_subject_state$/, async (route) => {
+    await held;
+    return route.fallback();
+  });
   await page.goto('/caravanserai');
   await openRank(page);
-  let asked = 0;
-  let answer = () => {};
-  const held = new Promise<void>((done) => (answer = done));
-  await page.route(/\/rest\/v1\/songbook\?/, async (route) => {
-    // The first try can't ask at all: nothing moves.
-    if (++asked === 1) return route.fulfill({ status: 500, json: { message: 'offline' } });
-    await held;
-    return route.fulfill({ json: [{ video_id: 'abcdefghijk' }] });
-  });
   await press(page, button(page, BEGINNING));
   await press(page, button(page, AGAIN));
-  await expect(page.getByRole('alert')).toContainText(/couldn’t/i);
-  await expect.poll(() => states(calls).at(-1)).toMatchObject({ placed: 12 });
-
-  await press(page, button(page, BEGINNING));
-  await press(page, button(page, AGAIN));
-  await expect.poll(() => asked).toBe(2);
-  await expect(page.getByText('Your lessons start again from lesson 1.')).toBeFocused();
-  await expect(button(page, BEGINNING)).toHaveCount(0);
-  answer();
-  await expect.poll(() => states(calls).at(-1)).toMatchObject({ placed: 0, songKept: true });
+  await page.keyboard.press('Escape');
+  await pastDoubleTap(page);
+  await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
+  await press(page, sign(page, /The scribe’s table/));
+  await expect(page.getByText('Lighting the lamps…')).toBeVisible();
+  save();
+  // Lesson 1’s first card.
+  await expect(page.getByText('ألف · alif')).toBeVisible();
+  await playOn(page, answerLetters, true, page.locator('.arabic__pct'));
+  await expect.poll(() => states(calls).length).toBeGreaterThan(1);
+  expect(states(calls).at(-1)).toMatchObject({ lesson: 1, placed: 0 });
 });
 
 // ---- What being placed opens, and what it waits for
