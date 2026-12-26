@@ -15,6 +15,7 @@ import {
   type Extras,
 } from './fake-supabase.ts';
 import { noHistory } from './keeper.ts';
+import { messageServer } from './message-server.ts';
 import characters from '../../content/morse/characters.json' with { type: 'json' };
 import { WORD_CHAPTERS } from '../../src/subjects/arabic/core/wordChapters.ts';
 import { PAIRS } from '../../src/subjects/arabic/echo/pairs.ts';
@@ -602,6 +603,34 @@ test('on a phone the sending desk still has the whole screen', async ({ page }) 
   await page.locator('section.lesson').getByRole('button').first().click();
   await expect(page.locator('.send__desk')).toBeVisible();
   await expect(page.locator('main > .lesson')).toHaveCSS('display', 'flex');
+});
+
+test('the message icon stands by the way back, and its form names the opened step', async ({
+  page,
+}) => {
+  // The keeper stands at the start of chapter 1; the step is far ahead, in chapter 3.
+  await signIn(page);
+  await messageServer(page);
+  await page.goto('/signal-tower?step=lamp:=');
+  const heading = page.getByRole('heading', { name: 'Add the equals sign (=)' });
+  await expect(heading).toBeVisible();
+  const icon = page.locator('.message-icon');
+  const [a, b] = [await icon.boundingBox(), await wayBack(page).boundingBox()];
+  if (!a || !b) throw new Error('not drawn');
+  expect(a.y, 'in the way back’s row').toBeLessThan(b.y + b.height);
+  expect(b.y).toBeLessThan(a.y + a.height);
+  await pastDoubleTap(page);
+  await icon.click();
+  const form = page.getByRole('dialog', { name: 'Report a problem or send an idea' });
+  const step = stepOf('lamp:=');
+  await expect(form.locator('strong')).toHaveText(
+    `Signal Tower, chapter ${step.chapter}, ${step.title}`.slice(0, 60),
+  );
+  await page.keyboard.press('Escape');
+  await expect(form).toHaveCount(0);
+  await expect(icon).toBeFocused();
+  await expect(heading).toBeVisible();
+  await expect(page.getByText(OPENED)).toBeVisible();
 });
 
 test('a rush under Open claims no best', async ({ page }) => {

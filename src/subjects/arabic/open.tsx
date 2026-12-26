@@ -59,6 +59,7 @@ export const openArabic: OpenStep = (stepId, facts) => {
   return {
     state,
     place: pictureOf(step.door),
+    where: `chapter ${step.chapter}, ${step.title}`,
     render: (api) => <NoDoubleTap>{render(api)}</NoDoubleTap>,
   };
 };

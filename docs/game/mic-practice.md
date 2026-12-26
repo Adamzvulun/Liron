@@ -52,7 +52,7 @@ You hear a short deck sentence, then press "Shadow" and speak **along with** the
 - **As built (#194):**
   - A round is 5 sentences: those due for review first, then new ones (shortest first), then the rest.
   - Until you've met any words, the sentences come from the first chapter (my call).
-  - Each sentence's first take is at 75%. Later takes are at full speed, and "Together" plays the speaker at the speed of your last take.
+  - Each sentence's first take is at 75%. Later takes are at full speed, and "Together" plays the speaker at the speed of your last recorded take.
   - Each judgement is a review on `shadow:<deck id>`. The `echo.shadowed` count is for the "Echo" achievement.
   - Without a microphone, you speak along anyway and judge by feel.
 
@@ -61,7 +61,7 @@ It's built on the Say it cards. E14 brings it to:
 - each word in the word path, after its first meeting (an optional "Say it" button);
 - the sentences in the echo well.
 
-The recording stays in the tab and is never uploaded (ADR 0013). The microphone is released when you stop.
+The recording stays in the tab and is never uploaded (ADR 0013). The microphone is released when you stop. One that doesn’t start for any reason but a refusal says so, and the next press tries again (#1585).
 
 **As built (#195):** after you answer a word on the word path, "Say it yourself" opens the coffee corner's record and compare (now a shared component, `phrases/Compare.tsx`). It's optional and doesn't change your answer, and it has no Groq check: that's for sentences (#196).
 

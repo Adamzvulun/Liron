@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { charLabel, MORSE_CHARS } from '../code.ts';
+import { lessonNow, lessonTimeout } from '../../../core/pause.ts';
 import { MorsePlayer } from '../player.ts';
 import { schedule } from '../timing.ts';
 import { buildRun, GROUP_SIZE, RUN_SECONDS } from './build.ts';
@@ -371,8 +372,8 @@ function Drill({
     void hear(answer);
   }, [answer, trial, hear]);
   // The pause after an answer ends with the screen (review, 2026-11-15).
-  const pause = useRef(0);
-  useEffect(() => () => window.clearTimeout(pause.current), []);
+  const pause = useRef(() => {});
+  useEffect(() => () => pause.current(), []);
 
   const choose = (c: string) => {
     if (feedback) return;
@@ -380,7 +381,7 @@ function Drill({
     const right = c === answer;
     setFeedback(right ? 'right' : 'wrong');
     setPicked(c);
-    pause.current = window.setTimeout(
+    pause.current = lessonTimeout(
       () => {
         setFeedback(null);
         setPicked(null);
@@ -472,27 +473,27 @@ export function Run({
   useEffect(() => {
     let stopped = false;
     let frame = 0;
-    const started = performance.now();
+    const started = lessonNow();
     const tick = () => {
-      setProgress(Math.min(1, (performance.now() - started) / 1000 / total));
+      setProgress(Math.min(1, (lessonNow() - started) / 1000 / total));
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
-    let last = 0;
+    let last = () => {};
     const finish = () => {
       cancelAnimationFrame(frame);
       if (stopped) return;
       setPlaying(false);
       // A moment to type the last character. Leaving meanwhile cancels the run (review,
       // 2026-11-15): it mustn't save after the hall has loaded.
-      last = window.setTimeout(() => onDone(scoreCopy(plan.chars, copiedRef.current)), 1200);
+      last = lessonTimeout(() => onDone(scoreCopy(plan.chars, copiedRef.current)), 1200);
     };
     // If the sound can't start (the browser refused), the run still ends with what was copied.
     player.play(plan.groups.join(' '), speed).then((pb) => pb.done.then(finish), finish);
     return () => {
       stopped = true;
       cancelAnimationFrame(frame);
-      window.clearTimeout(last);
+      last();
       player.stop();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -501,6 +502,8 @@ export function Run({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      // Space on the message icon opens the form (#1555): it is no gap in the copy.
+      if (e.key === ' ' && e.target instanceof Element && e.target.closest('.message-icon')) return;
       const k = e.key.toUpperCase();
       if (unlocked.includes(k)) add(k);
       else if (e.key === ' ') add(SKIP);

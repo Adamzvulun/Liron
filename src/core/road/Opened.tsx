@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { ADMIN_PATH } from '../admin/path.ts';
 import { supabase } from '../auth/supabase.ts';
 import { StepBack } from '../city/PlaceScreen.tsx';
+import { stoodAt } from '../messages/lastPlace.ts';
 import { guardPage, guardTap } from '../player/useDialogFocus.ts';
 import { navigate } from '../router.ts';
 import type { OpenStep, SubjectApi } from '../subject.ts';
@@ -38,6 +39,9 @@ export default function Opened({
   }, [subject]);
   const facts = useRoadFacts();
   const opening = useMemo(() => load?.open?.(step, facts) ?? null, [load, step, facts]);
+  // The hall isn't drawn, so nothing else tells a message which step this is (#1555).
+  const where = typeof opening === 'string' ? '' : (opening?.where ?? '');
+  useEffect(() => stoodAt(where), [where]);
   const [round, setRound] = useState(0);
   const leaving = useRef(false);
   const back = useCallback(() => {

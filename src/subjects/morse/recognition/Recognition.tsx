@@ -2,6 +2,7 @@ import { Xp } from '../../../core/player/Xp.tsx';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { lessonNow, lessonTimeout } from '../../../core/pause.ts';
 import { MorsePlayer } from '../player.ts';
 import { charWpmOf, parseProgress, unlockedChars, type MorseProgress } from '../lesson/progress.ts';
 import { applyRound, reportRound, xpForRound } from './report.ts';
@@ -181,16 +182,16 @@ function Round({
     const attempts: Attempt[] = [];
     const avg = new Map<string, number>(Object.entries(startAvg));
     const recent: string[] = [];
-    const startedAt = performance.now();
+    const startedAt = lessonNow();
     let now: Current | null = null;
-    let fuse = 0;
-    let pause = 0;
+    let fuse = () => {};
+    let pause = () => {};
     let n = 0;
     let over = false;
 
     const next = async () => {
       if (over) return;
-      if ((performance.now() - startedAt) / 1000 >= seconds) {
+      if ((lessonNow() - startedAt) / 1000 >= seconds) {
         over = true;
         onDone(attempts);
         return;
@@ -202,14 +203,14 @@ function Round({
       const soundMs = Math.max(0, (endsAt - player.now()) * 1000);
       now = { char, endsAt, soundMs, n: ++n };
       setCurrent(now);
-      fuse = window.setTimeout(() => answer(''), soundMs + FUSE_MS);
+      fuse = lessonTimeout(() => answer(''), soundMs + FUSE_MS);
     };
 
     const answer = (pressed: string) => {
       if (!now || over) return;
       const { char, endsAt } = now;
       now = null;
-      window.clearTimeout(fuse);
+      fuse();
       const ms = pressed ? Math.max(0, Math.round((player.now() - endsAt) * 1000)) : FUSE_MS;
       const attempt: Attempt = { char, pressed, right: pressed === char, ms };
       attempts.push(attempt);
@@ -231,7 +232,7 @@ function Round({
       });
       setCurrent(null);
       if (!attempt.right) void player.play(char, { charWpm });
-      pause = window.setTimeout(
+      pause = lessonTimeout(
         () => {
           setFeedback(null);
           go();
@@ -246,14 +247,14 @@ function Round({
       next().catch(() => {
         if (over) return;
         over = true;
-        window.clearTimeout(fuse);
+        fuse();
         onDone(attempts);
       });
     };
     press.current = answer;
     void player.unlock().then(go, go);
     const timer = window.setInterval(
-      () => setLeft(Math.max(0, Math.ceil(seconds - (performance.now() - startedAt) / 1000))),
+      () => setLeft(Math.max(0, Math.ceil(seconds - (lessonNow() - startedAt) / 1000))),
       250,
     );
     const onKey = (e: KeyboardEvent) => {
@@ -267,8 +268,8 @@ function Round({
     return () => {
       over = true;
       window.clearInterval(timer);
-      window.clearTimeout(fuse);
-      window.clearTimeout(pause);
+      fuse();
+      pause();
       window.removeEventListener('keydown', onKey);
       player.close();
     };

@@ -30,6 +30,8 @@ export interface Replay {
   state: object;
   render: (api: SubjectApi) => ReactNode;
   place?: PlaceId;
+  /** What a message sent from it names (#1555): the keeper's Open sets it, the journey its own. */
+  where?: string;
 }
 
 /** `visit`: its room opens with its own rules. null: no button. */

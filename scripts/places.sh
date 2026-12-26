@@ -16,7 +16,7 @@ every=60 beat=300 hold=300
 # A slow answer is no failed one (parts.sh's limit): api() reads this at each call.
 ASKS_TIMEOUT=${ASKS_TIMEOUT:-30}
 # What ci.yml starts at once on a draft, on a full run and before a merge (tests/places.test.ts).
-slots=20 draft_jobs=4 full_jobs=13 merge_jobs=2
+slots=20 draft_jobs=6 full_jobs=14 merge_jobs=2
 plan=1508 # the release plan's issue
 branch=${branch_prefix}places
 line() { git -C "$root" "$@"; }

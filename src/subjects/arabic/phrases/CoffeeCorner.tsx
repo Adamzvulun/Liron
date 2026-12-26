@@ -27,6 +27,7 @@ import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { lessonNow } from '../../../core/pause.ts';
 import { NoDeck } from '../NoDeck.tsx';
 
 /** Due phrases from earlier sets mixed into a session. */
@@ -134,11 +135,11 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
   if (!phrases.length) return <NoDeck what="phrases" />;
 
   const pool = all.flat();
-  const begin = (now: number) => {
-    setStarted(now);
+  const begin = (seed: number) => {
+    setStarted(lessonNow());
     setStage({
       kind: 'understand',
-      questions: understandQuestions([...phrases, ...reviews], pool, seeded(now)),
+      questions: understandQuestions([...phrases, ...reviews], pool, seeded(seed)),
       index: 0,
       right: [],
       marks: [],
@@ -146,10 +147,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
     });
   };
 
-  const finish = (
-    { right, marks, said, skipped }: Extract<Stage, { kind: 'say' }>,
-    now: number,
-  ) => {
+  const finish = ({ right, marks, said, skipped }: Extract<Stage, { kind: 'say' }>) => {
     const passed = !allDone && setPassed(phrases, right, skipped);
     const next: ArabicProgress = {
       ...progress,
@@ -189,7 +187,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
           score: right.includes(p.id) ? 1 : 0,
         })),
         xp: coffeeXp(marks, said.length, passed),
-        minutes: (now - started) / 60000,
+        minutes: (lessonNow() - started) / 60000,
         events: coffeeEvents(!short),
         at,
       });
@@ -297,12 +295,12 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
           count={phrases.length}
           play={play}
           check={(audio) => api.transcribe(audio)}
-          onRated={(ok, now) => {
+          onRated={(ok) => {
             const p = phrases[stage.index];
             const said = ok && p ? [...stage.said, p.id] : stage.said;
             if (stage.index + 1 < phrases.length)
               setStage({ ...stage, index: stage.index + 1, said });
-            else finish({ ...stage, said }, now);
+            else finish({ ...stage, said });
           }}
         />
       )}
@@ -507,7 +505,7 @@ function SayIt({
   count: number;
   play: Play;
   check: (audio: Blob) => Promise<Heard>;
-  onRated: (said: boolean, now: number) => void;
+  onRated: (said: boolean) => void;
 }) {
   const sound = useSound(rawPlay);
   const { play } = sound;
@@ -522,10 +520,10 @@ function SayIt({
       <Compare audio={phrase.audio} target={phrase.arabic} play={play} check={check} />
       <p className="arabic__note">Did yours sound like the speaker?</p>
       <div className="lesson__actions" data-answers>
-        <Button kind="plain" onClick={() => onRated(false, Date.now())}>
+        <Button kind="plain" onClick={() => onRated(false)}>
           Not yet
         </Button>
-        <Button onClick={() => onRated(true, Date.now())}>Close enough</Button>
+        <Button onClick={() => onRated(true)}>Close enough</Button>
       </div>
     </div>
   );

@@ -589,6 +589,7 @@ test('after a tap, a title chosen by key keeps the focus and its ring', async ({
   await panel.getByText('Your title', { exact: true }).tap();
   // By key from here: Tab to the titles, an arrow chooses one, which disables them while saving.
   await page.keyboard.press('Tab'); // from the panel itself: the way back comes first
+  await page.keyboard.press('Tab'); // then the message icon (#1555)
   await page.keyboard.press('Tab');
   await expect(panel.getByRole('radio', { name: 'Your level’s title' })).toBeFocused();
   await page.keyboard.press('ArrowRight');

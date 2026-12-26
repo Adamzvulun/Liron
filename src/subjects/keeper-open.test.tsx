@@ -102,6 +102,7 @@ describe('every step opens its own room (#1554)', () => {
       (step) => {
         if (step.kind === 'rank') return void expect(openMorse(step.id, FACTS)).toBeNull();
         const replay = opened(openMorse, step);
+        expect.soft(replay.where, step.id).toBe(`chapter ${step.chapter}, ${step.title}`);
         const [name, props = {}] = MORSE_DOORS[step.door] ?? [''];
         expect.soft(room(replay), step.id).toEqual([name, props]);
         const p: MorseProgress = parseProgress(replay.state);
@@ -121,6 +122,7 @@ describe('every step opens its own room (#1554)', () => {
       (step) => {
         if (step.kind === 'rank') return void expect(openArabic(step.id, FACTS)).toBeNull();
         const replay = opened(openArabic, step);
+        expect.soft(replay.where, step.id).toBe(`chapter ${step.chapter}, ${step.title}`);
         const [name, props = {}] = ARABIC_DOORS[step.door] ?? [''];
         const want = step.id === 'in-hassans-voice' ? { shadowFirst: true } : props;
         expect.soft(room(replay), step.id).toEqual([name, want]);

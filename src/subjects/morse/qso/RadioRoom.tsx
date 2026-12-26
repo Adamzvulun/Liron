@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePlayingAgain } from '../../../core/road/replay.ts';
+import { lessonNow, lessonTimeout } from '../../../core/pause.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { charWpmOf, parseProgress, type MorseProgress } from '../lesson/progress.ts';
 import { START_DIT_MS } from '../send/decoder.ts';
@@ -139,7 +140,7 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void 
       repeats: 0,
       copies: {},
       reads: [],
-      started: performance.now(),
+      started: lessonNow(),
     });
     // A ragchewer's news is written live (E15) while the first turns go by. It's used only if it
     // comes before their chat turn; otherwise, or on any failure, the script's line stays.
@@ -176,15 +177,15 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void 
           ? { ...now, contact: reply ? { ...contact, reply } : contact, waiting: false }
           : now,
       );
-    const timer = setTimeout(() => settle(), REPLY_WAIT_MS);
+    const stopWait = lessonTimeout(() => settle(), REPLY_WAIT_MS);
     const worked = workedWith(progress.radio, contact.op.id);
     api.partner(replyAsk(contact, worked, memoryOf(progress.radio, contact.op.id), heard)).then(
       (reply) => {
-        clearTimeout(timer);
+        stopWait();
         settle(cleanReply(reply.text, contact.me.name) ?? undefined);
       },
       () => {
-        clearTimeout(timer);
+        stopWait();
         settle();
       },
     );
@@ -207,7 +208,7 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void 
       s.contact.yours,
     );
     const events = radioEvents(s.contact, result, cleanFast && !progress.radio.cleanFast);
-    save({ ...progress, radio }, result, (performance.now() - s.started) / 1000, events);
+    save({ ...progress, radio }, result, (lessonNow() - s.started) / 1000, events);
     setStage({ kind: 'result', contact: s.contact, wpm: s.wpm, copies, reads, result, cleanFast });
   };
 

@@ -48,7 +48,9 @@ function standing(id: string, i: number): object {
 
 export const openMorse: OpenStep = (stepId) => {
   const i = MORSE_ROAD.findIndex((s) => s.id === stepId);
-  const door = MORSE_ROAD[i]?.door ?? '';
-  const render = ROOMS[door];
-  return render ? { state: standing(stepId, i), place: pictureOf(door), render } : null;
+  const step = MORSE_ROAD[i];
+  const render = step && ROOMS[step.door];
+  if (!step || !render) return null;
+  const where = `chapter ${step.chapter}, ${step.title}`;
+  return { state: standing(stepId, i), place: pictureOf(step.door), where, render };
 };

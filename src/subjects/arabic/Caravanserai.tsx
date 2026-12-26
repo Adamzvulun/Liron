@@ -4,7 +4,7 @@ import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react'
 import type { SubjectApi } from '../../core/subject.ts';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Courtyard, type CourtyardDoor } from './hall/Courtyard.tsx';
-import { HOME, pictureOf, roomOf } from './hall/rooms.ts';
+import { DOOR_NAMES, HOME, pictureOf, roomOf } from './hall/rooms.ts';
 import { Journey } from '../../core/road/Journey.tsx';
 import { KeeperStep } from '../../core/road/KeeperStep.tsx';
 import { openArabic } from './open.tsx';
@@ -147,7 +147,15 @@ function Court({ api }: { api: SubjectApi }) {
       <StepBack to={over ? 'Your journey' : 'Caravanserai'} onBack={over ? back : toHall} />
       {/* The road is inside, so it is read again too; a first-visit card is not. */}
       <RetryBoundary key={view}>
-        <RoadGuide view={view} loadState={loadState} read={readRoad} go={go} text={beat}>
+        <RoadGuide
+          view={view}
+          names={DOOR_NAMES satisfies Record<Exclude<CourtyardDoor, 'journey'>, string>}
+          visiting={over}
+          loadState={loadState}
+          read={readRoad}
+          go={go}
+          text={beat}
+        >
           <Fragment key={round}>
             {view === 'trial' ? (
               <Trial api={api} />
