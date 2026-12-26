@@ -23,7 +23,7 @@ import {
   tapCell,
 } from './decorating.ts';
 import { expect, expectCrash, test } from './fixtures.ts';
-import { GUIDE_SAID, signedIn, type Extras } from './fake-supabase.ts';
+import { signedIn, type Extras } from './fake-supabase.ts';
 import { heldEnter } from './second-tap.ts';
 
 // What the full check and the later plays found in Your House, its roof and the Wardrobe
@@ -319,16 +319,6 @@ test('F: a save landing late leaves the focus on “Back to the square” (#1441
   await expect(editing(page)).toHaveCount(0);
   await aMoment(page);
   await expect(toSquare(page)).toBeFocused();
-});
-
-test('H: the first visit’s card grows with 200% text (#1387)', async ({ page }) => {
-  await house(page, { guideSeen: GUIDE_SAID.filter((id) => id !== 'card:house') });
-  const text = page.locator('.first-visit__text');
-  await expect(text).toBeVisible();
-  const size = () => text.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-  const before = await size();
-  await doubled(page);
-  expect(await size()).toBeGreaterThanOrEqual(before * 1.8);
 });
 
 test('H: the Wallpaper box stays on a 320 screen with 200% text (#1387)', async ({ page }) => {

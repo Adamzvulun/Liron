@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inRoom } from '../live.ts';
-import { onSeat } from './friends.ts';
+import { onSeat, sitAt, type Places } from './friends.ts';
 import { GRIDS } from './grid.ts';
 import { withFigure } from './pictures.ts';
 
@@ -32,5 +32,23 @@ describe('a friend in the corner room (#1026)', () => {
   it('is drawn behind you on a shared square, and in front from a nearer one', () => {
     expect(withFigure([], [1, 1], undefined, false, [[1, 1]])).toEqual([0, null]);
     expect(withFigure([], [1, 1], undefined, false, [[1, 2]])).toEqual([null, 0]);
+  });
+});
+
+describe('sitting together (#1387)', () => {
+  const seat = { id: 'home:bed', feet: [100, 100] as const, step: [-10, 5] as const };
+
+  it('gives each their own place, and nobody moves as another sits or gets up', () => {
+    const places: Places = new Map();
+    expect(() => sitAt(places, 'a', seat)).not.toThrow();
+    expect(sitAt(places, 'a', seat)).toEqual([100, 100]);
+    expect(sitAt(places, '', seat)).toEqual([90, 105]);
+    expect(sitAt(places, 'b', seat)).toEqual([110, 95]);
+    places.delete('a');
+    expect(sitAt(places, '', seat)).toEqual([90, 105]);
+    expect(sitAt(places, 'b', seat)).toEqual([110, 95]);
+    expect(sitAt(places, 'c', seat)).toEqual([100, 100]);
+    // Another seat starts in its middle.
+    expect(sitAt(places, 'b', { ...seat, id: 'home-chair' })).toEqual([100, 100]);
   });
 });

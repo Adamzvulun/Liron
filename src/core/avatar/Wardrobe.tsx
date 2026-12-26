@@ -31,6 +31,7 @@ import {
   type SlotId,
 } from './looks.ts';
 import { lookSave, setLookLost } from './lostLook.ts';
+import { shapes, shapesOf, useShapes } from './shapes.ts';
 import './wardrobe.css';
 
 type Part = 'build' | 'skin' | 'face' | 'hair' | 'hairColour' | 'beard';
@@ -129,6 +130,11 @@ export function Wardrobe({
   });
   // Whatever the line answers with comes into sight: with large text it starts under the fold.
   useEffect(() => inSight(line.current), [status]);
+  // A piece whose file didn’t come is said, not silently left off the mirror (#1418). The line goes
+  // as it comes, at a try of the player’s or one of `useShapes`’s own.
+  const needs = shapesOf(look);
+  const lost = useShapes(needs) && !shapes.ready(needs);
+  useEffect(() => inSight(line.current), [lost]);
   // And stays in sight when the phone turns or the window is resized. By width alone: a phone's
   // own bars change the height while you scroll, which mustn't pull you back.
   // shortcut: a window made only shorter can still hide the line; follow height too if it’s met.
@@ -151,18 +157,30 @@ export function Wardrobe({
       here.current = false;
     };
   }, []);
+  const again = useRef<HTMLButtonElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  const tryAgain = async () => {
+    await shapes.load(needs);
+    // The button goes with the line: the focus it had goes to Save.
+    if (shapes.ready(needs) && document.activeElement === again.current)
+      actions.current?.querySelector('button')?.focus();
+  };
+  const presses = useRef(0);
   const save = async () => {
     // Also set here: a look changed because samples went away wasn't chosen through `choose`.
     const sent = (current.current = look);
     setStatus('saving');
     const tell = lookSave();
+    // Only the newest press is answered for: an older save that fails late says nothing (#1411).
+    const press = ++presses.current;
+    const newest = () => presses.current === press && current.current === sent;
     // No answer yet: say so, and let Save be pressed again (#1418).
-    const late = setTimeout(() => current.current === sent && setStatus('late'), LATE_AFTER_MS);
+    const late = setTimeout(() => newest() && setStatus('late'), LATE_AFTER_MS);
     const ok = await onSave(sent);
     clearTimeout(late);
     // A later save that lands clears what an earlier one said.
     tell(!ok && !here.current);
-    if (current.current === sent) setStatus(ok ? 'saved' : 'failed');
+    if (newest()) setStatus(ok ? 'saved' : 'failed');
   };
 
   return (
@@ -174,7 +192,7 @@ export function Wardrobe({
           <p className="wardrobe__name">{name || 'Traveler'}</p>
         </div>
 
-        <div className="wardrobe__actions">
+        <div className="wardrobe__actions" ref={actions}>
           <Button
             busy={status === 'saving'}
             disabled={!changed && status !== 'late' && status !== 'failed'}
@@ -186,6 +204,8 @@ export function Wardrobe({
             Undo changes
           </Button>
           <p ref={line} className="wardrobe__status" role="status">
+            {lost &&
+              'Part of this look couldn’t be loaded, so the mirror doesn’t show it. Check your connection. '}
             {status === 'leaving' &&
               changed &&
               'Your new look isn’t saved. Press Save my look to keep it, or go back again to leave without it.'}
@@ -196,6 +216,11 @@ export function Wardrobe({
             {status === 'late' && 'No answer came. Your new look may still have been saved.'}
             {status === 'failed' && 'Couldn’t save your look. Try again.'}
           </p>
+          {lost && (
+            <Button ref={again} kind="plain" onClick={() => void tryAgain()}>
+              Try again
+            </Button>
+          )}
         </div>
       </div>
 

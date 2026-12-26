@@ -389,15 +389,19 @@ test('each sees the other sit and get up, and no seat’s point goes over the li
   // Each is told the other sat down, by name.
   await expect.poll(() => about(guestNews, 'Basma')).toEqual(['Basma sits down.']);
   await expect.poll(() => about(hostNews, 'Adam')).toEqual(['Adam sits down.']);
-  // A friend in your chair is drawn just as you are in it, turned the same way.
-  for (const [page, name] of [
-    [guest, 'Basma'],
-    [host, 'Adam'],
+  // A friend in your chair is turned as you are, beside you on it (#1387), and each screen has
+  // them where the other has themself.
+  for (const [page, name, theirs] of [
+    [guest, 'Basma', host],
+    [host, 'Adam', guest],
   ] as const) {
     const mine = await drawn(me(page));
     expect(mine.facing).toBe('back true');
     await expect(friend(page, name)).toHaveCount(1);
-    await expect.poll(() => drawn(friend(page, name)), { timeout: 10_000 }).toEqual(mine);
+    await expect
+      .poll(() => drawn(friend(page, name)), { timeout: 10_000 })
+      .toEqual(await drawn(me(theirs)));
+    expect((await drawn(friend(page, name))).at).not.toBe(mine.at);
   }
   // She gets up and walks back toward the door.
   const seat = await drawn(friend(guest, 'Basma'));
@@ -891,10 +895,12 @@ test.describe('a friend on the corner view’s roof (#1027)', () => {
     await sit(guest);
     const mine = await drawn(me(guest));
     expect(mine.facing).toBe('back true');
-    await expect.poll(() => drawn(friend(guest, 'Basma')), { timeout: 10_000 }).toEqual(mine);
+    // She sat first, so she is where she sees herself, and he is beside her on both screens.
     await expect
-      .poll(() => drawn(friend(host, 'Adam')), { timeout: 10_000 })
+      .poll(() => drawn(friend(guest, 'Basma')), { timeout: 10_000 })
       .toEqual(await drawn(me(host)));
+    await expect.poll(() => drawn(friend(host, 'Adam')), { timeout: 10_000 }).toEqual(mine);
+    expect((await drawn(me(host))).at).not.toBe(mine.at);
     await guest.context().close();
     await host.context().close();
   });

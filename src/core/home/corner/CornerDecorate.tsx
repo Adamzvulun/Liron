@@ -600,6 +600,11 @@ export function CornerDecorate({
 
   return (
     <main
+      // A held Enter presses once: not again on what the focus goes to next (#1458).
+      onKeyDownCapture={(e) => {
+        if (e.repeat && e.key === 'Enter' && (e.target as Element).closest('button'))
+          e.preventDefault();
+      }}
       className="corner corner--decorating"
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !saving) putBack();

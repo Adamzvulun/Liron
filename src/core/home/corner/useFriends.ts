@@ -6,6 +6,7 @@ import { blockedCells, type Layout } from '../layout.ts';
 import type { Seat } from '../liveLink.ts';
 import { cellKey, findPath, type Cell, type Open } from '../path.ts';
 import { DEFS } from '../uses.ts';
+import { sitAt, type Places } from './friends.ts';
 import { floorPoint, type Grid } from './grid.ts';
 import { walkable } from './pictures.ts';
 import { besideSeat, seatOn } from './use.ts';
@@ -30,7 +31,7 @@ export interface FriendPose {
   side: 'front' | 'back';
   flip: boolean;
   /** The seat they're on, once they've got there. */
-  sat: { id: string; front: boolean } | null;
+  sat: { id: string; front: boolean; y: number } | null;
   /** As `Friend.still`, of the friend this was drawn from: React draws one render behind them. */
   still: boolean;
 }
@@ -62,6 +63,8 @@ export function useFriends(
   mine: Cell | null,
   petSide: 1 | -1,
   grid: Grid,
+  /** Who sits where, yours among them. */
+  places: Places,
 ) {
   const walks = useRef(new Map<string, { walk: Walk; still: boolean }>());
   const els = useRef(new Map<string, SVGGElement>());
@@ -96,6 +99,8 @@ export function useFriends(
       taken.add(cellKey(at));
       spot.set(id, at);
     }
+    // One who has left gives up their place on a seat.
+    for (const id of places.keys()) if (id && !friends.some((f) => f.id === id)) places.delete(id);
     const next = friends.flatMap((f): FriendPose[] => {
       const walk = walks.current.get(f.id)?.walk;
       if (!walk) return [];
@@ -108,13 +113,15 @@ export function useFriends(
           : undefined;
       const def = piece && DEFS.get(piece.id);
       const sat = piece && def ? seatOn(piece, def) : null;
+      const feet = sat && sitAt(places, f.id, sat);
+      if (!feet) places.delete(f.id);
       const at = spot.get(f.id) ?? p.at;
       const on: Cell = [Math.round(at[0]), Math.round(at[1])];
       const [x, y] = floorPoint(at[0] + 0.5, at[1] + 0.5);
       const el = els.current.get(f.id);
       el?.setAttribute(
         'transform',
-        sat ? `translate(${sat.feet[0]} ${sat.feet[1]})` : `translate(${x} ${y + p.bob})`,
+        feet ? `translate(${feet[0]} ${feet[1]})` : `translate(${x} ${y + p.bob})`,
       );
       if (el?.dataset.facing === `${p.side} ${p.flip}`)
         for (const [part, transform] of Object.entries(p.limbs))
@@ -126,7 +133,7 @@ export function useFriends(
           on,
           side,
           flip,
-          sat: sat && { id: sat.id, front: sat.dir[0] + sat.dir[1] > 0 },
+          sat: sat && feet ? { id: sat.id, front: sat.dir[0] + sat.dir[1] > 0, y: feet[1] } : null,
           still: !!f.still,
         },
       ];

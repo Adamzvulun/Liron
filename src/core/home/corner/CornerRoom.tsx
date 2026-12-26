@@ -46,7 +46,7 @@ import { DEFS, OPEN_AFTER_MS, STEPS, thingName, USES, VISITING } from '../uses.t
 import type { Standing } from '../liveLink.ts';
 import { guardPage, guardTap, meantForDialog } from '../../player/useDialogFocus.ts';
 import { Figure } from './Figure.tsx';
-import { onSeat } from './friends.ts';
+import { onSeat, sitAt, type Places } from './friends.ts';
 import { useFriends, type Friend } from './useFriends.ts';
 import { cellAt, floorPoint, HALF_H, HALF_W } from './grid.ts';
 import { GLOW, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
@@ -337,9 +337,12 @@ export function CornerRoom({
   const turned = useRef<Cell | null>(null);
   const seat = useRef<Sat>(null);
   const [seated, setSeated] = useState<Sat>(null);
+  const [places] = useState<Places>(() => new Map());
   const sit = (on: Sat) => {
-    seat.current = on;
-    setSeated(on);
+    if (!on) places.delete('');
+    const mine = on && { ...on, feet: sitAt(places, '', on) };
+    seat.current = mine;
+    setSeated(mine);
   };
   // What to do when the walk ends.
   const then = useRef<(() => void) | null>(null);
@@ -682,7 +685,7 @@ export function CornerRoom({
     drawn: inRoom,
     ref: friendRef,
     squareOf,
-  } = useFriends(layout, friends, seen.moving || seated ? null : seen.on, petTo, grid);
+  } = useFriends(layout, friends, seen.moving || seated ? null : seen.on, petTo, grid, places);
   const [col, row] = seen.on;
   // A friend has no sample: told of a seat on one, they'd see you sit in the air.
   const onSeatId = seen.moving || seated?.unsaid ? undefined : seated?.id;
@@ -1075,9 +1078,16 @@ export function CornerRoom({
         inRoom.map((c) => c.on),
       )
     : [];
-  inRoom.forEach((c, i) => c.sat && onSeat(order, i, c.sat.id, c.sat.front));
-  // A sitter is drawn over a seat seen from the front, and behind one that faces away.
-  if (seated) onSeat(order, null, seated.id, seated.dir[0] + seated.dir[1] > 0);
+  // A sitter is drawn over a seat seen from the front, and behind one that faces away. Of two on
+  // one seat, the nearer is drawn over the other.
+  const sitters = inRoom.flatMap((c, i) => (c.sat ? [{ who: i as number | null, ...c.sat }] : []));
+  if (seated) {
+    const front = seated.dir[0] + seated.dir[1] > 0;
+    sitters.push({ who: null, id: seated.id, front, y: seated.feet[1] });
+  }
+  sitters
+    .sort((a, b) => (a.front ? b.y - a.y : a.y - b.y))
+    .forEach((s) => onSeat(order, s.who, s.id, s.front));
   const fromBehind = !!seated && seen.facing.side === 'back';
   const friendAt = (i: number) => {
     const c = inRoom[i];

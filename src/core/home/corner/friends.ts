@@ -1,5 +1,6 @@
 // Friends in the room seen from the corner (#1026): where a sitter is drawn among the
 // furniture. Pure.
+import type { Pt } from './grid.ts';
 import type { Drawn } from './pictures.ts';
 
 /** Moves a sitter to their seat: drawn over one seen from the front, behind one turned away. */
@@ -9,4 +10,26 @@ export function onSeat<T>(order: (Drawn | T)[], who: T, seat: string, front: boo
     (p) => !!p && typeof p === 'object' && 'box' in p && (p as Drawn).id === seat,
   );
   order.splice(front ? at + 1 : at, 0, who);
+}
+
+/** Who has which place on which seat, you as ''. */
+export type Places = Map<string, { seat: string; place: number }>;
+
+/**
+ * Where `who` sits on a seat others may share (#1387): the first place free, kept while they sit,
+ * so nobody jumps as another sits down or gets up. The first is the seat's middle.
+ */
+export function sitAt(places: Places, who: string, on: { id: string; feet: Pt; step: Pt }): Pt {
+  let mine = places.get(who);
+  if (mine?.seat !== on.id) {
+    const taken = new Set(
+      [...places].flatMap(([k, v]) => (k !== who && v.seat === on.id ? [v.place] : [])),
+    );
+    let place = 0;
+    while (taken.has(place)) place++;
+    places.set(who, (mine = { seat: on.id, place }));
+  }
+  // 0, 1, -1, 2, -2: in the middle, then on either side of it.
+  const n = mine.place % 2 ? (mine.place + 1) / 2 : -mine.place / 2;
+  return [on.feet[0] + n * on.step[0], on.feet[1] + n * on.step[1]];
 }
