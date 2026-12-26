@@ -17,7 +17,7 @@ import { markWords } from './mark.ts';
 import { RETRY_SECONDS, stepNudge } from './plan.ts';
 import { KEEP_MAX, wordsOf } from './review.ts';
 import { currentLine, currentWord } from './timing.ts';
-import { holdVideo, loadYouTube, YT_HOST, type YtPlayer } from './youtube.ts';
+import { holdVideo, loadYouTube, setVoices, YT_HOST, type YtPlayer } from './youtube.ts';
 import './song.css';
 
 /** The shared songbook's row, by explicit columns (`select *` is denied on songs). */
@@ -209,6 +209,7 @@ export function Karaoke({
       player.current = p;
       await opened;
       if (!alive()) return 0;
+      setVoices(p);
       setPlayerUp(true);
       // The length is 0 until YouTube knows it.
       let seconds = p.getDuration();

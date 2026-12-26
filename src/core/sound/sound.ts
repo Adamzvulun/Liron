@@ -1,6 +1,6 @@
-// The city's own sounds (task 4.6, docs/design/sound.md): a click when you press something, chimes
+// How loud each kind of sound is, and the city's own sounds (task 4.6, docs/design/sound.md): a click when you press something, chimes
 // for rewards, and a quiet bed of sound in each place. This part loads with the square and is
-// small: the switches, and the rule that nothing plays before the player's first tap. The
+// small: the volumes, and the rule that nothing plays before the player's first tap. The
 // synthesizer itself (citySound.ts) loads when a sound is first wanted after that tap.
 //
 // The halls are left out on purpose: their sounds are the lessons, and a click over a Morse
@@ -12,38 +12,57 @@ export type Cue = 'tap' | 'reward' | 'levelUp' | 'step';
 /** The places with a bed of sound; the halls have none. */
 export type Ambient = 'square' | 'house' | 'market' | 'board';
 
-export interface SoundSettings {
-  /** Clicks and chimes. */
-  effects: boolean;
-  /** The quiet bed of sound in each place. */
-  ambient: boolean;
-}
-
-export const DEFAULT_SOUND: SoundSettings = { effects: true, ambient: false };
+/**
+ * What has a volume of its own, on this device (#1531). `voices`: recordings and songs. `tones`:
+ * keyed tones and their noise. `clicks`: presses and chimes. `places`: each place's bed.
+ */
+export type Volume = 'voices' | 'tones' | 'clicks' | 'places';
+const DEFAULT_VOLUMES: Record<Volume, number> = {
+  voices: 100,
+  tones: 100,
+  clicks: 100,
+  places: 0,
+};
 const KEY = 'waymark:sound';
+type Chosen = Partial<Record<Volume, number>>;
 
-function read(): SoundSettings {
+/** Only what was chosen; a value that isn't one of the slider's steps counts as never chosen. */
+function read(): Chosen {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<SoundSettings> | null;
-    return {
-      effects: typeof raw?.effects === 'boolean' ? raw.effects : DEFAULT_SOUND.effects,
-      ambient: typeof raw?.ambient === 'boolean' ? raw.ambient : DEFAULT_SOUND.ambient,
-    };
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Record<string, unknown> | null;
+    const out: Chosen = {};
+    // The two switches this replaced: clicks turned off, the places turned on.
+    if (raw?.effects === false) out.clicks = 0;
+    if (raw?.ambient === true) out.places = 100;
+    for (const kind of Object.keys(DEFAULT_VOLUMES) as Volume[]) {
+      const v = raw?.[kind];
+      if (typeof v === 'number' && v >= 0 && v <= 100 && v % 10 === 0) out[kind] = v;
+    }
+    return out;
   } catch {
-    return DEFAULT_SOUND;
+    return {};
   }
 }
 
-let settings = read();
+let chosen = read();
+let percents = { ...DEFAULT_VOLUMES, ...chosen };
 const listeners = new Set<() => void>();
 
-export const soundSettings = () => settings;
+/** Each slider's percent. */
+export const volumes = () => percents;
 
-/** Changes a switch, on this device; it stays across reloads. */
-export function setSound(change: Partial<SoundSettings>) {
-  settings = { ...settings, ...change };
+/** How loud a kind is now, as a share of its full level: the slider's percent, squared. */
+export const loudness = (kind: Volume) => (percents[kind] / 100) ** 2;
+
+/** `loudness`, or null while the player has never chosen one: for a player with its own volume. */
+export const chosenLoudness = (kind: Volume) => (kind in chosen ? loudness(kind) : null);
+
+/** Moves a slider; it stays across reloads. */
+export function setVolume(kind: Volume, percent: number) {
+  chosen = { ...chosen, [kind]: percent };
+  percents = { ...DEFAULT_VOLUMES, ...chosen };
   try {
-    localStorage.setItem(KEY, JSON.stringify(settings));
+    localStorage.setItem(KEY, JSON.stringify(chosen));
   } catch {
     // Private browsing: the choice holds until the page closes.
   }
@@ -51,11 +70,42 @@ export function setSound(change: Partial<SoundSettings>) {
   follow();
 }
 
-export function useSoundSettings(): SoundSettings {
+export function useVolumes(): Record<Volume, number> {
   return useSyncExternalStore((l) => {
     listeners.add(l);
     return () => listeners.delete(l);
-  }, soundSettings);
+  }, volumes);
+}
+
+/** A recording at the voices' volume. Set on the element: it is never led through Web Audio here. */
+export function recording(url: string): HTMLAudioElement {
+  const audio = new Audio(url);
+  audio.volume = loudness('voices');
+  return audio;
+}
+
+/** Whether this device ignores a page's volume for recordings (iPhone). */
+export function volumeLocked(): boolean {
+  try {
+    return document.createElement('audio').matches(':volume-locked');
+  } catch {
+    return false; // A browser that doesn't know the question lets the page set it.
+  }
+}
+
+/** Sends `node` to the speakers at a kind's level, and returns the last node, to disconnect. */
+export function toSpeakers(node: AudioNode, context: BaseAudioContext, kind: Volume): AudioNode {
+  const level = loudness(kind);
+  // At full the chain is as it always was.
+  if (level === 1) {
+    node.connect(context.destination);
+    return node;
+  }
+  const gain = context.createGain();
+  gain.gain.value = level;
+  node.connect(gain);
+  gain.connect(context.destination);
+  return gain;
 }
 
 type Synth = typeof import('./citySound.ts');
@@ -71,7 +121,7 @@ function wake(): Promise<Synth> {
   synth ??= import('./citySound.ts')
     .then((s) => {
       s.start();
-      s.apply(settings, place);
+      s.apply(place);
       return s;
     })
     .catch((e: unknown) => {
@@ -81,20 +131,31 @@ function wake(): Promise<Synth> {
   return synth;
 }
 
-/** Starts, swaps or stops the bed of sound to match the switches and the place. */
+/** Starts, swaps or stops the bed of sound to match the volume and the place. */
 function follow() {
-  if (synth) synth.then((s) => s.apply(settings, place)).catch(() => {});
-  else if (tapped && settings.ambient && place) wake().catch(() => {});
+  if (synth) synth.then((s) => s.apply(place)).catch(() => {});
+  else if (tapped && loudness('places') && place) wake().catch(() => {});
 }
 
 /** True once a sound has been wanted on this page (and the synthesizer made). */
 export const awake = () => synth !== null;
 
-/** Plays a cue, if sounds are on and the player has tapped since the page opened. */
+/** Plays a cue, if clicks aren't off and the player has tapped since the page opened. */
 export function cue(kind: Cue) {
-  if (!settings.effects || !tapped) return;
+  if (!loudness('clicks') || !tapped) return;
   wake()
     .then((s) => s.cue(kind))
+    .catch(() => {});
+}
+
+/**
+ * A short sample of a kind at its new level, as its slider is let go. Voices have none: there is
+ * no recording at hand without a download.
+ */
+export function sample(kind: Volume) {
+  if (kind === 'voices' || !loudness(kind) || !tapped) return;
+  wake()
+    .then((s) => s.sample(kind))
     .catch(() => {});
 }
 
@@ -143,7 +204,8 @@ export function armSound(doc: Document = document): () => void {
 
 /** For tests: back to a fresh page. */
 export function resetSoundForTests() {
-  settings = read();
+  chosen = read();
+  percents = { ...DEFAULT_VOLUMES, ...chosen };
   synth = null;
   place = null;
   tapped = false;

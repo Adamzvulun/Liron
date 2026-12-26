@@ -30,3 +30,4 @@ Today the page is 1,749 px tall on a phone, with ten sections and no groups. The
 - Credits stay reachable from Settings, one tap in, which keeps the CC BY-SA credit in the app.
 - Deleting an account keeps every step it has today.
 - Undoing it: each part is its own PR and can be reverted alone. Nothing in the database changes.
+- Since #1531 the Sound group holds four volume sliders where it had two switches ([sound.md](../design/sound.md)).

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { setVolume } from './sound/sound.ts';
 import {
   newAudioContext,
   newRecording,
@@ -189,6 +190,17 @@ describe('a paused lesson’s recordings (#1555)', () => {
     expect(one.fake.started).toBeGreaterThan(0);
     expect(two.fake.started).toBe(0);
     one.audio.pause();
+  });
+
+  it('keeps the voices’ volume, held and gone on', async () => {
+    setVolume('voices', 50);
+    const { audio } = make();
+    await audio.play();
+    const resume = pauseLessons();
+    resume();
+    expect(audio.volume).toBe(0.25);
+    audio.pause();
+    setVolume('voices', 100);
   });
 
   it('tells the screen when a held one is refused as the lesson goes on', async () => {

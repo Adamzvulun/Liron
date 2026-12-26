@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The city's sound switches and the first-tap rule (task 4.6, docs/design/sound.md).
+// The volumes and the first-tap rule (task 4.6, docs/design/sound.md).
 
 const stored = new Map<string, string>();
 const storage = {
@@ -36,7 +36,7 @@ const element = (inside: string[], extra: object = {}): EventTarget =>
     ...extra,
   }) as unknown as EventTarget;
 
-const synth = { start: vi.fn(), apply: vi.fn(), cue: vi.fn() };
+const synth = { start: vi.fn(), apply: vi.fn(), cue: vi.fn(), sample: vi.fn() };
 vi.mock('./citySound.ts', () => synth);
 
 async function load() {
@@ -50,23 +50,42 @@ beforeEach(() => {
   synth.start.mockClear();
   synth.apply.mockClear();
   synth.cue.mockClear();
+  synth.sample.mockClear();
 });
 afterEach(() => vi.unstubAllGlobals());
 
 const settle = () => new Promise((r) => setTimeout(r, 0));
 
-describe('the switches', () => {
-  it('start with clicks on and the places quiet, and stay as set across reloads', async () => {
+describe('the volumes', () => {
+  const FIRST = { voices: 100, tones: 100, clicks: 100, places: 0 };
+
+  it('start as the city sounded, and stay as set across reloads', async () => {
     let s = await load();
-    expect(s.soundSettings()).toEqual({ effects: true, ambient: false });
-    s.setSound({ effects: false, ambient: true });
+    expect(s.volumes()).toEqual(FIRST);
+    expect(s.chosenLoudness('voices')).toBeNull();
+    s.setVolume('tones', 40);
     s = await load();
-    expect(s.soundSettings()).toEqual({ effects: false, ambient: true });
+    expect(s.volumes()).toEqual({ ...FIRST, tones: 40 });
+    expect(s.loudness('tones')).toBeCloseTo(0.16);
+    // Moving another slider doesn't count as a choice about the voices.
+    expect(s.chosenLoudness('voices')).toBeNull();
+    s.setVolume('voices', 100);
+    expect((await load()).chosenLoudness('voices')).toBe(1);
   });
 
-  it('fall back to the defaults when storage is broken or refused', async () => {
-    stored.set('waymark:sound', '{oops');
-    expect((await load()).soundSettings()).toEqual({ effects: true, ambient: false });
+  it.each([
+    ['{"effects":false,"ambient":true}', { clicks: 0, places: 100 }],
+    ['{"effects":true,"ambient":false}', {}],
+    ['{"effects":"no","ambient":true}', { places: 100 }],
+    ['{"tones":55,"clicks":-10,"places":"5","voices":30}', { voices: 30 }],
+    ['null', {}],
+    ['{oops', {}],
+  ])('reads %s', async (saved, over) => {
+    stored.set('waymark:sound', saved);
+    expect((await load()).volumes()).toEqual({ ...FIRST, ...over });
+  });
+
+  it('hold until the page closes when storage is refused', async () => {
     vi.stubGlobal('localStorage', {
       getItem: () => {
         throw new Error('private');
@@ -76,9 +95,59 @@ describe('the switches', () => {
       },
     });
     const s = await load();
-    expect(s.soundSettings()).toEqual({ effects: true, ambient: false });
-    s.setSound({ effects: false });
-    expect(s.soundSettings().effects).toBe(false);
+    expect(s.volumes()).toEqual(FIRST);
+    s.setVolume('clicks', 0);
+    expect(s.volumes().clicks).toBe(0);
+  });
+
+  it('set a recording’s volume, and put a gain before the speakers only below full', async () => {
+    vi.stubGlobal(
+      'Audio',
+      class {
+        volume = 1;
+      },
+    );
+    const s = await load();
+    const node = { connect: vi.fn() };
+    const gain = { gain: { value: 1 }, connect: vi.fn() };
+    const ctx = { destination: {}, createGain: () => gain } as unknown as BaseAudioContext;
+    expect(s.toSpeakers(node as unknown as AudioNode, ctx, 'tones')).toBe(node);
+    expect(node.connect).toHaveBeenLastCalledWith(ctx.destination);
+    s.setVolume('tones', 50);
+    expect(s.toSpeakers(node as unknown as AudioNode, ctx, 'tones')).toBe(gain);
+    expect(node.connect).toHaveBeenLastCalledWith(gain);
+    expect(gain.gain.value).toBe(0.25);
+    s.setVolume('voices', 40);
+    expect(s.recording('x').volume).toBeCloseTo(0.16);
+  });
+
+  it('take a phone that doesn’t know the question as one that lets the page set it', async () => {
+    const s = await load();
+    vi.stubGlobal('document', { createElement: () => ({ matches: () => true }) });
+    expect(s.volumeLocked()).toBe(true);
+    vi.stubGlobal('document', {
+      createElement: () => ({
+        matches: () => {
+          throw new Error('unknown selector');
+        },
+      }),
+    });
+    expect(s.volumeLocked()).toBe(false);
+  });
+
+  it('sample a kind after a tap, never the voices and never at Off', async () => {
+    const s = await load();
+    s.sample('tones');
+    await settle();
+    expect(synth.sample).not.toHaveBeenCalled();
+    const d = fakeDocument();
+    s.armSound(d.doc);
+    d.fire('pointerdown');
+    s.sample('voices');
+    s.sample('places');
+    s.sample('clicks');
+    await settle();
+    expect(synth.sample.mock.calls).toEqual([['clicks']]);
   });
 });
 
@@ -95,23 +164,23 @@ describe('the first tap', () => {
 
   it('wakes the synthesizer, which then plays cues and the place', async () => {
     const s = await load();
-    s.setSound({ ambient: true });
+    s.setVolume('places', 100);
     s.setAmbient('square');
     const d = fakeDocument();
     s.armSound(d.doc);
     d.fire('pointerdown');
     await settle();
     expect(synth.start).toHaveBeenCalledOnce();
-    expect(synth.apply).toHaveBeenLastCalledWith({ effects: true, ambient: true }, 'square');
+    expect(synth.apply).toHaveBeenLastCalledWith('square');
     d.fire('click', element(['button']));
     s.cue('levelUp');
     await settle();
     expect(synth.cue.mock.calls).toEqual([['tap'], ['levelUp']]);
   });
 
-  it('with every switch off, a tap wakes nothing', async () => {
+  it('with both city sliders at Off, a tap wakes nothing', async () => {
     const s = await load();
-    s.setSound({ effects: false, ambient: false });
+    s.setVolume('clicks', 0);
     const d = fakeDocument();
     s.armSound(d.doc);
     d.fire('pointerdown');
@@ -125,7 +194,7 @@ describe('the first tap', () => {
     const d = fakeDocument();
     s.armSound(d.doc);
     d.fire('keydown');
-    s.setSound({ effects: false });
+    s.setVolume('clicks', 0);
     d.fire('click', element(['button']));
     s.cue('reward');
     await settle();

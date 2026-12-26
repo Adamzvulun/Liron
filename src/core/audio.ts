@@ -3,6 +3,7 @@
 // 16.4+ has the Audio Session API: asking for "playback" plays through the switch, like a music
 // app. Other browsers don't have it (and don't need it), so it's feature-detected.
 
+import { recording } from './sound/sound.ts';
 import { lessonsPaused, onPause } from './pause.ts';
 
 interface AudioSessionNavigator {
@@ -90,12 +91,13 @@ export function newAudioContext(options?: AudioContextOptions): AudioContext {
 }
 
 /**
- * `new Audio(url)` that a paused lesson holds: it goes on from where it was, and one asked to
+ * A recording (`sound/sound.ts`, at its slider's volume) that a paused lesson holds: it goes on from where it was, and one asked to
  * play meanwhile waits. Our own pause is never heard as a 'pause' event, which would read as
  * the recording's end; the screen's own `pause()` still is.
  */
 export function newRecording(url: string): HTMLAudioElement {
-  const audio = new Audio(url);
+  // At the voices' slider (#1531).
+  const audio = recording(url);
   const play = audio.play.bind(audio);
   const pause = audio.pause.bind(audio);
   let holds = 0;

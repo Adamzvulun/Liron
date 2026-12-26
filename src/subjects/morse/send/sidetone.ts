@@ -5,6 +5,7 @@
 // ~1.5 ms time constant (fully on in ~5 ms), the usual click-free keying edge.
 
 import { wakeAudio } from '../../../core/audio.ts';
+import { loudness } from '../../../core/sound/sound.ts';
 
 const EDGE = 0.0015;
 
@@ -33,7 +34,7 @@ export class Sidetone {
   }
 
   down(): void {
-    this.set(this.volume);
+    this.set(this.volume * loudness('tones'));
   }
 
   up(): void {

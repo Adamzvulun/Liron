@@ -15,6 +15,7 @@ function fake() {
     playVideo: vi.fn(() => void (state = 1)),
     pauseVideo: vi.fn(() => void (state = 2)),
     destroy: () => clearInterval(moving),
+    setVolume: () => {},
   } satisfies YtPlayer;
   return p;
 }
