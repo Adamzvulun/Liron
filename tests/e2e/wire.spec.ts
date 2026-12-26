@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { codeFor } from '../../src/subjects/morse/code.ts';
 import { expect, test } from './fixtures.ts';
 import { fakeSession, friendCard, signedIn, type Extras } from './fake-supabase.ts';
 import { wireRelay } from './fake-realtime.ts';
@@ -75,6 +76,41 @@ test.describe('the wire', () => {
     expect(relay.sent.find((m) => m.event === 'key')?.payload).toEqual({ d: 1, t: 0, u: ADAM });
     await a.context().close();
     await b.context().close();
+  });
+
+  test('timers that fire late keep the friend’s rhythm (#1631)', async ({ page }) => {
+    // A busy device: each timer is up to 80 ms late, none overtaking another.
+    await page.addInitScript(() => {
+      const set = window.setTimeout.bind(window);
+      const late = [80, 5, 60, 0, 70, 10, 45];
+      let n = 0;
+      let last = 0;
+      window.setTimeout = ((fn: () => void, ms = 0) => {
+        if (ms <= 0 || ms > 5_000) return set(fn, ms);
+        last = Math.max(performance.now() + ms + (late[n++ % late.length] ?? 0), last + 1);
+        return set(fn, last - performance.now());
+      }) as typeof window.setTimeout;
+    });
+    const relay = wireRelay();
+    await openLine(page, relay);
+    await expect(page.getByRole('status').filter({ hasText: 'Waiting for Basma' })).toBeVisible();
+    const topic = relay.sent[0]?.topic.replace('realtime:', '') ?? '';
+    // Keyed cleanly on Basma’s clock: a dit of 80 ms, one dit inside a letter, three after it.
+    const DIT = 80;
+    let t = 0;
+    for (const word of ['PARIS', 'HI']) {
+      for (const letter of word) {
+        for (const element of codeFor(letter) ?? '') {
+          relay.say(topic, 'key', { d: 1, t, u: BASMA });
+          t += element === '.' ? DIT : 3 * DIT;
+          relay.say(topic, 'key', { d: 0, t, u: BASMA });
+          t += DIT;
+        }
+        t += 2 * DIT;
+      }
+      t += 4 * DIT;
+    }
+    await expect(page.getByTestId('wire-heard')).toHaveText('PARIS HI', { timeout: 15_000 });
   });
 
   test('a dropped line says so, and comes back by itself', async ({ browser }) => {

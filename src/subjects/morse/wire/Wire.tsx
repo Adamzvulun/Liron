@@ -157,7 +157,10 @@ function Line({
             timers.delete(timer);
             if (edge.down) friendTone()?.down();
             else friendTone()?.up();
-            setMarks([...playback.sound(edge, performance.now())]);
+            // The planned time, not now: a late timer mustn’t change what the friend keyed (#1631).
+            // shortcut: the sound still starts with the timer; schedule it on the audio clock
+            // if a busy device’s tone is heard to stumble.
+            setMarks([...playback.sound(edge, at)]);
             setHeld(playback.held);
           },
           Math.max(0, at - arrived),
