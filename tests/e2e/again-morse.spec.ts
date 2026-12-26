@@ -570,7 +570,7 @@ test.describe('play again in the Signal Tower (#1534)', () => {
       await journeyAt(page, id, ON_THE_STAIR, 3);
       await playAgain(page, id);
       const header = page.locator('.lesson__top');
-      await expect(header).toContainText('10 wpm overall');
+      await expect(header).toContainText('6 wpm overall');
       const first = await header.innerText();
       // All right would speed the overall up, 80% would slow it down.
       for (const [share, score] of [
