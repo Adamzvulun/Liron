@@ -5,6 +5,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { SpeechError } from '../../../core/speech.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import { lessonNow } from '../../../core/pause.ts';
 import { judge } from '../phrases/understood.ts';
 import { MIC_FAILED, useRecorder } from '../phrases/useRecorder.ts';
@@ -456,12 +457,6 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
 
   const card = Array.isArray(cards) ? cards[all.length] : undefined;
   const right = all.filter(sungBack).length;
-  const notSaved = (
-    <p className="lesson__warning" role="alert">
-      Your review isn’t saved yet. Finish a lesson in the Caravanserai to save it. Don’t close or
-      reload this page first.
-    </p>
-  );
   return (
     <section className="lesson arabic song" aria-label="Sing it back">
       <div className="lesson__card wood-board">
@@ -475,9 +470,12 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
             Your kept lines couldn’t be loaded. Go back and try again in a moment.
           </p>
         )}
-        {Array.isArray(cards) &&
-          !cards.length &&
-          (waiting ? notSaved : <p>No kept lines are due. Come back later.</p>)}
+        {Array.isArray(cards) && !cards.length && (
+          <>
+            <p>No kept lines are due. Come back later.</p>
+            {waiting && <NotSaved api={api} />}
+          </>
+        )}
         {card && (
           <CardView
             key={card.item}
@@ -490,7 +488,7 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
         )}
         {Array.isArray(cards) && cards.length > 0 && !card && (
           <>
-            {saveFailed && notSaved}
+            <NotSaved api={api} />
             <p className="arabic__pct">
               {right} / {cards.length}
             </p>

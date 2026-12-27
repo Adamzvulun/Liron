@@ -23,6 +23,8 @@ export interface Kept {
   state?: Record<string, unknown>;
   /** What the database had when `state` was built; none if this device never read it. */
   base?: Record<string, unknown> | null;
+  /** Marks of this device's own older states, never confirmed: one may have arrived (lost answer). */
+  own?: string[];
 }
 
 // By hand: the first load has no zod (#1611).
@@ -66,6 +68,9 @@ function readEntry(e: unknown): Kept | null {
   if (round === null) return null;
   if (e.state !== undefined && !isObject(e.state)) return null;
   if (e.base !== undefined && e.base !== null && !isObject(e.base)) return null;
+  const own = e.own;
+  if (own !== undefined && !(Array.isArray(own) && own.every((x) => typeof x === 'string')))
+    return null;
   const { id, subject, refused, state, base } = e as unknown as Kept;
   return {
     id,
@@ -74,6 +79,7 @@ function readEntry(e: unknown): Kept | null {
     ...(round && { round }),
     ...(state !== undefined && { state }),
     ...(base !== undefined && { base }),
+    ...(own !== undefined && { own: own as string[] }),
   };
 }
 

@@ -9,16 +9,23 @@ const KEY = 'waymark-unsaved:adam';
 const SESSION = 'sb-x-auth-token';
 let device: Map<string, string>;
 let blocked: boolean;
+let full: boolean;
 
 beforeEach(() => {
   device = new Map();
   blocked = false;
+  full = false;
   const check = () => {
     if (blocked) throw new Error('blocked');
   };
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => (check(), device.get(k) ?? null),
-    setItem: (k: string, v: string) => (check(), void device.set(k, v)),
+    setItem: (k: string, v: string) => {
+      check();
+      // A full device still takes what is no bigger than what it replaces.
+      if (full && v.length > (device.get(k)?.length ?? 0)) throw new Error('full');
+      device.set(k, v);
+    },
     removeItem: (k: string) => (check(), void device.delete(k)),
     key: (n: number) => [...device.keys()][n] ?? null,
     get length() {
@@ -378,4 +385,76 @@ it('a round that didn’t get through is on the device at once', async () => {
   const page = await visit(database());
   await page.api.saveSession({ xp: 7 }).catch(() => {});
   expect(device.get(KEY) ?? '').toContain('"xp":7');
+});
+
+describe('after the review', () => {
+  it.each(['saveSession', 'saveState'] as const)(
+    'the next %s gives way to progress made on another device meanwhile',
+    async (how) => {
+      const db = database();
+      const first = await offlineRound(db);
+      await db.base.saveState('morse', { a: 9 });
+      db.line.up = true;
+      const state = { a: 3, b: 1 };
+      await (how === 'saveState'
+        ? first.api.saveState(state)
+        : first.api.saveSession({ state, xp: 1 }));
+      expect(await db.base.loadState('morse')).toEqual({ a: 9 });
+      expect(db.sent.flatMap((w) => (w.xp === 7 ? w.reviews : []))).toEqual([]);
+    },
+  );
+
+  it('a save during a resend doesn’t let the resend write the older state after it', async () => {
+    const db = database();
+    const first = await offlineRound(db);
+    db.line.up = true;
+    let go = () => {};
+    const held = new Promise<void>((done) => (go = done));
+    const cards = db.store.reviewCards;
+    db.store.reviewCards = async (...a) => (await held, cards(...a));
+    const resend = first.api.saveNow();
+    await new Promise((done) => setTimeout(done, 10));
+    const newer = first.api.saveState({ a: 5 });
+    go();
+    await Promise.all([resend, newer]);
+    expect(db.sent.map((w) => w.state)).toEqual([null]);
+    expect(await db.base.loadState('morse')).toEqual({ a: 5 });
+  });
+
+  it('an older save of its own that arrived unanswered is no one else’s progress', async () => {
+    const db = database();
+    const first = await offlineRound(db);
+    await expect(first.api.saveSession({ state: { a: 3, b: 1 }, xp: 5 })).rejects.toThrow();
+    await db.base.saveState('morse', { a: 2, b: 1 }); // the first round's, its answer lost
+    db.line.up = true;
+    const next = await visit(db);
+    expect(await next.api.loadState()).toEqual({ a: 3, b: 1 });
+    expect(await db.base.loadState('morse')).toEqual({ a: 3, b: 1 });
+  });
+
+  it('says to keep the page open for a round past the 20 the device keeps', async () => {
+    const db = database();
+    const first = await visit(db);
+    for (let n = 0; n < 20; n++) await first.api.saveSession({ xp: 1 }).catch(() => {});
+    expect(first.status()).toBe('kept');
+    await first.api.saveSession({ state: { a: 1 }, xp: 1 }).catch(() => {});
+    expect(first.status()).toBe('open');
+  });
+
+  it('a full device keeps the older state when the newer one doesn’t fit', async () => {
+    const db = database();
+    const first = await offlineRound(db);
+    full = true;
+    await first.api.saveSession({ state: { a: 3, b: 1 }, xp: 1 }).catch(() => {});
+    expect(device.get(KEY)).toContain('"a":2');
+  });
+
+  it('a round that signing out removed isn’t called saved', async () => {
+    const db = database();
+    const first = await offlineRound(db);
+    device.delete(KEY);
+    device.delete(SESSION);
+    first.window.dispatchEvent(new Event('storage'));
+    expect(first.status()).toBeNull();
+  });
 });

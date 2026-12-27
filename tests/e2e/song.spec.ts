@@ -694,7 +694,7 @@ test('a review that can’t save says a lesson in the Caravanserai saves it, and
   };
   const warning = page.getByRole('alert');
   const notSaved =
-    'Your review isn’t saved yet. Finish a lesson in the Caravanserai to save it. Don’t close or reload this page first.';
+    'This round isn’t saved yet. It’s kept on this device and saves by itself when you’re back online.';
   await sing();
   await expect(warning).toHaveText(notSaved);
 
@@ -707,7 +707,7 @@ test('a review that can’t save says a lesson in the Caravanserai saves it, and
   if (offeredAgain) await sing();
   await expect(warning).toHaveText(notSaved);
 
-  // What it says, done: the lesson's save sends the review first.
+  // A lesson finished meanwhile: its save sends the kept review first.
   down = false;
   await playLesson(page, async () => {
     await page.getByRole('button', { name: '← Caravanserai' }).click();
@@ -753,7 +753,7 @@ test('after a review that can’t save, the Caravanserai’s “Try again” kee
   await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
   await page.locator('.arabic__choice').filter({ hasText: 'قمر' }).click();
   await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByRole('alert')).toContainText('Your review isn’t saved yet.');
+  await expect(page.getByRole('alert')).toContainText('This round isn’t saved yet.');
 
   offline = true;
   await page.getByRole('button', { name: '← Caravanserai' }).click();

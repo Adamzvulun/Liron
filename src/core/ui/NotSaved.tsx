@@ -21,6 +21,7 @@ export function NotSaved({ api }: { api: SubjectApi }) {
       }),
     [api],
   );
+  const saved = status === 'saved' && waited;
   // The keyboard on a button that goes away moves to the line that replaces it.
   const lost = useRef(false);
   const button = useCallback((el: HTMLButtonElement | null) => {
@@ -28,36 +29,41 @@ export function NotSaved({ api }: { api: SubjectApi }) {
       lost.current = el === document.activeElement;
     };
   }, []);
-  const line = useCallback((el: HTMLParagraphElement | null) => {
-    if (el && lost.current) moveFocus(el);
-  }, []);
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (saved && lost.current && line.current) moveFocus(line.current);
+  }, [saved]);
 
-  if (status === 'kept' || status === 'open') {
-    return (
-      <div className="lesson__warning not-saved">
-        <p role="alert">
-          {status === 'kept'
-            ? 'This round isn’t saved yet. It’s kept on this device and saves by itself when you’re back online.'
-            : 'This round isn’t saved yet. Keep this page open: it saves by itself when you’re back online.'}
-        </p>
-        <Button
-          kind="plain"
-          ref={button}
-          busy={trying}
-          onClick={() => {
-            setTrying(true);
-            void api.saveNow().finally(() => setTrying(false));
-          }}
-        >
-          Try again
-        </Button>
-      </div>
-    );
-  }
-  if (status !== 'saved' || !waited) return null;
   return (
-    <p className="lesson__warning not-saved not-saved--done" role="status" ref={line}>
-      Your round is saved.
-    </p>
+    <>
+      {(status === 'kept' || status === 'open') && (
+        <div className="lesson__warning not-saved">
+          <p role="alert">
+            {status === 'kept'
+              ? 'This round isn’t saved yet. It’s kept on this device and saves by itself when you’re back online.'
+              : 'This round isn’t saved yet. Keep this page open: it saves by itself when you’re back online.'}
+          </p>
+          <Button
+            kind="plain"
+            ref={button}
+            busy={trying}
+            onClick={() => {
+              setTrying(true);
+              void api.saveNow().finally(() => setTrying(false));
+            }}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+      {/* Always there, so a screen reader says the text when it comes. */}
+      <p
+        className={saved ? 'lesson__warning not-saved not-saved--done' : 'visually-hidden'}
+        role="status"
+        ref={line}
+      >
+        {saved && 'Your round is saved.'}
+      </p>
+    </>
   );
 }
