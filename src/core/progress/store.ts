@@ -71,7 +71,25 @@ export interface SessionWrite {
   minutes: number;
   /** Moments for daily contracts (ADR 0032). */
   events: { kind: string; count: number }[];
+  /** The marks `state` was built on: it is written only over one of them (ADR 0076). */
+  on: Marks;
 }
+
+/**
+ * Which save wrote a subject's state; null: none, or one from before the marks. A state is written
+ * over the stored one only if that one's mark is among those it was built on (#1698).
+ */
+export type Marks = readonly (string | null)[];
+
+export interface Saved {
+  /** Whether the state sent was written; null when none was sent. */
+  stateKept: boolean | null;
+  /** The mark stored now. */
+  saveId: string | null;
+}
+
+/** The database said no: sending the same again gets the same answer. */
+export class Refused extends Error {}
 
 /** One of today's contracts on the Notice Board (ADR 0032). */
 export interface Contract {
@@ -253,8 +271,13 @@ export interface ProgressStore {
   summary(subjectId: string): Promise<SubjectProgress>;
   /** The subjects with saved progress, the one practiced most recently first. */
   practiced(): Promise<string[]>;
-  loadState(subjectId: string): Promise<object | null>;
-  saveState(subjectId: string, state: object): Promise<void>;
+  /** The saved state with its mark, read together. */
+  loadState(subjectId: string): Promise<{ state: object | null; mark: string | null }>;
+  /**
+   * Writes the state if it was built on the stored one; the same `id` again answers true. Without
+   * `save` it always writes, as a page from before the marks does.
+   */
+  saveState(subjectId: string, state: object, save?: { on: Marks; id: string }): Promise<Saved>;
   /** Stored FSRS cards for the given items (missing items have never been reviewed). */
   reviewCards(subjectId: string, itemIds: readonly string[]): Promise<Map<string, StoredCard>>;
   /**
@@ -309,12 +332,14 @@ export interface ProgressStore {
   ): Promise<void>;
   /**
    * Saves a whole session in one transaction (ADR 0031). A session id seen before applies
-   * nothing and returns `duplicate: true`. `award` is null when there was no XP or time.
+   * nothing and returns `duplicate: true`. `award` is null when there was no XP or time. The
+   * state gets the session's id as its mark, or is left out; a review or result older than one
+   * stored for its item is left out too. Everything else counts either way.
    */
   saveSession(
     subjectId: string,
     session: SessionWrite,
-  ): Promise<{ duplicate: boolean; award: Award | null }>;
+  ): Promise<{ duplicate: boolean; award: Award | null } & Saved>;
 }
 
 /** An in-memory store with the same rules as the database, for tests. */
@@ -327,12 +352,13 @@ export function memoryStore(
   reviewLog: readonly object[];
   ratingLog: readonly object[];
 } {
-  const subjects = new Map<string, SubjectProgress & { state: object | null; at: number }>();
+  type Row = SubjectProgress & { state: object | null; mark: string | null; at: number };
+  const subjects = new Map<string, Row>();
   // Counts writes, so `practiced` knows which subject was saved last.
   let tick = 0;
   const get = (id: string) => {
     let s = subjects.get(id);
-    if (!s) subjects.set(id, (s = { xp: 0, minutes: 0, state: null, at: 0 }));
+    if (!s) subjects.set(id, (s = { xp: 0, minutes: 0, state: null, mark: null, at: 0 }));
     return s;
   };
   const wallet: Wallet = { xp: 0, gold: 0, gems: 0 };
@@ -363,8 +389,15 @@ export function memoryStore(
   // What record_progress refuses, checked before anything is written.
   const checkAmounts = (xp: number, minutes: number) => {
     if (xp < 0 || minutes < 0 || xp > 10_000 || minutes > 240 || (xp === 0 && minutes === 0))
-      throw new Error(`invalid amounts: xp ${xp}, minutes ${minutes}`);
+      throw new Refused(`invalid amounts: xp ${xp}, minutes ${minutes}`);
   };
+  const takes = (id: string, on: Marks) => {
+    const { state, mark } = get(id);
+    if (mark !== null) return on.includes(mark);
+    return !state || !Object.keys(state).length || on.includes(null);
+  };
+  const write = (id: string, state: object, mark: string) =>
+    Object.assign(get(id), { state: structuredClone(state), mark, at: ++tick });
   const goalDays = () => [...days].filter(([, d]) => d.reached).map(([day]) => day);
   const status = (): Today => {
     const day = todayIs();
@@ -419,20 +452,46 @@ export function memoryStore(
       throw new Error('The Market sells only through the database');
     },
     async saveSession(subjectId, s) {
-      if (savedSessions.has(s.sessionId)) return { duplicate: true, award: null };
+      const answer = (duplicate: boolean, award: Award | null) => {
+        const saveId = get(subjectId).mark;
+        return { duplicate, award, saveId, stateKept: s.state && saveId === s.sessionId };
+      };
+      if (savedSessions.has(s.sessionId)) return answer(true, null);
       // A refused save leaves nothing behind, its id included, as the database's transaction does.
       if (s.xp > 0 || s.minutes > 0) checkAmounts(s.xp, s.minutes);
       if (s.reviews.some((r) => r.reviewedAt.getTime() > Date.now() + 86_400_000))
-        throw new Error('review time is in the future');
+        throw new Refused('review time is in the future');
       savedSessions.add(s.sessionId);
-      if (s.state) await store.saveState(subjectId, s.state);
-      for (const r of s.reviews)
-        await store.saveReview(subjectId, r.itemId, r.review, r.reviewedAt);
-      for (const r of s.results)
+      if (s.state && takes(subjectId, s.on)) write(subjectId, s.state, s.sessionId);
+      // Compared with what was stored before this session, so its own answers all count. A stored
+      // time still in the future (a fast clock) doesn't count as later.
+      const now = new Date();
+      const after = (stored: Date, asked: Date) => stored > asked && stored <= now;
+      const reviews = s.reviews.filter(
+        (r) =>
+          !reviewLog.some(
+            (l) => l.subjectId === subjectId && l.itemId === r.itemId && after(l.at, r.reviewedAt),
+          ),
+      );
+      const results = s.results.filter((r) => {
+        const stored = itemRatings.get(`${subjectId}/${r.skill}/${r.itemId}`);
+        return !stored || !after(stored.ratedAt, r.learner.ratedAt);
+      });
+      // The learner's rating is one per skill: one made after all of this session's stays.
+      const later = results.flatMap((r) => {
+        const stored = skillRatings.get(`${subjectId}/${r.skill}`);
+        const newest = results.every(
+          (o) => o.skill !== r.skill || !stored || after(stored.ratedAt, o.learner.ratedAt),
+        );
+        return stored && newest ? [[r.skill, stored] as const] : [];
+      });
+      for (const r of reviews) await store.saveReview(subjectId, r.itemId, r.review, r.reviewedAt);
+      for (const r of results)
         await store.saveResult(subjectId, r.skill, r.itemId, r.score, r.learner, r.item);
+      for (const [skill, rating] of later) skillRatings.set(`${subjectId}/${skill}`, rating);
       const award =
         s.xp > 0 || s.minutes > 0 ? await store.record(subjectId, s.xp, s.minutes) : null;
-      return { duplicate: false, award };
+      return answer(false, award);
     },
     async skillRatings(subjectId) {
       const found = new Map<string, StoredRating>();
@@ -626,13 +685,16 @@ export function memoryStore(
       return { xp, minutes };
     },
     async loadState(id) {
-      const { state } = get(id);
+      const { state, mark } = get(id);
       // As supabaseStore reads it: the database's empty state means "never saved".
-      return state === null || Object.keys(state).length === 0 ? null : structuredClone(state);
+      const none = state === null || Object.keys(state).length === 0;
+      return { state: none ? null : structuredClone(state), mark };
     },
-    async saveState(id, state) {
-      get(id).at = ++tick;
-      get(id).state = structuredClone(state);
+    async saveState(id, state, save) {
+      if (!save) write(id, state, crypto.randomUUID());
+      else if (get(id).mark !== save.id && takes(id, save.on)) write(id, state, save.id);
+      else if (get(id).mark !== save.id) return { stateKept: false, saveId: get(id).mark };
+      return { stateKept: true, saveId: get(id).mark };
     },
   };
   return store;

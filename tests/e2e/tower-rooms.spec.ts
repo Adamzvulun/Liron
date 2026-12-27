@@ -563,7 +563,7 @@ test.describe('the panels (#1005)', () => {
   }) => {
     await signedIn(page, [], [], { unlocked: 5, met: [...'KMUR'] });
     let down = true;
-    await page.route('**/rest/v1/rpc/save_subject_state', (route) =>
+    await page.route('**/rest/v1/rpc/save_state_on', (route) =>
       down ? route.fulfill({ status: 500, json: { message: 'offline' } }) : route.fallback(),
     );
     await page.goto('/signal-tower');

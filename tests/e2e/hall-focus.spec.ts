@@ -201,7 +201,7 @@ test('a tower trial just passed: the rank taken by key leaves the focus on the r
 
   // Passed, as far as the hall can tell: the gate's sign is gone and a rank is due.
   await signedIn(page, [], [], { ...lastTrial, trials: [1, 2, 3, 4, 5] });
-  await page.route('**/rpc/save_session', (route) => route.fulfill({ status: 500, json: {} }), {
+  await page.route('**/rpc/save_session_on', (route) => route.fulfill({ status: 500, json: {} }), {
     times: 1,
   });
   await press(page, wayBack(page));

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { withHeld } from '../../src/core/home/cozy.ts';
 import { ROOF_PRICE, ROOF_STARTER, type Layout } from '../../src/core/home/layout.ts';
@@ -250,6 +251,13 @@ export async function fakeSupabase(
   // can play a session, reload and see where it left off.
   watchForCrashes(page);
   const saved = new Map<string, object>();
+  // Which save wrote each one (ADR 0076); none for `morseState`.
+  const marks = new Map<string, string>();
+  const markOf = (subject: string) => marks.get(subject) ?? null;
+  const keepState = (subject: string, state: object, mark: string = randomUUID()) => {
+    saved.set(subject, state);
+    marks.set(subject, mark);
+  };
   // Events from saved sessions, by kind, for today's contracts (ADR 0032).
   const events = new Map<string, number>();
   const opened = new Set<string>();
@@ -785,7 +793,7 @@ export async function fakeSupabase(
       const subject = url.searchParams.get('subject_id')?.replace(/^eq\./, '') ?? '';
       const state = saved.get(subject) ?? morseState;
       if (url.pathname === '/rest/v1/subject_progress' && state) {
-        const row = { xp: 0, minutes: 0, state };
+        const row = { xp: 0, minutes: 0, state, save_id: markOf(subject) };
         return route.fulfill({ json: single ? row : [row] });
       }
       if (url.pathname === '/rest/v1/skill_ratings' && !single) {
@@ -813,8 +821,25 @@ export async function fakeSupabase(
       const args = route.request().postDataJSON() as { p_subject?: string; p_state?: object };
       subjectCalls.push({ rpc, args });
       if (rpc === 'save_subject_state' && args.p_subject && args.p_state)
-        saved.set(args.p_subject, args.p_state);
+        keepState(args.p_subject, args.p_state);
       return route.fulfill({ json: null });
+    }
+    // The game's saves write a state only over one it was built on (ADR 0076).
+    if (rpc === 'save_state_on') {
+      const a = route.request().postDataJSON() as {
+        p_on: (string | null)[];
+        p_subject: string;
+        p_save: string;
+        p_state: object;
+      };
+      let kept = markOf(a.p_subject) === a.p_save;
+      if (!kept && takes(saved.get(a.p_subject) ?? morseState, markOf(a.p_subject), a.p_on)) {
+        keepState(a.p_subject, a.p_state, a.p_save);
+        const { p_subject, p_state } = a;
+        subjectCalls.push({ rpc: 'save_subject_state', args: { p_subject, p_state } });
+        kept = true;
+      }
+      return route.fulfill({ json: { state_kept: kept, save_id: markOf(a.p_subject) } });
     }
     if (rpc === 'record_progress') {
       const args = route.request().postDataJSON() as { p_xp: number; p_minutes: number };
@@ -823,21 +848,25 @@ export async function fakeSupabase(
     }
     // One save per session (ADR 0031): applied the way the database applies it, and recorded
     // as the calls it stands for, so specs can check each part.
-    if (rpc === 'save_session') {
+    if (rpc === 'save_session_on') {
       const a = route.request().postDataJSON() as SaveSessionArgs;
       const p_subject = a.p_subject;
       // As the database does: no id is refused, and an id seen before changes nothing.
       if (!a.p_session) {
         return route.fulfill({ status: 400, json: { message: 'a session id is required' } });
       }
-      if (sessions.has(a.p_session)) {
-        return route.fulfill({ json: { duplicate: true, award: null } });
-      }
+      const answer = (duplicate: boolean, paid: object | null) => ({
+        duplicate,
+        award: paid,
+        state_kept: a.p_state ? markOf(p_subject) === a.p_session : null,
+        save_id: markOf(p_subject),
+      });
+      if (sessions.has(a.p_session)) return route.fulfill({ json: answer(true, null) });
       sessions.add(a.p_session);
       events.set('session', (events.get('session') ?? 0) + 1);
       for (const e of a.p_events ?? []) events.set(e.kind, (events.get(e.kind) ?? 0) + e.count);
-      if (a.p_state) {
-        saved.set(p_subject, a.p_state);
+      if (a.p_state && takes(saved.get(p_subject) ?? morseState, markOf(p_subject), a.p_on)) {
+        keepState(p_subject, a.p_state, a.p_session);
         subjectCalls.push({ rpc: 'save_subject_state', args: { p_subject, p_state: a.p_state } });
       }
       for (const r of a.p_reviews ?? [])
@@ -873,9 +902,7 @@ export async function fakeSupabase(
           rpc: 'record_progress',
           args: { p_xp: a.p_xp, p_minutes: a.p_minutes },
         });
-      return route.fulfill({
-        json: { duplicate: false, award: paid ? award(a.p_xp, a.p_minutes) : null },
-      });
+      return route.fulfill({ json: answer(false, paid ? award(a.p_xp, a.p_minutes) : null) });
     }
     if (rpc === 'todays_contracts') {
       const { contracts, gold } = board();
@@ -1111,8 +1138,9 @@ export function emailLinkFragment(type: 'invite' | 'recovery', id?: string) {
   return `#access_token=${s.access_token}&refresh_token=${s.refresh_token}&expires_in=3600&expires_at=${s.expires_at}&token_type=bearer&type=${type}`;
 }
 
-/** What save_session receives (supabaseStore's saveSession). */
+/** What save_session_on receives (supabaseStore's saveSession). */
 export interface SaveSessionArgs {
+  p_on: (string | null)[];
   p_subject: string;
   p_session: string;
   p_state: object | null;
@@ -1121,6 +1149,12 @@ export interface SaveSessionArgs {
   p_xp: number;
   p_minutes: number;
   p_events?: { kind: string; count: number }[];
+}
+
+/** The database's rule: a state is written only over one it was built on (ADR 0076). */
+export function takes(stored: unknown, mark: string | null, on: (string | null)[]) {
+  if (mark !== null) return on.includes(mark);
+  return !stored || Object.keys(stored).length === 0 || on.includes(null);
 }
 
 /** record_progress's answer: the fake wallet plus what was paid (no gold or gems, no level). */

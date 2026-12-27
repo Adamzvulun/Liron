@@ -55,6 +55,8 @@ import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 import { BINYAN } from './verbShapes.ts';
 import { taleOf, talesEarned, type Tale } from './tales.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 /** Focus a view's heading when it opens, so a keyboard or screen-reader player keeps their place (#803). Stable, so it runs once per mount. */
 const focusOnOpen = (el: HTMLElement | null) => el?.focus();
@@ -109,6 +111,7 @@ export function WordLessons({
   skipped?: number;
   onLeave?: () => void;
 }) {
+  const afresh = useAfresh();
   const replay = usePlayingAgain() !== null;
   const before = useDoneBefore();
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
@@ -209,6 +212,7 @@ export function WordLessons({
 
   const road = regularStatus(progress, skipped);
   const faceTrial = (regular: Regular, now: number) => {
+    if (afresh()) return;
     setStarted(lessonNow());
     // Words you've met first: a trial tests what the path taught you.
     const all = shuffle(chapters[regular.wordChapter - 1] ?? [], seeded(now));
@@ -245,6 +249,7 @@ export function WordLessons({
   };
 
   const begin = (now: number) => {
+    if (afresh()) return;
     setStarted(lessonNow());
     // A chapter played again is its own words alone, and brings no grammar card.
     const from = before ? [chapters[chapterNo - 1] ?? []] : chapters;
@@ -298,13 +303,14 @@ export function WordLessons({
   const tales = talesEarned(progress.words.trials);
   return (
     <section className="lesson arabic" aria-label="The innkeeper’s table">
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your session couldn’t be saved. Check your connection and try again.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
       {stage.kind === 'start' && trial && (
         <div className="lesson__card wood-board lesson__start">
           {road?.trialReady ? (
@@ -618,7 +624,9 @@ export function WordLessons({
           </p>
           <p>Nothing was graded: every question was skipped. Your progress is as it was.</p>
           <NextStep onHere={() => setStage({ kind: 'start' })} />
-          {!replay && <Button onClick={() => setStage({ kind: 'start' })}>Another session</Button>}
+          {!replay && (
+            <Button onClick={() => afresh() || setStage({ kind: 'start' })}>Another session</Button>
+          )}
         </div>
       )}
       {stage.kind === 'result' && !replay && !stage.trial && stage.answers.length > 0 && (
@@ -647,7 +655,7 @@ export function WordLessons({
           <p className="arabic__xp">+{wordXp(stage.answers, stage.passed)} XP</p>
           <Words answers={stage.answers} />
           <NextStep onHere={() => setStage({ kind: 'start' })} />
-          <Button onClick={() => setStage({ kind: 'start' })}>Another session</Button>
+          <Button onClick={() => afresh() || setStage({ kind: 'start' })}>Another session</Button>
         </div>
       )}
     </section>

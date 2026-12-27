@@ -1570,7 +1570,7 @@ test('a level-up has the square to itself, and Nour waits for the next visit', a
   test.skip(info.project.name !== 'phone', 'the phone is where they would stack');
   test.setTimeout(60_000);
   await signedIn(page, [], [], null, [], { guideSeen: ['welcome'] });
-  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session`, (route) =>
+  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session_on`, (route) =>
     route.fulfill({
       json: {
         duplicate: false,

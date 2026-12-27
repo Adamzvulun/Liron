@@ -35,6 +35,8 @@ import { guardTap } from '../../../core/player/useDialogFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 type Stage =
   | { kind: 'meet'; index: number }
@@ -93,6 +95,7 @@ export function ScriptLesson({
   /** The way to the entrance test (#1551), from lesson 1 before anything is done. */
   onTest?: () => void;
 }) {
+  const afresh = useAfresh();
   const replay = usePlayingAgain() !== null;
   const offers = !!onTest && !only && !replay;
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
@@ -151,6 +154,7 @@ export function ScriptLesson({
   }
 
   const startPractice = () => {
+    if (afresh()) return;
     const rand = seeded(Date.now());
     setStage({
       kind: 'practice',
@@ -230,13 +234,14 @@ export function ScriptLesson({
             : 'The scribe’s table'
       }
     >
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your session couldn’t be saved. Check your connection and try again.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
       {!stage && only && (
         <OnlyStart
           only={only}
@@ -252,7 +257,7 @@ export function ScriptLesson({
           title={lesson.title}
           letters={lesson.letters}
           progress={progress}
-          onMeet={() => setStage({ kind: 'meet', index: 0 })}
+          onMeet={() => afresh() || setStage({ kind: 'meet', index: 0 })}
           onStart={startPractice}
           onChoices={setKnownChoices}
           onTest={offers && notBegun(progress) ? onTest : undefined}
@@ -302,11 +307,12 @@ export function ScriptLesson({
         <Result
           stage={stage}
           only={only}
-          onAgain={() =>
-            !only && cards.some((c) => !stage.next.met.includes(c.id))
-              ? setStage({ kind: 'meet', index: 0 })
-              : startPractice()
-          }
+          onAgain={() => {
+            if (afresh()) return;
+            if (!only && cards.some((c) => !stage.next.met.includes(c.id)))
+              setStage({ kind: 'meet', index: 0 });
+            else startPractice();
+          }}
         />
       )}
     </section>
