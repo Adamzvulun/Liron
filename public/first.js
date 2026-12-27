@@ -71,12 +71,11 @@ addEventListener('DOMContentLoaded', function () {
   });
 });
 // Opened before: the drawing leaves at once; earlier today, it is also there at once (opening.css).
+const today = new Date().toDateString();
 try {
-  const today = new Date().toDateString();
   const last = localStorage.getItem('waymark:opened');
   if (last) document.documentElement.dataset.back = '';
   if (last === today) document.documentElement.dataset.again = '';
-  else localStorage.setItem('waymark:opened', today);
 } catch (e) {
   /* storage blocked: the drawing is drawn each time */
 }
@@ -140,3 +139,10 @@ try {
 } catch (e) {
   /* storage or IndexedDB blocked: the app decides */
 }
+// “Opened” only where a drawing shows: not on the way to /welcome/, nor without :has().
+if (document.documentElement.dataset.opening !== 'none' && CSS.supports('selector(:has(*))'))
+  try {
+    localStorage.setItem('waymark:opened', today);
+  } catch (e) {
+    /* storage blocked, as above */
+  }

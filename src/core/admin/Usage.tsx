@@ -4,7 +4,12 @@ import { meterState, rows, type Usage } from './usage-rows.ts';
 
 /** Meters: a label, "value of cap", a bar that stops at full and the percent used in words. */
 export function UsageView({ data }: { data: Usage | null | 'error' }) {
-  if (data === null) return <p role="status">Checking limits…</p>;
+  if (data === null)
+    return (
+      <p className="admin__loading" role="status">
+        Checking limits…
+      </p>
+    );
   if (data === 'error') return <p role="alert">Couldn’t load the limits. Try again later.</p>;
   return (
     <section className="admin-usage" aria-labelledby="admin-usage-h">

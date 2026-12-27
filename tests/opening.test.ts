@@ -5,24 +5,21 @@ import { describe, expect, it } from 'vitest';
 // The gold drawing leaves when the page holds no waiting line (src/core/opening/opening.css), which
 // it knows by a class with __loading (or PlaceWait, which adds its own). A line without one would
 // show through, so: a paragraph that only says it is waiting has such a class.
-const WAIT = /<p(\s[^<>]*)?>\s*[A-Z][^<>{}]{3,60}…\s*<\/p>/g;
+// Its words may be text, or stand in a condition or a template inside the paragraph.
+const PARAGRAPH = /<p(\s(?:=>|[^<>])*)?>([\s\S]*?)<\/p>/g;
+const SAYS_WAIT = /(?:^|[>'"`}])\s*([A-Z][^<>{}'"`…]{3,60}…)\s*(?=$|[<'"`{])/g;
 /** Never on a first page: they come after a press. */
 const AFTER_A_PRESS = [
-  'Opening the songbook',
-  'Reading the guest book',
+  'Loading the stack',
+  'Opening…',
   'Opening the check',
   'Setting out the words',
   'Tuning the radio',
-  'Counting the roads',
-  'Loading the',
-  'Loading errors',
-  'Loading players',
-  'Loading their history',
-  'Reading the switches',
-  'Checking services',
-  'Checking limits',
+  'Reading the stall',
+  'Trying again',
   'table talks it over',
   'singer is',
+  'On the air',
 ];
 
 const sources = (dir: string): string[] =>
@@ -54,10 +51,11 @@ describe('waiting lines under the gold drawing', () => {
 
   it('each has a class it is known by', () => {
     const bare = sources('src').flatMap((file) =>
-      [...readFileSync(file, 'utf8').matchAll(WAIT)]
+      [...readFileSync(file, 'utf8').matchAll(PARAGRAPH)]
         .filter(([, attributes = '']) => !/__loading/.test(attributes))
-        .filter(([line]) => !AFTER_A_PRESS.some((words) => line.includes(words)))
-        .map(([line]) => `${file}: ${line.replace(/\s+/g, ' ')}`),
+        .flatMap(([, , inside = '']) => [...inside.trim().matchAll(SAYS_WAIT)])
+        .filter(([, line = '']) => !AFTER_A_PRESS.some((words) => line.includes(words)))
+        .map(([, line = '']) => `${file}: ${line.replace(/\s+/g, ' ')}`),
     );
     expect(bare).toEqual([]);
   });

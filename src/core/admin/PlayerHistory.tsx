@@ -18,7 +18,9 @@ export function Where({ roads, played }: { roads: Roads; played?: History['playe
     return (
       <>
         {heading}
-        <p>{roads === 'loading' ? 'Finding where they are…' : 'Couldn’t load where they are.'}</p>
+        <p className={roads === 'loading' ? 'admin__loading' : undefined}>
+          {roads === 'loading' ? 'Finding where they are…' : 'Couldn’t load where they are.'}
+        </p>
       </>
     );
   return (
@@ -70,7 +72,11 @@ export function HistoryView({
     return (
       <>
         {heading}
-        {alert || <p role="status">Loading their history…</p>}
+        {alert || (
+          <p className="admin__loading" role="status">
+            Loading their history…
+          </p>
+        )}
       </>
     );
   const chart = (title: string, value: 'minutes' | 'xp', fmt: (n: number) => string) => (

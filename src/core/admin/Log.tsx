@@ -49,7 +49,12 @@ const timeOf = (at: string) =>
 
 /** What the list draws for each state: a dated timeline, a heading per day under Log. */
 export function LogList({ state }: { state: State }) {
-  if (state === 'loading') return <p role="status">Loading the log…</p>;
+  if (state === 'loading')
+    return (
+      <p className="admin__loading" role="status">
+        Loading the log…
+      </p>
+    );
   if (state === 'error') return <p role="alert">Couldn’t load the log. Try again in a moment.</p>;
   if (state.length === 0) return <p>Nothing has been logged yet.</p>;
   return (

@@ -28,7 +28,12 @@ export function PlayerList({
   onQuery: (q: string) => void;
   onOpen: (p: Player) => void;
 }) {
-  if (state === null) return <p role="status">Loading players…</p>;
+  if (state === null)
+    return (
+      <p className="admin__loading" role="status">
+        Loading players…
+      </p>
+    );
   if (state === 'error') return <p role="alert">Couldn’t load the players. Try again later.</p>;
   const shown = searchPlayers(state, query);
   return (
@@ -172,7 +177,9 @@ export function PlayerPage({
       <h3 className="admin-keeper__h">Roads</h3>
       {staleRoads && <p role="alert">Couldn’t load the roads again. These may be out of date.</p>}
       {roads === 'loading' ? (
-        <p role="status">Loading the roads…</p>
+        <p className="admin__loading" role="status">
+          Loading the roads…
+        </p>
       ) : roads === 'error' ? (
         <p role="alert">Couldn’t load this player’s roads.</p>
       ) : (

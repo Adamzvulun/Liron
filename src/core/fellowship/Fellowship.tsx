@@ -117,7 +117,9 @@ export function Fellowship({
     // Its buttons swap in place (Remove, “Make a new code”): a double tap presses once (#1456).
     <div style={{ display: 'contents' }} onClickCapture={guardButtons}>
       <Panel title="Fellowship" className="fellowship">
-        {state === 'loading' && <p className="fellowship__note">Reading the guest book…</p>}
+        {state === 'loading' && (
+          <p className="fellowship__note fellowship__loading">Reading the guest book…</p>
+        )}
         {state === 'failed' && (
           <p className="fellowship__note" role="status">
             Your Fellowship couldn’t be read.{' '}

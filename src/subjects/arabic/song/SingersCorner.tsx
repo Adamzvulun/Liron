@@ -206,7 +206,9 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
               Your songbook couldn’t be opened.
             </FailedCard>
           ) : !book?.length ? (
-            <p>{book ? 'No songs yet. Paste a link above.' : 'Opening the songbook…'}</p>
+            <p className={book ? undefined : 'song__loading'}>
+              {book ? 'No songs yet. Paste a link above.' : 'Opening the songbook…'}
+            </p>
           ) : (
             <ul>
               {book.map((s) => (

@@ -7,7 +7,8 @@
    of it (vite.config.ts), or the words and corners would change when the app's styles come.
 
    READY, when the drawing leaves: on the square its picture is in; anywhere else #root holds
-   something and no waiting line (a class with __loading, or PlaceWait's). An alert is an answer:
+   something and no waiting line (a class with __loading, or PlaceWait's; a line or an alert
+   in a hidden part, such as an admin tab not shown, counts for nothing). An alert is an answer:
    it counts as content. So a waiting line needs one of the two (tests/opening.test.ts). */
 .opening {
   position: fixed;
@@ -32,10 +33,10 @@
    (tests/opening.test.ts), as the browsers we build for have no CSS nesting to say it once. */
 #root:is(
     :has(> *):not(
-      :has([class*='__loading']:not([role='alert']), .place-wait__line),
+      :has([class*='__loading']:not([role='alert'], [hidden] *), .place-wait__line),
       :has(.city):not(:has(.place-picture--in))
     ),
-    :has([role='alert']):not(:has(.city))
+    :has([role='alert']:not([hidden] *)):not(:has(.city))
   )
   + .opening,
 .opening[data-leaving] {
@@ -86,10 +87,10 @@ html:not([data-opening='none'])
   #root:not(
     :is(
       :has(> *):not(
-        :has([class*='__loading']:not([role='alert']), .place-wait__line),
+        :has([class*='__loading']:not([role='alert'], [hidden] *), .place-wait__line),
         :has(.city):not(:has(.place-picture--in))
       ),
-      :has([role='alert']):not(:has(.city))
+      :has([role='alert']:not([hidden] *)):not(:has(.city))
     )
   ):has(+ .opening:not([data-leaving])) {
   visibility: hidden;

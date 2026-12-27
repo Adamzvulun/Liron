@@ -42,7 +42,12 @@ export function PlayerRoads({ roads }: { roads: readonly PlayerRoad[] }) {
 
 /** null: loading; 'error': the call failed. */
 export function ProgressView({ roads }: { roads: RoadCount[] | null | 'error' }) {
-  if (roads === null) return <p role="status">Counting the roads…</p>;
+  if (roads === null)
+    return (
+      <p className="admin__loading" role="status">
+        Counting the roads…
+      </p>
+    );
   if (roads === 'error')
     return <p role="alert">Couldn’t load the road numbers. Try again later.</p>;
   return (

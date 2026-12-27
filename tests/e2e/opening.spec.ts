@@ -11,8 +11,10 @@ import {
   keyboardStaysOut,
   seen,
   skipTo,
+  turnsLate,
   watch,
 } from './opening.ts';
+import { asking, keeperAnswers } from './keeper.ts';
 
 // The gold drawing while Waymark opens (#1619, #1620, src/core/opening/): what the journeys
 // (opening-square, -links and -troubles) don’t cover.
@@ -470,3 +472,150 @@ for (const panel of ['ledger', 'trophies'])
     await expect(back).toBeFocused();
     expect(errors).toEqual([]);
   });
+
+// A visit that only passes through to /welcome/ shows no drawing, so it isn’t “opened”.
+test('after a signed-out visit to /, the next opening is still the first', async ({ page }) => {
+  await page.goto('/');
+  await page.waitForURL('**/welcome/');
+  await signedIn(page);
+  await page.addInitScript(() => {
+    addEventListener('animationstart', (e) => {
+      if (e.animationName !== 'opening-gone') return;
+      const [out] = (e.target as Element).getAnimations();
+      Object.assign(window, { wayOut: out?.effect?.getTiming().duration });
+    });
+  });
+  const open = async () => {
+    await page.goto('/');
+    await expect(drawing(page)).toHaveCount(0);
+    return page.evaluate(() => (window as unknown as { wayOut: number }).wayOut);
+  };
+  expect(await open()).toBe(400);
+  await expect(page.locator('html[data-back]')).toHaveCount(0);
+  expect(await open()).toBe(1);
+  await expect(page.locator('html[data-back]')).toHaveCount(1);
+});
+
+// One loading screen, not two (#1620): a panel’s own waiting line stays under the drawing.
+const HOUSE_PANELS = [
+  { panel: 'ledger', url: 'milestone_checks*', line: 'Opening the ledger…', failed: null },
+  {
+    panel: 'trophies',
+    url: 'rpc/my_achievements',
+    line: 'Reading the wall…',
+    failed: 'The wall couldn’t be read.',
+  },
+  {
+    panel: 'fellowship',
+    url: 'rpc/fellowship_requests',
+    line: 'Reading the guest book…',
+    failed: 'Your Fellowship couldn’t be read.',
+  },
+];
+
+/** Notes `line` if a player could see it in any frame. */
+const watchLine = (page: Page, line: string) =>
+  page.addInitScript((line) => {
+    const look = () => {
+      requestAnimationFrame(look);
+      const cover = document.querySelector('.opening');
+      if (cover && getComputedStyle(cover).visibility !== 'hidden') return;
+      for (const p of document.querySelectorAll('#root p'))
+        if (p.textContent.includes(line) && p.checkVisibility({ visibilityProperty: true }))
+          Object.assign(window, { uncovered: true });
+    };
+    requestAnimationFrame(look);
+  }, line);
+const uncovered = (page: Page) => page.evaluate(() => 'uncovered' in window);
+
+for (const { panel, url, line, failed } of HOUSE_PANELS)
+  test.describe(`/house#${panel} with its read held`, () => {
+    const path = `/house#${panel}`;
+    const back = (page: Page) => page.getByRole('button', { name: /Back to the room/ });
+
+    async function held(page: Page) {
+      await signedIn(page);
+      await watchLine(page, line);
+      const read = await hold(page, `**/rest/v1/${url}`);
+      await page.goto(path);
+      await read.asked();
+      await expect(page.getByText(line)).toBeAttached();
+      // Long enough for a drawing that didn’t wait to have left.
+      await page.waitForTimeout(800);
+      await isUp(page);
+      return read;
+    }
+
+    test('the drawing waits for it, then shows the panel', async ({ page }) => {
+      const read = await held(page);
+      await read.arrive();
+      await expect(drawing(page)).toHaveCount(0);
+      await expect(page.getByText(line)).toHaveCount(0);
+      await expect(back(page)).toBeFocused();
+      expect(await uncovered(page)).toBe(false);
+    });
+
+    test('a failed read takes the drawing away', async ({ page }) => {
+      const read = await held(page);
+      await read.fail();
+      await expect(drawing(page)).toHaveCount(0);
+      // The ledger shows what it could read; the other two say so and offer another try.
+      if (failed) {
+        await expect(page.getByText(failed)).toBeVisible();
+        await page.getByRole('button', { name: 'Try again' }).click({ trial: true });
+      } else await expect(page.getByText(line)).toHaveCount(0);
+      await expect(back(page)).toBeFocused();
+      expect(await uncovered(page)).toBe(false);
+    });
+
+    test('after 10 seconds the drawing says it is late', async ({ page }) => {
+      await held(page);
+      await turnsLate(page);
+    });
+
+    test('walking in from the square shows the panel’s own line', async ({ page }) => {
+      await signedIn(page);
+      await hold(page, `**/rest/v1/${url}`);
+      await fromTheSquare(page, path);
+      await expect(page.getByText(line)).toBeVisible();
+    });
+  });
+
+/** The keeper’s answers, so no alert takes the drawing away early. */
+async function keeper(page: Page) {
+  await asking(page, true);
+  const days = Array.from({ length: 30 }, (_, i) => ({
+    day: `2027-03-${String(i + 1).padStart(2, '0')}`,
+    active: i % 5,
+    minutes: i * 3,
+    joined: i % 2,
+    errors: 0,
+  }));
+  const who = { name: 'Dana', email: 'dana@example.com', created_at: '2027-03-01T10:00:00Z' };
+  for (const [name, json] of Object.entries(keeperAnswers(days, who)))
+    await page.route(`**/rest/v1/rpc/${name}`, (route) => route.fulfill({ json }));
+}
+
+test('/admin keeps the drawing up for what its Home tab still reads', async ({ page }) => {
+  await keeper(page);
+  const read = await hold(page, '**/rest/v1/rpc/admin_progress');
+  await page.goto('/admin');
+  await read.asked();
+  await expect(page.getByText('Counting the roads…')).toBeAttached();
+  await page.waitForTimeout(800);
+  await isUp(page);
+  await read.arrive();
+  await expect(drawing(page)).toHaveCount(0);
+});
+
+test('/admin doesn’t wait for a tab nobody sees', async ({ page }) => {
+  await keeper(page);
+  // Health’s own reads: Home asks for the errors of one day, Health for seven.
+  await page.route('**/rest/v1/rpc/admin_errors', async (route) => {
+    if ((route.request().postDataJSON() as { p_days?: number }).p_days === 1)
+      await route.fallback();
+  });
+  await page.goto('/admin');
+  await expect(page.getByRole('tablist')).toBeVisible();
+  await expect(drawing(page)).toHaveCount(0);
+});

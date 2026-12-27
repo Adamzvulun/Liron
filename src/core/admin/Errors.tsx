@@ -96,7 +96,12 @@ export function ErrorList({
   failed?: string | null;
   onFix?: (g: ErrorGroup) => void;
 }) {
-  if (state === 'loading') return <p role="status">Loading errors…</p>;
+  if (state === 'loading')
+    return (
+      <p className="admin__loading" role="status">
+        Loading errors…
+      </p>
+    );
   if (state === 'error')
     return <p role="alert">Couldn’t load the errors. Try again in a moment.</p>;
   if (state.length === 0) return <p>No errors in this time. Nice.</p>;

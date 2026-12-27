@@ -124,7 +124,9 @@ export function ServiceSwitches({ client = supabase }: { client?: Client | null 
         Switch one off to rest it for every player, until you switch it back on.
       </p>
       {state === 'loading' ? (
-        <p role="status">Reading the switches…</p>
+        <p className="admin__loading" role="status">
+          Reading the switches…
+        </p>
       ) : state === 'error' ? (
         !out && (
           <>
@@ -177,7 +179,9 @@ export function ServicesView({
     <section className="admin-usage" aria-labelledby="admin-services-h">
       <h2 id="admin-services-h">Services</h2>
       {data === null ? (
-        <p role="status">Checking services…</p>
+        <p className="admin__loading" role="status">
+          Checking services…
+        </p>
       ) : data === 'error' ? (
         <p role="alert">Couldn’t check the services. Try again later.</p>
       ) : (

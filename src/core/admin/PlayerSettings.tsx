@@ -263,7 +263,9 @@ export function PlayerSettings({
       <>
         {heading}
         {settings === 'loading' ? (
-          <p role="status">Loading their settings…</p>
+          <p className="admin__loading" role="status">
+            Loading their settings…
+          </p>
         ) : (
           <p role="alert">Couldn’t load this player’s settings.</p>
         )}
