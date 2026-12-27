@@ -814,6 +814,7 @@ test('a player’s page switches access off and deletes after the name is typed'
   page,
 }) => {
   await asking(page, true);
+  let banned = false;
   await page.route('**/rest/v1/rpc/admin_players', (route) =>
     route.fulfill({
       json: [
@@ -826,7 +827,7 @@ test('a player’s page switches access off and deletes after the name is typed'
           level: 3,
           gold: 5,
           gems: 1,
-          banned: false,
+          banned,
         },
       ],
     }),
@@ -838,6 +839,7 @@ test('a player’s page switches access off and deletes after the name is typed'
       auth: route.request().headers()['authorization'],
       body: route.request().postData() ?? '',
     });
+    banned = true;
     return route.fulfill({ json: { ok: true } });
   });
   await page.goto('/admin');
@@ -1588,7 +1590,16 @@ test('a sign-in code typed or pasted with a space is read whole', async ({ page 
 test('reset, switch off and switch on answer in their own card, in view', async ({ page }) => {
   const { sheet } = await atNoa(page);
   await page.route('**/rest/v1/rpc/admin_reset_progress', (route) => route.fulfill({ json: null }));
-  await page.route('**/api/admin', (route) => route.fulfill({ json: {} }));
+  // The list is read again after each switch, and says what the database would.
+  let banned = false;
+  await page.route('**/api/admin', (route) => {
+    banned = (route.request().postDataJSON() as { action: string }).action === 'ban';
+    return route.fulfill({ json: {} });
+  });
+  const row = { id: '2', name: 'Noa', email: 'noa@x.com', created_at: '2027-03-01T10:00:00Z' };
+  await page.route('**/rest/v1/rpc/admin_players', (route) =>
+    route.fulfill({ json: [{ ...row, last_day: null, level: 3, gold: 5, gems: 1, banned }] }),
+  );
   const reset = sheet.getByRole('region', { name: 'Reset a road' });
   await reset.getByRole('button', { name: 'Reset Morse road' }).click();
   await pastDoubleTap(page);

@@ -392,8 +392,6 @@ export function PlayerActions({
         const why = trouble(text);
         if (action !== 'delete') {
           if (why === 'noAnswer') setUnsure(true);
-          // The list too: an unanswered switch may have gone through.
-          onGifted?.();
         }
         setResult({
           card,
@@ -412,7 +410,11 @@ export function PlayerActions({
       })
       .finally(() => {
         setBusy(false);
-        if (action !== 'delete') onChanged?.();
+        if (action === 'delete') return;
+        onChanged?.();
+        // The list too: an unanswered switch may have gone through, and an older read of it,
+        // answering late, must not put the row back.
+        onGifted?.();
       });
   };
   const run = (fn: string, a: Record<string, unknown>, ok: string) => {

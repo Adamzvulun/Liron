@@ -46,7 +46,9 @@ export async function post(
   text: string,
   days: number,
   maybe: { current: string },
-): Promise<'posted' | 'up' | 'notUp' | 'maybeUp' | 'signedOut' | 'failed'> {
+  /** Asked right before the send, after any read: false and nothing is sent. */
+  go: () => boolean = () => true,
+): Promise<'posted' | 'up' | 'notUp' | 'maybeUp' | 'signedOut' | 'failed' | null> {
   const said = text.trim();
   const look = () =>
     onBoard(client, waiting()).then(
@@ -63,6 +65,7 @@ export async function post(
       return now;
     }
   }
+  if (!go()) return null;
   try {
     const args = { p_text: text, p_days: days };
     await send(client, 'admin_post_announcement', args, waiting());

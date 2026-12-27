@@ -6,7 +6,7 @@ import { board, post, send, type Board } from './messageApi.ts';
 import { dayText } from './players.ts';
 import { SIGNED_OUT, trouble, waiting } from './noAnswer.ts';
 import { SignInAgain } from './SignInAgain.tsx';
-import { useDraft } from './draft.ts';
+import { leavesAsked, useDraft } from './draft.ts';
 
 export const MAX_TEXT = 280;
 export const MAX_DAYS = 30;
@@ -235,25 +235,34 @@ export function Message({ client = supabase }: { client?: Client | null }) {
         setReads((n) => n + 1);
       });
   };
-  const postIt = (c: Client) => {
-    setSending(true);
-    return post(c, text, Number(days), maybe);
+  /** True until the keeper asks to leave, or has left, after this press. */
+  const stillWanted = () => {
+    const at = leavesAsked();
+    return () => !gone.current && leavesAsked() === at;
   };
+  const postIt = (c: Client, wanted = stillWanted()) =>
+    post(c, text, Number(days), maybe, () => {
+      if (!wanted()) return false;
+      setSending(true);
+      return true;
+    });
   // The board is read at the press: another device may have posted since the room opened.
   const askFirst = async (c: Client) => {
     const said = text.trim();
+    const wanted = stillWanted();
     const on = await board(c, waiting()).catch((e: unknown) => {
       console.warn('message: reading the board', e);
       const why = trouble(e instanceof Error ? e.message : '');
       return why === 'signedOut' ? why : ('unread' as const);
     });
-    if (gone.current) return null;
+    // Asked to leave meanwhile: no question of ours either, over that one.
+    if (!wanted()) return null;
     if (on === 'signedOut') return on;
     // Our own unanswered post: nothing is sent while the board can’t show whether it is up.
     if (on === 'unread' && maybe.current === said) return 'maybeUp';
     // Nothing to replace, or our own is there: `post` settles that one and sends nothing.
     if (on === null || (on !== 'unread' && maybe.current === said && on.text.trim() === said))
-      return postIt(c);
+      return postIt(c, wanted);
     setAsking(false); // Clear may have been pressed while the board was read
     setReplacing(on === 'unread' ? 'unread' : 'up');
     setFocus('msg-post-keep');
@@ -293,7 +302,7 @@ export function Message({ client = supabase }: { client?: Client | null }) {
         if (busy) return;
         setReplacing(null);
         setFocus('msg-post');
-        run(postIt);
+        run((c) => postIt(c));
       }}
       onKeepUp={() => {
         setReplacing(null);

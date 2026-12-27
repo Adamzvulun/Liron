@@ -344,6 +344,8 @@ test('82: a failed ask again leaves Home as it was', async ({ page }) => {
   await goTab(page, 'Tools');
   await goTab(page, 'Home');
   await expect.poll(() => asked).toBe(4);
+  // Asked is not answered: give the page time to take the four failures in.
+  await page.waitForTimeout(500);
   await expect(home.getByText('Nothing needs you right now.')).toBeVisible();
   await expect(table).toBeVisible();
   await expect(home.getByText(/Couldn’t/)).toHaveCount(0);
@@ -919,4 +921,96 @@ test('when the code can’t be set up, Try again gets it', async ({ page }) => {
   mended = true;
   await press(page, page.getByRole('button', { name: 'Try again' }));
   await expect(page.getByText('ABC123')).toBeVisible();
+});
+
+// The room opened from the square, so that Back has somewhere to go.
+for (const [how, leave] of [
+  ['×', (page: Page) => press(page, page.getByRole('button', { name: 'Close the keeper’s room' }))],
+  ['Back', async (page: Page) => void (await page.goBack())],
+  ['Escape', (page: Page) => page.keyboard.press('Escape')],
+] as const)
+  for (const lost of [false, true])
+    test(`${how} while Post is reading${lost ? ' after a lost Post' : ''}: the answer sends nothing while asked, and Post works after “Keep writing”`, async ({
+      page,
+    }) => {
+      await keeper(page);
+      let sent = 0;
+      let dead = lost;
+      await rpc(page, 'admin_post_announcement', (route) => {
+        if (dead) return route.abort();
+        sent++;
+        return route.fulfill({ json: null });
+      });
+      await page.goto('/');
+      await page.getByRole('button', { name: 'Keeper’s room' }).click();
+      await goTab(page, 'Tools');
+      const tools = panel(page, 'Tools');
+      const text = tools.getByLabel('Message', { exact: true });
+      const post = tools.getByRole('button', { name: 'Post', exact: true });
+      await text.fill('Fresh news');
+      if (lost) {
+        await press(page, post);
+        await expect(tools.getByText(/isn’t on the board/)).toBeVisible();
+        dead = false;
+      }
+      let answer = () => {};
+      const held = new Promise<void>((done) => (answer = done));
+      // After a lost Post the board is read twice: the second read is `post`’s own look.
+      let reads = 0;
+      let waits = false;
+      await page.route('**/rest/v1/announcements*', async (route) => {
+        if (++reads === (lost ? 2 : 1)) {
+          waits = true;
+          await held;
+        }
+        await route.fulfill({ json: [] });
+      });
+      await press(page, post);
+      await expect.poll(() => waits).toBe(true);
+      await leave(page);
+      const question = page.getByRole('alertdialog', { name: 'Leave it unsent?' });
+      await expect(question).toBeVisible();
+      answer();
+      // Long enough for a send to leave, if one were coming.
+      await page.waitForTimeout(500);
+      expect(sent, 'sent while the question was up').toBe(0);
+      await press(page, question.getByRole('button', { name: 'Keep writing' }));
+      await expect(text).toHaveValue('Fresh news');
+      await expect(tools.getByText('Posted.')).toHaveCount(0);
+      await expect(post).not.toHaveAttribute('aria-disabled', 'true');
+      await press(page, post);
+      await expect(tools.getByText('Posted.')).toBeVisible();
+      expect(sent).toBe(1);
+    });
+
+test('after a Switch off, an older read of the list can’t put the player back on', async ({
+  page,
+}) => {
+  await keeper(page);
+  let banned = false;
+  let reads = 0;
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await rpc(page, 'admin_players', async (route) => {
+    const then = banned;
+    if (++reads === 2) await held;
+    await route.fulfill({ json: [{ ...noa, banned: then }] });
+  });
+  await rpc(page, 'admin_gift', (route) => route.fulfill({ json: null }));
+  await page.route('**/api/admin', (route) => {
+    banned = true;
+    return route.fulfill({ json: { ok: true } });
+  });
+  await openNoa(page);
+  const people = panel(page, 'People');
+  await people.getByLabel(/^Gold/).fill('5');
+  await people.getByLabel(/^Why/).fill('For the fair');
+  await press(page, people.getByRole('button', { name: 'Give', exact: true }));
+  await expect.poll(() => reads).toBe(2);
+  await press(page, people.getByRole('button', { name: 'Switch off' }));
+  await press(page, people.getByRole('button', { name: /^Yes/ }));
+  await expect(people.getByText('Access is off.')).toBeVisible();
+  answer();
+  await page.waitForTimeout(500);
+  await expect(people.getByText(/· Access off/)).toBeVisible();
 });
