@@ -56,23 +56,25 @@ export function FirstVisit({
       <p className="first-visit__title">{title}</p>
       <p className="first-visit__text">{text}</p>
       {speaker && <p className="first-visit__who">— {speaker}</p>}
-      <Button
-        kind="plain"
-        className="first-visit__done"
-        onClick={() => {
-          // The button goes with the card: the focus stays on this screen.
-          // A place with no room or station to name: its way back, say.
-          moveFocus(screenSpot() ?? firstSeen(card.current));
-          // A held Enter doesn't follow where the focus went.
-          guardPage();
-          // Nor does a double tap press what lay under the card.
-          guardTap();
-          setClosed(true);
-          guide.mark(id);
-        }}
-      >
-        Got it
-      </Button>
+      <div className="first-visit__foot">
+        <Button
+          kind="plain"
+          className="first-visit__done"
+          onClick={() => {
+            // The button goes with the card: the focus stays on this screen.
+            // A place with no room or station to name: its way back, say.
+            moveFocus(screenSpot() ?? firstSeen(card.current));
+            // A held Enter doesn't follow where the focus went.
+            guardPage();
+            // Nor does a double tap press what lay under the card.
+            guardTap();
+            setClosed(true);
+            guide.mark(id);
+          }}
+        >
+          Got it
+        </Button>
+      </div>
     </section>
   );
 }
