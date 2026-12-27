@@ -16,22 +16,24 @@ export const again = (page: Page) => page.getByRole('button', { name: 'Try again
 /** Holds back every request for `url`, for good unless the test lets it through. */
 export async function hold(page: Page, url: string) {
   const waiting: Route[] = [];
-  let through = false;
+  // What a new request gets once the test has decided; until then it waits with the others.
+  let later: ((route: Route) => Promise<void>) | undefined;
   await page.route(url, async (route) => {
-    if (through) await route.fallback();
+    if (later) await later(route);
     else waiting.push(route);
   });
   const end = async (how: (route: Route) => Promise<void>) => {
-    through = true;
+    later = how;
     await Promise.all(waiting.splice(0).map(how));
   };
   return {
     asked: () => expect.poll(() => waiting.length, { intervals: [50] }).toBeGreaterThan(0),
     /** New requests get through; what was asked for already never arrives. */
     open: () => {
-      through = true;
+      later = (route) => route.fallback();
     },
     arrive: () => end((route) => route.fallback()),
+    /** Fails what was asked for, and everything asked after it: a page may ask again, late. */
     fail: () => end((route) => route.fulfill({ status: 500, json: { message: 'down' } })),
   };
 }
