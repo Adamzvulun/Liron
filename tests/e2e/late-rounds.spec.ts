@@ -496,6 +496,48 @@ test('signing out in another tab removes it from the device, and it stays remove
   expect(await waiting(other)).toEqual([]);
 });
 
+for (const start of ['/settings', '/']) {
+  test(`a round a closed tab left unsent: signing out in a tab opened earlier on ${start} asks first`, async ({
+    page,
+    context,
+  }) => {
+    const server = lateServer();
+    server.setState(ADAM, 'morse', MORSE);
+    server.refuseSaves = true;
+    await visit(page, server);
+    await page.goto(start);
+    if (start === '/') await settled(page);
+
+    const played = await context.newPage();
+    await visit(played, server);
+    await openTower(played);
+    await morseRun(played);
+    await expect(unsaved(played)).toBeVisible(SLOW);
+    await played.close();
+
+    if (start === '/') await page.getByRole('link', { name: 'Settings', exact: true }).click();
+    const signOut = page.getByRole('button', { name: 'Sign out', exact: true });
+    const anyway = page.getByRole('button', { name: 'Sign out anyway', exact: true });
+    await signOut.click();
+    await expect(anyway).toBeVisible();
+    await expect(page.getByText('signing out now would lose it')).toBeVisible();
+    expect(await waiting(page)).toEqual([KEY]);
+
+    // Opening the hall sends it, and the warning goes.
+    server.refuseSaves = false;
+    const hall = await context.newPage();
+    await visit(hall, server);
+    await openTower(hall);
+    await expect.poll(() => waiting(page)).toEqual([]);
+    await expect(anyway).toHaveCount(0);
+    expect(server.applied).toHaveLength(1);
+
+    await signOut.click();
+    await expect(page).toHaveURL(/\/welcome\//);
+    expect(server.applied).toHaveLength(1);
+  });
+}
+
 test('deleting the account removes it from the device, with a second tab open', async ({
   page,
   context,
