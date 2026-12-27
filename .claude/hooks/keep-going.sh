@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Stop hook. The front desk talks to Adam, the dispatcher runs the work sessions; the asks are
 # GitHub issues (scripts/asks.sh), and `claim` marks what a chat is. This keeps a work session going
-# while its ask has work or the next one has nobody, and the dispatcher (or a chat with no mark) from
-# stopping while the ask in front has nobody. A dispatcher compacted twice, or a front desk eight
-# times, is told to start its replacement.
+# while its ask has work or the next one has nobody, and the dispatcher (or a chat with no mark, or
+# the front desk while there is no dispatcher’s issue) from stopping while the ask in front has
+# nobody. A dispatcher compacted twice, or a front desk eight times, is told to start its replacement.
 # A further work chat has a part instead of the ask (`asks.sh part`), and is kept on that.
 # Where there is a memory (scripts/memory.sh), a chat also looks at it every two hours, here.
 # Exit 2 keeps the session going; the reason on stderr goes back to it.
@@ -18,7 +18,7 @@ role=$(cat "$state_dir/role" 2>/dev/null)
 # (a push that didn't go up is one). The next stop then has stop_hook_active, so a chat that isn't a
 # work session skips the "no work session" line: accepted, the turn after says it.
 # Time, of this hook's 30 seconds: the look 17 at most (15, then 2 to be killed; a hung gh, push and
-# fetch are 13 of them), the two reads of the asks side by side 9. The look writes to a file: its git and
+# fetch are 13 of them), the reads of the asks side by side 10. The look writes to a file: its git and
 # gh run under `timeout`s of their own, which the outer one doesn't reach, and a `$(...)` waits for them.
 if [ "$role" != dispatcher ] && jq -e '(.agent_id // "") == ""' >/dev/null 2>&1 <<<"$input" &&
   bash "$root/scripts/memory.sh" dir >/dev/null 2>&1; then
@@ -72,8 +72,10 @@ if [ -n "$limit" ] && [ "$compactions" -ge "$limit" ]; then
   echo "This chat has been compacted $compactions times: start your replacement now (skill \`run-asks\`, *Replace the front desk or the dispatcher*).$ask_first If that is already under way, just stop." >&2
   exit 2
 fi
-# The front desk opens no work session.
-[ "$role" != front-desk ] || exit 0
+# The front desk opens no work session, unless it is still the dispatcher (`who dispatcher` then names
+# it). Read beside the ask, like the part below; its two reads in turn get less time each.
+[ "$role" != front-desk ] ||
+  exec 4< <(ASKS_TIMEOUT=4 bash "$root/scripts/asks.sh" who dispatcher)
 # A work session may need its part: read beside the ask, so a slow GitHub is waited for only once.
 [ "$role" != work ] ||
   exec 3< <(bash "$root/scripts/asks.sh" part 2>/dev/null || echo failed)
@@ -82,6 +84,7 @@ n=$(jq -r .number <<<"$ask")
 title=$(jq -r .title <<<"$ask")
 next=$(jq -r .next <<<"$ask")
 session=$(jq -r .session <<<"$ask")
+[ "$role" != front-desk ] || [ "$(cat <&4)" = "$me" ] || exit 0
 
 # A work session without the front ask may have a part: held on it, even with no ask in front.
 if [ "$session" != "$me" ] && [ "$role" = work ]; then
@@ -133,6 +136,6 @@ fi
 if [ -n "$work" ]; then
   echo "Ask #$n \"$title\" is next and nobody has it: claim it (\`scripts/asks.sh claim $n\`) and go on. If the dispatcher told you to stop, stop." >&2
 else
-  echo "Ask $n has no work session: if one is open and hasn't said ready (skill \`run-asks\`), send it there; only if there is none, open one. It is #$n, $title. Write its id in the Session line. The dispatcher does this (the front desk only while no chat has claimed the dispatcher’s issue); any other chat tells it and stops." >&2
+  echo "Ask $n has no work session: if one is open and hasn't said ready (skill \`run-asks\`), send it there; only if there is none, open one. It is #$n, $title. Write its id in the Session line. The dispatcher does this (the front desk too, until an issue labeled \`dispatcher\` exists); any other chat tells it and stops." >&2
 fi
 exit 2

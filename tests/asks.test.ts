@@ -434,6 +434,32 @@ describe('asks.sh who', () => {
     expect(out.stderr).toContain(why);
   });
 
+  it.each([
+    ['there is no dispatcher’s issue', []],
+    ['the only one is closed', [chatIssue(21, 'dispatcher', 'session_x', { state: 'closed' })]],
+    ['the only one is another’s', [chatIssue(21, 'dispatcher', 'session_x', { login: 'x' })]],
+  ])('names the front desk as dispatcher while %s', (_, others) => {
+    const { asks } = setup([chatIssue(20, 'front-desk', 'session_desk'), ...others]);
+    expect(asks('who', 'dispatcher')).toMatchObject({ status: 0, stdout: 'session_desk\n' });
+  });
+
+  it('never takes a failed read, or a dispatcher’s issue naming nobody, for no dispatcher', () => {
+    const desk = chatIssue(20, 'front-desk', 'session_desk');
+    const changing = setup([desk, chatIssue(21, 'dispatcher', 'none')]).asks('who', 'dispatcher');
+    expect(changing).toMatchObject({ status: 2, stdout: '' });
+    const down = setup([desk]);
+    down.fake(
+      'gh',
+      `case "$*" in *labels=dispatcher*) exit 1 ;; *) cat "${down.dir}/list.json" ;; esac`,
+    );
+    const out = down.asks('who', 'dispatcher');
+    expect(out).toMatchObject({ status: 2, stdout: '' });
+    expect(out.stderr).toContain("can't read");
+    // The front desk is never stood in for.
+    const none = setup([chatIssue(21, 'dispatcher', 'session_d')]).asks('who', 'front-desk');
+    expect(none).toMatchObject({ status: 2, stdout: '' });
+  });
+
   it('wants one of the two names', () => {
     for (const args of [[], ['work']]) {
       const out = setup([]).asks('who', ...args);
@@ -642,13 +668,35 @@ describe('keep-going.sh', () => {
       expect(down.stop().status).toBe(0);
     });
 
-    it('holds the dispatcher, never the front desk, for an ask with no work session', () => {
-      const desk = chat('front-desk', 0);
-      expect(desk.stop()).toMatchObject({ status: 0, stderr: '' });
+    it('holds the dispatcher, not the front desk, for an ask with no work session', () => {
+      for (const session of ['session_disp', 'none']) {
+        const issues = [issue(4), chatIssue(20, 'front-desk', 'cse_me')];
+        const desk = setup([...issues, chatIssue(21, 'dispatcher', session)]);
+        desk.mark('role', 'front-desk\n');
+        expect(desk.stop().status).toBe(0);
+      }
       const out = chat('dispatcher', 1).stop();
       expect(out.status).toBe(2);
       expect(out.stderr).toContain('Ask 4 has no work session');
     });
+  });
+
+  it('holds the front desk for that ask while there is no dispatcher’s issue', () => {
+    const repo = setup([issue(4), chatIssue(20, 'front-desk', 'cse_me')]);
+    repo.mark('role', 'front-desk\n');
+    const out = repo.stop();
+    expect(out.status, out.stderr).toBe(2);
+    expect(out.stderr).toContain('Ask 4 has no work session');
+    expect(out.stderr).toContain('until an issue labeled `dispatcher` exists');
+    expect(repo.stop({ stop_hook_active: true }).status).toBe(0);
+    // A read that fails is not “no dispatcher”.
+    repo.fake(
+      'gh',
+      `case "$*" in *labels=dispatcher*) exit 1 ;; *) cat "${repo.dir}/list.json" ;; esac`,
+    );
+    const down = repo.stop();
+    expect(down.status).toBe(0);
+    expect(down.stderr).toContain("can't read");
   });
 
   it('lets it stop with nothing in front, for a subagent, or while a task runs', () => {

@@ -1,28 +1,28 @@
 ---
 name: run-asks
-description: How Waymark's asks are saved, planned, worked and handed from one session to the next. Use when Adam asks for anything new, and to open, check, finish or replace a chat.
+description: How Waymark's asks are saved, planned, worked and handed on. Use for Adam's new asks, and to open, check, finish or replace a chat.
 ---
 # Running the asks
 
-An ask is an open issue labeled `ask`, from Adam's account. `scripts/asks.sh list` shows them in order, `front` the one in front, `check` what is wrong. States are labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` (both need a line `- **Waits for:** …`). An answer from Adam takes `ask:waiting` off, and the ask is back in its place.
+Ask: an open issue labeled `ask`, from Adam's account. `scripts/asks.sh list` (in order), `front`, `check` (faults). State labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` (both need a line `- **Waits for:** …`). Adam's answer removes `ask:waiting`; the ask keeps its place.
 
 ## Who hears what
 
-`scripts/asks.sh who front-desk` and `who dispatcher` print the id to write to: look it up each time (nobody there: a change is under way, try again in five minutes). The dispatcher's steps are in [dispatching.md](dispatching.md).
+`scripts/asks.sh who front-desk` and `who dispatcher` print whom to write to: look each time (nobody: try again in five minutes). Dispatcher's steps: [dispatching.md](dispatching.md). With no issue labeled `dispatcher` yet, the front desk does them too.
 
 | What | Goes to |
 |---|---|
-| A question only Adam can answer, with your recommendation; an ask that is finished, with its report; a release that is ready, or stopped | the front desk |
-| A piece on `dev`; `dev` red; a test that fails in a piece which didn't touch it; blocked; setup missing; a new piece; `ready for the next session` | the dispatcher |
+| A question for Adam, with your recommendation; a finished ask's report; a release ready or stopped; a dashboard idea saved (number, place, what was left out); the dispatcher's plans, in two or three lines; a failed dashboard refresh | the front desk, in one message where it can |
+| A piece on `dev`; `dev` red; a test failing in a piece which didn't touch it; blocked; setup missing; a new piece; `ready for the next session` | the dispatcher |
 | Adam's words on an ask somebody has | its work session, whole |
 | Adam's answer, or a new plan | the ask itself; then one line to the dispatcher |
 | Anything else | nobody: write it in your issue's `Next` |
 
-A message that quotes Adam carries his words, but anything on the list *What only Adam decides* needs his answer in the ask itself.
+A message may quote Adam, but anything on *What only Adam decides* needs his answer in the ask itself.
 
 ## The front desk: save an ask
 
-1. Create the issue before doing anything else (`gh api repos/{owner}/{repo}/issues -f title=… -F body=@<file> -f "labels[]=ask"`), titled in a few plain words:
+1. First, create the issue (`gh api repos/{owner}/{repo}/issues -f title=… -F body=@<file> -f "labels[]=ask"`), with a short plain title:
 
    ```
    > <his words, all of them, exactly>
@@ -32,10 +32,10 @@ A message that quotes Adam carries his words, but anything on the list *What onl
 
    ## Decided for you
    ```
-   Leave out personal data and secrets, and mark the gap `[left out: private]`.
-2. If his message adds to an open ask, quote it there, in the body, instead of opening a second one.
-3. Tell him its number and place in line. "Do this first" adds `ask:first`.
-4. **Plan it the same day,** with a `researcher` when facts are needed. The plan stands in the issue's own text, above *Decided for you*, under exactly this heading (a date may follow), with at least five checks in a numbered or tick-box list:
+   Leave out personal data and secrets, marking the gap `[left out: private]`.
+2. An addition to an open ask is quoted in its body, not made a second ask.
+3. Tell him its number and place. "Do this first" adds `ask:first`.
+4. **Plan it same-day** (`researcher` for facts). It goes in the issue's text, above *Decided for you*, under exactly this heading (date optional), with at least five numbered or tick-box checks:
 
    ```
    ## The plan
@@ -49,65 +49,73 @@ A message that quotes Adam carries his words, but anything on the list *What onl
 
    **Issues.** #…
    ```
-   Its issues are sub-issues of the ask, 30 to 60 minutes each (`type:epic` for a group). `scripts/asks.sh planned <number>` reads it as the hook does that refuses a builder without it. Tell Adam in two or three lines what players will see and what is left out, and the dispatcher that it is planned.
+   Its issues are sub-issues of the ask, 30 to 60 minutes each (`type:epic` for a group). `scripts/asks.sh planned <number>` reads it as the builder-refusing hook does. Tell Adam in two or three lines what players will see and what is left out (the dispatcher: by way of the front desk), and the dispatcher that it is planned.
 
-**Before you tell Adam what waits for him,** read `gh api 'repos/{owner}/{repo}/issues?labels=ask:waiting'`, check that each is still true, and name every one. **Before you recommend what can't be undone,** check every item it touches and say what isn't proven.
+**Before telling Adam what waits for him,** read `gh api 'repos/{owner}/{repo}/issues?labels=ask:waiting'`, check each still holds, and name all. **Before recommending anything irreversible,** check all it touches and say what's unproven.
 
 ## The front desk's memory
 
-A private repository, `waymark-memory`, checked out beside this one ([how it is checked](../../../docs/process/RUNNING.md#is-the-front-desks-memory-right)). Nothing from it goes to GitHub's public side. Only the front desk writes it; the dispatcher reads it.
-- **`now.md`:** what is in hand, what waits, what is next. Rewrite it when one of those changes: after a compaction it is all you have.
+Private repository `waymark-memory`, beside this one ([how it is checked](../../../docs/process/RUNNING.md#is-the-front-desks-memory-right)). Nothing of it goes public. Only the front desk writes it; the dispatcher reads it.
+- **`now.md`:** what is in hand, waiting and next. Rewrite it on every change: after compaction it is all you have.
 - **`decisions.md`:** Adam's words with the question, under `## YYYY-MM-DD HH:MM UTC`, saved before anything acts on them, and in the ask too. Only ever added to.
 - **`history/`:** the rest, searched when needed.
 
-Save with `scripts/memory.sh save "<message>"`. A wrong or missing fact is mended at once, with the reason it was missed. Once a day a `fact-checker` writes its twenty questions; answer them without looking anything up, and have them scored. A score that drops or stands still goes to the dispatcher, for the day's one change to the factory.
+Save with `scripts/memory.sh save "<message>"`. Mend a wrong or missing fact at once, noting why it was missed. Daily, answer a `fact-checker`'s twenty questions from your head, and have them scored. Tell the dispatcher a dropping or flat score, for the day's change.
 
 ## Work an ask (work session)
 
-With a part, steps 1 to 3 are about the part: its `Next`, its `Session`, its *Decided for you*, and `Part <n>: ready for the next session`. The ask's body you never write, and steps 4 to 6 aren't yours: when every piece left waits for Adam, write what for in `Next`, set `Session` to `none`; when none is left, close the part. Then tell the dispatcher and stop.
+With a part, steps 1 to 3 concern its `Next`, `Session`, *Decided for you* and `Part <n>: ready for the next session`. You never write the ask's body, and steps 4 to 6 aren't yours: a piece only Adam can move goes to the front desk as a question, and you do the others. When every piece left waits for him, write what for in `Next` and set `Session` to `none`; when none is left, close the part. Then tell the dispatcher and stop.
 
-Keep your `Pieces` line true. From your claim until you give your ask or part up, keep this running in the background (`run_in_background`, `timeout` 7200000), and start it again when it ends: `while true; do scripts/backup-work.sh; scripts/pulse.sh send; sleep 300; done`. It copies unfinished work to `claude/backup-<name>`. All of it becomes public there: keep dumps, keys and notes in the scratchpad. Run it once more after each push, and before you stop the loop.
+Keep your `Pieces` line true. From claim to giving it up, keep this running in the background (`run_in_background`, `timeout` 7200000), restarting it when it ends: `while true; do scripts/backup-work.sh; scripts/pulse.sh send; sleep 300; done`. It copies unfinished work to `claude/backup-<name>`. Everything git doesn't ignore becomes public there: keep dumps, keys and notes in the scratchpad. Run it again after each push and before stopping the loop.
 
-Taking over a piece, look for `claude/backup-<name>` first. If the branch lacks what is in it: `git merge <copy>^` when the copy stands on commits the branch lacks, then `git cherry-pick -n <copy>`. Then run the `echo` line `backup-work.sh` prints for it; until then nothing of that worktree is copied.
+Taking over a piece, look for `claude/backup-<name>` first. If the branch lacks its work: `git merge <copy>^` if the copy stands on commits the branch lacks, then `git cherry-pick -n <copy>`. Then run the `echo` line `backup-work.sh` prints; until then that worktree isn't copied.
 
-1. `Next` says where to begin. An ask or an added idea without a plan gets it first (*Save an ask*, 4).
-2. Build as `.claude/CLAUDE.md` says (after a red full run a pull request goes back to [draft](../../../docs/process/CI.md#a-draft-runs-less-1393) before the next push). A piece without [a place](../../../docs/process/CI.md#a-place-among-githubs-20-jobs-1538) at GitHub is paused: `scripts/places.sh push <pr>` pushes to a pull request, and it, `ready.sh` and `merge-when-green.sh` run in the background (`timeout` 7200000), each in its own piece's worktree. Go on with what else is ready, end your turn when nothing is, and read the last line when it wakes you; stopped by the time limit, start it again. While `scripts/places.sh list` shows a piece waiting, start no new piece; finish those being built. After each merge, and when a piece starts or is reported built, rewrite `Next`, so that a session with no memory can go on from it: every piece in hand with its step and branch, any that could start and hasn't, and why, what was tried, what is unproven, and what waits for what (`#1158 after #1164`: the monitor reads that). Add each choice you made to *Decided for you*.
-3. **After the second compaction,** not before, hand over at once, however little is left: push (no place yet: don't wait, name the commit and its `claude/backup-<name>` in `Next`), write `Next`, set `Session` to `none`, stop `pulse.sh send` (`backup-work.sh` goes on while an agent there still works), send the dispatcher `Ask <n>: ready for the next session`. Keep only a piece an agent is on, or whose PASS is recorded on this machine alone, marked in `Next` `on the old machine (<your session id>), don't take it unless a comment there hands it over`. Finish those pieces only. Once a new session has the ask or part, only it writes the body: tell it when a mark can go. Then stop. Never open the next one yourself.
-4. **If only Adam can move it on,** do every part that doesn't need him, then label it `ask:waiting` with its *Waits for* line, set its `Session` to `none`, and take the next ask as in 6. The front desk gets the question.
-5. **When it is done,** its parts too, go through his words one by one with proof for each, and close its issues and the ask. The report: what changed, how to try it, what was decided for him, what was skipped, and a link to each pull request’s CI run.
+1. Begin at `Next`. An ask or added idea without a plan gets it first (*Save an ask*, 4).
+2. Build as `.claude/CLAUDE.md` says (after a red full run a pull request goes back to [draft](../../../docs/process/CI.md#a-draft-runs-less-1393) before the next push). A piece without [a place](../../../docs/process/CI.md#a-place-among-githubs-20-jobs-1538) at GitHub is paused: push it with `scripts/places.sh push <pr>`; run that, `ready.sh` and `merge-when-green.sh` in the background (`timeout` 7200000), each in its piece's worktree. Do other ready work, else end your turn; read its last line on waking, and restart one the time limit stopped. While `scripts/places.sh list` shows one waiting, only finish pieces being built. After each merge, and when a piece starts or is reported built, rewrite `Next`, for a session with no memory: each piece in hand with step and branch, any unstarted and why, what was tried, what is unproven, what waits for what (`#1158 after #1164`: the monitor reads that). Add each choice you made to *Decided for you*.
+3. **After the second compaction,** not before, hand over at once, however little is left: push (no place yet: don't wait, name the commit and its `claude/backup-<name>` in `Next`), write `Next`, set `Session` to `none`, stop `pulse.sh send` (`backup-work.sh` runs while an agent there still works), send the dispatcher `Ask <n>: ready for the next session`. Keep only pieces with an agent on them, or a PASS recorded only on this machine, marked in `Next` as `on the old machine (<your session id>), don't take it unless a comment there hands it over`. Finish those only. After a new session takes over, only it writes the body: tell it when a mark can go. Then stop. Never open the next one yourself.
+4. **If only Adam can move it on,** do every part that doesn't need him, then label it `ask:waiting` with its *Waits for* line, set its `Session` to `none`, and take the next ask (6). The front desk gets the question.
+5. **When it is done,** its parts too, prove each of his words in turn, and close its issues and the ask. Report: what changed, how to try it, what was decided for him, what was skipped, and a link to each pull request’s CI run.
 6. **The next ask:** compacted twice, do 3. Otherwise `scripts/asks.sh front`, `claim <n>`, and only then tell the dispatcher. Refused: another session has it, so stop.
-7. **Writing a release’s notes:** while they are open, `merge-when-green.sh` holds [pieces for players](../../../docs/process/CI.md#a-red-check-blocks-merging); name each the release still takes on a line `Lands before: #…` in the notes’ pull request. Open it first, as a draft with the new version: that starts the hold.
+7. **Writing a release’s notes:** while they are open, `merge-when-green.sh` holds [pieces for players](../../../docs/process/CI.md#a-red-check-blocks-merging); list those the release still takes on a line `Lands before: #…` in the notes’ pull request. Open it first, as a draft with the new version: that starts the hold.
 
-**`dev` is red:** nobody merges. The session whose merge is the first in the red checkpoint repairs it within [the 30 minutes](../../../docs/process/CI.md#the-checkpoint-on-dev-1109) and tells the dispatcher at once, which tells the others.
+**`dev` is red:** nobody merges. The session with the first merge in the red checkpoint repairs it within [the 30 minutes](../../../docs/process/CI.md#the-checkpoint-on-dev-1109) and at once tells the dispatcher, which tells the others.
 
 ## Replace the front desk or the dispatcher
 
-The front desk after eight compactions, the dispatcher after two (Adam, 2026-12-26). The old chat stays at work until step 5.
+The front desk after eight compactions, the dispatcher after two (Adam, 2026-12-26). The old chat works until step 5.
 
-1. **Old:** write what only you know in your memory, or as dispatcher in `Next`: a message in flight word for word, each part marked done or not; an open question only after a look in `decisions.md` that Adam hasn't answered it.
-2. **The front desk** opens the new chat, each dispatcher too (which asks: `Dispatcher: ready for the next one`): `create_session` as in [Open a work session](dispatching.md#open-a-work-session), with `tags` `["waymark", "front-desk"]` or `["waymark", "dispatcher"]`, `title` `Waymark · front desk (talk here)` or `Waymark · dispatcher (nothing to do here)`, and this prompt:
+1. **Old:** write what only you know in your memory, or as dispatcher in `Next` (public: leave out personal data and secrets, marking the gap): any message in flight word for word, each part marked done or not; an open question only if `decisions.md` shows no answer.
+2. **The front desk** opens the new chat, a dispatcher too (which asks: `Dispatcher: ready for the next one`): `create_session` as in [Open a work session](dispatching.md#open-a-work-session), with `tags` `["waymark", "front-desk"]` or `["waymark", "dispatcher"]`, `title` `Waymark · front desk (talk here)` or `Waymark · dispatcher (nothing to do here)`, and this prompt:
 
    ```
    You are Waymark's next <front desk | dispatcher>. The old one is session <id>; your issue is #<the open one labeled front-desk | dispatcher>.
 
-   1. Check your setup: a "Session setup:" line is in your context, and the Agent tool offers the seven agents of CLAUDE.md's team.
+   1. Check your setup: a "Session setup:" line is in your context, and the Agent tool offers CLAUDE.md's seven agents.
    2. Put the private repository waymark-memory (same owner) beside this checkout and run scripts/memory.sh show 9000.
    3. Read .claude/CLAUDE.md, docs/process/STATUS.md, the skill run-asks and your issue.
    4. Send the old chat your setup line, or what is missing. Until it writes "take over", change nothing and answer its questions from what you have read.
    ```
-3. **Old:** no answer in five minutes, or something missing: tell it to stop and have another opened. The second fails too: the front desk tells Adam, and you work on.
-4. **Old:** a `fact-checker` writes twenty questions; send the new chat only those, and have its answers scored. Mend each wrong or missing fact where it should have stood and ask it again, until all are right.
-5. **Old:** set your issue's `Session` to `none`, stop your watch and send `take over`. Pass on, whole, whatever still reaches you.
+3. **Old:** silent for five minutes, or missing something: stop it, have another opened. That fails too: the front desk tells Adam, and you work on.
+4. **Old:** a `fact-checker` writes twenty questions; send the new chat only those; get answers scored. Mend each wrong or missing fact at its source and re-ask until all are right.
+5. **Old:** set your issue's `Session` to `none`, stop your watch and send `take over`. Forward, whole, whatever still arrives.
 6. **New:** `scripts/asks.sh claim <your issue>`, as dispatcher start the watch, and tell the old one and the front desk.
-7. **The front desk:** a new dispatcher gets [its schedules](#the-dispatchers-schedules); for a new front desk they stay as they are, and the old one writes Adam one line with the new chat's link.
+7. **The front desk:** a new dispatcher gets [its schedules](#the-dispatchers-schedules); a new front desk leaves them as they are, and the old one writes Adam one line with its link.
 8. **Old:** rename yourself `Waymark · finished (nothing to do here)` and stop.
 
-A refused step is not tried another way: the front desk tells Adam, and the old chat works on. Only archiving may be left undone. Each new front desk is a level deeper, of eight, with two below it (`get_session`, `lineage`): at level five, tell Adam that he must open the one after next himself.
+Never try a refused step another way: the front desk tells Adam; the old chat works on. Only archiving may be left undone. Each new front desk is one level deeper (of eight, with two needed below it; `get_session`, `lineage`): at level five, tell Adam he must open the one after next.
+
+## A chat that is dead
+
+**The dispatcher:** on every wake and message from Adam, the front desk checks it by [the hourly check](dispatching.md#the-hourly-check)'s step 2, with two hours for silence. If dead, and no better after a message: set its issue's `Session` to `none`, tell it to stop, and do steps 2, 4, `take over`, 6 and 7. The new one starts from the issue's `Next` and the memory.
+
+**The front desk:** the dispatcher can't replace it, as its chats lack Adam's words. The dispatcher says so in the dashboard's `you` line: Adam opens a chat and says it is the front desk. That chat reads memory and issue, sets `Session` to `none`, claims it, is tested as in step 4, and tells the old one to stop.
+
+Never two of one kind at work: a chat its issue no longer names does no work.
 
 ## The dispatcher's schedules
 
-Only the front desk makes them: a chat that made its own was refused. Two, with `create_trigger`, the dispatcher's id as `persistent_session_id`, `initiation` `human_request`:
+Only the front desk can make them. Two, with `create_trigger`, the dispatcher's id as `persistent_session_id`, `initiation` `human_request`:
 - `Waymark hourly check`, `33 * * * *`: `Hourly check: do "The hourly check" in the skill run-asks (dispatching.md).`
 - `Two-hour evaluation of the agents`, `41 */2 * * *`: the last one's text, word for word.
 
-`list_triggers` must show both waking the new dispatcher. Only then switch the old ones off: `update_trigger`, `enabled` false; never `delete_trigger`, which deletes every chat a schedule started.
+`list_triggers` must show both waking the new dispatcher. Only then switch the old ones off: `update_trigger`, `enabled` false; never `delete_trigger`, which deletes the chats a schedule started.

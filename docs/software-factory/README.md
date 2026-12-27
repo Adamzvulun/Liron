@@ -43,7 +43,7 @@ A fault in steps 5 to 9 goes back to Build. If the owner says "not right", it go
 
 The shared limit: at most four of these at once in a chat, of all kinds together.
 
-**The monitor.** There is no separate monitor agent: the dispatcher watches, with a script and two timers.
+**The monitor.** There is no separate monitor agent: the dispatcher watches, with a script and two timers, and the front desk checks on the dispatcher.
 
 | How often | Who | What it reads | What it does |
 |---|---|---|---|

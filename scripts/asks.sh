@@ -7,7 +7,8 @@
 # A further work chat has a `part` instead: an open issue labeled `part`, with the same Next and
 # Session lines; `claim` takes one too (scripts/parts.sh, which sources this file, reads them).
 # The front desk and the dispatcher each have an issue labeled `front-desk` or `dispatcher`, with the
-# same lines: `claim` takes it, and `who` prints the session it names, to send messages to.
+# same lines: `claim` takes it, and `who` prints the session it names, to send messages to. While
+# no issue is labeled `dispatcher`, `who dispatcher` prints the front desk's.
 #
 # `check` names, among other faults, an ask in line or working without a plan. `planned` says whether
 # issues may be built (lead-guard.sh): exit 0 yes, 1 no (why on stdout), 2 GitHub can't be read.
@@ -167,6 +168,12 @@ who) # the session the front desk’s or the dispatcher’s issue names; never a
   *) die "usage: asks.sh who front-desk|dispatcher" ;;
   esac
   all=$(asks "$label") || die "can't read the issues labeled $label"
+  # Until there is a dispatcher's issue, the front desk is the dispatcher. An issue that names nobody
+  # is a change under way, and a failed read has died above: neither comes in here.
+  if [ "$all" = '[]' ] && [ "$2" = dispatcher ]; then
+    label=$desk_label
+    all=$(asks "$label") || die "can't read the issues labeled $label"
+  fi
   [ "$all" != '[]' ] || die "no open issue of $owner's is labeled $label"
   ids=$(jq -r '[.[].session | split(" ")[0] // "" | sub("^cse_"; "session_")
     | select(test("^session_[A-Za-z0-9_-]+$"))] | unique[]' <<<"$all") || die "can't read the Session line"
