@@ -18,7 +18,7 @@ Ask: an open issue labeled `ask`, from Adam's account. `scripts/asks.sh list` (i
 | Adam's answer, or a new plan | the ask itself; then one line to the dispatcher |
 | Anything else | nobody: write it in your issue's `Next` |
 
-A message may quote Adam, but anything on *What only Adam decides* needs his answer in the ask itself.
+One message a turn at most to each chat, for all of it together. It is answered only when it asks for something. A message may quote Adam, but anything on *What only Adam decides* needs his answer in the ask itself.
 
 ## The front desk: save an ask
 
@@ -92,7 +92,7 @@ The front desk after eight compactions, the dispatcher after two (Adam, 2026-12-
 
    1. Check your setup: a "Session setup:" line is in your context, and the Agent tool offers every agent of CLAUDE.md's team.
    2. Put the private repository waymark-memory (same owner) beside this checkout and run scripts/memory.sh show 9000.
-   3. Read .claude/CLAUDE.md, docs/process/STATUS.md, the skill run-asks and your issue.
+   3. Read docs/process/STATUS.md (CLAUDE.md is in your context already), the skill run-asks and your issue.
    4. Send the old chat your setup line, or what is missing. Until it writes "take over", change nothing and answer its questions from what you have read.
    ```
 3. **Old:** silent for five minutes, or missing something: stop it, have another opened. That fails too: the front desk tells Adam, and you work on.
