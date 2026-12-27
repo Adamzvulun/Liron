@@ -16,8 +16,8 @@ export const toSave = (places = unsentPlaces()) =>
 export const intoSight = (el: HTMLElement | null) => el?.scrollIntoView({ block: 'nearest' });
 
 /**
- * Look before leaving the page: progress that didn't reach the database is kept only while the
- * page is open (#1224). In the startup script, as what uses it shows when other files don't come.
+ * Look before leaving the page: progress that didn't reach the database and isn't kept on the
+ * device is held only by the page (#1224, #1698). In the startup script, as what uses it shows when other files don't come.
  */
 export function useSaveFirst() {
   const [unsaved, setUnsaved] = useState('');

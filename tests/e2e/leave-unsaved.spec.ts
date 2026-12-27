@@ -5,8 +5,8 @@ import { go, playLesson } from './play-lesson.ts';
 import { ADAM, besideKeeperInHall, held as heldOnDevice } from './two-accounts.ts';
 import { cantKeep } from './cant-keep.ts';
 
-// A round that didn't reach the database is kept only while the page is open: signing out and
-// switching accounts don't drop it without saying so first (#1244).
+// A round that didn't reach the database and that the device can't keep: signing out and switching
+// accounts don't drop it without saying so first (#1244).
 
 // A kept round is no reason to ask before switching (#1698): these rounds are ones the device
 // can’t keep. One that is kept is tried below.

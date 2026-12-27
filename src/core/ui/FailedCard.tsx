@@ -6,7 +6,7 @@ import { isLost, moveFocus } from './screenFocus.ts';
 import './failed-card.css';
 
 // A screen that couldn’t load what it needs reads again without loading the page (#1311): a round
-// that didn’t reach the database is kept only while the page is open.
+// the device couldn’t keep is held only by the page.
 
 /** As `reloadWarning`, with the way on that works here. */
 const warning = (lesson: string) =>

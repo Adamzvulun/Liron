@@ -19,4 +19,5 @@ A conflict is decided in the app: beside a kept state is the state it was built 
 - A late round counts for the day it arrives.
 - Reading and writing the state are two calls: a save from another device in the instant between them is written over, as two devices playing at once already do.
 - Blocked or full storage: the round waits in the open page, and the screen says to keep it open.
-- A reload no longer warns about a kept round. Signing out still does.
+- A reload, a switch of account and an emailed link no longer warn about a kept round, which stays for its owner. Signing out still does.
+- While something waits, the open page tries again each minute: the server can be down while the browser says it is online.
