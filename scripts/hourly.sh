@@ -4,8 +4,9 @@
 #   one line per work chat (reason, age of its last report), then the faults new since the last run,
 #   those told again, those gone, and one line counting the unchanged ones.
 # With nothing new or gone and every chat WORKING or WAITING, that last line is all.
-# A fault that stands is told again: STUCK, SILENT, FORGOT, OVER and a red dev each hour (pulse.sh
-# watch’s rule), the others every six. A look that fails, or can’t read something, says so each time,
+# A fault that stands is told again: STUCK, SILENT, FORGOT, OVER, a red dev (pulse.sh watch’s rule)
+# and a lead quiet while its pieces wait each hour, the others every six. A look that fails, or can’t
+# read something (an unknown lead too), says so each time,
 # and what it had told before is kept. A stopped lead is pulse.sh’s STUCK; get_session says the rest.
 # Memory and the full output of every look: waymark-session/ in the git dir, never in the tree.
 # Text from GitHub is printed, never run.
@@ -30,17 +31,18 @@ look() {
   local file=$tmp/$1
   shift
   {
-    timeout -k 5 200 "$root/scripts/$1" "${@:2}" >"$file.out" 2>"$file.err"
+    timeout -k 5 85 "$root/scripts/$1" "${@:2}" >"$file.out" 2>"$file.err"
     echo $? >"$file.code"
   } &
 }
+# The limits add up to under the 120 s a Bash call gets: the longest real look took 17 s.
 looks=(check front tidy pulse)
 look check asks.sh check
 look front asks.sh front
 look tidy tidy.sh
 look pulse pulse.sh report
 # No part open: nothing for parts.sh to compare. Not known: ask it anyway, and it says why.
-if [ "$(ASKS_TIMEOUT=30 asks "$part_label" | jq length)" != 0 ]; then
+if [ "$(ASKS_TIMEOUT=10 asks "$part_label" | jq length)" != 0 ]; then
   looks+=(parts overlap)
   look parts parts.sh check
   look overlap parts.sh overlap
@@ -49,7 +51,7 @@ wait
 
 # When each chat last sent its report. After the looks, so that two fetches never meet.
 ages='{}' ages_failed=''
-if out=$(timeout 60 git -C "$root" fetch -q --prune origin \
+if out=$(timeout 10 git -C "$root" fetch -q --prune origin \
   "+refs/heads/${branch_prefix}pulse-*:refs/remotes/origin/${branch_prefix}pulse-*" 2>&1) &&
   out=$(git -C "$root" for-each-ref --format='%(refname:lstrip=3) %(committerdate:unix)' \
     "refs/remotes/origin/${branch_prefix}pulse-*" 2>&1); then
@@ -84,8 +86,8 @@ report=$(jq -c --slurpfile told <(echo "$told") --argjson ages "$ages" --arg age
   def names: {check: "asks check", front: "front", tidy: "tidy", pulse: "pulse", parts: "parts check",
     overlap: "parts overlap"}[.];
   def fault($look; $line): {$look, $line, key: "\($look) · \($line | same)",
-    urgent: ($look == "pulse" and ($line | test("(^|: +)(STUCK|SILENT|FORGOT|OVER)\\b|checkpoint: red"))),
-    unread: ($line | test("can’t be read|checkpoint: unknown|no report that"))};
+    urgent: ($look == "pulse" and ($line | test("(^|: +)(STUCK|SILENT|FORGOT|OVER)\\b|: lead quiet for |checkpoint: red"))),
+    unread: ($line | test("can’t be read|checkpoint: unknown|no report that|: lead: .*unknown"))};
 
   # pulse.sh report: its checkpoint line, then each chat’s reason and the indented facts.
   def chats: reduce .[] as $l ({chats: [], items: []};
@@ -100,7 +102,7 @@ report=$(jq -c --slurpfile told <(echo "$told") --argjson ages "$ages" --arg age
       elif $l | startswith("\($dev) checkpoint: ") then
         if $l | test(": green$") then . else .items += [fault("pulse"; $l)] end
       elif .chat == null then .
-      elif $l | test("^  (STUCK|FORGOT|WAITING|UNKNOWN)\\b|: OVER\\b|can’t be read|no report that") then
+      elif $l | test("^  (STUCK|FORGOT|WAITING|UNKNOWN)\\b|: OVER\\b|can’t be read|no report that|^  lead quiet for |^  lead: .*unknown") then
         (if $l | test(": OVER\\b") then "OVER, \($l | sub("^ +"; "") | sub(": OVER.*"; ""))"
          else $l | sub("^ +"; "") end) as $fact
         | .items += [fault("pulse"; "\(.chat): \($fact)")]

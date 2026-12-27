@@ -18,7 +18,7 @@ Ask: an open issue labeled `ask`, from Adam's account. `scripts/asks.sh list` (i
 | Adam's answer, or a new plan | the ask itself; then one line to the dispatcher |
 | Anything else | nobody: write it in your issue's `Next` |
 
-One message a turn at most, for all of it together. It is answered only when it asks for something. A message may quote Adam, but anything on *What only Adam decides* needs his answer in the ask itself.
+One message a turn at most to each chat, for all of it together. It is answered only when it asks for something. A message may quote Adam, but anything on *What only Adam decides* needs his answer in the ask itself.
 
 ## The front desk: save an ask
 

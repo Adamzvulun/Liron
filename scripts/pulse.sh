@@ -11,7 +11,8 @@
 #           UNKNOWN or WORKING) with the facts behind it; OVER: compacted more than twice. A piece
 #           standing in line for GitHub's places (places.sh) is PAUSED, not forgotten or stuck. STUCK
 #           too: a lead that ended in an API error, or took no step for over 40 minutes with no agent
-#           at work and no piece PAUSED or waiting.
+#           at work and a piece FORGOT, or none PAUSED or waiting. Quiet so long while a piece waits:
+#           not STUCK, a line says to look at the chat.
 #   watch   for the dispatcher, in the background: ends with the report when something is newly wrong
 #           with a chat on two sends in a row, when dev's checkpoint is red, or when it can't look
 #           (three times in a row). STUCK, SILENT, FORGOT, OVER and a red dev again each hour they last.
@@ -443,10 +444,11 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
       # A lead that waits to be woken is quiet: only with nobody and nothing to wake it has it stopped.
       | (if $p.lead.last == null then null else $at - $p.lead.last end) as $quiet
       # 40 minutes, not 60: watch can take 18 more to tell (two sends about 6 apart, then a look).
+      | ($quiet != null and $quiet > 2400 and $running == 0 and $left != []) as $asleep
       | ($busy + if $p.lead.error == true then [{kind: "STUCK", who: "lead", step: "ended in an API error",
               line: "  STUCK: the lead ended in an API error"}]
-          elif $quiet != null and $quiet > 2400 and $running == 0 and $left != []
-              and (any($idle[]; .kind | IN("WAITING", "PAUSED")) | not)
+          elif $asleep and (any($idle[]; .kind == "FORGOT")
+              or (any($idle[]; .kind | IN("WAITING", "PAUSED")) | not))
             then [{kind: "STUCK", who: "lead", step: "no step for over 40 minutes",
               line: "  STUCK: the lead has taken no step for \($quiet | mins) min, and nothing explains it"}]
           else [] end) as $stuck
@@ -465,6 +467,9 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           + ["  lead: " + (if $quiet == null then "last step unknown" else "last step \($quiet | mins) min before the report" end)
               + ({"true": ", ended in an API error", "false": ", no API error"}["\($p.lead.error)"] // ", API error unknown")]
           + [$stuck[].line]
+          # Waiting explains a quiet lead or hides a stopped one: only a look can tell. No item: watch sleeps on.
+          + (if $asleep and any($stuck[]; .who == "lead") == false and any($idle[]; .kind == "WAITING")
+             then ["  lead quiet for \($quiet | mins) min while its pieces wait: look at the chat"] else [] end)
           + (if $o.units == [] then ["  its Pieces line is empty"]
              elif $left == [] then ["  no listed piece is left"]
              elif $reason == "WORKING" and $running < 4 then ["  free places, all its pieces manned"]

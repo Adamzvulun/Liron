@@ -622,26 +622,62 @@ describe('pulse.sh report: each reason', () => {
   });
 
   const inLine = { pr: 7, kind: 'full', jobs: 13, sid: '', fix: false, rank: 999, left: false };
+  const queued = [{ ...inLine, joined: ago(90), beat: ago(2) }];
+  const looks = 'lead quiet for 90 min while its pieces wait: look at the chat';
+
   it.each<[string, World]>([
     ['an agent at work', { agents: [agent(7)] }],
     [
-      'a piece in line for GitHub’s places',
-      { ...built, line: [{ ...inLine, joined: ago(90), beat: ago(2) }] },
+      'an agent at work elsewhere, its piece waiting',
+      { next: '#7 waits for Adam.', agents: [agent(9)] },
     ],
+    ['only a piece in line for GitHub’s places', { ...built, line: queued }],
+    ['no piece left', { issues: [] }],
+  ])('says nothing of a lead quiet with %s', (_, world) => {
+    const out = report({ ...world, lead: stopped(90) });
+    expect(out).toContain('lead: last step 90 min before the report');
+    expect(out).not.toMatch(/STUCK|lead quiet/);
+  });
+
+  const two = { issues: [issue(7), issue(8)], pieces: '#7, #8' };
+  it.each<[string, World]>([
     ['a piece that waits for Adam', { next: '#7 waits for Adam.' }],
     ['a piece that waits for another', { next: '#7 after #8.', issues: [issue(7), issue(8)] }],
     ['checks still running', { ...built, checks: 'running' }],
-    ['no piece left', { issues: [] }],
-  ])('is no alarm when a lead is quiet with %s', (_, world) => {
+    [
+      'one piece waiting and one in line',
+      { ...two, prs: [pr(7)], issues: [issue(8)], next: '#8 waits for Adam.', line: queued },
+    ],
+  ])('asks for a look, not STUCK, at a lead quiet with %s', (_, world) => {
     const out = report({ ...world, lead: stopped(90) });
-    expect(out).toContain('lead: last step 90 min before the report');
+    expect(out).toContain(`  ${looks}`);
     expect(out).not.toContain('STUCK');
+    expect(reason(out)).toBe('WAITING');
+  });
+
+  it.each<[string, World]>([
+    ['one waiting', { ...two, next: '#7 waits for Adam.' }],
+    ['one in line', { ...two, prs: [pr(7)], issues: [issue(8)], line: queued }],
+  ])('STUCK: a quiet lead with a forgotten piece beside %s', (_, world) => {
+    const out = report({ ...world, lead: stopped(90) });
+    expect(out).toContain('FORGOT #8: not started');
+    expect(out).toContain('STUCK: the lead has taken no step for 90 min');
+    expect(out).not.toContain('lead quiet');
+    expect(reason(out)).toBe('STUCK');
+  });
+
+  it('asks for no second look at a lead already STUCK on an error', () => {
+    const out = report({ next: '#7 waits for Adam.', lead: { last: ago(90), error: true } });
+    expect(out).toContain('STUCK: the lead ended in an API error');
+    expect(out).not.toContain('lead quiet');
   });
 
   it('is no alarm when a lead is quiet for 40 minutes or less', () => {
-    const out = report({ lead: stopped(40) });
-    expect(out).toContain('lead: last step 40 min');
-    expect(out).not.toContain('STUCK');
+    for (const world of [{}, { next: '#7 waits for Adam.' }]) {
+      const out = report({ ...world, lead: stopped(40) });
+      expect(out).toContain('lead: last step 40 min');
+      expect(out).not.toMatch(/STUCK|lead quiet/);
+    }
   });
 
   it.each<[string, object | undefined]>([
@@ -768,6 +804,11 @@ cat "${dir}/gh.$n" >"${dir}/gh"\n`,
     expect(watch(dir, [waiting, waiting]).out).toContain('NEW: #1080 WAITING #7');
     hourLater(dir);
     expect(watch(dir, [waiting, waiting]).out).toBe('');
+  });
+
+  it('wakes nobody for a lead quiet while its pieces wait', () => {
+    const waiting: World = { ...built, checks: 'running', lead: { last: ago(90), error: false } };
+    expect(watch(checkout(), [waiting, waiting, waiting]).out).toBe('');
   });
 
   it('tells of FINISHED once, and never again for the hour', () => {

@@ -280,6 +280,53 @@ describe('hourly.sh', () => {
     expect(w.run().out).not.toContain('still');
   });
 
+  it('shows a STUCK line and a SILENT chat as new, and again an hour on', () => {
+    const w = setup();
+    const stuck = 'STUCK: the lead ended in an API error';
+    w.set('pulse', {
+      out: report(`#7: STUCK (session_w)\n  ${stuck}`, '#8: SILENT (session_x)\n  its last report'),
+    });
+    const first = w.run().out;
+    expect(first).toContain(`new · pulse: #7: ${stuck}`);
+    expect(first).toContain('new · pulse: #8: SILENT');
+    w.age(60);
+    const later = w.run().out;
+    expect(later).toContain(`still 1 h · pulse: #7: ${stuck}`);
+    expect(later).toContain('still 1 h · pulse: #8: SILENT');
+  });
+
+  it.each(['last step unknown, API error unknown', 'last step 5 min before, API error unknown'])(
+    'tells on every run a lead it knows nothing of: %s',
+    (said) => {
+      const w = setup();
+      w.set('pulse', { out: report(`${working()}\n  lead: ${said}`) });
+      expect(w.run().out).toContain(`new · pulse: #7: lead: ${said}`);
+      for (const again of [w.run(), w.run()]) {
+        expect(again.out).toContain(`unread · pulse: #7: lead: ${said}`);
+        expect(again.lines[0]).toContain('#7 WORKING');
+      }
+    },
+  );
+
+  it('tells each hour of a lead quiet while its pieces wait, and names the chat', () => {
+    const w = setup();
+    const quiet = (min: number) =>
+      `lead quiet for ${min} min while its pieces wait: look at the chat`;
+    const chat = (min: number) => ({
+      out: report(
+        `#7: WAITING (session_w)\n  lead: last step ${min} min before the report, no API error\n  ${quiet(min)}`,
+      ),
+    });
+    w.set('pulse', chat(41));
+    const first = w.run();
+    expect(first.out).toContain(`new · pulse: #7: ${quiet(41)}`);
+    expect(first.lines[0]).toContain('#7 WAITING');
+    expect(first.out).not.toContain('last step');
+    w.age(60);
+    w.set('pulse', chat(101));
+    expect(w.run().out).toContain(`still 1 h · pulse: #7: ${quiet(101)}`);
+  });
+
   it('tells a red checkpoint, a chat too often compacted and an ask with no chat', () => {
     const w = setup();
     w.set('pulse', {
