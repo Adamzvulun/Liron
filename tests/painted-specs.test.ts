@@ -18,11 +18,13 @@ describe('the specs that paint the opening drawing', () => {
   it('are these, and each exists', () => {
     expect(PAINTED_SPECS).toEqual([
       'city-speed',
+      'far-station',
       'first-page',
       'first-page-short',
       'forty-winters',
       'invite',
       'journey',
+      'lamp-signal',
       'load-budget',
       'login',
       'opening',
