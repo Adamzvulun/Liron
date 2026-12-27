@@ -217,7 +217,7 @@ describe('blind', () => {
     ];
     const whole = day('2026-12-26');
     const [text] = blind([made('2026-12-25', rounds), whole]).records;
-    expect(text).toMatch(/full green c-[a-z]{4}, 9 min, 41 job min/);
+    expect(text).toMatch(/full green c-[a-z]{4}, 9 min, 1\.0 of a full run\n/);
     expect(text).toMatch(/draft green c-[a-z]{4}, minutes unknown/);
     expect(text).toContain('0 red; 1 file(s), +1 -1');
     expect(text).toContain('0 red; size unknown');
@@ -228,9 +228,52 @@ describe('blind', () => {
       piece(1, [ran('10:00', 'full', '12-25', 'minutes unknown')], 'size unknown'),
     );
     const { records, left } = blind([none, whole]);
-    expect(left).toEqual(['run and job minutes', 'sizes of pieces', 'reviews and plays']);
+    expect(left).toEqual(['run minutes', 'what runs cost', 'sizes of pieces', 'reviews and plays']);
     for (const record of records)
-      expect(record).not.toMatch(/\d job min|file\(s\)|minutes unknown|size unknown/);
+      expect(record).not.toMatch(/of a full run\n|file\(s\)|minutes unknown|size unknown/);
+  });
+
+  it('shows a run’s cost against that day’s usual full run, never in job minutes', () => {
+    // Full runs, two of docs only, a draft, a red and a cancelled run that are no measure.
+    const work = (d: string, dearer: number) => {
+      const at = (hm: string, job: number, kind = 'full', end = 'green') =>
+        `    ${d.slice(5)} ${hm} ${kind} ${end} 40d493b4, 14 min, ${job * dearer} job min`;
+      return made(
+        d,
+        piece(
+          1,
+          [
+            at('10:00', 80),
+            at('11:00', 80),
+            at('12:00', 100),
+            at('13:00', 8),
+            at('14:00', 10),
+            at('15:00', 16, 'draft'),
+            at('16:00', 160, 'full', 'red'),
+            at('17:00', 4, 'full', 'cancelled'),
+          ],
+          undefined,
+          `${d.slice(5)} 22:00`,
+        ),
+      );
+    };
+    const [one, two] = blind([work('2026-12-25', 1), work('2026-12-26', 2)]).records;
+    const costs = (text: string) => text.match(/[\d.]+ of a full run$/gm);
+    // Against 80, the middle of 80, 80 and 100.
+    expect(costs(one)?.map(parseFloat)).toEqual([1, 1, 1.3, 0.1, 0.1, 0.2, 2, 0.1]);
+    expect(costs(two)).toEqual(costs(one));
+    expect(one + two).not.toMatch(/job min/);
+    expect(one).toContain('What a full run costs in itself is left out of both');
+  });
+
+  it('leaves what runs cost out of both when a day had no green full run', () => {
+    const red = made('2026-12-25', piece(1, [ran('10:00').replace('green', 'red')]));
+    const { records, left } = blind([red, day('2026-12-26')]);
+    expect(left).toContain('what runs cost');
+    for (const record of records) {
+      expect(record).toMatch(/c-[a-z]{4}, 9 min\n/);
+      expect(record).not.toMatch(/job min|of a full run\n/);
+    }
   });
 
   it('leaves out of both what one of them lacks, and says so', () => {
