@@ -113,7 +113,7 @@ test.describe('the Codebook in the Signal Tower (#154)', () => {
   test('another round starts while the last one’s save hangs (#1318)', async ({ page }) => {
     test.setTimeout(60_000);
     await signedIn(page, [], [], { unlocked: 9, met: [...'KMURESNAP'], trials: [1] });
-    await page.route('**/rest/v1/rpc/save_session', () => {}); // never answered
+    await page.route('**/rest/v1/rpc/save_session_on', () => {}); // never answered
     await page.goto('/signal-tower?run=short');
     await page.getByRole('tab', { name: /^Lamp room/ }).click();
     await page
@@ -311,7 +311,7 @@ test.describe('the Long Copy’s “Answer it”, pressed twice (#1412)', () => 
     test(`by ${by}: the result stays to be read, and a later press goes on`, async ({ page }) => {
       let saves = 0;
       page.on('request', (r) => {
-        if (r.url().endsWith('/rpc/save_session')) saves++;
+        if (r.url().endsWith('/rpc/save_session_on')) saves++;
       });
       const met = MORSE_CHARS.map((c) => c.char);
       await signedIn(page, [], [], {

@@ -42,12 +42,17 @@ if [ "$source" = compact ]; then
 fi
 
 # a1. Ponytail comes from Adam's claude.ai account (synced); a repo can't load a plugin mid-session.
-if ls "$HOME"/.claude/plugins/synced/*/ponytail >/dev/null 2>&1 ||
-  grep -qs '"ponytail@' "$HOME/.claude/plugins/installed_plugins.json"; then
+# A fresh container may sync it only while this hook runs, so it looks here, to leave room for the
+# rules, and again at the end, to print them only if the plugin (which prints its own) is still not there.
+has_plugin() {
+  ls "$HOME"/.claude/plugins/synced/*/ponytail >/dev/null 2>&1 ||
+    grep -qs '"ponytail@' "$HOME/.claude/plugins/installed_plugins.json"
+}
+if has_plugin; then
   ponytail=on
 elif [ -f .claude/skills/ponytail/SKILL.md ]; then
   # No plugin (e.g. a session started by another session): the repo's copy of its skills
-  # loads anyway, and its rules go into this session's context (printed below), as the plugin's own hook does.
+  # loads anyway, and its rules go into this session's context (printed at the end), as the plugin's own hook does.
   ponytail="on (from the repo; the plugin isn't loaded)"
   rules="PONYTAIL MODE ACTIVE — level: full (from .claude/skills/ponytail)
 $(sed '1,/^---$/{/^---$/!d};1,/^---$/d' .claude/skills/ponytail/SKILL.md)"
@@ -60,7 +65,7 @@ fi
 # own work. The dispatcher gets that even with a memory, which it only reads: its own `Next` is what
 # it needs then. Before the slow steps, which neither needs.
 # Claude Code keeps only a preview of output over 10,000 characters, so these get what the rules
-# leave, less 800 for the other lines.
+# (if printed at the end) leave, less 800 for the other lines.
 room=$((9200 - ${#rules}))
 [ "$room" -le 9000 ] || room=9000
 after=''
@@ -75,7 +80,6 @@ elif [ -n "$after" ]; then
   ASKS_TIMEOUT=${ASKS_TIMEOUT:-4} bash "$ROOT/scripts/asks.sh" facts "$room" ||
     echo "Facts from GitHub: can’t be read now. Check your summary against your ask or part issue before you go on."
 fi
-[ -z "$rules" ] || printf '%s\n' "$rules"
 
 mkdir -p graphify-out
 : >"$LOG"
@@ -139,5 +143,8 @@ else fresh="missing"; fi
 # What Adam asked for and isn't finished (GitHub issues labeled `ask`; one call, with a timeout).
 asks=$(bash "$ROOT/scripts/asks.sh" line 2>>"$LOG") || asks="asks: unreadable"
 acw=$(grep -oE '"autoCompactWindow": *[0-9]+' .claude/settings.json | grep -oE '[0-9]+$')
+# shortcut: a plugin that arrives after this look is still printed twice; waiting for it would slow every start.
+if [ -n "$rules" ] && has_plugin; then ponytail=on rules=''; fi
+[ -z "$rules" ] || printf '%s\n' "$rules"
 echo "Session setup: graphify ${gv:-missing} · graph ${fresh} · ponytail ${ponytail} · ${asks} · autoCompactWindow ${acw:-unset}${CLAUDE_CODE_AUTO_COMPACT_WINDOW:+ (env override ${CLAUDE_CODE_AUTO_COMPACT_WINDOW}!)}"
 exit 0

@@ -22,7 +22,7 @@ test('hear four sentences, pick meanings, put words in order, and the round is s
   const calls: SubjectCall[] = [];
   const sent: SaveSessionArgs[] = [];
   page.on('request', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON() as SaveSessionArgs);
+    if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.postDataJSON() as SaveSessionArgs);
   });
   await signedIn(page, [], calls, { words: { chapter: 3 } }, ROWS);
   await page.goto('/caravanserai?open=echo');

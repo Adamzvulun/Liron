@@ -351,6 +351,7 @@
               }
             ],
             "facts": [
+              "A round that couldn’t be saved waits in this browser until it is, or until you sign out.",
               "The crash log isn’t in the downloaded file.",
               "Your friends keep their own things and lose you from their list.",
               "Songs you added, and words or lyrics you fixed or pasted, stay in the shared songs without your name."

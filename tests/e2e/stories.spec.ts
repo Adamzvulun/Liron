@@ -307,7 +307,8 @@ test('off and on again: the same step, progress, level, gold and streak, and not
   const server = account();
   const progressWrites: string[] = [];
   page.on('request', (r) => {
-    if (/save_session|save_subject_state|record_/.test(r.url())) progressWrites.push(r.url());
+    if (/save_session|save_state_on|save_subject_state|record_/.test(r.url()))
+      progressWrites.push(r.url());
   });
   await play(page, server);
   await page.goto('/');
@@ -495,7 +496,7 @@ test('a round finished in an off hall counts, and lights nothing on the square',
   const morse = { unlocked: 3, runs: 2 };
   let sessions = 0;
   page.on('request', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) sessions++;
+    if (r.url().endsWith('/rpc/save_session_on')) sessions++;
   });
   await play(page, server, { ...both(), morse });
   await watch(page, MORSE, false);
