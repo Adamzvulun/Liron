@@ -36,9 +36,30 @@ read_pr() {
     --jq '"\(.state) \(.draft) \(.head.sha) \(.head.ref) \(.created_at) \(.mergeable) \(.base.ref)"') || no "couldn't read #$pr"
   read -r state draft now branch since mergeable base <<<"$found"
 }
+open_draft() {
+  [ "$state $draft" = 'open true' ] || no "#$pr isn't an open draft (state $state, draft $draft)"
+}
 look() {
   read_pr
-  [ "$state $draft" = 'open true' ] || no "#$pr isn't an open draft (state $state, draft $draft)"
+  open_draft
+}
+# Right after a push GitHub can still name the old commit for the pull request (#1756): the start waits
+# up to a minute for it to agree with the branch. A branch that moves meanwhile was pushed again.
+agreed() {
+  local found head first='' n=0
+  while :; do
+    read_pr
+    [ "$state" = open ] || return 0
+    found=$(tried timeout 30 git ls-remote origin "refs/heads/$branch") || no "couldn't read the branch $branch"
+    head=${found%%[[:space:]]*}
+    first=${first:-$head}
+    [ "$head" = "$first" ] || no "the head moved from $first to $head; run this again"
+    [ "$now" != "$head" ] || return 0
+    [ "$n" -lt 6 ] ||
+      no "after a minute #$pr still names $now and its branch is at ${head:-no commit}; run this again"
+    n=$((n + 1))
+    sleep 10
+  done
 }
 # The repair of a red dev, marked as places.sh and merge-when-green.sh know it.
 repair() {
@@ -136,14 +157,14 @@ since_marked() {
     | if .status == \"completed\" then .conclusion else \"wait\" end"
 }
 
-read_pr
+agreed
 if [ "$state $draft" = 'open false' ]; then
   sha=$now
   [ "$(git rev-parse HEAD)" = "$sha" ] || no "#$pr is ready, and this checkout isn't at $sha, its head"
   echo "READY: #$pr at $sha (it was ready already)"
   outcome newest_run
 fi
-look
+open_draft
 sha=$now
 verdicts
 if [ -n "$lacks" ]; then
@@ -203,6 +224,9 @@ before=$(tried gate '[.check_runs[].id] | max // 0') || no "couldn't read the ch
 # Asked again: a review may have asked for changes during the wait.
 verdicts
 [ -z "$lacks" ] || no "$lacks"
+# verdicts has just fetched the branch: the pull request's answer can be behind it.
+later=$(git rev-parse "origin/$branch")
+[ "$later" = "$sha" ] || no "the head moved from $sha to $later; run this again"
 gh api -X POST "repos/$repo/pulls/$pr/ccr/ready_for_review" >/dev/null || no "GitHub refused to mark #$pr ready"
 taken=''
 echo "READY: #$pr at $sha"
