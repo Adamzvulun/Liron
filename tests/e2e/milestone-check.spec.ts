@@ -92,6 +92,32 @@ test.describe('the milestone check (#517)', () => {
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
   });
 
+  test('words that can’t be loaded are said so, apart from a probe the player left (#1622)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], morse, [], { milestone: { checks: [], saved: [] } });
+    await lineEndsSoon(page, 1);
+    await page.route('**/rest/v1/content_items*', (route) =>
+      route.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await page.goto('/house#ledger');
+    const check = page.getByRole('region', { name: 'The milestone check' });
+    await check.getByRole('button', { name: 'Take the check' }).click();
+    for (const place of ['Signal Tower', 'Caravanserai']) {
+      await expect(check.getByText(`${place}: can you?`)).toBeVisible();
+      for (const fieldset of await check.locator('fieldset').all())
+        await fieldset.getByRole('radio', { name: 'With help' }).check({ force: true });
+      await check.getByRole('button', { name: 'Next: show it' }).click();
+      if (place === 'Signal Tower') await check.getByRole('button', { name: 'Leave' }).click();
+    }
+    await expect(check.getByRole('alert')).toHaveText(
+      'Couldn’t load, so not saved: Caravanserai. Check your connection and take the check again.',
+    );
+    await expect(check.getByText(/^Left early/)).toHaveText(
+      'Left early, so not saved: Signal Tower.',
+    );
+  });
+
   test('the compass offers it 28 days after the first practice, once', async ({ page }) => {
     await signedIn(page, [], [], morse, [], {
       ledger: { days: [{ day: '2020-01-01', minutes: 10 }] },
