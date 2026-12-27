@@ -766,6 +766,33 @@ test('the form that didn’t load is said in its own dialog, and asked again the
   expect(page.url()).toBe(url);
 });
 
+test('the line drops and comes back: “Try again” opens the form, and the lesson is where it was (#1612)', async ({
+  page,
+}) => {
+  // Two files the form imports, which nothing on this screen has loaded. Aborting them alone is the
+  // dropped line (see places.spec.ts).
+  const imported = /\/assets\/(said|noAnswer)-[\w-]{8}\.js/;
+  let down = true;
+  await page.route(imported, (route) => (down ? route.abort() : route.fallback()));
+  await signedIn(page);
+  await messageServer(page);
+  await page.goto('/signal-tower?open=koch&run=short');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.getByRole('button', { name: 'I’ve got it' }).click();
+  const place = page.getByText('Which one was it? 1 / 10');
+  await expect(place).toBeVisible();
+  await page.evaluate(() => Object.assign(window, { stayed: true }));
+  await icon(page).click();
+  await expect(form(page).getByRole('status')).toContainText('couldn’t open');
+  down = false;
+  await aMoment(page);
+  await button(page, 'Try again').click();
+  await expect(box(page)).toBeVisible();
+  await close(page);
+  await expect(place).toBeVisible();
+  expect(await page.evaluate(() => 'stayed' in window)).toBe(true);
+});
+
 test('from a room’s panel, a keyboard reaches the failed load and closes it', async ({ page }) => {
   await page.route(FORM_FILE, (route) => route.abort());
   await screen('ledger')(page);

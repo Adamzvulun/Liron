@@ -175,6 +175,47 @@ export const NEW_PROGRESS: ArabicProgress = {
   placed: 0,
 };
 
+/**
+ * Nothing done anywhere in the inn: only such a player is offered the entrance test (#1551).
+ * Settings (Latin choices, typing in Hebrew) and what going back keeps are not play.
+ */
+export function notBegun(p: ArabicProgress): boolean {
+  const { words, only, echo, chat } = p;
+  return ![
+    p.placed,
+    p.lesson > 1,
+    p.streak,
+    p.done,
+    p.sessions,
+    p.guest,
+    p.phraseSet > 1,
+    p.finale,
+    p.spelled,
+    p.met.length,
+    p.phrasesMet.length,
+    p.written.length,
+    p.ranks.length,
+    only.listen,
+    only.read,
+    words.chapter > 1,
+    words.streak,
+    words.done,
+    words.sessions,
+    words.met.length,
+    words.cards.length,
+    words.trials.length,
+    echo.heard.length,
+    echo.streak,
+    echo.rounds,
+    echo.shadowed,
+    chat.chats,
+    chat.best,
+    chat.tips.length,
+    Object.keys(chat.told).length,
+    Object.keys(chat.met).length,
+  ].some(Boolean);
+}
+
 /** Reads saved state forgivingly: anything missing or odd falls back to a fresh start. */
 export function parseProgress(state: unknown): ArabicProgress {
   const parsed = Progress.safeParse(state ?? {});

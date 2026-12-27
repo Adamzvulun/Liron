@@ -359,8 +359,10 @@ describe('lead guard: agents and unreadable calls', () => {
   it('refuses a stand-in agent', async () => {
     for (const subagent_type of [undefined, '', 'general-purpose', 'claude', 'fork'])
       expect(await call('Agent', { subagent_type }), String(subagent_type)).toBe(2);
-    for (const subagent_type of ['builder', 'reviewer', 'tester', 'designer', 'release-planner'])
+    for (const subagent_type of ['reviewer', 'tester', 'designer', 'release-planner'])
       expect(await call('Agent', { subagent_type }), subagent_type).toBe(0);
+    const prompt = 'Fixes dev: the build';
+    expect(await call('Agent', { subagent_type: 'builder', prompt })).toBe(0);
   });
 
   it('fails closed only for an unreadable edit', async () => {
@@ -370,5 +372,123 @@ describe('lead guard: agents and unreadable calls', () => {
     expect((await guard('{"tool_name":"Bash", broken')).status).toBe(0);
     expect((await guard('not json')).status).toBe(0);
     expect((await guard('')).status).toBe(0);
+  });
+});
+
+describe('lead guard: no builder before the plan', () => {
+  const plan = '## The plan\n1. a\n2. b\n3. c\n4. d\n5. e\n';
+  const url = 'https://api.github.com/repos/Adamzvulun/Liron/issues';
+  const one = (number: number, body: string, extra: object = {}) => ({
+    number,
+    body,
+    user: { login: 'Adamzvulun' },
+    labels: [] as object[],
+    ...extra,
+  });
+  const ask = (number: number, body: string, extra: object = {}) =>
+    one(number, body, { labels: [{ name: 'ask' }], ...extra });
+  const issues = [
+    ask(1, plan),
+    one(2, '', { parent_issue_url: `${url}/1` }),
+    one(3, '', { parent_issue_url: `${url}/2` }),
+    ask(4, '> words'),
+    one(5, 'Done when: x', { parent_issue_url: `${url}/4` }),
+    ask(6, plan, { user: { login: 'stranger' } }),
+  ];
+  let bin: string;
+
+  beforeAll(() => {
+    mkdirSync(join(repo, 'scripts'));
+    copyFileSync(
+      join(import.meta.dirname, '..', 'scripts', 'asks.sh'),
+      join(repo, 'scripts', 'asks.sh'),
+    );
+    bin = join(tmp, 'bin');
+    mkdirSync(bin);
+    for (const i of issues) writeFileSync(join(bin, `${i.number}.json`), JSON.stringify(i));
+  });
+
+  // The hook of the stand-in checkout, with a fake gh first on PATH.
+  const start = (
+    prompt: string | undefined,
+    gh = `cat "${bin}/\${2##*/}.json"`,
+    type = 'builder',
+  ) => {
+    const dir = mkdtempSync(join(tmp, 'gh-'));
+    writeFileSync(join(dir, 'gh'), `#!/bin/sh\n${gh}\n`);
+    chmodSync(join(dir, 'gh'), 0o755);
+    const tool_input = { subagent_type: type, prompt };
+    return new Promise<{ status: number | null; stderr: string }>((resolve, reject) => {
+      const child = spawn(join(repo, '.claude', 'hooks', 'lead-guard.sh'), [], {
+        env: { ...process.env, PATH: `${dir}:${process.env.PATH}` },
+      });
+      let stderr = '';
+      child.stderr.setEncoding('utf8').on('data', (text) => (stderr += text));
+      child.stdout.resume();
+      child.on('error', reject);
+      child.on('close', (status) => resolve({ status, stderr }));
+      child.stdin.end(JSON.stringify({ tool_name: 'Agent', tool_input, cwd: repo }));
+    });
+  };
+
+  it('starts one on an issue whose ask has a plan, also two steps below it', async () => {
+    for (const prompt of ['Issue: #1', 'Build it.\r\nIssue: #2\r\nGo.', 'Issues: #2, #3'])
+      expect(await start(prompt), prompt).toEqual({ status: 0, stderr: '' });
+  });
+
+  it('refuses one whose ask has none, naming the ask and what is missing', async () => {
+    for (const prompt of ['Issue: #5', 'Issues: #2, #5']) {
+      const out = await start(prompt);
+      expect(out.status, prompt).toBe(2);
+      expect(out.stderr).toContain("#5 can't be built yet: its ask #4 has no plan");
+      expect(out.stderr).toContain('## The plan');
+    }
+    expect((await start('Issue: #6')).status).toBe(2);
+  });
+
+  it('refuses a brief that names no issue, saying which line to add', async () => {
+    for (const prompt of [
+      undefined,
+      '',
+      'build #1',
+      'See Issue: #1',
+      'Issue: none',
+      'Fixes dev:',
+    ]) {
+      const out = await start(prompt);
+      expect(out.status, prompt).toBe(2);
+      expect(out.stderr).toContain("'Issue: #<number>'");
+    }
+  });
+
+  it.each([
+    ['fails', 'exit 1'],
+    ['answers nonsense', 'echo nonsense'],
+    ['answers nothing', 'true'],
+    ['hangs', 'exec /bin/sleep 30'],
+    ['hangs, deaf to the stop', 'trap "" TERM; exec /bin/sleep 30'],
+    [
+      'is slow at every step',
+      `/bin/sleep 1.8; echo '{"number":2,"labels":[],"parent_issue_url":"${url}/2"}'`,
+    ],
+  ])(
+    'refuses, inside the hook’s 10 seconds, when gh %s',
+    async (_, gh) => {
+      const began = Date.now();
+      const out = await start('Issues: #1, #2, #3', gh);
+      expect(out.status).toBe(2);
+      expect(out.stderr).toContain('blocked:');
+      expect(Date.now() - began).toBeLessThan(10_000);
+    },
+    15_000,
+  );
+
+  it('starts the repair of a red dev while GitHub can’t be read', async () => {
+    const out = await start('Fixes dev: the checkpoint\nIssue: #5', 'exit 1');
+    expect(out).toEqual({ status: 0, stderr: '' });
+  });
+
+  it('lets the other agents start without a look', async () => {
+    expect((await start('Issue: #5', 'exit 1', 'tester')).status).toBe(0);
   });
 });
