@@ -185,7 +185,10 @@ function Step({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) setProbing(true);
+        if (!ready) return;
+        // The probe comes under the finger: a double tap’s second presses nothing.
+        guardTap();
+        setProbing(true);
       }}
     >
       <h4 className="milestone__guild" ref={arrive}>

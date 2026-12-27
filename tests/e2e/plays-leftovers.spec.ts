@@ -484,24 +484,27 @@ for (const [width, height, font] of [
 
 // ------------------------------------------------- 4: the step the player is on, and one tap
 
+/** Nothing lies over its first line, the floating way back included. */
+const uncovered = (at: Locator) =>
+  expect
+    .poll(() =>
+      at.evaluate((h) => {
+        const range = document.createRange();
+        range.selectNodeContents(h);
+        const r = range.getClientRects()[0] as DOMRect;
+        return [r.left + 4, r.left + r.width / 2].every((x) =>
+          [r.top + 2, r.bottom - 2].every((y) => h.contains(document.elementFromPoint(x, y))),
+        );
+      }),
+    )
+    .toBe(true);
+
 test('monthly check: each step is in sight, its heading focused (#1700, 4)', async ({ page }) => {
   if (onPhone()) await page.setViewportSize({ width: 375, height: 812 });
   const { check } = await stuckAtShowIt(page);
   const step = (name: string) => check.getByRole('heading', { name });
-  /** Nothing lies over the step’s heading, the floating way back included. */
-  const uncovered = (name: string) =>
-    expect
-      .poll(() =>
-        step(name).evaluate((h) => {
-          const r = h.getBoundingClientRect();
-          return [r.left + 4, r.left + r.width / 3].every((x) =>
-            [r.top + 2, r.bottom - 2].every((y) => h.contains(document.elementFromPoint(x, y))),
-          );
-        }),
-      )
-      .toBe(true);
   await expect(step('Signal Tower: show it')).toBeFocused();
-  await uncovered('Signal Tower: show it');
+  await uncovered(step('Signal Tower: show it'));
   for (const seen of [
     step('Signal Tower: show it'),
     check.getByText('Tuning the radio…'),
@@ -512,7 +515,7 @@ test('monthly check: each step is in sight, its heading focused (#1700, 4)', asy
   await check.getByRole('button', { name: 'Leave' }).press('Enter');
   await expect(step('Caravanserai: can you?')).toBeFocused();
   await expect(step('Caravanserai: can you?')).toBeInViewport({ ratio: 0.99 });
-  await uncovered('Caravanserai: can you?');
+  await uncovered(step('Caravanserai: can you?'));
 });
 
 /** Taps `leave`, then taps the same spot again with `under` brought there, as a double tap would. */
@@ -652,3 +655,43 @@ for (const font of [32, 36]) {
     }
   });
 }
+
+test('monthly check: at 200% text the end is in sight under the way back (#1700, 4)', async ({
+  page,
+}) => {
+  test.skip(!onPhone(), 'a small phone');
+  await page.setViewportSize({ width: 320, height: 568 });
+  await doubledText(page);
+  const { check } = await stuckAtShowIt(page);
+  await check.getByRole('button', { name: 'Leave' }).click();
+  await expect(check.getByText('Caravanserai: can you?')).toBeVisible();
+  await expect(check.locator('fieldset')).toHaveCount(6);
+  for (const fieldset of await check.locator('fieldset').all()) {
+    await fieldset.getByRole('radio', { name: 'With help' }).check({ force: true });
+  }
+  await check.getByRole('button', { name: 'Next: show it' }).click();
+  await expect(check.getByText('Setting out the words…')).toBeVisible();
+  await page.clock.fastForward(11_000);
+  await check.getByRole('button', { name: 'Leave' }).click();
+  const end = check.getByText(/^Finished/);
+  await expect(end).toBeFocused();
+  await uncovered(end);
+});
+
+test('monthly check: a double tap on “Next: show it” leaves nothing (#1700, 4)', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], played, [], { milestone: { checks: [], saved: [] } });
+  await page.goto('/house#ledger');
+  const check = page.getByRole('region', { name: 'The milestone check' });
+  await check.getByRole('button', { name: 'Take the check' }).click();
+  await expect(check.locator('fieldset')).toHaveCount(6);
+  for (const fieldset of await check.locator('fieldset').all()) {
+    await fieldset.getByRole('radio', { name: 'With help' }).check({ force: true });
+  }
+  // The way back stands for whatever comes under the finger: it is there at once, where the
+  // probe’s own “Leave” may load too late for a second tap.
+  const under = page.getByText('Back to the room');
+  await doubleTap(page, check.getByRole('button', { name: 'Next: show it' }), under);
+  await expect(check.getByText('Signal Tower: show it')).toBeVisible();
+});

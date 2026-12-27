@@ -3,7 +3,10 @@
   margin: var(--space-2) 0;
   font-size: var(--text-lg);
   font-weight: 800;
-  /* Brought into sight, it stops under the way back, which floats over the ledger (#1700). */
+}
+
+/* What a step brings into sight stops under the way back, which floats over the ledger (#1700). */
+.milestone [tabindex] {
   scroll-margin-top: 4.5rem;
 }
 
