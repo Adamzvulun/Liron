@@ -1249,6 +1249,14 @@ test.describe('a tap takes or places one piece, and no more', () => {
     expect(await viewAt(page)).toEqual(was);
   });
 
+  // The helper’s own: Chrome takes a steep drag as up and down only, which the floor stops here.
+  test('a finger finds its way back from the far end of the floor', async ({ page, isMobile }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await decorate(page);
+    await editing(page).evaluate((room) => room.scrollTo(room.scrollWidth, 80));
+    await lift(page, isMobile, STARTER, 'home:lantern');
+  });
+
   test('a finger stores a piece off the wall, and the view stays where it is', async ({
     page,
     isMobile,

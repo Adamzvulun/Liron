@@ -172,13 +172,18 @@ export async function drag(page: Page, mobile: boolean, dx: number, dy: number) 
     return;
   }
   const cdp = await page.context().newCDPSession(page);
+  // Chrome reads the finger’s speed from these times: a move every 16 ms, then a rest before the
+  // lift, so no fling carries the view on, however close together the events really arrive.
+  let time = Date.now() / 1000;
   const touch = (
     type: 'touchStart' | 'touchMove' | 'touchEnd',
     touchPoints: { x: number; y: number }[],
-  ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+    after = 0.016,
+  ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: (time += after) });
   await touch('touchStart', [{ x, y }]);
   for (let i = 1; i <= 8; i++)
     await touch('touchMove', [{ x: x + (dx * i) / 8, y: y + (dy * i) / 8 }]);
+  await touch('touchMove', [{ x: x + dx, y: y + dy }], 0.1);
   await touch('touchEnd', []);
   await cdp.detach();
 }
@@ -191,12 +196,12 @@ export async function show(page: Page, mobile: boolean, point: readonly [number,
     const size = page.viewportSize();
     if (!size) throw new Error('no viewport');
     const most = (n: number, side: number) => Math.max(-side / 3, Math.min(side / 3, n));
-    await drag(
-      page,
-      mobile,
-      most(size.width / 2 - xy[0], size.width),
-      most(size.height * 0.4 - xy[1], size.height),
-    );
+    // Across, then up or down: Chrome takes a steep drag as up and down only, and where the floor
+    // stops that, the view would never go across. A drag shorter than a finger’s slop is a tap.
+    const dx = most(size.width / 2 - xy[0], size.width);
+    const dy = most(size.height * 0.4 - xy[1], size.height);
+    if (Math.abs(dx) >= 24) await drag(page, mobile, dx, 0);
+    if (Math.abs(dy) >= 24) await drag(page, mobile, 0, dy);
     // A thrown view glides, and a tap on it then only stops it: wait until it rests.
     let was = '';
     await expect
