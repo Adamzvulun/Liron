@@ -84,8 +84,33 @@ it('every screen that saves keeps its “Not saved yet” line', () => {
   expect(Object.fromEntries(lines.filter(([, n]) => n > 0))).toEqual(NOT_SAVED_LINES);
 });
 
+// How often each screen asks whether the page is behind another device (#1698): one check for each
+// way it starts a round, so one that goes missing shows.
+const AFRESH_CHECKS: Record<string, number> = {
+  'arabic/chat/InnChat': 1,
+  'arabic/core/WordLessons': 4,
+  'arabic/echo/EchoWell': 2,
+  'arabic/finale/StrangerAtTheGate': 1,
+  'arabic/lesson/ScriptLesson': 3,
+  'arabic/lesson/Trial': 1,
+  'arabic/phrases/CoffeeCorner': 3,
+  'morse/lesson/Lesson': 2,
+  'morse/lesson/Trial': 1,
+  'morse/qso/FarStation': 1,
+  'morse/qso/FortyWinters': 1,
+  'morse/qso/RadioRoom': 1,
+  'morse/recognition/Recognition': 1,
+  'morse/send/SendDrill': 3,
+  'morse/words/WordDrill': 5,
+};
+
+it('every way a screen starts a round still asks whether the page is behind', () => {
+  const checks = screens.map((s) => [s.name, s.text.split('afresh()').length - 1] as const);
+  expect(Object.fromEntries(checks.filter(([, n]) => n > 0))).toEqual(AFRESH_CHECKS);
+});
+
 // A page behind another device must open the door afresh before the next round (#1698). Only a
-// screen with its own next round gives `onHere`; this sees the file, not each of its buttons.
+// screen with its own next round gives `onHere`, so a new one that never asks is seen here.
 it('every screen that starts its next round itself asks first whether the page is behind', () => {
   // Their next round is started by WordDrill, which asks.
   const startedElsewhere = ['morse/words/LongCopy', 'morse/words/Rush'];

@@ -265,7 +265,7 @@ export function WordDrill({
           key={longLine}
           api={api}
           progress={progress}
-          onAgain={() => setLongLine((n) => n + 1)}
+          onAgain={() => afresh() || setLongLine((n) => n + 1)}
           onLeave={() => setLongLine(0)}
         />
       ) : round ? (
@@ -350,7 +350,7 @@ export function WordDrill({
                     ends, then three questions. From {COPY_BEHIND_WPM} wpm you type it one word
                     behind.
                   </p>
-                  <Button kind="plain" onClick={() => setLongLine(1)}>
+                  <Button kind="plain" onClick={() => afresh() || setLongLine(1)}>
                     Start a Long Copy
                   </Button>
                 </>
