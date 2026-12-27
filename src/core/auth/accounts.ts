@@ -1,5 +1,6 @@
 import { isAuthApiError, isAuthSessionMissingError, type Session } from '@supabase/auth-js';
 import type { Db } from './db.ts';
+import { forgetKept } from '../progress/unsavedStore.ts';
 
 // One other account kept on this device (#925, ADR 0067): the learning account and the keeper's
 // account switch in a tap. It is kept in localStorage, where auth-js keeps the current
@@ -189,9 +190,15 @@ const isEnded = (session: string) => {
 /**
  * Signs `userId` out of this device. The stored login goes first, before any wait, so it never
  * depends on the network; the service is told after, and that may fail (#1448). Another account's
- * login is left alone (#1142).
+ * login is left alone (#1142). `keepWaiting`: the sign-in ran out and the player is signing in
+ * again, so the rounds kept on the device wait for it (#1698).
  */
-export async function signOutHere(client: AccountClient, userId: string): Promise<void> {
+export async function signOutHere(
+  client: AccountClient,
+  userId: string,
+  keepWaiting = false,
+): Promise<void> {
+  if (!keepWaiting) forgetKept(userId); // first, before any wait: another tab can't write it back once signed out
   let token = '';
   try {
     const session = onDevice();

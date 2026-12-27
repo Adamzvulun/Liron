@@ -7,7 +7,7 @@ import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 const saves = (page: Page) => {
   const sent: SaveSessionArgs[] = [];
   page.on('request', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON() as SaveSessionArgs);
+    if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.postDataJSON() as SaveSessionArgs);
   });
   return sent;
 };
@@ -49,7 +49,7 @@ test.describe('Guild ranks (#174)', () => {
     // Nothing is lost: it is back the next time the hall opens.
     let answer = () => {};
     const held = new Promise<void>((resolve) => (answer = resolve));
-    await page.route('**/rpc/save_session', async (route) => {
+    await page.route('**/rpc/save_session_on', async (route) => {
       await held;
       await route.fallback();
     });
@@ -61,6 +61,19 @@ test.describe('Guild ranks (#174)', () => {
     answer();
     await expect(card).toHaveCount(0);
     expect(sent).toHaveLength(1);
+  });
+
+  test('a rank that didn’t get through says it saves by itself', async ({ page }) => {
+    await signedIn(page, [], [], { lesson: 8, done: true, guest: true });
+    await page.route('**/rpc/save_session_on', (route) =>
+      route.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await page.goto('/caravanserai');
+    const card = page.getByRole('dialog', { name: 'Guest' });
+    await card.getByRole('button', { name: 'Take the rank' }).click();
+    await expect(card.getByRole('alert')).toHaveText(
+      'Not saved yet. Your rank saves by itself once you’re online.',
+    );
   });
 
   test('the Beacon’s Answer passed makes you a Listener', async ({ page }) => {

@@ -229,6 +229,18 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       const dialog = onTop();
       if (!dialog) return;
       guard.down(e, dialog);
+      // A tap on plain words leaves the focus on the page until it is brought back a moment later:
+      // an Escape pressed in between is passed on to the dialog.
+      if (e.key === 'Escape' && e.target === document.body && !e.defaultPrevented) {
+        e.preventDefault(); // one Escape, one dialog
+        bringBack();
+        const to = document.activeElement;
+        if (to && dialog.contains(to))
+          to.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, repeat: e.repeat }),
+          );
+        return;
+      }
       if (e.key !== 'Tab') return;
       // What a closed `details` folds away takes no focus, so it is no end of the round.
       const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(

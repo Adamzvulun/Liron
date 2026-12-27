@@ -526,7 +526,7 @@ test.describe('play again in the Signal Tower (#1534)', () => {
       const sent = writes(page);
       await journeyAt(page, kind.id, kind.state, kind.lineEnds);
       let refused = 0;
-      await page.route(/\/rpc\/(record_progress|save_session)$/, (route) => {
+      await page.route(/\/rpc\/(record_progress|save_session_on)$/, (route) => {
         refused++;
         return route.fulfill({ status: 500, json: { message: 'offline' } });
       });

@@ -52,7 +52,7 @@ test('the daily goal opens on what it paid', async ({ page }) => {
 
 test('a rank that couldn’t be saved says so in sight, each time', async ({ page }) => {
   await signedIn(page, [], [], { lesson: 8, done: true, guest: true });
-  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session`, (route) =>
+  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session_on`, (route) =>
     route.fulfill({ status: 500, json: { message: 'down' } }),
   );
   await page.goto('/caravanserai');
@@ -164,7 +164,7 @@ test('the button’s strip has an edge only while more lies below', async ({ pag
 async function levelUp(page: Page) {
   await page.clock.install();
   await signedIn(page);
-  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session`, (route) =>
+  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session_on`, (route) =>
     route.fulfill({
       json: {
         duplicate: false,
