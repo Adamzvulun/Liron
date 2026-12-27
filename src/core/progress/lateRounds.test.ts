@@ -74,7 +74,8 @@ async function visit(db: Database, user = 'adam') {
   const api = open();
   page.isPageAccount(user);
   let status: SaveStatus = null;
-  api.watchSaves((s) => (status = s));
+  // Guarded so the check on the old code gets as far as an assertion.
+  if ('watchSaves' in api) api.watchSaves((s) => (status = s));
   return { api, open, tab, accounts, window, paid, status: () => status };
 }
 
@@ -371,4 +372,10 @@ it('a kept round refused three times beside good ones is let go, as before', asy
   // The round is gone; its state stays, as a failed state save does.
   expect(device.get(KEY)).not.toContain('"round"');
   expect(next.status()).not.toBe('saved');
+});
+
+it('a round that didn’t get through is on the device at once', async () => {
+  const page = await visit(database());
+  await page.api.saveSession({ xp: 7 }).catch(() => {});
+  expect(device.get(KEY) ?? '').toContain('"xp":7');
 });
