@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 import { player } from './square.ts';
 import { localDay, opensAt } from '../../src/core/road/road.ts';
@@ -730,6 +730,7 @@ test.describe('the panels (#1005)', () => {
       const panel = page.getByRole('dialog', { name: chapter });
       await expect(panel.getByRole('heading', { name: chapter })).toBeInViewport({ ratio: 1 });
       // The rest is reached from there, down to Close.
+      await pastDoubleTap(page);
       await panel.getByRole('button', { name: 'Close' }).click();
       await expect(panel).toHaveCount(0);
     }
