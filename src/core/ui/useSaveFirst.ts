@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { atRiskPlaces, unsentElsewhere, unsentPlaces } from '../staleTab.ts';
 
 /** Said where the app still runs: the player can play on, which sends the save again. */
@@ -41,31 +41,36 @@ export function useSaveFirst() {
 /** What would save this tab's progress and what would save other tabs'; '' for nothing unsaved. */
 export type Unsaved = { here: string; there: string; places: number; tabs: number };
 
-const inEveryTab = async (): Promise<Unsaved | null> => {
+const inEveryTab = async (atRiskOnly: boolean): Promise<Unsaved | null> => {
   const tabs = new Set<string>();
-  const places = await unsentElsewhere(tabs);
+  const places = await unsentElsewhere(tabs, atRiskOnly);
   const there = toSave(places);
-  const here = toSave();
+  const here = toSave(atRiskOnly ? atRiskPlaces() : unsentPlaces());
   return here || there ? { here, there, places: places.length, tabs: tabs.size } : null;
 };
 
-/** `useSaveFirst` for signing out, which loses what every open tab holds (#1376). */
+/**
+ * `useSaveFirst` for the ways out of an account, which lose what every open tab holds (#1376).
+ * Signing out loses what the device keeps too; switching accounts leaves it for its owner (#1698).
+ */
 export function useSaveFirstInEveryTab() {
   const [unsaved, setUnsaved] = useState<Unsaved | null>(null);
   const warned = unsaved !== null;
+  const atRiskOnly = useRef(false);
   useEffect(() => {
     if (!warned) return;
     let live = true;
     const look = setInterval(() => {
-      void inEveryTab().then((now) => live && setUnsaved(now));
+      void inEveryTab(atRiskOnly.current).then((now) => live && setUnsaved(now));
     }, 1000);
     return () => {
       live = false;
       clearInterval(look);
     };
   }, [warned]);
-  const mayLeave = async () => {
-    const now = await inEveryTab();
+  const mayLeave = async (signingOut: boolean) => {
+    atRiskOnly.current = !signingOut;
+    const now = await inEveryTab(!signingOut);
     setUnsaved(now);
     return !now;
   };

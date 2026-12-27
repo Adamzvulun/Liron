@@ -338,6 +338,24 @@ describe('what is read from the device', () => {
   });
 });
 
+it('tries again by itself a minute after a failed try, with one timer and none after', async () => {
+  vi.useFakeTimers();
+  const db = database();
+  db.line.up = true;
+  const page = await visit(db);
+  db.line.up = false;
+  await expect(page.api.saveSession({ xp: 7 })).rejects.toThrow('offline');
+  await expect(page.api.saveSession({ xp: 2 })).rejects.toThrow('offline');
+  expect(vi.getTimerCount()).toBe(1);
+  await vi.advanceTimersByTimeAsync(60_000); // still down: it stays, and another is set
+  expect(await xp(db)).toBe(0);
+  db.line.up = true;
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(await xp(db)).toBe(9);
+  expect(vi.getTimerCount()).toBe(0);
+  vi.useRealTimers();
+});
+
 it('a kept round refused three times beside good ones is let go, as before', async () => {
   const db = database();
   await offlineRound(db);

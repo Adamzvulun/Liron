@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SaveStatus, SubjectApi } from '../subject.ts';
 import { Button } from './Button.tsx';
+import { moveFocus } from './screenFocus.ts';
 import './notSaved.css';
 
 /**
@@ -28,7 +29,7 @@ export function NotSaved({ api }: { api: SubjectApi }) {
     };
   }, []);
   const line = useCallback((el: HTMLParagraphElement | null) => {
-    if (el && lost.current) el.focus();
+    if (el && lost.current) moveFocus(el);
   }, []);
 
   if (status === 'kept' || status === 'open') {
@@ -55,7 +56,7 @@ export function NotSaved({ api }: { api: SubjectApi }) {
   }
   if (status !== 'saved' || !waited) return null;
   return (
-    <p className="lesson__warning not-saved" role="status" tabIndex={-1} ref={line}>
+    <p className="lesson__warning not-saved" role="status" ref={line}>
       Your round is saved.
     </p>
   );

@@ -3,9 +3,16 @@ import { expect, test } from './fixtures.ts';
 import { KEEPER_ID, signedIn } from './fake-supabase.ts';
 import { go, playLesson } from './play-lesson.ts';
 import { ADAM, besideKeeperInHall, held as heldOnDevice } from './two-accounts.ts';
+import { cantKeep } from './cant-keep.ts';
 
 // A round that didn't reach the database is kept only while the page is open: signing out and
 // switching accounts don't drop it without saying so first (#1244).
+
+// A kept round is no reason to ask before switching (#1698): these rounds are ones the device
+// can’t keep. One that is kept is tried below.
+test.beforeEach(async ({ context }, info) => {
+  if (!info.title.startsWith('a kept round')) await cantKeep(context);
+});
 
 const held = (page: Page) => heldOnDevice(page).catch(() => null); // the page is loading
 
@@ -356,4 +363,10 @@ test('after a “Switch anyway” that couldn’t get through, the next press wa
   await expect(button(page, switchTo.anyway)).toBeVisible();
   expect(auth.length).toBe(tries);
   expect(await stayed(page)).toBe(true);
+});
+
+test('a kept round doesn’t stand in a switch’s way', async ({ page }) => {
+  await arrive(page, switchTo, (route) => route.abort());
+  await button(page, switchTo.press).click();
+  await switchTo.done(page);
 });

@@ -207,7 +207,21 @@ export function subjectApi<State extends object>(
     if (!waiting.length) return outcome;
     return waiting.every((e) => e.stored) ? 'kept' : 'open';
   };
+  // The connection may be up while the database isn't, and then no event comes: while something
+  // waits, it is tried again by itself.
+  const AGAIN_MS = 60_000;
+  let again: ReturnType<typeof setTimeout> | undefined;
   function changed() {
+    const waits = !leftBehind() && queue.some((e) => !e.flying);
+    if (!waits) {
+      clearTimeout(again);
+      again = undefined;
+    } else {
+      again ??= setTimeout(() => {
+        again = undefined;
+        if (!leftBehind()) void saveNow();
+      }, AGAIN_MS);
+    }
     tellOtherTabs();
     watchers.forEach((tell) => tell(status()));
   }

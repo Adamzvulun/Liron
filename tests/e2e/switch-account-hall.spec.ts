@@ -91,7 +91,7 @@ test('a save that failed and waits is not sent into the account switched to', as
   const writes = writesOf(page);
   await startMorse(page);
   await playMorse(page, skipPause(page));
-  await expect(page.getByText(/couldn’t be saved/)).toBeVisible();
+  await expect(page.getByText(/isn’t saved yet/)).toBeVisible();
   await switchesElsewhere(page, true);
   offline = false;
   if (await stillThere(page, '/signal-tower')) {

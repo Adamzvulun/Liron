@@ -23,7 +23,8 @@ export function holdReloadWhile(
   atRisk: () => boolean = busy,
 ): () => void {
   unsent.set(busy, { place, atRisk });
-  return tellOtherTabs(busy, place);
+  // What the device keeps is lost by signing out only, and its lock's name says so (#1698).
+  return tellOtherTabs(busy, place, LOCKS, undefined, () => (atRisk() ? '' : ':kept'));
 }
 
 // Signing out in one tab loses what the others hold (#1376). A tab holds a Web Lock while it has
@@ -36,22 +37,31 @@ const ROUNDS = 'waymark:round:';
 const thisTab = Math.random().toString(36).slice(2);
 
 /** Takes or drops this tab's lock for one subject; to be called whenever `busy` may have changed. */
-function tellOtherTabs(busy: () => boolean, place: string, kind = LOCKS, over?: AbortSignal) {
+function tellOtherTabs(
+  busy: () => boolean,
+  place: string,
+  kind = LOCKS,
+  over?: AbortSignal,
+  suffix = () => '',
+) {
   let drop: (() => void) | null = null;
+  let held = '';
   const tell = (hold = busy()) => {
-    if (!('locks' in navigator) || hold === (drop !== null)) return;
-    if (!hold) {
-      drop?.();
-      drop = null;
-      return;
-    }
+    if (!('locks' in navigator)) return;
+    const name = hold ? `${kind}${pageOwner()}:${thisTab}:${place}${suffix()}` : '';
+    if (name === held) return;
+    held = name;
+    const before = drop;
+    drop = null;
+    if (!name) return before?.();
     const until = new Promise<void>((done) => (drop = done));
-    const name = `${kind}${pageOwner()}:${thisTab}:${place}`;
     // Async, so a browser that throws on asking rejects like one that refuses: the save goes on.
     const ask = async () => navigator.locks.request(name, { mode: 'shared' }, () => until);
     ask().catch((e: unknown) =>
       console.error('Waymark: other tabs weren’t told of unsaved work', e),
     );
+    // Only now, so the other tabs never see neither.
+    before?.();
   };
   // A page kept for the Back button isn't an open tab, and a held lock would stop it being kept.
   const hide = () => tell(false);
@@ -85,6 +95,7 @@ async function elsewhere(
   kinds: string[],
   unanswered: string[],
   tabs?: Set<string>,
+  atRiskOnly = false,
 ): Promise<string[]> {
   if (!('locks' in navigator)) return [];
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -100,8 +111,8 @@ async function elsewhere(
     const ours = kinds.map((kind) => `${kind}${owner}:`);
     const places = held.flatMap(({ name = '' }) => {
       const start = ours.find((o) => name.startsWith(o));
-      const [tab, place] = start ? name.slice(start.length).split(':') : [];
-      if (!tab || !place || tab === thisTab) return [];
+      const [tab, place, kept] = start ? name.slice(start.length).split(':') : [];
+      if (!tab || !place || tab === thisTab || (atRiskOnly && kept)) return [];
       tabs?.add(tab);
       return [place];
     });
@@ -114,15 +125,19 @@ async function elsewhere(
   }
 }
 
-/** The places where other open tabs of this account hold something unsaved. */
-export const unsentElsewhere = (tabs?: Set<string>) => elsewhere(pageOwner(), [LOCKS], [], tabs);
+/**
+ * The places where other open tabs of this account hold something unsaved; with `atRiskOnly`, what
+ * the device doesn't keep.
+ */
+export const unsentElsewhere = (tabs?: Set<string>, atRiskOnly = false) =>
+  elsewhere(pageOwner(), [LOCKS], [], tabs, atRiskOnly);
 
 /**
- * What an emailed link for another account would lose of `owner`'s (#1431): unsaved work and
- * rounds under way. `unanswered` is returned when the browser can't say.
+ * What an emailed link for another account would lose of `owner`'s (#1431): unsaved work the
+ * device doesn't keep, and rounds under way. `unanswered` is returned when the browser can't say.
  */
 export const workElsewhere = (owner: string, unanswered: string[] = []) =>
-  elsewhere(owner, [LOCKS, ROUNDS], unanswered);
+  elsewhere(owner, [LOCKS, ROUNDS], unanswered, undefined, true);
 
 /** The places with something unsaved, which signing out would lose. */
 export const unsentPlaces = () =>
