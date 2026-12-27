@@ -18,6 +18,9 @@
 #                          when the line, or what was committed, didn’t all go up.
 #   asked <right> <wrong> <missing>   the fact checker’s score, a line in the same log.
 #   dir                    prints the memory’s folder; fails if there is none.
+#   saved <chat’s log>     exit 0 if clearing the chat loses nothing: now.md and decisions.md are
+#                          committed and as the memory’s repository has them, and no message of
+#                          Adam’s in that log is missing from decisions.md. Else one line, exit 1.
 # What can’t be read is `unknown`, never fine.
 # Limits: `show` prints this checkout’s copy and doesn’t fetch first; now.md may be cut when the
 # ponytail rules are printed too, and says so.
@@ -234,6 +237,25 @@ chat() {
   echo "${id//[^A-Za-z0-9_-]/}"
 }
 
+saved() {
+  local branch data missing
+  checkout || { echo "$memory is not a git checkout"; return 1; }
+  g cat-file -e HEAD:now.md 2>/dev/null && g cat-file -e HEAD:decisions.md 2>/dev/null &&
+    g diff --quiet HEAD -- now.md decisions.md 2>/dev/null ||
+    { echo "now.md or decisions.md isn’t committed"; return 1; }
+  # Redirected: a fetch that outlives the caller's time limit must not hold the caller's pipe.
+  branch=$(g symbolic-ref -q --short HEAD) && remote fetch -q origin "$branch" >/dev/null 2>&1 ||
+    { echo "the memory’s repository can’t be reached"; return 1; }
+  g diff --quiet HEAD FETCH_HEAD -- now.md decisions.md ||
+    { echo "now.md or decisions.md isn’t pushed, or differs from the repository’s"; return 1; }
+  # A log with no call in it is not one this can read: a chat that compacts has made some.
+  [ -f "${1:-}" ] && data=$(jq -cn --rawfile log "$1" "$HEARD") && jq -e '.calls != []' >/dev/null <<<"$data" ||
+    { echo "this chat’s log can’t be read"; return 1; }
+  missing=$(jq -r --rawfile old "$memory/decisions.md" "$UNSAVED" <<<"$data") ||
+    { echo "Adam’s messages can’t be compared with decisions.md"; return 1; }
+  [ -z "$missing" ] || { echo "Adam’s messages not in decisions.md: $(grep -c . <<<"$missing")"; return 1; }
+}
+
 # One line into the log, committed and pushed alone. Returns as push does.
 record() {
   local IFS=$'\t'
@@ -274,15 +296,17 @@ score() {
 }
 
 case "${1:-}" in
-check | save | show | score | asked | dir) ;;
-*) die 'usage: memory.sh check | save "<message>" | show <characters> | score | asked <right> <wrong> <missing> | dir' ;;
+check | save | show | score | asked | dir | saved) ;;
+*) die 'usage: memory.sh check | save "<message>" | show <characters> | score | asked <right> <wrong> <missing> | dir | saved <log>' ;;
 esac
 if [ ! -d "$memory" ]; then
   [ "$1" != dir ] || exit 1
+  [ "$1" != saved ] || { echo "there is no memory"; exit 1; }
   exit 0
 fi
 case $1 in
 dir) echo "$memory" ;;
+saved) saved "${2:-}" ;;
 check)
   look_at_pages
   printf '%s' "$now_faults$old_faults$unknown"

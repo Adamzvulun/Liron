@@ -3,7 +3,7 @@
 # GitHub issues (scripts/asks.sh), and `claim` marks what a chat is. This keeps a work session going
 # while its ask has work or the next one has nobody, and the dispatcher (or a chat with no mark, or
 # the front desk while there is no dispatcher’s issue) from stopping while the ask in front has
-# nobody. A dispatcher compacted twice, or a front desk eight times, is told to start its replacement.
+# nobody. A dispatcher compacted twice is told to start its replacement (the front desk never is).
 # A further work chat has a part instead of the ask (`asks.sh part`), and is kept on that.
 # Where there is a memory (scripts/memory.sh), a chat also looks at it every two hours, here.
 # Exit 2 keeps the session going; the reason on stderr goes back to it.
@@ -63,13 +63,11 @@ compactions=$(cat "$state_dir/compactions-${id//[^A-Za-z0-9_-]/}" 2>/dev/null)
 # Adam's limits (skill run-asks). Said once per turn, so that it can stop while the new chat starts,
 # and not once its issue names another or nobody: it has handed over. GitHub is read only here.
 limit=
-case $role in dispatcher) limit=2 ;; front-desk) limit=8 ;; esac
+[ "$role" != dispatcher ] || limit=2
 if [ -n "$limit" ] && [ "$compactions" -ge "$limit" ]; then
   ! jq -e '.stop_hook_active == true' >/dev/null 2>&1 <<<"$input" || exit 0
   [ "$(bash "$root/scripts/asks.sh" who "$role" 2>/dev/null)" = "$me" ] || exit 0
-  ask_first=
-  [ "$role" != dispatcher ] || ask_first=' The front desk opens it: send it `Dispatcher: ready for the next one`.'
-  echo "This chat has been compacted $compactions times: start your replacement now (skill \`run-asks\`, *Replace the front desk or the dispatcher*).$ask_first If that is already under way, just stop." >&2
+  echo "This chat has been compacted $compactions times: start your replacement now (skill \`run-asks\`, *Replace the front desk or the dispatcher*). The front desk opens it: send it \`Dispatcher: ready for the next one\`. If that is already under way, just stop." >&2
   exit 2
 fi
 # The front desk opens no work session, unless it is still the dispatcher (`who dispatcher` then names
