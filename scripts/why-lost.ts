@@ -249,14 +249,16 @@ function spent(run: Run, jobs: Job[]) {
   // A re-run lists the jobs it kept once more, with their first times.
   const ran = new Map(
     jobs
-      .filter((j) => j.conclusion !== 'skipped')
+      // One cancelled while it waited for a machine never ran: its times are the wait.
+      .filter((j) => j.conclusion !== 'skipped' && j.steps?.length !== 0)
       // The first try’s is the one that stays.
       .sort((a, b) => b.run_attempt - a.run_attempt)
       .map((j) => [`${j.name} ${j.started_at} ${j.completed_at}`, j]),
   );
   const times = [...ran.values()].map((j) => ({
     attempt: j.run_attempt,
-    start: Date.parse(j.started_at ?? ''),
+    // Steps that aren’t said leave it unknown whether the job ran.
+    start: Date.parse((j.steps && j.started_at) || ''),
     end: Date.parse(j.completed_at ?? ''),
   }));
   if (run.conclusion === null || !times.length || times.some((t) => Number.isNaN(t.end - t.start)))

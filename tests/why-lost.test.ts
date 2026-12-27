@@ -340,6 +340,13 @@ describe('why-lost.ts', () => {
           // A second try, with the job it kept listed once more.
           timed(123, '01:10', '01:14', { run_attempt: 2 }),
           timed(124, '02:00', '02:05', { run_attempt: 2 }),
+          // Cancelled while it still waited for a machine: it has times, but never ran.
+          timed(125, '00:40', '00:47', {
+            name: 'races',
+            conclusion: 'cancelled',
+            runner_id: 0,
+            steps: [],
+          }),
         ],
       },
     ]);
@@ -350,6 +357,12 @@ describe('why-lost.ts', () => {
     expect(r.out).toContain('01:10 full green dddddddd, 14 min, 17 job min\n');
     // Jobs with no start time.
     expect(r.out).toContain('01:00 draft red dddddddd, minutes unknown\n');
+    // An answer that doesn’t say the steps doesn’t say whether the job ran.
+    const unsaid = also([
+      'actions/runs/102/jobs',
+      { jobs: [timed(121, '01:10', '01:14', { steps: undefined })] },
+    ]);
+    expect(unsaid.out).toContain('01:10 full green dddddddd, minutes unknown\n');
     const bare = also(['repos/Adamzvulun/Liron/pulls/', {}]);
     expect(bare.out).toContain('1 red; size unknown');
     expect(bare.out).toContain('the size of #11: GitHub gave no size');

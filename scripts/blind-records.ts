@@ -35,6 +35,7 @@ const LEAKS: [string, RegExp][] = [
   ['a commit id', new RegExp(HEX.source, 'i')],
   ['a version', /\d+\.\d+\.\d+/],
   ['job minutes', /\d job min\b/],
+  ['a run’s time by the clock', /^ +at minute -?\d+: (?:draft|full|kind unknown) .*\b\d+ min\b/],
   ['a time of day', /\b\d{1,2}:\d\d\b|\b(?:before|after) the day\b/],
   ['a test or script name', /\.(?:sh|[cm]?[jt]sx?)\b/],
   ['a link or session', /https?:\/\/|\bsession_\w/],
@@ -193,7 +194,7 @@ const LOOSE = /^(#\d+|piece unknown): \d\d-\d\d \d\d:\d\d /;
 const MINUTES = /, \d+ min, \d+ job min$/;
 const SIZE = /; \d+ file\(s\), \+\d+ -\d+$/;
 
-type Out = { reviews: boolean; minutes: boolean; costs: boolean; sizes: boolean };
+type Out = { reviews: boolean; costs: boolean; sizes: boolean };
 
 const median = (sorted: number[]) =>
   ((sorted[Math.floor((sorted.length - 1) / 2)] ?? 0) +
@@ -218,13 +219,12 @@ function usual(lines: string[], m: ReturnType<typeof masker>) {
   return median(costs.filter((c) => c >= all / 2));
 }
 
-/** A run’s time, and its cost against the usual full run in place of job minutes. */
-function cost(spent: string, unit: number, out: Out) {
-  return spent.replace(/, (\d+) job min$/, (_, job: string) => {
-    if (out.costs) return '';
-    const share = Number(job) / unit;
-    return `, ${job !== '0' && share < 0.05 ? 'under 0.1' : share.toFixed(1)} of a full run`;
-  });
+/** A run’s cost against the usual full run; its time by the clock stays out, as it told the day. */
+function cost(spent: string, unit: number) {
+  const job = /(\d+) job min$/.exec(spent)?.[1];
+  if (job === undefined) return 'cost unknown';
+  const share = Number(job) / unit;
+  return `${share < 0.05 ? 'under 0.1' : share.toFixed(1)} of a full run`;
 }
 
 /** The pieces, cut to the day: a run after it, or an earlier one listed, would give the order away. */
@@ -280,7 +280,7 @@ function rounds(lines: string[], m: ReturnType<typeof masker>, out: Out, unit: n
         lines: [
           `${name} ${when}: ${runs.length} run(s), ${count((r) => r.kind === 'draft')} draft, ${count((r) => r.kind === 'full')} full, ${red} red${out.sizes || p.merged === null ? '' : `; ${p.size}`}`,
           ...runs.flatMap((r) => [
-            `    ${minute(r.t)}: ${r.kind} ${r.end} ${m.label('c', r.sha)}${out.minutes ? '' : `, ${cost(r.spent, unit, out)}`}`,
+            `    ${minute(r.t)}: ${r.kind} ${r.end} ${m.label('c', r.sha)}${out.costs ? '' : `, ${cost(r.spent, unit)}`}`,
             ...r.why.map(m.cause),
           ]),
           ...(out.reviews ? [] : p.reviews).map(
@@ -323,10 +323,8 @@ export function blind(days: [Day, Day]) {
     return has[0] !== has[1];
   };
   const units = read.map((r) => usual(r.sections.rounds, masker(r.day)));
-  const minutes = lacks(MINUTES);
   const out = {
-    minutes,
-    costs: minutes || units.includes(0),
+    costs: lacks(MINUTES) || units.includes(0),
     sizes: lacks(SIZE),
     red: unknown('red'),
     reviews: unknown('reviews'),
@@ -334,7 +332,6 @@ export function blind(days: [Day, Day]) {
     found: none[0] !== none[1] || named[0] !== named[1],
   };
   const names = {
-    minutes: 'run minutes',
     costs: 'what runs cost',
     sizes: 'sizes of pieces',
     red: 'red dev',
@@ -351,7 +348,7 @@ export function blind(days: [Day, Day]) {
     const m = masker(day);
     const work = rounds(sections.rounds, m, out, units[i] ?? 0);
     const text = [
-      'One day of the team’s work, with no clock: “at minute” counts from that piece’s first run of the day, and pieces and red times stand in no order of time. N- (issues and pull requests), c- (commits), test- (tests and steps) and file- names are labels made for this record. A run’s “min” is how long it took by the clock. “Of a full run” is what it cost in machine time against that day’s usual full run (the middle of its green full runs, light ones aside). What a full run costs in itself is left out of both records, so not to be judged. A merged piece shows its size, the files and lines it changes. A piece’s own counts are the day’s runs; a merged piece’s average counts all its runs.',
+      'One day of the team’s work, with no clock: “at minute” counts from that piece’s first run of the day, and pieces and red times stand in no order of time. N- (issues and pull requests), c- (commits), test- (tests and steps) and file- names are labels made for this record. “Of a full run” is what a run cost in machine time against that day’s usual full run (the middle of its green full runs, light ones aside). How long a run takes by the clock, and what a full run costs in itself, are left out of both records, so not to be judged. A merged piece shows its size, the files and lines it changes. A piece’s own counts are the day’s runs; a merged piece’s average counts all its runs.',
       ...(left.length ? [unjudged] : []),
       ...(out.red ? [] : [m.mask(summary.red)]),
       m.mask(summary.runs).replace(/\d+(?= red run\(s\))/, String(work.reds)),

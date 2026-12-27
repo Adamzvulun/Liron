@@ -208,7 +208,7 @@ describe('blind', () => {
     expect(text).toMatch(/slow: file-[a-z]{4} at a time/);
   });
 
-  it('gives each run its minutes and each piece its size, and says what is unknown', () => {
+  it('gives each run its cost and each piece its size, and says what is unknown', () => {
     const rounds = [
       ...piece(1, [ran('10:00'), ran('11:00', 'draft', '12-25', 'minutes unknown')]),
       ...piece(2, [ran('12:00')], 'size unknown'),
@@ -217,8 +217,8 @@ describe('blind', () => {
     ];
     const whole = day('2026-12-26');
     const [text] = blind([made('2026-12-25', rounds), whole]).records;
-    expect(text).toMatch(/full green c-[a-z]{4}, 9 min, 1\.0 of a full run\n/);
-    expect(text).toMatch(/draft green c-[a-z]{4}, minutes unknown/);
+    expect(text).toMatch(/full green c-[a-z]{4}, 1\.0 of a full run\n/);
+    expect(text).toMatch(/draft green c-[a-z]{4}, cost unknown/);
     expect(text).toContain('0 red; 1 file(s), +1 -1');
     expect(text).toContain('0 red; size unknown');
     expect(text).toMatch(/not merged in this time: 1 run\(s\), 0 draft, 1 full, 0 red\n/);
@@ -228,9 +228,9 @@ describe('blind', () => {
       piece(1, [ran('10:00', 'full', '12-25', 'minutes unknown')], 'size unknown'),
     );
     const { records, left } = blind([none, whole]);
-    expect(left).toEqual(['run minutes', 'what runs cost', 'sizes of pieces', 'reviews and plays']);
+    expect(left).toEqual(['what runs cost', 'sizes of pieces', 'reviews and plays']);
     for (const record of records)
-      expect(record).not.toMatch(/of a full run\n|file\(s\)|minutes unknown|size unknown/);
+      expect(record).not.toMatch(/of a full run\n|file\(s\)|cost unknown|size unknown/);
   });
 
   it('shows a run’s cost against that day’s usual full run, never in job minutes', () => {
@@ -251,6 +251,7 @@ describe('blind', () => {
             at('15:00', 16, 'draft'),
             at('16:00', 160, 'full', 'red'),
             at('17:00', 4, 'full', 'cancelled'),
+            at('18:00', 0, 'full', 'cancelled'),
           ],
           undefined,
           `${d.slice(5)} 22:00`,
@@ -260,10 +261,27 @@ describe('blind', () => {
     const [one, two] = blind([work('2026-12-25', 1), work('2026-12-26', 2)]).records;
     const costs = (text: string) => text.match(/[\d.]+ of a full run$/gm);
     // Against 80, the middle of 80, 80 and 100.
-    expect(costs(one)?.map(parseFloat)).toEqual([1, 1, 1.3, 0.1, 0.1, 0.2, 2, 0.1]);
+    expect(costs(one)?.map(parseFloat)).toEqual([1, 1, 1.3, 0.1, 0.1, 0.2, 2, 0.1, 0.1]);
+    // A run of a few seconds is not nothing.
+    expect(one).toContain('full cancelled c-');
+    expect(one).not.toContain('0.0 of');
     expect(costs(two)).toEqual(costs(one));
     expect(one + two).not.toMatch(/job min/);
-    expect(one).toContain('What a full run costs in itself is left out of both');
+    expect(one).toContain('How long a run takes by the clock');
+    // The reviews’ and merges’ minutes stay; a run’s don’t.
+    expect(one).not.toMatch(/^ +at minute .*\d min\b/m);
+  });
+
+  it('refuses a run’s clock minutes, and lets a red time’s be', () => {
+    const extra = '    at minute 1: full green c-ghjk, 9 min';
+    expect(() => blind([day('2026-12-25', false, extra), day('2026-12-26')])).toThrow(
+      'a run’s time by the clock',
+    );
+    const [text] = blind([
+      day('2026-12-25', false, 'c-ghjk, red 75 min'),
+      day('2026-12-26'),
+    ]).records;
+    expect(text).toContain('c-ghjk, red 75 min');
   });
 
   it('leaves what runs cost out of both when a day had no green full run', () => {
@@ -271,7 +289,7 @@ describe('blind', () => {
     const { records, left } = blind([red, day('2026-12-26')]);
     expect(left).toContain('what runs cost');
     for (const record of records) {
-      expect(record).toMatch(/c-[a-z]{4}, 9 min\n/);
+      expect(record).toMatch(/at minute 0: \S+ \S+ c-[a-z]{4}\n/);
       expect(record).not.toMatch(/job min|of a full run\n/);
     }
   });
@@ -288,7 +306,8 @@ describe('blind', () => {
     const both = blind([day('2026-12-25', true), day('2026-12-26', true)]);
     expect(both.left).toEqual([]);
     for (const text of both.records) {
-      expect(text).toContain('review PASS');
+      // Since the piece’s first run of the day, at 10:00.
+      expect(text).toContain('at minute 390: review PASS');
       expect(text).not.toContain('Left out');
     }
   });
