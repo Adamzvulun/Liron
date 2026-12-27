@@ -128,7 +128,8 @@ describe('the figure (#1054)', () => {
     const holding = paint({}, { pole: true });
     expect(holding).toContain(first(pole.average.pole).d);
     expect(holding).not.toContain(first(average.armL.front.shapes).d);
-    expect(paint()).toContain('<ellipse');
+    // city.css takes the press off the two shadows by this class (#1594).
+    expect(paint().match(/<ellipse [^>]*class="figure-shadow"/g)).toHaveLength(2);
     expect(paint({}, { shadow: false })).not.toContain('<ellipse');
   });
 
