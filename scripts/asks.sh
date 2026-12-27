@@ -7,12 +7,15 @@
 # A further work chat has a `part` instead: an open issue labeled `part`, with the same Next and
 # Session lines; `claim` takes one too (scripts/parts.sh, which sources this file, reads them).
 #
+# `check` names, among other faults, an ask in line or working without a plan. `planned` says whether
+# issues may be built (lead-guard.sh): exit 0 yes, 1 no (why on stdout), 2 GitHub can't be read.
+#
 # `facts` prints what GitHub says of this chat's own work (session-start.sh, after a compaction).
 #
 # The repository, labels, branches and check names are this repo's unless the project's settings say
 # others (load_settings below, for all these scripts). The labels named above are the usual ones.
 #
-# Usage: asks.sh list | front | part | line | check | claim <n> | facts
+# Usage: asks.sh list | front | part | line | check | planned <n>… | claim <n> | facts
 # ASKS_JSON: read the issues from this file instead of GitHub (tests).
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 
@@ -110,6 +113,15 @@ asks() {
 front='[.[] | select(.state == "open" or .state == "working")]
   | (map(select(.first)) + .)[0]'
 
+# Planned: a line `## The plan` (a date may follow) and, before the next `## ` heading, five list lines.
+# A quoted line starts with `>`, so it is neither.
+PLANNED='def planned:
+  reduce ((. // "") | split("\n")[] | rtrimstr("\r")) as $l ({in: false, n: 0, ok: false};
+    if $l | startswith("## ") then .in = ($l | test("^## The plan($|[^A-Za-z0-9_])")) | .n = 0
+    elif .in and ($l | test("^ *([0-9]+\\. |- \\[[ xX]\\])")) then .n += 1 | .ok = (.ok or .n >= 5)
+    else . end) | .ok;'
+NO_PLAN='has no plan: its text needs the heading "## The plan" with at least five checks in a numbered or tick-box list'
+
 # The line for GitHub's places (scripts/places.sh writes it, pulse.sh reads it): a public branch, so
 # anything but this shape is not read. `in_line`: who waits, in the order they go.
 PLACES='def n: type == "number" and . == floor and . >= 0 and . < 1e12;
@@ -175,15 +187,59 @@ line) # the session-start summary, from one read
   ;;
 check)
   all=$(asks) || die "can't read the issues"
-  faults=$(jq -r "($front | .number) as \$f
+  faults=$(jq -r --arg noplan "$NO_PLAN" "$PLANNED ($front | .number) as \$f
     | (map(select(.state == \"working\"))) as \$w
     | (if (\$w | length) > 1 then \"more than one is working: \" + (\$w | map(\"#\\(.number)\") | join(\", \")) else empty end),
       (\$w[] | select(.number != \$f) | \"#\\(.number) is working but #\\(\$f) is in front\"),
       (.[] | select((.state == \"waiting\" or .state == \"parked\") and .waits == \"\")
         | \"#\\(.number) is \\(.state) without a Waits for line\"),
-      (\$w[] | select(.next == \"\") | \"#\\(.number) is working without a Next line\")" <<<"$all") ||
+      (\$w[] | select(.next == \"\") | \"#\\(.number) is working without a Next line\"),
+      (.[] | select((.state == \"open\" or .state == \"working\") and (.body | planned | not))
+        | \"#\\(.number) \\(\$noplan)\")" <<<"$all") ||
     die "check failed"
   [ -z "$faults" ] || { echo "$faults"; exit 1; }
+  ;;
+planned)
+  shift
+  usage='usage: asks.sh planned <issue number>…'
+  [ $# -gt 0 ] || die "$usage"
+  for n; do [[ $n =~ ^[1-9][0-9]*$ ]] || die "$usage"; done
+  status=0
+  for n; do
+    # Up from the issue to its ask, until something of the owner's has a plan.
+    m=$n depth=0
+    while :; do
+      [ $((++depth)) -le 10 ] || die "#$n has too many parents"
+      one=$(get "issues/$m" '(.number | type) == "number" and (.labels | type) == "array"') ||
+        die "can't read issue #$m"
+      facts=$(jq -r --arg owner "$owner" --arg ask "$ask_label" --arg home "https://api.github.com/repos/$repo/issues/" "$PLANNED"'
+        if .pull_request != null then error("it is a pull request: name its issue") else . end
+        | (.parent_issue_url // "" | ascii_downcase) as $p | ($home | ascii_downcase) as $h
+        | (if $p == "" then "-" elif $p | startswith($h) then $p[($h | length):] else "" end) as $up
+        | if $up | test("^([0-9]+|-)$") | not then error("its parent is not an issue of this repository") else . end
+        | [((.user.login // "") | ascii_downcase) == $owner, any(.labels[]; .name == $ask), (.body | planned),
+           any((.body // "") | split("\n")[] | select(test("^ *>") | not); test("done when"; "i")), $up]
+        | @tsv' <<<"$one") || die "can't judge #$m"
+      read -r mine is_ask plan done_when up <<<"$facts"
+      [ "$m" != "$n" ] || own=$mine own_done=$done_when
+      if $mine && $plan; then break; fi
+      if $mine && $is_ask; then
+        echo "#$n can't be built yet: its ask #$m $NO_PLAN"
+      elif [ "$up" != - ]; then
+        m=$up
+        continue
+      elif ! $own; then
+        echo "#$n can't be built yet: no ask is above it, and it isn't the owner's ($owner), so nothing in it counts"
+      elif ! $own_done; then
+        echo "#$n can't be built yet: no ask is above it, and it has no “Done when” of its own"
+      else
+        break
+      fi
+      status=1
+      break
+    done
+  done
+  exit "$status"
   ;;
 claim)
   n=${2:-}
@@ -215,5 +271,5 @@ claim)
     die "claimed #$n, but couldn't write the role marker"
   echo "claimed #$n for $me"
   ;;
-*) die "usage: asks.sh list | front | part | line | check | claim <n> | facts [characters]" ;;
+*) die "usage: asks.sh list | front | part | line | check | planned <n>… | claim <n> | facts [characters]" ;;
 esac
