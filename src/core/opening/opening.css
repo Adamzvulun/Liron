@@ -38,7 +38,7 @@
     ),
     :has([role='alert']:not([hidden] *)):not(:has(.city))
   )
-  + .opening,
+  + .opening:not([data-fading]),
 .opening[data-leaving] {
   --go: running;
   --gone: opening-gone;
@@ -56,8 +56,16 @@
   --go: paused;
 }
 
-/* The app is there, its picture isn't: 1.5 seconds more, then the signs alone are better. */
-#root:has(.city):not(:has(.place-picture--in)) + .opening {
+/* The app is there, its picture isn't: 1.5 seconds more, then the signs alone are better. Not
+   while a waiting line is there, in READY's words (/admin's room, over the square), unless an
+   alert is. Once begun it finishes: public/first.js marks data-fading, so nothing that comes then,
+   the picture included, brings the drawing back. */
+#root:has(.city):not(:has(.place-picture--in)):is(
+    :not(:has([class*='__loading']:not([role='alert'], [hidden] *), .place-wait__line)),
+    :has([role='alert']:not([hidden] *))
+  )
+  + .opening,
+.opening[data-fading] {
   pointer-events: none;
   animation: opening-fade 0.3s 1.5s forwards;
 }
@@ -92,13 +100,16 @@ html:not([data-opening='none'])
       ),
       :has([role='alert']:not([hidden] *)):not(:has(.city))
     )
-  ):has(+ .opening:not([data-leaving])) {
+  ):has(+ .opening:not([data-leaving], [data-fading])) {
   visibility: hidden;
 }
 
 /* The square without its picture: hidden for as long as the drawing covers it, then its signs can
    be used. Important: theme.css takes every animation away under reduced motion. */
-#root:has(.city):not(:has(.place-picture--in)):has(+ .opening) {
+#root:has(.city):not(:has(.place-picture--in)):is(
+    :not(:has([class*='__loading']:not([role='alert'], [hidden] *), .place-wait__line)),
+    :has([role='alert']:not([hidden] *))
+  ):has(+ .opening) {
   animation: opening-reveal 0s 1.5s forwards !important;
 }
 
@@ -306,7 +317,12 @@ html:not([data-opening='none'])
     animation: 1ms forwards var(--gone, none) !important;
   }
 
-  #root:has(.city):not(:has(.place-picture--in)) + .opening {
+  #root:has(.city):not(:has(.place-picture--in)):is(
+      :not(:has([class*='__loading']:not([role='alert'], [hidden] *), .place-wait__line)),
+      :has([role='alert']:not([hidden] *))
+    )
+    + .opening,
+  .opening[data-fading] {
     animation: opening-fade 1ms 1.5s forwards !important;
   }
 

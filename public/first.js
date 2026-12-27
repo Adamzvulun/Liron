@@ -40,7 +40,7 @@ addEventListener('animationstart', function (e) {
   if (e.animationName === 'opening-gone') {
     e.target.setAttribute('data-leaving', '');
     e.target.setAttribute('aria-hidden', 'true');
-  }
+  } else e.target.setAttribute('data-fading', '');
   if (watch) watch.disconnect();
   give();
   refused = null;

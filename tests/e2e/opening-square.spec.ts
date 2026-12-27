@@ -372,6 +372,112 @@ test.describe('the square’s picture is late', () => {
   );
 });
 
+// The fade of a late picture, once begun, finishes: held halfway, then something makes the page ready.
+test.describe('the picture’s 1.5 seconds are over and the drawing is fading', () => {
+  /** Signed in at the square with its picture held. Notes how opaque the drawing is in every frame,
+   * and stops the fade halfway until the test lets it go on. */
+  async function fading(page: Page, { back = false } = {}) {
+    await signedIn(page);
+    await page.addInitScript(
+      ({ back }) => {
+        if (back) localStorage.setItem('waymark:opened', 'Mon Nov 02 2026');
+        const shows: number[] = [];
+        Object.assign(window, { shows });
+        const look = () => {
+          requestAnimationFrame(look);
+          const o = document.querySelector('.opening');
+          if (!o) {
+            if (shows.length) shows.push(0);
+            return;
+          }
+          const { visibility, opacity } = getComputedStyle(o);
+          shows.push(visibility === 'hidden' ? 0 : Number(opacity));
+        };
+        requestAnimationFrame(look);
+        addEventListener('animationstart', (e) => {
+          if (e.animationName !== 'opening-fade') return;
+          for (const a of document.getAnimations())
+            if ((a as CSSAnimation).animationName === 'opening-fade') {
+              a.pause();
+              a.currentTime = 1650;
+              Object.assign(window, { halfway: a });
+            }
+        });
+      },
+      { back },
+    );
+    const late = await hold(page, '**/assets/square-*.avif');
+    // The page's own load waits for the picture.
+    await page.goto('/', { waitUntil: 'commit' });
+    await page.waitForFunction(() => 'halfway' in window);
+    return late;
+  }
+
+  /** A few frames as it stands, then on to the end: it only ever went down, and it is gone. */
+  async function onlyGoes(page: Page) {
+    const frames = () =>
+      page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+    await frames();
+    await page.evaluate(() => (window as unknown as { halfway?: Animation }).halfway?.play());
+    await expect(drawing(page)).toHaveCount(0);
+    await frames();
+    const shows = await page.evaluate(() => (window as unknown as { shows: number[] }).shows);
+    expect(
+      shows.some((o) => o > 0 && o < 1),
+      'no frame of the fade was seen',
+    ).toBe(true);
+    const rose = shows.filter((o, i) => i > 0 && o > (shows[i - 1] ?? 1));
+    expect(rose, `the drawing came back up: ${shows.join(' ')}`).toEqual([]);
+    expect(shows.at(-1)).toBe(0);
+    await signs(page)
+      .or(page.getByRole('tablist', { name: 'Rooms' }))
+      .first()
+      .click({ trial: true });
+  }
+
+  for (const [visit, back] of [
+    ['a first visit', false],
+    ['a return visit', true],
+  ] as const) {
+    test(`the picture comes during it, on ${visit}`, async ({ page }) => {
+      const late = await fading(page, { back });
+      await expect(page.locator('html[data-back]')).toHaveCount(back ? 1 : 0);
+      await late.arrive();
+      await expect(picture(page)).toHaveClass('place-picture--in');
+      await onlyGoes(page);
+    });
+  }
+
+  test('a waiting line comes during it', async ({ page }) => {
+    await fading(page);
+    await page.evaluate(() => {
+      const line = document.createElement('p');
+      line.className = 'e2e__loading';
+      line.textContent = 'Waiting…';
+      document.getElementById('root')?.append(line);
+    });
+    await expect(page.getByText('Waiting…')).toBeVisible();
+    await onlyGoes(page);
+  });
+
+  test('the player walks into a hall during it', async ({ page }) => {
+    await fading(page);
+    await signs(page).click();
+    await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
+    await onlyGoes(page);
+  });
+
+  test('the picture comes after it: the drawing stays gone', async ({ page }) => {
+    const late = await fading(page);
+    await onlyGoes(page);
+    await late.arrive();
+    await expect(picture(page)).toHaveClass('place-picture--in');
+    await onlyGoes(page);
+  });
+});
+
 // The picture's own fade is off only while the drawing is there.
 test('the square’s picture keeps its own fade once the drawing has left, and back from a hall', async ({
   page,

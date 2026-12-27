@@ -519,7 +519,12 @@ const watchLine = (page: Page, line: string) =>
     const look = () => {
       requestAnimationFrame(look);
       const cover = document.querySelector('.opening');
-      if (cover && getComputedStyle(cover).visibility !== 'hidden') return;
+      if (
+        cover &&
+        !cover.hasAttribute('data-leaving') &&
+        getComputedStyle(cover).visibility !== 'hidden'
+      )
+        return;
       for (const p of document.querySelectorAll('#root p'))
         if (p.textContent.includes(line) && p.checkVisibility({ visibilityProperty: true }))
           Object.assign(window, { uncovered: true });
@@ -618,4 +623,52 @@ test('/admin doesn’t wait for a tab nobody sees', async ({ page }) => {
   await page.goto('/admin');
   await expect(page.getByRole('tablist')).toBeVisible();
   await expect(drawing(page)).toHaveCount(0);
+  await expect(page.locator('#admin-panel-Health .admin__loading').first()).toBeAttached();
+});
+
+// The square lies under the keeper’s sheet, and first.js asks for its picture early on / only: a
+// missing picture takes the drawing away only once no waiting line is left (#1620).
+test.describe('/admin with the square’s picture late', () => {
+  const LINES = ['Knocking at the door…', 'Counting the roads…'];
+
+  async function held(page: Page) {
+    await keeper(page);
+    // A listed keeper gets the room as a sheet over the square.
+    await page.route('**/rest/v1/rpc/admin_listed', (route) => route.fulfill({ json: true }));
+    for (const line of LINES) await watchLine(page, line);
+    await hold(page, '**/assets/square-*.avif');
+    const read = await hold(page, '**/rest/v1/rpc/admin_progress');
+    // The page’s own load waits for the picture.
+    await page.goto('/admin', { waitUntil: 'commit' });
+    await read.asked();
+    await expect(page.getByText('Counting the roads…')).toBeAttached();
+    await expect(page.locator('#root .city')).toBeAttached();
+    // Longer than the 1.5 seconds a missing picture gets, and the fade after them.
+    await page.waitForTimeout(2_500);
+    return read;
+  }
+
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    test(`the drawing stays for a read, motion: ${reducedMotion}`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion });
+      const read = await held(page);
+      await isUp(page);
+      await turnsLate(page);
+      await read.arrive();
+      await expect(drawing(page)).toHaveCount(0);
+      expect(await uncovered(page)).toBe(false);
+    });
+  }
+
+  test('an alert takes it away all the same', async ({ page }) => {
+    await held(page);
+    await page.evaluate(() => {
+      const alert = document.createElement('p');
+      alert.setAttribute('role', 'alert');
+      alert.textContent = 'Something failed.';
+      document.getElementById('root')?.append(alert);
+    });
+    await expect(drawing(page)).toHaveCount(0);
+    await expect(page.getByText('Something failed.')).toBeVisible();
+  });
 });

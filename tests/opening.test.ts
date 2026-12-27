@@ -37,7 +37,10 @@ describe('waiting lines under the gold drawing', () => {
     const copies = css.match(/:is\( ?:has\(> \*\).*?:not\(:has\(\.city\)\) ?\)/g) ?? [];
     expect(copies).toHaveLength(2);
     expect(copies[1]?.replace(/ /g, '')).toBe(copies[0]?.replace(/ /g, ''));
-    expect(css.match(/place-wait__line/g)).toHaveLength(2);
+    // READY's two, and the three rules for a picture that doesn't come.
+    const lines = css.match(/\[class\*='__loading'\][^)]*\), ?\.place-wait__line/g) ?? [];
+    expect(lines).toHaveLength(5);
+    expect(new Set(lines).size).toBe(1);
   });
 
   // The file goes out as written (vite.config.ts), and Chrome before 120 knows `-webkit-mask` only.
