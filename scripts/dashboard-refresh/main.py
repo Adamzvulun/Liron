@@ -190,10 +190,12 @@ def newest_transcript():
 
 # ---------------------------------------------------------------- which chats
 
-def wanted(rows, chats, listed):
+def wanted(rows, chats, listed, since):
     """Listed and not archived or changed since its row was last read; and any the page has as open or
     running that the list left out (a short list drops old chats). An ended chat already read: never.
-    Nor an idle one that was read idle, hasn’t moved and is on the page as that."""
+    Nor an idle one that was read idle, hasn’t moved and is on the page as that. Also one last read as
+    open that began before the oldest listed chat, out of the list’s sight: after a day unseen, and no
+    longer after a week (it is gone), counted to when the page was built (`since`)."""
     out = []
     for i, c in listed.items():
         r, k = rows.get(i), chats.get(i) or {}
@@ -206,8 +208,12 @@ def wanted(rows, chats, listed):
         if (c['status'] != ARCHIVED or not r or not (r.get('read') or r.get('known')) or not r.get('updated')
                 or ts(c['updated']) > ts(r['updated']) or k.get('running') or k.get('open')):
             out.append(i)
-    return out + [i for i, k in chats.items() if i not in listed and (k.get('running') or k.get('open'))
-                  and not rows.get(i, {}).get('ended')]
+    out += [i for i, k in chats.items() if i not in listed and (k.get('running') or k.get('open'))
+            and not rows.get(i, {}).get('ended')]
+    oldest = min((ts(c['created']) for c in listed.values()), default=since)
+    return out + [i for i, r in rows.items()
+                  if r.get('ended') is False and i not in listed and i not in chats and ts(r['created']) < oldest
+                  and DAY < since - max(r.get('seenAt', 0), r.get('readAt', 0)) < 7 * DAY]
 
 
 def gather(rows, full, since):
@@ -355,16 +361,10 @@ def which(a):
     print('summary: none' if written is None else f'summary: {max(0, int(time.time() - written)) // 60} min old')
     gather(rows, full, data['at'])   # an ended chat answered already needs no second call
     chats = {c['id']: c for c in data['chats']}
-    for i in wanted(rows, chats, listed):
+    for i in wanted(rows, chats, listed, data['at']):
         print(i)
-    # A list that reaches back past the page has every chat begun since. One read as open and older
-    # than the list is out of its sight: asked for after a day unseen, and given up after a week (it is
-    # gone, or past any limit), so the note can’t stay for good.
-    oldest = min((ts(c['created']) for c in listed.values()), default=data['at'])
-    unseen = any(r.get('ended') is False and i not in listed and i not in chats and ts(r['created']) < oldest
-                 and DAY < data['at'] - max(r.get('seenAt', 0), r.get('readAt', 0)) < 7 * DAY
-                 for i, r in rows.items())
-    if more and (unseen or all(ts(c['created']) > data['at'] for c in listed.values())):
+    # A list that reaches back past the page has every chat begun since.
+    if more and all(ts(c['created']) > data['at'] for c in listed.values()):
         print('note: there are chats past this list that may have changed: list again with a higher limit')
 
 
@@ -416,7 +416,7 @@ def run(a):
                     facts[key] = [w for w in facts[key] or [] if 'number' in w]
         now = ts(facts['at'])
 
-        before = wanted(rows, {c['id']: c for c in data['chats']}, listed)
+        before = wanted(rows, {c['id']: c for c in data['chats']}, listed, data['at'])
         fresh = gather(rows, full, data['at'])
         missed = [i for i in before if not (i in full and full[i]['at'] > data['at'])]
         if listed_at is None or listed_at <= data['at']:
