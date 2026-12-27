@@ -239,6 +239,9 @@ test.describe('the Market (#49)', () => {
     await failed;
     // The other drawings are not lost with it.
     await expectThing(page, 'robe');
+    // The line saying so moves the wares: no press lands for a moment (#1418).
+    await expect(page.getByText(/couldn’t be loaded/)).toBeVisible();
+    await page.waitForTimeout(450);
     const tarboosh = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
     await tarboosh.getByRole('button', { name: 'Buy Red tarboosh for 60 gold' }).click();
     await expect(page.getByText('Red tarboosh is yours.')).toBeVisible();

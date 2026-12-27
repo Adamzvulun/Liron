@@ -312,8 +312,9 @@ test.describe('trying a ware before buying it (#1280)', () => {
     await page.route(chair, (route) => route.abort());
     await page.route(tarboosh, (route) => route.abort());
     await page.goto('/market');
+    // Both kinds failed: one line says so for both (#1418).
     const line = page.getByText(
-      'The pictures for your house couldn’t be loaded. Check your connection.',
+      'Some of the wares’ pictures couldn’t be loaded. Check your connection.',
     );
     await expect(line).toBeVisible();
     // It moved the wares as it came: a tap in the next 400 ms is nobody’s.
@@ -638,6 +639,9 @@ test.describe('trying a ware before buying it (#1280)', () => {
     await page.route(/\/assets\/tarboosh-[^/]*\.json$/, (route) => route.abort());
     await page.goto('/market');
     await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    // The board’s own line moves the wares as it comes: no press lands for a moment (#1418).
+    await expect(page.locator('.market__lost')).toContainText('couldn’t be loaded');
+    await page.waitForTimeout(450);
     await button(page, 'Try it on: Red tarboosh').click();
     const dialog = page.getByRole('dialog', { name: 'Red tarboosh' });
     const again = dialog.getByRole('button', { name: 'Try again' });

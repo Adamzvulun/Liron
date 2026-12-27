@@ -948,9 +948,12 @@ test('a double tap on the Market’s sign buys nothing, a later tap on the price
     if (request.url().endsWith('/rpc/buy_item')) buys++;
   });
   const cdp = await page.context().newCDPSession(page);
-  for (const [gap, guarded] of [
-    [400, true],
-    [700, false],
+  // `guarded`: stopped by the sign’s guard. `taken`: the price takes it.
+  for (const [gap, guarded, taken] of [
+    [400, true, false],
+    // Past the sign’s half second, but in the stall’s first second (#1695).
+    [700, false, false],
+    [2000, false, true],
   ] as const) {
     await page.goto('/');
     const link = page.locator('a.city__place--market .city__plaque');
@@ -995,13 +998,15 @@ test('a double tap on the Market’s sign buys nothing, a later tap on the price
     await tap(first);
     await expect(page.locator('.market__buy').first()).toBeEnabled();
     await tap(first + gap);
-    // The second click was on a price, and the guard stopped it or let it be.
+    // The second click was on a price, and the sign’s guard stopped it or let it be.
     await expect.poll(async () => (await clicks())[1]).toEqual([true, guarded]);
-    if (guarded) {
+    if (taken) {
+      await expect.poll(() => buys).toBe(1);
+    } else {
+      // Long enough for a purchase to be asked for.
+      await page.waitForTimeout(600);
       expect(buys).toBe(0);
       await expect(page.getByText('900 gold', { exact: true })).toBeVisible();
-    } else {
-      await expect.poll(() => buys).toBe(1);
     }
   }
 });
