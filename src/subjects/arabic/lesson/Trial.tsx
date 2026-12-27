@@ -18,6 +18,7 @@ import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import { useAfresh } from '../../../core/road/roadHere.ts';
+import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 
 type Stage =
   | { kind: 'start' }
@@ -56,6 +57,12 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave?: () => void 
       live = false;
     };
   }, [api]);
+
+  // As in the lessons: a card that takes its button with it hands the focus to the new title.
+  const view = stage.kind === 'practice' ? stage.index : stage.kind;
+  useEffect(() => {
+    if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
+  }, [view]);
 
   if (failed) return <FailedCard>The inn’s ledger couldn’t be read.</FailedCard>;
   if (!progress || !words) return <p className="arabic__loading">Lighting the lamps…</p>;
@@ -171,7 +178,7 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave?: () => void 
       )}
       {stage.kind === 'result' && !replay && !onLeave && (
         <div className="lesson__card wood-board lesson__start">
-          <p className="lesson__kicker">{trial.name}</p>
+          <h2 className="lesson__kicker">{trial.name}</h2>
           <p className="arabic__pct">{Math.round(scoreOf(stage.answers) * 100)}%</p>
           {stage.passed ? (
             <>
