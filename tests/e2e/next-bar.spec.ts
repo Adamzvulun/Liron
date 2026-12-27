@@ -1675,9 +1675,10 @@ async function unsavedOnTheSquare(page: Page, beforePress?: () => Promise<void>)
   await cantKeep(page);
   let first: string | undefined;
   await page.route('**/rest/v1/rpc/save_session_on', (r) => {
-    const body = r.request().postData() ?? '';
-    first ??= /"p_session":"([^"]+)"/.exec(body)?.[1];
-    return first && body.includes(first) ? r.abort() : r.fallback();
+    // By its own id alone: a later save names this one in `p_on`, as a mark (#1698).
+    const { p_session } = r.request().postDataJSON() as { p_session: string };
+    first ??= p_session;
+    return p_session === first ? r.abort() : r.fallback();
   });
   // With no sound the run ends at once (reload-unsaved.spec.ts).
   await page.addInitScript(() => {

@@ -358,6 +358,8 @@ test('unsaved rounds in two other tabs: the warning speaks of tabs (#1414, 123)'
   for (const tab of tabs) await signedIn(tab, [], [], state);
   for (const tab of tabs.slice(0, 2)) {
     await tab.bringToFront();
+    // A switch asks only about what the device doesn’t keep (#1698).
+    await cantKeep(tab);
     await tab.route(rpc, (route) => route.abort());
     await tab.goto('/');
     await go(tab, '/signal-tower?open=koch&run=short');
@@ -430,9 +432,10 @@ for (const [width, height] of [
     // The first round’s report never gets through; a later one does (next-bar.spec.ts).
     let first: string | undefined;
     await page.route(rpc, (route) => {
-      const body = route.request().postData() ?? '';
-      first ??= /"p_session":"([^"]+)"/.exec(body)?.[1];
-      return first && body.includes(first) ? route.abort() : route.fallback();
+      // By its own id alone: a later save names this one in `p_on`, as a mark (#1698).
+      const { p_session } = route.request().postDataJSON() as { p_session: string };
+      first ??= p_session;
+      return p_session === first ? route.abort() : route.fallback();
     });
     const round = async () => {
       await page.getByRole('button', { name: 'Begin' }).click();
