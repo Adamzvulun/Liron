@@ -2,6 +2,11 @@
 # Planted bugs the tests must catch (#1089, docs/process/CI.md). Stryker plants one small bug at a
 # time in the files below and fails when too few make a test fail. No arguments: every listed file,
 # from scratch (a few minutes).
+#   planted-bugs.sh <file>…          only these listed files, and the canary below (#1738)
+#   planted-bugs.sh --moved <path>…  only names the listed files that these changed paths can move:
+#     the file itself, or a test that judges it. It does not see a change to anything else that can
+#     move a score (a module the file imports, `content/`, a test helper, the Vitest or Stryker
+#     config, this script): GitHub runs every file.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -54,6 +59,44 @@ declare -A ALSO=(
   [src/subjects/morse/qso/onAir.ts]="src/subjects/morse/qso/chatter.test.ts"
 )
 
+# The test files that judge one listed file, braces and all (Vitest reads them itself).
+tests_of() {
+  local tests=${ALSO[$1]-} beside=${1%.ts}.test.ts
+  if [[ -f $beside || ${2-} == named ]]; then tests="$beside${tests:+ $tests}"; fi
+  printf '%s' "$tests"
+}
+
+if [[ ${1-} == --moved ]]; then
+  shift
+  for file in "${files[@]}"; do
+    # Braces opened to single paths. `eval` reads only the lists above; a changed path is compared.
+    # `named`: the test beside counts even when this change deleted it.
+    eval "judges=($(tests_of "$file" named))"
+    for path in "$@"; do
+      for judge in "$file" "${judges[@]}"; do
+        if [[ $path == "$judge" ]]; then
+          echo "$file"
+          continue 3
+        fi
+      done
+    done
+  done
+  exit 0
+fi
+
+chosen=("${files[@]}")
+if (($#)); then
+  for file in "$@"; do
+    [[ " ${files[*]} " == *" $file "* ]] ||
+      { echo "Planted bugs: $file is not on the list in scripts/planted-bugs.sh." >&2; exit 1; }
+  done
+  # In the list's order, each once.
+  chosen=()
+  for file in "${files[@]}"; do
+    if [[ " $* " == *" $file "* ]]; then chosen+=("$file"); fi
+  done
+fi
+
 # The canary: the bug planted in this constant must be caught. A setup that switches bugs on only
 # after a file has loaded (Stryker's `testFiles`, ADR 0073) reports every constant as uncaught.
 canary=src/core/progress/economy.ts
@@ -64,14 +107,15 @@ out=reports/mutation
 rm -rf "$out"
 mkdir -p "$out"
 runs=()
-for file in "${files[@]}"; do
-  name=${file//\//-}
-  tests=${ALSO[$file]-}
-  beside=${file%.ts}.test.ts
-  if [[ -f $beside ]]; then tests="$beside${tests:+ $tests}"; fi
-  # Vitest reads the braces in these lists itself.
-  runs+=("$name" "$file" "$tests")
+for file in "${chosen[@]}"; do
+  runs+=("${file//\//-}" "$file" "$(tests_of "$file")")
 done
+# The canary's file is not among them: plant on its one line only.
+configs=("${chosen[@]}")
+if [[ " ${chosen[*]} " != *" $canary "* ]]; then
+  configs+=("$canary")
+  runs+=("${canary//\//-}" "$canary:$line-$line" "$(tests_of "$canary")")
+fi
 
 # Each run gets its own config, so the runs don't write over each other's reports and working copy.
 node -e '
@@ -89,14 +133,14 @@ node -e '
     config.ignorePatterns = [".stryker-tmp", "reports"];
     fs.writeFileSync(`${out}/${name}.config.json`, JSON.stringify(config));
   }
-' "$out" "${files[@]}"
+' "$out" "${configs[@]}"
 
 # Four runs at a time, one worker each: the runners have four cores. A run that fails fails the script.
 ran=0
 printf '%s\0' "${runs[@]}" | xargs -0 -n 3 -P 4 bash -c '
   PLANTED_TESTS=$4 npx --no-install stryker run "$1/$2.config.json" --mutate "$3" --concurrency 1 >"$1/$2.log" 2>&1
 ' _ "$out" || ran=$?
-for file in "${files[@]}"; do cat "$out/${file//\//-}.log" 2>/dev/null || true; done
+for file in "${configs[@]}"; do cat "$out/${file//\//-}.log" 2>/dev/null || true; done
 if ((ran)); then echo "Planted bugs: a Stryker run failed (its output is above)." >&2; exit 1; fi
 
 # Stryker has one threshold for a whole run; each file needs its own floor.
@@ -106,7 +150,7 @@ printf '%s\n' "${RULES[@]}" | node -e '
   const floors = new Map(fs.readFileSync(0, "utf8").trim().split("\n").map((l) => l.split(" ")));
   // Each file from its own run; a report that was not written stops the script here.
   const read = (file) => JSON.parse(fs.readFileSync(`${out}/${file.replaceAll("/", "-")}.json`, "utf8")).files[file];
-  const results = Object.fromEntries(files.map((f) => [f, read(f)]));
+  const results = Object.fromEntries([...new Set([...files, canary])].map((f) => [f, read(f)]));
   const planted = (results[canary]?.mutants ?? []).filter((m) => m.location.start.line === +line);
   let failed = !planted.length || planted.some((m) => m.status !== "Killed");
   if (failed) console.log(`LOW  the bug planted in ${canary}:${line} was not caught: trust no score here`);
@@ -136,4 +180,4 @@ printf '%s\n' "${RULES[@]}" | node -e '
   const output = process.env.GITHUB_OUTPUT;
   if (output) fs.appendFileSync(output, `result=${JSON.stringify(total)}\n`);
   process.exit(failed ? 1 : 0);
-' "$out" "$canary" "$line" "${files[@]}"
+' "$out" "$canary" "$line" "${chosen[@]}"
