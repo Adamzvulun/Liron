@@ -62,7 +62,13 @@ Private repository `waymark-memory`, beside this one ([how it is checked](../../
 
 Save with `scripts/memory.sh save "<message>"`. Mend a wrong or missing fact at once, noting why it was missed. Daily, answer a `fact-checker`'s twenty questions from your head, and have them scored. Tell the dispatcher a dropping or flat score, for the day's change.
 
-**The chat clears itself** (Adam, 2026-12-27) at a compaction, if all is saved ([how](../../../docs/process/RUNNING.md)): it is told so, and goes on from *In flight* in `now.md`, not to a new chat. So keep there the step in hand and the next, whom you wait for, and what you promised. After each of the first three clearings a `fact-checker` writes twenty questions, at least five on the work in hand, from the sources and the chat's log from before it. Under 20 right: mend each fact at its source and ask it again before anything that can't be undone. Under 18 twice: take `clear-itself.sh` out of the settings, for the ordinary summary, and tell Adam.
+**The chat clears itself** (Adam, 2026-12-27) at an automatic compaction, if all is saved ([how](../../../docs/process/RUNNING.md)): it is told so, and goes on from *In flight* in `now.md`, not to a new chat. Keep there the step in hand and the next, whom you wait for, and what you promised, and rewrite it whenever that changes.
+
+**Each of the first three clearings is tested,** before anything that can't be undone:
+1. A `fact-checker` writes twenty questions, at least five on the work in hand, from the sources and the chat's log from before the clearing (its brief names the time). The brief says: report only the questions, and keep the answers to yourself until mine come.
+2. Answer them from what you know, and send that to the same `fact-checker` (`SendMessage`) for the job *Score*.
+3. Log it with `scripts/memory.sh asked`, and note `Clearing <n> of 3 tested` in `now.md`.
+4. Under 20 right: mend each missing fact at its source, and ask it again. Under 18 twice: make an empty file `no-clearing` in the memory's folder and save, which brings back the ordinary summary, and tell Adam.
 
 ## Work an ask (work session)
 
