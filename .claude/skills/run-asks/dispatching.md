@@ -9,7 +9,7 @@ You run the work, so that Adam's chat hears only what is for him ([Who hears wha
 **The work session** is the chat the front ask's `Session` line names; if `none` or archived, the newest one `list_sessions` shows with the tags `waymark` and `ask-<n>`, no `part-<n>`, not archived. Send an idle one on: `Ask <n> is next: claim it and go on.` Open a new one only when there is none, it said `ready for the next session`, or the hourly check replaces it.
 
 1. `scripts/asks.sh front` for the number.
-2. `create_session` with `source_url` exactly as `git remote get-url origin` prints it, letter case included (`liron` and `Liron` differ), `source_revision` `refs/heads/dev`, `model` `opus`, `tags` `["waymark", "ask-<n>"]`, `title` `Waymark · at work (nothing to do here)`, and this prompt, with only the number filled in:
+2. `create_session` with `source_url` exactly as `git remote get-url origin` prints it, letter case included (`liron` and `Liron` differ), `source_revision` `refs/heads/dev`, `model` `opus`, `tags` `["waymark", "ask-<n>"]`, `title` `Waymark · at work (nothing to do here)`, and this prompt:
 
    ```
    You are a work session for Waymark. Your ask is issue #<n>.
@@ -24,7 +24,7 @@ You run the work, so that Adam's chat hears only what is for him ([Who hears wha
 
 ## More work sessions
 
-Each one after the first has a **part**: an open issue labeled `part`, not `ask`, that only its session writes once it has claimed it.
+Each one after the first has a **part**: an open issue labeled `part`, not `ask`, that only its session writes once claimed.
 
 1. **Is it worth it?** If one of these fails, the front desk tells Adam first: enough pieces that share no files with what is in hand (`scripts/parts.sh overlap`; what has no pull request yet, ask its session); merges that don't queue; usage that lasts the week.
 2. **Deal the pieces,** by files. Each has one owner: the `Pieces` line of a part, or of the ask for the first session. The line reads `#1160, #1003 claude/1003-tower-rooms`: a pull request, or an issue with its branch until it has one. A merged piece stays on it for a day. A started piece changes hands only when pushed, with a comment on its pull request that says what is done, found, unproven and waited for. Two pieces that share a file go to one session if they can; if not, name in both parts which goes first.
