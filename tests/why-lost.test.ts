@@ -280,6 +280,7 @@ beforeAll(() => {
         },
       ],
     ],
+    ['repos/Adamzvulun/Liron/pulls/', { changed_files: 2, additions: 10, deletions: 3 }],
   ];
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -326,6 +327,33 @@ describe('why-lost.ts', () => {
     expect(out).toContain('eleven is red');
     expect(out).toContain('draft cancelled');
     expect(out).toContain('Runs a merged piece: 0.5 (3 runs, 6 pieces)');
+  });
+  it('says each run’s minutes and each piece’s size, and unknown for what isn’t said', () => {
+    const timed = (id: number, from: string, to: string, more: object = {}) =>
+      job(id, 'all checks', 'success', to, { started_at: time(from), ...more });
+    const r = also([
+      'actions/runs/102/jobs',
+      {
+        jobs: [
+          timed(121, '01:10', '01:14'),
+          timed(122, '01:11', '01:19'),
+          // A second try, with the job it kept listed once more.
+          timed(123, '01:10', '01:14', { run_attempt: 2 }),
+          timed(124, '02:00', '02:05', { run_attempt: 2 }),
+        ],
+      },
+    ]);
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toContain(
+      '#11 merged 12-20 01:30: 3 run(s), 2 draft, 1 full, 1 red; 2 file(s), +10 -3',
+    );
+    expect(r.out).toContain('01:10 full green dddddddd, 14 min, 17 job min\n');
+    // Jobs with no start time.
+    expect(r.out).toContain('01:00 draft red dddddddd, minutes unknown\n');
+    const bare = also(['repos/Adamzvulun/Liron/pulls/', {}]);
+    expect(bare.out).toContain('1 red; size unknown');
+    expect(bare.out).toContain('the size of #11: GitHub gave no size');
+    expect(bare.status).toBe(2);
   });
   it('lists every wait: one given late, one at once, one given up and one still waiting', () => {
     expect(out).toContain('#31 full waited 10 min (asked 12-20 10:00, given 12-20 10:10)');
