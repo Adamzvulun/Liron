@@ -327,7 +327,8 @@
 
 /* A gold under the gold sign’s drawing, so its words read on it even where the drawing isn’t
    counted (a checker on a plain ground). Deeper than --gold, which dark wood keeps for drawings. */
-.deco__side .btn--main {
+/* Not while it is off: the dimmed drawing doesn’t cover the gold, which would show round it. */
+.deco__side .btn--main:not(:disabled, [aria-disabled='true']) {
   background-color: #c8902c;
   background-clip: padding-box;
 }

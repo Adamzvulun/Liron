@@ -50,6 +50,8 @@ Which ask is in front is worked out by a script, `scripts/asks.sh`, not by memor
 
 ## Sessions
 
+**Changed on 2026-12-27 (#1648):** the front desk now only talks to Adam, and a second chat, the dispatcher, opens and watches the work sessions. How it works today is in the skill `run-asks`.
+
 Adam, 2026-12-22: "The goal is that you can work autonomously for hours without my input. That means that you need to find a way to open new sessions. […] 300,000 tokens for auto compact is okay."
 
 - **The front desk** is the one chat Adam talks to. It saves asks, interviews him when he wants it, opens the work sessions, checks on them and reports. It never builds, so it stays light.

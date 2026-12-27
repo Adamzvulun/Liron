@@ -12,7 +12,11 @@ ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
 LOG="$ROOT/graphify-out/session-start.log"
 cd "$ROOT" || exit 0
 
-# a0. Compactions of this session, counted for keep-going.sh: at 2 it is time for a fresh one.
+# What `asks.sh claim` marked this chat as: work, front-desk, dispatcher or nothing yet.
+role=$(cat "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/waymark-session/role" 2>/dev/null)
+
+# a0. Compactions of this session, counted for keep-going.sh: at 2 it is time for a fresh one, for
+# the front desk at 8.
 # The hook's input is on stdin; never wait for one that isn't there.
 # A helper's compaction has the chat's session_id and an agent_id: not the chat's own, so not counted.
 input=''
@@ -26,8 +30,14 @@ if [ "$source" = compact ]; then
     count=$(cat "$common/waymark-session/compactions-$id" 2>/dev/null)
     [[ $count =~ ^[0-9]+$ ]] || count=0
     echo $((count + 1)) >"$common/waymark-session/compactions-$id"
-    [ "$count" -lt 1 ] ||
-      echo "Compacted $((count + 1)) times: once the step in hand is done, move to a fresh session."
+    limit=2 move='move to a fresh session'
+    replace='replace yourself (skill `run-asks`, *Replace the front desk or the dispatcher*)'
+    case $role in
+    dispatcher) move=$replace ;;
+    front-desk) limit=8 move=$replace ;;
+    esac
+    [ $((count + 1)) -lt "$limit" ] ||
+      echo "Compacted $((count + 1)) times: once the step in hand is done, $move."
   fi
 fi
 
@@ -47,20 +57,23 @@ fi
 
 # a2. Where there is a memory (scripts/memory.sh), every start of a chat prints it. Elsewhere, after
 # a compaction or a /clear the chat has only its summary, or nothing: print what GitHub says of its
-# own work. Before the slow steps, which neither needs.
+# own work. The dispatcher gets that even with a memory, which it only reads: its own `Next` is what
+# it needs then. Before the slow steps, which neither needs.
 # Claude Code keeps only a preview of output over 10,000 characters, so these get what the rules
 # leave, less 800 for the other lines.
 room=$((9200 - ${#rules}))
 [ "$room" -le 9000 ] || room=9000
-if [ -n "$source" ] && memory=$(bash "$ROOT/scripts/memory.sh" dir 2>/dev/null); then
+after=''
+case $source in compact | clear) after=1 ;; esac
+memory=''
+[ -z "$source" ] || memory=$(bash "$ROOT/scripts/memory.sh" dir 2>/dev/null) || memory=''
+if [ -n "$memory" ] && { [ "$role" != dispatcher ] || [ -z "$after" ]; }; then
   bash "$ROOT/scripts/memory.sh" show "$room" ||
     echo "The memory can’t be shown: read now.md and decisions.md in $memory before you go on."
-else
-  case $source in compact | clear)
-    ASKS_TIMEOUT=${ASKS_TIMEOUT:-4} bash "$ROOT/scripts/asks.sh" facts "$room" ||
-      echo "Facts from GitHub: can’t be read now. Check your summary against your ask or part issue before you go on."
-    ;;
-  esac
+elif [ -n "$after" ]; then
+  [ -z "$memory" ] || echo 'The front desk’s memory isn’t printed here: `scripts/memory.sh show 9000` shows it.'
+  ASKS_TIMEOUT=${ASKS_TIMEOUT:-4} bash "$ROOT/scripts/asks.sh" facts "$room" ||
+    echo "Facts from GitHub: can’t be read now. Check your summary against your ask or part issue before you go on."
 fi
 [ -z "$rules" ] || printf '%s\n' "$rules"
 
