@@ -657,13 +657,44 @@ describe('pulse.sh report: each reason', () => {
 
   it.each<[string, World]>([
     ['one waiting', { ...two, next: '#7 waits for Adam.' }],
-    ['one in line', { ...two, prs: [pr(7)], issues: [issue(8)], line: queued }],
+    ['one waiting and an empty line', { ...two, next: '#7 waits for Adam.', line: [] }],
   ])('STUCK: a quiet lead with a forgotten piece beside %s', (_, world) => {
     const out = report({ ...world, lead: stopped(90) });
     expect(out).toContain('FORGOT #8: not started');
     expect(out).toContain('STUCK: the lead has taken no step for 90 min');
     expect(out).not.toContain('lead quiet');
     expect(reason(out)).toBe('STUCK');
+  });
+
+  const elsewhere = [{ ...queued[0], pr: 99 }];
+  it.each<[string, World]>([
+    ['beside one in line', { ...two, prs: [pr(7)], issues: [issue(8)], line: queued }],
+    ['alone, while another chat’s is in line', { line: elsewhere }],
+  ])('says nothing of a quiet lead with a piece not started %s', (_, world) => {
+    const out = report({ ...world, lead: stopped(90) });
+    expect(out).toContain('not started');
+    expect(out).toContain('lead: last step 90 min before the report');
+    expect(out).not.toMatch(/STUCK|lead quiet/);
+  });
+
+  it('asks for a look at a quiet lead with one waiting and one not started while there is a line', () => {
+    const out = report({ ...two, next: '#7 waits for Adam.', line: elsewhere, lead: stopped(90) });
+    expect(out).toContain('FORGOT #8: not started');
+    expect(out).toContain(`  ${looks}`);
+    expect(out).not.toContain('STUCK');
+  });
+
+  it('STUCK: a quiet lead with a piece built and not reviewed beside one in line', () => {
+    const out = report({
+      pieces: '#7, #8',
+      prs: [pr(7), pr(8)],
+      issues: [],
+      heads: [{ piece: 8, sha: sha(8), need: 'review' }],
+      line: queued,
+      lead: stopped(90),
+    });
+    expect(out).toContain('FORGOT #8: not reviewed');
+    expect(out).toContain('STUCK: the lead has taken no step for 90 min');
   });
 
   it('asks for no second look at a lead already STUCK on an error', () => {

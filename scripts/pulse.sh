@@ -12,7 +12,8 @@
 #           standing in line for GitHub's places (places.sh) is PAUSED, not forgotten or stuck. STUCK
 #           too: a lead that ended in an API error, or took no step for over 40 minutes with no agent
 #           at work and a piece FORGOT, or none PAUSED or waiting. Quiet so long while a piece waits:
-#           not STUCK, a line says to look at the chat.
+#           not STUCK, a line says to look at the chat. While anyone stands in line, a piece not
+#           started doesn't count here: a chat starts nothing then.
 #   watch   for the dispatcher, in the background: ends with the report when something is newly wrong
 #           with a chat on two sends in a row, when dev's checkpoint is red, or when it can't look
 #           (three times in a row). STUCK, SILENT, FORGOT, OVER and a red dev again each hour they last.
@@ -445,10 +446,12 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
       | (if $p.lead.last == null then null else $at - $p.lead.last end) as $quiet
       # 40 minutes, not 60: watch can take 18 more to tell (two sends about 6 apart, then a look).
       | ($quiet != null and $quiet > 2400 and $running == 0 and $left != []) as $asleep
+      # While anyone stands in GitHub’s line a chat starts nothing new (run-asks): that is no sign it stopped.
+      | [$idle[] | select($w.line == [] or .step != "not started")] as $due
       | ($busy + if $p.lead.error == true then [{kind: "STUCK", who: "lead", step: "ended in an API error",
               line: "  STUCK: the lead ended in an API error"}]
-          elif $asleep and (any($idle[]; .kind == "FORGOT")
-              or (any($idle[]; .kind | IN("WAITING", "PAUSED")) | not))
+          elif $asleep and (any($due[]; .kind == "FORGOT")
+              or ($due != [] and (any($due[]; .kind | IN("WAITING", "PAUSED")) | not)))
             then [{kind: "STUCK", who: "lead", step: "no step for over 40 minutes",
               line: "  STUCK: the lead has taken no step for \($quiet | mins) min, and nothing explains it"}]
           else [] end) as $stuck
