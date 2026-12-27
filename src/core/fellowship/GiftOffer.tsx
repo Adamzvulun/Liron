@@ -15,6 +15,7 @@ export interface Giving {
 /** "Give to a friend" under one of the Market's wares. */
 export function GiftOffer({
   item,
+  day,
   name,
   price,
   affordable,
@@ -22,6 +23,8 @@ export function GiftOffer({
   onMoved,
 }: {
   item: string;
+  /** The stall’s day: what was said and opened for an earlier one goes. */
+  day: string;
   name: string;
   price: number;
   affordable: boolean;
@@ -43,6 +46,21 @@ export function GiftOffer({
   // The newest try, and who a gift has reached: an older try’s failure says nothing.
   const tries = useRef(0);
   const reached = useRef(new Set<string>());
+  // A gift still on its way keeps the list, so its answer has somewhere to be said.
+  const [shown, setShown] = useState(day);
+  if (day !== shown) {
+    setShown(day);
+    if (!busy) {
+      setOpen(null);
+      setSaid(null);
+      setGiven([]);
+    }
+  }
+  // Before the next effect: a new day scrolls nowhere.
+  useLayoutEffect(() => {
+    pressedAt.current = null;
+    reached.current.clear();
+  }, [day]);
 
   // The browser scrolls to hold on to what is below, moving the pressed place away: put the page
   // back, as far as its length allows. A gift's late answer keeps the browser's way.

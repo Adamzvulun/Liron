@@ -25,6 +25,13 @@ I checked; these points aren't settled by research I could find, so they're my c
 3. **Runs.** 1 minute of sound in groups of 5, from the unlocked characters. You type or tap as you hear. A character you don't catch can be skipped (space on a keyboard, the "–" button on a phone). A skip is always a miss; "?" is a character of its own from chapter V. Guessing is fine.
 4. **After each run:** your score, a side-by-side of what played and what you copied, and replay buttons for every miss. If you passed the gate, the next character is announced and the meeting starts.
 
+## The entrance test (#1549)
+For someone who already knows some Morse. While Morse isn't begun (two letters, never placed, no run, no trial: `notBegun`), lesson 1's start card offers **Start from the beginning** (what “Begin” was) and **I already know some**, which opens the door `?open=entrance` (`Entrance.tsx`, `entrance.ts`).
+- **The player picks the space between letters:** 6, 10 (chosen at first) or 15 words a minute; letters at 20. The lessons' ceiling for the letters open doesn't apply to the test.
+- **Up to 3 rounds of 30 letters,** 90% to pass. A round is about one chapter: 22 of its letters (each at least twice) and the last 8 before it, each once, so that every chapter counted as known has had all its letters played; chapter 1's round is all its own. Chapter 2 first; passed, then 4, and then 5 or (failed) 3; failed, then 1.
+- **The end** names the lesson they start at, its letter and why, or the last trial for someone who knows every letter. **Start here** places them (`place`) and saves the space chosen; **Start earlier** takes a chapter before it, or the very beginning. At the very beginning, however they got there, the space isn’t saved: they are a new player, at a new player’s 6.
+- **Nothing is saved or sent before that:** no reviews, ratings, XP, minutes or events. Morse is read again just before the save, and a player who has begun meanwhile is left as they are. A save that fails is dropped (`saveState(…, { keep: false })`), so it says so and can be tried again.
+
 ## Scoring and the gate
 - **Per character, like LCWO.** What you copied is aligned to what played (edit distance), so one missed character doesn't shift the rest out of line. Each played character counts as right or wrong.
 - **Run accuracy** = right ÷ played.
@@ -111,6 +118,7 @@ Adam approved the hall, the story text and the trial rewards on 2026-11-03.
   - The trial is 50 characters from all your letters, and passes at 90% or better.
   - Passing unlocks the next chapter's first letter and pays bonus XP: 50 for the Gatekeeper, 75 for the Warden of the Stair.
   - Failing costs only the attempt. The run still counts as practice (reviews, ratings, speed).
+- **A player placed further on** (`placed`, #1548) takes the trials of the chapters behind them when they like, from Your journey, in order (`?open=skipped`): the letters up to that chapter's end, the same XP and chest, and the lesson stays. A trial passed at the gate first gets its XP at once and its chest once those are passed. While placed, the rank panel has “Start from the beginning”: the lesson goes back to 1 and everything earned stays.
 - **Ranks don't come from trials.** They follow discovery 04 (Adam, 2026-11-03).
 
 ## Sending at the telegraph table (#35, #36, #37)
@@ -120,11 +128,22 @@ Built overnight on 2026-11-03 while Adam was away (his instruction: keep going a
   - Hold the space bar on a computer. Auto-repeat is ignored, and leaving the window lets the key go.
   - On a phone, hold the big brass key. It doesn't scroll, zoom or open a menu while you key.
   - The sidetone's oscillator runs the whole time and only its volume switches, with a ~5 ms edge. That's the shortest path from press to sound in the browser. Times come from the input events' own timestamps.
-- **The decoder** (#36, `send/decoder.ts`) reads every key-down as a dit or a dah, and every gap as an element, letter or word gap:
-  - It judges each one against your own dit, with gap cut-offs at 2 and 5 dits, between the standard 1:3:7.
-  - It re-reads the whole drill on every press. It sorts your key-downs into a short and a long group (two-means on their log lengths), so it finds your speed from the first dah and copes with dahs only twice a dit. Decoders that learn one element at a time can lock onto a wrong speed: a slow sender's first dit, read as a dah, teaches them a speed that's too fast.
-  - Until you've keyed both kinds, it uses your speed from the last drill (12 wpm the first time).
+- **The decoder** (#36, #1556) reads every key-down as a dit or a dah, and every gap as inside a letter, between letters or between words. Both are judged mostly against your own, with a few fixed limits.
+  - **A line is on the screen** (the drill, the Lamp Signal, the contacts, the finale; `send/asked.ts`): it is read from the first press on and a letter once read stays, but whether a press over 950 ms was a held key, and how long a first dit may be, is judged by all your presses so far, so a letter that hangs on such a press can still change. A press or gap that could honestly be read two ways is read as the letter asked for; one that couldn't stands as keyed (H for S, N for A, a missing dah). Words are never told apart by pauses: while keying, a space appears where the line’s next word is reached, and when the reading is final the letters read are shared out over the line’s words, so that as many words as possible are right (then the fewest letter edits). So a pause, however long, never costs a word, and one slip almost always costs one word (with an uneven hand, 2 of 1,572 simulated slips cost a second), except in the line’s first two letters, before any pause between letters has been heard. Keying a letter again after a wrong one counts as the same letter, unless it is what the screen now asks for; a letter that matches nothing never takes you back. A press over 950 ms is left out as a held key only if it is long for your hand: more than nine times your short presses or, on a line with no dit in it, with no other press at least half as long; a lone long press counts as a dah until another comes. The drill ends by itself only when the last letter of the line has been read right and the key has then rested for seven dits. A wrong last letter shows as wrong, and the drill waits for the right one or for Done. A code that is no letter reads as "–".
+  - **Free keying** (your own news, the wire; `send/decoder.ts`): it re-reads everything on every press, sorting your key-downs into a short and a long group (two-means on their log lengths). Letters part where your gaps fall into two groups (between 1.6 and 4.5 dits), or at 2 dits until they do. Words part at 5 dits. That moves only when all three of these hold, and then the shorter of your long pauses are read as between letters:
+    - your pauses over 5 dits outnumber your pauses between letters of 5 dits or less;
+    - the shortest pause over 5 dits is less than 1.45 times the longest of those (or there are none);
+    - your pauses over 5 dits are of two sizes, one at least 1.6 times the other (a very long pause counts as at most three times the middle one).
+  - The prices of this, each with what you would see:
+    - One word on its own with long pauses between its letters reads split, as in 2.5.0: `PARIS` keyed 7 dits apart reads `P A R I S`, and a quick first letter only makes it `PA R I S`.
+    - Wide-spaced words can read split after one quicker letter: `PARIS SEA` at 6 dits between letters and 12 between words reads whole, but with 4 dits after the `P` it reads `PA R I S S E A`.
+    - Long pauses between letters, with word pauses less than 1.6 times as long, read as separate letters, as in 2.5.0: `PARIS SEA` at 8 dits between letters and 12 between words reads `P A R I S S E A`.
+    - With no ordinary letter pause to compare, one long pause can read the others as between letters: `I A M` with 7 dits and then 14 reads `IA M`.
+    - A letter pause close to your word pauses can let a pause to think merge words: `U R OK` with 4.9 dits between `O` and `K` and 14 before them reads `UR OK`.
+    - A pause to think inside a word shows as a space, and if it was your only ordinary letter pause, others can go: `U R OK` with 14 dits between `O` and `K` reads `URO K`.
+    - While you key, spaces already shown can move: wide-spaced `PARIS SEA` shows `P A R I` before it shows `PARIS`.
   - Codes we don't teach read as "?".
+  - Your speed from the last drill (12 wpm the first time) is what it starts from: for a line on the screen only until the first letter is read, in free keying until you've keyed both a dit and a dah.
 - **Scoring:** the letters you keyed against what the tower read, with spaces ignored and the same alignment as the Koch runs. Each letter gets a **send** rating (Glicko, ADR 0010). XP is about 10 a minute.
 - **Your fist** (#37, `send/fist.ts`):
   - Five measures, each drawn as a gauge against its ideal: dah ÷ dit (ideal 3, fine 2.5–3.6), gaps inside letters (1 dit, fine 0.6–1.7), between letters (3, fine 2.3–4.5), between words (7, fine 5–10), and steadiness (how alike your dits and dahs are).

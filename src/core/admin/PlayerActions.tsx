@@ -31,7 +31,15 @@ type Result = { ok: boolean; text: string } | null;
 type Card = 'reset' | 'access' | 'delete';
 
 /** Always on the page, so a screen reader hears it fill. */
-function Answer({ id, result, ref }: { id: string; result: Result; ref?: Ref<HTMLDivElement> }) {
+export function Answer({
+  id,
+  result,
+  ref,
+}: {
+  id: string;
+  result: Result;
+  ref?: Ref<HTMLDivElement>;
+}) {
   return (
     <div id={id} ref={ref} className="admin-act__answer">
       <p role="status">{result?.ok ? result.text : ''}</p>
