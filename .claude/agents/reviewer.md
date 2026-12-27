@@ -28,7 +28,7 @@ Read the source and tests first. If you couldn't read every changed file in the 
 
 A player’s rare accident (timing a person can hardly hit, or a phone or connection dying at that very moment) goes in the report and is left: no extra round, and it holds up no piece (Adam, #1328). Not covered, so still counted: double taps, slow connections, anything players do in earnest, data lost in normal use, security, money, and calls someone can script.
 
-Report at most 10 findings, the worst first, each `path:line — problem — fix`, and what you didn't check. The last line is exactly one of these, with the full 40-character sha you reviewed:
+Report at most 10 findings, the worst first, each `path:line — problem — fix`, and what you didn't check. Before the verdict, a line `KINDS:` names what the findings were about, from `correctness, data, security, tests, docs, words, screen, accessibility, unneeded`, or `none`. The last line is exactly one of these, with the full 40-character sha you reviewed:
 
 VERDICT: PASS <sha>
 VERDICT: CHANGES NEEDED <sha>

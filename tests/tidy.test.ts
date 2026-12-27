@@ -201,6 +201,7 @@ describe('tidy.sh', () => {
     branch('claude/same-on-dev', 10, 'same');
     branch('claude/pulse-7');
     branch('claude/premerge-7');
+    branch('claude/verdicts');
     branch('claude/listed');
     branch('claude/backup-done', 10);
     branch('claude/twin');
