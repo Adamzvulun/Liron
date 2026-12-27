@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { execFile, execFileSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -441,4 +441,46 @@ describe.concurrent('the way out, and when there is nothing to run', () => {
     },
     SLOW,
   );
+});
+
+// #1539: the changed test files a second time, fourteen hours ahead of UTC.
+describe('--zone', () => {
+  // Noon UTC is the next day there: what turned `dev` red (#1527).
+  const utc = test(
+    '',
+    "it('counts the day', () => expect(new Date('2026-12-26T12:00:00Z').getDate()).toBe(26));",
+  );
+  const zone = (files: Record<string, string>) => {
+    const r = repo({ 'src/old.test.ts': utc });
+    const base = r.git('rev-parse', 'HEAD');
+    r.commit(files);
+    return spawnSync(process.execPath, [script, '--zone', base, 'HEAD'], {
+      cwd: r.dir,
+      encoding: 'utf8',
+      env: { ...process.env, TZ: 'UTC' },
+    });
+  };
+
+  it(
+    'fails on a changed test that only passes in UTC, and leaves an unchanged one alone',
+    () => {
+      const run = zone({ 'src/new.test.ts': utc });
+      expect(run.stdout + run.stderr).toContain('src/new.test.ts');
+      expect(run.stdout + run.stderr).not.toContain('src/old.test.ts');
+      expect(run.status).toBe(1);
+    },
+    SLOW,
+  );
+
+  it('passes and runs nothing when no unit test changed', () => {
+    const run = zone({ 'src/a.ts': 'export const a = 1;\n' });
+    expect(run.stdout).toContain('No unit test file changed');
+    expect(run.status).toBe(0);
+  });
+
+  it('is run by ci.yml on a pull request into dev, in the check job', () => {
+    const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+    const check = ci.slice(ci.indexOf('\n  check:'), ci.indexOf('\n  planted:'));
+    expect(check).toContain("node scripts/red-then-green.ts --zone 'HEAD^1' HEAD");
+  });
 });
