@@ -41,8 +41,8 @@ export function NotSaved({ api }: { api: SubjectApi }) {
         <div className="lesson__warning not-saved">
           <p role="alert">
             {status === 'kept'
-              ? 'Not saved yet. It’s kept on this device and saves by itself when you’re back online.'
-              : 'Not saved yet. Keep this page open: it saves by itself when you’re back online.'}
+              ? 'Not saved yet. It’s kept on this device, and Waymark tries again by itself.'
+              : 'Not saved yet. Keep this page open: Waymark tries again by itself.'}
           </p>
           <Button
             kind="plain"
