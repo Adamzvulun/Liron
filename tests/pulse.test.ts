@@ -604,10 +604,10 @@ describe('pulse.sh report: each reason', () => {
   it.each<[string, World]>([
     ['no agent at work', {}],
     ['only forgotten pieces', { ...built, heads: head('review') }],
-  ])('STUCK: a lead quiet for over an hour, with %s', (_, world) => {
-    const out = report({ ...world, lead: stopped(61) });
-    expect(out).toContain('STUCK: the lead has taken no step for 61 min, and nothing explains it');
-    expect(out).toContain('lead: last step 61 min before the report, no API error');
+  ])('STUCK: a lead quiet for over 40 minutes, with %s', (_, world) => {
+    const out = report({ ...world, lead: stopped(41) });
+    expect(out).toContain('STUCK: the lead has taken no step for 41 min, and nothing explains it');
+    expect(out).toContain('lead: last step 41 min before the report, no API error');
     expect(reason(out)).toBe('STUCK');
   });
 
@@ -638,9 +638,9 @@ describe('pulse.sh report: each reason', () => {
     expect(out).not.toContain('STUCK');
   });
 
-  it('is no alarm when a lead is quiet for an hour or less', () => {
-    const out = report({ lead: stopped(60) });
-    expect(out).toContain('lead: last step 60 min');
+  it('is no alarm when a lead is quiet for 40 minutes or less', () => {
+    const out = report({ lead: stopped(40) });
+    expect(out).toContain('lead: last step 40 min');
     expect(out).not.toContain('STUCK');
   });
 

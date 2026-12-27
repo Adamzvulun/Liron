@@ -10,8 +10,8 @@
 #   report  for the dispatcher: each work chat's reason (FINISHED, WAITING, FORGOT, STUCK, SILENT,
 #           UNKNOWN or WORKING) with the facts behind it; OVER: compacted more than twice. A piece
 #           standing in line for GitHub's places (places.sh) is PAUSED, not forgotten or stuck. STUCK
-#           too: a lead that ended in an API error, or took no step for over an hour with no agent at
-#           work and no piece PAUSED or waiting.
+#           too: a lead that ended in an API error, or took no step for over 40 minutes with no agent
+#           at work and no piece PAUSED or waiting.
 #   watch   for the dispatcher, in the background: ends with the report when something is newly wrong
 #           with a chat on two sends in a row, when dev's checkpoint is red, or when it can't look
 #           (three times in a row). STUCK, SILENT, FORGOT, OVER and a red dev again each hour they last.
@@ -442,11 +442,12 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
       | ($p.agents | length) as $running
       # A lead that waits to be woken is quiet: only with nobody and nothing to wake it has it stopped.
       | (if $p.lead.last == null then null else $at - $p.lead.last end) as $quiet
+      # 40 minutes, not 60: watch can take 18 more to tell (two sends about 6 apart, then a look).
       | ($busy + if $p.lead.error == true then [{kind: "STUCK", who: "lead", step: "ended in an API error",
               line: "  STUCK: the lead ended in an API error"}]
-          elif $quiet != null and $quiet > 3600 and $running == 0 and $left != []
+          elif $quiet != null and $quiet > 2400 and $running == 0 and $left != []
               and (any($idle[]; .kind | IN("WAITING", "PAUSED")) | not)
-            then [{kind: "STUCK", who: "lead", step: "no step for over an hour",
+            then [{kind: "STUCK", who: "lead", step: "no step for over 40 minutes",
               line: "  STUCK: the lead has taken no step for \($quiet | mins) min, and nothing explains it"}]
           else [] end) as $stuck
       | (if $stuck != [] then "STUCK"
