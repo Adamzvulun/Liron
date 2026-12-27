@@ -126,6 +126,9 @@ const job = (conclusion: string, name = 'checkpoint', run_attempt = 1) => ({
 type World = {
   pieces?: string;
   next?: string;
+  // The `Rests until` line of the chat’s ask, or of its part.
+  rests?: string;
+  part?: boolean;
   prs?: ReturnType<typeof pr>[];
   issues?: object[];
   refs?: string[];
@@ -165,12 +168,18 @@ function answers(w: World) {
     status: w.checks === 'running' ? 'in_progress' : 'completed',
     conclusion: w.checks === 'red' ? 'failure' : 'success',
   };
-  const ownerIssue = owner(w.pieces ?? '#7', w.next);
+  const asked = owner(w.pieces ?? '#7', w.next);
+  const line = w.rests === undefined ? '' : `- **Rests until:** ${w.rests}\n`;
+  const ownerIssue = {
+    ...asked,
+    body: asked.body + line,
+    ...(w.part && { labels: [{ name: 'part' }] }),
+  };
   const checkpoint = w.checkpoint ?? 'success';
   const checkpoints = w.checkpoints ?? [{ id: 5, conclusion: checkpoint, jobs: [job(checkpoint)] }];
   return {
-    'labels=ask&': [ownerIssue],
-    'labels=part&': [],
+    'labels=ask&': w.part ? [] : [ownerIssue],
+    'labels=part&': w.part ? [ownerIssue] : [],
     'pulls?state=open': prs,
     'issues?state=open&per_page': [ownerIssue, ...(w.issues ?? [issue(7)])],
     'matching-refs': (w.refs ?? []).map((ref) => ({
@@ -731,6 +740,72 @@ describe('pulse.sh report: each reason', () => {
     const dir = checkout();
     serve(dir, { 'labels=ask&': [owner('#7')], 'labels=part&': [] });
     expect(run(dir, ['report'])).toMatchObject({ status: 2, stdout: '' });
+  });
+});
+
+// A chat that waits for another may rest: its ask or part says until when, and what for.
+describe('pulse.sh report: a resting chat', () => {
+  const stamp = (minutes: number) =>
+    `${new Date((now() + minutes * 60) * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+  const quiet = { last: ago(50), error: false };
+  const waiting: World = { next: '#7 waits for Adam.' };
+  const good = `${stamp(30)}, for #1721 to merge`;
+
+  it.each<[string, World]>([
+    ['with nothing that explains it', {}],
+    ['while its pieces wait', waiting],
+    [
+      'with a forgotten piece beside a waiting one',
+      { ...waiting, pieces: '#7, #8', issues: [issue(7), issue(8)] },
+    ],
+  ])('says nothing of a quiet lead whose ask or part rests, %s', (_, world) => {
+    for (const part of [false, true]) {
+      const out = report({ ...world, part, rests: good, lead: quiet });
+      expect(out).toContain(`  resting until ${stamp(30)}\n`);
+      expect(out).not.toMatch(/lead has taken no step|lead quiet|STUCK|1721/);
+    }
+  });
+
+  it.each<[string, string | undefined]>([
+    ['there is none', undefined],
+    ['its time has passed', `${stamp(-1)}, for #7`],
+    ['it lies over 55 minutes ahead', `${stamp(60)}, for #7`],
+    ['it names nothing to wait for', stamp(30)],
+    ['it can’t be read', '2026-02-30 19:00 UTC, for #7'],
+    ['it is shell', '$(touch ran) UTC, for #7'],
+  ])('alarms as before when %s', (_, rests) => {
+    const alone = report({ rests, lead: quiet });
+    expect(alone).toContain('STUCK: the lead has taken no step for 50 min');
+    expect(reason(alone)).toBe('STUCK');
+    const waits = report({ ...waiting, part: true, rests, lead: quiet });
+    expect(waits).toContain('lead quiet for 50 min while its pieces wait');
+    expect(alone + waits).not.toContain('resting');
+  });
+
+  it('still tells of an API error and of a stuck helper', () => {
+    const failed = report({ rests: good, lead: { last: ago(50), error: true } });
+    expect(failed).toContain('STUCK: the lead ended in an API error');
+    const helper = report({ rests: good, lead: quiet, agents: [agent(7, { last: ago(20) })] });
+    expect(helper).toContain('STUCK: builder on #7, silent for 20 min');
+    expect(reason(helper)).toBe('STUCK');
+  });
+
+  it('takes no other chat’s line', () => {
+    const dir = checkout();
+    const said = answers({ rests: good, lead: quiet });
+    const other = issue(1081, '- **Session:** session_them\n- **Pieces:** #8\n', ['part']);
+    serve(dir, {
+      ...said,
+      'labels=part&': [other],
+      'contents/pulse.json?ref=claude/pulse-1081':
+        said['contents/pulse.json?ref=claude/pulse-1080'],
+      'contents/lead.json?ref=claude/pulse-1081': said['contents/lead.json?ref=claude/pulse-1080'],
+      'issues?state=open&per_page': [...said['issues?state=open&per_page'], issue(8)],
+    });
+    const out = run(dir, ['report']).stdout;
+    const [mine, theirs] = out.split('part #1081:');
+    expect(mine).not.toContain('STUCK');
+    expect(theirs).toContain('STUCK: the lead has taken no step for 50 min');
   });
 });
 

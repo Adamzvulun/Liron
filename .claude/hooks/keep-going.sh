@@ -110,27 +110,17 @@ next=$(jq -r .next <<<"$ask")
 session=$(jq -r .session <<<"$ask")
 [ "$role" != front-desk ] || [ "$(cat <&4)" = "$me" ] || exit 0
 
-# A work chat that waits for another may stop, when its ask or part ($1) says until when, at most 55
-# minutes ahead, and what for (skill run-asks). Otherwise it is held, and `unfit` says what is wrong
-# with a line that is there. The line is GitHub text: matched and compared, never run or printed.
+# A work chat that waits for another may stop, when its ask or part ($1) says until when and what
+# for (skill run-asks; asks.sh judges the line). Otherwise it is held, and `unfit` says what is wrong
+# with a line that is there.
 rest() {
-  local line until end now
+  local until
   unfit=
   case $role in front-desk | dispatcher) return ;; esac
   [ "$compactions" -lt 2 ] || return 0
-  line=$(jq -r '.rests // empty' <<<"$1")
-  [ -n "$line" ] || return 0
-  unfit='can’t be read (write `YYYY-MM-DD HH:MM UTC, for <what>`)'
-  [[ $line =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9]{2}:[0-9]{2})\ UTC($|,.*) ]] || return 0
-  until=${BASH_REMATCH[1]} line=${BASH_REMATCH[2]}
-  # A date that doesn't exist fails here, or comes back as another one.
-  end=$(date -u -d "$until UTC" +%s 2>/dev/null) && [ "$(date -u -d "@$end" '+%F %H:%M')" = "$until" ] || return 0
-  now=$(date +%s)
-  [[ $now =~ ^[0-9]+$ ]] || return 0
-  if ! [[ $line =~ ^,\ for\ .*[[:alnum:]] ]]; then unfit='names nothing to wait for after `for`'
-  elif [ "$end" -le "$now" ]; then unfit='has passed'
-  elif [ $((end - now)) -gt 3300 ]; then unfit='is more than 55 minutes ahead'
-  else note "resting until $until UTC"; fi
+  until=$(jq -r '.rests.until? // empty' <<<"$1")
+  [ -z "$until" ] || note "resting until $until"
+  unfit=$(jq -r '.rests.unfit? // empty' <<<"$1")
 }
 unfit_line() { [ -z "$unfit" ] || echo "The **Rests until** line doesn't let you stop: it $unfit."; }
 
