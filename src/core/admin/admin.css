@@ -917,7 +917,7 @@
   border-top: 1px solid var(--ink);
 }
 
-.admin-need button {
+.admin-need li button {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -931,7 +931,7 @@
   text-align: left;
 }
 
-.admin-need button:focus-visible {
+.admin-need li button:focus-visible {
   outline: var(--outline-ui);
   outline-offset: 2px;
 }
@@ -1004,6 +1004,22 @@
     border-top: 0;
     border-left: 1px solid var(--ink);
     padding-left: 16px;
+  }
+
+  /* Five and more: in two columns, rather than in narrow ones or off the screen (#1415). */
+  .admin-need ul:has(li:nth-child(5)) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+
+  .admin-need ul:has(li:nth-child(5)) li:nth-child(odd) {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .admin-need ul:has(li:nth-child(5)) li:nth-child(n + 3) {
+    border-top: 1px solid var(--ink);
   }
 
   .admin-home__charts {
@@ -1171,7 +1187,8 @@
 }
 
 /* Still red while it waits; it fades as much as every other disabled button. */
-.admin-danger__go:disabled {
+.admin-danger__go:disabled,
+.admin-danger__go[aria-disabled='true'] {
   background: var(--ember-ink);
 }
 
@@ -1287,6 +1304,11 @@
   text-align: right;
 }
 
+/* The door’s one failed check stands off the sheet’s edges (#1415). */
+.admin-door {
+  padding: var(--space-4) var(--space-3);
+}
+
 /* The wood is a border image, which a contrast check can't see: the same wood as a color under it. */
 .btn.admin-retry {
   background-color: var(--board);
@@ -1302,6 +1324,11 @@
 
 .admin-switch .settings__switch:focus-visible {
   outline: var(--outline-ui);
+}
+
+/* A long link in the message that is up breaks, rather than slide Tools (#1415). */
+.admin-message__up {
+  overflow-wrap: anywhere;
 }
 
 .admin-services + div {
@@ -1344,8 +1371,11 @@
   .admin-card__top > div {
     flex-basis: 100%;
   }
+}
 
-  /* Three columns don’t fit: each step, then its figures under it. */
+/* Three columns don’t fit: each step, then its figures under it. Sooner than the rest: a long step
+   title slid Home from 13em on (#1415). A 320 px screen at the usual size is over 15em. */
+@container (max-width: 15em) {
   .admin-progress .admin-progress__table,
   .admin-progress .admin-progress__table :is(caption, tbody, tr, th, td) {
     display: block;

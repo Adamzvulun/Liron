@@ -129,6 +129,8 @@ export interface TestRoad {
   seed(n: number): unknown;
   /** Door id to its highest level. */
   levels: Readonly<Record<string, number>>;
+  /** Door id to its name in the hall. */
+  doorNames?: Readonly<Record<string, string>>;
 }
 
 /** What the milestone check asks of a subject (docs/game/milestone-check.md). */
