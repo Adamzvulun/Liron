@@ -5,7 +5,9 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -753,5 +755,50 @@ describe('dashboard-refresh.sh run', () => {
     expect(out.status, out.stdout).toBe(1);
     expect(out.stderr).toContain('not ignored');
     expect(snapshot(inside)).toEqual(before);
+  });
+
+  it('refuses when a later file of the page links into the checkout', () => {
+    const t = setup();
+    const file = join(t.page, 'source', 'data.json');
+    const moved = join(t.dir, 'data.json');
+    renameSync(file, moved);
+    symlinkSync(moved, file);
+    t.talk(...answers());
+    const before = [snapshot(t.page), readFileSync(moved, 'utf8')];
+    const out = t.refresh('run');
+    expect(out.status, out.stdout).toBe(1);
+    expect(out.stderr).toContain('not ignored');
+    expect([snapshot(t.page), readFileSync(moved, 'utf8')]).toEqual(before);
+  });
+});
+
+// The rule that keeps private numbers out of the public repo, asked about several paths at once.
+describe('dashboard.sh --check', () => {
+  const dashboard = join(import.meta.dirname, '..', 'scripts', 'dashboard.sh');
+
+  it('refuses the lot for one tracked path, wherever it stands among them, and names it', () => {
+    const t = setup();
+    const bad = join(t.dir, 'bad.json');
+    const [a, b] = [join(t.home, 'a.json'), join(t.home, 'b.json')];
+    const check = (paths: string[]) =>
+      spawnSync(
+        dashboard,
+        paths.flatMap((p) => ['--check', p]),
+        { cwd: t.dir, encoding: 'utf8', timeout: 60_000 },
+      );
+    expect(check([a, b]).status).toBe(0);
+    // Asked about nothing, it refuses rather than pass.
+    for (const nothing of [['--check'], ['--check', '']]) {
+      expect(spawnSync(dashboard, nothing, { cwd: t.dir, encoding: 'utf8' }).status).toBe(2);
+    }
+    for (const paths of [
+      [bad, a, b],
+      [a, bad, b],
+      [a, b, bad],
+    ]) {
+      const out = check(paths);
+      expect(out.status, out.stderr).toBe(2);
+      expect(out.stderr).toContain(`${bad} is in a git worktree and not ignored`);
+    }
   });
 });
