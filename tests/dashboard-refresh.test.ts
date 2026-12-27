@@ -5,7 +5,9 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -604,6 +606,20 @@ describe('dashboard-refresh.sh run', () => {
     expect(out.status, out.stdout).toBe(1);
     expect(out.stderr).toContain('not ignored');
     expect(snapshot(inside)).toEqual(before);
+  });
+
+  it('refuses when a later file of the page links into the checkout', () => {
+    const t = setup();
+    const file = join(t.page, 'source', 'data.json');
+    const moved = join(t.dir, 'data.json');
+    renameSync(file, moved);
+    symlinkSync(moved, file);
+    t.talk(...answers());
+    const before = [snapshot(t.page), readFileSync(moved, 'utf8')];
+    const out = t.refresh('run');
+    expect(out.status, out.stdout).toBe(1);
+    expect(out.stderr).toContain('not ignored');
+    expect([snapshot(t.page), readFileSync(moved, 'utf8')]).toEqual(before);
   });
 });
 
