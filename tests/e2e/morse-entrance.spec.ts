@@ -88,7 +88,7 @@ function writes(page: Page) {
   return sent;
 }
 type Sent = ReturnType<typeof writes>;
-const SAVE = /\/rpc\/(save_session|save_subject_state)$/;
+const SAVE = /\/rpc\/(save_session_on|save_state_on)$/;
 
 /** One save, of the place, and nothing paid, reviewed or counted with it. */
 async function savedOnce(page: Page, sent: Sent, place: Record<string, unknown>) {
