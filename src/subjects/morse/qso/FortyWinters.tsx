@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PlayAgainButtons } from '../../../core/road/PlayAgainButtons.tsx';
 import { usePlayingAgain } from '../../../core/road/replay.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { lessonNow } from '../../../core/pause.ts';
 import { FinalePicture } from '../../../core/places/FinalePicture.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { parseProgress, type MorseProgress } from '../lesson/progress.ts';
@@ -74,7 +75,7 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
     void audio()?.tone.unlock();
     const message = pickMessage(last.current);
     last.current = message.id;
-    setStage({ kind: 'hear', message, started: performance.now() });
+    setStage({ kind: 'hear', message, started: lessonNow() });
   };
 
   const finish = (s: Extract<Stage, { kind: 'key' }>, text: string, ditMs: number) => {
@@ -90,7 +91,7 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
     });
     // The pass is kept only once it is saved: a retry after a failed save must still send the
     // finale's event, or the lens and the title would never come.
-    reportFinale(api, progress, next, result, (performance.now() - s.started) / 1000).then(
+    reportFinale(api, progress, next, result, (lessonNow() - s.started) / 1000).then(
       () => {
         setProgress(next);
         setSaveFailed(false);
@@ -274,14 +275,14 @@ function Missed({
 /** The finale screen: worth reaching. */
 function Finale({ xp, onRoom }: { xp: number; onRoom?: () => void }) {
   // Opened by the keeper (#1554): nothing is won, so nothing is claimed.
-  const opened = usePlayingAgain() !== null;
+  const replay = usePlayingAgain() !== null;
   return (
     <div className="lesson__card wood-board finale__card">
       <FinalePicture place="beacon" light="light" alt={FINALE_STORY.screen} />
       <p className="lesson__kicker">The Silent Beacon · the end of the road</p>
       <h2 className="lesson__title">{FINALE_STORY.title}</h2>
       <p className="finale__epilogue">{FINALE_STORY.epilogue}</p>
-      {!opened && (
+      {!replay && (
         <>
           <p className="finale__reward">
             You are <strong>Keeper of the Hour</strong>. The beacon lens is in your wardrobe.

@@ -12,6 +12,9 @@ export const lessonsPaused = () => depth > 0;
 /** Milliseconds of `performance.now()`, less the time spent paused. */
 export const lessonNow = () => (depth ? since : performance.now()) - lost;
 
+/** An event’s `timeStamp`, on `performance.now()`’s clock, brought to the lesson clock. */
+export const lessonAt = (stamp: number) => stamp - (performance.now() - lessonNow());
+
 /** Told each time lessons pause or go on. Returns the way to stop being told. */
 export function onPause(follow: (paused: boolean) => void): () => void {
   followers.add(follow);
