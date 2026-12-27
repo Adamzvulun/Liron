@@ -438,6 +438,13 @@ describe('agent guard', () => {
     ['Glob', { pattern: '/version' }],
     ['Glob', { pattern: `${links}/top/version` }],
     ['Glob', { pattern: 'docs/..' }],
+    // An absolute pattern, or one ending in /, is refused whole: the folder goes in path.
+    ['Glob', { pattern: '/version/' }],
+    ['Glob', { pattern: '/version/.' }],
+    ['Glob', { pattern: '//version' }],
+    ['Glob', { pattern: 'top/version/', path: links }],
+    ['Glob', { pattern: `${root}/docs/**/*.md` }],
+    ['Glob', { pattern: `${root}/docs/process/CI.md` }],
   ])('refuses the reading agents %s %o', (tool, input) => {
     for (const agent of [...readers, 'researcher']) expect(call(agent, tool, input), agent).toBe(2);
   });
@@ -481,11 +488,11 @@ describe('agent guard', () => {
         ['Grep', { pattern: '/proc/.*' }],
         ['Grep', { pattern: 'a|b', path: '/home/user/review-1/src', glob: '*.ts' }],
         ['Glob', { pattern: '**/*.{ts,tsx}' }],
-        ['Glob', { pattern: `${root}/docs/**/*.md` }],
+        ['Glob', { pattern: 'docs/**/*.md', path: root }],
         ['Glob', { pattern: '*.md', path: '/home/user/memory' }],
         ['Glob', { pattern: 'package.json' }],
         ['Glob', { pattern: 'docs/process/CI.md' }],
-        ['Glob', { pattern: `${root}/docs/process/CI.md` }],
+        ['Glob', { pattern: 'docs/process/CI.md', path: root }],
       ] as const)
         expect(call(agent, tool, input), `${agent}: ${tool}`).toBe(0);
   });

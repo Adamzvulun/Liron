@@ -117,15 +117,13 @@ Read | Grep | Glob)
   [[ $path != '~' && $path != '~/'* ]] || path=$HOME${path:1}
   path=${path:-.}
   check yes "$cwd" "$path" "${raw:-.}"
-  # Its pattern is judged by the folder written out before its first wildcard, or before its last name
-  # when it has none: the tool searches that folder at any depth.
+  # A Glob pattern is relative, and the folder goes in path: how the tool splits an absolute one isn't ours to copy.
   if [ "$tool" = Glob ]; then
     glob=$(jq -r ".tool_input.pattern // \"\" | $trim" <<<"$input") || deny "no readable pattern"
-    [[ $glob != '~'* && ! $glob =~ \{[^}]*(/|\.\.) && $glob != *\\* ]] || deny "no ~ or backslash, and no / or .. inside { }: write the folder in path"
+    [[ $glob != [~/]* && $glob != */ && ! $glob =~ $up && ! $glob =~ \{[^}]*(/|\.\.) && $glob != *\\* ]] ||
+      deny "write the folder in path, and a relative pattern: no ~, backslash or .., no / at either end or inside { }"
     folder=${glob%%[*?[\{]*}
-    folder=${folder%"${folder##*/}"}
-    [[ ! ${glob:${#folder}} =~ $up ]] || deny "no .. at the end or after a wildcard: write that folder in path"
-    case "$folder" in '') ;; /*) check yes "$folder" ;; *) check yes "$path/$folder" ;; esac
+    check yes "$path/${folder%"${folder##*/}"}"
   fi
   exit 0
   ;;
