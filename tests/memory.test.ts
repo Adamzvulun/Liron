@@ -712,6 +712,21 @@ describe('memory.sh score', () => {
     expect(run(repo).line.slice(5, 7)).toEqual(['0', '0']);
   });
 
+  it('reads only the end of a long log, and says so when that isn’t 48 hours', () => {
+    const repo = setup();
+    const end = { MEMORY_LOG_BYTES: '2000' };
+    const filler = { type: 'attachment', text: 'x'.repeat(3000) };
+    repo.log(said('Long ago in the file'), call('a', 10), filler, call('b', 5));
+    const short = repo.runWith(end, 'score');
+    expect(short.stdout).toContain('Calls: 1, tokens re-read: 5.');
+    expect(short.stdout).toContain('doesn’t reach back 48 hours');
+    expect(short.status).toBe(2);
+    repo.log(filler, { type: 'attachment', timestamp: ago(49 * 60) }, call('c', 7));
+    const long = repo.runWith(end, 'score');
+    expect(long.stdout).not.toContain('doesn’t reach back');
+    expect(long.status).toBe(0);
+  });
+
   it('says unknown, not 0, with no log and with GitHub down', () => {
     const repo = setup();
     repo.fake('gh', 'exit 1');
@@ -968,11 +983,58 @@ describe('the front desk clears itself', () => {
     const next = after(repo);
     expect(next).toContain(CLEARED);
     expect(next).toContain('Don’t replace yourself');
+    expect(next).toContain('go on from *In flight* in `now.md`');
+    expect(next).toContain('read that file in full if it is cut here');
+    expect(next).toContain('first three clearings is tested before anything that can’t be undone');
+    expect(next).toContain('skill `run-asks`, *The front desk’s memory*');
+    expect(next).toContain('`Clearing <n> of 3 tested`');
     expect(next).toContain('----- now.md -----');
     // The mark is used once.
     expect(existsSync(mark(repo))).toBe(false);
     expect(after(repo)).not.toContain(CLEARED);
   });
+
+  it('still prints under 10,000 characters after a clearing, with a long memory', () => {
+    const repo = desk();
+    repo.compact();
+    repo.write('now.md', `${NOW}${'n'.repeat(12_000)}\n`);
+    repo.write('decisions.md', entry(1, 'é'.repeat(12_000)));
+    const next = after(repo);
+    expect(next).toContain(CLEARED);
+    expect(next.length).toBeLessThanOrEqual(10_000);
+  });
+
+  // A log longer than the part that is read, which the variable makes small.
+  const filler = { type: 'attachment', text: 'x'.repeat(3000) };
+  const boundary = { type: 'system', subtype: 'compact_boundary', timestamp: ago(3) };
+  const END = { MEMORY_LOG_BYTES: '2000' };
+
+  it('clears on the end of a long log that reaches the last compaction', () => {
+    const repo = desk();
+    repo.log(said('Said before the part read'), filler, boundary, call('b', 1));
+    const out = repo.compact({}, END);
+    expect(out).toMatchObject({ status: 0, stderr: '' });
+    expect(out.stdout).toContain('write only these two lines');
+  });
+
+  it.each<[string, object[], string]>([
+    ['doesn’t reach the last compaction', [boundary, filler, call('b', 1)], 'log can’t be read'],
+    ['has only a helper’s compaction', [filler, { ...boundary, isSidechain: true }], 'be read'],
+    ['holds an unsaved message', [filler, boundary, said('And the door')], 'decisions.md: 1'],
+  ])('leaves the ordinary summary when the end of a long log %s', (_, rows, why) => {
+    const repo = desk();
+    repo.log(...rows, call('c', 1));
+    ordinary(repo, repo.compact({}, END), why);
+  });
+
+  it.each([{ trigger: 'manual' }, { trigger: undefined }])(
+    'clears only at an automatic compaction: %j',
+    (input) => {
+      const repo = desk();
+      repo.compact(); // a mark from a compaction that never came
+      ordinary(repo, repo.compact(input), 'not an automatic compaction');
+    },
+  );
 
   it('keeps the mark through a helper’s compaction', () => {
     const repo = desk();
@@ -989,6 +1051,9 @@ describe('the front desk clears itself', () => {
     expect(out.status).toBe(2);
     expect(out.stderr).toContain('## In flight');
     expect(out.stderr).toContain('scripts/memory.sh save "<message>"');
+    expect(out.stderr).toContain(
+      'rewrite and save it whenever this changes, until you are cleared',
+    );
     expect(existsSync(flight(repo))).toBe(true);
     // A second stop, and a fuller chat, are not held for it again.
     expect(stop(repo, { stop_hook_active: true }).stderr).not.toContain('## In flight');
@@ -1094,6 +1159,7 @@ describe('the front desk clears itself', () => {
       'not a git checkout',
     ],
     ['there is no memory', (r) => rmSync(r.memory, { recursive: true }), 'there is no memory'],
+    ['it is switched off', (r) => r.write('no-clearing', ''), 'no-clearing'],
   ])('leaves the ordinary summary when %s, and says no clearing', (_, spoil, why) => {
     const repo = desk();
     repo.compact(); // a mark from a compaction that never came
@@ -1117,11 +1183,6 @@ describe('the front desk clears itself', () => {
   ])('leaves the ordinary summary for the input %j', (input, why) => {
     const repo = desk();
     ordinary(repo, repo.compact(input), why);
-  });
-
-  it('leaves the ordinary summary when /compact came with words of its own', () => {
-    const repo = desk();
-    ordinary(repo, repo.compact({ trigger: 'manual', custom_instructions: 'keep X' }), 'own');
   });
 
   it.each<[string, string, object]>([

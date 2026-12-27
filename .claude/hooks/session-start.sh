@@ -40,7 +40,7 @@ if [ "$source" = compact ]; then
     # Removed as it is read: it speaks for one compaction.
     mark="$common/waymark-session/cleared-$id"
     ! rm "${mark:?}" 2>/dev/null ||
-      echo 'This chat was cleared on purpose: go on from its memory, printed here, and from the summary’s second line. Don’t replace yourself.'
+      echo 'This chat was cleared on purpose: go on from *In flight* in `now.md` (the memory, printed here; read that file in full if it is cut here) and from the summary’s second line. Each of the first three clearings is tested before anything that can’t be undone (skill `run-asks`, *The front desk’s memory*); `now.md` notes `Clearing <n> of 3 tested` for each one done. Don’t replace yourself.'
   fi
 fi
 

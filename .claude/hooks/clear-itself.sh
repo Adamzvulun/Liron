@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# PreCompact hook: the front desk's chat clears itself. When all it would lose is saved (`memory.sh
-# saved`), stdout tells the compaction to write two lines only, and a mark tells session-start.sh to
+# PreCompact hook: the front desk's chat clears itself, at an automatic compaction only. When all it
+# would lose is saved (`memory.sh saved`), stdout tells the compaction to write two lines only, and a mark tells session-start.sh to
 # say the chat was cleared. In every other case it prints nothing, which leaves the ordinary summary.
 # Always exit 0: exit 2 would block the compaction.
 # Time: 2 seconds for the input, then 20 and 2 to be killed; the registered timeout is above that.
@@ -21,7 +21,7 @@ id=${id//[^A-Za-z0-9_-]/}
 mark="$common/waymark-session/cleared-$id"
 # One left by a compaction that never came must not speak for this one.
 rm -f "${mark:?}"
-[ -z "$(jq -r '.custom_instructions // empty' <<<"$input")" ] || ordinary "/compact came with words of its own"
+[ "$(jq -r '.trigger // empty' <<<"$input")" = auto ] || ordinary "not an automatic compaction"
 why=$(timeout -k 2 "${CLEAR_TIMEOUT:-20}" bash "$ROOT/scripts/memory.sh" saved "$(jq -r '.transcript_path // empty' <<<"$input")" \
   "$common/waymark-session/flight-$id" 2>&1)
 case $? in

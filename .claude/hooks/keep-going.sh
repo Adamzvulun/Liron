@@ -32,7 +32,7 @@ if [ "$role" = front-desk ] && jq -e '(.agent_id // "") == ""' >/dev/null 2>&1 <
     if [[ $used =~ ^[0-9]+$ ]] && [ $((used * 10)) -ge $((window * 7)) ] &&
       section=$(bash "$root/scripts/memory.sh" flight 2>/dev/null) &&
       { mkdir -p "$state_dir" && printf '%s' "$section" >"$state_dir/flight-$id"; } 2>/dev/null; then
-      echo "This chat will soon be compacted, and is cleared then only if what is in hand is written down. Now, in $memory/now.md, under a heading \`## In flight\`, write anew, beginning with the time: the step in hand and the next one, each message or agent you wait for, and what you promised but haven’t done. Then save it (\`scripts/memory.sh save \"<message>\"\`) and go on." >&2
+      echo "This chat will soon be compacted, and is cleared then only if what is in hand is written down. Now, in $memory/now.md, under a heading \`## In flight\`, write anew, beginning with the time: the step in hand and the next one, each message or agent you wait for, and what you promised but haven’t done. Then save it (\`scripts/memory.sh save \"<message>\"\`) and go on, and rewrite and save it whenever this changes, until you are cleared." >&2
       exit 2
     fi
   fi
