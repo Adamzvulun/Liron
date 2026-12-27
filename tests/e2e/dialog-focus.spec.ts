@@ -866,6 +866,33 @@ test('Escape is heard before the focus is back in the dialog', async ({ page }) 
   await expect(panel).toHaveCount(0);
 });
 
+// Its button gone, the dialog holds the focus itself: that Escape was heard, so none is sent after it.
+test('a held Escape on the dialog itself is heard once', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/house#ledger');
+  const panel = page.getByRole('dialog', { name: 'Ledger' });
+  await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: /Back to the room/ })).toBeFocused();
+  // Any other control in the window: it takes the focus, then it is gone.
+  await panel.evaluate((dialog) => {
+    const other = dialog.querySelectorAll<HTMLElement>('button, a[href]')[1];
+    other?.focus();
+    other?.remove();
+  });
+  await expect(panel).toBeFocused();
+  const heard = await panel.evaluate((dialog) => {
+    let keys = 0;
+    // Stops a dialog that hears its own copy without end.
+    const count = (e: Event) => ++keys > 20 && e.stopImmediatePropagation();
+    document.addEventListener('keydown', count, true);
+    dialog.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, repeat: true }),
+    );
+    return keys;
+  });
+  expect(heard).toBe(1);
+});
+
 // A link that changes screen leaves nothing to the second tap (#1194): the dock's Quests went on
 // to a quest, the walk to a sign, and the Guidebook's way back.
 for (const { name, from, to, press } of [
