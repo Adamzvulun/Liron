@@ -44,6 +44,7 @@ A step he must do himself is checked against today's code and pages first, then 
 | `reviewer` | the gate: every change, with fresh eyes | sonnet |
 | `release-planner` | what goes in which release, and by when ([the plan](https://github.com/Adamzvulun/Liron/issues/1508)); the dispatcher runs it | sonnet |
 | `fact-checker` | tests whether a new chat has its facts right: twenty questions, then the score | sonnet |
+| `judge` | judges blind, in threes, whether the workflow and its economy get better ([the ask](https://github.com/Adamzvulun/Liron/issues/1719)) | sonnet |
 
 - **You plan, the agents build.** A hook refuses your edits outside `docs/` and `.claude/`. Do yourself what takes a handful of tool calls: planning, decisions, GitHub, merging. The hardest design questions are yours too.
 - **Brief them like colleagues:** a builder's brief has a line `Issue: #<number>` (`Fixes dev: <what>` for the repair of a red `dev`); then the goal, the issue's text, the files and callers that matter, what is already known, what done looks like. Size a task to one area with its tests.
@@ -55,9 +56,9 @@ A step he must do himself is checked against today's code and pages first, then 
 
 1. An issue says why, what, and done when; it stands alone. Branch from `dev`.
 2. For what players see, `tester` writes the journeys first.
-3. `builder` builds. Open the PR into `dev` as a [draft](../docs/process/CI.md#a-draft-runs-less-1393), with `Closes #N`. When the builder is done and the checks in [CI](../docs/process/CI.md#locally) pass, `scripts/places.sh push` pushes it and `scripts/ready.sh` marks it ready: GitHub then runs everything.
-4. A ready piece whose `check` is green on GitHub is reviewed first, then played once, on the commit that has the review's fixes. Several can be in review and play side by side, within the four, each in a clean worktree detached at its exact commit, which stays put until the verdicts are in. `reviewer` passes that exact commit; `tester` plays it if players see it. With several reviewers, their areas together cover every changed file, and all have answered before the merge.
-5. `scripts/merge-when-green.sh` merges it; it refuses without the verdicts and green checks. Never work around it.
+3. `builder` builds. Open the PR into `dev` as a [draft](../docs/process/CI.md#a-draft-runs-less-1393), with `Closes #N`. When the builder is done and the checks in [CI](../docs/process/CI.md#locally) pass, `scripts/places.sh push` pushes it: GitHub runs the short draft checks. Run `scripts/ready.sh` right after: its end wakes you for the review.
+4. A draft whose checks are green is reviewed first, then played once, on the commit that has the review's fixes. Several can be in review and play side by side, within the four, each in a clean worktree detached at its exact commit, which stays put until the verdicts are in. `reviewer` passes that exact commit; `tester` plays it if players see it. With several reviewers, their areas together cover every changed file, and all have answered before it is marked ready (a repair of `dev`: before the merge).
+5. With the verdicts in, `scripts/ready.sh` marks it ready, for the one full run (the repair of a red `dev` [doesn't wait](../docs/process/CI.md#a-draft-runs-less-1393) for a PASS). Before any push to a ready pull request, except a clean merge of its base, it goes back to draft and is passed again. `scripts/merge-when-green.sh` merges it; both refuse without the verdicts, and the merge without the green full run. Never work around them.
 6. Check in Vercel that the dev site took it, give Adam the link in your report, then update STATUS and the ask. Sessions can't open the dev site; the tester plays the same build locally.
 
 Nobody pushes to `dev` or `main` directly.

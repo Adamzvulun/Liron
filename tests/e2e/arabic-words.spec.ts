@@ -40,7 +40,9 @@ test.describe('Arabic word lessons (#160)', () => {
     await openStation(page, 'Common room', /The innkeeper’s table/);
     const panel = page.getByRole('dialog', { name: 'The innkeeper’s table' });
     await expect(panel).toContainText('Opens at step 25 · The Innkeeper’s Table');
+    await pastDoubleTap(page);
     await panel.getByRole('button', { name: 'Close' }).click();
+    await expect(panel).toHaveCount(0);
     // Asked for by address, the shut table says so on a wooden board, not bare on the wall.
     await page.goto('/caravanserai?open=words');
     const shut = page.getByText(/opens once you’re a guest of the house/);
@@ -92,6 +94,21 @@ test.describe('Arabic word lessons (#160)', () => {
       else await expect(page.locator('[aria-live="polite"]').getByText('Combo ×1')).toBeVisible();
       if (i < 5) await page.getByRole('button', { name: 'Next', exact: true }).click();
     }
+  });
+
+  test('one new word: Enter on “Practice” hands the focus to the first question (#1621)', async ({
+    page,
+  }) => {
+    await listenForAudio(page);
+    const met = FIRST.slice(1).map((w) => w.deck);
+    const state = { ...GUEST, words: { chapter: 1, met, cards: ['grammar:no-is'] } };
+    await signedIn(page, [], [], state, WORDS);
+    await page.goto('/caravanserai?open=words');
+    await page.getByRole('button', { name: 'Start a session' }).press('Enter');
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: 'Practice' }).press('Enter');
+    await expect(page.getByText(/^(Listen|Read|Recall) · 1 of /)).toBeVisible();
+    await expect(page.locator('.lesson__card h2')).toBeFocused();
   });
 
   test('a regular whose trial you passed tells you a tale (#491)', async ({ page }) => {

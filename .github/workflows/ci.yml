@@ -299,6 +299,8 @@ jobs:
         env:
           CI: true
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/browser.json
+          # One weight a part, so each takes about as long (#1573); how to set them again: docs/process/CI.md.
+          PWTEST_SHARD_WEIGHTS: 887:955:829:1094:819:862:949:965
           PHONE_ALL: ${{ (github.base_ref == 'main' || github.event_name == 'push') && '1' || '' }}
       # The same projects as above (the config picks them). The @timing tests again alone on one
       # worker; a spec may have tests of only one kind, hence --pass-with-no-tests.
