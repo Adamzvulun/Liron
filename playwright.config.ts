@@ -103,6 +103,7 @@ export const PHONE_SPECS = [
   'place-picture',
   'place-waits',
   'places',
+  'plays-leftovers',
   'radio-room',
   'reload-unsaved',
   'samples',

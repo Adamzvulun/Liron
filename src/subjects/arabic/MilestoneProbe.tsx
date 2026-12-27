@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { probePercent } from '../../core/milestone/milestone.ts';
 import { Button } from '../../core/ui/Button.tsx';
+import { PlaceWait } from '../../core/ui/PlaceWait.tsx';
 import type { SubjectApi } from '../../core/subject.ts';
 import { coreWordsFrom, wordQuestions, type WordQuestion } from './core/coreWords.ts';
 import { probeWords } from './milestone.ts';
@@ -47,7 +48,12 @@ export function MilestoneProbe({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the probe is built once
   }, [api]);
   const q = questions?.[at];
-  if (!questions || !q) return <p className="milestone__note">Setting out the words…</p>;
+  if (!questions || !q)
+    return (
+      <PlaceWait of="answer" className="milestone__note" onLeave={onSkip}>
+        Setting out the words…
+      </PlaceWait>
+    );
   const pick = (choice: string) => {
     const total = right + (choice === q.answer ? 1 : 0);
     setRight(total);
