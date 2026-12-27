@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { everyRow } from '../everyRow.fixture.ts';
 import type { Db } from '../auth/db.ts';
-import { Unreachable } from './store.ts';
+import { Refused, Unreachable } from './store.ts';
 import { supabaseStore } from './supabaseStore.ts';
 
 type Result = { data: unknown; error: { message: string } | null; status?: number };
@@ -134,6 +134,36 @@ describe('supabaseStore errors', () => {
     expect(lost).toBeInstanceOf(Unreachable);
     expect(lost?.message).toBe("Couldn't buy it: boom");
     expect(await buying(500)).not.toBeInstanceOf(Unreachable);
+  });
+
+  it('gives the mark of a state emptied by a reset, so the next save can go over it (#1698)', async () => {
+    const row = { xp: 5, minutes: 1, state: {}, save_id: 'after-the-reset' };
+    const builder: Record<string, unknown> = {};
+    for (const m of ['select', 'eq']) builder[m] = () => builder;
+    builder.maybeSingle = async () => ({ data: row, error: null });
+    const client = { from: () => builder } as unknown as Parameters<typeof supabaseStore>[0];
+    expect(await supabaseStore(client).loadState('morse')).toEqual({
+      state: null,
+      mark: 'after-the-reset',
+    });
+  });
+
+  it.each([
+    ['P0001', true],
+    ['22023', true],
+    ['23514', true],
+    ['PGRST202', false], // the function isn't there yet: the minutes of a release
+    ['57014', false], // took too long
+    ['42501', false], // not signed in
+  ])('row 24: %s is the database saying no: %s (#1698)', async (code, no) => {
+    const said = { data: null, error: { message: 'boom', code }, status: 400 };
+    const failed = await supabaseStore(fakeClient({ rpc: () => said }))
+      .saveState('morse', {}, { on: [], id: 'one' })
+      .then(
+        () => null,
+        (e: unknown) => e,
+      );
+    expect(failed instanceof Refused).toBe(no);
   });
 
   it('refuses to save a look or a name when nobody is signed in', async () => {

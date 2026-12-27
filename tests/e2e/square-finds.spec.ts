@@ -352,19 +352,21 @@ for (const [id, path] of [
 test('unsaved rounds in two other tabs: the warning speaks of tabs (#1414, 123)', async ({
   page,
 }) => {
-  const rpc = '**/rest/v1/rpc/save_session';
+  const rpc = '**/rest/v1/rpc/save_session_on';
   const state = { unlocked: 2, met: ['K', 'M'], runs: 1 };
   const tabs = [page, await page.context().newPage(), await page.context().newPage()] as const;
   for (const tab of tabs) await signedIn(tab, [], [], state);
   for (const tab of tabs.slice(0, 2)) {
     await tab.bringToFront();
+    // A switch asks only about what the device doesn’t keep (#1698).
+    await cantKeep(tab);
     await tab.route(rpc, (route) => route.abort());
     await tab.goto('/');
     await go(tab, '/signal-tower?open=koch&run=short');
     await tab.getByRole('button', { name: 'Begin' }).click();
     for (const c of 'KMKMKK')
       await tab.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
-    await expect(tab.getByText('This round isn’t saved yet.')).toBeVisible({
+    await expect(tab.getByText('Not saved yet.')).toBeVisible({
       timeout: 20_000,
     });
   }
@@ -424,15 +426,16 @@ for (const [width, height] of [
     await signedIn(page, [], [], { unlocked: 2, met: ['K', 'M'], runs: 1 }, [], {
       guideSeen: GUIDE_SAID.filter((s) => s !== 'welcome'),
     });
-    const rpc = '**/rest/v1/rpc/save_session';
+    const rpc = '**/rest/v1/rpc/save_session_on';
     // It can’t be kept on the device either, or there would be nothing to warn about (#1698).
     await cantKeep(page);
     // The first round’s report never gets through; a later one does (next-bar.spec.ts).
     let first: string | undefined;
     await page.route(rpc, (route) => {
-      const body = route.request().postData() ?? '';
-      first ??= /"p_session":"([^"]+)"/.exec(body)?.[1];
-      return first && body.includes(first) ? route.abort() : route.fallback();
+      // By its own id alone: a later save names this one in `p_on`, as a mark (#1698).
+      const { p_session } = route.request().postDataJSON() as { p_session: string };
+      first ??= p_session;
+      return p_session === first ? route.abort() : route.fallback();
     });
     const round = async () => {
       await page.getByRole('button', { name: 'Begin' }).click();

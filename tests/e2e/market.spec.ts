@@ -249,6 +249,9 @@ test.describe('the Market (#49)', () => {
     await failed;
     // The other drawings are not lost with it.
     await expectThing(page, 'robe');
+    // The line saying so moves the wares: no press lands for a moment (#1418).
+    await expect(page.getByText(/couldn’t be loaded/)).toBeVisible();
+    await page.waitForTimeout(450);
     const tarboosh = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
     await tarboosh.getByRole('button', { name: 'Buy Red tarboosh for 60 gold' }).click();
     await expect(page.getByText('Red tarboosh is yours.')).toBeVisible();
@@ -429,7 +432,7 @@ test.describe('the Market (#49)', () => {
     await ware.getByRole('button', { name: 'Basma' }).click();
     await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
     await pastFirstMoment(page);
-    await ware.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await ware.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(open).toBeFocused();
     await expect(open).toHaveAttribute('aria-disabled', 'true');
     await page.keyboard.press('Enter');
@@ -727,7 +730,7 @@ test.describe('the Market (#49)', () => {
       else await expect(ware.getByText('Indigo dye is on its way to Karim.')).toBeVisible();
       await tapAt(page, isMobile, ...spot);
       // No answer is still on its way.
-      await expect(ware.getByRole('button', { name: 'Cancel', exact: true })).toBeEnabled();
+      await expect(ware.getByRole('button', { name: 'Close', exact: true })).toBeEnabled();
       expect(spent, `answered after ${server} ms`).toHaveLength(1);
       await expect(page.getByText('130 gold', { exact: true })).toBeVisible();
       await expect(ware.getByText('Indigo dye is on its way to Karim.')).toBeVisible();

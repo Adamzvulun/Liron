@@ -104,10 +104,11 @@ async function paused(
   first: [string, unknown[]?],
   b: pg.Client,
   second: [string, unknown[]?],
+  timing = 'after',
 ) {
   await rows(`create or replace function public.races_pause() returns trigger language plpgsql
     as $$ begin perform pg_advisory_xact_lock(${PAUSE}); return new; end $$`);
-  await rows(`create trigger races_pause after ${when} execute function public.races_pause()`);
+  await rows(`create trigger races_pause ${timing} ${when} execute function public.races_pause()`);
   try {
     await rows(`select pg_advisory_lock(${PAUSE})`);
     const one = await start(a, ...first);
@@ -499,5 +500,118 @@ describe('calls that lock the same rows don’t deadlock', () => {
     expect(call.waited).toBe(true);
     expect(await call.result).toBe('ok');
     expect(await one(`select count(*)::int from player_messages`)).toBe(own + others + 1);
+  });
+});
+
+describe('two saves built on one state (#1698)', () => {
+  const round = `save_session_on($1, 'morse', $2, $3, '[]', '[]', 10, 1)`;
+  const alone = `save_state_on($1, 'morse', $2, $3)`;
+
+  /** A is stopped after it has decided and before it writes `table`; B saves on the same marks. */
+  async function both(call: string, on: string[], uid: string, ids: [string, string]) {
+    // A round's first write is its id; a state alone writes the progress row.
+    const [table, when] =
+      call === round ? ['saved_sessions', 'insert'] : ['subject_progress', 'update'];
+    const b = await as(uid);
+    const { waited, answers } = await paused(
+      table,
+      `${when} on ${table} for each row`,
+      await as(uid),
+      [`select ${call}`, [on, ids[0], '{"n": 1}']],
+      b,
+      [`create temp table answer as select ${call} as a`, [on, ids[1], '{"n": 2}']],
+      'before',
+    );
+    expect(answers).toEqual(['ok', 'ok']);
+    expect(waited).toBe(true);
+    return (await b.query('select a from answer')).rows[0].a as Record<string, unknown>;
+  }
+  const stored = async (uid: string) =>
+    (
+      await rows(`select state, save_id, xp::int as xp from subject_progress where user_id = $1`, [
+        uid,
+      ])
+    )[0];
+
+  it.each([
+    ['two rounds', round, 20],
+    ['two states', alone, 0],
+  ])('%s: exactly one keeps its state, a round pays both', async (_, call, xp) => {
+    // A player with a marked state, and one with no row yet.
+    for (const marked of [true, false]) {
+      const uid = await player();
+      const mark = randomUUID();
+      if (marked)
+        await rows(
+          `insert into subject_progress (user_id, subject_id, state, save_id)
+           values ($1, 'morse', '{"n": 0}', $2)`,
+          [uid, mark],
+        );
+      const ids: [string, string] = [randomUUID(), randomUUID()];
+      const second = await both(call, marked ? [mark] : [], uid, ids);
+      expect(second).toMatchObject({ state_kept: false, save_id: ids[0] });
+      expect(await stored(uid)).toEqual({ state: { n: 1 }, save_id: ids[0], xp });
+    }
+  });
+
+  // No state, so the two share no progress row: only the wallet’s lock holds B back.
+  it('leaves out an older answer beside a newer one still being saved', async () => {
+    const uid = await player();
+    const answered = (day: number) =>
+      JSON.stringify([
+        {
+          item: 'char:K',
+          rating: 3,
+          reviewed_at: `2026-11-0${day}T10:00:00Z`,
+          due: `2026-11-0${day}T10:00:00Z`,
+          state: 1,
+          card: { day },
+          log: {},
+        },
+      ]);
+    const { waited, answer } = await overlap(
+      await as(uid),
+      [`select save_session('morse', gen_random_uuid(), null, $1, '[]', 0, 0)`, [answered(5)]],
+      await as(uid),
+      [
+        `select save_session_on('{}', 'morse', gen_random_uuid(), null, $1, '[]', 0, 0)`,
+        [answered(2)],
+      ],
+    );
+    expect(answer).toBe('ok');
+    expect(waited).toBe(true);
+    expect(await one(`select card->>'day' from review_cards where user_id = $1`, [uid])).toBe('5');
+    expect(await one(`select count(*)::int from review_log where user_id = $1`, [uid])).toBe(1);
+  });
+
+  // The old page’s save takes no wallet lock: only the lock on the progress row holds it back.
+  it('an old page’s state save waits for a round, and is not written over', async () => {
+    const uid = await player();
+    const mark = randomUUID();
+    await rows(
+      `insert into subject_progress (user_id, subject_id, state, save_id)
+       values ($1, 'morse', '{"n": 0}', $2)`,
+      [uid, mark],
+    );
+    const { waited, answers } = await paused(
+      'saved_sessions',
+      'insert on saved_sessions for each row',
+      await as(uid),
+      [`select ${round}`, [[mark], randomUUID(), '{"n": 1}']],
+      await as(uid),
+      [`select save_subject_state('morse', '{"n": 2}')`],
+      'before',
+    );
+    expect(answers).toEqual(['ok', 'ok']);
+    expect(waited).toBe(true);
+    expect((await stored(uid))?.state).toEqual({ n: 2 });
+  });
+
+  it('one round sent twice at once counts once', async () => {
+    const uid = await player();
+    const id = randomUUID();
+    const second = await both(round, [], uid, [id, id]);
+    expect(second).toMatchObject({ duplicate: true, state_kept: true, save_id: id });
+    expect(await stored(uid)).toEqual({ state: { n: 1 }, save_id: id, xp: 10 });
   });
 });

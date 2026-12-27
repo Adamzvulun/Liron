@@ -61,6 +61,7 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { BookIcon } from '../../../core/player/icons.tsx';
 import { lessonNow } from '../../../core/pause.ts';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 // The Codebook (#154): head copy of whole words. A word plays once; you type it when the sound
 // has ended. AGN plays it again, once, for half credit. Q-codes, abbreviations and prosigns show
@@ -94,6 +95,7 @@ export function WordDrill({
   /** Open on the Night Watch's door, or straight into a rush (a challenge taken on, task 3.4). */
   start?: 'watch' | 'rush';
 }) {
+  const afresh = useAfresh();
   const replay = usePlayingAgain() !== null;
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
@@ -136,7 +138,7 @@ export function WordDrill({
 
   const start = useCallback(async () => {
     const p = latest.current;
-    if (!p) return;
+    if (!p || afresh()) return;
     setStarting(true);
     const open = openWords(unlockedChars(p));
     const ids = open.map((w) => w.id);
@@ -158,7 +160,7 @@ export function WordDrill({
         roundSize(),
       ),
     });
-  }, [api]);
+  }, [api, afresh]);
 
   const showScored = useCallback((report: Promise<ScoredRound | null>) => {
     const mine = ++reports.current;
@@ -189,13 +191,13 @@ export function WordDrill({
 
   const beginWatch = useCallback(() => {
     const p = latest.current;
-    if (!p) return;
+    if (!p || afresh()) return;
     setWatchIntro(false);
     setWatchDone(null);
     setResult(null);
     setRushResult(null);
     setRound({ progress: p, words: watchWords(Math.random, watchSize()), watch: true });
-  }, []);
+  }, [afresh]);
 
   const finishWatch = useCallback(
     (attempts: WordAttempt[], seconds: number) => {
@@ -206,14 +208,11 @@ export function WordDrill({
       const next = applyWatch(before, result);
       setRound(null);
       setWatchDone({ attempts, result, xp: first ? WATCH_XP.pass : WATCH_XP.try });
-      // The pass is kept only once it is saved: a retry after a failed save must still send the
-      // rank trial's event, or its gear would never come.
+      // At once: a save that fails is kept and sent again, with its event (#1698).
+      latest.current = next;
+      setProgress(next);
       reportWatch(api, before, next, result, seconds).then(
-        () => {
-          latest.current = next;
-          setProgress(next);
-          setSaveFailed(false);
-        },
+        () => setSaveFailed(false),
         () => setSaveFailed(true),
       );
     },
@@ -221,10 +220,11 @@ export function WordDrill({
   );
 
   const startRush = useCallback(() => {
+    if (afresh()) return;
     setResult(null);
     setRushResult(null);
     setRushing(true);
-  }, []);
+  }, [afresh]);
 
   const finishRush = useCallback(
     (calls: RushCall[], seconds: number) => {
@@ -265,7 +265,7 @@ export function WordDrill({
           key={longLine}
           api={api}
           progress={progress}
-          onAgain={() => setLongLine((n) => n + 1)}
+          onAgain={() => afresh() || setLongLine((n) => n + 1)}
           onLeave={() => setLongLine(0)}
         />
       ) : round ? (
@@ -350,7 +350,7 @@ export function WordDrill({
                     ends, then three questions. From {COPY_BEHIND_WPM} wpm you type it one word
                     behind.
                   </p>
-                  <Button kind="plain" onClick={() => setLongLine(1)}>
+                  <Button kind="plain" onClick={() => afresh() || setLongLine(1)}>
                     Start a Long Copy
                   </Button>
                 </>

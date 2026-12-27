@@ -129,6 +129,8 @@ export interface TestRoad {
   seed(n: number): unknown;
   /** Door id to its highest level. */
   levels: Readonly<Record<string, number>>;
+  /** Door id to its name in the hall. */
+  doorNames?: Readonly<Record<string, string>>;
 }
 
 /** What the milestone check asks of a subject (docs/game/milestone-check.md). */
@@ -210,11 +212,16 @@ export interface SessionReport<State extends object = Record<string, unknown>> {
   sessionId?: string;
 }
 
+/** A save refused because progress changed elsewhere: writing the old state back would undo it. */
+export class MovedOnError extends Error {
+  override name = 'MovedOnError';
+}
+
 /**
  * Saves that didn't get through: 'kept' on this device, or 'open' only while this page is;
  * 'saved' once they got through; null when none has waited.
  */
-export type SaveStatus = 'kept' | 'open' | 'saved' | null;
+export type SaveStatus = 'kept' | 'open' | 'saved' | 'newest' | null;
 
 /**
  * Everything a subject may ask of the platform. `State` is the subject's own saved data
@@ -236,8 +243,10 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
   saveSession(report: SessionReport<State>): Promise<void>;
   /** This subject's totals. */
   progressSummary(): Promise<SubjectProgress>;
-  /** The subject's saved state, or null if it never saved any. */
+  /** The subject's saved state, or null if it never saved any. A screen's later saves build on it. */
   loadState(): Promise<State | null>;
+  /** The same for a reader that never saves (the road, a ledger): it changes what no save builds on. */
+  peek(): Promise<State | null>;
   /**
    * Replaces the subject's saved state. A state that doesn't get through is kept for the next door
    * to build on; with `keep: false` it is dropped, for a change the player is told didn't happen.
@@ -245,6 +254,12 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
   saveState(state: State, options?: { keep?: boolean }): Promise<void>;
   /** Calls `tell` with what waits to be saved, now and as it changes; returns the way to stop. */
   watchSaves(tell: (status: SaveStatus) => void): () => void;
+  /** Whether the open screens hold older progress than the database: they are to open afresh. */
+  behind(): boolean;
+  /** Called as a screen opens, before it loads: what it holds from now on is current. */
+  catchUp(): void;
+  /** The player has been told that this is their newest progress. */
+  heard(): void;
   /** Sends what waits, without waiting for the connection or the next save. */
   saveNow(): Promise<void>;
   /**

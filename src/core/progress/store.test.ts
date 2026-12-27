@@ -13,6 +13,7 @@ const session = (over: Partial<SessionWrite>): SessionWrite => ({
   xp: 0,
   minutes: 0,
   events: [],
+  on: [],
   ...over,
 });
 const answer = (due: Date, reviewedAt: Date) => ({
@@ -53,7 +54,7 @@ describe('memoryStore', () => {
     for (const [name, over] of Object.entries(refused)) {
       const store = memoryStore();
       await expect.soft(store.saveSession('morse', session(over)), name).rejects.toThrow();
-      expect.soft(await store.loadState('morse'), name).toBeNull();
+      expect.soft((await store.loadState('morse')).state, name).toBeNull();
       const again = await store.saveSession('morse', session({ xp: 5 }));
       expect.soft(again.award?.xpEarned, name).toBe(5);
     }
@@ -205,5 +206,26 @@ describe('memoryStore', () => {
     expect(kept).toEqual(layout);
     expect(kept).not.toBe(await store.home());
     expect(await store.home('roof')).toBeNull();
+  });
+
+  it.each([
+    ['an earlier answer', -3_600_000, true],
+    ['a time still in the future', 3_600_000, false],
+  ])('leaves a review out behind a later stored one, not behind %s (#1698)', async (_, at, out) => {
+    const store = memoryStore();
+    const send = (n: number, reviewedAt: Date) =>
+      store.saveSession(
+        'morse',
+        session({
+          sessionId: `b5d3c7a0-0000-4000-8000-00000000000${n}`,
+          state: null,
+          reviews: [answer(reviewedAt, reviewedAt)],
+        }),
+      );
+    const stored = new Date(Date.now() + at);
+    await send(1, stored);
+    await send(2, new Date(stored.getTime() - 60_000));
+    expect((await store.reviewCards('morse', ['a'])).size).toBe(1);
+    expect(store.reviewLog).toHaveLength(out ? 1 : 2);
   });
 });

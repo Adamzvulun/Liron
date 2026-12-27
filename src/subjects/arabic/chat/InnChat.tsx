@@ -36,6 +36,7 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NotSaved } from '../../../core/ui/NotSaved.tsx';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 // "Sit and talk" at the innkeeper's table (E17, ADR 0038): a short chat in Palestinian Arabic
 // with one of the regulars. Their lines are written live by api/partner.ts on Groq; when it
@@ -164,6 +165,7 @@ const takeLostFocus = (table: HTMLElement | null) => {
 };
 
 export function InnChat({ api }: { api: SubjectApi }) {
+  const afresh = useAfresh();
   const [voiceOn, setVoiceOn] = useState(false);
   const urls = useRef(new Map<string, string>());
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
@@ -340,6 +342,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
   };
 
   const sit = (regular: Regular, now: number) => {
+    if (afresh()) return;
     const clean = name.trim().slice(0, 24);
     const p = { ...progress, chat: { ...progress.chat, name: clean } };
     setProgress(p);

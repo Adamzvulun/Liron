@@ -19,7 +19,7 @@ import { CHAPTER, REGULARS } from '../../src/subjects/arabic/questline.ts';
 import { preparedDatabase } from './database.ts';
 import { standInClient } from './standInClient.ts';
 
-// A player placed past some of the Caravanserai’s trials (#1550) through the real save_session:
+// A player placed past some of the Caravanserai’s trials (#1550) through the real save_session_on:
 // the database counts a trial only after the one before it, and every passed trial must pay, once.
 
 const A = '00000000-0000-0000-0000-0000000000a1';
@@ -34,7 +34,7 @@ const page = () => {
   const client = {
     from: stand.from,
     async rpc(fn: string, args: Record<string, unknown>) {
-      if (fn === 'save_session') {
+      if (fn === 'save_session_on') {
         sizes.push((args['p_events'] as unknown[] | null)?.length ?? 0);
         if (offline && args['p_state'] == null) return { error: { message: 'offline' } };
       }
@@ -111,6 +111,7 @@ describe('the rewards of a placed player’s trials', () => {
     expect(await chests()).toEqual(upTo(62));
     // Only the passes brought XP, each once: the wallet holds the sum of them.
     expect(await xp()).toBe(upTo(62).reduce((sum, n) => sum + xpOf(n), 0));
+    expect(sizes.length).toBeGreaterThan(0);
     expect(Math.max(...sizes)).toBeLessThanOrEqual(50);
 
     // Sent again on another day: still one chest each, and no XP.
@@ -142,6 +143,7 @@ describe('the rewards of a placed player’s trials', () => {
     };
     await pass(api, p, 2);
     expect(await chests()).toEqual(upTo(120));
+    expect(sizes.length).toBeGreaterThan(0);
     expect(Math.max(...sizes)).toBeLessThanOrEqual(50);
     expect(await xp()).toBe(xpOf(2));
   });

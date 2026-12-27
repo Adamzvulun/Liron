@@ -1424,7 +1424,7 @@ test.describe('the table’s last “Next”, pressed twice (#1412)', () => {
     test(`by ${by}: the result stays to be read, and a later press goes on`, async ({ page }) => {
       let saves = 0;
       page.on('request', (r) => {
-        if (r.url().endsWith('/rpc/save_session')) saves++;
+        if (r.url().endsWith('/rpc/save_session_on')) saves++;
       });
       await signedIn(page, [], [], guestState, [...wordRows, sentence]);
       await page.goto('/caravanserai?open=words&run=short');

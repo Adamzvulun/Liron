@@ -269,6 +269,34 @@
   }
 }
 
+/* Large text on a small board (#1418): the whole ware for the words and what is under them, so a
+   long name, a ware’s or a friend’s, breaks inside a word only where even that is too narrow.
+   Ordinary text on the smallest phone is 13em, and keeps the block above. */
+@container (max-width: 12em) {
+  .market__thing,
+  .market__room,
+  .market__shield {
+    grid-row: 2;
+  }
+
+  .market__price {
+    grid-area: 2 / 2;
+  }
+
+  .market__words,
+  .market__more {
+    grid-column: 1 / -1;
+  }
+
+  .market__name {
+    overflow-wrap: break-word;
+  }
+
+  .market .gift__friends > .btn--plain {
+    padding-inline: var(--space-2);
+  }
+}
+
 @media (min-width: 900px) {
   /* The wares share their rows, so the price buttons stay level whatever wraps. */
   .market__wares {

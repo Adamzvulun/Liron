@@ -103,7 +103,7 @@ const result = (page: Page) =>
 function sessions(page: Page) {
   const sent: SaveSessionArgs[] = [];
   page.on('request', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON() as SaveSessionArgs);
+    if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.postDataJSON() as SaveSessionArgs);
   });
   return sent;
 }
@@ -119,7 +119,7 @@ const states = (calls: SubjectCall[]) =>
     .map((c) => (c.args as { p_state: Record<string, unknown> }).p_state);
 
 /** The next save’s answer. Asked for before the press; a page loaded again sooner cuts it off. */
-const answered = (page: Page, rpc: 'save_session' | 'save_subject_state') =>
+const answered = (page: Page, rpc: 'save_session_on' | 'save_state_on') =>
   page.waitForResponse((r) => r.url().endsWith(`/rpc/${rpc}`));
 
 async function press(page: Page, to: Locator) {
@@ -615,7 +615,7 @@ test('their own trial passed first: the reward is told of, and sent again once t
   await press(page, page.getByRole('tab', { name: /^Common room/ }));
   await press(page, sign(page, new RegExp(trialName(3))));
   await expect(heading(page, trialName(3))).toBeVisible();
-  const own = answered(page, 'save_session');
+  const own = answered(page, 'save_session_on');
   await sitRegular(page, 2);
   await expect.poll(() => sent.length).toBe(1);
   expect(kinds(sent[0])).toContain('trial-3');
@@ -626,7 +626,7 @@ test('their own trial passed first: the reward is told of, and sent again once t
   await own;
   await page.goto('/caravanserai?open=skipped');
   await expect(heading(page, trialName(1))).toBeVisible();
-  const sign1 = answered(page, 'save_session');
+  const sign1 = answered(page, 'save_session_on');
   await sitSign(page, true);
   await expect.poll(() => sent.length).toBeGreaterThan(1);
   await sign1;
@@ -741,7 +741,7 @@ test('back to the beginning: asked once more, then lesson 1, with everything ear
   expect(states(calls)).toEqual([]);
 
   await press(page, button(page, BEGINNING));
-  const saved = answered(page, 'save_subject_state');
+  const saved = answered(page, 'save_state_on');
   await press(page, button(page, AGAIN));
   await expect.poll(() => states(calls).length).toBe(1);
   await saved;
@@ -781,7 +781,7 @@ test('a way back that can’t be saved says so and moves nothing; then it works'
   );
   await page.goto('/caravanserai');
   await openRank(page);
-  const saves = /\/rpc\/(save_session|save_subject_state)$/;
+  const saves = /\/rpc\/(save_session_on|save_state_on)$/;
   let refused = 0;
   let release = () => {};
   const slow = new Promise<void>((done) => (release = done));
@@ -810,7 +810,7 @@ test('a way back that can’t be saved says so and moves nothing; then it works'
   await pastDoubleTap(page);
   await openRank(page);
   await press(page, button(page, BEGINNING));
-  const saved = answered(page, 'save_subject_state');
+  const saved = answered(page, 'save_state_on');
   await press(page, button(page, AGAIN));
   await expect
     .poll(() => states(calls).at(-1))
@@ -991,7 +991,7 @@ test('going back on a slow line: the scribe’s table opened at once waits, then
   await signedInPlaced(page, PAST_SONGS, calls);
   let save = () => {};
   const held = new Promise<void>((done) => (save = done));
-  await page.route(/\/rpc\/save_subject_state$/, async (route) => {
+  await page.route(/\/rpc\/save_state_on$/, async (route) => {
     await held;
     return route.fallback();
   });

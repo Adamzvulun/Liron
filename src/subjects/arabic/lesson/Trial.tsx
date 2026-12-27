@@ -17,6 +17,7 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 import { NotSaved } from '../../../core/ui/NotSaved.tsx';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 
 type Stage =
@@ -31,6 +32,7 @@ type Stage =
  * trial, and the lessons stay where they are.
  */
 export function Trial({ api, onLeave }: { api: SubjectApi; onLeave?: () => void }) {
+  const afresh = useAfresh();
   const replay = usePlayingAgain() !== null;
   const before = useDoneBefore();
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
@@ -75,7 +77,8 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave?: () => void 
       </p>
     );
 
-  const begin = () =>
+  const begin = () => {
+    if (afresh()) return;
     setStage({
       kind: 'practice',
       questions: readQuestions(
@@ -91,6 +94,7 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave?: () => void 
       answers: [],
       startedAt: lessonNow(),
     });
+  };
 
   const finish = (answers: Answer[], startedAt: number) => {
     const { next, passed } = applyTrial(progress, scoreOf(answers), trial.accuracy);

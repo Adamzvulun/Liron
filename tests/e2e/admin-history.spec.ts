@@ -578,7 +578,7 @@ test('a history that fails says so, and the roads and actions still work', async
   });
   await openNoa(page);
   await expect(people(page).getByRole('alert').filter({ hasText: 'history' })).toHaveText(
-    'Couldn’t load this player’s history. Try again later.',
+    'Couldn’t load this player’s history.',
   );
   await rest(page);
   await expect(loading(page)).toHaveCount(0);
@@ -741,6 +741,8 @@ test('an older answer for the same player, arriving late, doesn’t take the new
 const switchOff = async (page: Page) => {
   await pastDoubleTap(page);
   await people(page).getByRole('button', { name: 'Switch off' }).click();
+  await pastDoubleTap(page);
+  await people(page).getByRole('button', { name: 'Yes, switch off' }).click();
 };
 
 test('after access is switched off, the list says so without a reload', async ({ page }) => {

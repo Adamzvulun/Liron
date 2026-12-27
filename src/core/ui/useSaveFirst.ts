@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { pageOwner } from '../auth/pageAccount.ts';
+import { readKept } from '../progress/unsavedStore.ts';
 import { atRiskPlaces, unsentElsewhere, unsentPlaces } from '../staleTab.ts';
 
 /** Said where the app still runs: the player can play on, which sends the save again. */
@@ -38,15 +40,16 @@ export function useSaveFirst() {
   return { unsaved, mayLeave };
 }
 
-/** What would save this tab's progress and what would save other tabs'; '' for nothing unsaved. */
-export type Unsaved = { here: string; there: string; places: number; tabs: number };
+/** `here`: empty unless this tab holds something unsaved. `tabs`: how many others do. Neither: only the device does. */
+export type Unsaved = { here: string; tabs: number };
 
 const inEveryTab = async (atRiskOnly: boolean): Promise<Unsaved | null> => {
   const tabs = new Set<string>();
   const places = await unsentElsewhere(tabs, atRiskOnly);
-  const there = toSave(places);
   const here = toSave(atRiskOnly ? atRiskPlaces() : unsentPlaces());
-  return here || there ? { here, there, places: places.length, tabs: tabs.size } : null;
+  if (here || places.length) return { here, tabs: tabs.size };
+  // Signing out also loses what a closed tab left on the device (#1698). Read after the wait.
+  return !atRiskOnly && readKept(pageOwner())?.length ? { here: '', tabs: 0 } : null;
 };
 
 /**

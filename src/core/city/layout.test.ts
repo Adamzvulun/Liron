@@ -452,6 +452,19 @@ describe('the camera further back on an upright phone (#1472)', () => {
     );
   });
 
+  it('brings the Arena’s “New” out from under the top boards while it is worn (#1700)', () => {
+    const at = (marked: boolean) =>
+      stepBack(320, 296, UPRIGHT_SHOWN, TALL_BOX, undefined, true, 96, marked);
+    const { scale, y, more } = at(true);
+    // The mark’s top, 78 px over the Arena sign’s anchor, which is higher than any sign.
+    expect(y + UPRIGHT_SIGN_SPOTS.arena.y * scale - 78).toBeCloseTo(96);
+    expect(more).toBeGreaterThan(at(false).more);
+    // At the app’s own text size the mark moves nothing.
+    expect(stepBack(320, 500, UPRIGHT_SHOWN, TALL_BOX, undefined, false, 96, true).y).toBe(
+      stepBack(320, 500, UPRIGHT_SHOWN).y,
+    );
+  });
+
   it('opens with every sign’s place in the view', () => {
     for (const { x } of Object.values(UPRIGHT_SIGN_SPOTS))
       expect(Math.abs(x - START_X)).toBeLessThan(UPRIGHT_SHOWN / 2);

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SaveStatus, SubjectApi } from '../subject.ts';
 import { Button } from './Button.tsx';
+import { DialogPanel } from './Panel.tsx';
 import { moveFocus } from './screenFocus.ts';
 import './notSaved.css';
 
@@ -21,6 +22,7 @@ export function NotSaved({ api }: { api: SubjectApi }) {
       }),
     [api],
   );
+  const saved = status === 'saved' && waited;
   // The keyboard on a button that goes away moves to the line that replaces it.
   const lost = useRef(false);
   const button = useCallback((el: HTMLButtonElement | null) => {
@@ -28,36 +30,60 @@ export function NotSaved({ api }: { api: SubjectApi }) {
       lost.current = el === document.activeElement;
     };
   }, []);
-  const line = useCallback((el: HTMLParagraphElement | null) => {
-    if (el && lost.current) moveFocus(el);
-  }, []);
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (saved && lost.current && line.current) moveFocus(line.current);
+  }, [saved]);
 
-  if (status === 'kept' || status === 'open') {
-    return (
-      <div className="lesson__warning not-saved">
-        <p role="alert">
-          {status === 'kept'
-            ? 'This round isn’t saved yet. It’s kept on this device and saves by itself when you’re back online.'
-            : 'This round isn’t saved yet. Keep this page open: it saves by itself when you’re back online.'}
-        </p>
-        <Button
-          kind="plain"
-          ref={button}
-          busy={trying}
-          onClick={() => {
-            setTrying(true);
-            void api.saveNow().finally(() => setTrying(false));
-          }}
-        >
-          Try again
-        </Button>
-      </div>
-    );
-  }
-  if (status !== 'saved' || !waited) return null;
   return (
-    <p className="lesson__warning not-saved" role="status" ref={line}>
-      Your round is saved.
-    </p>
+    <>
+      {(status === 'kept' || status === 'open') && (
+        <div className="lesson__warning not-saved">
+          <p role="alert">
+            {status === 'kept'
+              ? 'Not saved yet. It’s kept on this device and saves by itself when you’re back online.'
+              : 'Not saved yet. Keep this page open: it saves by itself when you’re back online.'}
+          </p>
+          <Button
+            kind="plain"
+            ref={button}
+            busy={trying}
+            onClick={() => {
+              setTrying(true);
+              void api.saveNow().finally(() => setTrying(false));
+            }}
+          >
+            Try again
+          </Button>
+        </div>
+      )}
+      {/* Always there, so a screen reader says the text when it comes. */}
+      <p
+        className={saved ? 'lesson__warning not-saved not-saved--done' : 'visually-hidden'}
+        role="status"
+        ref={line}
+      >
+        {saved && 'It’s saved now.'}
+      </p>
+    </>
   );
+}
+
+/**
+ * After another device’s progress won (#1698): said once the screen has opened with it, in the
+ * house dialog, so it covers no control that can still be pressed.
+ */
+export function Newest({ api }: { api: SubjectApi }) {
+  const [status, setStatus] = useState<SaveStatus>(null);
+  useEffect(() => api.watchSaves(setStatus), [api]);
+  return status === 'newest' ? (
+    <DialogPanel
+      kicker="From another device"
+      title="Your newest progress"
+      go="Got it"
+      onClose={api.heard}
+    >
+      <p>You played on another device meanwhile. This is your newest progress.</p>
+    </DialogPanel>
+  ) : null;
 }

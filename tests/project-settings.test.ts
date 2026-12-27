@@ -28,6 +28,7 @@ const settings = {
   askLabel: 'job',
   partLabel: 'chunk',
   frontDeskLabel: 'desk notes',
+  dispatcherLabel: 'runs work',
   branchPrefix: 'bot.v2/',
   checkpointWorkflow: 'nightly.yaml',
   checkpointJob: 'night gate (all)',
@@ -183,12 +184,14 @@ describe('a made-up project’s settings', () => {
     serve(dir, {
       ...world(),
       ...asksAt('desk%20notes', [notes]),
+      ...asksAt('runs%20work', [issue(51, ['runs work'], '- **Session:** session_d\n')]),
       'issues/20': issue(20, ['job']),
     });
     expect(ok(dir, 'asks.sh', ['list'])).toBe(
       '10\tworking\t-\tTitle 10\tsession_a\n20\twaiting\t-\tTitle 20\t-\n',
     );
     expect(ok(dir, 'asks.sh', ['facts'])).toContain('----- issue #50: Title 50');
+    expect(ok(dir, 'asks.sh', ['who', 'dispatcher'])).toBe('session_d\n');
     ok(dir, 'asks.sh', ['claim', '20']);
     expect(JSON.parse(readFileSync(join(dir, 'patch.json'), 'utf8')).labels).toEqual([
       'job',

@@ -32,6 +32,7 @@ import { guardTap } from '../../../core/player/useDialogFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 // The Koch receive lesson (#31): meet each new character, copy one-minute runs, and light the
 // next lamp after two runs in a row at 90% (docs/game/morse-lessons.md, ADR 0028). Progress is
@@ -53,6 +54,7 @@ const runSeconds = () =>
     : RUN_SECONDS;
 
 export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => void }) {
+  const afresh = useAfresh();
   const player = useMemo(() => new MorsePlayer(), []);
   useEffect(() => () => player.close(), [player]);
   const [seconds] = useState(runSeconds);
@@ -110,6 +112,7 @@ export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => vo
   const startRun = () => setStage({ kind: 'run', warmup: isWarmup(progress, new Date()) });
 
   const begin = () => {
+    if (afresh()) return;
     void player.unlock();
     const first = meeting[0];
     if (first) setStage({ kind: 'meet', char: first, step: 'listen' });
@@ -220,7 +223,7 @@ export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => vo
           player={player}
           charWpm={speed.charWpm}
           onAgain={startRun}
-          onUnlock={() => setStage({ kind: 'start' })}
+          onUnlock={() => afresh() || setStage({ kind: 'start' })}
         />
       )}
     </section>

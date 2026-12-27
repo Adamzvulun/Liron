@@ -8,6 +8,7 @@ import {
   type SubjectApi,
   type SubjectInfo,
   MAX_DUE_ONLY,
+  MovedOnError,
 } from '../subject.ts';
 import type { StoredRating } from '../rating/ratings.ts';
 import type { Item, Lesson } from '../content/schema.ts';
@@ -25,9 +26,16 @@ const loadScheduler = (): Promise<Scheduler> =>
     scheduler = null;
     throw e;
   }));
-import { changeKept, readKept, type Kept } from './unsavedStore.ts';
+import { MAX_MARKS, changeKept, readKept, type Kept } from './unsavedStore.ts';
 import { rateResult, toSkillRating } from '../rating/ratings.ts';
-import type { Award, ProgressStore, SessionWrite } from './store.ts';
+import {
+  Refused,
+  type Award,
+  type Marks,
+  type ProgressStore,
+  type Saved,
+  type SessionWrite,
+} from './store.ts';
 import type { ContentSource } from '../content/privateContent.ts';
 import { PartnerError, type PartnerSource } from '../partner.ts';
 import { NO_ROUNDS, type RoundsApi } from '../fellowship/challenges.ts';
@@ -63,14 +71,9 @@ const statusOf = (card: StoredCard): ReviewStatus => ({
   lapses: Number(card.lapses ?? 0),
 });
 
-/** The same saved data, whatever order its keys are in: the database reorders them. */
-const same = (a: unknown, b: unknown) => sorted(a) === sorted(b);
-const sorted = (value: unknown) =>
-  JSON.stringify(value, (_, v: unknown) =>
-    v && typeof v === 'object' && !Array.isArray(v)
-      ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => (x < y ? -1 : 1)))
-      : v,
-  );
+/** `on` with one more of this page's own saves; the database takes at most `MAX_MARKS`. */
+const grown = (on: Marks, save: string): Marks =>
+  on.length < MAX_MARKS ? [...on, save] : [on[0] ?? null, ...on.slice(2 - MAX_MARKS), save];
 
 /**
  * Builds the API the platform hands to one subject, bound to that subject's id.
@@ -163,7 +166,7 @@ export function subjectApi<State extends object>(
     }
   };
   /** A report that passed its checks, with its id and time fixed, so it can be sent again. */
-  type Checked = Required<Omit<SessionReport<State>, 'state'>> & { state?: State };
+  type Checked = Required<Omit<SessionReport<State>, 'state'>> & { state?: State; on: Marks };
 
   // What hasn't reached the database: each save from before it is sent until it got through, and
   // on the device too, for this page's account, so closing the page loses nothing (#1698,
@@ -173,18 +176,24 @@ export function subjectApi<State extends object>(
   // XP, the Signal Master's contact) were lost for good (review, 2026-11-19). The rules:
   // - Only the newest save's state is kept: it holds what the older ones did. A door opened
   //   meanwhile builds on it (review, 2026-11-15).
-  // - Sent late, it goes out only if the database still has the state it was built on, as it
-  //   replaces the whole of it. Otherwise newer progress wins: the XP and events alone go.
-  // - Once a newer save has gone through, an older one's reviews and ratings are dropped: rebuilt
-  //   on newer cards with its older time, they would wind those cards back. Its XP and events go.
-  // - Only a refusal counts against it: a resend that fails while the new save then gets through.
-  //   Being offline for many runs never drops it. Refused TRIES times, it's let go.
-  // - The oldest are kept when there are too many: they hold the rewards that were lost first.
+  // - The database writes a state only over one it was built on (`on`), so older progress never
+  //   replaces newer, however late or in whatever order a save arrives. The round counts anyway.
+  // - Only the database's no counts against it, never a connection: refused TRIES times beside
+  //   saves that get through, the round is let go.
+  // - Every one is held; a full device is the only limit, and then the page holds it.
   // - Saves that start together share one resend, and a resend that hangs is given up on.
   type Waiting = Kept & { stored: boolean; flying: boolean };
   let queue: Waiting[] = [];
-  /** What the database last gave or took here; unknown until it has. */
-  let server: object | null | undefined;
+  // The mark of what the screens here hold, and the ids of this page's own states since then: an
+  // answer may be lost, and a send given up on may still arrive. Empty: nothing was read here.
+  let on: Marks = [];
+  // The database left a state out: newer progress is there. The screens open here hold the old, so
+  // until one opens afresh (`catchUp`) their saves carry no state.
+  let behind = false;
+  /** They have caught up, and nothing has been played since: the player is told. */
+  let news = false;
+  /** Whether the last to leave was taken by another tab, sent or signed out. */
+  let taken = false;
   /** How the last one to leave the queue left: 'saved', unless it was let go. */
   let outcome: SaveStatus = null;
   const watchers = new Set<(status: SaveStatus) => void>();
@@ -204,8 +213,10 @@ export function subjectApi<State extends object>(
   );
   const status = (): SaveStatus => {
     const waiting = queue.filter((e) => !e.flying);
-    if (!waiting.length) return outcome;
-    return waiting.every((e) => e.stored) ? 'kept' : 'open';
+    if (waiting.length) return waiting.every((e) => e.stored) ? 'kept' : 'open';
+    if (news) return 'newest';
+    // What signing out removed wasn't saved.
+    return taken && signedInId() !== pageOwner() ? null : outcome;
   };
   // The connection may be up while the database isn't, and then no event comes: while something
   // waits, it is tried again by itself.
@@ -225,10 +236,8 @@ export function subjectApi<State extends object>(
     tellOtherTabs();
     watchers.forEach((tell) => tell(status()));
   }
-  const HOLD_AT_MOST = 20;
   const TRIES = 3;
   const RESEND_WAIT_MS = 15_000;
-  const TIMED_OUT = new Error('resend timed out');
 
   const persist = (e: Waiting) => {
     // Only over itself: one that sign-out or another tab removed isn't written back.
@@ -242,12 +251,23 @@ export function subjectApi<State extends object>(
   const trim = (e: Waiting) => (e.round || e.state ? persist(e) : remove(e));
   const dropState = (e: Waiting) => {
     delete e.state;
-    delete e.base;
+    delete e.on;
     trim(e);
   };
-  /** Its reviews and ratings are older than what the database holds now. */
-  const dropCards = (e: Waiting) => {
-    if (e.round) e.round = { ...e.round, reviews: [], results: [] };
+  /**
+   * What the database said of the state sent as `save`; true if it was left out and that is news:
+   * not once a newer one of this page's has taken over from it.
+   */
+  const answered = (save: string, of: Waiting | null, said: Saved | null) => {
+    // It is the mark stored now, so what came before it is no longer needed.
+    if (said?.stateKept) on = on.slice(Math.max(0, on.indexOf(save)));
+    if (said?.stateKept !== false || (of && of.state === undefined)) return false;
+    // Stored now: what these screens hold, or a later save of this page's own. No other device.
+    if (said.saveId !== null && on.includes(said.saveId)) return false;
+    queue.filter((e) => e.state !== undefined).forEach(dropState);
+    // With nothing read here, no screen holds the old: the next one opens on the newest.
+    if (on.length) behind = true;
+    return true;
   };
   /** Takes in what another tab did: sent, trimmed, or removed by signing out. */
   const sync = () => {
@@ -260,54 +280,63 @@ export function subjectApi<State extends object>(
       if (!kept) {
         queue = queue.filter((x) => x !== e);
         outcome = 'saved';
+        taken = true; // sent there, unless signing out removed it (`status` tells them apart)
         continue;
       }
       delete e.round;
       delete e.state;
-      delete e.base;
+      delete e.on;
       Object.assign(e, kept);
     }
   };
   /** Notes a save that is about to be sent, here and on the device. */
   const note = (entryId: string, state: State | undefined, round?: Kept['round']) => {
-    const older = queue.findLast((e) => e.state !== undefined);
-    if (queue.filter((e) => e.round).length >= HOLD_AT_MOST) round = undefined;
     if (!round && state === undefined) return null;
-    const base = older ? older.base : server;
     const entry: Waiting = {
       id: entryId,
       subject: id,
       refused: 0,
       ...(round && { round }),
-      ...(state !== undefined && { state: structuredClone(state) as Record<string, unknown> }),
-      ...(state !== undefined && base !== undefined && { base: base as Kept['base'] }),
+      ...(state !== undefined && {
+        state: structuredClone(state) as Record<string, unknown>,
+        on,
+      }),
       stored: false,
       flying: true,
     };
-    if (state !== undefined) queue.filter((e) => e.state !== undefined).forEach(dropState);
-    queue = [...queue.filter((e) => e.id !== entryId), entry];
+    if (state !== undefined) on = grown(on, entryId);
+    const olds = state === undefined ? [] : queue.filter((e) => e.state !== undefined);
+    for (const e of olds) {
+      delete e.state;
+      delete e.on;
+    }
+    queue = [...queue.filter((e) => e.id !== entryId && (e.round || e.state)), entry];
     const owner = pageOwner();
-    // Not once this account is signed out here, also from another tab.
+    // One write adds the new one and strips the older: a full device keeps what it had. Not once
+    // this account is signed out here, also from another tab.
     entry.stored =
       owner !== '' &&
       signedInId() === owner &&
-      changeKept(owner, (list) => [...list.filter((x) => x.id !== entryId), entry]);
+      changeKept(owner, (list) => [
+        ...list
+          .filter((x) => x.id !== entryId)
+          .map((x) => {
+            if (!olds.some((o) => o.id === x.id)) return x;
+            const rest = { ...x };
+            delete rest.state;
+            delete rest.on;
+            return rest;
+          })
+          .filter((x) => x.round || x.state),
+        entry,
+      ]);
     changed();
     return entry;
   };
-  /** The database has `state` now, so what is newer was built on it. */
-  const took = (state: object) => {
-    server = structuredClone(state);
-    for (const e of queue) {
-      if (e.state === undefined) continue;
-      e.base = server as Kept['base'];
-      persist(e);
-    }
-  };
 
-  // What a resend ended on: the one refused (or slow), if one was. One object per resend,
-  // so saves that shared it count its refusal once (third review, 2026-11-19).
-  type Stuck = { sessionId: string; timedOut: boolean } | null;
+  // What a resend ended on: the one that didn't go, if one didn't. One object per resend, so
+  // saves that shared it count its refusal once (third review, 2026-11-19).
+  type Stuck = { sessionId: string; refused: boolean } | null;
   let resending: Promise<Stuck> | null = null;
   let counted: Stuck = null;
   const inTime = <T>(p: Promise<T>): Promise<T> => {
@@ -315,53 +344,38 @@ export function subjectApi<State extends object>(
     return Promise.race([
       p,
       new Promise<never>((_, no) => {
-        timer = setTimeout(() => no(TIMED_OUT), RESEND_WAIT_MS);
+        timer = setTimeout(() => no(new Error('resend timed out')), RESEND_WAIT_MS);
       }),
     ]).finally(() => clearTimeout(timer));
-  };
-  /** Before a state goes out late: whether the database still has what it was built on. */
-  const compare = async (head: Waiting) => {
-    const now = await inTime(store.loadState(id));
-    if (head.state === undefined) return; // a newer save took over meanwhile
-    server = structuredClone(now);
-    if (same(now, head.state)) {
-      outcome = 'saved'; // nothing to add
-      return dropState(head);
-    }
-    if (head.base === undefined ? now === null : same(now, head.base)) return;
-    for (const e of queue.filter((x) => !x.flying)) {
-      dropCards(e);
-      dropState(e);
-    }
   };
   /** Sends what waits, oldest first; answers the one that didn't go through, if one didn't. */
   const sendHeld = () =>
     (resending ??= (async (): Promise<Stuck> => {
       sync();
-      const head = queue.findLast((e) => !e.flying && e.state !== undefined);
-      if (head) {
-        try {
-          await compare(head);
-        } catch (e) {
-          console.error('Waymark: not sent yet', e);
-          return { sessionId: head.id, timedOut: true }; // a read that failed refuses nothing
-        }
-      }
       for (const entry of queue.filter((e) => !e.flying)) {
         if (!queue.includes(entry)) continue;
-        const { id: sessionId, round } = entry;
+        const { id: sessionId, round, on: marks = [] } = entry;
         const state = entry.state as State | undefined;
+        let said: Saved | null = null;
         let award: Award | null = null;
         try {
-          if (round) award = await inTime(deliver({ ...round, state, sessionId }));
-          else if (state !== undefined) await inTime(store.saveState(id, state));
+          // Its state is read again just before the write: a newer save may have taken over.
+          if (round) {
+            const got = await inTime(
+              deliver({ ...round, state, on: marks, sessionId }, () => entry.state),
+            );
+            ({ award } = got);
+            said = got;
+          } else if (state !== undefined)
+            said = await inTime(store.saveState(id, state, { on: marks, id: sessionId }));
         } catch (e) {
           console.error('Waymark: not sent yet', e);
-          return { sessionId, timedOut: e === TIMED_OUT };
+          return { sessionId, refused: e instanceof Refused };
         }
         outcome = 'saved';
+        taken = false;
+        answered(sessionId, entry, said);
         remove(entry);
-        if (state !== undefined) took(state);
         changed();
         pay(award);
       }
@@ -442,7 +456,8 @@ export function subjectApi<State extends object>(
       throw new RangeError(`saveSession: expected 0 or more minutes, got ${minutes}`);
     }
 
-    const report: Checked = { state, reviews, results, events, xp, minutes, at, sessionId };
+    news = false;
+    if (behind) state = undefined;
     const round = {
       reviews: [...reviews],
       results: [...results],
@@ -451,13 +466,14 @@ export function subjectApi<State extends object>(
       minutes,
       at,
     };
+    const report: Checked = { state, on, reviews, results, events, xp, minutes, at, sessionId };
     const entry = leftBehind() ? null : note(sessionId, state, round);
     if (!entry) bare++;
-    let stuck: Stuck;
-    let award: Award | null;
+    let stuck: Stuck = null;
+    let sent: Awaited<ReturnType<typeof deliver>>;
     try {
-      stuck = leftBehind() ? null : await sendHeld();
-      award = await sending(() => deliver(report));
+      if (!leftBehind()) stuck = await sendHeld();
+      sent = await sending(() => deliver(report, entry ? () => entry.state : undefined));
     } catch (e) {
       if (entry) entry.flying = false;
       changed();
@@ -465,37 +481,30 @@ export function subjectApi<State extends object>(
     } finally {
       if (!entry) bare--;
     }
-    // This one got through. A held one that failed just before it was refused, not offline (a
-    // resend that was only slow isn't counted); and what's still held is older than the cards it
-    // just wrote.
-    const refused = stuck && !stuck.timedOut && stuck !== counted ? stuck.sessionId : null;
+    // This one got through, so a held one the database said no to just before is counted.
+    const refused = stuck?.refused && stuck !== counted ? stuck.sessionId : null;
     if (refused) counted = stuck;
     outcome = 'saved';
-    if (entry) remove(entry);
-    if (state !== undefined) took(state);
-    for (const e of queue.filter((x) => !x.flying)) {
-      if (e.id === refused) e.refused++;
-      dropCards(e);
-      if (e.refused >= TRIES) {
+    if (entry) {
+      answered(sessionId, entry, sent);
+      remove(entry);
+    }
+    taken = false;
+    for (const e of queue.filter((x) => !x.flying && x.id === refused)) {
+      if (++e.refused >= TRIES) {
         delete e.round;
         outcome = null;
       }
       trim(e);
     }
     changed();
-    pay(award);
+    pay(sent.award);
   };
   /** Builds a checked report's write from what the database holds now, and sends it. */
-  const deliver = async ({
-    state,
-    reviews,
-    results,
-    events,
-    xp,
-    minutes,
-    at,
-    sessionId,
-  }: Checked): Promise<Award | null> => {
+  const deliver = async (
+    { state, on: marks, reviews, results, events, xp, minutes, at, sessionId }: Checked,
+    stillHeld?: () => unknown,
+  ) => {
     // One read per kind, then each answer builds on the one before it, in memory.
     const skillsUsed = [...new Set(results.map((r) => r.skill))];
     const [cards, learners, ...itemsBySkill] = await Promise.all([
@@ -519,6 +528,7 @@ export function subjectApi<State extends object>(
       xp,
       minutes: Math.round(Math.min(minutes, MAX_MINUTES)),
       events: events.map(({ kind, count = 1 }) => ({ kind, count })),
+      on: marks,
     };
     // If the scheduler can't load (offline, or a new deploy removed the old file), the session
     // is still saved, without its review cards: losing those beats losing it all (review,
@@ -547,7 +557,25 @@ export function subjectApi<State extends object>(
     }
     // The award is paid by the caller, outside the save: a HUD that fails to update mustn't make
     // a save the database applied count as failed.
-    return (await store.saveSession(id, write)).award;
+    if (stillHeld && stillHeld() === undefined) write.state = null;
+    return store.saveSession(id, write);
+  };
+
+  // A load waits for any save still on its way, so a door opened right after a run reads that
+  // run's state, not the one before it (review, 2026-11-15). `hold`: a screen will save on it.
+  const read = (hold: boolean): Promise<State | null> => {
+    void loadScheduler().catch(() => {});
+    return saving.then(async () => {
+      sync();
+      const kept = queue.findLast((e) => e.state !== undefined);
+      if (kept) {
+        if (hold) on = grown(kept.on ?? [], kept.id);
+        return structuredClone(kept.state) as State;
+      }
+      const now = await store.loadState(id);
+      if (hold) on = [now.mark];
+      return now.state as State | null;
+    });
   };
 
   return {
@@ -589,31 +617,28 @@ export function subjectApi<State extends object>(
       return settle(saveSessionNow(report).finally(() => onItsWay.delete(going)));
     },
     progressSummary: () => store.summary(id),
-    // A load waits for any save still on its way, so a door opened right after a run reads that
-    // run's state, not the one before it, and can't save over it (review, 2026-11-15).
-    loadState: () => {
-      void loadScheduler().catch(() => {});
-      return saving.then(async () => {
-        sync();
-        const kept = queue.findLast((e) => e.state !== undefined);
-        if (kept) return structuredClone(kept.state) as State;
-        const now = (await store.loadState(id)) as State | null;
-        server = structuredClone(now);
-        return now;
-      });
-    },
+    loadState: () => read(true),
+    peek: () => read(false),
     async saveState(state, { keep = true } = {}) {
       if (state === null || typeof state !== 'object' || Array.isArray(state)) {
         throw new TypeError('saveState: state must be a plain object');
       }
-      const entry = keep && !leftBehind() ? note(crypto.randomUUID(), state) : null;
-      if (!entry) bare++;
-      const sent = sending(() => store.saveState(id, state)).then(
-        () => {
+      if (behind) throw new MovedOnError();
+      news = false;
+      const save = crypto.randomUUID();
+      const marks = on;
+      const entry = keep && !leftBehind() ? note(save, state) : null;
+      if (!entry) {
+        on = grown(on, save);
+        bare++;
+      }
+      const sent = sending(() => store.saveState(id, state, { on: marks, id: save })).then(
+        (said) => {
           if (entry) remove(entry);
           // A change that isn't kept still replaces the whole state: nothing older may follow it.
-          else queue.filter((e) => !e.flying && e.state !== undefined).forEach(dropState);
-          took(state);
+          else if (said.stateKept)
+            queue.filter((e) => !e.flying && e.state !== undefined).forEach(dropState);
+          if (answered(save, entry, said)) throw new MovedOnError();
         },
         (e: unknown) => {
           if (entry) entry.flying = false;
@@ -625,6 +650,17 @@ export function subjectApi<State extends object>(
           if (!entry) bare--;
         }),
       );
+    },
+    behind: () => behind,
+    catchUp() {
+      if (!behind) return;
+      behind = false;
+      news = true;
+      changed();
+    },
+    heard() {
+      news = false;
+      changed();
     },
     watchSaves(tell) {
       watchers.add(tell);

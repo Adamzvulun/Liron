@@ -88,7 +88,7 @@ test('a save that failed and waits is not sent into the account switched to', as
   const writes = writesOf(page);
   await startMorse(page);
   await playMorse(page, skipPause(page));
-  await expect(page.getByText(/isn’t saved yet/)).toBeVisible();
+  await expect(page.getByText(/Not saved yet/)).toBeVisible();
   // The round is kept on the device for its owner, so the switch asks nothing (#1698).
   await switchesElsewhere(page);
   offline = false;
@@ -157,7 +157,7 @@ test('a round in play is kept while the account stays the same', async ({ page }
   await page.bringToFront();
   await page.waitForTimeout(1000);
   await playMorse(page, skipPause(page)); // still on the first letter's card
-  await expect.poll(() => writes.some((w) => w.what === 'save_session')).toBe(true);
+  await expect.poll(() => writes.some((w) => w.what === 'save_session_on')).toBe(true);
   expect(writes.filter((w) => w.as !== 'Adam')).toEqual([]);
 });
 

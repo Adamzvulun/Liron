@@ -531,7 +531,7 @@ test.describe('Arabic word lessons (#160)', () => {
         });
       });
       let down = true;
-      await page.route('**/rest/v1/rpc/save_session', (route) =>
+      await page.route('**/rest/v1/rpc/save_session_on', (route) =>
         down ? route.fulfill({ status: 500, json: { message: 'down' } }) : route.fallback(),
       );
       const go = (to: string) =>
@@ -550,7 +550,7 @@ test.describe('Arabic word lessons (#160)', () => {
       await page.goto('/caravanserai?open=words&run=short');
       await page.getByRole('button', { name: 'Start a session' }).click();
       await answerThree();
-      await expect(page.getByText('This round isn’t saved yet.')).toBeVisible();
+      await expect(page.getByText('Not saved yet.')).toBeVisible();
 
       // Elsewhere in the app, no reload: the ledger doesn't count them, and the table, opened
       // again, brings new words instead of them.
