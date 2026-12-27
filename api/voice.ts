@@ -101,7 +101,7 @@ function pcm16(wav: Uint8Array) {
 
 /**
  * The line at the loudness of every recording (#1661), its peak kept under the ceiling. What can't
- * be read as 16-bit WAV, and silence, comes back as it was.
+ * be read as 16-bit WAV, and what is silent or nearly so, comes back as it was.
  */
 export function leveled(wav: Uint8Array): Uint8Array {
   const pcm = pcm16(wav);
@@ -117,7 +117,8 @@ export function leveled(wav: Uint8Array): Uint8Array {
     ),
   );
   const { lufs, peak } = measure(samples, rate);
-  if (!Number.isFinite(lufs)) return wav;
+  // Silence, or nearly: raising it would only make a loud hiss.
+  if (lufs < -60) return wav;
   const gain = 10 ** (Math.min(TARGET_LUFS - lufs, PEAK_CEILING - peak) / 20);
   const out = Uint8Array.from(wav);
   const write = new DataView(out.buffer);

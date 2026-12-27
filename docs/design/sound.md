@@ -35,7 +35,7 @@ Every sound is quiet: no note above a tenth of full volume, and no bed above 5% 
 
 ## Recordings: one loudness
 
-The app's own recordings (`public/audio`) and a regular's line (`api/voice.ts`) are brought to one level, `TARGET_LUFS` in `api/_loudness.ts`, so that one voice doesn't follow another twice as loud (#1661).
+The app's own recordings (`public/audio`) and a regular's line (`api/voice.ts`) are brought to one level, `TARGET_LUFS` in `api/_loudness.ts`: the middle of the private deck's (#1661). The deck's own recordings are not changed. About a fifth of them lie more than 3 dB from its middle, so those can still stand out.
 
 - **The target is -20 LUFS:** the middle (median -20.1) of the private deck's 4,823 recordings, measured 2026-12-27; 80% of them lie from -23.1 to -17.4. Ours ran from -21.4 to -11.0 with the middle at -14.7, 5.4 dB louder than the deck; all 335 are now from -20.75 to -19.25, peaks at most -1.9 dB.
 - **The measure** is the loudest 0.4 s (BS.1770's momentary loudness), with half a second of silence added at both ends: the whole-recording average rests on too few blocks for a word of a second.

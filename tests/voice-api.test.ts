@@ -267,4 +267,60 @@ describe('a regular’s line is as loud as the app’s recordings (#1661)', () =
       expect(await answered(sent)).toEqual(sent);
     }
   });
+
+  const chunk = (id: string, body: Buffer, size = body.length) => {
+    const head = Buffer.alloc(8);
+    head.write(id);
+    head.writeUInt32LE(size, 4);
+    return Buffer.concat([head, body, Buffer.alloc(body.length % 2)]);
+  };
+  const riff = (...chunks: Buffer[]) =>
+    chunk('RIFF', Buffer.concat([Buffer.from('WAVE'), ...chunks]));
+  const plain = toneWav(0.01);
+  const fmt = plain.subarray(20, 36);
+  const samples = plain.subarray(44);
+
+  /** Both come out at the target, with nothing before the samples changed. */
+  const levels = async (sent: Buffer, channels: number) => {
+    const got = await answered(sent);
+    const start = sent.indexOf('data') + 8;
+    expect(got.length).toBe(sent.length);
+    expect(got.subarray(0, start)).toEqual(sent.subarray(0, start));
+    const out = Array.from({ length: channels }, (_, c) =>
+      Float32Array.from(
+        { length: (got.length - start) / (2 * channels) },
+        (_, i) => got.readInt16LE(start + 2 * (i * channels + c)) / 32768,
+      ),
+    );
+    expect(measure(out, 24000).lufs).toBeCloseTo(TARGET_LUFS, 1);
+  };
+
+  it('reads past an odd-sized chunk, and a data size that was never filled in', async () => {
+    const list = chunk('LIST', Buffer.from('INFOx'));
+    await levels(riff(chunk('fmt ', fmt), list, chunk('data', samples, 0xffffffff)), 1);
+  });
+
+  it('reads stereo behind the long header', async () => {
+    const long = Buffer.alloc(40);
+    fmt.copy(long);
+    long.writeUInt16LE(0xfffe, 0);
+    long.writeUInt16LE(2, 2);
+    long.writeUInt32LE(24000 * 4, 8);
+    long.writeUInt16LE(4, 12);
+    long.writeUInt16LE(22, 16); // the extension's size, then valid bits, speakers and the format
+    long.writeUInt16LE(16, 18);
+    long.writeUInt32LE(3, 20);
+    long.writeUInt16LE(1, 24);
+    const both = Buffer.alloc(samples.length * 2);
+    for (let i = 0; i < samples.length; i += 2) {
+      both.writeInt16LE(samples.readInt16LE(i), i * 2);
+      both.writeInt16LE(Math.round(samples.readInt16LE(i) / 2), i * 2 + 2);
+    }
+    await levels(riff(chunk('fmt ', long), chunk('data', both)), 2);
+  });
+
+  it('a nearly silent line comes back as it was, not raised into hiss', async () => {
+    const sent = toneWav(1 / 32767);
+    expect(await answered(sent)).toEqual(sent);
+  });
 });
