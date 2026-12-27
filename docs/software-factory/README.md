@@ -40,6 +40,7 @@ A fault in steps 5 to 9 goes back to Build. If the owner says "not right", it go
 | Reviewer | The gate: reads every change. Never fixes what it reviews. | Sonnet 5.6 | Shared limit |
 | Planner | Decides what goes in which release, and by when, strictly. Never cuts tests or review to make a date. The dispatcher runs it. | Sonnet 5.6 | Shared limit |
 | Fact checker | Tests whether a new chat has its facts right. Only reads and reports, never edits the memory. | Sonnet 5.6 | Shared limit |
+| Judge | Compares how the team worked on two days without knowing which is which. Only reads and reports. | As the reviewer | Shared limit |
 
 The shared limit: at most four of these at once in a chat, of all kinds together.
 

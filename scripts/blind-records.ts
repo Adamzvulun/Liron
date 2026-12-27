@@ -1,0 +1,322 @@
+// Two days' why-lost reports as records A and B that a `judge` can't put in order (#1720).
+//   node scripts/blind-records.ts <before-day> <after-day> --out <folder> --key <file> [--extra <before-file> <after-file>]
+// The days are whole, finished UTC days. --extra adds a private file to each day's record, such as
+// its usage numbers. Out, key and extras stay outside every git checkout: costs and the key must
+// never be committed, and the backup loop publishes whatever git doesn't ignore.
+import { execFileSync } from 'node:child_process';
+import { randomInt } from 'node:crypto';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
+import { basename, dirname, join, resolve, sep } from 'node:path';
+import { parseArgs } from 'node:util';
+
+const MONTHS =
+  /\b(?:January|February|April|June|July|August|September|October|November|December|(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day)s?\b/gi;
+const MAY_MARCH = /\b(?:May(?= +\d)|March)\b/g;
+const BRANCH = /(?<![.\w])claude\/[\w./-]*/gi;
+const HEX = /\b(?=\d*[a-f])[0-9a-f]{7,40}\b/gi;
+const SHORT_MONTH = 'Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec';
+
+/** What may not be left in a record. Wider than what gets masked, so an unforeseen form stops it. */
+const LEAKS: [string, RegExp][] = [
+  ['a date', /\d{4}-\d\d|\b(?:0\d|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/],
+  ['a date', /\b20[2-3]\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\b/],
+  ['a date', new RegExp(`\\b(?:${SHORT_MONTH})\\.? \\d|\\b\\d{1,2} (?:${SHORT_MONTH})\\b`)],
+  ['an issue number', /#\s*\d/],
+  ['a branch', new RegExp(BRANCH.source, 'i')],
+  ['a commit id', new RegExp(HEX.source, 'i')],
+  ['a version', /\d+\.\d+\.\d+/],
+  ['a link or session', /https?:\/\/|\bsession_\w/],
+  ['a month or weekday', new RegExp(`${MONTHS.source}|${MAY_MARCH.source}`)],
+];
+
+/** Times and names that tell the order become ones that don't; the labels are this record's own. */
+function masker(day: string) {
+  const start = Date.parse(`${day}T00:00:00Z`);
+  const year = Number(day.slice(0, 4));
+  const labels = new Map<string, string>();
+  const used = new Set<string>();
+  const label = (kind: 'N' | 'c', id: string) => {
+    const key = `${kind}:${id.toLowerCase()}`;
+    let value = labels.get(key);
+    while (value === undefined) {
+      const letters = Array.from({ length: 4 }, () => 'ghjkmnpqrstvwxyz'[randomInt(16)]).join('');
+      if (used.has(letters)) continue;
+      used.add(letters);
+      labels.set(key, (value = `${kind}-${letters}`));
+    }
+    return value;
+  };
+  /** Minutes since the day's start; a time with no year is taken as the nearest one. */
+  const since = (y: string | undefined, md: string, hm: string) => {
+    const near = (y ? [Number(y)] : [year - 1, year, year + 1])
+      .map((n) => (Date.parse(`${n}-${md}T${hm}:00Z`) - start) / 60_000)
+      .sort((a, b) => Math.abs(a) - Math.abs(b));
+    return near[0] as number;
+  };
+  const two = (n: number) => String(n).padStart(2, '0');
+  const clock = (m: number) =>
+    m < 0
+      ? 'before the day'
+      : m > 1440
+        ? 'after the day'
+        : `+${two(Math.floor(m / 60))}:${two(m % 60)}`;
+  const mask = (line: string) =>
+    line
+      .replace(/\b(?:https?|file):\/\/\S+/g, 'a link')
+      .replace(/, session_\w+/g, '')
+      .replace(/\bsession_\w+/g, 'a session')
+      .replace(BRANCH, 'a branch')
+      .replace(
+        /(?:\b(\d{4})-)?\b(\d\d-\d\d)[ T](\d\d:\d\d)(?::\d\d(?:\.\d+)?)?(?:Z|\+00:00)?/g,
+        (_, y: string | undefined, md: string, hm: string) => clock(since(y, md, hm)),
+      )
+      .replace(/\b\d{4}-\d\d-\d\d\b/g, (d) => (d === day ? 'the day' : 'another day'))
+      .replace(/\b(?:0\d|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b/g, 'a date')
+      // A commit id of digits only is known by where it stands.
+      .replace(
+        /(?<=\b(?:green|PASS|NEEDED|commit) )[0-9a-f]{8}\b|\b[0-9a-f]{8}(?= run \d)/g,
+        (sha) => label('c', sha),
+      )
+      .replace(/ run \d{8,}\b/g, '')
+      .replace(/\bv?\d+\.\d+\.\d+(?:-[\w.]+)?/g, 'a version')
+      // Line numbers grow as a file does, and the number of test machines changes with time.
+      .replace(/(\.[cm]?[jt]sx?):\d+(?::\d+)?/g, '$1')
+      .replace(/ \(\d+ of \d+\)/g, '')
+      .replace(/\(changed specs \d+ of \d+\)/g, '(changed specs)')
+      .replace(/#\s*(\d+)/g, (_, n: string) => label('N', n))
+      .replace(
+        /\b(issue|pr|pull)([-_ /]?)(\d+)/gi,
+        (_, word: string, gap: string, n: string) => `${word}${gap}${label('N', n)}`,
+      )
+      .replace(HEX, (sha) => label('c', sha))
+      .replace(MONTHS, 'a day or month')
+      .replace(MAY_MARCH, 'a month');
+  return { mask, label, since, clock };
+}
+
+const TITLES = {
+  red: '## Red dev',
+  rounds: '## Rounds, piece by piece',
+  waits: '## Waits for a place',
+  found: '## Found after a merge (issues with a line “Brought by: #N”)',
+};
+type Section = keyof typeof TITLES;
+
+/** why-lost's report in its parts. Anything it doesn't know stops the run: it may tell the order. */
+function parse(report: string) {
+  const lines = report.split('\n').filter((l) => l && !l.startsWith('GitHub calls:'));
+  if (!lines.shift()?.startsWith('Why time was lost, ')) throw new Error('not a why-lost report');
+  const summary = { red: '', runs: '', reviews: '', waits: '' };
+  const sections: Record<Section, string[]> = { red: [], rounds: [], waits: [], found: [] };
+  let at: Section | undefined;
+  for (const line of lines) {
+    if (line.startsWith('## ')) {
+      at = (Object.keys(TITLES) as Section[]).find((k) => TITLES[k] === line);
+      if (!at) throw new Error(`a part this script doesn’t know: ${line}`);
+    } else if (at) sections[at].push(line);
+    else if (line.startsWith('Red dev:')) summary.red = line;
+    else if (line.startsWith('Runs a merged piece:')) summary.runs = line;
+    else if (line.startsWith('Reviews and plays:')) summary.reviews = line;
+    else if (line.startsWith('Waits for a place:')) summary.waits = line;
+    else throw new Error(`a line this script doesn’t know: ${line}`);
+  }
+  if (Object.values(summary).some((l) => !l)) throw new Error('the report lacks a summary line');
+  return { summary, sections };
+}
+
+const HEADER = /^#(\d+) (?:merged (\d\d-\d\d) (\d\d:\d\d)|not merged in this time): /;
+const RUN = /^ {4}(\d\d-\d\d) (\d\d:\d\d) (draft|full|kind unknown) (.+) ([0-9a-f]{8})$/;
+const REVIEW = /^ {4}\S+ \S+ (?:review|play) (?:PASS|CHANGES)/;
+const LOOSE = /^(?:#\d+|piece unknown): /;
+
+/** The pieces, cut to the day: a run after it, or an earlier one listed, would give the order away. */
+function rounds(lines: string[], m: ReturnType<typeof masker>, reviews: boolean) {
+  type Run = { t: number; kind: string; end: string; sha: string; why: string[] };
+  type Piece = { number: string; merged: number | null; runs: Run[]; reviews: string[] };
+  const pieces: Piece[] = [];
+  const loose: string[] = [];
+  for (const line of lines) {
+    const head = HEADER.exec(line);
+    const run = RUN.exec(line);
+    const piece = pieces.at(-1);
+    if (head) {
+      const [, number = '', md, hm = ''] = head;
+      const merged = md ? m.since(undefined, md, hm) : null;
+      pieces.push({ number, merged, runs: [], reviews: [] });
+    } else if (LOOSE.test(line)) {
+      if (reviews) loose.push(m.mask(line));
+    } else if (piece && run) {
+      const [, md = '', hm = '', kind = '', end = '', sha = ''] = run;
+      piece.runs.push({ t: m.since(undefined, md, hm), kind, end, sha, why: [] });
+    } else if (piece && REVIEW.test(line)) {
+      if (reviews) piece.reviews.push(m.mask(line));
+    } else if (piece?.runs.length && line.startsWith('        ')) piece.runs.at(-1)?.why.push(line);
+    else if (line !== 'none') throw new Error(`a line this script doesn’t know: ${line}`);
+  }
+  let reds = 0;
+  const shown = pieces.flatMap((p) => {
+    // The day's runs only, in the lines and the counts: earlier ones match the other day's record.
+    const runs = p.runs.filter((r) => r.t >= 0 && r.t < 1440);
+    if (!runs.length && p.merged === null && !p.reviews.length) return [];
+    const count = (test: (r: Run) => boolean) => runs.filter(test).length;
+    const red = count((r) => r.end.startsWith('red'));
+    reds += red;
+    const when = p.merged === null ? 'not merged in this time' : `merged ${m.clock(p.merged)}`;
+    return [
+      {
+        t: p.merged ?? Math.max(0, ...runs.map((r) => r.t)),
+        lines: [
+          `${m.label('N', p.number)} ${when}: ${runs.length} run(s), ${count((r) => r.kind === 'draft')} draft, ${count((r) => r.kind === 'full')} full, ${red} red`,
+          ...runs.flatMap((r) => [
+            `    ${m.clock(r.t)} ${r.kind} ${r.end} ${m.label('c', r.sha)}`,
+            ...r.why.map(m.mask),
+          ]),
+          ...p.reviews,
+        ],
+      },
+    ];
+  });
+  shown.sort((a, b) => b.t - a.t);
+  return { lines: [...shown.flatMap((p) => p.lines), ...loose], reds };
+}
+
+export type Day = { day: string; report: string; extra?: string };
+
+/** The two records, with what either of them lacks left out of both. */
+export function blind(days: [Day, Day]) {
+  const read = days.map((d) => ({ ...d, ...parse(d.report) }));
+  const unknown = (key: 'red' | 'reviews' | 'waits') =>
+    read.some((r) => /unknown|couldn’t be read/i.test(r.summary[key]));
+  const none = read.map((r) => r.sections.found.join() === 'none');
+  const out = {
+    red: unknown('red'),
+    reviews: unknown('reviews'),
+    waits: unknown('waits'),
+    found: none[0] !== none[1],
+  };
+  const names = {
+    red: 'red dev',
+    reviews: 'reviews and plays',
+    waits: 'waits for a place',
+    found: 'faults found after a merge',
+  };
+  const records = read.map(({ day, extra, summary, sections }) => {
+    const m = masker(day);
+    const work = rounds(sections.rounds, m, !out.reviews);
+    const text = [
+      'One day of the team’s work. Times are hours and minutes since its start. N- (issues and pull requests) and c- (commits) names are labels made for this record. A piece’s own counts are the day’s runs; a merged piece’s average counts all its runs.',
+      ...(out.red ? [] : [m.mask(summary.red)]),
+      m.mask(summary.runs).replace(/\d+(?= red run\(s\))/, String(work.reds)),
+      ...(out.reviews ? [] : [m.mask(summary.reviews)]),
+      ...(out.waits ? [] : [m.mask(summary.waits)]),
+      ...(out.red ? [] : ['', TITLES.red, ...sections.red.map(m.mask)]),
+      '',
+      TITLES.rounds,
+      ...(work.lines.length ? work.lines : ['none']),
+      ...(out.waits ? [] : ['', TITLES.waits, ...sections.waits.map(m.mask)]),
+      ...(out.found
+        ? []
+        : ['', m.mask(TITLES.found.replace('#N', 'N')), ...sections.found.map(m.mask)]),
+      ...(extra === undefined
+        ? []
+        : ['', '## Also measured', ...extra.trimEnd().split('\n').map(m.mask)]),
+      '',
+    ].join('\n');
+    text.split('\n').forEach((line, i) => {
+      const leak = LEAKS.find(([, pattern]) => pattern.test(line));
+      if (leak)
+        throw new Error(
+          `nothing written: ${leak[0]} is left in ${day}’s record, line ${i + 1}: ${line}`,
+        );
+    });
+    return text;
+  });
+  const left = (Object.keys(out) as (keyof typeof out)[]).filter((k) => out[k]);
+  return { records: records as [string, string], left: left.map((k) => names[k]) };
+}
+
+/** The path with the links of what already exists followed. */
+function real(path: string): string {
+  const full = resolve(path);
+  return existsSync(full) ? realpathSync(full) : join(real(dirname(full)), basename(full));
+}
+function inCheckout(path: string): boolean {
+  return existsSync(join(path, '.git')) || (dirname(path) !== path && inCheckout(dirname(path)));
+}
+
+function main() {
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: { out: { type: 'string' }, key: { type: 'string' }, extra: { type: 'string' } },
+  });
+  const [before = '', after = '', second] = positionals;
+  const extras = values.extra === undefined ? [] : [values.extra, second ?? ''];
+  if (!values.out || !values.key || positionals.length !== (extras.length ? 3 : 2))
+    throw new Error(
+      'usage: node scripts/blind-records.ts <before-day> <after-day> --out <folder> --key <file> [--extra <before-file> <after-file>]',
+    );
+  const today = new Date().toISOString().slice(0, 10);
+  for (const day of [before, after])
+    if (new Date(Date.parse(day) || 0).toISOString().slice(0, 10) !== day || day >= today)
+      throw new Error(`not a whole, finished UTC day (YYYY-MM-DD): ${day}`);
+  if (before >= after) throw new Error('the before day must be earlier than the after day');
+  const out = real(values.out);
+  const key = real(values.key);
+  if (key === out || key.startsWith(out + sep))
+    throw new Error('the key can’t be inside the judges’ folder');
+  for (const path of [out, key, ...extras.map(real)])
+    if (inCheckout(path)) throw new Error(`inside a git checkout: ${path}`);
+  if (existsSync(key)) throw new Error(`the key file is already there: ${key}`);
+  if (existsSync(out) && readdirSync(out).length) throw new Error(`the folder isn’t empty: ${out}`);
+  const added = extras.map((file) => readFileSync(file, 'utf8'));
+  if (added.some((text) => !text.trim())) throw new Error('an extra file is empty');
+
+  const days = [before, after].map((day, i) => {
+    let report: string;
+    try {
+      report = execFileSync(process.execPath, [join(import.meta.dirname, 'why-lost.ts'), day], {
+        encoding: 'utf8',
+        maxBuffer: 1 << 28,
+        timeout: 600_000,
+      });
+    } catch (error) {
+      const { stdout = '', stderr = '' } = error as { stdout?: string; stderr?: string };
+      const said = `${stdout.split('## Not read')[1] ?? ''}${stderr}`.trim();
+      throw new Error(
+        `why-lost.ts failed for ${day}, and a record with a gap isn’t comparable\n${said}`,
+        { cause: error },
+      );
+    }
+    return { day, report, extra: added[i] };
+  });
+  const { records, left } = blind(days as [Day, Day]);
+
+  const coin = randomInt(2);
+  const [a, b] = [coin, 1 - coin].map((i) => ({ day: days[i]?.day, is: i ? 'after' : 'before' }));
+  mkdirSync(dirname(key), { recursive: true });
+  writeFileSync(key, `${JSON.stringify({ A: a, B: b })}\n`, { flag: 'wx', mode: 0o600 });
+  for (const judge of [1, 2, 3]) {
+    const folder = join(out, `judge-${judge}`);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'A.md'), records[coin] as string);
+    writeFileSync(join(folder, 'B.md'), records[1 - coin] as string);
+  }
+  for (const part of left) console.log(`Left out of both, unknown or absent in one: ${part}.`);
+  console.log(`Judges’ folders: ${[1, 2, 3].map((n) => join(out, `judge-${n}`)).join(' ')}`);
+  console.log(`Key (open it when all three verdicts are in): ${key}`);
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === import.meta.filename)
+  try {
+    main();
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : error);
+    process.exitCode = 1;
+  }

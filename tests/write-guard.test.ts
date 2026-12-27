@@ -149,6 +149,18 @@ describe('agent guard', () => {
         expect(as('fact-checker', tool, { file_path }), file_path).toBe(2);
   });
 
+  it('lets the judge write nothing with its tools, and leaves its Bash open', () => {
+    for (const file_path of [
+      '.claude/agent-memory/judge/MEMORY.md',
+      'docs/x.md',
+      'none/x.md',
+      '/tmp/judge-1/helper.py',
+    ])
+      for (const tool of ['Write', 'Edit'])
+        expect(as('judge', tool, { file_path }), file_path).toBe(2);
+    expect(as('judge', 'Bash', { command: 'python3 -I -c "print(1)"' })).toBe(0);
+  });
+
   it('lets the fact checker read GitHub', () => {
     for (const command of [
       `gh api ${repo}/issues/1653`,

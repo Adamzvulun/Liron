@@ -24,4 +24,4 @@ VERDICT: A
 VERDICT: B
 VERDICT: TIE
 
-You write no file, start nothing on GitHub and change nothing. Your report goes to the chat that asked and nowhere else.
+Your tools write no file; a working file your Bash needs goes in the folder your brief names, and nowhere else. You start nothing on GitHub and change nothing else. Your report goes to the chat that asked and nowhere else.
