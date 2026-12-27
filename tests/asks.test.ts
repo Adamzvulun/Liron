@@ -861,6 +861,14 @@ describe('session-start.sh', () => {
     for (const body of ['exit 1', 'exec /bin/sleep 30']) {
       const repo = setup(null);
       repo.fake('gh', body);
+      // asks.sh's `timeout -k 1 <limit> gh …`: the everyday limit is noted, then cut to half a second.
+      repo.fake(
+        'timeout',
+        `[ "$1" = -k ] || exec /usr/bin/timeout "$@"
+echo "$3" >>"${repo.dir}/limits"
+shift 3
+exec /usr/bin/timeout -k 1 0.5 "$@"`,
+      );
       const began = Date.now();
       const out = repo.start({ source: 'clear', session_id: 's1' });
       expect(Date.now() - began, body).toBeLessThan(20_000);
@@ -868,6 +876,8 @@ describe('session-start.sh', () => {
       const lines = out.stdout.split('\n').filter((line) => line.startsWith(head));
       expect(lines, body).toEqual([expect.stringContaining('can’t be read')]);
       expect(out.stdout, body).toContain('Session setup');
+      // The facts, then the line.
+      expect(readFileSync(join(repo.dir, 'limits'), 'utf8'), body).toBe('4\n8\n');
     }
   }, 60_000);
 

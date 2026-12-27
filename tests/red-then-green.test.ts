@@ -19,6 +19,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 const script = resolve('scripts/red-then-green.ts');
 const SLOW = 120_000;
 const dirs: string[] = [];
+// The script loads typescript each time: Node keeps it compiled here.
+const compiled = mkdtempSync(join(tmpdir(), 'rtg-compiled-'));
+dirs.push(compiled);
 // Every git call is a minute later than the one before, so “the newest commit” means something.
 let clock = 1_800_000_000;
 afterAll(() => {
@@ -46,7 +49,6 @@ function repo(files: Record<string, string>) {
   git('init', '-q');
   symlinkSync(resolve('node_modules'), join(dir, 'node_modules'));
   const base = commit({ 'package.json': '{ "type": "module" }\n', ...files });
-  // Not spawnSync: the cases of the way out run side by side, each in its own repo.
   const run = async (from = base) => {
     const summary = join(mkdtempSync(join(tmpdir(), 'rtg-summary-')), 'summary.md');
     dirs.push(dirname(summary));
@@ -58,7 +60,13 @@ function repo(files: Record<string, string>) {
         {
           cwd: dir,
           // As on CI, where vitest writes no snapshot that is missing.
-          env: { ...process.env, CI: 'true', GITHUB_STEP_SUMMARY: summary, GITHUB_OUTPUT: outputs },
+          env: {
+            ...process.env,
+            CI: 'true',
+            GITHUB_STEP_SUMMARY: summary,
+            GITHUB_OUTPUT: outputs,
+            NODE_COMPILE_CACHE: compiled,
+          },
         },
         // The exit code, or what stopped it from having one: both are asserted on.
         (error, stdout) => done({ status: error ? error.code : 0, stdout }),
@@ -274,7 +282,8 @@ describe('the new tests against the old code', () => {
   });
 });
 
-describe.concurrent('the way out, and when there is nothing to run', () => {
+// One at a time: side by side, each took twice as long (#1634).
+describe('the way out, and when there is nothing to run', () => {
   const code = { 'src/a.ts': 'export const a = 1;\n' };
   const same = test("import { a } from './a.ts';", "it('is a', () => expect(a).toBeDefined());");
 

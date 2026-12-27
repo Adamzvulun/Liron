@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -18,9 +19,6 @@ const LIST = 'docs/archive/branches-2026-12-26.md';
 const ARCHIVE = 'claude/archive-2026-12-26';
 const PHRASE = 'delete 147 branches';
 let tmp: string;
-beforeAll(() => {
-  tmp = mkdtempSync(join(tmpdir(), 'delete-branches-'));
-});
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
 const env = {
@@ -33,7 +31,6 @@ const env = {
 };
 const git = (dir: string, ...args: string[]) =>
   execFileSync('git', ['-C', dir, ...args], { env, encoding: 'utf8' }).trim();
-const realGit = execFileSync('bash', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
 const row = (name: string, commit = '0'.repeat(40)) => `| \`${name}\` | \`${commit}\` |  |`;
 
 type Options = {
@@ -45,20 +42,24 @@ type Options = {
   extra?: string;
 };
 
-function setup({ there = ['claude/a', 'claude/b', 'release/1.0'], ...o }: Options = {}) {
-  const base = mkdtempSync(join(tmp, 'w-'));
-  const origin = join(base, 'origin.git');
-  const dir = join(base, 'work');
-  const bin = join(base, 'bin');
+// The remote and the checkout, built once: each test gets a copy of its own.
+let listed: string;
+let archive: string;
+let outside: string;
+beforeAll(() => {
+  tmp = mkdtempSync(join(tmpdir(), 'delete-branches-'));
+  const origin = join(tmp, 'template', 'origin.git');
+  const dir = join(tmp, 'template', 'work');
   execFileSync('git', ['init', '-q', '--bare', origin]);
   execFileSync('git', ['init', '-q', '-b', 'dev', dir]);
   git(dir, 'commit', '-qm', 'start', '--allow-empty');
-  const listed = git(dir, 'rev-parse', 'HEAD');
+  listed = git(dir, 'rev-parse', 'HEAD');
   git(dir, 'commit', '-qm', 'later', '--allow-empty');
-  const archive = git(dir, 'rev-parse', 'HEAD');
+  archive = git(dir, 'rev-parse', 'HEAD');
   git(dir, 'commit', '-qm', 'not in the archive', '--allow-empty');
-  const outside = git(dir, 'rev-parse', 'HEAD');
-  git(dir, 'remote', 'add', 'origin', origin);
+  outside = git(dir, 'rev-parse', 'HEAD');
+  // Relative, so that a copy points at its own remote.
+  git(dir, 'remote', 'add', 'origin', '../origin.git');
   git(
     dir,
     'push',
@@ -67,8 +68,29 @@ function setup({ there = ['claude/a', 'claude/b', 'release/1.0'], ...o }: Option
     `${archive}:refs/heads/${ARCHIVE}`,
     `${listed}:refs/tags/v1`,
     ...['main', 'dev', 'claude/unlisted'].map((n) => `${listed}:refs/heads/${n}`),
-    ...there.map((n) => `${n === o.unheld ? outside : listed}:refs/heads/${n}`),
+    // Sent only so that the remote holds it; the branch goes again.
+    `${outside}:refs/heads/outside`,
   );
+  git(origin, 'update-ref', '-d', 'refs/heads/outside');
+  // The script itself, told this repo's archive commit.
+  mkdirSync(join(dir, 'scripts'));
+  writeFileSync(
+    join(dir, 'scripts', 'delete-branches.sh'),
+    readFileSync(script, 'utf8').replace(/^archive_sha=.*$/m, `archive_sha=${archive}`),
+  );
+});
+
+function setup({ there = ['claude/a', 'claude/b', 'release/1.0'], ...o }: Options = {}) {
+  const base = mkdtempSync(join(tmp, 'w-'));
+  const origin = join(base, 'origin.git');
+  const dir = join(base, 'work');
+  const bin = join(base, 'bin');
+  cpSync(join(tmp, 'template'), base, { recursive: true });
+  execFileSync('git', ['-C', origin, 'update-ref', '--stdin'], {
+    input: there
+      .map((n) => `create refs/heads/${n} ${n === o.unheld ? outside : listed}\n`)
+      .join(''),
+  });
 
   const names = [...there];
   while (names.length < (o.total ?? 147)) names.push(`claude/long-gone-${names.length}`);
@@ -93,13 +115,6 @@ function setup({ there = ['claude/a', 'claude/b', 'release/1.0'], ...o }: Option
       '</details>',
     ].join('\n'),
   );
-  // The script itself, told this repo's archive commit.
-  mkdirSync(join(dir, 'scripts'));
-  writeFileSync(
-    join(dir, 'scripts', 'delete-branches.sh'),
-    readFileSync(script, 'utf8').replace(/^archive_sha=.*$/m, `archive_sha=${archive}`),
-  );
-
   // The line for GitHub's places: base/places is what it says, "fail" an error, none means empty.
   writeFileSync(
     join(dir, 'scripts', 'places.sh'),
@@ -140,6 +155,10 @@ cat "$f"`,
     listed,
     archive,
     fake,
+    // A shell function in the script's place of git: a program in PATH would start a shell at
+    // every git call. `first` runs before each call.
+    beforeGit: (first: string) =>
+      writeFileSync(join(base, 'bash-env'), `git() {\n${first}\ncommand git "$@"\n}\n`),
     heads,
     sleeps,
     slept: () => {
@@ -169,7 +188,12 @@ cat "$f"`,
       ),
     run: (CONFIRM = '') => {
       const out = spawnSync('bash', [join(dir, 'scripts', 'delete-branches.sh')], {
-        env: { ...env, CONFIRM, PATH: `${bin}${delimiter}${process.env.PATH}` },
+        env: {
+          ...env,
+          BASH_ENV: join(base, 'bash-env'),
+          CONFIRM,
+          PATH: `${bin}${delimiter}${process.env.PATH}`,
+        },
         encoding: 'utf8',
       });
       return { status: out.status, text: out.stdout + out.stderr };
@@ -249,10 +273,8 @@ describe('delete-branches.sh', { timeout: 60_000 }, () => {
     ['vanishes', '-d refs/heads/claude/b', []],
   ])('leaves a branch that %s mid-run, and deletes the others', (_, change, left) => {
     const repo = setup();
-    repo.fake(
-      'git',
-      `[ "$1" != push ] || '${realGit}' -C '${repo.origin}' update-ref ${change.replace('ARCHIVE', repo.archive)} 2>/dev/null
-exec '${realGit}' "$@"`,
+    repo.beforeGit(
+      `[ "$1" != push ] || command git -C '${repo.origin}' update-ref ${change.replace('ARCHIVE', repo.archive)} 2>/dev/null`,
     );
     const out = repo.run(PHRASE);
     expect(out.text).toContain('2 deleted, 145 skipped, 0 failed');
@@ -319,12 +341,46 @@ exec '${realGit}' "$@"`,
 
   it('refuses all when the branches on the remote can’t be read', () => {
     const repo = setup();
-    repo.fake('git', `[ "$1" != ls-remote ] || exit 128\nexec '${realGit}' "$@"`);
+    repo.beforeGit('[ "$1" != ls-remote ] || return 128');
     refused(repo, "couldn't read the branches");
   });
 
   it.each([146, 148])('refuses all on a list of %i rows', (total) => {
     refused(setup({ total }), `the list has ${total} branches`);
+  });
+
+  const gitTakes = (name: string) =>
+    spawnSync('git', ['check-ref-format', `refs/heads/${name}`]).status === 0;
+
+  // One for each way a name of the allowed characters can break git's rules.
+  it.each([
+    'claude/a..b',
+    'claude//a',
+    'claude/.a',
+    'claude/a.lock',
+    'claude/a.lock/b',
+    'release/a/',
+    'release/a.',
+  ])('refuses all when the list names %s, as git would', (name) => {
+    expect(gitTakes(name)).toBe(false);
+    refused(setup({ extra: row(name) }), `names ${name}, which must never go`);
+  });
+
+  it('deletes branches with odd names that git takes', () => {
+    const there = [
+      'claude/-a',
+      'claude/a.b',
+      'claude/a./b',
+      'claude/lock',
+      'claude/x.locked',
+      'claude/y.lock-z',
+      'release/_.0',
+    ];
+    expect(there.filter((n) => !gitTakes(n))).toEqual([]);
+    const repo = setup({ there });
+    const out = repo.run(PHRASE);
+    expect(out.text).toContain('7 deleted, 140 skipped, 0 failed');
+    expect(repo.heads()).toEqual(KEPT);
   });
 
   it.each(['main', 'dev', ARCHIVE, 'claude/archive-2026-12-25', 'refs/tags/v1', 'v1'])(
