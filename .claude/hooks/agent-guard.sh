@@ -14,12 +14,19 @@ if ! agent=$(jq -r '.agent_type // empty' <<<"$input" 2>/dev/null); then
   exit 0
 fi
 case "$agent" in
-reviewer) args=(.claude/agent-memory/reviewer --bash-read-only) ;;
-researcher) args=(.claude/agent-memory/researcher) ;;
-# Writes nothing and keeps nothing; reads GitHub too.
-fact-checker) args=(none --bash-read-only --gh-reads) ;;
+# The agents that only read are kept to files (--files-only).
+reviewer) args=(.claude/agent-memory/reviewer --files-only --bash-read-only) ;;
+researcher) args=(.claude/agent-memory/researcher --files-only) ;;
+# Writes nothing and keeps nothing; reads our two repositories on GitHub too.
+fact-checker) args=(none --files-only --bash-read-only --gh-reads) ;;
 # Bash stays open: it writes its one issue with `gh api -X PATCH`.
 release-planner) args=(.claude/agent-memory/release-planner) ;;
 *) exit 0 ;;
 esac
-exec "$script" "${args[@]}" <<<"$input"
+# A hook that runs out of its own time blocks nothing, so the guard gets less, and only its yes passes.
+timeout -k 1 8 "$script" "${args[@]}" <<<"$input"
+case $? in
+0) exit 0 ;;
+124 | 137) echo "blocked: the guard ran out of time on this call; make it smaller" >&2 ;;
+esac
+exit 2

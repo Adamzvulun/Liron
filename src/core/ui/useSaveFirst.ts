@@ -39,12 +39,14 @@ export function useSaveFirst() {
 }
 
 /** What would save this tab's progress and what would save other tabs'; '' for nothing unsaved. */
-export type Unsaved = { here: string; there: string };
+export type Unsaved = { here: string; there: string; places: number; tabs: number };
 
 const inEveryTab = async (): Promise<Unsaved | null> => {
-  const there = toSave(await unsentElsewhere());
+  const tabs = new Set<string>();
+  const places = await unsentElsewhere(tabs);
+  const there = toSave(places);
   const here = toSave();
-  return here || there ? { here, there } : null;
+  return here || there ? { here, there, places: places.length, tabs: tabs.size } : null;
 };
 
 /** `useSaveFirst` for signing out, which loses what every open tab holds (#1376). */

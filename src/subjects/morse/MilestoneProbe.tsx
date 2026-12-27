@@ -10,14 +10,22 @@ export function MilestoneProbe({
   api,
   onDone,
   onSkip,
+  onFail,
 }: {
   api: SubjectApi;
   onDone: (percent: number | null) => void;
   onSkip: () => void;
+  onFail: () => void;
 }) {
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   useEffect(() => {
-    void api.loadState().then((s) => setProgress(parseProgress(s)), onSkip);
+    void api.loadState().then(
+      (s) => setProgress(parseProgress(s)),
+      (e: unknown) => {
+        console.warn('The check’s line couldn’t be loaded', e);
+        onFail();
+      },
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps -- loaded once; a re-render mustn't restart the line
   }, [api]);
   if (!progress) return <p className="ledger__note">Tuning the radio…</p>;

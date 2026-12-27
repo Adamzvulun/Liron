@@ -108,7 +108,12 @@ export const fastestDit = (p: MorseProgress): number | null => p.sending.fastest
 
 export function parseProgress(raw: unknown): MorseProgress {
   const parsed = progressSchema.safeParse(raw ?? {});
-  return parsed.success ? parsed.data : NEW_PROGRESS;
+  if (!parsed.success) return NEW_PROGRESS;
+  const p = parsed.data;
+  // A page of 2.5.0 drops `placed` when it saves (#1660). Nobody passes a chapter’s gate without
+  // its trial, so a chapter behind the open letters with none was placed past.
+  const placed = p.unlocked - 1;
+  return !p.placed && skippedTrials({ ...p, placed }).length ? { ...p, placed } : p;
 }
 
 /** The fastest speed the dial may offer: 20, or the highest rung opened. */

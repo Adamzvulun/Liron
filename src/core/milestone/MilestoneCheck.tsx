@@ -28,7 +28,8 @@ export function MilestoneCheck({
   // The guilds being checked, fixed when the check starts: the compass may move meanwhile.
   const [queue, setQueue] = useState<CheckSubject[]>([]);
   const [at, setAt] = useState<number | null>(null);
-  // Sticky for the whole run: the guilds whose row couldn't be saved, and those left early.
+  // Sticky for the whole run: the guilds whose check couldn't be loaded or saved, and those left early.
+  const [unloaded, setUnloaded] = useState<string[]>([]);
   const [failed, setFailed] = useState<string[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [done, setDone] = useState(false);
@@ -57,6 +58,10 @@ export function MilestoneCheck({
             setSkipped((f) => [...f, current.info.place]);
             next();
           }}
+          onFail={() => {
+            setUnloaded((f) => [...f, current.info.place]);
+            next();
+          }}
         />
       ) : (
         <>
@@ -70,6 +75,12 @@ export function MilestoneCheck({
               Couldn’t save: {failed.join(', ')}. Check your connection and take the check again.
             </p>
           )}
+          {unloaded.length > 0 && (
+            <p className="ledger__note" role="alert">
+              Couldn’t load, so not saved: {unloaded.join(', ')}. Check your connection and take the
+              check again.
+            </p>
+          )}
           {skipped.length > 0 && (
             <p className="ledger__note">Left early, so not saved: {skipped.join(', ')}.</p>
           )}
@@ -81,6 +92,7 @@ export function MilestoneCheck({
               setDone(false),
               setFailed([]),
               setSkipped([]),
+              setUnloaded([]),
               setQueue([...subjects]),
               setAt(0)
             )}
@@ -97,10 +109,13 @@ function Step({
   subject,
   onSave,
   onSkip,
+  onFail,
 }: {
   subject: CheckSubject;
   onSave: (answers: number[], probe: number | null) => Promise<void>;
   onSkip: () => void;
+  /** The guild's check or what it asks about couldn't be loaded. */
+  onFail: () => void;
 }) {
   const [kit, setKit] = useState<MilestoneKit | null>(null);
   const [failed, setFailed] = useState(false);
@@ -112,6 +127,7 @@ function Step({
       (kit) => live && setKit(kit),
       (e: unknown) => {
         if (!live) return;
+        console.warn('The check couldn’t be loaded', e);
         reloadIfStale(e);
         setFailed(true);
       },
@@ -123,7 +139,7 @@ function Step({
   if (failed || (!kit && !subject.info.milestone))
     return (
       <p className="ledger__note">
-        This guild’s check couldn’t be loaded. <Button onClick={onSkip}>Go on</Button>
+        This guild’s check couldn’t be loaded. <Button onClick={onFail}>Go on</Button>
       </p>
     );
   if (!kit)
@@ -139,6 +155,7 @@ function Step({
         <kit.Probe
           api={subject.api}
           onSkip={onSkip}
+          onFail={onFail}
           onDone={(percent) =>
             void onSave(
               answers.map((a) => a ?? 0),

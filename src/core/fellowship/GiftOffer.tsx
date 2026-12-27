@@ -146,9 +146,10 @@ export function GiftOffer({
           }
         >
           {/* First, where the opener stood, so a second press lands on nothing that spends. Waits
-              while a gift is on its way: closing must not look like calling it back. */}
+              while a gift is on its way: closing must not look like calling it back. Once one is
+              sent there is nothing left to cancel. */}
           <Button kind="quiet" className="gift__open" busy={busy} onClick={(e) => toggle(e, false)}>
-            Cancel
+            {given.length ? 'Close' : 'Cancel'}
           </Button>
           <p className="gift__ask">For {price} gold, to:</p>
           {giving.friends.map((f) => (

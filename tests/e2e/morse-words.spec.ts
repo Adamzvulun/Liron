@@ -317,7 +317,7 @@ test.describe('the Long Copy’s “Answer it”, pressed twice (#1412)', () => 
       await signedIn(page, [], [], {
         unlocked: met.length,
         met,
-        trials: [1],
+        trials: [1, 2, 3, 4],
         charWpm: 25,
         effWpm: 25,
         rungs: [22, 25],
