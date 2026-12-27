@@ -434,6 +434,10 @@ describe('agent guard', () => {
     ['Glob', { pattern: '~/*' }],
     ['Glob', { pattern: '\\.\\./\\.\\./proc/*' }],
     ['Glob', { pattern: 'proc/version', path: '/' }],
+    // Without a wildcard the tool still searches the parent folder, at any depth.
+    ['Glob', { pattern: '/version' }],
+    ['Glob', { pattern: `${links}/top/version` }],
+    ['Glob', { pattern: 'docs/..' }],
   ])('refuses the reading agents %s %o', (tool, input) => {
     for (const agent of [...readers, 'researcher']) expect(call(agent, tool, input), agent).toBe(2);
   });
@@ -479,6 +483,9 @@ describe('agent guard', () => {
         ['Glob', { pattern: '**/*.{ts,tsx}' }],
         ['Glob', { pattern: `${root}/docs/**/*.md` }],
         ['Glob', { pattern: '*.md', path: '/home/user/memory' }],
+        ['Glob', { pattern: 'package.json' }],
+        ['Glob', { pattern: 'docs/process/CI.md' }],
+        ['Glob', { pattern: `${root}/docs/process/CI.md` }],
       ] as const)
         expect(call(agent, tool, input), `${agent}: ${tool}`).toBe(0);
   });
