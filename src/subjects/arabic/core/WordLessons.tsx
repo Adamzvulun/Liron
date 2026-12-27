@@ -177,7 +177,7 @@ export function WordLessons({
   // The list of roots has no card of its own to say it.
   const rootSound = useSound(play, stage.kind);
   // As in the lessons: a card that takes its button with it hands the focus to the new title.
-  const view = 'index' in stage ? stage.index : stage.kind;
+  const view = 'index' in stage ? `${stage.kind} ${stage.index}` : stage.kind;
   useEffect(() => {
     if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
   }, [view]);

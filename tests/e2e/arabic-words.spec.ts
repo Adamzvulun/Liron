@@ -93,6 +93,21 @@ test.describe('Arabic word lessons (#160)', () => {
     }
   });
 
+  test('one new word: Enter on “Practice” hands the focus to the first question (#1621)', async ({
+    page,
+  }) => {
+    await listenForAudio(page);
+    const met = FIRST.slice(1).map((w) => w.deck);
+    const state = { ...GUEST, words: { chapter: 1, met, cards: ['grammar:no-is'] } };
+    await signedIn(page, [], [], state, WORDS);
+    await page.goto('/caravanserai?open=words');
+    await page.getByRole('button', { name: 'Start a session' }).press('Enter');
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: 'Practice' }).press('Enter');
+    await expect(page.getByText(/^(Listen|Read|Recall) · 1 of /)).toBeVisible();
+    await expect(page.locator('.lesson__card h2')).toBeFocused();
+  });
+
   test('a regular whose trial you passed tells you a tale (#491)', async ({ page }) => {
     await signedIn(
       page,
