@@ -592,6 +592,8 @@ test('87: after a Try again that fails too, Escape still closes the room', async
   await broken(page, 'is_admin', true);
   await page.goto('/admin');
   const again = room(page).getByRole('button', { name: 'Try again' });
+  // The pause starts once the room is up: an Enter right behind its opening is swallowed (#1194).
+  await expect(again).toBeVisible();
   await pastDoubleTap(page);
   await again.press('Enter');
   await expect(room(page).locator('.admin-door')).toBeFocused();
@@ -1014,3 +1016,109 @@ test('after a Switch off, an older read of the list can’t put the player back 
   await page.waitForTimeout(500);
   await expect(people.getByText(/· Access off/)).toBeVisible();
 });
+
+// ---------------------------------------------------------------------------------------------
+// From the play of the second round
+
+for (const [what, reply] of [
+  ['with a lost answer', (route: Route) => route.abort()],
+  [
+    'with the sign-in run out',
+    (route: Route) => route.fulfill({ status: 401, json: { error: 'JWT expired' } }),
+  ],
+] as const)
+  test(`“Yes, delete” ${what} keeps the keyboard in the room, and sends once`, async ({ page }) => {
+    await keeper(page);
+    await openNoa(page);
+    const calls: Route[] = [];
+    await page.route('**/api/admin', (route) => void calls.push(route));
+    const people = panel(page, 'People');
+    await press(page, people.getByRole('button', { name: 'Delete account' }));
+    await people.getByLabel(/^Delete this account for good/).fill('Noa');
+    const yes = people.getByRole('button', { name: 'Yes, delete' });
+    await press(page, yes);
+    await expect.poll(() => calls.length).toBe(1);
+    await expect(yes, 'the keyboard’s place while it is sent').toBeFocused();
+    await pastDoubleTap(page);
+    await yes.click({ force: true });
+    await reply(calls[0] as Route);
+    await expect(yes).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(yes).toBeFocused();
+    expect(calls).toHaveLength(1);
+    await pastDoubleTap(page);
+    await page.keyboard.press('Escape');
+    await expect(room(page)).toHaveCount(0);
+  });
+
+test('“Unlock everything” keeps the focus while it saves, and asks no second time', async ({
+  page,
+}) => {
+  await keeper(page);
+  await openRoom(page, 'Tools');
+  const tools = panel(page, 'Tools');
+  const all = tools.getByRole('button', { name: 'Unlock everything' });
+  await press(page, all);
+  const yes = tools.getByRole('button', { name: 'Yes, do it' });
+  await expect(yes).toBeVisible();
+  let saves = 0;
+  await page.route('**/rest/v1/**', () => void saves++);
+  await press(page, yes);
+  await expect.poll(() => saves).toBeGreaterThan(0);
+  await expect(all).toBeFocused();
+  await pastDoubleTap(page);
+  await all.click({ force: true });
+  await expect(yes).toHaveCount(0);
+});
+
+for (const [what, change, kept] of [
+  [
+    'the text',
+    (t: Locator) => t.getByLabel('Message', { exact: true }).fill('Next one'),
+    'Next one',
+  ],
+  ['Days', (t: Locator) => t.getByLabel(/^Days to show/).fill('9'), 'Fresh news'],
+] as const)
+  test(`${what} changed while a Post is on its way is kept, and × asks`, async ({ page }) => {
+    await keeper(page);
+    const calls: Route[] = [];
+    await rpc(page, 'admin_post_announcement', (route) => void calls.push(route));
+    await openRoom(page, 'Tools');
+    const tools = panel(page, 'Tools');
+    await tools.getByLabel('Message', { exact: true }).fill('Fresh news');
+    await press(page, tools.getByRole('button', { name: 'Post', exact: true }));
+    await expect.poll(() => calls.length).toBe(1);
+    await change(tools);
+    const close = room(page).getByRole('button', { name: 'Close the keeper’s room' });
+    const question = page.getByRole('alertdialog', { name: 'Leave it unsent?' });
+    // Still on its way: what was typed since is not what is being sent.
+    await press(page, close);
+    await press(page, question.getByRole('button', { name: 'Keep writing' }));
+    await (calls[0] as Route).fulfill({ json: null });
+    await expect(tools.getByText('Posted.')).toBeVisible();
+    await expect(tools.getByLabel('Message', { exact: true })).toHaveValue(kept);
+    await press(page, close);
+    await expect(question).toBeVisible();
+    expect(calls).toHaveLength(1);
+  });
+
+for (const days of ['', '0', '99'])
+  test(`“Yes, post” with “${days}” days sends nothing`, async ({ page }) => {
+    await keeper(page);
+    await boardWith(page, [{ text: 'Old news', until: '2027-03-12T12:00:00Z' }]);
+    let sent = 0;
+    await rpc(page, 'admin_post_announcement', (route) => {
+      sent++;
+      return route.fulfill({ json: null });
+    });
+    await openRoom(page, 'Tools');
+    const tools = panel(page, 'Tools');
+    await tools.getByLabel('Message', { exact: true }).fill('Fresh news');
+    await press(page, tools.getByRole('button', { name: 'Post', exact: true }));
+    const yes = tools.getByRole('button', { name: 'Yes, post' });
+    await expect(yes).toBeVisible();
+    await tools.getByLabel(/^Days to show/).fill(days);
+    await pastDoubleTap(page);
+    await yes.click({ force: true });
+    await page.waitForTimeout(300);
+    expect(sent).toBe(0);
+  });

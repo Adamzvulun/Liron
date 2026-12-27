@@ -174,7 +174,7 @@ export function TestView({
               type="button"
               className="admin__tab"
               aria-label={`Put me here: ${step.title}`}
-              disabled={busy}
+              aria-disabled={busy || undefined}
               onClick={() => onAsk(ask)}
             >
               Put me here
@@ -218,7 +218,7 @@ export function TestView({
               id="test-start"
               type="button"
               className="admin__tab"
-              disabled={busy}
+              aria-disabled={busy || undefined}
               onClick={() => onAsk('start')}
             >
               Back to the start
@@ -227,13 +227,18 @@ export function TestView({
               id="test-all"
               type="button"
               className="admin__tab"
-              disabled={busy}
+              aria-disabled={busy || undefined}
               onClick={() => onAsk('all')}
             >
               Unlock everything
             </button>
             {samples && (
-              <button type="button" className="admin__tab" disabled={busy} onClick={onTakeAway}>
+              <button
+                type="button"
+                className="admin__tab"
+                aria-disabled={busy || undefined}
+                onClick={onTakeAway}
+              >
                 Take the samples away
               </button>
             )}
@@ -375,6 +380,8 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
   const shownDoor = doors.includes(door) ? door : (doors[0] ?? '');
 
   const ask = (a: Asking) => {
+    // The buttons keep the focus while a save runs, so a press can still reach here.
+    if (busy) return;
     // The safe answer takes focus; Keep hands it back to the button that asked.
     setFocus(a === null ? (asking === null ? null : buttonOf(asking, s?.id)) : 'test-keep');
     setAsking(a);

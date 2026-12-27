@@ -274,7 +274,9 @@ export function PlayerActionsView({
               <button
                 type="button"
                 className="admin__tab admin-danger__go"
-                disabled={busy || typed !== confirmWord(name)}
+                disabled={typed !== confirmWord(name)}
+                // Not `disabled` while it is sent: that would drop the keyboard's place.
+                aria-disabled={busy || undefined}
                 onClick={onDelete}
               >
                 Yes, delete

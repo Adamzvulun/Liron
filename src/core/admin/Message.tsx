@@ -119,6 +119,8 @@ export function MessageView({
               type="button"
               className="admin__tab"
               aria-describedby="msg-post-ask"
+              // Days may have been changed since Post was pressed.
+              disabled={!ok}
               onClick={onReplace}
             >
               Yes, post
@@ -174,9 +176,11 @@ export function Message({ client = supabase }: { client?: Client | null }) {
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState(false);
-  // Off only while the message is really on its way: × during the read before it still asks.
-  const [sending, setSending] = useState(false);
-  useDraft('message', !sending && text.trim() !== '');
+  // What is on its way. Only that is not a draft: × asks before the send, and for what is typed since.
+  const [sent, setSent] = useState<{ text: string; days: string } | null>(null);
+  useDraft('message', text.trim() !== '' && !(sent?.text === text && sent.days === days));
+  // The boxes as they are now, for an answer that arrives renders later.
+  const latest = useRef({ text, days });
   // The room closed, by “Discard it”: what is still being read sends nothing.
   const gone = useRef(false);
   useEffect(() => {
@@ -224,14 +228,17 @@ export function Message({ client = supabase }: { client?: Client | null }) {
       .then((n) => {
         setNote(n);
         if (n !== 'posted' && n !== 'up') return;
+        // Changed since the press: not what was posted, so it stays.
+        if (latest.current.text !== text || latest.current.days !== days) return;
         // Post goes off with its text gone: its focus moves to Clear, which stays.
         if (document.activeElement?.textContent === 'Post')
           document.getElementById('msg-clear')?.focus();
+        latest.current.text = '';
         setText('');
       })
       .finally(() => {
         setBusy(false);
-        setSending(false);
+        setSent(null);
         setReads((n) => n + 1);
       });
   };
@@ -243,7 +250,7 @@ export function Message({ client = supabase }: { client?: Client | null }) {
   const postIt = (c: Client, wanted = stillWanted()) =>
     post(c, text, Number(days), maybe, () => {
       if (!wanted()) return false;
-      setSending(true);
+      setSent({ text, days });
       return true;
     });
   // The board is read at the press: another device may have posted since the room opened.
@@ -309,10 +316,14 @@ export function Message({ client = supabase }: { client?: Client | null }) {
         setFocus('msg-post');
       }}
       onText={(t) => {
+        latest.current.text = t;
         setText(t);
         setReplacing(null);
       }}
-      onDays={setDays}
+      onDays={(d) => {
+        latest.current.days = d;
+        setDays(d);
+      }}
       onPost={() => run(askFirst)}
       onAsk={ask}
       onClear={clear}

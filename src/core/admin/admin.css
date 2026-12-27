@@ -1187,7 +1187,8 @@
 }
 
 /* Still red while it waits; it fades as much as every other disabled button. */
-.admin-danger__go:disabled {
+.admin-danger__go:disabled,
+.admin-danger__go[aria-disabled='true'] {
   background: var(--ember-ink);
 }
 
