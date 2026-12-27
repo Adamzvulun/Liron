@@ -4,6 +4,7 @@ import { deviceStorage } from '../auth/accounts.ts';
 import { AdminView } from './Admin.tsx';
 import { adminStep, startEnroll, verifyCode, type MfaClient } from './mfa.ts';
 import { CodeForm, EnrollView } from './MfaStep.tsx';
+import { WAIT_MS } from './noAnswer.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -71,9 +72,17 @@ describe('adminStep', () => {
     const { client } = fake({ levels: { currentLevel: 'aal1', nextLevel: 'aal1' } });
     expect(await adminStep(client)).toEqual({ kind: 'enroll' });
   });
-  it('an error, a throw or aal2 without admin is the lost page', async () => {
-    expect(await adminStep(fake({ levels: 'error' }).client)).toEqual({ kind: 'lost' });
-    expect(await adminStep(fake({ levels: 'throw' }).client)).toEqual({ kind: 'lost' });
+  it('a check that fails is never a way in, and can be asked again (#1415)', async () => {
+    expect(await adminStep(fake({ levels: 'error' }).client)).toEqual({ kind: 'failed' });
+    expect(await adminStep(fake({ levels: 'throw' }).client)).toEqual({ kind: 'failed' });
+    const { client } = fake({ admin: true });
+    client.rpc = (async () => ({
+      data: true,
+      error: { message: 'x' },
+    })) as unknown as MfaClient['rpc'];
+    expect(await adminStep(client)).toEqual({ kind: 'failed' });
+  });
+  it('aal2 without admin is the lost page', async () => {
     expect(
       await adminStep(fake({ levels: { currentLevel: 'aal2', nextLevel: 'aal2' } }).client),
     ).toEqual({ kind: 'lost' });
@@ -89,13 +98,14 @@ describe('an account that is not listed', () => {
     const levels = { currentLevel: 'aal1', nextLevel: 'aal1' };
     for (const listed of [false, 'error'] as const) {
       const none = fake({ listed, levels });
-      expect(await adminStep(none.client)).toEqual({ kind: 'lost' });
+      const no = { kind: listed === false ? 'lost' : 'failed' };
+      expect(await adminStep(none.client)).toEqual(no);
       const has = fake({
         listed,
         levels: { currentLevel: 'aal1', nextLevel: 'aal2' },
         verified: ['f1'],
       });
-      expect(await adminStep(has.client)).toEqual({ kind: 'lost' });
+      expect(await adminStep(has.client)).toEqual(no);
       expect(has.mfa.getAuthenticatorAssuranceLevel).not.toHaveBeenCalled();
     }
   });
@@ -215,5 +225,20 @@ describe('verifyCode answered late (#1191)', () => {
     expect(await verifyCode(client, 'f1', '123456')).toBe(false);
     expect(refreshSession).not.toHaveBeenCalled();
     expect(stored.has(KEY)).toBe(false);
+  });
+});
+
+describe('a keeper check that hangs', () => {
+  afterEach(() => vi.useRealTimers());
+  it('gives up after the room’s time limit, and lets nobody in (#1415)', async () => {
+    vi.useFakeTimers();
+    const rpc = vi.fn(() => new Promise<never>(() => {}));
+    let step: unknown = 'still knocking';
+    void adminStep({ rpc } as unknown as MfaClient).then((s) => (step = s));
+    await vi.advanceTimersByTimeAsync(WAIT_MS - 1);
+    expect(rpc).toHaveBeenCalledWith('is_admin');
+    expect(step).toBe('still knocking');
+    await vi.advanceTimersByTimeAsync(1);
+    expect(step).toEqual({ kind: 'failed' });
   });
 });

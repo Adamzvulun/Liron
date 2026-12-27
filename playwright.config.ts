@@ -18,6 +18,7 @@ export const PHONE_SPECS = [
   'microphone',
   'morse-lesson-double-tap',
   'admin',
+  'admin-finds',
   'admin-history',
   'again-arabic',
   'again-morse',

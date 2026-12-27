@@ -102,7 +102,7 @@ test('signed out, Clear names it and offers to sign in again', async ({ page }) 
 
 for (const [what, press, fn] of [
   ['Reset', 'Yes, reset', 'rest/v1/rpc/admin_reset_progress'],
-  ['Switch off', 'Switch off', 'api/admin'],
+  ['Switch off', 'Yes, switch off', 'api/admin'],
 ] as const)
   test(`signed out, ${what} on a player names it`, async ({ page }) => {
     await listed(page, true);
@@ -113,6 +113,7 @@ for (const [what, press, fn] of [
         .getByRole('button', { name: /^Reset / })
         .first()
         .click();
+    else await answer(page, 'Switch off');
     await answer(page, press);
     await expect(
       panel.getByRole('alert').filter({ hasText: 'You’re no longer signed in' }),
@@ -120,11 +121,48 @@ for (const [what, press, fn] of [
     await expect(panel.getByRole('button', { name: 'Sign in again' })).toBeVisible();
   });
 
-test('offline, Switch off says there was no answer', async ({ page }) => {
+for (const [what, reply] of [
+  ['offline', (route: Route) => route.abort()],
+  ['answered 502', (route: Route) => route.fulfill({ status: 502, json: { error: 'failed' } })],
+  ['answered 504', (route: Route) => route.fulfill({ status: 504, body: 'timed out' })],
+] as const)
+  test(`Switch off ${what} says it may have gone through, and shows both switches`, async ({
+    page,
+  }) => {
+    await listed(page, true);
+    await page.route('**/api/admin', reply);
+    const panel = await onPlayer(page);
+    await answer(page, 'Switch off');
+    await answer(page, 'Yes, switch off');
+    await expect(panel.getByRole('alert')).toHaveText('No answer. That may have gone through.');
+    await expect(panel.getByRole('button', { name: 'Switch off' })).toBeVisible();
+    await expect(panel.getByRole('button', { name: 'Switch on' })).toBeVisible();
+  });
+
+test('after a lost Switch off, Switch on keeps the keyboard in the room', async ({ page }) => {
   await listed(page, true);
-  await page.route('**/api/admin', (route) => route.abort());
+  await page.route('**/api/admin', (route) =>
+    route.request().postDataJSON().action === 'ban'
+      ? route.abort()
+      : route.fulfill({ json: { ok: true } }),
+  );
   const panel = await onPlayer(page);
-  await panel.getByRole('button', { name: 'Switch off' }).click();
+  await answer(page, 'Switch off');
+  await answer(page, 'Yes, switch off');
+  await pastDoubleTap(page);
+  await panel.getByRole('button', { name: 'Switch on' }).press('Enter');
+  await expect(panel.getByText('Access is on.')).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Switch on' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Switch off' })).toBeFocused();
+});
+
+test('a Delete the server gave up on may have gone through', async ({ page }) => {
+  await listed(page, true);
+  await page.route('**/api/admin', (route) => route.fulfill({ status: 502, json: {} }));
+  const panel = await onPlayer(page);
+  await panel.getByRole('button', { name: 'Delete account' }).click();
+  await panel.getByLabel(/^Delete this account for good/).fill('Noa');
+  await answer(page, 'Yes, delete');
   await expect(panel.getByRole('alert')).toHaveText('No answer. That may have gone through.');
 });
 
@@ -481,12 +519,19 @@ for (const [ask, yes, call, words] of [
 
 test('a board that never answers after a lost Post doesn’t hold the button', async ({ page }) => {
   await listed(page, true);
-  await page.route('**/rest/v1/rpc/admin_post_announcement', (route) => route.abort());
-  await page.route('**/rest/v1/announcements*', never);
+  // The reads before posting find nothing up; every look after the lost post hangs.
+  let lost = false;
+  await page.route('**/rest/v1/rpc/admin_post_announcement', (route) => {
+    lost = true;
+    return route.abort();
+  });
+  await page.route('**/rest/v1/announcements*', (route) =>
+    lost ? never() : route.fulfill({ json: [] }),
+  );
   await page.clock.install();
   const panel = await open(page, 'Tools');
   await panel.getByLabel('Message', { exact: true }).fill('Tonight');
-  const read = page.waitForRequest('**/rest/v1/announcements*select=text&*');
+  const read = page.waitForRequest((r) => lost && r.url().includes('/rest/v1/announcements'));
   await panel.getByRole('button', { name: 'Post' }).click();
   await read;
   await page.clock.runFor(16_000);
@@ -542,4 +587,84 @@ test('at 900 px and 200% text an opened player’s name stays in whole words', a
   await expect
     .poll(() => people.evaluate((el) => el.scrollWidth - el.clientWidth))
     .toBeLessThanOrEqual(0);
+});
+
+test('signed out, Post says so at once, with no question (#1415)', async ({ page }) => {
+  await listed(page, true);
+  await page.route('**/rest/v1/announcements*', expired);
+  const panel = await open(page, 'Tools');
+  await panel.getByLabel('Message', { exact: true }).fill('Tonight');
+  await panel.getByRole('button', { name: 'Post' }).click();
+  await expect(
+    panel.getByRole('alert').filter({ hasText: 'You’re no longer signed in' }),
+  ).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Yes, post' })).toHaveCount(0);
+});
+
+test('Clear while the replace question is open closes it: one Keep (#1415)', async ({ page }) => {
+  await listed(page, true);
+  await page.route('**/rest/v1/announcements*', (route) =>
+    route.fulfill({ json: [{ text: 'Old news' }] }),
+  );
+  const panel = await open(page, 'Tools');
+  await panel.getByLabel('Message', { exact: true }).fill('Tonight');
+  await panel.getByRole('button', { name: 'Post' }).click();
+  await expect(panel.getByRole('button', { name: 'Yes, post' })).toBeVisible();
+  await pastDoubleTap(page);
+  await panel.getByRole('button', { name: 'Clear' }).click();
+  await expect(panel.getByRole('button', { name: 'Yes, clear' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Yes, post' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Keep', exact: true })).toHaveCount(1);
+});
+
+test('after a Post that didn’t arrive, posting again asks before it replaces (#1415)', async ({
+  page,
+}) => {
+  await listed(page, true);
+  let posts = 0;
+  await page.route('**/rest/v1/rpc/admin_post_announcement', (route) =>
+    ++posts === 1 ? route.abort() : route.fulfill({ json: null }),
+  );
+  // Nothing up as the first is sent; an older one, from another device, ever after.
+  await page.route('**/rest/v1/announcements*', (route) =>
+    route.fulfill({ json: posts ? [{ text: 'Old news' }] : [] }),
+  );
+  const panel = await open(page, 'Tools');
+  await panel.getByLabel('Message', { exact: true }).fill('Tonight');
+  const post = panel.getByRole('button', { name: 'Post', exact: true });
+  await post.click();
+  await expect(panel.getByText('your message isn’t on the board')).toBeVisible();
+  await pastDoubleTap(page);
+  await post.click();
+  await expect(panel.getByText('Replace the message that is up?')).toBeVisible();
+  expect(posts).toBe(1);
+  await answer(page, 'Yes, post');
+  await expect(panel.getByText('Posted.')).toBeVisible();
+  expect(posts).toBe(2);
+});
+
+test('Clear pressed while Post still reads the board leaves one question (#1415)', async ({
+  page,
+}) => {
+  await listed(page, true);
+  let release = () => {};
+  const slow = new Promise<void>((done) => (release = done));
+  // The read at the press is held; the one that shows the board is not.
+  let hold = false;
+  await page.route('**/rest/v1/announcements*', async (route) => {
+    if (hold) await slow;
+    await route.fulfill({ json: [{ text: 'Old news' }] });
+  });
+  const panel = await open(page, 'Tools');
+  await panel.getByLabel('Message', { exact: true }).fill('Tonight');
+  await expect(panel.getByText('Old news')).toBeVisible();
+  hold = true;
+  await panel.getByRole('button', { name: 'Post' }).click();
+  await pastDoubleTap(page);
+  await panel.getByRole('button', { name: 'Clear' }).click();
+  await expect(panel.getByRole('button', { name: 'Yes, clear' })).toBeVisible();
+  release();
+  await expect(panel.getByRole('button', { name: 'Yes, post' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Yes, clear' })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Keep', exact: true })).toHaveCount(1);
 });
