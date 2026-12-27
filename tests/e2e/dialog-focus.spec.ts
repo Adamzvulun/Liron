@@ -841,6 +841,11 @@ test('after a tap and Escape, a tap on the same spot arrives', async ({ page, ha
   });
   const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
   await press();
+  // The tap on the words drops the focus to the page, and it is brought back a task later; an
+  // Escape in those milliseconds, sooner than any hand, is heard by nobody (#1394).
+  const count = () => page.evaluate(() => (window as unknown as { clicks: number }).clicks);
+  await expect.poll(count).toBe(1);
+  await expect.poll(() => panel.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   await page.keyboard.press('Escape');
   await press();
   await expect(panel).toHaveCount(0);
@@ -948,9 +953,12 @@ test('a double tap on the Market’s sign buys nothing, a later tap on the price
     if (request.url().endsWith('/rpc/buy_item')) buys++;
   });
   const cdp = await page.context().newCDPSession(page);
-  for (const [gap, guarded] of [
-    [400, true],
-    [700, false],
+  // `guarded`: stopped by the sign’s guard. `taken`: the price takes it.
+  for (const [gap, guarded, taken] of [
+    [400, true, false],
+    // Past the sign’s half second, but in the stall’s first second (#1695).
+    [700, false, false],
+    [2000, false, true],
   ] as const) {
     await page.goto('/');
     const link = page.locator('a.city__place--market .city__plaque');
@@ -958,9 +966,10 @@ test('a double tap on the Market’s sign buys nothing, a later tap on the price
     await link.click({ trial: true });
     const box = await link.boundingBox();
     if (!box) throw new Error('no link');
-    // High and left on the sign, where the first price comes to lie: a mouse, unlike a finger, isn’t
-    // drawn to a button it just misses.
-    const spot = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.25 };
+    // Left on the sign's board, where the first price comes to lie: a mouse, unlike a finger, isn’t
+    // drawn to a button it just misses. The air above the board, beside the badge, is no part of
+    // the sign (#1594).
+    const spot = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.45 };
     await page.evaluate(() => {
       const clicks: [boolean, boolean][] = [];
       Object.assign(window, { clicks });
@@ -994,13 +1003,15 @@ test('a double tap on the Market’s sign buys nothing, a later tap on the price
     await tap(first);
     await expect(page.locator('.market__buy').first()).toBeEnabled();
     await tap(first + gap);
-    // The second click was on a price, and the guard stopped it or let it be.
+    // The second click was on a price, and the sign’s guard stopped it or let it be.
     await expect.poll(async () => (await clicks())[1]).toEqual([true, guarded]);
-    if (guarded) {
+    if (taken) {
+      await expect.poll(() => buys).toBe(1);
+    } else {
+      // Long enough for a purchase to be asked for.
+      await page.waitForTimeout(600);
       expect(buys).toBe(0);
       await expect(page.getByText('900 gold', { exact: true })).toBeVisible();
-    } else {
-      await expect.poll(() => buys).toBe(1);
     }
   }
 });

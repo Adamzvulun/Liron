@@ -100,9 +100,9 @@ async function tapSquare(page: Page, square: Square) {
 
 /** Picks a thing from "In this room", kept behind its button. */
 async function pick(page: Page, name: string) {
-  await page.getByRole('button', { name: 'In this room', exact: true }).click();
+  await page.getByRole('button', { name: /^(In this room|On the roof)$/ }).click();
   await page
-    .getByRole('navigation', { name: 'In this room' })
+    .getByRole('navigation', { name: /^(In this room|On the roof)$/ })
     .getByRole('button', { name, exact: true })
     .click();
 }
@@ -389,15 +389,19 @@ test('each sees the other sit and get up, and no seat’s point goes over the li
   // Each is told the other sat down, by name.
   await expect.poll(() => about(guestNews, 'Basma')).toEqual(['Basma sits down.']);
   await expect.poll(() => about(hostNews, 'Adam')).toEqual(['Adam sits down.']);
-  // A friend in your chair is drawn just as you are in it, turned the same way.
-  for (const [page, name] of [
-    [guest, 'Basma'],
-    [host, 'Adam'],
+  // A friend in your chair is turned as you are, beside you on it (#1387), and each screen has
+  // them where the other has themself.
+  for (const [page, name, theirs] of [
+    [guest, 'Basma', host],
+    [host, 'Adam', guest],
   ] as const) {
     const mine = await drawn(me(page));
     expect(mine.facing).toBe('back true');
     await expect(friend(page, name)).toHaveCount(1);
-    await expect.poll(() => drawn(friend(page, name)), { timeout: 10_000 }).toEqual(mine);
+    await expect
+      .poll(() => drawn(friend(page, name)), { timeout: 10_000 })
+      .toEqual(await drawn(me(theirs)));
+    expect((await drawn(friend(page, name))).at).not.toBe(mine.at);
   }
   // She gets up and walks back toward the door.
   const seat = await drawn(friend(guest, 'Basma'));
@@ -599,7 +603,7 @@ test.describe('a friend in the corner room (#1026)', () => {
       ).toEqual([]);
     };
     await check('their room');
-    await guest.getByRole('button', { name: 'In this room', exact: true }).click();
+    await guest.getByRole('button', { name: /^(In this room|On the roof)$/ }).click();
     await check('with the list');
     await guest.getByRole('button', { name: 'Letterbox: leave a note', exact: true }).click();
     await expect(guest.getByRole('dialog', { name: 'Basma’s letterbox' })).toBeVisible({
@@ -891,10 +895,12 @@ test.describe('a friend on the corner view’s roof (#1027)', () => {
     await sit(guest);
     const mine = await drawn(me(guest));
     expect(mine.facing).toBe('back true');
-    await expect.poll(() => drawn(friend(guest, 'Basma')), { timeout: 10_000 }).toEqual(mine);
+    // She sat first, so she is where she sees herself, and he is beside her on both screens.
     await expect
-      .poll(() => drawn(friend(host, 'Adam')), { timeout: 10_000 })
+      .poll(() => drawn(friend(guest, 'Basma')), { timeout: 10_000 })
       .toEqual(await drawn(me(host)));
+    await expect.poll(() => drawn(friend(host, 'Adam')), { timeout: 10_000 }).toEqual(mine);
+    expect((await drawn(me(host))).at).not.toBe(mine.at);
     await guest.context().close();
     await host.context().close();
   });
@@ -1007,6 +1013,44 @@ test.describe('the corner room before the switch (#1332)', () => {
         await host.mouse.click(...on);
         await expect(host.getByText(`${name} waves.`)).toBeVisible();
       }
+    }
+    await Promise.all([guest, other, host].map((p) => p.context().close()));
+  });
+
+  // #1387, point 2.
+  test('two friends on one seat are each seen, and each waves to their own tap', async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    const { guest, other, host } = await trio(browser);
+    await home(host);
+    await visit(guest);
+    await visit(other);
+    for (const page of [guest, other]) {
+      await pick(page, 'Bed: sit down');
+      await expect(scene(page)).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
+    }
+    const boxes = () =>
+      Promise.all((['Adam', 'Carim'] as const).map((name) => friend(host, name).boundingBox()));
+    await expect
+      .poll(async () => {
+        const [a, b] = await boxes();
+        return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
+      })
+      .toBeGreaterThan(10);
+    for (const name of ['Adam', 'Carim'] as const) {
+      // A point of their own drawing that nothing is drawn over.
+      const on = await friend(host, name).evaluate((g) => {
+        const r = g.getBoundingClientRect();
+        for (let y = r.top + 2; y < r.bottom; y += 4)
+          for (let x = r.left + 2; x < r.right; x += 4)
+            if (document.elementFromPoint(x, y)?.closest('[data-friend]') === g)
+              return [x, y] as const;
+        return null;
+      });
+      expect(on, `${name} can be tapped`).not.toBeNull();
+      await host.mouse.click(...(on as readonly [number, number]));
+      await expect(host.getByText(`${name} waves.`)).toBeVisible();
     }
     await Promise.all([guest, other, host].map((p) => p.context().close()));
   });
@@ -1214,9 +1258,11 @@ test.describe('the corner room before the switch (#1332)', () => {
       const over = await overFigure(me(host));
       expect(over.filter((line) => !/^Coziness:.*: [0-4]px²$/.test(line))).toEqual([]);
       expect(await reached(host)).toEqual([]);
-      const list = host.getByRole('button', { name: 'In this room' });
+      const list = host.getByRole('button', { name: /^(In this room|On the roof)$/ });
       await list.click();
-      await expect(host.getByRole('navigation', { name: 'In this room' })).toBeVisible();
+      await expect(
+        host.getByRole('navigation', { name: /^(In this room|On the roof)$/ }),
+      ).toBeVisible();
       // Each line at the foot shows whole or not at all.
       const cut = await host.evaluate(() => {
         const a = (document.querySelector('.corner__list') as HTMLElement).getBoundingClientRect();

@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { onChromium } from './engine.ts';
 import { ground, ratio } from './contrast.ts';
-import { expect, test, fadesDone } from './fixtures.ts';
+import { expect, test, fadesDone, pastDoubleTap } from './fixtures.ts';
 import { lessonWord, signedIn, type Extras, type SaveSessionArgs } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
 import { expectFailedCard, tryAgain } from './failed-card.ts';
@@ -634,7 +634,10 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   });
   const sing = page.getByRole('button', { name: '🎙 Sing it' });
   const sungNote = async () => {
+    // Each takes the other’s place: a player’s pause, or it is a double tap (#1412).
+    await pastDoubleTap(page);
     await sing.click();
+    await pastDoubleTap(page);
     await page.getByRole('button', { name: '■ Stop' }).click();
   };
   await sungNote();

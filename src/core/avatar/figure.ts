@@ -317,7 +317,7 @@ export function paintFigure(
 
   // The ground's shadow: the sun is upper left, so it falls to the lower right.
   const ground = shadow
-    ? `<ellipse cx="34" cy="-6" rx="88" ry="13" fill="${INK}" opacity=".18"/><ellipse cx="4" cy="4" rx="62" ry="12" fill="${INK}" opacity=".25"/>`
+    ? `<ellipse cx="34" cy="-6" rx="88" ry="13" fill="${INK}" opacity=".18" class="figure-shadow"/><ellipse cx="4" cy="4" rx="62" ry="12" fill="${INK}" opacity=".25" class="figure-shadow"/>`
     : '';
   return stand(ground + layers.join(''), flip);
 }

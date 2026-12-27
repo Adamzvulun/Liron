@@ -43,6 +43,7 @@ import {
   everyDiamond,
   linesSaid,
   aMoment,
+  steppedBack,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
@@ -1248,6 +1249,14 @@ test.describe('a tap takes or places one piece, and no more', () => {
     expect(await viewAt(page)).toEqual(was);
   });
 
+  // The helper’s own: Chrome takes a steep drag as up and down only, which the floor stops here.
+  test('a finger finds its way back from the far end of the floor', async ({ page, isMobile }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await decorate(page);
+    await editing(page).evaluate((room) => room.scrollTo(room.scrollWidth, 80));
+    await lift(page, isMobile, STARTER, 'home:lantern');
+  });
+
   test('a finger stores a piece off the wall, and the view stays where it is', async ({
     page,
     isMobile,
@@ -1687,6 +1696,7 @@ test.describe('Back from Decorate', () => {
   async function warned(page: Page) {
     await page.goBack();
     await expect(page.locator('.deco__say')).toHaveText(UNSAVED);
+    await steppedBack(page);
     await lineInSight(page, UNSAVED);
     await expect(diamonds(page)).toHaveCount(COLS * ROWS);
     await expect(page).toHaveURL(HOUSE);
@@ -1811,6 +1821,7 @@ test.describe('Back from Decorate', () => {
       await button(page, 'Done').click();
       await page.goBack();
       await expect(page.locator('.deco__say')).toContainText('is still being saved');
+      await steppedBack(page);
       await page.goBack();
       await closed(page);
       // Not over a room about to change.
@@ -2107,6 +2118,7 @@ test.describe('a save that outlasts its Decorate', () => {
   async function leaveDecorate(page: Page) {
     await page.goBack();
     await expect(page.locator('.deco__say')).toContainText('is still being saved');
+    await steppedBack(page);
     await page.goBack();
     await expect(button(page, 'Decorate')).toBeVisible();
   }
@@ -2238,7 +2250,7 @@ test.describe('a save that outlasts its Decorate', () => {
     await stands(page, 'home:chest', [6, 6]);
   });
 
-  test('a save that lands and moves your seat gets you up, at the door', async ({ page }) => {
+  test('a save that fails and moves your seat back gets you up, at the door', async ({ page }) => {
     await signedIn(page, [], [], null, [], { owned: OWNED, home: CHAIR });
     await page.goto('/');
     await page.goto('/house?view=corner');
@@ -2251,22 +2263,23 @@ test.describe('a save that outlasts its Decorate', () => {
     const held = new Promise<void>((done) => (answer = done));
     await page.route('**/rest/v1/rpc/save_home', async (route) => {
       await held;
-      await route.fallback();
+      await route.fulfill({ status: 500, json: {} });
     });
     await button(page, 'Done').click();
     await leaveDecorate(page);
+    await stands(page, 'home-chair', [6, 7]);
     const news = await linesSaid(page, '.corner__news');
     await button(page, 'In this room').click();
     await button(page, 'Chair: sit down').click();
     await expect(scene(page)).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
     answer();
-    await stands(page, 'home-chair', [6, 7]);
+    await stands(page, 'home-chair', [2, 6]);
     await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
     await expect(scene(page)).toHaveAttribute('data-at', '0,4');
     await expect.poll(news).toEqual(['You sit down on the chair.', 'You get up.']);
   });
 
-  test('a save that lands and moves the seat you walk to stops you sitting there', async ({
+  test('a save that fails and moves the seat you walk to stops you sitting there', async ({
     page,
   }) => {
     await page.clock.install();
@@ -2282,17 +2295,18 @@ test.describe('a save that outlasts its Decorate', () => {
     const held = new Promise<void>((done) => (answer = done));
     await page.route('**/rest/v1/rpc/save_home', async (route) => {
       await held;
-      await route.fallback();
+      await route.fulfill({ status: 500, json: {} });
     });
     await button(page, 'Done').click();
     await leaveDecorate(page);
+    await stands(page, 'home-chair', [6, 7]);
     // The clock stands still, and the walk with it.
     await page.clock.pauseAt(Date.now() + 60_000);
     await button(page, 'In this room').click();
     await button(page, 'Chair: sit down').click();
     await expect(scene(page)).toHaveAttribute('data-walking', /.*/);
     answer();
-    await stands(page, 'home-chair', [6, 7]);
+    await stands(page, 'home-chair', [2, 6]);
     await page.clock.runFor(10_000);
     await expect(scene(page)).not.toHaveAttribute('data-walking', /.*/);
     await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);

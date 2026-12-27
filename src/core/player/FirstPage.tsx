@@ -20,15 +20,17 @@ const words = Words.parse(page.items[0]?.data);
  * first step. The words are content; the buttons come from the guilds' own compass lines.
  */
 export function FirstPage({
+  userId,
   guilds,
   onClose,
 }: {
+  userId: string;
   guilds: readonly CompassLine[];
   onClose: () => void;
 }) {
   const first = useDialogFocus<HTMLAnchorElement>();
   const close = () => {
-    rememberFirstPageClosed();
+    rememberFirstPageClosed(userId);
     onClose();
   };
   const [main, ...others] = guilds;

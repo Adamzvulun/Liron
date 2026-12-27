@@ -1,7 +1,7 @@
 // Saves that outlast their Decorate (#1387): a climb or a Back mounts another room, so what is on its
 // way is kept here, and a save that fails once you have left is told when the room next shows, at
 // once if it is on screen. Kept in the page alone, so a reload forgets it.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { Layout, RoomId } from '../layout.ts';
 import { SAVE_WAIT_MS } from '../savesFirst.ts';
 
@@ -9,11 +9,21 @@ import { SAVE_WAIT_MS } from '../savesFirst.ts';
 const sent = new Map<RoomId, { room: Layout; late: boolean }>();
 const arriving = new Set<(where: RoomId, room: Layout) => void>();
 export const pendingSave = (where: RoomId) => sent.get(where);
+const changed = new Set<() => void>();
+const onChange = (look: () => void) => {
+  changed.add(look);
+  return () => void changed.delete(look);
+};
+const tellChanged = () => changed.forEach((look) => look());
+/** The arrangement on its way for a room, for whoever shows that room or what is left of it. */
+export const usePending = (where: RoomId) =>
+  useSyncExternalStore(onChange, () => sent.get(where)?.room);
 
 /** Sends a room. Saves go one after another (savesFirst), so the newest answers last. */
 export async function sendRoom(where: RoomId, room: Layout, send: () => Promise<unknown>) {
   const mine = { room, late: false };
   sent.set(where, mine);
+  tellChanged();
   const wait = setTimeout(() => (mine.late = true), SAVE_WAIT_MS);
   try {
     await send();
@@ -22,6 +32,7 @@ export async function sendRoom(where: RoomId, room: Layout, send: () => Promise<
   } finally {
     clearTimeout(wait);
     if (sent.get(where) === mine) sent.delete(where);
+    tellChanged();
   }
 }
 

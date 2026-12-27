@@ -1,6 +1,106 @@
 {
   "releases": [
     {
+      "version": "2.8.1",
+      "groups": [
+        {
+          "title": "The square",
+          "lines": [
+            "A press on a friend, a sign or Nour now opens what you see drawn there, not something whose empty edge lay over it.",
+            "With larger text, your name plate and a new place’s first-visit card grow with it, and fewer signs on a phone start out under the boards at the top."
+          ]
+        },
+        {
+          "title": "When something goes wrong",
+          "lines": [
+            "If an email link has expired, the sign-in page now says so.",
+            "Joining with an invite link while the connection drops now asks you to check your connection.",
+            "A monthly check whose words can’t load now says that, instead of “Left early”."
+          ]
+        },
+        {
+          "title": "Morse",
+          "lines": [
+            "In Forty Winters, a reply shown as 15 wpm now always counts as fast enough.",
+            "If playing on in an old, still open page took away your skipped trials and “Start from the beginning”, they usually come back now."
+          ]
+        },
+        {
+          "title": "Small things that got in the way",
+          "lines": [
+            "On a first visit, “Next word” in a word lesson no longer jumps when the lettering finishes loading.",
+            "In the Guidebook, “Take me there” on The Fellowship’s page now goes to your friends in Your House.",
+            "A second account on the same device now gets its own first welcome."
+          ]
+        },
+        {
+          "title": "The Market",
+          "lines": [
+            "When you walk into the Market, a tap on a price now counts only after a second, so a double tap on its sign can’t buy.",
+            "If any ware’s picture can’t load, not only something for your house, the Market now says so and offers Try again."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "2.8.0",
+      "groups": [
+        {
+          "title": "Start Arabic at your own level",
+          "lines": [
+            "Already read some Arabic? If you haven’t started it yet, your first lesson now offers a short test: letters first, then words if you know them all. You choose whether to start at the level it finds or earlier.",
+            "You can go back to the beginning later and keep everything you’ve earned."
+          ]
+        },
+        {
+          "title": "Recordings",
+          "lines": [
+            "For most words, Waymark’s own voice is now about as loud as the native speaker you hear beside it."
+          ]
+        },
+        {
+          "title": "Your House",
+          "lines": [
+            "When your roof can’t load, your house says so, and when part of your look can’t, your Wardrobe does. You can try again.",
+            "Friends who share a bench now each get their own place on it, close together."
+          ]
+        },
+        {
+          "title": "Morse",
+          "lines": [
+            "On the wire, you and your friend now read the same letters, even when a phone or computer is busy.",
+            "In your own news and on the wire, a thumb that slips off the bottom of the key no longer wipes your line."
+          ]
+        },
+        {
+          "title": "Small things that got in the way",
+          "lines": [
+            "In Morse lessons, on most result screens and when you record yourself, a double tap no longer presses what comes next.",
+            "After a dropped connection, Try again works without reloading the page.",
+            "Writing to Adam now stops the clock in every lesson."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "2.7.0",
+      "groups": [
+        {
+          "title": "Start Morse at your own level",
+          "lines": [
+            "Already know some Morse? If you haven’t started it yet, your first lesson now offers a short test. It finds your level, so you don’t have to start from scratch.",
+            "You choose whether to start there or earlier. You can go back to the beginning later and keep everything you’ve earned."
+          ]
+        },
+        {
+          "title": "Your own Morse",
+          "lines": [
+            "In your own news and on the wire, one-letter words like I and A stay apart, also when your timing is a little uneven. One word on its own, keyed with long pauses between its letters, still comes out in pieces."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.6.0",
       "groups": [
         {

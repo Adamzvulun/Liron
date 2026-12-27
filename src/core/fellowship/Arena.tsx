@@ -159,6 +159,9 @@ export function Arena({
           <ul className="panel__rows">
             {forYou.map((c) => {
               const round = data.rounds[c.kind];
+              // What opens a round is said once, on the first challenge that waits for it.
+              const saysWhy =
+                forYou.find((o) => data.rounds[o.kind]?.locked === round?.locked) === c;
               return (
                 <li key={c.id}>
                   <p className="arena__line">
@@ -171,7 +174,7 @@ export function Arena({
                       taken?.id === c.id &&
                       ` · taken on: your next ${SHORT[c.kind]} answers it`}
                   </p>
-                  {round?.locked && <p className="panel__note">{round.locked}</p>}
+                  {round?.locked && saysWhy && <p className="panel__note">{round.locked}</p>}
                   <div className="arena__actions">
                     {round?.locked ? (
                       <ButtonLink kind="plain" href={ROUND_PATHS[c.kind].replace(/\?.*/, '')}>

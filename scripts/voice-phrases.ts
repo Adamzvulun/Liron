@@ -104,4 +104,8 @@ for (const [name, text] of Object.entries(PHRASES)) {
     failed.push(name);
   }
 }
+// The new clips to the app's loudness (#1661).
+execFileSync(process.execPath, [new URL('./level-audio.ts', import.meta.url).pathname], {
+  stdio: 'inherit',
+});
 if (failed.length) throw new Error(`Whisper never matched: ${failed.join(', ')}`);
