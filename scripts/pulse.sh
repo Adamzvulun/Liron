@@ -5,10 +5,13 @@
 #           verdicts, how often the chat was compacted, and what the lead and each agent of the
 #           session used (tokens, time, waiting), as one small file on
 #           claude/pulse-<its ask or part> (branches, labels and check names: asks.sh’s settings). The repo is public: numbers, agent types, commit ids
-#           and times only.
+#           and times only. Beside it, in lead.json: when the lead last took a step, and whether it
+#           ended in an API error. A file of its own, so that a reader from before it still reads pulse.json.
 #   report  for the dispatcher: each work chat's reason (FINISHED, WAITING, FORGOT, STUCK, SILENT,
 #           UNKNOWN or WORKING) with the facts behind it; OVER: compacted more than twice. A piece
-#           standing in line for GitHub's places (places.sh) is PAUSED, not forgotten or stuck.
+#           standing in line for GitHub's places (places.sh) is PAUSED, not forgotten or stuck. STUCK
+#           too: a lead that ended in an API error, or took no step for over an hour with no agent at
+#           work and no piece PAUSED or waiting.
 #   watch   for the dispatcher, in the background: ends with the report when something is newly wrong
 #           with a chat on two sends in a row, when dev's checkpoint is red, or when it can't look
 #           (three times in a row). STUCK, SILENT, FORGOT, OVER and a red dev again each hour they last.
@@ -102,6 +105,9 @@ AGENT='[inputs | fromjson? | select(type == "object")] as $l
   | { stopped: ([$l[] | select(.type == "user" or .type == "assistant")] | last
         | interrupted),
       usage: spent,
+      step: ([$l[] | select(.type == "assistant") | at] | max),
+      error: ([$l[] | select(.type == "user" or .type == "assistant")] | last
+        | if . == null then null else .isApiErrorMessage == true end),
       start: ([$turn[] | select(.type == "user" and (content | type) == "string") | at][0]
         // [$turn[] | at][0] // [$l[] | at][0]),
       last: ([$l[] | at] | max),
@@ -113,7 +119,7 @@ AGENT='[inputs | fromjson? | select(type == "object")] as $l
         | select($hits > 0) | {piece: $t.piece, $hits}] }'
 
 # The lead and every agent of this session, one JSON line each: {usage: {type, about, trees, ...what
-# AGENT counted}} for all of them, and {running: {...}} for each agent still at work. "null" if the
+# AGENT counted}} for all of them, {lead: {last, error}} for the lead, and {running: {...}} for each agent still at work. "null" if the
 # session's files can't be found at all.
 agents() {
   local sid=${CLAUDE_CODE_SESSION_ID:-} dir found='' meta log info written booted one running
@@ -125,7 +131,7 @@ agents() {
     # The lead works in every worktree: no piece is its own.
     if [ -e "$dir.jsonl" ]; then
       one=$(jq -cRn --argjson trees '[[]]' "$AGENT" "$dir.jsonl" 2>/dev/null) || one=''
-      jq -c '{usage: ((.usage // {}) + {type: "lead"})}' <<<"${one:-null}"
+      jq -c '{usage: ((.usage // {}) + {type: "lead"})}, {lead: {last: .step, error: .error}}' <<<"${one:-null}"
     fi
     for log in "$dir"/subagents/agent-*.jsonl; do
       [ -e "$log" ] || continue
@@ -157,7 +163,7 @@ agents() {
 
 send() {
   local name=${1:-} me o r units pieces='[]' trees='[]' changed='{}' verdicts='[]' unit id sha branch ref
-  local n commits common file kind out need at dir head main='' list ref_to held commit blob tree
+  local n commits common file kind out need at dir head main='' list ref_to held commit blob tree lead
   me="session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}"
   o=$(owners) || die "can't read the asks and parts"
   r=$(prs) || die "can't read the pull requests"
@@ -265,16 +271,19 @@ send() {
         | { type: (.type | kind), $piece, start: (.start // null), last: (.last // null), changed: $at,
             tokens: (if $at then [(.written // [])[] | select(.t > $at) | .n] | add // 0 else null end) }] end),
       usage: (if $lost then null else [.[] | .usage | values
-        | { type: (.type | kind), piece: piece, seconds, waiting, input, cache_read, cache_write, output }] end) }') ||
+        | { type: (.type | kind), piece: piece, seconds, waiting, input, cache_read, cache_write, output }] end),
+      lead: ([.[] | .lead? | values] | max_by(.last // 0) // {last: null, error: null}) }') ||
     die "couldn't put the report together"
+  lead=$(jq -c .lead <<<"$out") && out=$(jq -c 'del(.lead)' <<<"$out") || die "couldn't put the report together"
 
   ref_to=refs/heads/${branch_prefix}pulse-$name
   held=$(git -C "$root" ls-remote origin "$ref_to") || die "can't reach GitHub"
   held=${held%%[[:space:]]*}
-  blob=$(git -C "$root" hash-object -w --stdin <<<"$out") || die "can't write the file"
+  blob=$(git -C "$root" hash-object -w --stdin <<<"$out") &&
+    lead=$(git -C "$root" hash-object -w --stdin <<<"$lead") || die "can't write the file"
   # Vercel reads the settings of the commit it is given: without this it would try to build it.
   tree=$(git -C "$root" hash-object -w --stdin <<<'{"git":{"deploymentEnabled":false}}') &&
-    tree=$(printf '100644 blob %s\tpulse.json\n100644 blob %s\tvercel.json\n' "$blob" "$tree" |
+    tree=$(printf '100644 blob %s\tlead.json\n100644 blob %s\tpulse.json\n100644 blob %s\tvercel.json\n' "$lead" "$blob" "$tree" |
       git -C "$root" mktree) &&
     commit=$(git -C "$root" commit-tree "$tree" -m pulse) || die "can't write the commit"
   git -C "$root" push -q --force-with-lease="$ref_to:$held" origin "$commit:$ref_to" || die "can't push"
@@ -301,6 +310,10 @@ SHAPE='def int: type == "number" and . == floor and . >= 0 and . < 1e12;
         and (.need | IN(null, "review", "play", "fix", "none"))))
   and (.verdicts | type == "array" and all(.[]; only(["sha","kind","pass","at","piece"]) and (.sha | sha)
         and (.kind | IN("reviewer", "tester")) and (.pass | type == "boolean") and (.at | int) and (.piece | int)))'
+
+# lead.json, by the same rule.
+LEAD='type == "object" and keys == ["error", "last"] and (.error | . == null or type == "boolean")
+  and (.last | . == null or (type == "number" and . == floor and . >= 0 and . <= now + 300))'
 
 WHY='def clean: gsub("[[:cntrl:]]"; " ");
   def mins: . / 60 | floor;
@@ -425,8 +438,17 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           | {kind: "STUCK", who: "#\(.id)", step: "sent back \(.back) times",
               line: "  STUCK: #\(.id) was sent back \(.back) times"}]
         + [$left[] | select(.stale and .place == null) | {kind: "STUCK", who: "#\(.id)", step: "no change for an hour",
-              line: "  STUCK: #\(.id) has an agent and no real change for over 60 min"}]) as $stuck
+              line: "  STUCK: #\(.id) has an agent and no real change for over 60 min"}]) as $busy
       | ($p.agents | length) as $running
+      # A lead that waits to be woken is quiet: only with nobody and nothing to wake it has it stopped.
+      | (if $p.lead.last == null then null else $at - $p.lead.last end) as $quiet
+      | ($busy + if $p.lead.error == true then [{kind: "STUCK", who: "lead", step: "ended in an API error",
+              line: "  STUCK: the lead ended in an API error"}]
+          elif $quiet != null and $quiet > 3600 and $running == 0 and $left != []
+              and (any($idle[]; .kind | IN("WAITING", "PAUSED")) | not)
+            then [{kind: "STUCK", who: "lead", step: "no step for over an hour",
+              line: "  STUCK: the lead has taken no step for \($quiet | mins) min, and nothing explains it"}]
+          else [] end) as $stuck
       | (if $stuck != [] then "STUCK"
          elif $unread > 0 then "SILENT"
          elif $running >= 4 then "WORKING"
@@ -438,7 +460,10 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
          else "WAITING" end) as $reason
       | { $reason, facts: (["  \($known | length) of 4 agents work"
             + (if $unread > 0 then ", \($unread) more can’t be read: unknown" else "" end)]
-          + [$known[] | agent($at)] + [$stuck[].line]
+          + [$known[] | agent($at)]
+          + ["  lead: " + (if $quiet == null then "last step unknown" else "last step \($quiet | mins) min before the report" end)
+              + ({"true": ", ended in an API error", "false": ", no API error"}["\($p.lead.error)"] // ", API error unknown")]
+          + [$stuck[].line]
           + (if $o.units == [] then ["  its Pieces line is empty"]
              elif $left == [] then ["  no listed piece is left"]
              elif $reason == "WORKING" and $running < 4 then ["  free places, all its pieces manned"]
@@ -515,6 +540,12 @@ look() {
       # Exactly one value: more would break the reading of every chat's file.
       file=$(jq -r .content <<<"$json" | base64 -d 2>/dev/null | head -c 100000 |
         jq -cse "select(length == 1) | .[0] | select($SHAPE)" 2>/dev/null) || file=''
+    fi
+    # None from a chat whose scripts are older: its lead is unknown.
+    if [ -n "$file" ] && json=$(get "contents/lead.json?ref=${branch_prefix}pulse-$n" '.content | type == "string"' 2>/dev/null) &&
+      json=$(jq -r .content <<<"$json" | base64 -d 2>/dev/null | head -c 1000 |
+        jq -cse "select(length == 1) | .[0] | select($LEAD)" 2>/dev/null); then
+      file=$(jq -c --argjson lead "$json" '. + {$lead}' <<<"$file") || die "can't read $name’s lead"
     fi
     [ -z "$file" ] || pulse=$(printf '%s\n' "$pulse" "$file" | jq -cs --arg name "$name" '.[0] + {($name): .[1]}')
   done < <(jq -r '.[] | select(.session != "" and .session != "none") | "\(.name | split("#")[-1]) \(.name)"' <<<"$o")

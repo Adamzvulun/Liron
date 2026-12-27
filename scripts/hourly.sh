@@ -6,7 +6,7 @@
 # With nothing new or gone and every chat WORKING or WAITING, that last line is all.
 # A fault that stands is told again: STUCK, SILENT, FORGOT, OVER and a red dev each hour (pulse.sh
 # watch’s rule), the others every six. A look that fails, or can’t read something, says so each time,
-# and what it had told before is kept. It does not see whether a chat is alive: get_session does.
+# and what it had told before is kept. A stopped lead is pulse.sh’s STUCK; get_session says the rest.
 # Memory and the full output of every look: waymark-session/ in the git dir, never in the tree.
 # Text from GitHub is printed, never run.
 #
