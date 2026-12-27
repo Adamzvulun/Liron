@@ -539,6 +539,70 @@ test('a failed skipped trial changes nothing, and can be tried again', async ({ 
   await expect(page.getByText(/^(Listen|Read) · 1 of /)).toBeVisible();
 });
 
+// ---- By keyboard: the focus goes with the cards (#1621)
+
+/** `answer`, on a card whose heading has the focus. */
+const focused =
+  (answer: typeof answerLetters) => async (page: Page, kicker: string, good: boolean) => {
+    await expect(page.locator('.lesson__card h2')).toBeFocused();
+    await answer(page, kicker, good);
+  };
+
+/** Sits a trial from its start button by the keyboard alone, to its result’s heading. */
+async function enterTrial(
+  page: Page,
+  start: string,
+  answer: typeof answerLetters,
+  good: boolean,
+  title: string,
+) {
+  await key(button(page, start));
+  await playOn(page, focused(answer), good, page.locator('.arabic__pct'));
+  await expect(result(page).getByRole('heading', { name: title, exact: true })).toBeFocused();
+}
+
+test('a skipped Painted Sign by keyboard keeps the focus, and so does Try again', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await signedInPlaced(page, ONE_CHAPTER);
+  await page.goto('/caravanserai?open=skipped');
+  await expect(heading(page, trialName(1))).toBeVisible();
+
+  await enterTrial(page, 'Read the sign', answerLetters, false, 'Not this time');
+  await pastDoubleTap(page);
+  await enterTrial(page, 'Try again', answerLetters, true, 'Trial passed');
+});
+
+test('a regular’s skipped trial by keyboard keeps the focus', async ({ page }) => {
+  test.setTimeout(90_000);
+  await signedInPlaced(page, { ...ONE_CHAPTER, guest: true });
+  await page.goto('/caravanserai?open=skipped');
+  await expect(heading(page, trialName(2))).toBeVisible();
+
+  await enterTrial(page, 'Begin the trial', answerWords(1), true, 'Trial passed');
+});
+
+test('their own Painted Sign by keyboard keeps the focus', async ({ page }) => {
+  test.setTimeout(90_000);
+  await signedInPlaced(page, { lesson: 8, done: true });
+  await page.goto('/caravanserai?open=trial');
+  await expect(heading(page, trialName(1))).toBeVisible();
+
+  await enterTrial(page, 'Read the sign', answerLetters, true, trialName(1));
+});
+
+test('a regular’s own trial by keyboard keeps the focus', async ({ page }) => {
+  test.setTimeout(90_000);
+  await signedInPlaced(page, { ...ONE_CHAPTER, words: { chapter: 3 } });
+  await page.goto('/caravanserai');
+  await press(page, page.getByRole('tab', { name: /^Common room/ }));
+  await press(page, sign(page, new RegExp(trialName(3))));
+  await expect(heading(page, trialName(3))).toBeVisible();
+
+  await enterTrial(page, 'Begin the trial', answerWords(2), true, trialName(3));
+});
+
 test('their own trial passed first: the reward is told of, and sent again once the skipped are passed', async ({
   page,
 }) => {

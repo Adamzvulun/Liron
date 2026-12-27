@@ -56,6 +56,7 @@ import { NoDeck } from '../NoDeck.tsx';
 import { BINYAN } from './verbShapes.ts';
 import { taleOf, talesEarned, type Tale } from './tales.ts';
 import { NotSaved } from '../../../core/ui/NotSaved.tsx';
+import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 
 /** Focus a view's heading when it opens, so a keyboard or screen-reader player keeps their place (#803). Stable, so it runs once per mount. */
 const focusOnOpen = (el: HTMLElement | null) => el?.focus();
@@ -175,6 +176,11 @@ export function WordLessons({
   const play = useAudio(api, upcoming);
   // The list of roots has no card of its own to say it.
   const rootSound = useSound(play, stage.kind);
+  // As in the lessons: a card that takes its button with it hands the focus to the new title.
+  const view = 'index' in stage ? stage.index : stage.kind;
+  useEffect(() => {
+    if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
+  }, [view]);
 
   if (failed) return <FailedCard>The innkeeper’s table couldn’t load.</FailedCard>;
   if (!progress || !chapters) return <p className="arabic__loading">Setting the table…</p>;
@@ -577,7 +583,7 @@ export function WordLessons({
       )}
       {stage.kind === 'result' && !replay && stage.trial && !onLeave && (
         <div className="lesson__card wood-board lesson__start">
-          <p className="lesson__kicker">{stage.trial.trial.name}</p>
+          <h2 className="lesson__kicker">{stage.trial.trial.name}</h2>
           <p className="arabic__pct">
             {stage.answers.filter((a) => a.right).length} / {stage.answers.length}
           </p>

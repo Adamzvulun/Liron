@@ -23,6 +23,7 @@ import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 import { CHAPTERS } from '../questline.ts';
 
 // A chapter's trial (#34): with every lamp lit, copy the trial's characters (50) at its accuracy
@@ -76,6 +77,11 @@ export function Trial({
       live = false;
     };
   }, [api, skipped]);
+
+  // As in the lessons: a card that takes its button with it hands the focus to the new title.
+  useEffect(() => {
+    if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
+  }, [stage.kind]);
 
   if (failed) {
     return <FailedCard>The tower’s records couldn’t be read.</FailedCard>;
