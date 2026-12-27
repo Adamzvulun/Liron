@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { supabase } from '../auth/supabase.ts';
 import { Chart } from './charts.tsx';
 import type { ErrorGroup } from './Errors.tsx';
+import { LoadFailed } from './LoadFailed.tsx';
 import { Progress } from './Progress.tsx';
 import { change, needs, weeks } from './home-needs.ts';
 import type { Usage } from './usage-rows.ts';
@@ -23,6 +24,7 @@ type Tab = (typeof TABS)[number];
 const sum = (days: Day[], key: 'minutes' | 'joined') => days.reduce((t, d) => t + d[key], 0);
 
 type Loaded<T> = T | null | 'error';
+type Source = 'numbers' | 'requests' | 'messages' | 'errors' | 'limits';
 
 /** The strip, the tiles and the graphs; a source still loading shows Checking…, and one that failed says so. */
 export function HomeView({
@@ -33,18 +35,93 @@ export function HomeView({
   usage,
   go,
   now,
+  retry,
 }: {
+  /** Asks for a failed source again. */
+  retry?: Partial<Record<Source, () => void>>;
   data: Loaded<Overview>;
   waiting: Loaded<number>;
   /** Open messages. */
   messages: Loaded<number>;
   errors: Loaded<ErrorGroup[]>;
   usage: Loaded<Usage>;
-  go: (tab: Tab) => void;
+  go: (tab: Tab, limit?: string) => void;
   now: number;
 }) {
-  if (data === null) return <p role="status">Counting…</p>;
-  if (data === 'error') return <p role="alert">Couldn’t load the numbers. Try again later.</p>;
+  // While the numbers are asked for again, “Needs you” stays.
+  const [asked, setAsked] = useState(false);
+  const sources = [waiting, messages, errors, usage];
+  const list = needs(
+    typeof waiting === 'number' ? waiting : 0,
+    Array.isArray(errors) ? errors : null,
+    typeof usage === 'object' ? usage : null,
+    now,
+    typeof messages === 'number' ? messages : 0,
+  );
+  const failed: Source[] = [];
+  if (waiting === 'error') failed.push('requests');
+  if (messages === 'error') failed.push('messages');
+  if (errors === 'error') failed.push('errors');
+  if (usage === 'error') failed.push('limits');
+  const need = (
+    <section className="admin-need" aria-labelledby="admin-need-h">
+      <h2 id="admin-need-h">Needs you</h2>
+      {sources.includes(null) && list.length === 0 ? (
+        <p className="place__loading" role="status">
+          Checking…
+        </p>
+      ) : list.length === 0 && failed.length === 0 ? (
+        <p>Nothing needs you right now.</p>
+      ) : (
+        list.length > 0 && (
+          <ul>
+            {list.map((x) => (
+              <li key={x.key}>
+                <button type="button" onClick={() => go(x.tab, x.limit)}>
+                  <span
+                    className={`admin-need__n admin-need__n--${x.tone}${x.n.length > 2 ? ' admin-need__n--wide' : ''}`}
+                  >
+                    {x.n}
+                  </span>
+                  <span className="admin-need__text">
+                    <strong>{x.title}</strong>
+                    <span>{x.sub}</span>
+                  </span>
+                  <span aria-hidden="true">›</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )
+      )}
+      {failed.map((f) => (
+        <LoadFailed key={f} onRetry={retry?.[f]}>{`Couldn’t check ${f}.`}</LoadFailed>
+      ))}
+    </section>
+  );
+  if (data === null || data === 'error')
+    return (
+      <div className="admin-home">
+        {(data || asked) && need}
+        {data ? (
+          <LoadFailed
+            onRetry={
+              retry?.numbers &&
+              (() => {
+                setAsked(true);
+                retry.numbers?.();
+              })
+            }
+          >
+            Couldn’t load the numbers.
+          </LoadFailed>
+        ) : (
+          <p className="place__loading" role="status">
+            Counting…
+          </p>
+        )}
+      </div>
+    );
   const w = weeks(data.days, now);
   const tile = (name: string, value: number, before: number | null) => ({
     name,
@@ -60,58 +137,11 @@ export function HomeView({
     tile('Minutes this week', minutes, w && sum(w.before, 'minutes')),
     tile('New this week', joined, w && sum(w.before, 'joined')),
   ];
-  const sources = [waiting, messages, errors, usage];
-  const list = needs(
-    typeof waiting === 'number' ? waiting : 0,
-    Array.isArray(errors) ? errors : null,
-    typeof usage === 'object' ? usage : null,
-    now,
-    typeof messages === 'number' ? messages : 0,
-  );
-  const failed = [
-    waiting === 'error' && 'requests',
-    messages === 'error' && 'messages',
-    errors === 'error' && 'errors',
-    usage === 'error' && 'limits',
-  ].filter(Boolean);
   const days = (key: keyof Day) => data.days.map((d) => ({ day: d.day, value: d[key] as number }));
   const plural = (one: string, many: string) => (n: number) => `${n} ${n === 1 ? one : many}`;
   return (
     <div className="admin-home">
-      <section className="admin-need" aria-labelledby="admin-need-h">
-        <h2 id="admin-need-h">Needs you</h2>
-        {sources.includes(null) && list.length === 0 ? (
-          <p role="status">Checking…</p>
-        ) : list.length === 0 && failed.length === 0 ? (
-          <p>Nothing needs you right now.</p>
-        ) : (
-          list.length > 0 && (
-            <ul>
-              {list.map((x) => (
-                <li key={x.key}>
-                  <button type="button" onClick={() => go(x.tab)}>
-                    <span
-                      className={`admin-need__n admin-need__n--${x.tone}${x.n.length > 2 ? ' admin-need__n--wide' : ''}`}
-                    >
-                      {x.n}
-                    </span>
-                    <span className="admin-need__text">
-                      <strong>{x.title}</strong>
-                      <span>{x.sub}</span>
-                    </span>
-                    <span aria-hidden="true">›</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )
-        )}
-        {failed.map((f) => (
-          <p key={String(f)} role="alert">
-            Couldn’t check {f}.
-          </p>
-        ))}
-      </section>
+      {need}
       <dl className="admin-stats__tiles">
         {tiles.map((t) => (
           <div key={t.name} className="admin-stats__tile">
@@ -168,37 +198,57 @@ export function HomeView({
   );
 }
 
-/** One rpc, read once; a failure is null (or 'error' for the overview) and never throws. */
-function useRpc<T>(name: string, args?: object) {
+/**
+ * One rpc, read again each time `round` moves. A failed load is 'error'; a failed ask again leaves
+ * what was shown. The second value asks again after a failure.
+ */
+function useRpc<T>(name: string, round: number, args?: object) {
   const [data, setData] = useState<Loaded<T>>(supabase ? null : 'error');
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!supabase) return;
     let live = true;
+    const failed = () => live && setData((old) => (old === null ? 'error' : old));
     supabase
       .rpc(name, args)
-      .then(({ data: d, error }) => live && setData(error || !d ? 'error' : (d as T)))
-      .then(undefined, () => live && setData('error'));
+      .then(({ data: d, error }) => {
+        if (error || !d) failed();
+        else if (live) setData(d as T);
+      })
+      .then(undefined, failed);
     return () => {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- name and args never change
-  }, []);
-  return data;
+  }, [round, tries]);
+  const again = () => {
+    setData(null);
+    setTries((n) => n + 1);
+  };
+  return [data, again] as const;
 }
 
 export function Home({
+  active,
   waiting,
   messages,
   go,
+  recount,
 }: {
+  /** Whether Home is the section shown: each time it comes back, it is read again (#1415). */
+  active: boolean;
   waiting: Loaded<number>;
   messages: Loaded<number>;
-  go: (tab: Tab) => void;
+  go: (tab: Tab, limit?: string) => void;
+  /** Asks People for a list that failed. */
+  recount: (which: 'requests' | 'messages') => void;
 }) {
   const [now] = useState(Date.now);
-  const data = useRpc<Overview>('admin_overview');
-  const usage = useRpc<Usage>('admin_usage');
-  const errors = useRpc<ErrorGroup[]>('admin_errors', { p_days: 1 });
+  const [shown, setShown] = useState({ active, round: 0 });
+  if (shown.active !== active) setShown({ active, round: shown.round + (active ? 1 : 0) });
+  const [data, askData] = useRpc<Overview>('admin_overview', shown.round);
+  const [usage, askUsage] = useRpc<Usage>('admin_usage', shown.round);
+  const [errors, askErrors] = useRpc<ErrorGroup[]>('admin_errors', shown.round, { p_days: 1 });
   return (
     <>
       <HomeView
@@ -209,8 +259,19 @@ export function Home({
         usage={usage}
         go={go}
         now={now}
+        retry={
+          supabase
+            ? {
+                numbers: askData,
+                errors: askErrors,
+                limits: askUsage,
+                requests: () => recount('requests'),
+                messages: () => recount('messages'),
+              }
+            : undefined
+        }
       />
-      <Progress />
+      <Progress round={shown.round} />
     </>
   );
 }

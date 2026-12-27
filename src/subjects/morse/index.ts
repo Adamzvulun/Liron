@@ -7,6 +7,9 @@ const TowerHall = lazy(() => loadHall().then((m) => ({ default: m.TowerHall })))
 
 // The Arena asks it for its rounds behind a “Try again” card (#1311).
 const loadRoad = loadAgain(() => import('./road.ts'));
+// For the keeper’s Tools, whose Try again must be able to ask for these again.
+const loadLevels = loadAgain(() => import('./level.ts'));
+const loadRooms = loadAgain(() => import('./hall/rooms.ts'));
 
 export const morse: SubjectInfo = {
   id: 'morse',
@@ -19,8 +22,9 @@ export const morse: SubjectInfo = {
   welcome: 'Climb the Signal Tower',
   road: (state, ctx) => loadRoad().then((m) => m.morseRoad(state, ctx)),
   testRoad: async () => {
-    const [r, l] = await Promise.all([loadRoad(), import('./level.ts')]);
+    const [r, l, h] = await Promise.all([loadRoad(), loadLevels(), loadRooms()]);
     return {
+      doorNames: h.DOOR_NAMES,
       steps: r.MORSE_ROAD,
       chapters: r.MORSE_ROAD_CHAPTERS,
       seed: r.morseSeed,

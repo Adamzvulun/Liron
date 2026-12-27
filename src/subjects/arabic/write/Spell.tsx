@@ -28,6 +28,7 @@ import {
   spellXp,
   type Cluster,
 } from './spell.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 
 /** A try, 1 or 2, that was right; null if neither was. */
 type Tries = 1 | 2 | null;
@@ -164,11 +165,7 @@ export function Spell({ api }: { api: SubjectApi }) {
   if (done)
     return (
       <section className="lesson arabic" aria-label="Spell it">
-        {saved === 'failed' && (
-          <p className="lesson__warning" role="alert">
-            Your spelling couldn’t be saved. Check your connection and try again.
-          </p>
-        )}
+        {saved === 'failed' && <NotSaved api={api} />}
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Spell it · done</p>
           {answered.length ? (

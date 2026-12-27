@@ -118,7 +118,7 @@ beforeAll(async () => {
     );
     await db.query(
       `insert into skill_ratings (user_id, subject_id, skill, rating, rd, volatility, games, rated_at)
-       values ($1, 'morse', 'receive', 1000, 350, 0.06, 0, now())`,
+       values ($1, 'morse', 'receive', 1000, 350, 0.06, 0, now() - interval '1 day')`,
       [id],
     );
     await db.query(
@@ -483,7 +483,7 @@ describe('supabaseStore against the real functions', () => {
   it('records, sums and saves state for the signed-in user', async () => {
     await as(ADAM, async () => {
       const store = supabaseStore(fakeClient);
-      expect(await store.loadState('morse')).toBeNull(); // row exists, state never saved
+      expect((await store.loadState('morse')).state).toBeNull(); // row exists, state never saved
       expect(await store.record('morse', 12, 2)).toMatchObject({
         xp: 12,
         gold: 2,
@@ -497,7 +497,7 @@ describe('supabaseStore against the real functions', () => {
       expect(await store.wallet()).toEqual({ xp: 12, gold: 2, gems: 0 });
       await store.saveState('morse', { koch: 2 });
       expect(await store.summary('morse')).toEqual({ xp: 12, minutes: 2 });
-      expect(await store.loadState('morse')).toEqual({ koch: 2 });
+      expect((await store.loadState('morse')).state).toEqual({ koch: 2 });
       expect(await store.summary('arabic')).toEqual({ xp: 0, minutes: 0 });
       await expect(store.record('morse', 0, 0)).rejects.toThrow(/Couldn't save morse progress/);
     });
@@ -542,7 +542,7 @@ describe('save_session: one save per session (ADR 0031)', () => {
       },
     } as unknown as SupabaseClient;
     await as(ADAM, () => subjectApi({ id: 'morse' }, supabaseStore(client)).saveSession(report()));
-    expect(calls).toEqual(['save_session']);
+    expect(calls).toEqual(['save_session_on']);
     expect(await counts()).toEqual({ reviews: 2, results: 2, xp: 12, state: { runs: 1 } });
     const card = await rows(
       `select card->>'reps' as reps from review_cards where user_id = $1 and item_id = 'char:K'`,

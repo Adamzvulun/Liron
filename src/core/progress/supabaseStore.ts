@@ -9,7 +9,7 @@ import type {
   ProgressStore,
   Today,
 } from './store.ts';
-import { REVIEW_STATE, Unreachable } from './store.ts';
+import { REVIEW_STATE, Refused, Unreachable } from './store.ts';
 import type { StoredRating } from '../rating/ratings.ts';
 
 interface RatingRow {
@@ -102,16 +102,23 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
   const call = async <T>(fn: string, args: object, what: string): Promise<T> => {
     const { data, error, status } = await client.rpc(fn, args);
     // supabase-js gives status 0 when the request or its answer is lost, in every browser.
-    const CallError = status ? Error : Unreachable;
+    // A refusal is the database's own no: bad data, a broken constraint or a `raise`. Anything
+    // else may pass, a function that isn't there yet included (the minutes of a release).
+    const CallError = !status
+      ? Unreachable
+      : /^(22|23|P0)/.test(error?.code ?? '')
+        ? Refused
+        : Error;
     if (error) throw new CallError(`Couldn't ${what}: ${error.message}`);
     return data as T;
   };
   const row = async (subjectId: string) => {
     const { data, error } = await client
       .from('subject_progress')
-      .select('xp, minutes, state')
+      // Every column: it also answers in the minutes of a release before `save_id` exists.
+      .select('*')
       .eq('subject_id', subjectId)
-      .maybeSingle<{ xp: number; minutes: number; state: object }>();
+      .maybeSingle<{ xp: number; minutes: number; state: object; save_id?: string | null }>();
     if (error) throw new Error(`Couldn't read ${subjectId} progress: ${error.message}`);
     return data;
   };
@@ -187,9 +194,15 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
       return { gold: r.wallet.gold, gems: r.wallet.gems, shields: r.wallet.streak_shields };
     },
     async saveSession(subjectId, session) {
-      const r = await call<{ duplicate: boolean; award: AwardRow | null }>(
-        'save_session',
+      const r = await call<{
+        duplicate: boolean;
+        award: AwardRow | null;
+        state_kept: boolean | null;
+        save_id: string | null;
+      }>(
+        'save_session_on',
         {
+          p_on: session.on,
           p_subject: subjectId,
           p_session: session.sessionId,
           p_state: session.state,
@@ -216,7 +229,12 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
         },
         `save the ${subjectId} session`,
       );
-      return { duplicate: r.duplicate, award: r.award ? toAward(r.award) : null };
+      return {
+        duplicate: r.duplicate,
+        award: r.award ? toAward(r.award) : null,
+        stateKept: r.state_kept,
+        saveId: r.save_id,
+      };
     },
     async wallet() {
       const { data, error } = await client
@@ -344,7 +362,8 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
     async loadState(subjectId) {
       const data = await row(subjectId);
       // A row can exist with the default empty state; that means "never saved".
-      return data && Object.keys(data.state).length > 0 ? data.state : null;
+      const state = data && Object.keys(data.state).length > 0 ? data.state : null;
+      return { state, mark: data?.save_id ?? null };
     },
     async cardSummary(subjectId) {
       const rows = await everyRow<{ item_id: string; interval: unknown; reps: unknown }>(
@@ -488,12 +507,18 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
     async saveResult() {
       throw new Error('Results are saved with saveSession (ADR 0031)');
     },
-    async saveState(subjectId, state) {
-      await call(
-        'save_subject_state',
-        { p_subject: subjectId, p_state: state },
-        `save ${subjectId} state`,
+    async saveState(subjectId, state, save) {
+      const what = `save ${subjectId} state`;
+      if (!save) {
+        await call('save_subject_state', { p_subject: subjectId, p_state: state }, what);
+        return { stateKept: true, saveId: null };
+      }
+      const r = await call<{ state_kept: boolean; save_id: string | null }>(
+        'save_state_on',
+        { p_on: save.on, p_subject: subjectId, p_save: save.id, p_state: state },
+        what,
       );
+      return { stateKept: r.state_kept, saveId: r.save_id };
     },
   };
 }

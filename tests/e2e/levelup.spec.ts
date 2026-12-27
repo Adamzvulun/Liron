@@ -4,7 +4,7 @@ import { FAKE_SUPABASE_URL, signedIn, TODAY, WALLET } from './fake-supabase.ts';
 
 /** One Tower round, on a page already in the app, whose save crosses into level 5. */
 async function roundThatLevelsUp(page: Page) {
-  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session`, (route) =>
+  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session_on`, (route) =>
     route.fulfill({
       json: {
         duplicate: false,

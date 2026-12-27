@@ -3,16 +3,23 @@ import { expect, test } from './fixtures.ts';
 import { KEEPER_ID, signedIn } from './fake-supabase.ts';
 import { go } from './play-lesson.ts';
 import { ADAM, besideKeeperInHall, held } from './two-accounts.ts';
+import { cantKeep } from './cant-keep.ts';
 
 // A round that didn't get through is kept only in its own tab, and signing out in another tab loses
 // it too: that tab asks first (#1376).
 
-const rpc = '**/rest/v1/rpc/save_session';
+// A kept round is no reason to ask before switching (#1698): these rounds are ones the device
+// can’t keep. One that is kept is tried below.
+test.beforeEach(async ({ context }, info) => {
+  if (!info.title.startsWith('a kept round')) await cantKeep(context);
+});
+
+const rpc = '**/rest/v1/rpc/save_session_on';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const played = { unlocked: 2, met: ['K', 'M'], runs: 1 };
 
 const WARNING = (doing: string) =>
-  `Your progress in another tab isn’t all saved yet, and ${doing} now would lose it. Finish a lesson in the Signal Tower there to save it.`;
+  `Your progress in another tab isn’t all saved yet, and ${doing} now would lose it. Finish any round or chat you have open there. It then saves by itself once you’re online.`;
 
 /** Copies a short run in the Signal Tower; returns once its save is on its way. */
 async function playShortRound(page: Page) {
@@ -49,7 +56,7 @@ async function playUnsaved(page: Page) {
     return route.fallback();
   });
   await playShortRound(page);
-  await expect(page.getByText('It will be kept with the next one that saves.')).toBeVisible();
+  await expect(page.getByText('Not saved yet.')).toBeVisible();
   return net;
 }
 
@@ -155,7 +162,7 @@ test('with a round unsaved in each tab, the question names both', async ({ page 
   await button(settings, 'Sign out').click();
   await expect(
     settings.getByText(
-      'Your progress isn’t all saved yet, and signing out now would lose it. Finish a lesson in the Signal Tower in this tab, and a lesson in the Signal Tower in another tab, to save it.',
+      'Your progress isn’t all saved yet, and signing out now would lose it. Finish any round or chat you have open in another tab. It then saves by itself once you’re online.',
     ),
   ).toBeVisible();
 });

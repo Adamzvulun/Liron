@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { post } from './messageApi.ts';
+import { post, send } from './messageApi.ts';
 import { verifyCode, type MfaClient } from './mfa.ts';
 import { trouble } from './noAnswer.ts';
 
@@ -73,5 +73,22 @@ describe('the keeper’s code', () => {
       'noAnswer',
     );
     expect(await verifyCode(client({ message: 'Invalid TOTP code' }), 'f', '123456')).toBe(false);
+  });
+});
+
+describe('a server that gave up', () => {
+  it('leaves the outcome open: our own function’s answer, and a gateway’s before the database', async () => {
+    for (const m of ['ban: 500', 'unban: 502', 'delete: 504', 'gateway: 502'])
+      expect(trouble(m), m).toBe('noAnswer');
+    for (const m of ['ban: 403', 'ban: 404', 'ban: 503']) expect(trouble(m), m).toBe('refused');
+    const rpc = vi.fn(async () => ({
+      error: { message: 'upstream request timeout' },
+      status: 504,
+    }));
+    const said = await send({ rpc } as never, 'admin_reset_progress').catch(
+      (e: Error) => e.message,
+    );
+    expect(rpc).toHaveBeenCalledWith('admin_reset_progress', undefined);
+    expect(trouble(String(said))).toBe('noAnswer');
   });
 });

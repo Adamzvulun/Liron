@@ -79,7 +79,7 @@ function useWayOut(held: boolean) {
       if (looking.current) return;
       looking.current = true;
       // Asked only when something would be lost: `unsaved` stays on up to 1 s after a save lands.
-      void mayLeave().then((may) => {
+      void mayLeave(way === 'out').then((may) => {
         looking.current = false;
         setAsked(may ? null : way);
         if (may) go();

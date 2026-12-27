@@ -65,7 +65,7 @@ for (const [width, height] of [
   test(`a failed save is seen whole under the desk (${width}x${height})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await signedIn(page, [], [], listener);
-    await page.route('**/rest/v1/rpc/save_session', (route) =>
+    await page.route('**/rest/v1/rpc/save_session_on', (route) =>
       route.fulfill({ status: 500, json: { message: 'down' } }),
     );
     await page.goto('/signal-tower?open=sending');
@@ -76,4 +76,18 @@ for (const [width, height] of [
     await expect(page.getByText('Key this')).toBeAttached();
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
     await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
+    // And its button: all in sight, with nothing over it.
+    const again = page.getByRole('button', { name: 'Try again' });
+    await expect(again).toBeInViewport({ ratio: 1 });
+    await again.click({ trial: true, timeout: 2000 });
+    // With text twice the size, the key's words stay inside the key.
+    await page.addStyleTag({ content: ':root { font-size: 200% !important }' });
+    const spill = () =>
+      page.locator('.send__key').evaluate((key) => {
+        const words = key.querySelector('.send__key-hint')?.getBoundingClientRect();
+        const box = key.getBoundingClientRect();
+        if (!words) return Infinity;
+        return Math.max(0, box.top - words.top, words.bottom - box.bottom);
+      });
+    await expect.poll(spill).toBe(0);
   });

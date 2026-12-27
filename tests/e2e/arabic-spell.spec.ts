@@ -78,7 +78,7 @@ test.describe('Spell it (#519)', () => {
   }, testInfo) => {
     const sent: SaveSessionArgs[] = [];
     page.on('request', (r) => {
-      if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON() as SaveSessionArgs);
+      if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.postDataJSON() as SaveSessionArgs);
     });
     const calls: SubjectCall[] = [];
     await signedIn(page, [], calls, ALL_MET, ROWS);
@@ -174,7 +174,7 @@ test.describe('Spell it’s last “Next”, pressed twice (#1412)', () => {
   async function toLastNext(page: Page) {
     const sent: string[] = [];
     page.on('request', (r) => {
-      if (r.url().endsWith('/rpc/save_session')) sent.push(r.url());
+      if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.url());
     });
     // With the greetings, so the road’s next step has its first set to show.
     await signedIn(page, [], [], ALL_MET, [...ROWS, ...GREETINGS]);

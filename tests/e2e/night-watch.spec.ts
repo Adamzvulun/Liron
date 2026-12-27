@@ -17,7 +17,7 @@ const keyer = {
 const saves = (page: Page) => {
   const sent: SaveSessionArgs[] = [];
   page.on('request', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON() as SaveSessionArgs);
+    if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.postDataJSON() as SaveSessionArgs);
   });
   return sent;
 };
@@ -77,44 +77,43 @@ test.describe('The Night Watch (#179)', () => {
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: true });
   });
 
-  test('a pass whose save failed still sends its event when kept again (review, 2026-11-17)', async ({
-    page,
-  }) => {
-    test.setTimeout(120_000);
-    await page.addInitScript(() => {
-      Math.random = () => 0;
-    });
-    const words = watchWords(() => 0, 3).map((w) => w.text);
-    const sent = saves(page);
-    await signedIn(page, [], [], keyer);
-    let failOnce = true;
-    await page.route('**/rest/v1/rpc/save_session', async (route) => {
-      if (failOnce) {
-        failOnce = false;
-        await route.fulfill({ status: 500, json: { message: 'offline' } });
-      } else await route.fallback();
-    });
-    await page.goto('/signal-tower?open=watch&run=short');
-    await page.getByRole('button', { name: 'Keep the watch' }).click();
-    await keepWatch(page, (i) => words[i] ?? '');
-    await expect(page.getByRole('heading', { name: 'Dawn, and nothing missed' })).toBeVisible();
-    await expect(
-      page.getByText('Your last round couldn’t be saved.', { exact: false }),
-    ).toBeVisible();
+  for (const again of ['right', 'wrong'] as const)
+    test(`rows 15 and 30: a pass whose save failed stays, pays once, and a second watch copied ${again} keeps it`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await page.addInitScript(() => {
+        Math.random = () => 0;
+      });
+      const words = watchWords(() => 0, 3).map((w) => w.text);
+      const sent = saves(page);
+      await signedIn(page, [], [], keyer);
+      let failOnce = true;
+      await page.route('**/rest/v1/rpc/save_session_on', async (route) => {
+        if (failOnce) {
+          failOnce = false;
+          await route.fulfill({ status: 500, json: { message: 'offline' } });
+        } else await route.fallback();
+      });
+      await page.goto('/signal-tower?open=watch&run=short');
+      await page.getByRole('button', { name: 'Keep the watch' }).click();
+      await keepWatch(page, (i) => words[i] ?? '');
+      await expect(page.getByRole('heading', { name: 'Dawn, and nothing missed' })).toBeVisible();
+      await expect(page.getByText('Not saved yet.', { exact: false })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Keep it again' }).click();
-    await keepWatch(page, (i) => words[i] ?? '');
-    await expect(page.getByRole('heading', { name: 'Dawn, and nothing missed' })).toBeVisible();
-    // Three saves: the one that failed, the same session sent again before the next save (report
-    // §4df), and the new run's. Waiting for exactly two passed only when the poll happened to run
-    // between the last two (2026-11-19).
-    await expect.poll(() => sent.length).toBe(3);
-    const trial = [{ kind: 'trial-night-watch', count: 1 }];
-    expect(sent[1]?.p_session).toBe(sent[0]?.p_session);
-    expect(sent[1]?.p_events).toEqual(trial);
-    expect(sent[2]?.p_session).not.toBe(sent[0]?.p_session);
-    expect(sent[2]?.p_events).toEqual(trial);
-  });
+      await page.getByRole('button', { name: 'Keep it again' }).click();
+      await keepWatch(page, (i) => (again === 'right' ? (words[i] ?? '') : 'Q'));
+      await expect(page.getByText('+10 XP')).toBeVisible();
+      // The one that failed, the same session sent again before the next save (report §4df), and
+      // the new watch's.
+      await expect.poll(() => sent.length).toBe(3);
+      expect(sent[1]?.p_session).toBe(sent[0]?.p_session);
+      expect(sent[1]?.p_events).toEqual([{ kind: 'trial-night-watch', count: 1 }]);
+      expect(sent[2]?.p_session).not.toBe(sent[0]?.p_session);
+      expect(sent[2]?.p_events).toEqual([]);
+      expect(sent[2]?.p_xp).toBe(10);
+      expect((sent[2]?.p_state as { rankTrials: string[] }).rankTrials).toContain('night-watch');
+    });
 
   test('a watch with misses fails, and is saved with no trial event', async ({ page }) => {
     test.setTimeout(90_000);

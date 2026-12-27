@@ -168,6 +168,10 @@ const CALLABLE: Record<string, string> = {
     'the caller’s own progress, capped per call and at 3,000 XP and 300 minutes a day',
   'save_session(p_subject text, p_session uuid, p_state jsonb, p_reviews jsonb, p_results jsonb, p_xp integer, p_minutes integer, p_events jsonb)':
     'the caller’s own rows, once per session id',
+  'save_session_on(p_on uuid[], p_subject text, p_session uuid, p_state jsonb, p_reviews jsonb, p_results jsonb, p_xp integer, p_minutes integer, p_events jsonb)':
+    'save_session, its state only if built on the stored one (#1698)',
+  'save_state_on(p_on uuid[], p_subject text, p_save uuid, p_state jsonb)':
+    'the caller’s own state, only if built on the stored one (#1698)',
   'save_subject_state(p_subject text, p_state jsonb)': 'the caller’s own state',
   'set_daily_goal(p_minutes integer)': 'the caller’s own goal, from a fixed list',
   'set_time_zone(p_zone text)': 'the caller’s own profile',

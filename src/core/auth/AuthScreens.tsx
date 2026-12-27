@@ -9,7 +9,6 @@ import {
   type Ref,
 } from 'react';
 import { workElsewhere } from '../staleTab.ts';
-import { toSave } from '../ui/useSaveFirst.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { isAuthApiError, isAuthRetryableFetchError } from '@supabase/auth-js';
@@ -252,8 +251,8 @@ export function WaitingLinkScreen({
             ) : (
               <>
                 Your progress in another tab isn’t all saved yet, and opening this link now would
-                lose it. Finish {toSave(places ?? [])} there to save it. This page then goes on by
-                itself.
+                lose it. Finish any round or chat you have open there. It then saves by itself once
+                you’re online, and this page goes on by itself.
               </>
             )}
           </p>
@@ -570,7 +569,7 @@ export function JoinScreen({ code }: { code: string }) {
   if (state === 'checking') {
     return (
       <Gate title="Create your account">
-        <p className="auth__text" role="status">
+        <p className="auth__text auth__loading" role="status">
           Checking your invite…
         </p>
       </Gate>
