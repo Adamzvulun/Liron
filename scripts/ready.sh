@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The only way a draft pull request is marked ready (#1488, docs/process/CI.md): its draft run is
-# green on the exact head commit, and every browser spec that went red on an earlier run of it
-# passes here. Then it takes a place among GitHub's jobs (places.sh), marks it ready, and waits for
+# The only way a draft pull request is marked ready (#1488, docs/process/CI.md): its head commit has
+# the verdicts the merge needs (#1723), its draft run is green on that exact commit, and every
+# browser spec that went red on an earlier run of it passes here. Then it takes a place among GitHub's jobs (places.sh), marks it ready, and waits for
 # the full run: the last line is its result, and the exit is non-zero unless green (#1538). Run it in
 # the PR's worktree, in the background: it waits.
 # Run again on a pull request that is ready already (it was stopped while waiting), it marks nothing,
@@ -31,12 +31,19 @@ tried() {
 read_pr() {
   local found
   found=$(tried gh api "repos/$repo/pulls/$pr" \
-    --jq '"\(.state) \(.draft) \(.head.sha) \(.head.ref) \(.created_at) \(.mergeable)"') || no "couldn't read #$pr"
-  read -r state draft now branch since mergeable <<<"$found"
+    --jq '"\(.state) \(.draft) \(.head.sha) \(.head.ref) \(.created_at) \(.mergeable) \(.base.ref)"') || no "couldn't read #$pr"
+  read -r state draft now branch since mergeable base <<<"$found"
 }
 look() {
   read_pr
   [ "$state $draft" = 'open true' ] || no "#$pr isn't an open draft (state $state, draft $draft)"
+}
+# The merge's own question (verdict-ok.sh, asked as merge-when-green.sh asks), so the two can't differ.
+verdicts() {
+  local said
+  tried git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base" \
+    "+refs/heads/$branch:refs/remotes/origin/$branch" >/dev/null || no "couldn't fetch $base and $branch"
+  said=$(scripts/verdict-ok.sh "$sha" "origin/$base") || no "${said#NOT MERGED: }"
 }
 red_specs() { node scripts/second-tries.ts red "$branch" "$since"; }
 here() {
@@ -124,6 +131,7 @@ if [ "$state $draft" = 'open false' ]; then
 fi
 look
 sha=$now
+verdicts
 specs=$(red_specs) || no "$specs"
 run=()
 [ -z "$specs" ] || here
@@ -172,6 +180,8 @@ done
 [ "$mergeable" != false ] || no "#$pr conflicts with its base, so no run would start; merge the base in"
 # An `all checks` from before (ready, back to draft, ready) is not this run's.
 before=$(tried gate '[.check_runs[].id] | max // 0') || no "couldn't read the checks of $sha"
+# Asked again: a review may have asked for changes during the wait.
+verdicts
 gh api -X POST "repos/$repo/pulls/$pr/ccr/ready_for_review" >/dev/null || no "GitHub refused to mark #$pr ready"
 taken=''
 echo "READY: #$pr at $sha"

@@ -33,9 +33,16 @@ const pull = (more: object = {}) =>
     draft: true,
     mergeable: true,
     head: { sha, ref: 'claude/x' },
+    base: { ref: 'dev' },
     created_at: '2026-12-25T10:00:00Z',
     ...more,
   });
+/** What record-verdict.sh saves in .git/ for the commit. */
+const verdictFile = (agent: string) => join(repo, '.git', 'waymark-verdicts', `${sha}.${agent}`);
+const verdict = (agent: 'reviewer' | 'tester', says = 'PASS') => {
+  mkdirSync(join(repo, '.git', 'waymark-verdicts'), { recursive: true });
+  writeFileSync(verdictFile(agent), `${says}\n`);
+};
 type Check = [name: string, conclusion: string | null];
 const checks = (...runs: Check[]) =>
   answer('checks', {
@@ -96,9 +103,9 @@ beforeEach(() => {
   fake = mkdtempSync(join(tmpdir(), 'ready-gh-'));
   mkdirSync(join(repo, 'scripts'));
   mkdirSync(join(repo, 'tests', 'e2e'), { recursive: true });
-  for (const name of ['ready.sh', 'second-tries.ts', 'untrusted.ts'])
+  for (const name of ['ready.sh', 'verdict-ok.sh', 'second-tries.ts', 'untrusted.ts'])
     copyFileSync(resolve('scripts', name), join(repo, 'scripts', name));
-  chmodSync(join(repo, 'scripts', 'ready.sh'), 0o755);
+  for (const name of ['ready.sh', 'verdict-ok.sh']) chmodSync(join(repo, 'scripts', name), 0o755);
   writeFileSync(join(repo, SPEC), '');
   // The line for GitHub's places has its own tests (places.test.ts); here it says what it was asked.
   writeFileSync(
@@ -108,6 +115,7 @@ echo "$*" >>"${at('placed')}"
 [ "$1" = take ] || exit 0
 [ ! -f "${at('waited')}" ] || cp "${at('waited')}" "${at('pull')}"
 [ ! -f "${at('reddens')}" ] || cp "${at('reddens')}" "${at('log')}"
+[ ! -f "${at('sent-back')}" ] || cp "${at('sent-back')}" "${repo}/.git/waymark-verdicts/$(git -C "${repo}" rev-parse HEAD).reviewer"
 `,
     { mode: 0o755 },
   );
@@ -117,6 +125,10 @@ echo "$*" >>"${at('placed')}"
   git('add', '-A');
   git('commit', '-qm', 'start');
   sha = git('rev-parse', 'HEAD');
+  // Its own origin, with the base branch the verdicts are asked against.
+  git('branch', 'dev');
+  git('remote', 'add', 'origin', repo);
+  verdict('reviewer');
   pull();
   checks(['check', 'success'], ['draft checks', 'success']);
   answer('runs', { workflow_runs: [] });
@@ -264,6 +276,79 @@ describe('ready.sh', () => {
     expect(read('placed')).toBe('');
   });
 
+  describe('the verdicts the merge needs (#1723)', () => {
+    /** A piece for players: the head changes content/. */
+    const forPlayers = () => {
+      mkdirSync(join(repo, 'content'));
+      writeFileSync(join(repo, 'content', 'a.json'), '{}');
+      git('add', '-A');
+      git('commit', '-qm', 'content');
+      sha = git('rev-parse', 'HEAD');
+      pull();
+    };
+
+    it.each<[string, () => void, string]>([
+      ['no verdict', () => rmSync(verdictFile('reviewer')), 'no reviewer PASS covers'],
+      [
+        'CHANGES NEEDED',
+        () => verdict('reviewer', 'CHANGES NEEDED'),
+        'the reviewer asked for changes',
+      ],
+      [
+        'no tester PASS on a piece for players',
+        () => {
+          forPlayers();
+          verdict('reviewer');
+        },
+        'no tester PASS covers',
+      ],
+    ])('refuses a head with %s, before any browser run or wait', (_, set, why) => {
+      earlier('failure', TESTS, summary(SPEC));
+      set();
+      tool('sleep', 'exit 1');
+      expect(ready()).toEqual(refused(`NOT READY: ${why}`));
+      expect(read('played')).toBe('');
+      expect(read('placed')).toBe('');
+    });
+
+    it('marks a piece for players with both passes ready', () => {
+      forPlayers();
+      verdict('reviewer');
+      verdict('tester');
+      expect(ready()).toMatchObject({ ok: true, marked: true });
+    });
+
+    it('gives the place back when a review asks for changes during the wait', () => {
+      answer('sent-back', 'CHANGES NEEDED\n');
+      expect(ready()).toEqual(refused('NOT READY: the reviewer asked for changes'));
+      expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+    });
+
+    it('refuses when the branches can’t be fetched', () => {
+      git('remote', 'remove', 'origin');
+      expect(ready()).toEqual(refused("couldn't fetch dev and claude/x"));
+    });
+
+    it('only waits for a pull request that is ready already, verdicts or not', () => {
+      rmSync(verdictFile('reviewer'));
+      pull({ draft: false });
+      answer('commit-runs', {
+        workflow_runs: [
+          { id: 8, status: 'completed', check_suite_id: 80, path: '.github/workflows/ci.yml' },
+        ],
+      });
+      answer('full', {
+        check_runs: [
+          {
+            ...{ id: 1, name: 'all checks', conclusion: 'success', status: 'completed' },
+            check_suite: { id: 80 },
+          },
+        ],
+      });
+      expect(ready().said).toContain('FULL RUN GREEN');
+    });
+  });
+
   it.each<[string, () => void, string]>([
     ['red', () => full(['all checks', 'failure', 100]), 'failure'],
     ['still going after 90 minutes', () => full(['all checks', null, 100]), 'not finished'],
@@ -306,6 +391,7 @@ describe('ready.sh', () => {
     const newer = git('rev-parse', 'HEAD');
     git('reset', '-q', '--hard', sha);
     sha = newer;
+    verdict('reviewer');
     pull();
     expect(ready()).toEqual(refused('no draft run'));
   });

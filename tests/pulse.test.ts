@@ -136,6 +136,8 @@ type World = {
   // Who stands in line for GitHub's places (places.sh).
   line?: object[];
   checks?: 'green' | 'red' | 'running';
+  // The gate's name on the commit: a draft's run ends in `draft checks`.
+  gate?: 'all checks' | 'draft checks';
   dirty?: boolean;
   checkpoint?: string;
   // Newest first, instead of the one run `checkpoint` describes. `jobs` null: they can't be read.
@@ -157,7 +159,7 @@ function answers(w: World) {
           verdicts: w.verdicts ?? [],
         };
   const run = {
-    name: 'all checks',
+    name: w.gate ?? 'all checks',
     status: w.checks === 'running' ? 'in_progress' : 'completed',
     conclusion: w.checks === 'red' ? 'failure' : 'success',
   };
@@ -232,7 +234,9 @@ describe('pulse.sh report: each reason', () => {
     expect(reason(out)).toBe('WAITING');
     // A waiter that died or left is not in line.
     for (const gone of [{ beat: ago(16) }, { left: true }])
-      expect(report({ ...world, line: [at(7, gone)] })).toContain('FORGOT #7: draft, no builder');
+      expect(report({ ...world, line: [at(7, gone)] })).toContain(
+        'FORGOT #7: sent back, no builder',
+      );
     expect(report({ ...world, line: [{ ...at(7), sid: '$(x)' }] })).toContain('FORGOT #7');
   });
 
@@ -278,6 +282,28 @@ describe('pulse.sh report: each reason', () => {
     const out = report(world);
     expect(reason(out)).toBe('FORGOT');
     expect(out).toContain(`FORGOT #7: ${step}`);
+  });
+
+  // A draft is reviewed and played with only `draft checks`, and marked ready after (#1723).
+  const drafted = { ...built, prs: [pr(7, { draft: true })], gate: 'draft checks' as const };
+  it.each<[string, string, World]>([
+    ['FORGOT', 'built, not reviewed', { heads: head('review') }],
+    ['FORGOT', 'reviewed, not played', { heads: head('play') }],
+    ['FORGOT', 'sent back, no builder', { heads: head('fix') }],
+    ['FORGOT', 'passed, not marked ready', { heads: head('none') }],
+    ['FORGOT', 'passed, not marked ready', { heads: head('none'), checkpoint: 'failure' }],
+    ['FORGOT', 'draft, no builder', {}],
+    ['FORGOT', 'checks red, nobody on it', { heads: head('review'), checks: 'red' }],
+    ['WAITING', 'checks still running', { heads: head('review'), checks: 'running' }],
+  ])('a draft, %s: %s', (kind, step, world) => {
+    const out = report({ ...drafted, ...world });
+    expect(out).toContain(`${kind} #7: ${step}`);
+    expect(reason(out)).toBe(kind);
+  });
+
+  it('a ready one with only the draft’s checks isn’t taken for green', () => {
+    const world = { ...built, heads: head('none'), gate: 'draft checks' as const };
+    expect(report(world)).toContain('FORGOT #7: checks unknown, nobody on it');
   });
 
   it('a verdict on an older commit says nothing about the head', () => {

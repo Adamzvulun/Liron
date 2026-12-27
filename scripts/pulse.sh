@@ -398,19 +398,22 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
              elif $deps != [] then ["WAITING", "waits for \($deps | map("#\(.)") | join(", "))"]
              elif any($u.ids[]; $open["\(.)"].labels // [] | any(.name == $w.waiting))
                or any($says[]; test("waits? for Adam"; "i")) then ["WAITING", "waits for Adam"]
-             elif .draft then ["FORGOT", "draft, no builder"]
              elif $c.dirty then ["FORGOT", "conflicts with \($w.devBranch), nobody on it"]
              elif $need == "fix" then ["FORGOT", "sent back, no builder"]
              elif $c.state == "red" then ["FORGOT", "checks red, nobody on it"]
              elif $held then ["WAITING", "waits for \($held.on | map("#\(.)") | join(", "))"]
              elif $kept then ["WAITING", "on the old machine"]
              elif $c.state == "wait" then ["WAITING", "checks still running"]
-             elif .pr and $c.state != "green" then ["FORGOT", "checks unknown, nobody on it"]
+             # A draft is as checked as it gets with `draft checks`: it is reviewed and played so (#1723).
+             elif .pr and $c.state != "green" and ((.draft and $c.state == "draft") | not)
+               then ["FORGOT", "checks unknown, nobody on it"]
              elif (.pr | not) and $tip == null then
                ["FORGOT", if $w.refs["refs/heads/\($w.prefix)backup-\(.branch | ltrimstr($w.prefix))"]
                   then "started, not pushed, nobody on it" else "not started" end]
              elif $need == "review" then ["FORGOT", "built, not reviewed"]
              elif $need == "play" then ["FORGOT", "reviewed, not played"]
+             elif .draft and $need == "none" then ["FORGOT", "passed, not marked ready"]
+             elif .draft and $need == null then ["FORGOT", "draft, no builder"]
              elif .pr and $need == "none" and ($w.dev | startswith("red")) and (.repair | not)
                then ["WAITING", "waits for \($w.devBranch) to be green"]
              elif $need == "none" then ["FORGOT", "passed and green, not merged"]
@@ -530,7 +533,8 @@ look() {
         elif .total_count == 0 or any(.check_runs[]; .status != "completed") then "wait"
         elif any(.check_runs[]; if .name == "all checks" then .conclusion != "success"
           else .conclusion | IN("success", "skipped", "neutral") | not end) then "red"
-        elif any(.check_runs[]; .name == "all checks") then "green" else "unknown" end' <<<"$json")
+        elif any(.check_runs[]; .name == "all checks") then "green"
+        elif any(.check_runs[]; .name == "draft checks") then "draft" else "unknown" end' <<<"$json")
     else
       dirty=false state=unread
     fi
