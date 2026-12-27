@@ -64,7 +64,9 @@ export function SayLine({
     <div className="arabic__say-line">
       <Button
         kind="plain"
-        disabled={disabled || listening || rec.state === 'starting'}
+        disabled={disabled}
+        // Not `disabled`: the keyboard keeps its place while it starts and listens (#1708).
+        busy={listening || rec.state === 'starting'}
         aria-pressed={recording}
         onClick={() => {
           setNote('');
