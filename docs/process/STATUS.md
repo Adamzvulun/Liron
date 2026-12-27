@@ -8,6 +8,7 @@ Where Waymark stands, and the facts of the environment it is built in. One page:
 
 - **Live: v2.7.0** (2026-12-27), at waymarrk.com: the redrawn city of 2.0.0 with everything of 2.1.0 to 2.7.0 (there is no 2.4.0). Arabic is 297 steps in 126 chapters, Morse 75 steps in 10, each to its finale, with the city, Your House, the Market, the Notice Board, the Arena, friends and songs around them, choosing your stories, a speech bubble to write to Adam, What’s new, and the keeper's room (`/admin`). What each brought and what isn't proven: [releases](releases/).
 - **New in 2.6.0 and 2.7.0,** released together: Morse you key is read at your own pace, a short test starts a new Morse player at their own level, the Market clears yesterday’s words at midnight, the keeper’s room opens any lesson by its number and changes a player’s name, daily goal and stories, and the privacy text says what Adam can change and do. What comes when: [the release plan](https://github.com/Adamzvulun/Liron/issues/1508).
+- **On `dev`, not live: 2.8.0,** which waits for Adam’s word: a short test that starts a new Arabic player at their own level, recordings of one loudness, a house that says when its roof can’t load, the same letters for both friends on the wire, and fewer presses by mistake ([notes](releases/v2.8.0.md)).
 - **Kept for later, on purpose:** [LATER.md](LATER.md).
 
 ## Where things are
