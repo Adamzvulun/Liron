@@ -121,6 +121,12 @@ const LINKS: Link[] = [
     content: heading('The city'),
   },
   {
+    name: 'a link to a guild’s page',
+    path: '/guidebook?page=guild-morse',
+    code: [chunk('guide'), 'Opening the doors…'],
+    content: heading('The Signal Tower'),
+  },
+  {
     name: 'sign-in',
     path: '/login',
     signedOut: true,
@@ -237,7 +243,8 @@ test.describe('what waits under the drawing', () => {
     expect((await readOut(page)).join('\n')).toMatch(/^heading market$/im);
   });
 
-  // Where the app puts the focus today (measured on `dev` at d764f2c1): the element and its words.
+  // Where the app puts the focus today (measured on `dev`, at d764f2c1 and a2e7aae7): the element
+  // and its words.
   const FOCUS: [name: string, path: string, on: RegExp][] = [
     ['the Arena', '/arena', /^H1 The Arena/],
     ['the Market', '/market', /^H1 Market/],
@@ -246,6 +253,8 @@ test.describe('what waits under the drawing', () => {
     ['the Notice Board', '/notice-board', /^H1 Notice Board/],
     // Today the lesson's title or the hall's, whichever wins (both seen on a computer).
     ['a lesson link', '/signal-tower?open=koch', /^(H2 Hear K and M|H1 Signal Tower)/],
+    ['a friend’s house', `/house/visit/${BASMA}`, /^H1 Basma’s house/],
+    ['the Guidebook', '/guidebook', /^BODY/],
     ['sign-in', '/login', /^BODY/],
     ['an invite link', `/join#${INVITE}`, /^BODY/],
     ['a reset link', `/${emailLinkFragment('recovery')}`, /^BODY/],

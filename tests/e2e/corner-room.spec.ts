@@ -5,7 +5,7 @@ import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 import { viewSet } from './over-figure.ts';
-import { fromTheSquare } from './opening.ts';
+import { fromTheSquare, hold, isUp } from './opening.ts';
 
 // Your House from the corner (#1015, ADR 0069): look only, at /house?view=corner.
 
@@ -366,23 +366,28 @@ test('an arrow pressed while the room loads does nothing', async ({ page }) => {
   await expect(scene(page)).toHaveAttribute('data-at', '0,4');
 });
 
-test('the house waits for the profile, without showing the old house', async ({ page }) => {
+// The profile is read once, as the app starts: only a direct visit can be kept waiting for it, and
+// that wait is under the opening drawing (#1619).
+test('a direct visit waits for the profile, without showing the old house', async ({ page }) => {
   await signedIn(page);
-  let arrive = () => {};
-  const held = new Promise<void>((done) => (arrive = done));
-  await page.route('**/rest/v1/profiles*', async (route) => {
-    // The square’s own read goes through: it is the house’s that waits.
-    if (new URL(page.url()).pathname === '/') return route.fallback();
-    await held;
-    await route.fallback();
-  });
-  await fromTheSquare(page, '/house?view=corner');
-  await expect(page.getByText('Opening the doors…')).toBeVisible();
-  // The place's heading and way back, and no picture of the old house (#1029).
-  await expect(page.getByRole('heading', { level: 1, name: 'Your House' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Back to the square' })).toBeVisible();
-  await expect(page.locator('.hall-backdrop')).toHaveCount(0);
-  arrive();
+  const profile = await hold(page, '**/rest/v1/profiles*');
+  await page.goto('/house?view=corner', { waitUntil: 'domcontentloaded' });
+  await profile.asked();
+  await isUp(page);
+  // The waiting place, not the room: its heading and way back, and no picture of the old house
+  // (#1029).
+  const under = page.locator('#root');
+  const place = under.locator('.place-screen[data-place="house"]');
+  await expect(place.getByText('Opening the doors…')).toBeAttached();
+  await expect(place.getByRole('heading', { level: 1, includeHidden: true })).toHaveText(
+    'Your House',
+  );
+  await expect(
+    place.getByRole('link', { name: 'Back to the square', includeHidden: true }),
+  ).toBeAttached();
+  await expect(scene(page)).toHaveCount(0);
+  await expect(under.locator('.hall-backdrop')).toHaveCount(0);
+  await profile.arrive();
   await expect(scene(page)).toBeVisible();
 });
 

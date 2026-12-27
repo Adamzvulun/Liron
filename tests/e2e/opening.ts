@@ -85,7 +85,8 @@ export async function watch(page: Page) {
         style.visibility !== 'hidden' &&
         style.opacity === '1';
       seen.drew ||= covering && !!opening?.querySelector('.stage')?.getBoundingClientRect().width;
-      if (!covering)
+      // Leaving, it no longer hides what comes under it.
+      if (!covering || opening.hasAttribute('data-leaving'))
         for (const line of document.querySelectorAll('#root p, #root [role="status"]')) {
           const words = WAITS.exec(line.textContent)?.[0];
           const { width, height } = line.getBoundingClientRect();

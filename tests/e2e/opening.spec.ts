@@ -24,7 +24,8 @@ const watchWaits = (page: Page) =>
     const shows = (el: Element) => getComputedStyle(el).visibility !== 'hidden';
     const look = () => {
       const drawing = document.querySelector('.opening');
-      if (document.body && (!drawing || !shows(drawing)))
+      // Leaving, it no longer hides the page.
+      if (document.body && (!drawing || drawing.hasAttribute('data-leaving') || !shows(drawing)))
         document
           .querySelectorAll("[class*='__loading']:not([role='alert']), .place-wait__line")
           .forEach((el) => shows(el) && seen.add(el.textContent ?? ''));
@@ -129,12 +130,17 @@ for (const [path, reducedMotion] of [
   }) => {
     await page.emulateMedia({ reducedMotion });
     await signedIn(page);
-    await page.goto(path);
+    const app = await hold(page, APP_SCRIPT);
+    await page.goto(path, { waitUntil: 'commit' });
+    await isUp(page);
+    const sheets = () =>
+      page.evaluate(() =>
+        [...document.styleSheets].map((s) => s.href).filter((href) => href?.includes('/opening')),
+      );
+    expect(await sheets(), 'the drawing’s own sheet, by its name').toHaveLength(1);
+    await app.arrive();
     await expect(drawing(page)).toHaveCount(0);
-    const left = await page.evaluate(() =>
-      [...document.styleSheets].map((s) => s.href).filter((href) => href?.includes('/opening')),
-    );
-    expect(left).toEqual([]);
+    expect(await sheets()).toEqual([]);
   });
 
 test('the app’s styles end up before those of code loaded later, which win', async ({ page }) => {
@@ -393,7 +399,6 @@ test.describe('how the drawing leaves', () => {
         await watchLeaving(page, opened);
         const left = await open(page, path);
         expect(left.given, 'the way out, ms').toBe(1);
-        expect(took(left), 'from leaving to gone, ms').toBeLessThan(250);
         expect(left.wrong).toEqual([]);
         await expect(page.locator('html[data-back]')).toHaveCount(1);
         await expect(page.locator('html[data-again]')).toHaveCount(opened === 'today' ? 1 : 0);
@@ -403,6 +408,19 @@ test.describe('how the drawing leaves', () => {
         // On a phone the lesson takes it.
         else if (!isMobile) await expect(title(page)).toBeFocused();
       });
+
+  // The clock is asked apart: beside other tests a slow machine reads as a slow way out.
+  for (const opened of ['today', 'before'] as const)
+    test(
+      `opened ${opened}: from leaving to gone takes no time`,
+      { tag: '@timing' },
+      async ({ page }) => {
+        await signedIn(page);
+        await watchLeaving(page, opened);
+        const left = await open(page, '/');
+        expect(took(left), 'from leaving to gone, ms').toBeLessThan(250);
+      },
+    );
 
   test('a first visit still takes its 0.4 seconds', async ({ page }) => {
     await signedIn(page);

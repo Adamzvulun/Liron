@@ -1400,6 +1400,8 @@ test('samples switched on while a #roof link is still reading wait at the doors,
   });
   await fromTheSquare(page, '/house#roof');
   await expect(page.getByText('Opening the doors…')).toBeVisible();
+  // The words can come before the read: without this the switch could be the only one to ask.
+  await expect.poll(() => asked).toBe(1);
   await unlockElsewhere(context);
   await expect.poll(() => asked).toBe(2);
   // No room to decorate, and so none to be taken out of, until the roof is read.
