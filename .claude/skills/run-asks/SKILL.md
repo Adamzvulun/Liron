@@ -95,11 +95,22 @@ The front desk after eight compactions, the dispatcher after two (Adam, 2026-12-
    3. Read .claude/CLAUDE.md, docs/process/STATUS.md, the skill run-asks and your issue.
    4. Send the old chat your setup line, or what is missing. Until it writes "take over", change nothing and answer its questions from what you have read.
    ```
-3. **Old:** no answer in five minutes, or something missing: have it archived and another opened. When the second fails too, the front desk tells Adam, and you work on.
+3. **Old:** no answer in five minutes, or something missing: tell it to stop, and have another opened. When the second fails too, the front desk tells Adam, and you work on.
 4. **Old:** a `fact-checker` writes twenty questions; send the new chat only those, and have its answers scored. Mend each wrong or missing fact where it should have stood and ask it again, until all are right.
 5. **Old:** set your issue's `Session` to `none`, stop your watch and send `take over`. Pass on, whole, whatever still reaches you.
-6. **New:** `scripts/asks.sh claim <your issue>`. As dispatcher, make each active schedule of the old one again (`list_triggers`, `create_trigger`) and start the watch. Then tell the old one.
-7. **Old:** switch your own schedules off (`update_trigger`, `enabled` false; never `delete_trigger`, which deletes every chat a schedule started). The front desk writes Adam one line with the new chat's link. Then stop.
-8. **New:** archive the old one once it is idle.
+6. **New:** `scripts/asks.sh claim <your issue>`, as dispatcher start the watch, and tell the old one and the front desk.
+7. **The front desk,** for a new dispatcher: make [its schedules](#the-dispatchers-schedules), then switch the old one's off. For a new front desk they stay as they are: they wake the dispatcher. The old front desk writes Adam one line with the new chat's link.
+8. **Old:** stop. It is renamed `Waymark · finished (nothing to do here)` and may be archived; nothing waits for that.
 
-A step the permission check refuses is left, and the front desk tells Adam. A chat opened by a chat is one level deeper, eight at most (`get_session`, `lineage`), and work sessions are two below the front desk: at level five, tell Adam that he must open the one after next himself.
+A step the permission check refuses is not tried another way: the front desk tells Adam, and until he answers the old chat works on. Archiving alone is simply left. A chat opened by a chat is one level deeper, eight at most (`get_session`, `lineage`), and work sessions are two below the front desk: at level five, tell Adam that he must open the one after next himself.
+
+## The dispatcher's schedules
+
+Only the front desk makes them: a chat that made its own was refused (#1654). Two, with `create_trigger`, `persistent_session_id` the dispatcher's id and `initiation` `human_request`:
+
+| `name` | `cron_expression` | `prompt` |
+|---|---|---|
+| `Waymark hourly check` | `33 * * * *` | `Hourly check: do "The hourly check" in the skill run-asks (dispatching.md).` |
+| `Two-hour evaluation of the agents` | `41 */2 * * *` | that of the one before, word for word |
+
+Read them back with `list_triggers`: each wakes the new dispatcher. Only then switch the old ones off: `update_trigger`, `enabled` false; never `delete_trigger`, which deletes every chat a schedule started.

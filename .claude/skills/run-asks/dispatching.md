@@ -2,7 +2,7 @@
 
 You run the work, so that Adam's chat hears only what is for him ([Who hears what](SKILL.md#who-hears-what)). You never build. Deal with messages together, except a red `dev`, a release and a question for Adam. `Next` of the issue labeled `dispatcher` holds what only you know: rewrite it when that changes.
 
-**The release plan** is issue #1508, and `release-planner` owns it: nobody else changes it. Run it when an ask has its plan, when a release goes out, and at each two-hour evaluation (#1393, a scheduled task of yours), and tell it what is new. When a piece moves to another release, tell the session that has it.
+**The release plan** is issue #1508, and `release-planner` owns it: nobody else changes it. Run it when an ask has its plan, when a release goes out, and at each two-hour evaluation (#1393, a schedule that wakes you), and tell it what is new. When a piece moves to another release, tell the session that has it.
 
 ## Open a work session
 
@@ -19,8 +19,8 @@ You run the work, so that Adam's chat hears only what is for him ([Who hears wha
    3. Read .claude/CLAUDE.md, docs/process/STATUS.md, the skill run-asks (Who hears what; Work an ask), and the issue: Adam's words, Decided for you, Next, and its epics.
    4. Send the dispatcher two lines: the setup line, and what you do first. Then go on without waiting. After that, message only as Who hears what says.
    ```
-3. Write the new id in the ask's `Session` line at once. `send_later` yourself a look in five minutes, for when it doesn't report its start: `get_session`, then `list_events` with `limit` 20 (never more: each comes back whole), whose `env_manager_log` says what went wrong. If its setup is missing or it never started, open another, write that id in the line, then stop and archive the first; after three, tell the front desk.
-4. When it has reported its start, archive the one before it once it is idle with nothing unpushed (`get_session`; `unpushed_work` true can be a clean checkout without a branch: ask that chat for `git status -sb` and `git log origin/dev..HEAD`). If it has to stay a while, rename it `Waymark · finished (closes by itself)` (`set_session_title`).
+3. Write the new id in the ask's `Session` line at once. `send_later` yourself a look in five minutes, for when it doesn't report its start: `get_session`, then `list_events` with `limit` 20 (never more: each comes back whole), whose `env_manager_log` says what went wrong. If its setup is missing or it never started, open another, write that id in the line, then tell the first to stop; after three, tell the front desk.
+4. When it has reported its start, archive the one before it once it is idle with nothing unpushed (`get_session`; `unpushed_work` true can be a clean checkout without a branch: ask that chat for `git status -sb` and `git log origin/dev..HEAD`). If it has to stay a while, or archiving is refused, rename it `Waymark · finished (nothing to do here)` (`set_session_title`) and go on: nothing waits for an archived chat.
 
 ## More work sessions
 
@@ -42,7 +42,7 @@ Each one after the first has a **part**: an open issue labeled `part`, not `ask`
 
 ## The hourly check
 
-A scheduled task wakes you every hour. If `list_triggers` shows none that is active: `create_trigger` with `name` `Waymark hourly check`, `cron_expression` `0 * * * *`, `initiation` `human_request`, and the `prompt` `Hourly check: do "The hourly check" in the skill run-asks (dispatching.md).` On each wake:
+A schedule wakes you every hour. If `list_triggers` shows none that is active with your id in `persistent_session_id`, ask the front desk for [your schedules](SKILL.md#the-dispatchers-schedules); never make one yourself. On each wake:
 
 1. `scripts/asks.sh check` and `front`, and find the work session. There is none: open one. Plan each ask it names without a plan, the oldest first ([Save an ask](SKILL.md#the-front-desk-save-an-ask), 4).
 2. Is it alive, whatever the ask's `Session` line says? `get_session`, and `list_events` with `limit` 1 for its newest event. It is not when it failed (`status_bucket`), when it was stopped (`session_status` is `IDLE`, and `turn` has `stopped_by` or the newest event is a `result` with `is_error` true), or when that event is over an hour old, whatever it says. But one that is only silent isn't dead when it has no agent at work and `scripts/pulse.sh report` shows a piece of it as `PAUSED`: it stands in line for GitHub. A dead one: tell it to go on from `Next`. `stopped_by` something other than `session` may be Adam: have the front desk ask him first. Still so at the next check, with no work done since: open another, write that id in the `Session` line, and only then tell the old one to stop. Then act on `scripts/pulse.sh report` as under *The watcher*. Look at the front desk the same way.
