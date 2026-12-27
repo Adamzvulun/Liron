@@ -753,7 +753,12 @@ test('check 2: each station opens by its thing, its tag and the keyboard; 44 px,
   await page.route('**/*.avif', (route) => route.abort());
   await enter(page, 'Courtyard', null);
   if (await tapTag(page, station(page, 'The scribe’s table')))
-    await opened(page, page.getByText('Meet a letter · 1 of 8'), 'without pictures', found);
+    await opened(
+      page,
+      page.getByText('The scribe’s table · lesson 1 of'),
+      'without pictures',
+      found,
+    );
   else found.push('without pictures: no name tag to tap');
   expect(found).toEqual([]);
 });

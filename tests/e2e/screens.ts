@@ -57,7 +57,7 @@ export const ECHO_ROWS = ['حسك', 'حشك', 'حسن', 'حكم', 'حشم', 'ه�
 export const GUEST = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
 const MET5 = ['letter:alef', 'letter:beh', 'letter:teh', 'letter:noon', 'letter:yeh'];
 export const VIEWS = [
-  { view: 'lesson', state: null, rows: LESSON_ROWS, ready: /^Meet a letter · 1 of 8$/ },
+  { view: 'lesson', state: { sessions: 1 }, rows: LESSON_ROWS, ready: /^Meet a letter · 1 of 8$/ },
   { view: 'listen', state: { lesson: 4, met: [] }, rows: LESSON_ROWS, ready: 'Begin' },
   { view: 'read', state: { lesson: 4, met: [] }, rows: LESSON_ROWS, ready: 'Begin' },
   { view: 'write', state: { lesson: 1, met: MET5 }, rows: LESSON_ROWS, ready: 'Trace the letter' },
@@ -562,6 +562,14 @@ const table: [name: string, open: Open][] = [
   ['courtyard', at('/caravanserai', /scribe’s table/, { state: null })],
   ['courtyard-done', at('/caravanserai', /Every letter learned/, { state: GUEST })],
   ['courtyard-no-deck', at('/caravanserai', /scribe’s table/, { state: null, licensee: false })],
+  [
+    'lesson-new',
+    at('/caravanserai?open=lesson', 'I already know some', { state: null, rows: LESSON_ROWS }),
+  ],
+  [
+    'arabic-entrance',
+    at('/caravanserai?open=entrance', 'Start the test', { state: null, rows: LESSON_ROWS }),
+  ],
   ['journey-courtyard', at('/caravanserai?open=journey', 'You are here', { state: GUEST })],
   [
     'courtyard-common-room',
