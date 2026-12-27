@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { signedIn } from './fake-supabase.ts';
+import { fakeSupabase, signedIn } from './fake-supabase.ts';
 import {
   again,
   APP_SCRIPT,
@@ -672,3 +672,36 @@ test.describe('/admin with the square’s picture late', () => {
     await expect(page.getByText('Something failed.')).toBeVisible();
   });
 });
+
+// The other specs run this way (fixtures.ts): nothing of the drawing is painted, all else stands.
+for (const paintOpening of [false, true])
+  test.describe(paintOpening ? 'painted' : 'unpainted', () => {
+    test.use({ paintOpening });
+    test('the drawing covers the page, takes a tap and leaves', async ({ page, browser }) => {
+      // A second context, as two-player tests make: it is painted the same.
+      const other = await browser.newPage();
+      for (const at of [page, other]) {
+        await fakeSupabase(at);
+        const app = await hold(at, APP_SCRIPT);
+        await at.goto('/login', { waitUntil: 'commit' });
+        await app.asked();
+        await isUp(at);
+        for (const part of ['view', 'wood', 'name']) {
+          await expect(at.locator(`.opening__${part}`)).toHaveCount(1);
+          await expect(at.locator(`.opening__${part}`)).toBeVisible({ visible: paintOpening });
+        }
+        await at.evaluate(() =>
+          document.addEventListener('click', (e) => {
+            const taken = !!(e.target as Element).closest('.opening');
+            document.documentElement.dataset.tap = String(taken);
+          }),
+        );
+        await at.mouse.click(100, 100);
+        await expect(at.locator('html')).toHaveAttribute('data-tap', 'true');
+        await app.arrive();
+        await expect(at.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+        await expect(drawing(at)).toHaveCount(0);
+      }
+      await other.close();
+    });
+  });
