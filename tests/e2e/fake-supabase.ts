@@ -1074,16 +1074,23 @@ export async function signedIn(
 ) {
   await fakeSupabase(page, [], profileUpdates, subjectCalls, morseState, content, extras);
   await page.addInitScript(
-    ([key, session, firstPage]) => {
+    ([key, session, closedFor]) => {
       if (!sessionStorage.getItem('e2e-seeded')) {
         localStorage.setItem(key, JSON.stringify(session));
         // The first page (the-road.md §8) covers the square for a new player; most tests are
-        // about something else, so it starts closed unless a test asks for it.
-        if (!firstPage) localStorage.setItem('waymark:first-page-closed', '1');
+        // about something else, so it starts closed unless a test asks for it. Each account
+        // closes it for itself (#1414), so for each one the fakes sign in.
+        for (const id of closedFor) localStorage.setItem(`waymark:first-page-closed:${id}`, '1');
         sessionStorage.setItem('e2e-seeded', '1');
       }
     },
-    [STORAGE_KEY, fakeSession(extras.me?.id), extras.firstPage ?? false] as const,
+    [
+      STORAGE_KEY,
+      fakeSession(extras.me?.id),
+      extras.firstPage
+        ? []
+        : [fakeSession(extras.me?.id).user.id, fakeSession().user.id, KEEPER_ID],
+    ] as const,
   );
   // Which story is "seen" depends on the progress, so no one stored value says it: the key can't
   // be read instead, and a story that storage throws for is never opened by itself.

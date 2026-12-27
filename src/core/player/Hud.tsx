@@ -531,14 +531,14 @@ export function QuestTracker({
           );
           return (
             <li key={q.key ?? q.giver}>
-              {q.giver === 'Daily goal' ? (
-                // Only the board draws it, and its chest is paid by itself: nothing to press.
-                <div {...line}>{words}</div>
-              ) : full && q.key === 'errand:chest' ? (
+              {full && q.key === 'errand:chest' ? (
                 // On the board it would lead where the player already is.
                 <a {...line} href="#chests" onClick={toChests}>
                   {words}
                 </a>
+              ) : full && q.href === '/notice-board' ? (
+                // So would the daily goal and a habit contract: nothing to press.
+                <div {...line}>{words}</div>
               ) : (
                 <Link {...line} href={q.href}>
                   {words}
