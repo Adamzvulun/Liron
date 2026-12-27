@@ -605,6 +605,43 @@ describe('memory.sh score', () => {
     expect(run(repo).line.slice(5, 7)).toEqual(['1', '1']);
   });
 
+  // jq 1.7 takes quadratic time on one long string: the old look needed over 90 seconds here.
+  it('finds a message against a page of 300,000 characters in time', () => {
+    const old = entry(9000, 'Paint the lamp green, please; then (maybe) move the door. No!');
+    const repo = setup({ 'decisions.md': OLD + old.repeat(3000) });
+    repo.log(said('Yes'));
+    const began = Date.now();
+    const out = run(repo);
+    expect(out.status).toBe(1);
+    expect(out.stdout).toMatch(/under this header: ## .* UTC Yes$/m);
+    expect(Date.now() - began).toBeLessThan(30_000);
+  }, 200_000);
+
+  it('takes no long message that only two entries together hold', () => {
+    const repo = setup({
+      'decisions.md': `${OLD}${entry(9, 'please move the lamp the big one')}${entry(8, 'to the other side of the door')}`,
+    });
+    repo.log(said('please move the lamp the big one to the other side of the door'));
+    expect(run(repo).line.slice(5, 7)).toEqual(['1', '1']);
+  });
+
+  const slash = (args: string) =>
+    said(
+      `<command-message>ponytail</command-message>\n<command-name>/ponytail</command-name>${args}`,
+    );
+
+  it('takes what Adam typed after a slash command for his words', () => {
+    const repo = setup();
+    repo.log(slash('\n<command-args>Make the lamp red</command-args>'));
+    expect(run(repo).stdout).toMatch(/under this header: ## .* UTC Make the lamp red$/m);
+  });
+
+  it('takes no bare slash command for his words', () => {
+    const repo = setup();
+    repo.log(slash(''), slash('<command-args> </command-args>'));
+    expect(run(repo).line.slice(5, 7)).toEqual(['0', '0']);
+  });
+
   it('says under which header a message belongs, and that a long one is cut', () => {
     const repo = setup();
     repo.log(said('a'.repeat(300), {}, 90));
@@ -736,6 +773,57 @@ describe('the hooks with a memory', () => {
       expect(out.stderr).toContain(message ? 'found a fault' : 'couldn’t finish');
     }
   }, 30_000);
+
+  it('keep-going holds the chat once when the other chat changed a page too, and says how to join', () => {
+    const repo = setup();
+    const other = join(repo.base, 'other');
+    clone(repo.origin, other);
+    commit(other, { 'now.md': 'theirs\n' });
+    repo.write('now.md', 'mine\n');
+    const running = { background_tasks: [{ status: 'running' }] };
+    const out = repo.stop(running);
+    expect(out.status).toBe(2);
+    expect(out.stderr).toContain('to join them: (cd ');
+    expect(repo.read('now.md')).toBe('mine\n');
+    expect(repo.stop({ stop_hook_active: true, ...running }).status).toBe(0);
+  });
+
+  it('keep-going holds the chat once when nothing could be pushed', () => {
+    const repo = setup();
+    writeFileSync(join(repo.origin, 'hooks', 'pre-receive'), '#!/bin/sh\nexit 1\n', {
+      mode: 0o755,
+    });
+    const running = { background_tasks: [{ status: 'running' }] };
+    const out = repo.stop(running);
+    expect(out.status).toBe(2);
+    expect(out.stderr).toContain('not pushed');
+    expect(git(repo.memory, 'show', `HEAD:${LOG}`)).toContain('look');
+    expect(repo.stop({ stop_hook_active: true, ...running }).status).toBe(0);
+  });
+
+  // GitHub slow for the ask and hung for the rest: the hold stands, inside the hook’s 30 seconds.
+  it('keep-going still holds a work session, in time, when GitHub hangs', () => {
+    const repo = setup();
+    const ask = JSON.stringify([
+      { number: 7, title: 'Desk', user: { login: 'adamzvulun' }, labels: [{ name: 'ask' }] },
+    ]);
+    // The push hangs too: unlike a hung `gh`, its `git` holds the hook’s own output open.
+    writeFileSync(join(repo.origin, 'hooks', 'pre-receive'), '#!/bin/sh\nexec /bin/sleep 30\n', {
+      mode: 0o755,
+    });
+    repo.fake(
+      'gh',
+      `case "$*" in *labels=ask*) /bin/sleep 7; echo '${ask}' ;; *labels=*) exec /bin/sleep 30 ;; *) echo '[{"number":5}]' ;; esac`,
+    );
+    mkdirSync(join(repo.dir, '.git', 'waymark-session'), { recursive: true });
+    writeFileSync(join(repo.dir, '.git', 'waymark-session', 'role'), 'work\n');
+    const began = Date.now();
+    const out = repo.stop({}, { LOOK_TIMEOUT: '2' });
+    expect(out.status, out.stderr).toBe(2);
+    expect(out.stderr).toContain('Ask #7');
+    // 2 for the look and 9 for the reads; waiting for the look’s push and reading in turn took 19.
+    expect(Date.now() - began).toBeLessThan(15_000);
+  }, 60_000);
 
   it('keep-going lets the stop through when the look is clean, unsure or too slow', () => {
     const running = { background_tasks: [{ status: 'running' }] };
