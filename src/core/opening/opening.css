@@ -158,19 +158,32 @@ html:not([data-opening='none'])
       80px + 3.3rem + min(29px + 1.22rem, max(0px, (13rem - 100cqw) * 1000)) +
         env(safe-area-inset-bottom)
     );
+    /* How far down the square's top boards reach (useStage.ts: `bar`): 4px above them, the
+       plate (10px of frame and two lines of 26/15 rem together, player.css), 4px, the purse's 44px.
+       With the records unread only the tools stand there, and the square then lies higher. */
+    --bar: max(96px, 62px + 26rem / 15);
+  }
+
+  /* Where large text makes them taller, the view slides to the highest sign under them
+     (layout.ts, stepBack's `large`): HIGHEST, or on a narrow phone the Caravanserai's board,
+     which keeps its px. Up to the app's own 18px of text this counts for nothing. */
+  .opening__view > *,
+  .opening__wood {
+    --over: calc(
+      var(--bar) - min(350 * var(--s), 630 * var(--s) - 77px) - 1000 * max(0px, 18.5px - 1rem)
+    );
   }
 
   [data-opening='square'] .opening__view {
     bottom: var(--below);
   }
 
-  /* Text over the app's own 18 px slides the view down to the highest sign (stepBack's `large`). */
   .opening__view > * {
     --s: max(100cqw / 1400, 100cqh / 3200);
     --x: 50cqw - 1085 * var(--s);
     --y: max(
       min(max(62cqh - 858 * var(--s), 96px - 350 * var(--s)), 100cqh - 1365 * var(--s)),
-      96px - 350 * var(--s) - 1000 * max(0px, 18.5px - 1rem)
+      var(--over)
     );
   }
 }
@@ -357,7 +370,7 @@ html:not([data-opening='none'])
     --cx: calc(50cqw - 75 * var(--s));
     --cy: max(
       min(max(62cqh, 96px + 495 * var(--s)), 100cqh - 520 * var(--s)),
-      96px + 495 * var(--s) - 1000 * max(0px, 18.5px - 1rem)
+      var(--over) + 845 * var(--s)
     );
   }
 
@@ -368,7 +381,7 @@ html:not([data-opening='none'])
         max(0.62 * (100cqh - var(--below)) - 13 * var(--s), 96px + 495 * var(--s)),
         100cqh - var(--below) - 520 * var(--s)
       ),
-      96px + 495 * var(--s) - 1000 * max(0px, 18.5px - 1rem)
+      var(--over) + 845 * var(--s)
     );
   }
 }

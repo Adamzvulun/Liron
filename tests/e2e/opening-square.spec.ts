@@ -130,25 +130,32 @@ test.describe('the drawing lies on the real square', () => {
     });
   }
 
-  for (const [name, width, height] of [
-    ['upright', 412, 839],
-    ['on its side', 839, 412],
-    ['on a computer', 1280, 720],
-    ['on a tablet', 768, 1024],
+  // `standard` is the browser's own text size (16 px is usual); the app's root is 1.125 times it.
+  for (const [name, width, height, standard] of [
+    ['upright', 412, 839, 24],
+    ['on its side', 839, 412, 24],
+    ['on a computer', 1280, 720, 24],
+    ['on a tablet', 768, 1024, 24],
+    // Upright phones, where the view slides down to the highest sign under taller boards (#1651).
+    ['on a small phone', 320, 640, 24],
+    ['on a phone 360 wide', 360, 640, 28],
+    ['on a small phone', 320, 640, 32],
+    ['on a phone 375 wide', 375, 620, 32],
+    ['on a phone 390 wide', 390, 664, 32],
   ] as const) {
-    test(`with large text, ${name}`, async ({ page, isMobile }) => {
+    test(`with large text, ${name}, ${standard} px`, async ({ page, isMobile }) => {
       test.skip(safari, 'the text size is set through Chromium');
       test.skip(
         isMobile !== Math.min(width, height) < 500,
         'phones on the phone, the rest on the desktop',
       );
       await page.setViewportSize({ width, height });
-      // The reader's own text size, as the browser's settings give it: 16 px is usual.
+      // The reader's own text size, as the browser's settings give it.
       const cdp = await page.context().newCDPSession(page);
       await cdp.send('Page.enable');
-      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 24 } });
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard } });
       await opensOnItsPlace(page);
-      await expect(page.locator('html')).toHaveCSS('font-size', '27px');
+      await expect(page.locator('html')).toHaveCSS('font-size', `${standard * 1.125}px`);
     });
   }
 

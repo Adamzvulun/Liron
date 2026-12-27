@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { UPRIGHT_SIGN_SPOTS } from '../src/core/city/layout.ts';
 
 // The gold drawing leaves when the page holds no waiting line (src/core/opening/opening.css), which
 // it knows by a class with __loading (or PlaceWait, which adds its own). A line without one would
@@ -41,6 +42,29 @@ describe('waiting lines under the gold drawing', () => {
     const lines = css.match(/\[class\*='__loading'\][^)]*\), ?\.place-wait__line/g) ?? [];
     expect(lines).toHaveLength(5);
     expect(new Set(lines).size).toBe(1);
+  });
+
+  it('the rules for a picture that doesn’t come ask one and the same of #root', () => {
+    const css = readFileSync('src/core/opening/opening.css', 'utf8').replace(/\s+/g, ' ');
+    const headers =
+      css.match(
+        /#root:has\(\.city\):not\(:has\(\.place-picture--in\)\):is\(.*?(?= ?\+|:has\(\+)/g,
+      ) ?? [];
+    expect(headers).toHaveLength(3);
+    expect(new Set(headers.map((h) => h.replace(/ /g, ''))).size).toBe(1);
+  });
+
+  // The drawing is placed by the styles as layout.ts places the square: the same numbers.
+  it('places its upright view by the numbers of layout.ts', () => {
+    const layout = readFileSync('src/core/city/layout.ts', 'utf8');
+    const number = (name: string) => Number(new RegExp(`const ${name} = (\\d+)`).exec(layout)?.[1]);
+    const css = readFileSync('src/core/opening/opening.css', 'utf8').replace(/\s+/g, ' ');
+    const { y } = UPRIGHT_SIGN_SPOTS.caravanserai;
+    expect(css).toContain(
+      `min(${number('HIGHEST')} * var(--s), ${y} * var(--s) - ${number('SIGN_ABOVE')}px)`,
+    );
+    expect(css).toContain(`--bar: max(${number('TOP_BAR')}px,`);
+    expect(css).toContain(`100cqh - ${number('LOWEST')} * var(--s)`);
   });
 
   // The file goes out as written (vite.config.ts), and Chrome before 120 knows `-webkit-mask` only.
