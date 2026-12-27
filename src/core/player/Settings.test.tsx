@@ -104,6 +104,6 @@ it('asks before signing out while the device keeps a round no open tab holds (#1
   row(page, 'Sign out')?.onClick?.();
   await new Promise((done) => setTimeout(done));
   expect(onSignOut.mock.calls).toEqual([]);
-  expect(set).toHaveBeenCalledWith({ here: expect.any(String), tabs: 0 });
+  expect(set).toHaveBeenCalledWith({ here: '', tabs: 0 });
   vi.unstubAllGlobals();
 });

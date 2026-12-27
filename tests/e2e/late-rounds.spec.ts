@@ -520,18 +520,21 @@ for (const start of ['/settings', '/']) {
     const anyway = page.getByRole('button', { name: 'Sign out anyway', exact: true });
     await signOut.click();
     await expect(anyway).toBeVisible();
-    await expect(page.getByText('signing out now would lose it')).toBeVisible();
+    const why = page.getByText(
+      'Your progress isn’t all saved yet, and signing out now would lose it. Reload this page while you’re online, and it saves by itself.',
+    );
+    await expect(why).toBeVisible();
     expect(await waiting(page)).toEqual([KEY]);
 
-    // Opening the hall sends it, and the warning goes.
+    // This tab never sends it, which is why the sentence says to reload.
     server.refuseSaves = false;
-    const hall = await context.newPage();
-    await visit(hall, server);
-    await openTower(hall);
-    await expect.poll(() => waiting(page)).toEqual([]);
-    await expect(anyway).toHaveCount(0);
-    expect(server.applied).toHaveLength(1);
+    await quiet(page);
+    expect(server.applied).toEqual([]);
+    await expect(why).toBeVisible();
 
+    await page.reload();
+    await expect.poll(() => waiting(page)).toEqual([]);
+    expect(server.applied).toHaveLength(1);
     await signOut.click();
     await expect(page).toHaveURL(/\/welcome\//);
     expect(server.applied).toHaveLength(1);

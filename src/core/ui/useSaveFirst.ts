@@ -40,7 +40,7 @@ export function useSaveFirst() {
   return { unsaved, mayLeave };
 }
 
-/** `here`: empty unless this tab, or only the device, holds something unsaved. `tabs`: how many others do. */
+/** `here`: empty unless this tab holds something unsaved. `tabs`: how many others do. Neither: only the device does. */
 export type Unsaved = { here: string; tabs: number };
 
 const inEveryTab = async (atRiskOnly: boolean): Promise<Unsaved | null> => {
@@ -49,7 +49,7 @@ const inEveryTab = async (atRiskOnly: boolean): Promise<Unsaved | null> => {
   const here = toSave(atRiskOnly ? atRiskPlaces() : unsentPlaces());
   if (here || places.length) return { here, tabs: tabs.size };
   // Signing out also loses what a closed tab left on the device (#1698). Read after the wait.
-  return !atRiskOnly && readKept(pageOwner())?.length ? { here: 'this device', tabs: 0 } : null;
+  return !atRiskOnly && readKept(pageOwner())?.length ? { here: '', tabs: 0 } : null;
 };
 
 /**
