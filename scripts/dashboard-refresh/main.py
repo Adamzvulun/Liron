@@ -11,6 +11,8 @@ TOKENS = ('input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_write_tok
 ARCHIVED, RUNNING, IDLE = (f'SESSION_STATUS_{s}' for s in ('ARCHIVED', 'RUNNING', 'IDLE'))
 DAY = 86400
 DESK = 'front desk'
+# The two chats that are no work chat: each its own stream, with what it does when nothing says more.
+ROLES = {DESK: ('Front desk', 'Talks with you'), 'dispatcher': ('Dispatcher', 'Opens and watches the work chats')}
 WRITTEN = ('index.html', 'source/data.json', 'source/extra.json', 'source/rows.json')
 # The page’s files that nothing reads once these scripts are in.
 DEAD = ('how.txt', 'gather.txt', 'refresh.txt', 'more.txt', 'sessions.json')
@@ -239,20 +241,28 @@ def sessions(full, fresh, data, extra, repository, doing):
         ask = tags.get('ask')
         stream = tags.get('part', ask)
         name = re.sub(r'\s*\([^()]*\)\s*$', '', c['title'].split('·')[-1]).strip()
-        if (old or {}).get('stream') == DESK or DESK in c['title'].lower():
-            stream, ask, name = DESK, None, 'Front desk'
+        role = next((r for r in ROLES if (old or {}).get('stream') == r or r.replace(' ', '-') in c['tags']
+                     or r in c['title'].lower()), None)
+        # A replaced chat renames itself and may still run: never to be taken for the live one.
+        finished = re.search(r'·\s*finished\b', c['title'].lower())
+        if finished:
+            name = None
+        if role:
+            stream, ask, name = role, None, ROLES[role][0]
         elif stream is None and old:
             stream, ask = old.get('stream'), old.get('ask')
         if stream is None:
             left += 1
             continue
         running, opened = c['status'] == RUNNING, c['status'] != ARCHIVED
+        if finished:
+            running = opened = False
         if not opened:
             doing.pop(i, None)
         if not running and not opened:
             said = 'Finished'
-        elif stream == DESK:
-            said = (old or {}).get('doing') or 'Talks with you and hands out the work'
+        elif role:
+            said = (old or {}).get('doing') or ROLES[role][1]
         else:
             said = 'Works on ' + (extra['names'].get(str(stream)) or titles.get(str(stream)) or f'#{stream}')
         s = dict(running=running, open=opened, doing=doing.get(i) or said, updated=c['updated'],

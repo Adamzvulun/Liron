@@ -476,6 +476,40 @@ describe('dashboard-refresh.sh run', () => {
     expect(readdirSync(t.home)).not.toContain('not-a-get');
   });
 
+  it('gives the dispatcher its own stream, and both chats’ hours their cost', () => {
+    const t = setup();
+    const desk = full('desk', { title: 'Made · front desk (talk here)', tags: [] });
+    const run = full('run', { title: 'Made · dispatcher (nothing to do here)', tags: [] });
+    const tagged = full('tagged', { title: 'Made · no name', tags: ['waymark', 'dispatcher'] });
+    t.talk(listed([chat('desk'), chat('run'), chat('tagged')]), got(desk), got(run), got(tagged));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    const d = data(t.page);
+    expect(
+      Object.fromEntries(
+        d.chats.map((c: { id: string; stream: string; name: string }) => [c.id, c.stream]),
+      ),
+    ).toEqual({
+      session_desk: 'front desk',
+      session_run: 'dispatcher',
+      session_tagged: 'dispatcher',
+    });
+    const spread = d.costByHour.reduce((sum: number, [, usd]: number[]) => sum + usd, 0);
+    expect(spread).toBeCloseTo(3 * usage.cost_usd, 1);
+  });
+
+  it('never takes a finished front desk or dispatcher for the live one', () => {
+    const t = setup();
+    const title = 'Waymark · finished (nothing to do here)';
+    const old = full('old', { title, tags: ['waymark', 'front-desk'] });
+    t.talk(listed([chat('old', { title })]), got(old));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(data(t.page).chats).toMatchObject([
+      { stream: 'front desk', running: false, open: false, doing: 'Finished' },
+    ]);
+  });
+
   it('keeps the summary’s time without words, and every known number', () => {
     const t = setup();
     t.talk(...answers());

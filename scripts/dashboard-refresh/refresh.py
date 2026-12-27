@@ -72,7 +72,7 @@ for i,s in sess.items():
 d['chats']=sorted(C.values(),key=lambda c:-c['start'])
 hours=collections.Counter()
 for c in d['chats']:
-    if c.get('usd') and c['stream']!='front desk':
+    if c.get('usd'):
         t=c['start']
         while t<c['end']: h=t//3600*3600; e=min(c['end'],h+3600); hours[h]+=c['usd']*(e-t)/(c['end']-c['start']); t=e
 d['costByHour']=[[h,round(v,2)] for h,v in sorted(hours.items())]

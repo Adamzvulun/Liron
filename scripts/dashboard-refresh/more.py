@@ -24,7 +24,7 @@ try:
     items=[]
     for i in L:
         l={x['name'] for x in i['labels']}
-        if 'front-desk' in l or i['number'] in [extra['releasePlan'],*extra['never']]: continue   # notes and the plan, not work; and what he dropped
+        if l&{'front-desk','dispatcher'} or i['number'] in [extra['releasePlan'],*extra['never']]: continue   # notes and the plan, not work; and what he dropped
         turn='you' if i['number'] in you else 'later' if l&{'later','ask:parked'} else 'youLater' if 'needs:adam' in l else 'team'
         items.append(dict(n=i['number'],title=plain(extra['issueTitles'].get(str(i['number']),i['title']))[:90],kind=extra['issueKinds'].get(str(i['number'])) or kind(l,i['title']),turn=turn,created=ts(i['created_at']),url=i['html_url']))
     d['issues']=dict(readAt=now,items=items)
