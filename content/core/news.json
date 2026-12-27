@@ -6,8 +6,8 @@
         {
           "title": "While Waymark opens",
           "lines": [
-            "A gold drawing of the square now shows while Waymark opens, and on your first visit the painted square spreads out from its compass when it’s ready.",
-            "After that first visit, the drawing leaves as soon as the page is ready.",
+            "A gold drawing of the square now shows while Waymark opens. The first time in a browser, the page then spreads out from the drawing’s compass.",
+            "After that first time, the drawing leaves as soon as the page is ready.",
             "A link to a lesson or a place now shows one loading screen, not two.",
             "If opening takes longer than 10 seconds, the drawing now says so and offers Try again."
           ]
@@ -17,7 +17,8 @@
           "lines": [
             "A round you finish without a connection is now kept on your device, even if you close the page, and saves by itself when you’re back online on that device.",
             "The message about it now has a Try again button, and says “It’s saved now.” once it is.",
-            "If you played on another device in the meantime, your newest progress stays, and the round’s XP still counts."
+            "If you played on another device in the meantime, your newest progress stays, and the round’s XP still counts.",
+            "A step you play again is the exception: without a connection, its practice minutes are still lost."
           ]
         },
         {
