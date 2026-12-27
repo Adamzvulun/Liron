@@ -16,6 +16,7 @@ import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 
 type Stage =
   | { kind: 'start' }
@@ -106,13 +107,14 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave?: () => void 
   const current = stage.kind === 'practice' ? stage.questions[stage.index] : undefined;
   return (
     <section className="lesson arabic" aria-label="Trial">
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {before
-            ? REPLAY_NOT_SAVED
-            : 'Your trial couldn’t be saved. Check your connection and try again.'}
-        </p>
-      )}
+      {saveFailed &&
+        (before ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
       {stage.kind === 'start' && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Trial · {CHAPTER.questline} · Chapter 1</p>

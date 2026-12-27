@@ -16,6 +16,7 @@ import {
 } from './progress.ts';
 import { Review, Run } from './Lesson.tsx';
 import { replayResult, type RunScore } from './score.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
@@ -120,13 +121,14 @@ export function Trial({
 
   return (
     <section className="lesson" aria-label={`Trial: ${trial.name}`}>
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your trial couldn’t be saved. Check your connection and try again.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
       {stage.kind === 'intro' && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Chapter {chapter.number} · Trial</p>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { unsentElsewhere, unsentPlaces } from '../staleTab.ts';
+import { atRiskPlaces, unsentElsewhere, unsentPlaces } from '../staleTab.ts';
 
 /** Said where the app still runs: the player can play on, which sends the save again. */
 export const reloadWarning = (lesson: string) =>
@@ -25,13 +25,13 @@ export function useSaveFirst() {
   useEffect(() => {
     if (!unsaved) return;
     const look = setInterval(() => {
-      setUnsaved(toSave());
+      setUnsaved(toSave(atRiskPlaces()));
     }, 1000);
     return () => clearInterval(look);
   }, [unsaved]);
   /** Whether nothing would be lost by leaving now; if something would, `unsaved` turns on. */
   const mayLeave = () => {
-    const lesson = toSave();
+    const lesson = toSave(atRiskPlaces());
     if (lesson) setUnsaved(lesson);
     return !lesson;
   };

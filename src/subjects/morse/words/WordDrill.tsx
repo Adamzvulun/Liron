@@ -48,6 +48,7 @@ import {
   type RushCall,
 } from './rush.ts';
 import { COPY_BEHIND_WPM } from './longCopy.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import '../lesson/lesson.css';
 import './words.css';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
@@ -251,13 +252,14 @@ export function WordDrill({
 
   return (
     <section className="lesson words" aria-label="The Codebook">
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your last round couldn’t be saved. Your next round will try again.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
       {longLine > 0 ? (
         <LongCopy
           key={longLine}

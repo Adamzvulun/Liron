@@ -12,13 +12,17 @@ const ONCE_A_MINUTE_MS = 60_000;
 
 /** The errors Vite raised because a script or style file didn't load. */
 const missing = new WeakSet<object>();
-/** Says whether something would be lost by a reload now, one per subject (subjectApi.ts). */
-const unsent = new Map<() => boolean, string>();
+/** What each subject hasn't saved yet, and whether a reload now would lose it (subjectApi.ts). */
+const unsent = new Map<() => boolean, { place: string; atRisk: () => boolean }>();
 
 // shortcut: only subjects' saves and `holdUnsaved` hold it; the room, the look, the milestone row and a song's timing
 // don't. Register those too if one is ever lost to a reload.
-export function holdReloadWhile(busy: () => boolean, place: string): () => void {
-  unsent.set(busy, place);
+export function holdReloadWhile(
+  busy: () => boolean,
+  place: string,
+  atRisk: () => boolean = busy,
+): () => void {
+  unsent.set(busy, { place, atRisk });
   return tellOtherTabs(busy, place);
 }
 
@@ -120,11 +124,16 @@ export const unsentElsewhere = (tabs?: Set<string>) => elsewhere(pageOwner(), [L
 export const workElsewhere = (owner: string, unanswered: string[] = []) =>
   elsewhere(owner, [LOCKS, ROUNDS], unanswered);
 
-/** The places where a reload now would lose something. */
-export const unsentPlaces = () => [...unsent].filter(([busy]) => busy()).map(([, place]) => place);
+/** The places with something unsaved, which signing out would lose. */
+export const unsentPlaces = () =>
+  [...unsent].filter(([busy]) => busy()).map(([, { place }]) => place);
+
+/** The places where a reload now would lose something: what is kept on the device isn't (#1698). */
+export const atRiskPlaces = () =>
+  [...unsent.values()].filter(({ atRisk }) => atRisk()).map(({ place }) => place);
 
 /** Whether a reload now would lose something. */
-export const unsentWork = () => unsentPlaces().length > 0;
+export const unsentWork = () => atRiskPlaces().length > 0;
 
 export function watchForMissingFiles(): void {
   window.addEventListener('vite:preloadError', (e) => missing.add(e.payload));

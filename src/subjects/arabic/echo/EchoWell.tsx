@@ -24,6 +24,7 @@ import { reportRound, xpOfRound, type PairAnswer } from './report.ts';
 import { HearIt } from './HearIt.tsx';
 import { HEAR_MIN, hearable, hearOpen, hearPool, type HearSentence } from './hear.ts';
 import { Shadowing } from './Shadowing.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import './echo.css';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
@@ -150,13 +151,14 @@ export function EchoWell({
   );
   return (
     <section className="lesson arabic echo" aria-label="The echo well">
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your round couldn’t be saved. Check your connection and try again.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
       {stage.kind === 'start' && before && <Start progress={progress} onStart={start} replay />}
       {stage.kind === 'start' && !before && (
         <>

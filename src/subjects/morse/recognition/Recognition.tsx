@@ -15,6 +15,7 @@ import {
   type Attempt,
   type RoundSummary,
 } from './game.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import '../lesson/lesson.css';
 import { usePlayingAgain } from '../../../core/road/replay.ts';
 import './recognition.css';
@@ -123,11 +124,7 @@ export function Recognition({ api }: { api: SubjectApi }) {
           <Button onClick={() => setPhase('playing')}>Start round</Button>
         </div>
       )}
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          Your last round couldn’t be saved. Your next round will try again.
-        </p>
-      )}
+      {saveFailed && <NotSaved api={api} />}
       {phase === 'playing' && (
         <Round
           chars={chars}

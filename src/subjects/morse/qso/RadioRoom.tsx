@@ -38,6 +38,7 @@ import {
   type Operator,
 } from './onAir.ts';
 import { FreeTurn, HearTurn, KeyTurn, type Copies as TurnCopies, Quoted } from './Turns.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import '../lesson/lesson.css';
 import '../send/send.css';
 import '../../../core/ui/panel.css';
@@ -214,11 +215,7 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void 
 
   return (
     <section className="lesson send qso" aria-label="The Radio Room">
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          Your log couldn’t be saved. Check your connection and try again.
-        </p>
-      )}
+      {saveFailed && <NotSaved api={api} />}
       {!roomOpen(progress) ? (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">On the air</p>

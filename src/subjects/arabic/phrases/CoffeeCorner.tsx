@@ -30,6 +30,7 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { lessonNow } from '../../../core/pause.ts';
 import { NoDeck } from '../NoDeck.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 
 /** Due phrases from earlier sets mixed into a session. */
 const REVIEWS = 5;
@@ -212,13 +213,14 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
   const current = stage.kind === 'understand' ? stage.questions[stage.index] : undefined;
   return (
     <section className="lesson arabic" aria-label="Coffee corner">
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your session couldn’t be saved. Check your connection and try again.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
       {stage.kind === 'start' && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">

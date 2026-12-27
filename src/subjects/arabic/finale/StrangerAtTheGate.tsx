@@ -33,6 +33,7 @@ import {
   type PageLine,
   type Stranger,
 } from './stranger.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import '../../../core/city/finale.css';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
@@ -193,11 +194,7 @@ export function StrangerAtTheGate({
 
   return (
     <section className="lesson arabic finale" aria-label={FINALE_STORY.title}>
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          Your evening couldn’t be saved. Check your connection and try again.
-        </p>
-      )}
+      {saveFailed && <NotSaved api={api} />}
       {stage.kind === 'intro' && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The finale · the Long Road In</p>

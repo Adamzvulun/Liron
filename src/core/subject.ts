@@ -211,6 +211,12 @@ export interface SessionReport<State extends object = Record<string, unknown>> {
 }
 
 /**
+ * Saves that didn't get through: 'kept' on this device, or 'open' only while this page is;
+ * 'saved' once they got through; null when none has waited.
+ */
+export type SaveStatus = 'kept' | 'open' | 'saved' | null;
+
+/**
  * Everything a subject may ask of the platform. `State` is the subject's own saved data
  * (any JSON object); the platform stores it and never looks inside.
  */
@@ -237,6 +243,10 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
    * to build on; with `keep: false` it is dropped, for a change the player is told didn't happen.
    */
   saveState(state: State, options?: { keep?: boolean }): Promise<void>;
+  /** Calls `tell` with what waits to be saved, now and as it changes; returns the way to stop. */
+  watchSaves(tell: (status: SaveStatus) => void): () => void;
+  /** Sends what waits, without waiting for the connection or the next save. */
+  saveNow(): Promise<void>;
   /**
    * Says a round is under way, with answers not saved yet, until the returned function is called:
    * an emailed link for another account asks before it would end it (#1431).

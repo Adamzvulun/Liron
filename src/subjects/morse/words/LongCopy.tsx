@@ -17,6 +17,7 @@ import {
   reportLong,
   xpForLong,
 } from './longCopy.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 
 // The Long Copy (#509): one line, heard once (below 28 wpm, once more for half credit), then three
 // questions; from 28 wpm you type it a word behind. Design: docs/game/morse-speed.md §3.
@@ -113,11 +114,7 @@ export function LongCopy({
             ))}
           </ul>
         )}
-        {saveFailed && (
-          <p className="lesson__warning" role="alert">
-            This round couldn’t be saved. Check your connection.
-          </p>
-        )}
+        {saveFailed && <NotSaved api={api} />}
         <div className="lesson__actions">
           <NextStep onHere={onAgain} />
           <Button onClick={onAgain}>Another line</Button>

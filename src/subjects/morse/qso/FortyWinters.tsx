@@ -24,6 +24,7 @@ import {
   type FinaleMessage,
   type FinaleResult,
 } from './fortyWinters.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import '../lesson/lesson.css';
 import '../send/send.css';
 import './qso.css';
@@ -102,11 +103,7 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
 
   return (
     <section className="lesson send qso finale" aria-label={FINALE_STORY.title}>
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          Your night at the key couldn’t be saved. Check your connection and try again.
-        </p>
-      )}
+      {saveFailed && <NotSaved api={api} />}
       {stage.kind === 'intro' && (
         <Intro ready={finaleOpen(progress)} passed={finalePassed(progress)} onBegin={begin} />
       )}

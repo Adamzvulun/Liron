@@ -55,6 +55,7 @@ import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 import { BINYAN } from './verbShapes.ts';
 import { taleOf, talesEarned, type Tale } from './tales.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 
 /** Focus a view's heading when it opens, so a keyboard or screen-reader player keeps their place (#803). Stable, so it runs once per mount. */
 const focusOnOpen = (el: HTMLElement | null) => el?.focus();
@@ -298,13 +299,14 @@ export function WordLessons({
   const tales = talesEarned(progress.words.trials);
   return (
     <section className="lesson arabic" aria-label="The innkeeper’s table">
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your session couldn’t be saved. Check your connection and try again.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
       {stage.kind === 'start' && trial && (
         <div className="lesson__card wood-board lesson__start">
           {road?.trialReady ? (
