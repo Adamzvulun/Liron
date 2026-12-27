@@ -14,10 +14,10 @@ How an idea becomes live software when AI agents do the building, and a person d
 | 2 Saved | The front desk saves it in the owner's exact words. Only the owner moves one up. | A request on GitHub, with its place in line | It is the oldest not waiting for the owner |
 | 3 Plan | The lead researches, writes one page, notes the choices made, and splits it into small tasks. | One page: what users will see, 5 to 10 checks to prove it, what is left out; and the tasks | Each of the owner's words is covered |
 | 4 Build | A team of agents, each task in its own copy and branch. Researcher: facts. Designer: looks. Tester: test steps, written first. Builder: code and tests. | A draft change | The quick checks are green |
-| 5 Checks | Automatic: code, database, browser. The lead marks the draft ready, then what the change needs runs. | Green or red | The code checks are green |
+| 5 Checks | Automatic: code, database, and of the browser tests only the changed ones. | Green or red | The code checks are green |
 | 6 Review | The reviewer reads that exact version with fresh eyes. | A pass, or a list of findings | It is a pass |
 | 7 Play | The tester plays it in the real app, on a phone and a computer screen, if users see the change. | A pass, or what broke | It is a pass |
-| 8 Merge gate | A script the lead runs: did review, play and checks all pass on it? If the shared code has moved, code tests run on both together. | The change is in the shared code | The answer is yes |
+| 8 Merge gate | The lead marks it ready, which runs every test. A script asks: did review, play and checks pass on it? If the shared code moved on, both are tested together. | The change is in the shared code | The answer is yes |
 | 9 Test site | Automatic: the full checks run again on the shared code. When they are red, only a repair may merge. | The front desk's report, with a link to try | The checks are green |
 | 10 Release? | Nothing is released without the owner's word. | A yes, or "not right" | The owner says yes |
 | 11 Live | The live site, with its own database. First the release gets every test, a review and a play once more. | Released to users | Done: it is live |
