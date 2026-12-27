@@ -1,5 +1,5 @@
 import { onChromium } from './engine.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { deckWord, signedIn, type SubjectCall } from './fake-supabase.ts';
 import { secondTap } from './second-tap.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
@@ -172,9 +172,12 @@ test('Stop and ten seconds both end a take still waiting for its link', async ({
   await shadow.click();
   // “■ Stop” shows sooner, and until the take has started there is nothing for it to end (#1412).
   await expect(page.locator('body[data-recording]')).toBeAttached();
+  // Each takes the other’s place: a player’s pause, or it is a double tap (#1412).
+  await pastDoubleTap(page);
   await stop.click();
   await expect(shadow).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
+  await pastDoubleTap(page);
   await shadow.click();
   await expect(stop).toBeVisible();
   // The microphone is asked for before the play: the ten seconds start once it has answered.

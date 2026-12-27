@@ -16,6 +16,8 @@ fi
 case "$agent" in
 reviewer) args=(.claude/agent-memory/reviewer --bash-read-only) ;;
 researcher) args=(.claude/agent-memory/researcher) ;;
+# Writes nothing and keeps nothing; reads GitHub too.
+fact-checker) args=(none --bash-read-only --gh-reads) ;;
 # Bash stays open: it writes its one issue with `gh api -X PATCH`.
 release-planner) args=(.claude/agent-memory/release-planner) ;;
 *) exit 0 ;;

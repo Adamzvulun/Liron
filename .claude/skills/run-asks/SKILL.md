@@ -38,6 +38,8 @@ An ask is an open issue labeled `ask`, opened from Adam's account. `scripts/asks
    Its issues are sub-issues of the ask, 30 to 60 minutes each, saying why, what, and done when (`type:epic` for a group). `scripts/asks.sh planned <number>` reads it as the hook does that refuses a builder without it. Then run `release-planner`, and tell Adam in two or three lines what players will see and what is left out. An idea he adds to a long ask can have its plan in an issue of its own below it.
 5. If the hourly check isn't scheduled (`list_triggers`), schedule it: `create_trigger` with `name` `Waymark hourly check`, `cron_expression` `0 * * * *`, `initiation` `human_request`, and the `prompt` `Hourly check: do "The hourly check" in the skill run-asks.` It fires into this session.
 
+**Before you tell Adam what waits for him,** read `gh api 'repos/{owner}/{repo}/issues?labels=ask:waiting'`, check that each is still true, and name every one. When he has answered, refresh his dashboard at once. **Before you recommend what can't be undone,** check every item it touches and list what isn't proven; only then recommend it.
+
 States are labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` (both need a line `- **Waits for:** …`). An answer from him takes `ask:waiting` off, and the ask is back in its place.
 
 **The front desk's notes** are the open issue labeled `front-desk`, with a line `- **Session:** <your id>`: what only its chat knows (who works on what, what Adam answered and what waits for him, what to tell him next). The repo is public: leave out personal data and secrets, as in an ask. Rewrite its body when one of those changes, not at the end: after a compaction or a `/clear` the session hook prints it, and that is all the chat has then. Adam's answers go into the ask too, in his words with the question, before any work session acts on them.
@@ -54,7 +56,7 @@ States are labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` 
    ```
    You are a work session for Waymark. Your ask is issue #<n>. The front desk is session <front desk id>.
 
-   1. Check your setup: a "Session setup:" line is in your context, and the Agent tool offers builder, designer, tester, reviewer, researcher and release-planner. If anything is missing, send the front desk what is missing (send_message) and stop.
+   1. Check your setup: a "Session setup:" line is in your context, and the Agent tool offers builder, designer, tester, reviewer, researcher, release-planner and fact-checker. If anything is missing, send the front desk what is missing (send_message) and stop.
    2. Run git pull origin dev, then scripts/asks.sh claim <n>.
    3. Read .claude/CLAUDE.md, docs/process/STATUS.md, the skill run-asks (Work an ask), and the issue: Adam's words, Decided for you, Next, and its epics.
    4. Send the front desk two lines: the setup line, and what you do first. Then go on without waiting. After that, message it only when a piece is on dev, something needs Adam, you are blocked, you hand over, or the skill run-asks says to tell it.
@@ -110,7 +112,7 @@ A scheduled task wakes the front desk every hour. On each wake:
 3. With parts open, do 2 for each session, then `scripts/parts.sh check` and `overlap`. Two owners or a wrong order: put it right at once. Judge by what is on GitHub, never by what a chat says. Once a day, write in the ask, per session: pieces on `dev` (`parts.sh progress`), how often review sent one back, red checkpoints, and usage per finished piece (`get_session`). Worse for a day than with one session: close the newest part, and tell Adam.
 4. The session that has the ask is alive (one with a part has had its look in 3). A `Session` line that names any other chat is old, in whichever ask: set it to `none`, or nobody can claim that ask. It has the front ask: nothing. Nobody has the front ask: send it there. It is on a later one: tell it to finish the step in hand, push, write `Next`, set that ask's `Session` to `none`, take `ask:working` off, and claim the front one.
 5. Archive any `waymark` chat that no open ask or part names in its `Session` line and no `Next` names in an `on the old machine` mark, once it is idle and has nothing unpushed.
-6. Refresh Adam's dashboard (below).
+6. Refresh Adam's dashboard (below), on every wake, also while a release or anything else is in hand.
 7. The scheduled task stays when no ask is open: steps 5 and 6 are then the whole check, for nothing else closes the last chats, keeps the page fresh and reads Adam's ideas.
 
 **Adam's dashboard** is a private page: the newest `Team dashboard` that `list_artifacts` shows as `mine`. Its data, costs, tokens, link and other projects' names never reach GitHub. Five steps, about nine calls and one more for each chat step 2 names. When one fails, stop there: the last good page stays up, and your report says what failed. His ideas are saved all the same.
