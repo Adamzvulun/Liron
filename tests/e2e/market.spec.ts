@@ -53,6 +53,26 @@ const tapAt = (page: Page, isMobile: boolean, x: number, y: number) =>
 /** No press lands for a moment after a list opens or closes, or a gift: a second tap would. */
 const pastFirstMoment = (page: Page) => page.waitForTimeout(450);
 
+/**
+ * For a press that must fall inside that moment, on any machine: stops the page's clock, which
+ * `performance.now` and `event.timeStamp` both read, so only `page.clock.runFor` moves it on.
+ * `page.clock.install()` comes before the page loads. Gives how many presses reached the page since,
+ * one on a button that is off too.
+ */
+const holdClock = async (page: Page) => {
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 10_000);
+  await page.evaluate(() => {
+    document.body.dataset.presses = '0';
+    // On the window, ahead of the app, so a press it ignores is counted too.
+    addEventListener(
+      'pointerup',
+      () => (document.body.dataset.presses = String(Number(document.body.dataset.presses) + 1)),
+      true,
+    );
+  });
+  return async () => Number(await page.locator('body').getAttribute('data-presses'));
+};
+
 test.describe('the Market (#49)', () => {
   test('sells 5 wares; gold buys one, and it goes to the wardrobe', async ({ page, isMobile }) => {
     await signedIn(page, [], [], null, [], { gold: 130 });
@@ -483,18 +503,22 @@ test.describe('the Market (#49)', () => {
     );
     await signedIn(page, [], [], null, [], { gold: 500, fellowship: threeFriends });
     const spent = spending(page);
+    await page.clock.install();
     // The middle, and the very bottom edge, which the open list's next line comes under.
     for (const down of [0.5, 0.95]) {
+      await page.clock.resume();
       await page.goto('/market');
       const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
       const open = ware.getByRole('button', { name: 'Give to a friend' });
       await open.scrollIntoViewIfNeeded();
       const at = await boxOf(open);
       const y = await page.evaluate(() => scrollY);
+      const presses = await holdClock(page);
       for (let tap = 0; tap < 2; tap++)
         await tapAt(page, isMobile, at.x + at.width / 2, at.y + at.height * down);
       // The second press may rest the focus on a button there, but presses nothing.
       await expect(ware.getByRole('group')).toBeVisible();
+      await expect.poll(presses).toBe(2);
       expect(await page.evaluate(() => scrollY), 'the page moved under the pointer').toBe(y);
       expect(spent).toEqual([]);
     }
@@ -506,10 +530,14 @@ test.describe('the Market (#49)', () => {
   }) => {
     await signedIn(page, [], [], null, [], { gold: 500, fellowship: threeFriends });
     const spent = spending(page);
+    await page.clock.install();
     const screens = isMobile ? [320, 390] : [1280];
     for (const width of screens) {
       await page.setViewportSize({ width, height: isMobile ? 844 : 720 });
+      await page.clock.resume();
       await page.goto('/market');
+      await expect(page.getByRole('button', { name: 'Give to a friend' }).first()).toBeVisible();
+      const presses = await holdClock(page);
       // The first ware, and the last, at the page's end.
       for (const name of ['Red tarboosh', 'Chair']) {
         const ware = page.getByRole('listitem').filter({ hasText: name });
@@ -517,9 +545,9 @@ test.describe('the Market (#49)', () => {
         await open.scrollIntoViewIfNeeded();
         const was = await boxOf(open);
         // The first moment of the list just closed holds for the whole board.
-        await pastFirstMoment(page);
+        await page.clock.runFor(450);
         await open.click();
-        await pastFirstMoment(page);
+        await page.clock.runFor(450);
         const cancel = ware.getByRole('button', { name: 'Cancel', exact: true });
         const at = await boxOf(cancel);
         const shared = {
@@ -528,8 +556,10 @@ test.describe('the Market (#49)', () => {
         };
         expect(shared.x, `${width}: Cancel stands where the opener stood`).toBeGreaterThan(24);
         expect(shared.y, `${width}: Cancel stands where the opener stood`).toBeGreaterThan(24);
+        const before = await presses();
         for (let tap = 0; tap < 2; tap++)
           await tapAt(page, isMobile, at.x + at.width / 2, at.y + at.height / 2);
+        await expect.poll(presses).toBe(before + 2);
         await expect(ware.getByRole('group')).toHaveCount(0);
         await expect(open, `${width} ${name}`).toBeFocused();
         expect(spent).toEqual([]);
@@ -540,12 +570,23 @@ test.describe('the Market (#49)', () => {
   test('a friend can’t be pressed in the list’s first moment (#1288)', async ({ page }) => {
     await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
     const spent = spending(page);
+    await page.clock.install();
     await page.goto('/market');
     const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
-    await ware.getByRole('button', { name: 'Give to a friend' }).click();
-    await ware.getByRole('button', { name: 'Basma' }).click();
-    await expect(ware.getByRole('button', { name: 'Basma' })).toBeEnabled();
+    const open = ware.getByRole('button', { name: 'Give to a friend' });
+    await expect(open).toBeVisible();
+    const presses = await holdClock(page);
+    await open.click();
+    const friend = ware.getByRole('button', { name: 'Basma' });
+    await friend.click();
+    await expect.poll(presses).toBe(2);
+    await expect(friend).toBeEnabled();
     expect(spent).toEqual([]);
+    // Once the moment is over, the same press gives.
+    await page.clock.runFor(450);
+    await friend.click();
+    await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+    expect(spent).toHaveLength(1);
   });
 
   test('quick presses on “Cancel” at the page’s end buy nothing (#1288)', async ({
@@ -558,21 +599,26 @@ test.describe('the Market (#49)', () => {
     );
     await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
     const spent = spending(page);
+    await page.clock.install();
     await page.goto('/market');
     const ware = page.getByRole('listitem').filter({ hasText: 'Chair' });
     const open = ware.getByRole('button', { name: 'Give to a friend' });
     await expect(open).toBeVisible();
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    const presses = await holdClock(page);
     await open.click();
-    await pastFirstMoment(page);
+    await page.clock.runFor(450);
     await page.evaluate(() => scrollBy(0, 50));
     const at = await boxOf(ware.getByRole('button', { name: 'Cancel', exact: true }));
     // Each less than the first moment after the one before it, the last well past it.
     for (let tap = 0; tap < 3; tap++) {
-      if (tap) await page.waitForTimeout(300);
+      if (tap) await page.clock.runFor(300);
       await tapAt(page, isMobile, at.x + at.width / 2, at.y + at.height / 2);
     }
+    await expect.poll(presses).toBe(4);
     await expect(ware.getByRole('group')).toHaveCount(0);
+    // Nor opened: what comes under the finger is the button that shows the chair in a room.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(spent).toEqual([]);
     await expect(page.getByText('500 gold', { exact: true })).toBeVisible();
   });
@@ -843,16 +889,19 @@ test.describe('the Market (#49)', () => {
       await signedIn(page, [], [], null, [], { gold: 500 });
       const spent = spending(page);
       await page.setViewportSize({ width, height: 720 });
+      await page.clock.install();
       await page.goto('/market');
       const buy = page.getByRole('button', { name: /^Buy Streak shield/ });
       await buy.scrollIntoViewIfNeeded();
       const at = await boxOf(buy);
       const tap = () => tapAt(page, isMobile, at.x + at.width / 2, at.y + at.height / 2);
+      const presses = await holdClock(page);
       await tap();
-      // The player's own gap between two taps; the answer is back well within it.
-      await page.waitForTimeout(200);
       await expect(page.getByText('Streak shield is yours.')).toBeVisible();
+      // The player's own gap between two taps.
+      await page.clock.runFor(200);
       await tap();
+      await expect.poll(presses).toBe(2);
       await expect(page.getByText('Streak shield is yours.')).toBeVisible();
       expect(spent).toHaveLength(1);
     });
