@@ -8,7 +8,7 @@ An ask is an open issue labeled `ask`, from Adam's account. `scripts/asks.sh lis
 
 ## Who hears what
 
-`scripts/asks.sh who front-desk` and `who dispatcher` print the id to write to: look it up each time. The dispatcher's steps are in [dispatching.md](dispatching.md).
+`scripts/asks.sh who front-desk` and `who dispatcher` print the id to write to: look it up each time (nobody there: a change is under way, try again in five minutes). The dispatcher's steps are in [dispatching.md](dispatching.md).
 
 | What | Goes to |
 |---|---|
