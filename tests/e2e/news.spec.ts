@@ -617,6 +617,9 @@ test('by keyboard alone the long list is read to its end, and the way back is re
   await expect(heading(page)).toBeFocused();
   const last = page.getByRole('main').getByRole('listitem').last();
   await expect(last).not.toBeInViewport();
+  // Chromium can drop a keyboard scroll begun in a page’s first moments (measured, #1730):
+  // wait until the network has been quiet.
+  await page.waitForLoadState('networkidle');
   await page.keyboard.press('End');
   await expect(last).toBeInViewport({ ratio: 1 });
   // The last line shows before End’s smooth scroll is over, and a Home pressed meanwhile is lost:
