@@ -355,6 +355,12 @@ describe('ready.sh', () => {
       expect(read('placed')).toBe('take 1 full\ndrop 1\n');
     });
 
+    it('marks nothing when the pull request’s text can’t be read', () => {
+      rmSync(verdictFile('reviewer'));
+      pull({ body: 5 }); // the text's own filter fails on a number; the other reads don't
+      expect(ready()).toEqual(refused("NOT READY: couldn't read the text of #1"));
+    });
+
     it.each(['text that only mentions Fixes dev: mid-line', null])(
       'takes a pull request with the text %s for no repair',
       (body) => {
