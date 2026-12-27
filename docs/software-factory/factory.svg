@@ -224,10 +224,8 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <text x="794.4" y="230" class="step">Checks</text>
 <text x="726.4" y="304" class="who autot">Automatic</text>
 <text x="726.4" y="323" class="b">code, database,</text>
-<text x="726.4" y="341" class="b">browser. The lead</text>
-<text x="726.4" y="359" class="b">marks the draft</text>
-<text x="726.4" y="377" class="b">ready, then what the</text>
-<text x="726.4" y="395" class="b">change needs runs.</text>
+<text x="726.4" y="341" class="b">and the browser</text>
+<text x="726.4" y="359" class="b">tests it changed.</text>
 <text x="726.4" y="463" class="b">green or red</text>
 <text x="726.4" y="563" class="b">the code checks</text>
 <text x="726.4" y="581" class="b">are green</text>
@@ -263,11 +261,12 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <text x="1291.2" y="202" class="num autot">8</text>
 <text x="1291.2" y="230" class="step">Merge gate</text>
 <text x="1223.2" y="304" class="who autot">Script the lead runs</text>
-<text x="1223.2" y="323" class="b">Did review, play and</text>
-<text x="1223.2" y="341" class="b">checks all pass on it?</text>
-<text x="1223.2" y="359" class="b">If the shared code has</text>
-<text x="1223.2" y="377" class="b">moved, code tests run</text>
-<text x="1223.2" y="395" class="b">on both together.</text>
+<text x="1223.2" y="323" class="b">The lead marks it</text>
+<text x="1223.2" y="341" class="b">ready: all tests run.</text>
+<text x="1223.2" y="359" class="b">Did review, play and</text>
+<text x="1223.2" y="377" class="b">checks pass? If the</text>
+<text x="1223.2" y="395" class="b">code moved on, both</text>
+<text x="1223.2" y="413" class="b">are tested together.</text>
 <text x="1223.2" y="463" class="b">the change is in</text>
 <text x="1223.2" y="481" class="b">the shared code</text>
 <text x="1223.2" y="563" class="b">the answer is yes</text>

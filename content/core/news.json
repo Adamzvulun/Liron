@@ -1,6 +1,33 @@
 {
   "releases": [
     {
+      "version": "2.9.0",
+      "groups": [
+        {
+          "title": "While Waymark opens",
+          "lines": [
+            "A gold drawing of the square now shows while Waymark opens. The first time in a browser, the page then spreads out from the drawing’s compass.",
+            "After that first time, the drawing leaves as soon as the page is ready.",
+            "A link to a lesson or a place now shows one loading screen, not two.",
+            "If opening takes longer than 10 seconds, the drawing now says so and offers Try again."
+          ]
+        },
+        {
+          "title": "When the connection drops",
+          "lines": [
+            "A round you finish without a connection is now kept on your device, even if you close the page, and saves by itself when you’re back online on that device.",
+            "A step you play again is the exception: without a connection, its practice minutes are still lost.",
+            "The message about a round that isn’t saved yet now has a Try again button, and says “It’s saved now.” once it is.",
+            "If you played the same subject on another device in the meantime, your newest progress stays. The round’s XP still counts, but its step on the road doesn’t."
+          ]
+        },
+        {
+          "title": "One small thing",
+          "lines": ["Escape pressed right after a tap on a window’s words now closes that window."]
+        }
+      ]
+    },
+    {
       "version": "2.8.2",
       "groups": [
         {
