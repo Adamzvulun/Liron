@@ -9,6 +9,8 @@
 #
 # A project's settings can name another branch prefix than claude/ (scripts/asks.sh).
 #
+# It also sends the review verdicts this machine noted to claude/verdicts (#1724).
+#
 # Usage: backup-work.sh
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 # Without asks.sh beside it the prefix is the usual one. Read in a subshell: a bad settings file
@@ -113,3 +115,51 @@ while IFS= read -r line; do
   esac
 done <<<"$list"
 [ ${#failed[@]} -eq 0 ] || echo "backup-work: not copied: ${failed[*]}" >&2
+
+# The verdicts record-verdict.sh noted here (#1724) go to one branch, a file a day, pushed without
+# force: a write on top of another's is refused and made again. `log.sent` counts the lines that
+# arrived; the rest go next time, and a line the branch already has is not added again.
+send_verdicts() {
+  local common log sent total ref=refs/heads/${prefix}verdicts tip found day blob off tree commit
+  common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir) || return 1
+  log=$common/waymark-verdicts/log
+  [ -s "$log" ] || return 0
+  sent=$(cat "$log.sent" 2>/dev/null)
+  [[ $sent =~ ^[0-9]+$ ]] || sent=0
+  total=$(wc -l <"$log")
+  [ "$total" -gt "$sent" ] || return 0
+  head -n "$total" "$log" | tail -n +$((sent + 1)) >"$tmp/new"
+  local -x GIT_INDEX_FILE=$tmp/verdicts
+  for _ in 1 2 3; do
+    rm -f "${tmp:?}/verdicts"
+    tip=$(timeout 30 git -C "$root" ls-remote origin "$ref") || return 1
+    tip=${tip%%[[:space:]]*}
+    if [ -n "$tip" ]; then
+      timeout 60 git -C "$root" fetch -q --no-write-fetch-head origin "$ref" &&
+        git -C "$root" read-tree "$tip" || return 1
+    fi
+    for day in $(jq -Rr 'fromjson? | .end | strings | .[0:10] | select(test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$"))' \
+      "$tmp/new" | sort -u); do
+      {
+        [ -z "$tip" ] || git -C "$root" show "$tip:$day.jsonl" 2>/dev/null
+        grep -F "\"end\":\"$day" "$tmp/new"
+      } | awk '!seen[$0]++' >"$tmp/day"
+      blob=$(git -C "$root" hash-object -w --stdin <"$tmp/day") &&
+        git -C "$root" update-index --add --cacheinfo "100644,$blob,$day.jsonl" || return 1
+    done
+    # Vercel reads the settings of the commit it is given: without this it would try to build it.
+    off=$(git -C "$root" hash-object -w --stdin <<<'{"git":{"deploymentEnabled":false}}') &&
+      git -C "$root" update-index --add --cacheinfo "100644,$off,vercel.json" &&
+      tree=$(git -C "$root" write-tree) &&
+      commit=$(git -C "$root" commit-tree "$tree" ${tip:+-p "$tip"} -m verdicts) || return 1
+    if timeout 60 git -C "$root" push -q origin "$commit:$ref"; then
+      echo "$total" >"$log.sent"
+      return
+    fi
+    found=$(timeout 30 git -C "$root" ls-remote origin "$ref") || return 1
+    # Nobody else wrote: it failed for another reason.
+    [ "${found%%[[:space:]]*}" != "$tip" ] || return 1
+  done
+  return 1
+}
+send_verdicts || echo "backup-work: the verdicts weren’t sent; they go next time" >&2
