@@ -9,7 +9,7 @@ import {
   played,
   signedIn,
 } from './fake-supabase.ts';
-import { secondTap } from './second-tap.ts';
+import { doubleOntoResult, secondTap } from './second-tap.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import { tipId } from '../../src/subjects/arabic/chat/innChat.ts';
 
@@ -61,7 +61,7 @@ for (const [name, path, state, rows, letters] of [
   [
     'the letter you meet',
     '/caravanserai?open=lesson',
-    { lesson: 1 },
+    { lesson: 1, sessions: 1 },
     [lessonWord(1, 'باب', 'door', 1)],
     '.arabic__big',
   ],
@@ -94,7 +94,7 @@ for (const [name, path, state, rows, letters] of [
 for (const width of [412, 1280])
   test(`the letter you meet stands in a square box at ${width} px (#997)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 839 });
-    await signedIn(page, [], [], { lesson: 1 }, [lessonWord(1, 'باب', 'door', 1)]);
+    await signedIn(page, [], [], { lesson: 1, sessions: 1 }, [lessonWord(1, 'باب', 'door', 1)]);
     await page.goto('/caravanserai?open=lesson');
     const box = page.locator('.arabic__big');
     // A letter first, then (five Nexts later) a vowel mark.
@@ -185,8 +185,11 @@ test('every step of a letter lesson fits at 200% text (#997)', async ({ page }) 
   test.setTimeout(120_000);
   await signedIn(page, [], [], null, letterWords);
   await page.goto('/caravanserai?open=lesson');
-  await expect(page.getByText('Meet a letter · 1 of 8')).toBeVisible();
+  const beginning = page.getByRole('button', { name: 'Start from the beginning' });
+  await expect(beginning).toBeVisible();
   await doubled(page);
+  await fits(page, 'start card');
+  await beginning.click();
   for (let i = 1; i <= 8; i++) {
     await expect(page.getByText(new RegExp(`^Meet .* · ${i} of 8$`))).toBeVisible();
     await fits(page, `meet ${i}`);
@@ -250,7 +253,7 @@ const across = (page: Page) =>
 
 test('at normal size a computer shows four letters across (#997)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await signedIn(page, [], [], null, letterWords);
+  await signedIn(page, [], [], { sessions: 1 }, letterWords);
   await page.goto('/caravanserai?open=lesson');
   for (let i = 1; i <= 8; i++) {
     await expect(page.getByText(new RegExp(`^Meet .* · ${i} of 8$`))).toBeVisible();
@@ -1411,4 +1414,31 @@ test('the song review’s vowel marks stay inside its answers at 200% text (#121
   await textAt(page, 200);
   for (const choice of await choices.all())
     expect.soft(await inkOnBorder(page, choice), await choice.innerText()).toBe(0);
+});
+
+// The last “Next” of a word session stands where the result’s button comes on a phone (#1412).
+test.describe('the table’s last “Next”, pressed twice (#1412)', () => {
+  test.use({ hasTouch: true, viewport: { width: 412, height: 839 } });
+
+  for (const by of ['finger', 'mouse'])
+    test(`by ${by}: the result stays to be read, and a later press goes on`, async ({ page }) => {
+      let saves = 0;
+      page.on('request', (r) => {
+        if (r.url().endsWith('/rpc/save_session')) saves++;
+      });
+      await signedIn(page, [], [], guestState, [...wordRows, sentence]);
+      await page.goto('/caravanserai?open=words&run=short');
+      for (const name of ['Start a session', 'Got it', 'Next word', 'Next word', 'Practice'])
+        await page.getByRole('button', { name, exact: true }).click();
+      const next = page.getByRole('button', { name: 'Next', exact: true });
+      for (let i = 1; i <= 3; i++) {
+        await expect(page.getByText(new RegExp(`· ${i} of 3$`))).toBeVisible();
+        await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
+        if (i < 3) await next.click();
+      }
+      const done = page.getByText('The innkeeper’s table · done');
+      await doubleOntoResult(page, next, done, by === 'finger');
+      await expect(done).toHaveCount(0);
+      expect(saves).toBe(1);
+    });
 });

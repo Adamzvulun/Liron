@@ -799,7 +799,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     return (
       <>
         {/* A friend's house and the Arena load their code too (review, 2026-11-19). */}
-        <PlaceBoundary key={visiting}>
+        <PlaceBoundary key={visiting} back>
           <Suspense
             fallback={
               <PlaceWait of="code" className="place__loading">
@@ -916,7 +916,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (place === 'house' && state.profile) {
     return (
       <>
-        <PlaceBoundary key="house">
+        <PlaceBoundary key="house" back>
           <Suspense
             fallback={
               <PlaceWait of="code" className="place__loading">

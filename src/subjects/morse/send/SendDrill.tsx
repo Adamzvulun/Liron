@@ -28,6 +28,7 @@ import {
   type LampResult,
 } from './lampSignal.ts';
 import { MORSE_CHARS, sendable, units } from '../code.ts';
+import { lessonAt, lessonNow } from '../../../core/pause.ts';
 import { KEYER_DIT_MS } from '../ranks.ts';
 import { useDeskAudio, type Audio } from './deskAudio.ts';
 import '../lesson/lesson.css';
@@ -36,6 +37,7 @@ import { NextStep } from '../../../core/road/NextStep.tsx';
 import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { spaceIsForButton } from '../../../core/ui/spaceKey.ts';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 
 // The telegraph table (#35, #36, #37): key a short text with the space bar or the brass key,
@@ -273,7 +275,11 @@ export function Keying({
 }) {
   const [marks, setMarks] = useState<Mark[]>([]);
   const [downAt, setDownAt] = useState<number | null>(null);
-  const [now, setNow] = useState(() => performance.now());
+  // A lesson’s clock stands still under the message form; the wire’s is the friend’s too, and runs.
+  const live = !!onEdge;
+  const [now, setNow] = useState(() => (live ? performance.now() : lessonNow()));
+  /** An event’s `timeStamp` on the clock this desk keeps. */
+  const keyTime = useCallback((stamp: number) => (live ? stamp : lessonAt(stamp)), [live]);
   const started = useRef<number | null>(null);
   const finished = useRef(false);
   /** When the key went down, if it's down (a ref, so quick presses never see a stale value). */
@@ -282,27 +288,29 @@ export function Keying({
   const pointer = useRef<number | null>(null);
 
   const press = useCallback(
-    (t: number) => {
+    (stamp: number) => {
       if (down.current !== null || finished.current) return;
+      const t = keyTime(stamp);
       audio()?.tone.down();
       started.current ??= t;
       onEdge?.(true, t - started.current);
       down.current = t;
       setDownAt(t);
     },
-    [audio, onEdge],
+    [audio, onEdge, keyTime],
   );
   const release = useCallback(
-    (t: number) => {
+    (stamp: number) => {
       const d = down.current;
       if (d === null) return;
+      const t = keyTime(stamp);
       audio()?.tone.up();
       onEdge?.(false, t - (started.current ?? d));
       down.current = null;
       setDownAt(null);
       setMarks((m) => [...m, { down: d, up: Math.max(t, d + 1) }]);
     },
-    [audio, onEdge],
+    [audio, onEdge, keyTime],
   );
 
   // Leaving the desk with the key held (Done, Skip) mustn't leave the tone sounding.
@@ -316,8 +324,12 @@ export function Keying({
   // The space bar is the key (auto-repeat ignored); losing focus lets it go.
   useEffect(() => {
     const isSpace = (e: KeyboardEvent) => e.code === 'Space' || e.key === ' ';
+    // A button the keyboard is on takes its own Space (the key itself keys).
+    const forButton = (e: KeyboardEvent) =>
+      !(e.target instanceof Element && e.target.closest('.send__key')) &&
+      spaceIsForButton(e.target);
     const keyDown = (e: KeyboardEvent) => {
-      if (!isSpace(e)) return;
+      if (!isSpace(e) || forButton(e)) return;
       e.preventDefault();
       if (!e.repeat) {
         void audio()?.tone.unlock();
@@ -325,7 +337,8 @@ export function Keying({
       }
     };
     const keyUp = (e: KeyboardEvent) => {
-      if (!isSpace(e)) return;
+      // A key that is down is let go wherever the focus has gone.
+      if (!isSpace(e) || (down.current === null && forButton(e))) return;
       e.preventDefault();
       release(e.timeStamp);
     };
@@ -344,12 +357,12 @@ export function Keying({
   useEffect(() => {
     let frame = 0;
     const tick = () => {
-      setNow(performance.now());
+      setNow(keyTime(performance.now()));
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [keyTime]);
 
   // With a line to key, it is read against it. A held key stops the clock: the gap before it
   // is over, so a letter still being keyed isn't read early and then taken back.
@@ -521,7 +534,11 @@ export function Keying({
           <span className="send__touch">Hold to key</span>
         </span>
       </button>
-      <div className={`lesson__actions${stacked ? ' is-stacked' : ''}`} ref={actions}>
+      {/* No Hear it to take a slip of the thumb under the key: the row’s middle stays empty. */}
+      <div
+        className={`lesson__actions${stacked ? ' is-stacked' : ''}${hearIt ? '' : ' is-ends'}`}
+        ref={actions}
+      >
         {stacked ? [hearIt, startOver] : [startOver, hearIt]}
         {!onEdge && (
           <Button onClick={finishNow} disabled={!marks.length}>

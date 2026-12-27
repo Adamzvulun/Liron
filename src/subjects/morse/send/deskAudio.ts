@@ -11,9 +11,10 @@ export interface Audio {
 
 /**
  * The desk's sound, made on first use (browsers allow it only after a tap or key press): the
- * sidetone you key with and a player for what you hear. Closed when the screen goes.
+ * sidetone you key with and a player for what you hear. Closed when the screen goes. `live` is
+ * the wire's: it sounds on under the message form.
  */
-export function useDeskAudio(): () => Audio | null {
+export function useDeskAudio(live = false): () => Audio | null {
   const audioRef = useRef<Audio | null>(null);
   // Once the screen has gone, nothing makes the sound again: a turn's own cleanup asks for it to
   // stop after this one has closed it, which made a new context that was never closed (review,
@@ -22,7 +23,7 @@ export function useDeskAudio(): () => Audio | null {
   const audio = useCallback((): Audio | null => {
     if (closed.current) return null;
     if (!audioRef.current && typeof AudioContext !== 'undefined') {
-      const ctx = newAudioContext({ latencyHint: 'interactive' });
+      const ctx = newAudioContext({ latencyHint: 'interactive' }, live);
       audioRef.current = {
         ctx,
         tone: new Sidetone(ctx),
@@ -30,7 +31,7 @@ export function useDeskAudio(): () => Audio | null {
       };
     }
     return audioRef.current;
-  }, []);
+  }, [live]);
   useEffect(() => {
     closed.current = false;
     return () => {

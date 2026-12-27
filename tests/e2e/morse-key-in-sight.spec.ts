@@ -6,6 +6,8 @@ import { safari } from './engine.ts';
 import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { wireRelay } from './fake-realtime.ts';
 import { fakeSession, friendCard, signedIn } from './fake-supabase.ts';
+import { messageServer } from './message-server.ts';
+import { movableClock, moveClock } from './moved-clock.ts';
 
 // The key is in sight wherever a player keys (#1557, docs/design/morse-key-v0): the key, the
 // letter to key now, what the tower read and Done stand on one screen with no scroll, and a long
@@ -200,12 +202,13 @@ async function toReport(page: Page) {
   await expect(letter(page)).toBeVisible();
 }
 
-async function openNews(page: Page) {
+async function openNews(page: Page, beforeItArrives?: () => Promise<unknown>) {
   await openRadio(page);
   await toReport(page);
   await garble(page);
   await garble(page);
   await page.getByLabel('Their temperature (°C)').fill('20');
+  await beforeItArrives?.();
   await button(page, 'Over').click();
   await expect(button(page, 'Skip: no news today')).toBeVisible();
   await expect(key(page)).toBeVisible();
@@ -1020,5 +1023,314 @@ test.describe('The key is in sight (#1557)', () => {
         .soft([after?.x, after?.y], 'where the key stands, before and after the alert')
         .toEqual([before?.x, before?.y]);
       expect.soft(await settled(page, () => hidden(desk(page)))).toEqual([]);
+    });
+});
+
+// ---- The message form over a desk (#1574): time stands still for a lesson, not for the wire ----
+
+const messageIcon = (page: Page) => page.locator('.message-icon');
+const messageForm = (page: Page) =>
+  page.getByRole('dialog', { name: 'Report a problem or send an idea' });
+
+async function openMessage(page: Page) {
+  await messageIcon(page).click();
+  await expect(messageForm(page)).toBeVisible();
+}
+async function closeMessage(page: Page) {
+  await messageForm(page).getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(messageForm(page)).toHaveCount(0);
+}
+
+/** A slow hand's dit, so that a player can reach the form and back within a letter's gap. */
+const SLOW = 280;
+
+/** Presses the elements of a code (part of a letter, maybe) on the brass key or the space bar. */
+async function tap(page: Page, code: string, by: 'the brass key' | 'the space bar') {
+  const pad = await key(page).boundingBox();
+  if (!pad) throw new Error('no key');
+  for (const [i, element] of [...code].entries()) {
+    if (i) await page.waitForTimeout(SLOW);
+    const ms = element === '.' ? SLOW : 3 * SLOW;
+    if (by === 'the space bar') {
+      await page.keyboard.press('Space', { delay: ms });
+      continue;
+    }
+    await page.mouse.move(pad.x + pad.width / 2, pad.y + pad.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(ms);
+    await page.mouse.up();
+  }
+}
+
+/** The first letter of the line to key, K on your own words: something of two presses or more. */
+async function twoPresses(page: Page) {
+  const line = page.locator('.send__target');
+  const asked = (await line.count()) ? await line.getAttribute('aria-label') : 'Key: K';
+  const letter = asked?.replace('Key: ', '')[0] ?? '';
+  const code = codeFor(letter) ?? '';
+  expect(code.length, `“${letter}” has two presses`).toBeGreaterThan(1);
+  return { letter, code };
+}
+
+const kmOnly = { unlocked: 2, met: ['K', 'M'], sending: { drills: 0, ditMs: 60 } };
+
+const DESKS = [
+  ['the sending drill', (page: Page) => openDrill(page, kmOnly), 'the brass key'],
+  ['the sending drill', (page: Page) => openDrill(page, kmOnly), 'the space bar'],
+  ['the Far Station', openFar, 'the brass key'],
+  ['the Radio Room', openRadio, 'the brass key'],
+  ['your own news', openNews, 'the brass key'],
+  ['Forty Winters', openFinale, 'the brass key'],
+] as const;
+
+test.describe('A letter half keyed is there after the message form (#1574)', () => {
+  for (const [place, open, by] of DESKS)
+    test(`${place}: minutes under the form end no letter keyed on ${by}`, async ({
+      page,
+      isMobile,
+    }) => {
+      test.skip(isMobile && by === 'the space bar', 'a computer');
+      test.setTimeout(90_000);
+      await movableClock(page);
+      // The same call every time: one that began with E or T would have no letter to cut in two.
+      if (place === 'the Far Station' || place === 'the Radio Room')
+        await page.addInitScript(() => {
+          let n = 0;
+          Math.random = () => (n = (n + 0.618) % 1);
+        });
+      await messageServer(page);
+      await open(page);
+      // Past the double tap a screen just opened takes no press in.
+      await pastDoubleTap(page);
+      const mine = page.locator('.send__desk .send__read-text');
+      await expect(mine).toHaveText('…');
+      const { letter: asked, code } = await twoPresses(page);
+      await key(page).scrollIntoViewIfNeeded();
+      await tap(page, code.slice(0, -1), by);
+      await openMessage(page);
+      await moveClock(page, 600_000);
+      await closeMessage(page);
+      await tap(page, code.slice(-1), by);
+      await expect(messageForm(page)).toHaveCount(0);
+      // One letter, and the one asked: not the start of it read as another, and the rest as one more.
+      await expect(mine).toHaveText(asked);
+    });
+});
+
+test.describe('The wire is live under the message form (#1574)', () => {
+  /** The audio contexts that made a tone (the desk’s own, and the friend’s key on it). */
+  const listenForTones = (page: Page) =>
+    page.addInitScript(() => {
+      const made: BaseAudioContext[] = [];
+      Object.assign(window, { madeTones: made });
+      const make = BaseAudioContext.prototype.createOscillator;
+      BaseAudioContext.prototype.createOscillator = function () {
+        made.push(this);
+        return make.call(this);
+      };
+    });
+  const tones = (page: Page) =>
+    page.evaluate(() => {
+      const made = (window as unknown as { madeTones: BaseAudioContext[] }).madeTones;
+      return { made: made.length, sounding: made.filter((c) => c.state === 'running').length };
+    });
+
+  test('the friend’s keying is heard and read with the form open', async ({ page, browser }) => {
+    test.setTimeout(60_000);
+    const relay = wireRelay();
+    await listenForTones(page);
+    await messageServer(page);
+    await openWire(page, relay);
+    const other = await browser.newContext();
+    const friend = await other.newPage();
+    await relay.connect(friend);
+    await signedIn(friend, [], [], listener, [], {
+      me: { id: BASMA, name: 'Basma' },
+      fellowship: { friends: [friendCard(fakeSession().user.id, 'Adam')] },
+    });
+    await friend.goto('/signal-tower?open=wire');
+    await button(friend, 'Open a line to Adam').click();
+    await expect(page.getByText('Basma is on the line.')).toBeVisible({ timeout: 10_000 });
+    const heard = page.getByTestId('wire-heard');
+    const basmaKeys = async () => {
+      await friend.keyboard.press('Space', { delay: 80 });
+    };
+    // Once before the form, so that the friend’s tone is there to be silenced.
+    await basmaKeys();
+    await expect(heard).toHaveText('E');
+
+    await openMessage(page);
+    await page.waitForTimeout(800);
+    await basmaKeys();
+    await expect(heard).toHaveText(/^E ?E$/);
+    const { made, sounding } = await tones(page);
+    // The wire’s two: yours, made as the line opens, and the friend’s.
+    expect(made).toBe(2);
+    expect(sounding, 'tones that can be heard').toBe(2);
+
+    await closeMessage(page);
+    await expect(heard).toHaveText(/^E ?E$/);
+    // Those two still: “Close” clicks, as buttons do, with a tone of the city’s own.
+    const still = await page.evaluate(() => {
+      const made = (window as unknown as { madeTones: BaseAudioContext[] }).madeTones;
+      return made.slice(0, 2).map((c) => c.state);
+    });
+    expect(still).toEqual(['running', 'running']);
+    await other.close();
+  });
+
+  test('your own line and strip on the wire keep to the real clock', async ({ page }) => {
+    const relay = wireRelay();
+    await movableClock(page);
+    await messageServer(page);
+    await openWire(page, relay);
+    const mine = page.locator('.send__desk .send__read-text');
+    const bars = page.locator('.send__desk .send__strip rect');
+    await page.keyboard.press('Space', { delay: 80 });
+    await expect(mine).toHaveText('E');
+    await expect(bars).toHaveCount(1);
+    await openMessage(page);
+    await moveClock(page, 20_000);
+    // Twenty seconds ago is off a strip of eight.
+    await expect(bars).toHaveCount(0);
+    await closeMessage(page);
+    await pastDoubleTap(page);
+    await page.keyboard.press('Space', { delay: 80 });
+    // Two letters, twenty seconds apart: not two dots of one.
+    await expect(mine).toHaveText(/^E ?E$/);
+    // And what went to the friend says so too.
+    const sentAt = relay.sent
+      .filter((m) => m.event === 'key')
+      .map((m) => (m.payload as { t: number }).t);
+    expect((sentAt.at(-1) ?? 0) - (sentAt[0] ?? 0)).toBeGreaterThan(20_000);
+  });
+});
+
+// ---- A slip of the thumb where there is no Hear it (#1598) ----
+
+test.describe('A slip under the key loses nothing (#1598)', () => {
+  test.beforeEach(() => test.setTimeout(60_000));
+
+  // Whatever makes the room must not push them down: today they fit with text this much larger.
+  test('your own news, 130% text: the key, what was read and Done stay on the first screen', async ({
+    page,
+  }, info) => {
+    onPhoneOnly(info);
+    await small(page);
+    await openNews(page);
+    await page.addStyleTag({ content: ':root { font-size: 146.25% !important }' });
+    await page.evaluate(() => document.fonts.ready);
+    for (const [width, height] of SIZES.slice(0, 3)) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      const parts = { key: key(page), 'what the tower read': tower(page), Done: done(page) };
+      expect(await settled(page, () => hidden(parts)), `${width}x${height}`).toEqual([]);
+    }
+  });
+
+  // With larger text still, Done is where it was before the buttons went to the ends: whole on
+  // the first screen, or, where the text is too large for that, with its word there to be read.
+  for (const [width, height, percent, fits] of [
+    [320, 568, 150, 'whole'],
+    [320, 568, 175, 'whole'],
+    [375, 548, 200, 'whole'],
+    [320, 568, 200, 'word'],
+    [393, 659, 200, 'word'],
+  ] as const)
+    test(`your own news (${width}x${height}, ${percent}% text): Done as the screen arrives`, async ({
+      page,
+    }, info) => {
+      onPhoneOnly(info);
+      await openNews(page, async () => {
+        await page.setViewportSize({ width, height });
+        await page.addStyleTag({
+          content: `:root { font-size: ${(112.5 * percent) / 100}% !important }`,
+        });
+        await page.evaluate(() => document.fonts.ready);
+      });
+      const faults = () =>
+        fits === 'whole'
+          ? hidden({ Done: done(page) })
+          : done(page).evaluate((el) => {
+              const word = document.createRange();
+              word.selectNodeContents(el);
+              const { top, height } = word.getBoundingClientRect();
+              // Enough of the letters to read them: the box has room under them for tails.
+              const read = top + height * 0.4;
+              return read > innerHeight ? [`the word is cut at ${read} of ${innerHeight}`] : [];
+            });
+      expect(await settled(page, faults)).toEqual([]);
+    });
+
+  for (const [place, open, still] of [
+    ['your own news', openNews, 'Skip: no news today'],
+    ['the wire', openWire, 'Hang up'],
+  ] as const)
+    for (const [width, height] of SIZES.slice(0, 3))
+      for (const percent of [100, 200])
+        test(`${place} (${width}x${height}, ${percent}% text)`, async ({ page }, info) => {
+          onPhoneOnly(info);
+          await page.setViewportSize({ width, height });
+          await open(page);
+          await page.addStyleTag({
+            content: `:root { font-size: ${(112.5 * percent) / 100}% !important }`,
+          });
+          await page.evaluate(() => document.fonts.ready);
+          const mine = page.locator('.send__desk .send__read-text');
+          await (
+            await hand(page)
+          )('EEE');
+          await expect(mine).toHaveText(/E/);
+          await page.waitForTimeout(800);
+          const read = await mine.innerText();
+          await key(page).evaluate((el) =>
+            el.scrollIntoView({ block: 'center', behavior: 'instant' }),
+          );
+          const pad = await key(page).boundingBox();
+          if (!pad) throw new Error('no key');
+          const [x, y] = [pad.x + pad.width / 2, pad.y + pad.height + 30];
+          expect(y, 'the slip is on the screen').toBeLessThan(height);
+          await page.mouse.click(x, y);
+          await page.waitForTimeout(300);
+          // Still on the same screen (nothing sent, nothing hung up), with the same line.
+          await expect(button(page, still)).toBeVisible();
+          await expect(mine).toHaveText(read, { useInnerText: true });
+        });
+
+  // A phone gives a tap near a button to that button, which a mouse click never shows.
+  for (const [place, open, still, width, height, percent] of [
+    ['your own news', openNews, 'Skip: no news today', 320, 568, 150],
+    ['your own news', openNews, 'Skip: no news today', 320, 568, 200],
+    ['your own news', openNews, 'Skip: no news today', 393, 659, 200],
+    ['the wire', openWire, 'Hang up', 320, 568, 200],
+  ] as const)
+    test(`${place}, a finger (${width}x${height}, ${percent}% text)`, async ({ page }, info) => {
+      onPhoneOnly(info);
+      await page.setViewportSize({ width, height });
+      await open(page);
+      await page.addStyleTag({
+        content: `:root { font-size: ${(112.5 * percent) / 100}% !important }`,
+      });
+      await page.evaluate(() => document.fonts.ready);
+      const mine = page.locator('.send__desk .send__read-text');
+      await (
+        await hand(page)
+      )('EEE');
+      await expect(mine).toHaveText(/E/);
+      await page.waitForTimeout(800);
+      const read = await mine.innerText();
+      for (const aside of [0, -10, 10]) {
+        await key(page).evaluate((el) =>
+          el.scrollIntoView({ block: 'center', behavior: 'instant' }),
+        );
+        const pad = await key(page).boundingBox();
+        if (!pad) throw new Error('no key');
+        const [x, y] = [pad.x + pad.width / 2 + aside, pad.y + pad.height + 30];
+        expect(y, 'the tap is on the screen').toBeLessThan(height);
+        await page.touchscreen.tap(x, y);
+        await page.waitForTimeout(300);
+        await expect(button(page, still), `${aside} px aside`).toBeVisible();
+        await expect(mine, `${aside} px aside`).toHaveText(read, { useInnerText: true });
+      }
     });
 });
