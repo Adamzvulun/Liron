@@ -1,0 +1,30 @@
+# One-off for #1661, never merged: reads the deck's recordings in the TEST project's private
+# storage and prints only loudness numbers. The repo and its logs are public.
+name: Measure once
+
+on:
+  push:
+    branches: [claude/1661-measure-once]
+
+concurrency:
+  group: measure-once
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      # The only step that holds the key.
+      - name: Measure
+        env:
+          SUPABASE_DEV_SECRET_KEY: ${{ secrets.SUPABASE_DEV_SECRET_KEY }}
+        run: python3 -I scripts/measure-once.py
