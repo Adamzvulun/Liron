@@ -15,6 +15,7 @@ import { cardId, GUIDE_IDS } from '../../src/core/guide/seen.ts';
 import { PLACE_CARDS } from '../../src/core/guide/words.ts';
 import { CARD_KEYS as MORSE_CARDS } from '../../src/subjects/morse/guide.ts';
 import { CARD_KEYS as ARABIC_CARDS } from '../../src/subjects/arabic/guide.ts';
+import { fromTheSquare } from './opening.ts';
 
 /** What a first welcome saves (#1600): itself, and the release the player started with. */
 const NEWEST = (
@@ -1307,7 +1308,7 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
     await signedIn(page, [], [], { unlocked: 3, runs: 2 });
     await page.clock.install();
     const slow = await slowGuilds(page);
-    await page.goto(link('guild-morse'));
+    await fromTheSquare(page, link('guild-morse'));
     await expect.poll(slow.asked).toBe(2);
     await page.clock.fastForward(11_000);
     await expect(late(page)).toBeVisible();
@@ -1351,7 +1352,7 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
     await signedIn(page, [], [], { unlocked: 3, runs: 2 });
     await page.clock.install();
     const slow = await slowGuilds(page);
-    await page.goto(link('guild-morse'));
+    await fromTheSquare(page, link('guild-morse'));
     await expect.poll(slow.asked).toBe(2);
     // It says the page is coming, in view, and no other page stands in for it.
     await expect(coming(page)).toBeInViewport();
@@ -1380,7 +1381,7 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
       await signedIn(page, [], [], { unlocked: 3, runs: 2 });
       await page.clock.install();
       const slow = await slowGuilds(page);
-      await page.goto(link('guild-morse'));
+      await fromTheSquare(page, link('guild-morse'));
       await expect.poll(slow.asked).toBe(2);
       await page.clock.fastForward(11_000);
       const at = held === 'the contents' ? book(page).entry('Songs') : late(page);
@@ -1399,7 +1400,7 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
   }) => {
     await signedIn(page, [], [], { unlocked: 3, runs: 2 });
     const slow = await slowGuilds(page);
-    await page.goto(link('guild-morse'));
+    await fromTheSquare(page, link('guild-morse'));
     await expect.poll(slow.asked).toBe(2);
     await book(page).entry('Your data, and leaving').scrollIntoViewIfNeeded();
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -1419,7 +1420,7 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
     );
     const slow = await slowGuilds(page);
     await page.goto(elsewhere);
-    await page.goto(link('guild-morse'));
+    await fromTheSquare(page, link('guild-morse'));
     await expect.poll(slow.asked).toBe(2);
     await book(page).entry('Songs').click();
     await onPage(page, 'songs', 'Songs');
@@ -1569,7 +1570,7 @@ test('a level-up has the square to itself, and Nour waits for the next visit', a
   test.skip(info.project.name !== 'phone', 'the phone is where they would stack');
   test.setTimeout(60_000);
   await signedIn(page, [], [], null, [], { guideSeen: ['welcome'] });
-  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session`, (route) =>
+  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session_on`, (route) =>
     route.fulfill({
       json: {
         duplicate: false,

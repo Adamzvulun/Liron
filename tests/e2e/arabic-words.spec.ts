@@ -17,6 +17,7 @@ import mak from '../../content/arabic/maknuune-words.json' with { type: 'json' }
 import grammar from '../../content/arabic/grammar.json' with { type: 'json' };
 import voiced from '../../content/arabic/maknuune-voiced.json' with { type: 'json' };
 import { LONG_CHOICE } from '../../src/subjects/arabic/lesson/questions.ts';
+import { fromTheSquare } from './opening.ts';
 
 // The innkeeper's table (#160): the word path's first chapter, with deck-like rows under the
 // ids of content/arabic/core-words.json (everyday words, not the deck's own).
@@ -39,7 +40,9 @@ test.describe('Arabic word lessons (#160)', () => {
     await openStation(page, 'Common room', /The innkeeper’s table/);
     const panel = page.getByRole('dialog', { name: 'The innkeeper’s table' });
     await expect(panel).toContainText('Opens at step 25 · The Innkeeper’s Table');
+    await pastDoubleTap(page);
     await panel.getByRole('button', { name: 'Close' }).click();
+    await expect(panel).toHaveCount(0);
     // Asked for by address, the shut table says so on a wooden board, not bare on the wall.
     await page.goto('/caravanserai?open=words');
     const shut = page.getByText(/opens once you’re a guest of the house/);
@@ -271,7 +274,7 @@ test.describe('Arabic word lessons (#160)', () => {
   }) => {
     await signedIn(page, [], [], GUEST, ROWS);
     await leftBeforeTheMiss(page, '**/assets/ownSentences-*.js', {
-      open: () => page.goto('/caravanserai?open=words'),
+      open: () => fromTheSquare(page, '/caravanserai?open=words'),
       leave: () => page.getByRole('button', { name: '← Caravanserai' }).click(),
     });
   });
@@ -516,7 +519,7 @@ test.describe('Arabic word lessons (#160)', () => {
         });
       });
       let down = true;
-      await page.route('**/rest/v1/rpc/save_session', (route) =>
+      await page.route('**/rest/v1/rpc/save_session_on', (route) =>
         down ? route.fulfill({ status: 500, json: { message: 'down' } }) : route.fallback(),
       );
       const go = (to: string) =>
@@ -535,7 +538,7 @@ test.describe('Arabic word lessons (#160)', () => {
       await page.goto('/caravanserai?open=words&run=short');
       await page.getByRole('button', { name: 'Start a session' }).click();
       await answerThree();
-      await expect(page.getByText('Your session couldn’t be saved.')).toBeVisible();
+      await expect(page.getByText('Not saved yet.')).toBeVisible();
 
       // Elsewhere in the app, no reload: the ledger doesn't count them, and the table, opened
       // again, brings new words instead of them.

@@ -6,6 +6,7 @@ import { Button } from '../../../core/ui/Button.tsx';
 import type { ArabicProgress } from '../progress.ts';
 import { lineInHebrew, type Glossary } from './innChat.ts';
 import { Glosses } from './Glosses.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 
 // The Coach's phrases (ADR 0007, 0038): the tips you kept come back when they're due. You see
 // what you said and why it wasn't quite right, try to say it the Palestinian way, then check.
@@ -47,11 +48,7 @@ export function CoachPhrases({
     return (
       <div className="lesson__card wood-board lesson__start">
         <p className="lesson__kicker">The Coach’s phrases · done</p>
-        {saveFailed && (
-          <p className="lesson__warning" role="alert">
-            Your practice couldn’t be saved. Check your connection and try again.
-          </p>
-        )}
+        {saveFailed && <NotSaved api={api} />}
         <p>
           {grades.filter((g) => g.grade === 'good').length} of {grades.length} said the Palestinian
           way. They’ll come back when it’s time.

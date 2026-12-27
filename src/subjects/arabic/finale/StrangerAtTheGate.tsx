@@ -26,6 +26,7 @@ import {
   pageRead,
   pickStranger,
   readVerdict,
+  afterFinale,
   reportFinale,
   STORY_LINES,
   storyPassed,
@@ -33,11 +34,13 @@ import {
   type PageLine,
   type Stranger,
 } from './stranger.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import '../../../core/city/finale.css';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 import './stranger.css';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 // The Stranger at the Gate (tasks 4.2 and 4.3; ADR 0047): the Long Road In's last chapter. Read
 // the guest book, write the stranger's name, tell the table your story; then the finale screen.
@@ -86,6 +89,7 @@ export function StrangerAtTheGate({
   /** Opens "Sit and talk": the table is never empty (the daily loop, docs/game/the-road.md §6). */
   onTable?: () => void;
 }) {
+  const afresh = useAfresh();
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -114,17 +118,16 @@ export function StrangerAtTheGate({
         ? { kind: 'passed', xp: first ? FINALE_XP.pass : FINALE_XP.try }
         : { kind: 'missed', why, verdict },
     );
+    // At once: a save that fails is kept and sent again, with its event (#1698).
+    setProgress(afterFinale(progress, passed));
     reportFinale(api, progress, passed, (lessonNow() - started) / 1000).then(
-      (next) => {
-        if (!live.current) return;
-        setProgress(next);
-        setSaveFailed(false);
-      },
+      () => live.current && setSaveFailed(false),
       () => live.current && setSaveFailed(true),
     );
   };
 
   const begin = () => {
+    if (afresh()) return;
     const started = lessonNow();
     loadOwnSentences().then(
       (sentences) => {
@@ -193,11 +196,7 @@ export function StrangerAtTheGate({
 
   return (
     <section className="lesson arabic finale" aria-label={FINALE_STORY.title}>
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          Your evening couldn’t be saved. Check your connection and try again.
-        </p>
-      )}
+      {saveFailed && <NotSaved api={api} />}
       {stage.kind === 'intro' && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The finale · the Long Road In</p>

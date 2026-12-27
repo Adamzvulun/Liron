@@ -36,7 +36,7 @@ export function Ledger({
   return (
     <Panel title="Ledger" className="ledger">
       {!ledger ? (
-        <p className="ledger__note" role="status">
+        <p className={failed ? 'ledger__note' : 'ledger__note ledger__loading'} role="status">
           {failed ? (
             <>
               The ledger couldn’t be read.{' '}

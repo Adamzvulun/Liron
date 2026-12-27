@@ -10,6 +10,7 @@ import { REGULARS } from '../../src/subjects/arabic/questline.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import { MORSE_ROAD, morseRoad, morseSeed } from '../../src/subjects/morse/road.ts';
 import { WELCOME } from '../../src/core/guide/words.ts';
+import { cantKeep } from './cant-keep.ts';
 
 /*
  * The square's Next bar (#1010). Names assumed:
@@ -1670,11 +1671,14 @@ test('on an upright phone the notice stands above the square, its words whole', 
 async function unsavedOnTheSquare(page: Page, beforePress?: () => Promise<void>) {
   // The sound is broken on purpose, below.
   expectCrash();
+  // A round kept on the device would be no reason to warn (#1698).
+  await cantKeep(page);
   let first: string | undefined;
-  await page.route('**/rest/v1/rpc/save_session', (r) => {
-    const body = r.request().postData() ?? '';
-    first ??= /"p_session":"([^"]+)"/.exec(body)?.[1];
-    return first && body.includes(first) ? r.abort() : r.fallback();
+  await page.route('**/rest/v1/rpc/save_session_on', (r) => {
+    // By its own id alone: a later save names this one in `p_on`, as a mark (#1698).
+    const { p_session } = r.request().postDataJSON() as { p_session: string };
+    first ??= p_session;
+    return p_session === first ? r.abort() : r.fallback();
   });
   // With no sound the run ends at once (reload-unsaved.spec.ts).
   await page.addInitScript(() => {
@@ -1688,7 +1692,7 @@ async function unsavedOnTheSquare(page: Page, beforePress?: () => Promise<void>)
       dispatchEvent(new PopStateEvent('popstate'));
     }, to);
   const round = async () => {
-    const sent = page.waitForRequest('**/rest/v1/rpc/save_session');
+    const sent = page.waitForRequest('**/rest/v1/rpc/save_session_on');
     await page.getByRole('button', { name: 'Begin' }).click();
     await sent;
     // The save's answer is in before the player moves on.

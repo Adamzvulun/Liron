@@ -267,7 +267,7 @@ const ARENA = /^\/arena\/?$/;
 const challengeRounds = async (): Promise<Rounds> => {
   const each = await Promise.all(
     subjects.map(async (s) =>
-      Object.entries((await s.challenges?.(await apis.get(s.id)?.loadState())) ?? {}).map(
+      Object.entries((await s.challenges?.(await apis.get(s.id)?.peek())) ?? {}).map(
         ([kind, locked]) => [kind, { locked, place: s.place }] as const,
       ),
     ),
@@ -326,7 +326,7 @@ const NO_LINES: readonly CompassLine[] = [];
 
 /** What the compass asks about each subject (docs/game/the-road.md §6). */
 const compassSources: CompassSources = {
-  loadState: (id) => apis.get(id)?.loadState() ?? Promise.resolve(null),
+  loadState: (id) => apis.get(id)?.peek() ?? Promise.resolve(null),
   due: async (id) => (await apis.get(id)?.dueItems())?.length ?? 0,
   practiced: () => store?.practiced() ?? Promise.resolve([]),
   ...(roadFacts && { facts: roadFacts }),
@@ -386,7 +386,7 @@ function LoadingScene() {
   return (
     // Words only: a kept login is read at once, so a picture here would load and hardly ever show.
     <div className="app__loading">
-      <p className="wood-board" role="status">
+      <p className="wood-board app__loading-words" role="status">
         Opening the gates…
       </p>
     </div>

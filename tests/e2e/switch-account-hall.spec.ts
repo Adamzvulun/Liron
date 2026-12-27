@@ -37,14 +37,11 @@ const writesOf = (page: Page) => {
 };
 
 /** A second tab switches the device to the keeper, then the hall's tab is looked at again. */
-const switchesElsewhere = async (hall: Page, unsaved = false) => {
+const switchesElsewhere = async (hall: Page) => {
   const other = await hall.context().newPage();
   await besideKeeper(other);
   await other.goto('/settings');
   await other.getByRole('button', { name: 'Switch to Keeper' }).click();
-  // With a round unsaved in the hall's tab, this one asks first (#1376). The keyboard, as a click
-  // this soon would be taken for a double tap's second one.
-  if (unsaved) await other.getByRole('button', { name: 'Switch anyway' }).press('Enter');
   await expect.poll(() => who(other)).toBe(KEEPER_ID);
   await hall.bringToFront();
   await hall.waitForTimeout(1500); // it hears of the switch
@@ -91,8 +88,9 @@ test('a save that failed and waits is not sent into the account switched to', as
   const writes = writesOf(page);
   await startMorse(page);
   await playMorse(page, skipPause(page));
-  await expect(page.getByText(/couldn’t be saved/)).toBeVisible();
-  await switchesElsewhere(page, true);
+  await expect(page.getByText(/Not saved yet/)).toBeVisible();
+  // The round is kept on the device for its owner, so the switch asks nothing (#1698).
+  await switchesElsewhere(page);
   offline = false;
   if (await stillThere(page, '/signal-tower')) {
     await page.getByRole('button', { name: /Next run|Meet U/ }).click();
@@ -159,7 +157,7 @@ test('a round in play is kept while the account stays the same', async ({ page }
   await page.bringToFront();
   await page.waitForTimeout(1000);
   await playMorse(page, skipPause(page)); // still on the first letter's card
-  await expect.poll(() => writes.some((w) => w.what === 'save_session')).toBe(true);
+  await expect.poll(() => writes.some((w) => w.what === 'save_session_on')).toBe(true);
   expect(writes.filter((w) => w.as !== 'Adam')).toEqual([]);
 });
 

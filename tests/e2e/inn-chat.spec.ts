@@ -55,7 +55,7 @@ test.describe('Sit and talk at the inn (E17)', () => {
     const calls: SubjectCall[] = [];
     const events: string[][] = [];
     page.on('request', (r) => {
-      if (r.url().includes('/rpc/save_session')) {
+      if (r.url().includes('/rpc/save_session_on')) {
         const body = r.postDataJSON() as { p_events?: { kind: string }[] };
         events.push((body.p_events ?? []).map((e) => e.kind));
       }

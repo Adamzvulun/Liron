@@ -2,12 +2,18 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
 import { doublePress, heldEnter } from './second-tap.ts';
+import { drawing } from './opening.ts';
 
 // The Ledger and the Fellowship on a small phone with large text (#1459).
 
-/** 200% text: the root is 112.5% of the browser's size, so twice that is 225%. */
-const doubled = (page: Page) =>
-  page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+/**
+ * 200% text: the root is 112.5% of the browser's size, so twice that is 225%. Set once the opening
+ * drawing has gone, so what is measured is the page alone.
+ */
+const doubled = async (page: Page) => {
+  await expect(drawing(page)).toHaveCount(0);
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+};
 
 /** What slides or is cut: the page, any scrolling box in it, and any words past their board. */
 const faults = (page: Page, board: string) =>
@@ -58,6 +64,8 @@ test('a friend’s house that failed to load opens on “Try again” (#1417)', 
   const again = page.getByRole('button', { name: 'Try again' });
   const line = page.getByRole('status').filter({ hasText: 'Couldn’t reach this house' });
   await expect(line).toBeVisible();
+  // A key in the one frame before the drawing starts to leave keeps it up while the retry reads.
+  await expect(drawing(page)).toHaveCount(0);
   // The first failure leaves the keyboard on the title.
   await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
   // Failed again: the same words, and the keyboard back on the button.
