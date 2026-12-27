@@ -33,9 +33,9 @@ export function PlaceWait({
     const timer = setTimeout(() => setLate(true), LATE_AFTER_MS);
     return () => clearTimeout(timer);
   }, []);
+  const box = useRef<HTMLDivElement>(null);
   const { unsaved, mayLeave } = useSaveFirst();
   // The place opening takes the button away: a keyboard on it goes to the place's title, not nowhere.
-  const box = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = box.current;
     return () => {
@@ -43,6 +43,11 @@ export function PlaceWait({
         document.querySelector<HTMLElement>('h1[tabindex]')?.focus();
     };
   }, []);
+  // A way out that comes late, below a line in sight, is brought into sight too.
+  useEffect(() => {
+    if (late && onLeave) box.current?.scrollIntoView?.({ block: 'nearest' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it turns late
+  }, [late]);
   const again = () => {
     if (mayLeave()) window.location.reload();
   };

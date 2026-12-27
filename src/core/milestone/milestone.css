@@ -3,6 +3,8 @@
   margin: var(--space-2) 0;
   font-size: var(--text-lg);
   font-weight: 800;
+  /* Brought into sight, it stops under the way back, which floats over the ledger (#1700). */
+  scroll-margin-top: 4.5rem;
 }
 
 .milestone__can,

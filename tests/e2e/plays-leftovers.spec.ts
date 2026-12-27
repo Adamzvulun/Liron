@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { pixels } from './contrast.ts';
 import { button, diamonds, said } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
@@ -480,4 +480,175 @@ for (const [width, height, font] of [
       if (id !== 'welcome') await expect(page.locator(card)).toHaveCount(0);
     });
   }
+}
+
+// ------------------------------------------------- 4: the step the player is on, and one tap
+
+test('monthly check: each step is in sight, its heading focused (#1700, 4)', async ({ page }) => {
+  if (onPhone()) await page.setViewportSize({ width: 375, height: 812 });
+  const { check } = await stuckAtShowIt(page);
+  const step = (name: string) => check.getByRole('heading', { name });
+  /** Nothing lies over the step’s heading, the floating way back included. */
+  const uncovered = (name: string) =>
+    expect
+      .poll(() =>
+        step(name).evaluate((h) => {
+          const r = h.getBoundingClientRect();
+          return [r.left + 4, r.left + r.width / 3].every((x) =>
+            [r.top + 2, r.bottom - 2].every((y) => h.contains(document.elementFromPoint(x, y))),
+          );
+        }),
+      )
+      .toBe(true);
+  await expect(step('Signal Tower: show it')).toBeFocused();
+  await uncovered('Signal Tower: show it');
+  for (const seen of [
+    step('Signal Tower: show it'),
+    check.getByText('Tuning the radio…'),
+    check.getByRole('button', { name: 'Try again' }),
+    check.getByRole('button', { name: 'Leave' }),
+  ])
+    await expect(seen).toBeInViewport({ ratio: 0.99 });
+  await check.getByRole('button', { name: 'Leave' }).press('Enter');
+  await expect(step('Caravanserai: can you?')).toBeFocused();
+  await expect(step('Caravanserai: can you?')).toBeInViewport({ ratio: 0.99 });
+  await uncovered('Caravanserai: can you?');
+});
+
+/** Taps `leave`, then taps the same spot again with `under` brought there, as a double tap would. */
+async function doubleTap(page: Page, leave: Locator, under: Locator) {
+  await leave.scrollIntoViewIfNeeded();
+  const box = (await leave.boundingBox()) as NonNullable<
+    Awaited<ReturnType<Locator['boundingBox']>>
+  >;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await page.mouse.click(x, y);
+  await under.evaluate(
+    (el, [x, y]) => {
+      // Fixed where the finger is, so that it is under the second tap whatever the layout.
+      Object.assign((el as HTMLElement).style, {
+        position: 'fixed',
+        left: `${x - 10}px`,
+        top: `${y - 10}px`,
+        zIndex: '99',
+      });
+    },
+    [x, y] as const,
+  );
+  await page.mouse.click(x, y);
+}
+
+test('monthly check: a double tap on “Leave” answers nothing of the next guild (#1700, 4)', async ({
+  page,
+}) => {
+  const { check, lateAnswer } = await stuckAtShowIt(page);
+  await lateAnswer();
+  await expect(check.getByText(/The Long Copy/)).toBeVisible();
+  const radio = check.locator('fieldset').first().locator('label').last();
+  await doubleTap(page, check.getByRole('button', { name: 'Leave' }), radio);
+  await expect(check.getByText('Caravanserai: can you?')).toBeVisible();
+  await expect(check.locator('input:checked')).toHaveCount(0);
+});
+
+test('monthly check: nor does it take the check again after the last guild (#1700, 4)', async ({
+  page,
+}) => {
+  const { check } = await stuckAtShowIt(page);
+  await check.getByRole('button', { name: 'Leave' }).click();
+  await expect(check.locator('fieldset')).toHaveCount(6);
+  await expect(check.getByText('Caravanserai: can you?')).toBeVisible();
+  for (const fieldset of await check.locator('fieldset').all()) {
+    await fieldset.getByRole('radio', { name: 'With help' }).check({ force: true });
+  }
+  await check.getByRole('button', { name: 'Next: show it' }).click();
+  await expect(check.getByText('Setting out the words…')).toBeVisible();
+  await page.clock.fastForward(11_000);
+  const again = check.getByRole('button', { name: 'Take it again' });
+  await doubleTap(page, check.getByRole('button', { name: 'Leave' }), again);
+  await expect(check.getByText(/^Finished/)).toBeVisible();
+  await expect(again).toBeVisible();
+});
+
+// ------------------------------------------------- 9: nothing shows under the held “Got it”
+
+for (const [width, height] of [
+  [320, 568],
+  [640, 360],
+] as const) {
+  for (const [id, path] of [
+    ['board', '/notice-board'],
+    ['market', '/market'],
+  ] as const) {
+    test(`at ${width}x${height}, 200% text, no cut letters show under “Got it” on the ${id} card (#1700, 9)`, async ({
+      page,
+    }) => {
+      test.skip(!onPhone(), 'a small phone');
+      await page.setViewportSize({ width, height });
+      await doubledText(page);
+      await signedIn(page, [], [], played, [], {
+        guideSeen: GUIDE_SAID.filter((s) => s !== `card:${id}`),
+      });
+      await page.goto(path);
+      const card = page.locator('.first-visit');
+      await expect(card.getByRole('button', { name: 'Got it' })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      // A line of the words half under the foot, then the strip below the foot is looked at.
+      const strip = await card.evaluate((c) => {
+        const foot = c.querySelector('.first-visit__foot') as HTMLElement;
+        const range = document.createRange();
+        range.selectNodeContents(c.querySelector('.first-visit__text') as HTMLElement);
+        const lines = [...range.getClientRects()];
+        const last = lines[lines.length - 1] as DOMRect;
+        const got = (foot.querySelector('button') as HTMLElement).getBoundingClientRect();
+        c.scrollTop += (last.top + last.bottom) / 2 - (got.bottom + 3);
+        const box = c.getBoundingClientRect();
+        const inner = box.bottom - parseFloat(getComputedStyle(c).borderBottomWidth);
+        const under = foot.querySelector('button')?.getBoundingClientRect().bottom ?? 0;
+        return { x: last.left, y: under + 1, width: last.width, height: inner - under - 2 };
+      });
+      expect(strip.height).toBeGreaterThan(2);
+      const { data } = await pixels(card, strip);
+      // Cream letters on the dark board.
+      expect(data.filter((v, i) => i % 4 === 1 && v > 120)).toEqual([]);
+    });
+  }
+}
+
+// ------------------------------------------------- 9: Nour’s later steps at large text
+
+for (const font of [32, 36]) {
+  test(`at 320x568, ${font}px text, “Next” and the words stay in Nour’s card (#1700, 9)`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'a small phone');
+    await page.setViewportSize({ width: 320, height: 568 });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: font } });
+    await signedIn(page, [], [], played, [], {
+      guideSeen: GUIDE_SAID.filter((s) => s !== 'welcome'),
+    });
+    await page.goto('/');
+    const card = page.locator('.guide');
+    await card.getByRole('button', { name: 'Show me around' }).click();
+    /** How far the buttons and the words reach past the card or the window, in px. */
+    const past = () =>
+      card.evaluate((c) => {
+        const o = c.getBoundingClientRect();
+        return [...c.querySelectorAll('button, .guide__text')].reduce((most, e) => {
+          const r = e.getBoundingClientRect();
+          const right = Math.min(o.right, innerWidth);
+          return Math.max(most, Math.round(r.right - right), Math.round(o.left - r.left));
+        }, c.scrollWidth - c.clientWidth);
+      });
+    for (const step of [2, 3]) {
+      // The card holds presses for a moment after each.
+      await page.waitForTimeout(600);
+      await expect.poll(past, `step ${step}`).toBeLessThanOrEqual(0);
+      const next = card.getByRole('button').last();
+      await next.scrollIntoViewIfNeeded();
+      await expect(next).toBeInViewport({ ratio: 0.99 });
+      await next.click();
+    }
+  });
 }

@@ -463,7 +463,10 @@
     display: flex;
     justify-content: flex-end;
     position: sticky;
-    bottom: 0;
+    /* Down over the card’s padding, so no cut letters show under the button. */
+    bottom: -6px;
+    margin-bottom: -6px;
+    padding-bottom: 6px;
     background: var(--board);
   }
 
@@ -485,6 +488,22 @@
 
   .city--pan .guide--meet .guide__text {
     scroll-margin-bottom: 4rem;
+  }
+}
+
+/* Large text on an upright phone: Nour’s Skip and Next don’t fit beside her name, so they take a
+   row of their own, as on the narrowest (#1700). */
+@media (max-width: 19em) {
+  .city--pan .guide:not(.guide--meet) .guide__buttons {
+    grid-area: 3 / 1 / auto / -1;
+    flex-wrap: wrap;
+  }
+
+  /* Under the portrait too (44 px and the gap), where she stands beside them: one row. */
+  @container (min-width: 310px) {
+    .city--pan .guide:not(.guide--meet) .guide__buttons {
+      margin-left: -52px;
+    }
   }
 }
 
