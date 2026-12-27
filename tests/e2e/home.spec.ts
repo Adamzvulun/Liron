@@ -639,7 +639,7 @@ test.describe('Decorate saves (#442, #1029)', () => {
     await page.getByLabel('Floor').selectOption({ label: 'Dark oak floor' });
     await done(page);
     await expect(said(page, 'Your room is cozier')).toHaveText(
-      'Your room is cozier: Settling in. Couldn’t read your roof. Reload the page to try again.',
+      'Your room is cozier: Settling in. Couldn’t read your roof. Try again in a moment.',
     );
     await expect(cozy(page)).toHaveText(
       'Coziness: Settling in · 1 more new thing to set out for Lived in',
