@@ -29,6 +29,8 @@ export type Need = {
   sub: string;
   tab: Tab;
   tone: 'gold' | 'ember';
+  /** Which limit, so Health can bring it into sight. */
+  limit?: string;
 };
 
 /** What waits for the keeper: requests, open messages, errors in the last day, and any limit past 80%. */
@@ -77,6 +79,7 @@ export function needs(
         n: `${Math.round((r.value / r.cap) * 100)}%`,
         title: 'Near a limit',
         sub: r.label,
+        limit: r.label,
         tab: 'Health',
         tone: 'ember',
       });

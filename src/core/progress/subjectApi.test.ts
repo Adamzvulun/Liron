@@ -1,6 +1,6 @@
 import type { ContentSource } from '../content/privateContent.ts';
 import { describe, expect, it, vi } from 'vitest';
-import { memoryStore, type Award } from './store.ts';
+import { Refused, memoryStore, type Award } from './store.ts';
 import { subjectApi } from './subjectApi.ts';
 
 describe('subjectApi', () => {
@@ -58,7 +58,7 @@ describe('subjectApi', () => {
     await api.saveState(state);
     state.level = 99;
     expect(await api.loadState()).toEqual({ level: 2 });
-    expect(await store.loadState('arabic')).toBeNull();
+    expect((await store.loadState('arabic')).state).toBeNull();
     await expect(api.saveState([] as unknown as { level: number })).rejects.toThrow(TypeError);
   });
 });
@@ -102,7 +102,7 @@ describe('saving, then loading (review, 2026-11-15)', () => {
     online = true;
     await api.saveSession({ state: { n: 4 } });
     expect(await api.loadState()).toEqual({ n: 4 });
-    expect(await base.loadState('morse')).toEqual({ n: 4 });
+    expect((await base.loadState('morse')).state).toEqual({ n: 4 });
   });
 });
 
@@ -116,7 +116,7 @@ describe('a save that failed goes again (review, 2026-11-19)', () => {
       ...base,
       saveSession: async (...args: Parameters<typeof base.saveSession>) => {
         const [, w] = args;
-        if (line.broken && w.xp === 13) throw new Error('refused');
+        if (line.broken && w.xp === 13) throw new Refused('refused');
         if (!line.online) throw new Error('offline');
         sent.push({
           id: w.sessionId,
@@ -163,30 +163,29 @@ describe('a save that failed goes again (review, 2026-11-19)', () => {
     expect(sent.map((s) => s.xp)).toEqual([9, 1]);
   });
 
-  it('being offline for many runs never lets one go, and the oldest are kept', async () => {
+  it('being offline for many runs never lets one go, however many wait', async () => {
     const { line, sent, api } = flaky();
     await expect(api.saveSession({ xp: 40, events: [{ kind: 'trial-1' }] })).rejects.toThrow();
     for (let i = 0; i < 25; i++) await expect(api.saveSession({ xp: 1 })).rejects.toThrow();
     line.online = true;
     await api.saveSession({ xp: 2 });
     expect(sent[0]).toMatchObject({ xp: 40, events: ['trial-1'] });
-    // 20 held at most: the trial and the first 19 short runs, then the new one.
-    expect(sent.map((s) => s.xp)).toEqual([40, ...Array<number>(19).fill(1), 2]);
+    expect(sent.map((s) => s.xp)).toEqual([40, ...Array<number>(25).fill(1), 2]);
   });
 
-  it('once a newer save has gone through, an older one goes without its reviews', async () => {
+  it('after a newer save has gone through, an older one still brings its reviews', async () => {
     const { line, sent, api } = flaky();
     line.online = true;
     line.broken = true;
     const reviews = [{ itemId: 'a', grade: 'good' as const }];
-    // Refused, then a newer review of the same card gets through.
     await expect(api.saveSession({ xp: 13, reviews })).rejects.toThrow('refused');
     await api.saveSession({ xp: 1, reviews });
     line.broken = false;
     await api.saveSession({ xp: 2 });
+    // The database leaves out what is older than what it holds, not the page.
     expect(sent.map((s) => [s.xp, s.reviews])).toEqual([
       [1, 1],
-      [13, 0],
+      [13, 1],
       [2, 0],
     ]);
   });
@@ -328,14 +327,14 @@ describe('a save that failed goes again (review, 2026-11-19)', () => {
     expect(await slowRead(() => void good('b'))).toEqual(['a']);
   });
 
-  it('an item is offered again once a newer save drops its review (#1318)', async () => {
+  it('an item is offered again once its refused round is let go (#1318)', async () => {
     const { line, api } = flaky();
     line.online = true;
     line.broken = true;
-    const refused = (itemId: string) =>
-      api.saveSession({ xp: 13, reviews: [{ itemId, grade: 'good' }] });
-    // A newer save gets through, so the held XP goes without its review.
-    await expect(refused('a')).rejects.toThrow('refused');
+    await expect(
+      api.saveSession({ xp: 13, reviews: [{ itemId: 'a', grade: 'good' }] }),
+    ).rejects.toThrow('refused');
+    for (let n = 0; n < 2; n++) await api.saveSession({ xp: 1 });
     expect((await api.reviewStatus(['a'])).get('a')).toMatchObject({ waiting: true });
     await api.saveSession({ xp: 1 });
     expect(await api.reviewStatus(['a'])).toEqual(new Map());

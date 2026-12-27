@@ -38,6 +38,8 @@ const session = fc.record({
   amounts,
   reviews: fc.array(review, { maxLength: 3 }),
   state: fc.option(fc.dictionary(fc.constantFrom('a', 'b'), fc.nat(), { maxKeys: 2 })),
+  // Built on the state stored now, or on one that another save has since replaced.
+  current: fc.boolean(),
 });
 const action = fc.oneof(
   { weight: 3, arbitrary: fc.record({ do: fc.constant('record' as const), subject, amounts }) },
@@ -205,6 +207,7 @@ describe('the browser’s store and the database', () => {
                 results: [],
                 ...s.amounts,
                 events: [],
+                on: s.current ? [(await mem.loadState(s.subject)).mark] : [],
               };
               const [d, m] = [
                 await outcome(sql.saveSession(s.subject, write)),
@@ -214,6 +217,8 @@ describe('the browser’s store and the database', () => {
               reached.hit('refused', m.refused);
               if (d.value && m.value) {
                 expect(d.value.duplicate).toBe(m.value.duplicate);
+                expect(d.value.stateKept).toBe(m.value.stateKept);
+                expect(d.value.saveId).toBe(m.value.saveId);
                 reached.hit('duplicate', m.value.duplicate);
                 await sameAward(d.value.award, m.value.award, s.amounts.xp);
                 if (m.value.award) await minutesCapped(before, s.amounts.minutes);

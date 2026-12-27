@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
+import { fromTheSquare } from './opening.ts';
 
 // A place's styles that never come hold it back as its code does (#1204).
 test('a place whose stylesheet is late says so, and still opens', async ({ page }) => {
@@ -12,7 +13,7 @@ test('a place whose stylesheet is late says so, and still opens', async ({ page 
   await signedIn(page);
   await page.clock.install();
   const asked = page.waitForRequest('**/assets/placeViews*.css');
-  await page.goto('/arena', { waitUntil: 'commit' });
+  await fromTheSquare(page, '/arena');
   await asked;
   const line = page.getByRole('status').filter({ hasText: 'Opening the gates…' });
   await expect(line).toBeVisible();

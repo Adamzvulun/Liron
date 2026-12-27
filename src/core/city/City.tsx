@@ -217,6 +217,7 @@ export function City({
   const [ref, { scale, x, y, pan, more, bar: topBoards, box: covers, words }, center] = useStage(
     START_X,
     document.documentElement,
+    fresh === 'arena',
   );
   const short = useMedia(SHORT) && !pan;
   const strip = useMedia(STRIP);

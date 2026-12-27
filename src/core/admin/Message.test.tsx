@@ -54,3 +54,11 @@ describe('the Message panel', () => {
     await expect(send(bad, 'admin_clear_announcement')).rejects.toThrow('no');
   });
 });
+
+describe('the replace question', () => {
+  it('is its buttons’ description, so it is read as focus lands (#1415)', () => {
+    const html = draw({ replacing: 'up' });
+    expect(html).toContain('id="msg-post-ask"');
+    expect(html.match(/aria-describedby="msg-post-ask"/g)).toHaveLength(2);
+  });
+});

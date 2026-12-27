@@ -24,6 +24,7 @@ import { reportRound, xpOfRound, type PairAnswer } from './report.ts';
 import { HearIt } from './HearIt.tsx';
 import { HEAR_MIN, hearable, hearOpen, hearPool, type HearSentence } from './hear.ts';
 import { Shadowing } from './Shadowing.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import './echo.css';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
@@ -33,6 +34,7 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { lessonNow } from '../../../core/pause.ts';
 import { NoDeck } from '../NoDeck.tsx';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 type Stage =
   | { kind: 'start' }
@@ -73,6 +75,7 @@ export function EchoWell({
 }) {
   const replay = usePlayingAgain() !== null;
   const before = useDoneBefore();
+  const afresh = useAfresh();
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [deck, setDeck] = useState<{
     words: Word[];
@@ -108,7 +111,8 @@ export function EchoWell({
   // Every round and every sentence here is the deck's: without it, say so before the rope.
   if (deck.items.length === 0) return <NoDeck what="words" />;
 
-  const start = () =>
+  const start = () => {
+    if (afresh()) return;
     setStage({
       kind: 'round',
       // A pair played again is that pair alone.
@@ -117,6 +121,7 @@ export function EchoWell({
       answers: [],
       startedAt: lessonNow(),
     });
+  };
 
   const finish = (answers: PairAnswer[], asked: number, startedAt: number) => {
     // Every question skipped: nothing is saved.
@@ -145,18 +150,19 @@ export function EchoWell({
     <ShadowStart
       key="shadow"
       shadowed={progress.echo.shadowed}
-      onStart={() => setStage({ kind: 'shadow' })}
+      onStart={() => afresh() || setStage({ kind: 'shadow' })}
     />
   );
   return (
     <section className="lesson arabic echo" aria-label="The echo well">
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your round couldn’t be saved. Check your connection and try again.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
       {stage.kind === 'start' && before && <Start progress={progress} onStart={start} replay />}
       {stage.kind === 'start' && !before && (
         <>

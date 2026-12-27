@@ -44,6 +44,12 @@ function away([x = 0, y = 0]: Point, ring: Point[]) {
 
 const onStage = ([x = -1, y = -1]: Point) => x >= 0 && x <= 1920 && y >= 0 && y <= 1080;
 
+/** An outline ends with the stage above and below, and with the wide picture at its sides (#1700). */
+const seen = ([x = -1e9, y = -1]: Point) => {
+  const [left = 0, , width = 0] = places.square.box;
+  return x >= left && x <= left + width && y >= 0 && y <= 1080;
+};
+
 describe("the square's stage (#1040)", () => {
   it('lists every place of layout.ts, and the Arena', () => {
     const { stage: found } = places.square as { stage?: { places: object } };
@@ -63,10 +69,15 @@ describe("the square's stage (#1040)", () => {
     const { outline, path } = stage.places[id];
     expect(stage.places[id]).not.toHaveProperty('sign');
     expect(outline.length).toBeGreaterThan(2);
-    expect(outline.every(onStage)).toBe(true);
+    expect(outline.every(seen)).toBe(true);
     expect(path[0]).toEqual(stage.you);
     const door = path.at(-1) ?? [];
     expect(inside(door, outline) || away(door, outline) < 60).toBe(true);
+  });
+
+  it('outlines the Arena’s drawing beside the stage too (#1700)', () => {
+    const left = Math.min(...stage.places.arena.outline.map(([x = 0]) => x));
+    expect(left).toBeLessThan(-40);
   });
 
   it('has a standing place for you and Nour, neither in a building or on a plot', () => {

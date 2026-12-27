@@ -44,7 +44,7 @@ const KEEP = 'Keep my place';
 function sessions(page: Page) {
   const sent: SaveSessionArgs[] = [];
   page.on('request', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON() as SaveSessionArgs);
+    if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.postDataJSON() as SaveSessionArgs);
   });
   return sent;
 }
@@ -406,7 +406,7 @@ test('a way back that can’t be saved says so and moves nothing; then it works'
   await signedIn(page, [], calls, { ...PLAYED, trials: [] });
   await page.goto('/signal-tower');
   await openRank(page);
-  const saves = /\/rpc\/(save_session|save_subject_state)$/;
+  const saves = /\/rpc\/(save_session_on|save_state_on)$/;
   let refused = 0;
   let release = () => {};
   const slow = new Promise<void>((done) => (release = done));
