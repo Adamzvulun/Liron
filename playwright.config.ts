@@ -78,6 +78,7 @@ export const PHONE_SPECS = [
   'market',
   'market-try',
   'market-timer',
+  'market-sign-tap',
   'message-icon',
   'messages',
   'milestone-check',
