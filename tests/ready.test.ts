@@ -144,6 +144,8 @@ if [ -f left ] && [ -f placed ] && [ "$(cat left)" -gt 0 ] && echo "$*" | grep -
   echo $(($(cat left) - 1)) >left
   exit 1
 fi
+# The repo's present HEAD, with no git to start at each poll.
+read -r head <"${repo}/.git/refs/heads/claude/x"
 case "$*" in
 *ready_for_review*) echo "$*" >>marked ;;
 */logs) cat log ;;
@@ -152,7 +154,7 @@ case "$*" in
 *actions/runs\\?head_sha=*) polled commit-runs ;;
 *check_name=all*) # the full run's checks are there once it is marked ready
   if [ -f marked ] || [ -f commit-runs ]; then polled full; else jq -r "$filter" older 2>/dev/null || echo 0; fi ;;
-*commits/${sha}/check-runs*) polled checks ;;
+*commits/$head/check-runs*) polled checks ;;
 *check-runs*) echo '{"total_count":0,"check_runs":[]}' | jq -r "$filter" ;;
 *pulls/1*) jq -r "$filter" pull ;;
 *) exit 1 ;;
