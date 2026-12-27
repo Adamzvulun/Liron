@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SaveStatus, SubjectApi } from '../subject.ts';
 import { Button } from './Button.tsx';
+import { DialogPanel } from './Panel.tsx';
 import { moveFocus } from './screenFocus.ts';
 import './notSaved.css';
 
@@ -66,4 +67,23 @@ export function NotSaved({ api }: { api: SubjectApi }) {
       </p>
     </>
   );
+}
+
+/**
+ * After another device’s progress won (#1698): said once the screen has opened with it, in the
+ * house dialog, so it covers no control that can still be pressed.
+ */
+export function Newest({ api }: { api: SubjectApi }) {
+  const [status, setStatus] = useState<SaveStatus>(null);
+  useEffect(() => api.watchSaves(setStatus), [api]);
+  return status === 'newest' ? (
+    <DialogPanel
+      kicker="From another device"
+      title="Your newest progress"
+      go="Got it"
+      onClose={api.heard}
+    >
+      <p>You played on another device meanwhile. This is your newest progress.</p>
+    </DialogPanel>
+  ) : null;
 }

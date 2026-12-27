@@ -27,6 +27,8 @@ export interface RoadHere {
    * the same door doesn't announce them again.
    */
   seen?(ids: ReadonlySet<string>): void;
+  /** Whether the screen holds older progress than the database (#1698). */
+  stale?: () => boolean;
   /** Shows a beat; a subject with its own script marks it up here. */
   text?: (words: string) => ReactNode;
 }

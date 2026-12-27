@@ -198,6 +198,11 @@ export function subjectApi<State extends object>(
     movedOn?: boolean;
   };
   let queue: Waiting[] = [];
+  // A state gave way to another device's: the screens open here still hold the old progress, so
+  // until one opens afresh (`catchUp`) no state, review or result of theirs is saved.
+  let behind = false;
+  /** They have caught up, and nothing has been played since: the player is told. */
+  let news = false;
   /** Whether the last to leave was taken by another tab, sent or signed out. */
   let taken = false;
   /** What the database last gave or took here; unknown until it has. */
@@ -222,6 +227,7 @@ export function subjectApi<State extends object>(
   const status = (): SaveStatus => {
     const waiting = queue.filter((e) => !e.flying);
     if (waiting.length) return waiting.every((e) => e.stored) ? 'kept' : 'open';
+    if (news) return 'newest';
     // What signing out removed wasn't saved.
     return taken && signedInId() !== pageOwner() ? null : outcome;
   };
@@ -377,6 +383,7 @@ export function subjectApi<State extends object>(
       e.movedOn = true;
       dropState(e);
     }
+    behind = true;
     return true;
   };
   /** Compares a new save that is owed it, after any resend already on its way. */
@@ -501,6 +508,12 @@ export function subjectApi<State extends object>(
       throw new RangeError(`saveSession: expected 0 or more minutes, got ${minutes}`);
     }
 
+    news = false;
+    if (behind) {
+      state = undefined;
+      reviews = [];
+      results = [];
+    }
     const report: Checked = { state, reviews, results, events, xp, minutes, at, sessionId };
     const round = {
       reviews: [...reviews],
@@ -665,6 +678,8 @@ export function subjectApi<State extends object>(
       if (state === null || typeof state !== 'object' || Array.isArray(state)) {
         throw new TypeError('saveState: state must be a plain object');
       }
+      if (behind) throw new MovedOnError();
+      news = false;
       // A setting that isn't kept can stand on a waiting state too.
       const older = queue.findLast((e) => e.state !== undefined && !e.flying);
       const entry = keep && !leftBehind() ? note(crypto.randomUUID(), state) : null;
@@ -699,6 +714,17 @@ export function subjectApi<State extends object>(
           if (!entry) bare--;
         }),
       );
+    },
+    behind: () => behind,
+    catchUp() {
+      if (!behind) return;
+      behind = false;
+      news = true;
+      changed();
+    },
+    heard() {
+      news = false;
+      changed();
     },
     watchSaves(tell) {
       watchers.add(tell);

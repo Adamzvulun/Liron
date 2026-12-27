@@ -219,7 +219,7 @@ export class MovedOnError extends Error {
  * Saves that didn't get through: 'kept' on this device, or 'open' only while this page is;
  * 'saved' once they got through; null when none has waited.
  */
-export type SaveStatus = 'kept' | 'open' | 'saved' | null;
+export type SaveStatus = 'kept' | 'open' | 'saved' | 'newest' | null;
 
 /**
  * Everything a subject may ask of the platform. `State` is the subject's own saved data
@@ -251,6 +251,12 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
   /** Calls `tell` with what waits to be saved, now and as it changes; returns the way to stop. */
   watchSaves(tell: (status: SaveStatus) => void): () => void;
   /** Sends what waits, without waiting for the connection or the next save. */
+  /** Whether the open screens hold older progress than the database: they are to open afresh. */
+  behind(): boolean;
+  /** Called as a screen opens, before it loads: what it holds from now on is current. */
+  catchUp(): void;
+  /** The player has been told that this is their newest progress. */
+  heard(): void;
   saveNow(): Promise<void>;
   /**
    * Says a round is under way, with answers not saved yet, until the returned function is called:

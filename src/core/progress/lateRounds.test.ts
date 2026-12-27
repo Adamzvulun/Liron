@@ -476,3 +476,32 @@ describe('after the second review', () => {
     },
   );
 });
+
+describe('an open screen after its state gave way', () => {
+  it.each(['the resend found it', 'its own next save found it'])(
+    'writes no old progress over the other device’s: %s',
+    async (how) => {
+      const db = database();
+      const first = await offlineRound(db);
+      const newer = { a: 9, b: 9 };
+      await db.base.saveState('morse', newer);
+      db.line.up = true;
+      if (how === 'the resend found it') await first.api.saveNow();
+      else await first.api.saveSession({ state: { a: 3, b: 1 }, xp: 1 });
+      expect(first.api.behind()).toBe(true);
+      await first.api.saveSession({ state: { a: 4, b: 1 }, reviews: [review], xp: 2 });
+      await expect(first.api.saveState({ a: 4, b: 1 })).rejects.toMatchObject({
+        name: 'MovedOnError',
+      });
+      expect(await db.base.loadState('morse')).toEqual(newer);
+      expect(db.sent.at(-1)).toMatchObject({ state: null, reviews: [], results: [], xp: 2 });
+      // A screen that opens afresh holds the newest, is told so, and saves as ever.
+      first.api.catchUp();
+      expect(first.status()).toBe('newest');
+      expect(await first.api.loadState()).toEqual(newer);
+      await first.api.saveSession({ state: { a: 10, b: 9 }, xp: 1 });
+      expect(await db.base.loadState('morse')).toEqual({ a: 10, b: 9 });
+      expect(first.status()).toBe('saved');
+    },
+  );
+});

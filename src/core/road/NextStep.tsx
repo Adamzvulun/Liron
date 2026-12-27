@@ -31,6 +31,7 @@ export function RoadGuide({
   text,
   names,
   visiting = false,
+  stale,
   children,
 }: Omit<RoadHere, 'before' | 'again'> & {
   /** What each door is called, for a message sent from behind it (#1555). */
@@ -104,8 +105,9 @@ export function RoadGuide({
       again,
       seen,
       text,
+      stale,
     }),
-    [view, before, loadState, read, onward, again, seen, text],
+    [view, before, loadState, read, onward, again, seen, text, stale],
   );
   return <RoadHereContext value={here}>{children}</RoadHereContext>;
 }
@@ -184,7 +186,8 @@ export function NextStep({
       <Button
         className="road-next__go"
         onClick={() => {
-          if (door !== here.view || !onHere) return here.go(door);
+          // Behind another device: the door opens afresh, with the newest progress.
+          if (door !== here.view || !onHere || here.stale?.()) return here.go(door);
           onHere();
           here.again();
         }}
@@ -210,6 +213,7 @@ export function NextStep({
       {again && (
         <Button
           onClick={() => {
+            if (here?.stale?.()) return here.go(here.view);
             onHere?.();
             here?.again();
           }}

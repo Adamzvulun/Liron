@@ -1,6 +1,7 @@
 import { cardFor } from './guide.ts';
+import { Newest } from '../../core/ui/NotSaved.tsx';
 import { FirstVisit } from '../../core/guide/FirstVisit.tsx';
-import { Fragment, useCallback, useMemo, useState } from 'react';
+import { Fragment, useCallback, useMemo, useState, useEffect } from 'react';
 import type { SubjectApi } from '../../core/subject.ts';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Hall, type HallDoor } from './hall/Hall.tsx';
@@ -93,6 +94,8 @@ function Tower({ api }: { api: SubjectApi }) {
     [api, asked, admin, opening, view],
   );
   const loadState = useCallback(() => api.loadState(), [api]);
+  // Each door opened loads afresh.
+  useEffect(() => api.catchUp(), [api, view, round]);
   const go = useCallback(
     (door: string) => {
       show(DOORS.find((d) => d === door) ?? 'hall');
@@ -104,7 +107,12 @@ function Tower({ api }: { api: SubjectApi }) {
   const back = useCallback(() => window.history.back(), []);
   const stepBack = useCallback(() => dropBackStep(over ? back : toHall), [over, back, toHall]);
   const card = cardFor(view);
-  const firstVisit = card && <FirstVisit key={card.id} {...card} />;
+  const firstVisit = (
+    <>
+      <Newest api={api} />
+      {card && <FirstVisit key={card.id} {...card} />}
+    </>
+  );
   if (view === 'hall')
     return (
       <RetryBoundary>
@@ -145,6 +153,7 @@ function Tower({ api }: { api: SubjectApi }) {
           view={view}
           names={DOOR_NAMES satisfies Record<Exclude<HallDoor, 'journey'>, string>}
           visiting={over}
+          stale={api.behind}
           loadState={loadState}
           read={readRoad}
           go={go}

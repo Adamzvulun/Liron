@@ -572,3 +572,53 @@ for (const [what, value] of [
     await expect(page.getByText(/Not saved yet/)).toHaveCount(0);
   });
 }
+
+const NEWEST = 'You played on another device meanwhile. This is your newest progress.';
+
+test('Morse: an open run screen writes no old progress over another device’s', async ({ page }) => {
+  const server = lateServer();
+  server.setState(ADAM, 'morse', MORSE);
+  await visit(page, server);
+  await openTower(page);
+  await morseRun(page, 'Begin', () => goOffline(page, server));
+  await expect(failed(page)).toBeVisible(SLOW);
+  const elsewhere = { unlocked: 4, met: ['K', 'M', 'U', 'R'], runs: 9 };
+  server.setState(ADAM, 'morse', elsewhere);
+
+  // The next run starts offline on the old progress; the connection returns during it.
+  await morseRun(page, 'Next run', () => goOnline(page, server));
+  await expect.poll(() => server.applied.length).toBe(2);
+  expect(server.applied.map((r) => r.p_state)).toEqual([null, null]);
+  expect(server.state(ADAM, 'morse')).toEqual(elsewhere);
+
+  // “Next run” opens the station afresh, with the other device’s progress, and says so.
+  await page.getByRole('button', { name: 'Next run' }).click();
+  await expect(page.getByText(NEWEST)).toBeVisible();
+  await expect(page.getByText('Lesson 3', { exact: true })).toBeVisible();
+  await fadesDone(page);
+  if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}-station.png` });
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await expect(page.getByText(NEWEST)).toHaveCount(0);
+  expect(server.state(ADAM, 'morse')).toEqual(elsewhere);
+});
+
+test('Arabic: going back to the hall shows another device’s newer progress, untouched', async ({
+  page,
+}) => {
+  const server = lateServer();
+  await visit(page, server);
+  await arabicLesson(page, () => goOffline(page, server));
+  await expect(failed(page)).toBeVisible(SLOW);
+  const elsewhere = { lesson: 3, streak: 0, sessions: 9 };
+  server.setState(ADAM, 'arabic', elsewhere);
+  await goOnline(page, server);
+  await expect(saved(page)).toBeVisible(SLOW);
+
+  await page.getByRole('button', { name: '← Caravanserai' }).click();
+  await expect(page.getByText(NEWEST)).toBeVisible();
+  await fadesDone(page);
+  if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}-hall.png` });
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await expect(page.getByRole('button', { name: /The scribe’s table.*Lesson 3/ })).toBeVisible();
+  expect(server.state(ADAM, 'arabic')).toEqual(elsewhere);
+});
