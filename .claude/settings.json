@@ -5,7 +5,29 @@
     "GRAPHIFY_QUERY_LOG_DISABLE": "1"
   },
   "permissions": {
-    "allow": ["mcp__claude-code-remote__create_trigger", "mcp__claude-code-remote__archive_session"]
+    "allow": ["mcp__claude-code-remote__create_trigger", "mcp__claude-code-remote__archive_session"],
+    "deny": [
+      "mcp__claude-code-remote__create_environment",
+      "mcp__claude-code-remote__update_environment",
+      "mcp__claude-code-remote__switch_environment",
+      "mcp__claude-code-remote__get_environment",
+      "mcp__claude-code-remote__list_environments",
+      "mcp__claude-code-remote__request_computer_folder",
+      "mcp__claude-code-remote__list_computer_folders",
+      "mcp__claude-code-remote__request_credential",
+      "mcp__claude-code-remote__watch_url",
+      "mcp__claude-code-remote__unwatch_url",
+      "mcp__claude-code-remote__unarchive_session",
+      "mcp__claude-code-remote__get_event",
+      "Workflow",
+      "ReportFindings",
+      "ScheduleWakeup",
+      "MarkChapter",
+      "ShowOnboardingRolePicker",
+      "SearchPlugins",
+      "SuggestPluginInstall",
+      "SuggestSkills"
+    ]
   },
   "extraKnownMarketplaces": {
     "ponytail": {
