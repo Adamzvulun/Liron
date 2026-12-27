@@ -56,7 +56,7 @@ States are labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` 
    ```
    You are a work session for Waymark. Your ask is issue #<n>. The front desk is session <front desk id>.
 
-   1. Check your setup: a "Session setup:" line is in your context, and the Agent tool offers builder, designer, tester, reviewer, researcher and release-planner. If anything is missing, send the front desk what is missing (send_message) and stop.
+   1. Check your setup: a "Session setup:" line is in your context, and the Agent tool offers builder, designer, tester, reviewer, researcher, release-planner and fact-checker. If anything is missing, send the front desk what is missing (send_message) and stop.
    2. Run git pull origin dev, then scripts/asks.sh claim <n>.
    3. Read .claude/CLAUDE.md, docs/process/STATUS.md, the skill run-asks (Work an ask), and the issue: Adam's words, Decided for you, Next, and its epics.
    4. Send the front desk two lines: the setup line, and what you do first. Then go on without waiting. After that, message it only when a piece is on dev, something needs Adam, you are blocked, you hand over, or the skill run-asks says to tell it.
