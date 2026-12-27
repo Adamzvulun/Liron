@@ -3,6 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import { levelProgress } from '../../src/core/progress/economy.ts';
 import { expect, fadesDone, test } from './fixtures.ts';
 import { KEEPER_ID, PASSWORD, signedIn, WALLET } from './fake-supabase.ts';
+import { openStation } from './inn.ts';
 import { goOffline, goOnline, lateServer, waiting, type LateServer } from './late-server.ts';
 import { go } from './play-lesson.ts';
 import { ADAM, besideKeeperInHall, playMorse, startArabic, who, WORDS } from './two-accounts.ts';
@@ -134,7 +135,7 @@ test('Arabic: lesson 1 finished offline and the page closed reaches the server a
   await showsXp(next, xp);
   // The hall goes on from the round: no start from the beginning.
   await next.goto('/caravanserai');
-  await next.getByRole('button', { name: /The scribe’s table/ }).click();
+  await openStation(next, 'Courtyard', /The scribe’s table/);
   await expect(next.getByRole('button', { name: /Practice|Meet/ }).first()).toBeVisible();
   await expect(next.getByRole('button', { name: 'Start from the beginning' })).toHaveCount(0);
   expect(server.applied).toHaveLength(1);

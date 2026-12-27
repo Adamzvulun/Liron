@@ -56,7 +56,7 @@ export function NotSaved({ api }: { api: SubjectApi }) {
   }
   if (status !== 'saved' || !waited) return null;
   return (
-    <p className="lesson__warning not-saved" role="status" ref={line}>
+    <p className="lesson__warning not-saved not-saved--done" role="status" ref={line}>
       Your round is saved.
     </p>
   );

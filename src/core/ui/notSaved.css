@@ -11,3 +11,9 @@
   flex: 1 1 16rem;
   margin: 0;
 }
+
+/* Good news wears the quiet second-line color, in the same box so nothing jumps. */
+p.not-saved.not-saved--done {
+  border-color: transparent;
+  color: var(--cream-soft);
+}
