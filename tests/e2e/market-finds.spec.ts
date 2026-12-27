@@ -197,11 +197,52 @@ test.describe('the Market’s small finds (#1418)', () => {
     await expect(says).toBeVisible();
     await expect(drawing).toHaveCount(0);
 
-    // Back again: the picture is drawn and the words go.
+    // Back again, by keyboard: the picture is drawn, the words go and the focus is on that ware.
     await page.unroute(file);
-    await again.click();
+    await again.focus();
+    await page.keyboard.press('Enter');
     await expect(drawing.first()).toBeAttached();
     await expect(says).toHaveCount(0);
     await expect(again).toHaveCount(0);
+    await expect(page.locator('.market__price[data-price="tarboosh"]')).toBeFocused();
+  });
+
+  test('120: a lost picture and an unread room are said in one line', async ({ page }) => {
+    await signedIn(page, [], [], null, [], { gold: 130 });
+    await page.route(/\/assets\/tarboosh-[\w-]{8}\.json$/, (route) => route.abort());
+    await page.route('**/rest/v1/rpc/my_home', (r) =>
+      r.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await page.goto('/market');
+    await expect(page.locator('.market__lost')).toContainText(
+      /pictures couldn’t be loaded\. Your room couldn’t be read, .*Check your connection\./,
+    );
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(1);
+  });
+
+  test('on the smallest phones, ordinary text keeps the picture beside the words', async ({
+    page,
+  }) => {
+    test.skip(test.info().project.name !== 'phone', 'a phone’s width; one run is enough');
+    await page.setViewportSize({ width: 320, height: 640 });
+    await signedIn(page, [], [], null, [], { gold: 500 });
+    await page.goto('/market');
+    const ware = wareOf(page, 'Red tarboosh');
+    const boxOf = async (of: string) => {
+      const box = await ware.locator(of).boundingBox();
+      if (!box) throw new Error(`no ${of}`);
+      return box;
+    };
+    await expect(ware.locator('[data-wear="tarboosh"]').first()).toBeAttached();
+    const [picture, name, words, price] = [
+      await boxOf('.market__thing'),
+      await boxOf('.market__name'),
+      await boxOf('.market__words'),
+      await boxOf('.market__price'),
+    ];
+    expect(picture.x + picture.width, 'the picture, left of the name').toBeLessThanOrEqual(name.x);
+    // The price is under the words, in their column.
+    expect(Math.abs(price.x - words.x)).toBeLessThan(1);
+    expect(price.y).toBeGreaterThanOrEqual(words.y + words.height);
   });
 });

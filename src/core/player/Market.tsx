@@ -256,7 +256,6 @@ export function Market({
     pressedAgain.current = true;
     setLost(false);
     setDrawn((n) => n + 1);
-    void shapes.load(worn);
     reread();
   };
   const load = useCallback(() => onLoad().then((ok) => setFailed(!ok)), [onLoad]);
