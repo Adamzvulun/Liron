@@ -1,8 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
 import { pixels } from './contrast.ts';
 import { button, diamonds, said } from './decorating.ts';
-import { expect, test } from './fixtures.ts';
-import { friendCard, GUIDE_SAID, signedIn } from './fake-supabase.ts';
+import { expect, lineEndsSoon, test } from './fixtures.ts';
+import { deckWord, friendCard, GUIDE_SAID, signedIn } from './fake-supabase.ts';
+import corePack from '../../content/arabic/core-words.json' with { type: 'json' };
+import { arabicSeed } from '../../src/subjects/arabic/road.ts';
 import { STARTER } from '../../src/core/home/layout.ts';
 
 // What the plays and reviews of the square (#1651) and the house (#1632) left (#1700).
@@ -575,20 +577,22 @@ test('monthly check: nor does it take the check again after the last guild (#170
 
 // ------------------------------------------------- 9: nothing shows under the held “Got it”
 
-for (const [width, height] of [
-  [320, 568],
-  [640, 360],
+for (const [width, height, font] of [
+  [320, 568, 32],
+  [640, 360, 32],
+  [320, 568, 36],
 ] as const) {
   for (const [id, path] of [
     ['board', '/notice-board'],
     ['market', '/market'],
   ] as const) {
-    test(`at ${width}x${height}, 200% text, no cut letters show under “Got it” on the ${id} card (#1700, 9)`, async ({
+    test(`at ${width}x${height}, ${font}px text, no cut letters show under “Got it” on the ${id} card (#1700, 9)`, async ({
       page,
     }) => {
       test.skip(!onPhone(), 'a small phone');
       await page.setViewportSize({ width, height });
-      await doubledText(page);
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: font } });
       await signedIn(page, [], [], played, [], {
         guideSeen: GUIDE_SAID.filter((s) => s !== `card:${id}`),
       });
@@ -596,24 +600,33 @@ for (const [width, height] of [
       const card = page.locator('.first-visit');
       await expect(card.getByRole('button', { name: 'Got it' })).toBeVisible();
       await page.evaluate(() => document.fonts.ready);
-      // A line of the words half under the foot, then the strip below the foot is looked at.
-      const strip = await card.evaluate((c) => {
-        const foot = c.querySelector('.first-visit__foot') as HTMLElement;
-        const range = document.createRange();
-        range.selectNodeContents(c.querySelector('.first-visit__text') as HTMLElement);
-        const lines = [...range.getClientRects()];
-        const last = lines[lines.length - 1] as DOMRect;
-        const got = (foot.querySelector('button') as HTMLElement).getBoundingClientRect();
-        c.scrollTop += (last.top + last.bottom) / 2 - (got.bottom + 3);
-        const box = c.getBoundingClientRect();
-        const inner = box.bottom - parseFloat(getComputedStyle(c).borderBottomWidth);
-        const under = foot.querySelector('button')?.getBoundingClientRect().bottom ?? 0;
-        return { x: last.left, y: under + 1, width: last.width, height: inner - under - 2 };
-      });
-      expect(strip.height).toBeGreaterThan(2);
-      const { data } = await pixels(card, strip);
-      // Cream letters on the dark board.
-      expect(data.filter((v, i) => i % 4 === 1 && v > 120)).toEqual([]);
+      // A line of the words half under the foot, at the card’s very edge, and a small scroll: each
+      // time the strip below the button, down to that edge, is looked at.
+      for (const at of ['foot', 'edge', 20] as const) {
+        const strip = await card.evaluate((c, at) => {
+          const got = () => (c.querySelector('button') as HTMLElement).getBoundingClientRect();
+          const inner = () =>
+            c.getBoundingClientRect().bottom - parseFloat(getComputedStyle(c).borderBottomWidth);
+          const range = document.createRange();
+          range.selectNodeContents(c.querySelector('.first-visit__text') as HTMLElement);
+          const lines = [...range.getClientRects()];
+          const last = lines[lines.length - 1] as DOMRect;
+          if (at === 20) c.scrollTop = at;
+          else
+            c.scrollTop +=
+              (last.top + last.bottom) / 2 - (at === 'foot' ? got().bottom + 3 : inner());
+          const y = got().bottom + 1;
+          // A px past the edge: rounding leaves the sliver on it.
+          return { x: last.left, y, width: last.width, height: inner() - y + 1 };
+        }, at);
+        expect(strip.height).toBeGreaterThan(2);
+        const { data } = await pixels(card, strip);
+        // Cream letters on the dark board.
+        expect(
+          data.filter((v, i) => i % 4 === 1 && v > 90),
+          `scrolled for the ${at}`,
+        ).toEqual([]);
+      }
     });
   }
 }
@@ -675,6 +688,7 @@ test('monthly check: at 200% text the end is in sight under the way back (#1700,
   await check.getByRole('button', { name: 'Leave' }).click();
   const end = check.getByText(/^Finished/);
   await expect(end).toBeFocused();
+  await expect(end).toBeInViewport({ ratio: 0.99 });
   await uncovered(end);
 });
 
@@ -695,3 +709,69 @@ test('monthly check: a double tap on “Next: show it” leaves nothing (#1700, 
   await doubleTap(page, check.getByRole('button', { name: 'Next: show it' }), under);
   await expect(check.getByText('Signal Tower: show it')).toBeVisible();
 });
+
+// ------------------------------------------------- 4: what a step grows is in sight too
+
+const FIRST = (corePack.items[0]?.data.words ?? []).slice(0, 8);
+const ARABIC = ['نعم', 'لا', 'شكرا', 'عفوا', 'آسف', 'مرحبا', 'صباح', 'أهلا'];
+const words = FIRST.map((w, i) => ({
+  ...deckWord(i + 1, ARABIC[i] ?? '', w.gloss),
+  item_id: w.deck,
+}));
+/** Both roads far enough for both probes. */
+const readers = {
+  ...played,
+  ...(arabicSeed(3) as object),
+  lesson: 8,
+  done: true,
+  guest: true,
+  ranks: ['guest'],
+  words: { chapter: 2, met: FIRST.map((w) => w.deck), cards: ['grammar:no-is'] },
+};
+
+for (const size of ['as it comes', '320x568'] as const) {
+  test(`monthly check, ${size}: questions, words and the end come into sight (#1700, 4)`, async ({
+    page,
+  }) => {
+    test.skip(size === '320x568' && !onPhone(), 'a small phone');
+    test.setTimeout(90_000);
+    if (size === '320x568') await page.setViewportSize({ width: 320, height: 568 });
+    await lineEndsSoon(page, 1);
+    await signedIn(page, [], [], readers, words, { milestone: { checks: [], saved: [] } });
+    await page.goto('/house#ledger');
+    const check = page.getByRole('region', { name: 'The milestone check' });
+    const next = check.getByRole('button', { name: 'Next: show it' });
+    const answer = async () => {
+      await expect(check.locator('fieldset')).toHaveCount(6);
+      for (const fieldset of await check.locator('fieldset').all()) {
+        await fieldset.getByRole('radio', { name: 'With help' }).check({ force: true });
+      }
+      await next.click();
+    };
+    await check.getByRole('button', { name: 'Take the check' }).click();
+    await answer();
+    const asked = check.getByText('What did it say?');
+    await expect(asked).toBeVisible({ timeout: 40_000 });
+    await expect.soft(asked).toBeInViewport({ ratio: 0.99 });
+    await expect.soft(check.locator('legend').first()).toBeInViewport({ ratio: 0.99 });
+    for (const fieldset of await check.locator('fieldset').all()) {
+      await fieldset.getByRole('radio').first().check({ force: true });
+    }
+    await check.getByRole('button', { name: 'Answer it' }).click();
+    await answer();
+    const choices = check.getByRole('group', { name: 'Choices' }).getByRole('button');
+    await expect(choices.first()).toBeVisible();
+    await expect.soft(choices.first()).toBeInViewport({ ratio: 0.99 });
+    const end = check.getByText(/^Finished/);
+    await expect(async () => {
+      if (!(await end.isVisible())) await choices.first().click({ timeout: 1000 });
+      await expect(end).toBeVisible({ timeout: 100 });
+    }).toPass();
+    // The saved results are on the ledger, above the check, which they pushed down.
+    await expect(page.getByRole('heading', { name: 'Milestone checks' })).toHaveCount(2);
+    await expect.soft(end).toBeInViewport({ ratio: 0.99 });
+    await expect(check.getByRole('button', { name: 'Take it again' })).toBeInViewport({
+      ratio: 0.99,
+    });
+  });
+}

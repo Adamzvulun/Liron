@@ -463,10 +463,10 @@
     display: flex;
     justify-content: flex-end;
     position: sticky;
-    /* Down over the card’s padding, so no cut letters show under the button. */
-    bottom: -6px;
-    margin-bottom: -6px;
-    padding-bottom: 6px;
+    /* Down over the card’s padding and a px more (rounding), so no cut letters show under it. */
+    bottom: -7px;
+    margin-bottom: -7px;
+    padding-bottom: 7px;
     background: var(--board);
   }
 
