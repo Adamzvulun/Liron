@@ -5,6 +5,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { POLLED } from './polled.ts';
 
 // The only way a draft is marked ready (#1488): scripts/ready.sh on a fake GitHub.
 const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
@@ -138,20 +139,22 @@ echo "$*" >>"${at('placed')}"
     'gh',
     `cd "${fake}"
 for filter; do :; done
-# After the place is taken, as many calls that match the flaky pattern fail as are left.
+${POLLED}# After the place is taken, as many calls that match the flaky pattern fail as are left.
 if [ -f left ] && [ -f placed ] && [ "$(cat left)" -gt 0 ] && echo "$*" | grep -qe "$(cat flaky)"; then
   echo $(($(cat left) - 1)) >left
   exit 1
 fi
+# The repo's present HEAD, with no git to start at each poll.
+read -r head <"${repo}/.git/refs/heads/claude/x"
 case "$*" in
 *ready_for_review*) echo "$*" >>marked ;;
 */logs) cat log ;;
 */jobs\\?*) cat jobs ;;
 *workflows/ci.yml/runs*) cat runs ;;
-*actions/runs\\?head_sha=*) jq -r "$filter" commit-runs ;;
+*actions/runs\\?head_sha=*) polled commit-runs ;;
 *check_name=all*) # the full run's checks are there once it is marked ready
-  if [ -f marked ] || [ -f commit-runs ]; then jq -r "$filter" full; else jq -r "$filter" older 2>/dev/null || echo 0; fi ;;
-*commits/$(git -C "${repo}" rev-parse HEAD)/check-runs*) jq -r "$filter" checks ;;
+  if [ -f marked ] || [ -f commit-runs ]; then polled full; else jq -r "$filter" older 2>/dev/null || echo 0; fi ;;
+*commits/$head/check-runs*) polled checks ;;
 *check-runs*) echo '{"total_count":0,"check_runs":[]}' | jq -r "$filter" ;;
 *pulls/1*) jq -r "$filter" pull ;;
 *) exit 1 ;;
@@ -163,7 +166,8 @@ esac`,
 [ ! -f "${at('moves')}" ] || cp "${at('moves')}" "${at('pull')}"
 ! { [ -f "${at('red')}" ] && echo "$*" | grep -qF -e "$(cat "${at('red')}")"; }`,
   );
-  tool('sleep', ':');
+  // No shell to start at each of 270 polls.
+  writeFileSync(at('sleep'), '#!/usr/bin/true\n', { mode: 0o755 });
 });
 afterEach(() => {
   rmSync(repo, { recursive: true, force: true });
