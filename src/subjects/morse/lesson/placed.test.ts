@@ -31,9 +31,35 @@ const events = async (next: typeof NEW_PROGRESS, bonusXp = 0) => {
 
 describe('placing a player', () => {
   it('a save without `placed`, or with a broken one, was never placed', () => {
-    expect(parseProgress({ unlocked: 9 }).placed).toBe(0);
+    expect(parseProgress({ unlocked: 8 }).placed).toBe(0);
     expect(parseProgress({ placed: -1 }).placed).toBe(0);
     expect(parseProgress({ placed: 'eight' }).placed).toBe(0);
+  });
+
+  it('a chapter behind the open letters with no trial passed was skipped, mark or not (#1660)', async () => {
+    const p = parseProgress({ unlocked: 20, runs: 4 });
+    expect(numbers(p)).toEqual([1, 2]);
+    // The way back to the beginning is offered to a placed player only.
+    expect(p.placed).toBe(19);
+    const { next, passed } = applyTrial(p, chapter(1), passing, at);
+    expect(passed).toBe(true);
+    expect([next.unlocked, next.trials, numbers(next)]).toEqual([20, [1], [2]]);
+    expect((await events(next)).kinds.filter((k) => k === 'trial-1')).toEqual(['trial-1']);
+    // Saved with the trial, so it is offered once, and the mark stays.
+    expect(parseProgress(next)).toEqual(next);
+    expect(numbers(parseProgress(startOver(p)))).toEqual([]);
+  });
+
+  it('a player who passed each gate on the way, or waits at one, was never placed (#1660)', () => {
+    for (const saved of [
+      { unlocked: 8 },
+      { unlocked: 9, trials: [1] },
+      { unlocked: 20, trials: [1, 2] },
+      { unlocked: ALL, trials: [1, 2, 3, 4] },
+    ]) {
+      const p = parseProgress(saved);
+      expect([p.placed, numbers(p)], JSON.stringify(saved)).toEqual([0, []]);
+    }
   });
 
   it('changes the lesson and `placed`, nothing else', () => {
