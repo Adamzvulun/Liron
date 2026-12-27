@@ -10,7 +10,7 @@
   flex: 0 1 auto;
   min-width: 0;
   max-width: 340px;
-  height: 60px;
+  min-height: 60px; /* larger text makes the plate taller */
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -29,7 +29,7 @@
 .city--slim .hud__player {
   flex: 1;
   max-width: none;
-  height: 44px;
+  min-height: 44px;
   gap: 6px;
   padding: 0 2px;
   border-width: 5px;

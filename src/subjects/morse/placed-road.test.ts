@@ -1,10 +1,10 @@
 // The road, the journey and the Codebook of a placed player (#1548).
 import { describe, expect, it } from 'vitest';
-import type { RoadContext } from '../../core/road/road.ts';
+import { standingLine, type RoadContext } from '../../core/road/road.ts';
 import { MORSE_CHARS } from './code.ts';
 import { morseJourney } from './journey.tsx';
 import { NEW_PROGRESS, parseProgress, place, startOver } from './lesson/progress.ts';
-import { MORSE_ROAD, morseDone, morseRoad } from './road.ts';
+import { MORSE_ROAD, morseDone, morseRoad, morseSeed } from './road.ts';
 import { wordsOpen } from './words/drill.ts';
 
 const ctx: RoadContext = { today: '2026-12-26', partner: 'ready', licensee: true, due: 0 };
@@ -47,6 +47,12 @@ describe('the road of a placed player', () => {
     expect([data.again(step('trial:1')), data.again(step('trial:2'))]).toEqual([null, null]);
   });
 
+  it('the lamp they were put at isn’t “again” until the next one is lit', () => {
+    const lamp = step(`lamp:${KOCH[16]}`);
+    const unplayed = (unlocked: number) => morseJourney({ unlocked, placed: 16 }).unplayed?.(lamp);
+    expect([unplayed(17), unplayed(18)]).toEqual([true, false]);
+  });
+
   it('a skipped step since done is no longer skipped, and the next trial is faced', () => {
     const p = { ...place(NEW_PROGRESS, 16), trials: [1], sending: { drills: 1, ditMs: null } };
     const data = morseJourney(p);
@@ -62,5 +68,13 @@ describe('the road of a placed player', () => {
     expect(wordsOpen(p)).toBe(true);
     expect(wordsOpen(startOver(p))).toBe(false);
     expect(wordsOpen(startOver({ ...p, words: { rounds: 1, best: 3 } }))).toBe(true);
+  });
+});
+
+describe('a placed player at the road’s end (#1549)', () => {
+  const done = parseProgress(morseSeed(MORSE_ROAD.length));
+  it('isn’t told every step was walked; a player never placed still is', () => {
+    expect(standingLine(morseRoad(done, ctx))).toBe(`All ${MORSE_ROAD.length} steps walked`);
+    expect(standingLine(morseRoad({ ...done, placed: 16 }, ctx))).toBe('The end of the road');
   });
 });

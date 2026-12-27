@@ -68,7 +68,7 @@ const Chapter = z.object({
   /** One sentence each. */
   facts: z.optional(z.array(z.string().check(z.minLength(1)))),
   /** A place to go: Take me there. */
-  place: z.optional(z.enum(['board', 'market', 'house', 'arena'])),
+  place: z.optional(z.enum(['board', 'market', 'house', 'house#fellowship', 'arena'])),
 });
 
 /** The Guidebook's own pages (the-guide.md §3.5); each guild adds its own. */

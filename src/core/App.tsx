@@ -712,7 +712,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     },
   };
   // The first page (§8): for a player with no step done anywhere, until closed on this device.
-  const [closed, setClosed] = useState(firstPageClosed);
+  const [closed, setClosed] = useState(() => firstPageClosed(userId));
   const welcome = firstPageDue(closed, off, roads);
   // Nour's welcome (the-guide.md §3.2, #409): after the first step, or after "Look around the
   // square first", once, on any device (guide_seen on the account).
@@ -799,7 +799,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     return (
       <>
         {/* A friend's house and the Arena load their code too (review, 2026-11-19). */}
-        <PlaceBoundary key={visiting}>
+        <PlaceBoundary key={visiting} back>
           <Suspense
             fallback={
               <PlaceWait of="code" className="place__loading">
@@ -916,7 +916,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (place === 'house' && state.profile) {
     return (
       <>
-        <PlaceBoundary key="house">
+        <PlaceBoundary key="house" back>
           <Suspense
             fallback={
               <PlaceWait of="code" className="place__loading">
@@ -1238,7 +1238,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       {/* After the keeper's sheet, which would cover it while it held the focus. */}
       {voice === 'first-page' && !keeperOpen && (
         <Suspense fallback={null}>
-          <FirstPage guilds={roads} onClose={() => setClosed(true)} />
+          <FirstPage userId={userId} guilds={roads} onClose={() => setClosed(true)} />
         </Suspense>
       )}
     </City>

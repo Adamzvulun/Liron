@@ -59,6 +59,7 @@ export function Recognition({ api }: { api: SubjectApi }) {
   const [seconds] = useState(roundSeconds);
   /** The latest progress, for the round's end (the round must not restart when it changes). */
   const latest = useRef<MorseProgress | null>(null);
+  const replay = usePlayingAgain() !== null;
 
   const finish = useCallback(
     (attempts: Attempt[]) => {
@@ -66,9 +67,12 @@ export function Recognition({ api }: { api: SubjectApi }) {
       if (!before) return;
       const s = summarize(attempts);
       const next = applyRound(before, s);
-      latest.current = next;
+      // A replay saves none of this, so no best it shows is beaten by it.
+      if (!replay) {
+        latest.current = next;
+        setProgress(next);
+      }
       setBestBefore(before.recognition.best);
-      setProgress(next);
       setSummary(s);
       setPhase('done');
       reportRound(api, next, attempts, s, seconds, s.points > before.recognition.best).then(
@@ -76,7 +80,7 @@ export function Recognition({ api }: { api: SubjectApi }) {
         () => setSaveFailed(true),
       );
     },
-    [api, seconds],
+    [api, replay, seconds],
   );
 
   useEffect(() => {

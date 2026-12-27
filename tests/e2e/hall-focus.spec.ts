@@ -91,6 +91,23 @@ test('the tower by key: a station’s title on the way in, its sign on the way b
   await focusedInSight(sign(page, 'Lessons'));
 });
 
+test('a hall opened fresh: a focus on the loading screen’s way back stays on the way back', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], TOWER);
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/rest/v1/subject_progress?*', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto('/signal-tower');
+  await expect(page.getByText('Lighting the lamps…')).toBeVisible();
+  await page.getByRole('link', { name: '← Back to the square' }).focus();
+  answer();
+  await focusedInSight(page.getByRole('link', { name: '← Square' }));
+});
+
 test('the Caravanserai by key: a station’s title on the way in, its sign on the way back', async ({
   page,
 }) => {
@@ -493,7 +510,8 @@ test('the Koch lesson’s “Next run”: the focus is on the run’s heading', 
 test('the scribe’s table mid-lesson: the focus is named as its sign, its ring on the card', async ({
   page,
 }) => {
-  await signedIn(page, [], [], null, LESSON_WORDS);
+  // Begun: a new player gets the start card, which has a title of its own.
+  await signedIn(page, [], [], { sessions: 1 }, LESSON_WORDS);
   await page.goto('/caravanserai');
   await press(page, sign(page, 'The scribe’s table'));
   const station = page.getByRole('region', { name: 'The scribe’s table' });

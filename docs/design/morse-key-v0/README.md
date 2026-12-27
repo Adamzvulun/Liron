@@ -44,7 +44,7 @@ What the tower reads is one line. Its end stays in sight and older letters leave
 ## What gives, and where
 
 - **Start over is now first, then Hear it, then Done.** The middle button is right under the thumb: a slip there now plays the text instead of wiping it. Done is at least 16 px from the key.
-- **Where the three don’t fit one row** (larger text), Hear it takes the first row alone and Start over and Done stand under it, so a slip off the key never wipes the line. The row is measured, not guessed from a width, and Tab follows what is seen. Your own news (Start over, Done) and the wire (Clear) have no third button: Start over or Clear is under the key’s middle there, as before.
+- **Where the three don’t fit one row** (larger text), Hear it takes the first row alone and Start over and Done stand under it, so a slip off the key never wipes the line. The row is measured, not guessed from a width, and Tab follows what is seen. Your own news (Start over, Done) and the wire (Clear) have no third button: there the buttons keep to the two ends of the row, and the middle is empty (#1598).
 - **"Turn 4 of 8…"** is out of sight up to 620 px high, sideways and at large text. It is still read out.
 - **“Playing again: your road stays where it is.”** (a Lamp Signal or Far Station played again) goes the same way on the same screens: out of sight while the desk is there, still read out, and seen on the cards before and after.
 - **"Key this"** goes where the sentence above already says so. The finale's sentence no longer repeats the reply the desk shows; it is still read out.

@@ -275,10 +275,13 @@
   display: flex;
   flex: 1 1 8rem;
   flex-direction: column;
+  /* With large text the box keeps to the screen (#1387). */
+  min-width: 0;
   font-weight: 700;
 }
 
 .deco__side select {
+  max-width: 100%;
   min-width: 0;
   min-height: 44px;
   padding: 4px 8px;
@@ -298,6 +301,15 @@
   .deco__side {
     flex: 0 0 min(20rem, 45%);
     max-height: none;
+  }
+}
+
+/* Too low for two scrolls (400% zoom): the whole side scrolls, so a button is seen whole. */
+@media (max-height: 15em) {
+  .deco__side > .deco__more {
+    flex: none;
+    min-height: 0;
+    overflow: visible;
   }
 }
 

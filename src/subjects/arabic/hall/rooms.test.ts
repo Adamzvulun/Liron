@@ -25,9 +25,11 @@ describe('the picture behind each station (#1043)', () => {
   it('names a picture that exists, for a computer and a phone', () => {
     expect(Object.fromEntries(Object.keys(HOME).map((d) => [d, pictureOf(d)]))).toEqual({
       lesson: 'court',
+      entrance: 'court',
       write: 'court',
       listen: 'court',
       echo: 'court',
+      skipped: 'court',
       trial: 'court',
       gate: 'inn-table',
       phrases: 'common',

@@ -181,6 +181,36 @@ describe('a paused lesson’s sound (#1555)', () => {
     target.dispatchEvent(new Event('pointerdown'));
     expect(ctx.resume).toHaveBeenCalledTimes(1);
   });
+
+  it('leaves a live line’s sound on, and lets a tap on the form wake it (#1574)', async () => {
+    const resume = pauseLessons();
+    const wire = newAudioContext(undefined, true) as unknown as FakeContext;
+    expect(wire.suspend).not.toHaveBeenCalled();
+    wire.state = 'suspended';
+    await wakeAudio(wire as unknown as AudioContext);
+    expect(wire.resume).toHaveBeenCalledTimes(1);
+    resume();
+    // One the browser made asleep, with the form already over it.
+    vi.stubGlobal(
+      'AudioContext',
+      class extends FakeContext {
+        override state = 'suspended';
+      },
+    );
+    const target = new EventTarget();
+    vi.stubGlobal('addEventListener', target.addEventListener.bind(target));
+    vi.stubGlobal('removeEventListener', target.removeEventListener.bind(target));
+    const again = pauseLessons();
+    const asleep = newAudioContext(undefined, true) as unknown as FakeContext;
+    target.dispatchEvent(new Event('pointerdown'));
+    expect(asleep.resume).toHaveBeenCalledTimes(1);
+    again();
+    // Not `unstubAllGlobals`: the recordings below stubbed theirs as the file was read.
+    vi.stubGlobal('addEventListener', undefined);
+    vi.stubGlobal('removeEventListener', undefined);
+    vi.stubGlobal('AudioContext', FakeContext);
+    wire.state = 'closed';
+  });
 });
 
 /** An audio element as far as playing and pausing go. */

@@ -29,8 +29,11 @@ test('the groups come in their order, and what Adam can see is in plain view', a
     'Account',
   ]);
   await expect(
+    page.getByText('What Adam, who runs Waymark, can see', { exact: true }),
+  ).toBeVisible();
+  await expect(
     page.getByText(
-      'Your name, email, progress, settings, activity and the messages you send Adam, never your notes, recordings or pasted lyrics.',
+      'Your name, email, progress, settings, activity and the messages you send Adam, never your notes, recordings or pasted lyrics. Adam can also change your name, your daily goal and the stories you follow, give you gold or gems, and put you back at the start of a subject. Adam can block you from signing in, let you back in, and delete your account.',
     ),
   ).toBeVisible();
 });
@@ -83,7 +86,8 @@ for (const width of [320, 412, 640, 1280])
       const height = await page.evaluate(() => document.documentElement.scrollHeight);
       // With “Your stories” (#1487), Report a problem (#1515) and What’s new (#1511), and #1531's
       // two switch rows (101 px on a phone) become four slider rows (317 px): 1,734 measured.
-      expect(height - extra).toBeLessThan(1748);
+      // #1639's two sentences on what Adam can change and do: 1,808 measured.
+      expect(height - extra).toBeLessThan(1822);
     }
     for (const row of await page.locator('.settings__row').all())
       expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -503,7 +507,7 @@ test.describe('“Create another link” makes one link at a time', () => {
         await page.waitForTimeout(1000);
         // 250 ms between the two, so the first answer is in before the second.
         if (how === 'a double press') await doublePress(page, another, hasTouch, { gap: 250 });
-        else await heldEnter(page, another, 21);
+        else await heldEnter(page, another, { repeats: 21 });
         await links(2);
 
         await page.waitForTimeout(1000);

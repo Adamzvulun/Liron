@@ -46,7 +46,7 @@
 /* Over the signs: a walk toward a door passes in front of the Caravanserai's board. */
 .city__avatar {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   inset: 0;
   pointer-events: none;
 }
@@ -83,7 +83,7 @@
 }
 
 .city__outline polygon,
-.city__plaque {
+.city__plaque > * {
   pointer-events: visiblePainted;
   cursor: pointer;
 }
@@ -93,12 +93,14 @@
    sign (layout.ts, SIGN_SPOTS). */
 .city__plaque {
   position: absolute;
-  z-index: 1;
+  z-index: 2; /* over the figures’ drawings */
   display: flex;
   flex-direction: column;
   align-items: center;
   width: max-content;
   margin: 0;
+  /* The air beside the badge and post takes no press (#1594): only what is drawn does. */
+  pointer-events: none;
   color: var(--gold-ink);
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
@@ -157,6 +159,19 @@
   padding: 0 7px;
   border: 10px solid transparent;
   border-image: url('../art/sign.svg') 28 fill / 10px;
+}
+
+/* A finger on the board's top left corner is moved up toward Your House's outline, where nothing
+   is drawn (seen at 640×360, #1594): the air just over that corner is the board's, for a finger. */
+@media (pointer: coarse) {
+  .city__plaque--board .city__board::before {
+    content: '';
+    position: absolute;
+    left: -10px;
+    top: -20px;
+    width: 30px;
+    height: 20px;
+  }
 }
 
 /* What to do next, and nothing else, is gold. */
@@ -227,11 +242,6 @@
 
 .city--tiny:not(.city--pan) .city__plaque--house {
   margin: calc(var(--k) * -25px) 0 0 calc(var(--k) * 9px);
-}
-
-/* The hidden board's box, and the air beside it, would take the next badge's taps. */
-.city--tiny .city__plaque {
-  pointer-events: none;
 }
 
 .city--tiny .city__badge {
@@ -411,11 +421,14 @@
 }
 
 /* While Nour speaks her card has the bar's place; talking of the bar, it stands on it. */
-:root:not([data-guide-point='compass']) .city--pan .guide {
+/* But a warning there stays in sight, with its Reload: then her card stands on the bar. */
+:root:not([data-guide-point='compass']) .city--pan:not(:has(.square-next__again)) .guide {
   grid-area: 1 / 1 / 3 / 2;
 }
 
-:root:not([data-guide-point='compass']) .city--pan:has(.guide) .square-next {
+:root:not([data-guide-point='compass'])
+  .city--pan:has(.guide)
+  .square-next:not(:has(.square-next__again)) {
   visibility: hidden;
 }
 
@@ -594,6 +607,24 @@
   cursor: pointer;
 }
 
+/* Every figure's drawing lies over every figure's box, so a box's empty air never takes a press
+   from another who is drawn there (#1594), and elsewhere is still its own figure's to tap. The
+   soft shadows are not the figure. */
+:is(.city__friend, .city__nour) svg {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+:is(.city__friend, .city__nour) svg *,
+.city__friend-name {
+  pointer-events: visiblePainted;
+}
+
+:is(.city__friend, .city__nour) svg .figure-shadow {
+  pointer-events: none;
+}
+
 .city__nour svg {
   display: block;
   overflow: visible;
@@ -615,7 +646,7 @@
    meet; the whole name stays in the link's label. */
 .city__friend-name {
   position: absolute;
-  z-index: 1; /* over Nour’s button, drawn later: a tap on a name goes to that name */
+  z-index: 2; /* over Nour’s drawing: a tap on a name goes to that name */
   left: 50%;
   top: calc(100% - 17px); /* under the boots, which reach below the spot (figure.ts) */
   translate: -50% 0;

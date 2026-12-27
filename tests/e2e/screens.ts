@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect } from './fixtures.ts';
+import { expect, pastDoubleTap } from './fixtures.ts';
 import {
   deckWord,
   emailLinkFragment,
@@ -57,7 +57,7 @@ export const ECHO_ROWS = ['حسك', 'حشك', 'حسن', 'حكم', 'حشم', 'ه�
 export const GUEST = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
 const MET5 = ['letter:alef', 'letter:beh', 'letter:teh', 'letter:noon', 'letter:yeh'];
 export const VIEWS = [
-  { view: 'lesson', state: null, rows: LESSON_ROWS, ready: /^Meet a letter · 1 of 8$/ },
+  { view: 'lesson', state: { sessions: 1 }, rows: LESSON_ROWS, ready: /^Meet a letter · 1 of 8$/ },
   { view: 'listen', state: { lesson: 4, met: [] }, rows: LESSON_ROWS, ready: 'Begin' },
   { view: 'read', state: { lesson: 4, met: [] }, rows: LESSON_ROWS, ready: 'Begin' },
   { view: 'write', state: { lesson: 1, met: MET5 }, rows: LESSON_ROWS, ready: 'Trace the letter' },
@@ -216,7 +216,11 @@ const at =
   async (page) => {
     await player(page, structuredClone(seed));
     await page.goto(path);
-    for (const step of steps) await press(page, step);
+    for (const [i, step] of steps.entries()) {
+      // The next button may sit where the last one was: a press there at once is a double tap.
+      if (i) await pastDoubleTap(page);
+      await press(page, step);
+    }
     await see(page, ready);
   };
 
@@ -511,13 +515,24 @@ const table: [name: string, open: Open][] = [
   ['tower-done', inRoom('/signal-tower', 'Ground floor', /^Instant Recognition/, DONE)],
   ['tower-lamp-room', inRoom('/signal-tower', 'Lamp room', /^Radio Room/)],
   ['koch', at('/signal-tower?open=koch&run=short', 'Hear K and M', { state: null })],
-  ['koch-meet', morse('koch', 'This is K.', {}, 'Begin')],
-  ['koch-which', morse('koch', /Which one was it\? 1 \/ 10/, {}, 'Begin', 'I’ve got it')],
-  ['koch-run', morse('koch', /Listening… copy/, { unlocked: 2, met: ['K', 'M'] }, 'Begin')],
+  ['koch-meet', morse('koch', 'This is K.', {}, 'Start from the beginning')],
+  [
+    'koch-which',
+    morse('koch', /Which one was it\? 1 \/ 10/, {}, 'Start from the beginning', 'I’ve got it'),
+  ],
+  [
+    'koch-run',
+    morse('koch', /Listening… copy/, { unlocked: 2, met: ['K', 'M'] }, 'Start from the beginning'),
+  ],
   [
     'koch-result',
     async (page) => {
-      await morse('koch', /Listening… copy/, { unlocked: 2, met: ['K', 'M'] }, 'Begin')(page);
+      await morse(
+        'koch',
+        /Listening… copy/,
+        { unlocked: 2, met: ['K', 'M'] },
+        'Start from the beginning',
+      )(page);
       await expect(page.locator('.lesson__pct')).toBeVisible({ timeout: 30_000 });
     },
   ],
@@ -526,6 +541,7 @@ const table: [name: string, open: Open][] = [
     'recognition-round',
     at('/signal-tower?run=short', /Which letter/, {}, /Instant Recognition/, 'Start round'),
   ],
+  ['entrance', morse('entrance', 'Start the test', {})],
   ['sending', morse('sending', 'Sit at the key', MORSE)],
   ['sending-key', morse('sending', /Done/, MORSE, 'Sit at the key')],
   ['codebook', morse('words', 'Start a round', EARLY)],
@@ -550,6 +566,14 @@ const table: [name: string, open: Open][] = [
   ['courtyard', at('/caravanserai', /scribe’s table/, { state: null })],
   ['courtyard-done', at('/caravanserai', /Every letter learned/, { state: GUEST })],
   ['courtyard-no-deck', at('/caravanserai', /scribe’s table/, { state: null, licensee: false })],
+  [
+    'lesson-new',
+    at('/caravanserai?open=lesson', 'I already know some', { state: null, rows: LESSON_ROWS }),
+  ],
+  [
+    'arabic-entrance',
+    at('/caravanserai?open=entrance', 'Start the test', { state: null, rows: LESSON_ROWS }),
+  ],
   ['journey-courtyard', at('/caravanserai?open=journey', 'You are here', { state: GUEST })],
   [
     'courtyard-common-room',
@@ -559,6 +583,13 @@ const table: [name: string, open: Open][] = [
     `arabic-${view}`,
     arabic(view, ready, { state, rows }),
   ]),
+  [
+    'arabic-skipped',
+    arabic('skipped', 'Read the sign', {
+      state: { lesson: 8, done: true, placed: 8 },
+      rows: LESSON_ROWS,
+    }),
+  ],
   [
     'arabic-listen-question',
     arabic('listen', /Which letter/, { state: { lesson: 4, met: [] }, rows: LESSON_ROWS }, 'Begin'),
