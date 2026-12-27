@@ -22,7 +22,7 @@ Write twenty questions on what a new chat must know to go on: what is in hand an
 
 Each answer comes from GitHub, `decisions.md` or the transcript's last messages, never from `now.md` alone: `now.md` is what is being tested. Each question has one answer that can be checked, and does not give it away. Give each answer its source: a link, the time of the entry in `decisions.md`, or the time of the message.
 
-Report two parts, so the first can be sent as it is:
+Report two parts, so the first can be sent as it is. But if your brief says to keep the answers, the chat that asks is the one tested: report QUESTIONS only, not even a hint of an answer, and keep the answers for the job *Score*.
 
 QUESTIONS
 numbers and questions only
@@ -32,7 +32,7 @@ number, answer, source
 
 ## Job: Score
 
-Your brief gives the questions, the answers with their sources, and the new chat's answers. Mark each of the twenty **right**, **wrong** or **missing** (no answer, or "I don't know"), with its source. Judge the fact, not the wording; an answer that is partly false is wrong. Before you call one wrong, read its source again: a piece may have moved since the questions were written, and then the newer state is the right answer. For each wrong or missing one give what is right, its source, and which page of the memory should have held it.
+Your brief gives the questions, the answers with their sources, and the new chat's answers; if you kept the answers yourself, it gives only the chat's, and you score them against yours. Mark each of the twenty **right**, **wrong** or **missing** (no answer, or "I don't know"), with its source. Judge the fact, not the wording; an answer that is partly false is wrong. Before you call one wrong, read its source again: a piece may have moved since the questions were written, and then the newer state is the right answer. For each wrong or missing one give what is right, its source, and which page of the memory should have held it.
 
 The last line of the report is exactly this, with the counts:
 
