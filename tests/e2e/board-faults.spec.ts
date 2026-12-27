@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { CONTRACTS, friendCard, signedIn, type Extras } from './fake-supabase.ts';
 import { openQuests } from './quests.ts';
+import { fromTheSquare } from './opening.ts';
 
 // Small finds on the Notice Board and in the Arena (#1414: rows 34, 35 with 50, 39, 40, 96).
 
@@ -291,7 +292,7 @@ test.describe('the Notice Board’s own lines bring the chests into sight (finds
     const broke: Error[] = [];
     page.on('pageerror', (e) => broke.push(e));
     await signedIn(page, [], [], null, [], { chests: CHESTS.slice(0, 1) });
-    await page.goto('/notice-board', { waitUntil: 'commit' });
+    await fromTheSquare(page, '/notice-board');
     const { opens, waiting } = board(page);
     await waiting.click();
     await expect(opens).toHaveCount(0);

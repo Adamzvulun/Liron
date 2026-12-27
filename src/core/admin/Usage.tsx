@@ -11,7 +11,12 @@ export function UsageView({
   data: Usage | null | 'error';
   onRetry?: () => void;
 }) {
-  if (data === null) return <p role="status">Checking limits…</p>;
+  if (data === null)
+    return (
+      <p className="admin__loading" role="status">
+        Checking limits…
+      </p>
+    );
   if (data === 'error') return <LoadFailed onRetry={onRetry}>Couldn’t load the limits.</LoadFailed>;
   return (
     <section className="admin-usage" aria-labelledby="admin-usage-h">

@@ -5,6 +5,7 @@ import { wireRelay } from './fake-realtime.ts';
 import { expect, test } from './fixtures.ts';
 import { fakeSession, friendCard, signedIn, type Extras } from './fake-supabase.ts';
 import { overFigure, roundTheRoof, SMALL_PHONES } from './over-figure.ts';
+import { fromTheSquare } from './opening.ts';
 
 // "Unlock everything" shows the keeper sample friends and challenges (#1216), and every piece of
 // furniture and the roof (#1249).
@@ -1397,8 +1398,10 @@ test('samples switched on while a #roof link is still reading wait at the doors,
     }
     await route.fallback();
   });
-  await page.goto('/house#roof');
+  await fromTheSquare(page, '/house#roof');
   await expect(page.getByText('Opening the doors…')).toBeVisible();
+  // The words can come before the read: without this the switch could be the only one to ask.
+  await expect.poll(() => asked).toBe(1);
   await unlockElsewhere(context);
   await expect.poll(() => asked).toBe(2);
   // No room to decorate, and so none to be taken out of, until the roof is read.

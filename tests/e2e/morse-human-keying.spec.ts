@@ -53,6 +53,14 @@ async function hand(page: Page, how: 'space' | 'mouse' | 'touch') {
   // A real finger, where the engine lets a test hold one down.
   const touch = how === 'touch' && !safari ? await page.context().newCDPSession(page) : null;
   return async (times: Times) => {
+    // Chromium answers a touch only once the page has handled it, frames later, and a finger
+    // that waited for that would stay down so much longer: the answers are waited for at the end.
+    const answers: Promise<unknown>[] = [];
+    const unwaited = (answer: Promise<unknown>) => {
+      // A failed touch is thrown by the wait below, not as a stray rejection before it.
+      answer.catch(() => {});
+      answers.push(answer);
+    };
     let at = { x: 0, y: 0 };
     if (how !== 'space') {
       await pad.scrollIntoViewIfNeeded({ timeout: 2000 });
@@ -68,14 +76,15 @@ async function hand(page: Page, how: 'space' | 'mouse' | 'touch') {
       }
       if (how === 'space') await page.keyboard.down('Space');
       else if (touch)
-        await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] });
+        unwaited(touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [at] }));
       else await page.mouse.down();
       await page.waitForTimeout(ms);
       if (how === 'space') await page.keyboard.up('Space');
       else if (touch)
-        await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        unwaited(touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }));
       else await page.mouse.up();
     }
+    await Promise.all(answers);
   };
 }
 
@@ -374,7 +383,7 @@ test.describe('Words keyed close together (#1556)', () => {
     await sit(page, keyer, 'Work the lamp', [0], 1000, 'lamp');
     expect(await asked(page)).toBe('THE OF AND TO IN IS YOU THAT IT HE');
     const key = await hand(page, usual(info));
-    // IS keyed as AS. 15 wpm allows a dit of 80 ms, and a phone’s touch adds about 20 to each.
+    // IS keyed as AS. The dits are well inside the 80 ms that 15 wpm allows.
     await key(spaced('THE OF AND TO IN AS YOU THAT IT HE', 45, 200, 250));
 
     await expect(page.getByText(/^words read right · \d+ wpm$/)).toBeVisible({ timeout: 15_000 });
