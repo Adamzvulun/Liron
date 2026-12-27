@@ -493,7 +493,8 @@ test('the Koch lesson’s “Next run”: the focus is on the run’s heading', 
 test('the scribe’s table mid-lesson: the focus is named as its sign, its ring on the card', async ({
   page,
 }) => {
-  await signedIn(page, [], [], null, LESSON_WORDS);
+  // Begun: a new player gets the start card, which has a title of its own.
+  await signedIn(page, [], [], { sessions: 1 }, LESSON_WORDS);
   await page.goto('/caravanserai');
   await press(page, sign(page, 'The scribe’s table'));
   const station = page.getByRole('region', { name: 'The scribe’s table' });

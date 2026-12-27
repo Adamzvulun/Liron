@@ -128,6 +128,35 @@ const opening: Plugin = (() => {
   };
 })();
 
+/**
+ * Puts `wholeFirst` (core/loadAgain.ts) around the helper Vite runs every import() through, which
+ * alone has the list of a part's files (#1612). A Vite that renames either fails the build.
+ */
+const wholeParts = (): Plugin => {
+  const helper = '\0vite/preload-helper.js';
+  const made = 'export const __vitePreload = ';
+  let wrapped = false;
+  return {
+    name: 'whole-parts',
+    apply: 'build',
+    transform(code, id) {
+      if (id !== helper) return;
+      if (!code.includes(made) || !code.includes('const assetsURL = '))
+        this.error('Vite’s preload helper has changed: see wholeParts in vite.config.ts');
+      wrapped = true;
+      return {
+        code: `import { wholeFirst } from ${JSON.stringify(resolve('src/core/loadAgain.ts'))};
+${code.replace(made, 'const vitePreload = ')}
+export const __vitePreload = wholeFirst(vitePreload, assetsURL);`,
+        map: null,
+      };
+    },
+    buildEnd(error) {
+      if (!error && !wrapped) this.error('Vite’s preload helper wasn’t found: see wholeParts');
+    },
+  };
+};
+
 // A regular responsive website: no PWA plugin, no service worker (ADR 0005).
 export default defineConfig({
   // The error log says which release a crash came from (ADR 0058).
@@ -137,6 +166,7 @@ export default defineConfig({
     { name: 'site-url', transformIndexHtml: (html) => html.replaceAll('%SITE%', siteUrl()) },
     firstScript,
     opening,
+    wholeParts(),
   ],
   build: {
     // A small lit cut-out would otherwise be written into the startup script as text, and so would a
