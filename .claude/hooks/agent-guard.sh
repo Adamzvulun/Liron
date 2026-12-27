@@ -23,4 +23,10 @@ fact-checker) args=(none --files-only --bash-read-only --gh-reads) ;;
 release-planner) args=(.claude/agent-memory/release-planner) ;;
 *) exit 0 ;;
 esac
-exec "$script" "${args[@]}" <<<"$input"
+# A hook that runs out of its own time blocks nothing, so the guard gets less, and only its yes passes.
+timeout -k 1 8 "$script" "${args[@]}" <<<"$input"
+case $? in
+0) exit 0 ;;
+124 | 137) echo "blocked: the guard ran out of time on this call; make it smaller" >&2 ;;
+esac
+exit 2

@@ -22,7 +22,7 @@ if [ -n "$files" ]; then
 fi
 
 # check <yes|no: refuse / too, which holds everything> <path>...: each path, as written and with its links
-# followed. /dev counts as the process folder (/dev/fd and /dev/stdin lead there); /dev/null is fine.
+# followed (before a `..`, after it, and not at all). /dev counts as the process folder (/dev/fd and /dev/stdin lead there); /dev/null is fine.
 check() {
   local top=$1 r seen=
   shift
@@ -34,30 +34,23 @@ check() {
     /proc | /proc/* | /dev | /dev/*) deny "you read files here, not the system's process folder or /dev (asked for $r; to search for that text, write its first slash as [/])" ;;
     /) [ "$top" = no ] || deny "name a folder below / (to search for a slash, write it as [/])" ;;
     esac
-  done < <(cd -- "$cwd" && printf '%s\0' "$@" | xargs -0 sh -c 'realpath -zm -- "$@" && realpath -zms -- "$@"' _ && printf 'ok\0')
+  done < <(cd -- "$cwd" && printf '%s\0' "$@" | xargs -0 sh -c 'realpath -zm -- "$@" && realpath -zmL -- "$@" && realpath -zms -- "$@"' _ && printf 'ok\0')
   [ -n "$seen" ] || deny "the guard couldn't resolve a path in this call"
 }
 
-# A glob is judged by the folder written out before its first wildcard.
-folder_of() {
-  local lit=${1%%[*?[\{]*}
-  printf '%s' "${lit%"${lit##*/}"}"
-}
 up='(^|/)\.\.(/|$)'
 
 # Splits $cmd into the words bash will see (no $, backslash or braces get this far) and checks each as a path.
+# No unquoted wildcard: what it would match can't be told from here.
 check_words() {
-  local i c q= w= pat= glob= first= paths=() parts=()
-  # A hook that runs out of time lets the call through, so the work is kept small.
+  local i c q= w= first= paths=() parts=()
+  # The loop is slow on a long line.
   [ "${#cmd}" -le 2000 ] || deny "too long a command to check: under 2000 characters"
   for ((i = 0; i <= ${#cmd}; i++)); do
     c=${cmd:i:1}
     if [ -n "$q" ]; then
       [ -n "$c" ] || deny "a quote is left open"
-      if [ "$c" = "$q" ]; then q=; else
-        w+=$c
-        case "$c" in '*' | '?' | '[' | ']') pat+="\\$c" ;; *) pat+=$c ;; esac
-      fi
+      if [ "$c" = "$q" ]; then q=; else w+=$c; fi
       continue
     fi
     case "$c" in
@@ -67,16 +60,16 @@ check_words() {
         first=${first:-$w}
         judge_word
       fi
-      w= pat= glob=
+      w=
       [ "$c" != '|' ] || first=
       ;;
     '(' | ')') deny "quote your parentheses" ;;
+    '*' | '?' | '[') deny "no unquoted * ? or [: quote the pattern (or the gh path or filter), name the files, or use Glob or grep -r --include='*.ts'" ;;
     '~')
       [[ -n $w && $w != *[=:] ]] || deny "write the path out in full, not with ~"
-      w+=$c pat+=$c
+      w+=$c
       ;;
-    '*' | '?' | '[') glob=1 w+=$c pat+=$c ;;
-    *) w+=$c pat+=$c ;;
+    *) w+=$c ;;
     esac
   done
   check yes . "${paths[@]}"
@@ -85,32 +78,20 @@ check_words() {
 
 # One word of check_words, whose variables it reads and fills.
 judge_word() {
-  local j folder rest m n=0
-  # gh opens no files here, and its line is held to a strict shape below.
-  [ "$first" != gh ] || return 0
-  if [[ $w == -* ]]; then
-    # These follow links met on the way down, which could lead anywhere.
-    case "$first" in
-    grep) [[ ! $w =~ ^(-[A-Za-z0-9]*R|--der) ]] || deny "use grep -r, which follows no links, not -R" ;;
-    ls) [[ ! $w =~ ^(-[A-Za-z0-9]*L|--deref) ]] || deny "no ls -L: it follows links" ;;
-    esac
-    # A path can be joined to its flag (-f<path>, --file=<path>), so every tail of the word is one.
-    for ((j = 0; j < ${#w}; j++)); do parts+=("${w:j}"); done
-    [ -n "$glob" ] || return
-  fi
-  if [ -z "$glob" ]; then
+  local j
+  if [[ $w != -* ]]; then
     paths+=("$w")
     return
   fi
-  folder=$(folder_of "$w")
-  rest=${w:${#folder}}
-  [[ ! $rest =~ $up && ! $rest =~ (^|/)\.\.?[*?[] ]] || deny "no .. or .* beside a wildcard: write that folder out, or quote a pattern"
-  IFS=/ read -ra segments <<<"$rest"
-  for m in "${segments[@]}"; do [[ $m != *[*?[]* ]] || n=$((n + 1)); done
-  [ "$n" -le 3 ] || deny "too many wildcards in one path: write more of it out"
-  paths+=("${folder:-.}")
-  # What it matches now, so a link among the matches is followed too.
-  while IFS= read -r m; do paths+=("$m"); done < <(cd -- "$cwd" && compgen -G "$pat")
+  case "$first" in
+  # These follow links met on the way down, which could lead anywhere.
+  grep) [[ ! $w =~ ^(-[A-Za-z0-9]*R|--der) ]] || deny "use grep -r, which follows no links, not -R" ;;
+  ls) [[ ! $w =~ ^(-[A-Za-z0-9]*L|--deref) ]] || deny "no ls -L: it follows links" ;;
+  # --files0-from, however shortened: a list of files this guard never sees.
+  wc) [[ $w != --f* ]] || deny "name the files: no wc --files0-from" ;;
+  esac
+  # A path can be joined to its flag (-f<path>, --file=<path>), so every tail of the word is one.
+  for ((j = 0; j < ${#w}; j++)); do parts+=("${w:j}"); done
 }
 
 case "$tool" in
@@ -126,18 +107,23 @@ Write | Edit | MultiEdit | NotebookEdit)
   ;;
 Read | Grep | Glob)
   [ -n "$files" ] || exit 0
-  # The tools trim a path and read ~ as home, so the guard does too.
-  trim='sub("^\\s+"; "") | sub("\\s+$"; "")'
+  # The tools trim a path as JavaScript does (U+FEFF goes, U+0085 stays; jq's \s has it the other way
+  # round) and read ~ as home. The path is checked as sent, too.
+  blank='[\t\n\u000b\f\r \u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]+'
+  trim="sub(\"^$blank\"; \"\") | sub(\"$blank\$\"; \"\")"
+  raw=$(jq -r '.tool_input.file_path // .tool_input.path // ""' <<<"$input") || deny "no readable path"
   path=$(jq -r ".tool_input.file_path // .tool_input.path // \"\" | $trim" <<<"$input") || deny "no readable path"
   [ "$tool" != Read ] || [ -n "$path" ] || deny "no file path"
   [[ $path != '~' && $path != '~/'* ]] || path=$HOME${path:1}
   path=${path:-.}
-  check yes "$cwd" "$path"
+  check yes "$cwd" "$path" "${raw:-.}"
+  # Its pattern is judged by the folder written out before its first wildcard.
   if [ "$tool" = Glob ]; then
     glob=$(jq -r ".tool_input.pattern // \"\" | $trim" <<<"$input") || deny "no readable pattern"
     [[ $glob != '~'* && ! $glob =~ \{[^}]*(/|\.\.) && $glob != *\\* ]] || deny "no ~ or backslash, and no / or .. inside { }: write the folder in path"
     if [[ $glob == *[*?[\{]* ]]; then
-      folder=$(folder_of "$glob")
+      folder=${glob%%[*?[\{]*}
+      folder=${folder%"${folder##*/}"}
       [[ ! ${glob:${#folder}} =~ $up ]] || deny "no .. after a wildcard: write that folder in path"
     else
       folder=$glob
@@ -180,6 +166,7 @@ Bash)
     graphify) [[ "${w[1]}" =~ ^(query|affected|explain|path)$ ]] || { echo "blocked: graphify ${w[1]} isn't allowed" >&2; exit 2; } ;;
     # A single test run: plain path or name words only, so no flag (-u/--update writes snapshots), even quoted.
     npx)
+      [ "$3" != --gh-reads ] || deny "no test runs here: you only read"
       [[ "${w[1]} ${w[2]}" == "vitest run" ]] || { echo "blocked: only 'npx vitest run <paths>' is allowed" >&2; exit 2; }
       for a in "${w[@]:3}"; do
         [[ $a =~ ^[A-Za-z0-9_./][A-Za-z0-9_./-]*$ ]] || { echo "blocked: 'npx vitest run' takes plain paths only" >&2; exit 2; }

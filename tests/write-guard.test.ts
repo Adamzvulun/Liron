@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -153,7 +153,7 @@ describe('agent guard', () => {
     for (const command of [
       `gh api ${repo}/issues/1653`,
       `gh api ${repo}/issues/1653 --jq .body`,
-      `gh api --paginate ${repo}/issues/1648/comments?per_page=100 -q '.[].body'`,
+      `gh api --paginate '${repo}/issues/1648/comments?per_page=100' -q '.[].body'`,
       `gh api '${repo}/pulls?state=all' --jq ".[].number, .[].title"`,
       `gh api /${repo} --jq .full_name`,
       'gh api repos/AdamZvulun/Liron/issues/1',
@@ -162,7 +162,7 @@ describe('agent guard', () => {
       `gh api '${repo}/commits?since=2026-12-01T00:00:00Z'`,
       `gh api ${repo}/issues/1653 --jq .body | head -50`,
       `gh api ${repo}/compare/dev...main --jq .status`,
-      `gh api ${repo}/pulls -q .[].number`,
+      `gh api ${repo}/pulls -q '.[].number'`,
       'git log --oneline -5',
       'tail -n 40 /tmp/chat.jsonl | grep Adam',
     ])
@@ -253,6 +253,7 @@ describe('agent guard', () => {
       'git log --output=x.md',
       'graphify update .',
       'npx vitest run -u',
+      'wc --files0-from=list',
       'sed -i s/a/b/ x',
       'rm -rf x',
       'echo $(id)',
@@ -260,6 +261,7 @@ describe('agent guard', () => {
       for (const agent of ['reviewer', 'fact-checker'])
         expect(as(agent, 'Bash', { command }), `${agent}: ${command}`).toBe(2);
     expect(as('reviewer', 'Bash', { command: `gh api ${repo}` })).toBe(2);
+    expect(checker('npx vitest run tests/write-guard.test.ts')).toBe(2);
   });
 
   it('keeps the fact checker to two repositories, with no search', () => {
@@ -274,7 +276,7 @@ describe('agent guard', () => {
       'repos/adamzvulun/liron/../../octocat/hello',
       `${repo}/compare/dev...someone:main`,
       'search/issues?q=repo:adamzvulun/liron',
-      '/search/code?q=repo:adamzvulun/liron+OR+token',
+      '/search/code?q=repo:adamzvulun/liron+OR+x',
     ])
       for (const command of [`gh api ${path}`, `gh api '${path}'`, `gh api "${path}" --jq .id`])
         expect(checker(command), command).toBe(2);
@@ -295,7 +297,7 @@ describe('agent guard', () => {
   const out = '../'.repeat(12);
 
   it.each([
-    'cat /proc/self/environ',
+    'cat /proc/version',
     'head -n 5 //proc/version',
     'tail /./proc/version',
     'cat /tmp/../proc/version',
@@ -307,7 +309,7 @@ describe('agent guard', () => {
     "cat ''/proc/version",
     'cat /pr?c/version',
     'cat /[p]roc/version',
-    'cat /*/self/environ',
+    'cat /*/version',
     'cat /p*',
     `cat ${out}pro*/version`,
     'cat /tmp/*/../../proc/version',
@@ -316,7 +318,7 @@ describe('agent guard', () => {
     'ls ~+',
     `cat ${links}/ver`,
     `cat ${links}/v*`,
-    `cat ${links}/m?/environ`,
+    `cat ${links}/m?/version`,
     `ls -R ${links}/top`,
     `grep -R x ${links}`,
     `ls -RL ${links}`,
@@ -324,7 +326,7 @@ describe('agent guard', () => {
     'ls -R /',
     'grep -r x /',
     'grep -rn x //',
-    'grep -f/proc/self/environ x',
+    'grep -f/proc/version x',
     'grep -rf/proc/version x',
     'grep --file=/proc/version x',
     `grep -f${out}proc/version x`,
@@ -338,6 +340,17 @@ describe('agent guard', () => {
     'cat (x)',
     `cat ${'x '.repeat(1100)}`,
     'cat "x',
+    'ls /home/user/review-1/src/*.ts',
+    'cat a?',
+    'cat a[b]',
+    'head -- -R *',
+    'grep -r x --include=*.ts src',
+    `gh api ${repo}/pulls -q .[].number`,
+    `gh api ${repo}/pulls?state=all`,
+    'wc -l --files0-from=list',
+    'cat list | wc --files0-from -',
+    'wc --f=list',
+    'wc "--files0-from=list"',
   ])('refuses the reading agents %s', (command) => {
     for (const agent of readers)
       expect(call(agent, 'Bash', { command }), `${agent}: ${command}`).toBe(2);
@@ -345,9 +358,44 @@ describe('agent guard', () => {
 
   it('judges a file named like a flag', () => {
     symlinkSync('/proc/version', join(links, '-v'));
-    for (const command of ['cat -- -v', 'cat -- -?'])
-      expect(call('reviewer', 'Bash', { command }, links), command).toBe(2);
+    expect(call('reviewer', 'Bash', { command: 'cat -- -v' }, links)).toBe(2);
   });
+
+  // The tools take a `..` out of the text first and follow links after, and trim as JavaScript does.
+  symlinkSync('/usr/share', join(links, 'deep'));
+  symlinkSync('/proc/version', join(links, 'next\u0085'));
+  it.each([
+    ['Read', { file_path: `${links}/deep/../ver` }],
+    ['Read', { file_path: '\uFEFF/proc/version' }],
+    ['Read', { file_path: `${links}/next\u0085` }],
+    ['Grep', { pattern: 'x', path: '\uFEFF/proc/version' }],
+    ['Glob', { pattern: '\uFEFF/proc/version' }],
+  ])('reads a path as the tool will: %s %o', (tool, input) => {
+    for (const agent of [...readers, 'researcher']) expect(call(agent, tool, input), agent).toBe(2);
+  });
+
+  // A hook that times out blocks nothing. A slow stand-in beside a copy of the dispatcher shows it.
+  it.each([
+    ['is slow', 'sleep 30'],
+    ['breaks', 'exit 1'],
+  ])(
+    'refuses the call when the guard %s',
+    (_, body) => {
+      const hooks = mkdtempSync(join(links, 'hooks-'));
+      copyFileSync(dispatcher, join(hooks, 'agent-guard.sh'));
+      writeFileSync(join(hooks, 'write-only-under.sh'), `#!/usr/bin/env bash\n${body}\n`, {
+        mode: 0o755,
+      });
+      const started = Date.now();
+      const { status } = spawnSync(join(hooks, 'agent-guard.sh'), [], {
+        input: JSON.stringify({ agent_type: 'reviewer', tool_name: 'Read', tool_input: {} }),
+        timeout: 15_000,
+      });
+      expect(status).toBe(2);
+      expect(Date.now() - started).toBeLessThan(10_000);
+    },
+    20_000,
+  );
 
   it('judges a relative path from the folder the call runs in', () => {
     for (const agent of readers) {
@@ -358,7 +406,7 @@ describe('agent guard', () => {
   });
 
   it.each([
-    ['Read', { file_path: '/proc/self/environ' }],
+    ['Read', { file_path: '/proc/version' }],
     ['Read', { file_path: ' /proc/version' }],
     ['Read', { file_path: `${out}proc/version` }],
     ['Read', { file_path: '/dev/fd/3' }],
@@ -369,8 +417,8 @@ describe('agent guard', () => {
     ['Grep', { pattern: 'x', path: `${links}/top` }],
     ['Grep', { pattern: 'x', path: `${links}/me` }],
     ['Glob', { pattern: '*', path: '/proc/self' }],
-    ['Glob', { pattern: '/proc/*/environ' }],
-    ['Glob', { pattern: '/**/environ' }],
+    ['Glob', { pattern: '/proc/*/version' }],
+    ['Glob', { pattern: '/**/version' }],
     ['Glob', { pattern: `${out}proc/*` }],
     ['Glob', { pattern: '*/../../proc/*' }],
     ['Glob', { pattern: '{/proc,/tmp}/*' }],
@@ -387,11 +435,11 @@ describe('agent guard', () => {
     'cat /home/user/Liron/.git/worktrees/review-1/HEAD',
     'ls /home/user/review-1',
     'ls -la /tmp /home/user/review-1/src',
-    'ls /home/user/review-1/src/*.ts',
-    'ls /home/user/review-1/src/*/*.test.ts',
+    "ls '/home/user/review-1/src/*.ts'",
+    "ls '/home/user/review-1/src/*/*.test.ts'",
     'cat /home/user/memory/now.md',
     'cat /tmp/chat.jsonl',
-    'wc -l .claude/hooks/*.sh',
+    "wc -l '.claude/hooks/*.sh'",
     'grep -rn "function [a-z]*(.*)?" /home/user/review-1/src',
     'grep -n "// TODO" docs/process/CI.md',
     'grep -n "/api/.*" /dev/null',
@@ -399,12 +447,17 @@ describe('agent guard', () => {
     'grep -c . docs/process/STATUS.md',
     'git diff 4ca35643...HEAD -- docs/process/CI.md',
     'git show HEAD~1 --stat | head -40',
-    'git log --oneline -20 -- src/**',
+    'git log --oneline -20 -- src',
     'graphify explain "write-only-under.sh"',
-    'npx vitest run tests/write-guard.test.ts',
+    "grep -r --include='*.ts' x src",
   ])('still lets the reading agents run %s', (command) => {
     for (const agent of readers)
       expect(call(agent, 'Bash', { command }), `${agent}: ${command}`).toBe(0);
+  });
+
+  it('still lets the reviewer run one test file', () => {
+    const command = 'npx vitest run tests/write-guard.test.ts';
+    expect(call('reviewer', 'Bash', { command })).toBe(0);
   });
 
   it('still lets them use Read, Grep and Glob', () => {
