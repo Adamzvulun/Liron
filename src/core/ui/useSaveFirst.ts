@@ -38,15 +38,14 @@ export function useSaveFirst() {
   return { unsaved, mayLeave };
 }
 
-/** What would save this tab's progress and what would save other tabs'; '' for nothing unsaved. */
-export type Unsaved = { here: string; there: string; places: number; tabs: number };
+/** What would save this tab's progress ('' for nothing unsaved here), and how many other tabs hold some. */
+export type Unsaved = { here: string; tabs: number };
 
 const inEveryTab = async (atRiskOnly: boolean): Promise<Unsaved | null> => {
   const tabs = new Set<string>();
   const places = await unsentElsewhere(tabs, atRiskOnly);
-  const there = toSave(places);
   const here = toSave(atRiskOnly ? atRiskPlaces() : unsentPlaces());
-  return here || there ? { here, there, places: places.length, tabs: tabs.size } : null;
+  return here || places.length ? { here, tabs: tabs.size } : null;
 };
 
 /**

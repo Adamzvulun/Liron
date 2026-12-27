@@ -33,6 +33,7 @@ import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 // The Radio Room (#178): the Far Station, the Operator's trial. A whole contact, turn by turn:
 // hear the far station and copy it, answer with the key, and so on to its SK. The rules are in
@@ -61,6 +62,7 @@ type Stage =
 
 /** `onRoom` goes to the Radio Room itself (review, 2026-11-15: its button led back here). */
 export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => void }) {
+  const afresh = useAfresh();
   const replay = usePlayingAgain() !== null;
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
@@ -85,6 +87,7 @@ export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => vo
   if (!progress) return <p className="lesson__loading">Warming up the radio…</p>;
 
   const begin = () => {
+    if (afresh()) return;
     void audio()?.tone.unlock();
     setStage({
       kind: 'qso',

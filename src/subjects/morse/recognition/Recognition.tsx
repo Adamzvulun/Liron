@@ -22,6 +22,7 @@ import './recognition.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 // Instant Recognition (#32): a character plays, you press it before the lamp goes out. Only
 // characters unlocked in the Koch lessons are used. Each round saves the personal best and each
@@ -51,6 +52,7 @@ export function ComboLine({ feedback }: { feedback: Feedback | null }) {
 }
 
 export function Recognition({ api }: { api: SubjectApi }) {
+  const afresh = useAfresh();
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -107,6 +109,8 @@ export function Recognition({ api }: { api: SubjectApi }) {
   const chars = unlockedChars(progress);
   const best = progress.recognition.best;
 
+  const play = () => afresh() || setPhase('playing');
+
   return (
     <section className="lesson ir" aria-label="Instant Recognition">
       {phase === 'ready' && (
@@ -121,7 +125,7 @@ export function Recognition({ api }: { api: SubjectApi }) {
           </p>
           <p className="lesson__note">Your letters: {chars.join(' ')}</p>
           {best > 0 && <p className="lesson__keys">Your best: {best} points</p>}
-          <Button onClick={() => setPhase('playing')}>Start round</Button>
+          <Button onClick={play}>Start round</Button>
         </div>
       )}
       {saveFailed && <NotSaved api={api} />}
@@ -140,7 +144,7 @@ export function Recognition({ api }: { api: SubjectApi }) {
           best={best}
           isBest={summary.points > bestBefore}
           xp={xpForRound(summary)}
-          onAgain={() => setPhase('playing')}
+          onAgain={play}
         />
       )}
     </section>

@@ -1,8 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { BrowserContext, Page } from '@playwright/test';
 import { levelProgress } from '../../src/core/progress/economy.ts';
-import { expect, fadesDone, test } from './fixtures.ts';
-import { KEEPER_ID, PASSWORD, signedIn, WALLET } from './fake-supabase.ts';
+import { morseSeed, MORSE_ROAD } from '../../src/subjects/morse/road.ts';
+import { expect, fadesDone, lineEndsSoon, test } from './fixtures.ts';
+import { KEEPER_ID, listenForMorse, PASSWORD, signedIn, WALLET } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
 import { goOffline, goOnline, lateServer, waiting, type LateServer } from './late-server.ts';
 import { go } from './play-lesson.ts';
@@ -74,6 +75,13 @@ async function arabicLesson(page: Page, drop: () => Promise<unknown>) {
   const choice = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
   await expect(choice).toBeVisible();
   await drop();
+  return arabicRound(page);
+}
+
+/** A script practice from its first question to its result; returns the XP it shows. */
+async function arabicRound(page: Page) {
+  const choice = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
+  await expect(choice).toBeVisible();
   for (let i = 0; i < 30; i++) {
     if (await page.getByText('Session done').isVisible()) break;
     await choice.click();
@@ -656,4 +664,120 @@ test('row 6, Arabic: going back to the hall shows another device’s newer progr
   await page.getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByRole('button', { name: /The scribe’s table.*Lesson 3/ })).toBeVisible();
   expect(server.state(ADAM, 'arabic')).toEqual(elsewhere);
+});
+
+// A screen that starts its next round itself opens afresh when the page is behind, so the round
+// played after it is one the database keeps whole.
+
+/** The newest progress is shown and said; the focus is left on the screen. */
+async function openedAfresh(page: Page) {
+  await expect(page.getByText(NEWEST)).toBeVisible();
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await expect(page.getByText(NEWEST)).toHaveCount(0);
+  await expect(page.locator('body')).not.toBeFocused();
+}
+
+/** Past the letters a lesson has yet to show, if it has any, to the questions of a practice. */
+async function toPractice(page: Page) {
+  const choices = page.getByRole('group', { name: 'Choices' });
+  const next = page.getByRole('button', { name: /^(Next|Start practice)$/ });
+  for (let i = 0; i < 30; i++) {
+    await expect(choices.or(next).first()).toBeVisible();
+    if (await choices.isVisible()) break;
+    await next.click();
+  }
+  await arabicRound(page);
+}
+
+/** The round just played went with its state, and the database has it. */
+async function keptWhole(server: LateServer, subject: string, count: number) {
+  await expect.poll(() => server.applied.length).toBe(count);
+  const state = server.applied.at(-1)?.p_state;
+  expect(state).not.toBeNull();
+  expect(server.state(ADAM, subject)).toEqual(state);
+}
+
+test('Arabic: “Practice again” behind another device opens the newest, and that round is kept', async ({
+  page,
+}) => {
+  const server = lateServer();
+  await page.clock.setFixedTime('2026-11-02T12:00:00Z');
+  await visit(page, server);
+  await arabicLesson(page, async () => {});
+  await expect.poll(() => server.applied.length).toBe(1);
+  const elsewhere = { ...(server.state(ADAM, 'arabic') as object), sessions: 9 };
+  server.setState(ADAM, 'arabic', elsewhere);
+  const again = page.getByRole('button', { name: 'Practice again' });
+  // By keyboard: under a fixed clock a click reads as a double tap’s second.
+  await again.press('Enter');
+  await toPractice(page);
+  await expect.poll(() => server.applied.length).toBe(2);
+  expect(server.state(ADAM, 'arabic')).toEqual(elsewhere);
+
+  // By keyboard: under a fixed clock a click reads as a double tap’s second.
+  await again.press('Enter');
+  await openedAfresh(page);
+  await page.getByRole('button', { name: /^(Practice|Start from the beginning)$/ }).click();
+  await toPractice(page);
+  await keptWhole(server, 'arabic', 3);
+  expect(server.state(ADAM, 'arabic')).toMatchObject({ sessions: 10 });
+});
+
+test('Morse sending: “Key another” behind another device opens the newest, and that drill is kept', async ({
+  page,
+}) => {
+  const server = lateServer();
+  server.setState(ADAM, 'morse', MORSE);
+  await visit(page, server);
+  await page.goto('/signal-tower?open=sending');
+  const drill = async (meanwhile = async () => {}) => {
+    await page.getByRole('button', { name: 'Sit at the key' }).click();
+    await expect(page.getByText('Key this')).toBeVisible();
+    await meanwhile();
+    await page.keyboard.press('Space', { delay: 100 });
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(page.getByRole('heading', { name: 'Your fist' })).toBeVisible();
+  };
+  await drill(async () => void server.setState(ADAM, 'morse', { ...MORSE, runs: 9 }));
+  await expect.poll(() => server.applied.length).toBe(1);
+  expect(server.state(ADAM, 'morse')).toMatchObject({ runs: 9 });
+
+  await page.getByRole('button', { name: 'Key another' }).click();
+  await openedAfresh(page);
+  await drill();
+  await keptWhole(server, 'morse', 2);
+  expect(server.state(ADAM, 'morse')).toMatchObject({ runs: 9 });
+});
+
+test('Morse trial: “Try again” behind another device opens the newest, and that try is kept', async ({
+  page,
+}) => {
+  const server = lateServer();
+  const seed = morseSeed(MORSE_ROAD.findIndex((s) => s.id === 'trial:1')) as object;
+  server.setState(ADAM, 'morse', seed);
+  await page.clock.install();
+  await listenForMorse(page);
+  await lineEndsSoon(page, 1);
+  await visit(page, server);
+  await page.goto('/signal-tower?open=trial');
+  /** Nothing typed: the gate holds. */
+  const miss = async (meanwhile = async () => {}) => {
+    await page.getByRole('button', { name: 'Face the trial' }).click();
+    await expect(page.getByLabel('Run')).toBeVisible();
+    await meanwhile();
+    await expect(async () => {
+      await page.clock.runFor(10_000);
+      await expect(page.getByRole('heading', { name: 'The gate holds' })).toBeVisible({
+        timeout: 100,
+      });
+    }).toPass({ intervals: [100], timeout: 30_000 });
+  };
+  await miss(async () => void server.setState(ADAM, 'morse', { ...seed, runs: 9 }));
+  await expect.poll(() => server.applied.length).toBe(1);
+  expect(server.state(ADAM, 'morse')).toMatchObject({ runs: 9 });
+
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await openedAfresh(page);
+  await miss();
+  await keptWhole(server, 'morse', 2);
 });
