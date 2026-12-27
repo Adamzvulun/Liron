@@ -879,8 +879,6 @@ const FINGER = [
   [844, 390],
 ] as const;
 
-const HOUSE_OVER = ['900x670', '1024x768', '640x360'];
-
 interface Point {
   what: string;
   x: number;
@@ -1058,15 +1056,7 @@ for (const [width, height] of [...MOUSE, [1920, 1080] as const, ...FINGER]) {
         )),
         ...(await spots(board(id), `${id}’s board`, ['left', 0.5, 'right'], [0.12, 0.5, 0.88])),
       ];
-      // In the smaller windows the air around Your House’s sign lies over this one corner of the
-      // Notice Board’s board: nothing is drawn there, and the press is the House’s.
-      const theirs =
-        id === 'board' && HOUSE_OVER.includes(`${width}x${height}`)
-          ? points.filter((p) => p.what.endsWith('left end, 12% down'))
-          : [];
-      wrong.push(...(await pressed(page, '/house', theirs)));
-      const own = points.filter((p) => !theirs.includes(p));
-      wrong.push(...(await pressed(page, path, own)));
+      wrong.push(...(await pressed(page, path, points)));
     }
     expect.soft(wrong).toEqual([]);
 

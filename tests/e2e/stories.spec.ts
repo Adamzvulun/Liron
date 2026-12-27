@@ -291,11 +291,13 @@ for (const [off, on] of [
         .click();
     // Today's board changed at once, and still has three, so its chest can be earned.
     await expect(page).toHaveURL(/\/notice-board$/);
-    await expect(
-      quests(page)
-        .getByRole('link')
-        .filter({ hasText: /contract/i }),
-    ).toHaveCount(3);
+    const contracts = quests(page)
+      .locator('.hud__quest')
+      .filter({ hasText: /contract/i });
+    await expect(contracts).toHaveCount(3);
+    // Two lead to their places; the habit contract's is this board, so it is words (#1414).
+    await expect(contracts.and(page.getByRole('link'))).toHaveCount(2);
+    await expect(contracts.and(page.locator(':not(a)'))).toHaveText([/Habit contract/]);
     await quiet(page, off);
   });
 

@@ -200,7 +200,7 @@
                 "text": "Up to {friendSpots} friends stand in the square ({shortFriendSpots} on a phone held sideways, or in a small window wider than it is tall), and tapping one visits their house: their room as they arranged it. The letterbox in Your House lists all your friends."
               }
             ],
-            "place": "house"
+            "place": "house#fellowship"
           },
           {
             "id": "arena",

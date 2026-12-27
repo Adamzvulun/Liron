@@ -15,10 +15,12 @@ export function MilestoneProbe({
   api,
   onDone,
   onSkip,
+  onFail,
 }: {
   api: SubjectApi;
   onDone: (percent: number | null) => void;
   onSkip: () => void;
+  onFail: () => void;
 }) {
   const [questions, setQuestions] = useState<WordQuestion[] | null>(null);
   const [right, setRight] = useState(0);
@@ -34,7 +36,10 @@ export function MilestoneProbe({
         if (qs.length === 0) onDone(null);
         else setQuestions(qs);
       },
-      () => live && onSkip(),
+      (e: unknown) => {
+        console.warn('The check’s words couldn’t be loaded', e);
+        if (live) onFail();
+      },
     );
     return () => {
       live = false;

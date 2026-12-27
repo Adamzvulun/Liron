@@ -29,6 +29,8 @@ const COMPASS_AT = 0.62;
 export const TOP_BAR = 96;
 const HIGHEST = 350;
 const LOWEST = 1365;
+/** Screen px from the Caravanserai sign’s top down to its anchor, upright (measured). */
+const SIGN_ABOVE = 77;
 /** What each picture covers, in stage coordinates: left, top, width, height. */
 export const TALL_BOX = places.square.tall.box;
 export const WIDE_BOX = places.square.box;
@@ -46,18 +48,26 @@ export function stepBack(
   top = compassLow,
   /** Text larger than the app's own: signs that don't fit may then be slid to, down and up. */
   large = false,
+  /** How far down the top boards reach: larger text makes them taller (#1414). */
+  bar = TOP_BAR,
 ) {
   const [bx = 0, by = 0, bw = 0, bh = 0] = box;
   const scale = Math.max(width / shown, height / bh, width / bw);
+  // The highest sign’s top, down the stage in screen px. Signs keep their px on a narrow phone, so
+  // there it stands higher than HIGHEST (the Caravanserai’s, the tallest).
+  const highest = Math.min(HIGHEST * scale, UPRIGHT_SIGN_SPOTS.caravanserai.y * scale - SIGN_ABOVE);
   // How much further the view slides down, from the highest sign under the top to the lowest.
-  const more = large ? Math.max(0, TOP_BAR + (LOWEST - HIGHEST) * scale - height) : 0;
+  const more = large ? Math.max(0, bar + LOWEST * scale - highest - height) : 0;
+  // All fit: still none under the taller boards.
+  const clear = () => (large ? Math.max(top(height, scale), bar - highest) : top(height, scale));
   const within = (want: number, size: number, from: number, span: number) =>
     Math.min(Math.max(want, size - (from + span) * scale), -from * scale);
   return {
     scale,
     more,
+    bar,
     x: within(width / 2 - (STAGE.width / 2) * scale, width, bx, bw),
-    y: within(more ? TOP_BAR - HIGHEST * scale : top(height, scale), height + more, by, bh),
+    y: within(more ? bar - highest : clear(), height + more, by, bh),
   };
 }
 
