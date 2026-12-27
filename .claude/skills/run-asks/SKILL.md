@@ -62,6 +62,8 @@ Private repository `waymark-memory`, beside this one ([how it is checked](../../
 
 Save with `scripts/memory.sh save "<message>"`. Mend a wrong or missing fact at once, noting why it was missed. Daily, answer a `fact-checker`'s twenty questions from your head, and have them scored. Tell the dispatcher a dropping or flat score, for the day's change.
 
+**The chat clears itself** (Adam, 2026-12-27) at a compaction, if all is saved ([how](../../../docs/process/RUNNING.md)): it is told so, and goes on from *In flight* in `now.md`, not to a new chat. So keep there the step in hand and the next, whom you wait for, and what you promised. After each of the first three clearings a `fact-checker` writes twenty questions, at least five on the work in hand, from the sources and the chat's log from before it. Under 20 right: mend each fact at its source and ask it again before anything that can't be undone. Under 18 twice: take `clear-itself.sh` out of the settings, for the ordinary summary, and tell Adam.
+
 ## Work an ask (work session)
 
 With a part, steps 1 to 3 concern its `Next`, `Session`, *Decided for you* and `Part <n>: ready for the next session`. You never write the ask's body, and steps 4 to 6 aren't yours: a piece only Adam can move goes to the front desk as a question, and you do the others. When every piece left waits for him, write what for in `Next` and set `Session` to `none`; when none is left, close the part. Then tell the dispatcher and stop.
@@ -82,7 +84,7 @@ Taking over a piece, look for `claude/backup-<name>` first. If the branch lacks 
 
 ## Replace the front desk or the dispatcher
 
-The front desk after eight compactions, the dispatcher after two (Adam, 2026-12-26). The old chat works until step 5.
+The dispatcher after two compactions (Adam, 2026-12-26). The front desk only when it is dead or fails the fact checker, as its chat [clears itself](#the-front-desks-memory). The old chat works until step 5.
 
 1. **Old:** write what only you know in your memory, or as dispatcher in `Next` (public: leave out personal data and secrets, marking the gap): any message in flight word for word, each part marked done or not; an open question only if `decisions.md` shows no answer.
 2. **The front desk** opens the new chat, a dispatcher too (which asks: `Dispatcher: ready for the next one`): `create_session` as in [Open a work session](dispatching.md#open-a-work-session), with `tags` `["waymark", "front-desk"]` or `["waymark", "dispatcher"]`, `title` `Waymark · front desk (talk here)` or `Waymark · dispatcher (nothing to do here)`, and this prompt:
