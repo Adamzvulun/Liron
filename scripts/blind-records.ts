@@ -21,12 +21,14 @@ const MONTHS =
 const MAY_MARCH = /\b(?:May(?= +\d)|March)\b/g;
 const BRANCH = /(?<![.\w])claude\/[\w./-]*/gi;
 const HEX = /\b(?=\d*[a-f])[0-9a-f]{7,40}\b/gi;
+// A day written as digits only, also with a time after it, as in a migration's name.
+const STAMP = /(?<!\d)20[2-3]\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:\d{4}|\d{6})?(?!\d)/g;
 const SHORT_MONTH = 'Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept?|Oct|Nov|Dec';
 
 /** What may not be left in a record. Wider than what gets masked, so an unforeseen form stops it. */
 const LEAKS: [string, RegExp][] = [
   ['a date', /\d{4}-\d\d|\b(?:0\d|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/],
-  ['a date', /\b20[2-3]\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])\b/],
+  ['a date', new RegExp(STAMP.source)],
   ['a date', new RegExp(`\\b(?:${SHORT_MONTH})\\.? \\d|\\b\\d{1,2} (?:${SHORT_MONTH})\\b`)],
   ['an issue number', /#\s*\d/],
   ['a branch', new RegExp(BRANCH.source, 'i')],
@@ -85,6 +87,7 @@ function masker(day: string) {
         (sha) => label('c', sha),
       )
       .replace(/ run \d{8,}\b/g, '')
+      .replace(STAMP, 'a date')
       .replace(/\bv?\d+\.\d+\.\d+(?:-[\w.]+)?/g, 'a version')
       // Line numbers grow as a file does, and the number of test machines changes with time.
       .replace(/(\.[cm]?[jt]sx?):\d+(?::\d+)?/g, '$1')
@@ -213,11 +216,17 @@ export function blind(days: [Day, Day]) {
     waits: 'waits for a place',
     found: 'faults found after a merge, and which merge brought each red',
   };
+  const left = (Object.keys(out) as (keyof typeof out)[])
+    .filter((k) => out[k])
+    .map((k) => names[k]);
+  // The judges must not take what is missing for none. It never says which day lacked it.
+  const unjudged = `Left out of both records, so not to be judged: ${left.join('; ')}.`;
   const records = read.map(({ day, extra, summary, sections }) => {
     const m = masker(day);
     const work = rounds(sections.rounds, m, !out.reviews);
     const text = [
       'One day of the team’s work. Times are hours and minutes since its start. N- (issues and pull requests) and c- (commits) names are labels made for this record. A piece’s own counts are the day’s runs; a merged piece’s average counts all its runs.',
+      ...(left.length ? [unjudged] : []),
       ...(out.red ? [] : [m.mask(summary.red)]),
       m.mask(summary.runs).replace(/\d+(?= red run\(s\))/, String(work.reds)),
       ...(out.reviews ? [] : [m.mask(summary.reviews)]),
@@ -250,8 +259,7 @@ export function blind(days: [Day, Day]) {
     });
     return text;
   });
-  const left = (Object.keys(out) as (keyof typeof out)[]).filter((k) => out[k]);
-  return { records: records as [string, string], left: left.map((k) => names[k]) };
+  return { records: records as [string, string], left };
 }
 
 /** The path with the links of what already exists followed. */
@@ -275,9 +283,12 @@ function main() {
       'usage: node scripts/blind-records.ts <before-day> <after-day> --out <folder> --key <file> [--extra <before-file> <after-file>]',
     );
   const today = new Date().toISOString().slice(0, 10);
-  for (const day of [before, after])
+  for (const day of [before, after]) {
     if (new Date(Date.parse(day) || 0).toISOString().slice(0, 10) !== day || day >= today)
       throw new Error(`not a whole, finished UTC day (YYYY-MM-DD): ${day}`);
+    // Before the browser tests' second try why-lost calls their failures "cause unknown".
+    if (day < '2026-12-25') throw new Error(`days before 2026-12-25 don’t compare: ${day}`);
+  }
   if (before >= after) throw new Error('the before day must be earlier than the after day');
   const out = real(values.out);
   const key = real(values.key);
