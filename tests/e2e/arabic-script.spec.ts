@@ -48,6 +48,8 @@ test.describe('Arabic script lessons (#38–#41)', () => {
     await page.goto('/caravanserai');
     await openStation(page, 'Courtyard', /The scribe’s table/);
 
+    await page.getByRole('button', { name: 'Start from the beginning' }).click();
+
     // Meet: each of lesson 1's five letters, with its Hebrew bridge and four shapes.
     await expect(page.getByText('Meet a letter · 1 of 8')).toBeVisible();
     await expect(page.getByText('Like א', { exact: true })).toBeVisible();

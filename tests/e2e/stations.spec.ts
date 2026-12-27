@@ -61,7 +61,7 @@ for (const [name, path, state, rows, letters] of [
   [
     'the letter you meet',
     '/caravanserai?open=lesson',
-    { lesson: 1 },
+    { lesson: 1, sessions: 1 },
     [lessonWord(1, 'باب', 'door', 1)],
     '.arabic__big',
   ],
@@ -94,7 +94,7 @@ for (const [name, path, state, rows, letters] of [
 for (const width of [412, 1280])
   test(`the letter you meet stands in a square box at ${width} px (#997)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 839 });
-    await signedIn(page, [], [], { lesson: 1 }, [lessonWord(1, 'باب', 'door', 1)]);
+    await signedIn(page, [], [], { lesson: 1, sessions: 1 }, [lessonWord(1, 'باب', 'door', 1)]);
     await page.goto('/caravanserai?open=lesson');
     const box = page.locator('.arabic__big');
     // A letter first, then (five Nexts later) a vowel mark.
@@ -185,8 +185,11 @@ test('every step of a letter lesson fits at 200% text (#997)', async ({ page }) 
   test.setTimeout(120_000);
   await signedIn(page, [], [], null, letterWords);
   await page.goto('/caravanserai?open=lesson');
-  await expect(page.getByText('Meet a letter · 1 of 8')).toBeVisible();
+  const beginning = page.getByRole('button', { name: 'Start from the beginning' });
+  await expect(beginning).toBeVisible();
   await doubled(page);
+  await fits(page, 'start card');
+  await beginning.click();
   for (let i = 1; i <= 8; i++) {
     await expect(page.getByText(new RegExp(`^Meet .* · ${i} of 8$`))).toBeVisible();
     await fits(page, `meet ${i}`);
@@ -250,7 +253,7 @@ const across = (page: Page) =>
 
 test('at normal size a computer shows four letters across (#997)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await signedIn(page, [], [], null, letterWords);
+  await signedIn(page, [], [], { sessions: 1 }, letterWords);
   await page.goto('/caravanserai?open=lesson');
   for (let i = 1; i <= 8; i++) {
     await expect(page.getByText(new RegExp(`^Meet .* · ${i} of 8$`))).toBeVisible();

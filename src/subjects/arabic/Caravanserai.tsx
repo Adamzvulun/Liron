@@ -10,9 +10,11 @@ import { KeeperStep } from '../../core/road/KeeperStep.tsx';
 import { openArabic } from './open.tsx';
 import { arabicJourney } from './journey.tsx';
 import { useStation } from '../../core/station.ts';
+import { dropBackStep } from '../../core/ui/backStep.ts';
 import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { ScriptLesson } from './lesson/ScriptLesson.tsx';
 import { Trial } from './lesson/Trial.tsx';
+import { Entrance } from './lesson/Entrance.tsx';
 import { SkippedTrial } from './lesson/SkippedTrial.tsx';
 import { Slate } from './write/Slate.tsx';
 import { CoffeeCorner } from './phrases/CoffeeCorner.tsx';
@@ -49,6 +51,7 @@ const beat = (words: string): ReactNode => <ArabicText text={words} />;
 type View = 'hall' | CourtyardDoor;
 const DOORS: readonly CourtyardDoor[] = [
   'lesson',
+  'entrance',
   'listen',
   'read',
   'write',
@@ -70,7 +73,7 @@ const VIEWS: readonly View[] = ['hall', ...DOORS];
  * lesson, the fountain's listening, the storyteller's reading (#38–#41) and the Painted Sign
  * (#43), the slate's writing (#41), the coffee corner's phrases (#45) and the innkeeper's word
  * lessons (#160) with the regulars' trials (#161) and chats (E17). ?open=lesson (or listen, read, write, phrases,
- * words, trial, regular, echo, chat, gate, or skipped: the first trial a placed player was put
+ * words, trial, entrance (#1551), regular, echo, chat, gate, or skipped: the first trial a placed player was put
  * past) in the address goes straight there (for tests). For an
  * admin, &level=<n> adds the lesson, word chapter, regular's chapter or echo pair to open at;
  * anyone else's is ignored.
@@ -113,6 +116,8 @@ function Court({ api }: { api: SubjectApi }) {
   const [visited, setVisited] = useState('');
   const toHall = useCallback(() => show('hall'), [show]);
   const back = useCallback(() => window.history.back(), []);
+  // The entry a card holds open (“Start earlier”) goes first: one history step at a time.
+  const stepBack = useCallback(() => dropBackStep(over ? back : toHall), [over, back, toHall]);
   const card = cardFor(view);
   const firstVisit = card && <FirstVisit key={card.id} {...card} />;
   if (view === 'hall')
@@ -152,7 +157,7 @@ function Court({ api }: { api: SubjectApi }) {
     <>
       {firstVisit}
       <StationPicture place={pictureOf(view)} />
-      <StepBack to={over ? 'Your journey' : 'Caravanserai'} onBack={over ? back : toHall} />
+      <StepBack to={over ? 'Your journey' : 'Caravanserai'} onBack={stepBack} />
       {/* The road is inside, so it is read again too; a first-visit card is not. */}
       <RetryBoundary key={view}>
         <RoadGuide
@@ -167,6 +172,8 @@ function Court({ api }: { api: SubjectApi }) {
           <Fragment key={round}>
             {view === 'trial' ? (
               <Trial api={api} />
+            ) : view === 'entrance' ? (
+              <Entrance api={api} onLeave={toHall} />
             ) : view === 'skipped' ? (
               <SkippedTrial api={api} onLeave={over ? back : () => show('journey')} />
             ) : view === 'write' ? (
@@ -193,6 +200,7 @@ function Court({ api }: { api: SubjectApi }) {
                 key={view}
                 api={levelApi}
                 only={view === 'listen' || view === 'read' ? view : undefined}
+                onTest={view === 'lesson' ? () => go('entrance') : undefined}
               />
             )}
           </Fragment>

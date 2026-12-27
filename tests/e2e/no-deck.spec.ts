@@ -107,6 +107,7 @@ test.describe('an account without the deck (ADR 0050 §3)', () => {
     await page.goto('/caravanserai');
     await expect(page.getByText(/can’t read the deck/)).toHaveCount(0);
     await openStation(page, 'Courtyard', /The scribe’s table/);
+    await page.getByRole('button', { name: 'Start from the beginning' }).click();
     await expect(page.getByText('Meet a letter · 1 of 8')).toBeVisible();
   });
 });
