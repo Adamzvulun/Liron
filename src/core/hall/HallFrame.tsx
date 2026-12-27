@@ -172,12 +172,12 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
   const [roomPlaces] = useState(() => rooms.map((r) => r.place));
   useEffect(() => fetchPicturesAhead(roomPlaces), [roomPlaces]);
   // The loading screen's message icon (#1555) and way back go as the frame comes: the focus on
-  // either moves to this one's.
+  // either moves to this one's. Back from a station, the way back's focus is for the sign (below).
   useLayoutEffect(() => {
-    for (const spot of ['.message-icon', '.back'])
+    for (const spot of from ? ['.message-icon'] : ['.message-icon', '.back'])
       if (document.activeElement?.matches(`.place-screen > ${spot}`))
         document.querySelector<HTMLElement>(`.hall-frame ${spot}`)?.focus();
-  }, []);
+  }, [from]);
   // The sign may be gone (a trial passed): then the room's tab.
   useEffect(() => {
     if (!from) return;
