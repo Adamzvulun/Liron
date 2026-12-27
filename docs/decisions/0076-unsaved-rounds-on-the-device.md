@@ -23,6 +23,6 @@ A conflict is decided in the app: beside a kept state is the state it was built 
 - A reload, a switch of account and an emailed link no longer warn about a kept round, which stays for its owner. Signing out still does.
 - A newer save built on a kept state is compared the same way before it goes; a state this device sent itself, its answer lost, counts as its base.
 - “Forget this account” leaves its waiting rounds on the device until it signs in again. Chosen: forgetting is not signing out.
-- A screen still open with a state from before a conflict can write it later, as any open screen does today.
+- A screen still open with a state from before a conflict can write it over the newer one. Known and not yet solved.
 - Sign-out’s question doesn’t count what only a since-closed tab left, unless this page has loaded it.
 - While something waits, the open page tries again each minute: the server can be down while the browser says it is online.

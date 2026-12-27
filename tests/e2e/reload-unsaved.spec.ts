@@ -738,7 +738,7 @@ test('a kept round: “Try again” from the keyboard leaves the focus on the li
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-kept.png` });
   saveDown = false;
   await again.press('Enter');
-  const saved = page.getByRole('status').filter({ hasText: 'Your round is saved.' });
+  const saved = page.getByRole('status').filter({ hasText: 'It’s saved now.' });
   await expect(saved).toBeFocused();
   await expect(again).toHaveCount(0);
   if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-saved.png` });

@@ -416,7 +416,7 @@ test('Open starts an unfinished lesson as a first meeting, to its end, and nothi
   await expect(again).toBeVisible();
   await expect(page.getByRole('button', { name: 'Back to your journey' })).toHaveCount(0);
   await expect(page.locator('section.lesson')).not.toContainText(
-    /\bXP\b|passed|couldn’t be saved|isn’t saved yet/i,
+    /\bXP\b|passed|couldn’t be saved|Not saved yet/i,
   );
   await expect(page.getByRole('alert').filter({ hasText: /saved/i })).toHaveCount(0);
 

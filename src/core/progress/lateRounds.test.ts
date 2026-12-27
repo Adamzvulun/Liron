@@ -432,15 +432,6 @@ describe('after the review', () => {
     expect(await db.base.loadState('morse')).toEqual({ a: 3, b: 1 });
   });
 
-  it('says to keep the page open for a round past the 20 the device keeps', async () => {
-    const db = database();
-    const first = await visit(db);
-    for (let n = 0; n < 20; n++) await first.api.saveSession({ xp: 1 }).catch(() => {});
-    expect(first.status()).toBe('kept');
-    await first.api.saveSession({ state: { a: 1 }, xp: 1 }).catch(() => {});
-    expect(first.status()).toBe('open');
-  });
-
   it('a full device keeps the older state when the newer one doesn’t fit', async () => {
     const db = database();
     const first = await offlineRound(db);

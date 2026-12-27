@@ -1017,7 +1017,7 @@ test.describe('The key is in sight (#1557)', () => {
       await expect(page.getByRole('alert')).toHaveCount(0);
       await fail();
       const alert = page.getByRole('alert');
-      await expect(alert).toContainText('This round isn’t saved yet.');
+      await expect(alert).toContainText('Not saved yet.');
       const after = await key(page).boundingBox();
       expect
         .soft([after?.x, after?.y], 'where the key stands, before and after the alert')

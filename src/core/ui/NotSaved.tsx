@@ -40,8 +40,8 @@ export function NotSaved({ api }: { api: SubjectApi }) {
         <div className="lesson__warning not-saved">
           <p role="alert">
             {status === 'kept'
-              ? 'This round isn’t saved yet. It’s kept on this device and saves by itself when you’re back online.'
-              : 'This round isn’t saved yet. Keep this page open: it saves by itself when you’re back online.'}
+              ? 'Not saved yet. It’s kept on this device and saves by itself when you’re back online.'
+              : 'Not saved yet. Keep this page open: it saves by itself when you’re back online.'}
           </p>
           <Button
             kind="plain"
@@ -62,7 +62,7 @@ export function NotSaved({ api }: { api: SubjectApi }) {
         role="status"
         ref={line}
       >
-        {saved && 'Your round is saved.'}
+        {saved && 'It’s saved now.'}
       </p>
     </>
   );

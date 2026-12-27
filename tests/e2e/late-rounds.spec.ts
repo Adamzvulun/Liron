@@ -12,10 +12,9 @@ import { ADAM, besideKeeperInHall, playMorse, startArabic, who, WORDS } from './
 // it can (#1698): by itself, by “Try again”, or at the next visit, for its own account only.
 
 const UNSAVED =
-  'This round isn’t saved yet. It’s kept on this device and saves by itself when you’re back online.';
-const KEEP_OPEN =
-  'This round isn’t saved yet. Keep this page open: it saves by itself when you’re back online.';
-const SAVED = 'Your round is saved.';
+  'Not saved yet. It’s kept on this device and saves by itself when you’re back online.';
+const KEEP_OPEN = 'Not saved yet. Keep this page open: it saves by itself when you’re back online.';
+const SAVED = 'It’s saved now.';
 const KEY = `waymark-unsaved:${ADAM}`;
 /** A player two letters in, one run behind them. */
 const MORSE = { unlocked: 2, met: ['K', 'M'], runs: 1 };
@@ -292,7 +291,7 @@ test('with the page open, it saves by itself when the connection is back, and sa
 
 /** Nothing on the screen still says something is unsaved. */
 async function showsNoAlarm(page: Page) {
-  await expect(page.getByText(/isn’t saved yet|couldn’t be saved/)).toHaveCount(0);
+  await expect(page.getByText(/Not saved yet|couldn’t be saved/)).toHaveCount(0);
 }
 
 test('with no word from the browser, “Try again” saves it, once however it’s pressed', async ({
@@ -362,7 +361,7 @@ test('another account on the device never gets it, and its owner still has it', 
   await visit(other, server, { id: KEEPER_ID, name: 'Keeper' });
   await other.goto('/');
   await settled(other);
-  await expect(other.getByText(/isn’t saved yet/)).toHaveCount(0);
+  await expect(other.getByText(/Not saved yet/)).toHaveCount(0);
   await goOffline(other, server);
   await goOnline(other, server);
   await openTower(other);
@@ -411,6 +410,8 @@ test('switching accounts sends nothing under the other one, and switching back s
     'Switch anyway',
     async () => (await who(page)) === KEEPER_ID,
   );
+  // The keeper’s page is still loading: cut off now, it would never draw.
+  await settled(page);
   server.refuseSaves = false;
   const before = server.attempts.length;
   await goOffline(page, server);
@@ -568,6 +569,6 @@ for (const [what, value] of [
     await expect(page.getByRole('button', { name: /The scribe’s table/ })).toBeVisible();
     await page.waitForLoadState('networkidle');
     expect(server.attempts).toEqual([]);
-    await expect(page.getByText(/isn’t saved yet/)).toHaveCount(0);
+    await expect(page.getByText(/Not saved yet/)).toHaveCount(0);
   });
 }

@@ -98,7 +98,7 @@ test.describe('The Night Watch (#179)', () => {
     await page.getByRole('button', { name: 'Keep the watch' }).click();
     await keepWatch(page, (i) => words[i] ?? '');
     await expect(page.getByRole('heading', { name: 'Dawn, and nothing missed' })).toBeVisible();
-    await expect(page.getByText('This round isn’t saved yet.', { exact: false })).toBeVisible();
+    await expect(page.getByText('Not saved yet.', { exact: false })).toBeVisible();
 
     await page.getByRole('button', { name: 'Keep it again' }).click();
     await keepWatch(page, (i) => words[i] ?? '');

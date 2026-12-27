@@ -694,7 +694,7 @@ test('a review that can’t save says it is kept, and the next lesson’s save s
   };
   const warning = page.getByRole('alert');
   const notSaved =
-    'This round isn’t saved yet. It’s kept on this device and saves by itself when you’re back online.';
+    'Not saved yet. It’s kept on this device and saves by itself when you’re back online.';
   await sing();
   await expect(warning).toHaveText(notSaved);
 
@@ -753,7 +753,7 @@ test('after a review that can’t save, the Caravanserai’s “Try again” kee
   await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
   await page.locator('.arabic__choice').filter({ hasText: 'قمر' }).click();
   await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByRole('alert')).toContainText('This round isn’t saved yet.');
+  await expect(page.getByRole('alert')).toContainText('Not saved yet.');
 
   offline = true;
   await page.getByRole('button', { name: '← Caravanserai' }).click();

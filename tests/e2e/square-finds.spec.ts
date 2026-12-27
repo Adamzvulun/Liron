@@ -364,7 +364,7 @@ test('unsaved rounds in two other tabs: the warning speaks of tabs (#1414, 123)'
     await tab.getByRole('button', { name: 'Begin' }).click();
     for (const c of 'KMKMKK')
       await tab.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
-    await expect(tab.getByText('This round isn’t saved yet.')).toBeVisible({
+    await expect(tab.getByText('Not saved yet.')).toBeVisible({
       timeout: 20_000,
     });
   }

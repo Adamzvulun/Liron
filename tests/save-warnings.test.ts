@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 // off it by class, so every line about a save must wear one of them.
 const HIDDEN = ['lesson__warning', 'rankup__warning'];
 const ABOUT_A_SAVE =
-  /couldn’t be (saved|kept|removed)|couldn’t save|will be (kept|saved)|round will try again|isn’t saved yet|round is saved/i;
+  /couldn’t be (saved|kept|removed)|couldn’t save|will be (kept|saved)|round will try again|Not saved yet|It’s saved now/i;
 
 const root = join(import.meta.dirname, '..', 'src');
 const sources = ['subjects', 'core/ranks'].flatMap((dir) =>
@@ -41,6 +41,7 @@ it('every hall’s line about a save is one a page left behind takes away', () =
         bare.push(`${file}:${i + 1}: ${line.trim()}`);
     });
   }
+  // Eleven today: the halls share NotSaved’s three lines, so one going out of sight turns this red.
   expect(found).toBeGreaterThan(10);
   expect(bare).toEqual([]);
 });

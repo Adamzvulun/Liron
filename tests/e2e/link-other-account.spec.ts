@@ -22,9 +22,9 @@ const link = (type: string, id = KEEPER_ID) => {
 };
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const heading = (page: Page) => page.getByRole('heading', { name: 'Before you go on' });
-const warning = (page: Page, place: string) =>
+const warning = (page: Page) =>
   page.getByText(
-    `Your progress in another tab isn’t all saved yet, and opening this link now would lose it. Finish a lesson in the ${place} there to save it. This page then goes on by itself.`,
+    `Your progress in another tab isn’t all saved yet, and opening this link now would lose it. It saves by itself once you’re online. This page then goes on by itself.`,
   );
 const setPassword = (page: Page) => page.getByRole('heading', { name: 'Set your password' });
 const didntOpen = (page: Page) => page.getByRole('heading', { name: 'This link didn’t open' });
@@ -64,7 +64,7 @@ async function playShortRound(page: Page) {
 async function unsavedRun(page: Page) {
   const net = await cut(page);
   await playShortRound(page);
-  await expect(page.getByText('This round isn’t saved yet.')).toBeVisible();
+  await expect(page.getByText('Not saved yet.')).toBeVisible();
   return net;
 }
 
@@ -73,8 +73,8 @@ const mark = (page: Page) => page.evaluate(() => Object.assign(window, { stayed:
 const stayed = (page: Page) => page.evaluate(() => 'stayed' in window).catch(() => null);
 
 /** The question shows, and nothing has changed for the first tab. */
-async function asks(first: Page, other: Page, place: string) {
-  await expect(warning(other, place)).toBeVisible();
+async function asks(first: Page, other: Page) {
+  await expect(warning(other)).toBeVisible();
   await expect(heading(other)).toBeFocused();
   expect(await who(other)).toBe(ADAM);
   expect(await stayed(first)).toBe(true);
@@ -97,11 +97,11 @@ for (const type of ['recovery', 'invite']) {
     await mark(page);
     const stored = await other.context().storageState();
     await other.goto(link(type));
-    await asks(page, other, 'Signal Tower');
+    await asks(page, other);
     // Nothing is written while it asks, the link's token included.
     expect((await other.context().storageState()).origins).toEqual(stored.origins);
     await other.reload();
-    await asks(page, other, 'Signal Tower');
+    await asks(page, other);
 
     await button(other, 'Open the link anyway').click();
     await wentOn(page, other);
@@ -112,7 +112,7 @@ for (const type of ['recovery', 'invite']) {
     const other = await twoTabs(page);
     const net = await unsavedRun(page);
     await other.goto(link(type));
-    await expect(warning(other, 'Signal Tower')).toBeVisible();
+    await expect(warning(other)).toBeVisible();
     await mark(page);
 
     // The connection returns: the next round sends the kept one too.
@@ -129,10 +129,10 @@ test('it asks about an Arabic lesson that didn’t save', async ({ page }) => {
   await cut(page);
   await startArabic(page);
   await playArabic(page);
-  await expect(page.getByText(/isn’t saved yet/)).toBeVisible();
+  await expect(page.getByText(/Not saved yet/)).toBeVisible();
   await mark(page);
   await other.goto(link('recovery'));
-  await asks(page, other, 'Caravanserai');
+  await asks(page, other);
   await button(other, 'Open the link anyway').press('Enter');
   await wentOn(page, other);
 });
@@ -144,7 +144,7 @@ test('it asks about a half-done Morse run, and goes on once that is finished', a
   await page.locator('.lesson__key', { hasText: /^K$/ }).click();
   await mark(page);
   await other.goto(link('invite'));
-  await asks(page, other, 'Signal Tower');
+  await asks(page, other);
   for (const c of 'MKMKK')
     await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
   await wentOn(page, other);
@@ -156,7 +156,7 @@ test('it asks about a half-done Arabic lesson', async ({ page }) => {
   await page.getByRole('button', { name: 'Next' }).click();
   await mark(page);
   await other.goto(link('recovery'));
-  await asks(page, other, 'Caravanserai');
+  await asks(page, other);
 });
 
 test('the scribe’s table only just opened is nothing to ask about', async ({ page }) => {
@@ -185,7 +185,7 @@ test('a letter being met is nothing to ask about until one is answered', async (
   await page.getByRole('button', { name: 'K', exact: true }).click();
   await mark(page);
   await other.goto(link('recovery'));
-  await asks(page, other, 'Signal Tower');
+  await asks(page, other);
 });
 
 test('a run left half done is nothing to ask about', async ({ page }) => {
@@ -404,7 +404,7 @@ async function secondLink(page: Page) {
     });
   });
   await third.goto(link('invite', THIRD));
-  await expect(warning(third, 'Signal Tower')).toBeVisible();
+  await expect(warning(third)).toBeVisible();
   return third;
 }
 
@@ -412,7 +412,7 @@ async function secondLink(page: Page) {
 async function holdsItsLink(opened: Page, waiting: Page) {
   await waiting.evaluate(() => Object.assign(window, { letGo: true }));
   // No longer so: the tab with the unsaved run is gone.
-  await expect(warning(waiting, 'Signal Tower')).toHaveCount(0);
+  await expect(warning(waiting)).toHaveCount(0);
   expect(await who(opened)).toBe(KEEPER_ID);
   await expect(setPassword(opened)).toBeVisible();
   await expect(heading(waiting)).toBeVisible();
@@ -426,7 +426,7 @@ test('a second waiting link doesn’t take over by itself once one is opened', a
   const other = await twoTabs(page);
   await unsavedRun(page);
   await other.goto(link('recovery'));
-  await expect(warning(other, 'Signal Tower')).toBeVisible();
+  await expect(warning(other)).toBeVisible();
   const third = await secondLink(page);
   await button(other, 'Open the link anyway').click();
   await expect(setPassword(other)).toBeVisible();
@@ -439,7 +439,7 @@ test('a second waiting link doesn’t take over by itself once the run is saved'
   const other = await twoTabs(page);
   const net = await unsavedRun(page);
   await other.goto(link('recovery'));
-  await expect(warning(other, 'Signal Tower')).toBeVisible();
+  await expect(warning(other)).toBeVisible();
   const third = await secondLink(page);
   net.up = true;
   await go(page, '/');
@@ -471,7 +471,7 @@ async function pressedAndHeld(page: Page, nth: number) {
   await unsavedRun(page);
   const opening = await holdOpening(other, nth);
   await other.goto(link('recovery'));
-  await expect(warning(other, 'Signal Tower')).toBeVisible();
+  await expect(warning(other)).toBeVisible();
   const third = await secondLink(page);
   await button(other, 'Open the link anyway').click();
   await opening.held;
@@ -577,7 +577,7 @@ test('a link for the same account never asks the first tab for a password', asyn
   await expect(setPassword(other)).toBeVisible();
   await choosePassword(other);
   await expect(setPassword(page)).toHaveCount(0);
-  await expect(page.getByText('This round isn’t saved yet.')).toBeVisible();
+  await expect(page.getByText('Not saved yet.')).toBeVisible();
   expect(await stayed(page)).toBe(true);
 });
 
