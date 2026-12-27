@@ -2,7 +2,8 @@
 # Adam's asks are GitHub issues: open, labeled `ask`, opened by the repo's owner (the repo is
 # public, so other authors are ignored). State is a label (ask:working, ask:waiting, ask:parked,
 # none = in line); ask:first = Adam moved it up. The body holds his words and the lines
-# `- **Next:** …`, `- **Waits for:** …`, `- **Session:** session_…` (missing or `none` = nobody).
+# `- **Next:** …`, `- **Waits for:** …`, `- **Session:** session_…` (missing or `none` = nobody), and
+# `- **Rests until:** YYYY-MM-DD HH:MM UTC, for …` (keep-going.sh judges it).
 #
 # A further work chat has a `part` instead: an open issue labeled `part`, with the same Next and
 # Session lines; `claim` takes one too (scripts/parts.sh, which sources this file, reads them).
@@ -111,6 +112,7 @@ asks() {
                   elif $l | index("\($ask):working") then "working" else "open" end),
           first: ($l | index("\($ask):first") != null),
           body: (.body // ""), next: line("Next"), waits: line("Waits for"), pieces: line("Pieces"),
+          rests: line("Rests until"),
           session: (line("Session") | if . == "none" then "" else . end) }]
     | unique_by(.number)' <<<"$json"
 }
@@ -152,14 +154,14 @@ list)
   ;;
 front)
   all=$(asks) || die "can't read the issues"
-  jq -c "$front | select(. != null) | {number, title, state, next, session}" <<<"$all"
+  jq -c "$front | select(. != null) | {number, title, state, next, session, rests}" <<<"$all"
   ;;
 part) # the part this session has, if any (keep-going.sh)
   [ -n "${CLAUDE_CODE_REMOTE_SESSION_ID:-}" ] || die "no CLAUDE_CODE_REMOTE_SESSION_ID: can't name this session"
   all=$(asks "$part_label") || die "can't read the parts"
   jq -c --arg me "session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}" '
     [.[] | select((.session | split(" ")[0] // "" | sub("^cse_"; "session_")) == $me)][0]
-    | select(. != null) | {number, title, next, session}' <<<"$all"
+    | select(. != null) | {number, title, next, session, rests}' <<<"$all"
   ;;
 who) # the session the front desk’s or the dispatcher’s issue names; never an empty or a doubtful id
   case ${2:-} in

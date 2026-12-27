@@ -5,6 +5,7 @@
 # the front desk while there is no dispatcher’s issue) from stopping while the ask in front has
 # nobody. A dispatcher compacted twice, or a front desk eight times, is told to start its replacement.
 # A further work chat has a part instead of the ask (`asks.sh part`), and is kept on that.
+# One that waits for another chat may rest: its ask or part says until when, and what for (`rest`).
 # Where there is a memory (scripts/memory.sh), a chat also looks at it every two hours, here.
 # Exit 2 keeps the session going; the reason on stderr goes back to it.
 # No loop guard here: Claude Code itself lets a stop through after 8 refusals in a row.
@@ -86,6 +87,30 @@ next=$(jq -r .next <<<"$ask")
 session=$(jq -r .session <<<"$ask")
 [ "$role" != front-desk ] || [ "$(cat <&4)" = "$me" ] || exit 0
 
+# A work chat that waits for another may stop, when its ask or part ($1) says until when, at most 55
+# minutes ahead, and what for (skill run-asks). Otherwise it is held, and `unfit` says what is wrong
+# with a line that is there. The line is GitHub text: matched and compared, never run or printed.
+rest() {
+  local line until end now
+  unfit=
+  case $role in front-desk | dispatcher) return ;; esac
+  [ "$compactions" -lt 2 ] || return 0
+  line=$(jq -r '.rests // empty' <<<"$1")
+  [ -n "$line" ] || return 0
+  unfit='can’t be read (write `YYYY-MM-DD HH:MM UTC, for <what>`)'
+  [[ $line =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9]{2}:[0-9]{2})\ UTC($|,.*) ]] || return 0
+  until=${BASH_REMATCH[1]} line=${BASH_REMATCH[2]}
+  # A date that doesn't exist fails here, or comes back as another one.
+  end=$(date -u -d "$until UTC" +%s 2>/dev/null) && [ "$(date -u -d "@$end" '+%F %H:%M')" = "$until" ] || return 0
+  now=$(date +%s)
+  [[ $now =~ ^[0-9]+$ ]] || return 0
+  if ! [[ $line =~ ^,\ for\ .*[[:alnum:]] ]]; then unfit='names nothing to wait for after `for`'
+  elif [ "$end" -le "$now" ]; then unfit='has passed'
+  elif [ $((end - now)) -gt 3300 ]; then unfit='is more than 55 minutes ahead'
+  else note "resting until $until UTC"; fi
+}
+unfit_line() { [ -z "$unfit" ] || echo "The **Rests until** line doesn't let you stop: it $unfit."; }
+
 # A work session without the front ask may have a part: held on it, even with no ask in front.
 if [ "$session" != "$me" ] && [ "$role" = work ]; then
   part=$(cat <&3)
@@ -94,6 +119,7 @@ if [ "$session" != "$me" ] && [ "$role" = work ]; then
   elif [ -n "$part" ]; then
     p=$(jq -r .number <<<"$part")
     next=$(jq -r .next <<<"$part")
+    rest "$part"
     {
       echo "Part #$p still has work: $(jq -r .title <<<"$part")"
       echo "If your setup is incomplete, tell the dispatcher and stop."
@@ -101,6 +127,7 @@ if [ "$session" != "$me" ] && [ "$role" = work ]; then
       if [ "$compactions" -ge 2 ]; then
         echo "This session has been compacted $compactions times. Hand over at once: push, write Next so a session with no memory can go on from it, set Session to \`none\`, and send the dispatcher \`Part $p: ready for the next session\`. Keep only the pieces the skill names. Never open it yourself (skill \`run-asks\`)."
       else
+        unfit_line
         echo "Do the next step. If every piece left waits for Adam, write what for in Next, set Session to \`none\` and tell the dispatcher; if it is done, close the part and tell the dispatcher (skill \`run-asks\`)."
       fi
     } >&2
@@ -110,6 +137,7 @@ fi
 [ -n "$ask" ] || exit 0
 
 if [ "$session" = "$me" ]; then
+  rest "$ask"
   {
     echo "Ask #$n still has work: $title"
     echo "If your setup is incomplete, tell the dispatcher and stop."
@@ -117,6 +145,7 @@ if [ "$session" = "$me" ]; then
     if [ "$compactions" -ge 2 ]; then
       echo "This session has been compacted $compactions times. Hand over at once: push, write Next so a session with no memory can go on from it, set Session to \`none\`, and send the dispatcher \`Ask $n: ready for the next session\`. Keep only the pieces the skill names. Never open it yourself (skill \`run-asks\`)."
     else
+      unfit_line
       echo "Do the next step. If only Adam can move it, label it \`ask:waiting\` with a **Waits for** line and send the front desk the question; if it is done, close it with proof and send the front desk the report (skill \`run-asks\`)."
     fi
   } >&2
