@@ -339,14 +339,17 @@ def wanted(t, p):
 
 
 def open_path(strokes, q=2):
-    s, cx, cy = '', 0, 0
-    num = lambda v: str(v) if v < 0 or s[-1:] in 'mlz' or not s else f' {v}'
+    todo = []
     for p in strokes:
         r = np.round((p + [X0, Y0]) / q).astype(int)
         r = [t for i, t in enumerate(r) if i == 0 or (t != r[i - 1]).any()]
-        if len(r) < 2:
-            continue
-        shut = (np.abs(r[0] - r[-1]) <= 1).all() and len(r) > 3
+        if len(r) > 1:
+            todo.append((r, (np.abs(r[0] - r[-1]) <= 1).all() and len(r) > 3))
+    s, cx, cy = '', 0, 0
+    num = lambda v: str(v) if v < 0 or s[-1:] in 'mlz' or not s else f' {v}'
+    while todo:
+        # The nearest one next: short jumps pack smaller. Each keeps its own direction, so it is drawn the same.
+        r, shut = todo.pop(min(range(len(todo)), key=lambda i: math.dist(todo[i][0][0], (cx, cy))))
         s += 'm'
         s += num(int(r[0][0] - cx))
         s += num(int(r[0][1] - cy))

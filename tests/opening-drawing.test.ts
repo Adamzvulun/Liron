@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { brotliCompressSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import places from '../src/assets/places/places.json';
 
@@ -104,4 +105,9 @@ it('draws the compass where you stand (#1619)', () => {
   // You stand 22 px in front of the compass's middle.
   expect(Math.abs(youX - middle(0))).toBeLessThan(5);
   expect(Math.abs(youY - middle(1) - 22)).toBeLessThan(5);
+});
+
+// It comes with every page, before the app: draw.py orders the strokes to pack small (8.6 kB before).
+it('stays small on the way to the player (#1620)', () => {
+  expect(brotliCompressSync(html).length).toBeLessThan(8200);
 });
