@@ -3,7 +3,7 @@
 // gets the ordinary hall at the same address.
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { expect, fadesDone, lineEndsSoon, pastDoubleTap, test } from './fixtures.ts';
+import { expect, fadesDone, lineEndsSoon, pastDoubleTap, roundOver, test } from './fixtures.ts';
 import {
   deckWord,
   FAKE_SUPABASE_URL,
@@ -659,6 +659,23 @@ test('a rush under Open claims no best', async ({ page }) => {
   await rush(sent);
   await expect(page.getByText(/^Score [1-9]\d* · /)).toBeVisible();
   await expect(page.locator('.words__result')).not.toContainText(/new best|your best/i);
+});
+
+test('a recognition round under Open claims no best', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await page.clock.install();
+  await signIn(page);
+  await page.goto('/signal-tower?step=lamp-fades&run=short');
+  await expect(page.getByText(OPENED)).toBeVisible();
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: 'Start round' }).click();
+  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+  await page.getByLabel('Letter keys').getByRole('button', { name: 'K', exact: true }).click();
+  await roundOver(page);
+  await expect(page.locator('.lesson__score .lesson__keys')).toHaveText(/^\+\d+ XP$/);
 });
 
 test('a step the account can’t use says why, with the way back', async ({ page }) => {

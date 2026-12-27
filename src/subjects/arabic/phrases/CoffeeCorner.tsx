@@ -7,6 +7,7 @@ import { endsSentence, longChoices, seeded } from '../lesson/questions.ts';
 import { useAudio } from '../lesson/useAudio.ts';
 import { SoundNotice } from '../lesson/Sound.tsx';
 import { useSound, type Play } from '../lesson/useSound.ts';
+import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
 import { DECK } from '../words.ts';
 import {
   PHRASE_SETS,
@@ -238,7 +239,11 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
             {!(before && phrases.every((p) => progress.phrasesMet.includes(p.id))) && (
               <Button
                 kind={phrases.every((p) => progress.phrasesMet.includes(p.id)) ? 'plain' : 'main'}
-                onClick={() => setStage({ kind: 'meet', index: 0 })}
+                onClick={() => {
+                  // At large text the card’s “Next” comes under a second tap (#1412).
+                  guardTap();
+                  setStage({ kind: 'meet', index: 0 });
+                }}
               >
                 Meet the phrases
               </Button>
@@ -440,6 +445,10 @@ function Understand({
   const sound = useSound(rawPlay);
   const { play } = sound;
   const [picked, setPicked] = useState<string | null>(null);
+  // “Next” takes the focus: not for the Enter that answered, still held (#1412).
+  useEffect(() => {
+    if (picked !== null) guardPage(true);
+  }, [picked]);
   const { phrase } = question;
   const deaf = picked === null && sound.deaf([phrase.audio]);
   useEffect(() => {

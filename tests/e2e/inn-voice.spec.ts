@@ -1,5 +1,5 @@
 import { onChromium } from './engine.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
 // Say your line at the inn (E17, ADR 0014, 0038), with Chromium's fake microphone (a beep)
@@ -39,6 +39,7 @@ test('say your line: Whisper writes it in the box, and you send it', async ({ pa
   expect(heard).toBe(0);
 
   await page.getByRole('button', { name: '🎙 Say your line' }).click();
+  await pastDoubleTap(page); // the line is said before it is stopped
   await page.getByRole('button', { name: '■ Stop' }).click();
   await expect(page.getByLabel('Your line, in Arabic')).toHaveValue('منيح الحمد لله');
   expect(heard).toBe(1);
@@ -62,12 +63,15 @@ test('when the listening fails, yours or everyone’s, it says so and you can ty
   await page.goto('/caravanserai?open=chat');
   await page.getByRole('button', { name: /Salim the carter/ }).click();
   await page.getByRole('button', { name: '🎙 Say your line' }).click();
+  await pastDoubleTap(page); // the line is said before it is stopped
   await page.getByRole('button', { name: '■ Stop' }).click();
   await expect(page.getByText('That’s all the listening for today.')).toBeVisible();
   await expect(page.getByLabel('Your line, in Arabic')).toHaveValue('');
 
   error = 'site-limit';
+  await pastDoubleTap(page); // the notice is read before trying again
   await page.getByRole('button', { name: '🎙 Say your line' }).click();
+  await pastDoubleTap(page); // the line is said before it is stopped
   await page.getByRole('button', { name: '■ Stop' }).click();
   await expect(page.getByText('The listening is used up for everyone today.')).toBeVisible();
   await expect(page.getByLabel('Your line, in Arabic')).toBeEditable();

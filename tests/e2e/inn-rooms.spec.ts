@@ -268,6 +268,7 @@ test.describe('Go', () => {
     for (const from of [COURT, COMMON] as const) {
       await tab(page, from).click();
       await go(page).click();
+      await page.getByRole('button', { name: 'Start from the beginning' }).click();
       await expect(page.getByText('Meet a letter · 1 of 8')).toBeVisible();
       await wayBack(page).click();
       await inRoom(page, COURT);
@@ -350,6 +351,7 @@ test.describe('the rank and the story', () => {
     await tab(page, COMMON).click();
     await page.getByRole('button', { name: CHAPTER_1, exact: true }).click();
     await page.getByRole('button', { name: /^Next: Sit at the scribe’s table/ }).click();
+    await page.getByRole('button', { name: 'Start from the beginning' }).click();
     await expect(page.getByText('Meet a letter · 1 of 8')).toBeVisible();
     await wayBack(page).click();
     await inRoom(page, COURT);
@@ -533,6 +535,7 @@ test.describe('what can be missing', () => {
     await page.route('**/*.avif', (route) => route.abort());
     await hall(page, null);
     await sign(page, 'The scribe’s table').click();
+    await page.getByRole('button', { name: 'Start from the beginning' }).click();
     await expect(page.getByText('Meet a letter · 1 of 8')).toBeVisible();
   });
 });

@@ -941,7 +941,8 @@ test('going back on a slow line: the scribe’s table opened at once waits, then
   await press(page, sign(page, /The scribe’s table/));
   await expect(page.getByText('Lighting the lamps…')).toBeVisible();
   save();
-  // Lesson 1’s first card.
+  // Nothing is left of being placed, so lesson 1’s start card, then its first card.
+  await press(page, button(page, 'Start from the beginning'));
   await expect(page.getByText('ألف · alif')).toBeVisible();
   await playOn(page, answerLetters, true, page.locator('.arabic__pct'));
   await expect.poll(() => states(calls).length).toBeGreaterThan(1);
