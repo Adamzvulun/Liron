@@ -48,8 +48,9 @@ refs=$(git -C "$root" for-each-ref --no-merged="origin/$dev_branch" \
 left=''
 while read -r name sha at; do
   [ -n "$name" ] || continue
-  # Not work: the pulses and places.sh’s line, the test before a merge, and the archives of branches.
-  [[ ! ${name#"$branch_prefix"} =~ ^((pulse|premerge|archive)-|places$) ]] || continue
+  # Not work: the pulses, places.sh’s line, the verdicts, the test before a merge, and the archives
+  # of branches.
+  [[ ! ${name#"$branch_prefix"} =~ ^((pulse|premerge|archive)-|(places|verdicts)$) ]] || continue
   tree=$(git -C "$root" merge-tree --write-tree --allow-unrelated-histories "origin/$dev_branch" "$sha")
   case $? in
   0) [ "$tree" != "$whole" ] || continue ;;
