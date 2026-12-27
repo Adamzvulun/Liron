@@ -90,7 +90,7 @@ The front desk after eight compactions, the dispatcher after two (Adam, 2026-12-
    ```
    You are Waymark's next <front desk | dispatcher>. The old one is session <id>; your issue is #<the open one labeled front-desk | dispatcher>.
 
-   1. Check your setup: a "Session setup:" line is in your context, and the Agent tool offers CLAUDE.md's seven agents.
+   1. Check your setup: a "Session setup:" line is in your context, and the Agent tool offers every agent of CLAUDE.md's team.
    2. Put the private repository waymark-memory (same owner) beside this checkout and run scripts/memory.sh show 9000.
    3. Read .claude/CLAUDE.md, docs/process/STATUS.md, the skill run-asks and your issue.
    4. Send the old chat your setup line, or what is missing. Until it writes "take over", change nothing and answer its questions from what you have read.

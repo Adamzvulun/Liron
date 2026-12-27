@@ -16,7 +16,7 @@ You run the work, never build ([Who hears what](SKILL.md#who-hears-what)). Handl
    ```
    You are a work session for Waymark. Your ask is issue #<n>.
 
-   1. Check your setup: a "Session setup:" line is in your context, and the Agent tool offers the seven agents of CLAUDE.md's team. If anything is missing, send_message what is missing to the id scripts/asks.sh who dispatcher prints, and stop.
+   1. Check your setup: a "Session setup:" line is in your context, and the Agent tool offers every agent of CLAUDE.md's team. If anything is missing, send_message what is missing to the id scripts/asks.sh who dispatcher prints, and stop.
    2. Run git pull origin dev, then scripts/asks.sh claim <n>.
    3. Read .claude/CLAUDE.md, docs/process/STATUS.md, the skill run-asks (Who hears what; Work an ask), and the issue: Adam's words, Decided for you, Next, and its epics.
    4. Send the dispatcher two lines: the setup line, and what you do first. Then go on without waiting. After that, message only as Who hears what says.

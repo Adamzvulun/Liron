@@ -24,7 +24,7 @@ const panning = (el: Element) => el.clientWidth < 900 && el.clientHeight > el.cl
  * `frame` is the element whose shape picks the layout, the view itself by default. A view whose
  * size depends on the layout needs another, or each choice undoes itself (#1132).
  */
-export function useStage(startX: number, frame?: Element) {
+export function useStage(startX: number, frame?: Element, marked = false) {
   const ref = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({
     scale: 1,
@@ -53,7 +53,7 @@ export function useStage(startX: number, frame?: Element) {
       const under = hud ? hud.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0;
       const bar = Math.max(TOP_BAR, Math.ceil(under));
       const fit = upright
-        ? stepBack(w, h, pan ? UPRIGHT_SHOWN : STAGE.width, TALL_BOX, undefined, large, bar)
+        ? stepBack(w, h, pan ? UPRIGHT_SHOWN : STAGE.width, TALL_BOX, undefined, large, bar, marked)
         : { ...wideFit(w, h), bar: TOP_BAR };
       const words = pan ? fit.scale : wordScale(w, h);
       const next = pan
@@ -80,7 +80,7 @@ export function useStage(startX: number, frame?: Element) {
     observer.observe(el);
     if (hud) observer.observe(hud);
     return () => observer.disconnect();
-  }, [frame]);
+  }, [frame, marked]);
   // Keep the same spot in the middle when the scale changes (the bar loading below shrinks the
   // view); start at `startX`.
   const center = useRef(startX);
