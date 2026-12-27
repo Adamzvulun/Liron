@@ -457,7 +457,8 @@ describe('--zone', () => {
     return spawnSync(process.execPath, [script, '--zone', base, 'HEAD'], {
       cwd: r.dir,
       encoding: 'utf8',
-      env: { ...process.env, TZ: 'UTC' },
+      // A run meant to fail: at GitHub, Vitest would write it into the job’s own summary.
+      env: { ...process.env, TZ: 'UTC', GITHUB_STEP_SUMMARY: '', GITHUB_OUTPUT: '' },
     });
   };
 
@@ -481,6 +482,12 @@ describe('--zone', () => {
   it('is run by ci.yml on a pull request into dev, in the check job', () => {
     const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
     const check = ci.slice(ci.indexOf('\n  check:'), ci.indexOf('\n  planted:'));
-    expect(check).toContain("node scripts/red-then-green.ts --zone 'HEAD^1' HEAD");
+    expect(check).toContain(
+      "- if: ${{ !cancelled() && steps.unit.outcome != 'skipped' && github.event_name == 'pull_request' && github.base_ref != 'main' }}\n" +
+        '        run: |\n' +
+        "          git rev-parse -q --verify 'HEAD^2' >/dev/null ||\n" +
+        '            { echo "::error::HEAD is not the pull request\'s merge commit"; exit 1; }\n' +
+        "          node scripts/red-then-green.ts --zone 'HEAD^1' HEAD\n",
+    );
   });
 });

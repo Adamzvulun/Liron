@@ -39,8 +39,15 @@ function checkout() {
   copyFileSync(join(root, 'scripts/planted-bugs.sh'), join(repo, 'scripts/real-planted.sh'));
   put(
     'scripts/planted-bugs.sh',
-    `[ "$1" = --moved ] && exec bash "$(dirname "$0")/real-planted.sh" "$@"
+    `if [ "$1" = --moved ]; then
+  [ "$FAIL" = moved ] && exit 1
+  exec bash "$(dirname "$0")/real-planted.sh" "$@"
+fi
 echo "planted-bugs $*" >>"${dir}/calls"
+if [ "$FAIL" = crash ]; then
+  echo 'the error Stryker died of'
+  echo 'Planted bugs: a Stryker run failed (its output is above).'; exit 1
+fi
 if [ -n "$FAIL" ] && echo "planted-bugs $*" | grep -qE "$FAIL"; then
   echo 'LOW  src/core/player/market.ts: 89.29% (floor 91%)'; exit 1
 fi
@@ -241,6 +248,22 @@ describe('before-push.sh', () => {
     put('src/core/player/market.ts', 'x\n');
     const { out, code } = run('^planted-bugs');
     expect(out).toContain('LOW  src/core/player/market.ts: 89.29% (floor 91%)');
+    expect(out).toContain('Failed: planted bugs\n');
+    expect(code).toBe(1);
+  });
+
+  it('shows the end of the log when a Stryker run crashes', () => {
+    const { put, run } = checkout();
+    put('src/core/player/market.ts', 'x\n');
+    const { out, code } = run('crash');
+    expect(out).toContain('the error Stryker died of');
+    expect(out).toContain('Planted bugs: a Stryker run failed');
+    expect(code).toBe(1);
+  });
+
+  it('fails when the files the change can move can’t be listed', () => {
+    const { run } = checkout();
+    const { out, code } = run('moved');
     expect(out).toContain('Failed: planted bugs\n');
     expect(code).toBe(1);
   });

@@ -99,7 +99,7 @@ if ! picked=$(moved); then
   echo 'FAILED  planted bugs: could not tell which files the change can move'
   failed+=('planted bugs')
 elif [ -n "$picked" ]; then
-  step 'planted bugs' '^(LOW |Planted bugs:)' planted
+  step 'planted bugs' '^LOW ' planted
 fi
 
 echo
