@@ -316,6 +316,111 @@ describe('memory.sh check and save', () => {
     clean(repo);
   });
 
+  // Runs the command `push` printed, as a chat would.
+  const runRemedy = (repo: ReturnType<typeof setup>, out: string, memory = repo.memory) => {
+    const remedy = /^to join them: (.*)$/m.exec(out)?.[1] ?? 'exit 9';
+    const env = {
+      PATH: `${join(repo.base, 'bin')}:${process.env.PATH}`,
+      HOME: repo.base,
+      WAYMARK_MEMORY: memory,
+    };
+    return spawnSync('bash', ['-c', remedy], { cwd: repo.dir, env, encoding: 'utf8' });
+  };
+
+  it('quotes the folder and the file in the commands it prints', () => {
+    const file = "history/it's a b.md";
+    const repo = setup({ [file]: 'old\n' });
+    const memory = join(repo.base, "the desk's memory");
+    clone(repo.origin, memory);
+    commit(other(repo), { [file]: 'theirs\n' });
+    writeFileSync(join(memory, file), 'mine\n');
+    const out = repo.runWith({ WAYMARK_MEMORY: memory }, 'asked', '1', '0', '0');
+    const shown = /theirs: (git .*)$/m.exec(out.stdout)?.[1] ?? 'exit 9';
+    expect(spawnSync('bash', ['-c', shown], { encoding: 'utf8' }).stdout).toBe('theirs\n');
+    const joined = runRemedy(repo, out.stdout, memory);
+    expect(joined.status, joined.stdout + joined.stderr).toBe(0);
+    expect(readFileSync(join(memory, file), 'utf8')).toBe('theirs\n');
+    expect(readFileSync(join(memory, `${file}.mine`), 'utf8')).toBe('mine\n');
+  });
+
+  const F = 'history/a.md';
+  it.each([
+    // what: the file at the start, theirs, ours; null is no file.
+    ['we deleted it', 'old\n', 'theirs\n', null],
+    ['both added it', null, 'theirs\n', 'mine\n'],
+    ['they deleted it', 'old\n', null, 'mine\n'],
+  ])('prints a remedy that works when %s', (_, start, theirs, mine) => {
+    const repo = setup(start === null ? {} : { [F]: start });
+    const dir = other(repo);
+    if (theirs === null) {
+      git(dir, 'rm', '-q', F);
+      commit(dir, {});
+    } else commit(dir, { [F]: theirs });
+    if (mine === null) rmSync(join(repo.memory, F));
+    else repo.write(F, mine);
+    const out = repo.run('save', 'x');
+    expect(out.stdout).toContain(
+      theirs === null ? `the other chat deleted ${F}` : `the other chat changed ${F} too`,
+    );
+    const joined = runRemedy(repo, out.stdout);
+    expect(joined.status, joined.stdout + joined.stderr).toBe(0);
+    expect(existsSync(join(repo.memory, F)) ? repo.read(F) : null).toBe(theirs);
+    if (mine !== null) expect(repo.read(`${F}.mine`)).toBe(mine);
+    expect(repo.run('save', 'joined').status).toBe(0);
+    clean(repo);
+  });
+
+  it('never overwrites an earlier copy set aside', () => {
+    const repo = setup();
+    repo.write('now.md.mine', 'earlier\n');
+    commit(other(repo), { 'now.md': 'theirs\n' });
+    repo.write('now.md', 'mine\n');
+    const out = repo.run('save', 'x').stdout;
+    expect(runRemedy(repo, out).status).toBe(0);
+    expect(repo.read('now.md.mine')).toBe('earlier\n');
+    expect(repo.read('now.md.2.mine')).toBe('mine\n');
+    // Run again, it stops: nothing is moved onto the copy.
+    repo.write('now.md', 'later\n');
+    expect(runRemedy(repo, out).status).not.toBe(0);
+    expect(repo.read('now.md.2.mine')).toBe('mine\n');
+    expect(repo.read('now.md')).toBe('later\n');
+  });
+
+  it.each(['the rebase', 'the join without the folder', 'the commit of the rest'])(
+    'says the two chats’ commits can’t be joined when %s fails',
+    (which) => {
+      const repo = setup({ [F]: 'old\n' });
+      const edited = which !== 'the commit of the rest';
+      commit(other(repo), {
+        'decisions.md': OLD + entry(2, 'theirs'),
+        ...(which === 'the rebase' ? {} : { [F]: 'theirs\n' }),
+      });
+      // An old entry changed and committed by hand can't be appended to theirs.
+      if (edited) {
+        repo.write('decisions.md', OLD.replace('green', 'red'));
+        git(repo.memory, 'commit', '-q', '-a', '-m', 'by hand');
+      }
+      if (which === 'the join without the folder') repo.write(F, 'mine\n');
+      if (which === 'the commit of the rest') {
+        repo.write(F, 'mine\n');
+        git(repo.memory, 'commit', '-q', '-a', '-m', 'mine');
+        writeFileSync(
+          join(repo.memory, '.git', 'hooks', 'commit-msg'),
+          '#!/bin/sh\n! grep -q "^All but" "$1"\n',
+          { mode: 0o755 },
+        );
+        repo.write('history/b.md', 'b\n');
+        git(repo.memory, 'add', 'history/b.md');
+        git(repo.memory, 'commit', '-q', '-m', 'b');
+      }
+      const out = repo.run('asked', '1', '0', '0');
+      expect(out.status).toBe(2);
+      expect(out.stdout).toContain('commits can’t be joined. Nothing is lost');
+      expect(out.stdout).not.toContain('reached');
+      expect(git(repo.memory, 'status')).not.toContain('rebas');
+    },
+  );
+
   it('keeps our now.md when both chats committed one, and says how to join them', () => {
     const repo = setup();
     commit(other(repo), { 'now.md': 'theirs\n' });
@@ -328,10 +433,7 @@ describe('memory.sh check and save', () => {
     expect(repo.pushed('decisions.md')).toBe(OLD + entry(1, 'mine'));
     expect(repo.read('now.md')).toBe('mine\n');
     clean(repo);
-    // The printed remedy, as a chat would run it.
-    const remedy = /^to join them: (.*)$/m.exec(out.stdout)?.[1] ?? 'exit 9';
-    const env = { PATH: `${join(repo.base, 'bin')}:${process.env.PATH}`, HOME: repo.base };
-    const joined = spawnSync('bash', ['-c', remedy], { cwd: repo.dir, env, encoding: 'utf8' });
+    const joined = runRemedy(repo, out.stdout);
     expect(joined.status, joined.stdout + joined.stderr).toBe(0);
     expect(repo.read('now.md')).toBe('theirs\n');
     expect(repo.read('now.md.mine')).toBe('mine\n');

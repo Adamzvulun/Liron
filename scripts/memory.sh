@@ -62,7 +62,7 @@ look_at_pages() {
     unknown+="unknown: $memory is not a git checkout, so decisions.md has nothing to be compared with"$'\n'
   elif g cat-file -e HEAD:decisions.md 2>/dev/null &&
     ! cmp -s <(g show HEAD:decisions.md) <(head -c "$(g cat-file -s HEAD:decisions.md)" "$memory/decisions.md" 2>/dev/null); then
-    old_faults="decisions.md no longer begins with what was saved: it is only added to (see: git -C $memory diff decisions.md)"$'\n'
+    old_faults="decisions.md no longer begins with what was saved: it is only added to (see: git -C $(printf %q "$memory") diff decisions.md)"$'\n'
   fi
 }
 
@@ -73,12 +73,14 @@ changed() { g diff --name-only --no-renames "$@" | sort; }
 # The lines in both lists, without the two files that merge by themselves.
 both() { comm -12 <(echo "$1") <(echo "$2") | grep -vxF -e "$LOG" -e decisions.md; }
 
+unjoined() { echo "not pushed: the two chats’ commits can’t be joined. Nothing is lost: yours are in $memory, theirs in origin/$1."; }
+
 # Pushes what is committed. A lost race takes the other chat’s commits in first: the log’s lines from
 # both sides are kept, and so are the entries of decisions.md. Any other file both changed is taken
 # out of our commits and left in the folder as it is, for a person to join; the files themselves are
 # never written. Returns 0 all pushed, 3 all but such a file, 1 not pushed.
 push() {
-  local branch line f theirs dirty apart files tree merged
+  local branch line f theirs dirty apart files tree merged dir aside n
   branch=$(g symbolic-ref -q --short HEAD) || { echo "not pushed: $memory is on no branch"; return 1; }
   for line in "info/attributes:$LOG merge=union" 'info/attributes:decisions.md merge=append' \
     'info/exclude:*.mine' 'info/exclude:.merge_file_*'; do
@@ -90,7 +92,7 @@ push() {
     remote fetch -q origin "$branch" || break
     theirs=$(changed HEAD...FETCH_HEAD)
     if [ -n "$old_faults" ] && grep -qxF decisions.md <<<"$theirs" && ! g diff --quiet HEAD -- decisions.md; then
-      echo "not pushed: the other chat added to decisions.md, and yours changes an old entry. Put the old entries back (git -C $memory diff decisions.md), then save again."
+      echo "not pushed: the other chat added to decisions.md, and yours changes an old entry. Put the old entries back (git -C $(printf %q "$memory") diff decisions.md), then save again."
       return 1
     fi
     apart=$(both "$theirs" "$(changed FETCH_HEAD...HEAD)")
@@ -98,27 +100,40 @@ push() {
       mapfile -t files <<<"$apart"
       # Only the branch and the index move. A time limit on the caller must not stop it halfway.
       (trap '' TERM && g reset -q --soft "$(g merge-base HEAD FETCH_HEAD)" && g reset -q -- "${files[@]}" &&
-        { g diff --cached --quiet || g commit -q -m 'All but what the other chat changed too'; }) || break
+        { g diff --cached --quiet || g commit -q -m 'All but what the other chat changed too'; }) ||
+        { unjoined "$branch"; return 1; }
     fi
     dirty=$({ changed HEAD; g ls-files -o --exclude-standard; } | sort -u)
     if [ -z "$(comm -12 <(echo "$theirs") <(echo "$dirty") | grep -vxF "$LOG")" ]; then
       # A time limit on the caller must not leave a rebase half done.
       (trap '' TERM && g "${APPEND[@]}" rebase -q --autostash FETCH_HEAD) >/dev/null 2>&1 ||
-        { g rebase --abort 2>/dev/null; break; }
+        { g rebase --abort 2>/dev/null; unjoined "$branch"; return 1; }
       continue
     fi
     # The other chat changed a file that isn’t committed here: join the commits without the folder.
     if ! g merge-base --is-ancestor HEAD FETCH_HEAD; then
       tree=$(g "${APPEND[@]}" merge-tree --write-tree FETCH_HEAD HEAD) &&
-        merged=$(g commit-tree "$tree" -p FETCH_HEAD -p HEAD -m 'Both chats’ commits') || break
+        merged=$(g commit-tree "$tree" -p FETCH_HEAD -p HEAD -m 'Both chats’ commits') ||
+        { unjoined "$branch"; return 1; }
       remote push -q origin "$merged:refs/heads/$branch" 2>/dev/null || continue
     fi
     apart=$(both "$theirs" "$dirty")
     [ -n "$apart" ] || return 0
+    dir=$(printf %q "$memory")
     while IFS= read -r f; do
-      echo "not saved: the other chat changed $f too. Yours is in the folder as it was; theirs: git -C $memory show origin/$branch:$f"
-      echo "to join them: (cd '$memory' && test ! -e '$f.mine' && mv '$f' '$f.mine' && git checkout -q -- '$f') && scripts/memory.sh save 'theirs taken in'"
-      echo "then write what is yours from $f.mine into $f, delete $f.mine and save."
+      # A free name, checked again when the command runs: an earlier copy is never overwritten.
+      aside=$f.mine n=1
+      while [ -e "$memory/$aside" ]; do n=$((n + 1)) aside=$f.$n.mine; done
+      if g cat-file -e "FETCH_HEAD:$f" 2>/dev/null; then
+        echo "not saved: the other chat changed $f too. Yours is in the folder as it was; theirs: git -C $dir show $(printf %q "origin/$branch:$f")"
+      else
+        echo "not saved: the other chat deleted $f, which you changed. Yours is in the folder as it was."
+      fi
+      # Restoring ours first lets the save bring theirs in, a deletion too. We may have no file to move
+      # (deleted or renamed here) or none to restore (new on both sides).
+      printf 'to join them: (cd %s && { [ ! -e %q ] || { [ ! -e %q ] && mv %q %q; }; } && { git checkout -q -- %q 2>/dev/null || :; }) && scripts/memory.sh save %s\n' \
+        "$dir" "$f" "$aside" "$f" "$aside" "$f" "'theirs taken in'"
+      echo "then make $f say what both meant (yours, if you still had it, is in $aside), delete $aside and save."
     done <<<"$apart"
     return 3
   done
