@@ -53,8 +53,8 @@ export function cellsUnder(p: Placed, def: PieceDef): Cell[] {
  * With the roof unread there is no telling what stands up there: every piece that may, and isn’t
  * downstairs, is kept out of the room’s tray.
  */
-export function maybeUpThere(owned: readonly string[], downstairs: Layout): string[] {
-  const here = new Set(downstairs.pieces.map((p) => p.id));
+export function maybeUpThere(owned: readonly string[], ...downstairs: (Layout | null)[]): string[] {
+  const here = new Set(downstairs.flatMap((room) => room?.pieces.map((p) => p.id) ?? []));
   return [...ownedPieces(owned, 'roof').keys()].filter((id) => !here.has(id));
 }
 

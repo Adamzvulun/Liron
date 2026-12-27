@@ -178,7 +178,7 @@ export function CornerDecorate({
   layout: Layout;
   owned: readonly string[];
   elsewhere: readonly string[];
-  roofUnread?: boolean;
+  roofUnread?: boolean | 'loading';
   /** The walking room's: each picture's address, in or failed, and what to set on its image. */
   pictures: Readonly<Record<string, boolean>>;
   picture: (href: string) => SVGProps<SVGImageElement>;
@@ -373,6 +373,8 @@ export function CornerDecorate({
 
   const click = (e: MouseEvent<HTMLDivElement>) => {
     pressing.current = false;
+    // While Done is on its way the room takes no moves: the answer would drop them (#1441).
+    if (saving) return;
     // In the room only the second press of a double tap is dropped: a third, or a quick tap after
     // setting down, counts on past 2 and is taken.
     if ((e.detail > 0 && drag.current?.moved) || e.detail === 2) return;
@@ -430,7 +432,7 @@ export function CornerDecorate({
 
   const key = (e: KeyboardEvent) => {
     pressing.current = false;
-    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    if (saving || e.altKey || e.ctrlKey || e.metaKey) return;
     if (held && (e.key === 'r' || e.key === 'R')) return d.spin();
     if (e.target === e.currentTarget && held && (e.key === 'Enter' || e.key === ' ')) {
       e.preventDefault();
@@ -598,9 +600,14 @@ export function CornerDecorate({
 
   return (
     <main
+      // A held Enter presses once: not again on what the focus goes to next (#1458).
+      onKeyDownCapture={(e) => {
+        if (e.repeat && e.key === 'Enter' && (e.target as Element).closest('button'))
+          e.preventDefault();
+      }}
       className="corner corner--decorating"
       onKeyDown={(e) => {
-        if (e.key === 'Escape') putBack();
+        if (e.key === 'Escape' && !saving) putBack();
       }}
     >
       <div className="deco__head">
@@ -793,17 +800,17 @@ export function CornerDecorate({
           )}
           <div className="deco__actions deco__actions--piece">
             {d.turnable && held && (
-              <Button kind="plain" onClick={d.spin}>
+              <Button kind="plain" busy={saving} onClick={d.spin}>
                 Turn {the(held.def)}
               </Button>
             )}
             {held && d.storable && (
-              <Button kind="plain" onClick={(e) => first(e) && store(e.detail > 0)}>
+              <Button kind="plain" busy={saving} onClick={(e) => first(e) && store(e.detail > 0)}>
                 Store {the(held.def)}
               </Button>
             )}
             {held && (
-              <Button kind="plain" onClick={(e) => first(e) && putBack()}>
+              <Button kind="plain" busy={saving} onClick={(e) => first(e) && putBack()}>
                 Put it back
               </Button>
             )}
@@ -825,7 +832,13 @@ export function CornerDecorate({
           </p>
           {/* Scrolls by itself, so the tray keeps its place while the line above is shown. */}
           <div className="deco__more">
-            <StylePickers styles={d.styles} draft={draft} onPick={d.setStyle} samples={samples} />
+            <StylePickers
+              styles={d.styles}
+              draft={draft}
+              onPick={d.setStyle}
+              samples={samples}
+              waits={saving}
+            />
             <Panel title="In the tray">
               <div ref={tray}>
                 {(sampleRoof || samples.length > 0) && <SampleNote roof={sampleRoof} />}
@@ -837,6 +850,7 @@ export function CornerDecorate({
                       <li key={def.id}>
                         <Button
                           kind="plain"
+                          busy={saving}
                           data-id={def.id}
                           onClick={(e) => {
                             if (!first(e)) return;

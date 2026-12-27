@@ -52,8 +52,9 @@ const figure = (page: Page) => scene(page).locator('g[data-facing]');
 const walkGroup = (page: Page) => page.getByRole('group', { name: /^Your room, seen/ });
 /** The one gold button: what the figure stands beside. */
 const gold = (page: Page) => page.locator('.corner .btn--main');
-const listButton = (page: Page) => page.getByRole('button', { name: 'In this room', exact: true });
-const list = (page: Page) => page.getByRole('navigation', { name: 'In this room' });
+const listButton = (page: Page) =>
+  page.getByRole('button', { name: /^(In this room|On the roof)$/ });
+const list = (page: Page) => page.getByRole('navigation', { name: /^(In this room|On the roof)$/ });
 const dialog = (page: Page, name: string) => page.getByRole('dialog', { name });
 const back = (page: Page, name: string) =>
   dialog(page, name).getByRole('button', { name: 'Back to the room' });

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { wireWaiting } from '../../../core/fellowship/sampleWords.ts';
 import { Link } from '../../../core/Link.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
-import type { WireLink, WireState } from '../../../core/fellowship/wire.ts';
+import type { KeyEdge, WireLink, WireState } from '../../../core/fellowship/wire.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { decode, START_DIT_MS, type Mark } from '../send/decoder.ts';
@@ -24,7 +24,7 @@ const FRIEND_PITCH = 760;
  * other's key as it happens. Pick a friend, open the line; when they open theirs, you're on.
  */
 export function Wire({ api }: { api: SubjectApi }) {
-  const audio = useDeskAudio();
+  const audio = useDeskAudio(true);
   const [friends, setFriends] = useState<Friend[] | null>(null);
   const [friend, setFriend] = useState<Friend | null>(null);
   const [failed, setFailed] = useState(false);
@@ -147,17 +147,27 @@ function Line({
   useEffect(() => {
     const playback = new Playback();
     const timers = new Set<ReturnType<typeof setTimeout>>();
+    // In the order they came: a timer of no delay can run before an earlier one that is due, so
+    // each timer plays the oldest edge still waiting, not the one it was set for.
+    const waiting: { edge: KeyEdge; at: number }[] = [];
     const l = api.wire.open(friend.id, {
       onState: setState,
       onEdge: (edge) => {
         const arrived = performance.now();
         const at = playback.at(edge, arrived);
+        waiting.push({ edge, at });
         const timer = setTimeout(
           () => {
             timers.delete(timer);
+            const next = waiting.shift();
+            if (!next) return;
+            const { edge, at } = next;
             if (edge.down) friendTone()?.down();
             else friendTone()?.up();
-            setMarks([...playback.sound(edge, performance.now())]);
+            // The planned time, not now: a late timer mustn’t change what the friend keyed (#1631).
+            // shortcut: the sound still starts with the timer; schedule it on the audio clock
+            // if a busy device’s tone is heard to stumble.
+            setMarks([...playback.sound(edge, at)]);
             setHeld(playback.held);
           },
           Math.max(0, at - arrived),

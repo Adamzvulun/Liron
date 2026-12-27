@@ -178,8 +178,8 @@ export function InnChat({ api }: { api: SubjectApi }) {
   const [coach, setCoach] = useState<'idle' | 'asking' | 'failed' | { over: string } | CoachTip[]>(
     'idle',
   );
-  /** Whether the Coach's tips are saved: only then does it say so. */
   const replay = usePlayingAgain() !== null;
+  /** Whether the Coach's tips are saved: only then does it say so. */
   const [kept, setKept] = useState(false);
   /** Review items due now (only the Coach's `tip:` ones matter here). */
   const [due, setDue] = useState<readonly { itemId: string }[]>([]);

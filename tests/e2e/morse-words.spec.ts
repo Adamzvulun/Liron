@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { MORSE_CHARS } from '../../src/subjects/morse/code.ts';
+import { expect, lineEndsSoon, test } from './fixtures.ts';
 import { signedIn, type SubjectCall } from './fake-supabase.ts';
+import { doubleOntoResult } from './second-tap.ts';
 import { hiddenKeys, PHONES } from './phone-keys.ts';
 
 /** Presses `key` the moment `words` are first drawn, before anything that runs after painting. */
@@ -299,4 +301,39 @@ test.describe('the keys hold still at the first letter typed (#1374)', () => {
             .evaluate((box) => box.scrollHeight - box.clientHeight);
           expect(cut).toBeLessThanOrEqual(0);
         });
+});
+
+// The Long Copy’s “Answer it” stands where the result’s button comes on a small phone (#1412).
+test.describe('the Long Copy’s “Answer it”, pressed twice (#1412)', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 640 } });
+
+  for (const by of ['finger', 'mouse'])
+    test(`by ${by}: the result stays to be read, and a later press goes on`, async ({ page }) => {
+      let saves = 0;
+      page.on('request', (r) => {
+        if (r.url().endsWith('/rpc/save_session')) saves++;
+      });
+      const met = MORSE_CHARS.map((c) => c.char);
+      await signedIn(page, [], [], {
+        unlocked: met.length,
+        met,
+        trials: [1],
+        charWpm: 25,
+        effWpm: 25,
+        rungs: [22, 25],
+      });
+      await lineEndsSoon(page, 3);
+      // The same line every time: where the result’s button comes hangs on how long its words are.
+      await page.addInitScript(() => (Math.random = () => 0));
+      await page.goto('/signal-tower?open=words');
+      await page.getByRole('button', { name: 'Start a Long Copy' }).click();
+      await expect(page.locator('fieldset')).toHaveCount(3, { timeout: 30_000 });
+      for (const question of await page.locator('fieldset').all())
+        await question.getByRole('radio').first().check({ force: true });
+      const done = page.getByText(/^[0-3] of 3 right$/);
+      const answer = page.getByRole('button', { name: 'Answer it' });
+      await doubleOntoResult(page, answer, done, by === 'finger');
+      await expect(page.getByRole('heading', { name: 'Practice your letters' })).toBeVisible();
+      expect(saves).toBe(1);
+    });
 });
