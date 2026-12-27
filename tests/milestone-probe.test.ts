@@ -9,8 +9,8 @@ describe('the Arabic probe is a measurement', () => {
     join(import.meta.dirname, '..', 'src', 'subjects', 'arabic', 'MilestoneProbe.tsx'),
     'utf8',
   );
-  it('calls only loadState and privateContent on its api', () => {
+  it('calls only peek and privateContent on its api', () => {
     const used = [...source.matchAll(/\bapi\.(\w+)/g)].map((m) => m[1]);
-    expect([...new Set(used)].sort()).toEqual(['loadState', 'privateContent']);
+    expect([...new Set(used)].sort()).toEqual(['peek', 'privateContent']);
   });
 });

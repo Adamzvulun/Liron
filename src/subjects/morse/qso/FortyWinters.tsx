@@ -24,6 +24,7 @@ import {
   type FinaleMessage,
   type FinaleResult,
 } from './fortyWinters.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import '../lesson/lesson.css';
 import '../send/send.css';
 import './qso.css';
@@ -31,6 +32,7 @@ import '../../../core/city/finale.css';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import './finale.css';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 // Forty Winters (tasks 4.2 and 4.3; ADR 0047): the Silent Beacon's last step. Hear the far voice
 // once, answer three questions about what it said, key the reply; then the finale screen. The
@@ -48,6 +50,7 @@ const SHORT =
   typeof location !== 'undefined' && new URLSearchParams(location.search).get('run') === 'short';
 
 export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => void }) {
+  const afresh = useAfresh();
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -72,6 +75,7 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
   if (!progress) return <p className="lesson__loading">Climbing to the lantern room…</p>;
 
   const begin = () => {
+    if (afresh()) return;
     void audio()?.tone.unlock();
     const message = pickMessage(last.current);
     last.current = message.id;
@@ -89,24 +93,17 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
       result,
       xp: first ? FINALE_XP.pass : FINALE_XP.try,
     });
-    // The pass is kept only once it is saved: a retry after a failed save must still send the
-    // finale's event, or the lens and the title would never come.
+    // At once: a save that fails is kept and sent again, with its event (#1698).
+    setProgress(next);
     reportFinale(api, progress, next, result, (lessonNow() - s.started) / 1000).then(
-      () => {
-        setProgress(next);
-        setSaveFailed(false);
-      },
+      () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
   };
 
   return (
     <section className="lesson send qso finale" aria-label={FINALE_STORY.title}>
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          Your night at the key couldn’t be saved. Check your connection and try again.
-        </p>
-      )}
+      {saveFailed && <NotSaved api={api} />}
       {stage.kind === 'intro' && (
         <Intro ready={finaleOpen(progress)} passed={finalePassed(progress)} onBegin={begin} />
       )}

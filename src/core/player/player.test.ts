@@ -945,3 +945,19 @@ describe('the player’s achievements and title (#177)', () => {
     expect(player.getSnapshot().wallet?.gold).toBe(120);
   });
 });
+
+it('a save paid while the records load stays on the screen (#1698)', async () => {
+  const store = memoryStore();
+  const before = await store.wallet();
+  const stale = { ...before };
+  let answer = () => {};
+  const player = createPlayer({
+    ...store,
+    wallet: () => new Promise((done) => (answer = () => done({ ...stale }))),
+  });
+  const loading = player.load();
+  player.applyAward(await store.record('morse', 7, 0));
+  answer();
+  await loading;
+  expect(player.getSnapshot().wallet?.xp).toBe(stale.xp + 7);
+});

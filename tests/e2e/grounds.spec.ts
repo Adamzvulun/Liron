@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { fakeSupabase, signedIn } from './fake-supabase.ts';
+import { drawing } from './opening.ts';
 
 // No blue backgrounds (#313, docs/design/grounds.md): every screen stands on wood, stone, earth
 // or cobbles, never on a plain blue. Each screen is photographed and its ground is sampled on a
@@ -131,7 +132,12 @@ test('no screen stands on a blue background', async ({ page, context }) => {
       await page.setViewportSize({ width, height: width === 320 ? 640 : 720 });
     for (const route of ROUTES) {
       await page.goto(route);
-      await expect(page.locator('main, .city').first()).toBeVisible();
+      // The opening drawing is gone and something of the page stands. A hall’s `main` is an empty
+      // box once its frame (fixed to the window) is up, so the frame counts too.
+      await expect(drawing(page)).toHaveCount(0);
+      await expect(
+        page.locator('main, .city, .hall-frame').filter({ visible: true }).first(),
+      ).toBeVisible();
       await page.waitForLoadState('networkidle');
       // The square and the two halls can be all painting: no ground need be on top there.
       // '/nowhere' is the gate's picture: the sign-in test below samples it for blue.

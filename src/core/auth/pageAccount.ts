@@ -8,6 +8,12 @@ import { needsNewPassword } from './config.ts';
 let owner = '';
 /** This page's account; '' until it has one. */
 export const pageOwner = () => owner;
+const waiting: (() => void)[] = [];
+/** Calls `run` once the page has its account, at once if it has. */
+export function onceOwned(run: () => void): void {
+  if (owner) run();
+  else waiting.push(run);
+}
 /** True once the device has another account than this page's: the page can save nothing more. */
 let behind = false;
 export const leftBehind = () => behind;
@@ -30,7 +36,10 @@ export function watchLost(tell: () => void): () => void {
  * the page starts afresh, unless its own switch is running, which reloads by itself.
  */
 export function isPageAccount(userId: string): boolean {
-  owner ||= userId;
+  if (!owner && userId) {
+    owner = userId;
+    waiting.splice(0).forEach((run) => run());
+  }
   if (userId === owner) return true;
   if (!isSwitching()) {
     behind = true;

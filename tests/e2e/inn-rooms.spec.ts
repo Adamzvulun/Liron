@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, test, fadesDone } from './fixtures.ts';
+import { expect, test, fadesDone, pastDoubleTap } from './fixtures.ts';
 import {
   deckWord,
   GREETINGS,
@@ -301,6 +301,7 @@ test.describe('a locked sign', () => {
       const panel = page.getByRole('dialog', { name: title });
       await expect(panel.getByText('Not open yet')).toBeVisible();
       await expect(panel).toContainText(why);
+      await pastDoubleTap(page);
       await panel.getByRole('button', { name: 'Close' }).click();
       await expect(panel).toHaveCount(0);
       await inRoom(page, COMMON);

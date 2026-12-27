@@ -24,6 +24,7 @@ import {
   type QsoStep,
 } from './farStation.ts';
 import { HearTurn, KeyTurn, type Copies as TurnCopies, Quoted } from './Turns.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import '../lesson/lesson.css';
 import '../send/send.css';
 import './qso.css';
@@ -32,6 +33,7 @@ import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 // The Radio Room (#178): the Far Station, the Operator's trial. A whole contact, turn by turn:
 // hear the far station and copy it, answer with the key, and so on to its SK. The rules are in
@@ -60,6 +62,7 @@ type Stage =
 
 /** `onRoom` goes to the Radio Room itself (review, 2026-11-15: its button led back here). */
 export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => void }) {
+  const afresh = useAfresh();
   const replay = usePlayingAgain() !== null;
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
@@ -84,6 +87,7 @@ export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => vo
   if (!progress) return <p className="lesson__loading">Warming up the radio…</p>;
 
   const begin = () => {
+    if (afresh()) return;
     void audio()?.tone.unlock();
     setStage({
       kind: 'qso',
@@ -113,26 +117,24 @@ export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => vo
       xp: first ? FAR_XP.pass : FAR_XP.try,
     });
     const seconds = (lessonNow() - s.started) / 1000;
-    // The pass is kept only once it is saved: a retry after a failed save must still send the
-    // rank trial's event, or its gear would never come.
+    // At once: a save that fails is kept and sent again, with its event (#1698).
+    setProgress(next);
     reportFar(api, progress, next, result, seconds).then(
-      () => {
-        setProgress(next);
-        setSaveFailed(false);
-      },
+      () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
   };
 
   return (
     <section className="lesson send qso" aria-label="The Radio Room">
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your contact couldn’t be saved. Check your connection and try again.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
       {stage.kind === 'intro' && (
         <Intro ready={farOpen(progress)} passed={farPassed(progress)} onBegin={begin} />
       )}
