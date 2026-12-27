@@ -22,6 +22,6 @@ The database, not the page, decides whether an older state may be written (migra
 - A late round counts for the day it arrives. “Older” goes by the devices’ clocks.
 - Every waiting round is held, with no cap. Blocked or full storage: it waits in the open page, and the screen says to keep it open.
 - A reload, a switch of account and an emailed link no longer warn about a kept round, which stays for its owner; signing out still does. “Forget this account” leaves it on the device too: forgetting is not signing out.
-- Sign-out’s question doesn’t count what only a since-closed tab left, unless this page has loaded it.
+- Sign-out also asks about what only a since-closed tab left. An open tab that hasn’t loaded it says to reload, which sends it.
 - While something waits, the open page tries again each minute.
 - What is still left, rarer or on today’s site too, is in [#1709](https://github.com/Adamzvulun/Liron/issues/1709).
