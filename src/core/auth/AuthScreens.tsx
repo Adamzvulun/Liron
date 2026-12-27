@@ -251,7 +251,8 @@ export function WaitingLinkScreen({
             ) : (
               <>
                 Your progress in another tab isn’t all saved yet, and opening this link now would
-                lose it. It saves by itself once you’re online. This page then goes on by itself.
+                lose it. Finish any round or chat you have open there. It then saves by itself once
+                you’re online, and this page goes on by itself.
               </>
             )}
           </p>

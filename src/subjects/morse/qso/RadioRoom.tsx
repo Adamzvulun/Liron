@@ -46,6 +46,7 @@ import './qso.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 // The Radio Room on the air (E16): after the Far Station, a few operators call CQ each day. Pick
 // one, work the contact turn by turn, and it goes in your logbook. Rules in onAir.ts, the band's
@@ -91,6 +92,7 @@ type Stage =
     };
 
 export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void }) {
+  const afresh = useAfresh();
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -129,7 +131,7 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void 
   const station = stationOf(progress.radio);
 
   const answer = (op: Operator) => {
-    if (!station) return;
+    if (!station || afresh()) return;
     void audio()?.tone.unlock();
     const worked = workedWith(progress.radio, op.id);
     const contact = makeContact(op, station, worked > 0);

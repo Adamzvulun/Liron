@@ -19,7 +19,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const played = { unlocked: 2, met: ['K', 'M'], runs: 1 };
 
 const WARNING = (doing: string) =>
-  `Your progress in another tab isn’t all saved yet, and ${doing} now would lose it. It saves by itself once you’re online.`;
+  `Your progress in another tab isn’t all saved yet, and ${doing} now would lose it. Finish any round or chat you have open there. It then saves by itself once you’re online.`;
 
 /** Copies a short run in the Signal Tower; returns once its save is on its way. */
 async function playShortRound(page: Page) {
@@ -162,7 +162,7 @@ test('with a round unsaved in each tab, the question names both', async ({ page 
   await button(settings, 'Sign out').click();
   await expect(
     settings.getByText(
-      'Your progress isn’t all saved yet, and signing out now would lose it. It saves by itself once you’re online.',
+      'Your progress isn’t all saved yet, and signing out now would lose it. Finish any round or chat you have open in another tab. It then saves by itself once you’re online.',
     ),
   ).toBeVisible();
 });

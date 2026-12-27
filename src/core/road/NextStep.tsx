@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from 'react';
 import { HALL_DOOR } from './road.ts';
-import { RoadHereContext, type RoadHere, type RoadReading } from './roadHere.ts';
+import { RoadHereContext, useAfresh, type RoadHere, type RoadReading } from './roadHere.ts';
 import { PlayAgainButtons } from './PlayAgainButtons.tsx';
 import { usePlayingAgain } from './replay.ts';
 import { Button } from '../ui/Button.tsx';
@@ -133,6 +133,7 @@ export function NextStep({
 }) {
   const here = useContext(RoadHereContext);
   const playing = usePlayingAgain();
+  const afresh = useAfresh();
   const [now, setNow] = useState<RoadReading | null>(null);
   /** The steps this screen announces, fixed when it reads the road (it tells the hall, below). */
   const [finished, setFinished] = useState<RoadReading['done'] | null>(null);
@@ -186,8 +187,8 @@ export function NextStep({
       <Button
         className="road-next__go"
         onClick={() => {
-          // Behind another device: the door opens afresh, with the newest progress.
-          if (door !== here.view || !onHere || here.stale?.()) return here.go(door);
+          if (door !== here.view || !onHere) return here.go(door);
+          if (afresh()) return;
           onHere();
           here.again();
         }}
@@ -213,7 +214,7 @@ export function NextStep({
       {again && (
         <Button
           onClick={() => {
-            if (here?.stale?.()) return here.go(here.view);
+            if (afresh()) return;
             onHere?.();
             here?.again();
           }}

@@ -63,6 +63,19 @@ test.describe('Guild ranks (#174)', () => {
     expect(sent).toHaveLength(1);
   });
 
+  test('a rank that didn’t get through says it saves by itself', async ({ page }) => {
+    await signedIn(page, [], [], { lesson: 8, done: true, guest: true });
+    await page.route('**/rpc/save_session_on', (route) =>
+      route.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await page.goto('/caravanserai');
+    const card = page.getByRole('dialog', { name: 'Guest' });
+    await card.getByRole('button', { name: 'Take the rank' }).click();
+    await expect(card.getByRole('alert')).toHaveText(
+      'Not saved yet. Your rank saves by itself once you’re online.',
+    );
+  });
+
   test('the Beacon’s Answer passed makes you a Listener', async ({ page }) => {
     const sent = saves(page);
     const koch = 'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X';

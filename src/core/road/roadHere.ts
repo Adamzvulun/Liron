@@ -1,6 +1,6 @@
 // What a station's result screen needs to know to offer the road's next step
 // (docs/game/the-road.md §6): given by the hall around it, read by <NextStep>.
-import { createContext } from 'react';
+import { createContext, useCallback, useContext } from 'react';
 import type { ReactNode } from 'react';
 import type { RoadAnswer, RoadStep } from './road.ts';
 
@@ -34,3 +34,16 @@ export interface RoadHere {
 }
 
 export const RoadHereContext = createContext<RoadHere | null>(null);
+
+/**
+ * Ask before a screen starts its next round by itself: behind another device (#1698) its door
+ * opens afresh instead, with the newest progress, and this answers true.
+ */
+export function useAfresh() {
+  const here = useContext(RoadHereContext);
+  return useCallback(() => {
+    if (!here?.stale?.()) return false;
+    here.go(here.view);
+    return true;
+  }, [here]);
+}

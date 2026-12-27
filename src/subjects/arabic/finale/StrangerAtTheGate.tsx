@@ -40,6 +40,7 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 import './stranger.css';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 // The Stranger at the Gate (tasks 4.2 and 4.3; ADR 0047): the Long Road In's last chapter. Read
 // the guest book, write the stranger's name, tell the table your story; then the finale screen.
@@ -88,6 +89,7 @@ export function StrangerAtTheGate({
   /** Opens "Sit and talk": the table is never empty (the daily loop, docs/game/the-road.md §6). */
   onTable?: () => void;
 }) {
+  const afresh = useAfresh();
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -125,6 +127,7 @@ export function StrangerAtTheGate({
   };
 
   const begin = () => {
+    if (afresh()) return;
     const started = lessonNow();
     loadOwnSentences().then(
       (sentences) => {

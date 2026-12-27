@@ -40,6 +40,7 @@ import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { spaceIsForButton } from '../../../core/ui/spaceKey.ts';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 // The telegraph table (#35, #36, #37): key a short text with the space bar or the brass key,
 // hear it as you key, watch the tower read it, then see how clean your fist is.
@@ -73,6 +74,7 @@ export function SendDrill({
   /** Opens the wire to a friend (task 3.6); offered once the player has a friend. */
   onWire?: () => void;
 }) {
+  const afresh = useAfresh();
   const replay = usePlayingAgain() !== null;
   const [hasFriend, setHasFriend] = useState(false);
   useEffect(() => {
@@ -110,12 +112,14 @@ export function SendDrill({
   const startDitMs = progress.sending.ditMs ?? START_DIT_MS;
 
   const begin = () => {
+    if (afresh()) return;
     void audio()?.tone.unlock();
     setStage({ kind: 'keying', text: drillText(letters) });
   };
   // Key whole words once enough common words use only your letters.
   const wordsReady = keyableWords(letters).length >= WORD_DRILL;
   const beginWords = () => {
+    if (afresh()) return;
     const text = wordDrillText(letters);
     if (!text) return;
     void audio()?.tone.unlock();
@@ -124,6 +128,7 @@ export function SendDrill({
 
   const lampReady = lampOpen(progress, MORSE_CHARS.length);
   const beginLamp = () => {
+    if (afresh()) return;
     void audio()?.tone.unlock();
     setStage({ kind: 'keying', text: lampText(), lamp: true });
   };

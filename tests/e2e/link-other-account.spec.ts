@@ -24,7 +24,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const heading = (page: Page) => page.getByRole('heading', { name: 'Before you go on' });
 const warning = (page: Page) =>
   page.getByText(
-    `Your progress in another tab isn’t all saved yet, and opening this link now would lose it. It saves by itself once you’re online. This page then goes on by itself.`,
+    `Your progress in another tab isn’t all saved yet, and opening this link now would lose it. Finish any round or chat you have open there. It then saves by itself once you’re online, and this page goes on by itself.`,
   );
 const setPassword = (page: Page) => page.getByRole('heading', { name: 'Set your password' });
 const didntOpen = (page: Page) => page.getByRole('heading', { name: 'This link didn’t open' });
