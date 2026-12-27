@@ -40,7 +40,9 @@ test.describe('Arabic word lessons (#160)', () => {
     await openStation(page, 'Common room', /The innkeeper’s table/);
     const panel = page.getByRole('dialog', { name: 'The innkeeper’s table' });
     await expect(panel).toContainText('Opens at step 25 · The Innkeeper’s Table');
+    await pastDoubleTap(page);
     await panel.getByRole('button', { name: 'Close' }).click();
+    await expect(panel).toHaveCount(0);
     // Asked for by address, the shut table says so on a wooden board, not bare on the wall.
     await page.goto('/caravanserai?open=words');
     const shut = page.getByText(/opens once you’re a guest of the house/);
