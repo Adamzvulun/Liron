@@ -369,6 +369,8 @@ test.describe('Back after a reload, an address or a link out (#1407)', () => {
     await page.goto('/');
     await enter(page, 'Market');
     await inMarket(page);
+    // Reached by a press: no price takes one in the first second (#1695).
+    await page.waitForTimeout(1100);
     await button(page, 'Buy Red tarboosh for 60 gold').click();
     await expect(page.getByText('Red tarboosh is yours.')).toBeVisible();
     // The link comes where the button was.
