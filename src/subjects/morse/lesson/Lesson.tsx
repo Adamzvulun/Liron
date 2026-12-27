@@ -82,9 +82,11 @@ export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => vo
   }, [api]);
 
   // A press that changes the card takes its button with it: the focus goes to the new title,
-  // not to the page or a ring round the whole lesson (#1413).
+  // not to the page or a ring round the whole lesson (#1413). And the second of a double tap takes
+  // nothing on the new card (#1586). Keys are never held back.
   const view = stage.kind === 'meet' ? `${stage.char} ${stage.step}` : stage.kind;
   useEffect(() => {
+    guardTap();
     if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
   }, [view]);
 

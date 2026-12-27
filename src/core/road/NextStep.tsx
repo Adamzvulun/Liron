@@ -17,7 +17,7 @@ import { RoadHereContext, type RoadHere, type RoadReading } from './roadHere.ts'
 import { PlayAgainButtons } from './PlayAgainButtons.tsx';
 import { usePlayingAgain } from './replay.ts';
 import { Button } from '../ui/Button.tsx';
-import { guardPage } from '../player/useDialogFocus.ts';
+import { guardPage, guardTap } from '../player/useDialogFocus.ts';
 import { focusStation } from '../ui/screenFocus.ts';
 import { questWords, stoodAt } from '../messages/lastPlace.ts';
 import './road.css';
@@ -141,6 +141,10 @@ export function NextStep({
   // 2026-11-19).
   const hall = useRef({ before: here?.before ?? null, seen: here?.seen });
   const announced = useRef(false);
+  // The result takes the last press's place: the second of a double tap leaves nothing (#1412).
+  useEffect(() => {
+    guardTap();
+  }, []);
   useEffect(() => {
     hall.current = { before: here?.before ?? null, seen: here?.seen };
   }, [here?.before, here?.seen]);

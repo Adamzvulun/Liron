@@ -15,6 +15,7 @@ export const PHONE_SPECS = [
   'keeper-open',
   'silent-recording',
   'mic-after-sound',
+  'morse-lesson-double-tap',
   'admin',
   'admin-history',
   'again-arabic',
