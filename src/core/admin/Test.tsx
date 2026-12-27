@@ -8,6 +8,7 @@ import { navigate } from '../router.ts';
 import { hasDraft } from './draft.ts';
 import { samplesShown, setSamples } from '../fellowship/samples.ts';
 import { SignInAgain } from './SignInAgain.tsx';
+import { LoadFailed } from './LoadFailed.tsx';
 import {
   findSteps,
   keepTest,
@@ -72,7 +73,12 @@ export function TestView({
   onLevel,
   samples = false,
   onTakeAway,
+  saidAt,
+  onRetry,
 }: {
+  onRetry?: () => void;
+  /** The step whose “Put me here” was answered: the answer shows under it. */
+  saidAt?: string | null;
   roads: TestSubject[] | null | 'error';
   at: string;
   asking: Asking;
@@ -95,7 +101,7 @@ export function TestView({
   onTakeAway?: () => void;
 }) {
   if (roads === null) return <p className="place__loading">Loading the roads…</p>;
-  if (roads === 'error') return <p role="alert">Couldn’t load the roads. Try again later.</p>;
+  if (roads === 'error') return <LoadFailed onRetry={onRetry}>Couldn’t load the roads.</LoadFailed>;
   const s = roads.find((r) => r.id === at) ?? roads[0];
   if (!s) return <p>No subject has a road to test.</p>;
   const doors = Object.keys(s.road.levels);
@@ -121,6 +127,17 @@ export function TestView({
     guardTap();
     navigate(to, { state: { fromKeeper: true } });
   };
+  const here = found.some((f) => `${f.story.id}:${f.i}` === saidAt) ? saidAt : null;
+  const answer = (
+    <>
+      {/* There before its words, so they are said (WCAG 4.1.3). */}
+      <div id="test-said">
+        <div role="status">{said}</div>
+        {failed && <p role="alert">{failed}</p>}
+      </div>
+      <SignInAgain after={failed} />
+    </>
+  );
   const row = ({ story, i, number, step }: Found) => {
     const ask = `${story.id}:${i}` as const;
     const key = `${story.id}-${step.id}`;
@@ -157,13 +174,14 @@ export function TestView({
               type="button"
               className="admin__tab"
               aria-label={`Put me here: ${step.title}`}
-              disabled={busy}
+              aria-disabled={busy || undefined}
               onClick={() => onAsk(ask)}
             >
               Put me here
             </button>
           </>
         )}
+        {here === ask && answer}
       </li>
     );
   };
@@ -182,9 +200,7 @@ export function TestView({
           ))}
         </select>
       </label>
-      <div role="status">{said}</div>
-      {failed && <p role="alert">{failed}</p>}
-      <SignInAgain after={failed} />
+      {!here && answer}
       <div className="tool__actions">
         {asking === 'all' || asking === 'start' ? (
           <Confirm
@@ -202,7 +218,7 @@ export function TestView({
               id="test-start"
               type="button"
               className="admin__tab"
-              disabled={busy}
+              aria-disabled={busy || undefined}
               onClick={() => onAsk('start')}
             >
               Back to the start
@@ -211,13 +227,18 @@ export function TestView({
               id="test-all"
               type="button"
               className="admin__tab"
-              disabled={busy}
+              aria-disabled={busy || undefined}
               onClick={() => onAsk('all')}
             >
               Unlock everything
             </button>
             {samples && (
-              <button type="button" className="admin__tab" disabled={busy} onClick={onTakeAway}>
+              <button
+                type="button"
+                className="admin__tab"
+                aria-disabled={busy || undefined}
+                onClick={onTakeAway}
+              >
                 Take the samples away
               </button>
             )}
@@ -232,7 +253,7 @@ export function TestView({
           <select value={door} onChange={(e) => onDoor(e.target.value)}>
             {doors.map((d) => (
               <option key={d} value={d}>
-                {d}
+                {s.road.doorNames?.[d] ?? d}
               </option>
             ))}
           </select>
@@ -315,6 +336,12 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
   const [level, setLevel] = useState('1');
   const [focus, setFocus] = useState<string | null>(null);
   const [samples, setShown] = useState(false);
+  const [saidAt, setSaidAt] = useState<string | null>(null);
+  // The answer to a step’s “Put me here” comes onto the screen.
+  useEffect(() => {
+    if (saidAt && (said || failed))
+      document.getElementById('test-said')?.scrollIntoView({ block: 'nearest' });
+  }, [saidAt, said, failed]);
   useEffect(() => {
     if (!client) return;
     let live = true;
@@ -326,6 +353,8 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
       live = false;
     };
   }, [client]);
+  // Again on Try again.
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
     loadRoads().then(
@@ -335,7 +364,7 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
     return () => {
       live = false;
     };
-  }, []);
+  }, [tries]);
   useEffect(() => {
     if (focus) document.getElementById(focus)?.focus();
   }, [focus, asking, busy]);
@@ -351,6 +380,8 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
   const shownDoor = doors.includes(door) ? door : (doors[0] ?? '');
 
   const ask = (a: Asking) => {
+    // The buttons keep the focus while a save runs, so a press can still reach here.
+    if (busy) return;
     // The safe answer takes focus; Keep hands it back to the button that asked.
     setFocus(a === null ? (asking === null ? null : buttonOf(asking, s?.id)) : 'test-keep');
     setAsking(a);
@@ -365,6 +396,7 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
     setAsking(null);
     setSaid(null);
     setFailed(null);
+    setSaidAt(n === 'all' || n === 0 || asking === 'start' ? null : `${on.id}:${n}`);
     try {
       if (n === 'all') {
         await unlockAll(client, roads);
@@ -393,6 +425,7 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
     if (!client || busy) return;
     setSaid(null);
     setFailed(null);
+    setSaidAt(null);
     if (await setSamples(client, false)) {
       setShown(false);
       setSaid('Done: the samples are gone.');
@@ -403,8 +436,13 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
   return (
     <TestView
       samples={samples}
+      saidAt={saidAt}
       onTakeAway={() => void takeAway()}
       roads={client ? roads : 'error'}
+      onRetry={() => {
+        setRoads(null);
+        setTries((n) => n + 1);
+      }}
       at={s?.id ?? at}
       asking={asking}
       busy={busy}
