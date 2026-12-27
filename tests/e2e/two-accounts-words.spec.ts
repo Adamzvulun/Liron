@@ -330,7 +330,7 @@ for (const [hall, start, play, old, again] of [
     'a Morse run',
     startMorse,
     playMorse,
-    /couldn’t be saved\. It will be kept/,
+    /Not saved yet/,
     async (page: Page) => {
       await page.getByRole('button', { name: 'Next run' }).click();
       for (const c of 'KMKMKK')
@@ -342,7 +342,7 @@ for (const [hall, start, play, old, again] of [
     'an Arabic session',
     startArabic,
     playArabic,
-    /Your session couldn’t be saved/,
+    /Not saved yet/,
     async (page: Page) => {
       await page.getByRole('button', { name: 'Practice again' }).click();
       for (let i = 0; i < 30; i++) {
@@ -366,7 +366,7 @@ for (const [hall, start, play, old, again] of [
     for (const on of ['request', 'requestfinished', 'requestfailed'] as const)
       page.on(on as 'request', (r) => r.isNavigationRequest() && note(`${on} ${r.url()}`));
     await besideKeeperInHall(page);
-    await page.route('**/rpc/save_session', (route) => route.abort());
+    await page.route('**/rpc/save_session_on', (route) => route.abort());
     await start(page);
     await play(page);
     await expect(page.getByText(old)).toBeVisible();
@@ -376,9 +376,7 @@ for (const [hall, start, play, old, again] of [
     await besideKeeperInHall(other);
     await other.goto('/settings');
     await other.getByRole('button', { name: 'Switch to Keeper' }).click();
-    // With that round unsaved in the first tab, this one asks first (#1376). The keyboard, as a
-    // click this soon would be taken for a double tap's second one.
-    await other.getByRole('button', { name: 'Switch anyway' }).press('Enter');
+    // No question: that round is kept on the device for its owner (#1698).
     await expect.poll(() => who(other)).toBe(KEEPER_ID);
     await page.bringToFront();
     note('switched');
@@ -450,10 +448,10 @@ test('a Coach’s tip whose save fails is not said to be kept', async ({ page })
   await signedIn(page, [], [], GUEST);
   await talkAtTheInn(page);
   await page.getByRole('button', { name: 'Leave the table' }).click();
-  await page.route('**/rpc/save_session', (route) => route.abort());
+  await page.route('**/rpc/save_session_on', (route) => route.abort());
   await page.getByRole('button', { name: 'Ask the Coach' }).click();
 
-  await inSight(announced(page, /couldn’t be saved/));
+  await inSight(announced(page, /Not saved yet/));
   await expect(page.getByLabel('The Coach').getByText(TIP.better)).toBeVisible();
   await expect(page.getByText('Kept for practice')).toBeHidden();
 });

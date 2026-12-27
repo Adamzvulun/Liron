@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { MovedOnError } from '../../../core/subject.ts';
 import { Cutout } from '../../../core/hall/Cutout.tsx';
 import { HallFrame, type HallRoom } from '../../../core/hall/HallFrame.tsx';
 import { spotStyle } from '../../../core/hall/layout.ts';
@@ -154,7 +155,9 @@ export function Courtyard({
       console.error(error);
       // It may have landed with only the answer lost, so the old state is written back.
       // Waited for, so it can't land on top of a second try.
-      await api.saveState(progress).catch((e: unknown) => console.error(e));
+      // Not when the database moved on elsewhere: the old state would go over that.
+      if (!(error instanceof MovedOnError))
+        await api.saveState(progress).catch((e: unknown) => console.error(e));
       setProgress(progress);
       setStartFailed(true);
     }

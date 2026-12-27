@@ -22,7 +22,7 @@ export function MilestoneProbe({
   useEffect(() => {
     // Left while waiting: a late failure must not move the check on again.
     let live = true;
-    void api.loadState().then(
+    void api.peek().then(
       (s) => live && setProgress(parseProgress(s)),
       (e: unknown) => {
         console.warn('The check’s line couldn’t be loaded', e);

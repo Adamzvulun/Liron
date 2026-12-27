@@ -89,3 +89,21 @@ it('forgets and deletes nothing while a way out is being looked into (#1425)', a
   expect(switching.forget).toHaveBeenCalledOnce();
   vi.unstubAllGlobals();
 });
+
+it('asks before signing out while the device keeps a round no open tab holds (#1698)', async () => {
+  const round = { id: 'round-1', subject: 'morse', refused: 0, state: {} };
+  vi.stubGlobal('navigator', {});
+  vi.stubGlobal('localStorage', { getItem: () => JSON.stringify([round]) });
+  const onSignOut = vi.fn();
+  const page = SettingsPage({
+    state: { profile: null } as Parameters<typeof SettingsPage>[0]['state'],
+    onNameChange: async () => true,
+    onSignOut,
+  });
+  set.mockClear();
+  row(page, 'Sign out')?.onClick?.();
+  await new Promise((done) => setTimeout(done));
+  expect(onSignOut.mock.calls).toEqual([]);
+  expect(set).toHaveBeenCalledWith({ here: '', tabs: 0 });
+  vi.unstubAllGlobals();
+});

@@ -25,7 +25,7 @@ export async function playLesson(
     while (!(await start.isVisible())) await next.click();
     await start.click();
   } else await practice.click();
-  const sent = page.waitForRequest('**/rest/v1/rpc/save_session', { timeout: 20_000 });
+  const sent = page.waitForRequest('**/rest/v1/rpc/save_session_on', { timeout: 20_000 });
   const done = page.getByText('Session done');
   const choice = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
   const aloud = page.getByRole('button', { name: '▶ Hear it', exact: true });

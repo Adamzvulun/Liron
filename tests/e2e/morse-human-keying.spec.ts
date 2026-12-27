@@ -360,7 +360,7 @@ test.describe('Words keyed close together (#1556)', () => {
   test('the Lamp Signal passes with one wrong letter', async ({ page }, info) => {
     const sent: SaveSessionArgs[] = [];
     page.on('request', (r) => {
-      if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON() as SaveSessionArgs);
+      if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.postDataJSON() as SaveSessionArgs);
     });
     // Every character learned, and a saved speed near the one keyed here.
     const keyer = {

@@ -15,6 +15,7 @@ import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { lessonNow } from '../../../core/pause.ts';
 import { Spell } from './Spell.tsx';
 import { spellOpen } from './spell.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 
 /** Letters in a slate session; each is traced, then written from memory. */
 export const SLATE_LETTERS = 5;
@@ -156,11 +157,7 @@ export function Slate({ api }: { api: SubjectApi }) {
 
   return (
     <section className="lesson arabic" aria-label="The slate">
-      {saved === 'failed' && (
-        <p className="lesson__warning" role="alert">
-          Your writing couldn’t be saved. Check your connection and try again.
-        </p>
-      )}
+      {saved === 'failed' && <NotSaved api={api} />}
       {!done && letter && (
         <div className="lesson__card wood-board arabic__slate">
           <p className="lesson__kicker">

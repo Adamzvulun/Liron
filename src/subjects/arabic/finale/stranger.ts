@@ -117,6 +117,10 @@ export const storyPassed = (v: Verdict, turns: readonly InnTurn[]) =>
 export const finaleOpen = (p: ArabicProgress) => p.ranks.includes('storyteller');
 export const finalePassed = (p: ArabicProgress) => p.finale;
 
+/** Where a try at the door leaves you: the screen takes it at once, and the save sends it. */
+export const afterFinale = (before: ArabicProgress, passed: boolean): ArabicProgress =>
+  passed && !before.finale ? { ...before, finale: true } : before;
+
 /**
  * Saves an attempt. A first pass sends `trial-stranger-at-the-gate`: the database gives the
  * guest-book pen and the title Keeper of the Table, and the feed tells your friends (ADR 0047).
@@ -128,7 +132,7 @@ export async function reportFinale(
   seconds: number,
 ): Promise<ArabicProgress> {
   const first = passed && !before.finale;
-  const next = first ? { ...before, finale: true } : before;
+  const next = afterFinale(before, passed);
   await api.saveSession({
     state: next,
     xp: first ? FINALE_XP.pass : FINALE_XP.try,
