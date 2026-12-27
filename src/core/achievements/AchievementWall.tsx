@@ -54,7 +54,10 @@ export function AchievementWall({
   };
   return (
     <Panel title="Achievements" className="trophies">
-      <p className="trophies__count" role="status">
+      <p
+        className={mine || failed ? 'trophies__count' : 'trophies__count trophies__loading'}
+        role="status"
+      >
         {mine ? (
           `${earned - samples.length} of ${all.length} earned` +
           (samples.length === 0

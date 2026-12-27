@@ -180,6 +180,7 @@ Download my data and Delete my account are in Settings, under Account.
 - **Your messages to Adam:** The speech bubble at the top of a screen, or in Settings, under Help, Report a problem or send an idea. Your words go with your name, where you are or the last place you visited, with your chapter and lesson when you are in one, the version, and your browser and window size. Nothing you typed or recorded in a lesson goes along. Only Adam, who runs Waymark, reads them.
 - **Delete my account:** Removes your account, progress, reviews, room, notes and messages to Adam for good, and any request to join the testing made with your email. It asks for your password and the word DELETE first, and can’t be undone. A copy stays in our locked weekly backup for up to 90 days, then it is gone too.
 
+- A round that couldn’t be saved waits in this browser until it is, or until you sign out.
 - The crash log isn’t in the downloaded file.
 - Your friends keep their own things and lose you from their list.
 - Songs you added, and words or lyrics you fixed or pasted, stay in the shared songs without your name.

@@ -189,6 +189,11 @@ it('tells a link of a round under way, which signing out doesn’t ask about', a
   await later();
   expect(locks).toEqual([]);
   // Another tab's: this one's own never count.
+  locks = ['waymark:unsaved:adam:kept:Market:kept'];
+  // Kept on the device, so a link loses nothing of it (#1698); signing out would.
+  expect(await tab.workElsewhere?.('adam')).toEqual([]);
+  expect(await tab.unsentElsewhere?.(undefined, true)).toEqual([]);
+  expect(await tab.unsentElsewhere?.()).toEqual(['Market']);
   locks = ['waymark:round:adam:other:Signal Tower', 'waymark:unsaved:adam:other:Caravanserai'];
   expect(await tab.workElsewhere?.('adam')).toEqual(['Signal Tower', 'Caravanserai']);
   expect(await tab.workElsewhere?.('bea')).toEqual([]);

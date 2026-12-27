@@ -1,6 +1,7 @@
 import { cardFor } from './guide.ts';
+import { Newest } from '../../core/ui/NotSaved.tsx';
 import { FirstVisit } from '../../core/guide/FirstVisit.tsx';
-import { Fragment, useCallback, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useMemo, useState, type ReactNode, useEffect } from 'react';
 import type { SubjectApi } from '../../core/subject.ts';
 import { StepBack } from '../../core/city/PlaceScreen.tsx';
 import { Courtyard, type CourtyardDoor } from './hall/Courtyard.tsx';
@@ -101,7 +102,9 @@ function Court({ api }: { api: SubjectApi }) {
   );
   // Counts doors opened from a result screen, so the same door opens afresh.
   const [round, setRound] = useState(0);
-  const loadState = useCallback(() => api.loadState(), [api]);
+  const loadState = useCallback(() => api.peek(), [api]);
+  // Each door opened loads afresh.
+  useEffect(() => api.catchUp(), [api, view, round]);
   const go = useCallback(
     (door: string) => {
       show(VIEWS.find((v) => v === door) ?? 'hall');
@@ -119,7 +122,12 @@ function Court({ api }: { api: SubjectApi }) {
   // The entry a card holds open (“Start earlier”) goes first: one history step at a time.
   const stepBack = useCallback(() => dropBackStep(over ? back : toHall), [over, back, toHall]);
   const card = cardFor(view);
-  const firstVisit = card && <FirstVisit key={card.id} {...card} />;
+  const firstVisit = (
+    <>
+      <Newest api={api} />
+      {card && <FirstVisit key={card.id} {...card} />}
+    </>
+  );
   if (view === 'hall')
     return (
       <RetryBoundary>
@@ -164,6 +172,7 @@ function Court({ api }: { api: SubjectApi }) {
           view={view}
           names={DOOR_NAMES satisfies Record<Exclude<CourtyardDoor, 'journey'>, string>}
           visiting={over}
+          stale={api.behind}
           loadState={loadState}
           read={readRoad}
           go={go}

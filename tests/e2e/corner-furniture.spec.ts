@@ -24,6 +24,7 @@ import {
 } from '../../src/core/home/layout.ts';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
+import { drawing, fromTheSquare } from './opening.ts';
 
 // The furniture in Your House from the corner (#1017, #1018), at /house?view=corner.
 
@@ -487,7 +488,10 @@ test('no piece shows before the walls and floor it stands against', async ({ pag
     const { pathname } = new URL(request.url());
     if (/\/home[-.].*\.avif$/.test(pathname)) fetched.add(pathname);
   });
-  await open(page, STARTER);
+  // Walked in: on a direct load the drawing covers the room, and every piece would be hidden anyway.
+  await signedIn(page, [], [], null, [], { owned: OWNED, home: STARTER });
+  await fromTheSquare(page, '/house?view=corner');
+  await expect(scene(page)).toHaveAttribute('data-at', DOOR);
   await expect(pieces(page)).toHaveCount(STARTER.pieces.length);
   // Hidden pictures are still fetched, so they are there when the walls are.
   await expect.poll(() => fetched.size).toBe(STARTER.pieces.length);
@@ -790,6 +794,8 @@ test('with the furniture in, a screen reader still hears only the room’s name'
 test('no lamplight shows above the back corner, where there is no wall', async ({ page }) => {
   await open(page);
   await expect(page.locator('.corner__loading')).toHaveCount(0);
+  // Not photographed through the opening drawing.
+  await expect(drawing(page)).toHaveCount(0);
   // The walls' picture, and the screen just above the back corner.
   const light = scene(page).locator('image[width="520"]');
   await expect(light).not.toHaveAttribute('visibility', 'hidden');

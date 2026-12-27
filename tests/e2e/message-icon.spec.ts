@@ -1041,7 +1041,7 @@ test('the form stands in what a phone’s keyboard leaves', async ({ page }) => 
 function savedMinutes(page: Page) {
   const minutes: number[] = [];
   page.on('request', (r) => {
-    if (r.url().endsWith('/rpc/save_session'))
+    if (r.url().endsWith('/rpc/save_session_on'))
       minutes.push((r.postDataJSON() as { p_minutes: number }).p_minutes);
   });
   return minutes;

@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, roundOver, test } from './fixtures.ts';
 import { GREETINGS, lessonWord, signedIn } from './fake-supabase.ts';
+import { fromTheSquare, hold } from './opening.ts';
 import { ARABIC_RANKS } from '../../src/subjects/arabic/ranks.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 
@@ -95,16 +96,14 @@ test('a hall opened fresh: a focus on the loading screen’s way back stays on t
   page,
 }) => {
   await signedIn(page, [], [], TOWER);
-  let answer = () => {};
-  const held = new Promise<void>((resolve) => (answer = resolve));
-  await page.route('**/rest/v1/subject_progress?*', async (route) => {
-    await held;
-    await route.fallback();
-  });
-  await page.goto('/signal-tower');
+  // The hall’s own read: the square, on the way in, doesn’t ask for it.
+  const ratings = await hold(page, '**/rest/v1/skill_ratings?*');
+  // A direct load waits under the opening drawing, so walk in.
+  await fromTheSquare(page, '/signal-tower');
+  await ratings.asked();
   await expect(page.getByText('Lighting the lamps…')).toBeVisible();
   await page.getByRole('link', { name: '← Back to the square' }).focus();
-  answer();
+  await ratings.arrive();
   await focusedInSight(page.getByRole('link', { name: '← Square' }));
 });
 
@@ -202,7 +201,7 @@ test('a tower trial just passed: the rank taken by key leaves the focus on the r
 
   // Passed, as far as the hall can tell: the gate's sign is gone and a rank is due.
   await signedIn(page, [], [], { ...lastTrial, trials: [1, 2, 3, 4, 5] });
-  await page.route('**/rpc/save_session', (route) => route.fulfill({ status: 500, json: {} }), {
+  await page.route('**/rpc/save_session_on', (route) => route.fulfill({ status: 500, json: {} }), {
     times: 1,
   });
   await press(page, wayBack(page));

@@ -3,10 +3,17 @@ import { expect, expectCrash, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, pathWord, signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 import { expectFailedCard, tryAgain } from './failed-card.ts';
 import { tipId } from '../../src/subjects/arabic/chat/innChat.ts';
+import { cantKeep } from './cant-keep.ts';
 
-// A round that didn't reach the database is kept only while the page is open: none of the
+// A round that didn’t reach the database, and that the device can’t keep, is held only by the page:
+// none of the
 // "Reload" buttons drops it without saying so first (#1224), and a screen that couldn't load
 // reads again without loading the page (#1311).
+
+// What the warnings are about: a round the device can’t keep (#1698). A kept one is below.
+test.beforeEach(async ({ page }, info) => {
+  if (!info.title.startsWith('a kept round')) await cantKeep(page);
+});
 
 const rpc = (name: string) => `${FAKE_SUPABASE_URL}/rest/v1/rpc/${name}`;
 const MORSE = { unlocked: 2, met: ['K', 'M'], runs: 1 };
@@ -100,7 +107,7 @@ const go = (page: Page, path: string) =>
 
 /** Plays a short round in the Signal Tower, whose save goes to `save`. */
 async function playRound(page: Page, save: (route: Route) => unknown) {
-  await page.route(rpc('save_session'), save);
+  await page.route(rpc('save_session_on'), save);
   // These tests are about the save, not the sound: with none the run ends at once, as the app
   // does for a browser that refuses it (1.2 s), instead of sitting through 4 s of Morse.
   await page.addInitScript(() => {
@@ -114,7 +121,7 @@ async function playRound(page: Page, save: (route: Route) => unknown) {
 
 /** Begins the lesson that is open; returns once its short run’s save is on its way. */
 async function playShortRound(page: Page) {
-  const sent = page.waitForRequest(rpc('save_session'), { timeout: 20_000 });
+  const sent = page.waitForRequest(rpc('save_session_on'), { timeout: 20_000 });
   await page.getByRole('button', { name: 'Begin' }).click();
   await sent;
 }
@@ -144,7 +151,7 @@ async function coachGuest(page: Page) {
 async function coachRound(page: Page) {
   await page.getByRole('button', { name: 'The Coach’s phrases · 1' }).click();
   await page.getByRole('button', { name: 'Show' }).click();
-  const sent = page.waitForRequest(rpc('save_session'));
+  const sent = page.waitForRequest(rpc('save_session_on'));
   await page.getByRole('button', { name: 'I had it' }).click();
   await sent;
 }
@@ -267,7 +274,7 @@ test('on the square at 320 px with 200% text, a warning for two halls leaves the
   await go(page, '/');
   await go(page, '/signal-tower');
   await page.getByRole('button', { name: /^Your rank:/ }).click();
-  const saved = page.waitForResponse(rpc('save_subject_state'));
+  const saved = page.waitForResponse(rpc('save_state_on'));
   await page.getByRole('button', { name: '18', exact: true }).click();
   await (await saved).finished();
   // The Caravanserai: a phrase of the Coach's, which saves no state.
@@ -461,7 +468,7 @@ test('the Signal Tower that couldn’t be read twice warns before a reload, and 
   const received: string[] = [];
   const session = (body: unknown) => (body as SaveSessionArgs).p_session;
   page.on('requestfinished', (r) => {
-    if (r.url() === rpc('save_session')) received.push(session(r.postDataJSON()));
+    if (r.url() === rpc('save_session_on')) received.push(session(r.postDataJSON()));
   });
   await signedIn(page, [], [], MORSE);
   await readsFail(page, () => offline);
@@ -509,11 +516,11 @@ test('“Try again” opens the innkeeper’s table after its sentences didn’t
   const received: string[] = [];
   const session = (body: unknown) => (body as SaveSessionArgs).p_session;
   page.on('requestfinished', (r) => {
-    if (r.url() === rpc('save_session')) received.push(session(r.postDataJSON()));
+    if (r.url() === rpc('save_session_on')) received.push(session(r.postDataJSON()));
   });
   const nextPhraseDue = await coachGuest(page);
   let saveDown = true;
-  await page.route(rpc('save_session'), (route) => {
+  await page.route(rpc('save_session_on'), (route) => {
     tried.push(session(route.request().postDataJSON()));
     return saveDown ? route.abort() : route.fallback();
   });
@@ -700,3 +707,39 @@ for (const [width, height] of [
     await list.press('Enter');
     await firstInSight();
   });
+
+test('a kept round doesn’t stand in a reload’s way, and goes out after it', async ({ page }) => {
+  let saveDown = true;
+  const received: unknown[] = [];
+  page.on('requestfinished', (r) => {
+    if (r.url() === rpc('save_session_on')) received.push(r.postDataJSON());
+  });
+  await signedIn(page, [], [], MORSE);
+  await playRound(page, (route) => (saveDown ? route.abort() : route.fallback()));
+  await expect(page.getByRole('alert')).toContainText('It’s kept on this device');
+  await page.evaluate(() => Object.assign(window, { stayed: true }));
+  await page.route(rpc('my_home'), (route) => route.fulfill({ status: 500, json: {} }));
+  saveDown = false;
+  // Reloading goes ahead with no warning, and the next visit sends the round.
+  await page.goto('/house?view=corner');
+  await reload(page).click();
+  await expect.poll(() => stayed(page)).not.toBe(true);
+  await expect.poll(() => received.length).toBe(1);
+});
+
+test('a kept round: “Try again” from the keyboard leaves the focus on the line that says so', async ({
+  page,
+}) => {
+  let saveDown = true;
+  await signedIn(page, [], [], MORSE);
+  await playRound(page, (route) => (saveDown ? route.abort() : route.fallback()));
+  const again = page.getByRole('button', { name: 'Try again', exact: true });
+  await expect(page.getByRole('alert')).toContainText('It’s kept on this device');
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-kept.png` });
+  saveDown = false;
+  await again.press('Enter');
+  const saved = page.getByRole('status').filter({ hasText: 'It’s saved now.' });
+  await expect(saved).toBeFocused();
+  await expect(again).toHaveCount(0);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-saved.png` });
+});

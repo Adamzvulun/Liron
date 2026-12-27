@@ -25,6 +25,7 @@ import { NextStep } from '../../../core/road/NextStep.tsx';
 import { moveFocus } from '../../../core/ui/screenFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { NoDeck } from '../NoDeck.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 
 type Judged = { line: ShadowLine; judgement: Judgement };
 type Player = ReturnType<typeof usePlayer>;
@@ -90,11 +91,7 @@ export function Shadowing({
     return (
       <div className="lesson__card wood-board lesson__start">
         <p className="lesson__kicker">Shadowing · done</p>
-        {saveFailed && (
-          <p className="lesson__warning" role="alert">
-            Your round couldn’t be saved. Check your connection and try again.
-          </p>
-        )}
+        {saveFailed && <NotSaved api={api} />}
         <p className="arabic__pct">{judged.length}</p>
         <p>
           {judged.length === 1 ? 'sentence' : 'sentences'} shadowed ·{' '}

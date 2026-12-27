@@ -13,6 +13,7 @@ const PORT = Number(process.env.E2E_PORT ?? 4173);
  */
 export const PHONE_SPECS = [
   'keeper-open',
+  'late-rounds',
   'silent-recording',
   'mic-after-sound',
   'microphone',
@@ -99,6 +100,10 @@ export const PHONE_SPECS = [
   'next-bar',
   'no-deck',
   'one-way-back',
+  'opening',
+  'opening-links',
+  'opening-square',
+  'opening-troubles',
   'people',
   'place-picture',
   'place-waits',

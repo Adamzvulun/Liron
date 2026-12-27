@@ -12,7 +12,7 @@ export function SignInAgain({ after }: { after: string | null | undefined }) {
       className="admin__tab"
       onClick={() => {
         if (supabase)
-          void signOutHere(supabase, pageOwner()).catch((e: unknown) =>
+          void signOutHere(supabase, pageOwner(), true).catch((e: unknown) =>
             console.error('Waymark: signing out failed', e),
           );
       }}

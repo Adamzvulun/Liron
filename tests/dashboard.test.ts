@@ -103,7 +103,11 @@ const world = (more: Answers = {}): Answers => ({
   'workflows/checkpoint.yml/runs': runs,
   'contents/pulse.json?ref=claude/pulse-10': pulse([agent()]),
   'pulls/12': { mergeable_state: 'clean' },
-  'check-runs': { total_count: 0, check_runs: [] },
+  // #12 is a draft whose own checks are done: with none yet it would read as waiting for them.
+  'check-runs': {
+    total_count: 1,
+    check_runs: [{ name: 'draft checks', status: 'completed', conclusion: 'success' }],
+  },
   'pulls?state=closed': [merged(9, '2031-06-01T23:30:00Z', hostile)],
   'releases?per_page': [
     { tag_name: 'v2.0.0-rc', published_at: '2031-02-01T00:00:00Z', prerelease: true },

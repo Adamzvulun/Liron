@@ -1,7 +1,9 @@
+import { basename } from 'node:path';
 import { test as base, expect, type CDPSession, type Locator, type Page } from '@playwright/test';
 import { safari } from './engine.ts';
 import { hangReport } from './hang.ts';
 import { forgetRequests, openReport, watchRequests } from './open-requests.ts';
+import { PAINTED_SPECS } from './painted.ts';
 
 /**
  * Every spec imports `test` from here, so a page that crashes fails its test even when the
@@ -30,7 +32,20 @@ export function expectCrash() {
   expected = true;
 }
 
-export const test = base.extend<{ noCrashes: undefined; hangWatch: undefined }>({
+// Only its pixels: the drawing's element, board, taps and way out run as ever (before #1599 these
+// tests had no drawing at all). Painted in software, it slowed the suite by over a tenth.
+const UNPAINTED = `(() => {
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync('.opening__view, .opening__wood, .opening__name { display: none !important }');
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+})()`;
+
+export const test = base.extend<{
+  paintOpening: boolean;
+  openingPaint: undefined;
+  noCrashes: undefined;
+  hangWatch: undefined;
+}>({
   // Keep first: teardown runs in reverse, so this one reads the crashes after the page has closed.
   noCrashes: [
     // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this.
@@ -76,6 +91,29 @@ export const test = base.extend<{ noCrashes: undefined; hangWatch: undefined }>(
       } catch (error) {
         console.log(`hang watch failed: ${String(error)}`);
       }
+    },
+    { auto: true },
+  ],
+  paintOpening: [
+    // eslint-disable-next-line no-empty-pattern -- Playwright reads the fixtures from this.
+    async ({}, use, testInfo) => {
+      await use(PAINTED_SPECS.includes(basename(testInfo.file, '.spec.ts')));
+    },
+    { option: true },
+  ],
+  openingPaint: [
+    async ({ paintOpening, browser, context }, use) => {
+      if (paintOpening) return use(undefined);
+      await context.addInitScript(UNPAINTED);
+      // A test's own contexts too: a second player's, and `browser.newPage()`.
+      const own = browser.newContext;
+      browser.newContext = async (options) => {
+        const made = await own.call(browser, options);
+        await made.addInitScript(UNPAINTED);
+        return made;
+      };
+      await use(undefined);
+      browser.newContext = own;
     },
     { auto: true },
   ],
