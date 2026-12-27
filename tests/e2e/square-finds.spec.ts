@@ -575,6 +575,8 @@ async function drag(page: Page, x: number, y: number) {
     });
   await touch('touchStart', 0);
   for (let k = 1; k <= 10; k++) await touch('touchMove', k);
+  // The finger rests before it lifts, so no glide goes on under what is measured next.
+  await page.waitForTimeout(100);
   await touch('touchEnd', 10);
   await cdp.detach();
 }
