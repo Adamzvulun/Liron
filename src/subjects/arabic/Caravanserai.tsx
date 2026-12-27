@@ -102,7 +102,7 @@ function Court({ api }: { api: SubjectApi }) {
   );
   // Counts doors opened from a result screen, so the same door opens afresh.
   const [round, setRound] = useState(0);
-  const loadState = useCallback(() => api.loadState(), [api]);
+  const loadState = useCallback(() => api.peek(), [api]);
   // Each door opened loads afresh.
   useEffect(() => api.catchUp(), [api, view, round]);
   const go = useCallback(

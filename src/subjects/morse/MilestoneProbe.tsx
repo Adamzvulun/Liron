@@ -19,7 +19,7 @@ export function MilestoneProbe({
 }) {
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   useEffect(() => {
-    void api.loadState().then(
+    void api.peek().then(
       (s) => setProgress(parseProgress(s)),
       (e: unknown) => {
         console.warn('The check’s line couldn’t be loaded', e);

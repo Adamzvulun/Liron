@@ -1006,7 +1006,7 @@ test.describe('The key is in sight (#1557)', () => {
       await openDrill(page);
       // The save of the drill is slow, and then fails: the next drill is on the table by then.
       let fail: () => Promise<void> = () => Promise.resolve();
-      await page.route('**/rest/v1/rpc/save_session', (route) => {
+      await page.route('**/rest/v1/rpc/save_session_on', (route) => {
         fail = () => route.fulfill({ status: 500, json: { message: 'down' } });
       });
       await garble(page);

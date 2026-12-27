@@ -1674,7 +1674,7 @@ async function unsavedOnTheSquare(page: Page, beforePress?: () => Promise<void>)
   // A round kept on the device would be no reason to warn (#1698).
   await cantKeep(page);
   let first: string | undefined;
-  await page.route('**/rest/v1/rpc/save_session', (r) => {
+  await page.route('**/rest/v1/rpc/save_session_on', (r) => {
     const body = r.request().postData() ?? '';
     first ??= /"p_session":"([^"]+)"/.exec(body)?.[1];
     return first && body.includes(first) ? r.abort() : r.fallback();
@@ -1691,7 +1691,7 @@ async function unsavedOnTheSquare(page: Page, beforePress?: () => Promise<void>)
       dispatchEvent(new PopStateEvent('popstate'));
     }, to);
   const round = async () => {
-    const sent = page.waitForRequest('**/rest/v1/rpc/save_session');
+    const sent = page.waitForRequest('**/rest/v1/rpc/save_session_on');
     await page.getByRole('button', { name: 'Begin' }).click();
     await sent;
     // The save's answer is in before the player moves on.

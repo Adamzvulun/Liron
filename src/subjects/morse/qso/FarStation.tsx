@@ -114,13 +114,10 @@ export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => vo
       xp: first ? FAR_XP.pass : FAR_XP.try,
     });
     const seconds = (lessonNow() - s.started) / 1000;
-    // The pass is kept only once it is saved: a retry after a failed save must still send the
-    // rank trial's event, or its gear would never come.
+    // At once: a save that fails is kept and sent again, with its event (#1698).
+    setProgress(next);
     reportFar(api, progress, next, result, seconds).then(
-      () => {
-        setProgress(next);
-        setSaveFailed(false);
-      },
+      () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
   };

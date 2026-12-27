@@ -65,7 +65,7 @@ for (const [width, height] of [
   test(`a failed save is seen whole under the desk (${width}x${height})`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await signedIn(page, [], [], listener);
-    await page.route('**/rest/v1/rpc/save_session', (route) =>
+    await page.route('**/rest/v1/rpc/save_session_on', (route) =>
       route.fulfill({ status: 500, json: { message: 'down' } }),
     );
     await page.goto('/signal-tower?open=sending');

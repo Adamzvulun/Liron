@@ -7,7 +7,7 @@ import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 const saves = (page: Page) => {
   const sent: SaveSessionArgs[] = [];
   page.on('request', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON() as SaveSessionArgs);
+    if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.postDataJSON() as SaveSessionArgs);
   });
   return sent;
 };
@@ -49,7 +49,7 @@ test.describe('Guild ranks (#174)', () => {
     // Nothing is lost: it is back the next time the hall opens.
     let answer = () => {};
     const held = new Promise<void>((resolve) => (answer = resolve));
-    await page.route('**/rpc/save_session', async (route) => {
+    await page.route('**/rpc/save_session_on', async (route) => {
       await held;
       await route.fallback();
     });

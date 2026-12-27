@@ -516,7 +516,7 @@ test.describe('Arabic word lessons (#160)', () => {
         });
       });
       let down = true;
-      await page.route('**/rest/v1/rpc/save_session', (route) =>
+      await page.route('**/rest/v1/rpc/save_session_on', (route) =>
         down ? route.fulfill({ status: 500, json: { message: 'down' } }) : route.fallback(),
       );
       const go = (to: string) =>

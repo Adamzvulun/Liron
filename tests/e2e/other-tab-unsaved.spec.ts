@@ -14,7 +14,7 @@ test.beforeEach(async ({ context }, info) => {
   if (!info.title.startsWith('a kept round')) await cantKeep(context);
 });
 
-const rpc = '**/rest/v1/rpc/save_session';
+const rpc = '**/rest/v1/rpc/save_session_on';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const played = { unlocked: 2, met: ['K', 'M'], runs: 1 };
 

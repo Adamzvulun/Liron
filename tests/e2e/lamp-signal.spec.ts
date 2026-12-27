@@ -11,7 +11,7 @@ const listener = { unlocked: 41, met: [...KOCH], trials: [1, 2, 3, 4, 5], ranks:
 const saves = (page: Page) => {
   const sent: SaveSessionArgs[] = [];
   page.on('request', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON() as SaveSessionArgs);
+    if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.postDataJSON() as SaveSessionArgs);
   });
   return sent;
 };

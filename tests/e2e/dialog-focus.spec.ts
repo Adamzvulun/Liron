@@ -15,7 +15,7 @@ async function levelUpOverRank(page: Page) {
   });
   await page.clock.install();
   await signedIn(page, [], [], { lesson: 8, done: true, guest: true });
-  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session`, (route) => {
+  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session_on`, (route) => {
     saves++;
     return route.fulfill({
       json: {

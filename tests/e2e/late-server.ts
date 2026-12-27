@@ -1,5 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import type { Page, Request, Route } from '@playwright/test';
-import { FAKE_SUPABASE_URL, TODAY, WALLET, type SaveSessionArgs } from './fake-supabase.ts';
+import { FAKE_SUPABASE_URL, TODAY, WALLET, takes, type SaveSessionArgs } from './fake-supabase.ts';
 
 // One database for every page of a test (#1698). `fakeSupabase` keeps a database per page, so a
 // round sent from a page opened later couldn't be counted. `use(page)` after `signedIn(page)`:
@@ -30,19 +31,25 @@ export type Sent = SaveSessionArgs & { by: string };
 export function lateServer() {
   const ids = new Set<string>();
   const states = new Map<string, unknown>();
+  const marks = new Map<string, string>();
+  const markOf = (key: string) => marks.get(key) ?? null;
+  const keep = (key: string, state: object, mark: string = randomUUID()) => {
+    states.set(key, jsonb(state));
+    marks.set(key, mark);
+  };
   const gained = new Map<string, number>();
   const server = {
     /** No connection: every read and write of the database fails. */
     offline: false,
     /** The connection is up, but the round's save doesn't get through. */
     refuseSaves: false,
-    /** Every `save_session` sent, the failed ones too. */
+    /** Every `save_session_on` sent, the failed ones too. */
     attempts: [] as Sent[],
-    /** Those the database applied: one per session id, as `save_session` does. */
+    /** Those the database applied: one per session id, as `save_session_on` does. */
     applied: [] as Sent[],
     state: (user: string, subject: string) => states.get(`${user}:${subject}`),
-    setState: (user: string, subject: string, state: object) =>
-      states.set(`${user}:${subject}`, jsonb(state)),
+    /** As another device or the keeper's tools would: a new mark with it. */
+    setState: (user: string, subject: string, state: object) => keep(`${user}:${subject}`, state),
     async use(page: Page) {
       const on = (path: string, handle: (route: Route) => unknown) =>
         page.route(`${FAKE_SUPABASE_URL}/rest/v1/${path}`, async (route) => {
@@ -51,25 +58,42 @@ export function lateServer() {
         });
       // First, so the ones below are asked before it.
       await on('**', (route) => route.fallback());
-      await on('rpc/save_subject_state', (route) => {
-        const a = route.request().postDataJSON() as { p_subject: string; p_state: object };
-        server.setState(userOf(route.request()), a.p_subject, a.p_state);
-        return route.fulfill({ json: null });
+      await on('rpc/save_state_on', (route) => {
+        const a = route.request().postDataJSON() as {
+          p_on: (string | null)[];
+          p_subject: string;
+          p_save: string;
+          p_state: object;
+        };
+        const key = `${userOf(route.request())}:${a.p_subject}`;
+        let kept = markOf(key) === a.p_save;
+        if (!kept && takes(states.get(key), markOf(key), a.p_on)) {
+          keep(key, a.p_state, a.p_save);
+          kept = true;
+        }
+        return route.fulfill({ json: { state_kept: kept, save_id: markOf(key) } });
       });
-      await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session`, (route) => {
+      await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session_on`, (route) => {
         const by = userOf(route.request());
         const a = route.request().postDataJSON() as SaveSessionArgs;
         server.attempts.push({ ...a, by });
         if (server.offline || server.refuseSaves) return route.abort('internetdisconnected');
+        const key = `${by}:${a.p_subject}`;
+        const answer = (duplicate: boolean) => ({
+          duplicate,
+          state_kept: a.p_state ? markOf(key) === a.p_session : null,
+          save_id: markOf(key),
+        });
         if (ids.has(`${by}:${a.p_session}`))
-          return route.fulfill({ json: { duplicate: true, award: null } });
+          return route.fulfill({ json: { ...answer(true), award: null } });
         ids.add(`${by}:${a.p_session}`);
         server.applied.push({ ...a, by });
-        if (a.p_state) server.setState(by, a.p_subject, a.p_state);
+        if (a.p_state && takes(states.get(key), markOf(key), a.p_on))
+          keep(key, a.p_state, a.p_session);
         gained.set(by, (gained.get(by) ?? 0) + a.p_xp);
         return route.fulfill({
           json: {
-            duplicate: false,
+            ...answer(false),
             award: {
               ...WALLET,
               xp: WALLET.xp + (gained.get(by) ?? 0),
@@ -94,7 +118,12 @@ export function lateServer() {
           ?.replace(/^eq\./, '');
         const state = subject && server.state(userOf(route.request()), subject);
         if (!state) return route.fallback();
-        const row = { xp: 0, minutes: 0, state };
+        const row = {
+          xp: 0,
+          minutes: 0,
+          state,
+          save_id: markOf(`${userOf(route.request())}:${subject}`),
+        };
         const single = route.request().headers()['accept']?.includes('vnd.pgrst.object');
         return route.fulfill({ json: single ? row : [row] });
       });

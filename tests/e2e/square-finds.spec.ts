@@ -352,7 +352,7 @@ for (const [id, path] of [
 test('unsaved rounds in two other tabs: the warning speaks of tabs (#1414, 123)', async ({
   page,
 }) => {
-  const rpc = '**/rest/v1/rpc/save_session';
+  const rpc = '**/rest/v1/rpc/save_session_on';
   const state = { unlocked: 2, met: ['K', 'M'], runs: 1 };
   const tabs = [page, await page.context().newPage(), await page.context().newPage()] as const;
   for (const tab of tabs) await signedIn(tab, [], [], state);
@@ -424,7 +424,7 @@ for (const [width, height] of [
     await signedIn(page, [], [], { unlocked: 2, met: ['K', 'M'], runs: 1 }, [], {
       guideSeen: GUIDE_SAID.filter((s) => s !== 'welcome'),
     });
-    const rpc = '**/rest/v1/rpc/save_session';
+    const rpc = '**/rest/v1/rpc/save_session_on';
     // It can’t be kept on the device either, or there would be nothing to warn about (#1698).
     await cantKeep(page);
     // The first round’s report never gets through; a later one does (next-bar.spec.ts).

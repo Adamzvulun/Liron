@@ -84,7 +84,7 @@ const WAYS: Way[] = [
   },
 ];
 
-const rpc = '**/rest/v1/rpc/save_session';
+const rpc = '**/rest/v1/rpc/save_session_on';
 
 /** Whether this is still the page that was marked: a reload makes a new one. */
 const stayed = (page: Page) => page.evaluate(() => 'stayed' in window).catch(() => null);
@@ -106,7 +106,7 @@ async function playShortRound(page: Page) {
 function savesThrough(page: Page) {
   let saved = 0;
   page.on('requestfinished', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) saved++;
+    if (r.url().endsWith('/rpc/save_session_on')) saved++;
   });
   return () => saved;
 }

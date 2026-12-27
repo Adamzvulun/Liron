@@ -27,7 +27,7 @@ export function MilestoneProbe({
   const [at, setAt] = useState(0);
   useEffect(() => {
     let live = true;
-    Promise.all([api.loadState(), api.privateContent(DECK)]).then(
+    Promise.all([api.peek(), api.privateContent(DECK)]).then(
       ([state, deck]) => {
         if (!live) return;
         const chapters = coreWordsFrom(deck.items);

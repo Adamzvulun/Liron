@@ -483,7 +483,7 @@ describe('supabaseStore against the real functions', () => {
   it('records, sums and saves state for the signed-in user', async () => {
     await as(ADAM, async () => {
       const store = supabaseStore(fakeClient);
-      expect(await store.loadState('morse')).toBeNull(); // row exists, state never saved
+      expect((await store.loadState('morse')).state).toBeNull(); // row exists, state never saved
       expect(await store.record('morse', 12, 2)).toMatchObject({
         xp: 12,
         gold: 2,
@@ -497,7 +497,7 @@ describe('supabaseStore against the real functions', () => {
       expect(await store.wallet()).toEqual({ xp: 12, gold: 2, gems: 0 });
       await store.saveState('morse', { koch: 2 });
       expect(await store.summary('morse')).toEqual({ xp: 12, minutes: 2 });
-      expect(await store.loadState('morse')).toEqual({ koch: 2 });
+      expect((await store.loadState('morse')).state).toEqual({ koch: 2 });
       expect(await store.summary('arabic')).toEqual({ xp: 0, minutes: 0 });
       await expect(store.record('morse', 0, 0)).rejects.toThrow(/Couldn't save morse progress/);
     });

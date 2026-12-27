@@ -26,6 +26,7 @@ import {
   pageRead,
   pickStranger,
   readVerdict,
+  afterFinale,
   reportFinale,
   STORY_LINES,
   storyPassed,
@@ -115,12 +116,10 @@ export function StrangerAtTheGate({
         ? { kind: 'passed', xp: first ? FINALE_XP.pass : FINALE_XP.try }
         : { kind: 'missed', why, verdict },
     );
+    // At once: a save that fails is kept and sent again, with its event (#1698).
+    setProgress(afterFinale(progress, passed));
     reportFinale(api, progress, passed, (lessonNow() - started) / 1000).then(
-      (next) => {
-        if (!live.current) return;
-        setProgress(next);
-        setSaveFailed(false);
-      },
+      () => live.current && setSaveFailed(false),
       () => live.current && setSaveFailed(true),
     );
   };

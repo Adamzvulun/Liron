@@ -224,7 +224,7 @@ test('the keyboard’s ring stands out around every quest on the Notice Board (#
   // One contract paid, so a done card is on the board too.
   await page.evaluate(
     (url) =>
-      fetch(`${url}/rest/v1/rpc/save_session`, {
+      fetch(`${url}/rest/v1/rpc/save_session_on`, {
         method: 'POST',
         body: JSON.stringify({
           p_session: 'ring',

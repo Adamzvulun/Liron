@@ -341,7 +341,7 @@ test('signing out clears this device first, after asking about unsaved work', as
   page,
   context,
 }) => {
-  const rpc = '**/rest/v1/rpc/save_session';
+  const rpc = '**/rest/v1/rpc/save_session_on';
   await signedIn(page, [], [], { unlocked: 2, met: ['K', 'M'], runs: 1 });
   let saves = 0;
   await page.route(rpc, (route) => {
@@ -379,7 +379,7 @@ test('signing out clears this device first, after asking about unsaved work', as
   const bea = await beaSignsIn(context);
   let hers = 0;
   bea.page.on('request', (r) => {
-    if (r.url().includes('/rpc/save_session')) hers++;
+    if (r.url().includes('/rpc/save_session_on')) hers++;
   });
   await go(bea.page, '/');
   await expect(bea.page.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();

@@ -138,13 +138,10 @@ export function SendDrill({
       result,
       xp: first ? LAMP_XP.pass : LAMP_XP.try,
     });
-    // The pass is kept only once it is saved: a retry after a failed save must still send the
-    // rank trial's event, or its gear would never come.
+    // At once: a save that fails is kept and sent again, with its event (#1698).
+    setProgress(next);
     reportLamp(api, progress, next, result, seconds).then(
-      () => {
-        setProgress(next);
-        setSaveFailed(false);
-      },
+      () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
   };

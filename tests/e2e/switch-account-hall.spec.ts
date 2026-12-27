@@ -157,7 +157,7 @@ test('a round in play is kept while the account stays the same', async ({ page }
   await page.bringToFront();
   await page.waitForTimeout(1000);
   await playMorse(page, skipPause(page)); // still on the first letter's card
-  await expect.poll(() => writes.some((w) => w.what === 'save_session')).toBe(true);
+  await expect.poll(() => writes.some((w) => w.what === 'save_session_on')).toBe(true);
   expect(writes.filter((w) => w.as !== 'Adam')).toEqual([]);
 });
 

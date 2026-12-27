@@ -29,7 +29,7 @@ const ANSWERS = ['Forty winters', 'The light', 'Whether she is there'];
 const saves = (page: Page) => {
   const sent: SaveSessionArgs[] = [];
   page.on('request', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON() as SaveSessionArgs);
+    if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.postDataJSON() as SaveSessionArgs);
   });
   return sent;
 };

@@ -56,7 +56,9 @@ const database = () => {
     saveState: async (...a: Parameters<typeof base.saveState>) => (up(), base.saveState(...a)),
     saveSession: async (...a: Parameters<typeof base.saveSession>) => {
       up();
-      if (line.refuse && a[1].xp === line.refuse) throw new Error('refused');
+      // The page's own class: each visit loads the modules afresh.
+      if (line.refuse && a[1].xp === line.refuse)
+        throw new (await import('./store.ts')).Refused('refused');
       sent.push(a[1]);
       return base.saveSession(...a);
     },
@@ -64,6 +66,12 @@ const database = () => {
   return { base, store, line, sent };
 };
 type Database = ReturnType<typeof database>;
+// Read so that the same test also runs on the code from before the marks.
+const stored = async (db: Database) => {
+  const got: unknown = await db.base.loadState('morse');
+  const both = got as { mark?: unknown; state?: unknown } | null;
+  return both && 'mark' in both ? both.state : got;
+};
 
 /** Opens the app as `user`: a page of its own, as after a reload. */
 async function visit(db: Database, user = 'adam') {
@@ -119,7 +127,7 @@ describe('a round that didn’t get through', () => {
     expect(next.status()).toBe('saved');
   });
 
-  it('is kept before it is answered, so closing during a slow send loses nothing', async () => {
+  it('row 37: is kept before it is answered, so closing during a slow send loses nothing', async () => {
     const db = database();
     db.line.up = true;
     const first = await visit(db);
@@ -143,7 +151,7 @@ describe('a round that didn’t get through', () => {
     expect(next.status()).toBe('saved');
   });
 
-  it('goes on demand, and counts once from two tabs', async () => {
+  it('row 39: goes on demand, and counts once from two tabs', async () => {
     const db = database();
     await offlineRound(db);
     const next = await visit(db);
@@ -194,43 +202,24 @@ describe('its state, sent late', () => {
     db.line.up = true;
     const next = await visit(db);
     const state = await next.api.loadState();
-    return { db, state, write: db.sent[0] as SessionWrite };
+    return { db, state, next };
   };
 
   it('goes with the round when the database still has what it was built on', async () => {
-    const { write, state } = await late();
-    expect(write.state).toEqual({ a: 2, b: 1 });
-    expect(write.reviews).toHaveLength(1);
+    const { db, state } = await late();
+    expect(db.sent[0]?.reviews).toHaveLength(1);
     expect(state).toEqual({ a: 2, b: 1 });
+    expect(await stored(db)).toEqual({ a: 2, b: 1 });
   });
 
-  it('whatever order the database gives its keys in', async () => {
-    const { write } = await late({ b: 1, a: 1 });
-    expect(write.state).toEqual({ a: 2, b: 1 });
-  });
-
-  it('is left out when the database has it already', async () => {
-    const { write } = await late({ b: 1, a: 2 });
-    expect(write.state).toBeNull();
-    expect(write.reviews).toHaveLength(1);
-  });
-
-  it('gives way to newer progress: the XP alone goes', async () => {
-    const { db, write, state } = await late({ a: 9 });
-    expect(write).toMatchObject({ state: null, reviews: [], results: [], xp: 7 });
+  it('gives way to newer progress, quietly at the next visit; the rest counts', async () => {
+    const { db, state, next } = await late({ a: 9 });
     expect(state).toEqual({ a: 9 });
+    expect(await stored(db)).toEqual({ a: 9 });
+    expect(db.sent[0]?.reviews).toHaveLength(1);
     expect(await xp(db)).toBe(7);
-  });
-
-  it('gives way at once, also when the XP can’t go yet', async () => {
-    const db = database();
-    await offlineRound(db);
-    await db.base.saveState('morse', { a: 9 });
-    db.line.up = true;
-    db.line.refuse = 7;
-    const next = await visit(db);
-    expect(await next.api.loadState()).toEqual({ a: 9 });
-    expect(device.get(KEY)).not.toContain('"state"');
+    // No screen held the old progress, so there is nothing to catch up on.
+    expect(next.api.behind()).toBe(false);
   });
 
   it('is not forgotten when a round without state goes through first', async () => {
@@ -238,7 +227,7 @@ describe('its state, sent late', () => {
     const first = await offlineRound(db);
     db.line.up = true;
     await first.api.saveSession({ xp: 1 });
-    expect(await db.base.loadState('morse')).toEqual({ a: 2, b: 1 });
+    expect(await stored(db)).toEqual({ a: 2, b: 1 });
   });
 
   it('of two tabs, the newer one is kept; both rounds’ XP counts', async () => {
@@ -269,8 +258,275 @@ describe('its state, sent late', () => {
   });
 });
 
+// The rows of the list of ways (#1698) that the page and the database hold between them.
+describe('older progress never replaces newer', () => {
+  const newer = { a: 9, b: 9 };
+  /** A page whose screen loaded `{ a: 1 }`, then another device saved `newer`. */
+  async function leftOpen() {
+    const db = database();
+    await db.base.saveState('morse', { a: 1 });
+    db.line.up = true;
+    const page = await visit(db);
+    await page.api.loadState();
+    await db.base.saveState('morse', newer);
+    return { db, ...page };
+  }
+
+  it('row 1: a screen left open finishes a round; only its XP and cards count', async () => {
+    const { db, api } = await leftOpen();
+    await api.saveSession({ state: { a: 2 }, reviews: [review], xp: 7 });
+    expect(await stored(db)).toEqual(newer);
+    expect(await xp(db)).toBe(7);
+    expect((await db.base.reviewCards('morse', ['char:K'])).size).toBe(1);
+    expect(api.behind()).toBe(true);
+  });
+
+  it('row 2: a setting on an old screen is refused', async () => {
+    const { db, api } = await leftOpen();
+    await expect(api.saveState({ a: 1, b: 5 })).rejects.toMatchObject({ name: 'MovedOnError' });
+    expect(await stored(db)).toEqual(newer);
+  });
+
+  it('row 3: starting over on an old hall writes nothing, nor does taking it back', async () => {
+    const { db, api } = await leftOpen();
+    await expect(api.saveState({ a: 0 }, { keep: false })).rejects.toThrow();
+    await expect(api.saveState({ a: 1 })).rejects.toThrow();
+    expect(await stored(db)).toEqual(newer);
+  });
+
+  it('row 4: a reset elsewhere stays reset; the round still pays', async () => {
+    const { db, api } = await leftOpen();
+    await db.base.saveState('morse', {});
+    await api.saveSession({ state: { a: 2 }, xp: 7 });
+    expect(await stored(db)).toBeNull();
+    expect(await xp(db)).toBe(7);
+    // A screen opened after the reset read its mark, so it saves as ever.
+    api.catchUp();
+    await api.loadState();
+    await api.saveState({ a: 3 });
+    expect(await stored(db)).toEqual({ a: 3 });
+  });
+
+  it('row 5: a page brought back by the Back button is held to what it read', async () => {
+    const { db, api, window } = await leftOpen();
+    window.dispatchEvent(new Event('pageshow'));
+    await api.saveSession({ state: { a: 2 }, xp: 1 });
+    expect(await stored(db)).toEqual(newer);
+  });
+
+  it('row 7: a reader that never saves doesn’t pass the old screen off as new', async () => {
+    const { db, api } = await leftOpen();
+    // Guarded so the check on the old code gets as far as an assertion.
+    const read =
+      'peek' in api
+        ? () => api.peek()
+        : () => (api as { loadState: () => Promise<unknown> }).loadState();
+    expect(await read()).toEqual(newer);
+    await api.saveSession({ state: { a: 2 }, xp: 1 });
+    expect(await stored(db)).toEqual(newer);
+  });
+
+  it('row 8: a send given up on arrives after a later one, and changes no state', async () => {
+    vi.useFakeTimers();
+    const db = database();
+    db.line.up = true;
+    const page = await visit(db);
+    await page.api.loadState();
+    db.line.up = false;
+    await expect(page.api.saveSession({ state: { a: 2 }, xp: 2 })).rejects.toThrow();
+    db.line.up = true;
+    const send = db.store.saveSession;
+    let arrive = async (): Promise<unknown> => undefined;
+    db.store.saveSession = (...a) => {
+      db.store.saveSession = send;
+      arrive = () => send(...a);
+      return new Promise<never>(() => {});
+    };
+    const retry = page.api.saveNow();
+    await vi.advanceTimersByTimeAsync(15_000);
+    await retry;
+    await page.api.saveSession({ state: { a: 3 }, xp: 3 });
+    await arrive();
+    expect(await stored(db)).toEqual({ a: 3 });
+    expect(page.api.behind()).toBe(false);
+    vi.useRealTimers();
+  });
+
+  it('row 8: two setting taps that arrive the wrong way round are no one else’s progress', async () => {
+    const db = database();
+    db.line.up = true;
+    const page = await visit(db);
+    await page.api.loadState();
+    const send = db.store.saveState;
+    let late = () => {};
+    const held = new Promise<void>((done) => (late = done));
+    db.store.saveState = async (...a) => {
+      db.store.saveState = send;
+      await held;
+      return send(...a);
+    };
+    const one = page.api.saveState({ a: 1 });
+    await page.api.saveState({ a: 2 });
+    late();
+    await expect(one).resolves.toBeUndefined();
+    expect(await stored(db)).toEqual({ a: 2 });
+    expect(page.api.behind()).toBe(false);
+  });
+
+  it('row 9: of two devices saving at once one state wins, and both rounds count', async () => {
+    const db = database();
+    db.line.up = true;
+    const one = await visit(db);
+    const two = one.open();
+    await one.api.loadState();
+    await two.loadState();
+    await Promise.all([
+      one.api.saveSession({ state: { a: 2 }, xp: 2 }),
+      two.saveSession({ state: { a: 3 }, xp: 3 }),
+    ]);
+    expect(await xp(db)).toBe(5);
+    expect([one.api.behind(), two.behind()].filter(Boolean)).toHaveLength(1);
+    expect(await stored(db)).toEqual(one.api.behind() ? { a: 3 } : { a: 2 });
+  });
+
+  it.each(['read, and there was none', 'never read here'])(
+    'a new player’s first state is written; a page that %s can’t write over a later one',
+    async (how) => {
+      const db = database();
+      db.line.up = true;
+      const page = await visit(db);
+      if (how !== 'never read here') await page.api.loadState();
+      await db.base.saveState('morse', newer);
+      await page.api.saveSession({ state: { a: 2 }, xp: 1 });
+      expect(await stored(db)).toEqual(newer);
+    },
+  );
+});
+
+describe('what a resend keeps', () => {
+  it('row 16: a round sent after a later one keeps its cards', async () => {
+    const db = database();
+    const first = await offlineRound(db);
+    db.line.up = true;
+    db.line.refuse = 7;
+    await first.api.saveSession({ reviews: [{ itemId: 'char:M', grade: 'good' }], xp: 1 });
+    db.line.refuse = 0;
+    await first.api.saveNow();
+    expect((await db.base.reviewCards('morse', ['char:K', 'char:M'])).size).toBe(2);
+  });
+
+  it('row 24: a connection that keeps failing never counts against a round', async () => {
+    const db = database();
+    const first = await offlineRound(db);
+    db.line.up = true;
+    const send = db.store.saveSession;
+    db.store.saveSession = async (...a) => {
+      if (a[1].xp === 7) throw new Error('offline');
+      return send(...a);
+    };
+    for (let n = 0; n < 4; n++) await first.api.saveSession({ xp: 1 });
+    db.store.saveSession = send;
+    await first.api.saveNow();
+    expect(await xp(db)).toBe(11);
+  });
+
+  it('row 32: an older answer sent late doesn’t move a newer card', async () => {
+    const db = database();
+    db.line.up = true;
+    const first = await visit(db);
+    db.line.up = false;
+    const at = new Date(Date.now() - 3_600_000);
+    await expect(first.api.saveSession({ reviews: [review], at, xp: 7 })).rejects.toThrow();
+    db.line.up = true;
+    const other = await visit(db, 'bea'); // another device: it can't see what waits for Adam
+    await other.api.saveSession({ reviews: [{ itemId: 'char:K', grade: 'again' }] });
+    const card = await db.base.reviewCards('morse', ['char:K']);
+    await settled((await visit(db)).api);
+    expect(await xp(db)).toBe(7);
+    expect(await db.base.reviewCards('morse', ['char:K'])).toEqual(card);
+  });
+
+  it('a reset, a reload, a round: saved', async () => {
+    const db = database();
+    await db.base.saveState('morse', { a: 5 });
+    await db.base.saveState('morse', {});
+    db.line.up = true;
+    const page = await visit(db);
+    expect(await page.api.loadState()).toBeNull();
+    await page.api.saveSession({ state: { a: 1 }, xp: 1 });
+    expect(await stored(db)).toEqual({ a: 1 });
+  });
+
+  /** Makes the next call of `how` arrive, and its answer get lost. */
+  const loseAnswer = (db: Database, how: 'saveSession' | 'saveState') => {
+    const send = db.store[how] as (...a: unknown[]) => Promise<unknown>;
+    Object.assign(db.store, {
+      [how]: async (...a: unknown[]) => {
+        Object.assign(db.store, { [how]: send });
+        await send(...a);
+        throw new Error('the answer was lost');
+      },
+    });
+  };
+
+  it('a resend goes with the marks its state was made on, never newer ones', async () => {
+    const db = database();
+    const first = await offlineRound(db);
+    db.line.up = true;
+    // Tried again later than the setting below, whose answer is lost.
+    const send = db.store.saveSession;
+    db.store.saveSession = async () => Promise.reject(new Error('offline'));
+    loseAnswer(db, 'saveState');
+    await expect(first.api.saveState({ a: 3 }, { keep: false })).rejects.toThrow('lost');
+    db.store.saveSession = send;
+    await first.api.saveNow();
+    expect(await stored(db)).toEqual({ a: 3 });
+    expect(await xp(db)).toBe(7);
+  });
+
+  it('a round sent again after this page’s own later setting is no other device', async () => {
+    const db = database();
+    db.line.up = true;
+    const page = await visit(db);
+    await page.api.loadState();
+    loseAnswer(db, 'saveSession');
+    await expect(page.api.saveSession({ state: { a: 2 }, xp: 7 })).rejects.toThrow('lost');
+    loseAnswer(db, 'saveState');
+    await expect(page.api.saveState({ a: 3 }, { keep: false })).rejects.toThrow('lost');
+    await page.api.saveNow();
+    expect(await stored(db)).toEqual({ a: 3 });
+    expect(page.api.behind()).toBe(false);
+  });
+
+  it('row 38: a round or a setting whose answer was lost counts once and is its own', async () => {
+    const db = database();
+    db.line.up = true;
+    const page = await visit(db);
+    await page.api.loadState();
+    for (const how of ['saveSession', 'saveState'] as const) {
+      const send = db.store[how] as (...a: unknown[]) => Promise<unknown>;
+      Object.assign(db.store, {
+        [how]: async (...a: unknown[]) => {
+          Object.assign(db.store, { [how]: send });
+          await send(...a);
+          throw new Error('the answer was lost');
+        },
+      });
+      const lost =
+        how === 'saveSession'
+          ? page.api.saveSession({ state: { a: 2 }, xp: 7 })
+          : page.api.saveState({ a: 3 });
+      await expect(lost).rejects.toThrow('lost');
+    }
+    await page.api.saveSession({ state: { a: 4 }, xp: 1 });
+    expect(await stored(db)).toEqual({ a: 4 });
+    expect(await xp(db)).toBe(8);
+    expect(page.api.behind()).toBe(false);
+  });
+});
+
 describe('whose it is', () => {
-  it('another account never gets it, and its own still has it', async () => {
+  it('row 40: another account never gets it, and its own still has it', async () => {
     const db = database();
     await offlineRound(db);
     db.line.up = true;
@@ -388,22 +644,6 @@ it('a round that didn’t get through is on the device at once', async () => {
 });
 
 describe('after the review', () => {
-  it.each(['saveSession', 'saveState'] as const)(
-    'the next %s gives way to progress made on another device meanwhile',
-    async (how) => {
-      const db = database();
-      const first = await offlineRound(db);
-      await db.base.saveState('morse', { a: 9 });
-      db.line.up = true;
-      const state = { a: 3, b: 1 };
-      await (how === 'saveState'
-        ? first.api.saveState(state)
-        : first.api.saveSession({ state, xp: 1 }));
-      expect(await db.base.loadState('morse')).toEqual({ a: 9 });
-      expect(db.sent.flatMap((w) => (w.xp === 7 ? w.reviews : []))).toEqual([]);
-    },
-  );
-
   it('a save during a resend doesn’t let the resend write the older state after it', async () => {
     const db = database();
     const first = await offlineRound(db);
@@ -418,18 +658,21 @@ describe('after the review', () => {
     go();
     await Promise.all([resend, newer]);
     expect(db.sent.map((w) => w.state)).toEqual([null]);
-    expect(await db.base.loadState('morse')).toEqual({ a: 5 });
+    expect(await stored(db)).toEqual({ a: 5 });
   });
 
   it('an older save of its own that arrived unanswered is no one else’s progress', async () => {
     const db = database();
     const first = await offlineRound(db);
     await expect(first.api.saveSession({ state: { a: 3, b: 1 }, xp: 5 })).rejects.toThrow();
-    await db.base.saveState('morse', { a: 2, b: 1 }); // the first round's, its answer lost
+    // The first round's arrived after all, its answer lost.
+    const [w] = JSON.parse(device.get(KEY) ?? '[]') as { id: string }[];
+    const on = [(await db.base.loadState('morse')).mark];
+    await db.base.saveState('morse', { a: 2, b: 1 }, { on, id: w?.id ?? '' });
     db.line.up = true;
     const next = await visit(db);
     expect(await next.api.loadState()).toEqual({ a: 3, b: 1 });
-    expect(await db.base.loadState('morse')).toEqual({ a: 3, b: 1 });
+    expect(await stored(db)).toEqual({ a: 3, b: 1 });
   });
 
   it('a full device keeps the older state when the newer one doesn’t fit', async () => {
@@ -472,14 +715,14 @@ describe('after the second review', () => {
       const setting = first.api.saveState({ a: 3, b: 1 }, { keep: false });
       await expect(setting).rejects.toMatchObject({ name: 'MovedOnError' });
       await resend;
-      expect(await db.base.loadState('morse')).toEqual({ a: 9 });
+      expect(await stored(db)).toEqual({ a: 9 });
     },
   );
 });
 
 describe('an open screen after its state gave way', () => {
   it.each(['the resend found it', 'its own next save found it'])(
-    'writes no old progress over the other device’s: %s',
+    'row 6: writes no old progress over the other device’s: %s',
     async (how) => {
       const db = database();
       const first = await offlineRound(db);
@@ -493,15 +736,35 @@ describe('an open screen after its state gave way', () => {
       await expect(first.api.saveState({ a: 4, b: 1 })).rejects.toMatchObject({
         name: 'MovedOnError',
       });
-      expect(await db.base.loadState('morse')).toEqual(newer);
-      expect(db.sent.at(-1)).toMatchObject({ state: null, reviews: [], results: [], xp: 2 });
+      expect(await stored(db)).toEqual(newer);
+      expect(db.sent.at(-1)).toMatchObject({ state: null, xp: 2 });
+      expect(db.sent.at(-1)?.reviews).toHaveLength(1);
       // A screen that opens afresh holds the newest, is told so, and saves as ever.
       first.api.catchUp();
       expect(first.status()).toBe('newest');
       expect(await first.api.loadState()).toEqual(newer);
       await first.api.saveSession({ state: { a: 10, b: 9 }, xp: 1 });
-      expect(await db.base.loadState('morse')).toEqual({ a: 10, b: 9 });
+      expect(await stored(db)).toEqual({ a: 10, b: 9 });
       expect(first.status()).toBe('saved');
     },
   );
+});
+
+it('sends no more marks than it needs, and never more than the database takes', async () => {
+  const db = database();
+  db.line.up = true;
+  const page = await visit(db);
+  await page.api.loadState();
+  let sent: readonly unknown[] = [];
+  const send = db.store.saveState;
+  db.store.saveState = async (...a) => ((sent = a[2]?.on ?? []), send(...a));
+  db.line.up = false;
+  for (let n = 0; n < 1005; n++) await page.api.saveState({ a: n }).catch(() => {});
+  expect(sent).toHaveLength(1000);
+  db.line.up = true;
+  await page.api.saveState({ a: -1 });
+  await page.api.saveState({ a: -2 });
+  // The one the database just took is all the next needs.
+  expect(sent).toHaveLength(1);
+  expect(await stored(db)).toEqual({ a: -2 });
 });

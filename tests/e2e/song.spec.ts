@@ -572,7 +572,7 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   const sent: { p_events: { kind: string }[]; p_reviews: { item: string; rating: number }[] }[] =
     [];
   page.on('request', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON());
+    if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.postDataJSON());
   });
   // A ready song of made-up lines, opened before.
   song.songs.push({
@@ -678,10 +678,10 @@ test('a review that can’t save says it is kept, and the next lesson’s save s
   const { song } = await setup(page, false, 'heard', ROAD, words);
   keepLine(song);
   let down = true;
-  await page.route('**/rest/v1/rpc/save_session', (r) => (down ? r.abort() : r.fallback()));
+  await page.route('**/rest/v1/rpc/save_session_on', (r) => (down ? r.abort() : r.fallback()));
   const through: SaveSessionArgs[] = [];
   page.on('requestfinished', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) through.push(r.postDataJSON() as SaveSessionArgs);
+    if (r.url().endsWith('/rpc/save_session_on')) through.push(r.postDataJSON() as SaveSessionArgs);
   });
   await page.goto('/caravanserai?open=song');
   await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
@@ -736,13 +736,13 @@ test('after a review that can’t save, the Caravanserai’s “Try again” kee
   let noSaves = true;
   let offline = false;
   await page.route('**/rest/v1/**', (r) =>
-    offline || (noSaves && r.request().url().endsWith('/rpc/save_session'))
+    offline || (noSaves && r.request().url().endsWith('/rpc/save_session_on'))
       ? r.abort()
       : r.fallback(),
   );
   const tried: SaveSessionArgs[] = [];
   const received: SaveSessionArgs[] = [];
-  const isSave = (url: string) => url.endsWith('/rpc/save_session');
+  const isSave = (url: string) => url.endsWith('/rpc/save_session_on');
   page.on('request', (r) => {
     if (isSave(r.url())) tried.push(r.postDataJSON() as SaveSessionArgs);
   });

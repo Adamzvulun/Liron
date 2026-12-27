@@ -1,4 +1,5 @@
 import type { ReviewGrade, SessionEvent, SessionReport } from '../subject.ts';
+import type { Marks } from './store.ts';
 
 // What hasn't reached the database yet, kept on the device for one account (#1698), so closing
 // the page loses nothing. It is read back as untrusted input, with saveSession's own limits.
@@ -21,11 +22,13 @@ export interface Kept {
     at: Date;
   };
   state?: Record<string, unknown>;
-  /** What the database had when `state` was built; none if this device never read it. */
-  base?: Record<string, unknown> | null;
-  /** Marks of this device's own older states, never confirmed: one may have arrived (lost answer). */
-  own?: string[];
+  /** The marks `state` was built on: the database writes it only over one of them. */
+  on?: Marks;
 }
+
+/** A `uuid[]` as the database takes it, a null in it for a state without a mark. */
+const UUID = /^[0-9a-f]{8}-([0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+export const MAX_MARKS = 1000;
 
 // By hand: the first load has no zod (#1611).
 type Check = (v: unknown) => boolean;
@@ -67,19 +70,18 @@ function readEntry(e: unknown): Kept | null {
   const round = e.round === undefined ? undefined : readRound(e.round);
   if (round === null) return null;
   if (e.state !== undefined && !isObject(e.state)) return null;
-  if (e.base !== undefined && e.base !== null && !isObject(e.base)) return null;
-  const own = e.own;
-  if (own !== undefined && !(Array.isArray(own) && own.every((x) => typeof x === 'string')))
+  const on = e.on;
+  const mark: Check = (x) => x === null || (typeof x === 'string' && UUID.test(x));
+  if (on !== undefined && !(Array.isArray(on) && on.length <= MAX_MARKS && on.every(mark)))
     return null;
-  const { id, subject, refused, state, base } = e as unknown as Kept;
+  const { id, subject, refused, state } = e as unknown as Kept;
   return {
     id,
     subject,
     refused,
     ...(round && { round }),
     ...(state !== undefined && { state }),
-    ...(base !== undefined && { base }),
-    ...(own !== undefined && { own: own as string[] }),
+    ...(on !== undefined && { on: on as Marks }),
   };
 }
 

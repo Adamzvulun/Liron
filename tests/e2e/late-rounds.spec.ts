@@ -258,9 +258,8 @@ test('progress made on another device is left alone, and the XP still comes', as
   await expect.poll(() => server.applied.length).toBe(1);
   await expect.poll(() => waiting(next)).toEqual([]);
   const [round] = server.applied;
-  expect(round?.p_state).toBeNull();
-  expect(round?.p_reviews ?? []).toEqual([]);
-  expect(round?.p_results ?? []).toEqual([]);
+  // The database leaves the old state out; everything else in the round counts.
+  expect(round?.p_reviews?.length).toBeGreaterThan(0);
   expect(round?.p_xp).toBe(xp);
   expect(round?.p_events).toEqual(expect.arrayContaining([{ kind: 'run', count: 1 }]));
   expect(server.state(ADAM, 'morse')).toEqual(elsewhere);
@@ -575,7 +574,42 @@ for (const [what, value] of [
 
 const NEWEST = 'You played on another device meanwhile. This is your newest progress.';
 
-test('Morse: an open run screen writes no old progress over another device’s', async ({ page }) => {
+for (const how of ['Morse', 'Arabic'] as const)
+  test(`row 1, ${how}: a screen left open writes nothing over another device’s progress`, async ({
+    page,
+  }) => {
+    const server = lateServer();
+    const subject = how === 'Morse' ? 'morse' : 'arabic';
+    const elsewhere =
+      how === 'Morse'
+        ? { unlocked: 4, met: ['K', 'M', 'U', 'R'], runs: 9 }
+        : { lesson: 3, streak: 0, sessions: 9 };
+    if (how === 'Morse') server.setState(ADAM, 'morse', MORSE);
+    await page.clock.setFixedTime('2026-11-02T12:00:00Z');
+    await visit(page, server);
+    const meanwhile = async () => void server.setState(ADAM, subject, elsewhere);
+    if (how === 'Morse') await openTower(page);
+    const xp =
+      how === 'Morse'
+        ? await morseRun(page, 'Begin', meanwhile)
+        : await arabicLesson(page, meanwhile);
+    await expect.poll(() => server.applied.length).toBe(1);
+    expect(server.state(ADAM, subject)).toEqual(elsewhere);
+    expect(server.applied[0]?.p_xp).toBe(xp);
+
+    // The next screen opens on the newest, and says so.
+    await page
+      .getByRole('button', { name: how === 'Morse' ? 'Next run' : '← Caravanserai' })
+      .click();
+    await expect(page.getByText(NEWEST)).toBeVisible();
+    await page.getByRole('button', { name: 'Got it' }).click();
+    await expect(page.getByText(NEWEST)).toHaveCount(0);
+    expect(server.state(ADAM, subject)).toEqual(elsewhere);
+  });
+
+test('row 6, Morse: an open run screen writes no old progress over another device’s', async ({
+  page,
+}) => {
   const server = lateServer();
   server.setState(ADAM, 'morse', MORSE);
   await visit(page, server);
@@ -588,7 +622,8 @@ test('Morse: an open run screen writes no old progress over another device’s',
   // The next run starts offline on the old progress; the connection returns during it.
   await morseRun(page, 'Next run', () => goOnline(page, server));
   await expect.poll(() => server.applied.length).toBe(2);
-  expect(server.applied.map((r) => r.p_state)).toEqual([null, null]);
+  // The run played on the old screen went without its state.
+  expect(server.applied[1]?.p_state).toBeNull();
   expect(server.state(ADAM, 'morse')).toEqual(elsewhere);
 
   // “Next run” opens the station afresh, with the other device’s progress, and says so.
@@ -602,7 +637,7 @@ test('Morse: an open run screen writes no old progress over another device’s',
   expect(server.state(ADAM, 'morse')).toEqual(elsewhere);
 });
 
-test('Arabic: going back to the hall shows another device’s newer progress, untouched', async ({
+test('row 6, Arabic: going back to the hall shows another device’s newer progress, untouched', async ({
   page,
 }) => {
   const server = lateServer();

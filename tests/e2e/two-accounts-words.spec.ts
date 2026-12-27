@@ -366,7 +366,7 @@ for (const [hall, start, play, old, again] of [
     for (const on of ['request', 'requestfinished', 'requestfailed'] as const)
       page.on(on as 'request', (r) => r.isNavigationRequest() && note(`${on} ${r.url()}`));
     await besideKeeperInHall(page);
-    await page.route('**/rpc/save_session', (route) => route.abort());
+    await page.route('**/rpc/save_session_on', (route) => route.abort());
     await start(page);
     await play(page);
     await expect(page.getByText(old)).toBeVisible();
@@ -450,7 +450,7 @@ test('a Coach’s tip whose save fails is not said to be kept', async ({ page })
   await signedIn(page, [], [], GUEST);
   await talkAtTheInn(page);
   await page.getByRole('button', { name: 'Leave the table' }).click();
-  await page.route('**/rpc/save_session', (route) => route.abort());
+  await page.route('**/rpc/save_session_on', (route) => route.abort());
   await page.getByRole('button', { name: 'Ask the Coach' }).click();
 
   await inSight(announced(page, /Not saved yet/));

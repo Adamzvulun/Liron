@@ -68,6 +68,7 @@ export function replayApi<S extends object>(api: SubjectApi<S>, state: object): 
     recordReview: refused,
     recordResult: refused,
     loadState: async () => structuredClone(state) as S,
+    peek: async () => structuredClone(state) as S,
     holdRound: () => api.holdRound(),
     holdUnsaved: () => api.holdUnsaved(),
     watchSaves: (tell) => api.watchSaves(tell),
@@ -114,6 +115,7 @@ export function openedApi<S extends object>(api: SubjectApi<S>, state: object): 
     recordReview: async () => ({ due: new Date(), phase: 'learning', reps: 1, lapses: 0 }),
     recordResult: async () => rated(),
     loadState: async () => structuredClone(state) as S,
+    peek: async () => structuredClone(state) as S,
     holdRound: () => api.holdRound(),
     // Nothing of it will ever be sent, so there is nothing to warn about on leaving.
     holdUnsaved: () => () => {},

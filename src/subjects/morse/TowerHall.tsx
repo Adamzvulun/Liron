@@ -93,7 +93,7 @@ function Tower({ api }: { api: SubjectApi }) {
     () => doorApi(api, opening, view, asked, admin),
     [api, asked, admin, opening, view],
   );
-  const loadState = useCallback(() => api.loadState(), [api]);
+  const loadState = useCallback(() => api.peek(), [api]);
   // Each door opened loads afresh.
   useEffect(() => api.catchUp(), [api, view, round]);
   const go = useCallback(

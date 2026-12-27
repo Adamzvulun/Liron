@@ -90,13 +90,10 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
       result,
       xp: first ? FINALE_XP.pass : FINALE_XP.try,
     });
-    // The pass is kept only once it is saved: a retry after a failed save must still send the
-    // finale's event, or the lens and the title would never come.
+    // At once: a save that fails is kept and sent again, with its event (#1698).
+    setProgress(next);
     reportFinale(api, progress, next, result, (lessonNow() - s.started) / 1000).then(
-      () => {
-        setProgress(next);
-        setSaveFailed(false);
-      },
+      () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
   };

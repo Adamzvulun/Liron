@@ -206,14 +206,11 @@ export function WordDrill({
       const next = applyWatch(before, result);
       setRound(null);
       setWatchDone({ attempts, result, xp: first ? WATCH_XP.pass : WATCH_XP.try });
-      // The pass is kept only once it is saved: a retry after a failed save must still send the
-      // rank trial's event, or its gear would never come.
+      // At once: a save that fails is kept and sent again, with its event (#1698).
+      latest.current = next;
+      setProgress(next);
       reportWatch(api, before, next, result, seconds).then(
-        () => {
-          latest.current = next;
-          setProgress(next);
-          setSaveFailed(false);
-        },
+        () => setSaveFailed(false),
         () => setSaveFailed(true),
       );
     },

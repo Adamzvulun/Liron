@@ -241,8 +241,10 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
   saveSession(report: SessionReport<State>): Promise<void>;
   /** This subject's totals. */
   progressSummary(): Promise<SubjectProgress>;
-  /** The subject's saved state, or null if it never saved any. */
+  /** The subject's saved state, or null if it never saved any. A screen's later saves build on it. */
   loadState(): Promise<State | null>;
+  /** The same for a reader that never saves (the road, a ledger): it changes what no save builds on. */
+  peek(): Promise<State | null>;
   /**
    * Replaces the subject's saved state. A state that doesn't get through is kept for the next door
    * to build on; with `keep: false` it is dropped, for a change the player is told didn't happen.
@@ -250,13 +252,13 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
   saveState(state: State, options?: { keep?: boolean }): Promise<void>;
   /** Calls `tell` with what waits to be saved, now and as it changes; returns the way to stop. */
   watchSaves(tell: (status: SaveStatus) => void): () => void;
-  /** Sends what waits, without waiting for the connection or the next save. */
   /** Whether the open screens hold older progress than the database: they are to open afresh. */
   behind(): boolean;
   /** Called as a screen opens, before it loads: what it holds from now on is current. */
   catchUp(): void;
   /** The player has been told that this is their newest progress. */
   heard(): void;
+  /** Sends what waits, without waiting for the connection or the next save. */
   saveNow(): Promise<void>;
   /**
    * Says a round is under way, with answers not saved yet, until the returned function is called:
