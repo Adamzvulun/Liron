@@ -1,6 +1,6 @@
 # The dispatcher
 
-You run the work, so that Adam's chat hears only what is for him ([Who hears what](SKILL.md#who-hears-what)). You never build. Deal with messages together, except a red `dev`, a release and a question for Adam. `Next` of the issue labeled `dispatcher` holds what only you know: rewrite it when that changes.
+You run the work and never build ([Who hears what](SKILL.md#who-hears-what)). Deal with messages together, except a red `dev`, a release and a question for Adam. `Next` of the issue labeled `dispatcher` holds what only you know: rewrite it when that changes.
 
 **The release plan** is issue #1508, and `release-planner` owns it: nobody else changes it. Run it when an ask has its plan, when a release goes out, and at each two-hour evaluation (#1393, a schedule that wakes you), and tell it what is new. When a piece moves to another release, tell the session that has it.
 
@@ -19,8 +19,8 @@ You run the work, so that Adam's chat hears only what is for him ([Who hears wha
    3. Read .claude/CLAUDE.md, docs/process/STATUS.md, the skill run-asks (Who hears what; Work an ask), and the issue: Adam's words, Decided for you, Next, and its epics.
    4. Send the dispatcher two lines: the setup line, and what you do first. Then go on without waiting. After that, message only as Who hears what says.
    ```
-3. Write the new id in the ask's `Session` line at once. `send_later` yourself a look in five minutes, for when it doesn't report its start: `get_session`, then `list_events` with `limit` 20 (never more: each comes back whole), whose `env_manager_log` says what went wrong. If its setup is missing or it never started, open another, write that id in the line, then tell the first to stop; after three, tell the front desk.
-4. When it has reported its start, archive the one before it once it is idle with nothing unpushed (`get_session`; `unpushed_work` true can be a clean checkout without a branch: ask that chat for `git status -sb` and `git log origin/dev..HEAD`). If it has to stay a while, or archiving is refused, rename it `Waymark · finished (nothing to do here)` (`set_session_title`) and go on: nothing waits for an archived chat.
+3. Write the new id in the ask's `Session` line at once. `send_later` yourself a look in five minutes, for when it doesn't report its start: `get_session`, then `list_events` with `limit` 20 at most, whose `env_manager_log` says what went wrong. If its setup is missing or it never started, open another, write that id in the line, then tell the first to stop; after three, tell the front desk.
+4. When it has reported its start, archive the one before it once it is idle with nothing unpushed (`get_session`; `unpushed_work` true can be a clean checkout without a branch: ask that chat for `git status -sb` and `git log origin/dev..HEAD`). If it has to stay a while, or archiving is refused, rename it `Waymark · finished (nothing to do here)` (`set_session_title`) and go on.
 
 ## More work sessions
 
@@ -42,7 +42,7 @@ Each one after the first has a **part**: an open issue labeled `part`, not `ask`
 
 ## The hourly check
 
-A schedule wakes you every hour. If `list_triggers` shows none that is active with your id in `persistent_session_id`, ask the front desk for [your schedules](SKILL.md#the-dispatchers-schedules); never make one yourself. On each wake:
+A schedule wakes you every hour. If `list_triggers` shows none that is active with your id in `persistent_session_id`, ask the front desk for [one](SKILL.md#the-dispatchers-schedules). On each wake:
 
 1. `scripts/asks.sh check` and `front`, and find the work session. There is none: open one. Plan each ask it names without a plan, the oldest first ([Save an ask](SKILL.md#the-front-desk-save-an-ask), 4).
 2. Is it alive, whatever the ask's `Session` line says? `get_session`, and `list_events` with `limit` 1 for its newest event. It is not when it failed (`status_bucket`), when it was stopped (`session_status` is `IDLE`, and `turn` has `stopped_by` or the newest event is a `result` with `is_error` true), or when that event is over an hour old, whatever it says. But one that is only silent isn't dead when it has no agent at work and `scripts/pulse.sh report` shows a piece of it as `PAUSED`: it stands in line for GitHub. A dead one: tell it to go on from `Next`. `stopped_by` something other than `session` may be Adam: have the front desk ask him first. Still so at the next check, with no work done since: open another, write that id in the `Session` line, and only then tell the old one to stop. Then act on `scripts/pulse.sh report` as under *The watcher*. Look at the front desk the same way.
@@ -63,7 +63,7 @@ A private page: the newest `Team dashboard` that `list_artifacts` shows as `mine
 1. Together: `list_sessions` (`limit` 20), `list_files` of the page, and `db_query` of its collection `ideas` where `status` is `received`. Then `read_file` with all its paths: they land in one folder, `<page>`.
 2. `scripts/dashboard-refresh.sh which <page>` names the chats to read. If its `note:` says to list again, do that once (`limit` 100).
 3. Together: `get_session` of each of those, and a file in the scratchpad: `{"summary": {"done": "…", "now": "…", "stuck": "…", "next": "…", "you": "…"}}`, a plain sentence or two each, for Adam, without issue numbers; leave out a line that has nothing.
-4. `scripts/dashboard-refresh.sh run <page> --words <file>` (over two minutes: in the background) prints what to publish and what to remove. Name what it prints as `not read` in `Next`.
-5. A new version reloads the page under whoever is writing on it. So first `db_get` the page's `writing/now`: if its `at` is under 10 minutes old, leave this refresh out. Otherwise `publish_files` with exactly that, and the version from step 1 as `base_version`. Refused, the version moved: start again at 1, once.
+4. `scripts/dashboard-refresh.sh run <page> --words <file>` (in the background) prints what to publish and what to remove. Name what it prints as `not read` in `Next`.
+5. A new version interrupts whoever is writing on the page: first `db_get` the page's `writing/now`: if its `at` is under 10 minutes old, leave this refresh out. Otherwise `publish_files` with exactly that, and the version from step 1 as `base_version`. Refused, the version moved: start again at 1, once.
 
-**His ideas,** whatever failed: each one from step 1 is an ask in his words, saved and planned by you ([Save an ask](SKILL.md#the-front-desk-save-an-ask)). He typed it on a private page and an ask is public: put `[left out: private]` in place of any cost, token count, link to the page or other project's name, in the title too. First look for an ask that already quotes it. Then `db_write` `update` with its `ifVersion`: `status` `saved`, `issue` (a number) and `title`; leave `text` and `at` as they are. Its place in line, and what was left out, goes in the front desk's next report.
+**His ideas,** whatever failed: each one from step 1 is an ask in his words, saved and planned by you ([Save an ask](SKILL.md#the-front-desk-save-an-ask)). An ask is public: put `[left out: private]` in place of any cost, token count, link to the page or other project's name, in the title too. First look for an ask that already quotes it. Then `db_write` `update` with its `ifVersion`: `status` `saved`, `issue` (a number) and `title`; leave `text` and `at` as they are. Its place in line, and what was left out, goes in the front desk's next report.
