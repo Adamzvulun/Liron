@@ -105,9 +105,14 @@ const TITLES = {
   red: '## Red dev',
   rounds: '## Rounds, piece by piece',
   waits: '## Waits for a place',
-  found: '## Found after a merge (issues with a line “Brought by: #N”)',
+  found: '## Found after a merge (issues with a line “Brought by: #N”, and repairs that name one)',
 };
 type Section = keyof typeof TITLES;
+// why-lost's line under that heading when nobody wrote a fault down: unknown, not zero.
+const NONE_WRITTEN = /^(?:none$|only faults somebody wrote down )/;
+// Red dev's line on who brought it, and the part of it only a written `Brought by:` makes.
+const BROUGHT = /^ {4}(?:brought by|one merge|one of|no merge|merges since) /;
+const NAMED = /\(named by the repair |; the repair #\d+ says “Brought by:/;
 
 /** why-lost's report in its parts. Anything it doesn't know stops the run: it may tell the order. */
 function parse(report: string) {
@@ -194,18 +199,19 @@ export function blind(days: [Day, Day]) {
   const read = days.map((d) => ({ ...d, ...parse(d.report) }));
   const unknown = (key: 'red' | 'reviews' | 'waits') =>
     read.some((r) => /unknown|couldn’t be read/i.test(r.summary[key]));
-  const none = read.map((r) => r.sections.found.join() === 'none');
+  const none = read.map((r) => NONE_WRITTEN.test(r.sections.found.join()));
+  const named = read.map((r) => r.sections.red.some((l) => NAMED.test(l)));
   const out = {
     red: unknown('red'),
     reviews: unknown('reviews'),
     waits: unknown('waits'),
-    found: none[0] !== none[1],
+    found: none[0] !== none[1] || named[0] !== named[1],
   };
   const names = {
     red: 'red dev',
     reviews: 'reviews and plays',
     waits: 'waits for a place',
-    found: 'faults found after a merge',
+    found: 'faults found after a merge, and which merge brought each red',
   };
   const records = read.map(({ day, extra, summary, sections }) => {
     const m = masker(day);
@@ -216,7 +222,13 @@ export function blind(days: [Day, Day]) {
       m.mask(summary.runs).replace(/\d+(?= red run\(s\))/, String(work.reds)),
       ...(out.reviews ? [] : [m.mask(summary.reviews)]),
       ...(out.waits ? [] : [m.mask(summary.waits)]),
-      ...(out.red ? [] : ['', TITLES.red, ...sections.red.map(m.mask)]),
+      ...(out.red
+        ? []
+        : [
+            '',
+            TITLES.red,
+            ...sections.red.filter((l) => !out.found || !BROUGHT.test(l)).map(m.mask),
+          ]),
       '',
       TITLES.rounds,
       ...(work.lines.length ? work.lines : ['none']),

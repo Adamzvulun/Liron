@@ -17,6 +17,11 @@ import { blind } from '../scripts/blind-records';
 // scripts/blind-records.ts (#1720): two why-lost reports become records A and B.
 vi.setConfig({ testTimeout: 60_000 });
 
+// The headings, and what stands for no fault, as why-lost.ts itself writes them.
+const WHY = readFileSync(join(import.meta.dirname, '..', 'scripts', 'why-lost.ts'), 'utf8');
+const HEADINGS = [...WHY.matchAll(/\bsection\(\s*'([^']+)'/g)].map((m) => `## ${m[1]}`);
+const NOTHING = /'(only faults somebody wrote down[^']*)'/.exec(WHY)?.[1] ?? 'not found';
+
 /** why-lost's report for a day, with everything in it that could tell the day. */
 function report(day: string, recorded = false) {
   const md = day.slice(5);
@@ -31,12 +36,15 @@ function report(day: string, recorded = false) {
       : 'Reviews and plays: unknown, none is recorded yet.',
     'Waits for a place: 1 given (1 within a minute), middle 0 min, longest 0 min, 0 min in all; 0 still waiting, 0 gave up.',
     '',
-    '## Red dev',
+    HEADINGS[0],
     `9d9c182d run 51968639457, red ${md} 15:52 to ${md} 16:52 (60 min)`,
     '    browser (1 of 8): [phone] › tests/e2e/a.spec.ts:567:5 › again (#1534) › on Monday, May 4, 2026-12-01',
-    '    brought by #1618 (the one merge since green 12345678); repair #1624',
+    '    browser (2 of 8): cause unknown, GitHub’s ten errors a step may hide which test failed twice',
+    '    check: cause unknown, its tests step failed and named no test that failed twice',
+    '    browser (3 of 8): a.spec.ts › x (GitHub keeps ten errors a step: there may be others)',
+    '    one merge since green 12345678: #1618; repair #1624',
     '',
-    '## Rounds, piece by piece',
+    HEADINGS[1],
     `#1618 merged ${md} 17:00: 3 run(s), 2 draft, 1 full, 2 red`,
     `    ${md} 16:00 full green 40d493b4`,
     `    ${md} 10:00 draft red c2594313`,
@@ -47,11 +55,11 @@ function report(day: string, recorded = false) {
     `#1700 not merged in this time: 1 run(s), 1 draft, 0 full, 0 red`,
     `    ${next} 02:00 draft green 2222222b`,
     '',
-    '## Waits for a place',
+    HEADINGS[2],
     `#1618 full waited 0 min (asked ${before} 23:58, given ${md} 00:00)`,
     '',
-    '## Found after a merge (issues with a line “Brought by: #N”)',
-    'none',
+    HEADINGS[3],
+    NOTHING,
     '',
     'GitHub calls: 4 (2 answers kept from before).',
   ].join('\n');
@@ -122,6 +130,43 @@ describe('blind', () => {
     const both = blind([day('2026-12-10', true), day('2026-12-20', true)]);
     expect(both.left).toEqual([]);
     for (const text of both.records) expect(text).toContain('review PASS');
+  });
+
+  it('knows every heading why-lost.ts writes', () => {
+    expect(HEADINGS).toHaveLength(4);
+    const bare = [
+      report('2026-12-10').split('\n## ')[0],
+      ...HEADINGS.flatMap((heading) => [heading, 'none']),
+    ].join('\n');
+    expect(() => blind([{ day: '2026-12-10', report: bare }, day('2026-12-20')])).not.toThrow();
+  });
+
+  it('drops who brought a fault from both when only one day has it written down', () => {
+    const written = day('2026-12-20');
+    written.report = written.report
+      .replace(
+        'one merge since green 12345678: #1618; repair #1624',
+        'brought by #1618 (named by the repair #1624, the one merge since green 12345678)',
+      )
+      .replace(NOTHING, '#1624 brought by #1618 (the repair of a red checkpoint)');
+    const { records, left } = blind([day('2026-12-10'), written]);
+    expect(left).toContain('faults found after a merge, and which merge brought each red');
+    for (const text of records)
+      expect(text).not.toMatch(/brought|merge since|Found after|written down/);
+    // Said only in red dev, of a merge that isn’t among them: the same.
+    const said = day('2026-12-20');
+    said.report = said.report.replace(
+      'repair #1624',
+      'repair #1624; the repair #1624 says “Brought by: #1500”, no merge since that green',
+    );
+    for (const text of blind([day('2026-12-10'), said]).records)
+      expect(text).not.toContain('Brought by');
+    const both = blind([written, { ...written, day: '2026-12-20' }]);
+    expect(both.left).not.toContain(left.at(-1));
+    for (const text of both.records) {
+      expect(text).toMatch(/N-[a-z]{4} brought by N-[a-z]{4} \(the repair of a red checkpoint\)/);
+      expect(text).toContain('named by the repair N-');
+    }
   });
 
   it('stops at a part it doesn’t know', () => {
