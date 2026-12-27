@@ -6,17 +6,20 @@
 #
 # A further work chat has a `part` instead: an open issue labeled `part`, with the same Next and
 # Session lines; `claim` takes one too (scripts/parts.sh, which sources this file, reads them).
+# The front desk and the dispatcher each have an issue labeled `front-desk` or `dispatcher`, with the
+# same lines: `claim` takes it, and `who` prints the session it names, to send messages to. While
+# no issue is labeled `dispatcher`, `who dispatcher` prints the front desk's.
 #
 # `check` names, among other faults, an ask in line or working without a plan. `planned` says whether
 # issues may be built (lead-guard.sh): exit 0 yes, 1 no (why on stdout), 2 GitHub can't be read.
 #
 # `facts` prints what GitHub says of this chat's own work (session-start.sh, after a compaction,
-# where there is no memory: memory.sh).
+# where there is no memory (memory.sh), and for the dispatcher even where there is one.
 #
 # The repository, labels, branches and check names are this repo's unless the project's settings say
 # others (load_settings below, for all these scripts). The labels named above are the usual ones.
 #
-# Usage: asks.sh list | front | part | line | check | planned <n>… | claim <n> | facts
+# Usage: asks.sh list | front | part | who front-desk|dispatcher | line | check | planned <n>… | claim <n> | facts
 # ASKS_JSON: read the issues from this file instead of GitHub (tests).
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 
@@ -37,7 +40,7 @@ load_settings() {
          devBranch: $branch, liveBranch: $branch, timeZone: "^[A-Za-z0-9_+/-]+$", liveUrl: $web, testUrl: $web,
          askLabel: $label, partLabel: $label, frontDeskLabel: $label, branchPrefix: $branch,
          checkpointWorkflow: "^[A-Za-z0-9._][A-Za-z0-9._-]*[.]ya?ml$",
-         checkpointJob: "^[A-Za-z0-9._(][A-Za-z0-9 ._()/-]*$"} as $keys
+         checkpointJob: "^[A-Za-z0-9._(][A-Za-z0-9 ._()/-]*$", dispatcherLabel: $label} as $keys
       | . as $all
       | [to_entries[] as $e
       | if $keys[$e.key] == null then error("unknown key \($e.key)")
@@ -61,6 +64,7 @@ load_settings() {
   branch_prefix=${v[11]:-claude/}
   checkpoint_file=${v[12]:-checkpoint.yml}
   checkpoint_job=${v[13]:-checkpoint}
+  dispatcher_label=${v[14]:-dispatcher}
 }
 if [ -z "${settings_by_caller:-}" ]; then
   load_settings "$root"
@@ -97,7 +101,8 @@ asks() {
     def line($k): [(.body // "") | split("\n")[] | rtrimstr("\r")
       | select(startswith("- **\($k):**")) | ltrimstr("- **\($k):**")
       | gsub("^\\s+|\\s+$"; "")][0] // "";
-    [.[] | select(.pull_request == null and ((.user.login // "") | ascii_downcase) == $owner)
+    [.[] | select(.pull_request == null and (.state // "open") == "open"
+        and ((.user.login // "") | ascii_downcase) == $owner)
       | [.labels[].name] as $l
       | select($l | index($label))
       | { number, title: (.title | gsub("[\t\r\n]"; " ")),
@@ -156,16 +161,36 @@ part) # the part this session has, if any (keep-going.sh)
     [.[] | select((.session | split(" ")[0] // "" | sub("^cse_"; "session_")) == $me)][0]
     | select(. != null) | {number, title, next, session}' <<<"$all"
   ;;
-facts) # the bodies of this chat's own ask, part or front-desk notes, $2 characters at most (9,000)
+who) # the session the front desk’s or the dispatcher’s issue names; never an empty or a doubtful id
+  case ${2:-} in
+  front-desk) label=$desk_label ;;
+  dispatcher) label=$dispatcher_label ;;
+  *) die "usage: asks.sh who front-desk|dispatcher" ;;
+  esac
+  all=$(asks "$label") || die "can't read the issues labeled $label"
+  # Until there is a dispatcher's issue, the front desk is the dispatcher. An issue that names nobody
+  # is a change under way, and a failed read has died above: neither comes in here.
+  if [ "$all" = '[]' ] && [ "$2" = dispatcher ]; then
+    label=$desk_label
+    all=$(asks "$label") || die "can't read the issues labeled $label"
+  fi
+  [ "$all" != '[]' ] || die "no open issue of $owner's is labeled $label"
+  ids=$(jq -r '[.[].session | split(" ")[0] // "" | sub("^cse_"; "session_")
+    | select(test("^session_[A-Za-z0-9_-]+$"))] | unique[]' <<<"$all") || die "can't read the Session line"
+  [ -n "$ids" ] || die "no chat is named in the Session line of the issue labeled $label"
+  [[ $ids != *$'\n'* ]] || die "more than one open issue labeled $label names a chat"
+  echo "$ids"
+  ;;
+facts) # the bodies of this chat's own ask, part, dispatcher or front-desk notes, $2 characters at most (9,000)
   [ -n "${CLAUDE_CODE_REMOTE_SESSION_ID:-}" ] || exit 0 # no id, so no issue can name this chat
   all=''
-  for label in "$ask_label" "$part_label" "$desk_label"; do
+  for label in "$ask_label" "$part_label" "$dispatcher_label" "$desk_label"; do
     one=$(asks "$label") || die "can't read the issues labeled $label"
     all+=$one$'\n'
   done
-  # The front desk’s notes (the third read) go last, and keep their end when cut: the newest is there.
+  # The front desk’s notes (the fourth read) go last, and keep their end when cut: the newest is there.
   jq -rs --argjson max "${2:-9000}" --arg me "session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}" '
-    (.[2] | map(.number)) as $desk
+    (.[3] | map(.number)) as $desk
     | [add[] | select((.session | split(" ")[0] // "" | sub("^cse_"; "session_")) == $me)]
     | unique_by(.number) | select(. != [])
     | [.[] | {number, text: ("----- issue #\(.number): \(.title) (from GitHub) -----\n"
@@ -258,27 +283,33 @@ claim)
   common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir) || die "not a git checkout"
   issue=$(api "repos/$repo/issues/$n") || die "can't read issue #$n"
   # The new body and labels; everything else in the body stays byte for byte.
-  patch=$(jq -ce --arg owner "$owner" --arg me "$me" --arg ask "$ask_label" --arg part "$part_label" '
+  claim=$(jq -ce --arg owner "$owner" --arg me "$me" --arg ask "$ask_label" --arg part "$part_label" \
+    --arg desk "$desk_label" --arg dispatcher "$dispatcher_label" '
     [.labels[].name] as $l
-    | if .state != "open" or ($l | index($ask) == null and index($part) == null)
+    | (if $l | index($ask) != null or index($part) != null then "work"
+       elif $l | index($desk) then "front-desk"
+       elif $l | index($dispatcher) then "dispatcher" else null end) as $role
+    | if .state != "open" or $role == null
         or ((.user.login // "") | ascii_downcase) != $owner
-        or .pull_request != null then error("not an open ask or part of the owner")
+        or .pull_request != null then error("not an open ask, part, front-desk or dispatcher issue of the owner")
       elif ($l | index("\($ask):waiting")) or ($l | index("\($ask):parked")) then error("it is waiting or parked")
       else . end
     | (.body // "") as $b
     | "(?<k>(^|\n)- \\*\\*Session:\\*\\*)[^\r\n]*" as $re
     | ([$b | capture("(^|\n)- \\*\\*Session:\\*\\*[ \t]*(?<v>(session|cse)_[^ \t\r\n]*)").v][0] // "") as $has
     | if $has != "" and ($has | sub("^cse_"; "session_")) != $me then error("\($has) has it") else . end
-    | { body: (if $b | test($re) then $b | sub($re; "\(.k) \($me)")
+    | {role: $role, patch: ({ body: (if $b | test($re) then $b | sub($re; "\(.k) \($me)")
                else $b + (if $b == "" or ($b | endswith("\n")) then "" else "\n" end)
                  + "- **Session:** \($me)\n" end) }
-      # A part keeps its labels.
-      + (if $l | index($ask) then {labels: (($l - ["\($ask):working"]) + ["\($ask):working"])} else {} end)' <<<"$issue") || die "can't claim #$n"
+      # Anything but an ask keeps its labels.
+      + (if $l | index($ask) then {labels: (($l - ["\($ask):working"]) + ["\($ask):working"])} else {} end))}' <<<"$issue") || die "can't claim #$n"
+  patch=$(jq -c .patch <<<"$claim")
+  role=$(jq -r .role <<<"$claim")
   api -X PATCH "repos/$repo/issues/$n" --input - >/dev/null <<<"$patch" || die "can't update #$n"
-  # Only after GitHub has it: marks this container as a work session (keep-going.sh).
-  mkdir -p "$common/waymark-session" && echo work >"$common/waymark-session/role" ||
+  # Only after GitHub has it: marks what this container's chat is (keep-going.sh, session-start.sh).
+  mkdir -p "$common/waymark-session" && echo "$role" >"$common/waymark-session/role" ||
     die "claimed #$n, but couldn't write the role marker"
   echo "claimed #$n for $me"
   ;;
-*) die "usage: asks.sh list | front | part | line | check | planned <n>… | claim <n> | facts [characters]" ;;
+*) die "usage: asks.sh list | front | part | who front-desk|dispatcher | line | check | planned <n>… | claim <n> | facts [characters]" ;;
 esac
