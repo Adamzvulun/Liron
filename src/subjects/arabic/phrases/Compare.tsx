@@ -37,7 +37,8 @@ export function Compare({
         <Button
           kind="plain"
           className="arabic__rec"
-          disabled={rec.state === 'starting'}
+          // Not `disabled`: the keyboard keeps its place while the microphone starts (#1708).
+          busy={rec.state === 'starting'}
           onClick={() => void rec.start()}
         >
           ● {rec.url ? 'Record again' : 'Record yourself'}
@@ -57,7 +58,7 @@ export function Compare({
         <UnderstoodCheck key={rec.url} audio={rec.blob} target={target} check={check} />
       )}
       {(rec.state === 'denied' || rec.state === 'missing') && (
-        <p className="arabic__note">
+        <p className="arabic__note" role="alert">
           No microphone, so no recording: say it aloud and compare by ear.
         </p>
       )}
