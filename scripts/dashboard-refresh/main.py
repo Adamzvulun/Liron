@@ -305,6 +305,7 @@ def read_words(path):
 def merge_words(extra, words, at):
     for k in ('names', 'doing', 'waitingWords', 'issueTitles', 'issueKinds'):
         extra[k] = {**extra.get(k, {}), **words.get(k, {})}
+    extra['names'].setdefault('dispatcher', 'Dispatcher')  # else the page labels that stream “#dispatcher”
     extra['waitingExtra'] = words.get('waitingExtra', extra.get('waitingExtra', []))
     items = [dict(k=k, text=words.get('summary', {})[k].strip()) for k in ('done', 'now', 'stuck', 'next', 'you')
              if words.get('summary', {}).get(k, '').strip()]

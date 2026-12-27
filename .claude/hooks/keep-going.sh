@@ -14,9 +14,9 @@ state_dir="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>
 role=$(cat "$state_dir/role" 2>/dev/null)
 
 # The two-hour look, before the background tasks end this hook: once per look (the mark), and never
-# for a subagent or a dispatcher (only the front desk writes the memory). Only a fault holds the chat (a push that didn't go up is one). The next stop then has
-# stop_hook_active, so a chat that isn't a work session skips the "no work session" line: accepted, the
-# turn after says it.
+# for a subagent or a dispatcher (only the front desk writes the memory). Only a fault holds the chat
+# (a push that didn't go up is one). The next stop then has stop_hook_active, so a chat that isn't a
+# work session skips the "no work session" line: accepted, the turn after says it.
 # Time, of this hook's 30 seconds: the look 17 at most (15, then 2 to be killed; a hung gh, push and
 # fetch are 13 of them), the two reads of the asks side by side 9. The look writes to a file: its git and
 # gh run under `timeout`s of their own, which the outer one doesn't reach, and a `$(...)` waits for them.

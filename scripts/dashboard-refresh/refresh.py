@@ -64,17 +64,28 @@ for k,r in runs.items():
     if k[0] not in unread: r['running']=bool(l and now-l['at']<900 and any((a['type'],a['start'])==k[1:] for a in l.get('agents') or []))
     r['pieceTitle']=r.get('pieceTitle') or titles.get(r['piece'])
 d['runs']=sorted((r for r in runs.values() if r['end']>r['start']),key=lambda r:r['start'])
-# chats: the given ones replaced or added; a chat's cost is spread evenly over its hours (an estimate)
+# chats: the given ones replaced or added. readings: [[time, total cost then]], one per refresh that read
+# its usage; the rise between two is spread between them, what came before the first from its start.
 C={c['id']:c for c in old['chats']}
 for i,s in sess.items():
-    c=C.setdefault(i,dict(id=i,url='https://claude.ai/code/'+i)); c.update({k:v for k,v in s.items() if k!='updated'})
+    c=C.setdefault(i,dict(id=i,url='https://claude.ai/code/'+i)); was=[c.get('end'),c.get('usd')]
+    c.update({k:v for k,v in s.items() if k!='updated'})
     c['end']=now if s['running'] else ts(s['updated'])
+    if s.get('usd') is not None:
+        reads=c.get('readings') or ([was] if None not in was else []); p=[c['end'],s['usd']]   # data from before readings has its own total
+        # one per time, and of a flat run only its two ends
+        if reads and (reads[-1][0]>=p[0] or len(reads)>1 and reads[-1][1]==reads[-2][1]==p[1]): reads=reads[:-1]
+        c['readings']=reads+[p]
 d['chats']=sorted(C.values(),key=lambda c:-c['start'])
 hours=collections.Counter()
 for c in d['chats']:
     if c.get('usd'):
-        t=c['start']
-        while t<c['end']: h=t//3600*3600; e=min(c['end'],h+3600); hours[h]+=c['usd']*(e-t)/(c['end']-c['start']); t=e
+        a,v=c['start'],0
+        for t,u in [*c.get('readings',[]),[c['end'],c['usd']]]:
+            u=min(max(u,v),c['usd'])   # a total that fell: never a negative hour, and the hours still add up to it
+            x,b=a,max(t,a+1)
+            while u>v and x<b: h=x//3600*3600; e=min(b,h+3600); hours[h]+=(u-v)*(e-x)/(b-a); x=e
+            a,v=max(t,a),u
 d['costByHour']=[[h,round(v,2)] for h,v in sorted(hours.items())]
 # the test site green or red, from its finished full checks since
 dv=[list(x) for x in old['devStates']]; dv[-1][1]=now
