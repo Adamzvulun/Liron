@@ -584,6 +584,29 @@ describe('two saves built on one state (#1698)', () => {
     expect(await one(`select count(*)::int from review_log where user_id = $1`, [uid])).toBe(1);
   });
 
+  // The old page’s save takes no wallet lock: only the lock on the progress row holds it back.
+  it('an old page’s state save waits for a round, and is not written over', async () => {
+    const uid = await player();
+    const mark = randomUUID();
+    await rows(
+      `insert into subject_progress (user_id, subject_id, state, save_id)
+       values ($1, 'morse', '{"n": 0}', $2)`,
+      [uid, mark],
+    );
+    const { waited, answers } = await paused(
+      'saved_sessions',
+      'insert on saved_sessions for each row',
+      await as(uid),
+      [`select ${round}`, [[mark], randomUUID(), '{"n": 1}']],
+      await as(uid),
+      [`select save_subject_state('morse', '{"n": 2}')`],
+      'before',
+    );
+    expect(answers).toEqual(['ok', 'ok']);
+    expect(waited).toBe(true);
+    expect((await stored(uid))?.state).toEqual({ n: 2 });
+  });
+
   it('one round sent twice at once counts once', async () => {
     const uid = await player();
     const id = randomUUID();

@@ -376,9 +376,7 @@ for (const [hall, start, play, old, again] of [
     await besideKeeperInHall(other);
     await other.goto('/settings');
     await other.getByRole('button', { name: 'Switch to Keeper' }).click();
-    // With that round unsaved in the first tab, this one asks first (#1376). The keyboard, as a
-    // click this soon would be taken for a double tap's second one.
-    await other.getByRole('button', { name: 'Switch anyway' }).press('Enter');
+    // No question: that round is kept on the device for its owner (#1698).
     await expect.poll(() => who(other)).toBe(KEEPER_ID);
     await page.bringToFront();
     note('switched');

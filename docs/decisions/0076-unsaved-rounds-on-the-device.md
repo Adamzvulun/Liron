@@ -16,7 +16,7 @@ Option 1, one key per account (`waymark-unsaved:<user id>`), so another account 
 The database, not the page, decides whether an older state may be written (migration `20270330000000_save_marks.sql`). Each saved state has a mark, the id of the save that wrote it. A save names the marks its state was built on: the one the screen read, and the page’s own saves since then. Those are fixed when the state is made and kept with it. The state is written only over one of them. The rest of the round counts either way, except a review or rating older than the one stored for its item.
 
 ## Consequences
-- Newer progress wins, a reset included. A round played on an old screen keeps its XP, minutes, events, reviews and ratings, but not its step on the road.
+- Newer progress wins, a reset included, against saves from the new page. A page of the older version that is still open saves as before, so it can still write over newer progress until it is reloaded. A round played on an old screen keeps its XP, minutes, events, reviews and ratings, but not its step on the road.
 - A page that is told its state was left out saves no state until a screen opens afresh (a door, or “Next run”), and then says it is the newest progress. Readers that never save (`peek`) don’t change what a save names.
 - Only the database saying no counts against a waiting round (refused three times beside good ones, it is let go). A lost connection, or a function that isn’t there yet in the minutes of a release, never does.
 - A late round counts for the day it arrives. “Older” goes by the devices’ clocks.

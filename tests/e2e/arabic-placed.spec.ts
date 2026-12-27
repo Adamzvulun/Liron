@@ -927,7 +927,7 @@ test('going back on a slow line: the scribe’s table opened at once waits, then
   await signedInPlaced(page, PAST_SONGS, calls);
   let save = () => {};
   const held = new Promise<void>((done) => (save = done));
-  await page.route(/\/rpc\/save_subject_state$/, async (route) => {
+  await page.route(/\/rpc\/save_state_on$/, async (route) => {
     await held;
     return route.fallback();
   });

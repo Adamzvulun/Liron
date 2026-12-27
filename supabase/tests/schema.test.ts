@@ -118,7 +118,7 @@ beforeAll(async () => {
     );
     await db.query(
       `insert into skill_ratings (user_id, subject_id, skill, rating, rd, volatility, games, rated_at)
-       values ($1, 'morse', 'receive', 1000, 350, 0.06, 0, now())`,
+       values ($1, 'morse', 'receive', 1000, 350, 0.06, 0, now() - interval '1 day')`,
       [id],
     );
     await db.query(
@@ -542,7 +542,7 @@ describe('save_session: one save per session (ADR 0031)', () => {
       },
     } as unknown as SupabaseClient;
     await as(ADAM, () => subjectApi({ id: 'morse' }, supabaseStore(client)).saveSession(report()));
-    expect(calls).toEqual(['save_session']);
+    expect(calls).toEqual(['save_session_on']);
     expect(await counts()).toEqual({ reviews: 2, results: 2, xp: 12, state: { runs: 1 } });
     const card = await rows(
       `select card->>'reps' as reps from review_cards where user_id = $1 and item_id = 'char:K'`,
