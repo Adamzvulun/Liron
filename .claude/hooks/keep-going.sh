@@ -1,29 +1,32 @@
 #!/usr/bin/env bash
-# Stop hook. A front-desk session talks to Adam and starts one work session at a time; the asks
-# are GitHub issues (scripts/asks.sh). This keeps a work session going while its ask has work
-# or the next one has nobody, and the front desk from stopping while the ask in front has nobody.
+# Stop hook. The front desk talks to Adam, the dispatcher runs the work sessions; the asks are
+# GitHub issues (scripts/asks.sh), and `claim` marks what a chat is. This keeps a work session going
+# while its ask has work or the next one has nobody, and the dispatcher (or a chat with no mark, or
+# the front desk while there is no dispatcher’s issue) from stopping while the ask in front has
+# nobody. A dispatcher compacted twice, or a front desk eight times, is told to start its replacement.
 # A further work chat has a part instead of the ask (`asks.sh part`), and is kept on that.
 # Where there is a memory (scripts/memory.sh), a chat also looks at it every two hours, here.
 # Exit 2 keeps the session going; the reason on stderr goes back to it.
 # No loop guard here: Claude Code itself lets a stop through after 8 refusals in a row.
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
 input=$(cat)
+state_dir="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/waymark-session"
+role=$(cat "$state_dir/role" 2>/dev/null)
 
 # The two-hour look, before the background tasks end this hook: once per look (the mark), and never
-# for a subagent. Only a fault holds the chat (a push that didn't go up is one). The next stop then has
-# stop_hook_active, so a chat that isn't a work session skips the "no work session" line: accepted, the
-# turn after says it.
+# for a subagent or a dispatcher (only the front desk writes the memory). Only a fault holds the chat
+# (a push that didn't go up is one). The next stop then has stop_hook_active, so a chat that isn't a
+# work session skips the "no work session" line: accepted, the turn after says it.
 # Time, of this hook's 30 seconds: the look 17 at most (15, then 2 to be killed; a hung gh, push and
-# fetch are 13 of them), the two reads of the asks side by side 9. The look writes to a file: its git and
+# fetch are 13 of them), the reads of the asks side by side 10. The look writes to a file: its git and
 # gh run under `timeout`s of their own, which the outer one doesn't reach, and a `$(...)` waits for them.
-if jq -e '(.agent_id // "") == ""' >/dev/null 2>&1 <<<"$input" &&
+if [ "$role" != dispatcher ] && jq -e '(.agent_id // "") == ""' >/dev/null 2>&1 <<<"$input" &&
   bash "$root/scripts/memory.sh" dir >/dev/null 2>&1; then
   id=$(jq -r '.session_id // empty' <<<"$input")
   id=${id//[^A-Za-z0-9_-]/}
-  marks="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/waymark-session"
   # An unwritable mark can't say when: then a turn this hook extended doesn't look again.
-  if [ -z "$(find "$marks/looked-$id" -mmin -120 2>/dev/null)" ] &&
-    { { mkdir -p "$marks" && touch "$marks/looked-$id"; } 2>/dev/null ||
+  if [ -z "$(find "$state_dir/looked-$id" -mmin -120 2>/dev/null)" ] &&
+    { { mkdir -p "$state_dir" && touch "$state_dir/looked-$id"; } 2>/dev/null ||
       ! jq -e '.stop_hook_active == true' >/dev/null <<<"$input"; }; then
     file=$(mktemp 2>/dev/null) || file=/dev/null
     CLAUDE_CODE_SESSION_ID=${CLAUDE_CODE_SESSION_ID:-$id} MEMORY_TIMEOUT=4 ASKS_TIMEOUT=5 \
@@ -53,21 +56,38 @@ jq -e '(.agent_id // "") == "" and ([.background_tasks[]? | select(.status == "r
 note() { echo "keep-going: $*; letting the session stop" >&2; exit 0; }
 [ -n "${CLAUDE_CODE_REMOTE_SESSION_ID:-}" ] || note "no session id"
 me="session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}"
-state_dir="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/waymark-session"
+id=$(jq -r '.session_id // empty' <<<"$input")
+compactions=$(cat "$state_dir/compactions-${id//[^A-Za-z0-9_-]/}" 2>/dev/null)
+[[ $compactions =~ ^[0-9]+$ ]] || compactions=0
+
+# Adam's limits (skill run-asks). Said once per turn, so that it can stop while the new chat starts,
+# and not once its issue names another or nobody: it has handed over. GitHub is read only here.
+limit=
+case $role in dispatcher) limit=2 ;; front-desk) limit=8 ;; esac
+if [ -n "$limit" ] && [ "$compactions" -ge "$limit" ]; then
+  ! jq -e '.stop_hook_active == true' >/dev/null 2>&1 <<<"$input" || exit 0
+  [ "$(bash "$root/scripts/asks.sh" who "$role" 2>/dev/null)" = "$me" ] || exit 0
+  ask_first=
+  [ "$role" != dispatcher ] || ask_first=' The front desk opens it: send it `Dispatcher: ready for the next one`.'
+  echo "This chat has been compacted $compactions times: start your replacement now (skill \`run-asks\`, *Replace the front desk or the dispatcher*).$ask_first If that is already under way, just stop." >&2
+  exit 2
+fi
+# The front desk opens no work session, unless it is still the dispatcher (`who dispatcher` then names
+# it). Read beside the ask, like the part below; its two reads in turn get less time each.
+[ "$role" != front-desk ] ||
+  exec 4< <(ASKS_TIMEOUT=4 bash "$root/scripts/asks.sh" who dispatcher)
 # A work session may need its part: read beside the ask, so a slow GitHub is waited for only once.
-! grep -qs work "$state_dir/role" ||
+[ "$role" != work ] ||
   exec 3< <(bash "$root/scripts/asks.sh" part 2>/dev/null || echo failed)
 ask=$(bash "$root/scripts/asks.sh" front 2>/dev/null) || note "couldn't read the asks"
 n=$(jq -r .number <<<"$ask")
 title=$(jq -r .title <<<"$ask")
 next=$(jq -r .next <<<"$ask")
 session=$(jq -r .session <<<"$ask")
-id=$(jq -r '.session_id // empty' <<<"$input")
-compactions=$(cat "$state_dir/compactions-${id//[^A-Za-z0-9_-]/}" 2>/dev/null)
-[[ $compactions =~ ^[0-9]+$ ]] || compactions=0
+[ "$role" != front-desk ] || [ "$(cat <&4)" = "$me" ] || exit 0
 
 # A work session without the front ask may have a part: held on it, even with no ask in front.
-if [ "$session" != "$me" ] && grep -qs work "$state_dir/role"; then
+if [ "$session" != "$me" ] && [ "$role" = work ]; then
   part=$(cat <&3)
   if [ "$part" = failed ]; then
     echo "keep-going: couldn't read the parts" >&2 # the holds below still stand
@@ -76,12 +96,12 @@ if [ "$session" != "$me" ] && grep -qs work "$state_dir/role"; then
     next=$(jq -r .next <<<"$part")
     {
       echo "Part #$p still has work: $(jq -r .title <<<"$part")"
-      echo "If your setup is incomplete, tell the front desk and stop."
+      echo "If your setup is incomplete, tell the dispatcher and stop."
       [ -z "$next" ] || echo "Next: $next"
       if [ "$compactions" -ge 2 ]; then
-        echo "This session has been compacted $compactions times. Hand over at once: push, write Next so a session with no memory can go on from it, set Session to \`none\`, and send the front desk \`Part $p: ready for the next session\`. Keep only the pieces the skill names. Never open it yourself (skill \`run-asks\`)."
+        echo "This session has been compacted $compactions times. Hand over at once: push, write Next so a session with no memory can go on from it, set Session to \`none\`, and send the dispatcher \`Part $p: ready for the next session\`. Keep only the pieces the skill names. Never open it yourself (skill \`run-asks\`)."
       else
-        echo "Do the next step. If every piece left waits for Adam, write what for in Next, set Session to \`none\` and tell the front desk; if it is done, close the part and tell the front desk (skill \`run-asks\`)."
+        echo "Do the next step. If every piece left waits for Adam, write what for in Next, set Session to \`none\` and tell the dispatcher; if it is done, close the part and tell the dispatcher (skill \`run-asks\`)."
       fi
     } >&2
     exit 2
@@ -92,10 +112,10 @@ fi
 if [ "$session" = "$me" ]; then
   {
     echo "Ask #$n still has work: $title"
-    echo "If your setup is incomplete, tell the front desk and stop."
+    echo "If your setup is incomplete, tell the dispatcher and stop."
     [ -z "$next" ] || echo "Next: $next"
     if [ "$compactions" -ge 2 ]; then
-      echo "This session has been compacted $compactions times. Hand over at once: push, write Next so a session with no memory can go on from it, set Session to \`none\`, and send the front desk \`Ask $n: ready for the next session\`. Keep only the pieces the skill names. Never open it yourself (skill \`run-asks\`)."
+      echo "This session has been compacted $compactions times. Hand over at once: push, write Next so a session with no memory can go on from it, set Session to \`none\`, and send the dispatcher \`Ask $n: ready for the next session\`. Keep only the pieces the skill names. Never open it yourself (skill \`run-asks\`)."
     else
       echo "Do the next step. If only Adam can move it, label it \`ask:waiting\` with a **Waits for** line and send the front desk the question; if it is done, close it with proof and send the front desk the report (skill \`run-asks\`)."
     fi
@@ -104,8 +124,8 @@ if [ "$session" = "$me" ]; then
 fi
 [ -z "$session" ] || exit 0 # somebody has it: nothing to do for anyone else
 work=
-! grep -qs work "$state_dir/role" || work=1
-# A work session compacted twice is finished; the front desk opens the next.
+[ "$role" != work ] || work=1
+# A work session compacted twice is finished; the dispatcher opens the next.
 [ -z "$work" ] || [ "$compactions" -lt 2 ] || exit 0
 # Said once, so that a session told to stop can. A work session hears it once per ask: stop_hook_active
 # stays true through a turn this hook extended. Any other chat, or an unwritable mark, goes by that flag.
@@ -114,8 +134,8 @@ if [ -z "$work" ] || ! touch "$state_dir/told-$n" 2>/dev/null; then
   jq -e '.stop_hook_active == true' >/dev/null 2>&1 <<<"$input" && exit 0
 fi
 if [ -n "$work" ]; then
-  echo "Ask #$n \"$title\" is next and nobody has it: claim it (\`scripts/asks.sh claim $n\`) and go on. If the front desk told you to stop, stop." >&2
+  echo "Ask #$n \"$title\" is next and nobody has it: claim it (\`scripts/asks.sh claim $n\`) and go on. If the dispatcher told you to stop, stop." >&2
 else
-  echo "Ask $n has no work session: if one is open and hasn't said ready (skill \`run-asks\`), send it there; only if there is none, open one. It is #$n, $title. Write its id in the Session line. Only the front desk does this; any other chat reports to it (or to Adam) and stops." >&2
+  echo "Ask $n has no work session: if one is open and hasn't said ready (skill \`run-asks\`), send it there; only if there is none, open one. It is #$n, $title. Write its id in the Session line. The dispatcher does this (the front desk too, until an issue labeled \`dispatcher\` exists); any other chat tells it and stops." >&2
 fi
 exit 2
