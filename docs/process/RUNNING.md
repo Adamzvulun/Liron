@@ -37,7 +37,7 @@ While Claude builds, `scripts/pulse.sh report` says for each work chat how many 
 
 ## Is the front desk’s memory right?
 
-Where there is a memory (a checkout of its private repository at `WAYMARK_MEMORY`, else `waymark-memory` beside this one), a chat is shown it at every start, and at the end of a turn it is looked at when the last look is two hours old: a fault keeps the chat going once. By hand: `scripts/memory.sh check` names the faults, `scripts/memory.sh save "<message>"` checks, commits and pushes, and the scores are in its `history/scores.tsv`. The script’s head says the rest.
+Where there is a memory (a checkout of its private repository at `WAYMARK_MEMORY`, else `waymark-memory` beside this one), a chat is shown it at every start, and at the end of a turn it is looked at when the last look is two hours old: a fault, or a push that didn’t go up, keeps the chat going once. By hand: `scripts/memory.sh check` names the faults, `scripts/memory.sh save "<message>"` checks, commits and pushes, and the scores are in its `history/scores.tsv`. The script’s head says the rest.
 
 ## Updating dependencies
 

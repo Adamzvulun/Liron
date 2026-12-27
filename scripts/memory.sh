@@ -14,7 +14,8 @@
 #   show <characters>      now.md, then the newest decisions, whole, as many as fit.
 #   score                  one look, one line of history/scores.tsv (tabs): time, look, chat, length
 #                          of now.md, its stale lines, Adam’s messages heard in 48 hours, how many
-#                          aren’t in decisions.md, calls, tokens re-read. Exit as check.
+#                          aren’t in decisions.md, calls, tokens re-read. Exit as check, and 1 too
+#                          when the line, or what was committed, didn’t all go up.
 #   asked <right> <wrong> <missing>   the fact checker’s score, a line in the same log.
 #   dir                    prints the memory’s folder; fails if there is none.
 # What can’t be read is `unknown`, never fine.
@@ -187,7 +188,11 @@ show() {
 HEARD='def at: sub("\\.[0-9]+Z$"; "Z") | (try fromdateiso8601 catch null);
   def human: (.origin.kind? // "human") == "human" and .isMeta != true;
   def said: if type == "string" then . else [arrays | .[] | select(.type == "text") | .text] | join("\n") end
-    | gsub("<system-reminder>[\\s\\S]*?</system-reminder>"; "") | gsub("^\\s+|\\s+$"; "");
+    | gsub("<system-reminder>[\\s\\S]*?</system-reminder>"; "") | gsub("^\\s+|\\s+$"; "")
+    # What he typed after a slash command is his; a bare one, such as /clear, stays as it is and drops out.
+    | if test("^<command-(message|name)>")
+      then . as $all | (capture("<command-args>(?<a>[\\s\\S]*)</command-args>").a | gsub("^\\s+|\\s+$"; "") | select(. != "")) // $all
+      else . end;
   def row($c): {said: ($c | said), t: (.timestamp // "" | at)}
     | select(.t != null and .t >= now - 172800 and .said != "" and (.said | test(
       "^(<(command-|local-command|task-notification|agent-message|cross-session|github-webhook|bash-)|\\[Request interrupted by user)") | not));
@@ -206,15 +211,21 @@ HEARD='def at: sub("\\.[0-9]+Z$"; "Z") | (try fromdateiso8601 catch null);
 
 # Of those messages, the ones decisions.md doesn’t hold, compared without case, punctuation, quote
 # marks and extra spaces. A short one must stand in an entry within 15 minutes of it.
-UNSAVED='def plain: gsub("(?m)^[ \t]*(>[ \t]*)+"; "") | ascii_downcase | gsub("\\p{P}"; "") | gsub("\\s+"; " ") | " \(.) " | gsub("^ +| +$"; " ");
-  ($old | plain) as $page
-  | [$old | splits("(?m)^(?=## )")
+# jq 1.7’s gsub and regex splits take quadratic time on one long string: split on plain text first,
+# and run gsub on 100 words at a time.
+UNSAVED='def squeeze(f): [split("\n")[] | split(" ")[]] as $w
+    | [range(0; $w | length; 100) as $i | $w[$i:$i + 100] | join(" ") | f | gsub("\\s+"; " ") | split(" ")[] | select(. != "")] | join(" ");
+  def plain: [split("\n")[] | sub("^[ \t]*(>[ \t]*)+"; "")] | join("\n") | ascii_downcase | " \(squeeze(gsub("\\p{P}"; ""))) ";
+  # The page cut at its headers: the preamble, then one entry each.
+  ("\n" + $old | split("\n## ")) as $parts
+  | [$parts[] | plain] as $pages
+  | [$parts[1:][] | "## " + .
       | capture("^## (?<d>[0-9]{4}-[0-9]{2}-[0-9]{2}) (?<h>[0-9]{2}:[0-9]{2}) UTC(?<body>[\\s\\S]*)")
       | {t: ("\(.d)T\(.h):00Z" | fromdateiso8601), text: (.body | plain)}] as $entries
   | .said[] | .t as $t | (.said | plain) as $m
-  | select(($m | test("[^ ]")) and (if ($m | length) >= 42 then $page | contains($m) | not
+  | select(($m | test("[^ ]")) and (if ($m | length) >= 42 then any($pages[]; contains($m)) | not
       else any($entries[]; (.t - $t | fabs) <= 900 and (.text | contains($m))) | not end))
-  | (.said | gsub("\\s+"; " ")) as $s
+  | (.said | squeeze(.)) as $s
   | "## \($t | strftime("%Y-%m-%d %H:%M UTC")) \($s[0:200])\(if ($s | length) > 200 then " (cut at 200 characters: take the whole message)" else "" end)"'
 
 chat() {
@@ -223,13 +234,13 @@ chat() {
   echo "${id//[^A-Za-z0-9_-]/}"
 }
 
-# One line into the log, committed and pushed alone.
+# One line into the log, committed and pushed alone. Returns as push does.
 record() {
   local IFS=$'\t'
   mkdir -p "$memory/history" && echo "$*" >>"$memory/$LOG" || { echo "not logged: can’t write $LOG"; return 1; }
   checkout || { echo "not pushed: $memory is not a git checkout"; return 1; }
   g add -- "$LOG" && g commit -q -m "A line of scores" -- "$LOG" || { echo "not pushed: git can’t commit $LOG"; return 1; }
-  push || [ $? = 3 ] # the line is pushed
+  push
 }
 
 score() {
@@ -257,8 +268,9 @@ score() {
   # Said before the push, which a time limit may cut short: keep-going.sh holds the chat on it.
   [ -z "$now_faults$old_faults$missing" ] || echo 'Faults to mend are listed above.'
   record "$(date -u +%FT%TZ)" look "$(chat)" "$length" "$stale" "$heard" "$unsaved" "$calls" "$reread" || bad=1
-  [ -z "$now_faults$old_faults$missing" ] || exit 1
-  [ -z "$unknown" ] && [ "$bad" = 0 ] || exit 2
+  # What didn’t go up is a fault too: facts left only on this machine are lost with it.
+  [ -z "$now_faults$old_faults$missing" ] && [ "$bad" = 0 ] || exit 1
+  [ -z "$unknown" ] || exit 2
 }
 
 case "${1:-}" in
@@ -282,6 +294,6 @@ show) show "${2:-}" ;;
 score) score ;;
 asked)
   [[ ${2:-} =~ ^[0-9]+$ && ${3:-} =~ ^[0-9]+$ && ${4:-} =~ ^[0-9]+$ ]] || die "usage: memory.sh asked <right> <wrong> <missing>"
-  record "$(date -u +%FT%TZ)" asked "$(chat)" "$2" "$3" "$4" || exit 2
+  record "$(date -u +%FT%TZ)" asked "$(chat)" "$2" "$3" "$4" || [ $? = 3 ] || exit 2 # 3: the line is up
   ;;
 esac
