@@ -28,7 +28,7 @@
         {
           "title": "Small things that got in the way",
           "lines": [
-            "On a first visit, “Next” in a word lesson no longer jumps when the lettering finishes loading.",
+            "On a first visit, “Next word” in a word lesson no longer jumps when the lettering finishes loading.",
             "In the Guidebook, “Take me there” on The Fellowship’s page now goes to your friends in Your House.",
             "A second account on the same device now gets its own first welcome."
           ]
@@ -37,7 +37,7 @@
           "title": "The Market",
           "lines": [
             "When you walk into the Market, a tap on a price now counts only after a second, so a double tap on its sign can’t buy.",
-            "If a ware’s picture can’t load, the Market now says so and offers Try again."
+            "If any ware’s picture can’t load, not only something for your house, the Market now says so and offers Try again."
           ]
         }
       ]
