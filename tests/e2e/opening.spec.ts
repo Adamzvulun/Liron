@@ -626,6 +626,28 @@ test('/admin doesn’t wait for a tab nobody sees', async ({ page }) => {
   await expect(page.locator('#admin-panel-Health .admin__loading').first()).toBeAttached();
 });
 
+// The room over the square, opened at its own address (#1415): under the drawing focus() does
+// nothing, so the door must not take the place the sheet asked for.
+test('a listed keeper’s /admin leaves the focus on the sheet’s ×', async ({ page }) => {
+  await keeper(page);
+  await page.route('**/rest/v1/rpc/admin_listed', (route) => route.fulfill({ json: true }));
+  await page.goto('/admin');
+  await expect(page.getByRole('tablist')).toBeVisible();
+  await expect(drawing(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Close the keeper’s room' })).toBeFocused();
+});
+
+test('/admin’s door that fails to open takes the drawing away, with its Try again', async ({
+  page,
+}) => {
+  await keeper(page);
+  await page.route('**/rest/v1/rpc/is_admin', (route) => route.fulfill({ status: 500 }));
+  await page.goto('/admin');
+  await expect(page.getByText('Couldn’t open this door.')).toBeVisible();
+  await expect(drawing(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Try again' }).click({ trial: true });
+});
+
 // The square lies under the keeper’s sheet, and first.js asks for its picture early on / only: a
 // missing picture takes the drawing away only once no waiting line is left (#1620).
 test.describe('/admin with the square’s picture late', () => {
