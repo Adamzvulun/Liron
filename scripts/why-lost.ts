@@ -238,7 +238,7 @@ const pulls =
     pages<Pull>(
       'pulls?state=all&sort=updated&direction=desc',
       undefined,
-      (p) => Date.parse(p.at(-1)!.updated_at) < since,
+      (p) => Date.parse(p.at(-1)?.updated_at ?? '') < since,
     ),
   )) ?? null;
 const ourPulls = (pulls ?? []).filter(
@@ -305,7 +305,7 @@ async function checkpoints() {
   const upTo = results.filter((r) => r.t < to);
   upTo.forEach((result, i) => {
     latest.set(result.run.id, result);
-    const now = latest.get(Math.max(...latest.keys()))!;
+    const now = latest.get(Math.max(...latest.keys())) ?? result;
     const a = Math.max(result.t, from);
     const b = Math.min(upTo[i + 1]?.t ?? to, to);
     if (!now.red || b <= a) return;
@@ -348,7 +348,7 @@ function brought(red: Run, results: Result[]) {
       };
     });
   const since = `since green ${green.run.head_sha.slice(0, 8)}`;
-  const redAt = results.find((r) => r.run.id === red.id && r.red)!.t;
+  const redAt = results.find((r) => r.run.id === red.id && r.red)?.t ?? 0;
   const next = results.find((r) => !r.red && r.t > redAt)?.t ?? Infinity;
   const repairs = ourPulls.filter((p) => {
     const merged = Date.parse(p.merged_at ?? '');
@@ -360,15 +360,15 @@ function brought(red: Run, results: Result[]) {
     ? `; repair ${repairs.map((p) => `#${p.number}`).join(', ')}`
     : '';
   if (merges.length === 1)
-    return `brought by ${merges[0]!.name} (the one merge ${since})${repaired}`;
+    return `brought by ${merges[0]?.name} (the one merge ${since})${repaired}`;
   if (!merges.length) return `no merge ${since}: the same code was green${repaired}`;
   // The repair's `Fixes dev:` line settles it, if it names exactly one of them.
   for (const repair of repairs) {
-    const line = /^Fixes dev:.*$/m.exec(repair.body ?? '')![0];
+    const line = /^Fixes dev:.*$/m.exec(repair.body ?? '')?.[0] ?? '';
     const named = [...line.matchAll(/#(\d+)/g)].map((m) => Number(m[1]));
     const hit = merges.filter((m) => m.ids.some((id) => named.includes(id)));
     if (hit.length === 1)
-      return `brought by ${hit[0]!.name} (named by the repair #${repair.number}, of ${merges.length} merges ${since})`;
+      return `brought by ${hit[0]?.name} (named by the repair #${repair.number}, of ${merges.length} merges ${since})`;
   }
   return `one of ${merges.map((m) => m.name).join(', ')} (${merges.length} merges ${since})${repaired}`;
 }
@@ -642,12 +642,13 @@ function waits() {
       given.add(key);
       // In no line before: given at once. An entry over an hour without a beat is forgotten.
       const was = line.get(held.pr);
-      const asked = was && held.at! - was.beat < 3600 ? was.joined : held.at!;
+      const taken = held.at ?? 0;
+      const asked = was && taken - was.beat < 3600 ? was.joined : taken;
       found.push({
         pr: held.pr,
         kind: held.kind,
         asked: asked * 1000,
-        end: held.at! * 1000,
+        end: taken * 1000,
         how: 'given',
       });
       line.delete(held.pr);
@@ -671,12 +672,14 @@ function waits() {
   const times = mine.filter((w) => w.how === 'given').map((w) => w.end - w.asked);
   times.sort((a, b) => a - b);
   const mid = times.length
-    ? (times[Math.floor((times.length - 1) / 2)]! + times[Math.ceil((times.length - 1) / 2)]!) / 2
+    ? ((times[Math.floor((times.length - 1) / 2)] ?? 0) +
+        (times[Math.ceil((times.length - 1) / 2)] ?? 0)) /
+      2
     : 0;
   const lost = mine.filter((w) => w.how !== 'given');
   const since = first > from ? ` Unknown before ${at(first)}, when the line’s history starts.` : '';
   const summary = times.length
-    ? `Waits for a place: ${times.length} given (${times.filter((x) => x < 60_000).length} within a minute), middle ${mins(mid)} min, longest ${mins(times.at(-1)!)} min, ${mins(times.reduce((a, b) => a + b, 0))} min in all; ${lost.filter((w) => w.how === 'waiting').length} still waiting, ${lost.filter((w) => w.how === 'gave up').length} gave up.${since}`
+    ? `Waits for a place: ${times.length} given (${times.filter((x) => x < 60_000).length} within a minute), middle ${mins(mid)} min, longest ${mins(times.at(-1) ?? 0)} min, ${mins(times.reduce((a, b) => a + b, 0))} min in all; ${lost.filter((w) => w.how === 'waiting').length} still waiting, ${lost.filter((w) => w.how === 'gave up').length} gave up.${since}`
     : `Waits for a place: ${lost.length ? `none given, ${lost.length} unfinished` : first && first < to ? 'none was asked for' : 'unknown, the line’s history has nothing for this time'}.${first ? since : ''}`;
   const lines = mine.map((w) => {
     const took = `${mins(w.end - w.asked)} min`;

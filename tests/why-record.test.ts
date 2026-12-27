@@ -104,7 +104,7 @@ describe('record-verdict.sh’s line', () => {
     const later = new Date(Date.now() + 60_000).toISOString();
     hook([...first, row(later, 'user', 'Again.'), handback(later, `VERDICT: PASS ${sha}`)]);
     expect(lines()).toHaveLength(2);
-    expect(lines()[1]!.start).toBe(later.replace(/\.\d+Z$/, 'Z'));
+    expect(lines()[1]?.start).toBe(later.replace(/\.\d+Z$/, 'Z'));
   });
 });
 
