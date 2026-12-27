@@ -280,6 +280,7 @@ beforeAll(() => {
         },
       ],
     ],
+    ['repos/Adamzvulun/Liron/pulls/', { changed_files: 2, additions: 10, deletions: 3 }],
   ];
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
@@ -326,6 +327,59 @@ describe('why-lost.ts', () => {
     expect(out).toContain('eleven is red');
     expect(out).toContain('draft cancelled');
     expect(out).toContain('Runs a merged piece: 0.5 (3 runs, 6 pieces)');
+  });
+  it('says each run’s minutes and each piece’s size, and unknown for what isn’t said', () => {
+    const timed = (id: number, from: string, to: string, more: object = {}) =>
+      job(id, 'all checks', 'success', to, { started_at: time(from), ...more });
+    const r = also([
+      'actions/runs/102/jobs',
+      {
+        jobs: [
+          timed(121, '01:10', '01:14'),
+          timed(122, '01:11', '01:19'),
+          // A second try, with the job it kept listed once more.
+          timed(123, '01:10', '01:14', { run_attempt: 2 }),
+          timed(124, '02:00', '02:05', { run_attempt: 2 }),
+          // Cancelled while it still waited for a machine: it has times, but never ran.
+          timed(125, '00:40', '00:47', {
+            name: 'races',
+            conclusion: 'cancelled',
+            runner_id: 0,
+            steps: [],
+          }),
+        ],
+      },
+    ]);
+    expect(r.status, r.out).toBe(0);
+    expect(r.out).toContain(
+      '#11 merged 12-20 01:30: 3 run(s), 2 draft, 1 full, 1 red; 2 file(s), +10 -3',
+    );
+    expect(r.out).toContain('01:10 full green dddddddd, 17 job min\n');
+    // Jobs with no start time.
+    expect(r.out).toContain('01:00 draft red dddddddd, minutes unknown\n');
+    // An answer that doesn’t say the steps doesn’t say whether the job ran.
+    const unsaid = also([
+      'actions/runs/102/jobs',
+      { jobs: [timed(121, '01:10', '01:14', { steps: undefined })] },
+    ]);
+    expect(unsaid.out).toContain('01:10 full green dddddddd, minutes unknown\n');
+    // No job ever got a machine: the run cost nothing. One whose steps aren’t said stays unknown.
+    const never = (more: object) =>
+      also([
+        'actions/runs/102/jobs',
+        {
+          jobs: [
+            timed(121, '01:10', '01:14', { conclusion: 'skipped' }),
+            timed(122, '01:10', '01:14', { conclusion: 'cancelled', steps: [], ...more }),
+          ],
+        },
+      ]).out;
+    expect(never({})).toMatch(/01:10 \S+(?: \S+)? green dddddddd, 0 job min\n/);
+    expect(never({ steps: undefined })).toMatch(/01:10 .* dddddddd, minutes unknown\n/);
+    const bare = also(['repos/Adamzvulun/Liron/pulls/', {}]);
+    expect(bare.out).toContain('1 red; size unknown');
+    expect(bare.out).toContain('the size of #11: GitHub gave no size');
+    expect(bare.status).toBe(2);
   });
   it('lists every wait: one given late, one at once, one given up and one still waiting', () => {
     expect(out).toContain('#31 full waited 10 min (asked 12-20 10:00, given 12-20 10:10)');

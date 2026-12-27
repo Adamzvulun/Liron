@@ -6,7 +6,7 @@
 // checkpoint's repair with the same line.
 //   node scripts/why-lost.ts [YYYY-MM-DD | HOURS]    a day, or the last HOURS; 24 if nothing is said
 // Times are UTC. Exit 0, or 2 when something couldn't be read: what wasn't read is said, never 0.
-// GitHub calls: one or two per piece, one per CI run, one per failed job and a few lists. A finished
+// GitHub calls: two or three per piece, one per CI run, one per failed job and a few lists. A finished
 // run doesn't change, so its answers are kept in the git common dir under waymark-why/.
 // Text from GitHub and from the shared branches is untrusted: stripped, printed, never run.
 import { execFile, execFileSync } from 'node:child_process';
@@ -138,6 +138,7 @@ type Job = {
   name: string;
   conclusion: string | null;
   run_attempt: number;
+  started_at?: string | null;
   completed_at: string | null;
   steps?: { name: string; conclusion: string | null }[];
 };
@@ -241,6 +242,28 @@ async function causes(jobs: Job[]): Promise<Cause[]> {
     ),
   ).then((all) => all.filter((c) => c !== null));
   return found.length ? found : [NO_RESULT];
+}
+
+/** The minutes a run’s jobs worked, over all its tries. */
+function spent(run: Run, jobs: Job[]) {
+  // A re-run lists the jobs it kept once more, with their first times.
+  const ran = new Map(
+    jobs
+      // One cancelled while it waited for a machine never ran: its times are the wait.
+      .filter((j) => j.conclusion !== 'skipped' && j.steps?.length !== 0)
+      // The first try’s is the one that stays.
+      .sort((a, b) => b.run_attempt - a.run_attempt)
+      .map((j) => [`${j.name} ${j.started_at} ${j.completed_at}`, j]),
+  );
+  const times = [...ran.values()].map((j) => ({
+    // Steps that aren’t said leave it unknown whether the job ran.
+    start: Date.parse((j.steps && j.started_at) || ''),
+    end: Date.parse(j.completed_at ?? ''),
+  }));
+  // No job listed says nothing. Jobs that all never got a machine cost nothing.
+  if (run.conclusion === null || !jobs.length || times.some((t) => Number.isNaN(t.end - t.start)))
+    return 'minutes unknown';
+  return `${mins(times.reduce((n, t) => n + Math.max(0, t.end - t.start), 0))} job min`;
 }
 
 // --- the pieces ---
@@ -548,7 +571,7 @@ async function rounds(seen: ReturnType<typeof verdicts> | null) {
                 : r.conclusion === 'success'
                   ? 'green'
                   : clean(r.conclusion);
-          return { r, kind, end, why: found, failed };
+          return { r, kind, end, why: found, failed, spent: spent(r, jobs) };
         }),
       );
       const isMerged = within(mergedAt(p));
@@ -558,14 +581,24 @@ async function rounds(seen: ReturnType<typeof verdicts> | null) {
       }
       reds += read.filter((x) => x.failed).length;
       const count = (k: string) => read.filter((x) => x.kind === k).length;
+      // The list of pull requests doesn’t say how large one is.
+      const size = await part(`the size of #${p.number}`, () =>
+        once(`size-${p.number}`, p.merged_at !== null, async () => {
+          const one = await api<Record<string, unknown>>(`pulls/${p.number}`);
+          const [files, added, removed] = [one.changed_files, one.additions, one.deletions];
+          if (![files, added, removed].every(Number.isSafeInteger))
+            throw new Error('GitHub gave no size');
+          return `${files} file(s), +${added} -${removed}`;
+        }),
+      );
       pieces.push({
         pull: p,
         t: isMerged ? mergedAt(p) : Math.max(...runs.map((r) => Date.parse(r.created_at))),
         lines: [
-          `#${p.number} ${isMerged ? `merged ${at(mergedAt(p))}` : 'not merged in this time'}: ${runs.length} run(s), ${count('draft')} draft, ${count('full')} full, ${read.filter((x) => x.failed).length} red`,
+          `#${p.number} ${isMerged ? `merged ${at(mergedAt(p))}` : 'not merged in this time'}: ${runs.length} run(s), ${count('draft')} draft, ${count('full')} full, ${read.filter((x) => x.failed).length} red; ${size ?? 'size unknown'}`,
           ...read.map((x) =>
             [
-              `    ${at(Date.parse(x.r.created_at))} ${x.kind} ${x.end} ${x.r.head_sha.slice(0, 8)}`,
+              `    ${at(Date.parse(x.r.created_at))} ${x.kind} ${x.end} ${x.r.head_sha.slice(0, 8)}, ${x.spent}`,
               ...x.why.map((c) => `        ${c.text}`),
             ].join('\n'),
           ),
