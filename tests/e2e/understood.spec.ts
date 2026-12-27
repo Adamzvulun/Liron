@@ -1,5 +1,5 @@
 import { onChromium } from './engine.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { openStation } from './inn.ts';
 import { GREETINGS, signedIn } from './fake-supabase.ts';
 
@@ -33,7 +33,10 @@ test('sends a recording to Groq only when asked, and shows what it heard', async
   await openStation(page, 'Common room', /Coffee corner/);
   await page.getByRole('button', { name: 'Meet the phrases' }).click();
   // Meeting a phrase has the recorder but no check.
+  // Record comes where “Meet the phrases” was, on a phone: a player’s pause (#1412).
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: '● Record yourself' }).click();
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: '■ Stop' }).click();
   await expect(page.getByRole('button', { name: '▶ You' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Would they understand me?' })).toBeHidden();
@@ -47,6 +50,7 @@ test('sends a recording to Groq only when asked, and shows what it heard', async
   await expect(page.getByText('Say it · 1 of 15')).toBeVisible();
   const target = (await page.locator('.arabic__phrase-ar').textContent()) ?? '';
   await page.getByRole('button', { name: '● Record yourself' }).click();
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: '■ Stop' }).click();
   const ask = page.getByRole('button', { name: 'Would they understand me?' });
   await expect(ask).toBeVisible();
@@ -63,6 +67,7 @@ test('sends a recording to Groq only when asked, and shows what it heard', async
   // Recording again offers a fresh check; a wrong answer says so.
   answer = { status: 200, json: { text: 'شكرا كتير', left: 98 } };
   await page.getByRole('button', { name: '● Record again' }).click();
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: '■ Stop' }).click();
   await ask.click();
   await expect(page.getByText('Not quite · Groq heard')).toBeVisible();
@@ -72,6 +77,7 @@ test('sends a recording to Groq only when asked, and shows what it heard', async
   await expect(page.getByText('Say it · 2 of 15')).toBeVisible();
   answer = { status: 429, json: { error: 'daily-limit' } };
   await page.getByRole('button', { name: '● Record yourself' }).click();
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: '■ Stop' }).click();
   await ask.click();
   await expect(page.getByText('That’s all of today’s checks.')).toBeVisible();

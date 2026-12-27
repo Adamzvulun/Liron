@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, test, pastDoubleTap } from './fixtures.ts';
 import {
   deckWord,
   FAKE_SUPABASE_URL,
@@ -221,6 +221,7 @@ test.describe('Sit and talk at the inn (E17)', () => {
       });
 
     // The Coach looks at your lines, after the chat.
+    await pastDoubleTap(page);
     await page.getByRole('button', { name: 'Ask the Coach' }).click();
     const coach = page.getByLabel('The Coach');
     await expect(coach.getByText('شكرًا كتير')).toBeVisible();

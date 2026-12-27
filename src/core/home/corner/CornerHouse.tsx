@@ -1,19 +1,23 @@
 // Your own house in the corner view: the room and the roof over it (#1027), and the friends who
 // come by (#1026, the-home.md §17).
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
-import { useLookLost } from '../../avatar/lostLook.ts';
+import { setLookLost, useLookLost } from '../../avatar/lostLook.ts';
 import { Button } from '../../ui/Button.tsx';
 import { Panel } from '../../ui/Panel.tsx';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
 import { parseLayout, STARTER, type RoomId } from '../layout.ts';
 import { companyLine, useCompany, type Company, type LiveApi } from '../live.ts';
 import { RoofOffer } from '../RoofOffer.tsx';
-import { UNREAD_PURSE, useRoof } from '../useRoof.ts';
+import { READING_ROOF, REREADING_ROOF, UNREAD_PURSE, UNREAD_ROOF, useRoof } from '../useRoof.ts';
 import { CornerRoom } from './CornerRoom.tsx';
 import { maybeUpThere } from './decorate.ts';
+import { usePending } from './lostSave.ts';
 import { useExtras } from './useExtras.ts';
 import { useNews } from './useNews.ts';
 import '../room.css';
+
+/** How long the roof may take before the room says it is still reading it. */
+const SLOW_MS = 1000;
 
 const dropHash = () =>
   window.history.replaceState(
@@ -40,6 +44,8 @@ export function CornerHouse({
   const [guests, move] = useCompany(live, company);
   const roofs = useRoof(onLoad, onOpenRoof, gems);
   const lookLost = useLookLost();
+  // A save on its way is what both rooms go by, until it lands or fails (#1441).
+  const coming = { home: usePending('home'), roof: usePending('roof') };
   // Read once: a climb starts the room afresh.
   const extras = useExtras(room.onHeld, room.onNotes, room.onTrophies);
   const { where, roof, asking, setAsking, climb } = roofs;
@@ -96,6 +102,18 @@ export function CornerHouse({
     });
   }, [where, loadHome]);
   const loadRoof = useCallback(() => Promise.resolve(open), [open]);
+  const downstairs = coming.home ?? (below && (parseLayout(below.raw) ?? STARTER));
+  const upstairs = coming.roof ?? open;
+  // A roof slow to read is said, and doesn't hold Decorate; a quick one says nothing.
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (roof !== null) return;
+    const wait = setTimeout(() => setSlow(true), SLOW_MS);
+    return () => clearTimeout(wait);
+  }, [roof]);
+  const reading = roof === null && slow;
+  const unreadRoof = roof === 'unread';
+  const retried = useRef(false);
 
   // The offer takes the focus as it opens; closed without a climb, its button takes it back.
   const offer = useRef<HTMLButtonElement>(null);
@@ -109,6 +127,16 @@ export function CornerHouse({
       (offer.current ?? document.querySelector<HTMLElement>('.corner__title'))?.focus();
     asked.current = asking;
   }, [asking]);
+  // “Opening…” took the focus with it; the line that no answer came is under the heading.
+  useEffect(() => {
+    if (roofs.late && document.activeElement === document.body) title.current?.focus();
+  }, [roofs.late]);
+  // The button that read the roof again has gone: the roof’s own button, or the heading.
+  useEffect(() => {
+    if (!retried.current || roof === 'unread') return;
+    retried.current = false;
+    (offer.current ?? document.querySelector<HTMLElement>('.corner__title'))?.focus();
+  }, [roof]);
 
   // A link to the roof waits to hear whether it's open, so the room doesn't flash by first.
   if (roof === null && window.location.hash === '#roof')
@@ -122,6 +150,7 @@ export function CornerHouse({
   const go = (to: RoomId) => {
     dropHash();
     climb(to);
+    setLookLost(false);
   };
   const stairs = (to: RoomId, words: string) => (
     // The second tap of a double tap would take you straight back.
@@ -139,16 +168,34 @@ export function CornerHouse({
       onLoad={where === 'roof' ? loadRoof : loadHome}
       elsewhere={
         where === 'home'
-          ? roof === 'unread'
-            ? below && maybeUpThere(room.owned ?? [], parseLayout(below.raw) ?? STARTER)
-            : roof && (open?.pieces.map((p) => p.id) ?? [])
-          : below
-            ? (parseLayout(below.raw) ?? STARTER).pieces.map((p) => p.id)
+          ? unreadRoof || reading
+            ? downstairs &&
+              // A late save: what stood here before it, or will after, isn’t up there.
+              maybeUpThere(
+                room.owned ?? [],
+                downstairs,
+                below && (parseLayout(below.raw) ?? STARTER),
+              )
+            : roof && (upstairs?.pieces.map((p) => p.id) ?? [])
+          : downstairs
+            ? downstairs.pieces.map((p) => p.id)
             : blind
               ? 'unread'
               : null
       }
-      roofUnread={where === 'home' && roof === 'unread'}
+      roofUnread={where === 'home' && (reading ? 'loading' : unreadRoof)}
+      roofLine={
+        where !== 'home'
+          ? ''
+          : reading
+            ? READING_ROOF
+            : unreadRoof && roofs.rereading
+              ? REREADING_ROOF
+              : roofs.said === UNREAD_ROOF
+                ? UNREAD_ROOF
+                : ''
+      }
+      roofAsked={where === 'home' && roofs.rereading !== null}
       onDecorated={where === 'roof' ? roofs.setRoof : keepHome}
       onReread={() => {
         setSaves((n) => n + 1);
@@ -159,14 +206,32 @@ export function CornerHouse({
       onMove={where === 'roof' && roofs.sample ? undefined : move}
       whoIsHome={companyLine(guests, where)}
       news={news}
-      note={[lookLost, roofs.said].filter(Boolean).join(' ')}
+      // While it reads again, “Reload the page to see it” waits.
+      note={[lookLost, roofs.said === UNREAD_ROOF || roofs.rereading ? '' : roofs.said]
+        .filter(Boolean)
+        .join(' ')}
       sampleRoof={where === 'roof' && roofs.sample}
-      onDecorate={roofs.hush}
+      // A step on: an older line has been seen.
+      onStep={() => {
+        roofs.hush();
+        setLookLost(false);
+      }}
       more={
         where === 'roof' ? (
           stairs('home', 'Down to your room')
         ) : open ? (
           stairs('roof', 'Up to the roof')
+        ) : unreadRoof ? (
+          <Button
+            kind="plain"
+            busy={!!roofs.rereading}
+            onClick={() => {
+              retried.current = true;
+              roofs.retry();
+            }}
+          >
+            Try again for the roof
+          </Button>
         ) : roof === 'closed' && onOpenRoof ? (
           <Button
             ref={offer}
@@ -187,6 +252,7 @@ export function CornerHouse({
                 gems={roofs.said === UNREAD_PURSE ? null : gems}
                 unread={roofs.said === UNREAD_PURSE}
                 opening={roofs.opening}
+                late={roofs.late}
                 onOpen={() => {
                   // A panel named in the address would open again over the new roof.
                   dropHash();

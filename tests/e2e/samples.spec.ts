@@ -1204,7 +1204,7 @@ test('in the corner view a keeper tries the sample roof, and friends hear nothin
   await isDown(page, 'clock');
   await done(page);
   await expect(inScene(page, 'home-clock')).toBeVisible();
-  await button(page, 'In this room').click();
+  await button(page, 'On the roof').click();
   await button(page, 'Bench: sit down').click();
   await expect(page.locator('[data-seated="true"]')).toHaveCount(1);
   // Still said after a walk.

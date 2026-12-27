@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { onChromium } from './engine.ts';
-import { expect, fadesDone, test } from './fixtures.ts';
+import { expect, fadesDone, test, pastDoubleTap } from './fixtures.ts';
 import { GREETINGS, signedIn, type Extras } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
 import { listed } from './keeper.ts';
@@ -451,7 +451,11 @@ test('while songs rest, a song with every meaning shows no error', async ({ page
 });
 
 const record = async (page: Page, button = '● Record yourself') => {
+  // A second take starts where Stop just was.
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: button }).click();
+  // Stop takes the record button’s place: a player’s pause, or it is a double tap (#1412).
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: '■ Stop' }).click();
 };
 

@@ -11,7 +11,7 @@ import {
 } from '../layout.ts';
 import { cellKey, type Cell } from '../path.ts';
 import { DEFS, faced } from '../uses.ts';
-import { floorPoint, GRIDS, type Pt } from './grid.ts';
+import { floorPoint, HALF_H, HALF_W, GRIDS, type Pt } from './grid.ts';
 import { UNIT } from './walk.ts';
 import { WALL_PLACES } from './walls.ts';
 
@@ -100,7 +100,10 @@ const TURNED: Readonly<Record<string, Cell>> = {
 };
 
 /** Where the figure sits on a seat: where its feet are drawn, and the way it looks. */
-export function seatOn(p: Placed, def: PieceDef): { id: string; feet: Pt; dir: Cell } | null {
+export function seatOn(
+  p: Placed,
+  def: PieceDef,
+): { id: string; feet: Pt; dir: Cell; step: Pt } | null {
   if (def.does !== 'sit' || !isFloor(p)) return null;
   // A saved turn with no picture is drawn facing the room, so it is sat on that way.
   const turned = def.turns?.some((t) => t === p.facing) ? TURNED[p.facing] : undefined;
@@ -112,5 +115,9 @@ export function seatOn(p: Placed, def: PieceDef): { id: string; feet: Pt; dir: C
   const front = dir[0] + dir[1] > 0;
   // Seen from the front the art's feet are before the body, to its mirrored side.
   const lean = front ? (dir[1] !== 0 ? -1 : 1) * BACK_OF_FEET * UNIT : 0;
-  return { id: p.id, feet: [x + lean, y - (HEIGHT[p.id] ?? 48) + SAT * UNIT], dir };
+  // One place along the seat, for who else sits on it: toward the viewer, then away.
+  const [ax, ay]: Cell = [Math.abs(dir[1]), Math.abs(dir[0])];
+  const apart = ax * w + ay * d > 1 ? 0.6 : 0.35;
+  const step: Pt = [(ax - ay) * HALF_W * apart, (ax + ay) * HALF_H * apart];
+  return { id: p.id, feet: [x + lean, y - (HEIGHT[p.id] ?? 48) + SAT * UNIT], dir, step };
 }
