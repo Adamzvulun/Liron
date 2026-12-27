@@ -10,7 +10,8 @@
 # `check` names, among other faults, an ask in line or working without a plan. `planned` says whether
 # issues may be built (lead-guard.sh): exit 0 yes, 1 no (why on stdout), 2 GitHub can't be read.
 #
-# `facts` prints what GitHub says of this chat's own work (session-start.sh, after a compaction).
+# `facts` prints what GitHub says of this chat's own work (session-start.sh, after a compaction,
+# where there is no memory: memory.sh).
 #
 # The repository, labels, branches and check names are this repo's unless the project's settings say
 # others (load_settings below, for all these scripts). The labels named above are the usual ones.
@@ -162,11 +163,15 @@ facts) # the bodies of this chat's own ask, part or front-desk notes, $2 charact
     one=$(asks "$label") || die "can't read the issues labeled $label"
     all+=$one$'\n'
   done
+  # The front desk’s notes (the third read) go last, and keep their end when cut: the newest is there.
   jq -rs --argjson max "${2:-9000}" --arg me "session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}" '
-    [add[] | select((.session | split(" ")[0] // "" | sub("^cse_"; "session_")) == $me)]
+    (.[2] | map(.number)) as $desk
+    | [add[] | select((.session | split(" ")[0] // "" | sub("^cse_"; "session_")) == $me)]
     | unique_by(.number) | select(. != [])
     | [.[] | {number, text: ("----- issue #\(.number): \(.title) (from GitHub) -----\n"
-        + (.body | gsub("\r"; "") | rtrimstr("\n")) + "\n----- end of issue #\(.number) -----\n")}] as $b
+        + (.body | gsub("\r"; "") | rtrimstr("\n")) + "\n----- end of issue #\(.number) -----\n")}]
+    | map(select(.number | IN($desk[]) | not)) as $other | (. - $other) as $notes
+    | ($other + $notes) as $b
     | ("Facts from GitHub now, on this chat’s own work. They go before your summary: where the two differ, these are right.\n") as $head
     | ($head + ($b | map(.text) | add)) as $full
     # jq -r adds the last newline.
@@ -174,7 +179,11 @@ facts) # the bodies of this chat's own ask, part or front-desk notes, $2 charact
       else def note($n): "\n----- cut at \($max) characters: read \($n | map("#\(.)") | join(", ")) in full on GitHub -----";
         ($max - 1 - (note([$b[].number]) | length)) as $room
         | [foreach $b[] as $x (($head | length); . + ($x.text | length); select(. > $room) | $x.number)] as $lost
-        | $full[0:$room] + note($lost) end' <<<"$all" || die "can't print the facts"
+        | ($head + ($other | map(.text) | add // "")) as $first
+        | ($max - 2 - (note([$notes[].number]) | length) - ($first | length)) as $keep
+        | if $notes != [] and $keep > 0
+          then $first + note([$notes[].number]) + "\n" + ($notes | map(.text) | add | .[-$keep:] | rtrimstr("\n"))
+          else $full[0:$room] + note($lost) end end' <<<"$all" || die "can't print the facts"
   ;;
 line) # the session-start summary, from one read
   all=$(asks) || die "can't read the issues"
