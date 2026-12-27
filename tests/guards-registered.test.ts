@@ -12,7 +12,7 @@ const merges = 'mcp__.*(merge_pull_request|enable_pr_auto_merge|actions_run_trig
 
 describe('registered guards', () => {
   it.each([
-    ['PreToolUse', 'Write|Edit|MultiEdit|NotebookEdit|Bash', 'agent-guard.sh'],
+    ['PreToolUse', 'Write|Edit|MultiEdit|NotebookEdit|Bash|Read|Grep|Glob', 'agent-guard.sh'],
     ['PreToolUse', 'Write|Edit|MultiEdit|NotebookEdit|Bash|Agent', 'lead-guard.sh'],
     ['PreToolUse', merges, 'lead-guard.sh'],
     ['SessionStart', 'startup|resume|clear|compact', 'session-start.sh'],
