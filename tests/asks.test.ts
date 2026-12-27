@@ -31,6 +31,7 @@ const issue = (number: number, extra: Extra = {}) => ({
   labels: ['ask', ...(extra.labels ?? [])].map((name) => ({ name })),
   body: extra.body === undefined ? `> words\r\n\r\n- **Next:** step ${number}\r\n` : extra.body,
 });
+const plan = '## The plan (2026-12-25)\r\n\r\n1. a\r\n2. b\r\n3. c\r\n- [ ] d\r\n  - [x] e\r\n';
 const held = (session: string) => `- **Next:** go\n- **Session:** ${session}\n`;
 
 // A throwaway checkout with the scripts and a fake gh that serves `issues`.
@@ -180,8 +181,8 @@ describe('asks.sh', () => {
   it('checks a clean list', () => {
     const { asks } = setup([
       issue(1, { labels: ['ask:waiting'], body: '- **Waits for:** a key\n' }),
-      issue(2, { labels: ['ask:working'] }),
-      issue(3),
+      issue(2, { labels: ['ask:working'], body: `- **Next:** x\n${plan}` }),
+      issue(3, { body: plan }),
     ]);
     expect(asks('check')).toMatchObject({ status: 0, stdout: '' });
   });
@@ -202,6 +203,128 @@ describe('asks.sh', () => {
     const out = setup(issues).asks('check');
     expect(out.status).toBe(1);
     expect(out.stdout).toContain(fault);
+  });
+});
+
+describe('asks.sh: planned before built', () => {
+  const noPlan = 'has no plan: its text needs the heading "## The plan" with at least five checks';
+  const list = (n: number) => Array.from({ length: n }, (_, i) => `${i + 1}. c\n`).join('');
+
+  it('check names each ask in line or working without a plan, no waiting or parked one', () => {
+    const out = setup([
+      issue(1, { labels: ['ask:working'] }),
+      issue(2),
+      issue(3, { body: plan }),
+      issue(4, { labels: ['ask:waiting'], body: '- **Waits for:** a key\n' }),
+      issue(5, { labels: ['ask:parked'], body: '- **Waits for:** him\n' }),
+    ]).asks('check');
+    expect(out.status).toBe(1);
+    expect(out.stdout.match(/#\d+ has no plan/g)).toEqual(['#1 has no plan', '#2 has no plan']);
+    expect(out.stdout).toContain(`#2 ${noPlan}`);
+  });
+
+  it.each([
+    ['only four checks', `## The plan\n${list(4)}`],
+    ['another heading', `## The planning\n${list(5)}`],
+    ['a quoted heading', `> ## The plan\n${list(5)}`],
+    ['quoted checks', `## The plan\n${list(5).replace(/^/gm, '> ')}`],
+    ['the list under another heading', `## The plan\n${list(2)}## Later\n${list(5)}`],
+    ['the list above it', `${list(5)}## The plan\n`],
+    ['plain bullets', `## The plan\n${'- c\n'.repeat(5)}`],
+  ])('is not a plan: %s', (_, body) => {
+    const out = setup([issue(1, { body })]).asks('check');
+    expect(out.stdout).toContain(`#1 ${noPlan}`);
+  });
+
+  // A fake gh that serves each issue by its number.
+  type One = ReturnType<typeof issue> & { parent_issue_url?: string | null; pull_request?: object };
+  const under = (one: One, parent: number, path = 'Adamzvulun/Liron'): One => ({
+    ...one,
+    parent_issue_url: `https://api.github.com/repos/${path}/issues/${parent}`,
+  });
+  const sub = (n: number, extra: Extra = {}): One => ({ ...issue(n, extra), labels: [] });
+  const planned = (issues: One[], ...args: string[]) => {
+    const repo = setup(null);
+    for (const one of issues)
+      writeFileSync(join(repo.dir, `${one.number}.json`), JSON.stringify(one));
+    repo.fake('gh', `cat "${repo.dir}/\${2##*/}.json"`);
+    return repo.asks('planned', ...args);
+  };
+  const ask = issue(1, { login: 'Adamzvulun', body: plan });
+
+  it('passes an issue whose ask has a plan, one or two steps below it', () => {
+    const issues = [ask, under(sub(2), 1), under(sub(3), 2)];
+    expect(planned(issues, '1', '2', '3')).toMatchObject({ status: 0, stdout: '' });
+  });
+
+  it('passes a plan in a smaller issue of a long ask without one', () => {
+    const out = planned([issue(1), under(sub(2, { body: plan }), 1)], '2');
+    expect(out).toMatchObject({ status: 0, stdout: '' });
+  });
+
+  it('refuses an issue whose ask has none, naming both; one of several is enough', () => {
+    const out = planned([ask, issue(4), under(sub(5, { body: 'Done when: x' }), 4)], '1', '5');
+    expect(out.status).toBe(1);
+    expect(out.stdout).toContain(`#5 can't be built yet: its ask #4 ${noPlan}`);
+    expect(out.stdout).not.toContain('#1 ');
+  });
+
+  it('asks an issue with no ask above it for its own “Done when”', () => {
+    const done = sub(2, { body: '**DONE WHEN**\n' });
+    expect(planned([done], '2')).toMatchObject({ status: 0, stdout: '' });
+    expect(planned([sub(3), under(done, 3)], '2').status).toBe(0);
+    for (const body of ['why', '> done when', null]) {
+      const out = planned([sub(2, { body })], '2');
+      expect(out.status, String(body)).toBe(1);
+      expect(out.stdout, String(body)).toContain('no “Done when”');
+    }
+    // A parent's doesn't count for the one below.
+    expect(planned([done, under(sub(3), 2)], '3').status).toBe(1);
+  });
+
+  it('never counts a stranger’s plan or “Done when”', () => {
+    const theirs = { login: 'stranger', body: `${plan}Done when: x` };
+    for (const issues of [[sub(2, theirs)], [issue(2, theirs)]]) {
+      const out = planned(issues, '2');
+      expect(out.status).toBe(1);
+      expect(out.stdout).toContain("isn't the owner's");
+    }
+    expect(planned([issue(1, theirs), under(sub(2), 1)], '2').status).toBe(1);
+  });
+
+  it('is unreadable, never planned: a missing parent, nonsense, a hang, another repo, a loop', () => {
+    const cases: [string, One[]][] = [
+      ['nothing there', []],
+      ['a missing parent', [under(sub(2, { body: 'done when' }), 9)]],
+      ['another repository', [ask, under(sub(2), 1, 'other/repo')]],
+      ['a loop', [under(sub(2), 2)]],
+    ];
+    for (const [what, issues] of cases) {
+      const out = planned(issues, '2');
+      expect(out, what).toMatchObject({ status: 2, stdout: '' });
+      expect(out.stderr, what).toMatch(/can't read issue|parent/);
+    }
+    for (const body of ['true', `echo '{"message":"Not Found"}'`, `exec /bin/sleep 5`]) {
+      const repo = setup(null);
+      repo.fake('gh', body);
+      const out = repo.asksWith({ ASKS_TIMEOUT: '1' }, 'planned', '2');
+      expect(out, body).toMatchObject({ status: 2, stdout: '' });
+      expect(out.stderr, body).toContain("can't read issue #2");
+    }
+  }, 20_000);
+
+  it('says to name the issue for a pull request’s number', () => {
+    const out = planned([{ ...sub(2, { body: 'done when' }), pull_request: {} }], '2');
+    expect(out.status).toBe(2);
+    expect(out.stderr).toContain('name its issue');
+  });
+
+  it('wants one or more numbers', () => {
+    for (const args of [[], ['x'], ['1', '2; rm'], ['#1']]) {
+      const out = planned([ask], ...args);
+      expect(out.status, args.join()).toBe(2);
+      expect(out.stderr).toContain('usage: asks.sh planned');
+    }
   });
 });
 
