@@ -15,6 +15,7 @@ export function PlaceWait({
   of,
   className,
   quiet = false,
+  onLeave,
   children,
 }: {
   /** What is awaited, told apart in a failed browser test's report. */
@@ -23,6 +24,8 @@ export function PlaceWait({
   className: string;
   /** Nothing to see until it is late: for a wait that showed nothing before, so none flashes. */
   quiet?: boolean;
+  /** For a wait with no other way out: offered with the reload, once it is late. */
+  onLeave?: () => void;
   children: ReactNode;
 }) {
   const [late, setLate] = useState(false);
@@ -56,6 +59,11 @@ export function PlaceWait({
       {late && (
         <Button kind="plain" onClick={again}>
           Try again
+        </Button>
+      )}
+      {late && onLeave && (
+        <Button kind="quiet" onClick={onLeave}>
+          Leave
         </Button>
       )}
     </div>

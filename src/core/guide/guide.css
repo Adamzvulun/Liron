@@ -423,6 +423,11 @@
   color: var(--cream-soft);
 }
 
+/* A box for large text to hold at the card's foot; no box otherwise. */
+.first-visit__foot {
+  display: contents;
+}
+
 .first-visit__done {
   grid-column: 2;
   grid-row: 2 / span 2;
@@ -441,6 +446,35 @@
     grid-column: 1;
     grid-row: auto;
     justify-self: end;
+  }
+
+  /* The way on stays at the foot of a card that has to scroll, over the words (#1700). Where
+     nothing scrolls, it lies where it did. */
+  .first-visit:not(.place-screen:has(> .hall-frame) > *, .corner__foot > *) > .first-visit__foot,
+  .city--pan .guide.guide--meet .guide__buttons {
+    position: sticky;
+    bottom: 0;
+    background: var(--board);
+  }
+
+  .first-visit:not(.place-screen:has(> .hall-frame) > *, .corner__foot > *) > .first-visit__foot {
+    display: flex;
+    justify-content: flex-end;
+  }
+
+  /* Nour’s two on one row there, so the words show above them as the card opens. */
+  .city--pan .guide.guide--meet .guide__buttons {
+    flex-wrap: nowrap;
+    align-items: center;
+  }
+
+  /* Brought into view, the words stop above what is held there. */
+  .first-visit__text {
+    scroll-margin-bottom: 3rem;
+  }
+
+  .city--pan .guide--meet .guide__text {
+    scroll-margin-bottom: 4rem;
   }
 
   .first-visit:not(.place-screen:has(> .hall-frame) > *, .corner__foot > *) {

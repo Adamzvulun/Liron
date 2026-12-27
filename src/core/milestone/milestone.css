@@ -51,6 +51,12 @@
   margin: var(--space-1) 0;
 }
 
+/* A probe's waiting line sits where the line always did, not centered as a whole place's (#1700). */
+.milestone .place-wait {
+  align-items: flex-start;
+  text-align: start;
+}
+
 .milestone__kicker,
 .milestone__note {
   font-size: var(--text-md);
