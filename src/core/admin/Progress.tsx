@@ -49,7 +49,12 @@ export function ProgressView({
   roads: RoadCount[] | null | 'error';
   onRetry?: () => void;
 }) {
-  if (roads === null) return <p role="status">Counting the roads…</p>;
+  if (roads === null)
+    return (
+      <p className="admin__loading" role="status">
+        Counting the roads…
+      </p>
+    );
   if (roads === 'error')
     return <LoadFailed onRetry={onRetry}>Couldn’t load the road numbers.</LoadFailed>;
   return (

@@ -164,7 +164,14 @@ function Door({ children }: { children: ReactNode }) {
   const at = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = at.current;
-    if (document.activeElement === document.body) el?.focus();
+    // Not under the opening drawing, where nothing takes it: first.js would give this box, gone by
+    // then, in place of the sheet's ×.
+    if (
+      el &&
+      document.activeElement === document.body &&
+      getComputedStyle(el).visibility !== 'hidden'
+    )
+      el.focus();
     return () => {
       if (!el?.contains(document.activeElement)) return;
       const sheet = el.closest('[role="dialog"]');

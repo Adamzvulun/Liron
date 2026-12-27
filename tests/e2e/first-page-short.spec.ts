@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test, fadesDone } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, signedIn } from './fake-supabase.ts';
+import { fromTheSquare } from './opening.ts';
 
 // #1221: what a short screen or large text did to the first page and a chest's loot.
 
@@ -152,7 +153,7 @@ for (const [width, height] of [
     await signedIn(page);
     await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/my_home`, () => new Promise(() => {}));
     await page.clock.install();
-    await page.goto('/house');
+    await fromTheSquare(page, '/house');
     const wait = page.locator('.corner > .place-wait');
     const line = wait.getByRole('status').filter({ hasText: 'Opening the doors…' });
     await expect(line).toBeAttached();

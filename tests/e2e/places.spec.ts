@@ -1,4 +1,5 @@
 import { expect, expectCrash, test, removedByRelease } from './fixtures.ts';
+import { fromTheSquare } from './opening.ts';
 import { signedIn } from './fake-supabase.ts';
 
 test.describe('places in the city (#25)', () => {
@@ -398,10 +399,10 @@ test.describe('words with no panel before a daylight picture (#1046)', () => {
   test('so does the line while the Arena or the Market opens', async ({ page }) => {
     await signedIn(page);
     await page.route('**/rest/v1/rpc/my_challenges', () => {});
-    await page.goto('/arena');
+    await fromTheSquare(page, '/arena');
     await expect(page.getByText('Opening the gates…')).toHaveCSS('background-color', BOARD);
     await page.route('**/rest/v1/rpc/market_today', () => {});
-    await page.goto('/market');
+    await fromTheSquare(page, '/market');
     await expect(page.getByText('Setting out the wares…')).toHaveCSS('background-color', BOARD);
   });
 

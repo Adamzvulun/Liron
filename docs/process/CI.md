@@ -176,13 +176,14 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 | What | Measured | Ceiling |
 |---|---|---|
 | Script the first load downloads: the entry and what `index.html` preloads (gzipped) | 174.4 kB | 184 kB |
-| Everything the first visit to the signed-in square downloads, desktop | 829.0 kB | 870 kB (plus 5%) |
-| The same on a phone (it takes the larger picture) | 843.5 kB | 885 kB (plus 5%) |
+| Everything the first visit to the signed-in square downloads, desktop | 828.7 kB | 870 kB (plus 5%) |
+| The same on a phone | 765.7 kB | 885 kB (plus 5%) |
 | The square is drawn and a place can be clicked, first visit | about 1.0 s | 3× the yardstick |
 | The same on a later visit (the code is cached) | about 0.7–0.8 s | 3× the yardstick |
 | Back to the square from a hall | about 0.6 s | 2.6× the yardstick |
 
 - **174.4 kB on 2026-12-26** (on `dev` with #1605, from 184.0 to 174.4): the first load has no `zod/mini` any more. Five small uses brought about 9 kB of it, and any one brings it back, so `tests/boundaries.test.ts` refuses a static import on the way from `main.tsx`; the library still loads right after the first load, because each track’s `road.ts` imports it and the square asks for the road for its next-step line (#1611).
+- **The first visit on 2026-12-26** has the opening drawing in it (#1619), about 25 kB more: its markup arrives with the page (counted twice, as `/api/services` is answered with the page here), with `opening.css` and a longer `first.js`. Before it, on the same day’s `dev`: 804.1 kB desktop, 741.2 kB phone.
 - **176.3 kB on 2026-12-25** (from 184.0): the code that loads later uses `zod/mini` too, because the full `zod` shares its core with the first load, which then downloaded everything the full one needed (#1428; ESLint refuses the full one in `src/`).
 - **If the first load is over:** `check` says by how much. Here: `npx vite build && node scripts/first-load.ts`. CI builds with the two `VITE_` values in `playwright.config.ts`.
 - **What the whole visit counts:** every file the page asks our own site for until it goes quiet: text gzipped, pictures and fonts as they are. Left out: the database and its service, the headers, the tab icons (the browser asks for them itself) and anything asked for after the page is quiet. The log line `first visit …` lists each file with its size.
@@ -198,6 +199,7 @@ A full profile at the same 4× on a Pixel 7 profile (2026-12-10, #786): drawn 0.
 - **Only on one worker.** Run beside other tests, the same code read 17× (2026-11-17), so the timing test skips itself when Playwright runs more than one worker. It and the square's frame budget are tagged `@timing`, and `npm run e2e` runs them alone on one worker after the rest.
 - **The square is one picture (#1041).** “Drawn” is when the picture has loaded, not when its box is there. While the player is in a hall the picture is asked for once the page is idle (`fetchPicturesWhenIdle` in `src/core/places/pictures.ts`), so the way back finds it there.
 - **If it fails:** the log line `load budget: …` has every round's raw times. If one number rose and the yardstick didn't, something got slower: find what the PR added to the square or to the first load. Don't raise a ceiling to get green without writing the reason here.
+- **Most specs don’t paint the opening drawing (#1619).** Painting it on every first visit, in software, made each test over a tenth slower. Its element still covers, blocks taps and leaves; `tests/e2e/painted.ts` names the specs that see it painted.
 - **20 minutes instead of 15 for each browser part (2026-12-26, Adam’s yes that day, #1640).** The suite grew: in 14 full runs that day part 3 took 13.3 to 15.2 minutes, and runs were cut off with no test failed (52000659162: 693 passed, stopped at 15 min 2 s). The checkpoint uses the same `ci.yml`, so it gets 20 too; `timing` shares the line.
 - **Four parts instead of three (2026-12-24, Adam’s yes that day).** The suite kept growing. On two workers one part ran out of its 15 minutes (3624123a). With three, the longest part took 11.5 to 12.9 minutes in six checkpoints, and in the next (0485162d) 14.5.
 - **CI runs three Playwright workers (2026-12-24).** A public repo’s runner has 4 CPUs, not 2 ([GitHub’s docs](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)). In a trial of the whole suite on both projects, three workers passed 2,013 tests (217 skip themselves), none failed, the three parts in 10:51, 10:56 and 11:21, against 14:08, 14:33 and over 15:00 (cut off) on two. Local runs don’t change; `@timing` still runs alone.

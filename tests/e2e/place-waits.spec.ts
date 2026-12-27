@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, friendCard, signedIn, type Extras } from './fake-supabase.ts';
+import { drawing, fromTheSquare, turnsLate as drawingTurnsLate } from './opening.ts';
 
 // A place whose code or answer never comes says so after 10 seconds, with a way to try again,
 // instead of waiting for good in silence (#1204).
@@ -40,7 +41,7 @@ async function holdBack(page: Page, url: string) {
   };
 }
 
-/** Signed in on a clock the test can move, with `url` held back. */
+/** Signed in on a clock the test can move, walking to `path` with `url` held back. */
 async function visit(page: Page, path: string, url: string) {
   const extras: Extras = { fellowship: { friends: [] } };
   if (path.startsWith('/house/visit/'))
@@ -49,10 +50,8 @@ async function visit(page: Page, path: string, url: string) {
   // After `signedIn`: the route added last is asked first.
   const hold = await holdBack(page, url);
   await page.clock.install();
-  const records =
-    url === RECORDS || url === rpc('today_status') ? null : page.waitForResponse(RECORDS);
-  // A held stylesheet or script may hold up the page's load event.
-  await page.goto(path, { waitUntil: 'domcontentloaded' });
+  const records = page.waitForResponse(RECORDS);
+  await fromTheSquare(page, path);
   // The wait that lasts has begun: the held thing was asked for, and the player's records are
   // in (a wait for them may come first, and its ten seconds are not these).
   await expect.poll(hold.asked, { intervals: [50] }).toBeGreaterThan(0);
@@ -115,7 +114,6 @@ const HELD: Held[] = [
   { ...friend, name: 'a friend’s house, its code file', held: CODE },
   { ...friend, name: 'a friend’s house, its answer', held: rpc('home_of') },
   { ...house, name: 'Your House, its code file', held: CODE, words: 'Opening the doors…' },
-  { ...house, name: 'Your House, its records', held: RECORDS },
   { ...house, name: 'Your House, its room', held: rpc('my_home') },
   {
     name: 'Your House from the corner, its room',
@@ -165,6 +163,24 @@ test.describe('a place that keeps you waiting (#1204)', () => {
       await noLongerLate(page);
     });
   }
+
+  // The player’s records are read before the square opens, so only a direct load can be kept
+  // waiting for them, and that wait is the opening drawing’s (#1619).
+  test('Your House, its records held back: the drawing says so after 10 seconds, and still opens', async ({
+    page,
+  }) => {
+    await signedIn(page);
+    const hold = await holdBack(page, RECORDS);
+    await page.goto(house.path, { waitUntil: 'domcontentloaded' });
+    await expect.poll(hold.asked).toBeGreaterThan(0);
+    await drawingTurnsLate(page);
+    await expect(drawing(page).getByRole('button', { name: 'Try again' })).toBeInViewport({
+      ratio: 1,
+    });
+    await hold.arrive();
+    await expect(house.opened(page)).toBeVisible();
+    await noLongerLate(page);
+  });
 
   // The room's box is taller than a short screen: the line can't wait under it.
   for (const [width, height] of [

@@ -252,7 +252,8 @@ test('signing out clears this device first: a tab still opening never shows the 
   const renewal = await holdRenewal(other);
   await other.goto('/settings');
   await renewal.asked();
-  await expect(other.getByText('Opening the gates…')).toBeVisible();
+  // Its own waiting line, under the opening drawing (#1619).
+  await expect(other.locator('#root').getByText('Opening the gates…')).toBeAttached();
   await button(page, 'Sign out').click();
   await device.gone();
   await expect(button(other, 'Sign out')).toHaveCount(0);
