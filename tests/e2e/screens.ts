@@ -489,7 +489,7 @@ const table: [name: string, open: Open][] = [
   [
     'arena-challenge-locked',
     at('/arena', /Gatekeeper/, {
-      state: { unlocked: 9, met: [...'KMURESNAP'], trials: [] },
+      state: { unlocked: 8, met: [...'KMURESNA'], trials: [] },
       fellowship: {
         ...CHALLENGED.fellowship,
         challenges: CHALLENGED.fellowship?.challenges?.map((c) => ({ ...c, kind: 'words' })),

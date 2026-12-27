@@ -225,7 +225,7 @@ describe('which rounds a friend’s challenge can be taken on in (#1170)', () =>
   it('the Codebook locked: both rounds name the Gatekeeper, the first lock', () => {
     const why =
       'The Codebook is locked. Pass the Gatekeeper, chapter I’s trial, in the Signal Tower, to open it.';
-    expect(at({ trials: [] })).toEqual({ words: why, rush: why });
+    expect(at({ unlocked: 8, trials: [] })).toEqual({ words: why, rush: why });
   });
 
   it('no digit yet: only the rush is locked, by the first digit and its chapter', () => {

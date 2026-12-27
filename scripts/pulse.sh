@@ -6,10 +6,10 @@
 #           session used (tokens, time, waiting), as one small file on
 #           claude/pulse-<its ask or part> (branches, labels and check names: asks.sh’s settings). The repo is public: numbers, agent types, commit ids
 #           and times only.
-#   report  at the front desk: each work chat's reason (FINISHED, WAITING, FORGOT, STUCK, SILENT,
+#   report  for the dispatcher: each work chat's reason (FINISHED, WAITING, FORGOT, STUCK, SILENT,
 #           UNKNOWN or WORKING) with the facts behind it; OVER: compacted more than twice. A piece
 #           standing in line for GitHub's places (places.sh) is PAUSED, not forgotten or stuck.
-#   watch   at the front desk, in the background: ends with the report when something is newly wrong
+#   watch   for the dispatcher, in the background: ends with the report when something is newly wrong
 #           with a chat on two sends in a row, when dev's checkpoint is red, or when it can't look
 #           (three times in a row). STUCK, SILENT, FORGOT, OVER and a red dev again each hour they last.
 # Agents are read from Claude Code's own files, which may change shape: what can't be read is

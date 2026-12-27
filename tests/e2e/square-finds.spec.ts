@@ -288,7 +288,7 @@ test('two locked challenges: the Arena says once what opens them (#1414, 44)', a
     state: 'open',
     sent: TODAY.day,
   });
-  await signedIn(page, [], [], { unlocked: 9, met: [...'KMURESNAP'], trials: [] }, [], {
+  await signedIn(page, [], [], { unlocked: 8, met: [...'KMURESNA'], trials: [] }, [], {
     fellowship: { friends: EIGHT.slice(0, 2), challenges: [rush(0, 'Basma'), rush(1, 'Omar')] },
   });
   await page.goto('/arena');

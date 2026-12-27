@@ -1262,6 +1262,25 @@ test.describe('A slip under the key loses nothing (#1598)', () => {
       expect(await settled(page, faults)).toEqual([]);
     });
 
+  // Chosen (#1675): at 200% the sentence, which is read before keying, and the desk don’t share a
+  // screen, so the player scrolls; from there Done is whole, with the key and what was read.
+  for (const [width, height] of [
+    [320, 568],
+    [393, 659],
+  ] as const)
+    test(`your own news (${width}x${height}, 200% text): one scroll shows Done whole`, async ({
+      page,
+    }, info) => {
+      onPhoneOnly(info);
+      await page.setViewportSize({ width, height });
+      await openNews(page);
+      await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+      await page.evaluate(() => document.fonts.ready);
+      await done(page).evaluate((el) => el.scrollIntoView({ block: 'end', behavior: 'instant' }));
+      const parts = { key: key(page), 'what the tower read': tower(page), Done: done(page) };
+      expect(await settled(page, () => hidden(parts))).toEqual([]);
+    });
+
   for (const [place, open, still] of [
     ['your own news', openNews, 'Skip: no news today'],
     ['the wire', openWire, 'Hang up'],

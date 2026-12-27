@@ -734,6 +734,49 @@ describe('the hooks with a memory', () => {
     expect(helper.stdout).not.toContain('now.md');
   }, 30_000);
 
+  const role = (repo: ReturnType<typeof setup>, name: string) => {
+    mkdirSync(join(repo.dir, '.git', 'waymark-session'), { recursive: true });
+    writeFileSync(join(repo.dir, '.git', 'waymark-session', 'role'), `${name}\n`);
+  };
+
+  it('session-start gives a dispatcher its own issue after a compaction or a /clear', () => {
+    const repo = setup();
+    role(repo, 'dispatcher');
+    const issues = join(repo.base, 'a.json');
+    writeFileSync(
+      issues,
+      JSON.stringify([
+        {
+          number: 21,
+          title: 'Dispatch',
+          user: { login: 'adamzvulun' },
+          labels: [{ name: 'dispatcher' }],
+          body: '- **Next:** watch\n- **Session:** session_me\n',
+        },
+      ]),
+    );
+    for (const source of ['compact', 'clear']) {
+      const out = repo.start({ source, session_id: 'log-1' }, { ASKS_JSON: issues }).stdout;
+      expect(out, source).toContain('- **Next:** watch');
+      expect(out, source).toContain('`scripts/memory.sh show 9000`');
+      expect(out, source).not.toContain('----- now.md -----');
+    }
+    const plain = repo.start({ source: 'startup', session_id: 'log-1' }, { ASKS_JSON: issues });
+    expect(plain.stdout).toContain('----- now.md -----');
+    expect(plain.stdout).not.toContain('Facts from GitHub');
+  }, 30_000);
+
+  it('keep-going never looks at the memory for a dispatcher', () => {
+    const repo = setup();
+    repo.log(said('Yes'));
+    role(repo, 'dispatcher');
+    const running = { background_tasks: [{ status: 'running' }] };
+    expect(repo.stop(running)).toMatchObject({ status: 0, stderr: '' });
+    expect(existsSync(join(repo.memory, LOG))).toBe(false);
+    role(repo, 'front-desk');
+    expect(repo.stop(running).status).toBe(2);
+  });
+
   it('keep-going holds the chat once for a fault, even while a task runs', () => {
     const repo = setup();
     repo.log(said('Yes'));

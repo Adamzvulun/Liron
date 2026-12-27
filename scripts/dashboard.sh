@@ -5,8 +5,8 @@
 # names. .claude/dashboard.json there, optional, every key a string, read by load_settings in
 # asks.sh: repository ("owner/name"), owner (the login whose asks count), devBranch (dev), liveBranch
 # (main), timeZone (UTC), liveUrl, testUrl, askLabel (ask; its states are `<askLabel>:working` and so
-# on), partLabel (part), frontDeskLabel (front-desk), branchPrefix (claude/, so claude/backup- and
-# claude/pulse-), checkpointWorkflow (checkpoint.yml) and checkpointJob (checkpoint).
+# on), partLabel (part), frontDeskLabel (front-desk), dispatcherLabel (dispatcher), branchPrefix (claude/,
+# so claude/backup- and claude/pulse-), checkpointWorkflow (checkpoint.yml) and checkpointJob (checkpoint).
 # Every time is UTC; `day` is the day in the time zone. A source that couldn't be read says so in
 # `sources` and its field is null, never an empty list; one with nothing to read says `empty`.
 # GitHub's text is only ever data to jq.
@@ -17,7 +17,8 @@
 # when the temporary file beside the target (.part-*.<name>) isn't ignored, so ignoring only the
 # file's own name isn't enough.
 #
-# --check <path>: only that rule, for dashboard-refresh.sh: exit 0 when the path may hold private data.
+# --check <path>, once or more: only that rule, for dashboard-refresh.sh: exit 0 when every path may
+# hold private data.
 #
 # Usage: dashboard.sh [--project <dir>] [-o <file>] [--private <file>] [--history <file>] [--tz <zone>]
 # Exit 0 written, 2 nothing could be read or written.
@@ -27,13 +28,13 @@ die() { echo "dashboard: $*" >&2; exit 2; }
 usage='usage: dashboard.sh [--project <dir>] [-o <file>] [--private <file>] [--history <file>] [--tz <zone>]'
 days=14 # merged pull requests read from GitHub; older ones live on in --history
 
-out='' private='' history='' zone='' project=. check=''
+out='' private='' history='' zone='' project=. check=()
 while [ $# -gt 0 ]; do
   [ $# -ge 2 ] && [ -n "$2" ] || die "$usage"
   case $1 in
   -o) out=$2 ;;
   --private) private=$2 ;;
-  --check) check=$2 ;;
+  --check) check+=("$2") ;;
   --history) history=$2 ;;
   --tz) zone=$2 ;;
   --project) project=$2 ;;
@@ -78,9 +79,11 @@ private_path() {
     die "can't tell whether $1 is in a repository: $(grep -m 1 '^fatal' "$tmp/git.err")"
   fi
 }
-if [ -n "$check" ]; then
-  check=$(readlink -m -- "$check") && [ -d "${check%/*}/" ] || die "not in an existing directory: $check"
-  private_path "$check"
+if [ ${#check[@]} -gt 0 ]; then
+  for path in "${check[@]}"; do
+    path=$(readlink -m -- "$path") && [ -d "${path%/*}/" ] || die "not in an existing directory: $path"
+    private_path "$path"
+  done
   exit 0
 fi
 # The file written beside the target, so that the last step is a rename on one disk.
