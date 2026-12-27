@@ -50,6 +50,8 @@ turn=$(jq -cRn --arg after "$after" '[inputs | fromjson? | select((.timestamp | 
       | if .type == "tool_use" and .name == "SubagentHandback" then .input.message else .text end
       | strings] | join("\n")}' "$transcript" 2>/dev/null)
 [ -n "$turn" ] || turn='{}'
+# Only the start goes on as an argument: a long turn is over the 128 KB one argument may hold.
+start=$(jq -r '.start // empty' <<<"$turn")
 # Said nothing new since: the old report, read again, is not a second review.
 if [ -n "$after" ] && ! printf '%s\n%s\n' "$(jq -r '.said // ""' <<<"$turn")" "$(field last_assistant_message)" |
   tr -d '*`\r' | grep -qE "^[[:space:]]*VERDICT: $own $sha[[:space:]]*$"; then
@@ -59,9 +61,9 @@ kinds=$(printf '%s\n' "$report" | grep -E '^[[:space:]]*KINDS:' | tail -n 1)
 sid=''
 [ -z "${CLAUDE_CODE_REMOTE_SESSION_ID:-}" ] || sid=session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}
 jq -cn --arg id "$me" --arg sid "$sid" --arg agent "$agent" --arg sha "$sha" --arg own "$own" \
-  --argjson turn "$turn" --arg end "$(date -u +%FT%TZ)" --arg kinds "$kinds" '
+  --arg start "$start" --arg end "$(date -u +%FT%TZ)" --arg kinds "$kinds" '
   "correctness data security tests docs words screen accessibility unneeded" as $list
-  | {v: 1, $id, $sid, $agent, $sha, pass: ($own == "PASS"), start: ($turn.start // null), $end,
+  | {v: 1, $id, $sid, $agent, $sha, pass: ($own == "PASS"), start: (if $start == "" then null else $start end), $end,
      kinds: (if $kinds == "" then null else
        [$kinds | ascii_downcase | sub("^\\s*kinds:"; "") | splits("[^a-z]+")
          | select(. as $k | $list | split(" ") | index($k))] | unique end)}' >>"$log" 2>/dev/null

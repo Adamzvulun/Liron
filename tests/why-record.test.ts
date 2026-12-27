@@ -95,6 +95,14 @@ describe('record-verdict.sh’s line', () => {
     ).toContain('PASS\n');
   });
 
+  it('notes a turn longer than one argument may be', () => {
+    hook([
+      brief,
+      handback('2026-12-20T07:05:00.000Z', `${'x'.repeat(200_000)}\nVERDICT: PASS ${sha}`),
+    ]);
+    expect(lines()).toMatchObject([{ pass: true, start: '2026-12-20T07:00:00Z' }]);
+  });
+
   it('adds none for an agent that stops again without a new verdict, and one for a new one', () => {
     const first = [brief, handback('2026-12-20T07:05:00.000Z', `VERDICT: PASS ${sha}`)];
     hook(first);

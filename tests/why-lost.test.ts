@@ -112,6 +112,7 @@ const annotation = (title: string) => ({
 });
 
 let routes: [string, unknown][] = [];
+let mergeOf: Record<number, string> = {};
 const draftSha = 'd'.repeat(40);
 beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'why-'));
@@ -130,6 +131,7 @@ beforeAll(() => {
   const m15 = merge('Fifteen (#15)');
   const repair = merge('Repair (#16)');
   git(['push', '-q', 'origin', 'dev']);
+  mergeOf = { 11: m11, 12: m12, 13: m13, 14: m14, 15: m15 };
 
   // The line for places: #31 waits 10 minutes, #32 goes at once, #34 gives up, #33 still waits.
   const waiter = (pr: number, joined: string, beat: string, left = false) => ({
@@ -296,7 +298,8 @@ describe('why-lost.ts', () => {
   it('names the failed job and test, and the one merge that brought it', () => {
     expect(red(2)).toContain('12-20 02:00 to 12-20 03:00 (60 min)');
     expect(red(2)).toContain('check: the sum adds up\n');
-    expect(red(2)).toContain('brought by #11 (the one merge');
+    expect(red(2)).toMatch(/one merge since green \w{8}: #11\n/);
+    expect(red(2)).not.toContain('brought by');
     expect(red(2)).not.toContain('repair');
   });
   it('names several merges as candidates, and says a silent tests step is unknown', () => {
@@ -307,9 +310,9 @@ describe('why-lost.ts', () => {
     expect(red(6)).toContain('12-20 06:00 to 12-20 06:30 (30 min)');
     expect(red(6)).toContain('a retry [2J keeps the gold');
   });
-  it('gives GitHub its own cause, and lets the repair’s line settle which merge', () => {
+  it('gives GitHub its own cause, and blames no merge for it', () => {
     expect(red(7)).toContain('browser (2 of 8): GitHub failed, no test did');
-    expect(red(7)).toContain('brought by #15');
+    expect(red(7)).not.toMatch(/brought by|merge/);
   });
   it('adds up the red hours, and those with a known cause; a cancelled run is no result', () => {
     // 02:00-03:00, 04:00-06:00 (unknown; the cancelled run changes nothing), 06:00-06:30, 08:00-09:00.
@@ -343,6 +346,114 @@ describe('why-lost.ts', () => {
   it('lists an issue of the owner’s that says what brought a fault, and no stranger’s', () => {
     expect(out).toContain('#50 brought by #12');
     expect(out).not.toContain('#51');
+  });
+
+  /** The routes with these in front: the first that matches answers. */
+  const also = (...more: [string, unknown][]) => report([...more, ...routes]);
+  const repaired = (line: string) =>
+    also([
+      'pulls?state=all',
+      [
+        pull(17, 'e'.repeat(40), '04:30', { body: `x\nFixes dev: ${line}` }),
+        ...[15, 14, 13, 12, 11].map((n) => pull(n, mergeOf[n] ?? null, '03:30')),
+      ],
+    ]).out;
+
+  it('says “brought by” where the repair’s line names the merge, and counts it as a fault', () => {
+    const r = repaired('what #12 broke. Part of #13.');
+    expect(r).toContain('brought by #12 (named by the repair #17, of 2 merges since green');
+    expect(r).toContain('#17 brought by #12 (the repair of a red checkpoint)\n#50 brought by #12');
+  });
+  it('takes no merge as named from a sentence that clears it', () => {
+    const r = repaired('one slow test. #12, the merge it went red on, didn’t cause it.');
+    expect(r).toContain('one of #13, #12 (2 merges');
+    expect(r).not.toContain('#17 brought by');
+  });
+  it('doesn’t say “none” when no fault is written down', () => {
+    const r = also(['issues?state=all', []]);
+    expect(r.out).toContain(
+      'repairs that name one)\nonly faults somebody wrote down are known, and none is written down',
+    );
+  });
+
+  /** Red checkpoint 2 with these errors in a browser part. */
+  const part = (errors: object[]) =>
+    also(
+      [
+        'actions/runs/2/jobs',
+        {
+          jobs: [
+            job(21, 'full / browser (3 of 8)', 'failure', '01:59', {
+              steps: [{ name: 'Run npx playwright test', conclusion: 'failure' }],
+            }),
+            job(29, 'checkpoint', 'failure', '02:00'),
+          ],
+        },
+      ],
+      ['check-runs/21/annotations', errors],
+    ).out;
+  const tried = (title: string, retry = false) => ({
+    ...annotation(title),
+    message: retry ? '  1) x\n\n    Retry #1 ────\n\n    Error' : '  1) x\n\n    Error',
+  });
+
+  it('names a browser test only if its retry failed too', () => {
+    const r = part([tried('flaky one'), tried('broken one'), tried('broken one', true)]);
+    expect(r).toContain('browser (3 of 8): broken one\n');
+    expect(r).not.toContain('flaky one');
+  });
+  it('counts a part with only a flaky test named as unknown', () => {
+    const r = part([tried('flaky one')]);
+    expect(r).toContain('named no test that failed twice');
+    expect(r).not.toContain('flaky one');
+    expect(r).toContain('1.5 h of it with a known cause');
+  });
+  it('says so when GitHub’s limit may have hidden a retry', () => {
+    const many = Array.from({ length: 10 }, (_, i) => tried(`test ${i}`));
+    expect(part(many)).toContain('ten errors a step may hide which test failed twice');
+    expect(part([...many, tried('test 3', true)])).toContain(
+      'test 3 (GitHub keeps ten errors a step: there may be others)',
+    );
+  });
+
+  it('counts a run that failed with no job at all as red', () => {
+    const r = also(
+      [
+        'workflows/checkpoint.yml/runs',
+        {
+          workflow_runs: [
+            checkpoint(3, mergeOf[11] ?? '', 'success', '03:00'),
+            checkpoint(2, mergeOf[11] ?? '', 'startup_failure', '02:00'),
+            checkpoint(1, mergeOf[11] ?? '', 'success', '01:00'),
+          ].map((c) => (c.id === 1 ? { ...c, created_at: '2026-12-18T00:00:00Z' } : c)),
+        },
+      ],
+      ['actions/runs/2/jobs', { jobs: [] }],
+    );
+    expect(r.out).toContain('Red dev: 1.0 h of 24.0 h, 0.0 h of it with a known cause; 1 red');
+    expect(r.out).toMatch(/run 2, red [^\n]*\n {4}cause unknown/);
+  });
+
+  it('leaves out runs made after the day asked for, of a piece merged later', () => {
+    const later = { ...ci(402, 'b'.repeat(40), 'success', '05:00'), head_branch: 'claude/40' };
+    later.created_at = '2026-12-21T05:00:00Z';
+    const during = { ...ci(401, 'a'.repeat(40), 'success', '05:00'), head_branch: 'claude/40' };
+    const r = also(
+      [
+        'pulls?state=all',
+        [
+          pull(40, 'c'.repeat(40), '05:00', {
+            created_at: '2026-12-19T00:00:00Z',
+            merged_at: '2026-12-22T00:00:00Z',
+          }),
+        ],
+      ],
+      ['runs?event=pull_request&created=', { workflow_runs: [during] }],
+      ['runs?event=pull_request&branch=claude%2F40', { workflow_runs: [later, during] }],
+      ['actions/runs/401/jobs', { jobs: [] }],
+      ['actions/runs/402/jobs', { jobs: [] }],
+    );
+    expect(r.out).toContain('#40 not merged in this time: 1 run(s)');
   });
 
   it('says what it couldn’t read and prints no 0 for it', () => {

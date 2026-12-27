@@ -1,8 +1,9 @@
 // Why a day lost time and work (#1724), from what is already kept: the checkpoints and CI runs on
 // GitHub, the history of places.json on claude/places (scripts/places.sh), and the review verdicts
 // on claude/verdicts (.claude/hooks/record-verdict.sh notes them, scripts/backup-work.sh sends them).
-// It only reads. It also lists new issues of the owner's with a line `Brought by: #N`: a fault
-// found after a merge, and the piece that brought it.
+// It only reads. It also lists the faults found after a merge and the piece that brought each, as far
+// as somebody wrote it down: a new issue of the owner's with a line `Brought by: #N`, or a red
+// checkpoint's repair whose `Fixes dev:` line names the merge.
 //   node scripts/why-lost.ts [YYYY-MM-DD | HOURS]    a day, or the last HOURS; 24 if nothing is said
 // Times are UTC. Exit 0, or 2 when something couldn't be read: what wasn't read is said, never 0.
 // GitHub calls: one or two per piece, one per CI run, one per failed job and a few lists. A finished
@@ -167,7 +168,7 @@ const LATE = /exceeded the maximum execution time/;
 // A newer run took its place: nothing failed.
 const SUPERSEDED = /higher priority waiting request/;
 type Note = { annotation_level: string; path: string; title: string | null; message: string };
-type Cause = { text: string; known: boolean };
+type Cause = { text: string; known: boolean; github?: boolean };
 
 const notesOf = (job: Job) =>
   once(`notes-${job.id}`, job.completed_at !== null, () =>
@@ -177,20 +178,23 @@ const notesOf = (job: Job) =>
 async function failedJob(job: Job): Promise<Cause | null> {
   const name = clean(job.name.replace(/^full \/ /, ''));
   const notes = await notesOf(job);
-  const tests = [
-    ...new Set(
-      notes
-        .filter((n) => n.annotation_level === 'failure' && n.path !== '.github')
-        .map((n) => clean(n.title || n.message.split('\n')[0])),
-    ),
-  ];
+  const errors = notes.filter((n) => n.annotation_level === 'failure' && n.path !== '.github');
+  const title = (n: Note) => clean(n.title || n.message.split('\n')[0]);
+  // A browser part retries once (ci.yml), and Playwright writes a flaky test's first failure as an
+  // error too: only one with a failed retry failed. GitHub keeps 10 errors of a step, the runner's
+  // own perhaps among them, so from 9 a retry may be cut off.
+  const retries = /^browser \(\d+ of \d+\)$/.test(name);
+  const twice = new Set(errors.filter((n) => /\bRetry #1\b/.test(n.message)).map(title));
+  const tests = [...new Set(errors.map(title))].filter((t) => !retries || twice.has(t));
+  const cut = retries && errors.length >= 9;
   const steps = (job.steps ?? []).filter(
     (s) => s.conclusion !== 'success' && s.conclusion !== 'skipped',
   );
   const said = (pattern: RegExp) => notes.some((n) => pattern.test(n.message));
   if (tests.length) {
     const more = tests.length > 4 ? ` (and ${tests.length - 4} more)` : '';
-    return { text: `${name}: ${tests.slice(0, 4).join('; ')}${more}`, known: true };
+    const others = cut ? ' (GitHub keeps ten errors a step: there may be others)' : '';
+    return { text: `${name}: ${tests.slice(0, 4).join('; ')}${more}${others}`, known: true };
   }
   if (said(LATE)) return { text: `${name}: ran out of time`, known: true };
   if (said(SUPERSEDED)) return null;
@@ -199,12 +203,20 @@ async function failedJob(job: Job): Promise<Cause | null> {
     !job.steps?.length ||
     (steps.length && steps.every((s) => SETUP.test(s.name)))
   )
-    return { text: `${name}: GitHub failed, no test did`, known: true };
+    return { text: `${name}: GitHub failed, no test did`, known: true, github: true };
+  if (cut)
+    return {
+      text: `${name}: cause unknown, GitHub’s ten errors a step may hide which test failed twice`,
+      known: false,
+    };
   const step = steps.find((s) => !SETUP.test(s.name))?.name;
   if (!step) return { text: `${name}: cause unknown`, known: false };
   // A test step that names no test says nothing about what broke; lint and the like do.
   return TESTS.test(step)
-    ? { text: `${name}: cause unknown, its tests step failed and named no test`, known: false }
+    ? {
+        text: `${name}: cause unknown, its tests step failed and named no test${errors.length ? ' that failed twice' : ''}`,
+        known: false,
+      }
     : {
         text: `${name}: step “${step.includes('git rev-parse') ? 'the new tests on the old code' : clean(step)}”`,
         known: true,
@@ -286,8 +298,11 @@ async function checkpoints() {
         const check = mine.find((j) => j.name === 'checkpoint');
         const failed = all.some((j) => j.run_attempt <= attempt && bad(j.conclusion));
         const green = check?.conclusion === 'success';
-        // Cancelled or skipped with nothing failed is no result.
-        if (!green && check?.conclusion !== 'failure' && !failed) continue;
+        // Cancelled or skipped with nothing failed is no result. How an earlier try ended isn't
+        // said: with nothing failed it is none.
+        const none =
+          attempt < r.run_attempt || r.conclusion === 'cancelled' || r.conclusion === 'skipped';
+        if (!green && check?.conclusion !== 'failure' && !failed && none) continue;
         const done =
           check?.completed_at ??
           mine
@@ -323,12 +338,25 @@ async function checkpoints() {
   return { results, reds, redRuns, jobs };
 }
 
+/**
+ * The numbers a repair’s `Fixes dev:` line names as the cause. A sentence that says “not” clears
+ * what it names, and “Part of #N” is the issue the repair belongs to.
+ */
+function blamed(body: string | null) {
+  const line = /^Fixes dev:.*$/m.exec(body ?? '')?.[0] ?? '';
+  return line
+    .split(/(?<=[.;!?])\s+/)
+    .filter((s) => !/n[’']t\b|\b(?:not|never|unrelated)\b/i.test(s))
+    .flatMap((s) => [...s.replace(/\bpart of #\d+/gi, '').matchAll(/#(\d+)/g)])
+    .map((m) => Number(m[1]));
+}
+
 /** The merges between the last green checkpoint and this red one, and which of them it was. */
-function brought(red: Run, results: Result[]) {
+function brought(red: Run, results: Result[]): { line: string; fault?: string } {
   const green = results
     .filter((r) => !r.red && r.run.id < red.id)
     .sort((a, b) => b.run.id - a.run.id)[0];
-  if (!green) return 'merges since the last green checkpoint: unknown, none was found';
+  if (!green) return { line: 'merges since the last green checkpoint: unknown, none was found' };
   const merges = git(
     'log',
     '--first-parent',
@@ -359,24 +387,30 @@ function brought(red: Run, results: Result[]) {
   const repaired = repairs.length
     ? `; repair ${repairs.map((p) => `#${p.number}`).join(', ')}`
     : '';
-  if (merges.length === 1)
-    return `brought by ${merges[0]?.name} (the one merge ${since})${repaired}`;
-  if (!merges.length) return `no merge ${since}: the same code was green${repaired}`;
-  // The repair's `Fixes dev:` line settles it, if it names exactly one of them.
+  if (!merges.length) return { line: `no merge ${since}: the same code was green${repaired}` };
+  // Only the repair’s line says which merge it was; that there was one merge is not proof.
   for (const repair of repairs) {
-    const line = /^Fixes dev:.*$/m.exec(repair.body ?? '')?.[0] ?? '';
-    const named = [...line.matchAll(/#(\d+)/g)].map((m) => Number(m[1]));
+    const named = blamed(repair.body);
     const hit = merges.filter((m) => m.ids.some((id) => named.includes(id)));
-    if (hit.length === 1)
-      return `brought by ${hit[0]?.name} (named by the repair #${repair.number}, of ${merges.length} merges ${since})`;
+    if (hit.length === 1) {
+      const of = merges.length === 1 ? 'the one merge' : `of ${merges.length} merges`;
+      return {
+        line: `brought by ${hit[0]?.name} (named by the repair #${repair.number}, ${of} ${since})`,
+        fault: `#${repair.number} brought by ${hit[0]?.name} (the repair of a red checkpoint)`,
+      };
+    }
   }
-  return `one of ${merges.map((m) => m.name).join(', ')} (${merges.length} merges ${since})${repaired}`;
+  if (merges.length === 1) return { line: `one merge ${since}: ${merges[0]?.name}${repaired}` };
+  return {
+    line: `one of ${merges.map((m) => m.name).join(', ')} (${merges.length} merges ${since})${repaired}`,
+  };
 }
 
 async function redDev() {
   const { results, reds, redRuns, jobs } = await checkpoints();
   const known = new Map<number, boolean>();
   const lines: string[] = [];
+  const faults = new Set<string>();
   for (const r of redRuns) {
     const found = await causes(jobs.get(r.id) ?? []);
     known.set(r.id, found.length > 0 && found.every((c) => c.known));
@@ -387,15 +421,19 @@ async function redDev() {
     lines.push(
       `${r.head_sha.slice(0, 8)} run ${r.id}, red ${when}`,
       ...(found.length ? found.map((c) => `    ${c.text}`) : ['    cause unknown']),
-      `    ${brought(r, results)}`,
     );
+    // GitHub’s own failure is no merge’s.
+    if (found.length && found.every((c) => c.github)) continue;
+    const by = brought(r, results);
+    lines.push(`    ${by.line}`);
+    if (by.fault) faults.add(by.fault);
   }
   const total = reds.reduce((n, x) => n + x.to - x.from, 0);
   const explained = reds.reduce((n, x) => n + (known.get(x.run.id) ? x.to - x.from : 0), 0);
   const summary = results.length
     ? `Red dev: ${hours(total)} h of ${hours(to - from)} h, ${hours(explained)} h of it with a known cause; ${redRuns.length} red checkpoint(s).`
     : 'Red dev: unknown, no checkpoint with a result was found.';
-  return { summary, lines };
+  return { summary, lines, faults: [...faults] };
 }
 
 // --- reviews and plays ---
@@ -472,7 +510,8 @@ async function rounds(seen: ReturnType<typeof verdicts> | null) {
     r.head_branch === p.head.ref &&
     r.head_repository?.full_name.toLowerCase() === `${OWNER}/liron` &&
     Date.parse(r.created_at) >= Date.parse(p.created_at) - 300_000 &&
-    Date.parse(r.created_at) <= (p.merged_at ? mergedAt(p) : to);
+    // Nothing after the time asked for, also of a piece merged later.
+    Date.parse(r.created_at) <= Math.min(p.merged_at ? mergedAt(p) : to, to);
   const scope = intoDev.filter((p) => within(mergedAt(p)) || window.some((r) => its(p, r)));
   const heads = new Map<string, number>();
   const pieces: Piece[] = [];
@@ -731,11 +770,14 @@ const red = await part('red dev', redDev);
 const work = await part('rounds', () => rounds(seen));
 const wait = await part('waits', waits);
 const after = await part('faults found after a merge', faults);
-const section = (title: string, lines: string[] | undefined) => [
+const section = (title: string, lines: string[] | undefined, empty = 'none') => [
   '',
   `## ${title}`,
-  ...(lines === undefined ? ['couldn’t be read'] : lines.length ? lines : ['none']),
+  ...(lines === undefined ? ['couldn’t be read'] : lines.length ? lines : [empty]),
 ];
+// Nothing written is not nothing wrong.
+const found = after && [...(red?.faults ?? []), ...after];
+if (found && !red) found.push('red checkpoints couldn’t be read, so their repairs aren’t counted');
 console.log(
   [
     `Why time was lost, ${iso(from)} to ${iso(to)} (UTC), newest first`,
@@ -745,7 +787,11 @@ console.log(
     ...section('Red dev', red?.lines),
     ...section('Rounds, piece by piece', work?.lines),
     ...section('Waits for a place', wait?.lines),
-    ...section('Found after a merge (issues with a line “Brought by: #N”)', after ?? undefined),
+    ...section(
+      'Found after a merge (issues with a line “Brought by: #N”, and repairs that name one)',
+      found ?? undefined,
+      'only faults somebody wrote down are known, and none is written down for this time',
+    ),
     ...(unread.length ? ['', '## Not read', ...unread] : []),
     '',
     `GitHub calls: ${calls} (${kept} answers kept from before).`,
