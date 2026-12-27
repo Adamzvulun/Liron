@@ -852,6 +852,20 @@ test('after a tap and Escape, a tap on the same spot arrives', async ({ page, ha
   expect(await page.evaluate(() => (window as unknown as { clicks: number }).clicks)).toBe(2);
 });
 
+// The focus leaves the button and Escape comes before it is brought back, in one go (#1698).
+test('Escape is heard before the focus is back in the dialog', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/house#ledger');
+  const panel = page.getByRole('dialog', { name: 'Ledger' });
+  await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: /Back to the room/ })).toBeFocused();
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement).blur();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  });
+  await expect(panel).toHaveCount(0);
+});
+
 // A link that changes screen leaves nothing to the second tap (#1194): the dock's Quests went on
 // to a quest, the walk to a sign, and the Guidebook's way back.
 for (const { name, from, to, press } of [
