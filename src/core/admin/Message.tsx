@@ -1,10 +1,12 @@
+import { LoadFailed } from './LoadFailed.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
-import { post, send } from './messageApi.ts';
+import { board, post, send, type Board } from './messageApi.ts';
+import { dayText } from './players.ts';
 import { SIGNED_OUT, trouble, waiting } from './noAnswer.ts';
 import { SignInAgain } from './SignInAgain.tsx';
-import { useDraft } from './draft.ts';
+import { leavesAsked, useDraft } from './draft.ts';
 
 export const MAX_TEXT = 280;
 export const MAX_DAYS = 30;
@@ -34,7 +36,19 @@ export function MessageView({
   onPost,
   onAsk,
   onClear,
+  up,
+  replacing,
+  onReread,
+  onReplace,
+  onKeepUp,
 }: {
+  /** The message on the board; 'error' when it couldn’t be read. */
+  up?: Board | null | 'error';
+  /** Post is being asked about: it would replace what is up, or may. */
+  replacing?: 'up' | 'unread' | null;
+  onReread?: () => void;
+  onReplace?: () => void;
+  onKeepUp?: () => void;
   text: string;
   days: string;
   asking: boolean;
@@ -58,6 +72,16 @@ export function MessageView({
       <p className="tool__lede">
         One plain-text message to every player, shown on the square until it expires.
       </p>
+      {up === 'error' ? (
+        <LoadFailed onRetry={onReread}>Couldn’t read the message that is up.</LoadFailed>
+      ) : (
+        up && (
+          <p className="admin-message__up">
+            <b>On the board now{up.until && `, until ${dayText(up.until)}`}:</b>{' '}
+            <span dir="auto">{up.text}</span>
+          </p>
+        )
+      )}
       <div className="tool__field">
         <label htmlFor="msg-text">Message</label>
         <textarea
@@ -84,16 +108,46 @@ export function MessageView({
         />
       </div>
       <div className="tool__actions">
-        <button
-          type="button"
-          className="admin__tab admin__tab--go"
-          disabled={!ok}
-          // Not `disabled` while it waits, so the keyboard’s place stays.
-          aria-disabled={busy || undefined}
-          onClick={onPost}
-        >
-          Post
-        </button>
+        {replacing ? (
+          <>
+            <span id="msg-post-ask">
+              {replacing === 'up'
+                ? 'Replace the message that is up?'
+                : 'Couldn’t read the board. Post anyway, replacing any message that is up?'}
+            </span>
+            <button
+              type="button"
+              className="admin__tab"
+              aria-describedby="msg-post-ask"
+              // Days may have been changed since Post was pressed.
+              disabled={!ok}
+              onClick={onReplace}
+            >
+              Yes, post
+            </button>
+            <button
+              id="msg-post-keep"
+              type="button"
+              className="admin__tab"
+              aria-describedby="msg-post-ask"
+              onClick={onKeepUp}
+            >
+              Keep
+            </button>
+          </>
+        ) : (
+          <button
+            id="msg-post"
+            type="button"
+            className="admin__tab admin__tab--go"
+            disabled={!ok}
+            // Not `disabled` while it waits, so the keyboard’s place stays.
+            aria-disabled={busy || undefined}
+            onClick={onPost}
+          >
+            Post
+          </button>
+        )}
         {asking ? (
           <>
             <span role="status">Clear the message for everyone?</span>
@@ -122,18 +176,50 @@ export function Message({ client = supabase }: { client?: Client | null }) {
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState(false);
-  useDraft('message', !busy && text.trim() !== '');
+  // What is on its way. Only that is not a draft: × asks before the send, and for what is typed since.
+  const [sent, setSent] = useState<{ text: string; days: string } | null>(null);
+  useDraft('message', text.trim() !== '' && !(sent?.text === text && sent.days === days));
+  // The boxes as they are now, for an answer that arrives renders later.
+  const latest = useRef({ text, days });
+  // The room closed, by “Discard it”: what is still being read sends nothing.
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
   const maybe = useRef('');
   // Clear and its confirm swap places, so focus follows: to Keep, and back to Clear.
   const [focus, setFocus] = useState<string | null>(null);
+  const [replacing, setReplacing] = useState<'up' | 'unread' | null>(null);
   useEffect(() => {
     if (focus) document.getElementById(focus)?.focus();
-  }, [focus, asking]);
+  }, [focus, asking, replacing]);
+  const [up, setUp] = useState<Board | null | 'error'>(null);
+  // Read again after each call, and on Try again.
+  const [reads, setReads] = useState(0);
+  useEffect(() => {
+    if (!client) return;
+    let live = true;
+    board(client, waiting()).then(
+      (b) => live && setUp(b),
+      (e: unknown) => {
+        console.warn('message: reading the board', e);
+        if (live) setUp('error');
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, reads]);
   const ask = (yes: boolean) => {
     setAsking(yes);
+    // One question at a time: two would each have a “Keep”.
+    if (yes) setReplacing(null);
     setFocus(yes ? 'msg-keep' : 'msg-clear');
   };
-  const run = (call: (c: Client) => Promise<NonNullable<Note>>) => {
+  const run = (call: (c: Client) => Promise<Note>) => {
     if (!client || busy) return; // a double tap sends once
     setBusy(true);
     setNote(null);
@@ -142,12 +228,52 @@ export function Message({ client = supabase }: { client?: Client | null }) {
       .then((n) => {
         setNote(n);
         if (n !== 'posted' && n !== 'up') return;
+        // Changed since the press: not what was posted, so it stays.
+        if (latest.current.text !== text || latest.current.days !== days) return;
         // Post goes off with its text gone: its focus moves to Clear, which stays.
         if (document.activeElement?.textContent === 'Post')
           document.getElementById('msg-clear')?.focus();
+        latest.current.text = '';
         setText('');
       })
-      .finally(() => setBusy(false));
+      .finally(() => {
+        setBusy(false);
+        setSent(null);
+        setReads((n) => n + 1);
+      });
+  };
+  /** True until the keeper asks to leave, or has left, after this press. */
+  const stillWanted = () => {
+    const at = leavesAsked();
+    return () => !gone.current && leavesAsked() === at;
+  };
+  const postIt = (c: Client, wanted = stillWanted()) =>
+    post(c, text, Number(days), maybe, () => {
+      if (!wanted()) return false;
+      setSent({ text, days });
+      return true;
+    });
+  // The board is read at the press: another device may have posted since the room opened.
+  const askFirst = async (c: Client) => {
+    const said = text.trim();
+    const wanted = stillWanted();
+    const on = await board(c, waiting()).catch((e: unknown) => {
+      console.warn('message: reading the board', e);
+      const why = trouble(e instanceof Error ? e.message : '');
+      return why === 'signedOut' ? why : ('unread' as const);
+    });
+    // Asked to leave meanwhile: no question of ours either, over that one.
+    if (!wanted()) return null;
+    if (on === 'signedOut') return on;
+    // Our own unanswered post: nothing is sent while the board can’t show whether it is up.
+    if (on === 'unread' && maybe.current === said) return 'maybeUp';
+    // Nothing to replace, or our own is there: `post` settles that one and sends nothing.
+    if (on === null || (on !== 'unread' && maybe.current === said && on.text.trim() === said))
+      return postIt(c, wanted);
+    setAsking(false); // Clear may have been pressed while the board was read
+    setReplacing(on === 'unread' ? 'unread' : 'up');
+    setFocus('msg-post-keep');
+    return null;
   };
   const clear = () => {
     if (!client || busy) return;
@@ -173,9 +299,32 @@ export function Message({ client = supabase }: { client?: Client | null }) {
       asking={asking}
       note={note}
       busy={busy}
-      onText={setText}
-      onDays={setDays}
-      onPost={() => run((c) => post(c, text, Number(days), maybe))}
+      up={up}
+      replacing={replacing}
+      onReread={() => {
+        setUp(null);
+        setReads((n) => n + 1);
+      }}
+      onReplace={() => {
+        if (busy) return;
+        setReplacing(null);
+        setFocus('msg-post');
+        run((c) => postIt(c));
+      }}
+      onKeepUp={() => {
+        setReplacing(null);
+        setFocus('msg-post');
+      }}
+      onText={(t) => {
+        latest.current.text = t;
+        setText(t);
+        setReplacing(null);
+      }}
+      onDays={(d) => {
+        latest.current.days = d;
+        setDays(d);
+      }}
+      onPost={() => run(askFirst)}
       onAsk={ask}
       onClear={clear}
     />

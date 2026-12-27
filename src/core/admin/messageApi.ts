@@ -1,16 +1,23 @@
 import type { Db } from '../auth/db.ts';
 import { trouble, waiting } from './noAnswer.ts';
 
-/** The message on the board now; unlike the square’s own read, a failure throws. */
-export async function onBoard(client: Pick<Db, 'from'>, signal: AbortSignal): Promise<string> {
+export type Board = { text: string; until?: string };
+
+/** The message on the board now, or null; unlike the square’s own read, a failure throws. */
+export async function board(client: Pick<Db, 'from'>, signal: AbortSignal): Promise<Board | null> {
   const { data, error } = await client
     .from('announcements')
-    .select('text')
+    .select('text, until')
     .order('id', { ascending: false })
     .limit(1)
     .abortSignal(signal);
   if (error) throw new Error(error.message);
-  return (data?.[0] as { text?: string } | undefined)?.text ?? '';
+  return (data?.[0] as Board | undefined) ?? null;
+}
+
+/** The words alone, for a lost Post or Clear to check itself against. */
+export async function onBoard(client: Pick<Db, 'from'>, signal: AbortSignal): Promise<string> {
+  return (await board(client, signal))?.text ?? '';
 }
 
 /** Sends one admin rpc; any error throws, so a failed call is never shown as done. */
@@ -25,8 +32,9 @@ export async function send(
   const late = new Promise<never>((_, no) =>
     signal?.addEventListener('abort', () => no(new Error('AbortError'))),
   );
-  const { error } = await Promise.race([signal ? call.abortSignal(signal) : call, late]);
-  if (error) throw new Error(error.message);
+  const { error, status } = await Promise.race([signal ? call.abortSignal(signal) : call, late]);
+  // A gateway that gave up leaves the outcome open: its status is kept for `trouble`.
+  if (error) throw new Error(/^50[24]$/.test(`${status}`) ? `gateway: ${status}` : error.message);
 }
 
 /**
@@ -38,7 +46,9 @@ export async function post(
   text: string,
   days: number,
   maybe: { current: string },
-): Promise<'posted' | 'up' | 'notUp' | 'maybeUp' | 'signedOut' | 'failed'> {
+  /** Asked right before the send, after any read: false and nothing is sent. */
+  go: () => boolean = () => true,
+): Promise<'posted' | 'up' | 'notUp' | 'maybeUp' | 'signedOut' | 'failed' | null> {
   const said = text.trim();
   const look = () =>
     onBoard(client, waiting()).then(
@@ -55,6 +65,7 @@ export async function post(
       return now;
     }
   }
+  if (!go()) return null;
   try {
     const args = { p_text: text, p_days: days };
     await send(client, 'admin_post_announcement', args, waiting());

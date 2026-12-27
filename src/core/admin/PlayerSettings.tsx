@@ -1,3 +1,4 @@
+import { LoadFailed } from './LoadFailed.tsx';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
@@ -221,6 +222,7 @@ export function PlayerSettings({
   const [settings, setSettings] = useState<Settings | 'loading' | 'error'>(
     client ? 'loading' : 'error',
   );
+  const [tries, setTries] = useState(0);
   const [draft, setDraft] = useState<string | null>(null);
   const [asking, setAsking] = useState<Change | null>(null);
   /** The change on its way. */
@@ -246,7 +248,7 @@ export function PlayerSettings({
     return () => {
       live = false;
     };
-  }, [client, player, changes]);
+  }, [client, player, changes, tries]);
   useEffect(() => {
     if (focus) document.getElementById(focus.id)?.focus();
   }, [focus]);
@@ -254,6 +256,13 @@ export function PlayerSettings({
     if (result)
       document.getElementById(`set-${result.card}-answer`)?.scrollIntoView({ block: 'nearest' });
   }, [result]);
+  // And “Saving…”, after the focus above has moved.
+  useEffect(() => {
+    if (sending)
+      document
+        .getElementById(`set-${cardOf(sending.setting)}-answer`)
+        ?.scrollIntoView({ block: 'nearest' });
+  }, [sending]);
   // What is on its way counts as saved: a name typed since, or beside it, would be lost.
   const then = typeof settings !== 'string' && sending ? changed(settings, sending) : settings;
   useDraft('setting', typeof then !== 'string' && !!changeOf(then, 'name', draft ?? then.name));
@@ -265,7 +274,18 @@ export function PlayerSettings({
         {settings === 'loading' ? (
           <p role="status">Loading their settings…</p>
         ) : (
-          <p role="alert">Couldn’t load this player’s settings.</p>
+          <LoadFailed
+            onRetry={
+              client
+                ? () => {
+                    setSettings('loading');
+                    setTries((n) => n + 1);
+                  }
+                : undefined
+            }
+          >
+            Couldn’t load this player’s settings.
+          </LoadFailed>
         )}
       </>
     );

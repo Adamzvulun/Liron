@@ -1,8 +1,10 @@
+import { LoadFailed } from './LoadFailed.tsx';
 import { Fragment, useEffect, useState } from 'react';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import { groupByDay } from './logDays.ts';
 import { STORIES } from './history.ts';
+import { NAMES } from './players.ts';
 
 export type LogEntry = {
   at: string;
@@ -14,6 +16,16 @@ type State = LogEntry[] | 'loading' | 'error';
 
 /** Plain words for an action; one not listed shows its own name. */
 const WORDS: Partial<Record<string, string>> = {
+  accept: 'Accepted a request',
+  decline: 'Declined a request',
+  ban: 'Switched their access off',
+  unban: 'Switched their access on',
+  delete: 'Deleted an account',
+  gift: 'Gave a gift',
+  reset_progress: 'Reset a road',
+  error_fixed: 'Marked an error as fixed',
+  announcement_post: 'Posted a message',
+  announcement_clear: 'Cleared the message',
   close_message: 'Closed a message',
   delete_message: 'Deleted a message',
   set_name: 'Changed their name',
@@ -27,6 +39,7 @@ const WORDS: Partial<Record<string, string>> = {
 /** A story's note holds its id. A name's is cut at every arrow, its own included, and each part
  * stands alone: two right-to-left names in one run would read backwards. */
 function noteText(action: string, note: string) {
+  if (action === 'reset_progress') return NAMES[note] ?? note;
   if (action === 'set_stories') return note.replace(/^\w+/, (id) => STORIES[id] ?? id);
   if (action !== 'set_name') return note;
   return note.split(' → ').map((part, i) => (
@@ -38,19 +51,14 @@ function noteText(action: string, note: string) {
 }
 
 const dayTitle = (at: string) =>
-  new Date(at).toLocaleDateString([], {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
+  new Date(at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const timeOf = (at: string) =>
-  new Date(at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  new Date(at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 
 /** What the list draws for each state: a dated timeline, a heading per day under Log. */
-export function LogList({ state }: { state: State }) {
+export function LogList({ state, onRetry }: { state: State; onRetry?: () => void }) {
   if (state === 'loading') return <p role="status">Loading the log…</p>;
-  if (state === 'error') return <p role="alert">Couldn’t load the log. Try again in a moment.</p>;
+  if (state === 'error') return <LoadFailed onRetry={onRetry}>Couldn’t load the log.</LoadFailed>;
   if (state.length === 0) return <p>Nothing has been logged yet.</p>;
   return (
     <>
@@ -86,6 +94,7 @@ export function Log({
   active?: boolean;
 }) {
   const [state, setState] = useState<State>('loading');
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!client || !active) return; // refetch each time the tab is shown
     let live = true;
@@ -96,12 +105,18 @@ export function Log({
     return () => {
       live = false;
     };
-  }, [client, active]);
+  }, [client, active, tries]);
   if (!client) return <p role="alert">Couldn’t reach the database.</p>;
   return (
     <>
       <h2 className="tool__head">Log</h2>
-      <LogList state={state} />
+      <LogList
+        state={state}
+        onRetry={() => {
+          setState('loading');
+          setTries((n) => n + 1);
+        }}
+      />
     </>
   );
 }

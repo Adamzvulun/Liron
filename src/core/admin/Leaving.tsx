@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useDialogFocus } from '../player/useDialogFocus.ts';
 import { holdBack } from '../router.ts';
 import { Button } from '../ui/Button.tsx';
-import { hasDraft, maybeSent } from './draft.ts';
+import { hasDraft, leaveAsked, maybeSent } from './draft.ts';
 import { levelOf, RoomContext, type Room } from './room.ts';
 import '../ui/panel.css';
 
@@ -60,6 +60,7 @@ function Asking({ atRef, goingRef, asksRef, leave }: Room) {
     const drops = (to: number) => (to === 0 ? hasDraft() : hasDraft('gift') || hasDraft('setting'));
     asksRef.current = (to) => {
       if (!drops(to)) return false;
+      if (to === 0) leaveAsked();
       setAsking(to);
       return true;
     };
@@ -76,6 +77,7 @@ function Asking({ atRef, goingRef, asksRef, leave }: Room) {
       }
       if (to >= from || !drops(to)) return false;
       // Step forward again, so nothing typed is unmounted.
+      if (to === 0) leaveAsked();
       goingRef.current = to as 0 | 1;
       window.history.go(from - to);
       return true;
