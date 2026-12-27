@@ -111,6 +111,7 @@ begin
   -- An answer older than one stored for its item moves nothing. Compared before this session is
   -- applied, so several answers to one item within it all count. Anything that isn't a list of at
   -- most 200 goes on as it is, for save_session to refuse.
+  -- A stored time still in the future (a fast clock) doesn't count as later.
   -- shortcut: "older" is by the devices' clocks, as the stored times are.
   if jsonb_typeof(reviews) = 'array' and jsonb_array_length(reviews) <= 200 then
     select coalesce(jsonb_agg(x.value order by x.i), '[]'::jsonb) into reviews
@@ -118,7 +119,7 @@ begin
       where not exists (
         select 1 from public.review_log g
         where g.user_id = uid and g.subject_id = p_subject and g.item_id = x.value->>'item'
-          and g.reviewed_at > (x.value->>'reviewed_at')::timestamptz);
+          and g.reviewed_at > (x.value->>'reviewed_at')::timestamptz and g.reviewed_at <= now());
   end if;
   if jsonb_typeof(results) = 'array' and jsonb_array_length(results) <= 200 then
     select coalesce(jsonb_agg(x.value order by x.i), '[]'::jsonb) into results
@@ -127,13 +128,13 @@ begin
         select 1 from public.item_ratings g
         where g.user_id = uid and g.subject_id = p_subject and g.skill = x.value->>'skill'
           and g.item_id = x.value->>'item'
-          and g.rated_at > (x.value->>'rated_at')::timestamptz);
+          and g.rated_at > (x.value->>'rated_at')::timestamptz and g.rated_at <= now());
     -- The learner's rating is one per skill, so another item's late result would move it too. The
     -- late result still counts for its own item and the log; a learner rating made after all of
     -- this session's for that skill is put back below, because the late one was worked out without it.
     select jsonb_agg(to_jsonb(s)) into learners
       from public.skill_ratings s
-      where s.user_id = uid and s.subject_id = p_subject
+      where s.user_id = uid and s.subject_id = p_subject and s.rated_at <= now()
         and s.rated_at > (
           select max((x.value->>'rated_at')::timestamptz)
           from jsonb_array_elements(results) as x (value)

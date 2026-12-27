@@ -554,6 +554,36 @@ describe('two saves built on one state (#1698)', () => {
     }
   });
 
+  // No state, so the two share no progress row: only the wallet’s lock holds B back.
+  it('leaves out an older answer beside a newer one still being saved', async () => {
+    const uid = await player();
+    const answered = (day: number) =>
+      JSON.stringify([
+        {
+          item: 'char:K',
+          rating: 3,
+          reviewed_at: `2026-11-0${day}T10:00:00Z`,
+          due: `2026-11-0${day}T10:00:00Z`,
+          state: 1,
+          card: { day },
+          log: {},
+        },
+      ]);
+    const { waited, answer } = await overlap(
+      await as(uid),
+      [`select save_session('morse', gen_random_uuid(), null, $1, '[]', 0, 0)`, [answered(5)]],
+      await as(uid),
+      [
+        `select save_session_on('{}', 'morse', gen_random_uuid(), null, $1, '[]', 0, 0)`,
+        [answered(2)],
+      ],
+    );
+    expect(answer).toBe('ok');
+    expect(waited).toBe(true);
+    expect(await one(`select card->>'day' from review_cards where user_id = $1`, [uid])).toBe('5');
+    expect(await one(`select count(*)::int from review_log where user_id = $1`, [uid])).toBe(1);
+  });
+
   it('one round sent twice at once counts once', async () => {
     const uid = await player();
     const id = randomUUID();

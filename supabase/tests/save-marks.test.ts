@@ -251,6 +251,19 @@ describe('the state is written only if built on the stored one', () => {
     expect(await rows(`select 1 from review_log where user_id = $1`, [uid])).toHaveLength(1);
   });
 
+  it('leaves the mark alone when a saved session is sent again with the newer one', async () => {
+    const uid = await player();
+    const [s, t] = [randomUUID(), randomUUID()];
+    await round(uid, { id: s, state: { n: 1 } });
+    await round(uid, { id: t, on: [s], state: { n: 2 } });
+    expect(await round(uid, { id: s, on: [t], state: { n: 1 } })).toMatchObject({
+      duplicate: true,
+      state_kept: false,
+      save_id: t,
+    });
+    expect(await progress(uid)).toEqual({ state: { n: 2 }, save_id: t, xp: 0 });
+  });
+
   it('answers null for no state, and for no row', async () => {
     const uid = await player();
     expect(await round(uid)).toMatchObject({ state_kept: null, save_id: null });
@@ -314,6 +327,33 @@ describe('an older answer never moves a newer card or rating', () => {
     // `receive` was rated later elsewhere and stays; `send` was not, and moves.
     expect(await learner(uid)).toEqual([newer, expect.objectContaining({ rating: 800 })]);
     expect(await log(uid, 'rating_log')).toBe(4);
+  });
+
+  // A device up to a day fast (record_review refuses more) must not hold its items until then.
+  const ahead = new Date(Date.now() + 23 * 3_600_000).toISOString();
+
+  it('does not count a review dated in the future as later', async () => {
+    const uid = await player();
+    await round(uid, { reviews: [{ ...review('char:K', 5), reviewed_at: ahead }] });
+    await round(uid, { reviews: [review('char:K', 2)] });
+    expect(await card(uid, 'char:K')).toBe(2);
+    expect(await log(uid, 'review_log')).toBe(2);
+  });
+
+  it('does not count a result dated in the future as later', async () => {
+    const uid = await player();
+    await round(uid, { results: [{ ...result('char:K', 5, 1100), rated_at: ahead }] });
+    await round(uid, { results: [result('char:K', 2, 900)] });
+    expect(await item(uid, 'char:K')).toEqual({ rating: 901 });
+    expect(await log(uid, 'rating_log')).toBe(2);
+  });
+
+  it('does not put back a learner rating dated in the future', async () => {
+    const uid = await player();
+    await round(uid, { results: [{ ...result('char:K', 5, 1100), rated_at: ahead }] });
+    // Another item of the skill, so only the learner's comparison is in play.
+    await round(uid, { results: [result('char:M', 2, 900)] });
+    expect(await learner(uid)).toMatchObject([{ rating: 900 }]);
   });
 
   it('keeps the caps and the all-or-nothing of save_session', async () => {
