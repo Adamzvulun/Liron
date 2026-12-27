@@ -30,7 +30,7 @@ describe('the road of a placed player', () => {
       expect(start, KOCH[known]).toBeGreaterThan(0);
       expect(MORSE_ROAD.slice(0, start).every((s) => morseDone(s, p))).toBe(true);
     }
-    const walked = parseProgress({ unlocked: 17 });
+    const walked = parseProgress({ unlocked: 8 });
     expect(morseDone(step('trial:1'), walked)).toBe(false);
   });
 

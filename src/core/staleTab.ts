@@ -12,14 +12,19 @@ const ONCE_A_MINUTE_MS = 60_000;
 
 /** The errors Vite raised because a script or style file didn't load. */
 const missing = new WeakSet<object>();
-/** Says whether something would be lost by a reload now, one per subject (subjectApi.ts). */
-const unsent = new Map<() => boolean, string>();
+/** What each subject hasn't saved yet, and whether a reload now would lose it (subjectApi.ts). */
+const unsent = new Map<() => boolean, { place: string; atRisk: () => boolean }>();
 
 // shortcut: only subjects' saves and `holdUnsaved` hold it; the room, the look, the milestone row and a song's timing
 // don't. Register those too if one is ever lost to a reload.
-export function holdReloadWhile(busy: () => boolean, place: string): () => void {
-  unsent.set(busy, place);
-  return tellOtherTabs(busy, place);
+export function holdReloadWhile(
+  busy: () => boolean,
+  place: string,
+  atRisk: () => boolean = busy,
+): () => void {
+  unsent.set(busy, { place, atRisk });
+  // What the device keeps is lost by signing out only, and its lock's name says so (#1698).
+  return tellOtherTabs(busy, place, LOCKS, undefined, () => (atRisk() ? '' : ':kept'));
 }
 
 // Signing out in one tab loses what the others hold (#1376). A tab holds a Web Lock while it has
@@ -32,22 +37,31 @@ const ROUNDS = 'waymark:round:';
 const thisTab = Math.random().toString(36).slice(2);
 
 /** Takes or drops this tab's lock for one subject; to be called whenever `busy` may have changed. */
-function tellOtherTabs(busy: () => boolean, place: string, kind = LOCKS, over?: AbortSignal) {
+function tellOtherTabs(
+  busy: () => boolean,
+  place: string,
+  kind = LOCKS,
+  over?: AbortSignal,
+  suffix = () => '',
+) {
   let drop: (() => void) | null = null;
+  let held = '';
   const tell = (hold = busy()) => {
-    if (!('locks' in navigator) || hold === (drop !== null)) return;
-    if (!hold) {
-      drop?.();
-      drop = null;
-      return;
-    }
+    if (!('locks' in navigator)) return;
+    const name = hold ? `${kind}${pageOwner()}:${thisTab}:${place}${suffix()}` : '';
+    if (name === held) return;
+    held = name;
+    const before = drop;
+    drop = null;
+    if (!name) return before?.();
     const until = new Promise<void>((done) => (drop = done));
-    const name = `${kind}${pageOwner()}:${thisTab}:${place}`;
     // Async, so a browser that throws on asking rejects like one that refuses: the save goes on.
     const ask = async () => navigator.locks.request(name, { mode: 'shared' }, () => until);
     ask().catch((e: unknown) =>
       console.error('Waymark: other tabs weren’t told of unsaved work', e),
     );
+    // Only now, so the other tabs never see neither.
+    before?.();
   };
   // A page kept for the Back button isn't an open tab, and a held lock would stop it being kept.
   const hide = () => tell(false);
@@ -72,8 +86,17 @@ export function holdRound(place: string): () => void {
 /** How long a way out waits to hear about other tabs: it may never be answered. */
 const ASK_MS = 1000;
 
-/** The places where other tabs hold one of `kinds` for `owner`; `unanswered` if the browser can't say. */
-async function elsewhere(owner: string, kinds: string[], unanswered: string[]): Promise<string[]> {
+/**
+ * The places where other tabs hold one of `kinds` for `owner`; `unanswered` if the browser can't
+ * say. Which tabs hold them goes into `tabs`: two can hold the same place.
+ */
+async function elsewhere(
+  owner: string,
+  kinds: string[],
+  unanswered: string[],
+  tabs?: Set<string>,
+  atRiskOnly = false,
+): Promise<string[]> {
   if (!('locks' in navigator)) return [];
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -88,8 +111,10 @@ async function elsewhere(owner: string, kinds: string[], unanswered: string[]): 
     const ours = kinds.map((kind) => `${kind}${owner}:`);
     const places = held.flatMap(({ name = '' }) => {
       const start = ours.find((o) => name.startsWith(o));
-      const [tab, place] = start ? name.slice(start.length).split(':') : [];
-      return place && tab !== thisTab ? [place] : [];
+      const [tab, place, kept] = start ? name.slice(start.length).split(':') : [];
+      if (!tab || !place || tab === thisTab || (atRiskOnly && kept)) return [];
+      tabs?.add(tab);
+      return [place];
     });
     return [...new Set(places)];
   } catch (e) {
@@ -100,21 +125,30 @@ async function elsewhere(owner: string, kinds: string[], unanswered: string[]): 
   }
 }
 
-/** The places where other open tabs of this account hold something unsaved. */
-export const unsentElsewhere = () => elsewhere(pageOwner(), [LOCKS], []);
+/**
+ * The places where other open tabs of this account hold something unsaved; with `atRiskOnly`, what
+ * the device doesn't keep.
+ */
+export const unsentElsewhere = (tabs?: Set<string>, atRiskOnly = false) =>
+  elsewhere(pageOwner(), [LOCKS], [], tabs, atRiskOnly);
 
 /**
- * What an emailed link for another account would lose of `owner`'s (#1431): unsaved work and
- * rounds under way. `unanswered` is returned when the browser can't say.
+ * What an emailed link for another account would lose of `owner`'s (#1431): unsaved work the
+ * device doesn't keep, and rounds under way. `unanswered` is returned when the browser can't say.
  */
 export const workElsewhere = (owner: string, unanswered: string[] = []) =>
-  elsewhere(owner, [LOCKS, ROUNDS], unanswered);
+  elsewhere(owner, [LOCKS, ROUNDS], unanswered, undefined, true);
 
-/** The places where a reload now would lose something. */
-export const unsentPlaces = () => [...unsent].filter(([busy]) => busy()).map(([, place]) => place);
+/** The places with something unsaved, which signing out would lose. */
+export const unsentPlaces = () =>
+  [...unsent].filter(([busy]) => busy()).map(([, { place }]) => place);
+
+/** The places where a reload now would lose something: what is kept on the device isn't (#1698). */
+export const atRiskPlaces = () =>
+  [...unsent.values()].filter(({ atRisk }) => atRisk()).map(({ place }) => place);
 
 /** Whether a reload now would lose something. */
-export const unsentWork = () => unsentPlaces().length > 0;
+export const unsentWork = () => atRiskPlaces().length > 0;
 
 export function watchForMissingFiles(): void {
   window.addEventListener('vite:preloadError', (e) => missing.add(e.payload));

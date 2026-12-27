@@ -267,7 +267,7 @@ const ARENA = /^\/arena\/?$/;
 const challengeRounds = async (): Promise<Rounds> => {
   const each = await Promise.all(
     subjects.map(async (s) =>
-      Object.entries((await s.challenges?.(await apis.get(s.id)?.loadState())) ?? {}).map(
+      Object.entries((await s.challenges?.(await apis.get(s.id)?.peek())) ?? {}).map(
         ([kind, locked]) => [kind, { locked, place: s.place }] as const,
       ),
     ),
@@ -326,7 +326,7 @@ const NO_LINES: readonly CompassLine[] = [];
 
 /** What the compass asks about each subject (docs/game/the-road.md §6). */
 const compassSources: CompassSources = {
-  loadState: (id) => apis.get(id)?.loadState() ?? Promise.resolve(null),
+  loadState: (id) => apis.get(id)?.peek() ?? Promise.resolve(null),
   due: async (id) => (await apis.get(id)?.dueItems())?.length ?? 0,
   practiced: () => store?.practiced() ?? Promise.resolve([]),
   ...(roadFacts && { facts: roadFacts }),
@@ -386,7 +386,7 @@ function LoadingScene() {
   return (
     // Words only: a kept login is read at once, so a picture here would load and hardly ever show.
     <div className="app__loading">
-      <p className="wood-board" role="status">
+      <p className="wood-board app__loading-words" role="status">
         Opening the gates…
       </p>
     </div>
@@ -712,7 +712,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     },
   };
   // The first page (§8): for a player with no step done anywhere, until closed on this device.
-  const [closed, setClosed] = useState(firstPageClosed);
+  const [closed, setClosed] = useState(() => firstPageClosed(userId));
   const welcome = firstPageDue(closed, off, roads);
   // Nour's welcome (the-guide.md §3.2, #409): after the first step, or after "Look around the
   // square first", once, on any device (guide_seen on the account).
@@ -799,7 +799,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     return (
       <>
         {/* A friend's house and the Arena load their code too (review, 2026-11-19). */}
-        <PlaceBoundary key={visiting}>
+        <PlaceBoundary key={visiting} back>
           <Suspense
             fallback={
               <PlaceWait of="code" className="place__loading">
@@ -916,7 +916,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (place === 'house' && state.profile) {
     return (
       <>
-        <PlaceBoundary key="house">
+        <PlaceBoundary key="house" back>
           <Suspense
             fallback={
               <PlaceWait of="code" className="place__loading">
@@ -1238,7 +1238,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       {/* After the keeper's sheet, which would cover it while it held the focus. */}
       {voice === 'first-page' && !keeperOpen && (
         <Suspense fallback={null}>
-          <FirstPage guilds={roads} onClose={() => setClosed(true)} />
+          <FirstPage userId={userId} guilds={roads} onClose={() => setClosed(true)} />
         </Suspense>
       )}
     </City>

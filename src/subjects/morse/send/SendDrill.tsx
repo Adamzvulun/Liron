@@ -28,15 +28,19 @@ import {
   type LampResult,
 } from './lampSignal.ts';
 import { MORSE_CHARS, sendable, units } from '../code.ts';
+import { lessonAt, lessonNow } from '../../../core/pause.ts';
 import { KEYER_DIT_MS } from '../ranks.ts';
 import { useDeskAudio, type Audio } from './deskAudio.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import '../lesson/lesson.css';
 import './send.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { spaceIsForButton } from '../../../core/ui/spaceKey.ts';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 // The telegraph table (#35, #36, #37): key a short text with the space bar or the brass key,
 // hear it as you key, watch the tower read it, then see how clean your fist is.
@@ -70,6 +74,7 @@ export function SendDrill({
   /** Opens the wire to a friend (task 3.6); offered once the player has a friend. */
   onWire?: () => void;
 }) {
+  const afresh = useAfresh();
   const replay = usePlayingAgain() !== null;
   const [hasFriend, setHasFriend] = useState(false);
   useEffect(() => {
@@ -107,12 +112,14 @@ export function SendDrill({
   const startDitMs = progress.sending.ditMs ?? START_DIT_MS;
 
   const begin = () => {
+    if (afresh()) return;
     void audio()?.tone.unlock();
     setStage({ kind: 'keying', text: drillText(letters) });
   };
   // Key whole words once enough common words use only your letters.
   const wordsReady = keyableWords(letters).length >= WORD_DRILL;
   const beginWords = () => {
+    if (afresh()) return;
     const text = wordDrillText(letters);
     if (!text) return;
     void audio()?.tone.unlock();
@@ -121,6 +128,7 @@ export function SendDrill({
 
   const lampReady = lampOpen(progress, MORSE_CHARS.length);
   const beginLamp = () => {
+    if (afresh()) return;
     void audio()?.tone.unlock();
     setStage({ kind: 'keying', text: lampText(), lamp: true });
   };
@@ -135,13 +143,10 @@ export function SendDrill({
       result,
       xp: first ? LAMP_XP.pass : LAMP_XP.try,
     });
-    // The pass is kept only once it is saved: a retry after a failed save must still send the
-    // rank trial's event, or its gear would never come.
+    // At once: a save that fails is kept and sent again, with its event (#1698).
+    setProgress(next);
     reportLamp(api, progress, next, result, seconds).then(
-      () => {
-        setProgress(next);
-        setSaveFailed(false);
-      },
+      () => setSaveFailed(false),
       () => setSaveFailed(true),
     );
   };
@@ -172,13 +177,14 @@ export function SendDrill({
 
   return (
     <section className="lesson send" aria-label="Sending practice">
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your drill couldn’t be saved. Check your connection and try again.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
       {stage.kind === 'intro' && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The telegraph table · straight key</p>
@@ -273,7 +279,11 @@ export function Keying({
 }) {
   const [marks, setMarks] = useState<Mark[]>([]);
   const [downAt, setDownAt] = useState<number | null>(null);
-  const [now, setNow] = useState(() => performance.now());
+  // A lesson’s clock stands still under the message form; the wire’s is the friend’s too, and runs.
+  const live = !!onEdge;
+  const [now, setNow] = useState(() => (live ? performance.now() : lessonNow()));
+  /** An event’s `timeStamp` on the clock this desk keeps. */
+  const keyTime = useCallback((stamp: number) => (live ? stamp : lessonAt(stamp)), [live]);
   const started = useRef<number | null>(null);
   const finished = useRef(false);
   /** When the key went down, if it's down (a ref, so quick presses never see a stale value). */
@@ -281,28 +291,70 @@ export function Keying({
   /** The finger or mouse holding the brass key: another finger lifting doesn't let it go. */
   const pointer = useRef<number | null>(null);
 
+  // From the first press the key and the text keep their height: a save warning that comes or
+  // goes then must not move Start over or Done under the thumb (#1698).
+  const pad = useRef<HTMLButtonElement>(null);
+  const words = useRef<HTMLParagraphElement>(null);
+  const held = useRef(false);
+  const hold = useCallback(() => {
+    // Not on the wire, whose words above can grow.
+    const desk = pad.current?.parentElement;
+    if (onEdge || held.current || !desk) return;
+    held.current = true;
+    // Sideways the key is as tall as the words beside it, so there the desk is what holds.
+    const beside = getComputedStyle(desk).display === 'grid';
+    const boxes = [beside ? desk : pad.current, words.current].flatMap((el) =>
+      el ? [[el, `${el.getBoundingClientRect().height}px`] as const] : [],
+    );
+    for (const [el, height] of boxes)
+      Object.assign(el.style, {
+        boxSizing: 'border-box',
+        flex: 'none',
+        height,
+        minHeight: height,
+        maxHeight: height,
+      });
+  }, [onEdge]);
+  // A new text, or another screen size, fits anew.
+  useEffect(() => {
+    const letGo = () => {
+      held.current = false;
+      [pad.current, pad.current?.parentElement, words.current].forEach((el) =>
+        el?.removeAttribute('style'),
+      );
+    };
+    window.addEventListener('resize', letGo);
+    return () => {
+      window.removeEventListener('resize', letGo);
+      letGo();
+    };
+  }, [text]);
+
   const press = useCallback(
-    (t: number) => {
+    (stamp: number) => {
       if (down.current !== null || finished.current) return;
+      const t = keyTime(stamp);
       audio()?.tone.down();
+      hold();
       started.current ??= t;
       onEdge?.(true, t - started.current);
       down.current = t;
       setDownAt(t);
     },
-    [audio, onEdge],
+    [audio, onEdge, keyTime, hold],
   );
   const release = useCallback(
-    (t: number) => {
+    (stamp: number) => {
       const d = down.current;
       if (d === null) return;
+      const t = keyTime(stamp);
       audio()?.tone.up();
       onEdge?.(false, t - (started.current ?? d));
       down.current = null;
       setDownAt(null);
       setMarks((m) => [...m, { down: d, up: Math.max(t, d + 1) }]);
     },
-    [audio, onEdge],
+    [audio, onEdge, keyTime],
   );
 
   // Leaving the desk with the key held (Done, Skip) mustn't leave the tone sounding.
@@ -316,8 +368,12 @@ export function Keying({
   // The space bar is the key (auto-repeat ignored); losing focus lets it go.
   useEffect(() => {
     const isSpace = (e: KeyboardEvent) => e.code === 'Space' || e.key === ' ';
+    // A button the keyboard is on takes its own Space (the key itself keys).
+    const forButton = (e: KeyboardEvent) =>
+      !(e.target instanceof Element && e.target.closest('.send__key')) &&
+      spaceIsForButton(e.target);
     const keyDown = (e: KeyboardEvent) => {
-      if (!isSpace(e)) return;
+      if (!isSpace(e) || forButton(e)) return;
       e.preventDefault();
       if (!e.repeat) {
         void audio()?.tone.unlock();
@@ -325,7 +381,8 @@ export function Keying({
       }
     };
     const keyUp = (e: KeyboardEvent) => {
-      if (!isSpace(e)) return;
+      // A key that is down is let go wherever the focus has gone.
+      if (!isSpace(e) || (down.current === null && forButton(e))) return;
       e.preventDefault();
       release(e.timeStamp);
     };
@@ -344,12 +401,12 @@ export function Keying({
   useEffect(() => {
     let frame = 0;
     const tick = () => {
-      setNow(performance.now());
+      setNow(keyTime(performance.now()));
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, []);
+  }, [keyTime]);
 
   // With a line to key, it is read against it. A held key stops the clock: the gap before it
   // is over, so a letter still being keyed isn't read early and then taken back.
@@ -383,7 +440,6 @@ export function Keying({
 
   // The text moves along with the player: the row of the letter asked for is on top of its
   // window, or second where three rows show. It waits a moment, so the last letter's mark is seen.
-  const words = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     const box = words.current;
     const letters = box?.querySelectorAll<HTMLElement>('.send__char');
@@ -497,6 +553,7 @@ export function Keying({
       </p>
       <Strip marks={marks} downAt={downAt} now={now} />
       <button
+        ref={pad}
         type="button"
         className={`send__key${downAt !== null ? ' is-down' : ''}`}
         aria-label="Morse key: hold to key"
@@ -521,7 +578,11 @@ export function Keying({
           <span className="send__touch">Hold to key</span>
         </span>
       </button>
-      <div className={`lesson__actions${stacked ? ' is-stacked' : ''}`} ref={actions}>
+      {/* No Hear it to take a slip of the thumb under the key: the row’s middle stays empty. */}
+      <div
+        className={`lesson__actions${stacked ? ' is-stacked' : ''}${hearIt ? '' : ' is-ends'}`}
+        ref={actions}
+      >
         {stacked ? [hearIt, startOver] : [startOver, hearIt]}
         {!onEdge && (
           <Button onClick={finishNow} disabled={!marks.length}>

@@ -275,10 +275,13 @@
   display: flex;
   flex: 1 1 8rem;
   flex-direction: column;
+  /* With large text the box keeps to the screen (#1387). */
+  min-width: 0;
   font-weight: 700;
 }
 
 .deco__side select {
+  max-width: 100%;
   min-width: 0;
   min-height: 44px;
   padding: 4px 8px;
@@ -301,6 +304,15 @@
   }
 }
 
+/* Too low for two scrolls (400% zoom): the whole side scrolls, so a button is seen whole. */
+@media (max-height: 15em) {
+  .deco__side > .deco__more {
+    flex: none;
+    min-height: 0;
+    overflow: visible;
+  }
+}
+
 /* As in the walking room: on a small screen the title is left to screen readers. */
 @media (max-width: 640px), (max-height: 500px) {
   .deco__title {
@@ -315,7 +327,8 @@
 
 /* A gold under the gold sign’s drawing, so its words read on it even where the drawing isn’t
    counted (a checker on a plain ground). Deeper than --gold, which dark wood keeps for drawings. */
-.deco__side .btn--main {
+/* Not while it is off: the dimmed drawing doesn’t cover the gold, which would show round it. */
+.deco__side .btn--main:not(:disabled, [aria-disabled='true']) {
   background-color: #c8902c;
   background-clip: padding-box;
 }

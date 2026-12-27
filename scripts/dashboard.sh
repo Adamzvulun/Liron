@@ -5,8 +5,8 @@
 # names. .claude/dashboard.json there, optional, every key a string, read by load_settings in
 # asks.sh: repository ("owner/name"), owner (the login whose asks count), devBranch (dev), liveBranch
 # (main), timeZone (UTC), liveUrl, testUrl, askLabel (ask; its states are `<askLabel>:working` and so
-# on), partLabel (part), frontDeskLabel (front-desk), branchPrefix (claude/, so claude/backup- and
-# claude/pulse-), checkpointWorkflow (checkpoint.yml) and checkpointJob (checkpoint).
+# on), partLabel (part), frontDeskLabel (front-desk), dispatcherLabel (dispatcher), branchPrefix (claude/,
+# so claude/backup- and claude/pulse-), checkpointWorkflow (checkpoint.yml) and checkpointJob (checkpoint).
 # Every time is UTC; `day` is the day in the time zone. A source that couldn't be read says so in
 # `sources` and its field is null, never an empty list; one with nothing to read says `empty`.
 # GitHub's text is only ever data to jq.

@@ -411,6 +411,15 @@ describe('delete-branches.sh waits for a quiet moment', { timeout: 60_000 }, () 
     expect(repo.heads()).toEqual(KEPT);
   });
 
+  it('skips a branch whose pull request opened during the wait', () => {
+    const repo = setup();
+    repo.runs([5, 'in_progress']);
+    repo.sleeps(`rm '${repo.base}'/runs
+echo '[{"head":{"ref":"claude/b"},"base":{"ref":"dev"}}]' >'${repo.base}'/page-1`);
+    expect(repo.run(PHRASE).status).toBe(0);
+    expect(repo.heads()).toEqual([...KEPT, 'claude/b'].sort());
+  });
+
   it.each(['in_progress', 'queued', 'waiting', 'pending'])(
     'gives up after 20 minutes of a run that is %s, and names it',
     (status) => {

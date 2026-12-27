@@ -200,7 +200,7 @@
                 "text": "Up to {friendSpots} friends stand in the square ({shortFriendSpots} on a phone held sideways, or in a small window wider than it is tall), and tapping one visits their house: their room as they arranged it. The letterbox in Your House lists all your friends."
               }
             ],
-            "place": "house"
+            "place": "house#fellowship"
           },
           {
             "id": "arena",
@@ -351,6 +351,7 @@
               }
             ],
             "facts": [
+              "A round that couldn’t be saved waits in this browser until it is, or until you sign out.",
               "The crash log isn’t in the downloaded file.",
               "Your friends keep their own things and lose you from their list.",
               "Songs you added, and words or lyrics you fixed or pasted, stay in the shared songs without your name."

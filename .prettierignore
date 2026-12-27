@@ -22,3 +22,5 @@ src/core/avatar/parts
 src/core/avatar/pieces
 # Written by art/corner/pieces/_make.py
 src/assets/corner/pieces
+# Written by art/opening/draw.py
+src/core/opening/opening.html

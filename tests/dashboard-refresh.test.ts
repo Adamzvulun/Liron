@@ -5,7 +5,9 @@ import {
   mkdtempSync,
   readFileSync,
   readdirSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -416,6 +418,109 @@ describe('dashboard-refresh.sh which', () => {
   });
 });
 
+// refresh.py alone, so that every time is the test’s own: from 10:00 UTC on a made day.
+describe('the cost of each hour', () => {
+  const T = Date.UTC(2026, 0, 5, 10) / 1000;
+  const at = (hours: number) => T + hours * HOUR;
+  type Data = { costByHour: [number, number][] };
+  const old = (chats: object[] = []) => ({
+    at: T,
+    zone: 'UTC',
+    chats,
+    runs: [],
+    done: [],
+    doneByDay: [],
+    devStates: [[at(-1), T, 'green']],
+    redMinutesByDay: {},
+    dev: { state: 'green' },
+  });
+  // One refresh at `now`, having read these totals.
+  function refresh(data: object, now: number, totals: Record<string, number | null>): Data {
+    const dir = mkdtempSync(join(tmp, 'cost-'));
+    writeFileSync(join(dir, 'gh'), '#!/bin/sh\nexit 1\n');
+    chmodSync(join(dir, 'gh'), 0o755);
+    const facts = {
+      at: iso(now),
+      project: { repository: 'Made/Up', devBranch: 'dev' },
+      waiting: [],
+      line: [],
+      working: [],
+      done: [],
+      live: null,
+      ahead: null,
+      dev: { state: 'green' },
+    };
+    const sessions = Object.fromEntries(
+      Object.entries(totals).map(([id, usd]) => [
+        id,
+        // As main.py: no number never replaces one.
+        {
+          running: true,
+          open: true,
+          updated: iso(now),
+          start: T,
+          stream: id,
+          ...(usd === null ? {} : { usd }),
+        },
+      ]),
+    );
+    const extra = { names: {}, waitingWords: {}, waitingExtra: [] };
+    const files = [data, facts, sessions, extra].map((value, i) => {
+      writeFileSync(join(dir, `${i}.json`), JSON.stringify(value));
+      return join(dir, `${i}.json`);
+    });
+    const out = join(dir, 'out.json');
+    const run = spawnSync(
+      'python3',
+      ['-I', join(script, '..', 'dashboard-refresh', 'refresh.py'), ...files, out],
+      { env: { PATH: `${dir}:${process.env.PATH}` }, encoding: 'utf8' },
+    );
+    expect(run.status, run.stderr).toBe(0);
+    return JSON.parse(readFileSync(out, 'utf8')) as Data;
+  }
+
+  it('puts each rise in the hours between its two readings, for both chats', () => {
+    let d = refresh(old(), at(2), { desk: 4, dispatcher: 2 });
+    // The first reading is spread from the chat’s start.
+    expect(d.costByHour).toEqual([
+      [at(0), 3],
+      [at(1), 3],
+    ]);
+    d = refresh(d, at(3), { desk: 14, dispatcher: 2 });
+    d = refresh(d, at(4), { desk: 14, dispatcher: 7 });
+    expect(d.costByHour).toEqual([
+      [at(0), 3],
+      [at(1), 3],
+      [at(2), 10],
+      [at(3), 5],
+    ]);
+  });
+
+  it('starts from the total of data that has no readings yet', () => {
+    const chat = { id: 'desk', start: T, end: at(2), usd: 4, stream: 'front desk' };
+    expect(refresh(old([chat]), at(3), {}).costByHour).toEqual([
+      [at(0), 2],
+      [at(1), 2],
+    ]);
+    expect(refresh(old([chat]), at(3), { desk: 9 }).costByHour).toEqual([
+      [at(0), 2],
+      [at(1), 2],
+      [at(2), 5],
+    ]);
+  });
+
+  it('never goes negative for a total that fell or is missing, and keeps the sum', () => {
+    let d = refresh(old(), at(1), { desk: 10 });
+    d = refresh(d, at(2), { desk: null });
+    expect(d.costByHour).toEqual([[at(0), 10]]);
+    d = refresh(d, at(3), { desk: 6 });
+    expect(d.costByHour).toEqual([[at(0), 6]]);
+    d = refresh(d, at(4), { desk: 12 });
+    expect(d.costByHour.every(([, usd]) => usd > 0)).toBe(true);
+    expect(d.costByHour.reduce((sum, [, usd]) => sum + usd, 0)).toBeCloseTo(12, 1);
+  });
+});
+
 describe('dashboard-refresh.sh run', () => {
   const stranger = full('else', {}, { ...usage, cost_usd: 913.5 }, 'Made/secret-thing');
   const answers = () => [
@@ -474,6 +579,52 @@ describe('dashboard-refresh.sh run', () => {
       execFileSync('git', ['-C', t.dir, 'status', '--porcelain', '--ignored']).toString(),
     ).toBe('');
     expect(readdirSync(t.home)).not.toContain('not-a-get');
+  });
+
+  it('gives the dispatcher its own stream, and both chats’ hours their cost', () => {
+    const t = setup();
+    const desk = full('desk', { title: 'Made · front desk (talk here)', tags: [] });
+    const run = full('run', { title: 'Made · dispatcher (nothing to do here)', tags: [] });
+    const tagged = full('tagged', { title: 'Made · no name', tags: ['waymark', 'dispatcher'] });
+    t.talk(listed([chat('desk'), chat('run'), chat('tagged')]), got(desk), got(run), got(tagged));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    const d = data(t.page);
+    expect(
+      Object.fromEntries(
+        d.chats.map((c: { id: string; stream: string; name: string }) => [c.id, c.stream]),
+      ),
+    ).toEqual({
+      session_desk: 'front desk',
+      session_run: 'dispatcher',
+      session_tagged: 'dispatcher',
+    });
+    const spread = d.costByHour.reduce((sum: number, [, usd]: number[]) => sum + usd, 0);
+    expect(spread).toBeCloseTo(3 * usage.cost_usd, 1);
+  });
+
+  it('never takes a finished front desk or dispatcher for the live one', () => {
+    const t = setup();
+    const title = 'Waymark · finished (nothing to do here)';
+    const old = full('old', { title, tags: ['waymark', 'front-desk'] });
+    t.talk(listed([chat('old', { title })]), got(old));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(data(t.page).chats).toMatchObject([
+      { stream: 'front desk', running: false, open: false, doing: 'Finished' },
+    ]);
+  });
+
+  it('names the dispatcher’s stream for the page, and keeps a name already there', () => {
+    const t = setup();
+    t.talk(listed([chat('a')]), got(full('a')));
+    expect(t.refresh('run').status).toBe(0);
+    expect(data(t.page).names.dispatcher).toBe('Dispatcher');
+    t.talk(listed([chat('a')], {}, later()), got(full('a'), later()));
+    expect(t.refresh('run', t.words({ names: { dispatcher: 'Runs the work' } })).status).toBe(0);
+    t.talk(listed([chat('a')], {}, later()), got(full('a'), later()));
+    expect(t.refresh('run').status).toBe(0);
+    expect(data(t.page).names.dispatcher).toBe('Runs the work');
   });
 
   it('keeps the summary’s time without words, and every known number', () => {
@@ -604,6 +755,20 @@ describe('dashboard-refresh.sh run', () => {
     expect(out.status, out.stdout).toBe(1);
     expect(out.stderr).toContain('not ignored');
     expect(snapshot(inside)).toEqual(before);
+  });
+
+  it('refuses when a later file of the page links into the checkout', () => {
+    const t = setup();
+    const file = join(t.page, 'source', 'data.json');
+    const moved = join(t.dir, 'data.json');
+    renameSync(file, moved);
+    symlinkSync(moved, file);
+    t.talk(...answers());
+    const before = [snapshot(t.page), readFileSync(moved, 'utf8')];
+    const out = t.refresh('run');
+    expect(out.status, out.stdout).toBe(1);
+    expect(out.stderr).toContain('not ignored');
+    expect([snapshot(t.page), readFileSync(moved, 'utf8')]).toEqual(before);
   });
 });
 

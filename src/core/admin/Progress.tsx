@@ -1,3 +1,4 @@
+import { LoadFailed } from './LoadFailed.tsx';
 import { useEffect, useState } from 'react';
 import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
@@ -41,10 +42,21 @@ export function PlayerRoads({ roads }: { roads: readonly PlayerRoad[] }) {
 }
 
 /** null: loading; 'error': the call failed. */
-export function ProgressView({ roads }: { roads: RoadCount[] | null | 'error' }) {
-  if (roads === null) return <p role="status">Counting the roads…</p>;
+export function ProgressView({
+  roads,
+  onRetry,
+}: {
+  roads: RoadCount[] | null | 'error';
+  onRetry?: () => void;
+}) {
+  if (roads === null)
+    return (
+      <p className="admin__loading" role="status">
+        Counting the roads…
+      </p>
+    );
   if (roads === 'error')
-    return <p role="alert">Couldn’t load the road numbers. Try again later.</p>;
+    return <LoadFailed onRetry={onRetry}>Couldn’t load the road numbers.</LoadFailed>;
   return (
     <div className="admin-progress">
       {roads.map((r) => {
@@ -94,11 +106,14 @@ export function ProgressView({ roads }: { roads: RoadCount[] | null | 'error' })
   );
 }
 
-export function Progress() {
+/** `round` moving asks again; a failed ask then leaves the numbers shown. */
+export function Progress({ round = 0 }: { round?: number }) {
   const [roads, setRoads] = useState<RoadCount[] | null | 'error'>(supabase ? null : 'error');
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!supabase) return;
     let live = true;
+    const failed = () => live && setRoads((old) => (old === null ? 'error' : old));
     supabase
       .rpc('admin_progress')
       .then(async ({ data, error }) => {
@@ -110,12 +125,25 @@ export function Progress() {
                 new Date().toISOString().slice(0, 10),
                 subjects,
               );
-        if (live) setRoads(roads);
+        if (roads === 'error') failed();
+        else if (live) setRoads(roads);
       })
-      .then(undefined, () => live && setRoads('error'));
+      .then(undefined, failed);
     return () => {
       live = false;
     };
-  }, []);
-  return <ProgressView roads={roads} />;
+  }, [round, tries]);
+  return (
+    <ProgressView
+      roads={roads}
+      onRetry={
+        supabase
+          ? () => {
+              setRoads(null);
+              setTries((n) => n + 1);
+            }
+          : undefined
+      }
+    />
+  );
 }

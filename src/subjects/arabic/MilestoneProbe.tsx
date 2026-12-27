@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { probePercent } from '../../core/milestone/milestone.ts';
 import { Button } from '../../core/ui/Button.tsx';
+import { PlaceWait } from '../../core/ui/PlaceWait.tsx';
 import type { SubjectApi } from '../../core/subject.ts';
 import { coreWordsFrom, wordQuestions, type WordQuestion } from './core/coreWords.ts';
 import { probeWords } from './milestone.ts';
@@ -15,17 +16,19 @@ export function MilestoneProbe({
   api,
   onDone,
   onSkip,
+  onFail,
 }: {
   api: SubjectApi;
   onDone: (percent: number | null) => void;
   onSkip: () => void;
+  onFail: () => void;
 }) {
   const [questions, setQuestions] = useState<WordQuestion[] | null>(null);
   const [right, setRight] = useState(0);
   const [at, setAt] = useState(0);
   useEffect(() => {
     let live = true;
-    Promise.all([api.loadState(), api.privateContent(DECK)]).then(
+    Promise.all([api.peek(), api.privateContent(DECK)]).then(
       ([state, deck]) => {
         if (!live) return;
         const chapters = coreWordsFrom(deck.items);
@@ -34,7 +37,10 @@ export function MilestoneProbe({
         if (qs.length === 0) onDone(null);
         else setQuestions(qs);
       },
-      () => live && onSkip(),
+      (e: unknown) => {
+        console.warn('The check’s words couldn’t be loaded', e);
+        if (live) onFail();
+      },
     );
     return () => {
       live = false;
@@ -42,7 +48,12 @@ export function MilestoneProbe({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the probe is built once
   }, [api]);
   const q = questions?.[at];
-  if (!questions || !q) return <p className="milestone__note">Setting out the words…</p>;
+  if (!questions || !q)
+    return (
+      <PlaceWait of="answer" className="milestone__note" onLeave={onSkip}>
+        Setting out the words…
+      </PlaceWait>
+    );
   const pick = (choice: string) => {
     const total = right + (choice === q.answer ? 1 : 0);
     setRight(total);

@@ -45,7 +45,6 @@ import {
   SQUARE,
   STAGE,
   START_X,
-  TOP_BAR,
   type PlaceId,
 } from './layout.ts';
 import { useStage } from './useStage.ts';
@@ -215,9 +214,10 @@ export function City({
   useEffect(() => onScreen('the square'), []);
   // The window picks the layout: the phone's bar and dock change the view's own height. The root
   // element's box, unlike innerHeight, holds while a phone's address bar or keyboard comes and goes.
-  const [ref, { scale, x, y, pan, more, box: covers, words }, center] = useStage(
+  const [ref, { scale, x, y, pan, more, bar: topBoards, box: covers, words }, center] = useStage(
     START_X,
     document.documentElement,
+    fresh === 'arena',
   );
   const short = useMedia(SHORT) && !pan;
   const strip = useMedia(STRIP);
@@ -300,7 +300,7 @@ export function City({
         className="city__view"
         ref={ref}
         // Large text: the view slides down too, and a focused sign stops under the top boards.
-        style={more ? { overflowY: 'auto', scrollPaddingTop: TOP_BAR } : undefined}
+        style={more ? { overflowY: 'auto', scrollPaddingTop: topBoards } : undefined}
       >
         {/* Always here, so a turned phone keeps the stage; upright it is the picture's size. */}
         <div

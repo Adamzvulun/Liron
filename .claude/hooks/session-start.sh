@@ -12,7 +12,11 @@ ROOT="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
 LOG="$ROOT/graphify-out/session-start.log"
 cd "$ROOT" || exit 0
 
-# a0. Compactions of this session, counted for keep-going.sh: at 2 it is time for a fresh one.
+# What `asks.sh claim` marked this chat as: work, front-desk, dispatcher or nothing yet.
+role=$(cat "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/waymark-session/role" 2>/dev/null)
+
+# a0. Compactions of this session, counted for keep-going.sh: at 2 it is time for a fresh one, for
+# the front desk at 8.
 # The hook's input is on stdin; never wait for one that isn't there.
 # A helper's compaction has the chat's session_id and an agent_id: not the chat's own, so not counted.
 input=''
@@ -26,18 +30,29 @@ if [ "$source" = compact ]; then
     count=$(cat "$common/waymark-session/compactions-$id" 2>/dev/null)
     [[ $count =~ ^[0-9]+$ ]] || count=0
     echo $((count + 1)) >"$common/waymark-session/compactions-$id"
-    [ "$count" -lt 1 ] ||
-      echo "Compacted $((count + 1)) times: once the step in hand is done, move to a fresh session."
+    limit=2 move='move to a fresh session'
+    replace='replace yourself (skill `run-asks`, *Replace the front desk or the dispatcher*)'
+    case $role in
+    dispatcher) move=$replace ;;
+    front-desk) limit=8 move=$replace ;;
+    esac
+    [ $((count + 1)) -lt "$limit" ] ||
+      echo "Compacted $((count + 1)) times: once the step in hand is done, $move."
   fi
 fi
 
 # a1. Ponytail comes from Adam's claude.ai account (synced); a repo can't load a plugin mid-session.
-if ls "$HOME"/.claude/plugins/synced/*/ponytail >/dev/null 2>&1 ||
-  grep -qs '"ponytail@' "$HOME/.claude/plugins/installed_plugins.json"; then
+# A fresh container may sync it only while this hook runs, so it looks here, to leave room for the
+# rules, and again at the end, to print them only if the plugin (which prints its own) is still not there.
+has_plugin() {
+  ls "$HOME"/.claude/plugins/synced/*/ponytail >/dev/null 2>&1 ||
+    grep -qs '"ponytail@' "$HOME/.claude/plugins/installed_plugins.json"
+}
+if has_plugin; then
   ponytail=on
 elif [ -f .claude/skills/ponytail/SKILL.md ]; then
   # No plugin (e.g. a session started by another session): the repo's copy of its skills
-  # loads anyway, and its rules go into this session's context (printed below), as the plugin's own hook does.
+  # loads anyway, and its rules go into this session's context (printed at the end), as the plugin's own hook does.
   ponytail="on (from the repo; the plugin isn't loaded)"
   rules="PONYTAIL MODE ACTIVE — level: full (from .claude/skills/ponytail)
 $(sed '1,/^---$/{/^---$/!d};1,/^---$/d' .claude/skills/ponytail/SKILL.md)"
@@ -45,18 +60,26 @@ else
   ponytail="OFF (add it at claude.ai/customize/plugins, then start a new session)"
 fi
 
-# a2. After a compaction or a /clear the chat has only its summary, or nothing: print what GitHub
-# says of its own work. Before the slow steps, which the facts don't need.
-# Claude Code keeps only a preview of output over 10,000 characters, so the facts get what the rules
-# leave, less 800 for the other lines.
+# a2. Where there is a memory (scripts/memory.sh), every start of a chat prints it. Elsewhere, after
+# a compaction or a /clear the chat has only its summary, or nothing: print what GitHub says of its
+# own work. The dispatcher gets that even with a memory, which it only reads: its own `Next` is what
+# it needs then. Before the slow steps, which neither needs.
+# Claude Code keeps only a preview of output over 10,000 characters, so these get what the rules
+# (if printed at the end) leave, less 800 for the other lines.
 room=$((9200 - ${#rules}))
 [ "$room" -le 9000 ] || room=9000
-case $source in compact | clear)
+after=''
+case $source in compact | clear) after=1 ;; esac
+memory=''
+[ -z "$source" ] || memory=$(bash "$ROOT/scripts/memory.sh" dir 2>/dev/null) || memory=''
+if [ -n "$memory" ] && { [ "$role" != dispatcher ] || [ -z "$after" ]; }; then
+  bash "$ROOT/scripts/memory.sh" show "$room" ||
+    echo "The memory can’t be shown: read now.md and decisions.md in $memory before you go on."
+elif [ -n "$after" ]; then
+  [ -z "$memory" ] || echo 'The front desk’s memory isn’t printed here: `scripts/memory.sh show 9000` shows it.'
   ASKS_TIMEOUT=${ASKS_TIMEOUT:-4} bash "$ROOT/scripts/asks.sh" facts "$room" ||
     echo "Facts from GitHub: can’t be read now. Check your summary against your ask or part issue before you go on."
-  ;;
-esac
-[ -z "$rules" ] || printf '%s\n' "$rules"
+fi
 
 mkdir -p graphify-out
 : >"$LOG"
@@ -120,5 +143,8 @@ else fresh="missing"; fi
 # What Adam asked for and isn't finished (GitHub issues labeled `ask`; one call, with a timeout).
 asks=$(bash "$ROOT/scripts/asks.sh" line 2>>"$LOG") || asks="asks: unreadable"
 acw=$(grep -oE '"autoCompactWindow": *[0-9]+' .claude/settings.json | grep -oE '[0-9]+$')
+# shortcut: a plugin that arrives after this look is still printed twice; waiting for it would slow every start.
+if [ -n "$rules" ] && has_plugin; then ponytail=on rules=''; fi
+[ -z "$rules" ] || printf '%s\n' "$rules"
 echo "Session setup: graphify ${gv:-missing} · graph ${fresh} · ponytail ${ponytail} · ${asks} · autoCompactWindow ${acw:-unset}${CLAUDE_CODE_AUTO_COMPACT_WINDOW:+ (env override ${CLAUDE_CODE_AUTO_COMPACT_WINDOW}!)}"
 exit 0

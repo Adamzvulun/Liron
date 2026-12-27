@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, test, fadesDone } from './fixtures.ts';
+import { expect, test, fadesDone, pastDoubleTap } from './fixtures.ts';
 import {
   deckWord,
   GREETINGS,
@@ -268,6 +268,7 @@ test.describe('Go', () => {
     for (const from of [COURT, COMMON] as const) {
       await tab(page, from).click();
       await go(page).click();
+      await page.getByRole('button', { name: 'Start from the beginning' }).click();
       await expect(page.getByText('Meet a letter · 1 of 8')).toBeVisible();
       await wayBack(page).click();
       await inRoom(page, COURT);
@@ -300,6 +301,7 @@ test.describe('a locked sign', () => {
       const panel = page.getByRole('dialog', { name: title });
       await expect(panel.getByText('Not open yet')).toBeVisible();
       await expect(panel).toContainText(why);
+      await pastDoubleTap(page);
       await panel.getByRole('button', { name: 'Close' }).click();
       await expect(panel).toHaveCount(0);
       await inRoom(page, COMMON);
@@ -350,6 +352,7 @@ test.describe('the rank and the story', () => {
     await tab(page, COMMON).click();
     await page.getByRole('button', { name: CHAPTER_1, exact: true }).click();
     await page.getByRole('button', { name: /^Next: Sit at the scribe’s table/ }).click();
+    await page.getByRole('button', { name: 'Start from the beginning' }).click();
     await expect(page.getByText('Meet a letter · 1 of 8')).toBeVisible();
     await wayBack(page).click();
     await inRoom(page, COURT);
@@ -533,6 +536,7 @@ test.describe('what can be missing', () => {
     await page.route('**/*.avif', (route) => route.abort());
     await hall(page, null);
     await sign(page, 'The scribe’s table').click();
+    await page.getByRole('button', { name: 'Start from the beginning' }).click();
     await expect(page.getByText('Meet a letter · 1 of 8')).toBeVisible();
   });
 });

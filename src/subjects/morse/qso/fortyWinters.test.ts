@@ -61,8 +61,16 @@ describe('Forty Winters, the Morse capstone', () => {
     expect(finaleResult(first, right, clean).wpm).toBe(15);
     expect(finaleResult(first, ['x', ...right.slice(1)], clean).passed).toBe(false);
     expect(finaleResult(first, right, { text: 'SHE IS HERE', ditMs: 60 }).read).toBe(false);
-    const slow = finaleResult(first, right, { text: first.reply, ditMs: REPLY_DIT_MS + 1 });
+    const slow = finaleResult(first, right, { text: first.reply, ditMs: 83 });
     expect(slow).toMatchObject({ read: true, fast: false, passed: false });
+  });
+
+  it('never calls a speed shown as 15 wpm or more too slow (#1623)', () => {
+    // Quarter milliseconds: the decoder's dit is a fraction, not a whole number.
+    for (let ditMs = 60; ditMs <= 120; ditMs += 0.25) {
+      const r = finaleResult(first, right, { text: first.reply, ditMs });
+      expect([ditMs, r.fast, r.passed]).toEqual([ditMs, r.wpm >= 15, r.wpm >= 15]);
+    }
   });
 
   it('opens for a Ghost of the Ether, and is passed once', () => {

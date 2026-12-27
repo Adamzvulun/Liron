@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { guardTap } from '../player/useDialogFocus.ts';
 import { reloadIfStale } from '../staleTab.ts';
 import type { MilestoneKit, SubjectApi, SubjectInfo } from '../subject.ts';
 import { ANSWERS, STATEMENTS } from './milestone.ts';
 import { Button } from '../ui/Button.tsx';
+import { moveFocus } from '../ui/screenFocus.ts';
 import './milestone.css';
 
 /** What the check needs of a subject: its info, its kit once loaded, and its own api. */
@@ -11,6 +13,12 @@ export interface CheckSubject {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each subject has its own state
   api: SubjectApi<any>;
 }
+
+/** A step just come to: its heading takes the focus and is brought into sight. */
+const arrive = (heading: HTMLElement | null) => {
+  moveFocus(heading);
+  heading?.scrollIntoView({ block: 'start' });
+};
 
 /**
  * The milestone check (docs/game/milestone-check.md), in Your House beside the ledger: for each
@@ -28,13 +36,19 @@ export function MilestoneCheck({
   // The guilds being checked, fixed when the check starts: the compass may move meanwhile.
   const [queue, setQueue] = useState<CheckSubject[]>([]);
   const [at, setAt] = useState<number | null>(null);
-  // Sticky for the whole run: the guilds whose row couldn't be saved, and those left early.
+  // Sticky for the whole run: the guilds whose check couldn't be loaded or saved, and those left early.
+  const [unloaded, setUnloaded] = useState<string[]>([]);
   const [failed, setFailed] = useState<string[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [done, setDone] = useState(false);
   const current = at === null ? undefined : queue[at];
-  const next = () =>
-    at !== null && at + 1 < queue.length ? setAt(at + 1) : (setAt(null), setDone(true));
+  const next = () => {
+    // The next step puts other controls under the finger: a double tap’s second presses nothing.
+    guardTap();
+    if (at !== null && at + 1 < queue.length) return setAt(at + 1);
+    setAt(null);
+    setDone(true);
+  };
   if (subjects.length === 0) return null;
   return (
     <section className="ledger__page milestone" aria-labelledby="milestone-title">
@@ -57,10 +71,14 @@ export function MilestoneCheck({
             setSkipped((f) => [...f, current.info.place]);
             next();
           }}
+          onFail={() => {
+            setUnloaded((f) => [...f, current.info.place]);
+            next();
+          }}
         />
       ) : (
         <>
-          <p className="ledger__note">
+          <p className="ledger__note" ref={done ? arrive : undefined}>
             {done
               ? 'Finished. Any new points are on the ledger above.'
               : 'About five minutes, once a month. Say what you can do, then show it. Nothing here changes your reviews or ratings.'}
@@ -68,6 +86,12 @@ export function MilestoneCheck({
           {failed.length > 0 && (
             <p className="ledger__note" role="alert">
               Couldn’t save: {failed.join(', ')}. Check your connection and take the check again.
+            </p>
+          )}
+          {unloaded.length > 0 && (
+            <p className="ledger__note" role="alert">
+              Couldn’t load, so not saved: {unloaded.join(', ')}. Check your connection and take the
+              check again.
             </p>
           )}
           {skipped.length > 0 && (
@@ -81,6 +105,7 @@ export function MilestoneCheck({
               setDone(false),
               setFailed([]),
               setSkipped([]),
+              setUnloaded([]),
               setQueue([...subjects]),
               setAt(0)
             )}
@@ -97,10 +122,13 @@ function Step({
   subject,
   onSave,
   onSkip,
+  onFail,
 }: {
   subject: CheckSubject;
   onSave: (answers: number[], probe: number | null) => Promise<void>;
   onSkip: () => void;
+  /** The guild's check or what it asks about couldn't be loaded. */
+  onFail: () => void;
 }) {
   const [kit, setKit] = useState<MilestoneKit | null>(null);
   const [failed, setFailed] = useState(false);
@@ -112,6 +140,7 @@ function Step({
       (kit) => live && setKit(kit),
       (e: unknown) => {
         if (!live) return;
+        console.warn('The check couldn’t be loaded', e);
         reloadIfStale(e);
         setFailed(true);
       },
@@ -123,7 +152,7 @@ function Step({
   if (failed || (!kit && !subject.info.milestone))
     return (
       <p className="ledger__note">
-        This guild’s check couldn’t be loaded. <Button onClick={onSkip}>Go on</Button>
+        This guild’s check couldn’t be loaded. <Button onClick={onFail}>Go on</Button>
       </p>
     );
   if (!kit)
@@ -135,10 +164,13 @@ function Step({
   if (probing)
     return (
       <>
-        <h4 className="milestone__guild">{subject.info.place}: show it</h4>
+        <h4 className="milestone__guild" ref={arrive}>
+          {subject.info.place}: show it
+        </h4>
         <kit.Probe
           api={subject.api}
           onSkip={onSkip}
+          onFail={onFail}
           onDone={(percent) =>
             void onSave(
               answers.map((a) => a ?? 0),
@@ -153,10 +185,15 @@ function Step({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) setProbing(true);
+        if (!ready) return;
+        // The probe comes under the finger: a double tap’s second presses nothing.
+        guardTap();
+        setProbing(true);
       }}
     >
-      <h4 className="milestone__guild">{subject.info.place}: can you?</h4>
+      <h4 className="milestone__guild" ref={arrive}>
+        {subject.info.place}: can you?
+      </h4>
       {kit.statements.map((text, i) => (
         <fieldset key={text} className="milestone__can">
           <legend>{text}</legend>

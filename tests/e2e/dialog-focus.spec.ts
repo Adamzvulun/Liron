@@ -2,6 +2,7 @@ import type { Browser, Locator, Page } from '@playwright/test';
 import { expect, roundOver, test } from './fixtures.ts';
 import { safari } from './engine.ts';
 import { FAKE_SUPABASE_URL, signedIn, TODAY, WALLET } from './fake-supabase.ts';
+import { drawing } from './opening.ts';
 
 // A dialog's focus and keys (#1194, #1209 point 2).
 
@@ -15,7 +16,7 @@ async function levelUpOverRank(page: Page) {
   });
   await page.clock.install();
   await signedIn(page, [], [], { lesson: 8, done: true, guest: true });
-  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session`, (route) => {
+  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/save_session_on`, (route) => {
     saves++;
     return route.fulfill({
       json: {
@@ -830,6 +831,9 @@ test('after a tap and Escape, a tap on the same spot arrives', async ({ page, ha
   await signedIn(page);
   await page.goto('/house#ledger');
   const panel = page.getByRole('dialog', { name: 'Ledger' });
+  // The opening drawing gone, and the panel there and past its first moment.
+  await expect(drawing(page)).toHaveCount(0);
+  await expect(panel).toBeVisible();
   await expect(page.locator('.room-panel--opening')).toHaveCount(0);
   const box = await panel.getByRole('heading').first().boundingBox();
   if (!box) throw new Error('no words');
@@ -841,10 +845,57 @@ test('after a tap and Escape, a tap on the same spot arrives', async ({ page, ha
   });
   const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
   await press();
+  // A tap on plain words drops the focus to the page and the panel takes it back a task later, where
+  // Escape is heard: no person’s key comes sooner (#1394).
+  const count = () => page.evaluate(() => (window as unknown as { clicks: number }).clicks);
+  await expect.poll(count).toBe(1);
+  await expect.poll(() => panel.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+  await expect(panel.getByRole('button', { name: 'Back to the room' })).toBeFocused();
   await page.keyboard.press('Escape');
   await press();
   await expect(panel).toHaveCount(0);
   expect(await page.evaluate(() => (window as unknown as { clicks: number }).clicks)).toBe(2);
+});
+
+// The focus leaves the button and Escape comes before it is brought back, in one go (#1698).
+test('Escape is heard before the focus is back in the dialog', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/house#ledger');
+  const panel = page.getByRole('dialog', { name: 'Ledger' });
+  await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: /Back to the room/ })).toBeFocused();
+  await page.evaluate(() => {
+    (document.activeElement as HTMLElement).blur();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  });
+  await expect(panel).toHaveCount(0);
+});
+
+// Its button gone, the dialog holds the focus itself: that Escape was heard, so none is sent after it.
+test('a held Escape on the dialog itself is heard once', async ({ page }) => {
+  await signedIn(page);
+  await page.goto('/house#ledger');
+  const panel = page.getByRole('dialog', { name: 'Ledger' });
+  await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: /Back to the room/ })).toBeFocused();
+  // Any other control in the window: it takes the focus, then it is gone.
+  await panel.evaluate((dialog) => {
+    const other = dialog.querySelectorAll<HTMLElement>('button, a[href]')[1];
+    other?.focus();
+    other?.remove();
+  });
+  await expect(panel).toBeFocused();
+  const heard = await panel.evaluate((dialog) => {
+    let keys = 0;
+    // Stops a dialog that hears its own copy without end.
+    const count = (e: Event) => ++keys > 20 && e.stopImmediatePropagation();
+    document.addEventListener('keydown', count, true);
+    dialog.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, repeat: true }),
+    );
+    return keys;
+  });
+  expect(heard).toBe(1);
 });
 
 // A link that changes screen leaves nothing to the second tap (#1194): the dock's Quests went on
@@ -948,9 +999,12 @@ test('a double tap on the Market’s sign buys nothing, a later tap on the price
     if (request.url().endsWith('/rpc/buy_item')) buys++;
   });
   const cdp = await page.context().newCDPSession(page);
-  for (const [gap, guarded] of [
-    [400, true],
-    [700, false],
+  // `guarded`: stopped by the sign’s guard. `taken`: the price takes it.
+  for (const [gap, guarded, taken] of [
+    [400, true, false],
+    // Past the sign’s half second, but in the stall’s first second (#1695).
+    [700, false, false],
+    [2000, false, true],
   ] as const) {
     await page.goto('/');
     const link = page.locator('a.city__place--market .city__plaque');
@@ -958,9 +1012,10 @@ test('a double tap on the Market’s sign buys nothing, a later tap on the price
     await link.click({ trial: true });
     const box = await link.boundingBox();
     if (!box) throw new Error('no link');
-    // High and left on the sign, where the first price comes to lie: a mouse, unlike a finger, isn’t
-    // drawn to a button it just misses.
-    const spot = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.25 };
+    // Left on the sign's board, where the first price comes to lie: a mouse, unlike a finger, isn’t
+    // drawn to a button it just misses. The air above the board, beside the badge, is no part of
+    // the sign (#1594).
+    const spot = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.45 };
     await page.evaluate(() => {
       const clicks: [boolean, boolean][] = [];
       Object.assign(window, { clicks });
@@ -994,13 +1049,15 @@ test('a double tap on the Market’s sign buys nothing, a later tap on the price
     await tap(first);
     await expect(page.locator('.market__buy').first()).toBeEnabled();
     await tap(first + gap);
-    // The second click was on a price, and the guard stopped it or let it be.
+    // The second click was on a price, and the sign’s guard stopped it or let it be.
     await expect.poll(async () => (await clicks())[1]).toEqual([true, guarded]);
-    if (guarded) {
+    if (taken) {
+      await expect.poll(() => buys).toBe(1);
+    } else {
+      // Long enough for a purchase to be asked for.
+      await page.waitForTimeout(600);
       expect(buys).toBe(0);
       await expect(page.getByText('900 gold', { exact: true })).toBeVisible();
-    } else {
-      await expect.poll(() => buys).toBe(1);
     }
   }
 });

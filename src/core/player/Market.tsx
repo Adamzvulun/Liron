@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { WarePicture } from '../home/corner/WarePicture.tsx';
 import type { Look } from '../avatar/looks.ts';
+import { shapes, useShapes } from '../avatar/shapes.ts';
+import { cameFrom } from '../router.ts';
 import {
   NO_ANSWER,
   NO_ANSWER_PURSE,
@@ -61,6 +63,12 @@ const lookWords = (w: Ware) =>
 
 const STILL_UNREAD = 'The stall couldn’t be read again. Check your connection.';
 
+/** Said of wares whose own drawing didn’t come. */
+const UNDRAWN = 'Some of the wares’ pictures couldn’t be loaded.';
+
+/** How long after the wares are first seen no price takes a tap or click (#1695). */
+const FIRST_LOOK_MS = 1000;
+
 /**
  * The Market's stall (#49): 5 wares a day, bought with gold. The database checks the stock, the
  * price and what you own; the stall only shows what it's told.
@@ -94,6 +102,13 @@ export function Market({
   const wares = useRef<HTMLUListElement>(null);
   // When a press last moved the wares, or was ignored.
   const moved = useRef(-Infinity);
+  // When the wares were first drawn for a player who got here by a press: a slow second tap on the
+  // Market’s sign lands on a price (#1695). A page opened at this address had no first tap.
+  const seen = useRef(-Infinity);
+  const out = !!stall;
+  useLayoutEffect(() => {
+    if (out && cameFrom !== undefined) seen.current = performance.now();
+  }, [out]);
   // The newest press to buy: an older one that fails late says nothing (#1418).
   const tries = useRef(0);
   // What came of a gift, for when its ware has left the stall.
@@ -194,35 +209,49 @@ export function Market({
   // A picture on the board that couldn't load; each go draws them all anew.
   const [lost, setLost] = useState(false);
   const [drawn, setDrawn] = useState(0);
-  // What the line over the wares says about your house’s pictures; nothing when all is well.
-  const says =
-    !needsHome || !(lost || home === null)
-      ? ''
-      : lost
-        ? 'The pictures for your house couldn’t be loaded. Check your connection.'
+  // The wares drawn from their own files; `useShapes` asks again by itself.
+  const worn = (stall?.wares ?? [])
+    .filter((w) => !forHome(w) && w.kind !== 'functional' && w.kind !== 'color')
+    .map((w) => w.id);
+  const undrawn = useShapes(worn) ? worn.filter((id) => !shapes.ready([id])) : [];
+  // What the line over the wares says about their pictures; nothing when all is well.
+  const room = !needsHome
+    ? ''
+    : lost
+      ? 'The pictures for your house couldn’t be loaded. Check your connection.'
+      : home !== null
+        ? ''
         : reading
           ? READING_HOME
           : UNREAD_HOME;
+  const says = !undrawn.length
+    ? room
+    : room && !lost
+      ? `${UNDRAWN} ${room}`
+      : `${UNDRAWN} Check your connection.`;
   const lineWas = useRef('');
   const pressedAgain = useRef(false);
-  const firstHome = stall?.wares.find(forHome)?.id;
+  // The first ware the line is about: where the keyboard goes when the line does.
+  const about = undrawn[0] ?? stall?.wares.find(forHome)?.id;
+  const wasAbout = useRef(about);
   // As the line comes, changes its words or goes, the wares move. Before the next press is heard
   // (a layout effect), so also at a press that changes them.
   useLayoutEffect(() => {
     const was = lineWas.current;
     lineWas.current = says;
+    if (says) wasAbout.current = about;
     if (was === says) return;
     // A second tap right after isn’t a buy (#1305).
     moved.current = performance.now();
     // Still there: the focus stays on its button.
     if (says) return;
-    // The keyboard was on the line's button: it goes to the first ware for the house.
+    // The keyboard was on the line's button: it goes to that ware.
     if (pressedAgain.current && document.activeElement === document.body)
       wares.current
-        ?.querySelector<HTMLElement>(`[data-price="${firstHome}"]`)
+        ?.querySelector<HTMLElement>(`[data-price="${wasAbout.current}"]`)
         ?.focus({ preventScroll: true });
     pressedAgain.current = false;
-  }, [says, firstHome]);
+  }, [says, about]);
   const redraw = () => {
     pressedAgain.current = true;
     setLost(false);
@@ -308,7 +337,7 @@ export function Market({
   }, [midnight, buying, day, load]);
   if (!stall) {
     return failed ? (
-      <p className="place__loading" role="status">
+      <p className="place__loading" role="alert">
         The stall couldn’t be set out.{' '}
         <Button kind="plain" onClick={retry}>
           Try again
@@ -393,27 +422,25 @@ export function Market({
           )}
         </p>
         {/* In the page before it has words, so they are said as they come. */}
-        {needsHome && (
-          <p className="market__lost" role="status">
-            {says ? (
-              <>
-                {says}{' '}
-                <Button
-                  kind="plain"
-                  onClick={redraw}
-                  // Reached but not pressed, it can still go under the keyboard: a late answer.
-                  onFocus={() => (pressedAgain.current = true)}
-                  // Left for elsewhere, a blank spot too; a tab switch keeps it.
-                  onBlur={(e) => {
-                    if (document.activeElement !== e.currentTarget) pressedAgain.current = false;
-                  }}
-                >
-                  Try again
-                </Button>
-              </>
-            ) : null}
-          </p>
-        )}
+        <p className="market__lost" role="status">
+          {says ? (
+            <>
+              {says}{' '}
+              <Button
+                kind="plain"
+                onClick={redraw}
+                // Reached but not pressed, it can still go under the keyboard: a late answer.
+                onFocus={() => (pressedAgain.current = true)}
+                // Left for elsewhere, a blank spot too; a tab switch keeps it.
+                onBlur={(e) => {
+                  if (document.activeElement !== e.currentTarget) pressedAgain.current = false;
+                }}
+              >
+                Try again
+              </Button>
+            </>
+          ) : null}
+        </p>
         <ul
           className="market__wares"
           ref={wares}
@@ -423,12 +450,18 @@ export function Market({
           }}
           // A held Enter is one press: the shield's Buy stays on, and would buy the next one.
           onKeyDownCapture={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
-          // For a moment after a press moves the wares no tap or click lands: the second of a double
-          // tap would press whatever came under the finger, even a Buy. Each one ignored starts the
-          // moment again. Keys work at once.
+          // For the first second the stall is seen no price takes a press. For a moment after a
+          // press moves the wares no tap or click lands at all: the second of a double tap would
+          // press whatever came under the finger, even a Buy. Each one ignored in that moment
+          // starts it again. Keys work at once.
           onClickCapture={(e) => {
-            if (e.detail === 0 || e.timeStamp - moved.current >= 400) return;
-            moved.current = e.timeStamp;
+            if (e.detail === 0) return;
+            if (e.timeStamp - moved.current < 400) moved.current = e.timeStamp;
+            else if (
+              e.timeStamp - seen.current >= FIRST_LOOK_MS ||
+              !(e.target as Element).closest('.market__buy')
+            )
+              return;
             e.preventDefault();
             e.stopPropagation();
           }}
@@ -501,7 +534,7 @@ export function Market({
                   )}
                   {said?.id === w.id && said.ok && (w.kind === 'gear' || w.kind === 'color') && (
                     <Link className="market__try" href="/house#wardrobe">
-                      Try it on at your house
+                      {w.slot === 'pet' ? 'Choose it at your house' : 'Try it on at your house'}
                     </Link>
                   )}
                   {offer && offer.friends.length > 0 && w.kind !== 'functional' && (

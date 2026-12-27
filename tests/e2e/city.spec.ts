@@ -3,6 +3,7 @@ import places from '../../src/assets/places/places.json' with { type: 'json' };
 import type { Page } from '@playwright/test';
 import { expect, expectCrash, removedByRelease, test, fadesDone } from './fixtures.ts';
 import { CONTRACTS, fakeSupabase, signedIn, TODAY } from './fake-supabase.ts';
+import { drawing } from './opening.ts';
 
 const PLACES = [
   ['arena', '/arena'],
@@ -88,8 +89,14 @@ test.describe('the city square (#24)', () => {
               // Whole pixels, as a click has them: a fraction on the edge can round off the building.
               const x = Math.round(r.left + (r.width * col) / 20);
               const y = Math.round(r.top + (r.height * row) / 20);
-              const hit = document.elementFromPoint(x, y);
-              if (hit?.tagName === 'polygon' && link.contains(hit)) return { x, y };
+              // Well inside it: a finger a pixel from a neighbor's sign goes to the sign.
+              const inside = [-8, 0, 8].every((dx) =>
+                [-8, 0, 8].every((dy) => {
+                  const hit = document.elementFromPoint(x + dx, y + dy);
+                  return hit?.tagName === 'polygon' && link.contains(hit);
+                }),
+              );
+              if (inside) return { x, y };
             }
           return null;
         });
@@ -106,7 +113,8 @@ test.describe('the city square (#24)', () => {
     });
   }
 
-  // Outlines overlap signs (the Tower's covers the Arena's right edge): the sign must win.
+  // Outlines overlap signs (the Tower's covers the Arena's right edge): the sign must win. The
+  // corners are the board's: the air beside the badge and the post takes no press (#1594).
   test('every sign opens its own place, out to its corners', async ({ page }) => {
     await signedIn(page);
     await page.goto('/');
@@ -117,7 +125,7 @@ test.describe('the city square (#24)', () => {
       await plaque.evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' }));
       await expect(plaque).toBeVisible();
       const wrong = await page.locator(`a.city__place--${id}`).evaluate((link) => {
-        const sign = link.querySelector('h2') as HTMLElement;
+        const sign = link.querySelector('.city__board') as HTMLElement;
         const r = sign.getBoundingClientRect();
         const at = [
           [r.left + 3, r.top + 3],
@@ -163,7 +171,9 @@ test.describe('the city square (#24)', () => {
       });
       // The lamps go out after 2 s: the clock is held so a slow runner can look at them.
       await page.clock.install();
-      await page.goto('/');
+      // Not 'load': the square may ask for the held cut-out before it, which then never comes.
+      await page.goto('/', { waitUntil: 'domcontentloaded' });
+      await expect(drawing(page)).toHaveCount(0);
       const nextStep = page.getByRole('navigation', {
         name: 'Next on your road',
         includeHidden: true,
@@ -183,6 +193,7 @@ test.describe('the city square (#24)', () => {
         await expect(lit).toBeAttached({ timeout: 100 });
       }).toPass();
       // Nothing to fade yet, so the fade hasn't started.
+      await expect(lit).not.toHaveClass(/city__lit--in/);
       await expect(lit).toHaveCSS('animation-name', 'none');
       arrive();
       const fades = motion === 'no-preference' && info.project.name !== 'phone';
@@ -406,9 +417,16 @@ test.describe('what is asked for ahead (#137)', () => {
   /** The paths under /assets the page asks for, in order. */
   const assets = (page: Page) => {
     const asked: string[] = [];
+    // Parts fetched ahead of their import() (#1612), whose one load then reads the cache.
+    const ahead = new Set<string>();
     page.on('request', (r) => {
       const { pathname } = new URL(r.url());
-      if (pathname.startsWith('/assets/')) asked.push(pathname.slice('/assets/'.length));
+      if (!pathname.startsWith('/assets/')) return;
+      const file = pathname.slice('/assets/'.length);
+      if (r.resourceType() !== 'fetch') {
+        if (ahead.delete(file)) return;
+      } else if (/\.(js|css)$/.test(file)) ahead.add(file);
+      asked.push(file);
     });
     return asked;
   };

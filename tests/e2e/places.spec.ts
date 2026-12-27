@@ -1,4 +1,5 @@
 import { expect, expectCrash, test, removedByRelease } from './fixtures.ts';
+import { fromTheSquare } from './opening.ts';
 import { signedIn } from './fake-supabase.ts';
 
 test.describe('places in the city (#25)', () => {
@@ -219,6 +220,36 @@ test("a place whose code won't download says so inside the place (review, 2026-1
   await expect(page.getByRole('link', { name: /^Caravanserai: / })).toBeVisible();
 });
 
+test('a hall asked for while the line was down opens when it is back, without a reload (#1612)', async ({
+  page,
+}) => {
+  await signedIn(page);
+  // A file the hall imports, which the square has not loaded. Aborting it alone is the dropped line:
+  // setOffline would also cut what the square loads ahead, between a part’s fetch and its import.
+  const imported = /\/assets\/drill-[\w-]{8}\.js/;
+  let down = true;
+  await page.route(imported, (route) => (down ? route.abort() : route.fallback()));
+  const pending = new Set<unknown>();
+  let failed = 0;
+  page.on('request', (r) => r.url().includes('/assets/') && pending.add(r));
+  page.on('requestfinished', (r) => pending.delete(r));
+  page.on('requestfailed', (r) => {
+    pending.delete(r);
+    if (imported.test(r.url())) failed++;
+  });
+  await page.goto('/');
+  const sign = page.getByRole('link', { name: /^Signal Tower: / });
+  await expect(sign).toBeVisible();
+  await page.evaluate(() => Object.assign(window, { stayed: true }));
+  // Heading for the door asks for its code ahead.
+  await sign.focus();
+  await expect.poll(() => failed > 0 && pending.size === 0).toBe(true);
+  down = false;
+  await sign.click();
+  await expect(page.getByRole('button', { name: 'Chapter 1: Embers' })).toBeVisible();
+  expect(await page.evaluate(() => 'stayed' in window)).toBe(true);
+});
+
 // Inside a place the place's boundary asks for the reload, on a page of its own the outer one.
 for (const [path, file, role, shown] of [
   ['/signal-tower', 'TowerHall', 'button', 'Chapter 1: Embers'],
@@ -368,10 +399,10 @@ test.describe('words with no panel before a daylight picture (#1046)', () => {
   test('so does the line while the Arena or the Market opens', async ({ page }) => {
     await signedIn(page);
     await page.route('**/rest/v1/rpc/my_challenges', () => {});
-    await page.goto('/arena');
+    await fromTheSquare(page, '/arena');
     await expect(page.getByText('Opening the gates…')).toHaveCSS('background-color', BOARD);
     await page.route('**/rest/v1/rpc/market_today', () => {});
-    await page.goto('/market');
+    await fromTheSquare(page, '/market');
     await expect(page.getByText('Setting out the wares…')).toHaveCSS('background-color', BOARD);
   });
 

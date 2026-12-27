@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { charLabel, MORSE_CHARS } from '../code.ts';
 import { lessonNow, lessonTimeout } from '../../../core/pause.ts';
+import { spaceIsForButton } from '../../../core/ui/spaceKey.ts';
 import { MorsePlayer } from '../player.ts';
 import { schedule } from '../timing.ts';
 import { buildRun, GROUP_SIZE, RUN_SECONDS, type RunPlan } from './build.ts';
@@ -22,6 +23,7 @@ import {
 } from './progress.ts';
 import { climb } from './ladder.ts';
 import { GATE_RUNS, replayResult, scoreCopy, SKIP, type RunScore } from './score.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
@@ -30,6 +32,7 @@ import { guardTap } from '../../../core/player/useDialogFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 // The Koch receive lesson (#31): meet each new character, copy one-minute runs, and light the
 // next lamp after two runs in a row at 90% (docs/game/morse-lessons.md, ADR 0028). Progress is
@@ -51,6 +54,7 @@ const runSeconds = () =>
     : RUN_SECONDS;
 
 export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => void }) {
+  const afresh = useAfresh();
   const player = useMemo(() => new MorsePlayer(), []);
   useEffect(() => () => player.close(), [player]);
   const [seconds] = useState(runSeconds);
@@ -81,9 +85,11 @@ export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => vo
   }, [api]);
 
   // A press that changes the card takes its button with it: the focus goes to the new title,
-  // not to the page or a ring round the whole lesson (#1413).
+  // not to the page or a ring round the whole lesson (#1413). And the second of a double tap takes
+  // nothing on the new card (#1586). Keys are never held back.
   const view = stage.kind === 'meet' ? `${stage.char} ${stage.step}` : stage.kind;
   useEffect(() => {
+    guardTap();
     if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
   }, [view]);
 
@@ -106,6 +112,7 @@ export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => vo
   const startRun = () => setStage({ kind: 'run', warmup: isWarmup(progress, new Date()) });
 
   const begin = () => {
+    if (afresh()) return;
     void player.unlock();
     const first = meeting[0];
     if (first) setStage({ kind: 'meet', char: first, step: 'listen' });
@@ -157,13 +164,14 @@ export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => vo
           {speed.charWpm} wpm letters · {speed.effWpm} wpm overall
         </span>
       </header>
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your last run couldn’t be saved. It will be kept with the next one that saves.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
 
       {stage.kind === 'start' && (
         <StartCard
@@ -215,7 +223,7 @@ export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => vo
           player={player}
           charWpm={speed.charWpm}
           onAgain={startRun}
-          onUnlock={() => setStage({ kind: 'start' })}
+          onUnlock={() => afresh() || setStage({ kind: 'start' })}
         />
       )}
     </section>
@@ -523,8 +531,9 @@ export function Run({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
-      // Space on the message icon opens the form (#1555): it is no gap in the copy.
-      if (e.key === ' ' && e.target instanceof Element && e.target.closest('.message-icon')) return;
+      // Space on the message icon opens the form (#1555), unless a click or tap left the focus there.
+      const icon = e.target instanceof Element && e.target.closest('.message-icon');
+      if (e.key === ' ' && icon && spaceIsForButton(icon)) return;
       const k = e.key.toUpperCase();
       if (unlocked.includes(k)) add(k);
       else if (e.key === ' ') add(SKIP);

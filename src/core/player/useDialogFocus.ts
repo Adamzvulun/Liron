@@ -126,11 +126,12 @@ export function guardButtons(e: { target: EventTarget }) {
 
 /**
  * After a dialog closed, or a key changed the screen: that press, held or doubled, takes nothing
- * on the page.
+ * on the page. With `heldOnly`, for a button that takes the focus within a lesson: only the key
+ * still held, so a quick player’s next fresh press is taken.
  */
-export function guardPage() {
-  heard = lastKey;
-  changedAt = now();
+export function guardPage(heldOnly = false) {
+  heard = heldOnly ? '' : lastKey;
+  if (!heldOnly) changedAt = now();
   // Added once however many close: the same functions.
   document.addEventListener('keydown', pageDown);
   document.addEventListener('keyup', pageUp);
@@ -228,6 +229,18 @@ export function useDialogFocus<T extends HTMLElement = HTMLButtonElement>() {
       const dialog = onTop();
       if (!dialog) return;
       guard.down(e, dialog);
+      // A tap on plain words leaves the focus on the page until it is brought back a moment later:
+      // an Escape pressed in between is passed on to the dialog.
+      if (e.key === 'Escape' && e.target === document.body && !e.defaultPrevented) {
+        e.preventDefault(); // one Escape, one dialog
+        bringBack();
+        const to = document.activeElement;
+        if (to && dialog.contains(to))
+          to.dispatchEvent(
+            new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, repeat: e.repeat }),
+          );
+        return;
+      }
       if (e.key !== 'Tab') return;
       // What a closed `details` folds away takes no focus, so it is no end of the round.
       const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(

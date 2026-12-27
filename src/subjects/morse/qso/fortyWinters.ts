@@ -80,11 +80,13 @@ export function finaleResult(
 ): FinaleResult {
   const understood = m.questions.filter((q, i) => answers[i] === q.answer).length;
   const read = keyedRight(m.reply, decoded.text);
-  const fast = decoded.ditMs <= REPLY_DIT_MS;
+  // Judged on the speed as shown, so a shown 15 never fails (#1623).
+  const wpm = Math.round(wpmFor(decoded.ditMs));
+  const fast = wpm >= Math.round(wpmFor(REPLY_DIT_MS));
   return {
     understood,
     read,
-    wpm: Math.round(wpmFor(decoded.ditMs)),
+    wpm,
     fast,
     passed: understood === m.questions.length && read && fast,
   };

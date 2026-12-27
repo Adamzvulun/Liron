@@ -13,11 +13,11 @@ import {
   type ReactNode,
 } from 'react';
 import { HALL_DOOR } from './road.ts';
-import { RoadHereContext, type RoadHere, type RoadReading } from './roadHere.ts';
+import { RoadHereContext, useAfresh, type RoadHere, type RoadReading } from './roadHere.ts';
 import { PlayAgainButtons } from './PlayAgainButtons.tsx';
 import { usePlayingAgain } from './replay.ts';
 import { Button } from '../ui/Button.tsx';
-import { guardPage } from '../player/useDialogFocus.ts';
+import { guardPage, guardTap } from '../player/useDialogFocus.ts';
 import { focusStation } from '../ui/screenFocus.ts';
 import { questWords, stoodAt } from '../messages/lastPlace.ts';
 import './road.css';
@@ -31,6 +31,7 @@ export function RoadGuide({
   text,
   names,
   visiting = false,
+  stale,
   children,
 }: Omit<RoadHere, 'before' | 'again'> & {
   /** What each door is called, for a message sent from behind it (#1555). */
@@ -104,8 +105,9 @@ export function RoadGuide({
       again,
       seen,
       text,
+      stale,
     }),
-    [view, before, loadState, read, onward, again, seen, text],
+    [view, before, loadState, read, onward, again, seen, text, stale],
   );
   return <RoadHereContext value={here}>{children}</RoadHereContext>;
 }
@@ -131,6 +133,7 @@ export function NextStep({
 }) {
   const here = useContext(RoadHereContext);
   const playing = usePlayingAgain();
+  const afresh = useAfresh();
   const [now, setNow] = useState<RoadReading | null>(null);
   /** The steps this screen announces, fixed when it reads the road (it tells the hall, below). */
   const [finished, setFinished] = useState<RoadReading['done'] | null>(null);
@@ -141,6 +144,10 @@ export function NextStep({
   // 2026-11-19).
   const hall = useRef({ before: here?.before ?? null, seen: here?.seen });
   const announced = useRef(false);
+  // The result takes the last press's place: the second of a double tap leaves nothing (#1412).
+  useEffect(() => {
+    guardTap();
+  }, []);
   useEffect(() => {
     hall.current = { before: here?.before ?? null, seen: here?.seen };
   }, [here?.before, here?.seen]);
@@ -181,6 +188,7 @@ export function NextStep({
         className="road-next__go"
         onClick={() => {
           if (door !== here.view || !onHere) return here.go(door);
+          if (afresh()) return;
           onHere();
           here.again();
         }}
@@ -206,6 +214,7 @@ export function NextStep({
       {again && (
         <Button
           onClick={() => {
+            if (afresh()) return;
             onHere?.();
             here?.again();
           }}

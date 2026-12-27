@@ -26,7 +26,7 @@ declare global {
   }
 }
 window.saved = async () => ({
-  state: await store.loadState('morse'),
+  state: (await store.loadState('morse')).state,
   cards: (await store.reviewCards('morse', ['k'])).size,
   wallet: await store.wallet(),
   minutes: (await store.summary('morse')).minutes,

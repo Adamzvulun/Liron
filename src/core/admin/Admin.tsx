@@ -1,4 +1,13 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { LoadFailed } from './LoadFailed.tsx';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
+import { flushSync } from 'react-dom';
 import { nextTab, TABS } from './gate.ts';
 import { adminStep, type MfaClient, type Step } from './mfa.ts';
 import { MfaStep } from './MfaStep.tsx';
@@ -43,6 +52,10 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
   const [waiting, setWaiting] = useState<number | 'error' | null>(null);
   // The same for open messages.
   const [open, setOpen] = useState<number | 'error' | null>(null);
+  // Bumped to ask People for a list that failed, from Home.
+  const [again, setAgain] = useState({ requests: 0, messages: 0 });
+  // The limit Home was pressed for.
+  const [limit, setLimit] = useState<{ label: string } | null>(null);
   const known = (n: number | 'error' | null) => (typeof n === 'number' ? n : 0);
   const badge = (name: string) => (name === 'People' ? known(waiting) + known(open) : 0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -97,27 +110,36 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
         >
           {name === 'Home' ? (
             <Home
+              active={i === at}
               waiting={waiting}
               messages={open}
-              go={(t) => {
+              recount={(which) => {
+                (which === 'requests' ? setWaiting : setOpen)(null);
+                setAgain((a) => ({ ...a, [which]: a[which] + 1 }));
+              }}
+              go={(t, what) => {
                 const to = TABS.indexOf(t);
-                setAt(to);
+                // Drawn first: a hidden section keeps the place it was scrolled to.
+                flushSync(() => setAt(to));
                 tabs.current[to]?.focus();
+                const shown = document.getElementById(`admin-panel-${t}`);
+                if (shown) shown.scrollTop = 0;
+                setLimit(what ? { label: what } : null);
               }}
             />
           ) : name === 'People' ? (
             <>
               {/* Hidden, not gone: a card keeps the answer to its Accept. */}
               <div hidden={!!player}>
-                <Requests onCount={setWaiting} />
-                <Messages onCount={setOpen} />
+                <Requests onCount={setWaiting} again={again.requests} />
+                <Messages onCount={setOpen} again={again.messages} />
               </div>
               <Players active={i === at} />
             </>
           ) : name === 'Health' ? (
             <>
               <Errors />
-              <UsagePanel />
+              <UsagePanel show={limit} />
               <ServicesPanel source={services} />
             </>
           ) : (
@@ -130,6 +152,40 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
         </section>
       ))}
     </main>
+  );
+}
+
+/**
+ * The door while it is asked at, and when that fails: one box, so the keyboard keeps its place from
+ * one to the other. It takes a place that fell (Verify goes with its screen), and once it opens
+ * hands it to the sheet's first stop, its ×, unless the screen behind has taken it (#1415).
+ */
+function Door({ children }: { children: ReactNode }) {
+  const at = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = at.current;
+    // Not under the opening drawing, where nothing takes it: first.js would give this box, gone by
+    // then, in place of the sheet's ×.
+    if (
+      el &&
+      document.activeElement === document.body &&
+      getComputedStyle(el).visibility !== 'hidden'
+    )
+      el.focus();
+    return () => {
+      if (!el?.contains(document.activeElement)) return;
+      const sheet = el.closest('[role="dialog"]');
+      // By then the code box has taken its own focus.
+      queueMicrotask(() => {
+        if (document.activeElement === document.body)
+          sheet?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+      });
+    };
+  }, []);
+  return (
+    <div ref={at} className="admin-door" tabIndex={-1}>
+      {children}
+    </div>
   );
 }
 
@@ -148,7 +204,16 @@ export function AdminView({
   services?: ServicesSource;
   onStep: () => void;
 }): ReactNode {
-  if (step === null) return <p className="place__loading">Knocking at the door…</p>;
+  if (step === null || step.kind === 'failed')
+    return (
+      <Door>
+        {step ? (
+          <LoadFailed onRetry={onStep}>Couldn’t open this door.</LoadFailed>
+        ) : (
+          <p className="place__loading">Knocking at the door…</p>
+        )}
+      </Door>
+    );
   if (step.kind === 'tabs') return <AdminTabs services={services} />;
   if (step.kind === 'lost' || !client) return lost;
   return (

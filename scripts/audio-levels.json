@@ -1,0 +1,2012 @@
+[
+  {
+    "file": "phrases/asfe.mp3",
+    "sha256": "c16edece01ac6127e0bfad63366cf87f9283784a7bf57cc78f27403009dee31d",
+    "lufs": -19.69,
+    "peak": -8.07
+  },
+  {
+    "file": "phrases/biddik-kis.mp3",
+    "sha256": "c889ea2903a47e69450ca4e5f8d14769179a27313b5815f49d59671ba6dcbcff",
+    "lufs": -19.8,
+    "peak": -6.24
+  },
+  {
+    "file": "phrases/bikhatrik.mp3",
+    "sha256": "4ebedc61e62036d37345a8557bc94d361b003009e9a5ac72a7b1d2b4a8f5449e",
+    "lufs": -20.73,
+    "peak": -5.55
+  },
+  {
+    "file": "phrases/inshallah.mp3",
+    "sha256": "80c21e88d74f34fdb3bf16963f1f1cba30e55d19d0224747bec6109f1800d8d8",
+    "lufs": -19.34,
+    "peak": -7.91
+  },
+  {
+    "file": "phrases/kif-halik.mp3",
+    "sha256": "6899836cd9ed89d08d876bc826ac22f46aaf2fbb3d2f80e9465584428a6c085e",
+    "lufs": -19.57,
+    "peak": -7.47
+  },
+  {
+    "file": "phrases/law-samahti.mp3",
+    "sha256": "c0fded01362f939b48742b188dbe168dd44c78000038172e0cb70674ac797f25",
+    "lufs": -20.27,
+    "peak": -9.47
+  },
+  {
+    "file": "phrases/min-wen-inti.mp3",
+    "sha256": "8587c169e029debbf6ecae8a3173f73d26c19796a956c0249ae32b612ca224fa",
+    "lufs": -19.79,
+    "peak": -9.53
+  },
+  {
+    "file": "phrases/sabah-nur.mp3",
+    "sha256": "f760d5fdedc949f6ec89efcb967db70104e66c93fd801089d0e3aec17131b8d6",
+    "lufs": -20.28,
+    "peak": -10.57
+  },
+  {
+    "file": "phrases/salam-reply.mp3",
+    "sha256": "3b43e9cc71b19db2f07d9ddfbee74e71f30e9e12a1f255be3344de45f2aa2c6c",
+    "lufs": -19.86,
+    "peak": -6.77
+  },
+  {
+    "file": "phrases/salam.mp3",
+    "sha256": "e435e03af285a4e3d3146240593e7f5a83a87c96f3d3afc5d5ec84efdb692b4f",
+    "lufs": -19.34,
+    "peak": -8.12
+  },
+  {
+    "file": "phrases/shu-ismik.mp3",
+    "sha256": "3692d33fceb2b4a3ab405f6be2cf1a6748ff6bfa98651c9f43f15d79f4374214",
+    "lufs": -20.37,
+    "peak": -8.21
+  },
+  {
+    "file": "phrases/tfaddali.mp3",
+    "sha256": "29bfc27745d6f0f0676d338cec283a77b1fb0314c90adfb1e2bbe2b6b1896ab0",
+    "lufs": -20.39,
+    "peak": -7.66
+  },
+  {
+    "file": "words/10010.mp3",
+    "sha256": "21926655e2d91a505636f967acb71def4ceea34577bc2ba85c5ca35077924f26",
+    "lufs": -19.46,
+    "peak": -6.01
+  },
+  {
+    "file": "words/10265.mp3",
+    "sha256": "619d72e8ac7502603cd7b33e853899fafb901dbe26003a72cac83045ab15393a",
+    "lufs": -19.72,
+    "peak": -6.18
+  },
+  {
+    "file": "words/1028.mp3",
+    "sha256": "7bac0d9d3351203a9fd5d6e190f30338fd361bba458c5edf02fa1db48e3567c5",
+    "lufs": -19.65,
+    "peak": -8.8
+  },
+  {
+    "file": "words/10338.mp3",
+    "sha256": "b1ee701f6fa2f3f754b7fbd008a7f562a1c12cb865e70c6b5b34aa9b7dbb8b55",
+    "lufs": -19.73,
+    "peak": -9.1
+  },
+  {
+    "file": "words/10475.mp3",
+    "sha256": "41c2883992e97083bedc45e6434d0426ccfb3ac12fab4eed4e6519dd47d47eca",
+    "lufs": -19.47,
+    "peak": -7.14
+  },
+  {
+    "file": "words/10476.mp3",
+    "sha256": "672e97adf6361eee73f0bfec4fcae44cadb61f144b8e0881ed39cadb1c8b1fea",
+    "lufs": -19.34,
+    "peak": -9.89
+  },
+  {
+    "file": "words/10478.mp3",
+    "sha256": "d53c1a71751e0f1d9dcc0d0805d0dd37e3b63b138fc857159ba069077f83b8bc",
+    "lufs": -19.9,
+    "peak": -7.7
+  },
+  {
+    "file": "words/10481.mp3",
+    "sha256": "42caa2eaa2c600b66c1520286ffe062e6f3c4a8d7c0dcb4de44e95da0b453ff3",
+    "lufs": -19.93,
+    "peak": -7.64
+  },
+  {
+    "file": "words/10562.mp3",
+    "sha256": "5175d0057c93ecc66ce14172783d0fe67e1078180f4f7bba5b270dd027b86b7d",
+    "lufs": -19.51,
+    "peak": -7.84
+  },
+  {
+    "file": "words/10890.mp3",
+    "sha256": "b75a09c59a58dbf1ea0bdc1249e1b35177655256d112359048446a018a23652b",
+    "lufs": -20.09,
+    "peak": -7.62
+  },
+  {
+    "file": "words/10895.mp3",
+    "sha256": "8892b3af8ad82ff72a6ff1d94e9ba963fa93d668284bb820c64ea93067e81679",
+    "lufs": -19.81,
+    "peak": -8.61
+  },
+  {
+    "file": "words/10896.mp3",
+    "sha256": "0962c5232a1d69cc56b2b896d7bf39cf91425c9f035978b4786129076f24dc0e",
+    "lufs": -19.42,
+    "peak": -5.26
+  },
+  {
+    "file": "words/1119.mp3",
+    "sha256": "9ab0ef9f9bd88339d4ff5d01bf30511e75642d479f7a4589714ae73d666188b3",
+    "lufs": -20.22,
+    "peak": -8.88
+  },
+  {
+    "file": "words/112.mp3",
+    "sha256": "640eb24fbdbcdc8769ca2f5ded8e871b8fd2e8aa251e1a9b323b19118aa7fed7",
+    "lufs": -20.48,
+    "peak": -5.87
+  },
+  {
+    "file": "words/11244.mp3",
+    "sha256": "17b3090e320296309bc69dd74bf6eed445c40530d378ddb45a0b658218cf1ee4",
+    "lufs": -20,
+    "peak": -8.22
+  },
+  {
+    "file": "words/1127.mp3",
+    "sha256": "9344f772a35cc2d45908c1413501c78b4d4ff483729e9899b2fddae33a390132",
+    "lufs": -20.62,
+    "peak": -6.24
+  },
+  {
+    "file": "words/11304.mp3",
+    "sha256": "6b0cce5ed3d01e7ecd3cc66081a2ae28089532a34b5fa944c47711af6257d652",
+    "lufs": -20.75,
+    "peak": -10.31
+  },
+  {
+    "file": "words/11531.mp3",
+    "sha256": "5c0e36b9219c45c05513fdfc88db2e3f1d8f5c950580dc9277970f476373d7c4",
+    "lufs": -19.98,
+    "peak": -9.54
+  },
+  {
+    "file": "words/12064.mp3",
+    "sha256": "7cfbb8e7c00c6a851a0a81b9df1797e1254dc67bed153f8cd8488b4e81f7e24b",
+    "lufs": -20.03,
+    "peak": -9.12
+  },
+  {
+    "file": "words/12400.mp3",
+    "sha256": "3b65ee6f7c5de84defa88b09efab2cd7af142de3637560b3bab24fc9bed846f5",
+    "lufs": -19.69,
+    "peak": -7.14
+  },
+  {
+    "file": "words/12401.mp3",
+    "sha256": "a2a48e6211e1c7588fdedaba1466e1d581db2d3da534356043af32a7c6683fe5",
+    "lufs": -19.44,
+    "peak": -7.94
+  },
+  {
+    "file": "words/12452.mp3",
+    "sha256": "ae3b3c06c5d8afa1c78f1adcf99c92be3c6124f3d7ab8f408683c13eaa7fd63c",
+    "lufs": -20.42,
+    "peak": -10.68
+  },
+  {
+    "file": "words/12517.mp3",
+    "sha256": "81bb1980ca3e8bb25cfdb0cbbbb59bccbb931c6a9a33754ae5c1f0c962f28304",
+    "lufs": -19.62,
+    "peak": -8.44
+  },
+  {
+    "file": "words/12596.mp3",
+    "sha256": "4be1bb88d8d38a80b2cc4fecf2e664f32c2ce9095fd76308b5ca07a3c5133ebc",
+    "lufs": -20.08,
+    "peak": -6.69
+  },
+  {
+    "file": "words/12668.mp3",
+    "sha256": "0f20daf71fe55fd406aba32c4409c35601461b81883a393d8da1b88fc882bf45",
+    "lufs": -20.19,
+    "peak": -8.77
+  },
+  {
+    "file": "words/12899.mp3",
+    "sha256": "201e8dd32d79387a547aba636e093b3f8b9c3601727008f6631ac88e8bf074fe",
+    "lufs": -19.87,
+    "peak": -6.47
+  },
+  {
+    "file": "words/13056.mp3",
+    "sha256": "fdb56c5ffcf423d5b08ccf090c7131cb8d605436be2078afdc6b3ad1baf5d5ea",
+    "lufs": -19.41,
+    "peak": -7.08
+  },
+  {
+    "file": "words/13071.mp3",
+    "sha256": "264c50b5ff97d1ace94ac7600203f1411bd305f4a8e74bf4b44232ba3e895efb",
+    "lufs": -19.55,
+    "peak": -9.1
+  },
+  {
+    "file": "words/13123.mp3",
+    "sha256": "206b514749747700b3ed05874c618b7a19e06b61312095563fe879135480d598",
+    "lufs": -20.7,
+    "peak": -10.33
+  },
+  {
+    "file": "words/1325.mp3",
+    "sha256": "984ba25be2ee3eb66ffadcae455abee66686d38b87529677d3b857b96e83fb71",
+    "lufs": -20.19,
+    "peak": -8.98
+  },
+  {
+    "file": "words/13317.mp3",
+    "sha256": "a4d37cc99efb58bae77f08e78701dc362ecffd2e10a5e8b6824bd2c3f1096be0",
+    "lufs": -19.29,
+    "peak": -5.45
+  },
+  {
+    "file": "words/13328.mp3",
+    "sha256": "60f54ee4a8b82297756167ee7f6287acca31b73a170ba55611cfd3bc65e5e81c",
+    "lufs": -20.43,
+    "peak": -9.15
+  },
+  {
+    "file": "words/134.mp3",
+    "sha256": "fcb470f38e6fc0cf5b9adfd2af2c824f60fb3d1d8b8d7ba2c0091c94a622d1db",
+    "lufs": -20.37,
+    "peak": -3.72
+  },
+  {
+    "file": "words/13424.mp3",
+    "sha256": "73e0ada542f37d23f859faf9bc2c3e93e1eefcb2519c40c592e748bbcd4f4999",
+    "lufs": -20.23,
+    "peak": -7.27
+  },
+  {
+    "file": "words/13446.mp3",
+    "sha256": "f605a0225a1e77ba460dad1627105c3e21717bb9056ec75dc4a29ccffa0688fe",
+    "lufs": -20.39,
+    "peak": -6.57
+  },
+  {
+    "file": "words/13494.mp3",
+    "sha256": "f3768c75a49580ddbbe1ebfe49c701b6e61618d5a3b3620e4d3c66f185b3854b",
+    "lufs": -19.87,
+    "peak": -5.6
+  },
+  {
+    "file": "words/13515.mp3",
+    "sha256": "cc02ad06474745bff49c55a08205f810bc4385a55fa332168914c48044211b28",
+    "lufs": -19.55,
+    "peak": -6.6
+  },
+  {
+    "file": "words/13575.mp3",
+    "sha256": "9c9265fbbdd2186ec57ebc7693652a0c7a928899aa5bf3176d3b7c1821b7b271",
+    "lufs": -20.68,
+    "peak": -8.26
+  },
+  {
+    "file": "words/13593.mp3",
+    "sha256": "a59a44f037c9d114faf5a68d7ba5b1d51902dcb6cfea4b359b15316104771ffc",
+    "lufs": -19.31,
+    "peak": -7.88
+  },
+  {
+    "file": "words/1361.mp3",
+    "sha256": "be2c80a4227d6903569b072e7f9212ee26203478e4367107c61f25951c4c4cc6",
+    "lufs": -20.03,
+    "peak": -10.07
+  },
+  {
+    "file": "words/14024.mp3",
+    "sha256": "94433a10f7de94e1076be466cd1ff1a3878e7ad18690094500a46ada74c57775",
+    "lufs": -19.99,
+    "peak": -7.83
+  },
+  {
+    "file": "words/14084.mp3",
+    "sha256": "1fa6d0e3af3bd633cefe393ed6113d490c4a837e4408b83ff71bcd3324e1cfc8",
+    "lufs": -20.41,
+    "peak": -6.1
+  },
+  {
+    "file": "words/14201.mp3",
+    "sha256": "171949e11a99fb45889edbd1d120a363f75cbd7b64427a9890ebb406c35e5df3",
+    "lufs": -19.92,
+    "peak": -7.52
+  },
+  {
+    "file": "words/14234.mp3",
+    "sha256": "94f99d3382d993f0732c4ec0bc1a8d87173b20642775ea2421bcaacbf580606b",
+    "lufs": -20.29,
+    "peak": -6.88
+  },
+  {
+    "file": "words/14291.mp3",
+    "sha256": "c6beae3f69f5c21afb53fedf3fb0cd98e1070b13ea6e1a45037b86cc5898a02a",
+    "lufs": -19.78,
+    "peak": -4.98
+  },
+  {
+    "file": "words/14501.mp3",
+    "sha256": "9c45a3efeb8284bc4e11e3bcdfa74c69144b49adc32c70705409a5aac0cba2cb",
+    "lufs": -19.91,
+    "peak": -6.01
+  },
+  {
+    "file": "words/1452.mp3",
+    "sha256": "58d16aeade891221fa8f4bfa3d4f3d262895f536a8448f04703c10780cd82fee",
+    "lufs": -19.57,
+    "peak": -5.21
+  },
+  {
+    "file": "words/14643.mp3",
+    "sha256": "edcea7d283cf451eff341d74516f3694d6a32cf2b10d77e6853b2546d5af3daf",
+    "lufs": -19.66,
+    "peak": -6.91
+  },
+  {
+    "file": "words/14773.mp3",
+    "sha256": "15a99200a97e19014d159865dd4bebe69d927ebb3770161dc0dfbae756c2c81b",
+    "lufs": -19.45,
+    "peak": -7.48
+  },
+  {
+    "file": "words/14967.mp3",
+    "sha256": "530edf64642b3215ff943039d64bcc501187c9327dc16791b93cfe0b79bee29e",
+    "lufs": -20.26,
+    "peak": -6.48
+  },
+  {
+    "file": "words/15107.mp3",
+    "sha256": "87a769e125200821a8283573654cf9b4ccb6b8e58d58c7156714bbe74d2e2780",
+    "lufs": -20.74,
+    "peak": -9.45
+  },
+  {
+    "file": "words/15134.mp3",
+    "sha256": "9d6312d15c1f3c8ec919a1760a464930385041e69e5a95283247e440b9a2ebfa",
+    "lufs": -20.49,
+    "peak": -8.3
+  },
+  {
+    "file": "words/15199.mp3",
+    "sha256": "4ea250b84c3d5cbc92e6be19cf0fdd9a35874a135c79a5431ca5797e667b8223",
+    "lufs": -20.54,
+    "peak": -6.12
+  },
+  {
+    "file": "words/15247.mp3",
+    "sha256": "e87b72b171f697c3dd02e61a109d4c10a6c390f73e7cc93a3b777cd6eb51b436",
+    "lufs": -20.23,
+    "peak": -7.7
+  },
+  {
+    "file": "words/15381.mp3",
+    "sha256": "5e350e895970be7d7eb42165387b6120b433a44b50b05477f0054563e4e2d5e3",
+    "lufs": -19.61,
+    "peak": -8.19
+  },
+  {
+    "file": "words/15399.mp3",
+    "sha256": "da839c43c9198e5c62589d7f723182cffa441b76866fee81d9e0d2a62f874fc8",
+    "lufs": -20.69,
+    "peak": -8.66
+  },
+  {
+    "file": "words/15401.mp3",
+    "sha256": "c969e59e77e373537dd8b657d4a9096dbce475c918b9817b232f2c837dd29870",
+    "lufs": -19.62,
+    "peak": -8.8
+  },
+  {
+    "file": "words/15460.mp3",
+    "sha256": "319a09445fdbee41d8bc059769ba091c96574c7d4b2290769b53343fddb49961",
+    "lufs": -20.64,
+    "peak": -9.19
+  },
+  {
+    "file": "words/15464.mp3",
+    "sha256": "21c29b4e1cdd5ce5de067f0407788e45048978bba42b73f7dc03af84304e3fb8",
+    "lufs": -20.55,
+    "peak": -8.72
+  },
+  {
+    "file": "words/15561.mp3",
+    "sha256": "4bb9847a768e49ef984c7c0f80b8412abc45415d286ba61ec6f60fc3235ac9a1",
+    "lufs": -20.61,
+    "peak": -9.29
+  },
+  {
+    "file": "words/15643.mp3",
+    "sha256": "ac9c4fc2566105a03156023f8bed44b171b5c90deba4961a5c07649f4f72818d",
+    "lufs": -19.49,
+    "peak": -7.98
+  },
+  {
+    "file": "words/15804.mp3",
+    "sha256": "fa5d31862d7c9674c22a2f7705aeaa1fab515586366c4d27a90c598bb8fa6fba",
+    "lufs": -19.43,
+    "peak": -5.14
+  },
+  {
+    "file": "words/15807.mp3",
+    "sha256": "7f339ad6c8fc98268dbfe09c3f81acfc80851fab7ec61bb79835c655e077859e",
+    "lufs": -19.82,
+    "peak": -5.15
+  },
+  {
+    "file": "words/15921.mp3",
+    "sha256": "a048ac90e28e7046003a070c572db9e1c84ef377b9f3534257ab91daeceab23f",
+    "lufs": -20.32,
+    "peak": -9.75
+  },
+  {
+    "file": "words/16053.mp3",
+    "sha256": "66ea275aa9e79bf41de4684c7d8d7c476fbcecc9c098f90ce6d225ba011be224",
+    "lufs": -20.74,
+    "peak": -7.89
+  },
+  {
+    "file": "words/16093.mp3",
+    "sha256": "f3a3c1dc79862368a6f001f7d3fd97c82d1be73fbac3a3cb903e41707208e36d",
+    "lufs": -19.66,
+    "peak": -9.52
+  },
+  {
+    "file": "words/16094.mp3",
+    "sha256": "16d6a14a66e7084bc367974b938ecb22ab15f50ce41b36b5bea54a2ef2f1bb57",
+    "lufs": -20.17,
+    "peak": -9.96
+  },
+  {
+    "file": "words/16162.mp3",
+    "sha256": "9e2f6d690443ee34a989980543a2ab099e37d3304648e7426840426a8d70ce46",
+    "lufs": -19.91,
+    "peak": -7.63
+  },
+  {
+    "file": "words/16247.mp3",
+    "sha256": "7ad7c271a9945aab003b085165125ff588e7bc9237dd25655dd4143df8c48f8f",
+    "lufs": -19.35,
+    "peak": -7.53
+  },
+  {
+    "file": "words/16335.mp3",
+    "sha256": "d61b2c7d30cc4ed8b97dcf6977c0980861f86ae63add155625406ed2de9280a7",
+    "lufs": -20.05,
+    "peak": -6.81
+  },
+  {
+    "file": "words/16356.mp3",
+    "sha256": "eeca82bf15e085bcbbb5e8e3eedeabaa82c7976d2a0a6ab147eecaaf9d5813a9",
+    "lufs": -19.64,
+    "peak": -8.14
+  },
+  {
+    "file": "words/16441.mp3",
+    "sha256": "a2bbdab8bc385b3395562d4dfd0ef9e53efcaf2322298906f706122e880a3d1f",
+    "lufs": -19.33,
+    "peak": -7.93
+  },
+  {
+    "file": "words/16449.mp3",
+    "sha256": "6aeb0e6265c28a314bd28609854d424bdb67611e85f537766e5940c12fb98574",
+    "lufs": -20.08,
+    "peak": -8.47
+  },
+  {
+    "file": "words/16539.mp3",
+    "sha256": "80592cd666825caf201236f92ef1a4267bc7417acce6b3e3c8fa77f337ea93e3",
+    "lufs": -20.02,
+    "peak": -7.48
+  },
+  {
+    "file": "words/16719.mp3",
+    "sha256": "b1214e20bffdf71a00fe204a67122ff885b904fca5626f148fe0a6774d28ba68",
+    "lufs": -20.37,
+    "peak": -10.9
+  },
+  {
+    "file": "words/16720.mp3",
+    "sha256": "880ae775c7622c13d9116d08921773e431195cdaeffbdd339208971e26b3f96a",
+    "lufs": -20.54,
+    "peak": -7.4
+  },
+  {
+    "file": "words/1674.mp3",
+    "sha256": "87c696d69bd05888165ca861a07e9f72e33e40b0b9f1ec16dbbb9e8f3abb918d",
+    "lufs": -19.47,
+    "peak": -4.4
+  },
+  {
+    "file": "words/16904.mp3",
+    "sha256": "ca7e901cfad4e0185809e655b185a919411b3e783c98d8aab14f424cd520c6e1",
+    "lufs": -19.41,
+    "peak": -6.98
+  },
+  {
+    "file": "words/17007.mp3",
+    "sha256": "92fd9eb9451a459a1aa2de797c0755ba756cccc30d6c38f7347336fdb6f6a757",
+    "lufs": -20.08,
+    "peak": -8.17
+  },
+  {
+    "file": "words/17076.mp3",
+    "sha256": "72117f87d8836c8bf9a1fcccd9ebd46f364c42564b94f78787bc7d11d607ad97",
+    "lufs": -20.1,
+    "peak": -9.39
+  },
+  {
+    "file": "words/17082.mp3",
+    "sha256": "8e82e804428527acd60093451b1dd690228d82a2715921637a3d849c11f359d0",
+    "lufs": -19.62,
+    "peak": -7.05
+  },
+  {
+    "file": "words/17250.mp3",
+    "sha256": "706083065a104f967045962b6d3e50a8d7d99640a64669cfa5f38a6f7bd95636",
+    "lufs": -20.5,
+    "peak": -8
+  },
+  {
+    "file": "words/17334.mp3",
+    "sha256": "5e7b4155e45e3292b1116337e34a2f4f809fbbe3e7df15fb86d365b7f833ff7c",
+    "lufs": -19.27,
+    "peak": -7.6
+  },
+  {
+    "file": "words/17379.mp3",
+    "sha256": "c87037debcde6bc1c1662ba7514ba09932c776e3df0f85502d554044f2fd4bd2",
+    "lufs": -20.27,
+    "peak": -8.72
+  },
+  {
+    "file": "words/17418.mp3",
+    "sha256": "ce9a2dc10d2af38c48a78cda11f9871e7a4969434030b211ce1dab2cf085c983",
+    "lufs": -20.72,
+    "peak": -7.87
+  },
+  {
+    "file": "words/17472.mp3",
+    "sha256": "e9ca6ad66a7c4f32043f74a7688312149645b995e06a279243edfc8581bf6f2c",
+    "lufs": -19.47,
+    "peak": -7.04
+  },
+  {
+    "file": "words/17495.mp3",
+    "sha256": "3f77dba769c3a61bd9c9361eb46a5760cb44552a49b278be9210e6c37f0a9934",
+    "lufs": -20.21,
+    "peak": -7.59
+  },
+  {
+    "file": "words/17497.mp3",
+    "sha256": "68fe7b49ea08d5e75b703d28f26703840dc4663c0b5cb0b64f9f3b9e93ac3945",
+    "lufs": -19.39,
+    "peak": -5.12
+  },
+  {
+    "file": "words/17499.mp3",
+    "sha256": "f1d40ac2ef6e585dd8b5c2e78ee6cbdf864ff2b5b5f5e6306e470edd943df3f9",
+    "lufs": -20.69,
+    "peak": -7.71
+  },
+  {
+    "file": "words/1777.mp3",
+    "sha256": "26c6fc532d1c92b0ac82dec042cba9b6367ec2929892aae9b29f4ad422ba1663",
+    "lufs": -19.28,
+    "peak": -5.38
+  },
+  {
+    "file": "words/17778.mp3",
+    "sha256": "8f38e11abb6b9515e4cb2f817e2dbfc09022624ac8a083cc9a891090d2c1de01",
+    "lufs": -20.37,
+    "peak": -8.3
+  },
+  {
+    "file": "words/17806.mp3",
+    "sha256": "c92ce42db97c78ded89f6cc5944e32affc4ff6f7590668c3eaccecabe1de95f5",
+    "lufs": -19.97,
+    "peak": -7.65
+  },
+  {
+    "file": "words/17875.mp3",
+    "sha256": "29d6dd92564e290cd2f8bc1b1177d66bc40711096bae6006bab4d91956aada6d",
+    "lufs": -20.68,
+    "peak": -6.68
+  },
+  {
+    "file": "words/17983.mp3",
+    "sha256": "14bce52114e20fe54651c6f09b979427971eb5e3ef7bc39525048cb6871cfe34",
+    "lufs": -20.04,
+    "peak": -6.13
+  },
+  {
+    "file": "words/18061.mp3",
+    "sha256": "0765be330b24c43b6913109b1013590c42a03b65228b87f8800f359485d70f1f",
+    "lufs": -20.54,
+    "peak": -6.51
+  },
+  {
+    "file": "words/18162.mp3",
+    "sha256": "19f487e430a8445e4519c5f78fcee4acc84568ac8fec7317087c63acd670b188",
+    "lufs": -20.71,
+    "peak": -10.2
+  },
+  {
+    "file": "words/18173.mp3",
+    "sha256": "51c2cfa904561d48a9d7ebb7380c0eaf4e739a6d7565ced9952efe71e6978733",
+    "lufs": -19.32,
+    "peak": -8.05
+  },
+  {
+    "file": "words/18260.mp3",
+    "sha256": "eceda7440bec96633b73e11bdf45d627ba9b219204ed335c25982eebaa01bf3a",
+    "lufs": -20.26,
+    "peak": -9.98
+  },
+  {
+    "file": "words/18517.mp3",
+    "sha256": "ea789b7fbae84458933b086aa0a4ee5016fde0c0bc67c4ec77ccdbc23002b9ba",
+    "lufs": -20.46,
+    "peak": -4.81
+  },
+  {
+    "file": "words/18677.mp3",
+    "sha256": "1022f05331acbc005275e67cabb351d4e21091f9ecc13207bca73e791cc9e582",
+    "lufs": -19.94,
+    "peak": -5.74
+  },
+  {
+    "file": "words/18697.mp3",
+    "sha256": "3865900ebbc8e0d48068c8f57179636443234f40c4eac64d523a378442e67a36",
+    "lufs": -20.12,
+    "peak": -6.15
+  },
+  {
+    "file": "words/18756.mp3",
+    "sha256": "c9b2e1e21dd736ff4bf7f2c2b1971a4bb4b7cdc166d47e1032ec81989d3f9491",
+    "lufs": -19.4,
+    "peak": -6.31
+  },
+  {
+    "file": "words/18760.mp3",
+    "sha256": "abba48ff9360680be01f67c509109c44f6b1ba1161571c8a388087c80d2012cd",
+    "lufs": -19.64,
+    "peak": -8.45
+  },
+  {
+    "file": "words/19028.mp3",
+    "sha256": "9eb106a034df78bede734e5431729b0b3c997988935730bb9368ab4ca3616568",
+    "lufs": -20.24,
+    "peak": -6.11
+  },
+  {
+    "file": "words/19032.mp3",
+    "sha256": "b5304a3ce35576cc6e1e7d70edb1febe892c7e67ffbba24fd6e8e0fdda2ce2d6",
+    "lufs": -19.33,
+    "peak": -8.68
+  },
+  {
+    "file": "words/19160.mp3",
+    "sha256": "844b2b7211e7e1b221347768680ed704d5c6ab7f3ff0bc4f472aa8c5ef82be9a",
+    "lufs": -20.35,
+    "peak": -9.56
+  },
+  {
+    "file": "words/19250.mp3",
+    "sha256": "b791ac7e3ddf062b8a46b48eb983f5b907dd97722d91125c350235738db516b5",
+    "lufs": -20.31,
+    "peak": -6.01
+  },
+  {
+    "file": "words/19331.mp3",
+    "sha256": "1cb8b095b3fdade609f4e79de423d5cd484d66e29c480bbf70be05b2e290750d",
+    "lufs": -19.64,
+    "peak": -8.11
+  },
+  {
+    "file": "words/19334.mp3",
+    "sha256": "55726e374043f375af796e481457f376a80ca75bd44378ffd66020e502c3d777",
+    "lufs": -20.37,
+    "peak": -7.39
+  },
+  {
+    "file": "words/19378.mp3",
+    "sha256": "6198e582d158a8ca246f4c4044d6ca4a04ca2796d27e3524b9e92f202920e738",
+    "lufs": -20.63,
+    "peak": -9.05
+  },
+  {
+    "file": "words/19704.mp3",
+    "sha256": "31add0ead85b92e7db9cfe6f0c904139fc1cac2831cf99d22ebac59645fbcd07",
+    "lufs": -19.64,
+    "peak": -10.38
+  },
+  {
+    "file": "words/19708.mp3",
+    "sha256": "e6414acc4f545e91b945eaa014664af9211f6f35991c789d6fc6b6a0a0fbb6a9",
+    "lufs": -20.3,
+    "peak": -8.74
+  },
+  {
+    "file": "words/19710.mp3",
+    "sha256": "2a245ed5e6c48dc7f6ccbf0fd124335e68e282cb432f8fcf3d274960069abfa9",
+    "lufs": -19.91,
+    "peak": -10.26
+  },
+  {
+    "file": "words/19775.mp3",
+    "sha256": "17cca8e0728cc777c022e6d5d003c4a1ce5b736c5227869141b503f24eeaab1d",
+    "lufs": -19.75,
+    "peak": -6.36
+  },
+  {
+    "file": "words/19780.mp3",
+    "sha256": "13cddff74a6f56398949acb3459541cdc7b89081d216dd4bac07a9a20b269c5a",
+    "lufs": -20,
+    "peak": -7.54
+  },
+  {
+    "file": "words/1983.mp3",
+    "sha256": "c37bb142258e1d52515c566b727fa5f73a07b25bb5747979471c9fbf56572515",
+    "lufs": -19.91,
+    "peak": -6.6
+  },
+  {
+    "file": "words/19950.mp3",
+    "sha256": "bdc0e51bd4ce89ebd82cf2c87537e543957557cf11d89d5033462007e9409ceb",
+    "lufs": -19.79,
+    "peak": -5.21
+  },
+  {
+    "file": "words/20234.mp3",
+    "sha256": "e4acfafe899fb7b0f721e51af52d7822767d925e48d9f489e9be5c1bf506d8c1",
+    "lufs": -20.74,
+    "peak": -7.07
+  },
+  {
+    "file": "words/20378.mp3",
+    "sha256": "b79284ea2133e9da24479c6124a016de6f9d0acba2fd219ddcb78c0e619c33c7",
+    "lufs": -19.36,
+    "peak": -5.78
+  },
+  {
+    "file": "words/20479.mp3",
+    "sha256": "26f00f4d2d8028fa4272dd4679f4b769ef905ff12a32e9ffd1268c16a1506d24",
+    "lufs": -20.45,
+    "peak": -7.78
+  },
+  {
+    "file": "words/20546.mp3",
+    "sha256": "eb1ea55025a2d9ccd1391b06810a5d27db42e75c18cf248af81f7951c99e053f",
+    "lufs": -20.73,
+    "peak": -9.01
+  },
+  {
+    "file": "words/20909.mp3",
+    "sha256": "a08a3837a25397f615b2c2ebdd5b8de6cbd567bdd5072f36fe32c76f1a9c7405",
+    "lufs": -19.54,
+    "peak": -6.39
+  },
+  {
+    "file": "words/21100.mp3",
+    "sha256": "1b05d0d9771bf6a986a0b017fa52dd3f17c4e54393efb997bf7c9d9ccabc52eb",
+    "lufs": -19.85,
+    "peak": -6.43
+  },
+  {
+    "file": "words/2114.mp3",
+    "sha256": "c4745bbd229e1640aca8f684be4aa253d73a86c5cdee53a6b93cdf870cf1d06f",
+    "lufs": -20.2,
+    "peak": -7.66
+  },
+  {
+    "file": "words/2116.mp3",
+    "sha256": "73f88ef8c2018c59008bffcf87eb304b2f1da2b15635348f3d070526716ddbd5",
+    "lufs": -19.69,
+    "peak": -8.62
+  },
+  {
+    "file": "words/2118.mp3",
+    "sha256": "1b63397951f1d6f9b13a7f64711a7163bf5ca78376887e58c033a5300f325c64",
+    "lufs": -20.25,
+    "peak": -9.99
+  },
+  {
+    "file": "words/21388.mp3",
+    "sha256": "669f7a450976cd27121abefe2f5cc76c1dd4fa9539d681f9dc23abb43d377878",
+    "lufs": -20.55,
+    "peak": -10.04
+  },
+  {
+    "file": "words/21518.mp3",
+    "sha256": "721caf4f611a2dc9d8503455025fb9792dd03ce13890aa54df16f4688659c10d",
+    "lufs": -20.5,
+    "peak": -10.19
+  },
+  {
+    "file": "words/21544.mp3",
+    "sha256": "865156f27dc5b28ac034bde0c67e42f989e4fea25610e4be8672d872df027d17",
+    "lufs": -19.36,
+    "peak": -7.69
+  },
+  {
+    "file": "words/21607.mp3",
+    "sha256": "1ad18d43c2ace4984b6823b39e70f4904d8b04d4543903ddee82641d80d91070",
+    "lufs": -20.22,
+    "peak": -7.95
+  },
+  {
+    "file": "words/21609.mp3",
+    "sha256": "8f08922777824fcbd05427adba2ebd099464fad01e678fcda071e54966a35ec9",
+    "lufs": -20.08,
+    "peak": -8.16
+  },
+  {
+    "file": "words/21611.mp3",
+    "sha256": "761ffd2954d491582e3a41919212dae1e50836cbe593f08e7aa011c9757c699e",
+    "lufs": -20.67,
+    "peak": -9.44
+  },
+  {
+    "file": "words/21616.mp3",
+    "sha256": "2f41dfe597f3c0bc29908d5718bc4c036a40c03c4cd36426273a71ba7c071a63",
+    "lufs": -20.57,
+    "peak": -8.65
+  },
+  {
+    "file": "words/21647.mp3",
+    "sha256": "4a31763160af0278d3404c4b072c44e49cc39581033826c94eea515f7aa52139",
+    "lufs": -19.28,
+    "peak": -6.26
+  },
+  {
+    "file": "words/21773.mp3",
+    "sha256": "c6cb65451a4bcc365a371994cde9e4ace00b4786e22ec737984246a662506759",
+    "lufs": -20.16,
+    "peak": -6.79
+  },
+  {
+    "file": "words/21811.mp3",
+    "sha256": "a9d0b86457b4337f1d849997934f9b3cfc4c718dcc81f8665ca6be59414eea62",
+    "lufs": -20.46,
+    "peak": -8.13
+  },
+  {
+    "file": "words/21821.mp3",
+    "sha256": "3b9ed1b0cff6eed0d77a23c99abf694f53c9bd3b2b21b252cad6acd22d3fbbb8",
+    "lufs": -19.66,
+    "peak": -6.91
+  },
+  {
+    "file": "words/22019.mp3",
+    "sha256": "b1150eeac55ae07e7a92eca80128ce3472c8c5ca1d5e3df65d078f12fa79859b",
+    "lufs": -19.51,
+    "peak": -8.29
+  },
+  {
+    "file": "words/22023.mp3",
+    "sha256": "966dbd949954906d4eb25bc783b4f3f29d0b895ccae858c0c998fa8c7e87f81f",
+    "lufs": -19.64,
+    "peak": -4.71
+  },
+  {
+    "file": "words/22184.mp3",
+    "sha256": "b70a9010268c5e2210d5426d6a42dd05530ee286dfe9d396571ac1736ad3d05c",
+    "lufs": -20.25,
+    "peak": -8.4
+  },
+  {
+    "file": "words/22251.mp3",
+    "sha256": "288554cf629dd9ae26008696ec0c3f3ab1e36de1f0a43e46a5e0280357808773",
+    "lufs": -20.63,
+    "peak": -8.61
+  },
+  {
+    "file": "words/22266.mp3",
+    "sha256": "0d37696ee7c22394b169b1720b777eca78505c93b4d4ca243829800f7af88c49",
+    "lufs": -20.13,
+    "peak": -6.89
+  },
+  {
+    "file": "words/22405.mp3",
+    "sha256": "a7efaf9d6b5a9962fe53721f885064b2520f82d4ce79b0c6467c9372eda65d44",
+    "lufs": -20.66,
+    "peak": -6.63
+  },
+  {
+    "file": "words/22482.mp3",
+    "sha256": "a48b19b8efd9070c3d8af4b9e72b02526016c743b7358854ebab33a67856dea6",
+    "lufs": -19.92,
+    "peak": -7.34
+  },
+  {
+    "file": "words/22799.mp3",
+    "sha256": "16811c8559768121f7e5cbc55e300f784da1ae1e87c6888a31169c6bd6589bb6",
+    "lufs": -20.27,
+    "peak": -9.15
+  },
+  {
+    "file": "words/23082.mp3",
+    "sha256": "b5880430546196d0225611535e45ec0d5c57656e43dcdfbfb588831111e0a0d4",
+    "lufs": -20.67,
+    "peak": -9.64
+  },
+  {
+    "file": "words/23202.mp3",
+    "sha256": "56d787ac463e2c80c5d517ebdcb4af2ef70da5a6aaa09640c2fcdf0002156a98",
+    "lufs": -19.47,
+    "peak": -5.75
+  },
+  {
+    "file": "words/23235.mp3",
+    "sha256": "d73ef15c16c3701fd0e168a10bd0672157d1f16c745061f0b2cfb4589a5fbaa5",
+    "lufs": -20.65,
+    "peak": -5.88
+  },
+  {
+    "file": "words/23299.mp3",
+    "sha256": "b7e17b604616d33fc7e46ce0dbeb59d98238474cd4daa36c8beec7e71291c6a4",
+    "lufs": -19.53,
+    "peak": -6.32
+  },
+  {
+    "file": "words/23380.mp3",
+    "sha256": "6bfe52e705670d45b2d7b507794f386e092759f2aff868e3b88703ff0d2a0994",
+    "lufs": -20.46,
+    "peak": -5.12
+  },
+  {
+    "file": "words/2341.mp3",
+    "sha256": "0de2cbcf266269ad615182128d07e47da872372e39f1a0227e8d7fcb548be263",
+    "lufs": -20.63,
+    "peak": -8.68
+  },
+  {
+    "file": "words/23501.mp3",
+    "sha256": "e9b079544aab5466c634d566491ea38dc0e0e132ef8e049409321588da96a001",
+    "lufs": -20.64,
+    "peak": -6.98
+  },
+  {
+    "file": "words/23599.mp3",
+    "sha256": "334198090c67889e3069979f8b2e169194b8452d28dee55145641760a6671713",
+    "lufs": -20.12,
+    "peak": -4.79
+  },
+  {
+    "file": "words/23729.mp3",
+    "sha256": "cbd2fa9bb27517c7a80ce9ecebd07b355d4f15a3b3b6d62579c31eeb2271ce68",
+    "lufs": -19.87,
+    "peak": -7.12
+  },
+  {
+    "file": "words/2381.mp3",
+    "sha256": "13f8fd7db58ef4ab27e0dc076fa1f1ae22755f89e1e4a33c2c55d384fd9a20e9",
+    "lufs": -20.65,
+    "peak": -10.58
+  },
+  {
+    "file": "words/23909.mp3",
+    "sha256": "17d24572438ed6a86d8fa38afdad1ea69c3a4208e26c8d561dbfab3d3ebf7d68",
+    "lufs": -20.5,
+    "peak": -8.6
+  },
+  {
+    "file": "words/24030.mp3",
+    "sha256": "da4d361f3356e7ad875d6f4106376e719b2cddb4b0885b707932666b045ace24",
+    "lufs": -19.52,
+    "peak": -4.62
+  },
+  {
+    "file": "words/241.mp3",
+    "sha256": "aadf028dea707e796f65c2f8c8347ff5b9cbbaf9cef8c3391bfd519061a27229",
+    "lufs": -19.9,
+    "peak": -7.79
+  },
+  {
+    "file": "words/2417.mp3",
+    "sha256": "d30f500c128cd1b300690c9792eadc09c003c847899af0d27cf7b6d938ed6031",
+    "lufs": -19.6,
+    "peak": -4.69
+  },
+  {
+    "file": "words/24185.mp3",
+    "sha256": "d6edc04cce7445975c0597c11c3f55d09e2086bebaf842184305cb08951229dd",
+    "lufs": -20.36,
+    "peak": -8.88
+  },
+  {
+    "file": "words/24520.mp3",
+    "sha256": "b6460d807cfd555837b249529a3c2ceb1d3ca17fb2ef21a6fe50d64e9df021f8",
+    "lufs": -20.43,
+    "peak": -4.83
+  },
+  {
+    "file": "words/24621.mp3",
+    "sha256": "2bcb89a6dec8fde7e86a033f5e3ba364b30d55c28f0acd803f455e0900555821",
+    "lufs": -20.59,
+    "peak": -7.61
+  },
+  {
+    "file": "words/24778.mp3",
+    "sha256": "28d9061cb571167842ae0d451a359465616cbe8eceeceafe38b8f5d3bab8e017",
+    "lufs": -19.71,
+    "peak": -5.89
+  },
+  {
+    "file": "words/24816.mp3",
+    "sha256": "2e96495ddebc3aee0c0742d0756760632881e267790ddf37de14801351075fc0",
+    "lufs": -20.69,
+    "peak": -6.02
+  },
+  {
+    "file": "words/24951.mp3",
+    "sha256": "8061fe7f9e7d50cdec430e9dd0420c0dc39bd27d759ccf5837fc062c888cad3b",
+    "lufs": -19.63,
+    "peak": -9.52
+  },
+  {
+    "file": "words/25102.mp3",
+    "sha256": "2cfd7ee36b383fb085d043310b1de0269107e9e011992ba63e35919c2b2b6321",
+    "lufs": -20.16,
+    "peak": -6.63
+  },
+  {
+    "file": "words/25125.mp3",
+    "sha256": "ac733eb5d89eddac408cdcdbbe9982f437148b65adbb503283764ee1b86da03c",
+    "lufs": -20.03,
+    "peak": -6.44
+  },
+  {
+    "file": "words/25334.mp3",
+    "sha256": "9776fe50b6f376c38a8197f0b4ce15e54ef1b1f0098263bfdad30f71a4dc8963",
+    "lufs": -19.56,
+    "peak": -8.37
+  },
+  {
+    "file": "words/25353.mp3",
+    "sha256": "2be5574a9420e6ea086d14c3b6e400d6a7a5f05ed7c7fa778a181e3894884bc9",
+    "lufs": -20,
+    "peak": -9.27
+  },
+  {
+    "file": "words/25363.mp3",
+    "sha256": "311b6993ded0db6e083c6adfff4644eb851454a5f97c9864b8a6fadde15db6c1",
+    "lufs": -20.63,
+    "peak": -6.35
+  },
+  {
+    "file": "words/25434.mp3",
+    "sha256": "77fe17c2cdd5354c022f8bbbdf12bc4650f28b011176b222e7163f80691107fe",
+    "lufs": -20.2,
+    "peak": -6.54
+  },
+  {
+    "file": "words/255.mp3",
+    "sha256": "f13b8ec24fe4ddc01938e2a4e1c2a5ecdc9ab155e63a344d96a00cf7797e8ae1",
+    "lufs": -20.52,
+    "peak": -8.37
+  },
+  {
+    "file": "words/25503.mp3",
+    "sha256": "563789230ffe11f25bda3bb96d7747fc7c2cf6e6fd5730c011fb3217527d7d53",
+    "lufs": -20.55,
+    "peak": -7.14
+  },
+  {
+    "file": "words/2553.mp3",
+    "sha256": "35eca362d282ed1381f795b96d365e393a394288243c4fd01282676febd1d35b",
+    "lufs": -19.48,
+    "peak": -4.71
+  },
+  {
+    "file": "words/25837.mp3",
+    "sha256": "3408bed799e33d2c5c7fe388e8d112547f2da537bf2ae602573158582fa25517",
+    "lufs": -20.19,
+    "peak": -7.11
+  },
+  {
+    "file": "words/26073.mp3",
+    "sha256": "9acf401d60622811e5c326ed1132dbff07a9b6e21b0177575ecd748f4b4b044d",
+    "lufs": -19.39,
+    "peak": -5.1
+  },
+  {
+    "file": "words/2676.mp3",
+    "sha256": "6983973e3b51af1e1ca91da4747b28d0efeff67907cf35796e1ffaf60f3e98d6",
+    "lufs": -19.9,
+    "peak": -8.97
+  },
+  {
+    "file": "words/2683.mp3",
+    "sha256": "e8241cdc01dce35abb43fd3506989e4c325615892562373e6e012b06f145e82d",
+    "lufs": -19.62,
+    "peak": -9.08
+  },
+  {
+    "file": "words/26867.mp3",
+    "sha256": "ae76ed9687e047ffb9a04f3ad4c3bb9027a29aa81d49c73d8268884c5535032c",
+    "lufs": -20.26,
+    "peak": -8.97
+  },
+  {
+    "file": "words/26910.mp3",
+    "sha256": "a75269f8cfe2353f0edc2e8daa37c2e0e330762b8b158b5564ccaa3f8991e775",
+    "lufs": -19.85,
+    "peak": -7.54
+  },
+  {
+    "file": "words/27160.mp3",
+    "sha256": "407316a50ea11abe0fb53b1268b46cfe7d505704dbde6cce11bb701e2ac724f4",
+    "lufs": -20.66,
+    "peak": -8.11
+  },
+  {
+    "file": "words/27220.mp3",
+    "sha256": "f7bb7f84039682f5dc45baef696613a6e4ebe00ee762523c07813ddc21da17a3",
+    "lufs": -20.44,
+    "peak": -9.96
+  },
+  {
+    "file": "words/27319.mp3",
+    "sha256": "533f8fc8e5e0ff7972cb781c7b1b3f01751c4d39df5bb7024f43da70e570c187",
+    "lufs": -20.37,
+    "peak": -4.04
+  },
+  {
+    "file": "words/27323.mp3",
+    "sha256": "bd7a0c8bbbb2e7d18fa83827bc7be36c0e4efbf23e68717bca807986fd14d182",
+    "lufs": -19.53,
+    "peak": -6.52
+  },
+  {
+    "file": "words/27325.mp3",
+    "sha256": "fa9fdd0c3a24dfa327939adc89e4d6857272240fab91cfa1a855ed45156cab5c",
+    "lufs": -19.72,
+    "peak": -2.9
+  },
+  {
+    "file": "words/27348.mp3",
+    "sha256": "d630c79ae2b5b528a19c76999ad9b430d885000f512b776b08df6e9b50b04240",
+    "lufs": -19.8,
+    "peak": -5.98
+  },
+  {
+    "file": "words/2742.mp3",
+    "sha256": "76d8f7ec96d72e2fc1e5b2a3a23aaaee4985f597cc2c9ae251b13e97b0a2fa43",
+    "lufs": -19.94,
+    "peak": -5.78
+  },
+  {
+    "file": "words/27658.mp3",
+    "sha256": "fa8b2bdffc99b2601d1af70b954ff12b4e198dd2b0ed7d148b02a60f487c1d4b",
+    "lufs": -20.52,
+    "peak": -8.19
+  },
+  {
+    "file": "words/27739.mp3",
+    "sha256": "c5a2b178fad35306980fcc2d78b08ff12ad7aa3665fb7852707e9406ffe8c7f8",
+    "lufs": -20.61,
+    "peak": -10.59
+  },
+  {
+    "file": "words/28.mp3",
+    "sha256": "8e3fafcf9a91805eee3eb99734574ff0af4c650a0ac76ba8b0a5cd3aac73ee25",
+    "lufs": -20.17,
+    "peak": -8.25
+  },
+  {
+    "file": "words/28212.mp3",
+    "sha256": "a6e2c5c1fbe0b391d6d8b39bbf847ff7a29ad0be91217b2a5c0f5e57e13da742",
+    "lufs": -20.31,
+    "peak": -8.53
+  },
+  {
+    "file": "words/28282.mp3",
+    "sha256": "b6f16bf8cfeddbfac8cd54df178eca5df83e97ed78fc469820d0109145a1ad96",
+    "lufs": -19.67,
+    "peak": -8.22
+  },
+  {
+    "file": "words/28283.mp3",
+    "sha256": "8d5cca27e77ac94dade7b9b9a7fabf9e13c25f047ba184f420ad897649ba01ff",
+    "lufs": -19.35,
+    "peak": -8.13
+  },
+  {
+    "file": "words/28383.mp3",
+    "sha256": "3162142e2cb3b370f46768d028f122a2e51a93c997adefd06e59648caf4cd481",
+    "lufs": -20.2,
+    "peak": -8.74
+  },
+  {
+    "file": "words/28434.mp3",
+    "sha256": "675bf33dce5f3dab5ed83dcf008e4dac1a2ef50adac7bfbb3b7f97b394372526",
+    "lufs": -20.64,
+    "peak": -11.11
+  },
+  {
+    "file": "words/28484.mp3",
+    "sha256": "51c77645c0ca1e8d66de79ce41ee864fa89fe6c7e00411567d6385d635551de7",
+    "lufs": -20.52,
+    "peak": -8.5
+  },
+  {
+    "file": "words/28565.mp3",
+    "sha256": "facbc81bc790de6d17ea98bff33239d2b8b72f96f30d7f76a76dc0e395258a6d",
+    "lufs": -19.3,
+    "peak": -5.07
+  },
+  {
+    "file": "words/28637.mp3",
+    "sha256": "fc35b093c5dc3b09c8e715b66c6e3247cfaf767dcdab2f77f903205df0ee9076",
+    "lufs": -20.08,
+    "peak": -9.07
+  },
+  {
+    "file": "words/288.mp3",
+    "sha256": "1e71706910a869a54692e3f5ef21cd6bb3e32f848134ecb4173ff088c389bb0f",
+    "lufs": -20.25,
+    "peak": -6.07
+  },
+  {
+    "file": "words/2891.mp3",
+    "sha256": "b875d9de3a32ab6bdb923848164fb944748b5854f48adec2137e70dfae71a789",
+    "lufs": -19.67,
+    "peak": -5.56
+  },
+  {
+    "file": "words/28917.mp3",
+    "sha256": "d67bb6f4d477b3790d5303667869af44c251fcdb794f68e59ae2c52f3de60c70",
+    "lufs": -19.68,
+    "peak": -5.03
+  },
+  {
+    "file": "words/29313.mp3",
+    "sha256": "26b8a15b54263df979fc7193635750f58f38ac79c266cbc05fbbd291bdcef151",
+    "lufs": -20.47,
+    "peak": -8.51
+  },
+  {
+    "file": "words/30.mp3",
+    "sha256": "804720192f10cdbfdbbacc891d630ff96ee4684d274fad1ea7debf5172b96f77",
+    "lufs": -19.75,
+    "peak": -6.02
+  },
+  {
+    "file": "words/30022.mp3",
+    "sha256": "18190268f1d60434f64a258378311ddc843ca235ecaa48c9794ae14b8344b0df",
+    "lufs": -19.69,
+    "peak": -8.91
+  },
+  {
+    "file": "words/3007.mp3",
+    "sha256": "260e19fcd63b5950a5552da405d2255c4f52e4df5594c6ffc9fdb6b9cce83c51",
+    "lufs": -20.62,
+    "peak": -7.55
+  },
+  {
+    "file": "words/30088.mp3",
+    "sha256": "ecddc02d3668bff48a4b8609915b40c13cbfe2f9cfff1d26f02bef822b5e0049",
+    "lufs": -19.84,
+    "peak": -8.08
+  },
+  {
+    "file": "words/30089.mp3",
+    "sha256": "316fdf6573eb9d2c40d263ef9b17a8e9e6da76c6f88c04ac609f1f8114f4da1f",
+    "lufs": -19.89,
+    "peak": -9.5
+  },
+  {
+    "file": "words/302.mp3",
+    "sha256": "fbb3d679e2b759b4d6de2ea02fa8655cbe980a4bf7188ca833f83f86a2d2a2cb",
+    "lufs": -19.54,
+    "peak": -6.91
+  },
+  {
+    "file": "words/30236.mp3",
+    "sha256": "83d8527eb8d2cba5dc499174c71c6fecab2733ce737f0d81299ee5f1a480cf82",
+    "lufs": -19.61,
+    "peak": -7.08
+  },
+  {
+    "file": "words/30351.mp3",
+    "sha256": "0745ee3bf221879f281902510375e07b3619a9386cd4ff9c4bd71917ba77fe42",
+    "lufs": -19.41,
+    "peak": -8.45
+  },
+  {
+    "file": "words/30423.mp3",
+    "sha256": "6e568b3f7832dfb581086d62582dc757b6ee548b64fc6da7d53ef3313fcece46",
+    "lufs": -20.46,
+    "peak": -8.43
+  },
+  {
+    "file": "words/30490.mp3",
+    "sha256": "ca68eb7a6768825aa356c571729e9a5a378526e1001e4af82046da0e97b1dfdf",
+    "lufs": -19.76,
+    "peak": -8.91
+  },
+  {
+    "file": "words/30493.mp3",
+    "sha256": "91d9d8e1ae5f29180d4817c07cb38ff60b95e051b16244795aa0088e70074a16",
+    "lufs": -20.64,
+    "peak": -8.9
+  },
+  {
+    "file": "words/3058.mp3",
+    "sha256": "85317a87aacb5cbe768bd0398220afa6d2adc7a2e61f871018fd0da8f97379b8",
+    "lufs": -20.45,
+    "peak": -7.37
+  },
+  {
+    "file": "words/30808.mp3",
+    "sha256": "a893bbda96650f20e5f58d1eb5cda092916a67e4e4818d87d9e7dbdd220cdc9a",
+    "lufs": -19.73,
+    "peak": -7.65
+  },
+  {
+    "file": "words/30862.mp3",
+    "sha256": "bd2d3f2840c4ec2ad9214a6a503560b54a0aa7f21ac13b81e4e6e5b400fbc04a",
+    "lufs": -19.34,
+    "peak": -5.28
+  },
+  {
+    "file": "words/31039.mp3",
+    "sha256": "0f9583909ac9d3c25f188362c3f3c6e5dc3d94ea247561c3e3d636b7896b1125",
+    "lufs": -19.78,
+    "peak": -4.99
+  },
+  {
+    "file": "words/31227.mp3",
+    "sha256": "853a110510fd4fbb66e51608947fd8edee78ed51f4fcb32a8b3d20154cf26054",
+    "lufs": -20.14,
+    "peak": -9.82
+  },
+  {
+    "file": "words/31342.mp3",
+    "sha256": "c4d58f3f8de6b75663ef298ac7ab052a7e76d2ba7ed4325fdc97c3b8344ade13",
+    "lufs": -20.01,
+    "peak": -9.7
+  },
+  {
+    "file": "words/3140.mp3",
+    "sha256": "c971ba655b1fce499ca42a43bbf4ac52ed0542d16d418f138cefa180ea9b27b2",
+    "lufs": -20.03,
+    "peak": -7.19
+  },
+  {
+    "file": "words/31400.mp3",
+    "sha256": "ab1217df044b09258b94596274f8e55a0dc5427c70960b0bb85a491521c7d490",
+    "lufs": -19.78,
+    "peak": -10.96
+  },
+  {
+    "file": "words/31655.mp3",
+    "sha256": "4e21ad27bee7541dc1c6f42ec81a4286ad5826a3936d5cac875e55fe661bb7b5",
+    "lufs": -19.37,
+    "peak": -7.79
+  },
+  {
+    "file": "words/31747.mp3",
+    "sha256": "f724ca886f402623cad94f3813bf24cd912e5831af179ae1742d442b39acea4e",
+    "lufs": -20.51,
+    "peak": -7.98
+  },
+  {
+    "file": "words/31899.mp3",
+    "sha256": "6abfc159c130979ce704e175affbd2df0c96a2a4bab87c6b236f02ff07aaca02",
+    "lufs": -20.01,
+    "peak": -6.27
+  },
+  {
+    "file": "words/32150.mp3",
+    "sha256": "a2090a570f08d62d2f5c9c538cb3ecebc7248ac4b3c1da8039a7b4575916aa85",
+    "lufs": -20.02,
+    "peak": -8.98
+  },
+  {
+    "file": "words/32151.mp3",
+    "sha256": "99a074f17ef40ebb6e52a332b0a8b410dd74e161c0f493c7fd36e47c0d2e4a84",
+    "lufs": -20.56,
+    "peak": -9.17
+  },
+  {
+    "file": "words/32589.mp3",
+    "sha256": "6752667ea6901c9fe5121ef582cdef4237b8ebf611a5c9f0df66942eb927bc4b",
+    "lufs": -20.37,
+    "peak": -8.91
+  },
+  {
+    "file": "words/32618.mp3",
+    "sha256": "8c6d1b584c957f63350cbef8d4974356202fc69d0bb278369a9c4cee9e99fa8b",
+    "lufs": -20.15,
+    "peak": -7.96
+  },
+  {
+    "file": "words/32619.mp3",
+    "sha256": "7e6df7bc569ea61d3bdcf6d05cae5b933ef452947ab3a64c637f7e327c515c7c",
+    "lufs": -19.45,
+    "peak": -8.49
+  },
+  {
+    "file": "words/32679.mp3",
+    "sha256": "74a53fe6194ef7c52a7ec06b8afc60424ae618c0b72b8f9ceb20b2d900b65e83",
+    "lufs": -20.18,
+    "peak": -8.25
+  },
+  {
+    "file": "words/33018.mp3",
+    "sha256": "7ecd094aa5cd5d59459da38c316c7bd331fe78a095859a1011bd77b2fefd14b8",
+    "lufs": -20.17,
+    "peak": -9.23
+  },
+  {
+    "file": "words/33602.mp3",
+    "sha256": "8f29119b0a76738aab036550bbc4630865c81feb53c05779f97f468df410262b",
+    "lufs": -20.73,
+    "peak": -7.91
+  },
+  {
+    "file": "words/33676.mp3",
+    "sha256": "20f2c5df720daef5e6c366cc0a7a64942a9591e136c5f6420a0bc0e25f869d3b",
+    "lufs": -19.68,
+    "peak": -7.42
+  },
+  {
+    "file": "words/33748.mp3",
+    "sha256": "b4920840e9c0128c37afa1a4ef6da974b3690d0122c7bc373bbf816d60aab936",
+    "lufs": -19.53,
+    "peak": -8.3
+  },
+  {
+    "file": "words/33765.mp3",
+    "sha256": "497e408522a9c600ad357def1b5ee42a200fbf11ed26a7f592f4496ee55fc7df",
+    "lufs": -20.01,
+    "peak": -11.03
+  },
+  {
+    "file": "words/33790.mp3",
+    "sha256": "53b51caf755e8a1029e4e0da979e786a5d88a3d5be607ea11a0ec5d6838187fb",
+    "lufs": -20.1,
+    "peak": -10.69
+  },
+  {
+    "file": "words/34209.mp3",
+    "sha256": "a4783a146bd10597fdddf005dacecdefdb983923a6441bbc2e726ea8471d2966",
+    "lufs": -19.73,
+    "peak": -6.79
+  },
+  {
+    "file": "words/34665.mp3",
+    "sha256": "f72e3af2c12375c0645fce48d33905632781937ebc8d1e920c9e03f0ccc34476",
+    "lufs": -20.06,
+    "peak": -10.47
+  },
+  {
+    "file": "words/34666.mp3",
+    "sha256": "745d4d78376e27cfbf1d487f66f8e3b06a459ccfeb4c1e727f6dfea2693a9cb5",
+    "lufs": -20.24,
+    "peak": -10.23
+  },
+  {
+    "file": "words/34944.mp3",
+    "sha256": "a62117cdb80897c28c01a647e34717d07b2d03543a6cc6e34da9ddf20e95a401",
+    "lufs": -20.08,
+    "peak": -6.75
+  },
+  {
+    "file": "words/34973.mp3",
+    "sha256": "e5e02e28ebb0532a6c6fa8c125ec8ad99730a1b2d3ed10795ca90c023c048e88",
+    "lufs": -19.73,
+    "peak": -3.7
+  },
+  {
+    "file": "words/34980.mp3",
+    "sha256": "006c3b5e18b950ccd1d12e6f40abb29212e25640d5b3bf72c474ad5eaeaf7817",
+    "lufs": -20.64,
+    "peak": -8.6
+  },
+  {
+    "file": "words/35000.mp3",
+    "sha256": "ff1c9228af72846d873c862c6404d7c99b9ad436fe7ed804310c269dc47bc712",
+    "lufs": -19.85,
+    "peak": -10.23
+  },
+  {
+    "file": "words/3559.mp3",
+    "sha256": "1e799f6adaf825547388cf52a904b4ea5b9897b8b3ce5529fbb2beb5fb318d18",
+    "lufs": -20.54,
+    "peak": -7.66
+  },
+  {
+    "file": "words/35622.mp3",
+    "sha256": "b2cfde9b121c8a09e0c97665b47687e304a4c4bb68b6a231577b9987dfb7a8d9",
+    "lufs": -19.55,
+    "peak": -7.87
+  },
+  {
+    "file": "words/35635.mp3",
+    "sha256": "6d61e840c4f880445bc37f66a191c44577c417ac0b5eecdcda724896c42314ea",
+    "lufs": -19.53,
+    "peak": -6.79
+  },
+  {
+    "file": "words/35638.mp3",
+    "sha256": "a4d75429b1561bca61aba6b733676671656fb14fb5b39f84005d871c45bfbb03",
+    "lufs": -20.37,
+    "peak": -8.27
+  },
+  {
+    "file": "words/35704.mp3",
+    "sha256": "e1386f3351d79fa53adecdae40f573248056cc521ab751f34a9af0a6df74ef6f",
+    "lufs": -19.31,
+    "peak": -10.24
+  },
+  {
+    "file": "words/35706.mp3",
+    "sha256": "2a5e4f8efbee7c422f43a067985ac8f487c4e6cd16d4831c6a38a63077891b28",
+    "lufs": -20.07,
+    "peak": -8.89
+  },
+  {
+    "file": "words/35722.mp3",
+    "sha256": "6bdf7dd1d6d6a47087b13354db371ee27c4e63a3e63c22dea701cf50875344ae",
+    "lufs": -19.61,
+    "peak": -7
+  },
+  {
+    "file": "words/35999.mp3",
+    "sha256": "7f4ba9b36ca6891c5c12315822032264e8de18a29c90f04ffaefa4bfd693b86b",
+    "lufs": -20.29,
+    "peak": -8.35
+  },
+  {
+    "file": "words/36009.mp3",
+    "sha256": "4e9a165f7274f44ac0092625fa23a48fa39bc6e6aadd27ac7daa3939dcfb4fe5",
+    "lufs": -19.62,
+    "peak": -8.15
+  },
+  {
+    "file": "words/36281.mp3",
+    "sha256": "688377371d85098019750fec1436b0edd87644e946a94cc60cfa8383d61603be",
+    "lufs": -19.38,
+    "peak": -6.85
+  },
+  {
+    "file": "words/3643.mp3",
+    "sha256": "00eb70ca84871c1591d7a1534e986ea94a618cba209ff782b93e4184e23ac5b9",
+    "lufs": -19.71,
+    "peak": -7.77
+  },
+  {
+    "file": "words/3644.mp3",
+    "sha256": "93eaeb70329cd7baacfb57cd4a6ce66cccc1debf842103aea4aa3390f284852b",
+    "lufs": -20.6,
+    "peak": -9.02
+  },
+  {
+    "file": "words/3673.mp3",
+    "sha256": "e96b3d45f652400afd5e4b36601e736adfaebae13630bf46135d3c2cdfe87042",
+    "lufs": -20.01,
+    "peak": -8.6
+  },
+  {
+    "file": "words/3767.mp3",
+    "sha256": "dea393303589a643df8d556d6d51f610ded1ae4ec3092629023e2ad3cfdc8112",
+    "lufs": -20.01,
+    "peak": -6.31
+  },
+  {
+    "file": "words/3979.mp3",
+    "sha256": "ae4273fd1fb9930f6afc8c155da359be03950337368de0ad31e48daa5b37a250",
+    "lufs": -20.33,
+    "peak": -7.79
+  },
+  {
+    "file": "words/4056.mp3",
+    "sha256": "cbe704f4157c9dc06ed0f174ba14ef9d32d7a61f0923348ebb6d658c54980930",
+    "lufs": -20.69,
+    "peak": -8.87
+  },
+  {
+    "file": "words/413.mp3",
+    "sha256": "bd3fd8d060aab60d976894802cf3937dd89861f24dd017a61505b57b4d7d4666",
+    "lufs": -20.54,
+    "peak": -6.06
+  },
+  {
+    "file": "words/4484.mp3",
+    "sha256": "40ec722aee5052c241ae8df220ffe17b90646d1fa93092f2cc4c082015e5888b",
+    "lufs": -19.72,
+    "peak": -7.59
+  },
+  {
+    "file": "words/4492.mp3",
+    "sha256": "78c2575d2ce608151da38d6b28ec3c5cb4a7a939bf06efc2d361b11f92c31efa",
+    "lufs": -20.75,
+    "peak": -7.92
+  },
+  {
+    "file": "words/4493.mp3",
+    "sha256": "47618698018f2cc487e1e7c2b7f067c0dce0a4b6e7104ea7f35265227327d397",
+    "lufs": -20.5,
+    "peak": -10.26
+  },
+  {
+    "file": "words/4496.mp3",
+    "sha256": "734f575a867abf27499585b5adcb3c8dc1c8d9bc4b09d3efa893791a2256b274",
+    "lufs": -19.25,
+    "peak": -8.92
+  },
+  {
+    "file": "words/4873.mp3",
+    "sha256": "2fb7bf30234058fe8c1fcbc6d6d6fcefbf35c749368ef27b2c79b719f5f8219c",
+    "lufs": -20.55,
+    "peak": -8.38
+  },
+  {
+    "file": "words/4930.mp3",
+    "sha256": "d20b231edcccc1278e4802cc4b6f90bf561d49061a3b0107d30adc87a6bef8ef",
+    "lufs": -19.85,
+    "peak": -8.35
+  },
+  {
+    "file": "words/4957.mp3",
+    "sha256": "1c160bd1e58c63a0dfa09b5178e886013a121b9c3b1a4fc8267a1132fcd9fab1",
+    "lufs": -19.94,
+    "peak": -7.68
+  },
+  {
+    "file": "words/5014.mp3",
+    "sha256": "8b769be83b7b5d69b33d2b1c61d573489c0d70d2f5259ddace9732dd90b137fc",
+    "lufs": -19.98,
+    "peak": -8.57
+  },
+  {
+    "file": "words/5045.mp3",
+    "sha256": "c3ec8bab11273a5155be35bc94b9bd3bc4c1eb4247f8fa5e1ad9d782bd2dd0ba",
+    "lufs": -19.29,
+    "peak": -3.67
+  },
+  {
+    "file": "words/528.mp3",
+    "sha256": "bd5138a9c5bd9994486338596447c7a57419459f01a5e6dff942e5863fbf3ba2",
+    "lufs": -20.3,
+    "peak": -5.5
+  },
+  {
+    "file": "words/5382.mp3",
+    "sha256": "1b31b98864fb686ee3b44e457d06e989cd6b6a6c1a8c4d104a32b00ac9171543",
+    "lufs": -19.63,
+    "peak": -7.4
+  },
+  {
+    "file": "words/5451.mp3",
+    "sha256": "5cd209d1bedc0bf8963fb67fb78f1d673fc7fea3dfdd02c403e5f7fe080b3555",
+    "lufs": -20.57,
+    "peak": -6.38
+  },
+  {
+    "file": "words/5485.mp3",
+    "sha256": "db05f1dc43a783cd6499523b727a127a53c2bdee20c4cf1ba391b8b7176415a8",
+    "lufs": -19.3,
+    "peak": -6.25
+  },
+  {
+    "file": "words/5565.mp3",
+    "sha256": "e2f8370c233f2b49ba5d7e535dd32a2585c3029435260118d1d8669e8ccff491",
+    "lufs": -19.25,
+    "peak": -7.55
+  },
+  {
+    "file": "words/560.mp3",
+    "sha256": "f0ca517b32716e7585725df283dfecff917eb916dca74b50b7f0947f5807addc",
+    "lufs": -20.75,
+    "peak": -8.31
+  },
+  {
+    "file": "words/5731.mp3",
+    "sha256": "aab67e25ae22a508115b83e7beb5007e5efbeb754adc7be735a2a81f1dff0098",
+    "lufs": -19.41,
+    "peak": -6.34
+  },
+  {
+    "file": "words/5791.mp3",
+    "sha256": "f7762d2a14736d11c2200f635ce4661ca0342ce27271c40ac89c4d0229f0b112",
+    "lufs": -20.1,
+    "peak": -6.71
+  },
+  {
+    "file": "words/5909.mp3",
+    "sha256": "54e07b1774c623a4d0943dcf4ee79cf3702d8909e884527395f565ea4ccaad16",
+    "lufs": -19.59,
+    "peak": -4.92
+  },
+  {
+    "file": "words/6034.mp3",
+    "sha256": "69e2604adaf2ec7bb01f358a612a11350bb8d77d482938b1ab0da4b0e34bebc6",
+    "lufs": -20.15,
+    "peak": -8.43
+  },
+  {
+    "file": "words/607.mp3",
+    "sha256": "46515b945b76da2b6fb1e2f597e3019f9a3fe06727e072f931b4ec5c7f52c5c4",
+    "lufs": -19.63,
+    "peak": -8.02
+  },
+  {
+    "file": "words/6334.mp3",
+    "sha256": "9ffc935e37953e887ae0d855d39e3bacd7fe8dce2daf3c969a3979632d413afa",
+    "lufs": -19.79,
+    "peak": -1.94
+  },
+  {
+    "file": "words/6457.mp3",
+    "sha256": "c3a2a72908036167f3965db96bdbc95a20e698683e27ea88e2b9243f92f14632",
+    "lufs": -20.41,
+    "peak": -4.41
+  },
+  {
+    "file": "words/6505.mp3",
+    "sha256": "05923444d9e3d687150f929c7403d8edf293d46a0bfdf004d81bb8f5f9958f22",
+    "lufs": -19.57,
+    "peak": -6.22
+  },
+  {
+    "file": "words/6509.mp3",
+    "sha256": "a84b75b92cc5dbbd39a7d67a9eb6f521895fd645fc5f8096052730a1ece1df00",
+    "lufs": -20.72,
+    "peak": -6.46
+  },
+  {
+    "file": "words/6511.mp3",
+    "sha256": "aff5a6f49fc12ca5afa9258480ceff5ad24f97ddfd00bf45b68a63962d92e079",
+    "lufs": -19.7,
+    "peak": -3.45
+  },
+  {
+    "file": "words/6583.mp3",
+    "sha256": "eb8377b831d273bf9a89c03cb3aec46cfcb4c69ccd07f20913ac99028fc2a6f3",
+    "lufs": -19.62,
+    "peak": -6.23
+  },
+  {
+    "file": "words/6584.mp3",
+    "sha256": "a677a8ac53f06dc605ebe203be194196f675179e7c3c120fefa2dd80b9239307",
+    "lufs": -20.58,
+    "peak": -9.97
+  },
+  {
+    "file": "words/6587.mp3",
+    "sha256": "cf1b7fc4f8b50997008f6603b6afea3c4567d86cd4aeaf1a1302d502ca01421e",
+    "lufs": -19.34,
+    "peak": -4.45
+  },
+  {
+    "file": "words/6618.mp3",
+    "sha256": "9cb8c57cacbee2cb9c26cf799b42fdae33bc04a5779a7cd20accb6668f8bfb9d",
+    "lufs": -19.57,
+    "peak": -3.15
+  },
+  {
+    "file": "words/6641.mp3",
+    "sha256": "9c8f928c967d8d8dad7d0b1ef1ad198108fec04ce81b26533b35f135df5688a3",
+    "lufs": -20.6,
+    "peak": -9.85
+  },
+  {
+    "file": "words/6776.mp3",
+    "sha256": "d7b8771451cd9b52487cd51cca47c9916eda0415c393722e7d728d8c1cd3c571",
+    "lufs": -19.38,
+    "peak": -4.63
+  },
+  {
+    "file": "words/6887.mp3",
+    "sha256": "05332ce0e0084f5142eb212030a2c249ad8270d9585867501ddb2a66c161d5e9",
+    "lufs": -20.01,
+    "peak": -7.95
+  },
+  {
+    "file": "words/6895.mp3",
+    "sha256": "c91a6892de30eb7d2b050d133bf96f700888a87b45917c4f784e508172cc5e18",
+    "lufs": -20.33,
+    "peak": -4.76
+  },
+  {
+    "file": "words/7051.mp3",
+    "sha256": "62bfe68bd18bf2c7d577853c33a63ea77e87f69a2c1aabbc6652dc1c992a7fee",
+    "lufs": -20.42,
+    "peak": -7.39
+  },
+  {
+    "file": "words/719.mp3",
+    "sha256": "14ae5e70ae58be8ff2208411dd270f84c04102c5369bf52962fc7f97d209856a",
+    "lufs": -19.5,
+    "peak": -7.63
+  },
+  {
+    "file": "words/7339.mp3",
+    "sha256": "394e04bcdc3a850430e5955e77c84e960fc2d6e4961aea67e7df4b03d102a272",
+    "lufs": -19.27,
+    "peak": -7.46
+  },
+  {
+    "file": "words/7367.mp3",
+    "sha256": "adb5f816c1b993d822edfbbe7b285627d7a312e6c33e4a163c3aa4c354cae56c",
+    "lufs": -20.73,
+    "peak": -8.26
+  },
+  {
+    "file": "words/7373.mp3",
+    "sha256": "7adbfe5fc2a83104952176e600b6c80f7e33005c23b72277a6b7e29e42686a49",
+    "lufs": -20.46,
+    "peak": -10.34
+  },
+  {
+    "file": "words/7490.mp3",
+    "sha256": "275bacb27e841e3614b6ca5d625c17054a5c08cea8433ac7f645972ab02ea319",
+    "lufs": -20.41,
+    "peak": -8.01
+  },
+  {
+    "file": "words/7495.mp3",
+    "sha256": "0506c3604dccdf622760882574115f77505bdc82da6dbba4df1833dede09c10b",
+    "lufs": -19.95,
+    "peak": -7.76
+  },
+  {
+    "file": "words/7565.mp3",
+    "sha256": "eaaeb717d63573739c03e65c013817f92d138e547f6d3bfbcc68e73de328daba",
+    "lufs": -20.09,
+    "peak": -7.58
+  },
+  {
+    "file": "words/7566.mp3",
+    "sha256": "8d9af424b211be88e9da36184f3a0149630901af60f75861cd532c5e3aeabab7",
+    "lufs": -19.47,
+    "peak": -5.09
+  },
+  {
+    "file": "words/7592.mp3",
+    "sha256": "f1ba3127bd52ce49c2cbbb6ebe98134687b04ca9ab057085ba98d157ea94df40",
+    "lufs": -19.39,
+    "peak": -3.99
+  },
+  {
+    "file": "words/7738.mp3",
+    "sha256": "0a1ddb7a72f4c96a8c305d21134ac9cfcd8ab69fdefe9aa880eb97b367e3badb",
+    "lufs": -19.69,
+    "peak": -5.07
+  },
+  {
+    "file": "words/8106.mp3",
+    "sha256": "d624c8ea3e470d0ae293983b45d0f5d263fe5ce6684fe91c78eec7a1fe82b1ff",
+    "lufs": -19.81,
+    "peak": -8.53
+  },
+  {
+    "file": "words/812.mp3",
+    "sha256": "05358a33baf6fa4915e081a50118e4056e96f39763ec80fcee46c77cc5dccee8",
+    "lufs": -20.51,
+    "peak": -6.22
+  },
+  {
+    "file": "words/8135.mp3",
+    "sha256": "60f29e3db37c95dbbf9920b08dfb3d193f7e723ee3204c6e1066f3d58a780442",
+    "lufs": -20.73,
+    "peak": -7.72
+  },
+  {
+    "file": "words/8213.mp3",
+    "sha256": "c3a5dfe180b695ff04c33762851894e61539dd0cf171d230ce705a0f98b2f23c",
+    "lufs": -20.66,
+    "peak": -7.17
+  },
+  {
+    "file": "words/8287.mp3",
+    "sha256": "7136d775c418990b946dd160e1e9d266753d5e2698420fe0bd8a1b306b682506",
+    "lufs": -20.5,
+    "peak": -7.62
+  },
+  {
+    "file": "words/8288.mp3",
+    "sha256": "066be21029013a780df3925397bab91812c9ae27be54fc195d3cfd758516fec0",
+    "lufs": -20.29,
+    "peak": -7.83
+  },
+  {
+    "file": "words/8354.mp3",
+    "sha256": "5299f073df73b2f357af5f325138700c2f64ba85ef6fd8760caea693bbb36db9",
+    "lufs": -20.18,
+    "peak": -6.39
+  },
+  {
+    "file": "words/8363.mp3",
+    "sha256": "7dc25e07c1b87282631a2d069dfa80c9ad7e2424cd0d6bdb13956a69f7be1eeb",
+    "lufs": -19.46,
+    "peak": -4.59
+  },
+  {
+    "file": "words/8384.mp3",
+    "sha256": "4ef0cc736ee7276a9f27542ac5fe1bbc5a581951b4226f950581558145c72741",
+    "lufs": -20.5,
+    "peak": -4.47
+  },
+  {
+    "file": "words/8385.mp3",
+    "sha256": "f7da546c7965db1d15d7d81d10165235c21af3ee23abb4c613d1edd80cf0f3e9",
+    "lufs": -20.2,
+    "peak": -4.48
+  },
+  {
+    "file": "words/8562.mp3",
+    "sha256": "c97f4a8bb0ce9af2075e043b539ebae29f87a008c7b9284da160794428797341",
+    "lufs": -19.67,
+    "peak": -8.13
+  },
+  {
+    "file": "words/8661.mp3",
+    "sha256": "758acacae7cf490d17fe081028c1b818e55d01d73b613793655879d15f7bad3e",
+    "lufs": -20.53,
+    "peak": -6.71
+  },
+  {
+    "file": "words/8929.mp3",
+    "sha256": "2e45b438071f1818f2bff5b5ef9effa35f0926e210024d523276bdbcab2a793e",
+    "lufs": -19.94,
+    "peak": -6.28
+  },
+  {
+    "file": "words/8931.mp3",
+    "sha256": "a8186b06455ce5a0aa2e4d3b7e4821d63ee06382edde2d6da553eeacd38a69cd",
+    "lufs": -19.96,
+    "peak": -6.54
+  },
+  {
+    "file": "words/9461.mp3",
+    "sha256": "aeaaa35555b51781c8461790537c7f796b3e1dd3b1b5f37ce8223c28912f3fa4",
+    "lufs": -19.26,
+    "peak": -9.58
+  },
+  {
+    "file": "words/9464.mp3",
+    "sha256": "5d0b0f93ec20fbb21f4e8cad3512c3098d25c6bc2c5fa2ccbba7d4df08d929d7",
+    "lufs": -20.64,
+    "peak": -7.54
+  },
+  {
+    "file": "words/9468.mp3",
+    "sha256": "7c1adf7d24644f94789216d597f5c41feb1f6622dd652d241a861de152783f70",
+    "lufs": -20.61,
+    "peak": -10.03
+  },
+  {
+    "file": "words/9931.mp3",
+    "sha256": "721be29547503ad23935ec29e7761f0b9e7de1a04a29badfb804bb7d59038108",
+    "lufs": -20.32,
+    "peak": -7.37
+  },
+  {
+    "file": "words/9988.mp3",
+    "sha256": "f72bcfe8a5bbacc796dbd1f9710eadb9b4197149b64461fa2b00fa6956f646be",
+    "lufs": -20.46,
+    "peak": -7.9
+  }
+]

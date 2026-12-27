@@ -67,6 +67,96 @@ const firstScript: Plugin = {
   },
 };
 
+/**
+ * The gold drawing while Waymark opens (#1599, src/core/opening/): on the app's page only, its
+ * styles first in the head, its markup beside #root (React clears what is inside), and the app's
+ * stylesheet after it, so the drawing paints without waiting for that. Nothing inline: the
+ * content-security rules refuse it.
+ */
+const opening: Plugin = (() => {
+  const file = (name: string) => readFileSync(`src/core/opening/${name}`, 'utf8');
+  let build = false;
+  // theme.css's own lines for the page's text size and the small corner: it says each once, and
+  // the drawing comes first.
+  const fromTheme = () => {
+    const theme = readFileSync('src/core/theme.css', 'utf8');
+    const lines = [/^\s*(font-size: [^;]+;)/, /^\s*(--radius-small: [^;]+;)/].map((of) => {
+      const line = new RegExp(`^:root \\{[^}]*?${of.source}`, 'm').exec(theme)?.[1];
+      if (!line) throw new Error(`No :root line for ${of.source} in src/core/theme.css`);
+      return line;
+    });
+    return `:root { ${lines.join(' ')} }\n`;
+  };
+  return {
+    name: 'opening',
+    configResolved(config) {
+      build = config.command === 'build';
+    },
+    buildStart() {
+      if (!build) return; // the dev server serves the file as it is
+      this.emitFile({
+        type: 'asset',
+        name: 'opening.css',
+        source: (fromTheme() + file('opening.css'))
+          .replace(/\/\*[\s\S]*?\*\//g, '')
+          .replace(/\s+/g, ' '),
+      });
+    },
+    // The dev server’s copy of the same.
+    transform(code, id) {
+      if (!build && id.split('?')[0]?.endsWith('/core/opening/opening.css'))
+        return fromTheme() + code;
+    },
+    transformIndexHtml: {
+      order: 'post',
+      handler(html, { bundle }) {
+        if (!html.includes('<div id="root"></div>')) return html;
+        const built = Object.values(bundle ?? {}).find(
+          (f) => f.type === 'asset' && f.names.includes('opening.css'),
+        );
+        const href = built ? `/${built.fileName}` : '/src/core/opening/opening.css';
+        const app = html.match(/[ \t]*<link rel="stylesheet"[^>]*>\n?/g) ?? [];
+        return app
+          .reduce((page, link) => page.replace(link, ''), html)
+          .replace('<title>', () => `<link rel="stylesheet" href="${href}">\n    <title>`)
+          .replace(
+            '<div id="root"></div>',
+            () => `<div id="root"></div>\n    ${file('opening.html').trim()}\n${app.join('')}`,
+          );
+      },
+    },
+  };
+})();
+
+/**
+ * Puts `wholeFirst` (core/loadAgain.ts) around the helper Vite runs every import() through, which
+ * alone has the list of a part's files (#1612). A Vite that renames either fails the build.
+ */
+const wholeParts = (): Plugin => {
+  const helper = '\0vite/preload-helper.js';
+  const made = 'export const __vitePreload = ';
+  let wrapped = false;
+  return {
+    name: 'whole-parts',
+    apply: 'build',
+    transform(code, id) {
+      if (id !== helper) return;
+      if (!code.includes(made) || !code.includes('const assetsURL = '))
+        this.error('Vite’s preload helper has changed: see wholeParts in vite.config.ts');
+      wrapped = true;
+      return {
+        code: `import { wholeFirst } from ${JSON.stringify(resolve('src/core/loadAgain.ts'))};
+${code.replace(made, 'const vitePreload = ')}
+export const __vitePreload = wholeFirst(vitePreload, assetsURL);`,
+        map: null,
+      };
+    },
+    buildEnd(error) {
+      if (!error && !wrapped) this.error('Vite’s preload helper wasn’t found: see wholeParts');
+    },
+  };
+};
+
 // A regular responsive website: no PWA plugin, no service worker (ADR 0005).
 export default defineConfig({
   // The error log says which release a crash came from (ADR 0058).
@@ -75,6 +165,8 @@ export default defineConfig({
     react(),
     { name: 'site-url', transformIndexHtml: (html) => html.replaceAll('%SITE%', siteUrl()) },
     firstScript,
+    opening,
+    wholeParts(),
   ],
   build: {
     // A small lit cut-out would otherwise be written into the startup script as text, and so would a

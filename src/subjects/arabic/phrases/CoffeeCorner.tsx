@@ -7,6 +7,7 @@ import { endsSentence, longChoices, seeded } from '../lesson/questions.ts';
 import { useAudio } from '../lesson/useAudio.ts';
 import { SoundNotice } from '../lesson/Sound.tsx';
 import { useSound, type Play } from '../lesson/useSound.ts';
+import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
 import { DECK } from '../words.ts';
 import {
   PHRASE_SETS,
@@ -29,6 +30,8 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { lessonNow } from '../../../core/pause.ts';
 import { NoDeck } from '../NoDeck.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 /** Due phrases from earlier sets mixed into a session. */
 const REVIEWS = 5;
@@ -75,6 +78,7 @@ type Stage =
 export function CoffeeCorner({ api }: { api: SubjectApi }) {
   const replay = usePlayingAgain() !== null;
   const before = useDoneBefore();
+  const afresh = useAfresh();
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [all, setAll] = useState<Phrase[][] | null>(null);
   const [due, setDue] = useState<string[]>([]);
@@ -136,6 +140,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
 
   const pool = all.flat();
   const begin = (seed: number) => {
+    if (afresh()) return;
     setStarted(lessonNow());
     setStage({
       kind: 'understand',
@@ -211,13 +216,14 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
   const current = stage.kind === 'understand' ? stage.questions[stage.index] : undefined;
   return (
     <section className="lesson arabic" aria-label="Coffee corner">
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your session couldn’t be saved. Check your connection and try again.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
       {stage.kind === 'start' && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">
@@ -238,7 +244,12 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
             {!(before && phrases.every((p) => progress.phrasesMet.includes(p.id))) && (
               <Button
                 kind={phrases.every((p) => progress.phrasesMet.includes(p.id)) ? 'plain' : 'main'}
-                onClick={() => setStage({ kind: 'meet', index: 0 })}
+                onClick={() => {
+                  // At large text the card’s “Next” comes under a second tap (#1412).
+                  guardTap();
+                  if (afresh()) return;
+                  setStage({ kind: 'meet', index: 0 });
+                }}
               >
                 Meet the phrases
               </Button>
@@ -356,7 +367,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
           </p>
           <p className="arabic__xp">+{coffeeXp(stage.marks, stage.said.length, stage.passed)} XP</p>
           <NextStep onHere={() => setStage({ kind: 'start' })} />
-          <Button onClick={() => setStage({ kind: 'start' })}>Another round</Button>
+          <Button onClick={() => afresh() || setStage({ kind: 'start' })}>Another round</Button>
         </div>
       )}
     </section>
@@ -440,6 +451,10 @@ function Understand({
   const sound = useSound(rawPlay);
   const { play } = sound;
   const [picked, setPicked] = useState<string | null>(null);
+  // “Next” takes the focus: not for the Enter that answered, still held (#1412).
+  useEffect(() => {
+    if (picked !== null) guardPage(true);
+  }, [picked]);
   const { phrase } = question;
   const deaf = picked === null && sound.deaf([phrase.audio]);
   useEffect(() => {

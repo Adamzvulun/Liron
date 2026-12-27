@@ -20,10 +20,12 @@ import {
   type ShadowLine,
 } from './shadow.ts';
 import { usePlayer } from './usePlayer.ts';
+import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { moveFocus } from '../../../core/ui/screenFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { NoDeck } from '../NoDeck.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 
 type Judged = { line: ShadowLine; judgement: Judgement };
 type Player = ReturnType<typeof usePlayer>;
@@ -89,11 +91,7 @@ export function Shadowing({
     return (
       <div className="lesson__card wood-board lesson__start">
         <p className="lesson__kicker">Shadowing · done</p>
-        {saveFailed && (
-          <p className="lesson__warning" role="alert">
-            Your round couldn’t be saved. Check your connection and try again.
-          </p>
-        )}
+        {saveFailed && <NotSaved api={api} />}
         <p className="arabic__pct">{judged.length}</p>
         <p>
           {judged.length === 1 ? 'sentence' : 'sentences'} shadowed ·{' '}
@@ -173,6 +171,9 @@ function ShadowCard({
   const mic = rec.state !== 'unsupported' && rec.state !== 'denied';
 
   const shadow = async () => {
+    // With no microphone too, Stop takes this button's place (#1412).
+    guardPage();
+    guardTap();
     setShadowing(true);
     const recorded = mic && (await rec.start());
     const ok = await hear(rate);

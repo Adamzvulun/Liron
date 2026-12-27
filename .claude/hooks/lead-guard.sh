@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # PreToolUse hook for Write|Edit|MultiEdit|NotebookEdit|Bash|Agent: the main session leads and
 # doesn't build. It may edit docs and the team's own files; app code goes to an agent, and a
-# role runs as its own agent type. Subagents (agent_type set) pass.
+# role runs as its own agent type, and a builder starts only on an issue that is planned (#1544).
+# Subagents (agent_type set) pass.
 # Exit 2 blocks the tool call; the reason on stderr goes back to the session.
 # It also refuses, for every agent, a merge or a push to dev or main that skips
 # scripts/merge-when-green.sh, and starting the delete of the old branches.
@@ -317,6 +318,18 @@ Agent)
   case "$type" in
   '' | general-purpose | claude | fork)
     refuse "a role on the team runs as its own agent type, not '${type:-none given}' (builder, designer, tester, reviewer...)" ;;
+  builder)
+    prompt=$(jq -r '.tool_input.prompt // empty' <<<"$input")
+    # The repair of a red dev waits for nothing, not even for GitHub's answer.
+    ! grep -qE '^Fixes dev:[[:space:]]*[^[:space:]]' <<<"$prompt" || exit 0
+    mapfile -t issues < <(grep -E '^Issues?:' <<<"$prompt" | grep -oE '#[0-9]+' | tr -d '#' | sort -nu)
+    [ "${#issues[@]}" -gt 0 ] ||
+      refuse "a builder's brief names its issue on a line of its own, 'Issue: #<number>' (the repair of a red dev: 'Fixes dev: <what>'), so that nothing is built before it is planned"
+    # A hook that runs out of its 10 seconds lets the call through, so the look ends well before.
+    # After the outer limit a gh call can live on for ASKS_TIMEOUT, and holds this pipe open.
+    why=$(ASKS_TIMEOUT=2 timeout -k 1 6 bash "$(dirname "$(readlink -f "$0")")/../../scripts/asks.sh" planned "${issues[@]}" 2>&1) ||
+      refuse "${why:-the plan of #${issues[*]} could not be read in time: try again, or name fewer issues}"
+    ;;
   esac
   ;;
 Write | Edit | MultiEdit | NotebookEdit)

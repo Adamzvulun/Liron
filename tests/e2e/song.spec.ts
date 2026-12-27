@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { onChromium } from './engine.ts';
 import { ground, ratio } from './contrast.ts';
-import { expect, test, fadesDone } from './fixtures.ts';
+import { expect, test, fadesDone, pastDoubleTap } from './fixtures.ts';
 import { lessonWord, signedIn, type Extras, type SaveSessionArgs } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
 import { expectFailedCard, tryAgain } from './failed-card.ts';
@@ -572,7 +572,7 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   const sent: { p_events: { kind: string }[]; p_reviews: { item: string; rating: number }[] }[] =
     [];
   page.on('request', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) sent.push(r.postDataJSON());
+    if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.postDataJSON());
   });
   // A ready song of made-up lines, opened before.
   song.songs.push({
@@ -634,7 +634,10 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   });
   const sing = page.getByRole('button', { name: '🎙 Sing it' });
   const sungNote = async () => {
+    // Each takes the other’s place: a player’s pause, or it is a double tap (#1412).
+    await pastDoubleTap(page);
     await sing.click();
+    await pastDoubleTap(page);
     await page.getByRole('button', { name: '■ Stop' }).click();
   };
   await sungNote();
@@ -666,7 +669,7 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   expect(saved?.p_reviews).toMatchObject([{ item: `song:${ID}:1`, rating: 2 }]);
 });
 
-test('a review that can’t save says a lesson in the Caravanserai saves it, and one does', async ({
+test('a review that can’t save says it is kept, and the next lesson’s save sends it first', async ({
   page,
 }) => {
   // The singer’s player is past the letters: the scribe’s table needs a word of that lesson’s. One
@@ -675,10 +678,10 @@ test('a review that can’t save says a lesson in the Caravanserai saves it, and
   const { song } = await setup(page, false, 'heard', ROAD, words);
   keepLine(song);
   let down = true;
-  await page.route('**/rest/v1/rpc/save_session', (r) => (down ? r.abort() : r.fallback()));
+  await page.route('**/rest/v1/rpc/save_session_on', (r) => (down ? r.abort() : r.fallback()));
   const through: SaveSessionArgs[] = [];
   page.on('requestfinished', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) through.push(r.postDataJSON() as SaveSessionArgs);
+    if (r.url().endsWith('/rpc/save_session_on')) through.push(r.postDataJSON() as SaveSessionArgs);
   });
   await page.goto('/caravanserai?open=song');
   await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
@@ -691,7 +694,7 @@ test('a review that can’t save says a lesson in the Caravanserai saves it, and
   };
   const warning = page.getByRole('alert');
   const notSaved =
-    'Your review isn’t saved yet. Finish a lesson in the Caravanserai to save it. Don’t close or reload this page first.';
+    'Not saved yet. It’s kept on this device and saves by itself when you’re back online.';
   await sing();
   await expect(warning).toHaveText(notSaved);
 
@@ -704,7 +707,7 @@ test('a review that can’t save says a lesson in the Caravanserai saves it, and
   if (offeredAgain) await sing();
   await expect(warning).toHaveText(notSaved);
 
-  // What it says, done: the lesson's save sends the review first.
+  // A lesson finished meanwhile: its save sends the kept review first.
   down = false;
   await playLesson(page, async () => {
     await page.getByRole('button', { name: '← Caravanserai' }).click();
@@ -733,13 +736,13 @@ test('after a review that can’t save, the Caravanserai’s “Try again” kee
   let noSaves = true;
   let offline = false;
   await page.route('**/rest/v1/**', (r) =>
-    offline || (noSaves && r.request().url().endsWith('/rpc/save_session'))
+    offline || (noSaves && r.request().url().endsWith('/rpc/save_session_on'))
       ? r.abort()
       : r.fallback(),
   );
   const tried: SaveSessionArgs[] = [];
   const received: SaveSessionArgs[] = [];
-  const isSave = (url: string) => url.endsWith('/rpc/save_session');
+  const isSave = (url: string) => url.endsWith('/rpc/save_session_on');
   page.on('request', (r) => {
     if (isSave(r.url())) tried.push(r.postDataJSON() as SaveSessionArgs);
   });
@@ -750,7 +753,7 @@ test('after a review that can’t save, the Caravanserai’s “Try again” kee
   await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
   await page.locator('.arabic__choice').filter({ hasText: 'قمر' }).click();
   await page.getByRole('button', { name: 'Next' }).click();
-  await expect(page.getByRole('alert')).toContainText('Your review isn’t saved yet.');
+  await expect(page.getByRole('alert')).toContainText('Not saved yet.');
 
   offline = true;
   await page.getByRole('button', { name: '← Caravanserai' }).click();

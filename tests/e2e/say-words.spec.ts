@@ -1,5 +1,5 @@
 import { onChromium } from './engine.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { deckWord, signedIn } from './fake-supabase.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 
@@ -43,6 +43,7 @@ test('after answering, you can say the word and hear yourself next to the speake
   await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
   await page.getByRole('button', { name: 'Say it yourself' }).click();
   await page.getByRole('button', { name: '● Record yourself' }).click();
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: '■ Stop' }).click();
   await expect(page.getByRole('button', { name: '▶ You' })).toBeVisible();
   await expect(page.getByRole('button', { name: '▶ Speaker' })).toBeVisible();

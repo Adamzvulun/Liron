@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import {
   STAGE,
   stepBack,
+  TOP_BAR,
   TALL_BOX,
   UPRIGHT_SHOWN,
   WIDE_BOX,
@@ -23,7 +24,7 @@ const panning = (el: Element) => el.clientWidth < 900 && el.clientHeight > el.cl
  * `frame` is the element whose shape picks the layout, the view itself by default. A view whose
  * size depends on the layout needs another, or each choice undoes itself (#1132).
  */
-export function useStage(startX: number, frame?: Element) {
+export function useStage(startX: number, frame?: Element, marked = false) {
   const ref = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({
     scale: 1,
@@ -34,10 +35,13 @@ export function useStage(startX: number, frame?: Element) {
     box: WIDE_BOX,
     words: 1,
     more: 0,
+    bar: TOP_BAR,
   });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
+    // The top boards, over the view: larger text makes them taller than TOP_BAR.
+    const hud = el.parentElement?.querySelector('.lobby__top .hud');
     const resize = () => {
       const pan = panning(frame ?? el);
       const [w, h] = [el.clientWidth, el.clientHeight];
@@ -46,9 +50,11 @@ export function useStage(startX: number, frame?: Element) {
       const box = upright ? TALL_BOX : WIDE_BOX;
       // The root is 18 px at the app's own text size (#1472).
       const large = pan && parseFloat(getComputedStyle(document.documentElement).fontSize) > 18;
+      const under = hud ? hud.getBoundingClientRect().bottom - el.getBoundingClientRect().top : 0;
+      const bar = Math.max(TOP_BAR, Math.ceil(under));
       const fit = upright
-        ? stepBack(w, h, pan ? UPRIGHT_SHOWN : STAGE.width, TALL_BOX, undefined, large)
-        : wideFit(w, h);
+        ? stepBack(w, h, pan ? UPRIGHT_SHOWN : STAGE.width, TALL_BOX, undefined, large, bar, marked)
+        : { ...wideFit(w, h), bar: TOP_BAR };
       const words = pan ? fit.scale : wordScale(w, h);
       const next = pan
         ? // A new size re-places the view, and listens for scrolls at that size.
@@ -63,7 +69,8 @@ export function useStage(startX: number, frame?: Element) {
         v.box === next.box &&
         v.words === next.words &&
         v.size === next.size &&
-        v.more === next.more
+        v.more === next.more &&
+        v.bar === next.bar
           ? v
           : next,
       );
@@ -71,8 +78,9 @@ export function useStage(startX: number, frame?: Element) {
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(el);
+    if (hud) observer.observe(hud);
     return () => observer.disconnect();
-  }, [frame]);
+  }, [frame, marked]);
   // Keep the same spot in the middle when the scale changes (the bar loading below shrinks the
   // view); start at `startX`.
   const center = useRef(startX);

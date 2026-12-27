@@ -35,6 +35,8 @@ import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 // "Sit and talk" at the innkeeper's table (E17, ADR 0038): a short chat in Palestinian Arabic
 // with one of the regulars. Their lines are written live by api/partner.ts on Groq; when it
@@ -163,6 +165,7 @@ const takeLostFocus = (table: HTMLElement | null) => {
 };
 
 export function InnChat({ api }: { api: SubjectApi }) {
+  const afresh = useAfresh();
   const [voiceOn, setVoiceOn] = useState(false);
   const urls = useRef(new Map<string, string>());
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
@@ -178,8 +181,8 @@ export function InnChat({ api }: { api: SubjectApi }) {
   const [coach, setCoach] = useState<'idle' | 'asking' | 'failed' | { over: string } | CoachTip[]>(
     'idle',
   );
-  /** Whether the Coach's tips are saved: only then does it say so. */
   const replay = usePlayingAgain() !== null;
+  /** Whether the Coach's tips are saved: only then does it say so. */
   const [kept, setKept] = useState(false);
   /** Review items due now (only the Coach's `tip:` ones matter here). */
   const [due, setDue] = useState<readonly { itemId: string }[]>([]);
@@ -339,6 +342,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
   };
 
   const sit = (regular: Regular, now: number) => {
+    if (afresh()) return;
     const clean = name.trim().slice(0, 24);
     const p = { ...progress, chat: { ...progress.chat, name: clean } };
     setProgress(p);
@@ -485,11 +489,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
       aria-label={`Talking with ${s.regular.who}`}
       ref={takeLostFocus}
     >
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          Your chat couldn’t be saved. Check your connection and try again.
-        </p>
-      )}
+      {saveFailed && <NotSaved api={api} />}
       <div className="lesson__card wood-board arabic__chat">
         <p className="lesson__kicker">
           Sit and talk · {s.regular.who} · {mine} of {MAX_LINES}

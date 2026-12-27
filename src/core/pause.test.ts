@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { lessonNow, lessonTimeout, pauseLessons } from './pause.ts';
+import { lessonAt, lessonNow, lessonTimeout, pauseLessons } from './pause.ts';
 
 const tick = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
@@ -39,6 +39,18 @@ describe('lessons paused (#1555)', () => {
     expect(late).toHaveBeenCalledTimes(1);
     await tick(1);
     expect(early).toHaveBeenCalledTimes(1);
+  });
+
+  it('brings an event’s time to the lesson clock, paused or not (#1574)', async () => {
+    const pressed = performance.now();
+    const at = lessonAt(pressed);
+    expect(at).toBe(lessonNow());
+    const resume = pauseLessons();
+    await tick(600_000);
+    // Let go under the form: the mark ends where the clock stands.
+    expect(lessonAt(performance.now())).toBe(lessonNow());
+    resume();
+    expect(lessonAt(performance.now()) - at).toBe(0);
   });
 
   it('never runs a cancelled timeout', async () => {

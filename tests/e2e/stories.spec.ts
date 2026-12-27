@@ -291,11 +291,13 @@ for (const [off, on] of [
         .click();
     // Today's board changed at once, and still has three, so its chest can be earned.
     await expect(page).toHaveURL(/\/notice-board$/);
-    await expect(
-      quests(page)
-        .getByRole('link')
-        .filter({ hasText: /contract/i }),
-    ).toHaveCount(3);
+    const contracts = quests(page)
+      .locator('.hud__quest')
+      .filter({ hasText: /contract/i });
+    await expect(contracts).toHaveCount(3);
+    // Two lead to their places; the habit contract's is this board, so it is words (#1414).
+    await expect(contracts.and(page.getByRole('link'))).toHaveCount(2);
+    await expect(contracts.and(page.locator(':not(a)'))).toHaveText([/Habit contract/]);
     await quiet(page, off);
   });
 
@@ -305,7 +307,8 @@ test('off and on again: the same step, progress, level, gold and streak, and not
   const server = account();
   const progressWrites: string[] = [];
   page.on('request', (r) => {
-    if (/save_session|save_subject_state|record_/.test(r.url())) progressWrites.push(r.url());
+    if (/save_session|save_state_on|save_subject_state|record_/.test(r.url()))
+      progressWrites.push(r.url());
   });
   await play(page, server);
   await page.goto('/');
@@ -493,7 +496,7 @@ test('a round finished in an off hall counts, and lights nothing on the square',
   const morse = { unlocked: 3, runs: 2 };
   let sessions = 0;
   page.on('request', (r) => {
-    if (r.url().endsWith('/rpc/save_session')) sessions++;
+    if (r.url().endsWith('/rpc/save_session_on')) sessions++;
   });
   await play(page, server, { ...both(), morse });
   await watch(page, MORSE, false);

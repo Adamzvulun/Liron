@@ -5,6 +5,17 @@
   font-weight: 800;
 }
 
+/* What a step brings into sight stops under the way back, which floats over the ledger (#1700). */
+/* A step or the end is at least a screen high, so its heading can be scrolled to the top before
+   what it waits for has loaded, and what loads shows below it (#1700). */
+.milestone:has([tabindex]) {
+  min-height: calc(100dvh - 4.5rem);
+}
+
+.milestone [tabindex] {
+  scroll-margin-top: 4.5rem;
+}
+
 .milestone__can,
 .milestone__choices {
   display: flex;
@@ -49,6 +60,12 @@
 .milestone__prompt,
 .milestone__note {
   margin: var(--space-1) 0;
+}
+
+/* A probe's waiting line sits where the line always did, not centered as a whole place's (#1700). */
+.milestone .place-wait {
+  align-items: flex-start;
+  text-align: start;
 }
 
 .milestone__kicker,

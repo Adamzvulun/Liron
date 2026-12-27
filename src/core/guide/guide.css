@@ -155,14 +155,15 @@
 
 /* Narrow or low phones: the card lies over the dock for this one step, or it would lie on Nour.
    In em (347 and 639 px), so larger browser text counts as a lower phone. The covered links leave
-   the Tab order; the dock stays painted behind the card's edges. */
+   the Tab order; the dock stays painted behind the card's edges. With a warning in the bar it
+   stays above it (city.css). */
 @media (max-width: 21.6875em), (max-height: 39.9375em) {
-  .city--pan .guide.guide--meet {
+  .city--pan:not(:has(.square-next__again)) .guide.guide--meet {
     bottom: -62px;
     max-height: calc(100% + 62px);
   }
 
-  .city--pan:has(.guide--meet) .city__dock > * {
+  .city--pan:has(.guide--meet):not(:has(.square-next__again)) .city__dock > * {
     visibility: hidden;
   }
 }
@@ -392,7 +393,7 @@
   bottom: calc(16px + env(safe-area-inset-bottom));
   translate: -50% 0;
   box-sizing: border-box;
-  width: min(calc(100% - 24px), 520px);
+  width: min(calc(100% - 24px), calc(520rem / 18));
   display: grid;
   grid-template-columns: 1fr auto;
   column-gap: 12px;
@@ -410,16 +411,21 @@
 .first-visit__text {
   grid-column: 1;
   margin: 0;
-  font-size: 16px;
+  font-size: var(--text-md);
   line-height: 1.4;
 }
 
 .first-visit__who {
   grid-column: 1;
   margin: 4px 0 0;
-  font-size: 14px;
+  font-size: var(--text-sm);
   font-style: italic;
   color: var(--cream-soft);
+}
+
+/* A box for large text to hold at the card's foot; no box otherwise. */
+.first-visit__foot {
+  display: contents;
 }
 
 .first-visit__done {
@@ -427,6 +433,78 @@
   grid-row: 2 / span 2;
   align-self: end;
   white-space: nowrap;
+}
+
+/* Large text (in em, the browser's text size: never at 16 px, from 320 px up): "Got it" goes under
+   the words, and a floating card stops short of the way back and scrolls. A card in the page just grows. */
+@media (max-width: 19em), (max-height: 19em) {
+  .first-visit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .first-visit__done {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: end;
+  }
+
+  .first-visit:not(.place-screen:has(> .hall-frame) > *, .corner__foot > *) {
+    max-height: calc(100dvh - 16px - 3.5rem - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    padding: 6px; /* room for the focus ring */
+  }
+}
+
+/* The way on stays at the foot of such a card, over the words (#1700), where that leaves two lines
+   of them to read above it; on a lower card it lies after the words. Nour’s two buttons are taller,
+   so theirs needs more height. Where nothing scrolls, all lies where it did. */
+@media (max-width: 19em) and (min-height: 11em), (min-height: 11em) and (max-height: 19em) {
+  .first-visit:not(.place-screen:has(> .hall-frame) > *, .corner__foot > *) > .first-visit__foot {
+    display: flex;
+    justify-content: flex-end;
+    position: sticky;
+    /* Down over the card’s padding and a px more (rounding), so no cut letters show under it. */
+    bottom: -7px;
+    margin-bottom: -7px;
+    padding-bottom: 7px;
+    background: var(--board);
+  }
+
+  /* Brought into view, the words stop above what is held there. */
+  .first-visit__text {
+    scroll-margin-bottom: 3rem;
+  }
+}
+
+@media (max-width: 19em) and (min-height: 17em), (min-height: 17em) and (max-height: 19em) {
+  /* One row, so the words show above them as the card opens. */
+  .city--pan .guide.guide--meet .guide__buttons {
+    position: sticky;
+    bottom: 0;
+    flex-wrap: nowrap;
+    align-items: center;
+    background: var(--board);
+  }
+
+  .city--pan .guide--meet .guide__text {
+    scroll-margin-bottom: 4rem;
+  }
+}
+
+/* Large text on an upright phone: Nour’s Skip and Next don’t fit beside her name, so they take a
+   row of their own, as on the narrowest (#1700). */
+@media (max-width: 19em) {
+  .city--pan .guide:not(.guide--meet) .guide__buttons {
+    grid-area: 3 / 1 / auto / -1;
+    flex-wrap: wrap;
+  }
+
+  /* Under the portrait too (44 px and the gap), where she stands beside them: one row. */
+  @container (min-width: 310px) {
+    .city--pan .guide:not(.guide--meet) .guide__buttons {
+      margin-left: -52px;
+    }
+  }
 }
 
 /* A sideways phone: less frame above and below, so three lines end above the signs (#1472). */

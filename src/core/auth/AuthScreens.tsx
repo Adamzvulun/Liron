@@ -9,12 +9,11 @@ import {
   type Ref,
 } from 'react';
 import { workElsewhere } from '../staleTab.ts';
-import { toSave } from '../ui/useSaveFirst.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { isAuthApiError, isAuthRetryableFetchError } from '@supabase/auth-js';
 import { endKept, savePassword, signedInId } from './accounts.ts';
-import { EXPIRED } from './linkError.ts';
+import { EXPIRED, forgetGateLinkError, gateLinkError } from './linkError.ts';
 import { settings, supabase, waitingBehind } from './supabase.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { useTitle } from '../useTitle.ts';
@@ -252,8 +251,8 @@ export function WaitingLinkScreen({
             ) : (
               <>
                 Your progress in another tab isn’t all saved yet, and opening this link now would
-                lose it. Finish {toSave(places ?? [])} there to save it. This page then goes on by
-                itself.
+                lose it. Finish any round or chat you have open there. It then saves by itself once
+                you’re online, and this page goes on by itself.
               </>
             )}
           </p>
@@ -286,8 +285,12 @@ export function LoginScreen() {
   const [busy, setBusy] = useState(false);
   // Signing in, or asking for a reset link: two views of one panel, sharing the email typed.
   const [view, setView] = useState<'signin' | 'reset'>('signin');
-  const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  // An emailed link that didn't work opened this page (#1414): said until the player goes on.
+  const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(() =>
+    gateLinkError() ? { kind: 'error', text: gateLinkError() } : null,
+  );
   const show = (next: 'signin' | 'reset') => {
+    forgetGateLinkError();
     setView(next);
     setMessage(null);
   };
@@ -295,6 +298,7 @@ export function LoginScreen() {
   async function signIn(e: FormEvent) {
     e.preventDefault();
     if (!supabase) return;
+    forgetGateLinkError();
     setBusy(true);
     setMessage(null);
     const { data, error } = await supabase.auth.signInWithPassword({
@@ -493,6 +497,8 @@ export function JoinScreen({ code }: { code: string }) {
   const [error, setError] = useState<string | null>(null);
   const [taken, setTaken] = useState(false);
   const [made, setMade] = useState(false);
+  // A try whose answer never came: the account may have been made, and the link used by it.
+  const lost = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -524,11 +530,13 @@ export function JoinScreen({ code }: { code: string }) {
     });
     if (refused) {
       setBusy(false);
-      if (refused === 'used') setState('closed');
+      const unsure = refused === 'used' && lost.current;
+      if (refused === 'offline') lost.current = true;
+      if (refused === 'used' && !unsure) setState('closed');
       else if (refused === 'not-set-up') setState('not-set-up');
       else {
-        setError(JOIN_PROBLEM[refused]);
-        setTaken(refused === 'email-taken' || refused === 'unsure');
+        setError(JOIN_PROBLEM[unsure ? 'unsure' : refused]);
+        setTaken(unsure || refused === 'email-taken' || refused === 'unsure');
       }
       return;
     }
@@ -561,7 +569,7 @@ export function JoinScreen({ code }: { code: string }) {
   if (state === 'checking') {
     return (
       <Gate title="Create your account">
-        <p className="auth__text" role="status">
+        <p className="auth__text auth__loading" role="status">
           Checking your invite…
         </p>
       </Gate>

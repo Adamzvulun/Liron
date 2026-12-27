@@ -1,4 +1,5 @@
 import type { Db } from './db.ts';
+import { signInRefused } from './signIn.ts';
 
 // Invite links (ADR 0052): the link an inviter sends, and joining with it. The server side is
 // api/join.ts and the database's invite functions (20270110000000_invite_links.sql).
@@ -51,7 +52,14 @@ export interface InviteCheck {
   from: string | null;
 }
 export type JoinProblem =
-  'used' | 'email-taken' | 'weak-password' | 'too-long' | 'unsure' | 'not-set-up' | 'failed';
+  | 'used'
+  | 'email-taken'
+  | 'weak-password'
+  | 'too-long'
+  | 'unsure'
+  | 'not-set-up'
+  | 'offline'
+  | 'failed';
 
 const post = async (body: object, fetchFn: typeof fetch) => {
   const res = await fetchFn('/api/join', {
@@ -104,8 +112,9 @@ export async function joinWithInvite(
     const { res, answer } = await post({ action: 'join', ...join }, fetchFn);
     if (res.ok && answer.ok === true) return null;
     return PROBLEMS.find((p) => p === answer.error) ?? 'failed';
-  } catch {
-    return 'failed';
+  } catch (error) {
+    console.warn('The join request got no answer', error);
+    return 'offline';
   }
 }
 
@@ -118,5 +127,6 @@ export const JOIN_PROBLEM: Record<JoinProblem, string> = {
   unsure:
     'Something went wrong, and your account may have been created. Try signing in with this email and password. If that doesn’t work, ask for a new link.',
   'not-set-up': 'Invites aren’t set up on this site yet.',
+  offline: signInRefused({}),
   failed: 'Couldn’t create your account. Try again.',
 };

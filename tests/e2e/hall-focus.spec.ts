@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, roundOver, test } from './fixtures.ts';
 import { GREETINGS, lessonWord, signedIn } from './fake-supabase.ts';
+import { fromTheSquare, hold } from './opening.ts';
 import { ARABIC_RANKS } from '../../src/subjects/arabic/ranks.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 
@@ -89,6 +90,21 @@ test('the tower by key: a station’s title on the way in, its sign on the way b
   await focusedInSight(title(page, 'Add U'));
   await press(page, wayBack(page));
   await focusedInSight(sign(page, 'Lessons'));
+});
+
+test('a hall opened fresh: a focus on the loading screen’s way back stays on the way back', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], TOWER);
+  // The hall’s own read: the square, on the way in, doesn’t ask for it.
+  const ratings = await hold(page, '**/rest/v1/skill_ratings?*');
+  // A direct load waits under the opening drawing, so walk in.
+  await fromTheSquare(page, '/signal-tower');
+  await ratings.asked();
+  await expect(page.getByText('Lighting the lamps…')).toBeVisible();
+  await page.getByRole('link', { name: '← Back to the square' }).focus();
+  await ratings.arrive();
+  await focusedInSight(page.getByRole('link', { name: '← Square' }));
 });
 
 test('the Caravanserai by key: a station’s title on the way in, its sign on the way back', async ({
@@ -185,7 +201,7 @@ test('a tower trial just passed: the rank taken by key leaves the focus on the r
 
   // Passed, as far as the hall can tell: the gate's sign is gone and a rank is due.
   await signedIn(page, [], [], { ...lastTrial, trials: [1, 2, 3, 4, 5] });
-  await page.route('**/rpc/save_session', (route) => route.fulfill({ status: 500, json: {} }), {
+  await page.route('**/rpc/save_session_on', (route) => route.fulfill({ status: 500, json: {} }), {
     times: 1,
   });
   await press(page, wayBack(page));
@@ -493,7 +509,8 @@ test('the Koch lesson’s “Next run”: the focus is on the run’s heading', 
 test('the scribe’s table mid-lesson: the focus is named as its sign, its ring on the card', async ({
   page,
 }) => {
-  await signedIn(page, [], [], null, LESSON_WORDS);
+  // Begun: a new player gets the start card, which has a title of its own.
+  await signedIn(page, [], [], { sessions: 1 }, LESSON_WORDS);
   await page.goto('/caravanserai');
   await press(page, sign(page, 'The scribe’s table'));
   const station = page.getByRole('region', { name: 'The scribe’s table' });

@@ -29,7 +29,7 @@ Leaves: `architect` (never called in the first 152 logged tasks), `cleanup` (the
 
 1. **Ask.** Adam says it in his own words, at any time, even mid-work. It is saved word for word as a GitHub issue labeled `ask` ([the list](https://github.com/Adamzvulun/Liron/issues?q=is%3Aissue+is%3Aopen+label%3Aask+sort%3Acreated-asc)), and the work in hand goes on.
 2. **Its turn.** Asks are taken oldest first; only Adam moves one up. An ask waiting on him is passed over and keeps its place.
-3. **Research and a one-page plan.** What the player will see, 5–10 checks that prove it, what is left out. Claude decides as Adam would, writes each choice down and goes on to building. "Grill me" brings 3–7 questions first, each with a recommendation; "plan only" stops here.
+3. **Research and a one-page plan.** (Since #1544 this comes soon after the ask is saved, before its turn.) What the player will see, 5–10 checks that prove it, what is left out. Claude decides as Adam would, writes each choice down and goes on to building. "Grill me" brings 3–7 questions first, each with a recommendation; "plan only" stops here.
 4. **Build.** Issues, then the tester's journeys, then builders in parallel where their files don't overlap.
 5. **Check.** Automatic checks, then the reviewer, then the tester, then `dev`. A failure goes back to the builder without Adam.
 6. **Report.** What changed, with pictures and a link to try. The ask closes with proof. A release waits for Adam's word.
@@ -50,10 +50,12 @@ Which ask is in front is worked out by a script, `scripts/asks.sh`, not by memor
 
 ## Sessions
 
+**Changed on 2026-12-27 (#1648):** the front desk now only talks to Adam, and a second chat, the dispatcher, opens and watches the work sessions. How it works today is in the skill `run-asks`.
+
 Adam, 2026-12-22: "The goal is that you can work autonomously for hours without my input. That means that you need to find a way to open new sessions. […] 300,000 tokens for auto compact is okay."
 
 - **The front desk** is the one chat Adam talks to. It saves asks, interviews him when he wants it, opens the work sessions, checks on them and reports. It never builds, so it stays light.
-- **A work session** starts fresh, takes the ask in front, plans it and runs the agents. Compaction stays at 300,000 tokens. After the second one it finishes the step in hand, pushes, writes the next step into the ask and tells the front desk, which opens the next and archives the finished one. Until then it goes on from ask to ask, so Adam's chat list shows two Waymark chats (#1102).
+- **A work session** starts fresh, takes the ask in front, plans its pieces and runs the agents. Compaction stays at 300,000 tokens. After the second one it finishes the step in hand, pushes, writes the next step into the ask and tells the front desk, which opens the next and archives the finished one. Until then it goes on from ask to ask, so Adam's chat list shows two Waymark chats (#1102).
 - **Why the front desk opens every one:** the platform lets sessions open each other at most 8 deep (read from the session's own record, `lineage.limit`). A chain runs out; that stopped W258 on 2026-12-22. Opened side by side from one place, they stay 1 deep.
 - **Nothing is retold.** A new session's prompt is always the same short text: which ask, and where to read. What it needs is in the ask, its issues and the code.
 - **An hourly check** at the front desk replaces a session that stopped or stalled.

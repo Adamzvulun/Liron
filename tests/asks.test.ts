@@ -31,6 +31,7 @@ const issue = (number: number, extra: Extra = {}) => ({
   labels: ['ask', ...(extra.labels ?? [])].map((name) => ({ name })),
   body: extra.body === undefined ? `> words\r\n\r\n- **Next:** step ${number}\r\n` : extra.body,
 });
+const plan = '## The plan (2026-12-25)\r\n\r\n1. a\r\n2. b\r\n3. c\r\n- [ ] d\r\n  - [x] e\r\n';
 const held = (session: string) => `- **Next:** go\n- **Session:** ${session}\n`;
 
 // A throwaway checkout with the scripts and a fake gh that serves `issues`.
@@ -180,8 +181,8 @@ describe('asks.sh', () => {
   it('checks a clean list', () => {
     const { asks } = setup([
       issue(1, { labels: ['ask:waiting'], body: '- **Waits for:** a key\n' }),
-      issue(2, { labels: ['ask:working'] }),
-      issue(3),
+      issue(2, { labels: ['ask:working'], body: `- **Next:** x\n${plan}` }),
+      issue(3, { body: plan }),
     ]);
     expect(asks('check')).toMatchObject({ status: 0, stdout: '' });
   });
@@ -202,6 +203,128 @@ describe('asks.sh', () => {
     const out = setup(issues).asks('check');
     expect(out.status).toBe(1);
     expect(out.stdout).toContain(fault);
+  });
+});
+
+describe('asks.sh: planned before built', () => {
+  const noPlan = 'has no plan: its text needs the heading "## The plan" with at least five checks';
+  const list = (n: number) => Array.from({ length: n }, (_, i) => `${i + 1}. c\n`).join('');
+
+  it('check names each ask in line or working without a plan, no waiting or parked one', () => {
+    const out = setup([
+      issue(1, { labels: ['ask:working'] }),
+      issue(2),
+      issue(3, { body: plan }),
+      issue(4, { labels: ['ask:waiting'], body: '- **Waits for:** a key\n' }),
+      issue(5, { labels: ['ask:parked'], body: '- **Waits for:** him\n' }),
+    ]).asks('check');
+    expect(out.status).toBe(1);
+    expect(out.stdout.match(/#\d+ has no plan/g)).toEqual(['#1 has no plan', '#2 has no plan']);
+    expect(out.stdout).toContain(`#2 ${noPlan}`);
+  });
+
+  it.each([
+    ['only four checks', `## The plan\n${list(4)}`],
+    ['another heading', `## The planning\n${list(5)}`],
+    ['a quoted heading', `> ## The plan\n${list(5)}`],
+    ['quoted checks', `## The plan\n${list(5).replace(/^/gm, '> ')}`],
+    ['the list under another heading', `## The plan\n${list(2)}## Later\n${list(5)}`],
+    ['the list above it', `${list(5)}## The plan\n`],
+    ['plain bullets', `## The plan\n${'- c\n'.repeat(5)}`],
+  ])('is not a plan: %s', (_, body) => {
+    const out = setup([issue(1, { body })]).asks('check');
+    expect(out.stdout).toContain(`#1 ${noPlan}`);
+  });
+
+  // A fake gh that serves each issue by its number.
+  type One = ReturnType<typeof issue> & { parent_issue_url?: string | null; pull_request?: object };
+  const under = (one: One, parent: number, path = 'Adamzvulun/Liron'): One => ({
+    ...one,
+    parent_issue_url: `https://api.github.com/repos/${path}/issues/${parent}`,
+  });
+  const sub = (n: number, extra: Extra = {}): One => ({ ...issue(n, extra), labels: [] });
+  const planned = (issues: One[], ...args: string[]) => {
+    const repo = setup(null);
+    for (const one of issues)
+      writeFileSync(join(repo.dir, `${one.number}.json`), JSON.stringify(one));
+    repo.fake('gh', `cat "${repo.dir}/\${2##*/}.json"`);
+    return repo.asks('planned', ...args);
+  };
+  const ask = issue(1, { login: 'Adamzvulun', body: plan });
+
+  it('passes an issue whose ask has a plan, one or two steps below it', () => {
+    const issues = [ask, under(sub(2), 1), under(sub(3), 2)];
+    expect(planned(issues, '1', '2', '3')).toMatchObject({ status: 0, stdout: '' });
+  });
+
+  it('passes a plan in a smaller issue of a long ask without one', () => {
+    const out = planned([issue(1), under(sub(2, { body: plan }), 1)], '2');
+    expect(out).toMatchObject({ status: 0, stdout: '' });
+  });
+
+  it('refuses an issue whose ask has none, naming both; one of several is enough', () => {
+    const out = planned([ask, issue(4), under(sub(5, { body: 'Done when: x' }), 4)], '1', '5');
+    expect(out.status).toBe(1);
+    expect(out.stdout).toContain(`#5 can't be built yet: its ask #4 ${noPlan}`);
+    expect(out.stdout).not.toContain('#1 ');
+  });
+
+  it('asks an issue with no ask above it for its own “Done when”', () => {
+    const done = sub(2, { body: '**DONE WHEN**\n' });
+    expect(planned([done], '2')).toMatchObject({ status: 0, stdout: '' });
+    expect(planned([sub(3), under(done, 3)], '2').status).toBe(0);
+    for (const body of ['why', '> done when', null]) {
+      const out = planned([sub(2, { body })], '2');
+      expect(out.status, String(body)).toBe(1);
+      expect(out.stdout, String(body)).toContain('no “Done when”');
+    }
+    // A parent's doesn't count for the one below.
+    expect(planned([done, under(sub(3), 2)], '3').status).toBe(1);
+  });
+
+  it('never counts a stranger’s plan or “Done when”', () => {
+    const theirs = { login: 'stranger', body: `${plan}Done when: x` };
+    for (const issues of [[sub(2, theirs)], [issue(2, theirs)]]) {
+      const out = planned(issues, '2');
+      expect(out.status).toBe(1);
+      expect(out.stdout).toContain("isn't the owner's");
+    }
+    expect(planned([issue(1, theirs), under(sub(2), 1)], '2').status).toBe(1);
+  });
+
+  it('is unreadable, never planned: a missing parent, nonsense, a hang, another repo, a loop', () => {
+    const cases: [string, One[]][] = [
+      ['nothing there', []],
+      ['a missing parent', [under(sub(2, { body: 'done when' }), 9)]],
+      ['another repository', [ask, under(sub(2), 1, 'other/repo')]],
+      ['a loop', [under(sub(2), 2)]],
+    ];
+    for (const [what, issues] of cases) {
+      const out = planned(issues, '2');
+      expect(out, what).toMatchObject({ status: 2, stdout: '' });
+      expect(out.stderr, what).toMatch(/can't read issue|parent/);
+    }
+    for (const body of ['true', `echo '{"message":"Not Found"}'`, `exec /bin/sleep 5`]) {
+      const repo = setup(null);
+      repo.fake('gh', body);
+      const out = repo.asksWith({ ASKS_TIMEOUT: '1' }, 'planned', '2');
+      expect(out, body).toMatchObject({ status: 2, stdout: '' });
+      expect(out.stderr, body).toContain("can't read issue #2");
+    }
+  }, 20_000);
+
+  it('says to name the issue for a pull request’s number', () => {
+    const out = planned([{ ...sub(2, { body: 'done when' }), pull_request: {} }], '2');
+    expect(out.status).toBe(2);
+    expect(out.stderr).toContain('name its issue');
+  });
+
+  it('wants one or more numbers', () => {
+    for (const args of [[], ['x'], ['1', '2; rm'], ['#1']]) {
+      const out = planned([ask], ...args);
+      expect(out.status, args.join()).toBe(2);
+      expect(out.stderr).toContain('usage: asks.sh planned');
+    }
   });
 });
 
@@ -273,6 +396,114 @@ describe('asks.sh claim', () => {
   });
 });
 
+// The front desk’s or the dispatcher’s own issue, held by `session`.
+const chatIssue = (n: number, label: string, session: string, extra: Extra = {}) => ({
+  ...issue(n, { body: held(session), ...extra }),
+  labels: [{ name: label }],
+});
+
+describe('asks.sh who', () => {
+  it('prints the session each chat’s own issue names', () => {
+    const { asks } = setup([
+      chatIssue(20, 'front-desk', 'session_desk (the front desk)'),
+      chatIssue(21, 'dispatcher', 'cse_disp'),
+    ]);
+    expect(asks('who', 'front-desk')).toMatchObject({ status: 0, stdout: 'session_desk\n' });
+    expect(asks('who', 'dispatcher')).toMatchObject({ status: 0, stdout: 'session_disp\n' });
+  });
+
+  it.each([
+    ['there is no issue', [], 'no open issue'],
+    [
+      'it is another’s',
+      [chatIssue(21, 'dispatcher', 'session_x', { login: 'x' })],
+      'no open issue',
+    ],
+    ['it is closed', [chatIssue(21, 'dispatcher', 'session_x', { state: 'closed' })], 'no open'],
+    ['nobody is there', [chatIssue(21, 'dispatcher', 'none')], 'no chat is named'],
+    ['the line holds no id', [chatIssue(21, 'dispatcher', 'soon')], 'no chat is named'],
+    [
+      'two chats are named',
+      [chatIssue(21, 'dispatcher', 'session_a'), chatIssue(22, 'dispatcher', 'session_b')],
+      'more than one',
+    ],
+    ['GitHub can’t be read', null, "can't read"],
+  ])('fails with a reason and no id when %s', (_, issues, why) => {
+    const out = setup(issues).asks('who', 'dispatcher');
+    expect(out).toMatchObject({ status: 2, stdout: '' });
+    expect(out.stderr).toContain(why);
+  });
+
+  it.each([
+    ['there is no dispatcher’s issue', []],
+    ['the only one is closed', [chatIssue(21, 'dispatcher', 'session_x', { state: 'closed' })]],
+    ['the only one is another’s', [chatIssue(21, 'dispatcher', 'session_x', { login: 'x' })]],
+  ])('names the front desk as dispatcher while %s', (_, others) => {
+    const { asks } = setup([chatIssue(20, 'front-desk', 'session_desk'), ...others]);
+    expect(asks('who', 'dispatcher')).toMatchObject({ status: 0, stdout: 'session_desk\n' });
+  });
+
+  it('never takes a failed read, or a dispatcher’s issue naming nobody, for no dispatcher', () => {
+    const desk = chatIssue(20, 'front-desk', 'session_desk');
+    const changing = setup([desk, chatIssue(21, 'dispatcher', 'none')]).asks('who', 'dispatcher');
+    expect(changing).toMatchObject({ status: 2, stdout: '' });
+    const down = setup([desk]);
+    down.fake(
+      'gh',
+      `case "$*" in *labels=dispatcher*) exit 1 ;; *) cat "${down.dir}/list.json" ;; esac`,
+    );
+    const out = down.asks('who', 'dispatcher');
+    expect(out).toMatchObject({ status: 2, stdout: '' });
+    expect(out.stderr).toContain("can't read");
+    // The front desk is never stood in for.
+    const none = setup([chatIssue(21, 'dispatcher', 'session_d')]).asks('who', 'front-desk');
+    expect(none).toMatchObject({ status: 2, stdout: '' });
+  });
+
+  it('wants one of the two names', () => {
+    for (const args of [[], ['work']]) {
+      const out = setup([]).asks('who', ...args);
+      expect(out.status).toBe(2);
+      expect(out.stderr).toContain('usage: asks.sh who');
+    }
+  });
+});
+
+describe('asks.sh claim of a front desk’s or dispatcher’s issue', () => {
+  const claim = (one: object) => {
+    const repo = setup(null);
+    writeFileSync(join(repo.dir, 'one.json'), JSON.stringify(one));
+    const out = repo.asks('claim', '7');
+    const file = (path: string) => (existsSync(path) ? readFileSync(path, 'utf8') : null);
+    return {
+      ...out,
+      patch: file(join(repo.dir, 'patch.json')),
+      role: file(join(repo.state, 'role')),
+    };
+  };
+
+  it.each(['front-desk', 'dispatcher'])('marks the chat as %s and keeps the labels', (label) => {
+    const out = claim(chatIssue(7, label, 'none'));
+    expect(out.status, out.stderr).toBe(0);
+    expect(JSON.parse(out.patch ?? 'null')).toEqual({ body: held('session_me') });
+    expect(out.role).toBe(`${label}\n`);
+  });
+
+  it('marks a work session as work', () => {
+    expect(claim(issue(7)).role).toBe('work\n');
+  });
+
+  it.each([
+    ['another chat’s', chatIssue(7, 'dispatcher', 'session_them'), 'session_them has it'],
+    ['a stranger’s', chatIssue(7, 'front-desk', 'none', { login: 'stranger' }), 'not an open'],
+    ['closed', chatIssue(7, 'dispatcher', 'none', { state: 'closed' }), 'not an open'],
+  ])('refuses one that is %s', (_, one, why) => {
+    const out = claim(one);
+    expect(out).toMatchObject({ status: 2, patch: null, role: null });
+    expect(out.stderr).toContain(why);
+  });
+});
+
 describe('keep-going.sh', () => {
   const mine = [issue(3, { labels: ['ask:working'], body: held('session_me') })];
   const theirs = [issue(3, { labels: ['ask:working'], body: held('session_them') })];
@@ -285,8 +516,9 @@ describe('keep-going.sh', () => {
       'Next: go',
       'ask:waiting',
       'close it with proof',
-      'send the front desk',
-      'If your setup is incomplete, tell the front desk and stop.',
+      'send the front desk the question',
+      'send the front desk the report',
+      'If your setup is incomplete, tell the dispatcher and stop.',
     ])
       expect(stderr).toContain(text);
     // Again on a repeat: Claude Code has its own limit.
@@ -296,7 +528,7 @@ describe('keep-going.sh', () => {
   it.each([
     ['1', 'Do the next step'],
     ['2', 'set Session to `none`'],
-    ['3', 'Ask 3: ready for the next session'],
+    ['3', 'send the dispatcher `Ask 3: ready for the next session`'],
   ])('after %s compactions says: %s', (count, text) => {
     const repo = setup(mine);
     repo.mark('compactions-s1', `${count}\n`);
@@ -314,6 +546,7 @@ describe('keep-going.sh', () => {
         "Ask 3 has no work session: if one is open and hasn't said ready (skill `run-asks`)",
       );
       expect(out.stderr).toContain('only if there is none, open one');
+      expect(out.stderr).toContain('The dispatcher does this');
     }
   });
 
@@ -341,11 +574,15 @@ describe('keep-going.sh', () => {
         expect(out.status).toBe(2);
         expect(out.stderr).toContain('Part #9 still has work: Title 9');
         expect(out.stderr).toContain('Next: go');
-        expect(out.stderr).toContain('close the part and tell the front desk');
+        expect(out.stderr).toContain('close the part and tell the dispatcher');
+        expect(out.stderr).toContain('set Session to `none` and tell the dispatcher');
+        expect(out.stderr).toContain('tell the dispatcher and stop');
       }
       const tired = chat(theirs);
       tired.mark('compactions-s1', '2\n');
-      expect(tired.stop().stderr).toContain('`Part 9: ready for the next session`');
+      expect(tired.stop().stderr).toContain(
+        'send the dispatcher `Part 9: ready for the next session`',
+      );
     });
 
     it('is let go once it is closed, or the parts can’t be read', () => {
@@ -382,6 +619,7 @@ describe('keep-going.sh', () => {
     expect(out.status).toBe(2);
     expect(out.stderr).toContain('Ask #4 "Title 4" is next and nobody has it');
     expect(out.stderr).toContain('scripts/asks.sh claim 4');
+    expect(out.stderr).toContain('If the dispatcher told you to stop');
     expect(repo.stop().status).toBe(0);
     const next = (n: number) =>
       writeFileSync(join(repo.dir, 'list.json'), JSON.stringify([issue(n)]));
@@ -394,6 +632,71 @@ describe('keep-going.sh', () => {
     const chat = setup([issue(4)]);
     chat.mark('compactions-s1', '2\n');
     expect(chat.stop().status).toBe(2);
+  });
+
+  describe('the front desk and the dispatcher', () => {
+    const chat = (role: string, count: number, session = 'cse_me', asks = [issue(4)]) => {
+      const repo = setup([...asks, chatIssue(20, role, session)]);
+      repo.mark('role', `${role}\n`);
+      repo.mark('compactions-s1', `${count}\n`);
+      return repo;
+    };
+    const replace = 'start your replacement';
+
+    it.each([
+      ['dispatcher', 2],
+      ['front-desk', 8],
+    ])('tells a %s to start its replacement from %i compactions', (role, limit) => {
+      for (const count of [limit, limit + 1]) {
+        const out = chat(role, count).stop();
+        expect(out.status, out.stderr).toBe(2);
+        expect(out.stderr).toContain(`compacted ${count} times: ${replace}`);
+        expect(out.stderr).toContain('Replace the front desk or the dispatcher');
+      }
+      expect(chat(role, limit - 1, 'cse_me', []).stop()).toMatchObject({ status: 0, stderr: '' });
+    });
+
+    it.each([
+      ['dispatcher', 2],
+      ['front-desk', 8],
+    ])('lets a %s stop while it waits, after a handover, or unread', (role, count) => {
+      expect(chat(role, count).stop({ stop_hook_active: true }).status).toBe(0);
+      for (const session of ['session_next', 'none'])
+        expect(chat(role, count, session).stop()).toMatchObject({ status: 0, stderr: '' });
+      const down = chat(role, count);
+      down.fake('gh', 'exit 1');
+      expect(down.stop().status).toBe(0);
+    });
+
+    it('holds the dispatcher, not the front desk, for an ask with no work session', () => {
+      for (const session of ['session_disp', 'none']) {
+        const issues = [issue(4), chatIssue(20, 'front-desk', 'cse_me')];
+        const desk = setup([...issues, chatIssue(21, 'dispatcher', session)]);
+        desk.mark('role', 'front-desk\n');
+        expect(desk.stop().status).toBe(0);
+      }
+      const out = chat('dispatcher', 1).stop();
+      expect(out.status).toBe(2);
+      expect(out.stderr).toContain('Ask 4 has no work session');
+    });
+  });
+
+  it('holds the front desk for that ask while there is no dispatcher’s issue', () => {
+    const repo = setup([issue(4), chatIssue(20, 'front-desk', 'cse_me')]);
+    repo.mark('role', 'front-desk\n');
+    const out = repo.stop();
+    expect(out.status, out.stderr).toBe(2);
+    expect(out.stderr).toContain('Ask 4 has no work session');
+    expect(out.stderr).toContain('until an issue labeled `dispatcher` exists');
+    expect(repo.stop({ stop_hook_active: true }).status).toBe(0);
+    // A read that fails is not “no dispatcher”.
+    repo.fake(
+      'gh',
+      `case "$*" in *labels=dispatcher*) exit 1 ;; *) cat "${repo.dir}/list.json" ;; esac`,
+    );
+    const down = repo.stop();
+    expect(down.status).toBe(0);
+    expect(down.stderr).toContain("can't read");
   });
 
   it('lets it stop with nothing in front, for a subagent, or while a task runs', () => {
@@ -464,6 +767,12 @@ describe('session-start.sh', () => {
     }
   }, 30_000);
 
+  it('prints the dispatcher’s issue for the chat that has it', () => {
+    const out = facts([labeled(21, 'dispatcher', `the dispatcher’s next\n${mine}`)]).stdout;
+    expect(out).toContain('----- issue #21: Title 21');
+    expect(out).toContain('the dispatcher’s next');
+  });
+
   it('prints no facts on startup or resume, for a helper, or with no issue of its own', () => {
     for (const input of [
       { source: 'startup' },
@@ -487,6 +796,20 @@ describe('session-start.sh', () => {
     expect(printed).toMatch(/cut at 9000 characters.*#6, #7 in full/);
   });
 
+  it('keeps the end of the front desk’s notes, where the newest is, when it must cut', () => {
+    const desk = labeled(3, 'front-desk', `${mine}OLDEST ${'é'.repeat(12_000)} NEWEST`);
+    for (const list of [[desk], [desk, labeled(5, 'ask', `${mine}ask words`)]]) {
+      const out = facts(list).stdout;
+      const printed = out.slice(out.indexOf(head), out.indexOf('Session setup'));
+      expect(printed.length).toBeLessThanOrEqual(9000);
+      expect(printed.length).toBeGreaterThan(8900);
+      expect(printed).toMatch(/cut at 9000 characters.*#3 in full/);
+      expect(printed).toContain('NEWEST\n----- end of issue #3 -----');
+      expect(printed).not.toContain('OLDEST');
+      if (list.length > 1) expect(printed).toContain('ask words');
+    }
+  }, 30_000);
+
   it('keeps the whole output under 10,000 characters, with the facts, the rules and the status', () => {
     const repo = setup(null);
     const skill = '.claude/skills/ponytail/SKILL.md';
@@ -508,6 +831,31 @@ describe('session-start.sh', () => {
     expect(out).toContain('Session setup:');
     expect(out.length).toBeGreaterThan(9000);
   }, 30_000);
+
+  it.each([
+    ['the plugin never arrives', '', "on (from the repo; the plugin isn't loaded)", 1],
+    [
+      'the plugin arrives while the hook runs',
+      'mkdir -p "$HOME/.claude/plugins/synced/x/ponytail"',
+      'on ·',
+      0,
+    ],
+  ])(
+    'prints the ponytail rules at the end, once or not at all: %s',
+    (_, arrive, status, times) => {
+      const repo = setup([]);
+      const skill = '.claude/skills/ponytail/SKILL.md';
+      mkdirSync(dirname(join(repo.dir, skill)), { recursive: true });
+      copyFileSync(join(root, skill), join(repo.dir, skill));
+      // The graph build is the slow step during which a fresh container syncs the plugin.
+      repo.fake('graphify', `[ "$1" != extract ] || { ${arrive || ':'}; }\necho 0.9.108`);
+      const out = repo.start().stdout;
+      expect(out.split('PONYTAIL MODE ACTIVE').length - 1).toBe(times);
+      expect(out).toContain(`ponytail ${status}`);
+      if (times) expect(out).toMatch(/# Ponytail[\s\S]*\nSession setup:/);
+    },
+    30_000,
+  );
 
   it('says in one line that GitHub can’t be read, and goes on, on an error or a hang', () => {
     for (const body of ['exit 1', 'exec /bin/sleep 30']) {
@@ -544,6 +892,27 @@ exec /usr/bin/timeout -k 1 0.5 "$@"`,
     expect(repo.start({ ...compact, session_id: 's2' }).stdout).not.toMatch(moved);
     expect(readFileSync(join(repo.state, 'compactions-s1'), 'utf8')).toBe('3\n');
   }, 30_000);
+
+  it.each([
+    ['work', 2, 'move to a fresh session'],
+    ['dispatcher', 2, 'replace yourself'],
+    ['front-desk', 8, 'replace yourself'],
+  ])(
+    'tells a %s chat at %i compactions, not before: %s',
+    (role, limit, words) => {
+      const repo = setup([]);
+      repo.mark('role', `${role}\n`);
+      const at = (count: number) => {
+        repo.mark('compactions-s1', `${count - 1}\n`);
+        return repo.start({ source: 'compact', session_id: 's1' }).stdout;
+      };
+      expect(at(limit - 1)).not.toContain('Compacted');
+      expect(at(limit)).toContain(
+        `Compacted ${limit} times: once the step in hand is done, ${words}`,
+      );
+    },
+    30_000,
+  );
 
   it('counts the chat’s own compactions, not a helper’s, which carry the same id', () => {
     const repo = setup([]);
