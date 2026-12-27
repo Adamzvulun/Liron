@@ -250,7 +250,8 @@ test.describe('the Arena', () => {
 });
 
 // #1170: a friend's challenge for a round that isn't open yet for this player.
-const NO_GATEKEEPER = { unlocked: 9, met: [...'KMURESNAP'], trials: [] as number[] };
+// Eight letters and no trial: the gate. (Nine without it reads as placed, #1660.)
+const NO_GATEKEEPER = { unlocked: 8, met: [...'KMURESNA'], trials: [] as number[] };
 const NO_DIGIT = { ...NO_GATEKEEPER, trials: [1] };
 const RUSH = challenge();
 const WORDS = challenge({
