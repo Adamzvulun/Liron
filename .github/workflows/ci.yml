@@ -98,6 +98,12 @@ jobs:
           git rev-parse -q --verify 'HEAD^2' >/dev/null ||
             { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
           node scripts/red-then-green.ts 'HEAD^1' HEAD
+      # The test files the PR changed, fourteen hours ahead, before the checkpoint does (#1539).
+      - if: ${{ !cancelled() && steps.unit.outcome != 'skipped' && github.event_name == 'pull_request' && github.base_ref != 'main' }}
+        run: |
+          git rev-parse -q --verify 'HEAD^2' >/dev/null ||
+            { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
+          node scripts/red-then-green.ts --zone 'HEAD^1' HEAD
       # The first page's script limit (scripts/first-load.ts), here so that premerge.yml has it too.
       # The browser tests' build, fake Supabase address and all (playwright.config.ts), without the
       # `tsc -b` that `typecheck` has done. Also after a failed test, so one run says both.

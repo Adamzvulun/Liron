@@ -1,8 +1,10 @@
 // New tests must fail on the old code first (#1088): a test that also passes without the change
 // proves nothing. ci.yml runs this on each pull request into dev; docs/process/CI.md says the rest.
 //   node scripts/red-then-green.ts BASE HEAD
+//   node scripts/red-then-green.ts --zone BASE HEAD   (#1539)
 // The changed test files run twice, in two temporary checkouts: HEAD (all must pass), and BASE with
 // HEAD's tests in it (each file needs a test that fails on an assertion).
+// `--zone` instead runs those files once, here as checked out, fourteen hours ahead of UTC.
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   appendFileSync,
@@ -247,16 +249,36 @@ function compare(base: string, head: string, files: string[], changed: [string, 
   }
 }
 
-function main(base: string, head: string) {
-  process.chdir(git('rev-parse', '--show-toplevel').trim());
+/** Where the branch left the base, and what it changed since: [status, file]. */
+function since(base: string, head: string) {
   // Where the branch left the base: what the base gained since is not the branch’s change.
   base = git('merge-base', base, head).trim();
   const parts = git('diff', '--name-status', '--no-renames', '-z', base, head, '--').split('\0');
   const changed: [string, string][] = [];
   for (let i = 0; i + 1 < parts.length; i += 2)
     changed.push([String(parts[i]), String(parts[i + 1])]);
-
   const present = changed.filter(([status]) => status !== 'D').map(([, file]) => file);
+  return { base, changed, present };
+}
+
+/** A test that counts days in UTC passes here and fails on `dev`’s checkpoint: found before. */
+function zone(base: string, head: string) {
+  process.chdir(git('rev-parse', '--show-toplevel').trim());
+  const files = since(base, head).present.filter((f) => PROOF.test(f));
+  if (!files.length) return console.log('No unit test file changed: nothing to run.');
+  // No shell: a file’s name comes from the pull request.
+  const { status } = spawnSync(
+    process.execPath,
+    ['node_modules/vitest/vitest.mjs', 'run', ...files, '--maxWorkers=2'],
+    { stdio: 'inherit', env: { ...process.env, TZ: 'Pacific/Kiritimati' } },
+  );
+  process.exitCode = status === 0 ? 0 : 1;
+}
+
+function main(base: string, head: string) {
+  process.chdir(git('rev-parse', '--show-toplevel').trim());
+  const { base: from, changed, present } = since(base, head);
+  base = from;
   let proof = present.filter((f) => PROOF.test(f));
   const code = changed.some(([, f]) => CODE.test(f) && !HELPER.test(f) && !/\.test\.tsx?$/.test(f));
   if (!proof.length && !code)
@@ -362,11 +384,18 @@ function main(base: string, head: string) {
   if (specs) say('Browser specs changed too: they were not run on the old code.');
 }
 
-const [base, head] = process.argv.slice(2);
-try {
-  if (!base || !head) throw new Error('usage: node scripts/red-then-green.ts BASE HEAD');
-  main(base, head);
-} catch (error) {
-  say(`Could not check: ${error instanceof Error ? error.message : String(error)}`, 'error');
+const args = process.argv.slice(2);
+if (args[0] === '--zone') {
+  const [, base, head] = args;
+  if (!base || !head) throw new Error('usage: node scripts/red-then-green.ts --zone BASE HEAD');
+  zone(base, head);
+} else {
+  const [base, head] = args;
+  try {
+    if (!base || !head) throw new Error('usage: node scripts/red-then-green.ts BASE HEAD');
+    main(base, head);
+  } catch (error) {
+    say(`Could not check: ${error instanceof Error ? error.message : String(error)}`, 'error');
+  }
+  finish();
 }
-finish();

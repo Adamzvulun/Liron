@@ -22,8 +22,8 @@ const write = (file: string, text: string, mode = 0o644) => {
   mkdirSync(dirname(join(repo, file)), { recursive: true });
   writeFileSync(join(repo, file), text, { mode });
 };
-const run = () =>
-  spawnSync('bash', [join(repo, 'scripts/planted-bugs.sh')], {
+const run = (...args: string[]) =>
+  spawnSync('bash', [join(repo, 'scripts/planted-bugs.sh'), ...args], {
     encoding: 'utf8',
     env: {
       ...process.env,
@@ -101,6 +101,71 @@ describe('scripts/planted-bugs.sh', { timeout: 30_000 }, () => {
     fakeStryker(100);
     expect(run().status).toBe(0);
     expect(readFileSync(join(repo, 'search'), 'utf8')).toBe('false\n'.repeat(rules.length));
+  });
+
+  const asked = () => readFileSync(join(repo, 'asked'), 'utf8').trim().split('\n').sort();
+  const market = 'src/core/player/market.ts';
+
+  it('plants bugs only in the files it is given, and on the canary’s one line', () => {
+    fakeStryker(1);
+    const r = run(market, market);
+    expect(r.status).toBe(0);
+    expect(asked()).toHaveLength(2);
+    expect(asked()[0]).toContain(`--mutate ${market} --concurrency 1 with`);
+    expect(asked()[1]).toContain('--mutate src/core/progress/economy.ts:1-1 --concurrency 1 with');
+    expect(asked()[1]).toContain('src/core/progress/economy.test.ts');
+    // Only the given file is judged and counted: economy.ts, far under its floor, is not.
+    expect(r.stdout).not.toContain('src/core/progress/economy.ts:');
+    expect(readFileSync(join(repo, 'output'), 'utf8')).toContain('"caught":100,"missed":0');
+  });
+
+  it('still fails a run of some files when the canary was not caught', () => {
+    fakeStryker(100, 'Survived');
+    const r = run(market);
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('was not caught');
+  });
+
+  it('plants the whole of economy.ts when it is given, and holds it to its floor', () => {
+    fakeStryker(84);
+    const r = run('src/core/progress/economy.ts');
+    expect(asked()).toHaveLength(1);
+    expect(asked()[0]).toContain('--mutate src/core/progress/economy.ts --concurrency 1 with');
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('LOW  src/core/progress/economy.ts: 84.00% (floor 85%)');
+  });
+
+  it('refuses a file that is not on the list, and runs nothing', () => {
+    fakeStryker(100);
+    const r = run(market, 'src/core/player/other.ts');
+    expect(r.status).toBe(1);
+    expect(r.stderr).toContain('src/core/player/other.ts is not on the list');
+    expect(existsSync(join(repo, 'asked'))).toBe(false);
+  });
+
+  it('names the listed files that changed paths can move, and plants nothing', () => {
+    fakeStryker(100);
+    const moved = (...paths: string[]) => {
+      const r = run('--moved', ...paths);
+      expect(r.status).toBe(0);
+      return r.stdout.split('\n').filter(Boolean).sort();
+    };
+    expect(moved()).toEqual([]);
+    expect(moved('', 'README.md', 'src/core/player/marke?.ts', 'content/x.json')).toEqual([]);
+    expect(moved(market, market)).toEqual([market]);
+    // The test beside a file counts even when it is gone.
+    expect(moved('src/core/player/market.test.ts')).toEqual([market]);
+    // One named in braces.
+    expect(moved('src/core/srs/reviews.test.ts')).toEqual([
+      'src/core/progress/store.ts',
+      'src/core/progress/subjectApi.ts',
+      'src/core/srs/grades.ts',
+      'src/core/srs/scheduler.ts',
+    ]);
+    expect(moved('src/subjects/arabic/combo-xp.test.ts')).toEqual([
+      'src/subjects/arabic/lesson/report.ts',
+    ]);
+    expect(existsSync(join(repo, 'asked'))).toBe(false);
   });
 
   it('fails a file under its floor, and passes one on it', () => {
