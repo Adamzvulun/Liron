@@ -6,8 +6,8 @@
         {
           "title": "Trials by keyboard",
           "lines": [
-            "Starting a trial with Enter or Space no longer loses your place, in Morse and in Arabic: it goes to the first question, then to the result, and to the next try.",
-            "An Arabic lesson with just one new word now keeps your place too when its practice starts."
+            "Starting a trial with Enter or Space no longer loses your place, in Morse and in Arabic: it goes to the round or first question, then to the result, and to the next try.",
+            "In word lessons at the innkeeper’s table your place is now kept too: when the practice starts, and from one question to the next."
           ]
         },
         {
@@ -19,7 +19,7 @@
         {
           "title": "A round that isn’t saved yet",
           "lines": [
-            "The message about a round that isn’t saved yet now says that Waymark tries again by itself, because it does so while you’re online too."
+            "The message about a round that isn’t saved yet now says that Waymark tries again by itself, also while you’re online."
           ]
         }
       ]
