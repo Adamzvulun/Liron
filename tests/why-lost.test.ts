@@ -350,23 +350,28 @@ describe('why-lost.ts', () => {
 
   /** The routes with these in front: the first that matches answers. */
   const also = (...more: [string, unknown][]) => report([...more, ...routes]);
-  const repaired = (line: string) =>
+  const repaired = (body: string) =>
     also([
       'pulls?state=all',
       [
-        pull(17, 'e'.repeat(40), '04:30', { body: `x\nFixes dev: ${line}` }),
+        pull(17, 'e'.repeat(40), '04:30', { body }),
         ...[15, 14, 13, 12, 11].map((n) => pull(n, mergeOf[n] ?? null, '03:30')),
       ],
     ]).out;
 
-  it('says “brought by” where the repair’s line names the merge, and counts it as a fault', () => {
-    const r = repaired('what #12 broke. Part of #13.');
+  it('says “brought by” where the repair has the line, and counts it as a fault', () => {
+    const r = repaired('Fixes dev: the sum.\nBrought by: #12');
     expect(r).toContain('brought by #12 (named by the repair #17, of 2 merges since green');
     expect(r).toContain('#17 brought by #12 (the repair of a red checkpoint)\n#50 brought by #12');
   });
-  it('takes no merge as named from a sentence that clears it', () => {
-    const r = repaired('one slow test. #12, the merge it went red on, didn’t cause it.');
+  it('blames nothing for a merge that only the “Fixes dev:” sentence names', () => {
+    const r = repaired('Fixes dev: #12 is fine, the test was wrong..');
     expect(r).toContain('one of #13, #12 (2 merges');
+    expect(r).not.toContain('#17 brought by');
+  });
+  it('says what the line says, without counting it, when that is no merge since green', () => {
+    const r = repaired('Fixes dev: the sum.\nBrought by: #11');
+    expect(r).toContain('repair #17; the repair #17 says “Brought by: #11”, no merge since that');
     expect(r).not.toContain('#17 brought by');
   });
   it('doesn’t say “none” when no fault is written down', () => {
@@ -407,6 +412,14 @@ describe('why-lost.ts', () => {
     expect(r).toContain('named no test that failed twice');
     expect(r).not.toContain('flaky one');
     expect(r).toContain('1.5 h of it with a known cause');
+  });
+  it('takes a runner’s words as GitHub’s failure only from GitHub’s own note', () => {
+    const words = 'Error: Internal server error';
+    const flaky = part([{ ...tried('flaky one'), message: words }]);
+    expect(flaky).toContain('named no test that failed twice');
+    expect(flaky).not.toContain('(3 of 8): GitHub failed');
+    const own = part([{ ...annotation(''), path: '.github', message: words }]);
+    expect(own).toContain('(3 of 8): GitHub failed, no test did');
   });
   it('says so when GitHub’s limit may have hidden a retry', () => {
     const many = Array.from({ length: 10 }, (_, i) => tried(`test ${i}`));

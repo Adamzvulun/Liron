@@ -3,7 +3,7 @@
 // on claude/verdicts (.claude/hooks/record-verdict.sh notes them, scripts/backup-work.sh sends them).
 // It only reads. It also lists the faults found after a merge and the piece that brought each, as far
 // as somebody wrote it down: a new issue of the owner's with a line `Brought by: #N`, or a red
-// checkpoint's repair whose `Fixes dev:` line names the merge.
+// checkpoint's repair with the same line.
 //   node scripts/why-lost.ts [YYYY-MM-DD | HOURS]    a day, or the last HOURS; 24 if nothing is said
 // Times are UTC. Exit 0, or 2 when something couldn't be read: what wasn't read is said, never 0.
 // GitHub calls: one or two per piece, one per CI run, one per failed job and a few lists. A finished
@@ -199,7 +199,8 @@ async function failedJob(job: Job): Promise<Cause | null> {
   if (said(LATE)) return { text: `${name}: ran out of time`, known: true };
   if (said(SUPERSEDED)) return null;
   if (
-    said(RUNNER) ||
+    // The runner’s own notes only: a test’s error may say the same words.
+    notes.some((n) => n.path === '.github' && RUNNER.test(n.message)) ||
     !job.steps?.length ||
     (steps.length && steps.every((s) => SETUP.test(s.name)))
   )
@@ -257,10 +258,6 @@ const ourPulls = (pulls ?? []).filter(
   (p) => p.head.repo?.full_name.toLowerCase() === `${OWNER}/liron`,
 );
 const byMerge = new Map(ourPulls.filter((p) => p.merged_at).map((p) => [p.merge_commit_sha, p]));
-const closes = (p: Pull) =>
-  [...(p.body ?? '').matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):? +#(\d+)/gi)].map((m) =>
-    Number(m[1]),
-  );
 
 // --- red dev ---
 
@@ -338,21 +335,12 @@ async function checkpoints() {
   return { results, reds, redRuns, jobs };
 }
 
-/**
- * The numbers a repair’s `Fixes dev:` line names as the cause. A sentence that says “not” clears
- * what it names, and “Part of #N” is the issue the repair belongs to.
- */
-function blamed(body: string | null) {
-  const line = /^Fixes dev:.*$/m.exec(body ?? '')?.[0] ?? '';
-  return line
-    .split(/(?<=[.;!?])\s+/)
-    .filter((s) => !/n[’']t\b|\b(?:not|never|unrelated)\b/i.test(s))
-    .flatMap((s) => [...s.replace(/\bpart of #\d+/gi, '').matchAll(/#(\d+)/g)])
-    .map((m) => Number(m[1]));
-}
+/** The pieces a text says brought a fault: its lines `Brought by: #N`. */
+const broughtBy = (body: string | null) =>
+  [...(body ?? '').matchAll(/^Brought by: #(\d+)/gm)].map((m) => Number(m[1]));
 
 /** The merges between the last green checkpoint and this red one, and which of them it was. */
-function brought(red: Run, results: Result[]): { line: string; fault?: string } {
+function brought(red: Run, results: Result[]): { line: string; faults?: string[] } {
   const green = results
     .filter((r) => !r.red && r.run.id < red.id)
     .sort((a, b) => b.run.id - a.run.id)[0];
@@ -371,7 +359,6 @@ function brought(red: Run, results: Result[]): { line: string; fault?: string } 
       const number = pull?.number ?? Number(/\(#(\d+)\)\s*$/.exec(line)?.[1] ?? 0);
       return {
         number,
-        ids: [number, ...(pull ? closes(pull) : [])],
         name: number ? `#${number}` : sha.slice(0, 8),
       };
     });
@@ -387,23 +374,29 @@ function brought(red: Run, results: Result[]): { line: string; fault?: string } 
   const repaired = repairs.length
     ? `; repair ${repairs.map((p) => `#${p.number}`).join(', ')}`
     : '';
-  if (!merges.length) return { line: `no merge ${since}: the same code was green${repaired}` };
-  // Only the repair’s line says which merge it was; that there was one merge is not proof.
-  for (const repair of repairs) {
-    const named = blamed(repair.body);
-    const hit = merges.filter((m) => m.ids.some((id) => named.includes(id)));
-    if (hit.length === 1) {
-      const of = merges.length === 1 ? 'the one merge' : `of ${merges.length} merges`;
-      return {
-        line: `brought by ${hit[0]?.name} (named by the repair #${repair.number}, ${of} ${since})`,
-        fault: `#${repair.number} brought by ${hit[0]?.name} (the repair of a red checkpoint)`,
-      };
-    }
+  // Only a repair’s own line says which merge it was; that there was one merge is not proof.
+  const said = repairs.flatMap((p) => broughtBy(p.body).map((n) => ({ repair: p.number, n })));
+  const isMerge = (n: number) => merges.some((m) => m.number === n);
+  const hits = said.filter((x) => isMerge(x.n));
+  const outside = said
+    .filter((x) => !isMerge(x.n))
+    .map((x) => `; the repair #${x.repair} says “Brought by: #${x.n}”, no merge since that green`)
+    .join('');
+  if (hits.length) {
+    const names = [...new Set(hits.map((x) => `#${x.n}`))].join(', ');
+    const by = [...new Set(hits.map((x) => `#${x.repair}`))].join(', ');
+    const of = merges.length === 1 ? 'the one merge' : `of ${merges.length} merges`;
+    return {
+      line: `brought by ${names} (named by the repair ${by}, ${of} ${since})${outside}`,
+      faults: hits.map((x) => `#${x.repair} brought by #${x.n} (the repair of a red checkpoint)`),
+    };
   }
-  if (merges.length === 1) return { line: `one merge ${since}: ${merges[0]?.name}${repaired}` };
-  return {
-    line: `one of ${merges.map((m) => m.name).join(', ')} (${merges.length} merges ${since})${repaired}`,
-  };
+  const which = !merges.length
+    ? `no merge ${since}: the same code was green`
+    : merges.length === 1
+      ? `one merge ${since}: ${merges[0]?.name}`
+      : `one of ${merges.map((m) => m.name).join(', ')} (${merges.length} merges ${since})`;
+  return { line: `${which}${repaired}${outside}` };
 }
 
 async function redDev() {
@@ -426,7 +419,7 @@ async function redDev() {
     if (found.length && found.every((c) => c.github)) continue;
     const by = brought(r, results);
     lines.push(`    ${by.line}`);
-    if (by.fault) faults.add(by.fault);
+    for (const fault of by.faults ?? []) faults.add(fault);
   }
   const total = reds.reduce((n, x) => n + x.to - x.from, 0);
   const explained = reds.reduce((n, x) => n + (known.get(x.run.id) ? x.to - x.from : 0), 0);
@@ -748,7 +741,7 @@ async function faults() {
     .filter((i) => !i.pull_request && i.user.login.toLowerCase() === OWNER)
     .filter((i) => within(Date.parse(i.created_at)))
     .flatMap((i) => {
-      const by = [...(i.body ?? '').matchAll(/^Brought by: #(\d+)/gm)].map((m) => `#${m[1]}`);
+      const by = broughtBy(i.body).map((n) => `#${n}`);
       return by.length ? [`#${i.number} brought by ${by.join(', ')}`] : [];
     });
 }
