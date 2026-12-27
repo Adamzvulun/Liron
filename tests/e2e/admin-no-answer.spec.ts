@@ -519,15 +519,19 @@ for (const [ask, yes, call, words] of [
 
 test('a board that never answers after a lost Post doesn’t hold the button', async ({ page }) => {
   await listed(page, true);
-  await page.route('**/rest/v1/rpc/admin_post_announcement', (route) => route.abort());
-  // The read before posting finds nothing up; every look after the lost post hangs.
+  // The reads before posting find nothing up; every look after the lost post hangs.
+  let lost = false;
+  await page.route('**/rest/v1/rpc/admin_post_announcement', (route) => {
+    lost = true;
+    return route.abort();
+  });
   await page.route('**/rest/v1/announcements*', (route) =>
-    route.request().url().includes('until') ? route.fulfill({ json: [] }) : never(),
+    lost ? never() : route.fulfill({ json: [] }),
   );
   await page.clock.install();
   const panel = await open(page, 'Tools');
   await panel.getByLabel('Message', { exact: true }).fill('Tonight');
-  const read = page.waitForRequest('**/rest/v1/announcements*select=text&*');
+  const read = page.waitForRequest((r) => lost && r.url().includes('/rest/v1/announcements'));
   await panel.getByRole('button', { name: 'Post' }).click();
   await read;
   await page.clock.runFor(16_000);

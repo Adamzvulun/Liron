@@ -231,7 +231,10 @@ export function MessagesView({
 export function Messages({
   client = supabase,
   onCount,
+  again = 0,
 }: {
+  /** Moving, it asks for the list again: only for one that failed. */
+  again?: number;
   client?: Pick<Db, 'rpc'> | null;
   /** Told how many are open each time the list is known, or 'error' when it failed. */
   onCount?: (n: number | 'error') => void;
@@ -247,6 +250,12 @@ export function Messages({
   // What to focus once the view has drawn, so focus doesn't fall to <body>.
   const [focus, setFocus] = useState<{ id: string } | null>(null);
   const [tries, setTries] = useState(0);
+  const [asked, setAsked] = useState(again);
+  if (asked !== again) {
+    setAsked(again);
+    setRows(null);
+    setTries((n) => n + 1);
+  }
   useEffect(() => {
     if (!client) return;
     let live = true;

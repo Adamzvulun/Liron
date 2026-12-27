@@ -53,7 +53,8 @@ export function UsageView({
   );
 }
 
-export function UsagePanel() {
+/** `show`: a limit to bring into sight, a new object each time it is asked for. */
+export function UsagePanel({ show }: { show?: { label: string } | null }) {
   const [data, setData] = useState<Usage | null | 'error'>(supabase ? null : 'error');
   const [tries, setTries] = useState(0);
   useEffect(() => {
@@ -67,6 +68,13 @@ export function UsagePanel() {
       live = false;
     };
   }, [tries]);
+  const loaded = typeof data === 'object' && data !== null;
+  useEffect(() => {
+    if (!show || !loaded) return;
+    [...document.querySelectorAll('.admin-usage [role="meter"]')]
+      .find((m) => m.getAttribute('aria-label') === show.label)
+      ?.parentElement?.scrollIntoView({ block: 'center' });
+  }, [show, loaded]);
   return (
     <UsageView
       data={data}

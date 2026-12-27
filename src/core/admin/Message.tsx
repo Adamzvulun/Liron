@@ -174,7 +174,17 @@ export function Message({ client = supabase }: { client?: Client | null }) {
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState(false);
-  useDraft('message', !busy && text.trim() !== '');
+  // Off only while the message is really on its way: × during the read before it still asks.
+  const [sending, setSending] = useState(false);
+  useDraft('message', !sending && text.trim() !== '');
+  // The room closed, by “Discard it”: what is still being read sends nothing.
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => {
+      gone.current = true;
+    };
+  }, []);
   const maybe = useRef('');
   // Clear and its confirm swap places, so focus follows: to Keep, and back to Clear.
   const [focus, setFocus] = useState<string | null>(null);
@@ -221,10 +231,14 @@ export function Message({ client = supabase }: { client?: Client | null }) {
       })
       .finally(() => {
         setBusy(false);
+        setSending(false);
         setReads((n) => n + 1);
       });
   };
-  const postIt = (c: Client) => post(c, text, Number(days), maybe);
+  const postIt = (c: Client) => {
+    setSending(true);
+    return post(c, text, Number(days), maybe);
+  };
   // The board is read at the press: another device may have posted since the room opened.
   const askFirst = async (c: Client) => {
     const said = text.trim();
@@ -233,6 +247,7 @@ export function Message({ client = supabase }: { client?: Client | null }) {
       const why = trouble(e instanceof Error ? e.message : '');
       return why === 'signedOut' ? why : ('unread' as const);
     });
+    if (gone.current) return null;
     if (on === 'signedOut') return on;
     // Our own unanswered post: nothing is sent while the board can’t show whether it is up.
     if (on === 'unread' && maybe.current === said) return 'maybeUp';

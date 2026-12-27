@@ -7,6 +7,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { flushSync } from 'react-dom';
 import { nextTab, TABS } from './gate.ts';
 import { adminStep, type MfaClient, type Step } from './mfa.ts';
 import { MfaStep } from './MfaStep.tsx';
@@ -51,6 +52,10 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
   const [waiting, setWaiting] = useState<number | 'error' | null>(null);
   // The same for open messages.
   const [open, setOpen] = useState<number | 'error' | null>(null);
+  // Bumped to ask People for a list that failed, from Home.
+  const [again, setAgain] = useState({ requests: 0, messages: 0 });
+  // The limit Home was pressed for.
+  const [limit, setLimit] = useState<{ label: string } | null>(null);
   const known = (n: number | 'error' | null) => (typeof n === 'number' ? n : 0);
   const badge = (name: string) => (name === 'People' ? known(waiting) + known(open) : 0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -105,27 +110,36 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
         >
           {name === 'Home' ? (
             <Home
+              active={i === at}
               waiting={waiting}
               messages={open}
-              go={(t) => {
+              recount={(which) => {
+                (which === 'requests' ? setWaiting : setOpen)(null);
+                setAgain((a) => ({ ...a, [which]: a[which] + 1 }));
+              }}
+              go={(t, what) => {
                 const to = TABS.indexOf(t);
-                setAt(to);
+                // Drawn first: a hidden section keeps the place it was scrolled to.
+                flushSync(() => setAt(to));
                 tabs.current[to]?.focus();
+                const shown = document.getElementById(`admin-panel-${t}`);
+                if (shown) shown.scrollTop = 0;
+                setLimit(what ? { label: what } : null);
               }}
             />
           ) : name === 'People' ? (
             <>
               {/* Hidden, not gone: a card keeps the answer to its Accept. */}
               <div hidden={!!player}>
-                <Requests onCount={setWaiting} />
-                <Messages onCount={setOpen} />
+                <Requests onCount={setWaiting} again={again.requests} />
+                <Messages onCount={setOpen} again={again.messages} />
               </div>
               <Players active={i === at} />
             </>
           ) : name === 'Health' ? (
             <>
               <Errors />
-              <UsagePanel />
+              <UsagePanel show={limit} />
               <ServicesPanel source={services} />
             </>
           ) : (

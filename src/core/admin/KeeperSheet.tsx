@@ -75,12 +75,14 @@ export function KeeperSheet({
     const last = all[all.length - 1];
     if (!first || !last) return;
     const at = document.activeElement;
+    // Whether any stop lies that way: a note that takes focus may stand after the last one.
+    const none = (side: number) => !all.some((el) => (at?.compareDocumentPosition(el) ?? 0) & side);
     // The sheet itself, focused by a click on its words, is no place in the order.
     const outside = at === sheet.current || !sheet.current?.contains(at);
-    if (e.shiftKey && (at === first || outside)) {
+    if (e.shiftKey && (outside || none(Node.DOCUMENT_POSITION_PRECEDING))) {
       e.preventDefault();
       last.focus();
-    } else if (!e.shiftKey && (at === last || outside)) {
+    } else if (!e.shiftKey && (outside || none(Node.DOCUMENT_POSITION_FOLLOWING))) {
       e.preventDefault();
       first.focus();
     }

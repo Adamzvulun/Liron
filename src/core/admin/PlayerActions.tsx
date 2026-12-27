@@ -390,7 +390,11 @@ export function PlayerActions({
       .catch((e: unknown) => {
         const text = e instanceof Error ? e.message : '';
         const why = trouble(text);
-        if (action !== 'delete' && why === 'noAnswer') setUnsure(true);
+        if (action !== 'delete') {
+          if (why === 'noAnswer') setUnsure(true);
+          // The list too: an unanswered switch may have gone through.
+          onGifted?.();
+        }
         setResult({
           card,
           ok: false,
@@ -442,6 +446,8 @@ export function PlayerActions({
   const give = () => {
     if (!client || busy) return; // a double tap sends once
     if (!args) {
+      // A second press on the emptied form keeps “Gave …”, or the keeper may give twice.
+      if (giftResult?.ok && !form.gold && !form.gems && !form.note) return;
       setGiftResult({ ok: false, text: giftProblem(form.gold, form.gems, form.note) });
       return;
     }

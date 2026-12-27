@@ -101,12 +101,14 @@ export function ProgressView({
   );
 }
 
-export function Progress() {
+/** `round` moving asks again; a failed ask then leaves the numbers shown. */
+export function Progress({ round = 0 }: { round?: number }) {
   const [roads, setRoads] = useState<RoadCount[] | null | 'error'>(supabase ? null : 'error');
   const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!supabase) return;
     let live = true;
+    const failed = () => live && setRoads((old) => (old === null ? 'error' : old));
     supabase
       .rpc('admin_progress')
       .then(async ({ data, error }) => {
@@ -118,13 +120,14 @@ export function Progress() {
                 new Date().toISOString().slice(0, 10),
                 subjects,
               );
-        if (live) setRoads(roads);
+        if (roads === 'error') failed();
+        else if (live) setRoads(roads);
       })
-      .then(undefined, () => live && setRoads('error'));
+      .then(undefined, failed);
     return () => {
       live = false;
     };
-  }, [tries]);
+  }, [round, tries]);
   return (
     <ProgressView
       roads={roads}

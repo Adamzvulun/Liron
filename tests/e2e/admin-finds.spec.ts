@@ -313,6 +313,42 @@ for (const { what, fn, json, tab, shows } of FAILED_LOADS)
     await expect(here.getByText(/Couldn’t (load|check)/)).toHaveCount(0);
   });
 
+for (const { what, fn, json, need } of [
+  { what: 'errors', fn: 'admin_errors', json: [problem(1)], need: /Error.* in the last day/ },
+  { what: 'requests', fn: 'admin_requests', json: [request], need: /Request waiting/ },
+])
+  test(`45: “Couldn’t check ${what}” on Home offers Try again`, async ({ page }) => {
+    await keeper(page);
+    const mend = await broken(page, fn, json);
+    await openRoom(page);
+    const home = panel(page, 'Home');
+    await expect(home.getByText(`Couldn’t check ${what}.`)).toBeVisible();
+    mend();
+    await press(page, home.getByRole('button', { name: 'Try again' }));
+    await expect(home.getByRole('button', { name: need })).toBeVisible();
+    await expect(home.getByText(/Couldn’t check/)).toHaveCount(0);
+  });
+
+test('82: a failed ask again leaves Home as it was', async ({ page }) => {
+  await keeper(page);
+  await openRoom(page);
+  const home = panel(page, 'Home');
+  const table = home.getByRole('table', { name: /Morse road: where/ });
+  await expect(table).toBeVisible();
+  let asked = 0;
+  for (const fn of ['admin_overview', 'admin_errors', 'admin_usage', 'admin_progress'])
+    await rpc(page, fn, (route) => {
+      asked++;
+      return route.fulfill({ status: 500, json: { message: 'boom' } });
+    });
+  await goTab(page, 'Tools');
+  await goTab(page, 'Home');
+  await expect.poll(() => asked).toBe(4);
+  await expect(home.getByText('Nothing needs you right now.')).toBeVisible();
+  await expect(table).toBeVisible();
+  await expect(home.getByText(/Couldn’t/)).toHaveCount(0);
+});
+
 test('45: when the roads can’t load on Tools, Try again loads them', async ({ page }) => {
   await keeper(page);
   let mended = false;
@@ -772,4 +808,115 @@ test('at 320x568, the daily goal’s “Saving…” is on the screen', async ({
   const saving = people.getByText('Saving…');
   await expect(saving).toBeAttached();
   await expect(saving).toBeInViewport({ ratio: 1 });
+});
+
+// ---------------------------------------------------------------------------------------------
+// From the review of the first round
+
+const inRoom = (page: Page) =>
+  page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'));
+
+for (const key of ['Tab', 'Shift+Tab'])
+  test(`after Delete account, ${key} stays in the room`, async ({ page }) => {
+    await keeper(page);
+    await openNoa(page);
+    await deleteNoa(page);
+    await expect(panel(page, 'People').getByText('Deleted Noa.')).toBeFocused();
+    await page.keyboard.press(key);
+    expect(await inRoom(page)).toBe(true);
+  });
+
+test('after a Switch off whose answer is lost, the list is read again', async ({ page }) => {
+  await keeper(page);
+  let banned = false;
+  await rpc(page, 'admin_players', (route) => route.fulfill({ json: [{ ...noa, banned }] }));
+  await openNoa(page);
+  await page.route('**/api/admin', (route) => {
+    banned = true;
+    return route.abort();
+  });
+  const people = panel(page, 'People');
+  await press(page, people.getByRole('button', { name: 'Switch off' }));
+  await press(page, people.getByRole('button', { name: /^Yes/ }));
+  await expect(people.getByText(/No answer\./)).toBeVisible();
+  await expect(people.getByText(/· Access off/)).toBeVisible();
+});
+
+test('× while Post is still reading the board asks, and “Discard it” sends nothing', async ({
+  page,
+}) => {
+  await keeper(page);
+  let sent = 0;
+  await rpc(page, 'admin_post_announcement', (route) => {
+    sent++;
+    return route.fulfill({ json: null });
+  });
+  await openRoom(page, 'Tools');
+  const tools = panel(page, 'Tools');
+  await tools.getByLabel('Message', { exact: true }).fill('Fresh news');
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  let reading = 0;
+  await page.route('**/rest/v1/announcements*', async (route) => {
+    reading++;
+    await held;
+    await route.fulfill({ json: [] });
+  });
+  await press(page, tools.getByRole('button', { name: 'Post', exact: true }));
+  await expect.poll(() => reading).toBe(1);
+  await press(page, room(page).getByRole('button', { name: 'Close the keeper’s room' }));
+  const question = page.getByRole('alertdialog', { name: 'Leave it unsent?' });
+  await expect(question).toBeVisible();
+  await press(page, question.getByRole('button', { name: 'Discard it' }));
+  await expect(room(page)).toHaveCount(0);
+  answer();
+  // Long enough for a send to leave, if one were coming.
+  await page.waitForTimeout(500);
+  expect(sent).toBe(0);
+});
+
+test('a long link in the message that is up doesn’t slide Tools', async ({ page }) => {
+  await keeper(page);
+  await boardWith(page, [{ text: `https://example.com/${'a'.repeat(120)}`, until: '2027-03-12' }]);
+  await openRoom(page, 'Tools');
+  const tools = panel(page, 'Tools');
+  await expect(tools.getByText(/On the board now/)).toBeVisible();
+  expect(await slide(tools), 'pixels Tools slides').toBeLessThanOrEqual(0);
+});
+
+test('a second Give with the fields empty keeps the last answer', async ({ page }) => {
+  await keeper(page);
+  await rpc(page, 'admin_gift', (route) => route.fulfill({ json: null }));
+  await openNoa(page);
+  const people = panel(page, 'People');
+  await people.getByLabel(/^Gold/).fill('5');
+  await people.getByLabel(/^Why/).fill('For the fair');
+  const give = people.getByRole('button', { name: 'Give', exact: true });
+  await press(page, give);
+  await expect(people.getByText('Gave 5 gold.')).toBeVisible();
+  await pastDoubleTap(page);
+  await give.click({ force: true });
+  await page.waitForTimeout(200);
+  await expect(people.getByText('Gave 5 gold.')).toBeVisible();
+});
+
+test('when the code can’t be set up, Try again gets it', async ({ page }) => {
+  await atAal1(page, []);
+  let mended = false;
+  await page.route('**/auth/v1/factors', (route) =>
+    mended
+      ? route.fulfill({
+          json: {
+            id: 'f1',
+            type: 'totp',
+            totp: { qr_code: '<svg xmlns="http://www.w3.org/2000/svg"/>', secret: 'ABC123' },
+          },
+        })
+      : route.fulfill({ status: 500, json: { message: 'boom' } }),
+  );
+  await page.goto('/admin');
+  await expect(page.getByText('Couldn’t set up the code.')).toBeVisible();
+  mended = true;
+  await press(page, page.getByRole('button', { name: 'Try again' }));
+  await expect(page.getByText('ABC123')).toBeVisible();
 });

@@ -204,7 +204,10 @@ export function RequestsView({
 export function Requests({
   client = supabase,
   onCount,
+  again = 0,
 }: {
+  /** Moving, it asks for the list again: only for one that failed. */
+  again?: number;
   client?: Pick<Db, 'rpc' | 'auth'> | null;
   /** Told how many are waiting each time the list is known, or 'error' when it failed (the keeper's People badge and Home). */
   onCount?: (n: number | 'error') => void;
@@ -222,6 +225,12 @@ export function Requests({
   // What to focus once the view has drawn: a clicked button unmounts, and focus must not fall to <body>.
   const [focus, setFocus] = useState<{ id: string; center?: boolean; top?: number } | null>(null);
   const [loads, setLoads] = useState(0);
+  const [asked, setAsked] = useState(again);
+  if (asked !== again) {
+    setAsked(again);
+    setRows(null);
+    setLoads((n) => n + 1);
+  }
   useEffect(() => {
     if (!client) return;
     let live = true;

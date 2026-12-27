@@ -17,14 +17,7 @@ export async function board(client: Pick<Db, 'from'>, signal: AbortSignal): Prom
 
 /** The words alone, for a lost Post or Clear to check itself against. */
 export async function onBoard(client: Pick<Db, 'from'>, signal: AbortSignal): Promise<string> {
-  const { data, error } = await client
-    .from('announcements')
-    .select('text')
-    .order('id', { ascending: false })
-    .limit(1)
-    .abortSignal(signal);
-  if (error) throw new Error(error.message);
-  return (data?.[0] as { text?: string } | undefined)?.text ?? '';
+  return (await board(client, signal))?.text ?? '';
 }
 
 /** Sends one admin rpc; any error throws, so a failed call is never shown as done. */
