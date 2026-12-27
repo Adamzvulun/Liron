@@ -9,6 +9,11 @@ export const hasDraft = (kind?: Draft) => [...drafts].some((d) => !kind || d.kin
 /** One of those may already have gone through (a gift whose answer was lost). */
 export const maybeSent = () => [...drafts].some((d) => d.maybe);
 
+let leaves = 0;
+/** How often the keeper has asked to leave the room: what was on its way then sends nothing. */
+export const leavesAsked = () => leaves;
+export const leaveAsked = () => void leaves++;
+
 /** Says so while `dirty`: the room asks first, and the browser does where the page is left. */
 export function useDraft(kind: Draft, dirty: boolean, maybe = false) {
   useEffect(() => {
