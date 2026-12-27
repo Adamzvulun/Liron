@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 // off it by class, so every line about a save must wear one of them.
 const HIDDEN = ['lesson__warning', 'rankup__warning'];
 const ABOUT_A_SAVE =
-  /couldn’t be (saved|kept|removed)|couldn’t save|will be (kept|saved)|round will try again/i;
+  /couldn’t be (saved|kept|removed)|couldn’t save|will be (kept|saved)|round will try again|isn’t saved yet|round is saved/i;
 
 const root = join(import.meta.dirname, '..', 'src');
 const sources = ['subjects', 'core/ranks'].flatMap((dir) =>
@@ -14,6 +14,8 @@ const sources = ['subjects', 'core/ranks'].flatMap((dir) =>
     .filter((f) => f.endsWith('.tsx') && !f.includes('.test.'))
     .map((f) => join(root, dir, f)),
 );
+// The line most halls share (#1698).
+sources.push(join(root, 'core/ui/NotSaved.tsx'));
 
 it('every hall’s line about a save is one a page left behind takes away', () => {
   // Every stylesheet there, so that a tree without the notice fails here, not on a missing file.
@@ -39,6 +41,6 @@ it('every hall’s line about a save is one a page left behind takes away', () =
         bare.push(`${file}:${i + 1}: ${line.trim()}`);
     });
   }
-  expect(found).toBeGreaterThan(25);
+  expect(found).toBeGreaterThan(10);
   expect(bare).toEqual([]);
 });

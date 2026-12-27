@@ -35,6 +35,7 @@ import { guardTap } from '../../../core/player/useDialogFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 
 type Stage =
   | { kind: 'meet'; index: number }
@@ -230,13 +231,14 @@ export function ScriptLesson({
             : 'The scribe’s table'
       }
     >
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your session couldn’t be saved. Check your connection and try again.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
       {!stage && only && (
         <OnlyStart
           only={only}

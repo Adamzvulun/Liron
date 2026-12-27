@@ -3,10 +3,17 @@ import { expect, expectCrash, test } from './fixtures.ts';
 import { FAKE_SUPABASE_URL, pathWord, signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 import { expectFailedCard, tryAgain } from './failed-card.ts';
 import { tipId } from '../../src/subjects/arabic/chat/innChat.ts';
+import { cantKeep } from './cant-keep.ts';
 
-// A round that didn't reach the database is kept only while the page is open: none of the
+// A round that didn’t reach the database, and that the device can’t keep, is held only by the page:
+// none of the
 // "Reload" buttons drops it without saying so first (#1224), and a screen that couldn't load
 // reads again without loading the page (#1311).
+
+// What the warnings are about: a round the device can’t keep (#1698). A kept one is below.
+test.beforeEach(async ({ page }, info) => {
+  if (!info.title.startsWith('a kept round')) await cantKeep(page);
+});
 
 const rpc = (name: string) => `${FAKE_SUPABASE_URL}/rest/v1/rpc/${name}`;
 const MORSE = { unlocked: 2, met: ['K', 'M'], runs: 1 };
@@ -700,3 +707,39 @@ for (const [width, height] of [
     await list.press('Enter');
     await firstInSight();
   });
+
+test('a kept round doesn’t stand in a reload’s way, and goes out after it', async ({ page }) => {
+  let saveDown = true;
+  const received: unknown[] = [];
+  page.on('requestfinished', (r) => {
+    if (r.url() === rpc('save_session')) received.push(r.postDataJSON());
+  });
+  await signedIn(page, [], [], MORSE);
+  await playRound(page, (route) => (saveDown ? route.abort() : route.fallback()));
+  await expect(page.getByRole('alert')).toContainText('It’s kept on this device');
+  await page.evaluate(() => Object.assign(window, { stayed: true }));
+  await page.route(rpc('my_home'), (route) => route.fulfill({ status: 500, json: {} }));
+  saveDown = false;
+  // Reloading goes ahead with no warning, and the next visit sends the round.
+  await page.goto('/house?view=corner');
+  await reload(page).click();
+  await expect.poll(() => stayed(page)).not.toBe(true);
+  await expect.poll(() => received.length).toBe(1);
+});
+
+test('a kept round: “Try again” from the keyboard leaves the focus on the line that says so', async ({
+  page,
+}) => {
+  let saveDown = true;
+  await signedIn(page, [], [], MORSE);
+  await playRound(page, (route) => (saveDown ? route.abort() : route.fallback()));
+  const again = page.getByRole('button', { name: 'Try again', exact: true });
+  await expect(page.getByRole('alert')).toContainText('It’s kept on this device');
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-kept.png` });
+  saveDown = false;
+  await again.press('Enter');
+  const saved = page.getByRole('status').filter({ hasText: 'Your round is saved.' });
+  await expect(saved).toBeFocused();
+  await expect(again).toHaveCount(0);
+  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-saved.png` });
+});

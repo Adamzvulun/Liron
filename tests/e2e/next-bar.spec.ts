@@ -10,6 +10,7 @@ import { REGULARS } from '../../src/subjects/arabic/questline.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import { MORSE_ROAD, morseRoad, morseSeed } from '../../src/subjects/morse/road.ts';
 import { WELCOME } from '../../src/core/guide/words.ts';
+import { cantKeep } from './cant-keep.ts';
 
 /*
  * The square's Next bar (#1010). Names assumed:
@@ -1670,6 +1671,8 @@ test('on an upright phone the notice stands above the square, its words whole', 
 async function unsavedOnTheSquare(page: Page, beforePress?: () => Promise<void>) {
   // The sound is broken on purpose, below.
   expectCrash();
+  // A round kept on the device would be no reason to warn (#1698).
+  await cantKeep(page);
   let first: string | undefined;
   await page.route('**/rest/v1/rpc/save_session', (r) => {
     const body = r.request().postData() ?? '';

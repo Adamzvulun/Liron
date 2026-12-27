@@ -70,6 +70,8 @@ export function replayApi<S extends object>(api: SubjectApi<S>, state: object): 
     loadState: async () => structuredClone(state) as S,
     holdRound: () => api.holdRound(),
     holdUnsaved: () => api.holdUnsaved(),
+    watchSaves: (tell) => api.watchSaves(tell),
+    saveNow: () => api.saveNow(),
     progressSummary: () => api.progressSummary(),
     dueItems: (options) => api.dueItems(options),
     reviewStatus: (ids) => api.reviewStatus(ids),
@@ -112,6 +114,8 @@ export function openedApi<S extends object>(api: SubjectApi<S>, state: object): 
     holdRound: () => api.holdRound(),
     // Nothing of it will ever be sent, so there is nothing to warn about on leaving.
     holdUnsaved: () => () => {},
+    watchSaves: () => () => {},
+    saveNow: nothing,
     progressSummary: () => api.progressSummary(),
     dueItems: (options) => api.dueItems(options),
     reviewStatus: (ids) => api.reviewStatus(ids),

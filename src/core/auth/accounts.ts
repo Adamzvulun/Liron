@@ -1,5 +1,6 @@
 import { isAuthApiError, isAuthSessionMissingError, type Session } from '@supabase/auth-js';
 import type { Db } from './db.ts';
+import { forgetKept } from '../progress/unsavedStore.ts';
 
 // One other account kept on this device (#925, ADR 0067): the learning account and the keeper's
 // account switch in a tap. It is kept in localStorage, where auth-js keeps the current
@@ -192,6 +193,7 @@ const isEnded = (session: string) => {
  * login is left alone (#1142).
  */
 export async function signOutHere(client: AccountClient, userId: string): Promise<void> {
+  forgetKept(userId); // first, before any wait: another tab can't write it back once signed out
   let token = '';
   try {
     const session = onDevice();

@@ -3,9 +3,16 @@ import { expect, test } from './fixtures.ts';
 import { KEEPER_ID, signedIn } from './fake-supabase.ts';
 import { go } from './play-lesson.ts';
 import { ADAM, besideKeeperInHall, held } from './two-accounts.ts';
+import { cantKeep } from './cant-keep.ts';
 
 // A round that didn't get through is kept only in its own tab, and signing out in another tab loses
 // it too: that tab asks first (#1376).
+
+// A kept round is no reason to ask before switching (#1698): these rounds are ones the device
+// can’t keep. One that is kept is tried below.
+test.beforeEach(async ({ context }, info) => {
+  if (!info.title.startsWith('a kept round')) await cantKeep(context);
+});
 
 const rpc = '**/rest/v1/rpc/save_session';
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
@@ -49,7 +56,7 @@ async function playUnsaved(page: Page) {
     return route.fallback();
   });
   await playShortRound(page);
-  await expect(page.getByText('It will be kept with the next one that saves.')).toBeVisible();
+  await expect(page.getByText('This round isn’t saved yet.')).toBeVisible();
   return net;
 }
 

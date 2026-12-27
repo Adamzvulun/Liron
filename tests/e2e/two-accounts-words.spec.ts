@@ -330,7 +330,7 @@ for (const [hall, start, play, old, again] of [
     'a Morse run',
     startMorse,
     playMorse,
-    /couldn’t be saved\. It will be kept/,
+    /isn’t saved yet/,
     async (page: Page) => {
       await page.getByRole('button', { name: 'Next run' }).click();
       for (const c of 'KMKMKK')
@@ -342,7 +342,7 @@ for (const [hall, start, play, old, again] of [
     'an Arabic session',
     startArabic,
     playArabic,
-    /Your session couldn’t be saved/,
+    /isn’t saved yet/,
     async (page: Page) => {
       await page.getByRole('button', { name: 'Practice again' }).click();
       for (let i = 0; i < 30; i++) {
@@ -453,7 +453,7 @@ test('a Coach’s tip whose save fails is not said to be kept', async ({ page })
   await page.route('**/rpc/save_session', (route) => route.abort());
   await page.getByRole('button', { name: 'Ask the Coach' }).click();
 
-  await inSight(announced(page, /couldn’t be saved/));
+  await inSight(announced(page, /isn’t saved yet/));
   await expect(page.getByLabel('The Coach').getByText(TIP.better)).toBeVisible();
   await expect(page.getByText('Kept for practice')).toBeHidden();
 });

@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { SaveStatus, SubjectApi } from '../subject.ts';
+import { Button } from './Button.tsx';
+import { moveFocus } from './screenFocus.ts';
+import './notSaved.css';
+
+/**
+ * What a screen says when a round didn't get through (#1698): that it waits, a way to send it now,
+ * and that it got through once it has. Its box is the hall's own warning.
+ */
+export function NotSaved({ api }: { api: SubjectApi }) {
+  const [status, setStatus] = useState<SaveStatus>(null);
+  // Only what was seen waiting is later said to be saved.
+  const [waited, setWaited] = useState(false);
+  const [trying, setTrying] = useState(false);
+  useEffect(
+    () =>
+      api.watchSaves((now) => {
+        setStatus(now);
+        if (now === 'kept' || now === 'open') setWaited(true);
+      }),
+    [api],
+  );
+  // The keyboard on a button that goes away moves to the line that replaces it.
+  const lost = useRef(false);
+  const button = useCallback((el: HTMLButtonElement | null) => {
+    return () => {
+      lost.current = el === document.activeElement;
+    };
+  }, []);
+  const line = useCallback((el: HTMLParagraphElement | null) => {
+    if (el && lost.current) moveFocus(el);
+  }, []);
+
+  if (status === 'kept' || status === 'open') {
+    return (
+      <div className="lesson__warning not-saved">
+        <p role="alert">
+          {status === 'kept'
+            ? 'This round isn’t saved yet. It’s kept on this device and saves by itself when you’re back online.'
+            : 'This round isn’t saved yet. Keep this page open: it saves by itself when you’re back online.'}
+        </p>
+        <Button
+          kind="plain"
+          ref={button}
+          busy={trying}
+          onClick={() => {
+            setTrying(true);
+            void api.saveNow().finally(() => setTrying(false));
+          }}
+        >
+          Try again
+        </Button>
+      </div>
+    );
+  }
+  if (status !== 'saved' || !waited) return null;
+  return (
+    <p className="lesson__warning not-saved" role="status" ref={line}>
+      Your round is saved.
+    </p>
+  );
+}

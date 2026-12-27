@@ -3,9 +3,16 @@ import { expect, test, watchForCrashes } from './fixtures.ts';
 import { fakeSession, fakeSupabase, KEEPER_ID, signedIn } from './fake-supabase.ts';
 import { go } from './play-lesson.ts';
 import { ADAM, CURRENT, KEPT, playArabic, startArabic, who, WORDS } from './two-accounts.ts';
+import { cantKeep } from './cant-keep.ts';
 
 // An emailed link for another account, opened while another tab holds unsaved work, asks before it
 // signs anyone in (#1431). Signing in reloads that tab (#1142), and its work would be gone.
+
+// A kept round is no reason to ask before switching (#1698): these rounds are ones the device
+// can’t keep. One that is kept is tried below.
+test.beforeEach(async ({ context }, info) => {
+  if (!info.title.startsWith('a kept round')) await cantKeep(context);
+});
 
 const rpc = '**/rest/v1/rpc/save_session';
 const played = { unlocked: 2, met: ['K', 'M'], runs: 1 };
@@ -57,7 +64,7 @@ async function playShortRound(page: Page) {
 async function unsavedRun(page: Page) {
   const net = await cut(page);
   await playShortRound(page);
-  await expect(page.getByText('It will be kept with the next one that saves.')).toBeVisible();
+  await expect(page.getByText('This round isn’t saved yet.')).toBeVisible();
   return net;
 }
 
@@ -122,7 +129,7 @@ test('it asks about an Arabic lesson that didn’t save', async ({ page }) => {
   await cut(page);
   await startArabic(page);
   await playArabic(page);
-  await expect(page.getByText(/couldn’t be saved/)).toBeVisible();
+  await expect(page.getByText(/isn’t saved yet/)).toBeVisible();
   await mark(page);
   await other.goto(link('recovery'));
   await asks(page, other, 'Caravanserai');
@@ -570,7 +577,7 @@ test('a link for the same account never asks the first tab for a password', asyn
   await expect(setPassword(other)).toBeVisible();
   await choosePassword(other);
   await expect(setPassword(page)).toHaveCount(0);
-  await expect(page.getByText('It will be kept with the next one that saves.')).toBeVisible();
+  await expect(page.getByText('This round isn’t saved yet.')).toBeVisible();
   expect(await stayed(page)).toBe(true);
 });
 
@@ -595,4 +602,12 @@ test('the question fits a narrow phone with large text', async ({ page }, testIn
   await button(other, 'Open the link anyway').click();
   await expect(setPassword(other)).toBeVisible();
   expect(await other.evaluate((k) => localStorage.getItem(k) !== null, CURRENT)).toBe(true);
+});
+
+test('a kept round is nothing to ask about before a link', async ({ page }) => {
+  const other = await twoTabs(page);
+  await unsavedRun(page);
+  await mark(page);
+  await other.goto(link('recovery'));
+  await wentOn(page, other);
 });

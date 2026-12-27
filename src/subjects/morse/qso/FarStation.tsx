@@ -24,6 +24,7 @@ import {
   type QsoStep,
 } from './farStation.ts';
 import { HearTurn, KeyTurn, type Copies as TurnCopies, Quoted } from './Turns.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import '../lesson/lesson.css';
 import '../send/send.css';
 import './qso.css';
@@ -126,13 +127,14 @@ export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => vo
 
   return (
     <section className="lesson send qso" aria-label="The Radio Room">
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your contact couldn’t be saved. Check your connection and try again.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
       {stage.kind === 'intro' && (
         <Intro ready={farOpen(progress)} passed={farPassed(progress)} onBegin={begin} />
       )}

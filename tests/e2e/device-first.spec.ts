@@ -355,7 +355,7 @@ test('signing out clears this device first, after asking about unsaved work', as
   for (const c of 'KMKMKK')
     await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
   await sent;
-  await expect(page.getByText('It will be kept with the next one that saves.')).toBeVisible();
+  await expect(page.getByText('This round isn’t saved yet.')).toBeVisible();
   await go(page, '/');
   await page.getByRole('link', { name: 'Settings', exact: true }).click();
   await expect(button(page, 'Sign out')).toBeVisible();

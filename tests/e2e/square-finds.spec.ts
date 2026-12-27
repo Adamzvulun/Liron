@@ -14,6 +14,7 @@ import {
 } from './fake-supabase.ts';
 import { go } from './play-lesson.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
+import { cantKeep } from './cant-keep.ts';
 
 // Old finds of the full check on the square, the Notice Board, the Arena, the Guidebook, signing
 // in and the monthly check (#1594, #1622, #1369, #1414). Written before the code.
@@ -363,7 +364,7 @@ test('unsaved rounds in two other tabs: the warning speaks of tabs (#1414, 123)'
     await tab.getByRole('button', { name: 'Begin' }).click();
     for (const c of 'KMKMKK')
       await tab.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
-    await expect(tab.getByText('It will be kept with the next one that saves.')).toBeVisible({
+    await expect(tab.getByText('This round isn’t saved yet.')).toBeVisible({
       timeout: 20_000,
     });
   }
@@ -424,6 +425,8 @@ for (const [width, height] of [
       guideSeen: GUIDE_SAID.filter((s) => s !== 'welcome'),
     });
     const rpc = '**/rest/v1/rpc/save_session';
+    // It can’t be kept on the device either, or there would be nothing to warn about (#1698).
+    await cantKeep(page);
     // The first round’s report never gets through; a later one does (next-bar.spec.ts).
     let first: string | undefined;
     await page.route(rpc, (route) => {

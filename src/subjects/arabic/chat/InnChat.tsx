@@ -35,6 +35,7 @@ import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 
 // "Sit and talk" at the innkeeper's table (E17, ADR 0038): a short chat in Palestinian Arabic
 // with one of the regulars. Their lines are written live by api/partner.ts on Groq; when it
@@ -485,11 +486,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
       aria-label={`Talking with ${s.regular.who}`}
       ref={takeLostFocus}
     >
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          Your chat couldn’t be saved. Check your connection and try again.
-        </p>
-      )}
+      {saveFailed && <NotSaved api={api} />}
       <div className="lesson__card wood-board arabic__chat">
         <p className="lesson__kicker">
           Sit and talk · {s.regular.who} · {mine} of {MAX_LINES}

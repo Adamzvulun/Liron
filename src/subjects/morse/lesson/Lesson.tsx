@@ -23,6 +23,7 @@ import {
 } from './progress.ts';
 import { climb } from './ladder.ts';
 import { GATE_RUNS, replayResult, scoreCopy, SKIP, type RunScore } from './score.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
@@ -160,13 +161,14 @@ export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => vo
           {speed.charWpm} wpm letters · {speed.effWpm} wpm overall
         </span>
       </header>
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your last run couldn’t be saved. It will be kept with the next one that saves.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
 
       {stage.kind === 'start' && (
         <StartCard
