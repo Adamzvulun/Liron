@@ -244,7 +244,7 @@ async function causes(jobs: Job[]): Promise<Cause[]> {
   return found.length ? found : [NO_RESULT];
 }
 
-/** How long a run took and its jobs worked, over all its tries. */
+/** The minutes a run’s jobs worked, over all its tries. */
 function spent(run: Run, jobs: Job[]) {
   // A re-run lists the jobs it kept once more, with their first times.
   const ran = new Map(
@@ -256,20 +256,14 @@ function spent(run: Run, jobs: Job[]) {
       .map((j) => [`${j.name} ${j.started_at} ${j.completed_at}`, j]),
   );
   const times = [...ran.values()].map((j) => ({
-    attempt: j.run_attempt,
     // Steps that aren’t said leave it unknown whether the job ran.
     start: Date.parse((j.steps && j.started_at) || ''),
     end: Date.parse(j.completed_at ?? ''),
   }));
-  if (run.conclusion === null || !times.length || times.some((t) => Number.isNaN(t.end - t.start)))
+  // No job listed says nothing. Jobs that all never got a machine cost nothing.
+  if (run.conclusion === null || !jobs.length || times.some((t) => Number.isNaN(t.end - t.start)))
     return 'minutes unknown';
-  let took = 0;
-  for (const attempt of new Set(times.map((t) => t.attempt))) {
-    const own = times.filter((t) => t.attempt === attempt);
-    took += Math.max(...own.map((t) => t.end)) - Math.min(...own.map((t) => t.start));
-  }
-  const work = times.reduce((n, t) => n + Math.max(0, t.end - t.start), 0);
-  return `${mins(took)} min, ${mins(work)} job min`;
+  return `${mins(times.reduce((n, t) => n + Math.max(0, t.end - t.start), 0))} job min`;
 }
 
 // --- the pieces ---

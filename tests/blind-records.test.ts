@@ -47,14 +47,14 @@ function report(day: string, recorded = false) {
     '',
     HEADINGS[1],
     `#1618 merged ${md} 17:00: 3 run(s), 2 draft, 1 full, 2 red; 3 file(s), +40 -2`,
-    `    ${md} 16:00 full green 40d493b4, 9 min, 41 job min`,
+    `    ${md} 16:00 full green 40d493b4, 41 job min`,
     `    ${md} 10:00 draft red c2594313, minutes unknown`,
     '        check: claude/1618-x at 1.2.3 https://github.com/a/b/issues/1534 issue-1534',
-    `    ${before} 23:00 draft red 1111111a, 2 min, 2 job min`,
+    `    ${before} 23:00 draft red 1111111a, 2 job min`,
     '        check: an earlier one',
     ...(recorded ? [`    ${md} 16:30 review PASS 40d493b4, 4 min, no kind, session_abc123`] : []),
     `#1700 not merged in this time: 1 run(s), 1 draft, 0 full, 0 red; size unknown`,
-    `    ${next} 02:00 draft green 2222222b, 2 min, 2 job min`,
+    `    ${next} 02:00 draft green 2222222b, 2 job min`,
     '',
     HEADINGS[2],
     `#1618 full waited 0 min (asked ${before} 23:58, given ${md} 00:00)`,
@@ -84,7 +84,7 @@ describe('blind', () => {
 
   it('masks everything that tells the day', () => {
     const extra = [
-      'PR #1624: 12345678 tokens at 2026-12-25T12:00:00Z, $3.10',
+      'PR #1618: 12345678 tokens at 2026-12-25T12:00:00Z, $3.10',
       'made 20261228000000_world_events and x_202612310000',
     ].join('\n');
     const [text] = blind([day('2026-12-25', true, extra), day('2026-12-26', true, 'x')]).records;
@@ -116,8 +116,8 @@ describe('blind', () => {
     expect(text).toMatch(/N-[a-z]{4} full waited 0 min\n/);
     expect(text).toContain('12345678 tokens at a time, $3.10');
     expect(text).toContain('made a date_world_events and x_a date');
-    // One number, one label: in red dev and the extra file.
-    const label = /repair (N-[a-z]{4})/.exec(text)?.[1];
+    // One number, one label: in the waits and the extra file.
+    const label = /(N-[a-z]{4}) full waited/.exec(text)?.[1];
     expect(text).toContain(`PR ${label}: `);
   });
 
@@ -142,7 +142,7 @@ describe('blind', () => {
     `#${n} ${merged ? `merged ${merged}` : 'not merged in this time'}: ${runs.length} run(s), 1 draft, 0 full, 0 red; ${size}`,
     ...runs,
   ];
-  const ran = (hm: string, kind = 'full', md = '12-25', spent = '9 min, 41 job min') =>
+  const ran = (hm: string, kind = 'full', md = '12-25', spent = '41 job min') =>
     `    ${md} ${hm} ${kind} green 40d493b4, ${spent}`;
 
   it('shows no clock, and no order that tells when a habit began', () => {
@@ -163,7 +163,7 @@ describe('blind', () => {
     expect(text).not.toMatch(/\d:\d\d|before the day|after the day/);
     expect(text).toContain('at minute 45: ');
     expect(text).toContain('at minute 0: ');
-    expect(text).toContain(', red 30 min, 5 min');
+    expect(text).toContain(', red 5 min, 30 min');
     for (const names of [/^N-[a-z]{4}(?= merged)/gm, /^c-[a-z]{4}(?=, red)/gm]) {
       const listed = text.match(names) ?? [];
       expect(listed).toHaveLength(8);
@@ -194,9 +194,9 @@ describe('blind', () => {
     const after = (start: string) => lines.filter((l) => l.startsWith(`        ${start}`));
     const [both = '', once = '', browser = '', bare = ''] = after('');
     // Seen twice, read twice the same; the other test of that line is another.
-    expect(both.startsWith(`${once}; file-`)).toBe(true);
+    expect(both).toContain(once.trim().slice('check: '.length));
     expect(both).toMatch(
-      /^ +check: (file-[a-z]{4}) > (test-[a-z]{4}); file-[a-z]{4} > test-[a-z]{4} \(and 1 more\)$/,
+      /^ +check: file-[a-z]{4} > test-[a-z]{4}; file-[a-z]{4} > test-[a-z]{4} \(and 1 more\)$/,
     );
     expect(once.split(' > ')[0]).toContain(bare.trim().slice('check: '.length));
     expect(browser).toMatch(
@@ -237,7 +237,7 @@ describe('blind', () => {
     // Full runs, two of docs only, a draft, a red and a cancelled run that are no measure.
     const work = (d: string, dearer: number) => {
       const at = (hm: string, job: number, kind = 'full', end = 'green') =>
-        `    ${d.slice(5)} ${hm} ${kind} ${end} 40d493b4, 14 min, ${job * dearer} job min`;
+        `    ${d.slice(5)} ${hm} ${kind} ${end} 40d493b4, ${job * dearer} job min`;
       return made(
         d,
         piece(
@@ -270,6 +270,81 @@ describe('blind', () => {
     expect(one).toContain('How long a run takes by the clock');
     // The reviews’ and merges’ minutes stay; a run’s don’t.
     expect(one).not.toMatch(/^ +at minute .*\d min\b/m);
+  });
+
+  it('names no piece in a red time or a fault, only how many', () => {
+    const ran = 'run 51000000000, red 12-25 01:00 to 12-25 02:00 (60 min)';
+    const spells = [
+      ['one of #11, #12, 1234abcd (3 merges since green 12345678); repair #13, #14'],
+      ['one merge since green 12345678: #11; repair #13'],
+      ['one merge since green 12345678: 12345679'],
+      ['no merge since green 12345678: the same code was green'],
+      [
+        'brought by #11, #12 (named by the repair #13, of 4 merges since green 12345678); the repair #14 says “Brought by: #15”, no merge since that green',
+      ],
+    ].flatMap(([by], i) => [`aaaaaaa${i} ${ran}`, '    check: ran out of time', `    ${by}`]);
+    const faults = [
+      '#13 brought by #11, #12 (the repair of a red checkpoint)',
+      '#50 brought by #9',
+    ];
+    const d = made('2026-12-25', ['none'], spells);
+    d.report = d.report.replace(NOTHING, faults.join('\n'));
+    const [text] = blind([d, { ...d, day: '2026-12-26' }]).records;
+    // No piece, and no commit but the red one’s.
+    expect(text).not.toMatch(/N-[a-z]{4}/);
+    expect(text.match(/c-[a-z]{4}/g)).toHaveLength(5);
+    for (const line of [
+      'one of 3 merges since green; repaired by 2 piece(s)',
+      'one merge since green; repaired by 1 piece(s)',
+      'one merge since green',
+      'no merge since green: the same code was green',
+      'brought by 2 piece(s) (named by 1 repair(s), of 4 merges since green); a repair’s “Brought by” names no merge since that green',
+    ])
+      expect(text).toContain(`    ${line}\n`);
+    expect(text).toContain('a fault brought by 1 piece(s)\n');
+    expect(text).toContain('a fault brought by 2 piece(s) (the repair of a red checkpoint)\n');
+  });
+
+  it('stops at a line of who brought it that it doesn’t know', () => {
+    const odd = made('2026-12-25', ['none'], ['aaaaaaaa run 1, red', '    one of those: #11']);
+    expect(() => blind([odd, day('2026-12-26')])).toThrow('doesn’t know');
+  });
+
+  it('lists the tests of a cause in an order of their own', () => {
+    const names = Array.from({ length: 4 }, (_, i) => `tests/t${i}.test.ts > part > title ${i}`);
+    const causes = Array.from({ length: 8 }, () => `        check: ${names.join('; ')}`);
+    const [text] = blind([
+      made('2026-12-25', piece(1, [ran('10:00'), ...causes])),
+      day('2026-12-26'),
+    ]).records;
+    const listed = [...text.matchAll(/^ +check: (.*)$/gm)].map((m) => String(m[1]).split('; '));
+    expect(listed).toHaveLength(8);
+    for (const list of listed) expect(list).toEqual([...list].sort((a, b) => a.localeCompare(b)));
+  });
+
+  it('takes the usual full run from the full ones when light ones are most', () => {
+    const runs = [8, 9, 80].map((job, i) => ran(`1${i}:00`, 'full', '12-25', `${job} job min`));
+    const [text] = blind([made('2026-12-25', piece(1, runs)), day('2026-12-26')]).records;
+    expect(text.match(/[\d.]+(?= of a full run$)/gm)).toEqual(['0.1', '0.1', '1.0']);
+  });
+
+  it('says a place is still waited for, not for how long: that was to midnight', () => {
+    const d = day('2026-12-25');
+    d.report = d.report.replace(
+      /#1618 full waited.*/,
+      '#1618 full still waiting after 437 min (asked 12-25 16:43)\n#1618 full gave up after 5 min (asked 12-25 01:00)',
+    );
+    const [text] = blind([d, day('2026-12-26')]).records;
+    expect(text).toMatch(/^N-[a-z]{4} full still waiting$/m);
+    expect(text).toMatch(/^N-[a-z]{4} full gave up after 5 min$/m);
+    expect(text).not.toContain('437');
+  });
+
+  it('waits for a day’s runs to finish', () => {
+    for (const end of ['running', 'red, still running']) {
+      const d = made('2026-12-25', piece(1, [ran('10:00').replace('green', end)]));
+      expect(() => blind([d, day('2026-12-26')])).toThrow('still running');
+    }
   });
 
   it('refuses a run’s clock minutes, and lets a red time’s be', () => {
@@ -347,8 +422,10 @@ describe('blind', () => {
     const both = blind([written, { ...written, day: '2026-12-26' }]);
     expect(both.left).not.toContain(left.at(-1));
     for (const text of both.records) {
-      expect(text).toMatch(/N-[a-z]{4} brought by N-[a-z]{4} \(the repair of a red checkpoint\)/);
-      expect(text).toContain('named by the repair N-');
+      expect(text).toContain('a fault brought by 1 piece(s) (the repair of a red checkpoint)\n');
+      expect(text).toContain(
+        'brought by 1 piece(s) (named by 1 repair(s), the one merge since green)',
+      );
     }
   });
 

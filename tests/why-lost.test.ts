@@ -354,7 +354,7 @@ describe('why-lost.ts', () => {
     expect(r.out).toContain(
       '#11 merged 12-20 01:30: 3 run(s), 2 draft, 1 full, 1 red; 2 file(s), +10 -3',
     );
-    expect(r.out).toContain('01:10 full green dddddddd, 14 min, 17 job min\n');
+    expect(r.out).toContain('01:10 full green dddddddd, 17 job min\n');
     // Jobs with no start time.
     expect(r.out).toContain('01:00 draft red dddddddd, minutes unknown\n');
     // An answer that doesn’t say the steps doesn’t say whether the job ran.
@@ -363,6 +363,19 @@ describe('why-lost.ts', () => {
       { jobs: [timed(121, '01:10', '01:14', { steps: undefined })] },
     ]);
     expect(unsaid.out).toContain('01:10 full green dddddddd, minutes unknown\n');
+    // No job ever got a machine: the run cost nothing. One whose steps aren’t said stays unknown.
+    const never = (more: object) =>
+      also([
+        'actions/runs/102/jobs',
+        {
+          jobs: [
+            timed(121, '01:10', '01:14', { conclusion: 'skipped' }),
+            timed(122, '01:10', '01:14', { conclusion: 'cancelled', steps: [], ...more }),
+          ],
+        },
+      ]).out;
+    expect(never({})).toMatch(/01:10 \S+(?: \S+)? green dddddddd, 0 job min\n/);
+    expect(never({ steps: undefined })).toMatch(/01:10 .* dddddddd, minutes unknown\n/);
     const bare = also(['repos/Adamzvulun/Liron/pulls/', {}]);
     expect(bare.out).toContain('1 red; size unknown');
     expect(bare.out).toContain('the size of #11: GitHub gave no size');

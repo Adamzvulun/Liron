@@ -132,7 +132,7 @@ function masker(day: string) {
   /** A line under a failed run: the job and a plain cause stay readable. */
   const cause = (line: string) => {
     const [, job, said = ''] = /^( +[^:]+: )(.*)$/.exec(line) ?? [];
-    if (!job || BROUGHT.test(line) || PLAIN.test(said)) return mask(line);
+    if (!job || PLAIN.test(said)) return mask(line);
     const after = AFTER.exec(said)?.[0] ?? '';
     const names = said.slice(0, said.length - after.length);
     const step = /^step “(.*)”$/.exec(names)?.[1];
@@ -142,6 +142,8 @@ function masker(day: string) {
         ? names
             .split(NEXT)
             .map((n) => test(n.replace(/\d+(?:\.\d+)? kB/g, 'some kB')))
+            // By the random labels: the report lists tests by their files’ names.
+            .sort((a, b) => a.localeCompare(b))
             .join('; ')
         : `step “${label('test', step)}”`;
     return mask(job) + shown + after;
@@ -161,6 +163,35 @@ const NONE_WRITTEN = /^(?:none$|only faults somebody wrote down )/;
 // Red dev's line on who brought it, and the part of it only a written `Brought by:` makes.
 const BROUGHT = /^ {4}(?:brought by|one merge|one of|no merge|merges since) /;
 const NAMED = /\(named by the repair |; the repair #\d+ says “Brought by:/;
+
+const LIST = String.raw`#\d+(?:, #\d+)*`;
+const many = (list: string) => list.split(', ').length;
+/**
+ * A line on who brought a fault, with how many in place of which. A red time over midnight names
+ * pieces that only one of two neighboring days lists, and that would tell their order.
+ */
+function counted(line: string) {
+  const said = line
+    .replace(/ green [0-9a-f]{8}\b/g, ' green')
+    .replace(
+      /; the repair #\d+ says “Brought by: #\d+”, no merge since that green/g,
+      '; a repair’s “Brought by” names no merge since that green',
+    )
+    .replace(/(one merge since green): (?:#\d+|[0-9a-f]{8}\b)/, '$1')
+    .replace(/one of [^(]+\((\d+) merges since green\)/, 'one of $1 merges since green')
+    .replace(
+      RegExp(`^#\\d+ brought by (${LIST})`),
+      (_, l: string) => `a fault brought by ${many(l)} piece(s)`,
+    )
+    .replace(RegExp(`brought by (${LIST})`), (_, l: string) => `brought by ${many(l)} piece(s)`)
+    .replace(
+      RegExp(`named by the repair (${LIST})`),
+      (_, l: string) => `named by ${many(l)} repair(s)`,
+    )
+    .replace(RegExp(`; repair (${LIST})`), (_, l: string) => `; repaired by ${many(l)} piece(s)`);
+  if (/#\d/.test(said)) throw new Error(`a line this script doesn’t know: ${line}`);
+  return said;
+}
 
 /** why-lost's report in its parts. Anything it doesn't know stops the run: it may tell the order. */
 function parse(report: string) {
@@ -187,11 +218,11 @@ function parse(report: string) {
 const HEADER =
   /^#(\d+) (?:merged (\d\d-\d\d) (\d\d:\d\d)|not merged in this time): .*; (\d+ file\(s\), \+\d+ -\d+|size unknown)$/;
 const RUN =
-  /^ {4}(\d\d-\d\d) (\d\d:\d\d) (draft|full|kind unknown) (.+) ([0-9a-f]{8}), (\d+ min, \d+ job min|minutes unknown)$/;
+  /^ {4}(\d\d-\d\d) (\d\d:\d\d) (draft|full|kind unknown) (.+) ([0-9a-f]{8}), (\d+ job min|minutes unknown)$/;
 const REVIEW = /^ {4}(\d\d-\d\d) (\d\d:\d\d) ((?:review|play) (?:PASS|CHANGES).*)$/;
 const LOOSE = /^(#\d+|piece unknown): \d\d-\d\d \d\d:\d\d /;
 // What each record holds only if both do.
-const MINUTES = /, \d+ min, \d+ job min$/;
+const MINUTES = /, \d+ job min$/;
 const SIZE = /; \d+ file\(s\), \+\d+ -\d+$/;
 
 type Out = { reviews: boolean; costs: boolean; sizes: boolean };
@@ -203,8 +234,8 @@ const median = (sorted: number[]) =>
 
 /**
  * The day’s usual full run in job minutes, 0 if it had no green one: the median of the green full
- * runs the record lists, without those under half the median of all (docs only, which would drag
- * it down). A share of the day’s own runs, so a dearer test suite doesn’t show.
+ * runs the record lists, without those under half the largest (docs only, which may be most of
+ * them). A share of the day’s own runs, so a dearer test suite doesn’t show.
  */
 function usual(lines: string[], m: ReturnType<typeof masker>) {
   const costs = lines
@@ -215,8 +246,8 @@ function usual(lines: string[], m: ReturnType<typeof masker>) {
       return t >= 0 && t < 1440 ? [Number(job)] : [];
     })
     .sort((a, b) => a - b);
-  const all = median(costs);
-  return median(costs.filter((c) => c >= all / 2));
+  const largest = costs.at(-1) ?? 0;
+  return median(costs.filter((c) => c >= largest / 2));
 }
 
 /** A run’s cost against the usual full run; its time by the clock stays out, as it told the day. */
@@ -252,6 +283,9 @@ function rounds(lines: string[], m: ReturnType<typeof masker>, out: Out, unit: n
       if (!out.reviews) loose.push(m.mask(line.replace(LOOSE, '$1: ')));
     } else if (piece && run) {
       const [, md = '', hm = '', kind = '', end = '', sha = '', spent = ''] = run;
+      // Only the later day can still have one.
+      if (end.endsWith('running'))
+        throw new Error(`a run is still running: make the records when it has ended: ${line}`);
       piece.runs.push({ t: m.since(md, hm), kind, end, sha, spent, why: [] });
     } else if (piece && review) {
       const [, md = '', hm = '', said = ''] = review;
@@ -300,10 +334,21 @@ function spells(lines: string[], m: ReturnType<typeof masker>) {
   const blocks: string[][] = [];
   for (const line of lines) {
     const last = blocks.at(-1);
-    if (line.startsWith('    ') && last) last.push(m.cause(line));
+    if (line.startsWith('    ') && last)
+      last.push(BROUGHT.test(line) ? m.mask(counted(line)) : m.cause(line));
     else
       blocks.push([
-        m.mask(line.replace(/\d\d-\d\d \d\d:\d\d to \d\d-\d\d \d\d:\d\d \((\d+ min)\)/g, '$1')),
+        m.mask(
+          line
+            .replace(/\d\d-\d\d \d\d:\d\d to \d\d-\d\d \d\d:\d\d \((\d+ min)\)/g, '$1')
+            // By length, not by time.
+            .replace(/(?<=, red )\d+ min(?:, \d+ min)+$/, (list) =>
+              list
+                .split(', ')
+                .sort((a, b) => parseInt(a) - parseInt(b))
+                .join(', '),
+            ),
+        ),
       ]);
   }
   return blocks.sort((a, b) => String(a[0]).localeCompare(String(b[0]))).flat();
@@ -348,7 +393,7 @@ export function blind(days: [Day, Day]) {
     const m = masker(day);
     const work = rounds(sections.rounds, m, out, units[i] ?? 0);
     const text = [
-      'One day of the team’s work, with no clock: “at minute” counts from that piece’s first run of the day, and pieces and red times stand in no order of time. N- (issues and pull requests), c- (commits), test- (tests and steps) and file- names are labels made for this record. “Of a full run” is what a run cost in machine time against that day’s usual full run (the middle of its green full runs, light ones aside). How long a run takes by the clock, and what a full run costs in itself, are left out of both records, so not to be judged. A merged piece shows its size, the files and lines it changes. A piece’s own counts are the day’s runs; a merged piece’s average counts all its runs.',
+      'One day of the team’s work, with no clock: “at minute” counts from that piece’s first run of the day, and pieces and red times stand in no order of time. A red time or a fault found names no piece, only how many. N- (issues and pull requests), c- (commits), test- (tests and steps) and file- names are labels made for this record. “Of a full run” is what a run cost in machine time against that day’s usual full run (the middle of its green full runs, light ones aside). How long a run takes by the clock, and what a full run costs in itself, are left out of both records, so not to be judged. A merged piece shows its size, the files and lines it changes. A piece’s own counts are the day’s runs; a merged piece’s average counts all its runs.',
       ...(left.length ? [unjudged] : []),
       ...(out.red ? [] : [m.mask(summary.red)]),
       m.mask(summary.runs).replace(/\d+(?= red run\(s\))/, String(work.reds)),
@@ -372,11 +417,24 @@ export function blind(days: [Day, Day]) {
         : [
             '',
             TITLES.waits,
-            ...sections.waits.map((l) => m.mask(l.replace(/ \(asked [^)]*\)$/, ''))).sort(),
+            ...sections.waits
+              .map((l) =>
+                m.mask(
+                  l
+                    .replace(/ \(asked [^)]*\)$/, '')
+                    // Measured to midnight, so it would give the time of day.
+                    .replace(/(still waiting) after \d+ min$/, '$1'),
+                ),
+              )
+              .sort(),
           ]),
       ...(out.found
         ? []
-        : ['', m.mask(TITLES.found.replace('#N', 'N')), ...sections.found.map(m.mask).sort()]),
+        : [
+            '',
+            m.mask(TITLES.found.replace('#N', 'N')),
+            ...sections.found.map((l) => m.mask(counted(l))).sort(),
+          ]),
       ...(extra === undefined
         ? []
         : ['', '## Also measured', ...extra.trimEnd().split('\n').map(m.mask)]),
