@@ -1,3 +1,4 @@
+import { LoadFailed } from './LoadFailed.tsx';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BackLink } from '../ui/BackLink.tsx';
@@ -22,7 +23,9 @@ export function PlayerList({
   query,
   onQuery,
   onOpen,
+  onRetry,
 }: {
+  onRetry?: () => void;
   state: Player[] | null | 'error';
   query: string;
   onQuery: (q: string) => void;
@@ -34,7 +37,8 @@ export function PlayerList({
         Loading players…
       </p>
     );
-  if (state === 'error') return <p role="alert">Couldn’t load the players. Try again later.</p>;
+  if (state === 'error')
+    return <LoadFailed onRetry={onRetry}>Couldn’t load the players.</LoadFailed>;
   const shown = searchPlayers(state, query);
   return (
     <div className="admin-players">
@@ -121,6 +125,7 @@ export function PlayerPage({
   player,
   roads,
   staleRoads = false,
+  onRetryRoads,
   onBack,
   onManaged,
   onGifted,
@@ -132,6 +137,7 @@ export function PlayerPage({
   roads: Roads;
   /** Asking for the roads again failed: those shown are from before. */
   staleRoads?: boolean;
+  onRetryRoads?: () => void;
   onBack: () => void;
   /** Whether People is the section shown: only then is the way back in the room's head. */
   active?: boolean;
@@ -142,6 +148,8 @@ export function PlayerPage({
   onChanged?: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  // A deleted account: nothing of theirs stays on the screen but the answer.
+  const [gone, setGone] = useState(false);
   useEffect(() => {
     for (const el of above(heading.current)) el.scrollTop = 0;
     heading.current?.focus();
@@ -155,50 +163,68 @@ export function PlayerPage({
   return (
     <div className="admin-players">
       {head && active ? createPortal(back, head) : back}
-      <section className="admin-card admin-head" aria-labelledby="player-name">
-        <span className="admin-card__av" aria-hidden="true">
-          {initials(player.name)}
-        </span>
-        <div>
-          <h2 id="player-name" ref={heading} tabIndex={-1}>
-            {player.name || '(no name)'}
-          </h2>
-          <p>
-            {player.email} · joined {dayText(player.created_at)} · last active{' '}
-            {player.last_day ? dayText(player.last_day) : 'never'}
-            {player.banned && ' · Access off'}
-          </p>
-        </div>
-        <p className="admin-head__stats">
-          Level {player.level} · {player.gold.toLocaleString('en-US')} gold · Gems: {player.gems}
-        </p>
-      </section>
-      <PlayerHistory player={player.id} roads={roads} changes={changes} />
-      <h3 className="admin-keeper__h">Roads</h3>
-      {staleRoads && <p role="alert">Couldn’t load the roads again. These may be out of date.</p>}
-      {roads === 'loading' ? (
-        <p className="admin__loading" role="status">
-          Loading the roads…
-        </p>
-      ) : roads === 'error' ? (
-        <p role="alert">Couldn’t load this player’s roads.</p>
-      ) : (
-        <PlayerRoads roads={roads} />
+      {!gone && (
+        <>
+          <section className="admin-card admin-head" aria-labelledby="player-name">
+            <span className="admin-card__av" aria-hidden="true">
+              {initials(player.name)}
+            </span>
+            <div>
+              <h2 id="player-name" ref={heading} tabIndex={-1}>
+                {player.name || '(no name)'}
+              </h2>
+              <p>
+                {player.email} · joined {dayText(player.created_at)} · last active{' '}
+                {player.last_day ? dayText(player.last_day) : 'never'}
+                {player.banned && ' · Access off'}
+              </p>
+            </div>
+            <p className="admin-head__stats">
+              Level {player.level} · {player.gold.toLocaleString('en-US')} gold · Gems:{' '}
+              {player.gems}
+            </p>
+          </section>
+          <PlayerHistory
+            player={player.id}
+            roads={roads}
+            staleRoads={staleRoads}
+            changes={changes}
+          />
+          <h3 className="admin-keeper__h">Roads</h3>
+          {staleRoads && (
+            <LoadFailed onRetry={onRetryRoads}>
+              Couldn’t load the roads again. These may be out of date.
+            </LoadFailed>
+          )}
+          {roads === 'loading' ? (
+            <p className="admin__loading" role="status">
+              Loading the roads…
+            </p>
+          ) : roads === 'error' ? (
+            <LoadFailed onRetry={onRetryRoads}>Couldn’t load this player’s roads.</LoadFailed>
+          ) : (
+            <PlayerRoads roads={roads} />
+          )}
+          <PlayerSettings
+            player={player.id}
+            changes={changes}
+            onChanged={() => {
+              onChanged?.();
+              // Asks for the list again: the name in it and in the title may be another.
+              onGifted?.();
+            }}
+          />
+        </>
       )}
-      <PlayerSettings
-        player={player.id}
-        changes={changes}
-        onChanged={() => {
-          onChanged?.();
-          // Asks for the list again: the name in it and in the title may be another.
-          onGifted?.();
-        }}
-      />
       <PlayerActions
         player={player.id}
         name={player.name}
+        banned={player.banned}
         roads={subjects.map((s) => ({ subject: s.id }))}
-        onManaged={onManaged}
+        onManaged={(action) => {
+          if (action === 'delete') setGone(true);
+          onManaged?.(action);
+        }}
         onGifted={onGifted}
         onChanged={onChanged}
       />
@@ -215,6 +241,8 @@ export function Players({ active = true }: { active?: boolean }) {
   const [roads, setRoads] = useState<{ id: string; roads: Roads; stale?: boolean } | null>(null);
   const [gifts, setGifts] = useState(0);
   const [changes, setChanges] = useState(0);
+  const [roadTries, setRoadTries] = useState(0);
+  const [listTries, setListTries] = useState(0);
   const room = useContext(RoomContext);
   // Leaving their page forgets them: Forward must not bring a deleted player back.
   const [opened, setOpened] = useState(id);
@@ -237,7 +265,7 @@ export function Players({ active = true }: { active?: boolean }) {
     return () => {
       live = false;
     };
-  }, [gifts]);
+  }, [gifts, listTries]);
   useEffect(() => {
     if (!supabase || !id) return;
     let live = true;
@@ -261,7 +289,7 @@ export function Players({ active = true }: { active?: boolean }) {
     return () => {
       live = false;
     };
-  }, [id, changes]);
+  }, [id, changes, roadTries]);
   // An entry for someone who isn't there (gone since, or the list didn't load): step off it.
   const nobody = !!id && !shown && list !== null;
   useEffect(() => {
@@ -296,6 +324,10 @@ export function Players({ active = true }: { active?: boolean }) {
           active={active}
           roads={roads?.id === id ? roads.roads : 'loading'}
           staleRoads={roads?.id === id && roads.stale}
+          onRetryRoads={() => {
+            setRoads(null);
+            setRoadTries((n) => n + 1);
+          }}
           onGifted={() => setGifts((n) => n + 1)}
           changes={changes}
           onChanged={() => setChanges((n) => n + 1)}
@@ -316,6 +348,14 @@ export function Players({ active = true }: { active?: boolean }) {
       ) : (
         <PlayerList
           state={list}
+          onRetry={
+            supabase
+              ? () => {
+                  setList(null);
+                  setListTries((n) => n + 1);
+                }
+              : undefined
+          }
           query={query}
           onQuery={setQuery}
           onOpen={(p) => {

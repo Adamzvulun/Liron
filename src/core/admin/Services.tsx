@@ -1,3 +1,4 @@
+import { LoadFailed } from './LoadFailed.tsx';
 import { useEffect, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
@@ -170,7 +171,9 @@ export function ServiceSwitches({ client = supabase }: { client?: Client | null 
 export function ServicesView({
   data,
   children,
+  onRetry,
 }: {
+  onRetry?: () => void;
   data: Services | null | 'error';
   children?: ReactNode;
 }) {
@@ -183,7 +186,7 @@ export function ServicesView({
           Checking services…
         </p>
       ) : data === 'error' ? (
-        <p role="alert">Couldn’t check the services. Try again later.</p>
+        <LoadFailed onRetry={onRetry}>Couldn’t check the services.</LoadFailed>
       ) : (
         <ul className="admin-services">
           {serviceLines(data).map((s) => (
@@ -200,15 +203,26 @@ export function ServicesView({
 
 export function ServicesPanel({ source }: { source?: ServicesSource }) {
   const [data, setData] = useState<Services | null | 'error'>(source ? null : 'error');
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
     void source?.().then((s) => live && setData(s ?? 'error'));
     return () => {
       live = false;
     };
-  }, [source]);
+  }, [source, tries]);
   return (
-    <ServicesView data={data}>
+    <ServicesView
+      data={data}
+      onRetry={
+        source
+          ? () => {
+              setData(null);
+              setTries((n) => n + 1);
+            }
+          : undefined
+      }
+    >
       <ServiceSwitches />
     </ServicesView>
   );

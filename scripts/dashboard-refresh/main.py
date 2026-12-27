@@ -11,6 +11,8 @@ TOKENS = ('input_tokens', 'output_tokens', 'cache_read_tokens', 'cache_write_tok
 ARCHIVED, RUNNING, IDLE = (f'SESSION_STATUS_{s}' for s in ('ARCHIVED', 'RUNNING', 'IDLE'))
 DAY = 86400
 DESK = 'front desk'
+# The two chats that are no work chat: each its own stream, with what it does when nothing says more.
+ROLES = {DESK: ('Front desk', 'Talks with you'), 'dispatcher': ('Dispatcher', 'Opens and watches the work chats')}
 WRITTEN = ('index.html', 'source/data.json', 'source/extra.json', 'source/rows.json')
 # The page’s files that nothing reads once these scripts are in.
 DEAD = ('how.txt', 'gather.txt', 'refresh.txt', 'more.txt', 'sessions.json')
@@ -239,20 +241,28 @@ def sessions(full, fresh, data, extra, repository, doing):
         ask = tags.get('ask')
         stream = tags.get('part', ask)
         name = re.sub(r'\s*\([^()]*\)\s*$', '', c['title'].split('·')[-1]).strip()
-        if (old or {}).get('stream') == DESK or DESK in c['title'].lower():
-            stream, ask, name = DESK, None, 'Front desk'
+        role = next((r for r in ROLES if (old or {}).get('stream') == r or r.replace(' ', '-') in c['tags']
+                     or r in c['title'].lower()), None)
+        # A replaced chat renames itself and may still run: never to be taken for the live one.
+        finished = re.search(r'·\s*finished\b', c['title'].lower())
+        if finished:
+            name = None
+        if role:
+            stream, ask, name = role, None, ROLES[role][0]
         elif stream is None and old:
             stream, ask = old.get('stream'), old.get('ask')
         if stream is None:
             left += 1
             continue
         running, opened = c['status'] == RUNNING, c['status'] != ARCHIVED
+        if finished:
+            running = opened = False
         if not opened:
             doing.pop(i, None)
         if not running and not opened:
             said = 'Finished'
-        elif stream == DESK:
-            said = (old or {}).get('doing') or 'Talks with you and hands out the work'
+        elif role:
+            said = (old or {}).get('doing') or ROLES[role][1]
         else:
             said = 'Works on ' + (extra['names'].get(str(stream)) or titles.get(str(stream)) or f'#{stream}')
         s = dict(running=running, open=opened, doing=doing.get(i) or said, updated=c['updated'],
@@ -295,6 +305,7 @@ def read_words(path):
 def merge_words(extra, words, at):
     for k in ('names', 'doing', 'waitingWords', 'issueTitles', 'issueKinds'):
         extra[k] = {**extra.get(k, {}), **words.get(k, {})}
+    extra['names'].setdefault('dispatcher', 'Dispatcher')  # else the page labels that stream “#dispatcher”
     extra['waitingExtra'] = words.get('waitingExtra', extra.get('waitingExtra', []))
     items = [dict(k=k, text=words.get('summary', {})[k].strip()) for k in ('done', 'now', 'stuck', 'next', 'you')
              if words.get('summary', {}).get(k, '').strip()]
@@ -316,9 +327,10 @@ def child(what, args, **how):
     return done.stdout
 
 
-def private(path):
-    # dashboard.sh’s own rule for what may hold private numbers.
-    child('refused', ['bash', os.path.join(SCRIPTS, 'dashboard.sh'), '--check', path])
+def private(paths):
+    # dashboard.sh’s own rule for what may hold private numbers, all in one start of it.
+    checks = [x for p in paths for x in ('--check', p)]
+    child('refused', ['bash', os.path.join(SCRIPTS, 'dashboard.sh'), *checks])
 
 
 def open_page(a):
@@ -360,9 +372,8 @@ def run(a):
     words = read_words(a.words)
     page, source, data, extra, rows, full, (listed, listed_at, _) = open_page(a)
     targets = [os.path.realpath(os.path.join(page, p)) for p in WRITTEN]
-    for t in targets:
-        private(t)
-        private(os.path.join(os.path.dirname(t), '.part-XXXXXX.' + os.path.basename(t)))
+    private([p for t in targets
+             for p in (t, os.path.join(os.path.dirname(t), '.part-XXXXXX.' + os.path.basename(t)))])
     try:
         with open(os.path.join(page, 'index.html'), encoding='utf-8') as f:
             font = re.search(r'data:font/woff2;base64,([A-Za-z0-9+/=]+)', f.read())

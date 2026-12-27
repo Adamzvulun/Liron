@@ -1,3 +1,4 @@
+import { LoadFailed } from './LoadFailed.tsx';
 import { useEffect, useRef, useState, type Ref } from 'react';
 import { supabase } from '../auth/supabase.ts';
 import { ACHIEVEMENTS } from '../achievements/achievements.ts';
@@ -11,7 +12,16 @@ const plural = (n: number, one: string, many = `${one}s`) =>
   `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 
 /** The step each story is on, from the roads, and when it was last played, from the history. */
-export function Where({ roads, played }: { roads: Roads; played?: History['played'] }) {
+export function Where({
+  roads,
+  played,
+  stale,
+}: {
+  roads: Roads;
+  played?: History['played'];
+  /** Asking for the roads again failed: these are from before. */
+  stale?: boolean;
+}) {
   const heading = <h3 className="admin-keeper__h">Where they are</h3>;
   // Not a status or an alert: the Roads section below already says both.
   if (typeof roads === 'string')
@@ -26,6 +36,8 @@ export function Where({ roads, played }: { roads: Roads; played?: History['playe
   return (
     <>
       {heading}
+      {/* The Roads section below raises the alert. */}
+      {stale && <p>These may be out of date.</p>}
       <ul className="admin-cards">
         {roads.map((r) => {
           const day = r.step && played?.[r.subject];
@@ -53,7 +65,9 @@ export function HistoryView({
   headingRef,
   moreRef,
   listRef,
+  onRetry,
 }: {
+  onRetry?: () => void;
   history: History | null;
   failed: boolean;
   busy: boolean;
@@ -62,7 +76,9 @@ export function HistoryView({
   moreRef?: Ref<HTMLButtonElement>;
   listRef?: Ref<HTMLDivElement>;
 }) {
-  const alert = failed && <p role="alert">Couldn’t load this player’s history. Try again later.</p>;
+  const alert = failed && (
+    <LoadFailed onRetry={onRetry}>Couldn’t load this player’s history.</LoadFailed>
+  );
   const heading = (
     <h3 className="admin-keeper__h" ref={headingRef} tabIndex={-1}>
       History
@@ -156,9 +172,11 @@ export function PlayerHistory({
   player,
   roads,
   changes,
+  staleRoads,
 }: {
   player: string;
   roads: Roads;
+  staleRoads?: boolean;
   /** Counts what the keeper did on this page: each one asks again. */
   changes: number;
 }) {
@@ -212,7 +230,11 @@ export function PlayerHistory({
   return (
     <>
       {/* A history from before the keeper’s last action may date a road that has since been reset. */}
-      <Where roads={roads} played={shown?.changes === changes ? shown.history.played : undefined} />
+      <Where
+        roads={roads}
+        stale={staleRoads}
+        played={shown?.changes === changes ? shown.history.played : undefined}
+      />
       <HistoryView
         history={shown?.history ?? null}
         failed={failed}
@@ -220,6 +242,7 @@ export function PlayerHistory({
         headingRef={heading}
         moreRef={more}
         listRef={list}
+        onRetry={supabase ? () => setWant((w) => ({ ...w, tries: w.tries + 1 })) : undefined}
         onMore={() => {
           if (busy || !shown) return; // a double tap asks once
           // After a failure this asks for the same page again.

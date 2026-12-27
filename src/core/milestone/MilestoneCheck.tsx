@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
+import { guardTap } from '../player/useDialogFocus.ts';
 import { reloadIfStale } from '../staleTab.ts';
 import type { MilestoneKit, SubjectApi, SubjectInfo } from '../subject.ts';
 import { ANSWERS, STATEMENTS } from './milestone.ts';
 import { Button } from '../ui/Button.tsx';
+import { moveFocus } from '../ui/screenFocus.ts';
 import './milestone.css';
 
 /** What the check needs of a subject: its info, its kit once loaded, and its own api. */
@@ -11,6 +13,12 @@ export interface CheckSubject {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each subject has its own state
   api: SubjectApi<any>;
 }
+
+/** A step just come to: its heading takes the focus and is brought into sight. */
+const arrive = (heading: HTMLElement | null) => {
+  moveFocus(heading);
+  heading?.scrollIntoView({ block: 'start' });
+};
 
 /**
  * The milestone check (docs/game/milestone-check.md), in Your House beside the ledger: for each
@@ -34,8 +42,13 @@ export function MilestoneCheck({
   const [skipped, setSkipped] = useState<string[]>([]);
   const [done, setDone] = useState(false);
   const current = at === null ? undefined : queue[at];
-  const next = () =>
-    at !== null && at + 1 < queue.length ? setAt(at + 1) : (setAt(null), setDone(true));
+  const next = () => {
+    // The next step puts other controls under the finger: a double tap’s second presses nothing.
+    guardTap();
+    if (at !== null && at + 1 < queue.length) return setAt(at + 1);
+    setAt(null);
+    setDone(true);
+  };
   if (subjects.length === 0) return null;
   return (
     <section className="ledger__page milestone" aria-labelledby="milestone-title">
@@ -65,7 +78,7 @@ export function MilestoneCheck({
         />
       ) : (
         <>
-          <p className="ledger__note">
+          <p className="ledger__note" ref={done ? arrive : undefined}>
             {done
               ? 'Finished. Any new points are on the ledger above.'
               : 'About five minutes, once a month. Say what you can do, then show it. Nothing here changes your reviews or ratings.'}
@@ -151,7 +164,9 @@ function Step({
   if (probing)
     return (
       <>
-        <h4 className="milestone__guild">{subject.info.place}: show it</h4>
+        <h4 className="milestone__guild" ref={arrive}>
+          {subject.info.place}: show it
+        </h4>
         <kit.Probe
           api={subject.api}
           onSkip={onSkip}
@@ -170,10 +185,15 @@ function Step({
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (ready) setProbing(true);
+        if (!ready) return;
+        // The probe comes under the finger: a double tap’s second presses nothing.
+        guardTap();
+        setProbing(true);
       }}
     >
-      <h4 className="milestone__guild">{subject.info.place}: can you?</h4>
+      <h4 className="milestone__guild" ref={arrive}>
+        {subject.info.place}: can you?
+      </h4>
       {kit.statements.map((text, i) => (
         <fieldset key={text} className="milestone__can">
           <legend>{text}</legend>

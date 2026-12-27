@@ -1,6 +1,82 @@
 {
   "releases": [
     {
+      "version": "2.8.2",
+      "groups": [
+        {
+          "title": "Recording yourself",
+          "lines": [
+            "With a keyboard, starting a recording at the coffee corner, in a word lesson or at the inn no longer loses your place: you’re on “■ Stop” once it records.",
+            "If there’s no microphone at the coffee corner or in a word lesson, a screen reader should now read that out."
+          ]
+        },
+        {
+          "title": "The monthly check",
+          "lines": [
+            "If the words for a “show it” part haven’t come after 10 seconds, the check now says so and offers Try again and Leave.",
+            "Each new step now scrolls into view, and a double tap on “Next: show it” or “Leave” no longer presses anything in the step after."
+          ]
+        },
+        {
+          "title": "Large text on a phone",
+          "lines": [
+            "With larger text on an upright phone, the Arena’s “New” no longer starts partly under the boards at the top of the square.",
+            "With much larger text on a small phone, “Got it” on a first-visit card and the buttons of Nour’s first welcome usually stay in sight at the foot of the card.",
+            "Nour’s “Skip” and “Next” in the rest of her welcome no longer run off the side of her card."
+          ]
+        },
+        {
+          "title": "Two small things",
+          "lines": [
+            "On a computer, a click on the left edge of the Arena on the square now opens it.",
+            "In Decorate, “Saving…” no longer has thin gold lines around it."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "2.8.1",
+      "groups": [
+        {
+          "title": "Fixes on the square",
+          "lines": [
+            "A press on a friend, a sign or Nour now opens what you see drawn there, not something whose empty edge lay over it.",
+            "With larger text, your name plate and a new place’s first-visit card grow with it, and fewer signs on a phone start out under the boards at the top."
+          ]
+        },
+        {
+          "title": "Fixes for when something goes wrong",
+          "lines": [
+            "If an email link has expired, the sign-in page now says so.",
+            "Joining with an invite link while the connection drops now asks you to check your connection.",
+            "A monthly check whose words can’t load now says that, instead of “Left early”."
+          ]
+        },
+        {
+          "title": "Fixes in Morse",
+          "lines": [
+            "In Forty Winters, a reply shown as 15 wpm now always counts as fast enough.",
+            "If playing on in an old, still open page took away your skipped trials and “Start from the beginning”, they usually come back now."
+          ]
+        },
+        {
+          "title": "Other small fixes",
+          "lines": [
+            "On a first visit, “Next word” in a word lesson no longer jumps when the lettering finishes loading.",
+            "In the Guidebook, “Take me there” on The Fellowship’s page now goes to your friends in Your House.",
+            "A second account on the same device now gets its own first welcome."
+          ]
+        },
+        {
+          "title": "Fixes in the Market",
+          "lines": [
+            "When you walk into the Market, a tap on a price now counts only after a second, so a double tap on its sign can’t buy.",
+            "If any ware’s picture can’t load, not only something for your house, the Market now says so and offers Try again."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.8.0",
       "groups": [
         {

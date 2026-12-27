@@ -24,7 +24,7 @@ try:
     items=[]
     for i in L:
         l={x['name'] for x in i['labels']}
-        if 'front-desk' in l or i['number'] in [extra['releasePlan'],*extra['never']]: continue   # notes and the plan, not work; and what he dropped
+        if l&{'front-desk','dispatcher'} or i['number'] in [extra['releasePlan'],*extra['never']]: continue   # notes and the plan, not work; and what he dropped
         turn='you' if i['number'] in you else 'later' if l&{'later','ask:parked'} else 'youLater' if 'needs:adam' in l else 'team'
         items.append(dict(n=i['number'],title=plain(extra['issueTitles'].get(str(i['number']),i['title']))[:90],kind=extra['issueKinds'].get(str(i['number'])) or kind(l,i['title']),turn=turn,created=ts(i['created_at']),url=i['html_url']))
     d['issues']=dict(readAt=now,items=items)
@@ -52,7 +52,7 @@ try:
     for x in rel: x['condition']=yours(x['condition']); [h.update(text=yours(h['text'])) for h in x['holds']]
     d['releases']=dict(writtenAt=ts(plan['updated_at']),url=plan['html_url'],items=rel,misses=[re.sub(r' ?\(#\d+\)|#\d+','',x[2:]).strip() for x in notes.splitlines() if x.startswith('- ')])
 except Exception as e: print('SOFT work the release plan could not be read:',type(e).__name__,str(e)[:80])   # the old ones stay
-# tokens: each chat's own total, spread evenly over the time it was open, as the costs are
+# tokens: each chat's own total, spread evenly over the time it was open
 K=dict(input='input_tokens',output='output_tokens',cacheRead='cache_read_tokens',cacheWrite='cache_write_tokens')
 days=collections.defaultdict(collections.Counter)
 def spread(a,b,vals):

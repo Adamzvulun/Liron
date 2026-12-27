@@ -148,11 +148,10 @@ export function useRecorder() {
   // Record turns into Stop: a double tap, or Enter held where focus stays, must not end it (#1412).
   const start = useCallback(async () => {
     const recording = (await core.current?.start()) ?? false;
-    // Only then: a start that failed changes no button, and the next try is taken.
-    if (recording) {
-      guardPage();
-      guardTap();
-    }
+    // Failed too: the record button is back under a key that may still be held (#1708).
+    guardPage();
+    // Only then: a start that failed changes no button, and the next tap is taken.
+    if (recording) guardTap();
     return recording;
   }, []);
   const stop = useCallback(() => {
