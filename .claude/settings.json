@@ -4,6 +4,9 @@
   "env": {
     "GRAPHIFY_QUERY_LOG_DISABLE": "1"
   },
+  "permissions": {
+    "allow": ["mcp__claude-code-remote__create_trigger", "mcp__claude-code-remote__archive_session"]
+  },
   "extraKnownMarketplaces": {
     "ponytail": {
       "source": {
@@ -18,7 +21,7 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash",
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit|Bash|Read|Grep|Glob",
         "hooks": [
           {
             "type": "command",

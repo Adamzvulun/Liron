@@ -421,9 +421,35 @@ describe('the camera further back on an upright phone (#1472)', () => {
     const { scale, y, more } = stepBack(320, 296, UPRIGHT_SHOWN, TALL_BOX, undefined, true);
     expect(more).toBeGreaterThan(0);
     // The highest sign under the top boards; slid to the end, the lowest at the foot.
-    expect(y + 350 * scale).toBeCloseTo(96);
+    // On so narrow a phone it is the Caravanserai’s sign, 77 px over its anchor.
+    expect(y + 630 * scale - 77).toBeCloseTo(96);
     expect(y - more + 1365 * scale).toBeCloseTo(296);
     expect(stepBack(390, 700, UPRIGHT_SHOWN, TALL_BOX, undefined, true).more).toBe(0);
+    // Taller top boards (#1414): the view slides that much further, so the highest sign clears them.
+    const tall = stepBack(320, 296, UPRIGHT_SHOWN, TALL_BOX, undefined, true, 120);
+    expect(tall.more - more).toBeCloseTo(24);
+    expect(tall.y - y).toBeCloseTo(24);
+  });
+
+  it('puts no sign under taller top boards where all of them fit (#1414)', () => {
+    // 320 × 640 at 200% text: the view is 368 px, the boards reach 124, and nothing slides.
+    for (const height of [368, 420, 500]) {
+      const { scale, y, more } = stepBack(
+        320,
+        height,
+        UPRIGHT_SHOWN,
+        TALL_BOX,
+        undefined,
+        true,
+        124,
+      );
+      expect(y + 630 * scale - 77).toBeGreaterThanOrEqual(124 - 0.001);
+      if (height > 368) expect(more).toBe(0);
+    }
+    // At the app’s own text size nothing moves, however tall the boards.
+    expect(stepBack(320, 500, UPRIGHT_SHOWN, TALL_BOX, undefined, false, 124).y).toBe(
+      stepBack(320, 500, UPRIGHT_SHOWN).y,
+    );
   });
 
   it('opens with every sign’s place in the view', () => {

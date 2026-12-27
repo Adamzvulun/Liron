@@ -237,16 +237,17 @@
   background: var(--plank);
 }
 
-/* A part with a small picture beside its words. */
+/* The picture hangs in the room left of its words. */
 .guidebook__parts [data-pictured] {
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  column-gap: var(--space-3);
-  align-content: start;
+  position: relative;
+  min-height: 48px;
+  padding-left: calc(48px + var(--space-3));
 }
 
 .guidebook__parts img {
-  grid-row: 1 / span 2;
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 48px;
   height: 48px;
   object-fit: contain;

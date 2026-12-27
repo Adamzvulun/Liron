@@ -193,6 +193,27 @@ test.describe('invite links (ADR 0052)', () => {
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   });
 
+  test('an answer lost, then “used”: the account may have been made (#1414)', async ({ page }) => {
+    await fakeSupabase(page);
+    let joins = 0;
+    await page.route('**/api/join', (route) => {
+      if (route.request().postDataJSON().action === 'check') {
+        return route.fulfill({ json: { open: true } });
+      }
+      return joins++ === 0
+        ? route.abort('connectionreset')
+        : route.fulfill({ status: 409, json: { error: 'used' } });
+    });
+    await page.goto(`/join#${CODE}`);
+    await fill(page);
+    const create = page.getByRole('button', { name: 'Create account' });
+    await create.click();
+    await expect(page.getByRole('status')).toContainText(/connection/i);
+    await create.click();
+    await expect(page.getByText('your account may have been created')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  });
+
   test('a used or expired link says so', async ({ page }) => {
     await fakeSupabase(page);
     await joinApi(page, false);

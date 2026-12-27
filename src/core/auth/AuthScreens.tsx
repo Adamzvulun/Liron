@@ -14,7 +14,7 @@ import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { isAuthApiError, isAuthRetryableFetchError } from '@supabase/auth-js';
 import { endKept, savePassword, signedInId } from './accounts.ts';
-import { EXPIRED } from './linkError.ts';
+import { EXPIRED, forgetGateLinkError, gateLinkError } from './linkError.ts';
 import { settings, supabase, waitingBehind } from './supabase.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { useTitle } from '../useTitle.ts';
@@ -286,8 +286,12 @@ export function LoginScreen() {
   const [busy, setBusy] = useState(false);
   // Signing in, or asking for a reset link: two views of one panel, sharing the email typed.
   const [view, setView] = useState<'signin' | 'reset'>('signin');
-  const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
+  // An emailed link that didn't work opened this page (#1414): said until the player goes on.
+  const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(() =>
+    gateLinkError() ? { kind: 'error', text: gateLinkError() } : null,
+  );
   const show = (next: 'signin' | 'reset') => {
+    forgetGateLinkError();
     setView(next);
     setMessage(null);
   };
@@ -295,6 +299,7 @@ export function LoginScreen() {
   async function signIn(e: FormEvent) {
     e.preventDefault();
     if (!supabase) return;
+    forgetGateLinkError();
     setBusy(true);
     setMessage(null);
     const { data, error } = await supabase.auth.signInWithPassword({
@@ -493,6 +498,8 @@ export function JoinScreen({ code }: { code: string }) {
   const [error, setError] = useState<string | null>(null);
   const [taken, setTaken] = useState(false);
   const [made, setMade] = useState(false);
+  // A try whose answer never came: the account may have been made, and the link used by it.
+  const lost = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -524,11 +531,13 @@ export function JoinScreen({ code }: { code: string }) {
     });
     if (refused) {
       setBusy(false);
-      if (refused === 'used') setState('closed');
+      const unsure = refused === 'used' && lost.current;
+      if (refused === 'offline') lost.current = true;
+      if (refused === 'used' && !unsure) setState('closed');
       else if (refused === 'not-set-up') setState('not-set-up');
       else {
-        setError(JOIN_PROBLEM[refused]);
-        setTaken(refused === 'email-taken' || refused === 'unsure');
+        setError(JOIN_PROBLEM[unsure ? 'unsure' : refused]);
+        setTaken(unsure || refused === 'email-taken' || refused === 'unsure');
       }
       return;
     }
