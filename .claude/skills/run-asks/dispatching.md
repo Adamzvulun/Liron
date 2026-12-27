@@ -52,7 +52,7 @@ A schedule wakes you hourly. If `list_triggers` shows none active with your id i
 4. In any ask, a `Session` line naming a chat other than the living one is old: set `none`. Nobody on the front ask: send the session there. Session on a later one: have it finish the step in hand, push, write `Next`, give that ask up (`Session` `none`, `ask:working` off) and claim the front one.
 5. Archive idle, fully pushed `waymark` chats named in no open ask's or part's `Session` line or `on the old machine` mark; never one tagged `front-desk` or `dispatcher`.
 6. Refresh Adam's dashboard (below) on every wake, whatever else is in hand, and after his answers.
-7. No ask open: do 5 and 6.
+7. No ask open: do 5, 6 and the `scripts/tidy.sh` of step 1.
 
 **The watcher:** `scripts/pulse.sh watch` in the background (`timeout` 7200000), restarted whenever gone. Look at the chat before acting (`get_session`, newest event); a free place is no reason to start something. `FINISHED`: check that, then deal new pieces in the plan's order, or close the part. `WAITING`: see that what it waits for moves. `FORGOT`: ask what holds the piece, naming the missing step. `STUCK`: ask what the agent did since; still so next look: have it stopped, its work pushed, and a fresh agent start the piece. `SILENT`: step 2; a live chat restarts its loop. `OVER` (compacted more than twice): tell it to do step 3 of *Work an ask* now, and open the next when it says it is ready; on a chat just opened it is the old chat's count. `UNKNOWN`: find out why.
 

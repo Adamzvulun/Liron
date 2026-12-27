@@ -160,6 +160,7 @@ describe('tidy.sh', () => {
     const lines = finds();
     expect(starts(lines)).toEqual(['#1', '#2', '#9']);
     expect(lines[0]).toContain('pull request #20');
+    expect(lines[0]).toContain('if something is left, say what there, then close and reopen it');
     expect(lines[1]).toMatch(/commit [0-9a-f]+ on dev/);
   });
 
@@ -203,6 +204,9 @@ describe('tidy.sh', () => {
     branch('claude/listed');
     branch('claude/backup-done', 10);
     branch('claude/twin');
+    // Changes a file that dev changes differently.
+    branch('claude/conflict', 10, 'a');
+    commit('a', 'other', 'dev goes another way');
     git(['push', '-q', 'origin', 'refs/remotes/origin/claude/twin:refs/heads/claude/backup-twin']);
     // The same change reached dev by another way.
     commit('same', 'claude/same-on-dev', 'same change');
@@ -219,11 +223,16 @@ describe('tidy.sh', () => {
       pull(21, { ref: 'claude/merged-then-changed', merged: 5 }),
       pull(22, { ref: 'claude/done', merged: 5 }),
     ]);
-    expect(starts(finds())).toEqual([
+    const lines = finds();
+    expect(starts(lines)).toEqual([
       'branch claude/backup-merged-then-changed',
+      'branch claude/conflict',
       'branch claude/forgotten',
       'branch claude/twin',
     ]);
+    expect(lines[2]).toBe(
+      'branch claude/forgotten has work not on dev that no open issue names: write its name, as claude/forgotten, in the text (not a comment) of its issue, opening one if there is none',
+    );
   });
 
   it('reads the whole history in a shallow clone', () => {
@@ -274,7 +283,13 @@ describe('tidy.sh', () => {
   });
 
   it('says so when anything can’t be read, never "nothing to tidy"', () => {
-    for (const broken of ['/issues?', 'state=open&per', 'state=closed', 'events', 'fetch']) {
+    for (const [broken, says] of [
+      ['issues?state=open', 'the open issues'],
+      ['pulls?state=open', 'the open pull requests'],
+      ['pulls?state=closed', 'the closed pull requests'],
+      ['issues/1/events', 'the history of #1'],
+      ['fetch', 'fetch the branches'],
+    ] as const) {
       const { dir, serve, gh, run, git } = setup();
       serve('issues', [issue(1, { reopened: true })]);
       serve('closed', [pull(20, { body: 'Closes #1', merged: 5 })]);
@@ -288,7 +303,30 @@ esac`);
       const out = run();
       expect(out.status, broken).toBe(2);
       expect(out.stdout, broken).toBe('');
-      expect(out.stderr, broken).toContain('tidy: can');
+      const what = broken === 'fetch' ? `can't ${says}` : `can't read ${says}`;
+      expect(out.stderr.trim().split('\n').at(-1), broken).toBe(`tidy: ${what}`);
+    }
+  });
+
+  it('says so when git fails, never "nothing to tidy"', () => {
+    const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+    for (const [broken, says] of [
+      [' log ', "can't read dev's commits"],
+      ['--no-merged', "can't list the branches"],
+      ['refs/remotes/origin/claude/pulse-*', "can't read the pulses"],
+    ] as const) {
+      const { dir, serve, run, branch } = setup();
+      branch('claude/forgotten');
+      serve('issues', []);
+      writeFileSync(
+        join(dir, 'bin', 'git'),
+        `#!/bin/sh\ncase " $* " in *'${broken}'*) exit 128 ;; esac\nexec ${real} "$@"\n`,
+      );
+      chmodSync(join(dir, 'bin', 'git'), 0o755);
+      const out = run();
+      expect(out.status, broken).toBe(2);
+      expect(out.stdout, broken).toBe('');
+      expect(out.stderr.trim().split('\n').at(-1), broken).toBe(`tidy: ${says}`);
     }
   });
 });

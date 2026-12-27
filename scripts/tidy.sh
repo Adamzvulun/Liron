@@ -17,6 +17,8 @@
 # Exit 0 nothing found, 1 finds, 2 something couldn't be read (never "nothing found").
 source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/asks.sh" || exit 2
 die() { echo "tidy: $*" >&2; exit 2; }
+# A git that fails at the head of a pipe must not read as "nothing".
+set -o pipefail
 ASKS_TIMEOUT=${ASKS_TIMEOUT:-30}
 quiet=7200
 
@@ -27,7 +29,8 @@ closed=$(pages "pulls?state=closed&") || die "can't read the closed pull request
 
 # A cloud session's clone is shallow: there, every branch would look like work that isn't on dev.
 deep=()
-[ "$(git -C "$root" rev-parse --is-shallow-repository)" != true ] || deep=(--unshallow)
+shallow=$(git -C "$root" rev-parse --is-shallow-repository) || die "not a git checkout"
+[ "$shallow" != true ] || deep=(--unshallow)
 timeout 60 git -C "$root" fetch -q --prune "${deep[@]}" origin \
   "+refs/heads/$dev_branch:refs/remotes/origin/$dev_branch" \
   "+refs/heads/${branch_prefix}*:refs/remotes/origin/${branch_prefix}*" || die "can't fetch the branches"
@@ -39,6 +42,9 @@ log=$(git -C "$root" log "origin/$dev_branch" -z -i -E --grep='(close[sd]?|fix(e
 # keeps its own, so one whose merge into dev would change nothing is finished too. A copy of a
 # branch's unfinished work (backup-work.sh) that holds nothing past the branch is counted with it.
 whole=$(git -C "$root" rev-parse "origin/$dev_branch^{tree}") || die "can't read $dev_branch"
+refs=$(git -C "$root" for-each-ref --no-merged="origin/$dev_branch" \
+  --format='%(refname:lstrip=3) %(objectname) %(committerdate:unix)' "refs/remotes/origin/$branch_prefix") ||
+  die "can't list the branches"
 left=''
 while read -r name sha at; do
   [ -n "$name" ] || continue
@@ -54,8 +60,7 @@ while read -r name sha at; do
   if [[ $name == "${branch_prefix}backup-"* ]] &&
     git -C "$root" merge-base --is-ancestor "$sha" "$twin" 2>/dev/null; then continue; fi
   left+="$name $sha $at"$'\n'
-done < <(git -C "$root" for-each-ref --no-merged="origin/$dev_branch" \
-  --format='%(refname:lstrip=3) %(objectname) %(committerdate:unix)' "refs/remotes/origin/$branch_prefix")
+done <<<"$refs"
 ahead=$(jq -Rsc '[split("\n")[] | select(. != "") | split(" ") | {name: .[0], sha: .[1], at: (.[2] | tonumber)}]' <<<"$left") ||
   die "can't compare the branches"
 # When each pulse was last sent.
@@ -64,7 +69,8 @@ pulses=$(git -C "$root" for-each-ref --format='%(refname:lstrip=3) %(committerda
   '[split("\n")[] | select(. != "") | split(" ") | {key: (.[0] | ltrimstr($p)), value: (.[1] | tonumber)}] | from_entries') ||
   die "can't read the pulses"
 # Rows of the old-branch lists, but those "In use now": archived, and waiting to be deleted.
-listed=$(cat "$root"/docs/archive/branches-2*.md 2>/dev/null |
+# There may be no list at all.
+listed=$({ cat "$root"/docs/archive/branches-2*.md 2>/dev/null || true; } |
   awk -F'`' '/^## / { skip = ($0 == "## In use now") } !skip && /^\| `[^`]+` \| `[0-9a-f]+` \|/ { print $2 " " $4 }' |
   jq -Rsc '[split("\n")[] | select(. != "")]') || die "can't read the lists of old branches"
 
@@ -108,14 +114,14 @@ found=$(jq -n --arg owner "$owner" --arg repo "$repo" --arg dev "$dev_branch" --
       [$is[] | select(.sub_issues_summary as $s | ($s.total // 0) > 0 and $s.completed == $s.total)
         | "#\(.number) (\(if .l | index($ask) then "ask" else "epic" end)): all \(.sub_issues_summary.total) of its sub-issues are closed: close it with the proof, or add the issue still to do"]
     + [$closing[] | select($byn["\(.n)"].state_reason != "reopened")
-        | "#\(.n): \(.by) says it closes it: check its “done when”, then close it with the proof (or say there what is left)"]
+        | "#\(.n): \(.by) says it closes it: check its “done when”, then close it with the proof; if something is left, say what there, then close and reopen it"]
     + [$op[] | select(mine and (.title | startswith("Trial, never merge") | not))
         | select(all("\(.title)\n\(.body // "")" | scan("(?:#|/issues/)([0-9]+)(?![0-9])")[0]; $isPr[.] != null))
         | "pull request #\(.number) (\(.title)) names no issue: put “Part of #N” or “Closes #N” in its text, opening the issue if there is none"]
     + [$ahead[0][] | . as $b
         | select($b.at > ($mergedAt[$prefix + ($b.name | ltrimstr($prefix) | ltrimstr("backup-"))] // 0) and ($listed | index("\($b.name) \($b.sha)") | not)
             and (named($b.name) | not))
-        | "branch \(.name) has work not on \($dev) that no open issue names: name it in its issue (open one if none), or list it with the old branches"]
+        | "branch \(.name) has work not on \($dev) that no open issue names: write its name, as \(.name), in the text (not a comment) of its issue, opening one if there is none"]
     # One chat may be named by several issues (an ask and its part): any sign of it counts for all.
     + ([$is[] | ([(.body // "") | split("\n")[] | capture("^- \\*\\*Session:\\*\\*[ \t]*(?<s>(session|cse)_[A-Za-z0-9_-]+)").s][0]) as $s
           | select($s != null)
@@ -129,14 +135,15 @@ found=$(jq -n --arg owner "$owner" --arg repo "$repo" --arg dev "$dev_branch" --
 
 lines=$(jq -r '.lines[]' <<<"$found") || die "can't print the finds"
 # A reopened issue: only what merged after it was opened again counts.
+maybe=$(jq -r '.maybe[] | "\(.n) \(.at) \(.by)"' <<<"$found") || die "can't print the finds"
 while read -r n at by; do
   [ -n "$n" ] || continue
   events=$(pages "issues/$n/events?") || die "can't read the history of #$n"
   again=$(jq '[.[] | select(.event == "reopened") | .created_at | fromdateiso8601] | max // 0' <<<"$events") ||
     die "can't read the history of #$n"
   [ "$at" -le "$again" ] ||
-    lines+=$'\n'"#$n: $by says it closes it, after it was reopened: check its “done when”, then close it with the proof"
-done < <(jq -r '.maybe[] | "\(.n) \(.at) \(.by)"' <<<"$found")
+    lines+=$'\n'"#$n: $by says it closes it, after it was reopened: check its “done when”, then close it with the proof; if something is left, say what there, then close and reopen it"
+done <<<"$maybe"
 
 lines=${lines#$'\n'}
 [ -n "$lines" ] || { echo "tidy: nothing to tidy"; exit 0; }
