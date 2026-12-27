@@ -53,6 +53,13 @@ describe('the version', () => {
     expect(misplaced).toEqual([]);
   });
 
+  it('gives no two groups shown together, those of one X.Y, the same title', () => {
+    const titles = news.releases.flatMap((r) =>
+      r.groups.map((g) => `${r.version.replace(/\.\d+$/, '')}: ${g.title}`),
+    );
+    expect(titles.filter((t, i) => titles.indexOf(t) !== i)).toEqual([]);
+  });
+
   it('has each release’s notes begin with the lines What’s new shows', () => {
     for (const { version, groups } of news.releases) {
       const file = new URL(`v${version}.md`, releases);
