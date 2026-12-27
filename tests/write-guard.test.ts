@@ -322,6 +322,8 @@ describe('agent guard', () => {
     `ls -R ${links}/top`,
     `grep -R x ${links}`,
     `ls -RL ${links}`,
+    'grep --dereference-recursive x src',
+    'ls -R --dereference src',
     'ls /',
     'ls -R /',
     'grep -r x /',
@@ -405,6 +407,11 @@ describe('agent guard', () => {
     }
   });
 
+  it('refuses a call whose paths it cannot resolve', () => {
+    for (const agent of readers)
+      expect(call(agent, 'Bash', { command: 'cat x' }, '/no/such/dir'), agent).toBe(2);
+  });
+
   it.each([
     ['Read', { file_path: '/proc/version' }],
     ['Read', { file_path: ' /proc/version' }],
@@ -412,6 +419,8 @@ describe('agent guard', () => {
     ['Read', { file_path: '/dev/fd/3' }],
     ['Read', { file_path: `${links}/ver` }],
     ['Read', {}],
+    ['Grep', { pattern: 'x', path: 1 }],
+    ['Glob', { pattern: 1 }],
     ['Grep', { pattern: 'x', path: '/proc' }],
     ['Grep', { pattern: 'x', path: '/' }],
     ['Grep', { pattern: 'x', path: `${links}/top` }],
