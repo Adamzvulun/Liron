@@ -42,6 +42,8 @@ test('“Saving…” has no gold lines round it, on the first save and the next
   await page.goto('/house?view=corner');
   await button(page, 'Decorate').click();
   await expect(diamonds(page).first()).toBeVisible();
+  // The words go unpainted: subpixel smoothing (GitHub’s Linux) gives their edges gold fringes.
+  await page.addStyleTag({ content: '.deco__side .btn { color: transparent !important }' });
   /** Painted spots of the button's box that are gold, bright or dimmed. */
   const gold = async (name: string) => {
     const { data } = await pixels(button(page, name));
@@ -440,7 +442,7 @@ for (const [width, height, font] of [
   [320, 568, 32],
   [320, 568, 36],
   [640, 360, 32],
-  // Lower still: nothing is held over the words here.
+  // Lower still: Nour’s buttons lie after the words. “Got it” is still held, but not at 568x320.
   [320, 500, 36],
   [568, 320, 32],
 ] as const) {
