@@ -50,6 +50,19 @@ export const giftFor = (args: object) => {
 export const maybePaid = (args: object) => !!unpaid.get(JSON.stringify(args))?.tries;
 export const giftPaid = (args: object) => unpaid.delete(JSON.stringify(args));
 
+/** What is wrong with a form `giftArgs` turns down. */
+export function giftProblem(gold: string, gems: string, note: string) {
+  const fits = (s: string, max: number) => {
+    const n = Number(s || 0);
+    return Number.isInteger(n) && n >= 0 && n <= max;
+  };
+  if (!fits(gold, MAX_GOLD)) return `Gold must be a whole number from 0 to ${MAX_GOLD}.`;
+  if (!fits(gems, MAX_GEMS)) return `Gems must be a whole number from 0 to ${MAX_GEMS}.`;
+  if (!Number(gold || 0) && !Number(gems || 0)) return 'Give at least 1 gold or 1 gem.';
+  if (!note.trim()) return 'Write why: it is kept in the log.';
+  return `Keep the reason to ${MAX_NOTE} characters.`;
+}
+
 /** The gift's rpc args when the form is valid, else null (the database checks again). */
 export function giftArgs(player: string, gold: string, gems: string, note: string) {
   const g = Number(gold || 0);

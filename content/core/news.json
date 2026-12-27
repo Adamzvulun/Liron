@@ -1,6 +1,40 @@
 {
   "releases": [
     {
+      "version": "2.8.2",
+      "groups": [
+        {
+          "title": "Recording yourself",
+          "lines": [
+            "With a keyboard, starting a recording at the coffee corner, in a word lesson or at the inn no longer loses your place: you’re on “■ Stop” once it records.",
+            "If there’s no microphone at the coffee corner or in a word lesson, a screen reader should now read that out."
+          ]
+        },
+        {
+          "title": "The monthly check",
+          "lines": [
+            "If the words for a “show it” part haven’t come after 10 seconds, the check now says so and offers Try again and Leave.",
+            "Each new step now scrolls into view, and a double tap on “Next: show it” or “Leave” no longer presses anything in the step after."
+          ]
+        },
+        {
+          "title": "Large text on a phone",
+          "lines": [
+            "With larger text on an upright phone, the Arena’s “New” no longer starts partly under the boards at the top of the square.",
+            "With much larger text on a small phone, “Got it” on a first-visit card and the buttons of Nour’s first welcome usually stay in sight at the foot of the card.",
+            "Nour’s “Skip” and “Next” in the rest of her welcome no longer run off the side of her card."
+          ]
+        },
+        {
+          "title": "Two small things",
+          "lines": [
+            "On a computer, a click on the left edge of the Arena on the square now opens it.",
+            "In Decorate, “Saving…” no longer has thin gold lines around it."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.8.1",
       "groups": [
         {

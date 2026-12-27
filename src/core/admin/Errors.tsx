@@ -1,3 +1,4 @@
+import { LoadFailed } from './LoadFailed.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { Db } from '../auth/db.ts';
 import { Spark } from './charts.tsx';
@@ -49,7 +50,8 @@ function Stack({ client, id }: { client: Client; id: number }) {
           } else setOpen(!open);
         }}
       >
-        Show stack
+        {/* After a failed load the next press asks again, so it still says Show. */}
+        {open && stack !== 'error' ? 'Hide stack' : 'Show stack'}
       </button>
       <div id={`error-stack-${id}`} hidden={!open}>
         {stack === 'loading' ? (
@@ -87,7 +89,9 @@ export function ErrorList({
   fixing = null,
   failed = null,
   onFix = () => {},
+  onRetry,
 }: {
+  onRetry?: () => void;
   state: State;
   client: Client;
   now: number;
@@ -98,7 +102,7 @@ export function ErrorList({
 }) {
   if (state === 'loading') return <p role="status">Loading errors…</p>;
   if (state === 'error')
-    return <p role="alert">Couldn’t load the errors. Try again in a moment.</p>;
+    return <LoadFailed onRetry={onRetry}>Couldn’t load the errors.</LoadFailed>;
   if (state.length === 0) return <p>No errors in this time. Nice.</p>;
   return (
     <ul className="admin__errors" aria-label="Error groups">
@@ -122,7 +126,16 @@ export function ErrorList({
             </div>
           ) : null}
           <p>
-            Last seen <time dateTime={g.last_seen}>{new Date(g.last_seen).toLocaleString()}</time>{' '}
+            Last seen{' '}
+            <time dateTime={g.last_seen}>
+              {new Date(g.last_seen).toLocaleString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+              })}
+            </time>{' '}
             on <code>{g.route}</code>
           </p>
           <Stack client={client} id={g.example_id} />{' '}
@@ -165,6 +178,7 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
       else setFailed(keyOf(g));
     });
   };
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!client) return;
     let live = true;
@@ -175,7 +189,7 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
     return () => {
       live = false;
     };
-  }, [client, days]);
+  }, [client, days, tries]);
   if (!client) return <p role="alert">Couldn’t reach the database.</p>;
   return (
     <>
@@ -205,6 +219,10 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
         fixing={fixing}
         failed={failed}
         onFix={fix}
+        onRetry={() => {
+          setState('loading');
+          setTries((n) => n + 1);
+        }}
       />
     </>
   );

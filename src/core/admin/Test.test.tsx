@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { subjects } from '../../subjects/index.ts';
 import { TestView } from './Test.tsx';
 import { findSteps, practiceHref, putAt, unlockAll, type TestSubject } from './test.ts';
 
@@ -183,5 +184,21 @@ describe('saving', () => {
     await expect(unlockAll({ rpc: first } as never, ROADS)).rejects.toThrow(
       /^Couldn’t save morse: boom$/,
     );
+  });
+});
+
+describe('the doors under “Open a door” (#1415)', () => {
+  it('shows the hall’s name for every door of every road, never the id', async () => {
+    for (const s of subjects) {
+      const road = await s.testRoad?.();
+      if (!road) continue;
+      const html = view({ roads: [{ id: s.id, place: s.id, hall: '/hall', road }], at: s.id });
+      for (const door of Object.keys(road.levels)) {
+        const name = road.doorNames?.[door];
+        expect(name, `${s.id}: ${door}`).toBeTruthy();
+        expect(html).toContain(`<option value="${door}"`);
+        expect(html).not.toContain(`>${door}</option>`);
+      }
+    }
   });
 });
