@@ -30,7 +30,7 @@ Every sound is quiet: no note above a tenth of full volume, and no bed above 5% 
 - **iPhone** ignores a page’s volume for recordings (`:volume-locked`): a line pointing to the phone’s buttons stands in place of the Voices slider.
 - **Letting go of a slider** plays a short sample at the new level: a chime, a keyed tone (short then long), or the square’s bed for a moment. Voices have none: no recording is at hand without a download. The keyed tone comes from the city’s synthesizer, so the iPhone silent switch mutes the sample though not the lessons.
 - With both city sliders at Off, the square makes no audio context. Tested.
-- **The halls are quiet:** no clicks or beds there, since their sounds are the lessons. At Off, Voices and Morse warn that lessons will be silent.
+- **The halls are quiet:** no clicks or beds there, since their sounds are the lessons; the message form over a hall or a station doesn’t click either. At Off, Voices and Morse warn that lessons will be silent.
 - **The silent switch on iPhone mutes the city's sounds,** as it does any app's clicks. Lessons ask to play through it (`src/core/audio.ts`); the city doesn’t.
 
 ## Recordings: one loudness

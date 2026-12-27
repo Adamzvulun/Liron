@@ -1,0 +1,321 @@
+// @vitest-environment node
+import { spawnSync } from 'node:child_process';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { blind } from '../scripts/blind-records';
+
+// scripts/blind-records.ts (#1720): two why-lost reports become records A and B.
+vi.setConfig({ testTimeout: 60_000 });
+
+// The headings, and what stands for no fault, as why-lost.ts itself writes them.
+const WHY = readFileSync(join(import.meta.dirname, '..', 'scripts', 'why-lost.ts'), 'utf8');
+const HEADINGS = [...WHY.matchAll(/\bsection\(\s*'([^']+)'/g)].map((m) => `## ${m[1]}`);
+const NOTHING = /'(only faults somebody wrote down[^']*)'/.exec(WHY)?.[1] ?? 'not found';
+
+/** why-lost's report for a day, with everything in it that could tell the day. */
+function report(day: string, recorded = false) {
+  const md = day.slice(5);
+  const next = `${md.slice(0, 3)}${String(Number(md.slice(3)) + 1).padStart(2, '0')}`;
+  const before = `${md.slice(0, 3)}${String(Number(md.slice(3)) - 1).padStart(2, '0')}`;
+  return [
+    `Why time was lost, ${day}T00:00:00Z to ${day}T23:59:59Z (UTC), newest first`,
+    'Red dev: 1.0 h of 24.0 h, 1.0 h of it with a known cause; 1 red checkpoint(s).',
+    'Runs a merged piece: 3.0 (3 runs, 1 pieces); 3 red run(s) on the pieces listed.',
+    recorded
+      ? 'Reviews and plays: 1 recorded, 0 sent back.'
+      : 'Reviews and plays: unknown, none is recorded yet.',
+    'Waits for a place: 1 given (1 within a minute), middle 0 min, longest 0 min, 0 min in all; 0 still waiting, 0 gave up.',
+    '',
+    HEADINGS[0],
+    `9d9c182d run 51968639457, red ${md} 15:52 to ${md} 16:52 (60 min)`,
+    '    browser (1 of 8): [phone] › tests/e2e/a.spec.ts:567:5 › again (#1534) › on Monday, May 4, 2026-12-01',
+    '    browser (2 of 8): cause unknown, GitHub’s ten errors a step may hide which test failed twice',
+    '    check: cause unknown, its tests step failed and named no test that failed twice',
+    '    browser (3 of 8): a.spec.ts › x (GitHub keeps ten errors a step: there may be others)',
+    '    one merge since green 12345678: #1618; repair #1624',
+    '',
+    HEADINGS[1],
+    `#1618 merged ${md} 17:00: 3 run(s), 2 draft, 1 full, 2 red`,
+    `    ${md} 16:00 full green 40d493b4`,
+    `    ${md} 10:00 draft red c2594313`,
+    '        check: claude/1618-x at 1.2.3 https://github.com/a/b/issues/1534 issue-1534',
+    `    ${before} 23:00 draft red 1111111a`,
+    '        check: an earlier one',
+    ...(recorded ? [`    ${md} 16:30 review PASS 40d493b4, 4 min, no kind, session_abc123`] : []),
+    `#1700 not merged in this time: 1 run(s), 1 draft, 0 full, 0 red`,
+    `    ${next} 02:00 draft green 2222222b`,
+    '',
+    HEADINGS[2],
+    `#1618 full waited 0 min (asked ${before} 23:58, given ${md} 00:00)`,
+    '',
+    HEADINGS[3],
+    NOTHING,
+    '',
+    'GitHub calls: 4 (2 answers kept from before).',
+  ].join('\n');
+}
+const day = (d: string, recorded = false, extra?: string) => ({
+  day: d,
+  report: report(d, recorded),
+  extra,
+});
+/** A record without what differs by chance: the labels. */
+const shape = (text: string) => text.replace(/\b[Nc]-[a-z]{4}\b/g, 'x');
+
+describe('blind', () => {
+  it('gives two days records of one shape, in either order', () => {
+    const [one, two] = blind([day('2026-12-25'), day('2026-12-26')]).records;
+    const [three, four] = blind([day('2026-12-26'), day('2026-12-25')]).records;
+    expect(shape(one)).toBe(shape(two));
+    expect(shape(three)).toBe(shape(four));
+    expect(shape(one)).toBe(shape(three));
+  });
+
+  it('masks everything that tells the day', () => {
+    const extra = [
+      'PR #1534: 12345678 tokens at 2026-12-25T12:00:00Z, $3.10',
+      'made 20261228000000_world_events and x_202612310000',
+    ].join('\n');
+    const [text] = blind([day('2026-12-25', true, extra), day('2026-12-26', true, 'x')]).records;
+    for (const leak of [
+      '12-25',
+      '2026',
+      '#1',
+      '1534',
+      '40d493b4',
+      '12345678);',
+      '51968639457',
+      'claude/',
+      'https',
+      'session_',
+      '1.2.3',
+      'Monday',
+      'May 4',
+      '20261228',
+      '202612310000',
+      ':567',
+      '1 of 8',
+      'GitHub calls',
+      'an earlier one',
+      'after the day',
+      'before the day, not',
+    ])
+      expect(text).not.toContain(leak);
+    expect(text).toContain('red +15:52 to +16:52 (60 min)');
+    expect(text).toContain('asked before the day, given +00:00');
+    expect(text).toContain('12345678 tokens at +12:00, $3.10');
+    expect(text).toContain('made a date_world_events and x_a date');
+    // One number, one label: in the test's title, the branch's issue and the extra file.
+    const label = /again \((N-[a-z]{4})\)/.exec(text)?.[1];
+    expect(text).toContain(`issue-${label}`);
+    expect(text).toContain(`PR ${label}: `);
+  });
+
+  it('counts the day’s runs only', () => {
+    const [text] = blind([day('2026-12-25'), day('2026-12-26')]).records;
+    expect(text).toContain('merged +17:00: 2 run(s), 1 draft, 1 full, 1 red');
+    expect(text).toContain('1 red run(s) on the pieces listed');
+    // The piece whose only run came after the day is not there.
+    expect(text).not.toContain('not merged');
+  });
+
+  it('leaves out of both what one of them lacks, and says so', () => {
+    const { records, left } = blind([day('2026-12-25'), day('2026-12-26', true)]);
+    expect(left).toEqual(['reviews and plays']);
+    for (const text of records) {
+      expect(text).not.toMatch(/Reviews and plays:| review PASS/);
+      expect(text.split('\n')[1]).toBe(
+        'Left out of both records, so not to be judged: reviews and plays.',
+      );
+    }
+    const both = blind([day('2026-12-25', true), day('2026-12-26', true)]);
+    expect(both.left).toEqual([]);
+    for (const text of both.records) {
+      expect(text).toContain('review PASS');
+      expect(text).not.toContain('Left out');
+    }
+  });
+
+  it('knows every heading why-lost.ts writes', () => {
+    expect(HEADINGS).toHaveLength(4);
+    const bare = [
+      report('2026-12-25').split('\n## ')[0],
+      ...HEADINGS.flatMap((heading) => [heading, 'none']),
+    ].join('\n');
+    expect(() => blind([{ day: '2026-12-25', report: bare }, day('2026-12-26')])).not.toThrow();
+  });
+
+  it('drops who brought a fault from both when only one day has it written down', () => {
+    const written = day('2026-12-26');
+    written.report = written.report
+      .replace(
+        'one merge since green 12345678: #1618; repair #1624',
+        'brought by #1618 (named by the repair #1624, the one merge since green 12345678)',
+      )
+      .replace(NOTHING, '#1624 brought by #1618 (the repair of a red checkpoint)');
+    const { records, left } = blind([day('2026-12-25'), written]);
+    expect(left).toContain('faults found after a merge, and which merge brought each red');
+    for (const text of records) {
+      // All but the line that names what was left out.
+      const rest = text.split('\n').filter((l) => !l.startsWith('Left out'));
+      expect(rest.join('\n')).not.toMatch(/brought|merge since|Found after|written down/);
+    }
+    // Said only in red dev, of a merge that isn’t among them: the same.
+    const said = day('2026-12-26');
+    said.report = said.report.replace(
+      'repair #1624',
+      'repair #1624; the repair #1624 says “Brought by: #1500”, no merge since that green',
+    );
+    for (const text of blind([day('2026-12-25'), said]).records)
+      expect(text).not.toContain('Brought by');
+    const both = blind([written, { ...written, day: '2026-12-26' }]);
+    expect(both.left).not.toContain(left.at(-1));
+    for (const text of both.records) {
+      expect(text).toMatch(/N-[a-z]{4} brought by N-[a-z]{4} \(the repair of a red checkpoint\)/);
+      expect(text).toContain('named by the repair N-');
+    }
+  });
+
+  it('stops at a part it doesn’t know', () => {
+    const odd = { day: '2026-12-25', report: `${report('2026-12-25')}\n## New part\nx` };
+    expect(() => blind([odd, day('2026-12-26')])).toThrow('doesn’t know');
+  });
+});
+
+describe('the command', () => {
+  let tmp = '';
+  beforeAll(() => {
+    tmp = mkdtempSync(join(tmpdir(), 'blind-'));
+    mkdirSync(join(tmp, 'repo', '.git'), { recursive: true });
+    mkdirSync(join(tmp, 'scripts'));
+    copyFileSync(
+      join(import.meta.dirname, '..', 'scripts', 'blind-records.ts'),
+      join(tmp, 'scripts', 'blind-records.ts'),
+    );
+    // A stand-in for why-lost: each day's fixture report, the after day's with a number of its own,
+    // or a failure for the day FAIL names.
+    const reports = {
+      '2026-12-25': report('2026-12-25'),
+      '2026-12-26': report('2026-12-26').replace('0 min in all', '9 min in all'),
+    };
+    writeFileSync(
+      join(tmp, 'scripts', 'why-lost.ts'),
+      `const day = process.argv[2];
+if (day === process.env.FAIL) { console.log('## Not read\\nwaits: no answer'); process.exit(2); }
+console.log(${JSON.stringify(reports)}[day]);\n`,
+    );
+    writeFileSync(join(tmp, 'ok.txt'), 'tokens: 5\n');
+    writeFileSync(join(tmp, 'ok2.txt'), 'tokens: 7\n');
+    writeFileSync(join(tmp, 'bad.txt'), 'made Dec 20\n');
+    mkdirSync(join(tmp, 'repo', 'sub'));
+    writeFileSync(join(tmp, 'repo', 'cost.txt'), 'tokens: 5\n');
+    symlinkSync(join(tmp, 'repo', 'sub'), join(tmp, 'link'));
+  });
+  afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+  const run = (...args: string[]) => {
+    const r = spawnSync('node', [join(tmp, 'scripts', 'blind-records.ts'), ...args], {
+      encoding: 'utf8',
+    });
+    return { status: r.status, out: r.stdout + r.stderr };
+  };
+  const days = ['2026-12-25', '2026-12-26'];
+  const at = (name: string) => ['--out', join(tmp, name), '--key', join(tmp, `${name}.key`)];
+  const nothing = (name: string) => {
+    expect(existsSync(join(tmp, name))).toBe(false);
+    expect(existsSync(join(tmp, `${name}.key`))).toBe(false);
+  };
+
+  it('gives three judges the same A and B, on both sides of the coin, with a key that tells', () => {
+    const seen = new Set<string>();
+    for (let i = 0; seen.size < 2 && i < 30; i++) {
+      const extra = [join(tmp, 'ok.txt'), join(tmp, 'ok2.txt')];
+      const got = run(...days, ...at(`out${i}`), '--extra', ...extra);
+      expect(got.status, got.out).toBe(0);
+      const key = JSON.parse(readFileSync(join(tmp, `out${i}.key`), 'utf8')) as {
+        A: { day: string; is: string };
+        B: { day: string; is: string };
+      };
+      expect([key.A, key.B].map((k) => `${k.is} ${k.day}`).sort()).toEqual([
+        'after 2026-12-26',
+        'before 2026-12-25',
+      ]);
+      seen.add(key.A.is);
+      const read = (judge: number, name: string) =>
+        readFileSync(join(tmp, `out${i}`, `judge-${judge}`, name), 'utf8');
+      for (const side of ['A', 'B'] as const) {
+        const name = `${side}.md`;
+        expect(read(2, name)).toBe(read(1, name));
+        expect(read(3, name)).toBe(read(1, name));
+        // The record holds what its side of the key says: that day's extra file and report.
+        const [tokens, waited] = key[side].is === 'before' ? [5, 0] : [7, 9];
+        expect(read(1, name)).toContain(`tokens: ${tokens}\n`);
+        expect(read(1, name)).toContain(`${waited} min in all`);
+      }
+      for (const day of days) expect(got.out).not.toContain(day);
+    }
+    expect([...seen].sort()).toEqual(['after', 'before']);
+  });
+
+  it('writes nothing when a leak is left', () => {
+    const got = run(...days, ...at('leak'), '--extra', join(tmp, 'ok.txt'), join(tmp, 'bad.txt'));
+    expect(got.status).toBe(1);
+    expect(got.out).toContain('made Dec 20');
+    nothing('leak');
+  });
+
+  it('refuses a run of why-lost that failed', () => {
+    vi.stubEnv('FAIL', '2026-12-25');
+    const got = run(...days, ...at('gap'));
+    vi.unstubAllEnvs();
+    expect(got.status).toBe(1);
+    expect(got.out).toContain('waits: no answer');
+    nothing('gap');
+  });
+
+  it('refuses days that aren’t two finished ones, in order', () => {
+    const today = new Date().toISOString().slice(0, 10);
+    for (const pair of [
+      ['2026-12-25', today],
+      ['2026-12-25', '2026-12-25'],
+      ['2026-12-26', '2026-12-25'],
+      ['2026-12-25', '24'],
+    ]) {
+      expect(run(...pair, ...at('days')).status, pair.join(' ')).toBe(1);
+      nothing('days');
+    }
+    const early = run('2026-12-24', '2026-12-26', ...at('days'));
+    expect(early.out).toContain('days before 2026-12-25');
+    nothing('days');
+  });
+
+  it('refuses a key among the folders, anything in a checkout, and what is already there', () => {
+    const out = join(tmp, 'o');
+    const inside = run(...days, '--out', out, '--key', join(out, 'key'));
+    expect(inside.out).toContain('inside the judges’ folder');
+    for (const args of [
+      ['--out', join(tmp, 'repo', 'o'), '--key', join(tmp, 'k')],
+      ['--out', out, '--key', join(tmp, 'repo', 'k')],
+      ['--out', join(tmp, 'link', 'o'), '--key', join(tmp, 'k')],
+      [...at('costs'), '--extra', join(tmp, 'ok.txt'), join(tmp, 'repo', 'cost.txt')],
+    ])
+      expect(run(...days, ...args).out).toContain('inside a git checkout');
+    writeFileSync(join(tmp, 'used.key'), 'x');
+    expect(run(...days, ...at('used')).out).toContain('already there');
+    expect(run(...days, '--out', join(tmp, 'scripts'), '--key', join(tmp, 'k')).out).toContain(
+      'isn’t empty',
+    );
+    expect(existsSync(out)).toBe(false);
+  });
+});
