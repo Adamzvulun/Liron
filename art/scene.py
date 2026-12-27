@@ -44,9 +44,10 @@ def disc(x,y,z,r,d,cc,lw=1): plate(x,y,0,[(r*math.cos(R(a)),z+r*math.sin(R(a))) 
 # where people stand, as the approved picture has them (A3): feet
 YOU=(1010,858); NOUR=(1150,822)
 def outline(c,v0):
-    """the ring round everything modeled since vertex v0, cut to the stage"""
+    """the ring round everything modeled since vertex v0, cut to the stage above and below, and at the sides to the wide
+    picture: what is drawn beside the stage is pressed too (#1700)"""
     p=np.array([c.px(v) for v in V[v0:]]); ring=p[ConvexHull(p).vertices]
-    return list(dict.fromkeys((min(max(round(float(x)),0),1920),min(max(round(float(y)),0),1080)) for x,y in ring))
+    return list(dict.fromkeys((min(max(round(float(x)),tall.WIDE[0]),tall.WIDE[0]+tall.WIDE[2]),min(max(round(float(y)),0),1080)) for x,y in ring))
 def here(c,x,y,z):
     """the stage pixel of a point of the model being placed"""
     p=np.array([(x,y,z)],float)

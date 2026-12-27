@@ -1091,7 +1091,9 @@ test('check 6, larger text: the first-visit card’s words never lie over each o
         const bad = (fault: string) => found.add(`${title}, ${width}x${height}, ${px}px`, fault);
         const parts = await card.evaluate((c) => {
           const outer = c.getBoundingClientRect();
-          return [...c.children].map((e) => {
+          // By name, not as the card’s children: “Got it” sits in a box of its own (#1700).
+          const named = '__title, __text, __who, __done'.replaceAll('__', '.first-visit__');
+          return [...c.querySelectorAll(named)].map((e) => {
             // Where the words are drawn, not the box they may be given.
             const range = document.createRange();
             range.selectNodeContents(e);
@@ -1115,7 +1117,8 @@ test('check 6, larger text: the first-visit card’s words never lie over each o
         // At the usual size there is room for both: the card keeps its button beside the words.
         const words = parts.find((p) => p.name === 'text')?.box;
         const got = parts.find((p) => p.name === 'done')?.box;
-        if (px === 16 && words && got && got.t >= words.b) bad('“Got it” dropped below the words');
+        if (!words || !got) bad('the words or “Got it” weren’t found');
+        else if (px === 16 && got.t >= words.b) bad('“Got it” dropped below the words');
       }
     }
   expect(found.all()).toEqual([]);

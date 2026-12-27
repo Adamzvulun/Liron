@@ -31,6 +31,8 @@ const HIGHEST = 350;
 const LOWEST = 1365;
 /** Screen px from the Caravanserai sign’s top down to its anchor, upright (measured). */
 const SIGN_ABOVE = 77;
+/** And from the top of the Arena’s “New” down to its anchor, which stands higher (#1700, measured). */
+const NEW_ABOVE = 78;
 /** What each picture covers, in stage coordinates: left, top, width, height. */
 export const TALL_BOX = places.square.tall.box;
 export const WIDE_BOX = places.square.box;
@@ -50,12 +52,18 @@ export function stepBack(
   large = false,
   /** How far down the top boards reach: larger text makes them taller (#1414). */
   bar = TOP_BAR,
+  /** The Arena’s sign wears the “New”, which then stands highest (#1700). */
+  marked = false,
 ) {
   const [bx = 0, by = 0, bw = 0, bh = 0] = box;
   const scale = Math.max(width / shown, height / bh, width / bw);
   // The highest sign’s top, down the stage in screen px. Signs keep their px on a narrow phone, so
-  // there it stands higher than HIGHEST (the Caravanserai’s, the tallest).
-  const highest = Math.min(HIGHEST * scale, UPRIGHT_SIGN_SPOTS.caravanserai.y * scale - SIGN_ABOVE);
+  // there one stands higher than HIGHEST: the Caravanserai’s, the tallest, or the Arena’s “New”.
+  const highest = Math.min(
+    HIGHEST * scale,
+    UPRIGHT_SIGN_SPOTS.caravanserai.y * scale - SIGN_ABOVE,
+    marked ? UPRIGHT_SIGN_SPOTS.arena.y * scale - NEW_ABOVE : Infinity,
+  );
   // How much further the view slides down, from the highest sign under the top to the lowest.
   const more = large ? Math.max(0, bar + LOWEST * scale - highest - height) : 0;
   // All fit: still none under the taller boards.
