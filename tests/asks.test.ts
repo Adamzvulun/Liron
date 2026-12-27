@@ -832,6 +832,31 @@ describe('session-start.sh', () => {
     expect(out.length).toBeGreaterThan(9000);
   }, 30_000);
 
+  it.each([
+    ['the plugin never arrives', '', "on (from the repo; the plugin isn't loaded)", 1],
+    [
+      'the plugin arrives while the hook runs',
+      'mkdir -p "$HOME/.claude/plugins/synced/x/ponytail"',
+      'on ·',
+      0,
+    ],
+  ])(
+    'prints the ponytail rules at the end, once or not at all: %s',
+    (_, arrive, status, times) => {
+      const repo = setup([]);
+      const skill = '.claude/skills/ponytail/SKILL.md';
+      mkdirSync(dirname(join(repo.dir, skill)), { recursive: true });
+      copyFileSync(join(root, skill), join(repo.dir, skill));
+      // The graph build is the slow step during which a fresh container syncs the plugin.
+      repo.fake('graphify', `[ "$1" != extract ] || { ${arrive || ':'}; }\necho 0.9.108`);
+      const out = repo.start().stdout;
+      expect(out.split('PONYTAIL MODE ACTIVE').length - 1).toBe(times);
+      expect(out).toContain(`ponytail ${status}`);
+      if (times) expect(out).toMatch(/# Ponytail[\s\S]*\nSession setup:/);
+    },
+    30_000,
+  );
+
   it('says in one line that GitHub can’t be read, and goes on, on an error or a hang', () => {
     for (const body of ['exit 1', 'exec /bin/sleep 30']) {
       const repo = setup(null);
