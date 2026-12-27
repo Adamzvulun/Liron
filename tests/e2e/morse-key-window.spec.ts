@@ -80,4 +80,14 @@ for (const [width, height] of [
     const again = page.getByRole('button', { name: 'Try again' });
     await expect(again).toBeInViewport({ ratio: 1 });
     await again.click({ trial: true, timeout: 2000 });
+    // With text twice the size, the key's words stay inside the key.
+    await page.addStyleTag({ content: ':root { font-size: 200% !important }' });
+    const spill = () =>
+      page.locator('.send__key').evaluate((key) => {
+        const words = key.querySelector('.send__key-hint')?.getBoundingClientRect();
+        const box = key.getBoundingClientRect();
+        if (!words) return Infinity;
+        return Math.max(0, box.top - words.top, words.bottom - box.bottom);
+      });
+    await expect.poll(spill).toBe(0);
   });

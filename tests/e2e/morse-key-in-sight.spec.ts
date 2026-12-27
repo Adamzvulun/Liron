@@ -1013,16 +1013,38 @@ test.describe('The key is in sight (#1557)', () => {
       await page.getByRole('button', { name: 'Key another' }).click();
       await expect(letter(page)).toBeVisible();
       await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
-      const before = await key(page).boundingBox();
+      const startOver = page.getByRole('button', { name: 'Start over' });
+      const stand = async () => ({
+        key: await key(page).boundingBox(),
+        startOver: (await startOver.boundingBox())?.y,
+      });
+      const fresh = await stand();
+      await key(page).click();
+      await expect(done(page)).toBeEnabled();
+      const before = await stand();
+      expect.soft(before, 'the first press itself moves nothing').toEqual(fresh);
       await expect(page.getByRole('alert')).toHaveCount(0);
       await fail();
       const alert = page.getByRole('alert');
       await expect(alert).toContainText('Not saved yet.');
-      const after = await key(page).boundingBox();
-      expect
-        .soft([after?.x, after?.y], 'where the key stands, before and after the alert')
-        .toEqual([before?.x, before?.y]);
+      const after = await stand();
+      expect.soft(after, 'the key and Start over, before and after the alert').toEqual(before);
+      // Upright, Start over stays under where the thumb was.
+      if (height > width)
+        expect
+          .soft(after.startOver)
+          .toBeGreaterThanOrEqual((before.key?.y ?? 0) + (before.key?.height ?? 0));
+      await key(page).click();
+      expect.soft(await stand(), 'after a second press').toEqual(before);
       expect.soft(await settled(page, () => hidden(desk(page)))).toEqual([]);
+      // It gets through while you key: pressed without scrolling to it.
+      await page.unroute('**/rest/v1/rpc/save_session_on');
+      await page.getByRole('button', { name: 'Try again' }).dispatchEvent('click');
+      await expect(page.getByText('It’s saved now.')).toBeVisible();
+      expect.soft(await stand(), 'once it is saved').toEqual(before);
+      // Another size lets go of the height: the key fits the new screen.
+      await page.setViewportSize({ width, height: height + 200 });
+      await expect.poll(async () => (await stand()).key?.height).not.toBe(before.key?.height);
     });
 });
 

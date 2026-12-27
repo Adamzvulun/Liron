@@ -291,17 +291,57 @@ export function Keying({
   /** The finger or mouse holding the brass key: another finger lifting doesn't let it go. */
   const pointer = useRef<number | null>(null);
 
+  // From the first press the key and the text keep their height: a save warning that comes or
+  // goes then must not move Start over or Done under the thumb (#1698).
+  const pad = useRef<HTMLButtonElement>(null);
+  const words = useRef<HTMLParagraphElement>(null);
+  const held = useRef(false);
+  const hold = useCallback(() => {
+    // Not on the wire, whose words above can grow.
+    const desk = pad.current?.parentElement;
+    if (onEdge || held.current || !desk) return;
+    held.current = true;
+    // Sideways the key is as tall as the words beside it, so there the desk is what holds.
+    const beside = getComputedStyle(desk).display === 'grid';
+    const boxes = [beside ? desk : pad.current, words.current].flatMap((el) =>
+      el ? [[el, `${el.getBoundingClientRect().height}px`] as const] : [],
+    );
+    for (const [el, height] of boxes)
+      Object.assign(el.style, {
+        boxSizing: 'border-box',
+        flex: 'none',
+        height,
+        minHeight: height,
+        maxHeight: height,
+      });
+  }, [onEdge]);
+  // A new text, or another screen size, fits anew.
+  useEffect(() => {
+    const letGo = () => {
+      held.current = false;
+      [pad.current, pad.current?.parentElement, words.current].forEach((el) =>
+        el?.removeAttribute('style'),
+      );
+    };
+    window.addEventListener('resize', letGo);
+    return () => {
+      window.removeEventListener('resize', letGo);
+      letGo();
+    };
+  }, [text]);
+
   const press = useCallback(
     (stamp: number) => {
       if (down.current !== null || finished.current) return;
       const t = keyTime(stamp);
       audio()?.tone.down();
+      hold();
       started.current ??= t;
       onEdge?.(true, t - started.current);
       down.current = t;
       setDownAt(t);
     },
-    [audio, onEdge, keyTime],
+    [audio, onEdge, keyTime, hold],
   );
   const release = useCallback(
     (stamp: number) => {
@@ -400,7 +440,6 @@ export function Keying({
 
   // The text moves along with the player: the row of the letter asked for is on top of its
   // window, or second where three rows show. It waits a moment, so the last letter's mark is seen.
-  const words = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     const box = words.current;
     const letters = box?.querySelectorAll<HTMLElement>('.send__char');
@@ -514,6 +553,7 @@ export function Keying({
       </p>
       <Strip marks={marks} downAt={downAt} now={now} />
       <button
+        ref={pad}
         type="button"
         className={`send__key${downAt !== null ? ' is-down' : ''}`}
         aria-label="Morse key: hold to key"
