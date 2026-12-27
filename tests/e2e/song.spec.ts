@@ -669,7 +669,7 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   expect(saved?.p_reviews).toMatchObject([{ item: `song:${ID}:1`, rating: 2 }]);
 });
 
-test('a review that can’t save says a lesson in the Caravanserai saves it, and one does', async ({
+test('a review that can’t save says it is kept, and the next lesson’s save sends it first', async ({
   page,
 }) => {
   // The singer’s player is past the letters: the scribe’s table needs a word of that lesson’s. One

@@ -8,6 +8,7 @@ import {
   type SubjectApi,
   type SubjectInfo,
   MAX_DUE_ONLY,
+  MovedOnError,
 } from '../subject.ts';
 import type { StoredRating } from '../rating/ratings.ts';
 import type { Item, Lesson } from '../content/schema.ts';
@@ -186,14 +187,17 @@ export function subjectApi<State extends object>(
   //   on newer cards with its older time, they would wind those cards back. Its XP and events go.
   // - Only a refusal counts against it: a resend that fails while the new save then gets through.
   //   Being offline for many runs never drops it. Refused TRIES times, it's let go.
-  // - The oldest are kept when there are too many: they hold the rewards that were lost first.
+  // - Every one is held; a full device is the only limit, and then the page holds it.
   // - Saves that start together share one resend, and a resend that hangs is given up on.
   // `unchecked`: its state was built on a waiting one the database was never compared with, so it
   // is compared before it goes.
-  type Waiting = Kept & { stored: boolean; flying: boolean; unchecked?: boolean };
+  type Waiting = Kept & {
+    stored: boolean;
+    flying: boolean;
+    unchecked?: boolean;
+    movedOn?: boolean;
+  };
   let queue: Waiting[] = [];
-  /** A round past the cap didn't get through, and nothing holds it. */
-  let unheld = false;
   /** Whether the last to leave was taken by another tab, sent or signed out. */
   let taken = false;
   /** What the database last gave or took here; unknown until it has. */
@@ -213,11 +217,11 @@ export function subjectApi<State extends object>(
   const tellOtherTabs = holdReloadWhile(
     () => !leftBehind() && (onTheWay || queue.length > 0 || open > 0),
     subject.place ?? id, // only tests build one without a place
-    () => !leftBehind() && (bare > 0 || open > 0 || unheld || queue.some((e) => !e.stored)),
+    () => !leftBehind() && (bare > 0 || open > 0 || queue.some((e) => !e.stored)),
   );
   const status = (): SaveStatus => {
     const waiting = queue.filter((e) => !e.flying);
-    if (waiting.length) return !unheld && waiting.every((e) => e.stored) ? 'kept' : 'open';
+    if (waiting.length) return waiting.every((e) => e.stored) ? 'kept' : 'open';
     // What signing out removed wasn't saved.
     return taken && signedInId() !== pageOwner() ? null : outcome;
   };
@@ -226,7 +230,6 @@ export function subjectApi<State extends object>(
   const AGAIN_MS = 60_000;
   let again: ReturnType<typeof setTimeout> | undefined;
   function changed() {
-    if (!queue.length) unheld = false;
     const waits = !leftBehind() && queue.some((e) => !e.flying);
     if (!waits) {
       clearTimeout(again);
@@ -240,7 +243,6 @@ export function subjectApi<State extends object>(
     tellOtherTabs();
     watchers.forEach((tell) => tell(status()));
   }
-  const HOLD_AT_MOST = 20;
   const TRIES = 3;
   const RESEND_WAIT_MS = 15_000;
   const TIMED_OUT = new Error('resend timed out');
@@ -287,10 +289,9 @@ export function subjectApi<State extends object>(
   /** Notes a save that is about to be sent, here and on the device. */
   const note = (entryId: string, state: State | undefined, round?: Kept['round']) => {
     const older = queue.findLast((e) => e.state !== undefined);
-    if (queue.filter((e) => e.round).length >= HOLD_AT_MOST) round = undefined;
     if (!round && state === undefined) return null;
     const base = older ? older.base : server;
-    const own = older?.state && [...(older.own ?? []), mark(older.state)].slice(-HOLD_AT_MOST);
+    const own = older?.state && [...(older.own ?? []), mark(older.state)];
     const entry: Waiting = {
       id: entryId,
       subject: id,
@@ -373,6 +374,7 @@ export function subjectApi<State extends object>(
     for (const e of queue.filter((x) => !x.flying || x === head)) {
       // The older rounds' cards and ratings; the one being sent now was just played.
       if (!e.flying) dropCards(e);
+      e.movedOn = true;
       dropState(e);
     }
     return true;
@@ -521,7 +523,6 @@ export function subjectApi<State extends object>(
       award = await sending(() => deliver(report, entry ? () => (wrote = entry.state) : undefined));
     } catch (e) {
       if (entry) entry.flying = false;
-      if (!entry?.round) unheld = true; // past the cap: nothing holds this round
       changed();
       throw e;
     } finally {
@@ -672,8 +673,10 @@ export function subjectApi<State extends object>(
       const sent = sending(async () => {
         if (entry?.unchecked) await check(entry);
         else await resending;
-        if (!entry && older && (await compare(older))) {
-          throw new Error('Progress changed elsewhere');
+        if (!entry && older) {
+          // A resend may have found it first: the mark says so.
+          await compare(older);
+          if (older.movedOn) throw new MovedOnError();
         }
         // Gone: newer progress elsewhere, or a newer save here that carries it.
         if (entry && entry.state === undefined) return;

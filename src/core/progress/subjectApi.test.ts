@@ -163,15 +163,14 @@ describe('a save that failed goes again (review, 2026-11-19)', () => {
     expect(sent.map((s) => s.xp)).toEqual([9, 1]);
   });
 
-  it('being offline for many runs never lets one go, and the oldest are kept', async () => {
+  it('being offline for many runs never lets one go, however many wait', async () => {
     const { line, sent, api } = flaky();
     await expect(api.saveSession({ xp: 40, events: [{ kind: 'trial-1' }] })).rejects.toThrow();
     for (let i = 0; i < 25; i++) await expect(api.saveSession({ xp: 1 })).rejects.toThrow();
     line.online = true;
     await api.saveSession({ xp: 2 });
     expect(sent[0]).toMatchObject({ xp: 40, events: ['trial-1'] });
-    // 20 held at most: the trial and the first 19 short runs, then the new one.
-    expect(sent.map((s) => s.xp)).toEqual([40, ...Array<number>(19).fill(1), 2]);
+    expect(sent.map((s) => s.xp)).toEqual([40, ...Array<number>(25).fill(1), 2]);
   });
 
   it('once a newer save has gone through, an older one goes without its reviews', async () => {

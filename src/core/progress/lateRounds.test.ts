@@ -458,3 +458,30 @@ describe('after the review', () => {
     expect(first.status()).toBeNull();
   });
 });
+
+describe('after the second review', () => {
+  it('holds every round, past twenty too, and each one’s XP counts once', async () => {
+    const db = database();
+    const first = await visit(db);
+    for (let n = 0; n < 25; n++) await first.api.saveSession({ xp: 1 }).catch(() => {});
+    expect(first.status()).toBe('kept');
+    db.line.up = true;
+    await first.api.saveNow();
+    expect(await xp(db)).toBe(25);
+  });
+
+  it.each(['alone', 'with a resend already running'])(
+    'a setting built on a waiting state doesn’t go over progress made elsewhere, %s',
+    async (how) => {
+      const db = database();
+      const first = await offlineRound(db);
+      await db.base.saveState('morse', { a: 9 });
+      db.line.up = true;
+      const resend = how === 'alone' ? null : first.api.saveNow();
+      const setting = first.api.saveState({ a: 3, b: 1 }, { keep: false });
+      await expect(setting).rejects.toMatchObject({ name: 'MovedOnError' });
+      await resend;
+      expect(await db.base.loadState('morse')).toEqual({ a: 9 });
+    },
+  );
+});

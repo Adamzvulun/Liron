@@ -210,6 +210,11 @@ export interface SessionReport<State extends object = Record<string, unknown>> {
   sessionId?: string;
 }
 
+/** A save refused because progress changed elsewhere: writing the old state back would undo it. */
+export class MovedOnError extends Error {
+  override name = 'MovedOnError';
+}
+
 /**
  * Saves that didn't get through: 'kept' on this device, or 'open' only while this page is;
  * 'saved' once they got through; null when none has waited.
