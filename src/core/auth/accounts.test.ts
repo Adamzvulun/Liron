@@ -795,6 +795,18 @@ describe('signing out of this device (#1448)', () => {
     expect(k.calls).toEqual([]);
   });
 
+  it('keeps the rounds that wait only for a sign-in that ran out (#1698)', async () => {
+    const key = 'waymark-unsaved:A';
+    put(login('A', 's1'));
+    localStorage.setItem(key, '[1]');
+    await signOutHere(client().c, 'A', true);
+    expect(localStorage.getItem(key)).toBe('[1]');
+    expect(localStorage.getItem(DEVICE)).toBeNull();
+    put(login('A', 's3'));
+    await signOutHere(client().c, 'A');
+    expect(localStorage.getItem(key)).toBeNull();
+  });
+
   it('ends the kept copy of the account signed out, and keeps the other', async () => {
     put(login('A', 's1'));
     keptB();

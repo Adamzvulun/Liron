@@ -78,7 +78,7 @@ export function Journey({ api, read, loading, failed, ...rest }: JourneyProps) {
   const [loaded, setLoaded] = useState<{ state: unknown } | 'failed' | null>(null);
   useEffect(() => {
     let live = true;
-    api.loadState().then(
+    api.peek().then(
       (state) => live && setLoaded({ state }),
       (error: unknown) => {
         console.error(error);

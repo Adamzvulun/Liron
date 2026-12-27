@@ -16,6 +16,7 @@ import {
 } from './progress.ts';
 import { Review, Run } from './Lesson.tsx';
 import { replayResult, type RunScore } from './score.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import './lesson.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
@@ -23,6 +24,7 @@ import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { CHAPTERS } from '../questline.ts';
+import { useAfresh } from '../../../core/road/roadHere.ts';
 
 // A chapter's trial (#34): with every lamp lit, copy the trial's characters (50) at its accuracy
 // (90%) to open the gate. Passing unlocks the next chapter's first character and pays the
@@ -43,6 +45,7 @@ export function Trial({
   skipped?: boolean;
 }) {
   // A double tap on the way back to the journey would go back twice.
+  const afresh = useAfresh();
   const gone = useRef(false);
   const leave = () => {
     if (gone.current) return;
@@ -103,6 +106,8 @@ export function Trial({
   ).length;
   const speed = speedOf(progress);
 
+  const face = () => afresh() || setStage({ kind: 'run' });
+
   const finish = (score: RunScore) => {
     const at = new Date();
     const { next, passed } = applyTrial(progress, chapter, score, at);
@@ -120,13 +125,14 @@ export function Trial({
 
   return (
     <section className="lesson" aria-label={`Trial: ${trial.name}`}>
-      {saveFailed && (
-        <p className="lesson__warning" role="alert">
-          {replay
-            ? REPLAY_NOT_SAVED
-            : 'Your trial couldn’t be saved. Check your connection and try again.'}
-        </p>
-      )}
+      {saveFailed &&
+        (replay ? (
+          <p className="lesson__warning" role="alert">
+            {REPLAY_NOT_SAVED}
+          </p>
+        ) : (
+          <NotSaved api={api} />
+        ))}
       {stage.kind === 'intro' && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Chapter {chapter.number} · Trial</p>
@@ -155,7 +161,7 @@ export function Trial({
           <Button
             onClick={() => {
               void player.unlock();
-              setStage({ kind: 'run' });
+              face();
             }}
           >
             Face the trial
@@ -210,7 +216,7 @@ export function Trial({
                     <Button kind="plain" onClick={leave}>
                       Back to your journey
                     </Button>
-                    <Button onClick={() => setStage({ kind: 'run' })}>Try again</Button>
+                    <Button onClick={face}>Try again</Button>
                   </div>
                 </>
               )}
@@ -247,7 +253,7 @@ export function Trial({
                 <Button kind="plain" onClick={onLeave}>
                   Back to the hall
                 </Button>
-                <Button onClick={() => setStage({ kind: 'run' })}>Try again</Button>
+                <Button onClick={face}>Try again</Button>
               </div>
             </>
           )}

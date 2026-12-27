@@ -57,7 +57,12 @@ const timeOf = (at: string) =>
 
 /** What the list draws for each state: a dated timeline, a heading per day under Log. */
 export function LogList({ state, onRetry }: { state: State; onRetry?: () => void }) {
-  if (state === 'loading') return <p role="status">Loading the log…</p>;
+  if (state === 'loading')
+    return (
+      <p className="admin__loading" role="status">
+        Loading the log…
+      </p>
+    );
   if (state === 'error') return <LoadFailed onRetry={onRetry}>Couldn’t load the log.</LoadFailed>;
   if (state.length === 0) return <p>Nothing has been logged yet.</p>;
   return (

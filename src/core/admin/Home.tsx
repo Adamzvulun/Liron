@@ -67,7 +67,9 @@ export function HomeView({
     <section className="admin-need" aria-labelledby="admin-need-h">
       <h2 id="admin-need-h">Needs you</h2>
       {sources.includes(null) && list.length === 0 ? (
-        <p role="status">Checking…</p>
+        <p className="place__loading" role="status">
+          Checking…
+        </p>
       ) : list.length === 0 && failed.length === 0 ? (
         <p>Nothing needs you right now.</p>
       ) : (
@@ -114,7 +116,9 @@ export function HomeView({
             Couldn’t load the numbers.
           </LoadFailed>
         ) : (
-          <p role="status">Counting…</p>
+          <p className="place__loading" role="status">
+            Counting…
+          </p>
         )}
       </div>
     );

@@ -31,7 +31,12 @@ export function PlayerList({
   onQuery: (q: string) => void;
   onOpen: (p: Player) => void;
 }) {
-  if (state === null) return <p role="status">Loading players…</p>;
+  if (state === null)
+    return (
+      <p className="admin__loading" role="status">
+        Loading players…
+      </p>
+    );
   if (state === 'error')
     return <LoadFailed onRetry={onRetry}>Couldn’t load the players.</LoadFailed>;
   const shown = searchPlayers(state, query);
@@ -192,7 +197,9 @@ export function PlayerPage({
             </LoadFailed>
           )}
           {roads === 'loading' ? (
-            <p role="status">Loading the roads…</p>
+            <p className="admin__loading" role="status">
+              Loading the roads…
+            </p>
           ) : roads === 'error' ? (
             <LoadFailed onRetry={onRetryRoads}>Couldn’t load this player’s roads.</LoadFailed>
           ) : (

@@ -17,6 +17,7 @@ import { heardWhole, reportHear, xpOfHear } from './report.ts';
 import { SLOW_RATE } from './shadow.ts';
 import { usePlayer } from './usePlayer.ts';
 import { guardPage } from '../../../core/player/useDialogFocus.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 
 type Answered = { card: HearCard; meaning: boolean; order: boolean };
 type Player = ReturnType<typeof usePlayer>;
@@ -95,11 +96,7 @@ export function HearIt({
     return (
       <div className="lesson__card wood-board lesson__start">
         <p className="lesson__kicker">Hear it · done</p>
-        {saveFailed && (
-          <p className="lesson__warning" role="alert">
-            Your round couldn’t be saved. Check your connection and try again.
-          </p>
-        )}
+        {saveFailed && <NotSaved api={api} />}
         {answered.length === 0 ? (
           <p>None of these played. Try again later.</p>
         ) : (

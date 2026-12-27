@@ -94,6 +94,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
   let looks: { look: Look }[] = [];
   let purseShown = 0;
   let newestGold: number | null = null;
+  let lastAward: Award | null = null;
   const newerPurse = (ticket: number, gold: number) => {
     if (ticket < purseShown) return false;
     purseShown = ticket;
@@ -223,6 +224,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     async load() {
       const ticket = ++purseTicket;
       const shown = storyShown;
+      const awarded = lastAward;
       try {
         // The day follows the browser's time zone, so today waits for it (if saving it fails,
         // the last one still works). The wallet and profile don't: they load meanwhile (#137).
@@ -236,10 +238,14 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         ]);
         // Contracts, a purchase or a chest may have moved the purse while this loaded.
         if (!newerPurse(ticket, wallet.gold) && newestGold !== null) wallet.gold = newestGold;
+        // A save paid while this loaded, as a kept round sent on opening is (#1698): a read from
+        // before it mustn't take it off the screen.
+        const late = lastAward !== awarded && lastAward;
+        const paid = late && late.xp > wallet.xp ? late : null;
         const kept = shown !== storyShown && state.profile?.subjectsOff;
         set({
-          wallet,
-          today,
+          wallet: paid ? { xp: paid.xp, gold: paid.gold, gems: paid.gems } : wallet,
+          today: paid ? paid.today : today,
           profile: kept ? { ...profile, subjectsOff: kept } : profile,
           error: null,
         });
@@ -338,6 +344,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       // its way most likely reached the database after the save, so its purse still wins when it
       // answers (third review, 2026-11-19).
       newestGold = award.gold;
+      lastAward = award;
       const wallet = { xp: award.xp, gold: award.gold, gems: award.gems };
       // An uncelebrated level-up stays until it's dismissed; a second one merges into it.
       const prev = state.levelUp;

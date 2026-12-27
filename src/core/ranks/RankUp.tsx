@@ -68,7 +68,7 @@ export function RankUp({
       )}
       {state === 'failed' && (
         <p ref={intoView} className="rankup__warning" role="alert">
-          Your rank couldn’t be saved. Check your connection and try again.
+          Not saved yet. Your rank saves by itself once you’re online.
         </p>
       )}
     </DialogPanel>

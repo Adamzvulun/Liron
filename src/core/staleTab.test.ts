@@ -120,7 +120,7 @@ it('keeps the page while a session’s XP is held, and not once it’s through',
 });
 
 // What the warning's “finish a lesson in …” rests on (#1273).
-it('names the hall after a round saved without state, until a lesson saves the state', async () => {
+it('names the hall until the kept state has gone out with its round', async () => {
   const { api, line } = await subject();
   const places = async () => {
     await vi.advanceTimersByTimeAsync(0);
@@ -128,11 +128,13 @@ it('names the hall after a round saved without state, until a lesson saves the s
   };
   line.up = false;
   await expect(api.saveSession({ state: { n: 1 }, xp: 5 })).rejects.toThrow('offline');
+  await expect(api.saveSession({ xp: 5 })).rejects.toThrow('offline');
+  expect(await places()).toEqual(['Signal Tower']);
   line.up = true;
   await api.saveSession({ xp: 5 });
-  expect(await places()).toEqual(['Signal Tower']);
-  await api.saveSession({ state: { n: 2 }, xp: 5 });
   expect(await places()).toEqual([]);
+  // The kept state went with its round (#1698).
+  expect(await api.loadState()).toEqual({ n: 1 });
 });
 
 it('keeps the page until the last of two overlapping saves is through', async () => {

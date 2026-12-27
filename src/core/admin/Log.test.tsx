@@ -84,7 +84,11 @@ describe('the log’s words (#1415)', () => {
     expect(reset).toContain('Morse road');
   });
   it('writes the day the American way', () => {
-    expect(draw([e({ at: '2027-03-05T12:00:00Z' })])).toContain('Mar 5, 2027');
+    const day = vi.spyOn(Date.prototype, 'toLocaleDateString');
+    // No Z: noon where the reader is, so it is March 5 in every time zone.
+    expect(draw([e({ at: '2027-03-05T12:00:00' })])).toContain('Mar 5, 2027');
+    expect(day).toHaveBeenCalledWith('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    day.mockRestore();
   });
 });
 
