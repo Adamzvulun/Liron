@@ -1,6 +1,46 @@
 {
   "releases": [
     {
+      "version": "2.8.0",
+      "groups": [
+        {
+          "title": "Start Arabic at your own level",
+          "lines": [
+            "Already read some Arabic? If you haven’t started it yet, your first lesson now offers a short test: letters first, then words if you know them all. You choose whether to start at the level it finds or earlier.",
+            "You can go back to the beginning later and keep everything you’ve earned."
+          ]
+        },
+        {
+          "title": "Recordings",
+          "lines": [
+            "For most words, Waymark’s own voice is now about as loud as the native speaker you hear beside it."
+          ]
+        },
+        {
+          "title": "Your House",
+          "lines": [
+            "When your roof can’t load, your house says so, and when part of your look can’t, your Wardrobe does. You can try again.",
+            "Friends who share a bench now each get their own place on it, close together."
+          ]
+        },
+        {
+          "title": "Morse",
+          "lines": [
+            "On the wire, you and your friend now read the same letters, even when a phone or computer is busy.",
+            "In your own news and on the wire, a thumb that slips off the bottom of the key no longer wipes your line."
+          ]
+        },
+        {
+          "title": "Small things that got in the way",
+          "lines": [
+            "In Morse lessons, on most result screens and when you record yourself, a double tap no longer presses what comes next.",
+            "After a dropped connection, Try again works without reloading the page.",
+            "Writing to Adam now stops the clock in every lesson."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.7.0",
       "groups": [
         {

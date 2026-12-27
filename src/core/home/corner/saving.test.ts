@@ -37,5 +37,8 @@ describe('a roof that couldn’t be read', () => {
     const first = all[0] as string;
     const down = { ...STARTER, pieces: [{ id: first, at: [1, 1], facing: 'se' } as never] };
     expect(maybeUpThere(owned, down)).not.toContain(first);
+    // A save on its way: downstairs before it or after it.
+    expect(maybeUpThere(owned, STARTER, down)).not.toContain(first);
+    expect(maybeUpThere(owned, down, STARTER)).not.toContain(first);
   });
 });

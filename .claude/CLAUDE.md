@@ -7,7 +7,7 @@ Start with [STATUS](../docs/process/STATUS.md): where things stand, and the envi
 ## Two kinds of session
 
 - **The front desk** is the chat Adam talks to. It saves his asks, interviews him when he wants it, opens work sessions, deals out their pieces, checks on them and reports. It never builds.
-- **A work session** takes the ask in front, or one part of it, plans it and runs the team. The front desk opens it, with the prompt in the `run-asks` skill. Several can work at once, each on its own machine and its own part; none touches a piece another has.
+- **A work session** takes the ask in front, or one part of it, plans its pieces and runs the team. The front desk opens it, with the prompt in the `run-asks` skill. Several can work at once, each on its own machine and its own part; none touches a piece another has.
 
 Both follow this file. The steps are in `.claude/skills/run-asks/SKILL.md`: read it when you save an ask, open or finish a work session, or check on one.
 
@@ -15,7 +15,8 @@ Both follow this file. The steps are in `.claude/skills/run-asks/SKILL.md`: read
 
 - **Save it first.** Anything Adam asks for that isn't answered on the spot becomes a GitHub issue labeled `ask`, in his own words, before anything else. Tell him its place in line and go back to the work in hand.
 - **Oldest first, always.** Only Adam moves one up. `scripts/asks.sh front` says which is next. One that waits for him is passed over and gets its place back when he answers. Start nothing he didn't ask for. What he parked, he raises.
-- **He needn't be there.** Research it, write a one-page plan (what the player will see, 5 to 10 checks that prove it, what is left out), split it into epics and issues, build it and take it to `dev`. Decide as he would, take what can be undone, and list each choice in the ask under *Decided for you*. "Grill me" brings 3 to 7 questions first, each with a recommendation. "Plan only" stops after the plan.
+- **Planned before built** (Adam: "that's the whole point"). Soon after it is saved, whatever its place in line, an ask gets a one-page plan: what the player will see, 5 to 10 checks that prove it, what is left out, and its issues. Until then it has no release time, and a hook refuses a builder.
+- **He needn't be there.** Research and plan it, then in its turn build it and take it to `dev`. Decide as he would, take what can be undone, and list each choice in the ask under *Decided for you*. "Grill me" brings 3 to 7 questions first, each with a recommendation. "Plan only" stops after the plan.
 - **Nothing is dropped quietly.** Ordering is not cutting. Before a plan is final, tick off each thing in his words.
 - **Report in plain words,** short, with pictures or a link to try. Say what was skipped or not checked.
 
@@ -41,9 +42,10 @@ A step he must do himself is checked against today's code and pages first, then 
 | `tester` | the player's journeys, written before the code, played in the real app | sonnet |
 | `reviewer` | the gate: every change, with fresh eyes | sonnet |
 | `release-planner` | what goes in which release, and by when ([the plan](https://github.com/Adamzvulun/Liron/issues/1508)); the front desk runs it | sonnet |
+| `fact-checker` | tests whether a new chat has its facts right: twenty questions, then the score | sonnet |
 
 - **You plan, the agents build.** A hook refuses your edits outside `docs/` and `.claude/`. Do yourself what takes a handful of tool calls: planning, decisions, GitHub, merging. The hardest design questions are yours too.
-- **Brief them like colleagues:** the goal, the issue's text, the files and callers that matter, what is already known, what done looks like. Size a task to one area with its tests.
+- **Brief them like colleagues:** a builder's brief has a line `Issue: #<number>` (`Fixes dev: <what>` for the repair of a red `dev`); then the goal, the issue's text, the files and callers that matter, what is already known, what done looks like. Size a task to one area with its tests.
 - **At most four agents on one machine** (Adam, 2026-12-23: "finish what's started with at most four agents"), of every kind together, in every chat. More agents means another work session, which Adam decides. Seventeen shared one machine that day; an agent that waits over five minutes re-reads its whole history at full price, and that was about half the usage. Finish what is started before starting more; within the four, use every slot. Pieces side by side overlap in no files or interfaces; of two that do, the second waits, takes `dev` in and is reviewed again. Each has its own git worktree, branch and `E2E_PORT`. Commands stay under four minutes where they can. Commit and push each when its builder reports. Merge one at a time.
 - **Never a stand-in.** If an agent type is missing, the session started without the repo's setup: say so and stop.
 - **A finding goes back to the builder,** not to Adam.

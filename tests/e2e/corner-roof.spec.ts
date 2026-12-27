@@ -77,7 +77,7 @@ const roof = (page: Page, whose = 'Your') =>
 const room = (page: Page, whose = 'Your') =>
   page.getByRole('group', { name: new RegExp(`^${whose} room, seen from the corner`) });
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
-const list = (page: Page) => page.getByRole('navigation', { name: 'In this room' });
+const list = (page: Page) => page.getByRole('navigation', { name: /^(In this room|On the roof)$/ });
 const ask = (page: Page) => page.getByRole('group', { name: 'Open the roof' });
 const cozy = (page: Page) => page.locator('p', { hasText: /^Coziness:/ });
 
@@ -224,7 +224,7 @@ test.describe('up there and back', () => {
     await standsAt(page, [0, 4]);
     await expect(button(page, 'Down to your room')).toBeVisible();
     // Nothing to use, so nothing is listed.
-    await expect(button(page, 'In this room')).toHaveCount(0);
+    await expect(button(page, 'On the roof')).toHaveCount(0);
     await expect(page.locator('.corner .btn--main')).toHaveCount(0);
   });
 
@@ -332,10 +332,10 @@ test.describe('opening the roof', () => {
       }
     });
 
-  const UNREAD = 'Couldn’t read your roof. Reload the page to try again.';
+  const UNREAD = 'Couldn’t read your roof. Try again in a moment.';
   const RECORDS = 'Your records couldn’t be read. Check your connection.';
 
-  test('paid, the answer lost and the roof unread: it says to reload, by no dead button (#1387)', async ({
+  test('paid, the answer lost and the roof unread: it says so, by no dead button (#1387)', async ({
     page,
   }) => {
     const account: Extras = { owned: OWNED, gems: 20 };
@@ -351,7 +351,7 @@ test.describe('opening the roof', () => {
     await button(page, 'Open the roof for 15 gems').click();
     await expect(said(page, UNREAD)).toBeVisible();
     await expect(button(page, 'The roof…')).toHaveCount(0);
-    await expect(page.getByText('try again.', { exact: false })).toHaveCount(1);
+    await expect(page.getByText('Try again in a moment.', { exact: false })).toHaveCount(1);
   });
 
   test('with the gems unread too, the offer says so instead of an old number (#1387)', async ({
@@ -466,17 +466,13 @@ test.describe('opening the roof', () => {
       );
       await page.reload();
       await arrivedIn(page, 'home');
-      await expect(
-        said(page, 'Couldn’t read your roof. Reload the page to try again.'),
-      ).toBeVisible();
+      await expect(said(page, 'Couldn’t read your roof. Try again in a moment.')).toBeVisible();
       await expect(button(page, 'The roof…')).toHaveCount(0);
       await expect(button(page, 'Up to the roof')).toHaveCount(0);
       // Still so after a round of Decorate, so still said: it is why there is no button.
       await button(page, 'Decorate').click();
       await button(page, 'Done').click();
-      await expect(
-        said(page, 'Couldn’t read your roof. Reload the page to try again.'),
-      ).toBeVisible();
+      await expect(said(page, 'Couldn’t read your roof. Try again in a moment.')).toBeVisible();
     });
 
   /** Asks to open the roof; the database answers when the test says, and the roof is then read. */
@@ -733,7 +729,7 @@ test.describe('what is up there', () => {
     await stopped(page);
     await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
     await standsAt(page, [1, 4]);
-    await button(page, 'In this room').click();
+    await button(page, 'On the roof').click();
     await expect(list(page).getByRole('button')).toHaveText(['Chair: sit down']);
     await list(page).getByRole('button', { name: 'Chair: sit down' }).click();
     await sitting();
@@ -978,14 +974,14 @@ test('at 320x400, text at 200%, “Down to your room” lies over no line while 
   expect(under).toEqual([]);
 });
 
-// With nothing to use there is no “In this room” to read it in (#1332).
+// With nothing to use there is no “On the roof” to read it in (#1332).
 test('at 320x400, text at 200%, a roof with nothing to use still shows its coziness', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 400 });
   await openRoof(page);
   await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-  await expect(button(page, 'In this room')).toHaveCount(0);
+  await expect(button(page, 'On the roof')).toHaveCount(0);
   await expect
     .poll(async () => (await page.locator('.room-cozy__line').boundingBox())?.width)
     .toBeGreaterThan(100);
@@ -1099,7 +1095,7 @@ test.describe('Decorate up there', () => {
       await expect(region(page).getByRole('heading', { name: 'In the tray' })).toBeVisible();
       await expect(scene(page).locator('image[href*="/roof-"]')).toBeVisible();
       await expect(scene(page).locator('image[href*="walls-"]')).toHaveCount(0);
-      for (const gone of ['Down to your room', 'In this room'])
+      for (const gone of ['Down to your room', 'On the roof'])
         await expect(button(page, gone)).toBeHidden();
       await leaveBy(page, how);
       await expect(button(page, 'Down to your room')).toBeVisible();
@@ -1609,7 +1605,7 @@ test('on the roof with downstairs unread, nothing is listed or counted while it 
   await page.goto('/house?view=corner#roof');
   await expect(page.getByRole('alert')).toContainText('so the roof can’t be decorated');
   await (await counted).finished();
-  const list = page.getByRole('button', { name: 'In this room', exact: true });
+  const list = page.getByRole('button', { name: 'On the roof', exact: true });
   await expect(list).toHaveCount(0);
   await expect(page.getByText(/^Coziness:/)).toHaveCount(0);
   arrive();

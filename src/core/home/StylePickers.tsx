@@ -14,12 +14,15 @@ export function StylePickers({
   draft,
   onPick,
   samples = [],
+  waits,
 }: {
   /** The keeper's samples among the choices: item ids, to mark them. */
   samples?: readonly string[];
   styles: { wallpapers: string[]; floors: string[] };
   draft: Layout;
   onPick: (part: 'wallpaper' | 'floor', style: string) => void;
+  /** While the room is being saved. */
+  waits?: boolean;
 }) {
   if (styles.wallpapers.length < 2 && styles.floors.length < 2) return null;
   return (
@@ -30,7 +33,11 @@ export function StylePickers({
         return (
           <label key={part} className="decorate__style">
             {part === 'wallpaper' ? 'Wallpaper' : 'Floor'}
-            <select value={draft[part]} onChange={(e) => onPick(part, e.target.value)}>
+            <select
+              value={draft[part]}
+              disabled={waits}
+              onChange={(e) => onPick(part, e.target.value)}
+            >
               {list.map((style) => (
                 <option key={style} value={style}>
                   {styleName(part, style)}

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { deckWord, signedIn, type SaveSessionArgs, type SubjectCall } from './fake-supabase.ts';
+import { heldEnter } from './second-tap.ts';
 import pack from '../../content/arabic/hear-sentences.json' with { type: 'json' };
 
 // Hear it at the echo well (#504). Made-up deck-like sentences under the ids of the first four
@@ -72,6 +73,26 @@ test('hear four sentences, pick meanings, put words in order, and the round is s
   const rated = calls.filter((c) => c.rpc === 'record_result');
   expect(rated).toHaveLength(8);
   expect(rated.every((c) => (c.args as { p_skill: string }).p_skill === 'listen')).toBe(true);
+});
+
+test('a held Enter on a word places one word and never presses “Next” (#1412)', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], { words: { chapter: 3 } }, ROWS);
+  await page.goto('/caravanserai?open=echo');
+  await page.getByRole('button', { name: 'Hear sentences' }).click();
+  await page.getByRole('group', { name: 'Meanings' }).getByRole('button').first().click();
+  const bank = page.getByRole('group', { name: 'Words' }).getByRole('button');
+  const placed = page.getByRole('button', { name: /, put back$/ });
+  await expect(bank.first()).toBeVisible();
+  const words = await bank.count();
+  await heldEnter(page, bank.first(), { after: 0 });
+  await expect(placed).toHaveCount(1);
+  // A press of its own places the next one at once.
+  await page.keyboard.press('Enter');
+  await expect(placed).toHaveCount(2);
+  await expect(bank).toHaveCount(words - 2);
+  await expect(page.getByText('Hear it · 1 of 4')).toBeVisible();
 });
 
 test('a sentence whose audio fails is skipped, not graded or saved', async ({ page }) => {

@@ -12,6 +12,7 @@ import {
   type ArabicProgress,
 } from '../progress.ts';
 import { endsSentence, longChoices, seeded } from '../lesson/questions.ts';
+import { guardPage } from '../../../core/player/useDialogFocus.ts';
 import { ArabicText, FitWord } from '../ArabicText.tsx';
 import { regularStatus, type Regular } from '../questline.ts';
 import { ChestWaits, SkippedResult } from '../lesson/SkippedResult.tsx';
@@ -924,6 +925,10 @@ function MeetWord({
   useEffect(() => {
     play(word.audio);
   }, [play, word.audio]);
+  // One held Enter moves one word on: the next word’s button takes the focus (#1412).
+  useEffect(() => {
+    guardPage(true);
+  }, []);
   return (
     <div className="lesson__card wood-board arabic__question">
       <p className="lesson__kicker">
@@ -947,7 +952,7 @@ const PROMPT: Record<WordQuestion['kind'], string> = {
   recall: 'Which one is it?',
 };
 
-function Ask({
+export function Ask({
   question,
   index,
   count,
@@ -956,6 +961,7 @@ function Ask({
   before,
   onAnswered,
   onSkip,
+  test,
 }: {
   question: WordQuestion;
   index: number;
@@ -966,16 +972,23 @@ function Ask({
   before: readonly boolean[];
   onAnswered: (right: boolean) => void;
   onSkip: (() => void) | undefined;
+  /** The entrance test: an answer goes straight on, unmarked, and “I don’t know” is one. */
+  test?: boolean;
 }) {
   const sound = useSound(rawPlay);
   const { play } = sound;
   const [picked, setPicked] = useState<string | null>(null);
+  // “Next” takes the focus: not for the Enter that answered, still held (#1412).
+  useEffect(() => {
+    if (picked !== null) guardPage(true);
+  }, [picked]);
   const { word, kind } = question;
   const deaf = picked === null && kind === 'listen' && sound.deaf([word.audio]);
   useEffect(() => {
     if (kind === 'listen') play(word.audio);
   }, [play, word.audio, kind]);
   const pick = (c: string) => {
+    if (test) return onAnswered(c === question.answer);
     setPicked(c);
     if (kind !== 'listen') play(word.audio);
   };
@@ -1025,6 +1038,11 @@ function Ask({
           </button>
         ))}
       </div>
+      {test && (
+        <Button kind="plain" onClick={() => onAnswered(false)}>
+          I don’t know
+        </Button>
+      )}
       {picked !== null && (
         <div className="arabic__feedback arabic__feedback--word" aria-live="polite">
           <p className={picked === question.answer ? 'arabic__good' : 'arabic__bad'}>

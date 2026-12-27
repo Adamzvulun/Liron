@@ -429,7 +429,8 @@ for (const [name, state, late] of [
   ['the next letter, pressed before it came', 'slow', true],
 ] as const) {
   test(`a recording’s notice doesn’t follow to ${name}`, async ({ page }) => {
-    await signedIn(page, [], [], { lesson: 1 }, ROWS);
+    // Begun, so the lesson opens on its first letter.
+    await signedIn(page, [], [], { lesson: 1, sessions: 1 }, ROWS);
     let arrive = () => {};
     const arrived = new Promise<void>((done) => (arrive = done));
     await page.route('**/storage/v1/object/sign/private-media/**', async (route) => {

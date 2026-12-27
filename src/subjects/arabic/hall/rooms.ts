@@ -8,6 +8,7 @@ export type RoomId = 'court' | 'common';
 /** What a message says it was sent from, where the road names no step for the door (#1555). */
 export const DOOR_NAMES = {
   lesson: 'The scribe’s table',
+  entrance: 'Show what you know',
   listen: 'The fountain',
   read: 'The storyteller',
   write: 'The slate',
@@ -25,6 +26,7 @@ export const DOOR_NAMES = {
 /** Door to the station's point in places.json. `gate` is in the courtyard, `trial` at the table. */
 export const HOME: Partial<Record<string, string>> = {
   lesson: 'scribe',
+  entrance: 'scribe',
   write: 'slate',
   listen: 'fountain',
   echo: 'well',

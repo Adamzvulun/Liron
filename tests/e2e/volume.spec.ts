@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import { at, ground, pixels, ratio, type Rgb } from './contrast.ts';
 import { onChromium } from './engine.ts';
-import { expect, fadesDone, test } from './fixtures.ts';
+import { expect, fadesDone, test, pastDoubleTap } from './fixtures.ts';
 import { deckWord, GREETINGS, lessonWord, signedIn, type Extras } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
 
@@ -814,6 +814,8 @@ test.describe('the Voices slider, at each player of a voice', () => {
     await page.goto('/caravanserai');
     await openStation(page, 'Common room', /Coffee corner/);
     await page.getByRole('button', { name: 'Meet the phrases' }).click();
+    // Record comes where that button was: at once, it is a double tap (#1412).
+    await pastDoubleTap(page);
     await page.getByRole('button', { name: '● Record yourself' }).click();
     await page.waitForTimeout(600); // something said, so there is a take to hear
     await page.getByRole('button', { name: '■ Stop' }).click();
