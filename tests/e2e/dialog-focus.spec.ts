@@ -965,9 +965,10 @@ test('a double tap on the Market’s sign buys nothing, a later tap on the price
     await link.click({ trial: true });
     const box = await link.boundingBox();
     if (!box) throw new Error('no link');
-    // High and left on the sign, where the first price comes to lie: a mouse, unlike a finger, isn’t
-    // drawn to a button it just misses.
-    const spot = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.25 };
+    // Left on the sign's board, where the first price comes to lie: a mouse, unlike a finger, isn’t
+    // drawn to a button it just misses. The air above the board, beside the badge, is no part of
+    // the sign (#1594).
+    const spot = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.45 };
     await page.evaluate(() => {
       const clicks: [boolean, boolean][] = [];
       Object.assign(window, { clicks });

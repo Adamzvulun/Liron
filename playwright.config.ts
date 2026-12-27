@@ -112,6 +112,7 @@ export const PHONE_SPECS = [
   'song',
   'sound',
   'square-life',
+  'square-finds',
   'square-signs',
   'square-steady',
   'square-top',

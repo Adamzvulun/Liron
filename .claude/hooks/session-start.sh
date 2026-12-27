@@ -45,17 +45,23 @@ else
   ponytail="OFF (add it at claude.ai/customize/plugins, then start a new session)"
 fi
 
-# a2. After a compaction or a /clear the chat has only its summary, or nothing: print what GitHub
-# says of its own work. Before the slow steps, which the facts don't need.
-# Claude Code keeps only a preview of output over 10,000 characters, so the facts get what the rules
+# a2. Where there is a memory (scripts/memory.sh), every start of a chat prints it. Elsewhere, after
+# a compaction or a /clear the chat has only its summary, or nothing: print what GitHub says of its
+# own work. Before the slow steps, which neither needs.
+# Claude Code keeps only a preview of output over 10,000 characters, so these get what the rules
 # leave, less 800 for the other lines.
 room=$((9200 - ${#rules}))
 [ "$room" -le 9000 ] || room=9000
-case $source in compact | clear)
-  ASKS_TIMEOUT=${ASKS_TIMEOUT:-4} bash "$ROOT/scripts/asks.sh" facts "$room" ||
-    echo "Facts from GitHub: can’t be read now. Check your summary against your ask or part issue before you go on."
-  ;;
-esac
+if [ -n "$source" ] && memory=$(bash "$ROOT/scripts/memory.sh" dir 2>/dev/null); then
+  bash "$ROOT/scripts/memory.sh" show "$room" ||
+    echo "The memory can’t be shown: read now.md and decisions.md in $memory before you go on."
+else
+  case $source in compact | clear)
+    ASKS_TIMEOUT=${ASKS_TIMEOUT:-4} bash "$ROOT/scripts/asks.sh" facts "$room" ||
+      echo "Facts from GitHub: can’t be read now. Check your summary against your ask or part issue before you go on."
+    ;;
+  esac
+fi
 [ -z "$rules" ] || printf '%s\n' "$rules"
 
 mkdir -p graphify-out

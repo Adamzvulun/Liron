@@ -610,6 +610,20 @@ describe('session-start.sh', () => {
     expect(printed).toMatch(/cut at 9000 characters.*#6, #7 in full/);
   });
 
+  it('keeps the end of the front desk’s notes, where the newest is, when it must cut', () => {
+    const desk = labeled(3, 'front-desk', `${mine}OLDEST ${'é'.repeat(12_000)} NEWEST`);
+    for (const list of [[desk], [desk, labeled(5, 'ask', `${mine}ask words`)]]) {
+      const out = facts(list).stdout;
+      const printed = out.slice(out.indexOf(head), out.indexOf('Session setup'));
+      expect(printed.length).toBeLessThanOrEqual(9000);
+      expect(printed.length).toBeGreaterThan(8900);
+      expect(printed).toMatch(/cut at 9000 characters.*#3 in full/);
+      expect(printed).toContain('NEWEST\n----- end of issue #3 -----');
+      expect(printed).not.toContain('OLDEST');
+      if (list.length > 1) expect(printed).toContain('ask words');
+    }
+  }, 30_000);
+
   it('keeps the whole output under 10,000 characters, with the facts, the rules and the status', () => {
     const repo = setup(null);
     const skill = '.claude/skills/ponytail/SKILL.md';

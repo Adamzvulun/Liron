@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkInvite, inviteCode, inviteLink, joinWithInvite } from './invites.ts';
+import { checkInvite, inviteCode, inviteLink, JOIN_PROBLEM, joinWithInvite } from './invites.ts';
 
 const CODE = 'ab'.repeat(32);
 
@@ -63,4 +63,14 @@ describe('invite links (ADR 0052)', () => {
       expect(await joinWithInvite(join, answering({ error }, 409))).toBe(error);
     expect(await joinWithInvite(join, answering({ error: 'odd' }, 500))).toBe('failed');
   });
+});
+
+it('names the connection when joining gets no answer (#1414)', async () => {
+  const down = vi.fn(async () => {
+    throw new TypeError('Failed to fetch');
+  }) as unknown as typeof fetch;
+  const join = { code: CODE, email: 'f@x.com', password: 'long enough' };
+  const problem = await joinWithInvite(join, down);
+  expect(down).toHaveBeenCalledTimes(1);
+  expect(JOIN_PROBLEM[problem ?? 'failed']).toContain('Check your connection');
 });

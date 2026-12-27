@@ -3,10 +3,47 @@
 # are GitHub issues (scripts/asks.sh). This keeps a work session going while its ask has work
 # or the next one has nobody, and the front desk from stopping while the ask in front has nobody.
 # A further work chat has a part instead of the ask (`asks.sh part`), and is kept on that.
+# Where there is a memory (scripts/memory.sh), a chat also looks at it every two hours, here.
 # Exit 2 keeps the session going; the reason on stderr goes back to it.
 # No loop guard here: Claude Code itself lets a stop through after 8 refusals in a row.
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
 input=$(cat)
+
+# The two-hour look, before the background tasks end this hook: once per look (the mark), and never
+# for a subagent. Only a fault holds the chat (a push that didn't go up is one). The next stop then has
+# stop_hook_active, so a chat that isn't a work session skips the "no work session" line: accepted, the
+# turn after says it.
+# Time, of this hook's 30 seconds: the look 17 at most (15, then 2 to be killed; a hung gh, push and
+# fetch are 13 of them), the two reads of the asks side by side 9. The look writes to a file: its git and
+# gh run under `timeout`s of their own, which the outer one doesn't reach, and a `$(...)` waits for them.
+if jq -e '(.agent_id // "") == ""' >/dev/null 2>&1 <<<"$input" &&
+  bash "$root/scripts/memory.sh" dir >/dev/null 2>&1; then
+  id=$(jq -r '.session_id // empty' <<<"$input")
+  id=${id//[^A-Za-z0-9_-]/}
+  marks="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/waymark-session"
+  # An unwritable mark can't say when: then a turn this hook extended doesn't look again.
+  if [ -z "$(find "$marks/looked-$id" -mmin -120 2>/dev/null)" ] &&
+    { { mkdir -p "$marks" && touch "$marks/looked-$id"; } 2>/dev/null ||
+      ! jq -e '.stop_hook_active == true' >/dev/null <<<"$input"; }; then
+    file=$(mktemp 2>/dev/null) || file=/dev/null
+    CLAUDE_CODE_SESSION_ID=${CLAUDE_CODE_SESSION_ID:-$id} MEMORY_TIMEOUT=4 ASKS_TIMEOUT=5 \
+      timeout -k 2 "${LOOK_TIMEOUT:-15}" bash "$root/scripts/memory.sh" score >"$file" 2>&1
+    status=$?
+    out=$(cat "$file")
+    [ "$file" = /dev/null ] || rm -f "${file:?}"
+    # Cut short (124, 137) after it found a fault, the chat is still held.
+    case $status in 124 | 137) ! grep -qx 'Faults to mend are listed above.' <<<"$out" || status=1 ;; esac
+    case $status in
+    0) ;;
+    1)
+      printf 'The two-hour look at the memory found a fault. Mend it, save (`scripts/memory.sh save "<message>"`), then go on:\n%s\n' "$out" >&2
+      exit 2
+      ;;
+    *) printf 'keep-going: the look at the memory couldn’t finish:\n%s\n' "$out" >&2 ;;
+    esac
+  fi
+fi
+
 # A subagent, a running background task (waiting on it is right) or unreadable input: let it stop.
 # The backup loop and the watcher run for hours, so neither is waited on (`command`: shell tasks only).
 jq -e '(.agent_id // "") == "" and ([.background_tasks[]? | select(.status == "running")
@@ -16,19 +53,23 @@ jq -e '(.agent_id // "") == "" and ([.background_tasks[]? | select(.status == "r
 note() { echo "keep-going: $*; letting the session stop" >&2; exit 0; }
 [ -n "${CLAUDE_CODE_REMOTE_SESSION_ID:-}" ] || note "no session id"
 me="session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}"
+state_dir="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/waymark-session"
+# A work session may need its part: read beside the ask, so a slow GitHub is waited for only once.
+! grep -qs work "$state_dir/role" ||
+  exec 3< <(bash "$root/scripts/asks.sh" part 2>/dev/null || echo failed)
 ask=$(bash "$root/scripts/asks.sh" front 2>/dev/null) || note "couldn't read the asks"
 n=$(jq -r .number <<<"$ask")
 title=$(jq -r .title <<<"$ask")
 next=$(jq -r .next <<<"$ask")
 session=$(jq -r .session <<<"$ask")
-state_dir="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/waymark-session"
 id=$(jq -r '.session_id // empty' <<<"$input")
 compactions=$(cat "$state_dir/compactions-${id//[^A-Za-z0-9_-]/}" 2>/dev/null)
 [[ $compactions =~ ^[0-9]+$ ]] || compactions=0
 
 # A work session without the front ask may have a part: held on it, even with no ask in front.
 if [ "$session" != "$me" ] && grep -qs work "$state_dir/role"; then
-  if ! part=$(bash "$root/scripts/asks.sh" part 2>/dev/null); then
+  part=$(cat <&3)
+  if [ "$part" = failed ]; then
     echo "keep-going: couldn't read the parts" >&2 # the holds below still stand
   elif [ -n "$part" ]; then
     p=$(jq -r .number <<<"$part")

@@ -31,6 +31,35 @@
   unicode-range: U+0030-0039, U+2018-201D;
 }
 
+/* Stand-in for Alegreya Sans until it arrives, with its measures, so the words don't move under a
+   finger (#1369). size-adjust is Alegreya's average English letter width over the stand-in's (87.9%
+   regular, 82.4% bold, from the font files; Arial, Helvetica and Liberation share widths, Roboto is
+   within 1%). Ascent 90% and descent 30% are Alegreya's, divided by size-adjust because the browser
+   scales them by it. A device with none of these keeps its own system font, as before. */
+@font-face {
+  font-family: 'Waymark stand-in';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto'), local('Helvetica');
+  font-weight: 100 500;
+  size-adjust: 87.9%;
+  ascent-override: 102.4%;
+  descent-override: 34.1%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F;
+}
+
+@font-face {
+  font-family: 'Waymark stand-in';
+  src:
+    local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Roboto Bold'),
+    local('Helvetica Bold'), local('Helvetica-Bold');
+  font-weight: 600 900;
+  size-adjust: 82.4%;
+  ascent-override: 109.2%;
+  descent-override: 36.4%;
+  line-gap-override: 0%;
+  unicode-range: U+0000-024F, U+1E00-1EFF, U+2000-206F;
+}
+
 /* No browser-blue flash on a tap (#1143): what is pressed dims instead. `:where` leaves any closer
    rule on top. */
 html {
@@ -93,8 +122,8 @@ html {
   --gold-ink: #3a2218; /* on gold */
   --coral: #f4a184; /* a warning or a lack, on dark wood only */
 
-  --font-display: 'Rakkas', 'Alegreya Sans', serif;
-  --font-ui: 'Alegreya Sans', system-ui, sans-serif;
+  --font-display: 'Rakkas', 'Alegreya Sans', 'Waymark stand-in', serif;
+  --font-ui: 'Alegreya Sans', 'Waymark stand-in', system-ui, sans-serif;
   --font-arabic: 'Noto Naskh Arabic', serif;
   --font-hebrew: 'Noto Sans Hebrew', sans-serif;
 
