@@ -271,7 +271,7 @@ describe('pulse.sh report: each reason', () => {
     ['not started', {}],
     ['started, not pushed, nobody on it', { refs: ['claude/backup-x'], pieces: '#7 claude/x' }],
     ['review state unknown, nobody on it', { refs: ['claude/x'], pieces: '#7 claude/x' }],
-    ['built, not reviewed', { ...built, heads: head('review') }],
+    ['not reviewed', { ...built, heads: head('review') }],
     ['reviewed, not played', { ...built, heads: head('play') }],
     ['passed and green, not merged', { ...built, heads: head('none') }],
     ['sent back, no builder', { ...built, heads: head('fix') }],
@@ -287,7 +287,7 @@ describe('pulse.sh report: each reason', () => {
   // A draft is reviewed and played with only `draft checks`, and marked ready after (#1723).
   const drafted = { ...built, prs: [pr(7, { draft: true })], gate: 'draft checks' as const };
   it.each<[string, string, World]>([
-    ['FORGOT', 'built, not reviewed', { heads: head('review') }],
+    ['FORGOT', 'not reviewed', { heads: head('review') }],
     ['FORGOT', 'reviewed, not played', { heads: head('play') }],
     ['FORGOT', 'sent back, no builder', { heads: head('fix') }],
     ['FORGOT', 'passed, not marked ready', { heads: head('none') }],

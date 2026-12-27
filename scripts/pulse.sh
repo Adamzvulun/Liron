@@ -410,7 +410,7 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
              elif (.pr | not) and $tip == null then
                ["FORGOT", if $w.refs["refs/heads/\($w.prefix)backup-\(.branch | ltrimstr($w.prefix))"]
                   then "started, not pushed, nobody on it" else "not started" end]
-             elif $need == "review" then ["FORGOT", "built, not reviewed"]
+             elif $need == "review" then ["FORGOT", "not reviewed"]
              elif $need == "play" then ["FORGOT", "reviewed, not played"]
              elif .draft and $need == "none" then ["FORGOT", "passed, not marked ready"]
              elif .draft and $need == null then ["FORGOT", "draft, no builder"]

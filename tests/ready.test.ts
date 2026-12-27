@@ -287,29 +287,97 @@ describe('ready.sh', () => {
       pull();
     };
 
-    it.each<[string, () => void, string]>([
-      ['no verdict', () => rmSync(verdictFile('reviewer')), 'no reviewer PASS covers'],
+    const last = (said: string) => said.trim().split('\n').at(-1);
+    const waiting = (agent: string) =>
+      `NOT READY: draft checks green; no ${agent} PASS covers ${sha}`;
+    /** The draft's run is still going, and ends at the first wait, after `then`. */
+    const running = (then = ':') => {
+      checks(['draft checks', 'success']);
+      copyFileSync(at('checks'), at('green'));
+      checks(['draft checks', null]);
+      tool('sleep', `cp "${at('green')}" "${at('checks')}"; ${then}`);
+    };
+
+    it.each<[string, () => void]>([
+      ['reviewer', () => rmSync(verdictFile('reviewer'))],
       [
-        'CHANGES NEEDED',
-        () => verdict('reviewer', 'CHANGES NEEDED'),
-        'the reviewer asked for changes',
-      ],
-      [
-        'no tester PASS on a piece for players',
+        'tester',
         () => {
           forPlayers();
           verdict('reviewer');
         },
-        'no tester PASS covers',
       ],
-    ])('refuses a head with %s, before any browser run or wait', (_, set, why) => {
+    ])('waits for the draft’s run with no %s PASS, then ends, taking no place', (agent, set) => {
       earlier('failure', TESTS, summary(SPEC));
       set();
-      tool('sleep', 'exit 1');
-      expect(ready()).toEqual(refused(`NOT READY: ${why}`));
+      running(`touch "${at('slept')}"`);
+      const done = ready();
+      expect(done).toMatchObject({ ok: false, marked: false });
+      expect(last(done.said)).toBe(waiting(agent));
+      expect(existsSync(at('slept'))).toBe(true);
       expect(read('played')).toBe('');
       expect(read('placed')).toBe('');
     });
+
+    it('goes on to ready when the PASS comes during that wait', () => {
+      rmSync(verdictFile('reviewer'));
+      running(`echo PASS >"${verdictFile('reviewer')}"`);
+      expect(ready()).toMatchObject({ ok: true, marked: true });
+      expect(read('placed')).toBe('take 1 full\n');
+    });
+
+    it('refuses when changes are asked for during that wait', () => {
+      rmSync(verdictFile('reviewer'));
+      running(`echo CHANGES NEEDED >"${verdictFile('reviewer')}"`);
+      expect(ready()).toEqual(refused('NOT READY: the reviewer asked for changes'));
+      expect(read('placed')).toBe('');
+    });
+
+    it('says a red draft run on a draft with no PASS yet', () => {
+      rmSync(verdictFile('reviewer'));
+      checks(['draft checks', 'failure']);
+      expect(ready()).toEqual(refused('not green: failure'));
+    });
+
+    const REPAIR = 'Why.\r\nFixes dev: the hall spec\r\n';
+
+    it('marks the repair of a red dev ready without a PASS', () => {
+      rmSync(verdictFile('reviewer'));
+      pull({ body: REPAIR });
+      expect(ready()).toMatchObject({ ok: true, marked: true });
+    });
+
+    it('marks nothing when the repair line is taken out while it waits for a place', () => {
+      rmSync(verdictFile('reviewer'));
+      afterTheWait({ body: '' });
+      pull({ body: REPAIR });
+      expect(ready()).toEqual(refused('NOT READY: no reviewer PASS covers'));
+      expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+    });
+
+    it.each(['text that only mentions Fixes dev: mid-line', null])(
+      'takes a pull request with the text %s for no repair',
+      (body) => {
+        rmSync(verdictFile('reviewer'));
+        pull({ body });
+        const done = ready();
+        expect(done.marked).toBe(false);
+        expect(last(done.said)).toBe(waiting('reviewer'));
+      },
+    );
+
+    it.each([undefined, REPAIR])(
+      'refuses CHANGES NEEDED at once, before any browser run or wait (text: %s)',
+      (body) => {
+        earlier('failure', TESTS, summary(SPEC));
+        verdict('reviewer', 'CHANGES NEEDED');
+        pull({ body });
+        tool('sleep', 'exit 1');
+        expect(ready()).toEqual(refused('NOT READY: the reviewer asked for changes'));
+        expect(read('played')).toBe('');
+        expect(read('placed')).toBe('');
+      },
+    );
 
     it('marks a piece for players with both passes ready', () => {
       forPlayers();

@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # The only way a draft pull request is marked ready (#1488, docs/process/CI.md): its head commit has
-# the verdicts the merge needs (#1723), its draft run is green on that exact commit, and every
-# browser spec that went red on an earlier run of it passes here. Then it takes a place among GitHub's jobs (places.sh), marks it ready, and waits for
+# the verdicts the merge needs (#1723; CI.md names the one exception), its draft run is green on that
+# exact commit, and every browser spec that went red on an earlier run of it passes here. Run right
+# after the push, it waits for the draft's run and ends NOT READY while a PASS is missing.
+# Then it takes a place among GitHub's jobs (places.sh), marks it ready, and waits for
 # the full run: the last line is its result, and the exit is non-zero unless green (#1538). Run it in
 # the PR's worktree, in the background: it waits.
 # Run again on a pull request that is ready already (it was stopped while waiting), it marks nothing,
@@ -38,12 +40,24 @@ look() {
   read_pr
   [ "$state $draft" = 'open true' ] || no "#$pr isn't an open draft (state $state, draft $draft)"
 }
+# The repair of a red dev, marked as places.sh and merge-when-green.sh know it.
+repair() {
+  local body
+  body=$(tried gh api "repos/$repo/pulls/$pr" --jq '"read\n" + (.body // "")') && [[ $body == read* ]] ||
+    no "couldn't read the text of #$pr"
+  grep -q '^Fixes dev:' <<<"${body#read}"
+}
 # The merge's own question (verdict-ok.sh, asked as merge-when-green.sh asks), so the two can't differ.
+# A PASS that is only missing is left in `lacks`; anything else it refuses ends here.
 verdicts() {
   local said
+  lacks=''
   tried git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base" \
     "+refs/heads/$branch:refs/remotes/origin/$branch" >/dev/null || no "couldn't fetch $base and $branch"
-  said=$(scripts/verdict-ok.sh "$sha" "origin/$base") || no "${said#NOT MERGED: }"
+  said=$(scripts/verdict-ok.sh "$sha" "origin/$base") && return
+  said=${said#NOT MERGED: }
+  [[ $said == 'no '*' PASS covers '* ]] || no "$said"
+  repair || lacks=$said
 }
 red_specs() { node scripts/second-tries.ts red "$branch" "$since"; }
 here() {
@@ -132,6 +146,12 @@ fi
 look
 sha=$now
 verdicts
+if [ -n "$lacks" ]; then
+  # The end of this wait is what tells the lead to start the review; a PASS may come during it.
+  draft_run
+  verdicts
+  [ -z "$lacks" ] || no "draft checks green; $lacks"
+fi
 specs=$(red_specs) || no "$specs"
 run=()
 [ -z "$specs" ] || here
@@ -182,6 +202,7 @@ done
 before=$(tried gate '[.check_runs[].id] | max // 0') || no "couldn't read the checks of $sha"
 # Asked again: a review may have asked for changes during the wait.
 verdicts
+[ -z "$lacks" ] || no "$lacks"
 gh api -X POST "repos/$repo/pulls/$pr/ccr/ready_for_review" >/dev/null || no "GitHub refused to mark #$pr ready"
 taken=''
 echo "READY: #$pr at $sha"
