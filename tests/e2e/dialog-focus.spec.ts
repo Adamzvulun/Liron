@@ -841,6 +841,11 @@ test('after a tap and Escape, a tap on the same spot arrives', async ({ page, ha
   });
   const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
   await press();
+  // The tap on the words drops the focus to the page, and it is brought back a task later; an
+  // Escape in those milliseconds, sooner than any hand, is heard by nobody (#1394).
+  const count = () => page.evaluate(() => (window as unknown as { clicks: number }).clicks);
+  await expect.poll(count).toBe(1);
+  await expect.poll(() => panel.evaluate((el) => el.contains(document.activeElement))).toBe(true);
   await page.keyboard.press('Escape');
   await press();
   await expect(panel).toHaveCount(0);

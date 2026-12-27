@@ -198,6 +198,9 @@ test.describe('trying a ware before buying it (#1280)', () => {
 
     // Then one is bought: its own request is the first that writes, and its button goes.
     await expect(page.getByText('500 gold', { exact: true })).toBeVisible();
+    // Reached by a press: no price takes one in the first second (#1695), and the five windows
+    // can be through before it is over.
+    await page.waitForTimeout(1100);
     await button(page, 'Buy Red tarboosh for 60 gold').click();
     await expect(page.getByText('Red tarboosh is yours.')).toBeVisible();
     expect(sent).toEqual(['POST /rest/v1/rpc/buy_item']);
