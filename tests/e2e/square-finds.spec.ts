@@ -617,8 +617,7 @@ for (const [width, height] of [
         await expect.soft.poll(() => hidden(page, id), `${id}, as it opens`).not.toMatch(/px/);
       }
     }
-    // By keyboard, with the view left at its start and at its end. Before the touch: what a drag
-    // still has to scroll is added after a `scrollTo`, and left a focused sign under the boards.
+    // By keyboard, with the view left at its start and at its end.
     for (const end of [0, 1e6]) {
       await page.locator('.city__view').evaluate((view, y) => view.scrollTo(0, y), end);
       await page.getByRole('heading', { name: 'Waymark', level: 1 }).focus();
