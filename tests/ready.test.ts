@@ -5,6 +5,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { POLLED } from './polled.ts';
 
 // The only way a draft is marked ready (#1488): scripts/ready.sh on a fake GitHub.
 const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
@@ -113,6 +114,7 @@ beforeEach(() => {
     `#!/bin/sh
 echo "$*" >>"${at('placed')}"
 [ "$1" = take ] || exit 0
+[ ! -f "${at('pushed')}" ] || git -C "${repo}" commit -qm pushed --allow-empty
 [ ! -f "${at('waited')}" ] || cp "${at('waited')}" "${at('pull')}"
 [ ! -f "${at('reddens')}" ] || cp "${at('reddens')}" "${at('log')}"
 [ ! -f "${at('sent-back')}" ] || cp "${at('sent-back')}" "${repo}/.git/waymark-verdicts/$(git -C "${repo}" rev-parse HEAD).reviewer"
@@ -138,20 +140,23 @@ echo "$*" >>"${at('placed')}"
     'gh',
     `cd "${fake}"
 for filter; do :; done
-# After the place is taken, as many calls that match the flaky pattern fail as are left.
+${POLLED}# After the place is taken, as many calls that match the flaky pattern fail as are left.
 if [ -f left ] && [ -f placed ] && [ "$(cat left)" -gt 0 ] && echo "$*" | grep -qe "$(cat flaky)"; then
   echo $(($(cat left) - 1)) >left
   exit 1
 fi
+# The repo's present HEAD, with no git to start at each poll.
+read -r head <"${repo}/.git/refs/heads/claude/x"
+[ ! -f checked ] || head=$(cat checked)
 case "$*" in
 *ready_for_review*) echo "$*" >>marked ;;
 */logs) cat log ;;
 */jobs\\?*) cat jobs ;;
 *workflows/ci.yml/runs*) cat runs ;;
-*actions/runs\\?head_sha=*) jq -r "$filter" commit-runs ;;
+*actions/runs\\?head_sha=*) polled commit-runs ;;
 *check_name=all*) # the full run's checks are there once it is marked ready
-  if [ -f marked ] || [ -f commit-runs ]; then jq -r "$filter" full; else jq -r "$filter" older 2>/dev/null || echo 0; fi ;;
-*commits/$(git -C "${repo}" rev-parse HEAD)/check-runs*) jq -r "$filter" checks ;;
+  if [ -f marked ] || [ -f commit-runs ]; then polled full; else jq -r "$filter" older 2>/dev/null || echo 0; fi ;;
+*commits/$head/check-runs*) polled checks ;;
 *check-runs*) echo '{"total_count":0,"check_runs":[]}' | jq -r "$filter" ;;
 *pulls/1*) jq -r "$filter" pull ;;
 *) exit 1 ;;
@@ -163,7 +168,8 @@ esac`,
 [ ! -f "${at('moves')}" ] || cp "${at('moves')}" "${at('pull')}"
 ! { [ -f "${at('red')}" ] && echo "$*" | grep -qF -e "$(cat "${at('red')}")"; }`,
   );
-  tool('sleep', ':');
+  // No shell to start at each of 270 polls.
+  writeFileSync(at('sleep'), '#!/usr/bin/true\n', { mode: 0o755 });
 });
 afterEach(() => {
   rmSync(repo, { recursive: true, force: true });
@@ -267,6 +273,70 @@ describe('ready.sh', () => {
       flaky(call, 99);
       expect(ready()).toEqual(refused(why));
       expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+    });
+  });
+
+  describe('right after a push, the pull request can name the old commit (#1756)', () => {
+    const OLD = 'b'.repeat(40);
+    const stale = () => {
+      copyFileSync(at('pull'), at('right'));
+      pull({ head: { sha: OLD, ref: 'claude/x' } });
+    };
+    const slept = () => read('slept').split('\n').length - 1;
+
+    it('asks again, and goes on with the commit the branch is at', () => {
+      stale();
+      tool(
+        'sleep',
+        `echo >>"${at('slept')}"; [ $(wc -l <"${at('slept')}") -lt 2 ] || cp "${at('right')}" "${at('pull')}"`,
+      );
+      const done = ready();
+      expect(done).toMatchObject({ ok: true, marked: true });
+      expect(done.said).toContain(`READY: #1 at ${sha}`);
+      expect(slept()).toBe(2);
+    });
+
+    it('ends when they still disagree after a minute, taking no place', () => {
+      stale();
+      tool('sleep', `echo "$1" >>"${at('slept')}"`);
+      expect(ready()).toEqual(
+        refused(`after a minute #1 still names ${OLD} and its branch is at ${sha}`),
+      );
+      expect(read('slept')).toBe('10\n'.repeat(6));
+      expect(read('placed')).toBe('');
+    });
+
+    it('ends when the head moves during that wait', () => {
+      stale();
+      tool('sleep', `git -C "${repo}" commit -qm meanwhile --allow-empty`);
+      expect(ready()).toEqual(refused(`the head moved from ${sha} to `));
+      expect(read('placed')).toBe('');
+    });
+
+    it('marks nothing when the branch moves and the pull request doesn’t say so yet', () => {
+      answer('pushed', '');
+      expect(ready()).toEqual(refused(`the head moved from ${sha} to `));
+      expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+    });
+
+    it.each([
+      [2, true],
+      [99, false],
+    ])('asks again for a branch it can’t read (%i failures)', (times, ok) => {
+      const real = spawnSync('which', ['git'], { encoding: 'utf8' }).stdout.trim();
+      answer('left', String(times));
+      answer('flaky', 'nothing of gh’s');
+      tool(
+        'git',
+        `if [ "$1" = ls-remote ] && [ "$(cat "${at('left')}")" -gt 0 ]; then
+  echo $(($(cat "${at('left')}") - 1)) >"${at('left')}"
+  exit 1
+fi
+exec ${real} "$@"`,
+      );
+      const done = ready();
+      expect(done).toMatchObject({ ok, marked: ok });
+      if (!ok) expect(done.said).toContain("couldn't read the branch claude/x");
     });
   });
 
@@ -399,7 +469,7 @@ describe('ready.sh', () => {
     });
 
     it('refuses when the branches can’t be fetched', () => {
-      git('remote', 'remove', 'origin');
+      git('branch', '-qD', 'dev');
       expect(ready()).toEqual(refused("couldn't fetch dev and claude/x"));
     });
 
@@ -461,10 +531,9 @@ describe('ready.sh', () => {
   });
 
   it('refuses when only an older commit had a green draft run', () => {
+    answer('checked', sha);
     git('commit', '-qm', 'more', '--allow-empty');
-    const newer = git('rev-parse', 'HEAD');
-    git('reset', '-q', '--hard', sha);
-    sha = newer;
+    sha = git('rev-parse', 'HEAD');
     verdict('reviewer');
     pull();
     expect(ready()).toEqual(refused('no draft run'));
@@ -572,6 +641,7 @@ describe('ready.sh', () => {
     });
 
     it('refuses a checkout at another commit', () => {
+      git('checkout', '-q', '--detach');
       git('commit', '-qm', 'local', '--allow-empty');
       expect(ready()).toEqual(refused("isn't at"));
     });
@@ -582,6 +652,7 @@ describe('ready.sh', () => {
     writeFileSync(join(repo, 'new.txt'), '');
     expect(ready()).toEqual(refused("isn't clean"));
     rmSync(join(repo, 'new.txt'));
+    git('checkout', '-q', '--detach');
     git('commit', '-qm', 'local', '--allow-empty');
     expect(ready()).toEqual(refused("isn't at"));
     expect(read('played')).toBe('');

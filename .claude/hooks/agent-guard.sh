@@ -19,6 +19,8 @@ reviewer) args=(.claude/agent-memory/reviewer --files-only --bash-read-only) ;;
 researcher) args=(.claude/agent-memory/researcher --files-only) ;;
 # Writes nothing and keeps nothing; reads our two repositories on GitHub too.
 fact-checker) args=(none --files-only --bash-read-only --gh-reads) ;;
+# Writes nothing; Bash stays open, because it computes its numbers itself.
+judge) args=(none) ;;
 # Bash stays open: it writes its one issue with `gh api -X PATCH`.
 release-planner) args=(.claude/agent-memory/release-planner) ;;
 *) exit 0 ;;

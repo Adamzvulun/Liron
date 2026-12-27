@@ -119,7 +119,7 @@ esac`,
     `cd "${fake}"
 echo >>slept
 [ ! -f on-sleep ] || sh on-sleep
-[ "$(wc -l <slept)" -lt 8 ] || kill -TERM $PPID`,
+[ "$(wc -l <slept)" -lt "$(cat looks 2>/dev/null || echo 8)" ] || kill -TERM $PPID`,
   );
 });
 afterEach(() => rmSync(join(repo, '..'), { recursive: true, force: true }));
@@ -202,6 +202,8 @@ describe('places.sh take', () => {
 
   it('keeps the time it joined when it comes back within an hour, and not after', () => {
     busy(20);
+    // The time is settled at the first look; a second reads it back.
+    answer('looks', '2');
     const joined = ago(2000);
     put([waiter(2, { joined: ago(1000) }), waiter(1, { joined, beat: ago(500), left: true })]);
     waits();

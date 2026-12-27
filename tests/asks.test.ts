@@ -753,30 +753,39 @@ describe('keep-going.sh', () => {
     };
     const replace = 'start your replacement';
 
-    it.each([
-      ['dispatcher', 2],
-      ['front-desk', 8],
-    ])('tells a %s to start its replacement from %i compactions', (role, limit) => {
-      for (const count of [limit, limit + 1]) {
-        const out = chat(role, count).stop();
-        expect(out.status, out.stderr).toBe(2);
-        expect(out.stderr).toContain(`compacted ${count} times: ${replace}`);
-        expect(out.stderr).toContain('Replace the front desk or the dispatcher');
-      }
-      expect(chat(role, limit - 1, 'cse_me', []).stop()).toMatchObject({ status: 0, stderr: '' });
+    it('never tells the front desk to replace itself: its chat clears itself', () => {
+      const dispatcher = [chatIssue(21, 'dispatcher', 'session_disp')];
+      for (const count of [2, 8, 20])
+        expect(chat('front-desk', count, 'cse_me', dispatcher).stop()).toMatchObject({
+          status: 0,
+          stderr: '',
+        });
     });
 
-    it.each([
-      ['dispatcher', 2],
-      ['front-desk', 8],
-    ])('lets a %s stop while it waits, after a handover, or unread', (role, count) => {
-      expect(chat(role, count).stop({ stop_hook_active: true }).status).toBe(0);
-      for (const session of ['session_next', 'none'])
-        expect(chat(role, count, session).stop()).toMatchObject({ status: 0, stderr: '' });
-      const down = chat(role, count);
-      down.fake('gh', 'exit 1');
-      expect(down.stop().status).toBe(0);
-    });
+    it.each([['dispatcher', 2]])(
+      'tells a %s to start its replacement from %i compactions',
+      (role, limit) => {
+        for (const count of [limit, limit + 1]) {
+          const out = chat(role, count).stop();
+          expect(out.status, out.stderr).toBe(2);
+          expect(out.stderr).toContain(`compacted ${count} times: ${replace}`);
+          expect(out.stderr).toContain('Replace the front desk or the dispatcher');
+        }
+        expect(chat(role, limit - 1, 'cse_me', []).stop()).toMatchObject({ status: 0, stderr: '' });
+      },
+    );
+
+    it.each([['dispatcher', 2]])(
+      'lets a %s stop while it waits, after a handover, or unread',
+      (role, count) => {
+        expect(chat(role, count).stop({ stop_hook_active: true }).status).toBe(0);
+        for (const session of ['session_next', 'none'])
+          expect(chat(role, count, session).stop()).toMatchObject({ status: 0, stderr: '' });
+        const down = chat(role, count);
+        down.fake('gh', 'exit 1');
+        expect(down.stop().status).toBe(0);
+      },
+    );
 
     it('holds the dispatcher, not the front desk, for an ask with no work session', () => {
       for (const session of ['session_disp', 'none']) {
@@ -971,6 +980,14 @@ describe('session-start.sh', () => {
     for (const body of ['exit 1', 'exec /bin/sleep 30']) {
       const repo = setup(null);
       repo.fake('gh', body);
+      // asks.sh's `timeout -k 1 <limit> gh …`: the everyday limit is noted, then cut to half a second.
+      repo.fake(
+        'timeout',
+        `[ "$1" = -k ] || exec /usr/bin/timeout "$@"
+echo "$3" >>"${repo.dir}/limits"
+shift 3
+exec /usr/bin/timeout -k 1 0.5 "$@"`,
+      );
       const began = Date.now();
       const out = repo.start({ source: 'clear', session_id: 's1' });
       expect(Date.now() - began, body).toBeLessThan(20_000);
@@ -978,6 +995,8 @@ describe('session-start.sh', () => {
       const lines = out.stdout.split('\n').filter((line) => line.startsWith(head));
       expect(lines, body).toEqual([expect.stringContaining('can’t be read')]);
       expect(out.stdout, body).toContain('Session setup');
+      // The facts, then the line.
+      expect(readFileSync(join(repo.dir, 'limits'), 'utf8'), body).toBe('4\n8\n');
     }
   }, 60_000);
 
@@ -996,7 +1015,6 @@ describe('session-start.sh', () => {
   it.each([
     ['work', 2, 'move to a fresh session'],
     ['dispatcher', 2, 'replace yourself'],
-    ['front-desk', 8, 'replace yourself'],
   ])(
     'tells a %s chat at %i compactions, not before: %s',
     (role, limit, words) => {
@@ -1013,6 +1031,15 @@ describe('session-start.sh', () => {
     },
     30_000,
   );
+
+  it('tells the front desk neither to replace itself nor, unmarked, that it was cleared', () => {
+    const repo = setup([]);
+    repo.mark('role', 'front-desk\n');
+    repo.mark('compactions-s1', '8\n');
+    const out = repo.start({ source: 'compact', session_id: 's1' }).stdout;
+    expect(out).not.toContain('Compacted');
+    expect(out).not.toContain('cleared on purpose');
+  });
 
   it('counts the chat’s own compactions, not a helper’s, which carry the same id', () => {
     const repo = setup([]);

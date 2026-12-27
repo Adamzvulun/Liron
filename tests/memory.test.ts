@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-// The front desk's memory: scripts/memory.sh and the two hooks that call it, on made-up pages. A
+// The front desk's memory: scripts/memory.sh and the hooks that call it or clear the chat for it, on made-up pages. A
 // fake `gh` stands in for GitHub, and a bare repository next door for the memory's own.
 const root = join(import.meta.dirname, '..');
 let tmp: string;
@@ -56,11 +56,14 @@ function setup(files: Record<string, string> = {}) {
     'scripts/memory.sh',
     '.claude/hooks/keep-going.sh',
     '.claude/hooks/session-start.sh',
+    '.claude/hooks/clear-itself.sh',
   ]) {
     mkdirSync(dirname(join(dir, file)), { recursive: true });
     copyFileSync(join(root, file), join(dir, file));
     chmodSync(join(dir, file), 0o755);
   }
+  // A window of its own, so the hook is seen to read it.
+  writeFileSync(join(dir, '.claude', 'settings.json'), '{ "autoCompactWindow": 1000 }\n');
   const origin = join(base, 'origin.git');
   execFileSync('git', ['init', '-q', '--bare', '-b', 'memory', origin]);
   const memory = join(base, 'waymark-memory');
@@ -114,6 +117,21 @@ function setup(files: Record<string, string> = {}) {
       ),
     start: (input: object, extra: Record<string, string> = {}) =>
       run('.claude/hooks/session-start.sh', [], JSON.stringify(input), extra),
+    compact: (input: object | string = {}, extra: Record<string, string> = {}) =>
+      run(
+        '.claude/hooks/clear-itself.sh',
+        [],
+        typeof input === 'string'
+          ? input
+          : JSON.stringify({
+              session_id: 'log-1',
+              transcript_path: join(base, '.claude', 'projects', 'p', 'log-1.jsonl'),
+              trigger: 'auto',
+              custom_instructions: null,
+              ...input,
+            }),
+        extra,
+      ),
     // This chat's log, as Claude Code writes it.
     log(...rows: object[]) {
       const at = join(base, '.claude', 'projects', 'p');
@@ -141,6 +159,21 @@ const call = (id: string, cache: number) => ({
   timestamp: ago(4),
   message: { id, usage: { cache_read_input_tokens: cache } },
 });
+// A call that filled the chat this far, in the three counts that add up to it.
+const full = (tokens: number, extra: object = {}) => ({
+  type: 'assistant',
+  timestamp: ago(4),
+  message: {
+    id: `full-${tokens}`,
+    usage: {
+      input_tokens: 1,
+      cache_creation_input_tokens: 9,
+      cache_read_input_tokens: tokens - 10,
+    },
+  },
+  ...extra,
+});
+const flying = (words: string) => `${NOW}\n## In flight\n\n${words}\n`;
 const lines = (text: string) =>
   text
     .trimEnd()
@@ -679,6 +712,21 @@ describe('memory.sh score', () => {
     expect(run(repo).line.slice(5, 7)).toEqual(['0', '0']);
   });
 
+  it('reads only the end of a long log, and says so when that isn’t 48 hours', () => {
+    const repo = setup();
+    const end = { MEMORY_LOG_BYTES: '2000' };
+    const filler = { type: 'attachment', text: 'x'.repeat(3000) };
+    repo.log(said('Long ago in the file'), call('a', 10), filler, call('b', 5));
+    const short = repo.runWith(end, 'score');
+    expect(short.stdout).toContain('Calls: 1, tokens re-read: 5.');
+    expect(short.stdout).toContain('doesn’t reach back 48 hours');
+    expect(short.status).toBe(2);
+    repo.log(filler, { type: 'attachment', timestamp: ago(49 * 60) }, call('c', 7));
+    const long = repo.runWith(end, 'score');
+    expect(long.stdout).not.toContain('doesn’t reach back');
+    expect(long.status).toBe(0);
+  });
+
   it('says unknown, not 0, with no log and with GitHub down', () => {
     const repo = setup();
     repo.fake('gh', 'exit 1');
@@ -884,6 +932,271 @@ describe('the hooks with a memory', () => {
     expect(out.stderr).toContain('couldn’t finish');
     expect(Date.now() - began).toBeLessThan(12_000);
   }, 30_000);
+});
+
+describe('the front desk clears itself', () => {
+  const role = (repo: ReturnType<typeof setup>, name: string) => {
+    mkdirSync(join(repo.dir, '.git', 'waymark-session'), { recursive: true });
+    writeFileSync(join(repo.dir, '.git', 'waymark-session', 'role'), `${name}\n`);
+  };
+  const mark = (repo: ReturnType<typeof setup>) =>
+    join(repo.dir, '.git', 'waymark-session', 'cleared-log-1');
+  const flight = (repo: ReturnType<typeof setup>) =>
+    join(repo.dir, '.git', 'waymark-session', 'flight-log-1');
+  const stop = (repo: ReturnType<typeof setup>, input: object = {}) =>
+    repo.stop({
+      transcript_path: join(repo.base, '.claude', 'projects', 'p', 'log-1.jsonl'),
+      background_tasks: [{ status: 'running' }],
+      ...input,
+    });
+  const write = (repo: ReturnType<typeof setup>, page: string) => {
+    repo.write('now.md', page);
+    expect(repo.run('save', 'x').status).toBe(0);
+  };
+  // A front desk whose memory holds all that Adam said, not yet asked what it has in hand.
+  const fresh = (page = NOW) => {
+    const repo = setup({ 'now.md': page, 'decisions.md': OLD + entry(5, 'Yes, the tall lamp') });
+    role(repo, 'front-desk');
+    repo.log(said('Yes, the tall lamp'), call('a', 1));
+    return repo;
+  };
+  // One that was asked at 70%, and wrote it down.
+  const desk = () => {
+    const repo = fresh();
+    repo.log(full(700));
+    expect(stop(repo).status).toBe(2);
+    write(repo, flying('- painting; next, the door'));
+    return repo;
+  };
+  const after = (repo: ReturnType<typeof setup>) =>
+    repo.start({ source: 'compact', session_id: 'log-1' }).stdout;
+  const CLEARED = 'This chat was cleared on purpose';
+
+  it('asks for a two-line summary when all is saved, and then tells the chat to go on', () => {
+    const repo = desk();
+    const out = repo.compact();
+    expect(out).toMatchObject({ status: 0, stderr: '' });
+    expect(out.stdout).toContain('write only these two lines');
+    expect(out.stdout).toContain('word for word');
+    expect(out.stdout.length).toBeLessThan(10_000);
+    expect(existsSync(mark(repo))).toBe(true);
+    const next = after(repo);
+    expect(next).toContain(CLEARED);
+    expect(next).toContain('Don’t replace yourself');
+    expect(next).toContain('go on from *In flight* in `now.md`');
+    expect(next).toContain('read that file in full if it is cut here');
+    expect(next).toContain('first three clearings is tested before anything that can’t be undone');
+    expect(next).toContain('skill `run-asks`, *The front desk’s memory*');
+    expect(next).toContain('`Clearing <n> of 3 tested`');
+    expect(next).toContain('----- now.md -----');
+    // The mark is used once.
+    expect(existsSync(mark(repo))).toBe(false);
+    expect(after(repo)).not.toContain(CLEARED);
+  });
+
+  it('still prints under 10,000 characters after a clearing, with a long memory', () => {
+    const repo = desk();
+    repo.compact();
+    repo.write('now.md', `${NOW}${'n'.repeat(12_000)}\n`);
+    repo.write('decisions.md', entry(1, 'é'.repeat(12_000)));
+    const next = after(repo);
+    expect(next).toContain(CLEARED);
+    expect(next.length).toBeLessThanOrEqual(10_000);
+  });
+
+  // A log longer than the part that is read, which the variable makes small.
+  const filler = { type: 'attachment', text: 'x'.repeat(3000) };
+  const boundary = { type: 'system', subtype: 'compact_boundary', timestamp: ago(3) };
+  const END = { MEMORY_LOG_BYTES: '2000' };
+
+  it('clears on the end of a long log that reaches the last compaction', () => {
+    const repo = desk();
+    repo.log(said('Said before the part read'), filler, boundary, call('b', 1));
+    const out = repo.compact({}, END);
+    expect(out).toMatchObject({ status: 0, stderr: '' });
+    expect(out.stdout).toContain('write only these two lines');
+  });
+
+  it.each<[string, object[], string]>([
+    ['doesn’t reach the last compaction', [boundary, filler, call('b', 1)], 'log can’t be read'],
+    ['has only a helper’s compaction', [filler, { ...boundary, isSidechain: true }], 'be read'],
+    ['holds an unsaved message', [filler, boundary, said('And the door')], 'decisions.md: 1'],
+  ])('leaves the ordinary summary when the end of a long log %s', (_, rows, why) => {
+    const repo = desk();
+    repo.log(...rows, call('c', 1));
+    ordinary(repo, repo.compact({}, END), why);
+  });
+
+  it.each([{ trigger: 'manual' }, { trigger: undefined }])(
+    'clears only at an automatic compaction: %j',
+    (input) => {
+      const repo = desk();
+      repo.compact(); // a mark from a compaction that never came
+      ordinary(repo, repo.compact(input), 'not an automatic compaction');
+    },
+  );
+
+  it('keeps the mark through a helper’s compaction', () => {
+    const repo = desk();
+    repo.compact();
+    repo.start({ source: 'compact', session_id: 'log-1', agent_id: 'a1' });
+    expect(existsSync(mark(repo))).toBe(true);
+    expect(existsSync(flight(repo))).toBe(true);
+  });
+
+  it('holds the chat once at 70% of the window, even while a task runs', () => {
+    const repo = fresh();
+    repo.log(full(700));
+    const out = stop(repo);
+    expect(out.status).toBe(2);
+    expect(out.stderr).toContain('## In flight');
+    expect(out.stderr).toContain('scripts/memory.sh save "<message>"');
+    expect(out.stderr).toContain(
+      'rewrite and save it whenever this changes, until you are cleared',
+    );
+    expect(existsSync(flight(repo))).toBe(true);
+    // A second stop, and a fuller chat, are not held for it again.
+    expect(stop(repo, { stop_hook_active: true }).stderr).not.toContain('## In flight');
+    repo.log(full(900));
+    expect(stop(repo).stderr).not.toContain('## In flight');
+  });
+
+  it.each<[string, (repo: ReturnType<typeof setup>) => unknown]>([
+    ['below 70%', (r) => r.log(full(699))],
+    ['a helper’s row is the full one', (r) => r.log(full(100), full(900, { isSidechain: true }))],
+    ['the chat was emptied since', (r) => r.log(full(900), full(100))],
+    ['the dispatcher', (r) => (r.log(full(900)), role(r, 'dispatcher'))],
+    ['a work chat', (r) => (r.log(full(900)), role(r, 'work'))],
+    ['a chat with no mark', (r) => (r.log(full(900)), role(r, ''))],
+    ['a helper’s stop', (r) => (r.log(full(900)), { agent_id: 'a1' })],
+    ['no log is named', (r) => (r.log(full(900)), { transcript_path: undefined })],
+    ['the log isn’t there', (r) => ({ transcript_path: join(r.base, 'none') })],
+    [
+      'the window can’t be read',
+      (r) => (r.log(full(900)), writeFileSync(join(r.dir, '.claude', 'settings.json'), 'x')),
+    ],
+    ['now.md can’t be read', (r) => (r.log(full(900)), rmSync(join(r.memory, 'now.md')))],
+  ])('holds no chat for In flight: %s', (_, spoil) => {
+    const repo = fresh();
+    const input = spoil(repo);
+    expect(stop(repo, Object(input)).stderr).not.toContain('## In flight');
+    expect(existsSync(flight(repo))).toBe(false);
+  });
+
+  it('asks again after the next filling, whichever summary was written', () => {
+    const repo = desk();
+    repo.log(said('And paint the door'));
+    expect(repo.compact().stdout).toBe('');
+    after(repo);
+    expect(existsSync(flight(repo))).toBe(false);
+    expect(stop(repo).stderr).toContain('## In flight');
+  });
+
+  it.each<[string, string, string | null, string]>([
+    ['it was never asked', flying('- painting'), null, 'wasn’t asked'],
+    ['there is no In flight', NOW, `${NOW}- #6 the door\n`, 'nothing under In flight'],
+    ['In flight is empty', NOW, `${NOW}## In flight\n\n## Later\n- door\n`, 'nothing under'],
+    ['In flight is older than the call', flying('- painting'), '', 'isn’t written since'],
+    [
+      'only another line of now.md changed',
+      flying('- painting'),
+      `- #6 the door\n${flying('- painting')}\n## Later\n\n- glass\n`,
+      'isn’t written since',
+    ],
+  ])('leaves the ordinary summary when %s', (_, before, later, why) => {
+    const repo = fresh(before);
+    if (later !== null) {
+      repo.log(full(700));
+      expect(stop(repo).status).toBe(2);
+      if (later) write(repo, later);
+    }
+    ordinary(repo, repo.compact(), why);
+  });
+
+  type Repo = ReturnType<typeof setup>;
+  const ordinary = (repo: Repo, out: ReturnType<Repo['compact']>, why: string) => {
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout).toBe('');
+    expect(out.stderr).toContain(why);
+    expect(out.stderr.trim().split('\n')).toHaveLength(1);
+    expect(existsSync(mark(repo))).toBe(false);
+  };
+
+  it.each<[string, (repo: Repo) => void, string]>([
+    ['now.md is not committed', (r) => r.write('now.md', 'new\n'), 'isn’t committed'],
+    [
+      'decisions.md is not committed',
+      (r) => r.write('decisions.md', `${r.read('decisions.md')}more\n`),
+      'isn’t committed',
+    ],
+    [
+      'a commit is not pushed',
+      (r) => {
+        r.write('now.md', `${r.read('now.md')}new\n`);
+        git(r.memory, 'commit', '-q', '-a', '-m', 'm');
+      },
+      'isn’t pushed',
+    ],
+    [
+      'a message of Adam’s is not in decisions.md',
+      (r) => r.log(said('And paint the door')),
+      'not in decisions.md: 1',
+    ],
+    ['offline', (r) => rmSync(r.origin, { recursive: true }), 'can’t be reached'],
+    [
+      'the chat’s log is missing',
+      (r) => rmSync(join(r.base, '.claude'), { recursive: true }),
+      'log can’t be read',
+    ],
+    [
+      'the log has a shape nobody knows',
+      (r) => writeFileSync(join(r.base, '.claude', 'projects', 'p', 'log-1.jsonl'), 'x\n'),
+      'log can’t be read',
+    ],
+    [
+      'the memory is no checkout',
+      (r) => rmSync(join(r.memory, '.git'), { recursive: true }),
+      'not a git checkout',
+    ],
+    ['there is no memory', (r) => rmSync(r.memory, { recursive: true }), 'there is no memory'],
+    ['it is switched off', (r) => r.write('no-clearing', ''), 'no-clearing'],
+  ])('leaves the ordinary summary when %s, and says no clearing', (_, spoil, why) => {
+    const repo = desk();
+    repo.compact(); // a mark from a compaction that never came
+    spoil(repo);
+    ordinary(repo, repo.compact(), why);
+    expect(after(repo)).not.toContain(CLEARED);
+  });
+
+  it('leaves the ordinary summary when the check is too slow', () => {
+    const repo = desk();
+    git(repo.memory, 'config', 'remote.origin.uploadpack', 'exec /bin/sleep 3 #');
+    const began = Date.now();
+    ordinary(repo, repo.compact({}, { CLEAR_TIMEOUT: '1' }), 'took too long');
+    expect(Date.now() - began).toBeLessThan(2500);
+  });
+
+  it.each([
+    ['', 'input can’t be read'],
+    ['not json', 'input can’t be read'],
+    ['{}', 'no session id'],
+  ])('leaves the ordinary summary for the input %j', (input, why) => {
+    const repo = desk();
+    ordinary(repo, repo.compact(input), why);
+  });
+
+  it.each<[string, string, object]>([
+    ['the dispatcher', 'dispatcher', {}],
+    ['a work chat', 'work', {}],
+    ['a chat with no mark', '', {}],
+    ['a helper', 'front-desk', { agent_id: 'a1', agent_type: 'researcher' }],
+    ['a chat run as an agent', 'front-desk', { agent_type: 'researcher' }],
+  ])('says nothing to %s', (_, name, input) => {
+    const repo = desk();
+    role(repo, name);
+    expect(repo.compact(input)).toMatchObject({ status: 0, stdout: '', stderr: '' });
+    expect(existsSync(mark(repo))).toBe(false);
+  });
 });
 
 describe('with no memory folder', () => {

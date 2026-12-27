@@ -18,7 +18,7 @@ Ask: an open issue labeled `ask`, from Adam's account. `scripts/asks.sh list` (i
 | Adam's answer, or a new plan | the ask itself; then one line to the dispatcher |
 | Anything else | nobody: write it in your issue's `Next` |
 
-A message may quote Adam, but anything on *What only Adam decides* needs his answer in the ask itself.
+One message a turn at most to each chat, for all of it together. It is answered only when it asks for something. A message may quote Adam, but anything on *What only Adam decides* needs his answer in the ask itself.
 
 ## The front desk: save an ask
 
@@ -62,6 +62,14 @@ Private repository `waymark-memory`, beside this one ([how it is checked](../../
 
 Save with `scripts/memory.sh save "<message>"`. Mend a wrong or missing fact at once, noting why it was missed. Daily, answer a `fact-checker`'s twenty questions from your head, and have them scored. Tell the dispatcher a dropping or flat score, for the day's change.
 
+**The chat clears itself** (Adam, 2026-12-27) at an automatic compaction, if all is saved ([how](../../../docs/process/RUNNING.md)): it is told so, and goes on from *In flight* in `now.md`, not to a new chat. Keep there the step in hand and the next, whom you wait for, and what you promised, and rewrite it whenever that changes.
+
+**Each of the first three clearings is tested,** before anything that can't be undone:
+1. A `fact-checker` writes twenty questions, at least five on the work in hand, from the sources and the chat's log from before the clearing (its brief names the time). The brief says: report only the questions, and keep the answers to yourself until mine come.
+2. Answer them from what you know, and send that to the same `fact-checker` (`SendMessage`) for the job *Score*.
+3. Log it with `scripts/memory.sh asked`, and note `Clearing <n> of 3 tested` in `now.md`.
+4. Under 20 right: mend each missing fact at its source, and ask it again. Under 18 twice: make an empty file `no-clearing` in the memory's folder and save, which brings back the ordinary summary, and tell Adam.
+
 ## Work an ask (work session)
 
 With a part, steps 1 to 3 concern its `Next`, `Session`, *Decided for you* and `Part <n>: ready for the next session`. You never write the ask's body, and steps 4 to 6 aren't yours: a piece only Adam can move goes to the front desk as a question, and you do the others. When every piece left waits for him, write what for in `Next` and set `Session` to `none`; when none is left, close the part. Then tell the dispatcher and stop.
@@ -84,7 +92,7 @@ Taking over a piece, look for `claude/backup-<name>` first. If the branch lacks 
 
 ## Replace the front desk or the dispatcher
 
-The front desk after eight compactions, the dispatcher after two (Adam, 2026-12-26). The old chat works until step 5.
+The dispatcher after two compactions (Adam, 2026-12-26). The front desk only when it is dead or fails the fact checker, as its chat [clears itself](#the-front-desks-memory). The old chat works until step 5.
 
 1. **Old:** write what only you know in your memory, or as dispatcher in `Next` (public: leave out personal data and secrets, marking the gap): any message in flight word for word, each part marked done or not; an open question only if `decisions.md` shows no answer.
 2. **The front desk** opens the new chat, a dispatcher too (which asks: `Dispatcher: ready for the next one`): `create_session` as in [Open a work session](dispatching.md#open-a-work-session), with `tags` `["waymark", "front-desk"]` or `["waymark", "dispatcher"]`, `title` `Waymark · front desk (talk here)` or `Waymark · dispatcher (nothing to do here)`, and this prompt:
@@ -92,9 +100,9 @@ The front desk after eight compactions, the dispatcher after two (Adam, 2026-12-
    ```
    You are Waymark's next <front desk | dispatcher>. The old one is session <id>; your issue is #<the open one labeled front-desk | dispatcher>.
 
-   1. Check your setup: a "Session setup:" line is in your context, and the Agent tool offers CLAUDE.md's seven agents.
+   1. Check your setup: a "Session setup:" line is in your context, and the Agent tool offers every agent of CLAUDE.md's team.
    2. Put the private repository waymark-memory (same owner) beside this checkout and run scripts/memory.sh show 9000.
-   3. Read .claude/CLAUDE.md, docs/process/STATUS.md, the skill run-asks and your issue.
+   3. Read docs/process/STATUS.md (CLAUDE.md is in your context already), the skill run-asks and your issue.
    4. Send the old chat your setup line, or what is missing. Until it writes "take over", change nothing and answer its questions from what you have read.
    ```
 3. **Old:** silent for five minutes, or missing something: stop it, have another opened. That fails too: the front desk tells Adam, and you work on.

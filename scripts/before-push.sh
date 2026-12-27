@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # What ci.yml's `check` job runs on a pull request and a builder can run here (#1379,
 # docs/process/CI.md): types, lint, formatting, unit tests, a build with the first load’s script
-# limit, and the new tests on the old code. Every step runs, then the failed ones are listed.
+# limit, and the new tests on the old code. Every step runs, then the failed ones are listed. Also the
+# changed test files fourteen hours ahead of UTC (#1539), and planted bugs in the listed files the
+# change can move (#1738; what that misses: planted-bugs.sh).
 # The build goes beside the logs, so `dist/` (which a running E2E preview serves) is left alone.
 # Nothing is committed, staged or merged: uncommitted work is checked as a commit that no branch points to.
 # Usage: before-push.sh ["No behavior change: <why>"]   (the message that commit would have)
@@ -54,8 +56,10 @@ size() {
 }
 
 # red-then-green reads commits, so uncommitted work becomes one, through a copy of the index.
-red() {
-  local head=HEAD dirty tree
+# Sets `head`.
+commit() {
+  local dirty tree
+  head=HEAD
   dirty=$(git status --porcelain) || return 1
   if [ -n "$dirty" ] || [ -n "$message" ]; then
     cp "$(git rev-parse --git-path index)" "$logs/index" &&
@@ -63,7 +67,23 @@ red() {
       tree=$(GIT_INDEX_FILE="$logs/index" git write-tree) &&
       head=$(git commit-tree "$tree" -p HEAD -m "${message:-Not committed yet}") || return 1
   fi
-  flock "$lock" node scripts/red-then-green.ts origin/dev "$head"
+}
+red() {
+  commit && flock "$lock" node scripts/red-then-green.ts origin/dev "$head"
+}
+zone() {
+  commit && flock "$lock" node scripts/red-then-green.ts --zone origin/dev "$head"
+}
+# The listed files of planted-bugs.sh that this branch and the uncommitted work can move.
+moved() {
+  local changed
+  commit && changed=$(git diff --name-only --no-renames "origin/dev...$head" --) || return 1
+  mapfile -t changed <<<"$changed"
+  bash scripts/planted-bugs.sh --moved "${changed[@]}"
+}
+planted() {
+  # shellcheck disable=SC2086 # listed paths have no spaces
+  flock "$lock" bash scripts/planted-bugs.sh $picked
 }
 message=${1:-}
 
@@ -73,6 +93,14 @@ step format '^\[warn\]' npx prettier --check .
 step 'unit tests' 'Failed (Suites|Tests)|Unhandled Error|Startup Error' unit
 step 'first load size' '^::error' size
 step 'new tests on old code' '^::error' red
+step 'far time zone tests' 'Failed (Suites|Tests)|Unhandled Error|Startup Error' zone
+# No listed file moved: no step.
+if ! picked=$(moved); then
+  echo 'FAILED  planted bugs: could not tell which files the change can move'
+  failed+=('planted bugs')
+elif [ -n "$picked" ]; then
+  step 'planted bugs' '^LOW ' planted
+fi
 
 echo
 echo "Took $((SECONDS - start))s. Full output: $logs"
