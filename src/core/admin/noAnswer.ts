@@ -12,9 +12,12 @@ export const SIGNED_OUT = 'You’re no longer signed in';
 export function trouble(message: string): 'signedOut' | 'noAnswer' | 'refused' {
   if (/JWT expired|permission denied for function|not signed in|signed out|: 401$/.test(message))
     return 'signedOut';
-  // Each engine's own words for a fetch that got nothing back, and ours for the wait running out.
+  // Each engine's own words for a fetch that got nothing back, ours for the wait running out, and a
+  // server or gateway that gave up: the call may have run all the same.
   if (
-    /AbortError|TimeoutError|Failed to fetch|NetworkError|Load failed|fetch failed/i.test(message)
+    /AbortError|TimeoutError|Failed to fetch|NetworkError|Load failed|fetch failed|: (500|502|504)$/i.test(
+      message,
+    )
   )
     return 'noAnswer';
   return 'refused';

@@ -1,3 +1,4 @@
+import { LoadFailed } from './LoadFailed.tsx';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { startEnroll, verifyCode, type Enrollment, type MfaClient } from './mfa.ts';
 
@@ -61,11 +62,12 @@ export function EnrollView(props: {
   busy: boolean;
   message: string | null;
   onSubmit: (code: string) => Promise<boolean | undefined>;
+  onRetry?: () => void;
 }) {
   const { enrollment } = props;
   if (enrollment === null) return <p className="place__loading">Getting your code ready…</p>;
   if (enrollment === 'error')
-    return <p role="alert">Couldn’t set up the code. Reload to try again.</p>;
+    return <LoadFailed onRetry={props.onRetry}>Couldn’t set up the code.</LoadFailed>;
   return (
     <>
       <img
@@ -103,12 +105,14 @@ export function MfaStep({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const started = useRef(false);
+  const enroll = () => void startEnroll(client).then((e) => setEnrollment(e ?? 'error'));
   useEffect(() => {
     if (factorId) return;
     // StrictMode runs this twice in development; a second enroll would remove the first's factor.
     if (started.current) return;
     started.current = true;
-    void startEnroll(client).then((e) => setEnrollment(e ?? 'error'));
+    enroll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- enroll is client's alone
   }, [client, factorId]);
   const id = factorId ?? (enrollment && enrollment !== 'error' ? enrollment.factorId : null);
   const submit = async (code: string) => {
@@ -133,7 +137,16 @@ export function MfaStep({
             onSubmit={submit}
           />
         ) : (
-          <EnrollView enrollment={enrollment} busy={busy} message={message} onSubmit={submit} />
+          <EnrollView
+            enrollment={enrollment}
+            busy={busy}
+            message={message}
+            onSubmit={submit}
+            onRetry={() => {
+              setEnrollment(null);
+              enroll();
+            }}
+          />
         )}
       </div>
     </main>
