@@ -209,6 +209,11 @@ try {
   rmSync(tmp, { recursive: true, force: true });
 }
 
+// The new clips to the app's loudness (#1661).
+execFileSync(process.execPath, [new URL('./level-audio.ts', import.meta.url).pathname], {
+  stdio: 'inherit',
+});
+
 const size = readdirSync(OUT).reduce((n, f) => n + statSync(join(OUT, f)).size, 0);
 console.log(
   `kept ${kept.length}, dropped ${dropped.length}, ${calls} Gemini calls, ${size} bytes in total`,

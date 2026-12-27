@@ -33,6 +33,15 @@ Every sound is quiet: no note above a tenth of full volume, and no bed above 5% 
 - **The halls are quiet:** no clicks or beds there, since their sounds are the lessons. At Off, Voices and Morse warn that lessons will be silent.
 - **The silent switch on iPhone mutes the city's sounds,** as it does any app's clicks. Lessons ask to play through it (`src/core/audio.ts`); the city doesn’t.
 
+## Recordings: one loudness
+
+The app's own recordings (`public/audio`) and a regular's line (`api/voice.ts`) are brought to one level, `TARGET_LUFS` in `api/_loudness.ts`, so that one voice doesn't follow another twice as loud (#1661).
+
+- **The measure** is the loudest 0.4 s (BS.1770's momentary loudness), with half a second of silence added at both ends: the whole-recording average rests on too few blocks for a word of a second.
+- **In the files, not by a gain at play time:** an iPhone ignores a page's volume for recordings.
+- **`node scripts/level-audio.ts`** changes each MP3 frame's own volume number, in steps of 1.5 dB, so nothing is encoded again. No true peak goes above -1 dB. The voice scripts run it after making files.
+- **A test holds it:** a file that isn't on `content/audio-levels.json`, changed since, more than 1 dB off the target or over the peak fails.
+
 ## Motion
 
 Motion answers the player, except the square's small life below, which runs by itself and has its own switch. All of it is off when the device asks for reduced motion.

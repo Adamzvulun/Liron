@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
+import { measure, PEAK_CEILING, TARGET_LUFS } from '../api/_loudness.ts';
 import { innSheets, type Env } from '../api/partner.ts';
 import {
   audioOf,
   FLASH_MODEL,
   handle,
+  leveled,
   LITE_MODEL,
   MAX_AUDIO,
   STYLE,
@@ -194,6 +196,75 @@ describe('POST /api/voice (ADR 0064)', () => {
     ).toBeNull();
     for (const odd of [null, {}, { steps: 'x' }, { steps: [null, { type: 'model_output' }] }]) {
       expect(audioOf(odd)).toBeNull();
+    }
+  });
+});
+
+/** A 16-bit mono WAV of a 997 Hz tone. */
+function toneWav(amplitude: number, spike = 0) {
+  const rate = 24000;
+  const wav = Buffer.alloc(44 + rate * 2);
+  wav.write('RIFF', 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write('WAVEfmt ', 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write('data', 36);
+  wav.writeUInt32LE(rate * 2, 40);
+  for (let i = 0; i < rate; i++) {
+    const v = amplitude * Math.sin((2 * Math.PI * 997 * i) / rate);
+    wav.writeInt16LE(Math.round(v * 32767), 44 + i * 2);
+  }
+  if (spike) wav.writeInt16LE(Math.round(spike * 32767), 44 + 100 * 2);
+  return wav;
+}
+const read = (wav: Uint8Array) => {
+  const samples = Float32Array.from(
+    { length: (wav.length - 44) / 2 },
+    (_, i) => Buffer.from(wav).readInt16LE(44 + i * 2) / 32768,
+  );
+  return measure([samples], 24000);
+};
+
+describe('a regular’s line is as loud as the app’s recordings (#1661)', () => {
+  const answered = async (sent: Buffer) => {
+    const { fetchFn } = fakes({ gemini: () => audioAnswer(sent.toString('base64')) });
+    const res = await handle(request(), ENV, fetchFn);
+    return Buffer.from(await res.arrayBuffer());
+  };
+
+  for (const [name, amplitude] of [
+    ['a quiet', 0.01],
+    ['a loud', 0.9],
+  ] as const) {
+    it(`${name} line comes out at the target`, async () => {
+      const sent = toneWav(amplitude);
+      const got = await answered(sent);
+      expect(got.length).toBe(sent.length);
+      expect(got.subarray(0, 44)).toEqual(sent.subarray(0, 44));
+      expect(read(got).lufs).toBeCloseTo(TARGET_LUFS, 1);
+    });
+  }
+
+  it('a quiet line with one sharp peak is raised only to the ceiling', async () => {
+    const got = await answered(toneWav(0.01, 0.5));
+    expect(read(got).peak).toBeCloseTo(PEAK_CEILING, 1);
+    expect(read(got).lufs).toBeLessThan(TARGET_LUFS - 1);
+  });
+
+  it('silence, another format and a cut-off file come back as they were', async () => {
+    const quiet = toneWav(0);
+    const float = toneWav(0.5);
+    float.writeUInt16LE(3, 20);
+    const cut = toneWav(0.5).subarray(0, 30);
+    for (const sent of [quiet, float, cut, WAV]) {
+      expect(leveled(sent)).toBe(sent);
+      expect(await answered(sent)).toEqual(sent);
     }
   });
 });
