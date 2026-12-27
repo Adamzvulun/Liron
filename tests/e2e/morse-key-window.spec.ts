@@ -76,4 +76,8 @@ for (const [width, height] of [
     await expect(page.getByText('Key this')).toBeAttached();
     await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
     await expect(page.getByRole('alert')).toBeInViewport({ ratio: 1 });
+    // And its button: all in sight, with nothing over it.
+    const again = page.getByRole('button', { name: 'Try again' });
+    await expect(again).toBeInViewport({ ratio: 1 });
+    await again.click({ trial: true, timeout: 2000 });
   });
