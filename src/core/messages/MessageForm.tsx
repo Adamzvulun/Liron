@@ -51,8 +51,6 @@ function Form({
   const [lost, setLost] = useState(false);
   // Where it was opened: what the line says is what is sent.
   const [place] = useState(lastPlace);
-  // The form stands outside the hall’s quiet area (core/city/PlaceScreen.tsx), so it asks (#1674).
-  const [quiet] = useState(() => document.querySelector('[data-sound="quiet"]') !== null);
   const dialog = useDialogFocus<HTMLDivElement>();
   const id = useId();
   useBackStep(() => {
@@ -85,7 +83,6 @@ function Form({
     <div
       className="dialog message"
       role="presentation"
-      data-sound={quiet ? 'quiet' : undefined}
       // So a click beside the board keeps focus in here, where Escape is heard.
       tabIndex={-1}
       onKeyDown={(e) => {

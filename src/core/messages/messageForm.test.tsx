@@ -26,9 +26,6 @@ const client = {
 } as unknown as Client;
 
 describe('the form over a screen', () => {
-  // The form looks at the screen under it: here, the square.
-  beforeEach(() => vi.stubGlobal('document', { querySelector: () => null }));
-
   it('pressed before its file has come, is there to say so and to close', () => {
     setMessageOpen(true);
     const html = renderToStaticMarkup(<MessageForm client={client} />);
@@ -47,19 +44,6 @@ describe('the form over a screen', () => {
     expect(html).toContain('Half a thought');
     expect(html).toContain('<strong>Signal Tower</strong>');
     expect(html).toContain('Nothing you typed or recorded in');
-  });
-
-  it('is quiet over a hall or a station, and clicks on the square as before (#1674)', () => {
-    setMessageOpen(true);
-    const over = (hall: boolean) => {
-      // What the page under the form has: a hall’s screen marks itself quiet.
-      vi.stubGlobal('document', {
-        querySelector: (s: string) => (hall && s === '[data-sound="quiet"]' ? {} : null),
-      });
-      return renderToStaticMarkup(<MessageForm client={client} />);
-    };
-    expect(over(true)).toContain('data-sound="quiet"');
-    expect(over(false)).not.toContain('data-sound');
   });
 
   it('is not there with no database', () => {
