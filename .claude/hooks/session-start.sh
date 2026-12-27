@@ -30,6 +30,8 @@ if [ "$source" = compact ]; then
     count=$(cat "$common/waymark-session/compactions-$id" 2>/dev/null)
     [[ $count =~ ^[0-9]+$ ]] || count=0
     echo $((count + 1)) >"$common/waymark-session/compactions-$id"
+    # The next filling is held for In flight again (keep-going.sh).
+    rm -f "${common:?}/waymark-session/flight-${id:?}"
     limit=2 move='move to a fresh session'
     replace='replace yourself (skill `run-asks`, *Replace the front desk or the dispatcher*)'
     [ "$role" != dispatcher ] || move=$replace

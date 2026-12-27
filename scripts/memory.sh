@@ -18,9 +18,13 @@
 #                          when the line, or what was committed, didn’t all go up.
 #   asked <right> <wrong> <missing>   the fact checker’s score, a line in the same log.
 #   dir                    prints the memory’s folder; fails if there is none.
-#   saved <chat’s log>     exit 0 if clearing the chat loses nothing: now.md and decisions.md are
-#                          committed and as the memory’s repository has them, and no message of
-#                          Adam’s in that log is missing from decisions.md. Else one line, exit 1.
+#   flight                 what now.md has under its `In flight` heading.
+#   saved <chat’s log> <mark>
+#                          exit 0 if clearing the chat loses nothing: now.md and decisions.md are
+#                          committed and as the memory’s repository has them, In flight isn’t empty
+#                          and differs from what <mark> kept of it when the chat was asked to write
+#                          it (keep-going.sh), and no message of Adam’s in that log is missing from
+#                          decisions.md. Else one line, exit 1.
 # What can’t be read is `unknown`, never fine.
 # Limits: `show` prints this checkout’s copy and doesn’t fetch first; now.md may be cut when the
 # ponytail rules are printed too, and says so.
@@ -237,12 +241,23 @@ chat() {
   echo "${id//[^A-Za-z0-9_-]/}"
 }
 
+# What stands under now.md’s In flight heading, down to the next heading as high; no blank lines.
+flight() {
+  awk '/^#+[ \t]/ { match($0, /^#+/); if (on && RLENGTH <= level) on = 0
+      if (!on && tolower($0) ~ /^#+[ \t]+in flight([^a-z]|$)/) { on = 1; level = RLENGTH; next } }
+    on && NF' "$memory/now.md"
+}
+
 saved() {
-  local branch data missing
+  local branch data missing before now
   checkout || { echo "$memory is not a git checkout"; return 1; }
   g cat-file -e HEAD:now.md 2>/dev/null && g cat-file -e HEAD:decisions.md 2>/dev/null &&
     g diff --quiet HEAD -- now.md decisions.md 2>/dev/null ||
     { echo "now.md or decisions.md isn’t committed"; return 1; }
+  [ -f "${2:-}" ] && before=$(cat "$2") ||
+    { echo "this chat wasn’t asked to write In flight before this compaction"; return 1; }
+  now=$(flight) && [ -n "$now" ] || { echo "now.md has nothing under In flight"; return 1; }
+  [ "$now" != "$before" ] || { echo "In flight isn’t written since the chat was asked to"; return 1; }
   # Redirected: a fetch that outlives the caller's time limit must not hold the caller's pipe.
   branch=$(g symbolic-ref -q --short HEAD) && remote fetch -q origin "$branch" >/dev/null 2>&1 ||
     { echo "the memory’s repository can’t be reached"; return 1; }
@@ -296,8 +311,8 @@ score() {
 }
 
 case "${1:-}" in
-check | save | show | score | asked | dir | saved) ;;
-*) die 'usage: memory.sh check | save "<message>" | show <characters> | score | asked <right> <wrong> <missing> | dir | saved <log>' ;;
+check | save | show | score | asked | dir | flight | saved) ;;
+*) die 'usage: memory.sh check | save "<message>" | show <characters> | score | asked <right> <wrong> <missing> | dir | flight | saved <log> <mark>' ;;
 esac
 if [ ! -d "$memory" ]; then
   [ "$1" != dir ] || exit 1
@@ -306,7 +321,8 @@ if [ ! -d "$memory" ]; then
 fi
 case $1 in
 dir) echo "$memory" ;;
-saved) saved "${2:-}" ;;
+flight) flight ;;
+saved) saved "${2:-}" "${3:-}" ;;
 check)
   look_at_pages
   printf '%s' "$now_faults$old_faults$unknown"

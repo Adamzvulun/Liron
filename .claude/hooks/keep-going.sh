@@ -5,13 +5,38 @@
 # the front desk while there is no dispatcher’s issue) from stopping while the ask in front has
 # nobody. A dispatcher compacted twice is told to start its replacement (the front desk never is).
 # A further work chat has a part instead of the ask (`asks.sh part`), and is kept on that.
-# Where there is a memory (scripts/memory.sh), a chat also looks at it every two hours, here.
+# Where there is a memory (scripts/memory.sh), a chat also looks at it every two hours, here, and the
+# front desk is held once before a compaction to write down what is in hand.
 # Exit 2 keeps the session going; the reason on stderr goes back to it.
 # No loop guard here: Claude Code itself lets a stop through after 8 refusals in a row.
 root="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.." && pwd)"
 input=$(cat)
 state_dir="$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/waymark-session"
 role=$(cat "$state_dir/role" 2>/dev/null)
+
+# Before a compaction the front desk writes down what is in hand, or clear-itself.sh won't clear: at
+# 70% of the window it is held once, even while a task runs. The mark keeps In flight as it was, and
+# session-start.sh removes it at the compaction. Anything unreadable: no hold. 3 seconds at most.
+if [ "$role" = front-desk ] && jq -e '(.agent_id // "") == ""' >/dev/null 2>&1 <<<"$input" &&
+  memory=$(bash "$root/scripts/memory.sh" dir 2>/dev/null); then
+  id=$(jq -r '.session_id // empty' <<<"$input")
+  id=${id//[^A-Za-z0-9_-]/}
+  log=$(jq -r '.transcript_path // empty' <<<"$input")
+  window=$(jq -r '.autoCompactWindow // empty' "$root/.claude/settings.json" 2>/dev/null)
+  if [ -n "$id" ] && [ ! -e "$state_dir/flight-$id" ] && [ -f "$log" ] && [[ $window =~ ^[0-9]+$ ]]; then
+    # The newest call of the chat itself, not a helper's: read from the end, and no further.
+    used=$(tac "$log" | timeout 3 jq -Rn 'first(inputs | fromjson? | objects
+      | select(.type == "assistant" and .isSidechain != true) | .message.usage | objects
+      | (.input_tokens // 0) + (.cache_read_input_tokens // 0) + (.cache_creation_input_tokens // 0)
+      | select(. > 0))' 2>/dev/null)
+    if [[ $used =~ ^[0-9]+$ ]] && [ $((used * 10)) -ge $((window * 7)) ] &&
+      section=$(bash "$root/scripts/memory.sh" flight 2>/dev/null) &&
+      { mkdir -p "$state_dir" && printf '%s' "$section" >"$state_dir/flight-$id"; } 2>/dev/null; then
+      echo "This chat will soon be compacted, and is cleared then only if what is in hand is written down. Now, in $memory/now.md, under a heading \`## In flight\`, write anew, beginning with the time: the step in hand and the next one, each message or agent you wait for, and what you promised but haven’t done. Then save it (\`scripts/memory.sh save \"<message>\"\`) and go on." >&2
+      exit 2
+    fi
+  fi
+fi
 
 # The two-hour look, before the background tasks end this hook: once per look (the mark), and never
 # for a subagent or a dispatcher (only the front desk writes the memory). Only a fault holds the chat

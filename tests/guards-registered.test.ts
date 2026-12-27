@@ -18,6 +18,7 @@ describe('registered guards', () => {
     ['SessionStart', 'startup|resume|clear|compact', 'session-start.sh'],
     ['Stop', undefined, 'keep-going.sh'],
     ['SubagentStop', undefined, 'record-verdict.sh'],
+    ['PreCompact', 'manual|auto', 'clear-itself.sh'],
   ])('%s %s runs %s', (event, matcher, script) => {
     const commands = (settings.hooks[event] ?? [])
       .filter((entry) => entry.matcher === matcher)

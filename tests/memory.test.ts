@@ -62,6 +62,8 @@ function setup(files: Record<string, string> = {}) {
     copyFileSync(join(root, file), join(dir, file));
     chmodSync(join(dir, file), 0o755);
   }
+  // A window of its own, so the hook is seen to read it.
+  writeFileSync(join(dir, '.claude', 'settings.json'), '{ "autoCompactWindow": 1000 }\n');
   const origin = join(base, 'origin.git');
   execFileSync('git', ['init', '-q', '--bare', '-b', 'memory', origin]);
   const memory = join(base, 'waymark-memory');
@@ -157,6 +159,21 @@ const call = (id: string, cache: number) => ({
   timestamp: ago(4),
   message: { id, usage: { cache_read_input_tokens: cache } },
 });
+// A call that filled the chat this far, in the three counts that add up to it.
+const full = (tokens: number, extra: object = {}) => ({
+  type: 'assistant',
+  timestamp: ago(4),
+  message: {
+    id: `full-${tokens}`,
+    usage: {
+      input_tokens: 1,
+      cache_creation_input_tokens: 9,
+      cache_read_input_tokens: tokens - 10,
+    },
+  },
+  ...extra,
+});
+const flying = (words: string) => `${NOW}\n## In flight\n\n${words}\n`;
 const lines = (text: string) =>
   text
     .trimEnd()
@@ -909,11 +926,31 @@ describe('the front desk clears itself', () => {
   };
   const mark = (repo: ReturnType<typeof setup>) =>
     join(repo.dir, '.git', 'waymark-session', 'cleared-log-1');
-  // A front desk whose memory holds all that Adam said.
-  const desk = () => {
-    const repo = setup({ 'decisions.md': OLD + entry(5, 'Yes, the tall lamp') });
+  const flight = (repo: ReturnType<typeof setup>) =>
+    join(repo.dir, '.git', 'waymark-session', 'flight-log-1');
+  const stop = (repo: ReturnType<typeof setup>, input: object = {}) =>
+    repo.stop({
+      transcript_path: join(repo.base, '.claude', 'projects', 'p', 'log-1.jsonl'),
+      background_tasks: [{ status: 'running' }],
+      ...input,
+    });
+  const write = (repo: ReturnType<typeof setup>, page: string) => {
+    repo.write('now.md', page);
+    expect(repo.run('save', 'x').status).toBe(0);
+  };
+  // A front desk whose memory holds all that Adam said, not yet asked what it has in hand.
+  const fresh = (page = NOW) => {
+    const repo = setup({ 'now.md': page, 'decisions.md': OLD + entry(5, 'Yes, the tall lamp') });
     role(repo, 'front-desk');
     repo.log(said('Yes, the tall lamp'), call('a', 1));
+    return repo;
+  };
+  // One that was asked at 70%, and wrote it down.
+  const desk = () => {
+    const repo = fresh();
+    repo.log(full(700));
+    expect(stop(repo).status).toBe(2);
+    write(repo, flying('- painting; next, the door'));
     return repo;
   };
   const after = (repo: ReturnType<typeof setup>) =>
@@ -942,6 +979,73 @@ describe('the front desk clears itself', () => {
     repo.compact();
     repo.start({ source: 'compact', session_id: 'log-1', agent_id: 'a1' });
     expect(existsSync(mark(repo))).toBe(true);
+    expect(existsSync(flight(repo))).toBe(true);
+  });
+
+  it('holds the chat once at 70% of the window, even while a task runs', () => {
+    const repo = fresh();
+    repo.log(full(700));
+    const out = stop(repo);
+    expect(out.status).toBe(2);
+    expect(out.stderr).toContain('## In flight');
+    expect(out.stderr).toContain('scripts/memory.sh save "<message>"');
+    expect(existsSync(flight(repo))).toBe(true);
+    // A second stop, and a fuller chat, are not held for it again.
+    expect(stop(repo, { stop_hook_active: true }).stderr).not.toContain('## In flight');
+    repo.log(full(900));
+    expect(stop(repo).stderr).not.toContain('## In flight');
+  });
+
+  it.each<[string, (repo: ReturnType<typeof setup>) => unknown]>([
+    ['below 70%', (r) => r.log(full(699))],
+    ['a helper’s row is the full one', (r) => r.log(full(100), full(900, { isSidechain: true }))],
+    ['the chat was emptied since', (r) => r.log(full(900), full(100))],
+    ['the dispatcher', (r) => (r.log(full(900)), role(r, 'dispatcher'))],
+    ['a work chat', (r) => (r.log(full(900)), role(r, 'work'))],
+    ['a chat with no mark', (r) => (r.log(full(900)), role(r, ''))],
+    ['a helper’s stop', (r) => (r.log(full(900)), { agent_id: 'a1' })],
+    ['no log is named', (r) => (r.log(full(900)), { transcript_path: undefined })],
+    ['the log isn’t there', (r) => ({ transcript_path: join(r.base, 'none') })],
+    [
+      'the window can’t be read',
+      (r) => (r.log(full(900)), writeFileSync(join(r.dir, '.claude', 'settings.json'), 'x')),
+    ],
+    ['now.md can’t be read', (r) => (r.log(full(900)), rmSync(join(r.memory, 'now.md')))],
+  ])('holds no chat for In flight: %s', (_, spoil) => {
+    const repo = fresh();
+    const input = spoil(repo);
+    expect(stop(repo, Object(input)).stderr).not.toContain('## In flight');
+    expect(existsSync(flight(repo))).toBe(false);
+  });
+
+  it('asks again after the next filling, whichever summary was written', () => {
+    const repo = desk();
+    repo.log(said('And paint the door'));
+    expect(repo.compact().stdout).toBe('');
+    after(repo);
+    expect(existsSync(flight(repo))).toBe(false);
+    expect(stop(repo).stderr).toContain('## In flight');
+  });
+
+  it.each<[string, string, string | null, string]>([
+    ['it was never asked', flying('- painting'), null, 'wasn’t asked'],
+    ['there is no In flight', NOW, `${NOW}- #6 the door\n`, 'nothing under In flight'],
+    ['In flight is empty', NOW, `${NOW}## In flight\n\n## Later\n- door\n`, 'nothing under'],
+    ['In flight is older than the call', flying('- painting'), '', 'isn’t written since'],
+    [
+      'only another line of now.md changed',
+      flying('- painting'),
+      `- #6 the door\n${flying('- painting')}\n## Later\n\n- glass\n`,
+      'isn’t written since',
+    ],
+  ])('leaves the ordinary summary when %s', (_, before, later, why) => {
+    const repo = fresh(before);
+    if (later !== null) {
+      repo.log(full(700));
+      expect(stop(repo).status).toBe(2);
+      if (later) write(repo, later);
+    }
+    ordinary(repo, repo.compact(), why);
   });
 
   type Repo = ReturnType<typeof setup>;
@@ -963,7 +1067,7 @@ describe('the front desk clears itself', () => {
     [
       'a commit is not pushed',
       (r) => {
-        r.write('now.md', 'new\n');
+        r.write('now.md', `${r.read('now.md')}new\n`);
         git(r.memory, 'commit', '-q', '-a', '-m', 'm');
       },
       'isn’t pushed',

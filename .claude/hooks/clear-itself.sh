@@ -22,7 +22,8 @@ mark="$common/waymark-session/cleared-$id"
 # One left by a compaction that never came must not speak for this one.
 rm -f "${mark:?}"
 [ -z "$(jq -r '.custom_instructions // empty' <<<"$input")" ] || ordinary "/compact came with words of its own"
-why=$(timeout -k 2 "${CLEAR_TIMEOUT:-20}" bash "$ROOT/scripts/memory.sh" saved "$(jq -r '.transcript_path // empty' <<<"$input")" 2>&1)
+why=$(timeout -k 2 "${CLEAR_TIMEOUT:-20}" bash "$ROOT/scripts/memory.sh" saved "$(jq -r '.transcript_path // empty' <<<"$input")" \
+  "$common/waymark-session/flight-$id" 2>&1)
 case $? in
 0) ;;
 124 | 137) ordinary "the check of the memory took too long" ;;
