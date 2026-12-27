@@ -12,9 +12,8 @@ import { ADAM, besideKeeperInHall, playMorse, startArabic, who, WORDS } from './
 // A round finished without a connection is kept on the device and reaches the server once, when
 // it can (#1698): by itself, by “Try again”, or at the next visit, for its own account only.
 
-const UNSAVED =
-  'Not saved yet. It’s kept on this device and saves by itself when you’re back online.';
-const KEEP_OPEN = 'Not saved yet. Keep this page open: it saves by itself when you’re back online.';
+const UNSAVED = 'Not saved yet. It’s kept on this device, and Waymark tries again by itself.';
+const KEEP_OPEN = 'Not saved yet. Keep this page open: Waymark tries again by itself.';
 const SAVED = 'It’s saved now.';
 const KEY = `waymark-unsaved:${ADAM}`;
 /** A player two letters in, one run behind them. */

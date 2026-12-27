@@ -693,8 +693,7 @@ test('a review that can’t save says it is kept, and the next lesson’s save s
     await page.getByRole('button', { name: 'Next' }).click();
   };
   const warning = page.getByRole('alert');
-  const notSaved =
-    'Not saved yet. It’s kept on this device and saves by itself when you’re back online.';
+  const notSaved = 'Not saved yet. It’s kept on this device, and Waymark tries again by itself.';
   await sing();
   await expect(warning).toHaveText(notSaved);
 
