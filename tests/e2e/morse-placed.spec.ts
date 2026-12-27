@@ -90,14 +90,20 @@ async function readyToRun(page: Page) {
 
 let held = 0;
 /** Starts a run with the named button, copies all of it or none, and waits for its score. */
-async function copy(page: Page, start: string, right: boolean) {
+async function copy(
+  page: Page,
+  start: string,
+  right: boolean,
+  { byEnter = false, during = async () => {} } = {},
+) {
   const before = (await morseRuns(page, DIT)).length;
   // Held from here: the pause after the line, when the last keys still count, ends when this says.
   await page.clock.pauseAt(Date.now() + 60_000 * ++held);
-  await button(page, start).click();
+  await (byEnter ? button(page, start).press('Enter') : button(page, start).click());
   await expect(page.getByLabel('Run')).toBeVisible();
   await expect.poll(async () => (await morseRuns(page, DIT)).length).toBeGreaterThan(before);
   const codes = (await morseRuns(page, DIT)).at(-1) ?? [];
+  await during();
   if (right) for (const code of codes) await page.keyboard.press(BY_CODE.get(code) ?? '?');
   await expect(async () => {
     await page.clock.runFor(1200);
@@ -271,6 +277,41 @@ test('a failed skipped trial changes nothing, says nothing of a gate, and can be
   await pastDoubleTap(page);
   await button(page, 'Try again').click();
   await expect(page.getByLabel('Run')).toBeVisible();
+});
+
+/** A round the keyboard player started: the focus is on its heading, and Space skips one. */
+const listening = (page: Page) => async () => {
+  await expect(trialHeading(page, 'Listening… copy what you hear')).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('copied')).toHaveText('–');
+  await page.keyboard.press('Backspace');
+};
+
+test('a trial started with Enter keeps the focus on each card’s heading', async ({ page }) => {
+  test.setTimeout(90_000);
+  await readyToRun(page);
+  await signedIn(page, [], [], PLACED);
+  await page.goto('/signal-tower?open=skipped');
+  await expect(trialHeading(page, 'The Gatekeeper')).toBeVisible();
+
+  const round = { byEnter: true, during: listening(page) };
+  await copy(page, 'Face the trial', false, round);
+  await expect(trialHeading(page, 'Not this time')).toBeFocused();
+  await pastDoubleTap(page);
+  // A 100% score: every letter typed counted, from the first.
+  await copy(page, 'Try again', true, round);
+  await expect(trialHeading(page, 'Trial passed')).toBeFocused();
+});
+
+test('the gate’s own trial keeps the focus too', async ({ page }) => {
+  test.setTimeout(90_000);
+  await readyToRun(page);
+  await signedIn(page, [], [], { unlocked: 24, placed: 16 });
+  await page.goto('/signal-tower?open=trial');
+  await expect(trialHeading(page, 'The Keeper of the Lens')).toBeVisible();
+
+  await copy(page, 'Face the trial', true, { byEnter: true, during: listening(page) });
+  await expect(trialHeading(page, 'The gate opens')).toBeFocused();
 });
 
 test('a gate waits while two trials are skipped: each has its own door, and the chest is later', async ({
