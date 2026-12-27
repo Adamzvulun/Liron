@@ -305,6 +305,41 @@ for (const screen of SCREENS) {
   });
 }
 
+// And while the inn listens to the take: the button is off, the keyboard stays on it.
+test('the inn’s “Say your line”: Enter on “Stop” keeps the place, listening and after', async ({
+  page,
+}) => {
+  const inn = SCREENS[1] as (typeof SCREENS)[number];
+  await inn.open(page);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route('**/api/understood', async (r) => {
+    await held;
+    await r.fulfill({ json: { text: 'منيح', left: 29 } });
+  });
+  await pastDoubleTap(page);
+  await inn.record(page).focus();
+  await page.keyboard.press('Enter');
+  await expect(stopButton(page)).toBeFocused();
+  await watchFocus(page);
+  await pastDoubleTap(page);
+  await page.keyboard.press('Enter');
+  const listening = page.getByRole('button', { name: 'Listening…' });
+  await expect(listening).toBeVisible();
+  await drawn(page);
+  await expect(listening).toBeFocused();
+  // Pressed again while it listens: no second take.
+  await pastDoubleTap(page);
+  await page.keyboard.press('Enter');
+  await drawn(page);
+  expect(await asked(page)).toBe(1);
+
+  answer();
+  await inn.stopped(page);
+  await expect(inn.record(page)).toBeFocused();
+  expect((await read(page)).lost, 'the focus was never on the body').toBe(false);
+});
+
 const SHADOW = /^● Shadow at/;
 const RECORDING = 'Recording: speak along with the speaker.';
 const UNPLAYABLE = /couldn’t (play|load)/i;
