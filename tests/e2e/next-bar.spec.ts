@@ -202,7 +202,9 @@ test('every quest and note from before is still reachable, and the daily goal sh
     await expect(panel(page).getByText('Daily goal', { exact: true })).toHaveCount(1);
     await expect(panel(page).getByText('Daily goal', { exact: true })).toBeVisible();
     await expect(rows.filter({ hasText: 'Daily goal' })).toHaveCount(0);
-    await expect(panel(page).getByRole('link', { name: /contract/i })).toHaveCount(3);
+    // A habit contract's line is words too: it led to the page it is on (#1414).
+    await expect(panel(page).getByRole('link', { name: /contract/i })).toHaveCount(2);
+    await expect(panel(page).getByText('Habit contract', { exact: true })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Chests' })).toBeVisible();
   } else {
     await expect(rows.filter({ hasText: '0 of 3 done today' })).toContainText('gold left to earn');
