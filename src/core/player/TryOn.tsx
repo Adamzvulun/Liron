@@ -2,10 +2,12 @@ import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import type { Look } from '../avatar/looks.ts';
 import { shapes, shapesOf, useShapes } from '../avatar/shapes.ts';
-import { WarePicture } from '../home/corner/WarePicture.tsx';
+import { Swatch, WarePicture, WholeRoom } from '../home/corner/WarePicture.tsx';
 import { STARTER, type Layout } from '../home/layout.ts';
 import type { Ware } from '../progress/store.ts';
 import { useBackStep } from '../ui/backStep.ts';
+import { BackLink } from '../ui/BackLink.tsx';
+import { CoinIcon } from './icons.tsx';
 import { Button } from '../ui/Button.tsx';
 import { DialogPanel } from '../ui/Panel.tsx';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
@@ -143,6 +145,12 @@ function AtHome({
           </PlaceWait>
         )}
       </div>
+      {(window as any).__s === 'B' && ware.id.startsWith('wallpaper') && (
+        <figure className="tryon__swatch">
+          <Swatch style={ware.id} wide={window.innerWidth < 900 ? 440 : 256} />
+          <figcaption>The pattern up close</figcaption>
+        </figure>
+      )}
       {home === null && (
         <Lost
           says={reading ? READING_HOME : UNREAD_HOME}
@@ -179,6 +187,20 @@ export function TryOn({
   const name = wareName(ware);
   const pet = ware.slot === 'pet';
   const atHome = ware.kind === 'furniture' || ware.kind === 'style';
+  if ((window as any).__s === 'C' && atHome && home)
+    return (
+      <div className="wholeroom" role="dialog" aria-modal="true" aria-label={name}>
+        <WholeRoom id={ware.id} home={home as Layout} look={look} />
+        <BackLink onClick={onClose}>← Back to the wares</BackLink>
+        <div className="wholeroom__board wood-board">
+          <h2>{name}</h2>
+          <p className="wholeroom__price">
+            <CoinIcon /> {ware.price} gold
+          </p>
+          <p>Only you see this. Nothing is bought or saved.</p>
+        </div>
+      </div>
+    );
   return (
     <DialogPanel
       kicker={atHome ? 'At home' : pet ? 'Beside you' : 'Trying on'}

@@ -658,3 +658,21 @@
     width: min(100%, 230px);
   }
 }
+
+.tryon__swatch { margin: 0; width: 100%; font-size: var(--text-sm); color: var(--cream-soft); }
+.tryon__swatch svg { display: block; box-sizing: border-box; width: 100%; border: 2px solid var(--plank-edge); border-radius: var(--radius-small); margin-bottom: var(--space-1); }
+@media (min-width: 900px) {
+  .dialog__board:has(.tryon__swatch) { display: grid; grid-template-columns: 1fr 1fr; width: 860px; justify-items: center; }
+  .dialog__board:has(.tryon__swatch) > :not(.tryon__room, .tryon__swatch) { grid-column: 1 / -1; }
+  .dialog__board:has(.tryon__swatch) .tryon__room { align-self: start; }
+  .dialog__foot { justify-self: stretch; }
+}
+.wholeroom { position: fixed; inset: 0; z-index: 50; background: var(--ground); color: var(--cream); }
+.wholeroom > svg { display: block; width: 100%; height: 100%; }
+.wholeroom > .back { position: absolute; top: 12px; left: 12px; }
+.wholeroom__board { position: absolute; left: 12px; right: 12px; bottom: 12px; padding: var(--space-3) var(--space-4); display: grid; grid-template-columns: 1fr auto; gap: var(--space-1) var(--space-3); align-items: center; }
+.wholeroom__board h2 { margin: 0; font: 400 var(--text-xl)/1.2 var(--font-display); }
+.wholeroom__board p { margin: 0; font-size: var(--text-md); }
+.wholeroom__board p:last-child { grid-column: 1 / -1; color: var(--cream-soft); }
+.wholeroom__price { display: flex; align-items: center; gap: 6px; font-weight: 700; }
+@media (min-width: 900px) { .wholeroom__board { right: auto; width: 400px; } .wholeroom > .back { top: 12px; } }
