@@ -317,6 +317,55 @@ test('at 320x568, 200% text, “Show me around” shows whole over the records w
   await expect(card.getByRole('status')).toHaveText('This line always says what to do next.');
 });
 
+for (const [width, height, font] of [
+  [320, 568, 32],
+  [320, 568, 36],
+  [280, 653, 32],
+] as const) {
+  test(`at ${width}x${height}, ${font}px text, Nour’s “Skip” and “Show me around” can each be had whole in the card (#1700, 9)`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'a small phone');
+    await page.setViewportSize({ width, height });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: font } });
+    await signedIn(page, [], [], played, [], {
+      guideSeen: GUIDE_SAID.filter((s) => s !== 'welcome'),
+    });
+    await page.route('**/rest/v1/subject_progress*', (r) =>
+      r.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await page.goto('/');
+    await expect(
+      page.getByText('Your records couldn’t be read. Check your connection.'),
+    ).toBeVisible();
+    const card = page.getByRole('region', { name: 'Nour, the lamplighter' });
+    await expect(card.getByRole('button')).toHaveCount(2);
+    await page.evaluate(() => document.fonts.ready);
+    /** How far each button reaches past the card or the window, on any side, in px. */
+    const past = () =>
+      card.evaluate((c) => {
+        const o = c.getBoundingClientRect();
+        return [...c.querySelectorAll('button')].map((b) => {
+          const r = b.getBoundingClientRect();
+          const left = Math.max(o.left, 0) - r.left;
+          const right = r.right - Math.min(o.right, innerWidth);
+          const top = Math.max(o.top, 0) - r.top;
+          const bottom = r.bottom - Math.min(o.bottom, innerHeight);
+          const worst = Math.max(0, Math.round(Math.max(left, right, top, bottom)));
+          return `${b.textContent}: ${worst}`;
+        });
+      });
+    // Where the card has room they are held in sight as it opens; where not, a scroll reaches them.
+    if (font === 36) {
+      for (const [i, name] of ['Skip', 'Show me around'].entries()) {
+        await card.getByRole('button', { name }).scrollIntoViewIfNeeded();
+        await expect.poll(async () => (await past())[i]).toBe(`${name}: 0`);
+      }
+    } else await expect.poll(past).toEqual(['Skip: 0', 'Show me around: 0']);
+  });
+}
+
 for (const [id, path] of [
   ['board', '/notice-board'],
   ['market', '/market'],
@@ -339,4 +388,94 @@ for (const [id, path] of [
     await got.click();
     await expect(page.locator('.first-visit')).toHaveCount(0);
   });
+}
+
+// ------------------------------------------------- 9: and the words can still be read
+
+/** The numbers of the words’ lines that no scroll of their card brings wholly into the clear. */
+const unreadable = (page: Page, card: string, words: string) =>
+  page.evaluate(
+    ([card, words]) => {
+      const box = document.querySelector(card) as HTMLElement;
+      const text = document.querySelector(words) as HTMLElement;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const left = new Set(
+        range.getClientRects().length ? [...range.getClientRects()].keys() : [-1],
+      );
+      const at = box.scrollTop;
+      for (let y = 0; y <= box.scrollHeight - box.clientHeight + 3; y += 3) {
+        box.scrollTop = y;
+        [...range.getClientRects()].forEach((r, i) => {
+          const clear = [r.left + 2, r.left + r.width / 2, r.right - 2].every((x) =>
+            [r.top + 2, r.bottom - 2].every((y) => text.contains(document.elementFromPoint(x, y))),
+          );
+          if (clear) left.delete(i);
+        });
+      }
+      box.scrollTop = at;
+      return [...left];
+    },
+    [card, words] as const,
+  );
+
+/** The card’s height over its held foot, or all of it where none is held, in lines of words. */
+const linesAbove = (page: Page, card: string, words: string) =>
+  page.evaluate(
+    ([card, words]) => {
+      const box = document.querySelector(card) as HTMLElement;
+      const top = box.getBoundingClientRect().top + box.clientTop;
+      const held = [...box.querySelectorAll('.guide__buttons, .first-visit__foot')].find(
+        (e) => getComputedStyle(e).position === 'sticky',
+      );
+      const room = held ? held.getBoundingClientRect().top - top : box.clientHeight;
+      return (
+        room / parseFloat(getComputedStyle(document.querySelector(words) as Element).lineHeight)
+      );
+    },
+    [card, words] as const,
+  );
+
+for (const [width, height, font] of [
+  [320, 568, 32],
+  [320, 568, 36],
+  [640, 360, 32],
+  // Lower still: nothing is held over the words here.
+  [320, 500, 36],
+  [568, 320, 32],
+] as const) {
+  for (const [id, path, card, words, on] of [
+    ['welcome', '/', '.guide', '.guide [role="status"]', 'Show me around'],
+    ['card:board', '/notice-board', '.first-visit', '.first-visit__text', 'Got it'],
+  ] as const) {
+    test(`at ${width}x${height}, ${font}px text, every line of the ${id} card can be read, and “${on}” reached (#1700, 9)`, async ({
+      page,
+    }) => {
+      test.skip(!onPhone(), 'a small phone');
+      await page.setViewportSize({ width, height });
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: font } });
+      await signedIn(page, [], [], played, [], { guideSeen: GUIDE_SAID.filter((s) => s !== id) });
+      // The records warning, which leaves Nour’s card the least room.
+      if (id === 'welcome')
+        await page.route('**/rest/v1/subject_progress*', (r) =>
+          r.fulfill({ status: 500, json: { message: 'down' } }),
+        );
+      await page.goto(path);
+      if (id === 'welcome')
+        await expect(
+          page.getByText('Your records couldn’t be read. Check your connection.'),
+        ).toBeVisible();
+      const button = page.getByRole('button', { name: on });
+      await expect(button).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      await expect.poll(() => unreadable(page, card, words)).toEqual([]);
+      // What is held at the card’s foot, if anything, leaves two lines of words to read.
+      await expect.poll(() => linesAbove(page, card, words), 'lines of room').toBeGreaterThan(1.95);
+      await button.scrollIntoViewIfNeeded();
+      await expect(button).toBeInViewport({ ratio: 0.99 });
+      await button.click();
+      if (id !== 'welcome') await expect(page.locator(card)).toHaveCount(0);
+    });
+  }
 }

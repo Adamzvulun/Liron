@@ -70,7 +70,7 @@ After the welcome, the guide introduces one thing at a time, the first in this l
 
 ### 3.4 First-visit cards, inside each place and station
 
-The first time the player opens a place (the Notice Board, the Market, Your House, the Fellowship, the Arena) or a station in a guild hall, a short card at the top of the screen says what it is for, in two sentences or less, with **Got it**. It doesn't block the screen: the player can use the place with the card still showing, and the first action dismisses it. Where large text makes a floating card scroll, **Got it** stays at its foot.
+The first time the player opens a place (the Notice Board, the Market, Your House, the Fellowship, the Arena) or a station in a guild hall, a short card at the top of the screen says what it is for, in two sentences or less, with **Got it**. It doesn't block the screen: the player can use the place with the card still showing, and the first action dismisses it. Where large text makes a floating card scroll, **Got it** stays at its foot, unless the card is too low to leave two lines of words above it.
 
 - **The platform's places:** the words are core content (`content/core/guide.json`).
 - **The guild halls and their stations:** the words belong to each subject (`content/<subject>/guide.json`), handed to the platform through the subject contract, so `src/core/` names no subject. The hall's own first card is said by the guild's character (the innkeeper, the tower's keeper), not by the Lamplighter: inside a hall, the hall speaks.
