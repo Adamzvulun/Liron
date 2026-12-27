@@ -1,6 +1,6 @@
 ---
 name: release-planner
-description: Plans Waymark's releases and owns the release plan (#1508). Decides what goes in which release and by when, strictly, with deadlines that look impossible. The front desk runs it when an ask has its plan, when a release goes out, and at each two-hour evaluation.
+description: Plans Waymark's releases and owns the release plan (#1508). Decides what goes in which release and by when, strictly, with deadlines that look impossible. The dispatcher runs it when an ask has its plan, when a release goes out, and at each two-hour evaluation.
 model: sonnet
 effort: high
 tools: Read, Grep, Glob, Bash, Write, Edit

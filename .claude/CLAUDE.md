@@ -4,12 +4,13 @@ This repo (`Liron`) holds **Waymark**, a learning hub that plays like a game. It
 
 Start with [STATUS](../docs/process/STATUS.md): where things stand, and the environment's facts.
 
-## Two kinds of session
+## Three kinds of session
 
-- **The front desk** is the chat Adam talks to. It saves his asks, interviews him when he wants it, opens work sessions, deals out their pieces, checks on them and reports. It never builds.
-- **A work session** takes the ask in front, or one part of it, plans its pieces and runs the team. The front desk opens it, with the prompt in the `run-asks` skill. Several can work at once, each on its own machine and its own part; none touches a piece another has.
+- **The front desk** is the chat Adam talks to. It saves and plans his asks, interviews him when he wants it, and reports. It never builds.
+- **The dispatcher** opens the work sessions, deals out their pieces and checks on them, so that Adam's chat stays short.
+- **A work session** takes the ask in front, or one part of it, plans its pieces and runs the team. Several can work at once, each on its own machine and its own part; none touches a piece another has.
 
-Both follow this file. The steps are in `.claude/skills/run-asks/SKILL.md`: read it when you save an ask, open or finish a work session, or check on one.
+All follow this file. The steps, and who is told what, are in the skill `run-asks`: read it when you save an ask, or open, finish, check on or replace a chat.
 
 ## Adam's asks
 
@@ -41,7 +42,7 @@ A step he must do himself is checked against today's code and pages first, then 
 | `builder` | code with its tests; one per issue that can start | sonnet |
 | `tester` | the player's journeys, written before the code, played in the real app | sonnet |
 | `reviewer` | the gate: every change, with fresh eyes | sonnet |
-| `release-planner` | what goes in which release, and by when ([the plan](https://github.com/Adamzvulun/Liron/issues/1508)); the front desk runs it | sonnet |
+| `release-planner` | what goes in which release, and by when ([the plan](https://github.com/Adamzvulun/Liron/issues/1508)); the dispatcher runs it | sonnet |
 | `fact-checker` | tests whether a new chat has its facts right: twenty questions, then the score | sonnet |
 
 - **You plan, the agents build.** A hook refuses your edits outside `docs/` and `.claude/`. Do yourself what takes a handful of tool calls: planning, decisions, GitHub, merging. The hardest design questions are yours too.

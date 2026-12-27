@@ -24,32 +24,33 @@ How an idea becomes live software when AI agents do the building, and a person d
 
 A fault in steps 5 to 9 goes back to Build. If the owner says "not right", it goes back to be fixed, and the correction becomes a new rule or check.
 
-**The architecture.** The owner talks to one front desk chat. It opens and watches the work chats, each on its own machine, each with one lead and at most four agents at once. More can join if needed; the owner sets how many. Today it is three chats and up to twelve agents. Chats share no machine: they meet on GitHub (requests, code, checks) and message each other. From GitHub the code goes to the test site, and from there to the live site, each with its own database.
+**The architecture.** The owner talks to one front desk chat. Behind it a dispatcher chat opens and watches the work chats, each on its own machine, each with one lead and at most four agents at once. More can join if needed; the owner sets how many. Today it is three chats and up to twelve agents. Chats share no machine: they meet on GitHub (requests, code, checks) and message each other. From GitHub the code goes to the test site, and from there to the live site, each with its own database.
 
 **The agents.**
 
 | Role | What it does, and may not | Model | How many at once |
 |---|---|---|---|
-| Front desk | Takes requests, opens chats, reports. Never builds. | Opus 5.6 | Only one |
+| Front desk | Takes requests, plans them, reports. Never builds. | Opus 5.6 | Only one |
+| Dispatcher | Opens, watches and replaces the work chats, deals out the tasks. Never builds. | Opus 5.6 | Only one |
 | Lead | Plans, assigns, merges. Never writes app code. | Opus 5.6 | One per chat |
 | Researcher | Facts, prices, licenses. | Sonnet 5.6 | Shared limit |
 | Designer | Pictures and layouts. | Opus 5.6 | Shared limit |
 | Builder | Code with its tests. Never merges. | Sonnet 5.6 | One per task, shared limit |
 | Tester | Writes the test steps first, then plays the app. | Sonnet 5.6 | Shared limit |
 | Reviewer | The gate: reads every change. Never fixes what it reviews. | Sonnet 5.6 | Shared limit |
-| Planner | Decides what goes in which release, and by when, strictly. Never cuts tests or review to make a date. The front desk runs it. | Sonnet 5.6 | Shared limit |
+| Planner | Decides what goes in which release, and by when, strictly. Never cuts tests or review to make a date. The dispatcher runs it. | Sonnet 5.6 | Shared limit |
 | Fact checker | Tests whether a new chat has its facts right. Only reads and reports, never edits the memory. | Sonnet 5.6 | Shared limit |
 
 The shared limit: at most four of these at once in a chat, of all kinds together.
 
-**The monitor.** There is no separate monitor agent: the front desk watches, with a script and two timers.
+**The monitor.** There is no separate monitor agent: the dispatcher watches, with a script and two timers.
 
 | How often | Who | What it reads | What it does |
 |---|---|---|---|
-| Every 5 minutes | Watcher script | Each chat's reports, and whether the shared code is green | Sorts chats: working, finished, waiting, forgotten, stuck or silent; wakes the front desk on anything newly wrong |
-| Every hour | Front desk | Is each chat alive and moving; what stands still, and why | Wakes, corrects or replaces a chat; a full chat hands over to a fresh one |
-| Every two hours | Front desk | Per chat, and per agent where the data shows it: work done, usage, progress, waiting | Stops waste at once; the planner brings the release plan up to date |
-| Once a day | Front desk | The biggest waste | One change to the factory; it stays only if its number got better by the next day; a looser rule waits for the owner's yes |
+| Every 5 minutes | Watcher script | Each chat's reports, and whether the shared code is green | Sorts chats: working, finished, waiting, forgotten, stuck or silent; wakes the dispatcher on anything newly wrong |
+| Every hour | Dispatcher | Is each chat alive and moving; what stands still, and why | Wakes, corrects or replaces a chat; a full chat hands over to a fresh one |
+| Every two hours | Dispatcher | Per chat, and per agent where the data shows it: work done, usage, progress, waiting | Stops waste at once; the planner brings the release plan up to date |
+| Once a day | Dispatcher | The biggest waste | One change to the factory; it stays only if its number got better by the next day; a looser rule waits for the owner's yes |
 
 **The rules.** The owner decides releases, money, new looks and anything irreversible. No agent merges without green checks, a review and, if users see it, a play. No agent pushes straight to the shared code.
 
