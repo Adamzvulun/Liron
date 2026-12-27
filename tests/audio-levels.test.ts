@@ -6,7 +6,7 @@ import { measure, PEAK_CEILING, TARGET_LUFS } from '../api/_loudness.ts';
 import { frameCrc, frames, shiftGain, STEP, stepsFor } from '../scripts/level-audio.ts';
 
 const AUDIO = join(import.meta.dirname, '..', 'public', 'audio');
-const LIST = join(import.meta.dirname, '..', 'content', 'audio-levels.json');
+const LIST = join(import.meta.dirname, '..', 'scripts', 'audio-levels.json');
 
 describe('every recording is at one loudness (#1661)', () => {
   const list = (existsSync(LIST) ? JSON.parse(readFileSync(LIST, 'utf8')) : []) as {

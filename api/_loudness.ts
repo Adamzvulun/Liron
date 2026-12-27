@@ -5,8 +5,8 @@
  * average. The leading _ keeps Vercel from making this a function of its own.
  */
 
-/** What every recording is brought to. PLACEHOLDER (#1661): to be the private deck's median. */
-export const TARGET_LUFS = -18;
+/** What every recording is brought to: the private deck’s median, measured 2026-12-27 (#1661). */
+export const TARGET_LUFS = -20;
 /** No true peak goes above this, in dBTP. */
 export const PEAK_CEILING = -1;
 

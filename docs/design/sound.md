@@ -37,10 +37,11 @@ Every sound is quiet: no note above a tenth of full volume, and no bed above 5% 
 
 The app's own recordings (`public/audio`) and a regular's line (`api/voice.ts`) are brought to one level, `TARGET_LUFS` in `api/_loudness.ts`, so that one voice doesn't follow another twice as loud (#1661).
 
+- **The target is -20 LUFS:** the middle (median -20.1) of the private deck's 4,823 recordings, measured 2026-12-27; 80% of them lie from -23.1 to -17.4. Ours ran from -21.4 to -11.0 with the middle at -14.7, 5.4 dB louder than the deck; all 335 are now from -20.75 to -19.25, peaks at most -1.9 dB.
 - **The measure** is the loudest 0.4 s (BS.1770's momentary loudness), with half a second of silence added at both ends: the whole-recording average rests on too few blocks for a word of a second.
 - **In the files, not by a gain at play time:** an iPhone ignores a page's volume for recordings.
 - **`node scripts/level-audio.ts`** changes each MP3 frame's own volume number, in steps of 1.5 dB, so nothing is encoded again. No true peak goes above -1 dB. The voice scripts run it after making files.
-- **A test holds it:** a file that isn't on `content/audio-levels.json`, changed since, more than 1 dB off the target or over the peak fails.
+- **A test holds it:** a file that isn't on `scripts/audio-levels.json`, changed since, more than 1 dB off the target or over the peak fails.
 
 ## Motion
 

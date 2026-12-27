@@ -1,6 +1,6 @@
 // Brings every recording in public/audio to one loudness (#1661, docs/design/sound.md) without
 // encoding it again: each MP3 frame carries its own volume, global_gain, in steps of 1.5 dB. Writes
-// content/audio-levels.json, which a test holds the files to. Safe to run again.
+// scripts/audio-levels.json, which a test holds the files to. Safe to run again.
 //
 //   node scripts/level-audio.ts [folder [list]]
 //
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { measure, PEAK_CEILING, TARGET_LUFS } from '../api/_loudness.ts';
 
 const AUDIO = fileURLToPath(new URL('../public/audio/', import.meta.url));
-const LIST = fileURLToPath(new URL('../content/audio-levels.json', import.meta.url));
+const LIST = fileURLToPath(new URL('./audio-levels.json', import.meta.url));
 /** One step of global_gain: a quarter of a power of two, 1.505 dB. */
 export const STEP = 20 * Math.log10(2 ** 0.25);
 
