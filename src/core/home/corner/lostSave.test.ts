@@ -51,3 +51,13 @@ describe('a save on its way', () => {
     vi.useRealTimers();
   });
 });
+
+it('leaves nothing pending when the later of two saves fails after the first landed', async () => {
+  const [a, b] = [{ ...STARTER }, { ...STARTER, pieces: [] }];
+  const one = sendRoom('home', a, () => Promise.resolve());
+  const two = sendRoom('home', b, () => Promise.reject(new Error('no')));
+  await one;
+  await expect(two).rejects.toThrow('no');
+  // Nothing on its way: the room shows the last that landed.
+  expect(pendingSave('home')).toBeUndefined();
+});

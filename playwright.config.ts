@@ -50,6 +50,7 @@ export const PHONE_SPECS = [
   'dialog-focus',
   'dialogs-short',
   'far-station',
+  'house-finds',
   'fellowship',
   'finale-picture',
   'first-page-short',
