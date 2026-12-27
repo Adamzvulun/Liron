@@ -1164,12 +1164,18 @@ test.describe('The wire is live under the message form (#1574)', () => {
     await basmaKeys();
     await expect(heard).toHaveText(/^E ?E$/);
     const { made, sounding } = await tones(page);
-    expect(made).toBeGreaterThan(0);
-    expect(sounding, 'tones that can be heard').toBe(made);
+    // The wire’s two: yours, made as the line opens, and the friend’s.
+    expect(made).toBe(2);
+    expect(sounding, 'tones that can be heard').toBe(2);
 
     await closeMessage(page);
     await expect(heard).toHaveText(/^E ?E$/);
-    expect((await tones(page)).sounding).toBe((await tones(page)).made);
+    // Those two still: “Close” clicks, as buttons do, with a tone of the city’s own.
+    const still = await page.evaluate(() => {
+      const made = (window as unknown as { madeTones: BaseAudioContext[] }).madeTones;
+      return made.slice(0, 2).map((c) => c.state);
+    });
+    expect(still).toEqual(['running', 'running']);
     await other.close();
   });
 
