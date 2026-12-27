@@ -1,6 +1,30 @@
 {
   "releases": [
     {
+      "version": "2.9.1",
+      "groups": [
+        {
+          "title": "Trials by keyboard",
+          "lines": [
+            "Starting a trial with Enter or Space no longer loses your place, in Morse and in Arabic: it goes to the first question, then to the result, and to the next try.",
+            "An Arabic lesson with just one new word now keeps your place too when its practice starts."
+          ]
+        },
+        {
+          "title": "Writing to Adam",
+          "lines": [
+            "In the Signal Tower and the Caravanserai, the buttons of the message form no longer click, so nothing sounds over a lesson."
+          ]
+        },
+        {
+          "title": "When the connection drops",
+          "lines": [
+            "The message about a round that isn’t saved yet now says that Waymark tries again by itself, because it does so while you’re online too."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.9.0",
       "groups": [
         {
@@ -15,7 +39,7 @@
         {
           "title": "When the connection drops",
           "lines": [
-            "A round you finish without a connection is now kept on your device, even if you close the page, and saves by itself when you’re back online on that device.",
+            "A round you finish without a connection is now kept on your device, even if you close the page, and saves the next time you have Waymark open online in that browser.",
             "A step you play again is the exception: without a connection, its practice minutes are still lost.",
             "The message about a round that isn’t saved yet now has a Try again button, and says “It’s saved now.” once it is.",
             "If you played the same subject on another device in the meantime, your newest progress stays. The round’s XP still counts, but its step on the road doesn’t."
