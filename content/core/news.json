@@ -17,7 +17,7 @@
           ]
         },
         {
-          "title": "When the connection drops",
+          "title": "A round that isn’t saved yet",
           "lines": [
             "The message about a round that isn’t saved yet now says that Waymark tries again by itself, because it does so while you’re online too."
           ]
