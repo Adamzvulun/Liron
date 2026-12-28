@@ -190,10 +190,9 @@ function answers(w: World) {
       ref: `refs/heads/${ref}`,
       object: { sha: sha(99) },
     })),
-    'actions/runs?': {
+    'workflows/checkpoint.yml/runs': {
       workflow_runs: checkpoints.map(({ id, conclusion, run_attempt = 1 }) => ({
         id,
-        path: '.github/workflows/checkpoint.yml',
         conclusion,
         run_attempt,
       })),
@@ -487,6 +486,8 @@ describe('pulse.sh report: each reason', () => {
     jobs,
   });
 
+  const notDue = { id: 5, conclusion: 'success', jobs: [job('skipped')] };
+
   // The same runs, the same answer as merge-when-green.sh.
   it.each<[string, Checkpoint[], string]>([
     ['cancelled, its checkpoint job failed', [cancelled(job('failure')), green], 'red 5'],
@@ -515,6 +516,14 @@ describe('pulse.sh report: each reason', () => {
     ['a re-run still going', [{ id: 5, conclusion: null, run_attempt: 2 }, green], 'red 5'],
     ['a first try still going', [{ id: 5, conclusion: null }, green], 'green'],
     ['none with a result', [cancelled()], 'unknown'],
+    [
+      'one that wasn’t due after a red one',
+      [notDue, { id: 4, conclusion: 'failure', jobs: [job('failure')] }],
+      'red 4',
+    ],
+    ['one that wasn’t due after a green one', [notDue, green], 'green'],
+    ['none but runs that weren’t due', [notDue], 'unknown'],
+    ['a finished run without a checkpoint job', [{ id: 5, conclusion: 'success' }, green], 'red 5'],
   ])('dev’s checkpoint: %s', (_, checkpoints, dev) => {
     expect(report({ checkpoints })).toContain(`dev checkpoint: ${dev}\n`);
   });

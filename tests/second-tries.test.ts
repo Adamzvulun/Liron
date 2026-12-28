@@ -282,7 +282,8 @@ if (args.includes('DELETE')) {
   if (path.endsWith('/comments') && posted().length >= world.failAfter) process.exit(1);
   fs.appendFileSync(${JSON.stringify(at('posts'))}, JSON.stringify(args) + '\\n');
   out(path.endsWith('/comments') ? posted().at(-1) : { number: 9 });
-} else if (path.includes('/workflows/checkpoint.yml/')) out({ workflow_runs: [{ head_sha: 'dddd' }] });
+// Timed checkpoints too (#1824): a list cut to pushes is not served.
+} else if (path.includes('/workflows/checkpoint.yml/') && !path.includes('event=')) out({ workflow_runs: [{ head_sha: 'dddd' }] });
 else if (path.includes('/check-runs?')) {
   const jobs = path.includes('/dddd/') ? [job(5, world.notes)]
     : path.includes('/eeee/') && path.includes('filter=all') ? [job(6, world.prNotes)] : [];

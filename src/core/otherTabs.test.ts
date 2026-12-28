@@ -197,6 +197,9 @@ it('tells a link of a round under way, which signing out doesn’t ask about', a
   locks = ['waymark:round:adam:other:Signal Tower', 'waymark:unsaved:adam:other:Caravanserai'];
   expect(await tab.workElsewhere?.('adam')).toEqual(['Signal Tower', 'Caravanserai']);
   expect(await tab.workElsewhere?.('bea')).toEqual([]);
+  const tabs = new Set<string>(); // the link’s words count them (#1414, 123)
+  await tab.workElsewhere?.('adam', [], tabs);
+  expect(tabs).toEqual(new Set(['other']));
   expect(await tab.unsentElsewhere?.()).toEqual(['Caravanserai']);
 });
 

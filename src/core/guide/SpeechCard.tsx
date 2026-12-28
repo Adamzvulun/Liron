@@ -101,7 +101,13 @@ export function SpeechCard({
               {skip}
             </Button>
           )}
-          <Button onClick={(e) => press(e, last ? onDone : () => setAt(at + 1))}>
+          <Button
+            onClick={(e) => {
+              // At very large text the card scrolls: the next line starts at its top (#1700).
+              e.currentTarget.closest('section')?.scrollTo(0, 0);
+              press(e, last ? onDone : () => setAt(at + 1));
+            }}
+          >
             {wayOn(lines, at, { begin, next, done })}
           </Button>
         </div>

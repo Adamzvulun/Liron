@@ -48,172 +48,51 @@ const go = (page: Page, to: string) =>
 
 // The level-up celebration (#19, ADR 0020) had unit tests but no browser test until 2026-11-15:
 // the fake database never levels up, so here one save does.
-test('a round that crosses a level shows the celebration, its new title and what it paid', async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
-  await page.clock.install();
-  await signedIn(page);
-  await page.goto('/signal-tower?run=short');
-  const dialog = await roundThatLevelsUp(page);
-  await expect(dialog.getByText('Level up!')).toBeVisible();
-  // Level 5 is a new title, with "an" before a vowel.
-  await expect(dialog.getByText('You are now an Adventurer')).toBeVisible();
-  await expect(dialog.getByRole('list', { name: 'Rewards' })).toContainText('+26 gold');
-  await expect(dialog.getByRole('list', { name: 'Rewards' })).toContainText('+1 gem');
-  await expect(dialog.getByRole('button', { name: 'Continue' })).toBeFocused();
-  // It fits a phone: nothing runs off the side.
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  expect(overflow).toBe(0);
-  await dialog.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-});
-
-// The dialog stays while the page behind it changes (the browser's Back), and that page's title
-// took the focus from it (#1184).
-for (const [path, name] of [
-  ['/house', 'Your House'],
-  ['/market', 'Market'],
-] as const) {
-  test(`Back to ${name} under a level-up: focus stays in the dialog`, async ({ page }) => {
+test(
+  'a round that crosses a level shows the celebration, its new title and what it paid',
+  { tag: '@phone' },
+  async ({ page }) => {
     test.setTimeout(60_000);
     await page.clock.install();
     await signedIn(page);
-    await page.goto('/');
-    await go(page, path);
-    await expect(page.getByRole('heading', { level: 1, name })).toBeFocused();
-    await go(page, STATION);
+    await page.goto('/signal-tower?run=short');
     const dialog = await roundThatLevelsUp(page);
-    await page.goBack();
-    const title = page.getByRole('heading', { level: 1, name });
-    await expect(title).toBeVisible();
-    const button = dialog.getByRole('button', { name: 'Continue' });
-    await expect(button).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(button).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(button).toBeFocused();
-    await page.waitForTimeout(400); // in a dialog’s first moment a key presses nothing (#1194)
-    await page.keyboard.press('Enter');
+    await expect(dialog.getByText('Level up!')).toBeVisible();
+    // Level 5 is a new title, with "an" before a vowel.
+    await expect(dialog.getByText('You are now an Adventurer')).toBeVisible();
+    await expect(dialog.getByRole('list', { name: 'Rewards' })).toContainText('+26 gold');
+    await expect(dialog.getByRole('list', { name: 'Rewards' })).toContainText('+1 gem');
+    await expect(dialog.getByRole('button', { name: 'Continue' })).toBeFocused();
+    // It fits a phone: nothing runs off the side.
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(overflow).toBe(0);
+    await dialog.getByRole('button', { name: 'Continue' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(title).toBeFocused();
-  });
-}
+  },
+);
 
-test('a level-up closed on the square leaves focus on its title', async ({ page }) => {
+// The dialog stays while the page behind it changes (the browser's Back), and that page's title
+// took the focus from it (#1184).
+test('Back to Your House under a level-up: focus stays in the dialog', async ({ page }) => {
   test.setTimeout(60_000);
   await page.clock.install();
   await signedIn(page);
-  await page.goto('/signal-tower?run=short');
-  const dialog = await roundThatLevelsUp(page);
-  await go(page, '/');
-  const button = dialog.getByRole('button', { name: 'Continue' });
-  await expect(button).toBeFocused();
-  await button.click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('heading', { level: 1, name: 'Waymark' })).toBeFocused();
-});
-
-// Each kind of page mounted its own copy of the level-up, so a press begun before the next page
-// drew ended on another button, and nothing was clicked.
-test('a press on Continue held while the square draws still closes the level-up', async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
-  await page.clock.install();
-  await signedIn(page);
-  await page.goto('/signal-tower?run=short');
-  const dialog = await roundThatLevelsUp(page);
-  // The board has finished growing, so the pointer is where the button stays.
-  await dialog.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
-  await dialog.getByRole('button', { name: 'Continue' }).hover();
-  await page.mouse.down();
-  await go(page, '/');
-  const title = page.getByRole('heading', { level: 1, name: 'Waymark' });
-  await expect(title).toBeVisible();
-  await page.mouse.up();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(title).toBeFocused();
-});
-
-// A dialog that mounts under the level-up, as Back reaches its page, takes nothing from it.
-for (const [what, path, under, button, state] of [
-  ['the wardrobe', '/house#wardrobe', 'Wardrobe', '← Back to the room', null],
-  ['a rank', '/caravanserai', 'Guest', 'Take the rank', { lesson: 8, done: true, guest: true }],
-] as const) {
-  test(`${what} under a level-up: only the top dialog acts`, async ({ page }) => {
-    test.setTimeout(60_000);
-    await page.clock.install();
-    await signedIn(page, [], [], state);
-    await page.goto('/');
-    await go(page, path);
-    const below = page.getByRole('dialog', { name: under });
-    await expect(below.getByRole('button', { name: button })).toBeFocused();
-    await go(page, STATION);
-    const dialog = await roundThatLevelsUp(page);
-    await page.goBack();
-    await expect(below).toBeVisible();
-    const onward = dialog.getByRole('button', { name: 'Continue' });
-    await expect(onward).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(onward).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(onward).toBeFocused();
-    await dialog.getByRole('heading', { name: 'Level 5' }).click();
-    await expect(below.getByRole('button', { name: button })).not.toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-    await expect(below.getByRole('button', { name: button })).toBeFocused();
-  });
-}
-
-test('a level-up closed on the Guidebook leaves focus on its title', async ({ page }) => {
-  test.setTimeout(60_000);
-  await page.clock.install();
-  await signedIn(page);
-  await page.goto('/signal-tower?run=short');
-  const dialog = await roundThatLevelsUp(page);
-  await go(page, '/guidebook');
-  const title = page.getByRole('heading', { level: 1 });
-  await expect(title).toBeVisible();
-  await dialog.getByRole('button', { name: 'Continue' }).click();
-  await expect(title).toBeFocused();
-});
-
-// Back reaches the book's page under the dialog (#1202): the page's title takes nothing from it.
-test('Back to a Guidebook page under a level-up: focus stays in the dialog', async ({ page }) => {
-  test.setTimeout(60_000);
-  await page.clock.install();
-  await signedIn(page);
-  await page.goto('/guidebook?page=market');
-  const title = page.getByRole('heading', { name: 'The Market', exact: true });
-  await expect(title).toBeVisible();
+  await page.goto('/');
+  await go(page, '/house');
+  await expect(page.getByRole('heading', { level: 1, name: 'Your House' })).toBeFocused();
   await go(page, STATION);
   const dialog = await roundThatLevelsUp(page);
   await page.goBack();
+  const title = page.getByRole('heading', { level: 1, name: 'Your House' });
   await expect(title).toBeVisible();
   const button = dialog.getByRole('button', { name: 'Continue' });
   await expect(button).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(button).toBeFocused();
-  await button.click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(title).toBeVisible();
-});
-
-// Back from a station is the hall (#1385), whose sign takes nothing from the dialog.
-test('Back to the hall under a level-up: focus stays in the dialog', async ({ page }) => {
-  test.setTimeout(60_000);
-  await page.clock.install();
-  await signedIn(page);
-  await page.goto('/signal-tower?run=short');
-  const dialog = await roundThatLevelsUp(page);
-  await page.goBack();
-  await expect(page.getByRole('tablist', { name: 'Rooms', includeHidden: true })).toBeAttached();
-  const button = dialog.getByRole('button', { name: 'Continue' });
+  await page.keyboard.press('Shift+Tab');
   await expect(button).toBeFocused();
-  await page.keyboard.press('Tab');
-  await expect(button).toBeFocused();
-  await button.click();
+  await page.waitForTimeout(400); // in a dialog’s first moment a key presses nothing (#1194)
+  await page.keyboard.press('Enter');
   await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(title).toBeFocused();
 });

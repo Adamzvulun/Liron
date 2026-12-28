@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { Button } from '../../../core/ui/Button.tsx';
 import { skippedTrials, type ArabicProgress } from '../progress.ts';
+import { ContractPaid } from '../../../core/player/ContractPaid.tsx';
 
 /** Said under a pass whose chest the database holds back until the earlier trials are passed. */
 export function ChestWaits({ progress: p, trial }: { progress: ArabicProgress; trial: number }) {
@@ -71,6 +72,7 @@ export function SkippedResult({
           </div>
         </>
       )}
+      <ContractPaid />
     </div>
   );
 }

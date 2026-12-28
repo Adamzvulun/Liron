@@ -13,18 +13,9 @@ const PORT = Number(process.env.E2E_PORT ?? 4173);
  * shortcut: a list of whole files, to empty as each is judged and its tests are tagged.
  */
 export const WHOLE_ON_PHONE: string[] = [
-  'admin-no-answer',
-  'arabic-placed',
-  'forty-winters',
   'link-other-account',
-  'morse-placed',
-  'plays-leftovers',
-  'service-switches',
-  'settings',
-  'song',
   'square-finds',
   'stranger-at-the-gate',
-  'wire',
 ];
 const phoneAll = !process.env.CI || process.env.PHONE_ALL === '1';
 // Playwright matches `grep` against “project file describe title tags”.

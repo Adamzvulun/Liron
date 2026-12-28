@@ -284,7 +284,8 @@ function ShadowStart({ shadowed, onStart }: { shadowed: number; onStart: () => v
         back to yours, theirs, and both together.
       </p>
       <p className="arabic__note">
-        Your recordings stay on this device.
+        Your recordings stay on this device, unless you ask what was heard: then that one goes to
+        Groq.
         {shadowed > 0 ? ` Sentences shadowed so far: ${shadowed}.` : ''}
       </p>
       <Button onClick={onStart}>Shadow sentences</Button>

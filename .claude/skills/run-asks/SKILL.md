@@ -40,4 +40,4 @@ Taking over a piece, look for `claude/backup-<name>` first. If the branch lacks 
 
 **Waiting for another chat:** when every piece left does, write `- **Rests until:** YYYY-MM-DD HH:MM UTC, for <what>` in your ask or part, at most two hours ahead, set your check-in for that same time (`send_later`) and stop. Still waiting then, write a new time and set a new one; take the line out when you go on.
 
-**`dev` is red:** nobody merges. The session with the first merge in the red checkpoint repairs it within [the 30 minutes](../../../docs/process/CI.md#the-checkpoint-on-dev-1109) and at once tells the dispatcher, which tells the others.
+**`dev` is red:** nobody merges. The session with the first of the merges the refusal names repairs it within [the 30 minutes](../../../docs/process/CI.md#the-checkpoint-on-dev-1109) and at once tells the dispatcher, which tells the others.

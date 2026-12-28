@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type Ref } from 'react';
 import { guardTap } from './useDialogFocus.ts';
+import type { SendChoice } from '../speech.ts';
 import { DeleteDialog, type AccountSource } from '../account/DeleteDialog.tsx';
 import type { Switcher } from '../auth/accounts.ts';
 import { setMovement, useLively, useMovement } from '../city/movement.ts';
@@ -50,6 +51,8 @@ export interface SettingsActions {
   onPasswordChange?: (password: string) => Promise<string | null>;
   /** Sharing your milestones with friends (task 3.3); absent with no database. */
   sharing?: SharingSource;
+  /** May recordings go to Groq (#1791), for every player; absent with no database. */
+  recordings?: SendChoice;
   /** Invite links (ADR 0052); shown only to a player who may make them. */
   invites?: InviteSource;
   /** Downloading your data and deleting the account (#500); absent with no database. */
@@ -110,6 +113,7 @@ export function SettingsPage({
   onSignOut,
   onPasswordChange,
   sharing,
+  recordings,
   invites,
   account,
   switching,
@@ -145,6 +149,7 @@ export function SettingsPage({
                 name={name}
                 onNameChange={onNameChange}
               />
+              {recordings && <RecordingsRow choice={recordings} />}
             </Group>
             {onSubjectChange && (
               <StoriesGroup
@@ -292,6 +297,77 @@ const VOLUMES: [Volume, string][] = [
   ['clicks', 'Clicks and chimes'],
   ['places', 'Sounds of each place'],
 ];
+
+const RECORDINGS = 'Feedback on what you say';
+const RECORDINGS_NOTE =
+  'Sends recordings of your words and phrases to Groq, in the US, by itself when you stop. The echo well, the inn and songs are separate, and say so themselves.';
+
+/** The answer about recordings (#1791): on for yes, off for no or not asked. */
+function RecordingsRow({ choice }: { choice: SendChoice }) {
+  const [on, setOn] = useState<boolean | 'reading' | 'unread'>('reading');
+  const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState('');
+  const sending = useRef(false);
+  useEffect(() => {
+    let live = true;
+    choice.read().then(
+      (v) => live && setOn(v === true),
+      (e: unknown) => {
+        console.warn('recordings choice: not read', e);
+        if (live) setOn('unread');
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [choice]);
+  // Not read is said, never shown as off.
+  if (typeof on !== 'boolean')
+    return (
+      <PlainRow
+        title={RECORDINGS}
+        note={on === 'reading' ? RECORDINGS_NOTE : 'Couldn’t check this. Reload to try again.'}
+      />
+    );
+  const save = async (next: boolean) => {
+    try {
+      await choice.save(next);
+    } catch (e) {
+      console.warn('recordings choice: not saved', e);
+      // Only the answer may be lost: ask what is held before saying it didn’t save.
+      try {
+        const held = (await choice.read()) === true;
+        setOn(held);
+        if (held !== next) setProblem('Couldn’t save that. Try again.');
+      } catch (again) {
+        console.warn('recordings choice: not read back', again);
+        // Never call it off while recordings may be going.
+        setOn(true);
+        setProblem('Couldn’t check whether that saved, so it may be on. Reload to see.');
+      }
+    }
+  };
+  return (
+    <SwitchRow
+      title={RECORDINGS}
+      note={problem || RECORDINGS_NOTE}
+      checked={on}
+      busy={saving}
+      onChange={(next) => {
+        if (sending.current) return;
+        sending.current = true;
+        guardTap();
+        setOn(next);
+        setSaving(true);
+        setProblem('');
+        void save(next).then(() => {
+          sending.current = false;
+          setSaving(false);
+        });
+      }}
+    />
+  );
+}
 
 /** A switch per hall (#1487); the last one on stays on. */
 export function StoriesGroup({

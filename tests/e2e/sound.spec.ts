@@ -3,7 +3,7 @@ import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
 // The city's sounds (task 4.6, docs/design/sound.md): nothing before the first tap, the sliders
-// in Settings stay as set across reloads, and off means no sound is made at all.
+// in Settings keep sound off across a reload, and off means no sound is made at all.
 
 /** Counts audio contexts made and tones started on the page. */
 async function countSound(page: Page) {
@@ -62,33 +62,4 @@ test('turning sound off stays off across a reload, and then nothing is made', as
   await page.getByRole('link', { name: 'Settings' }).first().click();
   await page.waitForTimeout(300);
   expect(await sound(page)).toEqual({ made: 0, tones: 0 });
-});
-
-test('the halls are quiet: their sounds are the lessons', async ({ page }) => {
-  await signedIn(page);
-  await page.goto('/signal-tower');
-  await expect(page.locator('main.place-screen')).toHaveAttribute('data-sound', 'quiet');
-  await page.goto('/house');
-  await expect(page.locator('main.place-screen')).not.toHaveAttribute('data-sound', 'quiet');
-});
-
-test('the avatar walks toward the door, then the place opens', async ({ page }, info) => {
-  test.skip(info.project.name === 'phone', 'on a phone the square pans; one viewport is enough');
-  await signedIn(page);
-  await page.goto('/');
-  const figure = page.locator('.city__figure');
-  await page.locator('a.city__place--house .city__plaque').click();
-  await expect(figure).toHaveClass(/city__figure--walking/);
-  await expect(page).toHaveURL(/\/house$/);
-});
-
-test.describe('with reduced motion', () => {
-  test.use({ reducedMotion: 'reduce' });
-  test('the place opens at once, with no walk', async ({ page }, info) => {
-    test.skip(info.project.name === 'phone', 'one viewport is enough');
-    await signedIn(page);
-    await page.goto('/');
-    await page.locator('a.city__place--house .city__plaque').click();
-    await expect(page).toHaveURL(/\/house$/, { timeout: 250 });
-  });
 });

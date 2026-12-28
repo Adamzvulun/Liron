@@ -4,6 +4,7 @@ import { FitWord } from '../ArabicText.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { SpeechError } from '../../../core/speech.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
+import { ContractPaid } from '../../../core/player/ContractPaid.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import { lessonNow } from '../../../core/pause.ts';
@@ -508,6 +509,7 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
         <Button kind="plain" onClick={onClose}>
           Back to the songbook
         </Button>
+        {Array.isArray(cards) && cards.length > 0 && !card && <ContractPaid />}
       </div>
     </section>
   );

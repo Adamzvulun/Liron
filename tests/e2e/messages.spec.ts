@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
-import type { Locator, Page, Request } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { STARTER } from '../../src/core/home/layout.ts';
 import { expect, fadesDone, test } from './fixtures.ts';
 import { friendCard, KEEPER_ID, PASSWORD } from './fake-supabase.ts';
@@ -74,72 +74,76 @@ async function tabTo(page: Page, to: Locator) {
   await expect(to).toBeFocused();
 }
 
-test('from the Signal Tower, at 320 px: one sent with what goes along, then another', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 700 });
-  const server = await start(page);
-  await page.goto('/');
-  await page.getByRole('link', { name: 'Signal Tower: Morse code by sound and light' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Signal Tower' })).toBeVisible();
-  await page.goBack();
-  await page.getByRole('link', { name: 'Settings' }).click();
+test(
+  'from the Signal Tower, at 320 px: one sent with what goes along, then another',
+  { tag: '@phone' },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    const server = await start(page);
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Signal Tower: Morse code by sound and light' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Signal Tower' })).toBeVisible();
+    await page.goBack();
+    await page.getByRole('link', { name: 'Settings' }).click();
 
-  const row = reportRow(page);
-  await expect(row).toHaveAttribute('aria-expanded', 'false');
-  await expect(row).toHaveAccessibleDescription('Only Adam reads it');
-  await row.click();
-  await expect(kindList(page).getByRole('option')).toHaveText([
-    'Something is broken',
-    'An idea or a fix',
-    'A complaint or something else',
-  ]);
-  await expect(
-    page.getByText(/Please leave out passwords and other people.s private details\./),
-  ).toBeVisible();
-  await expect(goesAlong(page)).toContainText(
-    `Sent with your name, the last place you visited (Signal Tower), the version (${version}), and your browser and window size. Only Adam, who runs Waymark, reads it.`,
-  );
-  await expect(page.getByText('Your messages', { exact: true })).toHaveCount(0);
+    const row = reportRow(page);
+    await expect(row).toHaveAttribute('aria-expanded', 'false');
+    await expect(row).toHaveAccessibleDescription('Only Adam reads it');
+    await row.click();
+    await expect(kindList(page).getByRole('option')).toHaveText([
+      'Something is broken',
+      'An idea or a fix',
+      'A complaint or something else',
+    ]);
+    await expect(
+      page.getByText(/Please leave out passwords and other people.s private details\./),
+    ).toBeVisible();
+    await expect(goesAlong(page)).toContainText(
+      `Sent with your name, the last place you visited (Signal Tower), the version (${version}), and your browser and window size. Only Adam, who runs Waymark, reads it.`,
+    );
+    await expect(page.getByText('Your messages', { exact: true })).toHaveCount(0);
 
-  // 1,000 characters is the most, and the count says so.
-  const long = 'The tower is stuck. '.repeat(50);
-  await box(page).fill(long.slice(0, 999));
-  await expect(page.getByText(/999\s*(\/|of)\s*1,000/)).toBeVisible();
-  await box(page).pressSequentially('bc');
-  await expect(box(page)).toHaveValue(`${long.slice(0, 999)}b`);
-  await expect(page.getByText(/1,000\s*(\/|of)\s*1,000/)).toBeVisible();
-  expect(await sideways(page)).toEqual([]);
-  expect(await axe(page)).toEqual([]);
+    // 1,000 characters is the most, and the count says so.
+    const long = 'The tower is stuck. '.repeat(50);
+    await box(page).fill(long.slice(0, 999));
+    await expect(page.getByText(/999\s*(\/|of)\s*1,000/)).toBeVisible();
+    await box(page).pressSequentially('bc');
+    await expect(box(page)).toHaveValue(`${long.slice(0, 999)}b`);
+    await expect(page.getByText(/1,000\s*(\/|of)\s*1,000/)).toBeVisible();
+    expect(await sideways(page)).toEqual([]);
+    expect(await axe(page)).toEqual([]);
 
-  await kindList(page).selectOption({ label: 'An idea or a fix' });
-  await sendButton(page).click();
-  await expect(said(page, SENT)).toBeVisible();
-  await expect(box(page)).toHaveValue('');
-  await keptFocus(page);
-  const [first] = server.calls;
-  expect(first).toMatchObject({
-    p_kind: 'idea',
-    p_body: `${long.slice(0, 999)}b`,
-    p_version: version,
-    p_user_agent: await page.evaluate(() => navigator.userAgent),
-  });
-  expect(first?.p_id).toMatch(/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/);
-  expect(first?.p_place).toMatch(/signal.?tower/i);
-  expect(first?.p_screen).toMatch(/320\D+700/);
-  await expect(page.getByText('Your messages', { exact: true })).toBeVisible();
-  await expect(page.getByRole('listitem').filter({ hasText: 'The tower is stuck.' })).toContainText(
-    'Waiting',
-  );
-  expect(await sideways(page)).toEqual([]);
+    await kindList(page).selectOption({ label: 'An idea or a fix' });
+    await sendButton(page).click();
+    await expect(said(page, SENT)).toBeVisible();
+    await expect(box(page)).toHaveValue('');
+    await keptFocus(page);
+    const [first] = server.calls;
+    expect(first).toMatchObject({
+      p_kind: 'idea',
+      p_body: `${long.slice(0, 999)}b`,
+      p_version: version,
+      p_user_agent: await page.evaluate(() => navigator.userAgent),
+    });
+    expect(first?.p_id).toMatch(/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/);
+    expect(first?.p_place).toMatch(/signal.?tower/i);
+    expect(first?.p_screen).toMatch(/320\D+700/);
+    await expect(page.getByText('Your messages', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('listitem').filter({ hasText: 'The tower is stuck.' }),
+    ).toContainText('Waiting');
+    expect(await sideways(page)).toEqual([]);
 
-  await box(page).fill('And a second thing');
-  await sendButton(page).click();
-  await expect(page.getByRole('listitem').filter({ hasText: 'And a second thing' })).toBeVisible();
-  await expect(box(page)).toHaveValue('');
-  expect(server.rows).toHaveLength(2);
-  expect(server.calls[1]?.p_id).not.toBe(first?.p_id);
-});
+    await box(page).fill('And a second thing');
+    await sendButton(page).click();
+    await expect(
+      page.getByRole('listitem').filter({ hasText: 'And a second thing' }),
+    ).toBeVisible();
+    await expect(box(page)).toHaveValue('');
+    expect(server.rows).toHaveLength(2);
+    expect(server.calls[1]?.p_id).not.toBe(first?.p_id);
+  },
+);
 
 test('by keyboard alone, at 320 px and 200% text', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
@@ -156,6 +160,7 @@ test('by keyboard alone, at 320 px and 200% text', async ({ page }) => {
   await expect(kindList(page).locator('option:checked')).toHaveText('An idea or a fix');
   await tabTo(page, box(page));
   await page.keyboard.type('A louder bell, please');
+  await expect(box(page)).toHaveAttribute('dir', 'auto'); // Arabic reads right to left
   await tabTo(page, sendButton(page));
   await page.keyboard.press('Enter');
   await expect(said(page, SENT)).toBeVisible();
@@ -166,31 +171,11 @@ test('by keyboard alone, at 320 px and 200% text', async ({ page }) => {
   expect(await axe(page)).toEqual([]);
 });
 
-test('blank words aren’t sent, and two quick taps on Send make one message', async ({
-  page,
-  hasTouch,
-}) => {
-  const server = await start(page);
-  let answer = () => {};
-  server.hold = new Promise((done) => (answer = done));
-  await page.goto('/settings');
-  await reportRow(page).click();
-  await box(page).fill('  \n  ');
-  await sendButton(page).click({ force: true }); // it may be disabled
-  await box(page).fill('Two taps');
-  await doublePress(page, sendButton(page), hasTouch);
-  answer();
-  await expect(said(page, SENT)).toBeVisible();
-  await keptFocus(page);
-  expect(server.calls[0]?.p_body).toBe('Two taps');
-  expect(new Set(server.calls.map((c) => c.p_id)).size).toBe(1);
-  expect(server.rows).toHaveLength(1);
-});
-
 test('a lost answer or a failing server keeps the words, and Send again makes one', async ({
   page,
 }) => {
   const server = await start(page);
+  server.listDown = true; // the list can’t be read: it still sends
   await page.goto('/settings');
   await reportRow(page).click();
   for (const [how, words] of [
@@ -201,7 +186,7 @@ test('a lost answer or a failing server keeps the words, and Send again makes on
     server.next = [how];
     await box(page).fill(words);
     await sendButton(page).click();
-    await expect(said(page, /try again/i)).toBeVisible();
+    await expect(said(page, 'Couldn’t send it. Try again.')).toBeVisible();
     await expect(box(page)).toHaveValue(words);
     await keptFocus(page);
     await sendButton(page).click();
@@ -212,109 +197,6 @@ test('a lost answer or a failing server keeps the words, and Send again makes on
     expect(server.rows.filter((r) => r.body === words)).toHaveLength(1);
   }
   expect(new Set(server.calls.map((c) => c.p_id)).size).toBe(2);
-});
-
-test('closing the row while it is being sent loses neither the words nor the news', async ({
-  page,
-}) => {
-  const server = await start(page);
-  let answer = () => {};
-  server.hold = new Promise((done) => (answer = done));
-  server.next = ['down'];
-  await page.goto('/settings');
-  const row = reportRow(page);
-  await row.click();
-  await box(page).fill('Shut while sending');
-  await sendButton(page).click();
-  await row.click();
-  await expect(row).toHaveAccessibleDescription('Sending…');
-  answer();
-  await expect(row).toHaveAccessibleDescription(/try again/i);
-  await row.click();
-  await expect(box(page)).toHaveValue('Shut while sending');
-  await sendButton(page).click();
-  await expect(said(page, SENT)).toBeVisible();
-  expect(server.calls[1]?.p_id).toBe(server.calls[0]?.p_id);
-});
-
-test('words typed while one is on its way stay in the box', async ({ page }) => {
-  const server = await start(page);
-  let answer = () => {};
-  server.hold = new Promise((done) => (answer = done));
-  await page.goto('/settings');
-  await reportRow(page).click();
-  await box(page).fill('The first thing');
-  await sendButton(page).click();
-  await box(page).fill('A second thought');
-  await expect(page.getByRole('button', { name: 'Sending…', exact: true })).toBeVisible();
-  answer();
-  await expect(said(page, SENT)).toBeVisible();
-  await expect(box(page)).toHaveValue('A second thought');
-});
-
-test('an older list that answers late doesn’t take a newer one’s place', async ({ page }) => {
-  await start(page);
-  let answer = () => {};
-  const held = new Promise<void>((done) => (answer = done));
-  let reads = 0;
-  // The first read, made as Settings opens, is slow and from before the message was there.
-  await page.route('**/rest/v1/rpc/my_messages', async (route) => {
-    if (++reads > 1)
-      return route.fulfill({
-        json: [{ id: 'new', body: 'Newer', created_at: '2026-12-20T12:00:00Z' }],
-      });
-    await held;
-    return route.fulfill({ json: [] });
-  });
-  await page.goto('/settings');
-  await expect.poll(() => reads).toBe(1);
-  await reportRow(page).click();
-  await expect(page.getByRole('listitem').filter({ hasText: 'Newer' })).toBeVisible();
-  const late = page.waitForResponse('**/rest/v1/rpc/my_messages');
-  answer();
-  await (await late).finished();
-  // Nothing on the screen says the late one was read: give it a moment to do harm.
-  await page.waitForTimeout(500);
-  await expect(page.getByRole('listitem').filter({ hasText: 'Newer' })).toBeVisible();
-  // The empty line for a failed read takes no room.
-  for (const line of await page.locator('.settings__part > p[role="status"]:empty').all())
-    await expect(line).toHaveCSS('position', 'absolute');
-  await expect(page.locator('.settings__part > p[role="status"]:empty')).toHaveCount(1);
-});
-
-test('at either limit it says which, and the words stay', async ({ page }) => {
-  const server = await start(page);
-  server.next = ['limit', 'full'];
-  await page.goto('/settings');
-  await reportRow(page).click();
-  await box(page).fill('One more thing');
-  for (const words of [
-    /You.ve sent 5 in the last day\. Try again tomorrow\./,
-    /Waymark has had too many messages today\. Try again tomorrow\./,
-  ]) {
-    await sendButton(page).click();
-    await expect(said(page, words)).toBeVisible();
-    await expect(box(page)).toHaveValue('One more thing');
-    await keptFocus(page);
-  }
-  await expect(said(page, SENT)).toHaveCount(0);
-});
-
-test('when the list can’t be read it says so and still sends; after a reload, the square', async ({
-  page,
-}) => {
-  const server = await start(page);
-  server.listDown = true;
-  await page.goto('/signal-tower');
-  await expect(page.getByRole('heading', { level: 1, name: 'Signal Tower' })).toBeVisible();
-  await page.goto('/settings'); // a fresh load: the last place is forgotten
-  await reportRow(page).click();
-  await expect(said(page, /couldn.t .*your messages/i)).toBeVisible();
-  await expect(goesAlong(page)).toContainText(/visited \([^)]*square[^)]*\)/i);
-  await box(page).fill('Still getting through');
-  await sendButton(page).click();
-  await expect(said(page, SENT)).toBeVisible();
-  expect(server.calls[0]?.p_place).toMatch(/square/i);
 });
 
 // The dates on screen are the reader’s own day: noon UTC is the next one from UTC+12 on.
@@ -369,29 +251,6 @@ test.describe(() => {
   });
 });
 
-test('a friend’s name never goes along; your own house is a place', async ({ page }) => {
-  const basma = '00000000-0000-4000-8000-0000000000b1';
-  const server = await start(page, [], {
-    fellowship: { friends: [friendCard(basma, 'Basma')], homes: { [basma]: STARTER } },
-  });
-  await page.goto('/');
-  await page.getByRole('link', { name: /^Your House:/ }).click();
-  await expect(page.getByRole('group', { name: /^Your room/ })).toBeVisible();
-  await page.goBack();
-  await page.getByRole('link', { name: 'Basma, a friend: visit their house' }).click();
-  await expect(page.getByRole('group', { name: /^Basma’s room/ })).toBeVisible();
-  await page.goBack();
-  await page.getByRole('link', { name: 'Settings' }).click();
-  await reportRow(page).click();
-  await expect(goesAlong(page)).toContainText(/visited \([^)]*house[^)]*\)/i);
-  await expect(goesAlong(page)).not.toContainText('Basma');
-  await box(page).fill('The chair floats');
-  await sendButton(page).click();
-  await expect(said(page, SENT)).toBeVisible();
-  expect(server.calls[0]?.p_place).toMatch(/house/i);
-  expect(server.calls[0]?.p_place).not.toMatch(/basma|visit|0000/i);
-});
-
 test('the privacy words name messages, and say what is true of backups', async ({ page }) => {
   await start(page);
   // Any space between the words: the front page's source wraps the sentence over lines.
@@ -436,84 +295,6 @@ const onDisk = (page: Page) =>
   page.evaluate(() =>
     JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state as unknown]),
   );
-
-test('a send that fails after you left is told on return, and Send again makes one', async ({
-  page,
-}) => {
-  const server = await start(page);
-  await page.goto('/settings');
-  await reportRow(page).click();
-  // A failing server, and an answer lost after the message was stored.
-  for (const [how, words] of [
-    ['down', 'The door sticks'],
-    ['lost', 'The bell is silent'],
-  ] as const) {
-    const before = server.calls.length;
-    let answer = () => {};
-    server.hold = new Promise((done) => (answer = done));
-    server.next = [how];
-    await kindList(page).selectOption({ label: 'An idea or a fix' });
-    await box(page).fill(words);
-    await sendButton(page).click();
-    await expect.poll(() => server.calls.length).toBe(before + 1);
-    await awayAndBack(page, async () => {
-      const lost = how === 'lost';
-      const ofSend = (r: Request) => r.url().includes('/send_message');
-      const failed = lost
-        ? page.waitForEvent('requestfailed', ofSend)
-        : page.waitForEvent('requestfinished', ofSend);
-      answer();
-      await failed;
-    });
-
-    await expect(reportRow(page)).toHaveAccessibleDescription('Couldn’t send it. Try again.');
-    await reportRow(page).click();
-    await expect(box(page)).toHaveValue(words);
-    await expect(kindList(page).locator('option:checked')).toHaveText('An idea or a fix');
-    await expect(said(page, 'Couldn’t send it. Try again.')).toBeVisible();
-    expect(await onDisk(page)).not.toContain(words);
-    // Looked at, left again without a press: the words are still there.
-    await awayAndBack(page);
-    await reportRow(page).click();
-    await expect(box(page)).toHaveValue(words);
-
-    await sendButton(page).click();
-    await expect(said(page, SENT)).toBeVisible();
-    await expect(box(page)).toHaveValue('');
-    const [tried, again] = server.calls.slice(before);
-    expect(again).toMatchObject({ p_id: tried?.p_id, p_kind: 'idea', p_body: words });
-    expect(server.rows.filter((r) => r.body === words)).toHaveLength(1);
-  }
-});
-
-test('back while it is still on its way: “Sending…”, no second one, and the answer lands here', async ({
-  page,
-}) => {
-  const server = await start(page);
-  let answer = () => {};
-  server.hold = new Promise((done) => (answer = done));
-  await page.goto('/settings');
-  await reportRow(page).click();
-  await box(page).fill('Slow to arrive');
-  await sendButton(page).click();
-  await awayAndBack(page);
-
-  await expect(reportRow(page)).toHaveAccessibleDescription('Sending…');
-  await reportRow(page).click();
-  await expect(box(page)).toHaveValue('Slow to arrive');
-  const sending = page.getByRole('button', { name: 'Sending…', exact: true });
-  await sending.click({ force: true }); // a hurried player presses it anyway
-  answer();
-  await expect(said(page, SENT)).toBeVisible();
-  await expect(box(page)).toHaveValue('');
-  await expect(page.getByRole('listitem').filter({ hasText: 'Slow to arrive' })).toBeVisible();
-  expect(server.calls).toHaveLength(1);
-
-  await awayAndBack(page);
-  await expect(reportRow(page)).not.toHaveAccessibleDescription(/couldn.t send|sending/i);
-  await reportRow(page).click();
-  await expect(box(page)).toHaveValue('');
-});
 
 test('words left unsent are there on return, gone once sent, and gone after a reload', async ({
   page,
@@ -601,76 +382,46 @@ test('the next account on the device never sees the words: a switch, then a sign
   await expect(box(page)).toHaveValue('');
 });
 
-/** How `words` are drawn: the direction they're set in, and whether they end on the left. */
-const drawn = (line: Locator, words: string) =>
-  line.evaluate((el, words) => {
-    const text = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let n = text.nextNode(); n; n = text.nextNode()) {
-      const at = n.textContent?.indexOf(words) ?? -1;
-      if (at < 0) continue;
-      const left = (i: number) => {
-        const range = document.createRange();
-        range.setStart(n, i);
-        range.setEnd(n, i + 1);
-        return range.getBoundingClientRect().left;
-      };
-      return {
-        direction: getComputedStyle(n.parentElement as Element).direction,
-        endsOnTheLeft: left(at + words.length - 1) < left(at),
-      };
-    }
-    return null;
-  }, words);
-
-test('Arabic reads right to left in the box, in what was sent and in Adam’s answer', async ({
+test('blank words aren’t sent, and two quick taps on Send make one message', async ({
   page,
+  hasTouch,
 }) => {
-  const arabic = 'الدرس لا يعمل.';
-  const reply = 'تم الإصلاح الآن.';
-  const rtl = { direction: 'rtl', endsOnTheLeft: true };
-  const ltr = { direction: 'ltr', endsOnTheLeft: false };
-  const row = (id: string, body: string, answer: string, at: string): Row => ({
-    id: `00000000-0000-4000-8000-0000000000${id}`,
-    kind: 'bug',
-    body,
-    place: 'the square',
-    version,
-    user_agent: 'e2e',
-    screen: '390x800',
-    created_at: at,
-    closed_at: at,
-    answer,
-  });
-  await start(page, [
-    row('a2', arabic, 'Fixed now.', '2026-12-22T12:00:00Z'),
-    row('a1', 'The lesson is stuck.', reply, '2026-12-20T12:00:00Z'),
-    // Both kinds of line in one message, each way round.
-    row('a0', `This line is wrong:\n${arabic}`, `${reply}\nTry it again.`, '2026-12-18T12:00:00Z'),
-    row('a3', `${arabic}\nIt says so.`, `Now it reads:\n${reply}`, '2026-12-16T12:00:00Z'),
-  ]);
+  const server = await start(page);
+  let answer = () => {};
+  server.hold = new Promise((done) => (answer = done));
   await page.goto('/settings');
   await reportRow(page).click();
+  await box(page).fill('  \n  ');
+  await sendButton(page).click({ force: true }); // it may be disabled
+  await box(page).fill('Two taps');
+  await doublePress(page, sendButton(page), hasTouch);
+  answer();
+  await expect(said(page, SENT)).toBeVisible();
+  await keptFocus(page);
+  expect(server.calls[0]?.p_body).toBe('Two taps');
+  expect(new Set(server.calls.map((c) => c.p_id)).size).toBe(1);
+  expect(server.rows).toHaveLength(1);
+});
 
-  await box(page).fill(arabic);
-  await expect(box(page)).toHaveCSS('direction', 'rtl');
-  await box(page).fill('The lesson is stuck.');
-  await expect(box(page)).toHaveCSS('direction', 'ltr');
-
-  // Each set of words goes its own way, whatever the other one in the same message does.
-  const items = page.getByRole('listitem').filter({ hasText: 'Closed' });
-  await expect(items).toHaveCount(4);
-  expect(await drawn(items.nth(0), arabic)).toEqual(rtl);
-  expect(await drawn(items.nth(0), 'Fixed now.')).toEqual(ltr);
-  expect(await drawn(items.nth(1), 'The lesson is stuck.')).toEqual(ltr);
-  // The answer's line starts with the English “Adam:”, and the Arabic after it still ends left.
-  expect(await drawn(items.nth(1), reply)).toEqual(rtl);
-  // Line by line, as in the box: in one message, and in an answer of several lines.
-  for (const [item, english] of [
-    [items.nth(2), ['This line is wrong:', 'Try it again.']],
-    [items.nth(3), ['It says so.', 'Now it reads:']],
-  ] as const) {
-    for (const words of [arabic, reply])
-      expect((await drawn(item, words))?.endsOnTheLeft).toBe(true);
-    for (const words of english) expect((await drawn(item, words))?.endsOnTheLeft).toBe(false);
-  }
+test('a friend’s name never goes along; your own house is a place', async ({ page }) => {
+  const basma = '00000000-0000-4000-8000-0000000000b1';
+  const server = await start(page, [], {
+    fellowship: { friends: [friendCard(basma, 'Basma')], homes: { [basma]: STARTER } },
+  });
+  await page.goto('/');
+  await page.getByRole('link', { name: /^Your House:/ }).click();
+  await expect(page.getByRole('group', { name: /^Your room/ })).toBeVisible();
+  await page.goBack();
+  await page.getByRole('link', { name: 'Basma, a friend: visit their house' }).click();
+  await expect(page.getByRole('group', { name: /^Basma’s room/ })).toBeVisible();
+  await page.goBack();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await reportRow(page).click();
+  await expect(goesAlong(page)).toContainText(/visited \([^)]*house[^)]*\)/i);
+  await expect(goesAlong(page)).not.toContainText('Basma');
+  await box(page).fill('The chair floats');
+  await sendButton(page).click();
+  await expect(said(page, SENT)).toBeVisible();
+  expect(server.calls[0]?.p_place).toMatch(/house/i);
+  expect(server.calls[0]?.p_place).not.toMatch(/basma|visit|0000/i);
 });

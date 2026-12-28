@@ -213,7 +213,7 @@ function record(shas: string[]) {
   // can pass between two sessions that record, and cancelled ones are among them.
   // (premerge.yml runs no browser tests.)
   const { workflow_runs: checkpoints } = read<{ workflow_runs: { head_sha: string }[] }>(
-    'actions/workflows/checkpoint.yml/runs?branch=dev&event=push&status=completed&per_page=20',
+    'actions/workflows/checkpoint.yml/runs?branch=dev&status=completed&per_page=20',
   );
   type Run = {
     id: number;

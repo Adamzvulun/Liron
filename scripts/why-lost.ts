@@ -296,9 +296,12 @@ type Red = { from: number; to: number; run: Run };
 async function checkpoints() {
   const runs = (
     await pages<Run>(
-      'actions/workflows/checkpoint.yml/runs?branch=dev&event=push',
+      'actions/workflows/checkpoint.yml/runs?branch=dev',
       runsOf,
       // Back to a green run well before the window: a red time can start before it.
+      // shortcut: a run that wasn't due counts as green here, so if the pages read hold no real
+      // result from before the window, a red time that began earlier is missed. Ask its jobs
+      // if that shows up.
       (p) => p.some((r) => r.conclusion === 'success' && Date.parse(r.created_at) < from - DAY),
     )
   ).filter((r) => Date.parse(r.created_at) < to);
@@ -307,10 +310,6 @@ async function checkpoints() {
   await Promise.all(
     runs.map(async (r) => {
       if (r.run_attempt === 1 && r.conclusion === null) return;
-      if (r.run_attempt === 1 && r.conclusion === 'success') {
-        results.push({ run: r, t: Date.parse(r.updated_at), red: false });
-        return;
-      }
       const all = await jobsOf(r);
       jobs.set(r.id, all);
       for (let attempt = 1; attempt <= r.run_attempt; attempt++) {
@@ -324,10 +323,13 @@ async function checkpoints() {
         const check = mine.find((j) => j.name === 'checkpoint');
         const failed = all.some((j) => j.run_attempt <= attempt && bad(j.conclusion));
         const green = check?.conclusion === 'success';
-        // Cancelled or skipped with nothing failed is no result. How an earlier try ended isn't
-        // said: with nothing failed it is none.
+        // Cancelled or skipped with nothing failed is no result, nor is a run that wasn't due
+        // (checkpoint-due.sh). How an earlier try ended isn't said: with nothing failed it is none.
         const none =
-          attempt < r.run_attempt || r.conclusion === 'cancelled' || r.conclusion === 'skipped';
+          attempt < r.run_attempt ||
+          r.conclusion === 'cancelled' ||
+          r.conclusion === 'skipped' ||
+          (r.conclusion === 'success' && check?.conclusion === 'skipped');
         if (!green && check?.conclusion !== 'failure' && !failed && none) continue;
         const done =
           check?.completed_at ??
