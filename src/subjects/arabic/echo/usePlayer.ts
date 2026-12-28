@@ -115,9 +115,27 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
     [links],
   );
 
-  /** The speaker at `rate`; resolves when it ends, is stopped unheard, or couldn't play. */
+  /** Your take beside the speaker, a little to the right. */
+  const beside = useCallback(async (url: string) => {
+    const mine = newRecording(url);
+    try {
+      // Our own recording is same-origin, so it can go through a panner.
+      ctx.current ??= newAudioContext();
+      const pan = new StereoPannerNode(ctx.current, { pan: MINE_PAN });
+      ctx.current.createMediaElementSource(mine).connect(pan).connect(ctx.current.destination);
+      if (ctx.current.state === 'suspended') await wakeAudio(ctx.current);
+    } catch {
+      // No Web Audio: both still play, side by side in the middle.
+    }
+    return mine;
+  }, []);
+
+  /**
+   * The speaker at `rate`, with `url` (your take) both at once; resolves when it ends, is stopped
+   * unheard, or couldn't play.
+   */
   const play = useCallback(
-    (path: string, rate = 1, news?: PlayNews) => {
+    (path: string, rate = 1, news?: PlayNews, url?: string) => {
       const mine = cut();
       // The link or the recording may never arrive, so a stop or a stall answers for them.
       let end: (how: Ending) => void = () => {};
@@ -139,7 +157,10 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
       const settled = () => stall?.();
       const run = async (): Promise<Ending> => {
         try {
-          const ok = await start([await speaker(path, rate)], mine, {
+          const audios = [await speaker(path, rate)];
+          // Not after a newer play or leaving: that would open an audio context nothing closes.
+          if (url && mine === turn.current) audios.push(await beside(url));
+          const ok = await start(audios, mine, {
             start: () => {
               settled();
               sounding();
@@ -172,7 +193,7 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
       };
       return Promise.race([run(), ended]);
     },
-    [links, speaker, start, cut],
+    [links, speaker, beside, start, cut],
   );
 
   /** Your recording (a blob URL in this tab). */
@@ -183,31 +204,5 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
     [start, cut],
   );
 
-  /** Both at once: the speaker in the middle, you a little to the right. */
-  const together = useCallback(
-    async (path: string, rate: number, url: string) => {
-      const turnNow = cut();
-      let theirs: HTMLAudioElement;
-      try {
-        theirs = await speaker(path, rate);
-      } catch {
-        return;
-      }
-      if (turnNow !== turn.current) return;
-      const mine = newRecording(url);
-      try {
-        // Our own recording is same-origin, so it can go through a panner.
-        ctx.current ??= newAudioContext();
-        const pan = new StereoPannerNode(ctx.current, { pan: MINE_PAN });
-        ctx.current.createMediaElementSource(mine).connect(pan).connect(ctx.current.destination);
-        if (ctx.current.state === 'suspended') await wakeAudio(ctx.current);
-      } catch {
-        // No Web Audio: both still play, side by side in the middle.
-      }
-      await start([theirs, mine], turnNow);
-    },
-    [speaker, start, cut],
-  );
-
-  return { play, playMine, together, stop };
+  return { play, playMine, stop };
 }

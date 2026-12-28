@@ -403,9 +403,8 @@ function Room({
           </p>
         )}
         <p className="lesson__note qso__ai-note">
-          Operators’ news, and their answer to yours, is written live by an AI (Google’s Gemini)
-          from their story, your name and town, and the news you key. They remember what you told
-          each other.
+          Operators’ news, and their answer to yours, is written live by an AI (Groq) from their
+          story, your name and town, and the news you key. They remember what you told each other.
         </p>
       </div>
       <div className="lesson__card wood-board qso__logbook">
