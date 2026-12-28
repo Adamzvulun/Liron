@@ -82,7 +82,7 @@ export interface Extras {
    * May recordings go to Groq (#1791), as the profile holds it: null until asked. The writes
    * change this object, so pages given the same one are one account on two devices.
    */
-  recordings?: { send_recordings: boolean | null };
+  recordings?: { send_recordings: boolean | null; send_recordings_turn?: number };
   /**
    * Ids the guide has already shown (the-guide.md §4). Most tests are about something else, so
    * Nour has said everything unless a test gives its own list ([] for a brand-new player).
@@ -926,8 +926,14 @@ export async function fakeSupabase(
       if (route.request().method() === 'PATCH') {
         const body = route.request().postDataJSON() as Partial<typeof recordings>;
         profileUpdates.push(body);
-        if (body.send_recordings !== undefined) recordings.send_recordings = body.send_recordings;
-        return route.fulfill({ status: 204 });
+        // As the database: a save of the choice names the count it read (#1861).
+        const only = url.searchParams.get('send_recordings_turn');
+        if (only && only !== `eq.${recordings.send_recordings_turn ?? 0}`)
+          return route.fulfill({ json: [] });
+        if (body.send_recordings !== undefined) Object.assign(recordings, body);
+        return url.searchParams.has('select')
+          ? route.fulfill({ json: [{ id: url.searchParams.get('id')?.slice(3) }] })
+          : route.fulfill({ status: 204 });
       }
       const profile = {
         ...PROFILE,
@@ -937,6 +943,7 @@ export async function fakeSupabase(
         share_milestones: extras.fellowship?.sharing ?? true,
         guide_seen: guideSeen,
         subjects_off: subjectsOff,
+        send_recordings_turn: 0,
         ...recordings,
       };
       return route.fulfill({ json: single ? profile : [profile] });

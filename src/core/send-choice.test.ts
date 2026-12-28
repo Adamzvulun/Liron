@@ -33,13 +33,17 @@ afterEach(() => {
 describe('supabaseSendChoice', () => {
   it('reads and saves the page’s own profile', async () => {
     own.session = { user: { id: 'me' } };
-    const { calls, choice } = fake({ data: { send_recordings: null }, error: null });
+    // One answer for every call: the columns a read asks for, and a changed row for a write.
+    const row = Object.assign([{ id: 'me' }], { send_recordings: null, send_recordings_turn: 4 });
+    const { calls, choice } = fake({ data: row, error: null });
     expect(await choice.read()).toBeNull();
     await choice.save(true);
-    expect(calls).toContainEqual(['update', { send_recordings: true }]);
+    expect(calls).toContainEqual(['update', { send_recordings: true, send_recordings_turn: 5 }]);
     expect(calls.filter((c) => c[0] === 'eq')).toEqual([
       ['eq', 'id', 'me'],
       ['eq', 'id', 'me'],
+      ['eq', 'id', 'me'],
+      ['eq', 'send_recordings_turn', 4],
     ]);
   });
 
@@ -76,6 +80,23 @@ describe('supabaseSendChoice', () => {
     giveUp.abort();
     await failed;
     expect(sent?.aborted).toBe(true);
+    after.mockRestore();
+  });
+
+  it('begins no write once the time is up, however late the read answers', async () => {
+    own.session = { user: { id: 'me' } };
+    const giveUp = new AbortController();
+    const after = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(giveUp.signal);
+    const sent: string[] = [];
+    const db = new PostgrestClient('http://db.test', {
+      fetch: async (_, init) => {
+        sent.push(init?.method ?? 'GET');
+        giveUp.abort(); // the time ran out as the answer came
+        return Response.json({ send_recordings_turn: 0 });
+      },
+    });
+    await expect(supabaseSendChoice(db as never).save(true)).rejects.toThrow('Couldn’t save');
+    expect(sent).toEqual(['GET']);
     after.mockRestore();
   });
 

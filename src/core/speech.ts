@@ -70,12 +70,32 @@ export function supabaseSendChoice(client: Db): SendChoice {
     },
     async save(on) {
       const id = await own();
-      const { error } = await client
-        .from('profiles')
-        .update({ send_recordings: on })
-        .eq('id', id)
-        .abortSignal(AbortSignal.timeout(CHOICE_WAIT_MS));
-      if (error) throw new Error(`Couldn’t save the recordings choice: ${error.message}`);
+      // One limit for every try: once it is over nothing more is begun.
+      const signal = AbortSignal.timeout(CHOICE_WAIT_MS);
+      const failed = (why: string) => new Error(`Couldn’t save the recordings choice: ${why}`);
+      // The write lands only over the count just read (#1861): a save given up on, arriving
+      // after a later answer, changes nothing. None changed: another came in between.
+      while (!signal.aborted) {
+        const held = await client
+          .from('profiles')
+          .select('send_recordings_turn')
+          .eq('id', id)
+          .abortSignal(signal)
+          .single<{ send_recordings_turn: number }>();
+        if (held.error) throw failed(held.error.message);
+        if (signal.aborted) break;
+        const turn = held.data.send_recordings_turn;
+        const wrote = await client
+          .from('profiles')
+          .update({ send_recordings: on, send_recordings_turn: turn + 1 })
+          .eq('id', id)
+          .eq('send_recordings_turn', turn)
+          .select('id')
+          .abortSignal(signal);
+        if (wrote.error) throw failed(wrote.error.message);
+        if (wrote.data.length) return;
+      }
+      throw failed('no answer in time');
     },
   };
 }

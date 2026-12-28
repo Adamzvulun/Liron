@@ -91,18 +91,20 @@ async function toCorner(page: Page) {
 }
 
 /** A player with this choice, on the first Say it card. */
-async function onSayIt(page: Page, choice = chose()) {
-  await signedIn(page, [], [], null, GREETINGS, { recordings: choice });
+async function onSayIt(page: Page, choice = chose(), writes: unknown[] = []) {
+  await signedIn(page, writes, [], null, GREETINGS, { recordings: choice });
   const check = await fakeCheck(page);
   await toCorner(page);
   return check;
 }
 
+/** A read of the answer itself, not the count a save reads before it writes (#1861). */
+const readsAnswer = (url: string) =>
+  url.includes('send_recordings') && !url.includes('send_recordings_turn');
+
 /** The app's next read of the choice: ask for it before the press that causes it. */
 const choiceRead = (page: Page) =>
-  page.waitForResponse(
-    (r) => r.request().method() === 'GET' && r.url().includes('send_recordings'),
-  );
+  page.waitForResponse((r) => r.request().method() === 'GET' && readsAnswer(r.url()));
 
 /** The reads or the writes of the choice wait until released, or fail. */
 async function onChoice(page: Page, method: 'GET' | 'PATCH') {
@@ -113,8 +115,9 @@ async function onChoice(page: Page, method: 'GET' | 'PATCH') {
   };
   await page.route('**/rest/v1/profiles?*', async (route) => {
     const r = route.request();
-    const about = method === 'GET' ? r.url() : (r.postData() ?? '');
-    if (r.method() !== method || !about.includes('send_recordings')) return route.fallback();
+    const ours =
+      method === 'GET' ? readsAnswer(r.url()) : r.postData()?.includes('send_recordings');
+    if (r.method() !== method || !ours) return route.fallback();
     if (state.mode === 'hold') await new Promise<void>((go) => waiting.push(go));
     if (state.mode === 'fail') return route.fulfill({ status: 500, json: { message: 'no' } });
     await route.fallback();
@@ -438,6 +441,29 @@ test('an answer that can’t be saved sends nothing and says so', async ({ page 
   await answerWith(page, yes);
   await expect(understood(page)).toBeVisible();
   expect(await sentTakes(page)).toEqual([3]);
+});
+
+test('a yes given up on, landing after a saved no, leaves the no', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the same on both');
+  test.slow(); // the save's own 10 s
+  const choice = chose();
+  const arrived: unknown[] = []; // every write of the profile that reached the database
+  const check = await onSayIt(page, choice, arrived);
+  const saving = await onChoice(page, 'PATCH');
+  saving.mode = 'hold';
+  await record(page);
+  await answerWith(page, yes);
+  await expect(couldnt(page)).toBeVisible({ timeout: 15_000 });
+  saving.mode = 'pass';
+  await again(page);
+  await answerWith(page, no);
+  await expect.poll(() => choice.send_recordings).toBe(false);
+  saving.release();
+  await expect
+    .poll(() => arrived)
+    .toContainEqual(expect.objectContaining({ send_recordings: true }));
+  expect(choice.send_recordings).toBe(false);
+  expect(check.count).toBe(0);
 });
 
 /** What each save of the choice asked for, in order. */
