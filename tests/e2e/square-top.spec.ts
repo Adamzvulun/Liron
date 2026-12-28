@@ -534,17 +534,25 @@ for (const [width, height] of PHONES.slice(0, 1)) {
       await arrive(page, () => page.goto('/'));
       await numberShows(page, '1');
 
-      // The bar and a little over it, where a ring would stand: first with no focus on it.
-      const d = await box(dock(page));
-      const clip = { x: 0, y: Math.floor(d.y) - 8, width, height: height - Math.floor(d.y) + 8 };
-      const before = await pixels(dock(page), clip);
+      // Each item with room for its ring, over it too: first with no focus on any. Small pictures,
+      // as a whole one of the bar takes seconds to compare.
+      const top = Math.floor((await box(dock(page))).y) - 8;
       const links = dock(page).getByRole('link');
+      const cuts = [];
+      for (const link of await links.all()) {
+        const b = await box(link);
+        const x = Math.max(0, Math.floor(b.x) - 8);
+        const right = Math.min(width, Math.ceil(b.right) + 8);
+        const clip = { x, y: top, width: right - x, height: height - top };
+        cuts.push({ clip, before: await pixels(dock(page), clip) });
+      }
+      expect(cuts).toHaveLength(5);
       const first = links.first();
       await page.getByRole('heading', { name: 'Waymark', level: 1 }).focus();
       for (let i = 0; i < 30 && !(await first.evaluate((a) => a === document.activeElement)); i++)
         await page.keyboard.press('Tab');
 
-      for (let i = 0; i < 5; i++) {
+      for (const [i, { clip, before }] of cuts.entries()) {
         const link = links.nth(i);
         if (i) await page.keyboard.press('Tab');
         await expect(link).toBeFocused();
