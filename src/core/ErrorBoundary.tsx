@@ -1,9 +1,15 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { reportError } from './errorReport.ts';
+import { notLoaded } from './lazyAgain.tsx';
+import { guardTap } from './player/useDialogFocus.ts';
 import { PlacePicture } from './places/PlacePicture.tsx';
 import { BackLink } from './ui/BackLink.tsx';
+import { Button } from './ui/Button.tsx';
 import { Reload } from './ui/Reload.tsx';
 import { reloadIfStale } from './staleTab.ts';
+
+// Outside the component: an inline ref would take focus back on every redraw of the app.
+const takeFocus = (heading: HTMLElement | null) => heading?.focus();
 
 /**
  * If a screen throws while drawing, show a way back instead of a blank page (2026-11-04 QA
@@ -15,13 +21,16 @@ export class ErrorBoundary extends Component<
     children: ReactNode;
     /** The app is still running around it, so the player can go on inside it. */
     inApp?: boolean;
+    /** Inside a dialog that has its own way out and holds the focus: the words alone. */
+    within?: boolean;
   },
-  { failed: boolean }
+  { failed: boolean; unfetched?: boolean }
 > {
-  state = { failed: false };
+  state: { failed: boolean; unfetched?: boolean } = { failed: false };
 
-  static getDerivedStateFromError() {
-    return { failed: true };
+  static getDerivedStateFromError(error: Error) {
+    // Online, a file that didn’t come is as any crash: a tab left open across a release, say.
+    return { failed: true, unfetched: notLoaded.has(error) && !navigator.onLine };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -32,6 +41,46 @@ export class ErrorBoundary extends Component<
 
   render() {
     if (!this.state.failed) return this.props.children;
+    // Offline, a page’s code can’t arrive: the app is whole, so it goes back and asks again (#1414).
+    if (this.state.unfetched && this.props.inApp) {
+      const { within } = this.props;
+      const words = (
+        <>
+          <h1
+            className="place-screen__title wood-board"
+            tabIndex={-1}
+            ref={within ? undefined : takeFocus}
+          >
+            This page didn’t load
+          </h1>
+          <p className="place-screen__soon wood-board">
+            Check your connection, then try again.{' '}
+            <Button
+              kind="plain"
+              onClick={(e) => {
+                guardTap();
+                // The button leaves: focus stays in the dialog, where Escape is heard.
+                e.currentTarget
+                  .closest('[role="dialog"]')
+                  ?.querySelector<HTMLElement>('[data-autofocus]')
+                  ?.focus();
+                this.setState({ failed: false });
+              }}
+            >
+              Try again
+            </Button>
+          </p>
+        </>
+      );
+      if (within) return <div role="alert">{words}</div>;
+      return (
+        <main className="place-screen" data-ground="cobble" role="alert">
+          <BackLink href="/">← Back to the square</BackLink>
+          <PlacePicture place="gate" />
+          {words}
+        </main>
+      );
+    }
     return (
       <main className="place-screen behind-window" data-ground="cobble" role="alert">
         <PlacePicture place="gate" />

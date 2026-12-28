@@ -38,6 +38,7 @@ import { DEFS, STEPS } from '../uses.ts';
 import { cellName, cellsUnder, footOf, placeAt, roomKey, wallName } from './decorate.ts';
 import { cellAt, floorPoint, HALF_H, HALF_W, type Pt } from './grid.ts';
 import { saveLost } from './lostSave.ts';
+import { Unreachable } from '../../progress/store.ts';
 import { artOf, pieceAt } from './hit.ts';
 import { roomScene, TOP, type Drawn } from './pictures.ts';
 import { PLACES, type Place } from './places.ts';
@@ -549,10 +550,16 @@ export function CornerDecorate({
       console.warn('The room couldn’t be saved.', error);
       // A newer press has its own answer to come.
       if (turn !== attempt.current) return;
-      if (!here.current) return saveLost(where);
+      // With no answer it may have landed: don’t say it didn’t (#1700). Done again is harmless.
+      const silent = error instanceof Unreachable;
+      if (!here.current) return saveLost(where, silent);
       setSaving(false);
       if (!late) next.current = 'done';
-      tell(`Couldn’t save your ${place.word}. Try again in a moment.`);
+      tell(
+        silent
+          ? `No answer came, so your ${place.word} may not be saved. Check your connection, then press Done again.`
+          : `Couldn’t save your ${place.word}. Try again in a moment.`,
+      );
       return;
     } finally {
       clearTimeout(unanswered);
