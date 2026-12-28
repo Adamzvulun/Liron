@@ -5,6 +5,7 @@ import { lessonNow } from '../../../core/pause.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { PartnerError, type InnTurn, type Verdict } from '../../../core/partner.ts';
 import { FinalePicture } from '../../../core/places/FinalePicture.tsx';
+import { ContractPaid } from '../../../core/player/ContractPaid.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { reloadIfStale } from '../../../core/staleTab.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
@@ -576,6 +577,7 @@ function Finale({ xp, onTable }: { xp: number; onTable?: () => void }) {
         <PlayAgainButtons />
         {onTable && <Button onClick={onTable}>The table is never empty: sit and talk</Button>}
       </div>
+      <ContractPaid />
     </div>
   );
 }

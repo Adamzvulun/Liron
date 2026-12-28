@@ -199,6 +199,7 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
         award: AwardRow | null;
         state_kept: boolean | null;
         save_id: string | null;
+        contracts_paid: string[];
       }>(
         'save_session_on',
         {
@@ -234,6 +235,7 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
         award: r.award ? toAward(r.award) : null,
         stateKept: r.state_kept,
         saveId: r.save_id,
+        contractsPaid: r.contracts_paid,
       };
     },
     async wallet() {

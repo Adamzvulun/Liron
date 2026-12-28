@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, roundOver, test } from './fixtures.ts';
+import { movesNoButton, payContract } from './contract-paid.ts';
 import {
   deckWord,
   fakeSession,
@@ -383,6 +384,97 @@ test('unsaved rounds in two other tabs: the warning speaks of tabs (#1414, 123)'
   const warning = settings.getByText(/isn’t all saved yet/);
   await expect(warning).toBeVisible();
   await expect(warning).toContainText(/other tabs/);
+});
+
+test('the line moves no button in a row of them: the Key drill (#1414, 99)', async ({ page }) => {
+  await signedIn(page, [], [], { unlocked: 8, met: [...'KMURESNA'], runs: 3 });
+  await payContract(page);
+  await page.goto('/signal-tower?open=sending');
+  await page.getByRole('button', { name: 'Sit at the key' }).click();
+  await page.keyboard.press('Space', { delay: 80 });
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Next: / })).toBeVisible();
+  const said = page.getByText('Daily contract done: +10 gold.');
+  await expect(said).toBeVisible();
+  await movesNoButton(said);
+});
+
+test('the line moves no button under the way on: Instant Recognition (#1414, 99)', async ({
+  page,
+}) => {
+  await signedIn(page);
+  await payContract(page);
+  await page.clock.install();
+  await page.goto('/signal-tower?run=short');
+  await page.getByRole('button', { name: /Instant Recognition/ }).click();
+  await page.getByRole('button', { name: 'Start round' }).click();
+  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+  await page.getByRole('button', { name: 'K', exact: true }).click();
+  await roundOver(page);
+  await expect(page.getByRole('button', { name: /^Next: / })).toBeVisible({ timeout: 10_000 });
+  const said = page.getByText('Daily contract done: +10 gold.');
+  await expect(said).toBeVisible();
+  await movesNoButton(said);
+
+  // The next round’s save pays nothing, and its result doesn’t repeat the line.
+  await page.unroute('**/rest/v1/rpc/save_session_on');
+  await page.clock.runFor(1000); // the double-tap guard
+  await page.getByRole('button', { name: 'Play again' }).click();
+  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+  await page.getByRole('button', { name: 'K', exact: true }).click();
+  await roundOver(page);
+  await expect(page.getByRole('button', { name: /^Next: / })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/contract done/)).toHaveCount(0);
+});
+
+test('a contract paid with no result up isn’t said on the next door’s (#1414, 99)', async ({
+  page,
+}) => {
+  const koch = 'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X';
+  await signedIn(page, [], [], { unlocked: 41, met: [...koch], trials: [1, 2, 3, 4, 5] });
+  // A forged answer stands for any save with XP or minutes made while no result is up. The rank’s
+  // save, taken in the hall, is the handiest: in production it has neither, and tells nothing.
+  await payContract(page);
+  await page.clock.install();
+  await page.goto('/signal-tower?run=short');
+  const card = page.getByRole('dialog', { name: 'Listener' });
+  await card.getByRole('button', { name: 'Take the rank' }).click();
+  await expect(card).toHaveCount(0);
+  await page.unroute('**/rest/v1/rpc/save_session_on');
+  await page.getByRole('button', { name: /Instant Recognition/ }).click();
+  await page.getByRole('button', { name: 'Start round' }).click();
+  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+  await page.getByRole('button', { name: 'K', exact: true }).click();
+  await roundOver(page);
+  await expect(page.getByRole('button', { name: /^Next: / })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/contract done/)).toHaveCount(0);
+});
+
+test('a round that pays a contract says so on its result (#1414, 99)', async ({ page }) => {
+  await signedIn(page, [], [], { unlocked: 2, met: ['K', 'M'], runs: 1 });
+  // The database pays a finished contract inside the round’s own save, and names it there.
+  await payContract(page);
+  // Its answer is held until the result is up.
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route('**/rest/v1/rpc/save_session_on', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  await page.goto('/');
+  await go(page, '/signal-tower?open=koch&run=short');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  for (const c of 'KMKMKK')
+    await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
+  // The line’s place is there before its words, so a screen reader says them as they come.
+  const place = page.locator('.lesson__card p[role="status"]:empty');
+  await expect(place).toHaveCount(1, { timeout: 20_000 });
+  const before = await place.elementHandle();
+  answer();
+  const said = page.getByText('Daily contract done: +10 gold.');
+  await expect(said).toBeVisible();
+  expect(await said.evaluate((line, empty) => line === empty, before)).toBe(true);
+  await movesNoButton(said);
 });
 
 // --------------------------------------------------------- H: late finds (#1414, 25 Dec)

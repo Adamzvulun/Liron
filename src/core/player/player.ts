@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { tellPaid } from './paidContracts.ts';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import {
   MAX_NAME_LENGTH,
@@ -340,6 +341,10 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       }
     },
     applyAward(award: Award) {
+      if (award.contractsPaid?.length) {
+        const board = state.contracts?.contracts;
+        tellPaid(award.contractsPaid.map((id) => board?.find((c) => c.id === id)?.gold));
+      }
       // A save's purse is shown as it comes, but takes no ticket: a purchase or chest already on
       // its way most likely reached the database after the save, so its purse still wins when it
       // answers (third review, 2026-11-19).

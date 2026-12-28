@@ -136,8 +136,8 @@ export const unsentElsewhere = (tabs?: Set<string>, atRiskOnly = false) =>
  * What an emailed link for another account would lose of `owner`'s (#1431): unsaved work the
  * device doesn't keep, and rounds under way. `unanswered` is returned when the browser can't say.
  */
-export const workElsewhere = (owner: string, unanswered: string[] = []) =>
-  elsewhere(owner, [LOCKS, ROUNDS], unanswered, undefined, true);
+export const workElsewhere = (owner: string, unanswered: string[] = [], tabs?: Set<string>) =>
+  elsewhere(owner, [LOCKS, ROUNDS], unanswered, tabs, true);
 
 /** The places with something unsaved, which signing out would lose. */
 export const unsentPlaces = () =>

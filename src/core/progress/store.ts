@@ -51,6 +51,8 @@ export interface Award extends Wallet {
   levelBefore: number;
   level: number;
   today: DayResult;
+  /** Daily contracts paid by the save of the round now ending (subjectApi). */
+  contractsPaid?: string[];
 }
 
 /** A finished session, worked out and ready to save in one go (ADR 0031). */
@@ -339,7 +341,10 @@ export interface ProgressStore {
   saveSession(
     subjectId: string,
     session: SessionWrite,
-  ): Promise<{ duplicate: boolean; award: Award | null } & Saved>;
+  ): Promise<
+    // With the daily contracts this session paid; the in-memory store has none.
+    { duplicate: boolean; award: Award | null; contractsPaid?: string[] } & Saved
+  >;
 }
 
 /** An in-memory store with the same rules as the database, for tests. */

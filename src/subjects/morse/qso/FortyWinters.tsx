@@ -4,6 +4,7 @@ import { usePlayingAgain } from '../../../core/road/replay.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { lessonNow } from '../../../core/pause.ts';
 import { FinalePicture } from '../../../core/places/FinalePicture.tsx';
+import { ContractPaid } from '../../../core/player/ContractPaid.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { parseProgress, type MorseProgress } from '../lesson/progress.ts';
 import { START_DIT_MS } from '../send/decoder.ts';
@@ -291,6 +292,7 @@ function Finale({ xp, onRoom }: { xp: number; onRoom?: () => void }) {
         <PlayAgainButtons />
         {onRoom && <Button onClick={onRoom}>Somebody is calling: the Radio Room</Button>}
       </div>
+      <ContractPaid />
     </div>
   );
 }

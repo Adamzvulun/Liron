@@ -3,6 +3,7 @@ import { expect, test } from './fixtures.ts';
 import { keyText } from './key-text.ts';
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 import { grows } from './grows.ts';
+import { movesNoButton, payContract } from './contract-paid.ts';
 import { MORSE_ROAD } from '../../src/subjects/morse/road.ts';
 
 // Forty Winters (tasks 4.2 and 4.3, #334, #335; ADR 0047): the Silent Beacon's finale. With
@@ -133,6 +134,22 @@ test.describe('Forty Winters, the Silent Beacon’s finale', () => {
       await expect(page.locator('.hall-backdrop[data-hall="radio"] picture img')).toHaveClass(
         /place-picture--in/,
       );
+    },
+  );
+
+  test(
+    'the finale says the contract its save paid (#1414, 99)',
+    { tag: '@timing' },
+    async ({ page }) => {
+      test.setTimeout(90_000);
+      await signedIn(page, [], [], ghost);
+      await payContract(page);
+      await page.goto('/signal-tower?open=beacon&run=short');
+      await hearAndAnswer(page, ANSWERS);
+      await keyText(page, REPLY);
+      const said = page.getByText('Daily contract done: +10 gold.');
+      await expect(said).toBeVisible({ timeout: 10_000 });
+      await movesNoButton(said);
     },
   );
 
