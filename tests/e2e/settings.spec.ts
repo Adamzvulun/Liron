@@ -87,7 +87,8 @@ for (const width of [320, 412, 640, 1280])
       // With “Your stories” (#1487), Report a problem (#1515) and What’s new (#1511), and #1531's
       // two switch rows (101 px on a phone) become four slider rows (317 px): 1,734 measured.
       // #1639's two sentences on what Adam can change and do: 1,808 measured.
-      expect(height - extra).toBeLessThan(1822);
+      // #1791’s row for feedback on what you say, 105 px: 1,913 measured.
+      expect(height - extra).toBeLessThan(1927);
     }
     for (const row of await page.locator('.settings__row').all())
       expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);

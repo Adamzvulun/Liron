@@ -728,6 +728,35 @@
   gap: 4px;
 }
 
+/* The check, or the question before it (#1791): a row of its own. */
+.arabic__say-check {
+  flex-basis: 100%;
+}
+
+/* Before a take it holds nothing and takes no room, and still listens. */
+.arabic__say-check:empty {
+  position: absolute;
+}
+
+.arabic__ask {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+}
+
+.arabic__ask p {
+  margin: 0;
+}
+
+.arabic__ask-answers {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
 .arabic__check .arabic__note {
   margin: 0;
   font-size: var(--text-md);

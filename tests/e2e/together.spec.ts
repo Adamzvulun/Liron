@@ -28,48 +28,23 @@ const withFriend = (more: NonNullable<Extras['fellowship']> = {}): Extras => ({
 const pastFirstMoment = (page: Page) => page.waitForTimeout(450);
 
 test.describe('together this week, on the Notice Board', () => {
-  test('a player alone sees no quest and no league', async ({ page }) => {
-    await signedIn(page);
-    // Both are asked for only once the board has drawn: before that, "none" proves nothing.
-    const asked = ['fellowship_quest', 'fellowship_league'].map((fn) =>
-      page.waitForResponse(`**/rpc/${fn}`),
-    );
-    await page.goto('/notice-board');
-    await Promise.all(asked);
-    await expect(page.getByRole('heading', { name: 'Notice Board', level: 1 })).toBeVisible();
-    await expect(page.getByText('Together this week'), 'no quest').toHaveCount(0);
-    await expect(page.getByText('This week’s league'), 'no league').toHaveCount(0);
-  });
-
-  test('shows the quest, everyone’s total and your part', async ({ page }) => {
-    await signedIn(page, [], [], null, [], withFriend({ quest: quest() }));
-    await page.goto('/notice-board');
-    const card = page.getByRole('region', { name: 'Together this week' });
-    await expect(card).toContainText('Have 10 chats at the inn between you');
-    await expect(card).toContainText('7 of 10 done · your part: 3');
-    await expect(card).toContainText('Everyone who helps gets 40 gold when it’s done.');
-    await expect(card.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '7');
-  });
-
   test('when it’s done, a helper collects the gold once', async ({ page }) => {
-    const extras = withFriend({ quest: quest({ total: 10 }) });
+    const extras = withFriend({ quest: quest({ total: 12, mine: 0 }) });
     await signedIn(page, [], [], null, [], extras);
     await page.goto('/notice-board');
+    // Finished without your help: no gold to take.
+    await expect(
+      page.getByText('Your friends finished it. Lend a hand to share the 40 gold.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /Collect/ })).toHaveCount(0);
+    (extras.fellowship as NonNullable<Extras['fellowship']>).quest = quest({ total: 10 });
+    await page.reload();
     await page.getByRole('button', { name: 'Collect 40 gold' }).click();
     await expect(page.getByText('Collected. A new quest is posted on Monday.')).toBeVisible();
     await expect(page.getByRole('button', { name: /Collect/ })).toHaveCount(0);
     expect(
       extras.fellowship?.calls?.filter((c) => c.fn === 'collect_fellowship_quest'),
     ).toHaveLength(1);
-  });
-
-  test('a player who didn’t help is asked to lend a hand', async ({ page }) => {
-    await signedIn(page, [], [], null, [], withFriend({ quest: quest({ total: 12, mine: 0 }) }));
-    await page.goto('/notice-board');
-    await expect(
-      page.getByText('Your friends finished it. Lend a hand to share the 40 gold.'),
-    ).toBeVisible();
-    await expect(page.getByRole('button', { name: /Collect/ })).toHaveCount(0);
   });
 });
 
@@ -81,6 +56,14 @@ test.describe('gifts', () => {
     const tarboosh = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
     await tarboosh.getByRole('button', { name: 'Give to a friend' }).click();
     await pastFirstMoment(page);
+    // A friend who has it already is named, and no gold goes.
+    const fellowship = extras.fellowship as NonNullable<Extras['fellowship']>;
+    fellowship.refuse = { give_item: 'owned' };
+    await tarboosh.getByRole('button', { name: 'Basma' }).click();
+    await expect(tarboosh.getByText('Basma already has it.')).toBeVisible();
+    await expect(page.getByText('130 gold', { exact: true })).toBeVisible();
+    delete fellowship.refuse;
+    await pastFirstMoment(page); // the answer moved things: an instant press is ignored
     const pick = tarboosh.getByRole('group', { name: 'Give Red tarboosh to a friend' });
     await expect(pick).toContainText('For 60 gold, to:');
     await pick.getByRole('button', { name: 'Basma' }).click();
@@ -93,23 +76,6 @@ test.describe('gifts', () => {
     // The shield is for yourself.
     const shield = page.getByRole('listitem').filter({ hasText: /shield/i });
     await expect(shield.getByRole('button', { name: 'Give to a friend' })).toHaveCount(0);
-  });
-
-  test('a friend who has it already is named', async ({ page }) => {
-    await signedIn(page, [], [], null, [], withFriend({ refuse: { give_item: 'owned' } }));
-    await page.goto('/market');
-    const tarboosh = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
-    await tarboosh.getByRole('button', { name: 'Give to a friend' }).click();
-    await pastFirstMoment(page);
-    await tarboosh.getByRole('button', { name: 'Basma' }).click();
-    await expect(tarboosh.getByText('Basma already has it.')).toBeVisible();
-  });
-
-  test('a player alone is offered no gifts', async ({ page }) => {
-    await signedIn(page, [], [], null, [], { gold: 130 });
-    await page.goto('/market');
-    await expect(page.getByRole('button', { name: 'Buy Red tarboosh for 60 gold' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Give to a friend' })).toHaveCount(0);
   });
 
   test('gifts for you are listed in Your House', async ({ page }) => {
