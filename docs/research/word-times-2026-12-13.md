@@ -6,7 +6,7 @@
 
 ## What was run
 
-- **The script:** `scripts/song-words.ts`, a one-off, by hand, not part of the live path. For each song, Gemini gets the video and the song's own saved lines, numbered. It answers with each word as sung and its start, MM:SS.s. The listen uses the same model (`gemini-3.8-flash`), clip and media resolution as `api/song.ts`.
+- **The script:** `scripts/song-words.ts`, a one-off, by hand, not part of the live path, and removed in #1818 (`git show d2876dec:scripts/song-words.ts` brings it back). For each song, Gemini gets the video and the song's own saved lines, numbered. It answers with each word as sung and its start, MM:SS.s. The listen uses the same model (`gemini-3.8-flash`), clip and media resolution as `api/song.ts`.
 - **The songs:** 3 ready songs on `waymark-dev` that have lyrics behind them (two from LRCLIB and one from Tarab), with 67 lines and 335 words. Their ids and lyrics stay out of git.
 - **No word-level truth:** we don't have word timings for any song. Each word is checked against the line times we saved instead. Those line times are themselves a median 0.31 s off LRCLIB's (the songs eval, #525).
 - **The cost:** 75,686 tokens in all, about $0.09, with 25–44 s per listen.
