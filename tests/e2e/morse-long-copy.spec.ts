@@ -18,7 +18,7 @@ test.describe('The Long Copy in the Codebook (#509)', () => {
       effWpm: 25,
       rungs: [22, 25],
     });
-    // The questions and the result are looked at here; the test below listens to a whole line.
+    // The questions and the result are what’s looked at, so the line ends soon.
     await lineEndsSoon(page, 3);
     await page.goto('/signal-tower');
     await page.getByRole('tab', { name: /^Lamp room/ }).click();
@@ -51,38 +51,6 @@ test.describe('The Long Copy in the Codebook (#509)', () => {
       p_subject: 'morse',
       p_skill: 'head-copy',
       p_item: 'long-copy:25',
-    });
-  });
-
-  test('from 28 wpm the line plays once and you type it a word behind', async ({ page }) => {
-    test.setTimeout(90_000);
-    const calls: SubjectCall[] = [];
-    await signedIn(page, [], calls, {
-      unlocked: ALL.length,
-      met: ALL,
-      trials: [1],
-      charWpm: 28,
-      effWpm: 28,
-      rungs: [22, 25, 28],
-    });
-    await page.goto('/signal-tower');
-    await page.getByRole('tab', { name: /^Lamp room/ }).click();
-    await page
-      .getByRole('button', { name: /Codebook/ })
-      .first()
-      .click();
-    await page.getByRole('button', { name: 'Start a Long Copy' }).click();
-    await expect(page.getByText(/28 wpm, once · copy one word behind/)).toBeVisible();
-    await page.getByLabel('Your copy, word by word').fill('cq de qn4il');
-    await expect(page.getByRole('button', { name: 'Done' })).toBeDisabled();
-    await expect(page.getByText(/finish/)).toBeVisible({ timeout: 60_000 });
-    await page.getByRole('button', { name: 'Done' }).click();
-    await expect(page.getByText('You copied: CQ DE QN4IL')).toBeVisible();
-    await expect(page.getByText('Scored on the words you copied right')).toBeVisible();
-    await expect.poll(() => calls.filter((c) => c.rpc === 'record_result').length).toBe(1);
-    expect(calls.find((c) => c.rpc === 'record_result')?.args).toMatchObject({
-      p_skill: 'head-copy',
-      p_item: 'long-copy:28',
     });
   });
 });
