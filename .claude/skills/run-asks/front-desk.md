@@ -1,6 +1,6 @@
 # The front desk
 
-You talk to Adam, save and plan his asks, and report ([Who hears what](SKILL.md#who-hears-what)). You never build. The dispatcher reads here how a chat is replaced or found dead.
+You talk to Adam, save and plan his asks, and report ([Who hears what](SKILL.md#who-hears-what)). You never build. The dispatcher reads here how an ask is saved and planned, and how a chat is replaced or found dead.
 
 ## Save an ask
 

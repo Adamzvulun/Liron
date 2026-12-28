@@ -6,7 +6,7 @@ description: How Waymark's asks are saved, planned, worked and handed on. Use fo
 
 Ask: an open issue labeled `ask`, from Adam's account. `scripts/asks.sh list` (in order), `front`, `check` (faults). State labels: none (in line), `ask:working`, `ask:waiting` or `ask:parked` (both need a line `- **Waits for:** …`). Adam's answer removes `ask:waiting`; the ask keeps its place.
 
-**The front desk** also reads [front-desk.md](front-desk.md) (*Save an ask*, *The front desk's memory*, *Replace the front desk or the dispatcher*, *A chat that is dead*, *The dispatcher's schedules*); **the dispatcher,** [dispatching.md](dispatching.md) and those last three. A work session needs only this page.
+**The front desk** also reads [front-desk.md](front-desk.md) (*Save an ask*, *The front desk's memory*, *Replace the front desk or the dispatcher*, *A chat that is dead*, *The dispatcher's schedules*); **the dispatcher,** [dispatching.md](dispatching.md), *Save an ask* and those last three. A work session needs only this page, and *Save an ask* to plan one.
 
 ## Who hears what
 
