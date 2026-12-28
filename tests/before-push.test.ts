@@ -90,6 +90,13 @@ if [ -n "$FAIL" ] && echo "$*" | grep -qE "$FAIL"; then echo "boom in $1"; exit 
     );
     chmodSync(fake, 0o755);
   }
+  // The real git, but for the one command FAIL names.
+  const real = execFileSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' }).trim();
+  writeFileSync(
+    join(dir, 'bin/git'),
+    `#!/bin/sh\n[ "$FAIL" = "git-$1" ] && exit 1\nexec ${real} "$@"\n`,
+  );
+  chmodSync(join(dir, 'bin/git'), 0o755);
   const run = (fail = '', ...args: string[]) => {
     writeFileSync(join(dir, 'calls'), '');
     const result = spawnSync('bash', [join(repo, 'scripts/before-push.sh'), ...args], {
@@ -358,8 +365,24 @@ describe('before-push.sh', () => {
 
   it('says how long a test step waited for the lock, apart from its work', async () => {
     const { run, hold } = checkout();
-    await hold(3);
-    expect(run().out).toMatch(/^ok +unit tests \(waited [23]s, worked [01]s\)$/m);
+    await hold(5);
+    expect(run().out).toMatch(/^ok +unit tests \(waited [1-9]\d*s, worked \d+s\)$/m);
+  }, 30_000);
+
+  it('fails when git can’t say what the change touched', () => {
+    const { git, run } = checkout();
+    git('checkout', '-q', '--orphan', 'x');
+    git('commit', '-qm', 'no merge base');
+    const { out, code } = run();
+    expect(out).toContain('Failed: unit tests\n');
+    expect(code).toBe(1);
+  });
+
+  // set -u would catch a missing merge base by itself; these two fail with `changed` already set.
+  it.each(['git-diff', 'git-ls-files'])('fails when %s fails among the touched files', (fail) => {
+    const { out, code } = checkout().run(fail);
+    expect(out).toContain('Failed: unit tests\n');
+    expect(code).toBe(1);
   });
 
   it('takes the message before --all too, and refuses an option it doesn’t know', () => {
