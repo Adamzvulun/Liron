@@ -1,51 +1,17 @@
-import type { Page } from '@playwright/test';
-import { onChromium } from './engine.ts';
 import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { openStation } from './inn.ts';
 import { GREETINGS, signedIn } from './fake-supabase.ts';
+import { fakeMic, record, toSayIt } from './say-it.ts';
 
 // "Would they understand me?" (ADR 0014) in the coffee corner, with Chromium's fake microphone
-// (a beep) allowed without a prompt, and our function (api/understood.ts) faked.
-test.use({
-  permissions: ['microphone'],
-  launchOptions: onChromium({
-    args: [
-      '--use-fake-device-for-media-stream',
-      '--use-fake-ui-for-media-stream',
-      '--disable-best-effort-tasks', // as in playwright.config.ts, which this replaces
-    ],
-  }),
-});
+// and our function (api/understood.ts) faked. It is the press of a player who said no to sending
+// every recording (#1791, ask-once.spec.ts).
+test.use(fakeMic);
 
-/** From the coffee corner to its first Say it card, hearing on the way that only that card checks. */
-async function toSayIt(page: Page) {
-  await page.getByRole('button', { name: 'Meet the phrases' }).click();
-  // Meeting a phrase has the recorder but no check.
-  // Record comes where “Meet the phrases” was, on a phone: a player’s pause (#1412).
-  await pastDoubleTap(page);
-  await page.getByRole('button', { name: '● Record yourself' }).click();
-  await pastDoubleTap(page);
-  await page.getByRole('button', { name: '■ Stop' }).click();
-  await expect(page.getByRole('button', { name: '▶ You' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Would they understand me?' })).toBeHidden();
-  for (let i = 0; i < 14; i++) await page.getByRole('button', { name: 'Next' }).click();
-  await page.getByRole('button', { name: 'Start practice' }).click();
-  for (let i = 0; i < 15; i++) {
-    await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
-    await page.getByRole('button', { name: 'Next' }).click();
-  }
-  await expect(page.getByText('Say it · 1 of 15')).toBeVisible();
-}
-
-/** One take: Record (or Record again), a player's pause, Stop. */
-async function record(page: Page, name = '● Record yourself') {
-  await page.getByRole('button', { name }).click();
-  await pastDoubleTap(page);
-  await page.getByRole('button', { name: '■ Stop' }).click();
-}
+const SAID_NO = { recordings: { send_recordings: false } };
 
 test('sends a recording to Groq only when asked, and shows what it heard', async ({ page }) => {
-  await signedIn(page, [], [], null, GREETINGS);
+  await signedIn(page, [], [], null, GREETINGS, SAID_NO);
   // Our function, faked: it hears whatever the test says.
   const sent: { auth: string | null; type: string | null }[] = [];
   let answer: { status: number; json: object } = { status: 200, json: {} };
@@ -101,7 +67,7 @@ for (const [error, words] of [
   test(`${error}: the card says why, and still plays, checks again and is rated`, async ({
     page,
   }) => {
-    await signedIn(page, [], [], null, GREETINGS);
+    await signedIn(page, [], [], null, GREETINGS, SAID_NO);
     const refused: { status: number; json: object } = { status: 429, json: { error } };
     let answer = refused;
     await page.route('**/api/understood', (route) => route.fulfill(answer));
