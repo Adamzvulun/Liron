@@ -96,7 +96,7 @@ At most every three hours if something changed (#1824), `checkpoint.yml` runs ev
 ## Cost
 The limit of 25 minutes for each of the eight parts (`timing`: 20), and their number, are Adam’s to change (#1573, #1640). When the parts drift apart, set each of `PWTEST_SHARD_WEIGHTS` in `ci.yml` to the old weight × the parts’ average test-step time ÷ that part’s, over several full runs.
 
-On a pull request into `dev` the phone runs only the tests tagged `{ tag: '@phone' }`, and whole the files not judged yet (`WHOLE_ON_PHONE` in `playwright.config.ts`). A release and the checkpoint run every test on both (`PHONE_ALL=1`); only they list, so count, the accessibility checks ([ADR 0051](../decisions/0051-accessibility-checks-on-release.md)).
+On a pull request into `dev` the phone runs only the tests tagged `{ tag: '@phone' }`. A release and the checkpoint run every test on both (`PHONE_ALL=1`). Only they list the accessibility checks ([ADR 0051](../decisions/0051-accessibility-checks-on-release.md)), so a pull request’s count leaves them out.
 
 ### A browser test earns its place (#1804)
 A pull request runs **1,200 browser tests at most**, computer and phone together; `tests/phone-specs.test.ts` fails over that, and only Adam raises it. A feature brings one for its main way and one for each real loss or fault, on one device unless the screen decides; other questions are unit tests. The pull request says the seconds each adds. One stays or is added only as:

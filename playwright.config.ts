@@ -8,20 +8,8 @@ const PORT = Number(process.env.E2E_PORT ?? 4173);
  * On a pull request into `dev`, CI runs on the phone only the tests tagged `@phone`; a release PR
  * into `main`, the checkpoint on `dev` (both PHONE_ALL=1) and every local run run every test on
  * both devices (ADR 0005). `tests/phone-specs.test.ts` keeps this honest.
- *
- * These files aren't judged yet (#1804), so they still run whole on the phone.
- * shortcut: a list of whole files, to empty as each is judged and its tests are tagged.
  */
-export const WHOLE_ON_PHONE: string[] = [
-  'link-other-account',
-  'square-finds',
-  'stranger-at-the-gate',
-];
 const phoneAll = !process.env.CI || process.env.PHONE_ALL === '1';
-// Playwright matches `grep` against “project file describe title tags”.
-const phoneInPr = new RegExp(
-  ['@phone(?![\\w-])', ...WHOLE_ON_PHONE.map((name) => ` ${name}\\.spec\\.ts `)].join('|'),
-);
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -59,7 +47,7 @@ export default defineConfig({
         {
           name: 'phone',
           use: { ...devices['Pixel 7'] },
-          ...(!phoneAll && { grep: phoneInPr }),
+          ...(!phoneAll && { grep: /@phone(?![\w-])/ }),
         },
       ],
   // Tests run against the production build, like the deployed site.

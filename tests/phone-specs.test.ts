@@ -1,10 +1,9 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import ts from 'typescript';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { WHOLE_ON_PHONE } from '../playwright.config.ts';
 
 // The browser tests a pull request into `dev` runs (playwright.config.ts): counted from
 // Playwright's own listing, with CI's filters.
@@ -103,11 +102,8 @@ describe('the browser tests of a pull request', () => {
   const on = (project: string) => runs.filter((r) => r.project === project);
   const key = (r: Run) => `${r.file}:${r.line}`;
 
-  it('run on the phone the tagged tests and the files not judged yet, no others', () => {
-    const whole = new Set<string>(WHOLE_ON_PHONE);
-    const meant = on('desktop').filter(
-      (r) => r.tags.includes('phone') || whole.has(r.file.replace(/\.spec\.ts$/, '')),
-    );
+  it('run on the phone the tagged tests, no others', () => {
+    const meant = on('desktop').filter((r) => r.tags.includes('phone'));
     expect(on('phone').map(key).sort()).toEqual(meant.map(key).sort());
     expect(meant.length).toBeGreaterThan(0);
   });
@@ -127,11 +123,6 @@ describe('the browser tests of a pull request', () => {
 
   it(`are ${LIMIT} at most`, () => {
     expect(tooMany(runs.length)).toBe('');
-  });
-
-  it('name only files that exist as not judged', () => {
-    const specs = readdirSync(dir);
-    expect(WHOLE_ON_PHONE.filter((name) => !specs.includes(`${name}.spec.ts`))).toEqual([]);
   });
 });
 
