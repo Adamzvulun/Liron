@@ -210,6 +210,10 @@ test('Morse off and on again: the choice holds, one stays on, progress is as it 
     await press(last, true);
     await expect(last).toBeChecked();
     expect(server.saves).toHaveLength(before);
+    // It stays in the keyboard’s reach.
+    await last.focus();
+    await page.keyboard.press('Space');
+    await expect(last).toBeFocused();
   });
 
   await test.step('it holds after a reload, on the square and in the quests', async () => {
@@ -239,6 +243,8 @@ test('Morse off and on again: the choice holds, one stays on, progress is as it 
     'Step 4 of',
   );
   expect(progressWrites).toEqual([]);
+  // Asked again at the end: a save from the last switch would have arrived by now.
+  expect(server.saves.map((s) => s.p_subject)).toEqual(['morse', 'morse', 'morse']);
 });
 
 test('by keyboard alone: off in Settings, back to the square, followed again in the hall', async ({
