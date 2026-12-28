@@ -125,6 +125,11 @@ test('the skipped trials, passed from the journey in order: each pays, the lesso
   await toJourney(page);
   await openChapter(page, CH1);
 
+  // A skipped step is practice, not a replay.
+  await press(page, button(page, 'Play: Lamp U'));
+  await expect(page.getByText('Practice: your road stays where it is.')).toBeVisible();
+  await press(page, button(page, '← Your journey'));
+
   // A hurried double tap opens the trial and starts nothing.
   await expect(button(page, FACE_1)).toBeVisible();
   await button(page, FACE_1).dblclick();

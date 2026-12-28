@@ -273,6 +273,9 @@ test('the skipped trials, passed from the journey in order: each pays once, the 
   await page.goto('/caravanserai');
   await toJourney(page);
   await openRow(page, 1);
+  // Nothing unplayed is claimed: no “again”, and none of chapter 1’s story.
+  await expect(journey(page).getByRole('button', { name: /again/i })).toHaveCount(0);
+  await expect(journey(page)).not.toContainText(CHAPTER.milestones[0] ?? '');
 
   // A hurried double tap opens the trial and starts nothing.
   await expect(button(page, face(1))).toBeVisible();
@@ -306,6 +309,9 @@ test('the skipped trials, passed from the journey in order: each pays once, the 
   await press(page, button(page, '← Your journey'));
   await arrived(page);
   await openRow(page, 1);
+  await expect(
+    journey(page).getByRole('button', { name: chapterName(1), exact: true }),
+  ).toHaveAccessibleDescription(/^\d+ of \d+ steps done · the rest before your start$/);
   // Played now, so it is played “again”.
   await expect(button(page, `Play again: ${titleOf('trial:1')}`)).toBeVisible();
   await openRow(page, 2);

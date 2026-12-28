@@ -169,6 +169,9 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
       await page.getByRole('button', { name: 'Next' }).click();
     }
     await expect(page.getByText(/^\d+%$/)).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'The Painted Sign', exact: true }),
+    ).toBeFocused();
     await expect.poll(() => calls.some((c) => c.rpc === 'save_subject_state')).toBe(true);
     const saved = calls.find((c) => c.rpc === 'save_subject_state')?.args as {
       p_state: { guest: boolean; sessions: number };
