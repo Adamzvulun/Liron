@@ -111,7 +111,13 @@ describe('POST /api/partner (E15, ADR 0036)', () => {
   });
 
   it('asks once more after a failure or a line it can’t key, then gives up', async () => {
-    for (const first of [() => new Response('', { status: 500 }), () => groqSays('OK')]) {
+    for (const first of [
+      () => new Response('', { status: 500 }),
+      () => groqSays('OK'),
+      () => {
+        throw new DOMException('', 'TimeoutError');
+      },
+    ]) {
       let n = 0;
       const once = services({ groq: () => (n++ === 0 ? first() : groqSays('CAT IS FINE')) });
       expect((await json(await handle(request(), ENV, once.fetchFn))).body).toEqual({

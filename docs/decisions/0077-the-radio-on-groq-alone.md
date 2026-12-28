@@ -6,7 +6,7 @@
 The radio asked Google’s Gemini first and Groq after it ([ADR 0036](0036-ai-partner-first-slice.md), [0037](0037-ai-partner-answers-your-news.md)), and both left the free tier to be looked at again before friends join. Friends have joined. Gemini’s free tier may use prompts, and people may read them ([terms](https://ai.google.dev/gemini-api/terms)); Groq keeps no inference data by default, and abuse logs up to 30 days ([your data](https://console.groq.com/docs/your-data)).
 
 ## Decision
-- **Groq alone** (`qwen/qwen3.8-27b`), for the news and the answer. A failure, or a line that breaks the rules, is asked for once more; a rate limit stops at once. Then the operator’s script. No second company.
+- **Groq alone** (`qwen/qwen3.8-27b`), for the news and the answer. A failure, or a line it can’t key, is asked for once more (one the browser drops, such as one that says AI, goes straight to the script); a rate limit stops at once. Then the operator’s script. No second company.
 - **Time:** each try has 2.5 s, so both end inside the room’s 6 s, which the claim shares.
 - **The site’s ceiling** ([ADR 0041](0041-fair-shares-of-the-free-ai.md)) is **80** partner replies a day (was 500). Groq’s free day for this model is 100 requests (its headers, 2026-12-26), shared with the eval. The rule: ceiling × (1 + the share of second asks) ≤ 90; measured 0 of 12, so 80. Tokens: 80 × 334 ≈ 27,000, well under 200,000. Each player’s 40 stays.
 - **Gemini stays** for the regulars’ voices only ([ADR 0064](0064-the-regulars-speak-aloud.md)) and, with their own paid key, for songs ([ADR 0059](0059-songs-from-youtube.md)).

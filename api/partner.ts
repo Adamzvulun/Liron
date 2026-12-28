@@ -928,7 +928,7 @@ export async function handle(
     { role: 'system', content: ask.kind === 'radio-reply' ? REPLY_RULES : RADIO_RULES },
     { role: 'user', content: radioPrompt(ask) },
   ];
-  // A failure, or a line that breaks the rules, is asked for once more; then the script.
+  // A failure, or a line that can't be keyed, is asked for once more; then the script.
   for (let attempt = 0; attempt < 2; attempt++) {
     const said = await askGroq(GROQ_API_KEY, messages, fetchFn, GROQ_MODEL, false, RADIO_TRY_MS);
     if (said === 'busy') return fail('busy');
