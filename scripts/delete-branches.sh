@@ -97,7 +97,7 @@ look() {
   sed 's/^/  /' <<<"$places" >>"$tmp/busy"
 }
 
-# GitHub started no checkpoint for a merge made in the minute of a big delete (CI.md), so a delete
+# GitHub started no checkpoint for a merge made in the minute of a big delete (docs/archive/CI-2026-12-28.md), so a delete
 # waits for a quiet moment: 40 more looks, 30 seconds apart. Before the reads below, so they are
 # fresh. A run that starts between the last look and the delete can't be excluded.
 if [ -n "$real" ]; then

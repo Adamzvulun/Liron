@@ -20,6 +20,7 @@ import {
   openBehindIt,
   readOut,
   seen,
+  skipTo,
   turnsLate,
   watch,
 } from './opening.ts';
@@ -186,6 +187,7 @@ test.describe('every link shows the drawing, then the page', () => {
         const [url, words] = held;
         await (link.signedOut ? stranger : member)(page);
         await watch(page);
+        await page.clock.install();
         const late = await hold(page, url);
         await page.goto(link.path, { waitUntil: 'domcontentloaded' });
         await late.asked();
@@ -193,7 +195,10 @@ test.describe('every link shows the drawing, then the page', () => {
         if (words) await expect(page.locator('#root')).toContainText(words);
         await isUp(page);
         // It waits for as long as it takes, unlike for the square's picture (1.5 s).
-        await page.waitForTimeout(2_000);
+        // Two seconds more, without sitting them out: the page's timers run on by as much, and so
+        // does each of the drawing's style animations, from where it is.
+        await page.clock.runFor(2_000);
+        await skipTo(page, 2_000, true);
         await isUp(page);
         await late.arrive();
         await nothingBetween(page, link.content(page));
