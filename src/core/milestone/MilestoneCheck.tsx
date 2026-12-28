@@ -199,6 +199,10 @@ function Step({
             })
           }
         />
+        {/* Always there, so a screen reader hears the words come. Below, so no button moves. */}
+        <p className="ledger__note" role="status">
+          {saving && 'Saving…'}
+        </p>
       </>
     );
   const ready = answers.filter((a) => a !== undefined).length === STATEMENTS;

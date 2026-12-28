@@ -52,6 +52,8 @@ export function MilestoneProbe({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the probe is built once
   }, [api]);
   const q = questions?.[at];
+  // Nothing to ask and the save on its way: no words are coming, and no press is taken.
+  if (busy && !questions) return null;
   if (!questions || !q)
     return (
       <PlaceWait of="answer" className="milestone__note" onLeave={onSkip}>

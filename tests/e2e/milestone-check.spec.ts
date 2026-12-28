@@ -277,6 +277,59 @@ test.describe('the check, pressed in a hurry (#1700)', () => {
     expect(saved.map((r) => r.subject)).toEqual(['morse']);
   });
 
+  /** Holds every save of a check until it is let go. */
+  async function heldSaves(page: Page) {
+    const held: (() => void)[] = [];
+    await page.route('**/rest/v1/rpc/save_milestone_check', async (route) => {
+      await new Promise<void>((go) => held.push(go));
+      await route.fallback();
+    });
+    return held;
+  }
+
+  test('a guild with no words to ask, saved slowly, offers no press that does nothing (14)', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    const saved: Saved[] = [];
+    // The fake’s deck is empty here: the Caravanserai has nothing to ask and saves at once.
+    const check = await ledger(page, played, saved);
+    const held = await heldSaves(page);
+    await check.getByRole('button', { name: 'Take the check' }).click();
+    await statements(check, 'Signal Tower');
+    await expect(check.getByText(/The Long Copy/)).toBeVisible();
+    await leaveIt(check);
+    await statements(check, 'Caravanserai');
+    await expect.poll(() => held.length).toBe(1);
+    // LATE_AFTER_MS (src/core/ui/PlaceWait.tsx) and a little.
+    await page.clock.fastForward(11_000);
+    await expect(check.getByText('Setting out the words…')).toHaveCount(0);
+    await expect(check.getByRole('button', { name: /Leave|Try again/ })).toHaveCount(0);
+    for (const go of held.splice(0)) go();
+    await expect(check.getByText(/^Finished/)).toBeVisible();
+    expect(saved.map((r) => r.subject)).toEqual(['arabic']);
+  });
+
+  test('a slow save says “Saving…”, and the keyboard keeps its place (14)', async ({ page }) => {
+    const { check, kicker } = await atTheWords(page);
+    const held = await heldSaves(page);
+    const saving = check.getByRole('status').filter({ hasText: 'Saving…' });
+    for (let n = 1; n < 6; n++) {
+      await expect(kicker).toHaveText(`Read · ${n} of 6`);
+      await (await right(check)).click();
+      await aMoment(page);
+    }
+    await expect(saving).toHaveCount(0);
+    const last = await right(check);
+    await last.press('Enter');
+    await expect(saving).toBeVisible();
+    await expect(last).toBeFocused();
+    if (process.env.SHOT_SAVING) await page.screenshot({ path: process.env.SHOT_SAVING });
+    for (const go of held.splice(0)) go();
+    await expect(check.getByText(/^Finished/)).toBeVisible();
+    await expect(saving).toHaveCount(0);
+  });
+
   test('Enter on a choice answers one word, and the keyboard keeps its place (14)', async ({
     page,
   }) => {
