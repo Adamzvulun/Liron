@@ -15,7 +15,7 @@ on:
   # A change to the backup itself runs it, so a broken change shows the same day.
   # Every release's notes change the last line here, so pushing them to the release's branch takes a
   # fresh backup before it goes live (docs/process/DEPLOY.md; sessions can't start a run by hand).
-  # Last release: 2.9.2
+  # Last release: 2.10.0
   push:
     branches: [dev, 'claude/release-*']
     paths:
