@@ -4,7 +4,7 @@ import characters from '../../content/morse/characters.json' with { type: 'json'
 import { listenForMorse, morseRuns, signedIn, type SubjectCall } from './fake-supabase.ts';
 import { MORSE_ROAD, morseSeed } from '../../src/subjects/morse/road.ts';
 
-// Review item 7, Morse half: copy each run right or wrong on purpose, reading what played from
+// Review item 7, Morse half: copy each run right on purpose, reading what played from
 // the tones the page schedules, and check the gate (two runs in a row at 90%) end to end.
 
 const DIT = 1.2 / 20; // seconds, at the lessons' 20 wpm character speed
@@ -12,11 +12,8 @@ const BY_CODE = new Map(characters.items.map((i) => [i.data.code, i.data.char]))
 /** Lesson 1 with K and M met, so Begin goes straight to a run (never a warm-up at lesson 1). */
 const LESSON_1 = { unlocked: 2, met: ['K', 'M'] };
 
-/**
- * Starts a short run with the named button and copies every character right, or copies nothing.
- * (Swapping K and M isn't a clean fail: the scorer aligns copies, so some swaps still line up.)
- */
-async function run(page: Page, start: 'Begin' | 'Next run', right: boolean) {
+/** Starts a short run with the named button and copies every character right. */
+async function run(page: Page, start: 'Begin' | 'Next run') {
   const before = (await morseRuns(page, DIT)).length;
   // Held from here: the pause after the line, when the last keys still count, ends when this says.
   await page.clock.pauseAt(Date.now() + 60_000 * (before + 1));
@@ -29,15 +26,14 @@ async function run(page: Page, start: 'Begin' | 'Next run', right: boolean) {
     played.every((c) => LESSON_1.met.includes(c)),
     played.join(' '),
   ).toBe(true);
-  if (right)
-    for (const c of played)
-      await page
-        .locator('.lesson__key', { hasText: new RegExp(`^${c.replace(/[.?/]/, '\\$&')}$`) })
-        .click();
+  for (const c of played)
+    await page
+      .locator('.lesson__key', { hasText: new RegExp(`^${c.replace(/[.?/]/, '\\$&')}$`) })
+      .click();
   // The line’s end is real; the 1.2 s after it is played on the page’s clock, once it has begun.
   await expect(async () => {
     await page.clock.runFor(1200);
-    await expect(page.locator('.lesson__pct')).toHaveText(right ? '100%' : '0%', { timeout: 100 });
+    await expect(page.locator('.lesson__pct')).toHaveText('100%', { timeout: 100 });
   }).toPass({ intervals: [100], timeout: 20_000 });
   await page.clock.resume();
 }
@@ -66,12 +62,12 @@ test.describe('the Koch gate (review item 7)', () => {
     await signedIn(page, [], calls, LESSON_1);
     await page.goto('/signal-tower?open=koch&run=short');
 
-    await run(page, 'Begin', true);
+    await run(page, 'Begin');
     await expect(page.getByLabel('1 of 2 runs at 90%')).toBeVisible();
     await expect(page.getByText('One more run at 90% lights the next lamp.')).toBeVisible();
     await expect.poll(() => lastState(calls)?.recent).toEqual([1]);
 
-    await run(page, 'Next run', true);
+    await run(page, 'Next run');
     await expect(page.getByText('Two in a row! U is next.')).toBeVisible();
     await expect.poll(() => lastState(calls)?.unlocked).toBe(3);
     expect(lastState(calls)?.recent).toEqual([]);

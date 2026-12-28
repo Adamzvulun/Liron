@@ -4,8 +4,9 @@ import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 import { ditSeconds, schedule } from '../../src/subjects/morse/timing.ts';
 
 // The Radio Room on the air (E16): after the Far Station, operators call CQ each day. Keying a
-// whole contact right is too slow for a test, so this checks the door, setting up your station,
-// who's calling, QRS, the operator's own AGN, and a contact that misses the log.
+// whole contact right is too slow for a test, so this checks setting up your station, who's
+// calling, that the AI is named, QRS, the operator's own AGN, a contact that misses the log, and
+// a sign-off when the AI never answers.
 const KOCH = 'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X';
 const operator = {
   unlocked: 41,
