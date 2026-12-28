@@ -27,6 +27,7 @@ const TYPED =
  * there either (a held Enter on Close opened the panel again). The first fresh press takes this off.
  */
 let spaceHeldBack = false;
+let spaceDown = false;
 /** The last key pressed, forgotten at a click. */
 let lastKey = '';
 if (typeof document !== 'undefined') {
@@ -34,12 +35,14 @@ if (typeof document !== 'undefined') {
     'keydown',
     (e) => {
       lastKey = e.key;
+      if (e.key === ' ') spaceDown = true;
       // What a key closes wasn't closed by a tap. And a press by key ends a double tap, as a tap
       // elsewhere does. Its keydown says so, not its click: a script's click looks the same.
       lastTap = closedBy = null;
     },
     true,
   );
+  document.addEventListener('keyup', (e) => e.key === ' ' && (spaceDown = false), true);
   document.addEventListener('pointerdown', () => (lastKey = ''), true);
 }
 /** The last click of a finger or mouse, and the one a dialog closed by. */
@@ -132,6 +135,8 @@ export function guardButtons(e: { target: EventTarget }) {
 export function guardPage(heldOnly = false) {
   heard = heldOnly ? '' : lastKey;
   if (!heldOnly) changedAt = now();
+  // A Space clicks when let go: one held across the change clicks nothing (#1708).
+  if (spaceDown) spaceHeldBack = true;
   // Added once however many close: the same functions.
   document.addEventListener('keydown', pageDown);
   document.addEventListener('keyup', pageUp);
