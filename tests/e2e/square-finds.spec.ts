@@ -415,6 +415,16 @@ test('the line moves no button under the way on: Instant Recognition (#1414, 99)
   const said = page.getByText('Daily contract done: +10 gold.');
   await expect(said).toBeVisible();
   await movesNoButton(said);
+
+  // The next round’s save pays nothing, and its result doesn’t repeat the line.
+  await page.unroute('**/rest/v1/rpc/save_session_on');
+  await page.clock.runFor(1000); // the double-tap guard
+  await page.getByRole('button', { name: 'Play again' }).click();
+  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+  await page.getByRole('button', { name: 'K', exact: true }).click();
+  await roundOver(page);
+  await expect(page.getByRole('button', { name: /^Next: / })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/contract done/)).toHaveCount(0);
 });
 
 test('a contract paid with no result up isn’t said on the next door’s (#1414, 99)', async ({
@@ -444,20 +454,27 @@ test('a round that pays a contract says so on its result (#1414, 99)', async ({ 
   await signedIn(page, [], [], { unlocked: 2, met: ['K', 'M'], runs: 1 });
   // The database pays a finished contract inside the round’s own save, and names it there.
   await payContract(page);
+  // Its answer is held until the result is up.
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route('**/rest/v1/rpc/save_session_on', async (route) => {
+    await held;
+    await route.fallback();
+  });
   await page.goto('/');
   await go(page, '/signal-tower?open=koch&run=short');
   await page.getByRole('button', { name: 'Begin' }).click();
   for (const c of 'KMKMKK')
     await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
+  // The line’s place is there before its words, so a screen reader says them as they come.
+  const place = page.locator('.lesson__card p[role="status"]:empty');
+  await expect(place).toHaveCount(1, { timeout: 20_000 });
+  const before = await place.elementHandle();
+  answer();
   const said = page.getByText('Daily contract done: +10 gold.');
-  await expect(said).toBeVisible({ timeout: 20_000 });
+  await expect(said).toBeVisible();
+  expect(await said.evaluate((line, empty) => line === empty, before)).toBe(true);
   await movesNoButton(said);
-  const next = page.getByRole('button', { name: 'Next run' });
-  // The next run’s result doesn’t repeat it.
-  await page.unroute('**/rest/v1/rpc/save_session_on');
-  await page.waitForTimeout(500); // the double-tap guard
-  await next.click();
-  await expect(said).toHaveCount(0);
 });
 
 // --------------------------------------------------------- H: late finds (#1414, 25 Dec)
