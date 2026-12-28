@@ -566,6 +566,9 @@ exec ${real} "$@"`,
       ['.claude/hooks/lead-guard.sh'],
       ['supabase/migrations/1.sql'],
       ['supabase/tests/a.test.ts'],
+      ['.github/workflows/db-migrate.yml'],
+      ['.github/workflows/backup.yml'],
+      ['.github/workflows/tarab.yml'],
     ])('takes today’s way for %s', (...files) => {
       piece(...files);
       todays();
@@ -619,6 +622,15 @@ exec ${real} "$@"`,
       answer('sent-back', 'CHANGES NEEDED\n');
       expect(ready()).toEqual(refused('NOT READY: the reviewer asked for changes'));
       expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+    });
+
+    it('takes today’s way from a checkout at another commit', () => {
+      piece('src/a.ts');
+      git('checkout', '-q', '--detach', 'dev');
+      write('docs/b.md');
+      git('add', '-A');
+      git('commit', '-qm', 'elsewhere');
+      todays();
     });
 
     it('takes no words for it: only the files', () => {
