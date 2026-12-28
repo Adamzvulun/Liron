@@ -9,7 +9,7 @@ import { preparedDatabase } from './database.ts';
 
 const id = (n: number) => `00000000-0000-0000-0000-0000000000${n.toString(16).padStart(2, '0')}`;
 const PLAYERS = [1, 2, 3, 4, 5, 6, 7, 8].map(id);
-const [A, B] = PLAYERS as [string, string];
+const [A, B, C] = PLAYERS as [string, string, string];
 /** Later than the row the migration made: time never goes back. */
 const BASE = Date.parse('2100-01-01T00:00:00Z');
 const at = (seconds: number) => new Date(BASE + seconds * 1000).toISOString();
@@ -119,6 +119,25 @@ describe('who gets a check', () => {
     await pool(10, 30 * MINUTE - 2);
     expect(await ask(A, 30 * MINUTE - 1)).toBe(-4);
     expect(await ask(A, 30 * MINUTE)).toBeGreaterThanOrEqual(0);
+  });
+
+  it('lets each of two use half of 90, counted over 24 hours', async () => {
+    for (let i = 0; i < 44; i++) await ask(A, 0);
+    const later = 86_400 - 100;
+    await pool(30, later);
+    expect(await ask(B, later)).toBe(29);
+    expect(await ask(A, later + 1)).toBe(28); // 44 x 2 < 90
+    expect(await ask(A, later + 2)).toBe(-4); // 45 x 2 = 90
+  });
+
+  it('counts only the checks of those who are there', async () => {
+    await asks(A, 60, 0);
+    // Over 30 minutes on, A is gone. B uses 45 while there is plenty, C one.
+    await pool(90, 2000);
+    await asks(B, 45, 2000);
+    await ask(C, 2045);
+    await pool(30, 2046);
+    expect(await ask(B, 2047)).toBe(-4); // 45 x 2 = 90, and A's 60 don't raise it
   });
 
   it('counts a refused ask as being there, and keeps one such row a player', async () => {

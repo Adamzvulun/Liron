@@ -72,7 +72,6 @@ export function Compare({
 }
 
 const PROBLEMS: Record<SpeechProblem, string> = {
-  'daily-limit': 'That’s all of today’s checks. Judge it by ear; more tomorrow.',
   'site-limit': 'Today’s checks are used up for everyone. Compare by ear; more tomorrow.',
   'others-first':
     'Others are practicing too, and today’s last checks go to them first. Compare by ear for now, and try again later.',

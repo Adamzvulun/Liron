@@ -6,7 +6,6 @@
 
 /** Why a check didn't give a transcript; the codes api/understood.ts answers with. */
 export type SpeechProblem =
-  | 'daily-limit'
   | 'site-limit'
   | 'others-first'
   | 'busy'
@@ -38,7 +37,6 @@ export interface SpeechSource {
 }
 
 const KNOWN: readonly SpeechProblem[] = [
-  'daily-limit',
   'site-limit',
   'others-first',
   'busy',

@@ -16,7 +16,7 @@ create table public.speech_pool (
 alter table public.speech_pool enable row level security;
 revoke all on public.speech_pool from anon, authenticated;
 
--- The players' asks of the last 24 hours: every check given, and one refused ask a player, which
+-- The players' asks, each kept until the first ask after 24 hours: every check given, and one refused ask a player, which
 -- only says they are there.
 create table public.speech_asks (
   id bigint generated always as identity primary key,
@@ -37,8 +37,8 @@ language sql immutable set search_path = '' as $$
     when 'speech' then 90
     -- Groq qwen/qwen3.8-27b: 100 requests a day (its headers, 2026-12-26), a second ask at most.
     when 'partner' then 80
-    -- Groq openai/gpt-oss-120b: 100 requests a day, a second ask at most (70 x 1.25 is 88), and
-    -- songs use the model as a fallback. Tokens: 70 x 800, well under 200,000.
+    -- Groq openai/gpt-oss-120b: 100 requests a day (70 x 1.25 is 88 if one line in four is asked
+    -- twice), and songs use the model as a fallback. Tokens: 70 x 800, well under 200,000.
     when 'chat' then 70
     -- Gemini 3.8 Flash TTS on the free tier answered 11 calls on 2026-12-10 (Lite wasn't
     -- measured, so it is only a fallback, not counted): the ceiling is what was measured.

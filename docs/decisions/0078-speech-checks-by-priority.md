@@ -19,7 +19,7 @@ Adam, 2026-12-26: “Let it be based on priority, so it’s not a hard 25 record
   3. The last 30: with others there (anyone who asked in the last 30 minutes, given or not), you get one if your checks of the last 24 hours × the players there is less than 90, or than the checks of all players there together + 1 if that is more. So whoever used fewest can always get one.
   4. Alone again for 30 minutes, the rest is yours.
 - **Two answers:** used up (`site-limit`) and others first (`others-first`). A 429 from Groq asking for a minute or more is `site-limit`, not “try again in a minute”, for speech and for the partner.
-- **The inn’s ceiling** ([ADR 0041](0041-fair-shares-of-the-free-ai.md)) is **70** a day (was 150): Groq gives its model 100 requests, a second ask at most (70 × 1.25 ≈ 88), and songs use it as a fallback.
+- **The inn’s ceiling** ([ADR 0041](0041-fair-shares-of-the-free-ai.md)) is **70** a day (was 150): Groq gives its model 100 requests; 70 × 1.25 ≈ 88 if one line in four is asked twice, and songs use it as a fallback.
 
 ## Turned down
 - **A count that starts again at midnight:** it would promise checks Groq doesn’t have.
@@ -29,4 +29,4 @@ Adam, 2026-12-26: “Let it be based on priority, so it’s not a hard 25 record
 - More than one site on one Groq account (the dev site and the live one) count apart but share Groq’s 100, so Groq can refuse first.
 - One player can use it all.
 - Checks come back only while nobody gets one.
-- The database keeps who asked for a check, and when, for 24 hours (`speech_asks`); it goes with the account. `speech_checks` and `song_checks` are no longer written.
+- The database keeps who asked for a check, and when, until the first ask after 24 hours (`speech_asks`); it goes with the account. `speech_checks` and `song_checks` are no longer written.
