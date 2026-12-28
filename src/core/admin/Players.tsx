@@ -262,8 +262,6 @@ export function Players({ active = true }: { active?: boolean }) {
   const [listTries, setListTries] = useState(0);
   const room = useContext(RoomContext);
   const [unknown, setUnknown] = useState<Marks>({});
-  /** Known to be deleted: no read brings them back, however late it was asked or answered. */
-  const deleted = useRef(new Set<string>());
   // Leaving their page forgets them: Forward must not bring a deleted player back.
   const [opened, setOpened] = useState(id);
   if (opened !== id) {
@@ -281,7 +279,7 @@ export function Players({ active = true }: { active?: boolean }) {
     void Promise.resolve(supabase.rpc('admin_players')).then(({ data, error }) => {
       if (error || !data) failed();
       else if (live) {
-        setList((data as Player[]).filter((p) => !deleted.current.has(p.id)));
+        setList(data as Player[]);
         setUnknown({});
       }
     }, failed);
@@ -365,7 +363,6 @@ export function Players({ active = true }: { active?: boolean }) {
             setUnknown((m) => ({ ...m, [id]: undefined }));
             // Keep the list true without a reload: a deleted player leaves it, a switch flips its flag.
             const banned = action === 'ban';
-            if (action === 'delete') deleted.current.add(id);
             setOpen(action === 'delete' ? shown : { ...shown, banned });
             setList((l) =>
               Array.isArray(l)

@@ -302,6 +302,8 @@ export function Requests({
     setFailed(false);
     setFocus({ id: 'req-heading' });
     const drop = () => setRows((r) => (Array.isArray(r) ? r.filter((x) => x.id !== id) : r));
+    /** Its Accept is under way or answered: the card, and what it says, are Accept’s. */
+    const accepting = () => latest.current[id] === 'sending' || isDone(latest.current[id]);
     /** Cleared, though not by an answer to this press. */
     const cleared = () => {
       // An unanswered Accept cleared it: say so, or the card would be kept as still waiting.
@@ -310,13 +312,16 @@ export function Requests({
         setFocus({ id: `req-name-${id}` });
         return;
       }
-      put(id, undefined);
-      drop();
+      if (!accepting()) {
+        put(id, undefined);
+        drop();
+      }
       // Declined elsewhere: show what is really there. The card is gone even if that read fails.
       refresh(false);
     };
     declineRequest(client, id, waiting())
       .then(() => {
+        if (accepting()) return;
         put(id, undefined);
         drop();
       })

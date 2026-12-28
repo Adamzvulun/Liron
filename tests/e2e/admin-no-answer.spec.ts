@@ -924,6 +924,49 @@ test.describe('a lost or missing answer', () => {
     ).toContainText(UNSURE, { useInnerText: true });
   });
 
+  test('“Invite sent.” stays, however a Decline sent before it ends', async ({ page }) => {
+    await listed(page, true);
+    const rows = ['Ann', 'Ben', 'Cat'].map((name) => ({ ...asker, id: name, name }));
+    const invited = new Set<string>();
+    await page.route('**/rest/v1/rpc/admin_requests', (route) =>
+      route.fulfill({ json: rows.filter((r) => !invited.has(r.id)) }),
+    );
+    await page.route('**/api/admin', (route) => {
+      invited.add((route.request().postDataJSON() as { id: string }).id);
+      return route.fulfill({ json: { ok: true } });
+    });
+    const held: Route[] = [];
+    await page.route('**/rest/v1/rpc/admin_decline_request', (route) => {
+      held.push(route);
+    });
+    const panel = await open(page, 'People');
+    const ends = {
+      // Cleared already, as the database says it.
+      Ann: (r: Route) => r.fulfill({ status: 404, json: { message: 'no such request' } }),
+      // Lost: the list, read again, no longer has it.
+      Ben: (r: Route) => r.abort(),
+      // Taken by the database after the invite had read the request.
+      Cat: (r: Route) => r.fulfill({ json: null }),
+    };
+    for (const [name, end] of Object.entries(ends)) {
+      await pastDoubleTap(page);
+      await panel.getByRole('button', { name: `Decline ${name}` }).click();
+      const sent = page.waitForRequest('**/rpc/admin_decline_request');
+      await answer(page, 'Yes, decline');
+      await sent;
+      await pastDoubleTap(page);
+      await panel.getByRole('button', { name: `Accept ${name}` }).click();
+      const card = panel.getByRole('listitem').filter({ hasText: name });
+      await expect(card.getByText('Invite sent.')).toBeVisible();
+      const ended = page.waitForResponse('**/rpc/admin_decline_request').catch(() => null);
+      await end(held.at(-1) as Route);
+      if (name !== 'Ben') await ended;
+      // Nothing marks an answer taken in: give a wrong one time to draw.
+      await page.waitForTimeout(500);
+      await expect.soft(card.getByText('Invite sent.'), `${name}’s card stays`).toBeVisible();
+    }
+  });
+
   test('the keeper’s code that is never answered stops “Checking…”', async ({ page }) => {
     await atAal1(page, [{ id: 'f1', factor_type: 'totp', status: 'verified' }]);
     await page.route('**/auth/v1/factors/f1/challenge', (route) =>

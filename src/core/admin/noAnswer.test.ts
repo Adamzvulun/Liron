@@ -122,4 +122,18 @@ describe('Decline, Mark as fixed, the switches and the code (#1415)', () => {
     expect(said).toBe('noAnswer');
     vi.useRealTimers();
   });
+  it('lets a right code in when the session refresh is never answered', async () => {
+    vi.useFakeTimers();
+    const client = {
+      auth: {
+        mfa: { challengeAndVerify: async () => ({ error: null }) },
+        refreshSession: () => new Promise(() => {}),
+      },
+    };
+    let said: unknown = 'waiting';
+    void verifyCode(client as unknown as MfaClient, 'f', '123456').then((v) => (said = v));
+    await vi.advanceTimersByTimeAsync(WAIT_MS);
+    expect(said).toBe(true);
+    vi.useRealTimers();
+  });
 });

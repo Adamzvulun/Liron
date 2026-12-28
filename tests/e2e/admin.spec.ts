@@ -815,6 +815,7 @@ test('a player’s page switches access off and deletes after the name is typed'
 }) => {
   await asking(page, true);
   let banned = false;
+  let deleted = false;
   await page.route('**/rest/v1/rpc/admin_players', (route) =>
     route.fulfill({
       json: [
@@ -829,7 +830,7 @@ test('a player’s page switches access off and deletes after the name is typed'
           gems: 1,
           banned,
         },
-      ],
+      ].filter(() => !deleted),
     }),
   );
   await page.route('**/rest/v1/rpc/admin_player_progress', (route) => route.fulfill({ json: [] }));
@@ -840,6 +841,7 @@ test('a player’s page switches access off and deletes after the name is typed'
       body: route.request().postData() ?? '',
     });
     banned = true;
+    deleted = !!route.request().postData()?.includes('"delete"');
     return route.fulfill({ json: { ok: true } });
   });
   await page.goto('/admin');
