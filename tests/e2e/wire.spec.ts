@@ -3,6 +3,7 @@ import { codeFor } from '../../src/subjects/morse/code.ts';
 import { expect, test } from './fixtures.ts';
 import { fakeSession, friendCard, signedIn, type Extras } from './fake-supabase.ts';
 import { wireRelay } from './fake-realtime.ts';
+import { keyExact } from './key-text.ts';
 
 // The wire: live Morse between friends (task 3.6, #331; ADR 0046). Two pages share one fake
 // Realtime relay, each signed in as one of two friends: what one keys, the other hears and reads. Who may join is tested in the
@@ -63,6 +64,60 @@ async function key(page: Page, ms: number, gap: number) {
   await page.waitForTimeout(ms);
   await page.keyboard.up(' ');
   await page.waitForTimeout(gap);
+}
+
+/** Listens in on the friend’s tone (760 Hz), before the page is opened. */
+async function hearFriendTone(page: Page) {
+  await page.addInitScript(() => {
+    const tones: { level: AudioParam; osc: AudioNode; off?: boolean }[] = [];
+    Object.assign(window, { friendTones: tones });
+    const connect = AudioNode.prototype.connect as (...a: unknown[]) => AudioNode;
+    AudioNode.prototype.connect = function (this: AudioNode, ...a: unknown[]) {
+      if (
+        this instanceof OscillatorNode &&
+        this.frequency.value === 760 &&
+        a[0] instanceof GainNode
+      )
+        tones.push({ level: a[0].gain, osc: this });
+      return connect.apply(this, a);
+    } as typeof AudioNode.prototype.connect;
+    const stop = OscillatorNode.prototype.stop;
+    OscillatorNode.prototype.stop = function (this: OscillatorNode, when?: number) {
+      for (const t of tones) if (t.osc === this) t.off = true;
+      stop.call(this, when);
+    };
+  });
+}
+
+/** Is the friend’s tone sounding now? */
+const toneSounds = (page: Page) =>
+  page.evaluate(() =>
+    (window as unknown as { friendTones: { level: AudioParam; off?: boolean }[] }).friendTones.some(
+      (t) => !t.off && t.level.value > 0.01,
+    ),
+  );
+
+/** Where the friend’s newest mark ends on their strip, of 1000: there, it is still running. */
+const markEnd = (page: Page) =>
+  page
+    .locator('.wire__theirs .send__strip rect')
+    .evaluateAll((marks) =>
+      Math.max(
+        0,
+        ...marks.map((m) => Number(m.getAttribute('x')) + Number(m.getAttribute('width'))),
+      ),
+    );
+
+/** The friend’s key is down here: heard, and drawn up to now. */
+async function friendHolds(page: Page) {
+  await expect.poll(() => toneSounds(page)).toBe(true);
+  await expect.poll(() => markEnd(page)).toBeGreaterThan(990);
+}
+
+/** No tone, and no mark still running. Soft: what comes after is its own question. */
+async function friendLetGo(page: Page, after: string) {
+  await expect.soft.poll(() => toneSounds(page), `no tone ${after}`).toBe(false);
+  await expect.soft.poll(() => markEnd(page), `no running mark ${after}`).toBeLessThan(950);
 }
 
 test.describe('the wire', () => {
@@ -170,6 +225,88 @@ test.describe('the wire', () => {
     expect(relay.sent.filter((m) => m.event === 'bye')).toHaveLength(1);
     await a.context().close();
     await b.context().close();
+  });
+
+  test('a friend who hangs up with the key down leaves no tone behind (#1662)', async ({
+    browser,
+  }) => {
+    test.setTimeout(90_000);
+    const relay = wireRelay();
+    const a = await (await browser.newContext()).newPage();
+    const b = await (await browser.newContext()).newPage();
+    await hearFriendTone(a);
+    await openLine(a, relay);
+    await openLine(b, relay, asBasma, 'Adam');
+    const heard = a.getByTestId('wire-heard');
+    const hangUpHolding = async (after: string) => {
+      await expect(a.getByText('Basma is on the line.')).toBeVisible({ timeout: 10_000 });
+      await expect(b.getByText('Adam is on the line.')).toBeVisible({ timeout: 10_000 });
+      await b.keyboard.down(' ');
+      await friendHolds(a);
+      await b.getByRole('button', { name: 'Hang up' }).click();
+      await b.keyboard.up(' ');
+      await expect(a.getByRole('status').filter({ hasText: 'Waiting for Basma' })).toBeVisible({
+        timeout: 4_000,
+      });
+      await friendLetGo(a, after);
+    };
+
+    await hangUpHolding('after they hang up');
+    // Back on the line, what they key is read as keyed.
+    await b.getByRole('button', { name: 'Open a line to Adam' }).click();
+    await expect(a.getByText('Basma is on the line.')).toBeVisible({ timeout: 10_000 });
+    await keyExact(b, 'PARIS', 80);
+    await expect.soft(heard, 'read right after coming back').toHaveText(/(^| )PARIS$/, {
+      timeout: 10_000,
+    });
+    await expect.soft.poll(() => toneSounds(a), 'quiet once the word is over').toBe(false);
+    // And a second time.
+    await hangUpHolding('after they hang up again');
+    await a.context().close();
+    await b.context().close();
+  });
+
+  // Basma as a voice on the relay, to drop the line under her key and to say two things at once.
+  test('a line dropping with their key down leaves no tone behind (#1662)', async ({ page }) => {
+    test.setTimeout(90_000);
+    const relay = wireRelay();
+    await hearFriendTone(page);
+    await openLine(page, relay);
+    await expect(page.getByRole('status').filter({ hasText: 'Waiting for Basma' })).toBeVisible();
+    const topic = relay.sent[0]?.topic.replace('realtime:', '') ?? '';
+    const say = (d: 0 | 1, t: number) => relay.say(topic, 'key', { d, t, u: BASMA });
+    say(0, -500);
+    say(1, 0);
+    await friendHolds(page);
+    relay.drop();
+    await expect(page.getByText('The line dropped. Reconnecting…')).toBeVisible();
+    await friendLetGo(page, 'after the line drops');
+
+    // The line comes back; her release never did. What she keys next is read as keyed.
+    await expect(page.getByText('Basma is on the line.')).toBeVisible({ timeout: 20_000 });
+    let t = 10_000;
+    for (const letter of 'PARIS') {
+      for (const element of codeFor(letter) ?? '') {
+        say(1, t);
+        t += element === '.' ? 80 : 240;
+        say(0, t);
+        t += 80;
+      }
+      t += 160;
+    }
+    await expect
+      .soft(page.getByTestId('wire-heard'), 'read right after the line came back')
+      .toHaveText(/(^| )PARIS$/, { timeout: 20_000 });
+
+    // A press and a goodbye on its heels: the press, still on its way, must not sound after.
+    say(0, t);
+    await expect.poll(() => toneSounds(page)).toBe(false);
+    say(1, t + 3_000);
+    relay.say(topic, 'bye', { u: BASMA });
+    await expect(page.getByRole('status').filter({ hasText: 'Waiting for Basma' })).toBeVisible();
+    // Past the time the press would have played: there is nothing on the screen to wait for.
+    await page.waitForTimeout(4_000);
+    await friendLetGo(page, 'from a press that was still on its way');
   });
 
   test('a line refused says so, and can be tried again', async ({ page }) => {

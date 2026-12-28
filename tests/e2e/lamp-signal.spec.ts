@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
-import { keyText } from './key-text.ts';
+import { keyExact, keyText } from './key-text.ts';
 
 // The Lamp Signal (#175): the Keyer's trial. Ten words with the straight key, nine read right,
 // at 15 wpm or faster. Keying all ten in a test is too slow, so this checks the door, the gate
@@ -16,6 +16,10 @@ const saves = (page: Page) => {
   });
   return sent;
 };
+
+/** The ten words on the desk. */
+const words = async (page: Page) =>
+  (await page.getByRole('group', { name: /^Key: / }).getAttribute('aria-label'))?.slice(5) ?? '';
 
 test.describe('The Lamp Signal (#175)', () => {
   test('stays shut until every character is learned', async ({ page }) => {
@@ -56,6 +60,30 @@ test.describe('The Lamp Signal (#175)', () => {
     expect((sent[0]?.p_state as { rankTrials: string[] }).rankTrials).toEqual([]);
   });
 
+  // A dot of 82 ms is shown as 15 wpm, one of 83 ms as 14: the card must not say two things.
+  test('the speed the card shows is the speed that counts (#1703)', async ({ page }) => {
+    const sent = saves(page);
+    await signedIn(page, [], [], listener);
+    await page.goto('/signal-tower?open=lamp');
+    await page.getByRole('button', { name: 'Work the lamp' }).click();
+    // Shown as 14: still too slow.
+    await keyExact(page, await words(page), 83);
+    await expect(page.getByText('words read right · 14 wpm')).toBeVisible();
+    await expect(page.getByText('10 / 10')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Faster: 15 wpm' })).toBeVisible();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]?.p_events).toEqual([]);
+
+    // Shown as 15: that is 15.
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await keyExact(page, await words(page), 82);
+    await expect(page.getByText('words read right · 15 wpm')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'The lamp speaks for you' })).toBeVisible();
+    await expect(page.getByText('+50 XP')).toBeVisible();
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1]?.p_events).toEqual([{ kind: 'trial-lamp-signal', count: 1 }]);
+  });
+
   for (const again of ['right', 'wrong'] as const)
     test(
       `rows 15 and 30: a pass whose save failed stays, pays once, and a ${again} try after it keeps it`,
@@ -73,16 +101,12 @@ test.describe('The Lamp Signal (#175)', () => {
         });
         await page.goto('/signal-tower?open=lamp');
         await page.getByRole('button', { name: 'Work the lamp' }).click();
-        const words = async () =>
-          (await page.getByRole('group', { name: /^Key: / }).getAttribute('aria-label'))?.slice(
-            5,
-          ) ?? '';
-        await keyText(page, await words());
+        await keyText(page, await words(page));
         await expect(page.getByRole('heading', { name: 'The lamp speaks for you' })).toBeVisible();
         await expect(page.getByText('Not saved yet.', { exact: false })).toBeVisible();
 
         await page.getByRole('button', { name: 'Send it again' }).click();
-        if (again === 'right') await keyText(page, await words());
+        if (again === 'right') await keyText(page, await words(page));
         else {
           await keyText(page, 'E');
           await page.getByRole('button', { name: 'Done' }).click();
