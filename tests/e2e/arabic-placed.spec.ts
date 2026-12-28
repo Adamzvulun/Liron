@@ -24,8 +24,8 @@ import { ARABIC_ROAD, ARABIC_ROAD_CHAPTERS } from '../../src/subjects/arabic/roa
 // A player placed further on in the Caravanserai (#1550): the letters and word lessons they knew
 // count as known, the trials they skipped wait in Your journey, and there is a way back to lesson 1.
 // Each test starts from a saved state. `placed` counts the letter lessons first, then the word
-// chapters. What the two halls share (Your journey, the way back’s question, the 320 px screen) is
-// asked here and not in morse-placed.spec.ts.
+// chapters. Both halls’ files ask Your journey and the way back’s question; the way through by
+// keyboard alone and the 320 px scan are asked only here, not in morse-placed.spec.ts.
 
 /** Every letter lesson known and no word chapter: the word path is where they start. */
 const ALL_LETTERS = { lesson: 8, done: true, placed: 8 };
@@ -274,6 +274,9 @@ test('the skipped trials, passed from the journey in order: each pays once, the 
   await toJourney(page);
   await openRow(page, 1);
   // Nothing unplayed is claimed: no “again”, and none of chapter 1’s story.
+  await expect(
+    journey(page).getByRole('button', { name: chapterName(1), exact: true }),
+  ).toHaveAccessibleDescription('Before your start');
   await expect(journey(page).getByRole('button', { name: /again/i })).toHaveCount(0);
   await expect(journey(page)).not.toContainText(CHAPTER.milestones[0] ?? '');
 

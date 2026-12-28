@@ -12,8 +12,8 @@ import {
 
 // A player placed further on in the Signal Tower (#1548): the letters they knew count as known,
 // the trials they skipped wait in Your journey, and there is a way back to lesson 1. Each test
-// starts from a saved state. What the two halls share (Your journey, the way back’s question, the
-// 320 px screen) is asked in arabic-placed.spec.ts.
+// starts from a saved state. Both halls’ files ask Your journey and the way back’s question; the
+// way through by keyboard alone and the 320 px scan are asked only in arabic-placed.spec.ts.
 
 /** Knew chapters 1 and 2 (16 letters): starts in chapter 3, its first sign (=) open. */
 const PLACED = { unlocked: 17, placed: 16, recent: [0.95] };
@@ -120,7 +120,8 @@ test('the skipped trials, passed from the journey in order: each pays, the lesso
   const calls: SubjectCall[] = [];
   const sent = sessions(page);
   await readyToRun(page);
-  await signedIn(page, [], calls, PLACED);
+  // Every letter met: the practice lesson starts at “Begin”.
+  await signedIn(page, [], calls, { ...PLACED, met: [...'KMURESNAPTLWI.JZ='] });
   await page.goto('/signal-tower');
   await toJourney(page);
   await openChapter(page, CH1);
@@ -128,6 +129,13 @@ test('the skipped trials, passed from the journey in order: each pays, the lesso
   // A skipped step is practice, not a replay.
   await press(page, button(page, 'Play: Lamp U'));
   await expect(page.getByText('Practice: your road stays where it is.')).toBeVisible();
+  // Played to its end, it was never done before (#1548): “once more”, not “again”.
+  await press(page, button(page, 'Begin'));
+  await expect(async () => {
+    await page.clock.runFor(1200);
+    await expect(page.getByText('Session done', { exact: true })).toBeVisible({ timeout: 100 });
+  }).toPass({ intervals: [100], timeout: 20_000 });
+  await expect(button(page, 'Play once more')).toBeVisible();
   await press(page, button(page, '← Your journey'));
 
   // A hurried double tap opens the trial and starts nothing.
