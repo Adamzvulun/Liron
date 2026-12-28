@@ -10,7 +10,7 @@ What runs on GitHub and what you run yourself. The numbers and history behind th
 | `browser (1 of 8)` to `(8 of 8)` | the browser tests but `@timing`, with [one more try](#no-hidden-retries-1087); [how they are split](#cost) | skipped |
 | `browser (timing)` | the `@timing` tests, alone on one worker | skipped |
 | `browser (changed specs …)` | the changed spec files, [five times each](#no-hidden-retries-1087): 2 jobs, 3 on a draft; [not again after a green draft](#a-draft-runs-less-1393) | skipped |
-| `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in every listed rule file; [not again after a green draft](#a-draft-runs-less-1393) | runs |
+| `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in the listed rule files [the change can move](#planted-bugs-the-tests-must-catch-1089-adr-0073) (every file into `main` and on `dev`); [not again after a green draft](#a-draft-runs-less-1393) | runs |
 | `races` | the [race tests](#races-two-calls-at-once-1091-adr-0075), when `supabase/`, `vitest.races.config.ts`, `ci.yml` or `package-lock.json` changed | the same |
 | `proof` | a [summary of what the others found](#the-proof-written-by-ci-1092) | runs |
 | `all checks` | last; fails unless every job above ended in `success` | runs |
@@ -110,7 +110,7 @@ On a pull request into `dev` the phone runs only `PHONE_SPECS` in `playwright.co
 
 ## Planted bugs the tests must catch (#1089, [ADR 0073](../decisions/0073-planted-bugs.md))
 [StrykerJS](https://stryker-mutator.io/) puts one small bug at a time into the rules for rewards, XP, dates, saves and ranks, and runs their tests.
-- **Run it:** `scripts/planted-bugs.sh`, or with `<file>…`. `before-push.sh --all` runs the listed files whose code or tests changed; GitHub runs all; the limit is 5 minutes: trim before adding more.
+- **Run it:** `scripts/planted-bugs.sh`, or with `<file>…`. `before-push.sh --all` and a pull request into `dev` run only the listed files that `--moved` names: the file or one of its own tests changed, or all of them for a change to the script, the Stryker or Vitest settings, `package-lock.json` or `ci.yml`. The checkpoint and a pull request into `main` run every file, and the checkpoint is where a change it can’t see (an imported module, `content/`, a test helper) is caught. The limit for all of them is 5 minutes: trim before adding more.
 - **Which files:** the list at the top of the script, each with its floor. A new rule file joins it. Only the file’s own tests count.
 - **Read it:** each file ends `ok` or `LOW`; each `[Survived]` shows the line before (`-`) and with the bug (`+`).
 - **A survivor,** a bug no test noticed, is a missing test (write one for what a player would notice) or a change that makes no difference (leave it). Never lower a floor to get green. An error counts as missed, and an `Ignored` one fails the run.
@@ -131,7 +131,7 @@ Nobody runs the same suite twice on one commit. (GitHub’s full run does repeat
 | Review | reviewer, or the lead for it | only a test that settles a doubt |
 | Players see the change | tester | the journeys and the specs near the change |
 | [Draft](#a-draft-runs-less-1393) | GitHub | all but the browser tests; of those the changed specs |
-| Ready, into `dev` | GitHub | all but accessibility and the phone half of most specs |
+| Ready, into `dev` | GitHub | all but accessibility, the phone half of most specs and the planted bugs the change can’t move |
 | Merge, when `dev` has moved | GitHub | [`check` and `races` on the result](#when-dev-has-moved-since-the-green-run-1236) |
 | After a merge; a release | GitHub | everything |
 

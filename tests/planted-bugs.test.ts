@@ -247,6 +247,103 @@ describe('scripts/planted-bugs.sh', { timeout: 30_000 }, () => {
   });
 });
 
+describe('--moved, for the pull request’s run (#1816)', () => {
+  const moved = (...paths: string[]) =>
+    run('--moved', ...paths)
+      .stdout.split('\n')
+      .filter(Boolean);
+
+  it('names the file that changed, or whose test did, and none for another', () => {
+    const market = 'src/core/player/market.ts';
+    expect(moved(market)).toEqual([market]);
+    expect(moved('src/core/player/market.test.ts')).toEqual([market]);
+    expect(moved('src/core/player/other.ts', 'docs/a.md')).toEqual([]);
+  });
+
+  it.each([
+    'scripts/planted-bugs.sh',
+    'stryker.config.json',
+    'vitest.planted.config.ts',
+    'vite.config.ts',
+    'package-lock.json',
+    '.github/workflows/ci.yml',
+  ])('names every listed file when %s changed', (path) => {
+    expect(moved('docs/a.md', path)).toEqual(rules);
+  });
+});
+
+// The planted job’s own step, on a made-up merge commit.
+describe('ci.yml’s planted bugs step', () => {
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+  const job = ci.slice(ci.indexOf('\n  planted:\n'), ci.indexOf('\n  races:\n'));
+  const script = /id: planted\n {8}run: \|\n((?: {10}.*\n)+)/.exec(job)?.[1] ?? 'exit 99';
+
+  const git = (...args: string[]) =>
+    spawnSync(
+      'git',
+      [
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'commit.gpgsign=false',
+      ].concat(args),
+      { cwd: repo },
+    );
+  const merged = (file: string) => {
+    git('init', '-qb', 'dev');
+    git('add', 'scripts');
+    git('commit', '-qm', 'base');
+    git('checkout', '-qb', 'piece');
+    write(file, 'x\n');
+    git('add', file);
+    git('commit', '-qm', 'piece');
+    git('checkout', '-q', 'dev');
+    git('merge', '-q', '--no-ff', 'piece', '-m', 'merge');
+  };
+  /** What the step asked the script to run, with a stand-in that only answers `--moved` itself. */
+  const step = (event = 'pull_request', base = 'dev') => {
+    copyFileSync('scripts/planted-bugs.sh', join(repo, 'scripts/real.sh'));
+    write(
+      'scripts/planted-bugs.sh',
+      '#!/bin/sh\n[ "$1" = --moved ] && exec bash scripts/real.sh "$@"\necho "run $*" >>ran\n',
+      0o755,
+    );
+    const r = spawnSync('bash', ['-e', '-c', script], {
+      cwd: repo,
+      env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_BASE_REF: base },
+    });
+    const ran = existsSync(join(repo, 'ran')) ? readFileSync(join(repo, 'ran'), 'utf8') : '';
+    return [r.status, ran];
+  };
+
+  it.each([
+    ['src/core/player/market.ts', 'run src/core/player/market.ts\n'],
+    ['src/core/player/market.test.ts', 'run src/core/player/market.ts\n'],
+    ['docs/a.md', ''],
+  ])('on a pull request into dev that changes %s runs %j', (file, ran) => {
+    merged(file);
+    expect(step()).toEqual([0, ran]);
+  });
+
+  it.each([
+    ['pull_request', 'main'],
+    ['push', ''],
+  ])('runs every file on a %s %s', (event, base) => {
+    merged('docs/a.md');
+    expect(step(event, base)).toEqual([0, 'run \n']);
+  });
+
+  it('fails when the changes can’t be listed', () => {
+    expect(step()[0]).toBe(1);
+  });
+
+  it('has the merge commit and its parents to read', () => {
+    expect(job).toContain('fetch-depth: 2\n');
+  });
+});
+
 // The script sees an ignored bug in the report; these settings would leave it out on purpose.
 it('sets no option that leaves planted bugs out', () => {
   const config = JSON.parse(readFileSync('stryker.config.json', 'utf8')) as object;

@@ -113,7 +113,8 @@ jobs:
           VITE_SUPABASE_URL: http://127.0.0.1:54321
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_e2e
 
-  # Planted bugs the tests must catch (#1089, docs/process/CI.md): every listed rule file. No
+  # Planted bugs the tests must catch (#1089, docs/process/CI.md): on a pull request into dev the
+  # listed rule files the change can move, else every one. No
   # job-level `if` but premerge.yml's: on a pull request it ends in success, never skipped. After a
   # green draft run on the same commit its steps are skipped (#1816).
   planted:
@@ -125,6 +126,8 @@ jobs:
       result: ${{ steps.planted.outputs.result }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
       # Only a pull request into dev that isn't a draft asks: what it reads is the draft's run.
       - id: draft
         if: github.event_name == 'pull_request' && !github.event.pull_request.draft && github.base_ref != 'main'
@@ -146,7 +149,23 @@ jobs:
         run: npm ci
       - if: steps.draft.outputs.green != 'true'
         id: planted
-        run: scripts/planted-bugs.sh
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || [ "$GITHUB_BASE_REF" = main ]; then
+            exec scripts/planted-bugs.sh
+          fi
+          # HEAD is GitHub's merge commit, and its first parent the base it merged.
+          git rev-parse -q --verify 'HEAD^2' >/dev/null ||
+            { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
+          # Each on its own line: a failure must fail the step, not read as "nothing moved".
+          changed=$(git diff --name-only --no-renames 'HEAD^1' HEAD)
+          mapfile -t changed <<<"$changed"
+          picked=$(scripts/planted-bugs.sh --moved "${changed[@]}")
+          if [ -z "$picked" ]; then
+            echo "No listed file can be moved by this change: nothing to plant."
+            exit 0
+          fi
+          # shellcheck disable=SC2086 # listed paths have no spaces
+          scripts/planted-bugs.sh $picked
 
   # Calls that overlap, on a real Postgres (#1091, docs/process/CI.md). Its steps run when the pull
   # request touches the database or the race tests, at every checkpoint and on every premerge.yml
