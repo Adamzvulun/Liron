@@ -23,14 +23,14 @@ A person says what to build and when it goes live. AI agents plan it, build it a
 | Checks | Three checks: tests, review, play | Tests run by themselves. A reviewer reads the change. A tester tries what users will see in the real app. |
 | All passed? | A script | Asks if this exact version passed every check it needs. Only then does it join the shared code. |
 | Test site | Automatic | Shows the shared code. The owner gets a report, and a link to try it. Every test runs again every three hours *(being built)*. |
-| Release? | The owner | Nothing is released without the owner’s word. At most one a day *(being built)*. |
+| Release? | The owner | Nothing is released without the owner’s word. At most one a day. |
 | Live | Live site | Every test, a review and a play pass once more. Then users have it. |
 
 What fails goes back to Build. “Not right” from the owner goes back too, and the correction becomes a new rule or check.
 
 **Who does it.** The owner talks to one chat, the front desk. The dispatcher opens the work chats and hands out the work. Each work chat has a machine of its own, a lead, and at most four agents beside it. The chats meet on GitHub, where the requests and the code are.
 
-**What keeps it good.** A watcher script looks at every work chat every five minutes and tells the dispatcher when one is stuck. Outside auditors ask of everything why it is needed, and what has no answer is cut. Blind judges compare two days of work without knowing which is which. Limits hold the tests, the team’s own tools and the releases a day *(being built)*.
+**What keeps it good.** A watcher script looks at every work chat every five minutes and tells the dispatcher when one is stuck. Outside auditors ask of everything why it is needed, and what has no answer is cut. Blind judges compare two days of work without knowing which is which. Limits hold the releases a day, and the tests and the team’s own tools *(being built)*.
 
 **Only the owner decides** what is built and what comes first, every release, money and sharing data, a new look, anything that can’t be undone, permissions and who is on the team, and any rule that gets looser.
 
@@ -49,8 +49,8 @@ What fails goes back to Build. “Not right” from the owner goes back too, and
 | 7 Play | The tester uses it in the real app, on a phone and a computer screen, if users will see the change. | A pass, or what broke and how to see it | It is a pass | None: GitHub runs them. |
 | 8 Merge gate | A script asks: did the review, the play, if users will see it, and the full run of tests pass on exactly this version? | The change is in the shared code | Every answer is yes | On GitHub, the full run: code, database and browser tests; the code tests again if the shared code moved on. No repeats of the draft’s. At most 1,200 browser tests *(being built)*. |
 | 9 Test site | The test site shows the shared code. If a test fails there, only a repair may go in, within 30 minutes. | The front desk’s report, with a link to try | All tests pass | On GitHub: every test, on phone and computer, every three hours if something changed, and before a release *(being built)*. |
-| 10 Release? | The owner decides. Nothing is released without a yes. At most one a day, unless something is broken for users *(being built)*. | A yes, or “not right” | It is a yes | |
-| 11 Live | A lead writes the release notes. A backup of users’ data is made before it goes live. The release is made in a copy of its own, so that other work goes on *(being built)*. | Released to users | Done: it is live | On GitHub: every test, on phone and computer. Then a review and a play once more. |
+| 10 Release? | The owner decides. Nothing is released without a yes. At most one a day, unless something is broken for users. | A yes, or “not right” | It is a yes | |
+| 11 Live | A lead writes the release notes. A backup of users’ data is made before it goes live. The release is made in a copy of its own, so that other work goes on. | Released to users | Done: it is live | On GitHub: every test, on phone and computer. Then a review and a play once more. |
 
 What fails in steps 5 to 9 goes back to step 4. If the owner says “not right” in step 10, it goes back to step 4 too, and the correction becomes a new rule or check.
 
@@ -79,7 +79,7 @@ A change only to documents or the team’s rules takes a shorter way: its full r
 | Builder | Writes code with its tests, one task each. | Never merges, adds no outside code unasked. | Sonnet 5.6 |
 | Tester | Writes the test steps, then uses the real app. | Never changes the app. | Sonnet 5.6 |
 | Reviewer | Reads every change with fresh eyes. | Never fixes what it reviews. | Sonnet 5.6 |
-| Planner | Says what goes in which release, in the owner’s order. With no deadlines *(being built)*. | Never cuts tests or review to be ready sooner. | Sonnet 5.6 |
+| Planner | Says what goes in which release, in the owner’s order. | Never cuts tests or review to be ready sooner. | Sonnet 5.6 |
 | Fact checker | Tests if a chat has its facts right, only when one is replaced or cleared *(being built)*. | Never edits the memory. Only reads and reports. | Sonnet 5.6 |
 | Judge | Compares two days of work, blind, in threes. | Never told which day is the newer. Only reads. | Sonnet 5.6 |
 
@@ -115,7 +115,7 @@ A change only to documents or the team’s rules takes a shorter way: its full r
 | Browser tests in one full run *(being built)* | 1,200 | A check fails; only the owner may raise it |
 | Size of the team’s own tools *(being built)* | What is left after the cuts | A check fails; new replaces old |
 | Changes to the factory *(being built)* | One batch a week | Only what is broken or unsafe goes first |
-| Releases *(being built)* | One a day | Only something broken for users goes first |
+| Releases | One a day | Only something broken for users goes first |
 | Work that isn’t for users *(being built)* | One change in five, each week | The team’s own tools wait |
 
 **The outsiders.** Those who built the factory don’t judge it. Outsiders do, without the team’s opinions.
@@ -124,7 +124,7 @@ A change only to documents or the team’s rules takes a shorter way: its full r
 - **Blind judges compare two days.** Three of them, each alone, get the records of two days, called A and B by a coin toss. They say which is better and don’t know which day is newer. A change that didn’t make it better comes out.
 - **December 26 against December 28:** all three judges chose the later day. One of them had guessed which it was, so two votes count.
 - **What the auditors let stand, because it caught something:** the review (on December 28 it sent back 20 of 46), the full run of tests (8 of 95 failed) and the tests of a draft (20 of 183 failed).
-- **What goes** *(being built)*: the evaluation twice a day, the daily memory test, the release deadlines, tools and tests nobody needs.
+- **What goes** *(being built)*: the evaluation twice a day, the daily memory test, tools and tests nobody needs.
 
 **The numbers, before and after**
 
@@ -133,7 +133,7 @@ A change only to documents or the team’s rules takes a shorter way: its full r
 | Browser tests in one full run | 7,308 | At most 1,200 | Measured when it is in |
 | Machine minutes of one full run | 157 | At most 50 | Measured when it is in |
 | Machine minutes of tests on the shared code, in 40 hours | 9,756 | Only every three hours | Measured when it is in |
-| Minutes that finished work stood still for release notes, on December 26 | 1,219 | None | Measured when it is in |
+| Minutes that finished work stood still for release notes, on December 26 | 1,219 | None | Not measured: by design no piece waits |
 | The team’s own tools among finished changes, in two days | About 37 of 62 | At most one in five | Measured when it is in |
 | Test runs on GitHub for one finished change, on December 26 | 4.9 | 2.5 | 3.3 on December 28 |
 
@@ -144,12 +144,10 @@ Machine minutes are the time of all of GitHub’s computers, added up. A browser
 | What | Until then |
 |---|---|
 | Every test on the shared code every three hours, and before a release | After every change that goes in |
-| At most one release a day, made in a copy of its own | No limit, and changes for users wait while the release notes are finished |
 | At most 1,200 browser tests in a full run | No limit |
 | The dispatcher’s look every four hours | Every hour |
 | One batch of changes to the factory a week, and at least four of five changes for users | At most one change to the factory a day |
 | A limit on the size of the team’s own tools | None |
-| A release plan without deadlines | Each release has one |
 | The memory is tested only when a chat is replaced or cleared | Every day too |
 | The evaluation twice a day goes | Its timer is off, its rule still stands |
 | New auditors look again until nothing is left to cut | One round, with eight auditors, has been held |
