@@ -334,7 +334,7 @@ def error_of(done):
         # Node ends a crash with its own version: the message stands after the `^`, before the first frame.
         err = done.stderr.splitlines()
         frame = next((i for i, x in enumerate(err) if re.match(r'\s+at ', x)), 0)
-        caret = max((i + 1 for i, x in enumerate(err[:frame]) if x.strip() == '^'), default=0)
+        caret = max((i + 1 for i, x in enumerate(err[:frame]) if re.fullmatch(r'\s*\^+\s*', x)), default=0)
         said = [x for x in said if x and not x.startswith(('Node.js v', '(Use `node '))]
         line = ' '.join(err[caret:frame]).strip() or (said[-1] if said else '')
     line = ''.join(c if c.isprintable() else ' ' for c in re.sub(r'\x1b\[[0-9;]*m', '', line))
