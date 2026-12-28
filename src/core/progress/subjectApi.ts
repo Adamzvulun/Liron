@@ -43,6 +43,7 @@ import type { WireApi } from '../fellowship/wire.ts';
 import { NO_WIRE } from '../fellowship/liveLinks.ts';
 import { SpeechError, type SpeechSource } from '../speech.ts';
 import { holdReloadWhile, holdRound } from '../staleTab.ts';
+import { resultsLeft } from '../player/paidContracts.ts';
 import { MEDIA_PATH, MEDIA_PATH_MAX, PACK_SOURCE } from '../content/patterns.ts';
 
 const MAX_XP = 10_000; // per call; the same limits are enforced again in the database
@@ -457,6 +458,7 @@ export function subjectApi<State extends object>(
     }
 
     news = false;
+    const since = resultsLeft();
     if (behind) state = undefined;
     const round = {
       reviews: [...reviews],
@@ -498,7 +500,9 @@ export function subjectApi<State extends object>(
       trim(e);
     }
     changed();
-    pay(sent.award);
+    // A contract is said on this round’s own result only, so not once that was left.
+    const { award, contractsPaid } = sent;
+    pay(award && since === resultsLeft() ? { ...award, contractsPaid } : award);
   };
   /** Builds a checked report's write from what the database holds now, and sends it. */
   const deliver = async (

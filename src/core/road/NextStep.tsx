@@ -17,6 +17,8 @@ import { RoadHereContext, useAfresh, type RoadHere, type RoadReading } from './r
 import { PlayAgainButtons } from './PlayAgainButtons.tsx';
 import { usePlayingAgain } from './replay.ts';
 import { Button } from '../ui/Button.tsx';
+import { ContractPaid } from '../player/ContractPaid.tsx';
+import { leaveResult } from '../player/paidContracts.ts';
 import { guardPage, guardTap } from '../player/useDialogFocus.ts';
 import { focusStation } from '../ui/screenFocus.ts';
 import { questWords, stoodAt } from '../messages/lastPlace.ts';
@@ -71,6 +73,7 @@ export function RoadGuide({
   useEffect(() => {
     // A key that opened this round, held or doubled, takes nothing in it.
     guardPage();
+    leaveResult();
     return focusStation();
   }, [view, opened]);
   // Where a message says it was sent from (#1555), read again for each opening.
@@ -222,6 +225,8 @@ export function NextStep({
           {again}
         </Button>
       )}
+      {/* Last: it comes with the save’s answer, and moves no button. */}
+      <ContractPaid />
     </>
   );
 }

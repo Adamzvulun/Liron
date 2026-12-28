@@ -1158,7 +1158,7 @@ export function takes(stored: unknown, mark: string | null, on: (string | null)[
 }
 
 /** record_progress's answer: the fake wallet plus what was paid (no gold or gems, no level). */
-function award(xp: number, minutes: number) {
+export function award(xp: number, minutes: number) {
   return {
     ...WALLET,
     xp: WALLET.xp + xp,

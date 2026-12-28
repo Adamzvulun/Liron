@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import {
+  award,
   deckWord,
   fakeSession,
   fakeSupabase,
@@ -383,6 +384,37 @@ test('unsaved rounds in two other tabs: the warning speaks of tabs (#1414, 123)'
   const warning = settings.getByText(/isn’t all saved yet/);
   await expect(warning).toBeVisible();
   await expect(warning).toContainText(/other tabs/);
+});
+
+test('a round that pays a contract says so on its result (#1414, 99)', async ({ page }) => {
+  await signedIn(page, [], [], { unlocked: 2, met: ['K', 'M'], runs: 1 });
+  // The database pays a finished contract inside the round’s own save, and names it there.
+  await page.route('**/rest/v1/rpc/save_session_on', (route) =>
+    route.fulfill({
+      json: {
+        duplicate: false,
+        award: award(15, 1),
+        contracts_paid: ['habit-sessions'],
+        state_kept: true,
+        save_id: route.request().postDataJSON().p_session,
+      },
+    }),
+  );
+  await page.goto('/');
+  await go(page, '/signal-tower?open=koch&run=short');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  for (const c of 'KMKMKK')
+    await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
+  const said = page.getByText('Daily contract done: +10 gold.');
+  await expect(said).toBeVisible({ timeout: 20_000 });
+  // Under the buttons, so its late arrival moves none of them.
+  const next = page.getByRole('button', { name: 'Next run' });
+  expect((await said.boundingBox())?.y).toBeGreaterThan((await next.boundingBox())?.y ?? 0);
+  // The next run’s result doesn’t repeat it.
+  await page.unroute('**/rest/v1/rpc/save_session_on');
+  await page.waitForTimeout(500); // the double-tap guard
+  await next.click();
+  await expect(said).toHaveCount(0);
 });
 
 // --------------------------------------------------------- H: late finds (#1414, 25 Dec)
