@@ -1,5 +1,6 @@
-# The race tests, weekly (#1091, docs/process/CI.md): a pull request runs them only when it
-# touches the database, so this catches a new Postgres image or a change from elsewhere.
+# The race tests, weekly (#1091, docs/process/CI.md): a pull request into dev runs them only when it
+# touches the database (one into main always does), so this catches a new Postgres image or a change
+# from elsewhere.
 name: Races
 
 on:
