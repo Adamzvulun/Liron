@@ -86,6 +86,9 @@ export function replayApi<S extends object>(api: SubjectApi<S>, state: object): 
     mediaUrls: (paths) => api.mediaUrls(paths),
     // Asked for by the player, and it saves nothing: the phrase sets keep their check.
     transcribe: (audio, use) => api.transcribe(audio, use),
+    // The player’s own setting, not the lesson’s progress.
+    recordingsChoice: () => api.recordingsChoice(),
+    setRecordingsChoice: (on) => api.setRecordingsChoice(on),
     partner: silent,
     voice: silent,
     voiceOn: async () => false,
@@ -133,6 +136,9 @@ export function openedApi<S extends object>(api: SubjectApi<S>, state: object): 
     mediaUrl: (path) => api.mediaUrl(path),
     mediaUrls: (paths) => api.mediaUrls(paths),
     transcribe: (audio, use) => api.transcribe(audio, use),
+    // The player’s own setting, not the lesson’s progress.
+    recordingsChoice: () => api.recordingsChoice(),
+    setRecordingsChoice: (on) => api.setRecordingsChoice(on),
     partner: (ask) => api.partner(ask),
     voice: (regular, text) => api.voice(regular, text),
     voiceOn: () => api.voiceOn(),
