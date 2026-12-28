@@ -54,7 +54,7 @@ What fails goes back to Build. “Not right” from the owner goes back too, and
 
 What fails in steps 5 to 9 goes back to step 4. If the owner says “not right” in step 10, it goes back to step 4 too, and the correction becomes a new rule or check.
 
-A change only to documents, tests or the team’s rules takes a shorter way: its review runs beside the tests. The gate asks the same of it.
+A change only to documents or the team’s rules takes a shorter way: its review runs beside the tests. The gate asks the same of it.
 
 ## 3. The team
 
@@ -64,7 +64,7 @@ A change only to documents, tests or the team’s rules takes a shorter way: its
 
 - **The owner talks to one chat,** the front desk. It asks what only the owner can decide. A private dashboard shows how the work stands.
 - **The dispatcher opens the work chats** and gives each its own part, so that no two change the same files. Three are at work now; more only if the owner says so.
-- **A work chat has one lead and at most four agents beside it.** Finished work comes before new work; within the four, every place is used.
+- **A work chat has one lead and at most four agents beside it.** Finishing comes before starting; within the four, every place is used.
 - **The front desk keeps a memory** of what the owner said and what is in hand. It is private; the requests, the plans and the code are on GitHub for all to read.
 
 **The roles.** At most four at once in one work chat, beside the lead, from the researcher down.
