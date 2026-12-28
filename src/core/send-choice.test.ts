@@ -1,0 +1,69 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { supabaseSendChoice } from './speech.ts';
+import { subjectApi } from './progress/subjectApi.ts';
+import { memoryStore } from './progress/store.ts';
+
+// The choice about recordings (#1791): whatever can't be known rejects, so nothing is sent.
+const own = vi.hoisted(() => ({ session: null as { user: { id: string } } | null }));
+vi.mock('./auth/pageAccount.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ownSession: async () => own.session,
+}));
+
+function fake(result: { data?: unknown; error: { message: string } | null }) {
+  const calls: unknown[][] = [];
+  const query: unknown = new Proxy(
+    {},
+    {
+      get: (_, name: string) =>
+        name === 'then'
+          ? (done: (r: typeof result) => unknown) => Promise.resolve(result).then(done)
+          : (...args: unknown[]) => (calls.push([name, ...args]), query),
+    },
+  );
+  const client = { from: (...a: unknown[]) => (calls.push(['from', ...a]), query) };
+  return { calls, choice: supabaseSendChoice(client as never) };
+}
+
+afterEach(() => {
+  own.session = null;
+});
+
+describe('supabaseSendChoice', () => {
+  it('reads and saves the page’s own profile', async () => {
+    own.session = { user: { id: 'me' } };
+    const { calls, choice } = fake({ data: { send_recordings: null }, error: null });
+    expect(await choice.read()).toBeNull();
+    await choice.save(true);
+    expect(calls).toContainEqual(['update', { send_recordings: true }]);
+    expect(calls.filter((c) => c[0] === 'eq')).toEqual([
+      ['eq', 'id', 'me'],
+      ['eq', 'id', 'me'],
+    ]);
+  });
+
+  it('asks nothing when another account is signed in', async () => {
+    const { calls, choice } = fake({ data: { send_recordings: true }, error: null });
+    await expect(choice.read()).rejects.toThrow();
+    await expect(choice.save(true)).rejects.toThrow();
+    expect(calls.map((c) => c[0])).not.toContain('update');
+  });
+
+  it('rejects what the database refused', async () => {
+    own.session = { user: { id: 'me' } };
+    const { choice } = fake({ error: { message: 'no' } });
+    await expect(choice.read()).rejects.toThrow('no');
+    await expect(choice.save(false)).rejects.toThrow('no');
+  });
+
+  it('reaches a subject through its api, and rejects with no database', async () => {
+    const choice = { read: vi.fn(async () => false), save: vi.fn(async () => {}) };
+    const args = [undefined, null, null, null, undefined, undefined] as const;
+    const api = subjectApi({ id: 'arabic' }, memoryStore(), ...args, choice);
+    // Written so that a tree without it fails on the value, not on a missing function.
+    await expect((async () => api.recordingsChoice?.())()).resolves.toBe(false);
+    await api.setRecordingsChoice(true);
+    expect(choice.save).toHaveBeenCalledWith(true);
+    await expect(subjectApi({ id: 'arabic' }, memoryStore()).recordingsChoice()).rejects.toThrow();
+  });
+});

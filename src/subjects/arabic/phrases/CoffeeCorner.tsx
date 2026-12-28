@@ -21,7 +21,6 @@ import {
   type UnderstandQuestion,
 } from './sets.ts';
 import { Compare } from './Compare.tsx';
-import type { Heard } from '../../../core/speech.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
@@ -305,7 +304,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
           index={stage.index}
           count={phrases.length}
           play={play}
-          check={(audio) => api.transcribe(audio)}
+          check={api}
           onRated={(ok) => {
             const p = phrases[stage.index];
             const said = ok && p ? [...stage.said, p.id] : stage.said;
@@ -519,7 +518,7 @@ function SayIt({
   index: number;
   count: number;
   play: Play;
-  check: (audio: Blob) => Promise<Heard>;
+  check: SubjectApi;
   onRated: (said: boolean) => void;
 }) {
   const sound = useSound(rawPlay);
