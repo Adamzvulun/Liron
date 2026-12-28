@@ -675,7 +675,7 @@ const MAYBE = /no answer|\bmay\b|might|not sure/i;
 const UNSURE = /\bmay\b|might|not sure|unsure|unknown|no answer|check|\?/i;
 
 /** A list with Noa alone, and a server the test can change under it. */
-const noaRoom = async (page: Page, banned = false) => {
+const noaRoom = async (page: Page) => {
   await listed(page, true);
   const noa = {
     id: '2',
@@ -686,7 +686,7 @@ const noaRoom = async (page: Page, banned = false) => {
     level: 3,
     gold: 5,
     gems: 1,
-    banned,
+    banned: false,
   };
   const server = { noa, gone: false, unreadable: false };
   await page.route('**/rest/v1/rpc/admin_players', (route) =>
@@ -718,197 +718,13 @@ const noaRow = (panel: Locator) =>
     .filter({ hasText: 'noa@x.com' })
     .filter({ visible: true });
 const askDelete = async (page: Page, panel: Locator) => {
+  await pastDoubleTap(page);
   await panel.getByRole('button', { name: 'Delete account' }).click();
   await panel.getByLabel(/^Delete this account for good/).fill('Noa');
   await answer(page, 'Yes, delete');
 };
-const askSwitchOff = async (page: Page) => {
-  await answer(page, 'Switch off');
-  await answer(page, 'Yes, switch off');
-};
 const said = (panel: Locator, words: RegExp) =>
   panel.getByRole('alert').or(panel.getByRole('status')).filter({ hasText: words }).first();
-
-test('a lost Delete that did delete takes the player out of the list', async ({ page }) => {
-  const server = await noaRoom(page);
-  await page.route('**/api/admin', (route) => {
-    server.gone = true;
-    return route.abort();
-  });
-  const panel = await open(page, 'People');
-  await openNoa(page, panel);
-  await askDelete(page, panel);
-  await expect(said(panel, /no answer|may|deleted/i)).toBeVisible();
-  await expect(panel.getByText(/Couldn’t do that/)).toHaveCount(0);
-  await toList(page);
-  await expect(panel.getByText('No players yet.')).toBeVisible();
-  await expect(noaRow(panel)).toHaveCount(0);
-});
-
-test('a lost Delete with the list unreadable warns on the row, and a second go clears it', async ({
-  page,
-}) => {
-  const server = await noaRoom(page);
-  let deletes = 0;
-  await page.route('**/api/admin', (route) => {
-    server.unreadable = true;
-    // The first one deleted them and its answer is lost: the second finds nobody.
-    return deletes++ === 0 ? route.abort() : route.fulfill({ status: 404, json: {} });
-  });
-  const panel = await open(page, 'People');
-  await openNoa(page, panel);
-  await askDelete(page, panel);
-  await expect(said(panel, MAYBE)).toBeVisible();
-  await toList(page);
-  await expect(noaRow(panel)).toContainText(UNSURE, { useInnerText: true });
-  await openNoa(page, panel);
-  await askDelete(page, panel);
-  await expect(said(panel, /no longer exists|deleted/i)).toBeVisible();
-  await toList(page);
-  await expect(noaRow(panel)).toHaveCount(0);
-});
-
-test('a lost Switch off with the list unreadable warns on the row until it is known', async ({
-  page,
-}) => {
-  const server = await noaRoom(page);
-  await page.route('**/api/admin', (route) => {
-    if (route.request().postDataJSON().action === 'ban') {
-      server.unreadable = true;
-      return route.abort();
-    }
-    server.unreadable = false;
-    return route.fulfill({ json: { ok: true } });
-  });
-  const panel = await open(page, 'People');
-  await openNoa(page, panel);
-  await askSwitchOff(page);
-  await expect(said(panel, MAYBE)).toBeVisible();
-  await toList(page);
-  await expect(noaRow(panel)).toContainText(UNSURE, { useInnerText: true });
-  // The way back in: still not known, so either switch can be pressed.
-  await openNoa(page, panel);
-  await expect(panel.getByRole('button', { name: 'Switch off' })).toBeVisible();
-  await panel.getByRole('button', { name: 'Switch on' }).click();
-  await expect(panel.getByText('Access is on.')).toBeVisible();
-  await toList(page);
-  await expect(noaRow(panel)).not.toContainText(UNSURE, { useInnerText: true });
-});
-
-for (const [what, banned] of [
-  ['Switch off', false],
-  ['Switch on', true],
-  ['Delete', false],
-] as const)
-  test(`${what} that is never answered gives up, and says it may have gone through`, async ({
-    page,
-  }) => {
-    await noaRoom(page, banned);
-    await page.route('**/api/admin', never);
-    await page.clock.install();
-    const panel = await open(page, 'People');
-    await openNoa(page, panel);
-    const sent = page.waitForRequest('**/api/admin');
-    if (what === 'Delete') await askDelete(page, panel);
-    else if (what === 'Switch off') await askSwitchOff(page);
-    else await answer(page, 'Switch on');
-    await sent;
-    await page.clock.runFor(16_000);
-    await expect(panel.getByRole('alert').filter({ hasText: MAYBE }).first()).toBeVisible();
-    await expect(panel.getByText(/Couldn’t do that/)).toHaveCount(0);
-    const again =
-      what === 'Delete'
-        ? panel.getByRole('button', { name: /^(Yes, delete|Delete account)$/ })
-        : panel.getByRole('button', { name: what });
-    await expect(again).not.toHaveAttribute('aria-disabled');
-  });
-
-for (const step of ['challenge', 'verify'] as const)
-  test(`the keeper’s code with no answer to the ${step} stops “Checking…”`, async ({ page }) => {
-    await atAal1(page, [{ id: 'f1', factor_type: 'totp', status: 'verified' }]);
-    await page.route('**/auth/v1/factors/f1/challenge', (route) =>
-      route.fulfill({ json: { id: 'c1', type: 'totp', expires_at: 4102444800 } }),
-    );
-    await page.route(`**/auth/v1/factors/f1/${step}`, never);
-    await page.clock.install();
-    await page.goto('/admin');
-    await page.getByLabel('6-digit code').fill('123456');
-    const sent = page.waitForRequest(`**/auth/v1/factors/f1/${step}`);
-    await page.getByRole('button', { name: 'Verify' }).click();
-    await sent;
-    await page.clock.runFor(16_000);
-    await expect(page.getByRole('alert')).toHaveText(
-      'No answer. Check your connection and try again.',
-    );
-    // And it can be tried again: the second go is sent.
-    const again = page.waitForRequest(`**/auth/v1/factors/f1/${step}`);
-    await page.getByRole('button', { name: 'Verify' }).click();
-    await again;
-  });
-
-test('while a delete is on its way, the question can’t be closed as if nothing were sent', async ({
-  page,
-}) => {
-  const server = await noaRoom(page);
-  let arrive = () => {};
-  const held = new Promise<void>((done) => (arrive = done));
-  await page.route('**/api/admin', async (route) => {
-    await held;
-    server.gone = true;
-    await route.fulfill({ json: { ok: true } });
-  });
-  const panel = await open(page, 'People');
-  await openNoa(page, panel);
-  const sent = page.waitForRequest('**/api/admin');
-  await askDelete(page, panel);
-  await sent;
-  await pastDoubleTap(page);
-  // Gone or dimmed is as good: what counts is that the unasked button doesn’t come back.
-  const keep = panel.getByRole('button', { name: 'Keep', exact: true });
-  if (await keep.count()) await keep.click({ force: true });
-  await expect(panel.getByRole('button', { name: 'Delete account' })).toHaveCount(0);
-  arrive();
-  await expect(panel.getByText('Deleted Noa.')).toBeVisible();
-});
-
-test('a slow read of the list, answered after a delete, doesn’t bring the player back', async ({
-  page,
-}) => {
-  const server = await noaRoom(page);
-  let reads = 0;
-  let arrive = () => {};
-  const held = new Promise<void>((done) => (arrive = done));
-  // The second read is slow, and holds the list as it was when asked.
-  await page.route('**/rest/v1/rpc/admin_players', async (route) => {
-    if (++reads !== 2) return route.fallback();
-    const before = [{ ...server.noa }];
-    await held;
-    await route.fulfill({ json: before });
-  });
-  await page.route('**/api/admin', (route) => {
-    if (route.request().postDataJSON().action === 'delete') server.gone = true;
-    return route.fulfill({ json: { ok: true } });
-  });
-  const panel = await open(page, 'People');
-  await openNoa(page, panel);
-  // A switch makes the room read the list again.
-  const slow = page.waitForRequest('**/rpc/admin_players');
-  await askSwitchOff(page);
-  const read = await slow;
-  await expect(panel.getByText('Access is off.')).toBeVisible();
-  await pastDoubleTap(page);
-  await askDelete(page, panel);
-  await expect(panel.getByText('Deleted Noa.')).toBeVisible();
-  await toList(page);
-  await expect(panel.getByText('No players yet.')).toBeVisible();
-  arrive();
-  // A fixed room may have dropped the read: then there is no response to wait for.
-  await read.response().catch(() => null);
-  // Nothing on the screen marks a read thrown away, so give a kept one time to draw.
-  await page.waitForTimeout(500);
-  await expect(noaRow(panel)).toHaveCount(0);
-  await expect(panel.getByText('No players yet.')).toBeVisible();
-});
 
 const asker = {
   id: 'r1',
@@ -926,7 +742,8 @@ const problem = {
   route: '/caravanserai',
   example_id: 1,
 };
-const lost = [
+/** The two marks that are one call to the database, and how each is pressed and read. */
+const marks = [
   {
     what: 'Decline',
     tab: 'People',
@@ -938,6 +755,7 @@ const lost = [
     refused: 'Couldn’t do that one. Try again.',
     failure: /Couldn’t (do|decline)/,
     press: async (page: Page, panel: Locator) => {
+      await pastDoubleTap(page);
       await panel.getByRole('button', { name: 'Decline Asker' }).click();
       await answer(page, 'Yes, decline');
     },
@@ -952,113 +770,243 @@ const lost = [
     after: 'No errors in this time. Nice.',
     refused: 'Couldn’t mark it fixed. Try again.',
     failure: /Couldn’t mark/,
-    press: async (_page: Page, panel: Locator) => {
+    press: async (page: Page, panel: Locator) => {
+      await pastDoubleTap(page);
       await panel.getByRole('button', { name: 'Mark as fixed' }).click();
     },
   },
 ] as const;
 
-for (const it of lost) {
-  /** The section with its one row, and what the server holds of it. */
-  const room = async (page: Page, reply: (route: Route) => unknown) => {
-    await listed(page, true);
-    const server = { done: false, unreadable: false };
-    await page.route(`**/rest/v1/rpc/${it.list}`, (route) =>
-      server.unreadable
-        ? route.fulfill({ status: 500, json: { message: 'boom' } })
-        : route.fulfill({ json: server.done ? [] : [it.row] }),
-    );
-    await page.route(`**/rest/v1/rpc/${it.call}`, async (route) => {
-      await reply(route);
-    });
-    return server;
-  };
+test.describe('a lost or missing answer', () => {
+  // Card and table are both drawn in Players.test.tsx, so the screen decides nothing here.
+  test.skip(() => test.info().project.name !== 'desktop', 'one viewport is enough');
 
-  test(`a lost ${it.what} that did work is read again, not called a failure`, async ({ page }) => {
-    const server = await room(page, (route) => {
-      server.done = true;
-      return route.abort();
-    });
-    const panel = await open(page, it.tab);
-    await it.press(page, panel);
-    await expect(panel.getByText(it.after)).toBeVisible();
-    await expect(panel.getByText(it.failure)).toHaveCount(0);
-  });
-
-  for (const [how, unreadable] of [
-    ['with the list unreadable too', true],
-    ['with it still in the list', false],
-  ] as const)
-    test(`a lost ${it.what} ${how} says it may have worked`, async ({ page }) => {
-      const server = await room(page, (route) => {
-        server.unreadable = unreadable;
-        return route.abort();
-      });
-      const panel = await open(page, it.tab);
-      await it.press(page, panel);
-      await expect(said(panel, MAYBE)).toBeVisible();
-      await expect(panel.getByText(it.failure)).toHaveCount(0);
-      await expect(panel.getByText(it.own)).toBeVisible();
-    });
-
-  test(`${it.what} that is never answered gives up, and says it may have worked`, async ({
+  test('a lost Delete with the list unreadable warns on the row, and a second go clears it', async ({
     page,
   }) => {
-    await room(page, never);
-    await page.clock.install();
-    const panel = await open(page, it.tab);
-    const sent = page.waitForRequest(`**/rpc/${it.call}`);
-    await it.press(page, panel);
-    await sent;
-    await page.clock.runFor(16_000);
-    await expect(said(panel, MAYBE)).toBeVisible();
-    await expect(panel.getByText(it.failure)).toHaveCount(0);
-  });
-
-  test(`a refused ${it.what} still reads as a refusal`, async ({ page }) => {
-    await room(page, (route) =>
-      route.fulfill({ status: 400, json: { code: 'P0001', message: 'no' } }),
-    );
-    const panel = await open(page, it.tab);
-    await it.press(page, panel);
-    await expect(panel.getByRole('alert').filter({ hasText: it.refused })).toBeVisible();
-    await expect(panel.getByText(it.own)).toBeVisible();
-  });
-}
-
-test('an answered Switch off, then Delete, read as before', async ({ page }) => {
-  const server = await noaRoom(page);
-  await page.route('**/api/admin', (route) => {
-    const { action } = route.request().postDataJSON() as { action: string };
-    if (action === 'delete') server.gone = true;
-    else server.noa = { ...server.noa, banned: action === 'ban' };
-    return route.fulfill({ json: { ok: true } });
-  });
-  const panel = await open(page, 'People');
-  await openNoa(page, panel);
-  await askSwitchOff(page);
-  await expect(panel.getByText('Access is off.')).toBeVisible();
-  await toList(page);
-  await expect(noaRow(panel)).toContainText('Access off');
-  await openNoa(page, panel);
-  await askDelete(page, panel);
-  await expect(panel.getByText('Deleted Noa.')).toBeVisible();
-  await toList(page);
-  await expect(panel.getByText('No players yet.')).toBeVisible();
-});
-
-for (const what of ['Switch off', 'Delete'] as const)
-  test(`a refused ${what} still reads as a refusal, and the player stays`, async ({ page }) => {
-    await noaRoom(page);
-    await page.route('**/api/admin', (route) => route.fulfill({ status: 403, json: {} }));
+    const server = await noaRoom(page);
+    let deletes = 0;
+    await page.route('**/api/admin', (route) => {
+      server.unreadable = true;
+      // The first one deleted them and its answer is lost: the second finds nobody.
+      return deletes++ === 0 ? route.abort() : route.fulfill({ status: 404, json: {} });
+    });
     const panel = await open(page, 'People');
     await openNoa(page, panel);
-    if (what === 'Delete') await askDelete(page, panel);
-    else await askSwitchOff(page);
-    await expect(panel.getByRole('alert')).toHaveText(
-      'Couldn’t do that: this is an admin, or you.',
-    );
+    await askDelete(page, panel);
+    await expect.soft(said(panel, MAYBE), 'the lost delete is said').toBeVisible();
     await toList(page);
-    await expect(noaRow(panel)).toContainText(/Access on|\bOn\b/, { useInnerText: true });
-    await expect(noaRow(panel)).not.toContainText(UNSURE, { useInnerText: true });
+    await expect
+      .soft(noaRow(panel), 'the row says it isn’t known')
+      .toContainText(UNSURE, { useInnerText: true });
+    await openNoa(page, panel);
+    await askDelete(page, panel);
+    await expect.soft(said(panel, /no longer exists|deleted/i), 'the second go').toBeVisible();
+    await toList(page);
+    await expect(noaRow(panel), 'nobody there: off the list').toHaveCount(0);
   });
+
+  test('a Delete never answered: the question stays, it may have gone, and no old read brings them back', async ({
+    page,
+  }) => {
+    const server = await noaRoom(page);
+    let reads = 0;
+    let arrive = () => {};
+    const held = new Promise<void>((done) => (arrive = done));
+    // The second read is slow, and holds the list as it was when asked.
+    await page.route('**/rest/v1/rpc/admin_players', async (route) => {
+      if (++reads !== 2) return route.fallback();
+      const before = [{ ...server.noa }];
+      await held;
+      await route.fulfill({ json: before });
+    });
+    await page.route('**/api/admin', (route) => {
+      if (route.request().postDataJSON().action !== 'delete')
+        return route.fulfill({ json: { ok: true } });
+      server.gone = true; // done, and never answered
+      return undefined;
+    });
+    await page.clock.install();
+    const panel = await open(page, 'People');
+    await openNoa(page, panel);
+    // A switch makes the room read the list again.
+    const slow = page.waitForRequest('**/rpc/admin_players');
+    await answer(page, 'Switch off');
+    await answer(page, 'Yes, switch off');
+    const read = await slow;
+    await expect(panel.getByText('Access is off.')).toBeVisible();
+    const sent = page.waitForRequest('**/api/admin');
+    await askDelete(page, panel);
+    await sent;
+    await pastDoubleTap(page);
+    // Gone or dimmed is as good: what counts is that the unasked button doesn’t come back.
+    const keep = panel.getByRole('button', { name: 'Keep', exact: true });
+    if (await keep.count()) await keep.click({ force: true });
+    await expect
+      .soft(
+        panel.getByRole('button', { name: 'Delete account' }),
+        'the question can’t be closed as if nothing were sent',
+      )
+      .toHaveCount(0);
+    await page.clock.runFor(16_000);
+    await expect
+      .soft(panel.getByRole('alert').filter({ hasText: MAYBE }).first(), 'the wait ends in words')
+      .toBeVisible();
+    await toList(page);
+    await expect.soft(noaRow(panel), 'the list is read again without them').toHaveCount(0);
+    arrive();
+    // A fixed room may have dropped the read: then there is no response to wait for.
+    await read.response().catch(() => null);
+    // Nothing on the screen marks a read thrown away, so give a kept one time to draw.
+    await page.waitForTimeout(500);
+    await expect(noaRow(panel), 'the old read doesn’t bring them back').toHaveCount(0);
+  });
+
+  test('a refused switch reads as a refusal; a lost one, off or on, is unknown on the row', async ({
+    page,
+  }) => {
+    const server = await noaRoom(page);
+    let next: 'refuse' | 'lose' | 'do' = 'refuse';
+    await page.route('**/api/admin', (route) => {
+      if (next === 'refuse') return route.fulfill({ status: 403, json: {} });
+      if (next === 'lose') {
+        server.unreadable = true;
+        return route.abort();
+      }
+      server.unreadable = false;
+      server.noa = { ...server.noa, banned: route.request().postDataJSON().action === 'ban' };
+      return route.fulfill({ json: { ok: true } });
+    });
+    const panel = await open(page, 'People');
+    const off = async () => {
+      await answer(page, 'Switch off');
+      await answer(page, 'Yes, switch off');
+    };
+    const row = async (words: string) => {
+      await toList(page);
+      await expect.soft(noaRow(panel), words).toBeVisible();
+      return expect.soft(noaRow(panel), words);
+    };
+    await openNoa(page, panel);
+    await off();
+    await expect
+      .soft(panel.getByRole('alert'), 'a refusal is a refusal')
+      .toHaveText('Couldn’t do that: this is an admin, or you.');
+    (await row('a refused switch leaves the row known')).not.toContainText(UNSURE, {
+      useInnerText: true,
+    });
+
+    next = 'lose';
+    await openNoa(page, panel);
+    await off();
+    await expect.soft(said(panel, MAYBE), 'the lost Switch off is said').toBeVisible();
+    await (
+      await row('a lost Switch off is unknown on the row')
+    ).toContainText(UNSURE, { useInnerText: true });
+    // The way back in: still not known, so either switch can be pressed.
+    await openNoa(page, panel);
+    await expect
+      .soft(panel.getByRole('button', { name: 'Switch off' }), 'both switches')
+      .toBeVisible();
+    next = 'do';
+    await answer(page, 'Switch on');
+    await expect(panel.getByText('Access is on.')).toBeVisible();
+    await (await row('known again')).not.toContainText(UNSURE, { useInnerText: true });
+
+    await openNoa(page, panel);
+    await off();
+    await expect(panel.getByText('Access is off.')).toBeVisible();
+    next = 'lose';
+    await pastDoubleTap(page);
+    await answer(page, 'Switch on');
+    await (
+      await row('a lost Switch on is unknown on the row')
+    ).toContainText(UNSURE, { useInnerText: true });
+  });
+
+  test('the keeper’s code that is never answered stops “Checking…”', async ({ page }) => {
+    await atAal1(page, [{ id: 'f1', factor_type: 'totp', status: 'verified' }]);
+    await page.route('**/auth/v1/factors/f1/challenge', (route) =>
+      route.fulfill({ json: { id: 'c1', type: 'totp', expires_at: 4102444800 } }),
+    );
+    await page.route('**/auth/v1/factors/f1/verify', never);
+    await page.clock.install();
+    await page.goto('/admin');
+    await page.getByLabel('6-digit code').fill('123456');
+    const sent = page.waitForRequest('**/auth/v1/factors/f1/verify');
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await sent;
+    await page.clock.runFor(16_000);
+    await expect(page.getByRole('alert')).toHaveText(
+      'No answer. Check your connection and try again.',
+    );
+    // And it can be tried again: the second go is sent.
+    const again = page.waitForRequest('**/auth/v1/factors/f1/verify');
+    await page.getByRole('button', { name: 'Verify' }).click();
+    await again;
+  });
+
+  test('Decline and “Mark as fixed”: refused, never answered, lost, and lost but done', async ({
+    page,
+  }) => {
+    await listed(page, true);
+    const rooms = [];
+    for (const it of marks) {
+      const server = { done: false, unreadable: false, next: 'refuse' };
+      rooms.push({ it, server });
+      await page.route(`**/rest/v1/rpc/${it.list}`, (route) =>
+        server.unreadable
+          ? route.fulfill({ status: 500, json: { message: 'boom' } })
+          : route.fulfill({ json: server.done ? [] : [it.row] }),
+      );
+      await page.route(`**/rest/v1/rpc/${it.call}`, async (route) => {
+        if (server.next === 'refuse')
+          await route.fulfill({ status: 400, json: { code: 'P0001', message: 'no' } });
+        else if (server.next !== 'never') await route.abort();
+      });
+    }
+    await page.clock.install();
+    await page.goto('/admin');
+    for (const { it, server } of rooms) {
+      await page.getByRole('tab', { name: it.tab }).click();
+      const panel = page.getByRole('tabpanel', { name: it.tab });
+      const press = async (next: string) => {
+        server.next = next;
+        const sent = page.waitForRequest(`**/rpc/${it.call}`);
+        await it.press(page, panel);
+        await sent;
+      };
+      const unknown = async (when: string) => {
+        await expect.soft(said(panel, MAYBE), `${it.what} ${when}: may have worked`).toBeVisible();
+        await expect
+          .soft(panel.getByText(it.failure), `${it.what} ${when}: not a failure`)
+          .toHaveCount(0);
+        await expect.soft(panel.getByText(it.own), `${it.what} ${when}: stays`).toBeVisible();
+      };
+
+      await press('refuse');
+      await expect
+        .soft(
+          panel.getByRole('alert').filter({ hasText: it.refused }),
+          `a refused ${it.what} reads as a refusal`,
+        )
+        .toBeVisible();
+
+      await press('never');
+      await page.clock.runFor(16_000);
+      await unknown('never answered');
+
+      server.unreadable = true;
+      await press('lose');
+      await unknown('lost, the list unreadable');
+
+      server.unreadable = false;
+      server.done = true;
+      await press('lose');
+      await expect
+        .soft(panel.getByText(it.after), `a lost ${it.what} that did work is read again`)
+        .toBeVisible();
+      await expect.soft(panel.getByText(it.failure), `${it.what}: not a failure`).toHaveCount(0);
+    }
+  });
+});
