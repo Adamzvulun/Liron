@@ -210,9 +210,20 @@ describe('the changed specs’ parts', () => {
       expect(run).toContain(' --repeat-each 5 --retries 0 --pass-with-no-tests');
       expect(run).toMatch(/ --shard \$\{\{ matrix\.shard \}\}$/);
     }
-    expect(browser).toContain(
-      "timeout-minutes: ${{ startsWith(matrix.part, 'changed specs') && 60 || 20 }}",
+  });
+});
+
+// The eight parts’ limit is Adam’s to change (#1573, docs/process/CI.md, Cost).
+describe('a browser part’s time limit', () => {
+  it('is 60 minutes for changed specs, 20 for `timing` and 25 for each of the eight parts', () => {
+    expect(jobs.get('browser')).toContain(
+      "timeout-minutes: ${{ startsWith(matrix.part, 'changed specs') && 60 || matrix.part == 'timing' && 20 || 25 }}",
     );
+    // The last is for every part that is neither: `timing` and the eight.
+    expect(fullParts.filter((p) => !p.startsWith('changed specs'))).toEqual([
+      ...Array.from({ length: 8 }, (_, i) => `${i + 1} of 8`),
+      'timing',
+    ]);
   });
 });
 

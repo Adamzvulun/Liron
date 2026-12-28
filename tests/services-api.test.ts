@@ -46,8 +46,8 @@ describe('GET /api/services (#316)', () => {
       radio: false,
       voice: false,
     });
-    // The operators can answer with either key; the inn and "Say it" need Groq.
-    expect(servicesOf({ GEMINI_API_KEY: 'k' })).toMatchObject({ say: false, radio: true });
+    // The operators, the inn and "Say it" need Groq: Gemini's key alone switches on none.
+    expect(servicesOf({ GEMINI_API_KEY: 'k' })).toMatchObject({ say: false, radio: false });
     expect(servicesOf({ GROQ_API_KEY: 'k' })).toMatchObject({
       say: true,
       talk: true,
