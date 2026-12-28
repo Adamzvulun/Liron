@@ -101,7 +101,8 @@ async function loadCards(db: Db, api: SubjectApi): Promise<{ cards: Card[]; wait
 }
 
 const SING_PROBLEM: Record<string, string> = {
-  'daily-limit': 'That’s all the singing checks for today.',
+  'others-first':
+    'Others are practicing too, and today’s last checks go to them first. Go on without it, and try again later.',
   'site-limit': 'The listening is used up for everyone today.',
   busy: 'The listening is busy. Try again in a moment.',
   'too-big': 'That was too long. Sing just this line.',

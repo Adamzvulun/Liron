@@ -145,6 +145,8 @@ export interface MilestoneKit {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each subject has its own state
     api: SubjectApi<any>;
     onDone: (percent: number | null) => void;
+    /** The score is being saved: the probe’s buttons show that they take no press. */
+    busy: boolean;
     /** The learner left: nothing is saved for this guild. */
     onSkip: () => void;
     /** What the probe asks about couldn't be loaded: not the same as the player leaving. */

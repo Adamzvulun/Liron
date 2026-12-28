@@ -9,11 +9,13 @@ import './words/words.css';
 /** The milestone check's probe: one Long Copy, scored in percent and never saved as a round. */
 export function MilestoneProbe({
   api,
+  busy,
   onDone,
   onSkip,
   onFail,
 }: {
   api: SubjectApi;
+  busy: boolean;
   onDone: (percent: number | null) => void;
   onSkip: () => void;
   onFail: () => void;
@@ -44,6 +46,7 @@ export function MilestoneProbe({
     <LongCopy
       api={api}
       progress={progress}
+      busy={busy}
       onScore={(s) => onDone(Math.round(s * 100))}
       onAgain={onSkip}
       onLeave={onSkip}

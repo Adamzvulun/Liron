@@ -1,4 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
+import type { Locator, Page } from '@playwright/test';
 import {
   expect,
   leftBeforeTheMiss,
@@ -244,6 +245,85 @@ test.describe('Arabic word lessons (#160)', () => {
     await expect(page.getByText(/^(Listen|Read|Recall) · 1 of 3$/)).toBeVisible();
     await page.keyboard.press('Enter');
     await expect(page.getByText(/^(Listen|Read|Recall) · 2 of 3$/)).toBeVisible();
+  });
+
+  // ---- By keyboard: the focus goes with the cards (#1749, #1412)
+
+  /** Enter on a button, once it is there and the double-press guard is over. */
+  async function enterOn(button: Locator) {
+    await expect(button).toBeEnabled();
+    await pastDoubleTap(button.page());
+    await button.press('Enter');
+  }
+  const named = (page: Page, name: string | RegExp) =>
+    page.getByRole('button', { name, exact: true });
+  /** The focus is on a heading or a control of the card in view. */
+  const placeKept = (page: Page) =>
+    expect(page.locator('.lesson__card :is(h1, h2, h3, button, a, input):focus')).toHaveCount(1);
+  const DONE = 'The innkeeper’s table · done';
+
+  test('by keyboard: a session ends on the result’s heading (#1749)', async ({ page }) => {
+    await signedIn(page, [], [], GUEST, ROWS);
+    await page.goto('/caravanserai?open=words&run=short');
+    for (const name of ['Start a session', 'Got it', 'Next word', 'Next word', 'Practice'])
+      await enterOn(named(page, name));
+    for (let i = 1; i <= 3; i++) {
+      await expect(page.getByText(new RegExp(`· ${i} of 3$`))).toBeVisible();
+      await enterOn(page.getByRole('group', { name: 'Choices' }).getByRole('button').first());
+      await enterOn(named(page, 'Next'));
+    }
+    await expect(page.getByText(DONE)).toBeVisible();
+    await expect(page.getByRole('heading', { name: DONE })).toBeFocused();
+    // And on to another one.
+    await enterOn(named(page, 'Another session'));
+    await expect(page.getByRole('heading', { name: 'Hello, me and you' })).toBeFocused();
+  });
+
+  test('by keyboard: “Nothing was graded” has the focus on its heading too (#1749)', async ({
+    page,
+  }) => {
+    const state = { ...GUEST, words: { chapter: 1, cards: ['grammar:no-is'] } };
+    // One word, so one question, asked by ear, and no recording gets through: it can be skipped.
+    await signedIn(page, [], [], state, WORDS.slice(0, 1));
+    await page.route('**/*.mp3*', (route) => route.abort());
+    await page.goto('/caravanserai?open=words');
+    for (const name of ['Start a session', 'Practice', 'Skip it']) await enterOn(named(page, name));
+    await expect(page.getByText(/^Nothing was graded/)).toBeVisible();
+    await expect(page.getByRole('heading', { name: DONE })).toBeFocused();
+  });
+
+  test('by keyboard: a grammar card and a tale opened keep the focus, there and back (#1412)', async ({
+    page,
+  }) => {
+    const words = { chapter: 2, met: [], sessions: 2, cards: ['grammar:no-is'], trials: [2] };
+    await signedIn(page, [], [], { ...GUEST, words }, ROWS);
+    await page.goto('/caravanserai?open=words');
+    for (const [list, card, shown, back] of [
+      ['Grammar book · 1', /No word for “is”/, 'No word for “is”', 'Back to the book'],
+      ['Tales · 1', /Salim at the gate/, 'Salim at the gate', 'Back to the tales'],
+    ] as const) {
+      await enterOn(named(page, list));
+      await enterOn(page.getByRole('button', { name: card }));
+      await expect(page.getByRole('heading', { name: shown })).toBeVisible();
+      await placeKept(page);
+      await enterOn(named(page, back));
+      await expect(named(page, back)).toHaveCount(0);
+      await placeKept(page);
+      await enterOn(named(page, 'Back to the table'));
+      await expect(named(page, list)).toBeFocused();
+    }
+  });
+
+  test('a held Enter on “Start a session” doesn’t also press “Got it” (#1412)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], GUEST, ROWS);
+    await page.goto('/caravanserai?open=words&run=short');
+    await heldEnter(page, named(page, 'Start a session'));
+    // Still on the grammar card; a press of its own goes on.
+    await expect(named(page, 'Got it')).toBeVisible();
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('New word · 1 of 3')).toBeVisible();
   });
 
   test('a script missing in the middle of a lesson doesn’t reload the page (#990)', async ({

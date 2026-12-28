@@ -647,6 +647,15 @@ test('a kept line comes back as a card: the line plays from the video, one word 
   await sungNote();
   await expect(page.getByText('Heard it', { exact: true })).toBeVisible();
   expect(forms).toEqual(['song', 'song']);
+  await page.route('**/api/understood', (r) =>
+    r.fulfill({ status: 429, json: { error: 'others-first' } }),
+  );
+  await sungNote();
+  await expect(
+    page.getByText(
+      'Others are practicing too, and today’s last checks go to them first. Go on without it, and try again later.',
+    ),
+  ).toBeVisible();
   expect(await overlaps(page)).toEqual([]);
   await fadesDone(page);
   const { violations } = await new AxeBuilder({ page })
