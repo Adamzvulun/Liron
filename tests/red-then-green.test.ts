@@ -276,8 +276,8 @@ describe('the new tests against the old code', () => {
 
   it('writes the summary and takes its checkouts away', () => {
     expect(result.md).toContain('src/fix.test.ts: 2 of 3 tests failed');
-    // For CI's summary on the pull request (proof-summary.ts).
-    expect(result.output).toMatch(/^newtests=\{"proved":11,"excused":0,"failed":8,"lines":\[/);
+    // No other job reads it, so it writes no output (#1816).
+    expect(result.output).toBe('');
     expect(worktrees.split('\n')).toHaveLength(1);
   });
 });

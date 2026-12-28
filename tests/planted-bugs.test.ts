@@ -116,7 +116,7 @@ describe('scripts/planted-bugs.sh', { timeout: 30_000 }, () => {
     expect(asked()[1]).toContain('src/core/progress/economy.test.ts');
     // Only the given file is judged and counted: economy.ts, far under its floor, is not.
     expect(r.stdout).not.toContain('src/core/progress/economy.ts:');
-    expect(readFileSync(join(repo, 'output'), 'utf8')).toContain('"caught":100,"missed":0');
+    expect(r.stdout).toContain(`ok   ${market}: 100.00%`);
   });
 
   it('still fails a run of some files when the canary was not caught', () => {
@@ -177,13 +177,12 @@ describe('scripts/planted-bugs.sh', { timeout: 30_000 }, () => {
     expect(run().status).toBe(0);
   });
 
-  it('gives CI the counts and each file under its floor', () => {
+  it('names each file under its floor, and writes no output for another job', () => {
     fakeStryker(84);
-    expect(run().status).toBe(1);
-    expect(existsSync(join(repo, 'output'))).toBe(true);
-    expect(readFileSync(join(repo, 'output'), 'utf8')).toBe(
-      'result={"caught":2484,"missed":16,"low":["src/core/progress/economy.ts"],"canary":true}\n',
-    );
+    const r = run();
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('LOW  src/core/progress/economy.ts: 84.00%');
+    expect(existsSync(join(repo, 'output'))).toBe(false);
   });
 
   it('fails a run whose planted constant was not caught, whatever the scores', () => {

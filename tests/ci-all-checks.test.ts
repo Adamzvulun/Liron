@@ -129,20 +129,15 @@ describe('the browser tests’ parts', () => {
   });
 
   // Their number is written in more than ci.yml's matrix: a change must not miss one.
-  it('are as many in the merge script, the summary and the job’s outputs', () => {
+  it('are as many in the merge script and the job’s steps', () => {
     const parts = fullParts.filter((p) => /^\d+ of \d+$/.test(p));
     const count = parts.length;
     expect(scriptList('full').filter((n) => /\(\d+ of \d+\)$/.test(n))).toEqual(
       parts.map((p) => `browser (${p})`).sort(),
     );
     const read = (file: string) => readFileSync(file, 'utf8');
-    expect(read('scripts/proof-summary.ts')).toContain(`const PARTS = ${count};`);
     expect(read('scripts/merge-when-green.sh')).toContain(`"$(of ${count})"`);
     expect(yml).toContain(`endsWith(matrix.part, 'of ${count}')`);
-    const outputs = [...yml.matchAll(/^ {6}second(\d+): .*matrix\.part == '(\d+) of (\d+)'/gm)];
-    expect(outputs.map((m) => m.slice(1).join(' '))).toEqual(
-      Array.from({ length: count }, (_, i) => `${i + 1} ${i + 1} ${count}`),
-    );
   });
 });
 

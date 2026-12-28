@@ -12,7 +12,6 @@ What runs on GitHub and what you run yourself. The numbers and history behind th
 | `browser (changed specs …)` | the changed spec files, [five times each](#no-hidden-retries-1087): 2 jobs, 3 on a draft; [not again after a green draft](#a-draft-runs-less-1393) | skipped |
 | `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in the listed rule files [the change can move](#planted-bugs-the-tests-must-catch-1089-adr-0073) (every file into `main` and on `dev`); [not again after a green draft](#a-draft-runs-less-1393) | runs |
 | `races` | the [race tests](#races-two-calls-at-once-1091-adr-0075), when `supabase/`, `vitest.races.config.ts`, `ci.yml` or `package-lock.json` changed | the same |
-| `proof` | a [summary of what the others found](#the-proof-written-by-ci-1092) | runs |
 | `all checks` | last; fails unless every job above ended in `success` | runs |
 
 “Skipped” is a job’s steps: the job ends in `success`. A new job goes into `needs` of `all checks`, and into `full` and `whole` in `scripts/merge-when-green.sh` (`tests/ci-all-checks.test.ts`).
@@ -73,7 +72,7 @@ Each push to `dev` runs everything a release runs (`checkpoint.yml`): phone and 
 **GitHub failed and no test did:** Adam clicks **Re-run failed jobs** at the link the script prints. Or the next reviewed pull request says `Fixes dev: GitHub failed, <run link>`. A release from the red commit needs the re-run or a newer `dev`.
 
 ## No hidden retries (#1087)
-- **In the eight browser parts a failed test gets one more try** (#1370). Failed twice is red. Passed on the second is green and named: in a warning, the summary and [the proof](#the-proof-written-by-ci-1092). `merge-when-green.sh` records each in the issue “Browser tests that passed only on a second try”.
+- **In the eight browser parts a failed test gets one more try** (#1370). Failed twice is red. Passed on the second is green and named: in a warning and the run’s summary. `merge-when-green.sh` records each in the issue “Browser tests that passed only on a second try”.
 - **No second try anywhere else:** `retries: 0`.
 - **A changed spec runs 5 times,** at most 6 files, the most changed first (`scripts/changed-specs.sh`); a warning names those left out, and a change to a helper repeats nothing. A release repeats nothing, nor does a full run [after a green draft](#a-draft-runs-less-1393).
 
@@ -84,9 +83,6 @@ Each push to `dev` runs everything a release runs (`checkpoint.yml`): phone and 
 - **Helpers** (`tests/`, `supabase/tests/`, snapshots, `*.fixture.ts(x)`) go to the old code as they are now.
 - **Code** is `.ts`, `.tsx`, `.js`, `.sql` and `.sh` in `src/`, `api/`, `scripts/`, `public/`, `welcome/`, `.claude/hooks/` and `supabase/migrations/`. **Changed and no unit test:** red, unless browser specs changed; those aren’t run on the old code.
 - **The way out,** in the newest commit’s message: `No behavior change: <why>` or `Removed: <why>` (a removal only) for all of it, `… in <test file>: <why>` for one file. The reviewer checks that it is true of the whole pull request. A newer commit needs the line again; one true of that commit only is left out, as it switches the check off for the whole pull request.
-
-## The proof, written by CI (#1092)
-The job `proof` puts one table in the run’s summary (`scripts/proof-summary.ts`): what each job found, tests that passed only on a second try, and every changed test, CI file, hook, script or check setting, deletions first. What gave nothing reads `no result`, never as a pass. It judges nothing: `all checks` does.
 
 ## Safari’s engine (#981)
 `safari.yml` runs the browser tests on WebKit as an iPhone, for the full check (#978). A failed test leaves it green, so read the summaries; red means no report or no pass, and a merge of that commit waits for it. **To start it,** push a change to that file on a branch `claude/safari-<anything>`. “CDP session is only available in Chromium” and “Unknown permission” there aren’t faults of the app. It isn’t a real iPhone: it shows nothing of its memory, sound, microphone or keyboard.

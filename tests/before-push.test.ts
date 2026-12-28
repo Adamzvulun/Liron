@@ -164,7 +164,7 @@ describe('before-push.sh', () => {
   });
 
   // A new one goes into scripts/before-push.sh, or into this list because it can't run there
-  // (`npm ci`, the audit of the registry, the second zone and the counts for GitHub’s summary).
+  // (`npm ci`, the audit of the registry and the second zone).
   it('knows every command of ci.yml’s check job', () => {
     const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
     const check = ci.slice(ci.indexOf('\n  check:'), ci.indexOf('\n  planted:'));
@@ -179,7 +179,6 @@ describe('before-push.sh', () => {
       'npm test',
       'npx vite build',
       'scripts/first-load.ts',
-      'scripts/proof-summary.ts',
       'scripts/red-then-green.ts',
     ]);
   });
