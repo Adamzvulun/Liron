@@ -264,7 +264,7 @@ beforeAll(() => {
           job(131, 'browser (changed specs 1 of 3)', 'cancelled', '01:21', {
             steps: [{ name: 'Run npx playwright test', conclusion: 'cancelled' }],
           }),
-          job(132, 'draft checks', 'failure', '01:22'),
+          job(132, 'draft checks (not into dev)', 'failure', '01:22'),
         ],
       },
     ],

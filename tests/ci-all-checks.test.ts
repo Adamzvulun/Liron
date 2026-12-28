@@ -20,7 +20,8 @@ const [draftParts = [], fullParts = []] = [
   ...(jobs.get('browser') ?? '').matchAll(/'(\[[^']*\])'/g),
 ].map((m) => (JSON.parse(m[1] ?? '') as { part: string }[]).map((p) => p.part));
 
-const GATE_NAME = "${{ github.event.pull_request.draft && 'draft checks' || 'all checks' }}";
+const GATE_NAME =
+  "${{ !github.event.pull_request.draft && 'all checks' || github.base_ref == 'dev' && 'draft checks' || 'draft checks (not into dev)' }}";
 
 /** The check names a job makes on a pull request that isn't a draft. */
 const checkNames = ([id, body]: [string, string]) => {
@@ -86,9 +87,20 @@ describe('a draft pull request (#1393)', () => {
     expect(yml).toContain('types: [opened, synchronize, reopened, ready_for_review]');
   });
 
-  // GitHub's rule asks for `all checks`, so a commit with only a draft's run can't merge.
-  it('ends in `draft checks`, never `all checks`', () => {
-    expect(/^ {4}name: (.+)$/m.exec(gate)?.[1]).toBe(GATE_NAME);
+  // GitHub's rule asks for `all checks`, so a commit with only a draft's run can't merge. And only
+  // a draft into dev is `draft checks`, which spares the full run some checks (#1816).
+  it.each([
+    [true, 'dev', 'draft checks'],
+    [true, 'main', 'draft checks (not into dev)'],
+    [true, 'claude/a-stacked-branch', 'draft checks (not into dev)'],
+    [false, 'dev', 'all checks'],
+    [false, 'main', 'all checks'],
+  ])('with draft=%s into %s ends in `%s`', (draft, base_ref, name) => {
+    const written = /^ {4}name: \$\{\{ (.+) \}\}$/m.exec(gate)?.[1] ?? "'none'";
+    // GitHub's `&&`, `||`, `!` and `==` on these values read as JavaScript's.
+    const read = new Function('github', `return ${written};`) as (github: object) => string;
+    expect(read({ base_ref, event: { pull_request: { draft } } })).toBe(name);
+    expect(GATE_NAME).toContain(written);
   });
 
   // GitHub counts a skipped check as passed, so the full parts must not exist at all.

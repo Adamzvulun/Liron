@@ -142,7 +142,7 @@ type World = {
   line?: object[];
   checks?: 'green' | 'red' | 'running';
   // The gate's name on the commit: a draft's run ends in `draft checks`.
-  gate?: 'all checks' | 'draft checks';
+  gate?: 'all checks' | 'draft checks' | 'draft checks (not into dev)';
   dirty?: boolean;
   checkpoint?: string;
   // Newest first, instead of the one run `checkpoint` describes. `jobs` null: they can't be read.
@@ -315,6 +315,12 @@ describe('pulse.sh report: each reason', () => {
     const out = report({ ...drafted, ...world });
     expect(out).toContain(`${kind} #7: ${step}`);
     expect(reason(out)).toBe(kind);
+  });
+
+  it('a draft into another base has its checks too, under its longer name (#1816)', () => {
+    const gate = 'draft checks (not into dev)' as const;
+    const out = report({ ...drafted, gate, heads: head('review') });
+    expect(out).toContain('FORGOT #7: not reviewed');
   });
 
   it('a ready one with only the draft’s checks isn’t taken for green', () => {

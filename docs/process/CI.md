@@ -24,9 +24,9 @@ What runs on GitHub and what you run yourself. The numbers and history behind th
 Only Adam can re-run a run or start one by hand (a session gets a 403); a session’s way is a pull request that changes the workflow.
 
 ## A draft runs less (#1393)
-A piece still being changed is a **draft** (`gh api … -F draft=true`). Its browser jobs run only the spec files the piece changes (6 at most), so a piece of app code alone gets no browser test yet. Its last job is `draft checks`. Marking it ready runs everything, but not twice what the draft ran:
+A piece still being changed is a **draft** (`gh api … -F draft=true`). Its browser jobs run only the spec files the piece changes (6 at most), so a piece of app code alone gets no browser test yet. Its last job is `draft checks`. Marking it ready runs everything, except:
 
-**The changed specs and the planted bugs are not repeated** (#1816) on a pull request into `dev` when the newest `draft checks` on the head commit ended in `success` (`scripts/draft-was-green.sh`): their three jobs end in `success` with their steps skipped, and say why in their logs. Red, cancelled, still running (the short way), none or unreadable: they run. A pull request into `main` and the checkpoint never ask.
+**The changed specs and the planted bugs are not repeated** (#1816) on a pull request into `dev` when the newest `draft checks` on the head commit ended in `success` (`scripts/draft-was-green.sh`): their three jobs end in `success` with their steps skipped, and say why in their logs. Red, cancelled, still running (the short way), none or unreadable: they run. A pull request into `main` and the checkpoint never ask. Only a draft into `dev` ends in `draft checks` (into any other base, `draft checks (not into dev)`): a check belongs to a commit, not to a base.
 
 1. The builder is done and [`before-push.sh`](#locally) passed: `scripts/places.sh push <pr>`, then `scripts/ready.sh <pr>`. Run both in the background with the longest timeout, 7200000, in the piece’s worktree, `E2E_PORT` and `E2E_LOCK` set to its [lane](#locally). Never mark it ready by hand.
 2. `ready.sh` waits for the draft’s checks and asks for the [verdicts](#a-red-check-blocks-merging). One missing: it ends with `NOT READY: draft checks green; no reviewer PASS covers <sha>`, and takes no place.
@@ -94,6 +94,8 @@ Each push to `dev` runs everything a release runs (`checkpoint.yml`): phone and 
 The limit of 25 minutes for each of the eight parts (`timing`: 20), and their number, are Adam’s to change (#1573, #1640). When the parts drift apart, set each of `PWTEST_SHARD_WEIGHTS` in `ci.yml` to the old weight × the parts’ average test-step time ÷ that part’s, over several full runs.
 
 On a pull request into `dev` the phone runs only `PHONE_SPECS` in `playwright.config.ts`: those with phone-only steps or that measure the screen. A release and the checkpoint run every spec on both (`PHONE_ALL=1`), and the accessibility checks ([ADR 0051](../decisions/0051-accessibility-checks-on-release.md)).
+
+- **What each spec file costs** (#1805): `node scripts/second-tries.ts time <run id>` adds up the eight parts’ test seconds by file and device (not machine time; no `@timing`); compare runs of the same kind only, as a ready pull request into `dev` runs fewer phone specs than the checkpoint.
 
 ## "A red check blocks merging"
 1. **The merge script,** the only way in: `scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>"`, in the background with the longest timeout, 7200000. It refuses a draft, a conflict, any red check, a missing or skipped job of the full run, a red [checkpoint](#the-checkpoint-on-dev-1109), and a failed [test of the merge](#when-dev-has-moved-since-the-green-run-1236).
