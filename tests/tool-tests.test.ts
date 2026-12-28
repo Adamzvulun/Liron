@@ -91,6 +91,7 @@ describe('scripts/tool-tests.sh', () => {
     'tests/polled.ts',
     'tests/e2e/fake-supabase.ts',
     'tests/rough-hands/playwright.config.ts',
+    'tests/e2e/vitest.config.ts',
     '.claude/hooks/a.sh',
     '.github/workflows/ci.yml',
     'docs/process/CI.md',
@@ -192,7 +193,7 @@ describe('ci.yml’s unit test step', () => {
 // The guard on the list: no named test reads what may change without it. It sees the usual ways,
 // not every one. A helper such as ./polled.ts may be imported: it isn't a test, so it runs all.
 const GAME = String.raw`(?:(?:src|content|api|supabase|public|art|welcome|playwright\.config|vite\.config)\b|index\.html|vercel\.json|docs(?!\W+(?:process|archive)\b)\b|tests(?:['"]|/e2e['"]|/[\w./-]*\.(?:test|spec)\.ts))`;
-const READ = String.raw`\b(?:readFileSync|readdirSync|globSync|copyFileSync|cpSync|resolve)\(\s*'`;
+const READ = String.raw`\b(?:readFileSync|readdirSync|globSync|copyFileSync|cpSync|resolve|existsSync|statSync|readFile)\(\s*'`;
 const READS = [
   String.raw`(?:from|import\()\s*'\.\./${GAME}`,
   String.raw`(?:from|import\()\s*'\./[\w./-]*\.(?:test|spec)\b`,
@@ -220,6 +221,9 @@ describe('the list', () => {
     `await import('../playwright.config');`,
     `readFileSync('content/a.json')`,
     `join(root, 'docs', 'game', 'guide-words.md')`,
+    `existsSync('content/a.json')`,
+    `statSync('public/a.png')`,
+    `await readFile('docs/README.md', 'utf8')`,
     `readFileSync('docs/decisions/0001-a.md')`,
     `readdirSync('docs')`,
     `readFileSync('tests/version.test.ts')`,

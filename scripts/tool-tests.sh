@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The tests in tests/ that judge only the team's own tools (#1816): no change to the game, its docs
-# or another test can turn one red, so they are left out when nothing else changed. A test not named here always runs.
-# tests/tool-tests.test.ts fails a named one that starts to read the game's files.
+# or another test can turn one red, so they are left out when nothing else changed. A test not named
+# here always runs. tests/tool-tests.test.ts fails a named one that starts to read the game's files in
+# the usual ways; a path kept in a variable is not seen.
 # Prints an `--exclude` for each when every file changed from <base> to <head> is one of those, else
 # nothing: all tests run. So does a list of changes that is empty or can't be read.
 # usage: tool-tests.sh <base> [<head>]
@@ -18,7 +19,7 @@ while IFS= read -r file; do
   # Only what no named test reads: whatever else changed, or a path nobody thought of, runs
   # everything. In tests/ that is another test; a helper or a configuration runs everything.
   case $file in
-    *tsconfig*.json | *.gitignore | docs/process/* | docs/archive/* | tests/*config*) exit 0 ;;
+    *tsconfig*.json | *.gitignore | docs/process/* | docs/archive/*) exit 0 ;;
     tests/*.test.ts)
       name=${file#tests/}
       [[ " ${TOOL_TESTS[*]} " != *" ${name%.test.ts} "* ]] || exit 0

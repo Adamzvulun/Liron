@@ -5,7 +5,8 @@
 # tests the change reaches. The draft's run on GitHub does the rest. `--all` does everything here:
 # every test that guards a file, the new tests on the old code, the changed test files fourteen
 # hours ahead of UTC (#1539), and planted bugs in the listed files the change can move (#1738; what
-# that misses: planted-bugs.sh).
+# that misses: planted-bugs.sh). For a change to the game only, the tests of the team's own tools are
+# left out, as on GitHub (scripts/tool-tests.sh).
 # The build goes beside the logs, so `dist/` (which a running E2E preview serves) is left alone.
 # Nothing is committed, staged or merged: uncommitted work is checked as a commit that no branch points to.
 # Usage: before-push.sh [--all] ["No behavior change: <why>"]   (the message that commit would have)
