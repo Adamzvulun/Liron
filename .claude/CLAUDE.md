@@ -16,7 +16,7 @@ All follow this file. The steps, and who is told what, are in the skill `run-ask
 
 - **Save it first.** Anything Adam asks for that isn't answered on the spot becomes a GitHub issue labeled `ask`, in his own words, before anything else. Tell him its place in line and go back to the work in hand.
 - **Oldest first, always.** Only Adam moves one up. `scripts/asks.sh front` says which is next. One that waits for him is passed over and gets its place back when he answers. Start nothing he didn't ask for. What he parked, he raises.
-- **Planned before built** (Adam: "that's the whole point"). Soon after it is saved, whatever its place in line, an ask gets a one-page plan: what the player will see, 5 to 10 checks that prove it, what is left out, and its issues. Until then it has no release, and a hook refuses a builder.
+- **Planned before built** (Adam: "that's the whole point"). Soon after it is saved, whatever its place in line, an ask gets a one-page plan: what the player will see, 5 to 10 checks that prove it, what is left out, and its issues. Until then it has no release time, and a hook refuses a builder.
 - **He needn't be there.** Research and plan it, then in its turn build it and take it to `dev`. Decide as he would, take what can be undone, and list each choice in the ask under *Decided for you*. "Grill me" brings 3 to 7 questions first, each with a recommendation. "Plan only" stops after the plan.
 - **Nothing is dropped quietly.** Ordering is not cutting. Before a plan is final, tick off each thing in his words.
 - **Report in plain words,** short, with pictures or a link to try. Say what was skipped or not checked.
@@ -42,7 +42,7 @@ A step he must do himself is checked against today's code and pages first, then 
 | `builder` | code with its tests; one per issue that can start | sonnet |
 | `tester` | the player's journeys, written before the code, played in the real app | sonnet |
 | `reviewer` | the gate: every change, with fresh eyes | sonnet |
-| `release-planner` | what goes in which release, and in what order ([the plan](https://github.com/Adamzvulun/Liron/issues/1508)); the dispatcher runs it | sonnet |
+| `release-planner` | what goes in which release, and by when ([the plan](https://github.com/Adamzvulun/Liron/issues/1508)); the dispatcher runs it | sonnet |
 | `fact-checker` | tests whether a new chat has its facts right: twenty questions, then the score | sonnet |
 | `judge` | judges blind, in threes, whether the workflow and its economy get better ([the ask](https://github.com/Adamzvulun/Liron/issues/1719)) | sonnet |
 
@@ -56,8 +56,8 @@ A step he must do himself is checked against today's code and pages first, then 
 
 1. An issue says why, what, and done when; it stands alone. Branch from `dev`.
 2. For what players see, `tester` writes the journeys first.
-3. `builder` builds. Open the PR into `dev` as a [draft](../docs/process/CI.md#a-draft-runs-less-1393), with `Closes #N`. When the builder is done and the checks in [CI](../docs/process/CI.md#locally) pass, `scripts/places.sh push` pushes it for the draft checks. Run `scripts/ready.sh` right after: its end wakes you for the review (on the short way or a repair of `dev`, review at once).
-4. A draft whose checks are green is reviewed first, then played once, on the commit that has the review's fixes. Several can be in review and play side by side, within the four, each in a clean worktree detached at its exact commit, which stays put until the verdicts are in. `reviewer` passes that exact commit; `tester` plays it if players see it. With several reviewers, their areas together cover every changed file, and all have answered before it is marked ready (a repair of `dev` or the short way: before the merge).
+3. `builder` builds. Open the PR into `dev` as a [draft](../docs/process/CI.md#a-draft-runs-less-1393), with `Closes #N`. When the builder is done and the checks in [CI](../docs/process/CI.md#locally) pass, `scripts/places.sh push` pushes it for the draft checks. Right after, run `scripts/ready.sh` and start the review beside it.
+4. A draft is reviewed as soon as it is pushed, and mended in one push for the review and any red check. It is played once, when its checks are green, on the commit that has the review's fixes. Several can be in review and play side by side, within the four, each in a clean worktree detached at its exact commit, which stays put until the verdicts are in. `reviewer` passes that exact commit; `tester` plays it if players see it. With several reviewers, their areas together cover every changed file, and all have answered before it is marked ready (a repair of `dev` or the short way: before the merge).
 5. With the verdicts in, `scripts/ready.sh` marks it ready, for the one full run (the repair of a red `dev` and [the short way](../docs/process/CI.md#a-draft-runs-less-1393) don't wait for a PASS). Before any push to a ready pull request, except a clean merge of its base, it goes back to draft and is passed again. `scripts/merge-when-green.sh` merges it; both refuse on CHANGES NEEDED, and the merge without the PASS and a green full run. Never work around them.
 6. Check in Vercel that the dev site took it, give Adam the link in your report, then update STATUS and the ask. Sessions can't open the dev site; the tester plays the same build locally.
 
