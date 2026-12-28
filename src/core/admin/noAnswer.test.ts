@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { post, send } from './messageApi.ts';
 import { verifyCode, type MfaClient } from './mfa.ts';
-import { trouble } from './noAnswer.ts';
+import { trouble, WAIT_MS, within } from './noAnswer.ts';
+import { markFixed } from './errorFixed.ts';
+import { declineRequest, manageUser } from './requests.ts';
 
 /** `sends` answers each post in turn; `board` each read of the board (null: it can't be read). */
 const fake = (sends: (string | null)[], board: (string | null)[]) => {
@@ -90,5 +92,48 @@ describe('a server that gave up', () => {
     );
     expect(rpc).toHaveBeenCalledWith('admin_reset_progress', undefined);
     expect(trouble(String(said))).toBe('noAnswer');
+  });
+});
+
+describe('Decline, Mark as fixed, the switches and the code (#1415)', () => {
+  const gatewayGaveUp = { rpc: vi.fn(async () => ({ error: { message: 'x' }, status: 504 })) };
+  const group = { message: 'm', version: '1' } as never;
+  it('keep a gateway’s giving up as no answer', async () => {
+    expect(await markFixed(gatewayGaveUp as never, group)).toBe('noAnswer');
+    const said = await declineRequest(gatewayGaveUp as never, 'a').catch((e: Error) => e.message);
+    expect(trouble(String(said))).toBe('noAnswer');
+  });
+  it('can be told to stop waiting', async () => {
+    const fetchFn = vi.fn(async () => new Response('{}'));
+    const signal = new AbortController().signal;
+    await manageUser('ban', 'u', 't', fetchFn, signal);
+    expect(fetchFn).toHaveBeenCalledWith('/api/admin', expect.objectContaining({ signal }));
+    const late = new AbortController();
+    const never = within(new Promise(() => {}), late.signal).catch((e: Error) => e.message);
+    late.abort();
+    expect(await never).toBe('AbortError');
+  });
+  it('gives up on a code check that is never answered', async () => {
+    vi.useFakeTimers();
+    const client = { auth: { mfa: { challengeAndVerify: () => new Promise(() => {}) } } };
+    let said: unknown = 'waiting';
+    void verifyCode(client as unknown as MfaClient, 'f', '123456').then((v) => (said = v));
+    await vi.advanceTimersByTimeAsync(WAIT_MS);
+    expect(said).toBe('noAnswer');
+    vi.useRealTimers();
+  });
+  it('lets a right code in when the session refresh is never answered', async () => {
+    vi.useFakeTimers();
+    const client = {
+      auth: {
+        mfa: { challengeAndVerify: async () => ({ error: null }) },
+        refreshSession: () => new Promise(() => {}),
+      },
+    };
+    let said: unknown = 'waiting';
+    void verifyCode(client as unknown as MfaClient, 'f', '123456').then((v) => (said = v));
+    await vi.advanceTimersByTimeAsync(WAIT_MS);
+    expect(said).toBe(true);
+    vi.useRealTimers();
   });
 });

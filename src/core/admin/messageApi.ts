@@ -1,5 +1,5 @@
 import type { Db } from '../auth/db.ts';
-import { trouble, waiting } from './noAnswer.ts';
+import { trouble, waiting, within } from './noAnswer.ts';
 
 export type Board = { text: string; until?: string };
 
@@ -29,10 +29,7 @@ export async function send(
 ) {
   const call = client.rpc(fn, args);
   // The client waits for the sign-in token before it fetches, which the signal alone can't cut off.
-  const late = new Promise<never>((_, no) =>
-    signal?.addEventListener('abort', () => no(new Error('AbortError'))),
-  );
-  const { error, status } = await Promise.race([signal ? call.abortSignal(signal) : call, late]);
+  const { error, status } = await within(signal ? call.abortSignal(signal) : call, signal);
   // A gateway that gave up leaves the outcome open: its status is kept for `trouble`.
   if (error) throw new Error(/^50[24]$/.test(`${status}`) ? `gateway: ${status}` : error.message);
 }

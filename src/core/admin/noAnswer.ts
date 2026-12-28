@@ -6,6 +6,13 @@ export function waiting(): AbortSignal {
   setTimeout(() => late.abort(), WAIT_MS);
   return late.signal;
 }
+/** The call, or `AbortError` once the signal gives up: for one that takes no signal of its own. */
+export function within<T>(call: PromiseLike<T>, signal?: AbortSignal): Promise<T> {
+  const late = new Promise<never>((_, no) =>
+    signal?.addEventListener('abort', () => no(new Error('AbortError'))),
+  );
+  return Promise.race([call, late]);
+}
 export const SIGNED_OUT = 'You’re no longer signed in';
 
 /** Why a call failed: the sign-in ran out, nothing came back, or else it was refused. */

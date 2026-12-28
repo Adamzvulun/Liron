@@ -21,10 +21,11 @@ import { giftAmounts } from './history.ts';
 import { send } from './messageApi.ts';
 import { manageUser } from './requests.ts';
 import { useDraft } from './draft.ts';
-import { SIGNED_OUT, trouble, waiting } from './noAnswer.ts';
+import { SIGNED_OUT, trouble, waiting, within } from './noAnswer.ts';
 import { SignInAgain } from './SignInAgain.tsx';
 
 type Client = Pick<Db, 'rpc' | 'auth'>;
+export type Unknown = 'access' | 'delete';
 /** What must be typed to delete: the player’s name, or “delete” when they have none. */
 const confirmWord = (name: string) => name || 'delete';
 type Result = { ok: boolean; text: string } | null;
@@ -60,6 +61,7 @@ export function PlayerActionsView({
   typed,
   gone,
   busy,
+  erasing,
   roads,
   asking,
   gold,
@@ -91,6 +93,8 @@ export function PlayerActionsView({
   typed: string;
   gone: boolean;
   busy: boolean;
+  /** The delete is on its way. */
+  erasing?: boolean;
   roads: readonly { subject: string }[];
   asking: string | null;
   gold: string;
@@ -285,6 +289,8 @@ export function PlayerActionsView({
                 id="delete-keep"
                 type="button"
                 className="admin__tab"
+                // It can’t take back what is sent.
+                aria-disabled={erasing || undefined}
                 onClick={() => onDeleteAsk(false)}
               >
                 Keep
@@ -313,6 +319,8 @@ export function PlayerActions({
   banned,
   roads,
   client = supabase,
+  unknown,
+  onLost,
   onManaged,
   onGifted,
   onChanged,
@@ -322,6 +330,10 @@ export function PlayerActions({
   banned?: boolean;
   roads: readonly { subject: string }[];
   client?: Client | null;
+  /** What an earlier call with no answer left unknown: the page keeps it while this is closed. */
+  unknown?: Unknown;
+  /** A switch or a delete got no answer: it may or may not have happened. */
+  onLost?: (what: Unknown) => void;
   /** Tells the page what changed, so its list and header stay true. */
   onManaged?: (action: 'ban' | 'unban' | 'delete') => void;
   /** A gift was paid: the amounts shown are old. */
@@ -339,6 +351,7 @@ export function PlayerActions({
   const [deleting, setDeleting] = useState(false);
   const [typed, setTyped] = useState('');
   const [gone, setGone] = useState(false);
+  const [erasing, setErasing] = useState(false);
   const [switchingOff, setSwitchingOff] = useState(false);
   const [unsure, setUnsure] = useState(false);
   // The road's button and its confirm swap places, so focus follows: to Keep, then back.
@@ -376,13 +389,15 @@ export function PlayerActions({
   const manage = (action: 'ban' | 'unban' | 'delete', ok: string, after?: () => void) => {
     if (!client || busy) return; // a double tap sends once
     setBusy(true);
+    setErasing(action === 'delete');
     setResult(null);
     const card = action === 'delete' ? 'delete' : 'access';
-    ownSession(client)
-      .then((session) => {
-        if (!session) throw new Error('signed out');
-        return manageUser(action, player, session.access_token);
-      })
+    const late = waiting();
+    const call = ownSession(client).then((session) => {
+      if (!session) throw new Error('signed out');
+      return manageUser(action, player, session.access_token, undefined, late);
+    });
+    within(call, late)
       .then(() => {
         setResult({ card, ok: true, text: ok });
         if (action !== 'delete') setUnsure(false);
@@ -390,10 +405,12 @@ export function PlayerActions({
         onManaged?.(action);
       })
       .catch((e: unknown) => {
+        console.warn(`player: ${action}`, e);
         const text = e instanceof Error ? e.message : '';
-        const why = trouble(text);
-        if (action !== 'delete') {
-          if (why === 'noAnswer') setUnsure(true);
+        const why = late.aborted ? 'noAnswer' : trouble(text);
+        if (why === 'noAnswer') {
+          if (card === 'access') setUnsure(true);
+          onLost?.(card);
         }
         setResult({
           card,
@@ -409,12 +426,18 @@ export function PlayerActions({
                     ? 'That account no longer exists.'
                     : 'Couldn’t do that. Try again later.',
         });
+        // Nobody is there: they leave the list, as after a delete.
+        if (text.endsWith(' 404')) {
+          setGone(true);
+          setFocus({ id: 'deleted-note' });
+          onManaged?.('delete');
+        }
       })
       .finally(() => {
         setBusy(false);
-        if (action === 'delete') return;
-        onChanged?.();
-        // The list too: an unanswered switch may have gone through, and an older read of it,
+        setErasing(false);
+        if (action !== 'delete') onChanged?.();
+        // The list too: an unanswered call may have gone through, and an older read of it,
         // answering late, must not put the row back.
         onGifted?.();
       });
@@ -505,7 +528,7 @@ export function PlayerActions({
     <PlayerActionsView
       name={name}
       banned={banned}
-      unsure={unsure}
+      unsure={unsure || unknown === 'access'}
       switchingOff={switchingOff}
       onSwitchOff={(a) => {
         setSwitchingOff(a);
@@ -515,6 +538,7 @@ export function PlayerActions({
       typed={typed}
       gone={gone}
       busy={busy}
+      erasing={erasing}
       roads={roads}
       asking={asking}
       {...form}
@@ -541,6 +565,7 @@ export function PlayerActions({
         manage(on ? 'unban' : 'ban', on ? 'Access is on.' : 'Access is off.');
       }}
       onDeleteAsk={(a) => {
+        if (erasing) return;
         setDeleting(a);
         setTyped('');
         setFocus({ id: a ? 'delete-name' : 'delete-ask' });
