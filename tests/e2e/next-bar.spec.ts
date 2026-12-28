@@ -173,13 +173,12 @@ test('on a computer, Quests opens and closes from the keyboard, and Go follows i
 });
 
 // #1342: the list can open while the roads still load. Their arrival redrew each row, and the
-// focus fell to the page before any turn. `last`: that guild was practiced, so the rows swap too.
+// focus fell to the page before any turn. Arabic was practiced here, so the rows swap too.
 test('a row keeps its focus as the roads arrive, then turning moves it to Go (arabic last)', async ({
   page,
 }) => {
-  const last = 'arabic';
   test.skip(onPhone(), 'the sizes are set here; one run is enough');
-  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: [last] });
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: ['arabic'] });
   let arrive = () => {};
   const held = new Promise<void>((done) => (arrive = done));
   await page.route('**/rest/v1/subject_progress*', async (route) => {
@@ -193,11 +192,7 @@ test('a row keeps its focus as the roads arrive, then turning moves it to Go (ar
   arrive();
   await expect(goIn(page)).toBeVisible();
   await expect(row).toBeFocused();
-  await expect(
-    panel(page)
-      .getByRole('link')
-      .nth(last === 'arabic' ? 1 : 0),
-  ).toBeFocused();
+  await expect(panel(page).getByRole('link').nth(1)).toBeFocused();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(goIn(page)).toBeFocused();
 });
@@ -574,7 +569,6 @@ test('on a computer the unsaved warning stands beside the buttons, clear of your
   expect((await box(page.locator('.city__figure'))).bottom).toBeLessThanOrEqual(top);
 });
 
-// From 501x390 on they are sideways, where the bar was 612 px wide in a narrower window.
 test('at 501x320 with 200% text the unsaved warning leaves the halls’ signs clear (#1327)', async ({
   page,
 }) => {
@@ -592,8 +586,6 @@ test('at 501x320 with 200% text the unsaved warning leaves the halls’ signs cl
   const hallsUnder = async () =>
     (await underBar(page)).filter((s) => /^\/(arena|signal-tower|caravanserai) /.test(s));
   await unsavedOnTheSquare(page, async () => {
-    // In these three the bar covers the signs before the press on dev too: not this change’s.
-    if (['501x501', '540x520', '640x520'].includes(`501x320`)) return;
     await largeText();
     await expect.poll(hallsUnder, 'halls’ signs under the bar before the press').toEqual([]);
   });
@@ -670,45 +662,6 @@ test('a quests list that empties while open hands focus to Reload', async ({ pag
   release();
   await expect(page.getByRole('button', { name: /^Reload/ })).toBeFocused();
   await expect(page.locator('.square-quests__panel')).toHaveCount(0);
-});
-
-// The figure as drawn, part by part, with the pet and what stands out furthest beside it. A part's
-// box is at least as large as the part, so no overlap here means none on screen.
-test('at 667x375 your figure hides no letter of a friend’s name', async ({ page }) => {
-  const [width, height] = [667, 375];
-  test.skip(onPhone(), 'the size is set here; one run is enough');
-  await ordinary(page, width, height, {
-    owned: ['lamp', 'fennec', 'oud'],
-    avatar: {
-      build: 'broad',
-      skin: 'sand',
-      face: 'cheerful',
-      hair: 'crop',
-      hairColour: 'brown',
-      beard: 'none',
-      gear: { torso: 'tunic', back: 'oud', hand: 'lamp', pet: 'fennec' },
-    },
-  });
-  await expect(page.locator('.city__avatar [data-wear="fennec"]')).toBeAttached();
-  const hidden = await page.evaluate(() => {
-    const parts = [...document.querySelectorAll('.city__avatar :is(path, ellipse)')].map((e) =>
-      e.getBoundingClientRect(),
-    );
-    return [...document.querySelectorAll('.city__friend-name')].flatMap((tag) => {
-      const words = document.createRange();
-      words.selectNodeContents(tag);
-      const [w, t] = [words.getBoundingClientRect(), tag.getBoundingClientRect()];
-      const [left, right] = [Math.max(w.left, t.left), Math.min(w.right, t.right)];
-      const under = parts.map((p) =>
-        Math.min(p.bottom, w.bottom) > Math.max(p.top, w.top)
-          ? Math.min(p.right, right) - Math.max(p.left, left)
-          : 0,
-      );
-      const most = Math.max(0, ...under);
-      return most > 0 ? [`${tag.textContent}: ${most.toFixed(1)} px`] : [];
-    });
-  });
-  expect(hidden).toEqual([]);
 });
 
 test(

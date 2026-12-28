@@ -61,24 +61,21 @@ const resize = (page: Page, size: string) => {
 };
 
 /** A signed-in player at this size, watched, with the square not yet asked for. */
-async function setUp(page: Page, size: string, extras = {}) {
+async function setUp(page: Page, size: string) {
   await resize(page, size);
-  await signedIn(page, [], [], null, [], extras);
+  await signedIn(page);
   await watch(page);
 }
 
-async function openSquare(page: Page, size: string, extras = {}) {
-  await setUp(page, size, extras);
+async function openSquare(page: Page, size: string) {
+  await setUp(page, size);
   await page.goto('/');
 }
 
-test.describe('the square, just opened', () => {
-  test('holds still at 360x560', { tag: '@phone' }, async ({ page }) => {
-    const size = '360x560';
-    await openSquare(page, size);
-    await loaded(page);
-    await holdsStill(page);
-  });
+test('the square, just opened, holds still at 360x560', { tag: '@phone' }, async ({ page }) => {
+  await openSquare(page, '360x560');
+  await loaded(page);
+  await holdsStill(page);
 });
 
 test(

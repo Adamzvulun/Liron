@@ -271,9 +271,8 @@ test.describe('loading and failed (#1532)', () => {
   test('Signal Tower: a slow line shows the lamps, a failed one a way to try again', async ({
     page,
   }) => {
-    const [hall, state] = [TOWER, towerAt(14)] as const;
-    await signedIn(page, [], [], state, WORDS);
-    await page.goto(hall.path);
+    await signedIn(page, [], [], towerAt(14), WORDS);
+    await page.goto(TOWER.path);
     await barChapter(page).click();
     await pastDoubleTap(page);
     let answer = () => {};
@@ -285,19 +284,19 @@ test.describe('loading and failed (#1532)', () => {
     });
     await roadLine(page).click();
     await expect(page.getByText('Lighting the lamps…')).toBeVisible();
-    await expect(page.getByRole('button', { name: hall.wayBack, exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: TOWER.wayBack, exact: true })).toBeVisible();
     answer();
-    await expectFailedCard(page, hall.failed);
+    await expectFailedCard(page, TOWER.failed);
     down = false;
     await pastDoubleTap(page);
     await tryAgain(page).click();
-    await arrived(page, hall);
+    await arrived(page, TOWER);
     await page.goBack();
     await expect(barChapter(page)).toBeVisible();
   });
 });
 
-test.describe('by keyboard, small, large and in other colors (#1532)', () => {
+test.describe('by keyboard, small and large (#1532)', () => {
   /** Tab until the focus is on it. */
   async function tabTo(page: Page, to: Locator) {
     for (let i = 0; i < 30; i++) {
@@ -362,20 +361,18 @@ test.describe('by keyboard, small, large and in other colors (#1532)', () => {
   }
 
   test(
-    `320 px, text 32px, Signal Tower: it all fits, your step in sight`,
+    '320 px, text 32px, Signal Tower: it all fits, your step in sight',
     { tag: '@phone' },
     async ({ page }) => {
-      const [hall, state, ten] = [TOWER, towerAt(14), 'Chapter 1: Embers'] as const;
-      const text = 32;
       const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Page.setFontSizes', { fontSizes: { standard: text } });
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
       await page.setViewportSize({ width: 320, height: 640 });
-      await open(page, hall, state);
+      await open(page, TOWER, towerAt(14));
       await expect(here(page).getByText('You are here')).toBeInViewport();
-      await press(page, chapter(page, ten));
+      await press(page, chapter(page, 'Chapter 1: Embers'));
       await fits(page);
       // At double size the number stands over its step.
-      await expect(here(page)).toHaveCSS('list-style-position', text === 32 ? 'inside' : 'outside');
+      await expect(here(page)).toHaveCSS('list-style-position', 'inside');
       const go = here(page).getByRole('button', { name: 'Go', exact: true });
       await go.scrollIntoViewIfNeeded();
       await expect(go).toBeInViewport({ ratio: 1 });

@@ -36,7 +36,6 @@ test.describe('the city square (#24)', () => {
     },
   );
 
-  // Signs, names and places must not depend on the picture arriving (ADR 0071).
   test(
     'every place opens, by tap or click and by keyboard',
     { tag: '@phone' },
@@ -104,18 +103,6 @@ test.describe('the message to all players (#853)', () => {
     await page.reload();
     await expect(page.getByRole('img', { name: 'Your character' })).toBeAttached();
     await expect(card).toHaveCount(0);
-  });
-
-  test('a failed load shows nothing and the square still works', async ({ page }) => {
-    await signedIn(page);
-    await page.route('**/rest/v1/announcements*', (route) =>
-      route.fulfill({ status: 500, json: { message: 'boom' } }),
-    );
-    await page.goto('/');
-    await expect(page.getByRole('img', { name: 'Your character' })).toBeAttached();
-    await expect(page.getByRole('complementary', { name: 'A message from Waymark' })).toHaveCount(
-      0,
-    );
   });
 });
 

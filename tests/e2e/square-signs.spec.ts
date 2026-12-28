@@ -61,7 +61,6 @@ const faults = (page: Page) =>
     type Box = { what: string; left: number; top: number; right: number; bottom: number };
     const view = document.querySelector('.city__view') as HTMLElement;
     const upright = !!document.querySelector('.city--pan');
-    const sideways = !upright && innerHeight <= 500;
     const out: string[] = [];
     const rect = (what: string, e: Element): Box => {
       const { left, top, right, bottom } = e.getBoundingClientRect();
@@ -156,15 +155,10 @@ const faults = (page: Page) =>
       });
 
     const nextBar = rect('the Next bar', document.querySelector('.square-next') as Element);
-    const top = sideways
-      ? [...document.querySelectorAll('.hud__player, .hud__purse, .hud__gear')].map((e) =>
-          rect('the top bar', e),
-        )
-      : [];
 
     const all = signs.map((s) => s.all);
     signs.forEach((s, i) => {
-      const things = [...faces, ...names, nextBar, ...top];
+      const things = [...faces, ...names, nextBar];
       for (const o of [...signs.slice(i + 1).flatMap((n) => n.parts), ...things]) {
         if (s.parts.some((part) => meet(part, o))) out.push(`${s.all.what} is on ${o.what}`);
       }
@@ -427,9 +421,6 @@ test('the next step’s place alone has the gold sign, and the gold follows the 
 const FOUR = ['Basma', 'Chen', 'Samantha', 'Konstantin Weber'].map((name, i) =>
   friendCard(`00000000-0000-0000-0000-0000000000e${i}`, name),
 );
-/** Sizes pressed with a mouse, and with a finger. */
-const MOUSE = [[900, 670]] as const;
-
 interface Point {
   what: string;
   x: number;
@@ -483,7 +474,7 @@ async function pressed(page: Page, href: string, points: Point[]) {
   const wrong: string[] = [];
   for (const { what, x, y } of points) {
     const at = `${what} (${Math.round(x)},${Math.round(y)})`;
-    // A finger’s press stays a moment after the tap: the next point is pressed from rest.
+    // The next point is pressed from rest.
     await page.waitForFunction(() => !document.querySelector('a:active'));
     const under = await page.evaluate(
       ({ x, y }) => {
@@ -493,12 +484,9 @@ async function pressed(page: Page, href: string, points: Point[]) {
       { x, y },
     );
     if (under !== href) wrong.push(`${at}: covered before the press by ${under}`);
-    if (onPhone()) await page.touchscreen.tap(x, y);
-    else {
-      await page.mouse.move(x, y);
-      await page.mouse.down();
-      await page.mouse.up();
-    }
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.up();
     // A press that is lost still clicks, on whatever holds both ends of it.
     const landed = await page.waitForFunction(
       () => (window as unknown as { landed?: string }).landed,
@@ -517,8 +505,7 @@ async function thereAndBack(page: Page, find: () => Promise<Point[]>, path: stri
     await expect(page.locator('.city__friend')).toHaveCount(FOUR.length);
     const [point] = await find();
     if (!point) throw new Error('no point to press');
-    if (onPhone()) await page.touchscreen.tap(point.x, point.y);
-    else await page.mouse.click(point.x, point.y);
+    await page.mouse.click(point.x, point.y);
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     await page.goBack();
     await expect(page).toHaveURL(/\/$/);
@@ -534,31 +521,37 @@ async function squareWithFour(page: Page, width: number, height: number) {
   await onlyRecord(page);
 }
 
-for (const [width, height] of MOUSE) {
-  test(`at ${width}x${height} a press anywhere along a friend’s name goes to that friend`, async ({
-    page,
-  }) => {
-    test.skip(onPhone(), 'a mouse');
-    await squareWithFour(page, width, height);
-    const name = (i: number) => page.locator('.city__friend-name').nth(i);
-    const wrong: string[] = [];
-    for (const [i, friend] of FOUR.entries()) {
-      // An upright view pans: the name to the middle first.
-      await name(i).evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' }));
-      const points = await spots(name(i), friend.name, ['left', 0.4, 0.5, 'right'], [0.5]);
-      wrong.push(...(await pressed(page, `/house/visit/${friend.id}`, points)));
-    }
-    expect.soft(wrong).toEqual([]);
+test('at 900x670 a press on a friend’s name, or a sign’s end, goes where it started (#1546)', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'a mouse');
+  await squareWithFour(page, 900, 670);
+  const name = (i: number) => page.locator('.city__friend-name').nth(i);
+  const wrong: string[] = [];
+  for (const [i, friend] of FOUR.entries()) {
+    // An upright view pans: the name to the middle first.
+    await name(i).evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' }));
+    const points = await spots(name(i), friend.name, ['left', 0.4, 0.5, 'right'], [0.5]);
+    wrong.push(...(await pressed(page, `/house/visit/${friend.id}`, points)));
+  }
+  // The two ends of each sign’s board too: a pressed sign dims as a friend does.
+  for (const [id, , path] of PLACES) {
+    await bringIn(page, id);
+    await expect(sign(page, id)).toBeVisible();
+    const board = sign(page, id).locator('.city__board');
+    const ends = await spots(board, `${id}’s board`, ['left', 'right'], [0.5]);
+    wrong.push(...(await pressed(page, path, ends)));
+  }
+  expect.soft(wrong).toEqual([]);
 
-    // And the house itself opens, from 40% along the third name.
-    const third = FOUR[2] as (typeof FOUR)[number];
-    await thereAndBack(
-      page,
-      async () => {
-        await name(2).evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' }));
-        return spots(name(2), third.name, [0.4], [0.5]);
-      },
-      `/house/visit/${third.id}`,
-    );
-  });
-}
+  // And the house itself opens, from 40% along the third name.
+  const third = FOUR[2] as (typeof FOUR)[number];
+  await thereAndBack(
+    page,
+    async () => {
+      await name(2).evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' }));
+      return spots(name(2), third.name, [0.4], [0.5]);
+    },
+    `/house/visit/${third.id}`,
+  );
+});

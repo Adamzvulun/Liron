@@ -204,20 +204,17 @@ const cut = (page: Page) =>
   });
 
 test(
-  `at 320 px with 200% text nothing is cut and nothing slides sideways`,
+  'at 320 px with 200% text nothing is cut and nothing slides sideways',
   { tag: '@phone' },
   async ({ page }) => {
-    const width = 320;
-    const large = true;
-    await page.setViewportSize({ width, height: 640 });
+    await page.setViewportSize({ width: 320, height: 640 });
     await openNews(page);
-    if (large)
-      // Twice the city’s own 112.5%.
-      await page.addStyleTag({ content: ':root { font-size: 225%; }' });
+    // Twice the city’s own 112.5%.
+    await page.addStyleTag({ content: ':root { font-size: 225%; }' });
     await page.evaluate(() => document.fonts.ready);
     await fadesDone(page);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      width,
+      320,
     );
     expect(await cut(page)).toEqual([]);
     const last = page.getByRole('main').getByText(news().planned.at(-1) ?? '', { exact: true });
@@ -249,11 +246,10 @@ const idOf = (version: string) => `news:${version.replaceAll('.', '-')}`;
 const newestVersion = () => news().releases[0]?.version ?? '';
 const newer = (a: string, b: string) => a.localeCompare(b, 'en', { numeric: true }) > 0;
 
-/** Each X.Y shown to a player who last had `had` (none: a new player), with its groups. */
-function since(had?: string) {
+/** Each X.Y shown to a player who last had `had`, with its groups. */
+function since(had: string) {
   const shown = news().releases.filter(
-    (r) =>
-      minor(r.version) === minor(newestVersion()) || (had !== undefined && newer(r.version, had)),
+    (r) => minor(r.version) === minor(newestVersion()) || newer(r.version, had),
   );
   return [...new Set(shown.map((r) => minor(r.version)))].map((m) => ({
     minor: m,
@@ -262,7 +258,7 @@ function since(had?: string) {
 }
 
 /** The page holds exactly this, in this order: every heading at its level, and every line. */
-async function shows(page: Page, had?: string) {
+async function shows(page: Page, had: string) {
   const main = page.getByRole('main');
   const sections = since(had);
   const level = (n: number) => main.getByRole('heading', { level: n });

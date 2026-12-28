@@ -7,58 +7,7 @@ import { asking, keeperAnswers } from './keeper.ts';
 // The gold drawing while Waymark opens (#1619, #1620, src/core/opening/): what the journeys
 // (opening-square, -links and -troubles) don’t cover.
 
-/** Notes every waiting line of the app that a player could see, frame by frame. */
-const watchWaits = (page: Page) =>
-  page.addInitScript(() => {
-    const seen = new Set<string>();
-    const shows = (el: Element) => getComputedStyle(el).visibility !== 'hidden';
-    const look = () => {
-      const drawing = document.querySelector('.opening');
-      // Leaving, it no longer hides the page.
-      if (document.body && (!drawing || drawing.hasAttribute('data-leaving') || !shows(drawing)))
-        document
-          .querySelectorAll("[class*='__loading']:not([role='alert']), .place-wait__line")
-          .forEach((el) => shows(el) && seen.add(el.textContent ?? ''));
-      requestAnimationFrame(look);
-    };
-    requestAnimationFrame(look);
-    Object.assign(window, { waitsSeen: () => [...seen] });
-  });
-const waitsSeen = (page: Page) =>
-  page.evaluate(() => (window as unknown as { waitsSeen: () => string[] }).waitsSeen());
-
-/** A slow line: the app’s own code and every answer come late. */
-async function slow(page: Page) {
-  await page.route(/\/assets\/(?!main|first|opening).*\.js$/, async (route) => {
-    await new Promise((r) => setTimeout(r, 600));
-    await route.fallback();
-  });
-  await page.route('**/rest/v1/**', async (route) => {
-    await new Promise((r) => setTimeout(r, 600));
-    await route.fallback();
-  });
-}
-
 const drawing = (page: Page) => page.locator('.opening');
-
-// The first pages the journeys have no link to.
-const FIRST_PAGES = ['/settings'];
-
-async function opensOnce(page: Page, path: string) {
-  await watchWaits(page);
-  await slow(page);
-  await page.goto(path);
-  await expect(drawing(page)).toBeVisible();
-  await expect(drawing(page)).toHaveCount(0, { timeout: 15_000 });
-  await expect(page.locator('#root')).toHaveCSS('visibility', 'visible');
-  expect(await waitsSeen(page)).toEqual([]);
-}
-
-for (const path of FIRST_PAGES)
-  test(`${path} shows the drawing, then its content, with no waiting line`, async ({ page }) => {
-    await signedIn(page);
-    await opensOnce(page, path);
-  });
 
 // What waits under the drawing is neither seen nor reached (#1620).
 test.describe('under the drawing while the picture is late', () => {

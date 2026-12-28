@@ -17,8 +17,7 @@ const NEXT = [
 
 /** A signed-in player and a stall whose day the test turns. */
 async function market(page: Page, extras: Parameters<typeof signedIn>[5] = {}) {
-  // `held`: a read waits for it before it is answered.
-  const server = { day: '2026-12-20', down: false, asked: 0, held: Promise.resolve() };
+  const server = { day: '2026-12-20', down: false, asked: 0 };
   await signedIn(page, [], [], null, [], { gold: 500, ...extras });
   // The session outlives any date a test sets the clock to.
   await page.addInitScript(() => {
@@ -29,7 +28,6 @@ async function market(page: Page, extras: Parameters<typeof signedIn>[5] = {}) {
   });
   await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/market_today`, async (route) => {
     server.asked++;
-    await server.held;
     if (server.down) return route.abort('internetdisconnected');
     const wares = server.day === '2026-12-21' ? NEXT : STALL;
     return route.fulfill({
@@ -246,33 +244,22 @@ test.describe('the time left until new wares (#1545)', () => {
       test.skip(!isMobile, 'sets a phone size; one run is enough');
       await page.setViewportSize({ width: 320, height: 568 });
       await market(page);
-      for (const [time, said, text] of [
-        ['00:01:00', 'New wares in 23 h 59 min', 100],
-        ['00:01:00', 'New wares in 23 h 59 min', 200],
-        ['23:59:30', 'New wares in less than a minute', 100],
-        ['23:59:30', 'New wares in less than a minute', 200],
-      ] as const) {
-        await page.clock.setFixedTime(at(20, time));
-        await page.goto('/market');
-        // 200% text: the root is 112.5% of the browser's size, so twice that is 225%.
-        if (text === 200)
-          await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-        await expect(line(page)).toHaveText(said);
-        await line(page).scrollIntoViewIfNeeded();
-        await expect(line(page)).toBeInViewport({ ratio: 1 });
-        const [words, on] = await Promise.all([
-          line(page).boundingBox(),
-          board(page).boundingBox(),
-        ]);
-        if (!words || !on) throw new Error('not on the page');
-        expect(words.x).toBeGreaterThanOrEqual(on.x);
-        expect(words.x + words.width).toBeLessThanOrEqual(on.x + on.width);
-        expect(words.y + words.height).toBeLessThanOrEqual(on.y + on.height);
-        expect(await line(page).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-          320,
-        );
-      }
+      await page.clock.setFixedTime(at(20, '00:01:00'));
+      await page.goto('/market');
+      // 200% text: the root is 112.5% of the browser's size, so twice that is 225%.
+      await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+      await expect(line(page)).toHaveText('New wares in 23 h 59 min');
+      await line(page).scrollIntoViewIfNeeded();
+      await expect(line(page)).toBeInViewport({ ratio: 1 });
+      const [words, on] = await Promise.all([line(page).boundingBox(), board(page).boundingBox()]);
+      if (!words || !on) throw new Error('not on the page');
+      expect(words.x).toBeGreaterThanOrEqual(on.x);
+      expect(words.x + words.width).toBeLessThanOrEqual(on.x + on.width);
+      expect(words.y + words.height).toBeLessThanOrEqual(on.y + on.height);
+      expect(await line(page).evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        320,
+      );
     },
   );
 

@@ -191,11 +191,11 @@ const NEWS = 'Waymark is closed tonight from nine to ten for repairs.';
 const LETTER = 'Your streak is safe, and the lamps will be lit again. '.repeat(6).slice(0, 280);
 
 test(
-  `at 360x640 a late message moves nothing and covers no sign`,
+  'at 360x640 a late message moves nothing and covers no sign',
   { tag: '@phone' },
   async ({ page }) => {
     const [width, height, top] = [360, 640, 98];
-    test.skip(onPhone() !== width < 900, 'each size on its own device');
+    test.skip(!onPhone(), 'upright');
     await page.setViewportSize({ width, height });
     await player(page);
     const { held, release } = hold();
@@ -212,10 +212,8 @@ test(
     release();
     await expect(message(page).getByRole('status')).toContainText(LETTER.slice(0, 40));
     await expect(message(page).getByRole('status')).toHaveAttribute('data-was-empty', '');
-    if (width < height) {
-      const purse = await box(page.locator('.hud__purse'));
-      expect((await box(message(page))).y - (purse.y + purse.height)).toBeGreaterThan(0);
-    }
+    const purse = await box(page.locator('.hud__purse'));
+    expect((await box(message(page))).y - (purse.y + purse.height)).toBeGreaterThan(0);
     expect(await standing(page)).toEqual(before);
     expect(await topBoards(page)).toEqual(boards);
     const m = await box(message(page));
@@ -519,6 +517,50 @@ test(
 // ---------------------------------------------------------------- ring, tap and digits (#1454)
 
 test(
+  'at 320x568 and text at 200% the number 100 stays in its button, and a tap on its edge opens Quests',
+  { tag: '@phone' },
+  async ({ page }) => {
+    test.skip(!onPhone(), 'a finger');
+    await page.setViewportSize({ width: 320, height: 568 });
+    const chests = Array.from({ length: 100 }, (_, i) => ({
+      ...CHEST,
+      id: `c${i}`,
+      source_key: `2026-11-02:${i + 7}`,
+    }));
+    await player(page, {}, { chests });
+    await arrive(page, () => page.goto('/'));
+    const number = chestCount(page);
+    await expect(number).toHaveText('100');
+    // The root is 112.5% of the browser’s size, so 200% text is 225%.
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await page.evaluate(() => document.fonts.ready);
+    const b = await box(number);
+    // Inside its own button, and 2 px short of the far edge: nearer, a finger opens the next.
+    const own = await box(quests(page));
+    expect.soft(b.x - own.x, 'px in from the button’s left edge').toBeGreaterThanOrEqual(-0.1);
+    expect.soft(own.right - b.right, 'px in from the right edge').toBeGreaterThanOrEqual(1.9);
+    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    // What takes a press at its middle and just inside each of its four ends.
+    const taken = await page.evaluate(
+      (points) =>
+        points.map(([px = 0, py = 0]) =>
+          document.elementFromPoint(px, py)?.closest('a')?.getAttribute('href'),
+        ),
+      [
+        [x, y],
+        [b.x + 1, y],
+        [b.right - 1, y],
+        [x, b.y + 1],
+        [x, b.bottom - 1],
+      ],
+    );
+    expect(taken).toEqual(Array(5).fill('/notice-board'));
+    await page.touchscreen.tap(b.right - 1, y);
+    await expect(page).toHaveURL(/\/notice-board$/);
+  },
+);
+
+test(
   `at 320x568 Tab shows each dock item’s focus ring whole`,
   { tag: '@phone' },
   async ({ page }) => {
@@ -671,8 +713,7 @@ test(
     expect(opened.across).toBeCloseTo(SHOWN, -1);
     expect(opened.band).toBeLessThan(1);
     expect(opened.down).toBe(0);
-    // A tablet is wide enough to stop short of START.
-    await middleAt(page, Math.min(START, 1920 - opened.across / 2));
+    await middleAt(page, START);
     const view = await box(page.locator('.city__view'));
     const boards = await topBoards(page);
     for (const sign of await page.locator('.city__plaque').all()) {
@@ -760,11 +801,8 @@ test(
       expect(name.bottom).toBeGreaterThan(button.y);
       expect(words.y).toBeGreaterThanOrEqual(button.bottom - 2);
       for (const b of await topBoards(page)) expect(meet(c, b)).toBe(false);
-      // At 320 the layout lets her cover a sign ("Not at zero").
-      if (width > 320) {
-        for (const sign of await page.locator('.city__plaque').all()) {
-          if (await sign.isVisible()) expect.soft(meet(c, await box(sign))).toBe(false);
-        }
+      for (const sign of await page.locator('.city__plaque').all()) {
+        if (await sign.isVisible()) expect.soft(meet(c, await box(sign))).toBe(false);
       }
       expect(await standing(page), 'the square holds still').toEqual(before);
     }

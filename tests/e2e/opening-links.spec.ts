@@ -41,116 +41,7 @@ const stranger = async (page: Page) => {
   await page.route('**/api/join', (route) => route.fulfill({ json: { open: true } }));
 };
 
-interface Link {
-  name: string;
-  path: string;
-  signedOut?: true;
-  /** The file the page's code is in, and the line the app shows today while it comes. */
-  code?: [url: string, words: string];
-  /** The first answer the page waits for, and the line shown meanwhile. */
-  answer?: [url: string, words: string];
-  content: (page: Page) => ReturnType<Page['locator']>;
-}
-
-const heading = (name: string | RegExp) => (page: Page) => page.getByRole('heading', { name });
-const rooms = (page: Page) => page.getByRole('tablist', { name: 'Rooms' });
-const records = rest('subject_progress*');
-
-const LINKS: Link[] = [
-  {
-    name: 'a lesson link',
-    path: '/signal-tower?open=koch',
-    code: [chunk('TowerHall'), 'Opening the doors…'],
-    answer: [records, 'Lighting the lamps…'],
-    content: heading('Hear K and M'),
-  },
-  {
-    name: 'the Signal Tower',
-    path: '/signal-tower',
-    code: [chunk('TowerHall'), 'Opening the doors…'],
-    answer: [records, 'Lighting the lamps…'],
-    content: rooms,
-  },
-  {
-    name: 'the Caravanserai',
-    path: '/caravanserai',
-    code: [chunk('Caravanserai'), 'Opening the doors…'],
-    answer: [records, 'Lighting the lamps…'],
-    content: rooms,
-  },
-  {
-    name: 'the Market',
-    path: '/market',
-    code: [chunk('placeViews'), 'Setting out the wares…'],
-    answer: [rpc('market_today'), 'Setting out the wares…'],
-    content: heading('Today’s wares'),
-  },
-  {
-    name: 'Your House',
-    path: '/house',
-    code: [chunk('placeViews'), 'Opening the doors…'],
-    answer: [rpc('my_home'), 'Opening the doors…'],
-    content: (page) => page.getByRole('button', { name: 'Decorate' }),
-  },
-  {
-    name: 'the Arena',
-    path: '/arena',
-    code: [chunk('placeViews'), GATES],
-    answer: [rpc('my_challenges'), GATES],
-    content: (page) => page.getByText(/Friends challenge each other here/),
-  },
-  {
-    name: 'the Notice Board',
-    path: '/notice-board',
-    code: [chunk('placeViews'), 'Reading the notices…'],
-    answer: [rpc('today_status'), 'Reading the notices…'],
-    // Its quests are in the app itself; the chests come with the code.
-    content: heading('Chests'),
-  },
-  {
-    name: 'a friend’s house',
-    path: `/house/visit/${BASMA}`,
-    code: [chunk('placeViews'), 'Knocking at the door…'],
-    answer: [rpc('home_of'), 'Knocking at the door…'],
-    content: heading('Basma’s house'),
-  },
-  {
-    name: 'the Guidebook',
-    path: '/guidebook',
-    // Nothing stands in the page while this one comes.
-    code: [chunk('Guidebook'), ''],
-    content: heading('The city'),
-  },
-  {
-    name: 'a link to a guild’s page',
-    path: '/guidebook?page=guild-morse',
-    code: [chunk('guide'), 'Opening the doors…'],
-    content: heading('The Signal Tower'),
-  },
-  {
-    name: 'sign-in',
-    path: '/login',
-    signedOut: true,
-    code: [chunk('AuthScreens'), GATES],
-    content: heading('Sign in'),
-  },
-  {
-    name: 'an invite link',
-    path: `/join#${INVITE}`,
-    signedOut: true,
-    code: [chunk('AuthScreens'), GATES],
-    answer: ['**/api/join', 'Checking your invite…'],
-    content: (page) => page.getByLabel('Email'),
-  },
-  {
-    name: 'a reset link',
-    path: `/${emailLinkFragment('recovery')}`,
-    signedOut: true,
-    code: [chunk('AuthScreens'), GATES],
-    answer: [`${FAKE_SUPABASE_URL}/auth/v1/user*`, GATES],
-    content: heading('Set your password'),
-  },
-];
+const heading = (page: Page, name: string) => page.getByRole('heading', { name });
 
 /** No second loading line, at any frame, under or after the drawing. */
 async function nothingBetween(page: Page, content: ReturnType<Page['locator']>) {
@@ -169,28 +60,25 @@ test.describe('every link shows the drawing, then the page', () => {
 
   // The drawing is one for every link: plain with the link that asks for a password, held with a
   // place’s answer.
-  const reset = LINKS.find((l) => l.name === 'a reset link') as (typeof LINKS)[number];
-  test(reset.name, async ({ page }) => {
-    await (reset.signedOut ? stranger : member)(page);
+  test('a reset link', async ({ page }) => {
+    await stranger(page);
     await watch(page);
-    await openBehindIt(page, reset.path);
+    await openBehindIt(page, `/${emailLinkFragment('recovery')}`);
     await expect(page.locator('html')).not.toHaveAttribute('data-opening', 'square');
-    await nothingBetween(page, reset.content(page));
+    await nothingBetween(page, heading(page, 'Set your password'));
   });
 
-  const market = LINKS.find((l) => l.name === 'the Market') as (typeof LINKS)[number];
   test('the Market, its answer held back: the drawing stays until it has come', async ({
     page,
   }) => {
-    const [url, words] = market.answer as [string, string];
-    await (market.signedOut ? stranger : member)(page);
+    await member(page);
     await watch(page);
     await page.clock.install();
-    const late = await hold(page, url);
-    await page.goto(market.path, { waitUntil: 'domcontentloaded' });
+    const late = await hold(page, rpc('market_today'));
+    await page.goto('/market', { waitUntil: 'domcontentloaded' });
     await late.asked();
     // The app has come to its own wait, under the drawing.
-    if (words) await expect(page.locator('#root')).toContainText(words);
+    await expect(page.locator('#root')).toContainText('Setting out the wares…');
     await isUp(page);
     // It waits for as long as it takes, unlike for the square's picture (1.5 s).
     // Two seconds more, without sitting them out: the page's timers run on by as much, and so
@@ -199,7 +87,7 @@ test.describe('every link shows the drawing, then the page', () => {
     await skipTo(page, 2_000, true);
     await isUp(page);
     await late.arrive();
-    await nothingBetween(page, market.content(page));
+    await nothingBetween(page, heading(page, 'Today’s wares'));
   });
 
   // The service can answer, and auth-js clear the address, before the app's first screen (#1780):
@@ -267,44 +155,34 @@ test.describe('what waits under the drawing', () => {
 
   // Where the app puts the focus today (measured on `dev`, at d764f2c1 and a2e7aae7): the element
   // and its words.
-  const FOCUS: [name: string, path: string, on: RegExp][] = [
-    ['the Arena', '/arena', /^H1 The Arena/],
-  ];
-  for (const [name, path, on] of FOCUS) {
-    test(`${name}: the focus lands where it does today`, async ({ page }) => {
-      await (/^\/(login|join|#)/.test(path) ? stranger : member)(page);
-      await page.goto(path);
-      await expect(page.getByRole('heading').first()).toBeVisible();
-      await expect(drawing(page)).toHaveCount(0);
-      await expect
-        .poll(() =>
-          page.evaluate(
-            () => `${document.activeElement?.tagName} ${document.activeElement?.textContent}`,
-          ),
-        )
-        .toMatch(on);
-    });
-  }
+  test('the Arena: the focus lands where it does today', async ({ page }) => {
+    await member(page);
+    await page.goto('/arena');
+    await expect(page.getByRole('heading').first()).toBeVisible();
+    await expect(drawing(page)).toHaveCount(0);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () => `${document.activeElement?.tagName} ${document.activeElement?.textContent}`,
+        ),
+      )
+      .toMatch(/^H1 The Arena/);
+  });
 });
 
 test.describe('something that fails shows its error, not the drawing', () => {
-  const ANSWERS: [name: string, path: string, url: string, error: string][] = [
-    ['the Market’s answer', '/market', rpc('market_today'), 'The stall couldn’t be set out.'],
-  ];
-  for (const [name, path, url, error] of ANSWERS) {
-    test(`${name} fails`, async ({ page }) => {
-      await member(page);
-      await watch(page);
-      const late = await hold(page, url);
-      await page.goto(path, { waitUntil: 'domcontentloaded' });
-      await late.asked();
-      await isUp(page);
-      await late.fail();
-      await expect(page.getByText(error)).toBeVisible();
-      await hasLeft(page);
-      expect((await seen(page)).waits).toEqual([]);
-    });
-  }
+  test('the Market’s answer fails', async ({ page }) => {
+    await member(page);
+    await watch(page);
+    const late = await hold(page, rpc('market_today'));
+    await page.goto('/market', { waitUntil: 'domcontentloaded' });
+    await late.asked();
+    await isUp(page);
+    await late.fail();
+    await expect(page.getByText('The stall couldn’t be set out.')).toBeVisible();
+    await hasLeft(page);
+    expect((await seen(page)).waits).toEqual([]);
+  });
 
   // It has no error of its own to show: sign-in comes, as it did before the drawing.
   test('a reset link’s answer fails', async ({ page }) => {

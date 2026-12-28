@@ -93,6 +93,20 @@ async function opensOnItsPlace(page: Page, extras: Extras = {}) {
 }
 
 test.describe('the drawing lies on the real square', () => {
+  // The dock and the bar take from the view as the layout is picked: the square must not wait for
+  // the observer's note to make room for them (a frame painted too low, #1780). Here none comes.
+  test('before any note of a new size', { tag: '@phone' }, async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'an upright phone has the dock');
+    await page.addInitScript(() => {
+      window.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
+    });
+    await opensOnItsPlace(page);
+  });
+
   test('on a computer, 1280×720', async ({ page, isMobile }) => {
     test.skip(isMobile, 'a computer’s size, on the desktop');
     await page.setViewportSize({ width: 1280, height: 720 });

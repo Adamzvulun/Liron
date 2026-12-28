@@ -5,8 +5,8 @@ import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
 import { lastTwoTaps, taps, watchTaps } from './second-tap.ts';
 
-const withFriend = (name = 'Basma') => ({
-  fellowship: { friends: [friendCard('00000000-0000-0000-0000-0000000000f1', name)] },
+const withFriend = () => ({
+  fellowship: { friends: [friendCard('00000000-0000-0000-0000-0000000000f1', 'Basma')] },
 });
 
 /** A wearable is the thing alone, no person in it, whole in its frame and large enough to see. */
@@ -500,15 +500,13 @@ test.describe('the Market (#49)', () => {
     await expect(page.getByText('440 gold', { exact: true })).toBeVisible();
   });
 
-  // One test per width: the fake keeps what was bought, and a second shield can’t be bought twice.
   test(
-    `a double tap on the shield’s price buys one, 320 px (#1305)`,
+    'a double tap on the shield’s price buys one, 320 px (#1305)',
     { tag: '@phone' },
     async ({ page, isMobile }) => {
-      const width = 320;
       await signedIn(page, [], [], null, [], { gold: 500 });
       const spent = spending(page);
-      await page.setViewportSize({ width, height: 720 });
+      await page.setViewportSize({ width: 320, height: 720 });
       await page.clock.install();
       await watchTaps(page);
       await page.goto('/market');
