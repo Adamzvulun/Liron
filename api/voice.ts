@@ -12,7 +12,17 @@
  */
 
 import { measure, PEAK_CEILING, TARGET_LUFS } from './_loudness.ts';
-import { claim, cleanArabic, innSheets, type Env, type PartnerFailure } from './partner.ts';
+import {
+  claim,
+  cleanArabic,
+  innSheets,
+  type Env as PartnerEnv,
+  type PartnerFailure,
+} from './partner.ts';
+
+export interface Env extends PartnerEnv {
+  GEMINI_API_KEY?: string;
+}
 
 export const FLASH_MODEL = 'gemini-3.8-flash-tts';
 export const LITE_MODEL = 'gemini-3.8-flash-lite-tts';
