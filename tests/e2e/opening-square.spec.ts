@@ -432,7 +432,8 @@ test.describe('the picture’s 1.5 seconds are over and the drawing is fading', 
           fade.pause();
           fade.currentTime = 1650;
         }, 20);
-        // Only once public/first.js, told first, has marked it as begun.
+        // This listener is told before public/first.js's, which marks the fade as begun:
+        // waitForFunction reads `halfway` only after both have run.
         addEventListener('animationstart', (e) => {
           if (e.animationName === 'opening-fade') Object.assign(window, { halfway: fade });
         });
@@ -575,7 +576,7 @@ test('a browser without :has() gets the plain wood, never a drawing that can’t
   page,
 }) => {
   // The page as one that doesn't have it reads it: no rule or question about it means anything.
-  // From the first load on, as WebKit hands a reload the sheet it already has.
+  // From the first load on, as WebKit likely hands a reload the sheet it already has.
   await page.route('**/*.css', async (route) => {
     const response = await route.fetch();
     const css = (await response.text()).replaceAll(':has(', ':lacks-has(');
@@ -601,10 +602,12 @@ test('a browser without :has() gets the plain wood, never a drawing that can’t
       ),
     )
     .toContain('lacks-has');
+  await expect(drawing(page)).toHaveCount(1);
   await expect(drawing(page)).toBeHidden();
   await app.arrive();
   await expect(picture(page)).toHaveClass('place-picture--in');
   await signs(page).click({ trial: true });
+  await expect(drawing(page)).toHaveCount(1);
   await expect(drawing(page)).toBeHidden();
   // A stylesheet may still be on its way through the route.
   await page.unrouteAll({ behavior: 'ignoreErrors' });

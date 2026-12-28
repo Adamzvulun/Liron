@@ -50,7 +50,7 @@ jobs:
       - run: >-
           timeout -k 10 300 npx playwright install --with-deps webkit ||
           timeout -k 10 300 npx playwright install --with-deps webkit
-      # Round 2 of #1780.
+      # Round 4 of #1780.
       # Without the @timing tests: their limits are Chromium's speed, set through its DevTools.
       # `|| true`: the next step judges whether the run found anything out. The global timeout
       # ends a slow run before the job's, so there is still a report.

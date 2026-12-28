@@ -157,7 +157,7 @@ export async function hasLeft(page: Page, { reloaded = false } = {}) {
       .poll(async () => (await seen(page)).drew, { message: 'the drawing was never on the screen' })
       .toBe(true);
   else await expect(page.locator('#root > *').first()).toBeVisible();
-  // WebKit on CI paints in software: the 0.4 s way out has taken over 5 s there.
+  // WebKit on CI likely paints in software: the 0.4 s way out has taken over 5 s there.
   await expect(drawing(page)).toHaveCount(0, { timeout: safari ? 20_000 : 5_000 });
   expect((await seen(page)).back, 'the drawing came back').toBe(false);
 }

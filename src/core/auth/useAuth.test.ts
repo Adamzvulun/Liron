@@ -30,8 +30,9 @@ vi.mock('./supabase.ts', () => ({
   get waitingLink() {
     return page.waiting;
   },
-  openedByLink: () => page.linked,
-  linkDone: () => {},
+  get openedByLink() {
+    return page.linked;
+  },
   supabase: {
     auth: {
       onAuthStateChange: (hear: typeof page.hear) => {

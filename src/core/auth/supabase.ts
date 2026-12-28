@@ -21,10 +21,8 @@ export const waitingLink =
 
 // Read as the page opens: auth-js clears the fragment once the sign-in service has answered, which
 // can come before the app's first screen (#1780).
-let byLink = needsNewPassword(globalThis.window?.location.hash ?? '');
-/** Whether the page was opened by an emailed link that still wants a password. */
-export const openedByLink = () => byLink;
-export const linkDone = () => void (byLink = false);
+/** Whether the page was opened by an emailed link that wants a password. */
+export const openedByLink = needsNewPassword(globalThis.window?.location.hash ?? '');
 
 /**
  * The account signed in as the page opened, which that link waits behind (#1440). Read here: the
