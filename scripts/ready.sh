@@ -191,7 +191,7 @@ open_draft
 sha=$now
 verdicts
 if [ -n "$lacks" ]; then
-  # The end of this wait is what tells the lead to start the review; a PASS may come during it.
+  # The review runs beside this wait (#1816): a PASS may come during it.
   draft_run
   verdicts
   [ -z "$lacks" ] || no "draft checks green; $lacks"
