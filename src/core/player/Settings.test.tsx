@@ -107,3 +107,29 @@ it('asks before signing out while the device keeps a round no open tab holds (#1
   expect(set).toHaveBeenCalledWith({ here: '', tabs: 0 });
   vi.unstubAllGlobals();
 });
+
+it('says nothing of an old name save that fails after a newer one worked', async () => {
+  const answers: ((ok: boolean) => void)[] = [];
+  const page = SettingsPage({
+    state: { profile: null } as Parameters<typeof SettingsPage>[0]['state'],
+    onNameChange: () => new Promise<boolean>((done) => answers.push(done)),
+    onSignOut: () => {},
+  });
+  type Field = ReactElement<{ onNameChange: (draft: string) => Promise<boolean> }>;
+  const save = (part(page, 'NameRow') as ReactElement<{ children: Field }>).props.children.props
+    .onNameChange;
+  set.mockClear();
+  const old = save('Zed');
+  const newer = save('Zee');
+  answers[1]?.(true);
+  await newer;
+  answers[0]?.(false);
+  await old;
+  expect(set.mock.calls).toEqual([[''], [''], ['']]);
+  // The newest try does speak.
+  set.mockClear();
+  const last = save('Zia');
+  answers[2]?.(false);
+  await last;
+  expect(set).toHaveBeenLastCalledWith('Couldn’t save your name. Try again.');
+});
