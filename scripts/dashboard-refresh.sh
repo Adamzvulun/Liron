@@ -10,7 +10,9 @@
 #     only when the list doesn't reach back to when the page was built.
 #   dashboard-refresh.sh run <page> [--words <words.json>] [--transcript <file>]
 #     After those calls: gathers, builds, runs the page's own check, then puts the new files in place
-#     and lists the files to publish, and those of the page to remove. A hard failure exits 1 and leaves <page> as it was.
+#     and lists the files to publish, and those of the page to remove. A hard failure exits 1 and leaves
+#     <page> as it was. A chat that got no answer marks the page as not read only if it is listed or on
+#     the page; the others are counted on a line of their own.
 #
 # words.json, each key optional: summary {done, now, stuck, next, you}; names, waitingWords,
 # issueTitles, issueKinds {number: text}; doing {chat id: text}; waitingExtra [{title, question, url}].

@@ -419,6 +419,10 @@ def run(a):
         before = wanted(rows, {c['id']: c for c in data['chats']}, listed, data['at'])
         fresh = gather(rows, full, data['at'])
         missed = [i for i in before if not (i in full and full[i]['at'] > data['at'])]
+        # One that is neither listed nor on the page (maybe deleted) takes nothing from what the page shows.
+        shown_ids = listed.keys() | {c['id'] for c in data['chats']}
+        unseen = [i for i in missed if i not in shown_ids]
+        missed = [i for i in missed if i in shown_ids]
         if listed_at is None or listed_at <= data['at']:
             soft['chats'] = 'no new list_sessions answer'
         elif missed:
@@ -505,6 +509,8 @@ def run(a):
     print(f'built: {D.datetime.fromtimestamp(new["at"], ZoneInfo(new["zone"])):%Y-%m-%d %H:%M} {new["zone"]}')
     for shown, why in soft.items():
         print(f'not read, {shown}: {why[:160]}')
+    if unseen:
+        print(f'no answer for chats off the list and the page, asked again next time: {len(unseen)}')
     if left:
         print(f'left off: {left} chats with no ask or part tag')
     print(f'publish {page}:', *changed, sep='\n')

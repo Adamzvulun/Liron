@@ -364,14 +364,32 @@ describe('dashboard-refresh.sh which', () => {
     expect(ids(t.refresh('which').stdout)).not.toContain('session_elsewhere');
   });
 
-  it('says it wasn’t read when nobody answered for it, and names it again', () => {
+  const unanswered = 'no answer for chats off the list and the page, asked again next time: 1';
+
+  it('marks nothing on the page when nobody answers for it, says so, and names it again', () => {
     const t = setup(world(), { rows: [elsewhere()] });
     t.talk(listed([chat('a')]), got(full('a')));
     const out = t.refresh('run');
     expect(out.status, out.stderr).toBe(0);
-    expect(out.stdout).toContain('not read, chats: 1 chats not read');
+    expect(out.stdout.split('\n')).toContain(unanswered);
+    expect(out.stdout).not.toContain('not read');
+    expect(data(t.page).failed).toBeUndefined();
     t.talk(listed([chat('a')], {}, later()));
     expect(ids(t.refresh('which').stdout)).toContain('session_elsewhere');
+  });
+
+  it('counts as not read only the unanswered chats that are in the list or on the page', () => {
+    const t = setup(world(), {
+      rows: [elsewhere()],
+      data: { chats: [kept('desk', { running: true, open: true })] },
+    });
+    t.talk(listed([chat('a')]));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout.split('\n')).toEqual(
+      expect.arrayContaining(['not read, chats: 2 chats not read', unanswered]),
+    );
+    expect(data(t.page).failed).toEqual([{ source: 'chats', last: then }]);
   });
 
   it('skips an idle chat that hasn’t moved since it was read idle, never a running one', () => {
