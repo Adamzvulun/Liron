@@ -31,7 +31,7 @@ export const rows = (u: Usage): Row[] => [
     show: usd,
   },
   {
-    label: 'Groq checks today (Say it and Sing it)',
+    label: 'Groq checks in use (Say it and Sing it)',
     value: u.groq_used,
     cap: u.groq_cap,
     show: num,

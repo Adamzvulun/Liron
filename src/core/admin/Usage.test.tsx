@@ -22,10 +22,11 @@ describe('the usage panel', () => {
     const html = renderToStaticMarkup(<UsageView data={U} />);
     expect(html.match(/role="meter"/g)).toHaveLength(4);
     expect(html).toContain('$2.50 of $8.00');
-    expect(html).toContain('Groq checks today (Say it and Sing it)');
+    expect(html).toContain('Groq checks in use (Say it and Sing it)');
     expect(html).toContain('1,600 of 1,500');
     expect(html).toContain('100 MB of 500 MB');
-    expect(html).toContain('2 for Sing it (30 each)');
+    // No player has a cap of their own now (ADR 0078).
+    expect(html).not.toContain('daily cap');
   });
 
   it('stops a bar at full when a number is past its cap', () => {
