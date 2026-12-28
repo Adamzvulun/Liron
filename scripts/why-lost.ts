@@ -3,7 +3,8 @@
 // on claude/verdicts (.claude/hooks/record-verdict.sh notes them, scripts/backup-work.sh sends them).
 // It only reads. It also lists the faults found after a merge and the piece that brought each, as far
 // as somebody wrote it down: a new issue of the owner's with a line `Brought by: #N`, or a red
-// checkpoint's repair with the same line.
+// checkpoint's repair with the same line. And for each release's notes merged in that time, how long
+// finished pieces stood still while they were open (#1750).
 //   node scripts/why-lost.ts [YYYY-MM-DD | HOURS]    a day, or the last HOURS; 24 if nothing is said
 // Times are UTC. Exit 0, or 2 when something couldn't be read: what wasn't read is said, never 0.
 // GitHub calls: two or three per piece, one per CI run, one per failed job and a few lists. A finished
@@ -513,6 +514,20 @@ function verdicts() {
 // --- rounds ---
 
 type Piece = { pull: Pull; lines: string[]; t: number };
+const kindOf = (jobs: Job[]) =>
+  jobs.some((j) => /(all checks$|browser \(\d+ of \d+\))/.test(j.name))
+    ? 'full'
+    : jobs.some((j) => /draft checks$|changed specs \d of 3/.test(j.name))
+      ? 'draft'
+      : 'kind unknown';
+const mergedAt = (p: Pull) => Date.parse(p.merged_at ?? '');
+/** The CI runs of a pull request’s branch, where all of them up to its merge have been read. */
+const allRuns = new Map<number, Run[]>();
+const branchRuns = (p: Pull) =>
+  pages<Run>(
+    `actions/workflows/ci.yml/runs?event=pull_request&branch=${encodeURIComponent(p.head.ref)}`,
+    runsOf,
+  );
 async function rounds(seen: ReturnType<typeof verdicts> | null) {
   if (!pulls) throw new Error('the pull requests weren’t read');
   const window = await pages<Run>(
@@ -521,7 +536,6 @@ async function rounds(seen: ReturnType<typeof verdicts> | null) {
   );
   if (window.length >= 1000) throw new Error('over 1,000 runs: GitHub lists no more; ask for less');
   const intoDev = ourPulls.filter((p) => p.base.ref === 'dev');
-  const mergedAt = (p: Pull) => Date.parse(p.merged_at ?? '');
   const its = (p: Pull, r: Run) =>
     r.head_branch === p.head.ref &&
     r.head_repository?.full_name.toLowerCase() === `${OWNER}/liron` &&
@@ -537,24 +551,16 @@ async function rounds(seen: ReturnType<typeof verdicts> | null) {
   await Promise.all(
     scope.map(async (p) => {
       // A piece opened before the window has runs the window's list doesn't.
-      const list =
-        Date.parse(p.created_at) - 300_000 < from
-          ? await pages<Run>(
-              `actions/workflows/ci.yml/runs?event=pull_request&branch=${encodeURIComponent(p.head.ref)}`,
-              runsOf,
-            )
-          : window;
+      const old = Date.parse(p.created_at) - 300_000 < from;
+      const list = old ? await branchRuns(p) : window;
+      if (old || mergedAt(p) < to) allRuns.set(p.number, list);
       const runs = list.filter((r) => its(p, r)).sort((a, b) => b.id - a.id);
       for (const r of runs) heads.set(r.head_sha, p.number);
       heads.set(p.head.sha, p.number);
       const read = await Promise.all(
         runs.map(async (r) => {
           const jobs = await jobsOf(r);
-          const kind = jobs.some((j) => /(all checks$|browser \(\d+ of \d+\))/.test(j.name))
-            ? 'full'
-            : jobs.some((j) => /draft checks$|changed specs \d of 3/.test(j.name))
-              ? 'draft'
-              : 'kind unknown';
+          const kind = kindOf(jobs);
           let found = jobs.some((j) => bad(j.conclusion)) ? await causes(jobs) : [];
           // A run that was cancelled and only its sum says red: superseded, not a failure.
           if (r.conclusion === 'cancelled' && found[0] === NO_RESULT) found = [];
@@ -786,6 +792,168 @@ async function faults() {
     });
 }
 
+// --- release notes ---
+
+/** A rule as another script has it, so that there is one. */
+function ruleIn(script: string, pattern: RegExp) {
+  const found = pattern.exec(readFileSync(join(root, 'scripts', script), 'utf8'))?.[1];
+  if (!found) throw new Error(`the rule in scripts/${script} isn’t where it was`);
+  return found;
+}
+/** What a merge into dev brought. */
+const files = (p: Pull, ...paths: string[]) =>
+  git(
+    'diff',
+    '--name-only',
+    '--no-renames',
+    `${p.merge_commit_sha}^1`,
+    `${p.merge_commit_sha}`,
+    '--',
+    ...paths,
+  )
+    .split('\n')
+    .filter(Boolean);
+const version = (commit: string) =>
+  clean((JSON.parse(git('show', `${commit}:package.json`)) as { version?: unknown }).version);
+/** The pull request’s own commits, which a squash leaves off dev. */
+function fetchHead(p: Pull) {
+  try {
+    git('cat-file', '-e', `${p.head.sha}^{commit}`);
+  } catch {
+    git('fetch', '-q', '--no-write-fetch-head', 'origin', `refs/pull/${p.number}/head`);
+  }
+}
+/** A merge of dev that git can redo by itself, to the very same files: nobody’s own commit. */
+function cleanMerge([commit = '', first = '', second = '', third]: string[]) {
+  if (!second || third) return false;
+  try {
+    git('merge-base', '--is-ancestor', second, 'refs/remotes/origin/dev');
+    const tree = git('merge-tree', '--write-tree', first, second).trim();
+    return tree === git('rev-parse', `${commit}^{tree}`).trim();
+  } catch (error) {
+    // Status 1 is git’s “no”: not on dev, or a conflict.
+    if ((error as { status?: number }).status === 1) return false;
+    throw error;
+  }
+}
+/** The head, and under it down to the last own commit. */
+function sinceOwn(head: string) {
+  const chain = [head];
+  for (let at = head; ;) {
+    const commit = git('rev-list', '--parents', '-n', '1', at).trim().split(' ');
+    if (!cleanMerge(commit)) return chain;
+    chain.push((at = commit[1] as string));
+  }
+}
+/** When a piece was finished: its first green run, draft or full, and the verdicts its merge needed. */
+async function finished(p: Pull, verdicts: Verdict[]) {
+  fetchHead(p);
+  const chain = sinceOwn(p.head.sha);
+  let runs = allRuns.get(p.number);
+  if (!runs) allRuns.set(p.number, (runs = await branchRuns(p)));
+  const green = runs
+    .filter(
+      (r) =>
+        r.conclusion === 'success' &&
+        chain.includes(r.head_sha) &&
+        r.head_repository?.full_name.toLowerCase() === `${OWNER}/liron`,
+    )
+    .sort((a, b) => Date.parse(a.updated_at) - Date.parse(b.updated_at));
+  let run: Run | undefined;
+  for (const r of green)
+    if (kindOf(await jobsOf(r)) !== 'kind unknown') {
+      run = r;
+      break;
+    }
+  if (!run) return null;
+  // scripts/verdict-ok.sh’s list of what players see, which the tester must pass too.
+  const seenBy = ruleIn(
+    'verdict-ok.sh',
+    /git diff --quiet --no-renames "\$base\.\.\.\$sha" -- (.*?) \|\|/s,
+  );
+  const paths = [...seenBy.matchAll(/'([^']+)'/g)].map((m) => m[1] as string);
+  const needed = files(p, ...paths).length ? ['reviewer', 'tester'] : ['reviewer'];
+  const passed = needed.map((agent) => {
+    let since: number | undefined;
+    for (const v of verdicts
+      .filter((v) => v.agent === agent && chain.includes(v.sha))
+      .sort((a, b) => a.end - b.end))
+      since = v.pass ? (since ?? v.end) : undefined;
+    return since;
+  });
+  const all = passed.every((t) => t !== undefined);
+  return { t: Math.max(Date.parse(run.updated_at), ...(all ? (passed as number[]) : [])), all };
+}
+async function releaseNotes(verdicts: Verdict[]) {
+  if (!pulls) throw new Error('the pull requests weren’t read');
+  const merged = ourPulls.filter((p) => p.base.ref === 'dev' && p.merged_at);
+  // Notes: a merge that changes package.json’s version, as merge-when-green.sh’s release_notes has it.
+  const notes: { pull: Pull; named: string }[] = [];
+  for (const p of merged.filter((p) => within(mergedAt(p))))
+    await part(`whether #${p.number} is a release’s notes`, () => {
+      if (!files(p, 'package.json').length) return;
+      const now = version(`${p.merge_commit_sha}`);
+      if (now !== version(`${p.merge_commit_sha}^1`)) notes.push({ pull: p, named: now });
+    });
+  notes.sort((a, b) => mergedAt(b.pull) - mergedAt(a.pull));
+  const lines: string[] = [];
+  for (const { pull, named } of notes) {
+    const end = mergedAt(pull);
+    const head = `#${pull.number} (${named}), merged ${at(end)}:`;
+    const line = await part(`the release notes #${pull.number}`, async () => {
+      fetchHead(pull);
+      // Open from the pull request’s start, or from the commit that brought the version to it later.
+      const brought = git(
+        'log',
+        '--first-parent',
+        '--reverse',
+        '--format=%H %ct',
+        `${pull.merge_commit_sha}^1..${pull.head.sha}`,
+      )
+        .split('\n')
+        .filter(Boolean)
+        .find((c) => version(c.slice(0, 40)) === named);
+      if (!brought) throw new Error('no commit of it brings the version');
+      const start = Math.max(Date.parse(pull.created_at), Number(brought.slice(41)) * 1000);
+      // What players don’t get, by the rule that lets a piece through beside the notes.
+      const unseen = new RegExp(ruleIn('merge-when-green.sh', /grep -qvE '([^']+)'/));
+      // shortcut: merged pieces only, so a piece still waiting is added by a later run; count the
+      // open ones too when a day’s numbers must not change after the report.
+      const beside = merged.filter(
+        (p) => p !== pull && mergedAt(p) > start && Date.parse(p.created_at) < end,
+      );
+      const read = await Promise.all(
+        beside.map(async (p) => ({
+          p,
+          done: await part(`when #${p.number} was finished`, () => finished(p, verdicts)),
+        })),
+      );
+      let still = 0;
+      let limit = 0;
+      const lost = { players: 0, unseen: 0 };
+      const unknown: number[] = [];
+      for (const { p, done } of read) {
+        if (!done) {
+          unknown.push(p.number);
+          continue;
+        }
+        const ms = Math.min(mergedAt(p), end) - Math.max(done.t, start);
+        if (mins(ms) < 1) continue;
+        still++;
+        if (!done.all) limit++;
+        lost[files(p).every((f) => unseen.test(f)) ? 'unseen' : 'players'] += ms;
+      }
+      const not = unknown
+        .sort((a, b) => a - b)
+        .map((n) => `#${n}`)
+        .join(', ');
+      return `open ${mins(end - start)} min, ${still} finished piece(s) stood still: ${mins(lost.players)} min of pieces for players, ${mins(lost.unseen)} min of pieces players don’t see; ${limit} of them an upper limit${not ? `; unknown for ${not}` : ''}`;
+    });
+    lines.push(`${head} ${line ?? 'unknown'}`);
+  }
+  return lines;
+}
+
 // --- the report ---
 
 await part('dev’s history', () => {
@@ -803,6 +971,7 @@ const red = await part('red dev', redDev);
 const work = await part('rounds', () => rounds(seen));
 const wait = await part('waits', waits);
 const after = await part('faults found after a merge', faults);
+const held = await part('release notes', () => releaseNotes(seen?.all ?? []));
 const section = (title: string, lines: string[] | undefined, empty = 'none') => [
   '',
   `## ${title}`,
@@ -824,6 +993,11 @@ console.log(
       'Found after a merge (issues with a line “Brought by: #N”, and repairs that name one)',
       found ?? undefined,
       'only faults somebody wrote down are known, and none is written down for this time',
+    ),
+    ...section(
+      'Release notes, and the finished pieces that stood still beside them (merged pieces only, so far)',
+      held ?? undefined,
+      'no release’s notes were merged in this time',
     ),
     ...(unread.length ? ['', '## Not read', ...unread] : []),
     '',
