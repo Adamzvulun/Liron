@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { pixels } from './contrast.ts';
 import { button, diamonds, lift, said, stands, steppedBack, tapCell } from './decorating.ts';
 import { cantKeep } from './cant-keep.ts';
-import { expect, expectCrash, test } from './fixtures.ts';
+import { expect, expectCrash, pastDoubleTap, test, fadesDone } from './fixtures.ts';
 import { friendCard, GUIDE_SAID, signedIn } from './fake-supabase.ts';
 import { STARTER, type Layout } from '../../src/core/home/layout.ts';
 
@@ -200,8 +200,9 @@ test(
     // LATE_AFTER_MS (src/core/ui/PlaceWait.tsx) and a little.
     await page.clock.fastForward(11_000);
     await expect(check.getByText(/taking longer/)).toBeVisible();
-    await expect(check.getByRole('button', { name: 'Try again' })).toBeVisible();
-    await expect(leave).toBeVisible();
+    // Both come late, and are brought into sight, not only drawn.
+    for (const late of [check.getByRole('button', { name: 'Try again' }), leave])
+      await expect(late).toBeInViewport({ ratio: 0.99 });
 
     const radio = check.locator('fieldset').first().locator('label').last();
     await doubleTap(page, leave, radio);
@@ -342,6 +343,24 @@ test(
     await expect.poll(() => unreadable(page, '.guide', '.guide [role="status"]')).toEqual([]);
     await card.getByRole('button', { name: 'Show me around' }).click();
     await expect(card.getByRole('status')).toHaveText('This line always says what to do next.');
+    /** How far the buttons and words reach past the card or window at the sides, in px. */
+    const sideways = () =>
+      card.evaluate((c) => {
+        const o = c.getBoundingClientRect();
+        return [...c.querySelectorAll('button, .guide__text')].reduce((most, e) => {
+          const r = e.getBoundingClientRect();
+          const right = r.right - Math.min(o.right, innerWidth);
+          return Math.max(most, Math.round(right), Math.round(Math.max(o.left, 0) - r.left));
+        }, c.scrollWidth - c.clientWidth);
+      });
+    // Her later steps, where “Skip” and “Next” once ran off the side.
+    for (const step of [2, 3]) {
+      // The step’s movement ends, and the card takes presses again.
+      await pastDoubleTap(page);
+      await fadesDone(page);
+      await expect.poll(sideways, `step ${step}`).toBeLessThanOrEqual(0);
+      await card.getByRole('button').last().click();
+    }
   },
 );
 
@@ -638,7 +657,7 @@ async function onlineAgain(page: Page) {
   await expect(page.getByRole('button', { name: /sign out/i }).first()).toBeVisible();
 }
 
-test('Settings offline says it is the connection, the way back stays in the app, and it opens once back with the unsaved round kept (#1414)', async ({
+test('Settings offline says it is the connection, the way back stays in the app, the keeper’s room says it inside, and Settings opens once back with the unsaved round kept (#1414)', async ({
   page,
 }) => {
   expectCrash();
@@ -650,6 +669,11 @@ test('Settings offline says it is the connection, the way back stays in the app,
     };
   });
   await signedIn(page, [], [], played);
+  // The keeper, for the room behind the key.
+  for (const fn of ['is_admin', 'admin_listed'])
+    await page.route(`**/rest/v1/rpc/${fn}`, (r) => r.fulfill({ json: true }));
+  for (const fn of ['admin_messages', 'admin_requests'])
+    await page.route(`**/rest/v1/rpc/${fn}`, (r) => r.fulfill({ json: [] }));
   await page.route('**/rest/v1/rpc/save_session_on', (r) => r.abort());
   await page.goto('/signal-tower?open=koch&run=short');
   const sent = page.waitForRequest('**/rpc/save_session_on', { timeout: 20_000 });
@@ -666,6 +690,14 @@ test('Settings offline says it is the connection, the way back stays in the app,
   const name = /back to the square/i;
   await page.getByRole('link', { name }).or(page.getByRole('button', { name })).first().click();
   await expect(gear(page)).toBeVisible();
+  // The keeper’s room, never opened before, says it inside itself; the app stays.
+  await page.getByRole('button', { name: 'Keeper’s room' }).click();
+  const room = page.getByRole('dialog', { name: 'Keeper’s room' });
+  await expect(room.getByText('This page didn’t load')).toBeVisible();
+  await expect(page.getByText('Something went wrong')).toHaveCount(0);
+  await pastDoubleTap(page);
+  await page.keyboard.press('Escape');
+  await expect(room).toHaveCount(0);
   await settingsOffline(page);
   await onlineAgain(page);
   expect(await page.evaluate(() => 'stayed' in window), 'the page wasn’t loaded afresh').toBe(true);
