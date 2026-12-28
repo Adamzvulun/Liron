@@ -1,6 +1,7 @@
+import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { onChromium } from './engine.ts';
-import { expect, test, pastDoubleTap } from './fixtures.ts';
+import { expect, test, fadesDone, pastDoubleTap } from './fixtures.ts';
 import { GREETINGS, signedIn, type Extras } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
 import { listed } from './keeper.ts';
@@ -122,6 +123,13 @@ test('the switches work by keyboard, and keep it where it was', async ({ page })
   await page.keyboard.press('ArrowRight');
   const services = page.getByRole('region', { name: 'Services' });
   const songs = toggle(services, 'Songs');
+  // Here and not in admin.spec, which draws no switch.
+  await expect(services.getByRole('switch')).toHaveCount(3);
+  await fadesDone(page);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
   await expect(songs).toBeVisible();
   for (let i = 0; i < 30; i++) {
     await page.keyboard.press('Tab');
