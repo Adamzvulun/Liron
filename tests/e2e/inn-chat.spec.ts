@@ -245,17 +245,27 @@ test.describe('Sit and talk at the inn (E17)', () => {
     const calls: SubjectCall[] = [];
     const coffee = pathWord(2, 'قهوة', 'the deck’s English');
     const gloss = ECHO_POOL.words.get(coffee.item_id)?.gloss ?? '';
+    // Twelve regulars passed, so the table lists “Everyone else” above the Coach’s button.
+    const words = { chapter: 14, streak: 0, passDay: null, met: [], done: false, sessions: 0 };
     await signedIn(
       page,
       [],
       calls,
-      { ...GUEST, chat: { name: 'Adam', told: {}, chats: 1, tips: [{ ...tip, id }] } },
+      {
+        ...GUEST,
+        chat: { name: 'Adam', told: {}, chats: 1, tips: [{ ...tip, id }] },
+        words: { ...words, cards: [], trials: Array.from({ length: 12 }, (_, i) => i + 2) },
+      },
       [coffee],
     );
     await page.route('**/rest/v1/review_cards*', (route) =>
       route.fulfill({ json: [{ item_id: id, due: '2026-01-01T00:00:00Z' }] }),
     );
     await page.goto('/caravanserai?open=chat');
+    // The pick card’s two buttons have room between them (#997).
+    const above = await page.getByRole('button', { name: /Everyone else/ }).boundingBox();
+    const below = await page.getByRole('button', { name: /The Coach’s phrases/ }).boundingBox();
+    expect((below?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0))).toBeGreaterThanOrEqual(8);
     await page.getByRole('button', { name: 'The Coach’s phrases · 1' }).click();
     await expect(page.getByText('نعم أريد قهوة')).toBeVisible();
     await expect(page.getByText('آه بدّي قهوة')).toHaveCount(0);
@@ -348,6 +358,31 @@ test.describe('Sit and talk at the inn (E17)', () => {
     expect(asks).toBe(2);
   });
 
+  test('a Coach refused for the day says why, with no asking again (#1412)', async ({ page }) => {
+    await leftTable(page, () => ({ status: 429, json: { error: 'daily-limit' } }));
+    // There before its words: a status that arrives with them may not be said (WCAG 4.1.3).
+    await page
+      .locator('.arabic__chat > [role="status"]')
+      .evaluate((e) => e.setAttribute('data-was-there', ''));
+    await page.getByRole('button', { name: 'Ask the Coach' }).click();
+    const said = page.locator('[data-was-there]');
+    await expect(said).toHaveText(
+      'The Coach couldn’t look at this chat. That’s enough talk for one day. The regulars will be here tomorrow.',
+    );
+    await expect(said).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Ask the Coach' })).toHaveCount(0);
+  });
+
+  const AGAIN = 'The Coach couldn’t look at this chat. You can ask again.';
+
+  // A 401 with the sign-in still on this device isn't "signed out": a reload would show them in.
+  test('a Coach whose call is refused can be asked again (#1412)', async ({ page }) => {
+    await chatted(page, () => ({ status: 401, json: { error: 'signed-out' } }));
+    await expect(page.getByText(AGAIN)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Ask the Coach' })).toBeVisible();
+    await expect(page.getByText('signed out', { exact: false })).toHaveCount(0);
+  });
+
   /** The partner, unreachable while `down` (a route answers even with the browser offline). */
   async function partner(page: Page, down: () => boolean, line: () => string) {
     await page.route('**/api/partner', (route) =>
@@ -425,12 +460,46 @@ test.describe('Sit and talk at the inn (E17)', () => {
       chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
     });
     await page.goto('/caravanserai?open=chat');
-    await page.getByRole('button', { name: /Salim the carter/ }).click();
+    const salim = page.getByRole('button', { name: /Salim the carter/ });
+    await expect(salim).toBeEnabled();
+    // A greeting that fails with no connection is said aloud.
+    down = true;
+    await context.setOffline(true);
+    await salim.click();
+    await expect(
+      page.getByRole('status').filter({ hasText: 'The connection dropped.' }),
+    ).toHaveCount(1);
+    down = false;
+    await context.setOffline(false);
+    await page.getByRole('button', { name: 'Try again' }).click();
     await expect(page.getByText('أهلا 1')).toBeVisible();
     down = true;
     await context.setOffline(true);
     await page.getByLabel('Your line, in Arabic').fill('منيح');
-    await page.getByRole('button', { name: 'Say it' }).click();
+    const say = page.getByRole('button', { name: 'Say it' });
+    const at = await say.boundingBox();
+    if (!at) throw new Error('no button');
+    // A double tap: the second is made in the page, on the same spot, on Leave as soon as the
+    // note shows. Where it lands by itself hangs on the screen’s height.
+    await page.evaluate(
+      ([x, y]) => {
+        new MutationObserver((_, watch) => {
+          const leave = [...document.querySelectorAll('button')].find(
+            (b) => b.textContent === 'Leave the table',
+          );
+          if (!document.getElementById('chat-offline') || !leave) return;
+          watch.disconnect();
+          document.body.dataset.tappedAgain = 'yes';
+          leave.dispatchEvent(
+            new MouseEvent('click', { bubbles: true, detail: 1, clientX: x, clientY: y }),
+          );
+        }).observe(document.body, { childList: true, subtree: true });
+      },
+      [at.x + at.width / 2, at.y + at.height / 2] as const,
+    );
+    await say.click();
+    await expect(page.locator('body')).toHaveAttribute('data-tapped-again', 'yes');
+    await expect(page.getByText('You leave the table.')).toHaveCount(0);
     const said = page.getByText(
       'The connection dropped before Salim the carter could answer. Try again once you’re connected.',
     );

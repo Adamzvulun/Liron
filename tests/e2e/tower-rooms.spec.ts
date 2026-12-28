@@ -349,6 +349,11 @@ test('at 360x640 the signs fit, no text under 12 px, nothing covered', async ({ 
     await inRoom(page, at);
     await laidOut(page);
   }
+  // The square at the same size: it has its own signs and words (#1013).
+  await page.goto('/');
+  await expect(page.getByRole('link', { name: 'Go', exact: true })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  expect(await small(page), 'the square: text under 12 px').toEqual([]);
 });
 
 /** WCAG 2.2 A and AA, as accessibility.spec.ts runs it. */

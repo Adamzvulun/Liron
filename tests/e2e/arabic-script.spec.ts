@@ -9,9 +9,7 @@ import {
   signedIn,
   type SubjectCall,
 } from './fake-supabase.ts';
-import { secondTap } from './second-tap.ts';
-import { LESSONS } from '../../src/subjects/arabic/letters.ts';
-import { marksOfLesson } from '../../src/subjects/arabic/marks.ts';
+import { doublePress, heldEnter, lastTwoTaps, secondTap, watchTaps } from './second-tap.ts';
 
 // Everyday words made of lesson 1's letters (ا ب ت ن ي), shaped like the deck's rows.
 const WORDS = [
@@ -118,17 +116,31 @@ test.describe('Arabic script lessons (#38–#41)', () => {
     await expect(page.getByRole('heading', { name: 'Session done' })).toBeFocused();
   };
 
-  test('by keyboard: a practice keeps the focus, to its result and again (#1412)', async ({
+  test('by keyboard: a new player meets and practices, and keeps the focus (#1412)', async ({
     page,
   }) => {
-    const met = [...(LESSONS[0]?.letters ?? []), ...marksOfLesson(1)].map((c) => c.id);
     // Two words, so a short round: each is heard once and read once.
-    await signedIn(page, [], [], { lesson: 1, met }, WORDS.slice(0, 2));
+    await signedIn(page, [], [], null, WORDS.slice(0, 2));
     await page.goto('/caravanserai?open=lesson');
-    await enterOn(named(page, 'Practice'));
+    await enterOn(named(page, 'Start from the beginning'));
+    await keptOn(page, 'Meet a letter · 1 of 8');
+    // A held Enter moves one card on.
+    await pastDoubleTap(page);
+    await heldEnter(page, named(page, 'Next'));
+    for (let i = 2; i <= 8; i++) {
+      await keptOn(page, `Meet a ${i <= 5 ? 'letter' : 'vowel mark'} · ${i} of 8`);
+      await enterOn(named(page, i < 8 ? 'Next' : 'Start practice'));
+    }
+    const choice = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
     for (const line of ['Listen · 1', 'Listen · 2', 'Read · 3', 'Read · 4']) {
       await keptOn(page, `${line} of 4`);
-      await enterOn(page.getByRole('group', { name: 'Choices' }).getByRole('button').first());
+      if (line === 'Listen · 1') {
+        // Held on an answer, it doesn’t also press “Next”.
+        await pastDoubleTap(page);
+        await expect(choice).toBeEnabled();
+        await heldEnter(page, choice);
+        await expect(page.getByText('Listen · 1 of 4')).toBeVisible();
+      } else await enterOn(choice);
       await enterOn(named(page, 'Next'));
     }
     await endedOnHeading(page);
@@ -173,6 +185,13 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
     await signedIn(page, [], calls, state, WORDS);
     await page.goto('/caravanserai');
     await openStation(page, 'Common room', /The storyteller/);
+    const saves = () => calls.filter((c) => c.rpc === 'save_subject_state').map((c) => c.args);
+    // #1001: the box and its words together are at least 24 px to tap.
+    const label = page.locator('label', { hasText: 'show Latin letters' });
+    expect((await label.boundingBox())?.height).toBeGreaterThanOrEqual(24);
+    // Latin instead of recordings, if you choose: it is saved with your progress.
+    await page.getByLabel(/show Latin letters instead of recordings/).check();
+    await expect.poll(() => saves().at(-1)).toMatchObject({ p_state: { knownChoices: 'latin' } });
     await page.getByRole('button', { name: 'Begin' }).click();
 
     // Lesson 1's letters were taught four lessons ago: every other word has no choices.
@@ -195,9 +214,25 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
       await page.getByRole('button', { name: 'Next' }).click();
     }
     await expect(page.getByText('Session done')).toBeVisible();
-    await expect.poll(() => calls.some((c) => c.rpc === 'save_subject_state')).toBe(true);
+    // Under 90%, and no letters are promised below, as none are listed.
+    await expect(page.getByText(/^Good practice\./)).toHaveText(
+      'Good practice. Another session will sharpen it.',
+    );
+    // The round counts as practice and passes no lesson.
+    await expect.poll(() => saves().length).toBe(2);
+    expect(saves()[1]).toMatchObject({ p_state: { lesson: 6, only: { read: 1 } } });
   });
 });
+
+/** Ink is solid; the guide under it is faint. Counts it right of `from` (0 to 1) on the pad. */
+const solid = (pad: Locator, from = 0) =>
+  pad.evaluate((c: HTMLCanvasElement, from) => {
+    const d = c.getContext('2d')?.getImageData(0, 0, c.width, c.height).data ?? [];
+    let n = 0;
+    for (let i = 3; i < d.length; i += 4)
+      if (d[i] === 255 && ((i - 3) / 4) % c.width >= from * c.width) n++;
+    return n;
+  }, from);
 
 test.describe('the slate (#41)', () => {
   test(
@@ -215,6 +250,37 @@ test.describe('the slate (#41)', () => {
       );
       await page.goto('/caravanserai');
       await openStation(page, 'Courtyard', /The slate/);
+      const first = page.getByLabel('Trace the letter here');
+      await first.scrollIntoViewIfNeeded();
+      const clear = page.getByRole('button', { name: 'Clear' });
+      const at = await first.boundingBox();
+      if (!at) throw new Error('no pad');
+      // A dot is a tap: one press that never moves draws it (#1323).
+      await page.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
+      await expect.poll(() => solid(first)).toBeGreaterThan(0);
+      await clear.click();
+      await expect.poll(() => solid(first)).toBe(0);
+      // A second finger or a resting palm draws nothing (#1329): one writes down the left side,
+      // another lands on the right and slides.
+      const cdp = await page.context().newCDPSession(page);
+      const finger = (id: number, x: number, y: number) => ({
+        id,
+        x: at.x + x * at.width,
+        y: at.y + y * at.height,
+      });
+      const touch = (
+        type: 'touchStart' | 'touchMove' | 'touchEnd',
+        ...touchPoints: ReturnType<typeof finger>[]
+      ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+      await touch('touchStart', finger(1, 0.2, 0.2));
+      await touch('touchMove', finger(1, 0.2, 0.4));
+      await touch('touchStart', finger(1, 0.2, 0.4), finger(2, 0.8, 0.4));
+      await touch('touchMove', finger(1, 0.2, 0.6), finger(2, 0.8, 0.6));
+      await touch('touchMove', finger(1, 0.2, 0.8), finger(2, 0.8, 0.8));
+      await touch('touchEnd');
+      await expect.poll(() => solid(first)).toBeGreaterThan(0);
+      expect(await solid(first, 0.5)).toBe(0);
+      await clear.click();
       for (let i = 0; i < 10; i++) {
         // Traced over the letter, then written from memory: without the letter to copy.
         const heading = i % 2 ? 'Now write it without the guide' : 'Trace the letter';
@@ -242,6 +308,30 @@ test.describe('the slate (#41)', () => {
 });
 
 test.describe('the coffee corner (#45)', () => {
+  test.describe('on a phone, with text at 200%', () => {
+    test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true });
+
+    test('a double tap on “Meet the phrases” leaves the first card there (#1412)', async ({
+      page,
+    }) => {
+      await watchTaps(page);
+      await signedIn(page, [], [], null, GREETINGS);
+      await page.goto('/caravanserai?open=phrases');
+      const meet = page.getByRole('button', { name: 'Meet the phrases' });
+      await expect(meet).toBeVisible();
+      await page.addStyleTag({ content: ':root { font-size: 200% !important; }' });
+      const { x, y } = await doublePress(page, meet, true);
+      // Or the test proves nothing: the second tap met the card’s “Next”.
+      expect(await lastTwoTaps(page)).toEqual(['Meet the phrases', 'Next']);
+      await expect(page.getByText('Meet a phrase · 1 of 15')).toBeVisible();
+
+      // A tap meant for it goes on.
+      await pastDoubleTap(page);
+      await page.touchscreen.tap(x, y);
+      await expect(page.getByText('Meet a phrase · 2 of 15')).toBeVisible();
+    });
+  });
+
   test('meet a set, hear our own recordings, understand, say it, and it is saved', async ({
     page,
   }) => {
@@ -277,7 +367,13 @@ test.describe('the coffee corner (#45)', () => {
 
     for (let i = 0; i < 15; i++) {
       await expect(page.getByText(`Understand · ${i + 1} of 15`)).toBeVisible();
-      await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
+      const choice = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
+      if (i === 0) {
+        // A held Enter on an answer doesn’t also press “Next” (#1412).
+        await expect(choice).toBeEnabled();
+        await heldEnter(page, choice);
+        await expect(page.getByText('Understand · 1 of 15')).toBeVisible();
+      } else await choice.click();
       await page.getByRole('button', { name: 'Next' }).click();
     }
     await expect(page.getByText('Say it · 1 of 15')).toBeVisible();

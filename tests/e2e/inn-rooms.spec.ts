@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { deckWord, GREETINGS, lessonWord, signedIn, type ContentRow } from './fake-supabase.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
+import { FINALE_STORY } from '../../src/subjects/arabic/finale/stranger.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 
 // The Caravanserai in two rooms (#1008, ADR 0070): the Courtyard and the Common room, a sign on
@@ -134,7 +135,10 @@ test.describe('the way in', () => {
 });
 
 test.describe('a trial or the finale waits', () => {
-  test('a chapter’s trial is a sign at the gate', async ({ page }) => {
+  test('a chapter’s trial is a sign at the gate, and the finale stays there once played', async ({
+    page,
+    context,
+  }) => {
     await hall(page, atStep('trial:1'));
     await inRoom(page, COURT);
     await expect(signs(page)).toHaveCount(5);
@@ -154,6 +158,13 @@ test.describe('a trial or the finale waits', () => {
     await expect(page.getByRole('button', { name: 'Read the sign' })).toBeVisible();
     await wayBack(page).click();
     await inRoom(page, COURT);
+
+    await test.step('the road walked: the finale is still the way to play it again', async () => {
+      const walked = await context.newPage();
+      await hall(walked, arabicSeed(ARABIC_ROAD.length) as object, WORD_ROWS);
+      await tab(walked, COURT).click();
+      await expect(sign(walked, FINALE_STORY.title)).toContainText(/Finale\s·\sChapter\s\d+/);
+    });
   });
 });
 

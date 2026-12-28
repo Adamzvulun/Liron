@@ -500,8 +500,8 @@ test('a screen left open writes nothing over another device’s progress, and sa
   expect(server.state(ADAM, 'morse')).toEqual(elsewhere);
   expect(server.applied[0]?.p_xp).toBe(xp);
 
-  // The next screen opens on the newest, and says so.
-  await page.getByRole('button', { name: 'Next run' }).click();
+  // Back in the hall, it shows the newest, and says so.
+  await page.getByRole('button', { name: '← Tower hall' }).click();
   await expect(page.getByText(NEWEST)).toBeVisible();
   await page.getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByText(NEWEST)).toHaveCount(0);
@@ -535,6 +535,26 @@ test('row 6, Morse: an open run screen writes no old progress over another devic
   await page.getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByText(NEWEST)).toHaveCount(0);
   expect(server.state(ADAM, 'morse')).toEqual(elsewhere);
+});
+
+test('row 6, Arabic: going back to the hall shows another device’s newer progress, untouched', async ({
+  page,
+}) => {
+  const server = lateServer();
+  await visit(page, server);
+  await arabicLesson(page, () => goOffline(page, server));
+  await shows(page, failed(page));
+  const elsewhere = { lesson: 3, streak: 0, sessions: 9 };
+  server.setState(ADAM, 'arabic', elsewhere);
+  await goOnline(page, server);
+  await expect(saved(page)).toBeVisible(SLOW);
+
+  await page.getByRole('button', { name: '← Caravanserai' }).click();
+  await expect(page.getByText(NEWEST)).toBeVisible();
+  await fadesDone(page);
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await expect(page.getByRole('button', { name: /The scribe’s table.*Lesson 3/ })).toBeVisible();
+  expect(server.state(ADAM, 'arabic')).toEqual(elsewhere);
 });
 
 // A screen that starts its next round itself opens afresh when the page is behind, so the round
