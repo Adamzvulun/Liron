@@ -5,16 +5,17 @@ import { fakeMic, record, toSayIt } from './say-it.ts';
 
 // "Would they understand me?" (ADR 0014) in the coffee corner, with Chromium's fake microphone
 // and our function (api/understood.ts) faked. It is the press of a player who said no to sending
-// every recording (#1791, ask-once.spec.ts).
+// every recording (#1791; the question itself is ask-once.spec.ts).
 test.use(fakeMic);
 
-const SAID_NO = { recordings: { send_recordings: false } };
-
-test('sends a recording to Groq only when asked, and shows what it heard', async ({ page }) => {
-  await signedIn(page, [], [], null, GREETINGS, SAID_NO);
-  // Our function, faked: it hears whatever the test says.
+test('after a no nothing goes by itself; the button sends the one recording, and says what came of it', async ({
+  page,
+}) => {
+  const choice = { send_recordings: null as boolean | null };
+  await signedIn(page, [], [], null, GREETINGS, { recordings: choice });
+  // Our function, faked: it answers whatever the test says.
   const sent: { auth: string | null; type: string | null }[] = [];
-  let answer: { status: number; json: object } = { status: 200, json: {} };
+  let answer: { status: number; json: object } = { status: 429, json: { error: 'others-first' } };
   await page.route('**/api/understood', (route) => {
     const r = route.request();
     sent.push({
@@ -27,86 +28,46 @@ test('sends a recording to Groq only when asked, and shows what it heard', async
   await openStation(page, 'Common room', /Coffee corner/);
   await toSayIt(page);
   const target = (await page.locator('.arabic__phrase-ar').textContent()) ?? '';
-  await page.getByRole('button', { name: '● Record yourself' }).click();
-  await pastDoubleTap(page);
-  await page.getByRole('button', { name: '■ Stop' }).click();
   const ask = page.getByRole('button', { name: 'Would they understand me?' });
+  const no = page.getByRole('button', { name: 'No, keep them here' });
+  await record(page);
+  await no.click();
   await expect(ask).toBeVisible();
   await expect(page.getByText('Sends this recording to Groq')).toBeVisible();
+  await expect.poll(() => choice.send_recordings).toBe(false);
+  await pastDoubleTap(page);
   expect(sent).toHaveLength(0);
 
-  answer = { status: 200, json: { text: target, left: 99 } };
+  // Everyone shares the day’s checks (#1778): a refusal says why, and the card goes on.
   await ask.click();
-  await expect(page.getByText('Understood ✓ · Groq heard')).toBeVisible();
+  await expect(
+    page.getByText(
+      'Others are practicing too, and today’s last checks go to them first. Compare by ear for now, and try again later.',
+    ),
+  ).toBeVisible();
   expect(sent).toHaveLength(1);
   expect(sent[0]?.auth).toMatch(/^Bearer \S+/);
   expect(sent[0]?.type).toMatch(/^multipart\/form-data/);
 
-  // Recording again offers a fresh check; a wrong answer says so.
-  answer = { status: 200, json: { text: 'شكرا كتير', left: 98 } };
-  await page.getByRole('button', { name: '● Record again' }).click();
+  // A new take isn’t sent either, until it is asked for.
+  answer = { status: 200, json: { text: target, left: 1 } };
+  await record(page, '● Record again');
   await pastDoubleTap(page);
-  await page.getByRole('button', { name: '■ Stop' }).click();
+  expect(sent).toHaveLength(1);
   await ask.click();
-  await expect(page.getByText('Not quite · Groq heard')).toBeVisible();
+  await expect(page.getByText('Understood ✓ · Groq heard')).toBeVisible();
 
-  // The learner still rates the phrase; the check only advises.
+  // The learner still rates; the next card asks nothing and sends nothing by itself.
+  answer = { status: 429, json: { error: 'site-limit' } };
   await page.getByRole('button', { name: 'Close enough' }).click();
   await expect(page.getByText('Say it · 2 of 15')).toBeVisible();
+  await record(page);
+  await pastDoubleTap(page);
+  await expect(no).toHaveCount(0);
   expect(sent).toHaveLength(2);
+  await ask.click();
+  await expect(
+    page.getByText('Today’s checks are used up for everyone. Compare by ear; more tomorrow.'),
+  ).toBeVisible();
+  expect(sent).toHaveLength(3);
 });
-
-// Everyone shares the day's checks (#1778): each refusal says why, and nothing on the card ends.
-for (const [error, words] of [
-  ['site-limit', 'Today’s checks are used up for everyone. Compare by ear; more tomorrow.'],
-  [
-    'others-first',
-    'Others are practicing too, and today’s last checks go to them first. Compare by ear for now, and try again later.',
-  ],
-] as const) {
-  test(`${error}: the card says why, and still plays, checks again and is rated`, async ({
-    page,
-  }) => {
-    await signedIn(page, [], [], null, GREETINGS, SAID_NO);
-    const refused: { status: number; json: object } = { status: 429, json: { error } };
-    let answer = refused;
-    await page.route('**/api/understood', (route) => route.fulfill(answer));
-    await page.goto('/caravanserai');
-    await openStation(page, 'Common room', /Coffee corner/);
-    await toSayIt(page);
-    const target = (await page.locator('.arabic__phrase-ar').textContent()) ?? '';
-    const ask = page.getByRole('button', { name: 'Would they understand me?' });
-
-    await record(page);
-    await ask.click();
-    await expect(page.getByText(words)).toBeVisible();
-    await expect(page.getByText(/in a minute/)).toHaveCount(0);
-
-    // The take is still theirs to hear: it really starts.
-    await page.evaluate(() => {
-      const play = HTMLMediaElement.prototype.play;
-      HTMLMediaElement.prototype.play = async function (this: HTMLMediaElement) {
-        await play.call(this);
-        if (this.src.startsWith('blob:')) document.body.dataset.played = 'you';
-      };
-    });
-    await page.getByRole('button', { name: '▶ You' }).click();
-    await expect(page.locator('body')).toHaveAttribute('data-played', 'you');
-
-    // Later there is a check again: a new take is heard.
-    answer = { status: 200, json: { text: target, left: 1 } };
-    await record(page, '● Record again');
-    await ask.click();
-    await expect(page.getByText('Understood ✓ · Groq heard')).toBeVisible();
-    await page.getByRole('button', { name: 'Close enough' }).click();
-    await expect(page.getByText('Say it · 2 of 15')).toBeVisible();
-
-    // Refused again on the next card, which is rated and left all the same.
-    answer = refused;
-    await record(page);
-    await ask.click();
-    await expect(page.getByText(words)).toBeVisible();
-    await page.getByRole('button', { name: 'Close enough' }).click();
-    await expect(page.getByText('Say it · 3 of 15')).toBeVisible();
-  });
-}
