@@ -4,9 +4,10 @@
 # from scratch (a few minutes).
 #   planted-bugs.sh <file>…          only these listed files, and the canary below (#1738)
 #   planted-bugs.sh --moved <path>…  only names the listed files that these changed paths can move:
-#     the file itself, or a test that judges it. It does not see a change to anything else that can
-#     move a score (a module the file imports, `content/`, a test helper, the Vitest or Stryker
-#     config, this script): GitHub runs every file.
+#     the file itself, or a test that judges it. All of them for a change to this script, the Stryker
+#     or Vitest settings, package-lock.json or ci.yml. It does not see a change to anything else that
+#     can move a score (a module a listed file imports, `content/`, a test helper): the run on `dev`
+#     plants every file. GitHub uses this on a pull request into `dev` (ci.yml).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -68,6 +69,15 @@ tests_of() {
 
 if [[ ${1-} == --moved ]]; then
   shift
+  for path in "$@"; do
+    case $path in
+      scripts/planted-bugs.sh | stryker.config.json | vitest.planted.config.ts | vite.config.ts | \
+        package-lock.json | .github/workflows/ci.yml)
+        printf '%s\n' "${files[@]}"
+        exit 0
+        ;;
+    esac
+  done
   for file in "${files[@]}"; do
     # Braces opened to single paths. `eval` reads only the lists above; a changed path is compared.
     # `named`: the test beside counts even when this change deleted it.
@@ -158,8 +168,6 @@ printf '%s\n' "${RULES[@]}" | node -e '
   // (a "Stryker disable" comment or option) and any other status fail. None may raise a score.
   const counted = ["Killed", "Timeout", "Survived", "NoCoverage"];
   const errored = ["RuntimeError", "CompileError"];
-  // For the summary CI writes on the pull request (proof-summary.ts).
-  const total = { caught: 0, missed: 0, low: [], canary: !failed };
   for (const file of files) {
     for (const m of results[file]?.mutants ?? []) {
       if (counted.includes(m.status)) continue;
@@ -172,12 +180,7 @@ printf '%s\n' "${RULES[@]}" | node -e '
     const score = caught + missed ? (100 * caught) / (caught + missed) : 0;
     const ok = score >= Number(floors.get(file));
     failed ||= !ok;
-    total.caught += caught;
-    total.missed += missed;
-    if (!ok) total.low.push(file);
     console.log(`${ok ? "ok  " : "LOW "} ${file}: ${score.toFixed(2)}% (floor ${floors.get(file)}%)`);
   }
-  const output = process.env.GITHUB_OUTPUT;
-  if (output) fs.appendFileSync(output, `result=${JSON.stringify(total)}\n`);
   process.exit(failed ? 1 : 0);
 ' "$out" "$canary" "$line" "${chosen[@]}"
