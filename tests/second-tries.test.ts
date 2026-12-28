@@ -110,6 +110,122 @@ describe('report', () => {
   });
 });
 
+describe('test seconds of each spec file', () => {
+  const spec = (file: string, ...tests: [string, string, ...number[]][]) => ({
+    title: 'x\n::error::title',
+    file,
+    line: 1,
+    tests: tests.map(([projectName, status, ...ms]) => ({
+      projectName,
+      status,
+      results: ms.map((duration) => ({ duration })),
+    })),
+  });
+  const report = (specs: object[], errors: object[] = [], flaky = 0) => {
+    writeFileSync(
+      at('r.json'),
+      JSON.stringify({
+        suites: [{ title: 'f', suites: [{ title: 'd', specs }] }],
+        errors,
+        stats: { flaky },
+      }),
+    );
+    return run(['report', at('r.json')]);
+  };
+  const timed = (stdout: string) => stdout.split('\n').filter((l) => l.startsWith('spec-time'));
+
+  it('prints each file and device with its tests and seconds, every try counted', () => {
+    const done = report(
+      [
+        spec('a.spec.ts', ['desktop', 'expected', 1000], ['phone', 'flaky', 2000, 500]),
+        spec('a.spec.ts', ['desktop', 'unexpected', 250], ['phone', 'skipped', 0]),
+        spec('b.spec.ts', ['desktop', 'expected', 3000], ['phone', 'expected', 4000]),
+      ],
+      [],
+      1,
+    );
+    expect(timed(done.stdout)).toEqual([
+      'spec-time ["a.spec.ts","desktop",2,1.25]',
+      'spec-time ["a.spec.ts","phone",1,2.5]',
+      'spec-time ["b.spec.ts","desktop",1,3]',
+      'spec-time ["b.spec.ts","phone",1,4]',
+      'spec-time-end 4',
+    ]);
+    expect(done.status).toBe(0);
+  });
+
+  it('lets no file name or title start a line or a command', () => {
+    const done = report([spec('a\n::error::y ##[error]z', ['phone', 'expected', 1])]);
+    expect(timed(done.stdout)).toEqual([
+      'spec-time ["a ::error::y # #[error]z","phone",1,0.001]',
+      'spec-time-end 1',
+    ]);
+    expect(done.stdout).not.toMatch(/^::|##\[|title/m);
+  });
+
+  /** A `gh` that gives a run's jobs, and each job's log from what `report` printed. */
+  const sum = (logs: (string | null)[]) => {
+    const names = logs.map((_, i) => `full / browser (${i + 1} of ${logs.length})`);
+    const jobs = [...names, 'full / browser (timing)', 'browser (changed specs 1 of 2)'].map(
+      (name, id) => ({ id, name }),
+    );
+    writeFileSync(at('world.json'), JSON.stringify({ jobs, logs }));
+    writeFileSync(
+      at('gh'),
+      `#!/usr/bin/env node
+const { jobs, logs } = require(${JSON.stringify(at('world.json'))});
+const path = process.argv[3];
+const id = /jobs\\/(\\d+)\\/logs/.exec(path);
+if (path.includes('/actions/runs/77/jobs?')) process.stdout.write(JSON.stringify({ jobs }));
+else if (id && typeof logs[id[1]] === 'string') process.stdout.write(logs[id[1]]);
+else process.exit(1);
+`,
+    );
+    chmodSync(at('gh'), 0o755);
+    return run(['time', '77']);
+  };
+  const log = (specs: object[], errors: object[] = []) =>
+    report(specs, errors)
+      .stdout.split('\n')
+      .map((l) => `2026-12-28T13:00:00.1234567Z ${l}`)
+      .join('\r\n');
+
+  it('adds up the parts, the largest first, with the totals of computer and phone', () => {
+    const one = log([
+      spec('a.spec.ts', ['desktop', 'expected', 1000], ['phone', 'expected', 9000]),
+      spec('b.spec.ts', ['desktop', 'expected', 5000]),
+    ]);
+    const two = log([spec('a.spec.ts', ['desktop', 'expected', 6000])]);
+    const done = sum([one, two]);
+    expect(done.stdout.trim().split('\n').slice(2)).toEqual([
+      '9.0\t1\tphone\ta.spec.ts',
+      '7.0\t2\tcomputer\ta.spec.ts',
+      '5.0\t1\tcomputer\tb.spec.ts',
+      '12.0\t3\tcomputer\tTOTAL of 2 files',
+      '9.0\t1\tphone\tTOTAL of 1 files',
+    ]);
+    expect(done.status).toBe(0);
+  });
+
+  it('gives no numbers when a part has no log, no lines, a cut list or broke down', () => {
+    const whole = log([spec('a.spec.ts', ['phone', 'expected', 1000])]);
+    const bad = [
+      null,
+      'nothing here',
+      whole.replace(/\S+ spec-time-end.*/, ''),
+      whole.replace('spec-time-end 1', 'spec-time-end 2'),
+      log([spec('a.spec.ts', ['phone', 'expected', 1000])], [{ message: 'no server' }]),
+    ];
+    for (const part of bad) {
+      const done = sum([whole, part]);
+      expect(done.stdout).toContain('no sum for run 77: part 2 of 2 ');
+      expect(done.stdout).not.toContain('TOTAL');
+      expect(done.status).toBe(1);
+    }
+    expect(sum([]).stdout).toContain('has no full browser parts');
+  });
+});
+
 describe('record', () => {
   const flaky = (title = 'opens') =>
     JSON.stringify({ project: 'phone', at: 'tests/e2e/a.spec.ts:7', title, error: 'Error: late' });

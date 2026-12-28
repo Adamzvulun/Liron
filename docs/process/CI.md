@@ -73,6 +73,7 @@ Each push to `dev` runs everything a release runs (`checkpoint.yml`): phone and 
 ## No hidden retries (#1087)
 - **In the eight browser parts a failed test gets one more try** (#1370). Failed twice is red. Passed on the second is green and named: in a warning, the summary and [the proof](#the-proof-written-by-ci-1092). `merge-when-green.sh` records each in the issue “Browser tests that passed only on a second try”.
 - **No second try anywhere else:** `retries: 0`.
+- **What each spec file costs** (#1805): `node scripts/second-tries.ts time <run id>` adds up the eight parts’ test seconds by file and device (not machine time; no `@timing`); compare runs of the same kind only, as a ready pull request into `dev` runs fewer phone specs than the checkpoint.
 - **A changed spec runs 5 times,** at most 6 files, the most changed first (`scripts/changed-specs.sh`); a warning names those left out, and a change to a helper repeats nothing. A release repeats nothing.
 
 ## New tests fail on the old code first (#1088)
