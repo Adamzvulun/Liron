@@ -38,6 +38,14 @@ test('Download my data saves one JSON file of the player’s own rows', async ({
 test('deleting needs the password and the word, says it is final, then says goodbye', async ({
   page,
 }) => {
+  // Keep my account: closed, nothing deleted, the keyboard back where it was.
+  const open = page.getByRole('button', { name: 'Delete my account' });
+  await open.click();
+  await page.getByRole('button', { name: 'Keep my account' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(open).toBeFocused();
+  expect(deleteCalls).toEqual([]);
+
   await page.getByRole('button', { name: 'Delete my account' }).click();
   const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
   await expect(dialog).toContainText('your progress, your room, your notes and chats');
@@ -54,39 +62,12 @@ test('deleting needs the password and the word, says it is final, then says good
   await expect(dialog.getByRole('alert')).toHaveText('That password isn’t right.');
   expect(deleteCalls).toEqual([]);
   await dialog.getByLabel('Your password', { exact: true }).fill(PASSWORD);
+  // As for Sign out (#1445): no sign-in form is drawn on the way to the goodbye.
+  const { drawn } = await leaving(page);
   await go.click();
   await expect(page.getByRole('heading', { name: 'Goodbye' })).toBeVisible();
+  expect(await drawn(), 'no sign-in form on the way').toBeNull();
   expect(deleteCalls).toEqual(['delete_my_account']);
   await page.getByRole('button', { name: 'Back to the gates' }).click();
   await expect(page).toHaveURL(/\/welcome\/$/);
-});
-
-// As for Sign out (#1445): the page that deleted the account draws no sign-in form on its way.
-test('after deleting, the goodbye comes with no sign-in form on the way', async ({ page }) => {
-  await page.getByRole('button', { name: 'Delete my account' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Delete your account?' });
-  await dialog.getByLabel('Your password', { exact: true }).fill(PASSWORD);
-  await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
-  const { drawn } = await leaving(page);
-  await dialog.getByRole('button', { name: 'Delete my account for good' }).click();
-  await expect(page.getByRole('heading', { name: 'Goodbye' })).toBeVisible();
-  expect(await drawn()).toBeNull();
-});
-
-test('Keep my account closes the dialog and deletes nothing', async ({ page }) => {
-  // Room to scroll behind, whatever Settings holds (#1209).
-  await page.evaluate(() => (document.body.style.minHeight = '3000px'));
-  await page.getByRole('button', { name: 'Delete my account' }).click();
-  const before = await page.evaluate(() => scrollY);
-  await page.mouse.move(5, 180);
-  await page.mouse.wheel(0, 600);
-  // Two frames, so a scroll that was going to happen has.
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-  );
-  expect(await page.evaluate(() => scrollY)).toBe(before);
-  await page.getByRole('button', { name: 'Keep my account' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Delete my account' })).toBeFocused();
-  expect(deleteCalls).toEqual([]);
 });

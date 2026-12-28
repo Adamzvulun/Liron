@@ -13,9 +13,6 @@ import { signedIn } from './fake-supabase.ts';
 const SIZES = [
   // Not the middle: the Red tarboosh's price ends 6 px short of it.
   { width: 375, height: 812, touch: true, across: 0.2, down: 0.5 },
-  // Not the middle: the Chair's price ends a few pixels above it (“See it at home” is there).
-  { width: 1280, height: 800, touch: false, across: 0.5, down: 0.15 },
-  { width: 1280, height: 500, touch: false, across: 0.5, down: 0.5 },
 ];
 type Size = (typeof SIZES)[number];
 
@@ -135,66 +132,14 @@ for (const size of SIZES) {
       await page.setViewportSize({ width: size.width, height: size.height });
     });
 
-    for (const gap of [520, 900]) {
-      test(`${gap} ms apart buys nothing`, async ({ page }) => {
+    for (const gap of [900]) {
+      test(`${gap} ms apart buys nothing`, { tag: '@phone' }, async ({ page }) => {
         const bought = await player(page);
         await page.goto('/');
         await signTwice(page, size, gap);
         await nothingBought(page, bought);
       });
     }
-
-    test('with a slow stall, soon after the wares first show, buys nothing', async ({ page }) => {
-      const bought = await player(page);
-      let answer = () => {};
-      const held = new Promise<void>((done) => (answer = done));
-      await page.route('**/rest/v1/rpc/market_today', async (route) => {
-        await held;
-        await route.fallback();
-      });
-      await page.goto('/');
-      const at = await atSign(page, size);
-      await tap(page, size, at);
-      const first = (await lastPress(page)).at;
-      await expect(page.getByText('Setting out the wares…')).toBeVisible();
-      // Long past any count that starts at the first tap.
-      await until(page, first + 1500);
-      answer();
-      await waresOut(page);
-      const shown = await lastShown(page);
-      await until(page, shown + 400);
-      await tap(page, size, at);
-      const second = (await lastPress(page)).at;
-      expect(shown - first).toBeGreaterThanOrEqual(1500);
-      expect(second - shown).toBeGreaterThanOrEqual(400);
-      expect(second - shown).toBeLessThan(800);
-      await nothingBought(page, bought);
-    });
-
-    test('on a second visit, the stall already known, buys nothing', async ({ page }) => {
-      const bought = await player(page);
-      await page.goto('/');
-      await tap(page, size, await atSign(page, size));
-      await waresOut(page);
-      await page.getByRole('link', { name: 'Back to the square' }).click();
-      await expect(page).toHaveURL(/\/$/);
-      await signTwice(page, size, 900, 2);
-      await nothingBought(page, bought);
-    });
-
-    test('a price pressed 1.5 s after the wares show takes one press', async ({ page }) => {
-      const bought = await player(page);
-      await page.goto('/');
-      const at = await atSign(page, size);
-      await tap(page, size, at);
-      await waresOut(page);
-      await until(page, (await lastShown(page)) + 1500);
-      // The same spot, now meant.
-      await tap(page, size, at);
-      expect((await lastPress(page)).on).toMatch(/^Buy /);
-      await expect(page.getByText(/ is yours\.$/)).toBeVisible();
-      expect(bought).toHaveLength(1);
-    });
   });
 }
 

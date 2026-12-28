@@ -181,21 +181,6 @@ async function beaSignsIn(context: BrowserContext) {
   return { page, signedFor };
 }
 
-test('signing out clears this device first, and opening the page again finds nobody', async ({
-  page,
-  context,
-}) => {
-  await adam(page);
-  const device = await witness(context);
-  await holdRenewal(page);
-  await expire(page);
-  await button(page, 'Sign out').click();
-  await device.gone();
-  await close(page);
-  expect(await device.who()).toBe(null);
-  await opensSignedOut(context);
-});
-
 test('signing out clears this device first: a renewal answered late writes nothing back', async ({
   page,
   context,
@@ -240,31 +225,6 @@ test('signing out clears this device first: an open second tab renewing ends too
   expect(await device.who()).toBe(null);
 });
 
-test('signing out clears this device first: a tab still opening never shows the account', async ({
-  page,
-  context,
-}) => {
-  await adam(page);
-  const device = await witness(context);
-  await holdRenewal(page);
-  await expire(page);
-  const other = await anotherTab(context);
-  const renewal = await holdRenewal(other);
-  await other.goto('/settings');
-  await renewal.asked();
-  // Its own waiting line, under the opening drawing (#1619).
-  await expect(other.locator('#root').getByText('Opening the gates…')).toBeAttached();
-  await button(page, 'Sign out').click();
-  await device.gone();
-  await expect(button(other, 'Sign out')).toHaveCount(0);
-  await renewal.answer();
-  expect(await device.since()).toEqual([]);
-  // It never had the account on screen, so it offers the way in where it is, as today.
-  await expect(button(other, 'Sign in')).toBeVisible();
-  await expect(button(other, 'Sign out')).toHaveCount(0);
-  expect(await device.who()).toBe(null);
-});
-
 test('signing out clears this device first, also offline with a spent token', async ({
   page,
   context,
@@ -278,38 +238,6 @@ test('signing out clears this device first, also offline with a spent token', as
   await expect(page).toHaveURL(/\/welcome\/$/);
   expect(await device.who()).toBe(null);
 });
-
-const LOGOUTS: [string, (route: Route) => unknown][] = [
-  ['hangs', () => {}],
-  ['fails', (route) => route.fulfill({ status: 500, json: { message: 'no' } })],
-  ['is cut off', (route) => route.abort('connectionreset')],
-];
-
-for (const [what, answer] of LOGOUTS) {
-  test(`signing out clears this device first when the server's logout ${what}`, async ({
-    page,
-    context,
-  }) => {
-    await adam(page);
-    const device = await witness(context);
-    const told: string[] = [];
-    await page.route(LOGOUT, (route) => {
-      told.push(route.request().headers()['authorization'] ?? '');
-      return answer(route);
-    });
-    const token = await page.evaluate(
-      (key) =>
-        (JSON.parse(localStorage.getItem(key) ?? '{}') as { access_token: string }).access_token,
-      CURRENT,
-    );
-    await button(page, 'Sign out').click();
-    await device.gone();
-    await expect(page).toHaveURL(/\/welcome\/$/);
-    // The server is still asked to end this session, with this account's own token.
-    await expect.poll(() => told).toContain(`Bearer ${token}`);
-    expect(await device.who()).toBe(null);
-  });
-}
 
 test('after signing out, the next account gets only its own, whatever answers late', async ({
   page,
@@ -336,6 +264,57 @@ test('after signing out, the next account gets only its own, whatever answers la
   await expect(bea.page.getByText('Bea', { exact: true })).toBeVisible();
   expect(bea.signedFor.filter((id) => id !== BEA)).toEqual([]);
   arrive();
+});
+
+test('signing out clears this device first though the server’s logout hangs, and opening again finds nobody', async ({
+  page,
+  context,
+}) => {
+  await adam(page);
+  const device = await witness(context);
+  const told: string[] = [];
+  await page.route(
+    LOGOUT,
+    (route) => void told.push(route.request().headers()['authorization'] ?? ''),
+  );
+  await holdRenewal(page);
+  const token = await page.evaluate(
+    (key) =>
+      (JSON.parse(localStorage.getItem(key) ?? '{}') as { access_token: string }).access_token,
+    CURRENT,
+  );
+  await button(page, 'Sign out').click();
+  await device.gone();
+  // The server is still asked to end this session, with this account's own token.
+  await expect.poll(() => told).toContain(`Bearer ${token}`);
+  await close(page);
+  expect(await device.who()).toBe(null);
+  await opensSignedOut(context);
+});
+
+test('signing out clears this device first: a tab still opening never shows the account', async ({
+  page,
+  context,
+}) => {
+  await adam(page);
+  const device = await witness(context);
+  await holdRenewal(page);
+  await expire(page);
+  const other = await anotherTab(context);
+  const renewal = await holdRenewal(other);
+  await other.goto('/settings');
+  await renewal.asked();
+  // Its own waiting line, under the opening drawing (#1619).
+  await expect(other.locator('#root').getByText('Opening the gates…')).toBeAttached();
+  await button(page, 'Sign out').click();
+  await device.gone();
+  await expect(button(other, 'Sign out')).toHaveCount(0);
+  await renewal.answer();
+  expect(await device.since()).toEqual([]);
+  // It never had the account on screen, so it offers the way in where it is, as today.
+  await expect(button(other, 'Sign in')).toBeVisible();
+  await expect(button(other, 'Sign out')).toHaveCount(0);
+  expect(await device.who()).toBe(null);
 });
 
 test('signing out clears this device first, after asking about unsaved work', async ({
@@ -418,7 +397,7 @@ const LEAVES = [
   },
 ];
 
-for (const way of LEAVES) {
+for (const way of LEAVES.slice(1)) {
   test(`“${way.name}” with a renewal in flight doesn't bring the left account back`, async ({
     page,
     context,

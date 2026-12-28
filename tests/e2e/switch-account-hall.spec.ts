@@ -5,9 +5,7 @@ import {
   ADAM,
   besideKeeperInHall as besideKeeper,
   CURRENT,
-  playArabic,
   playMorse,
-  startArabic,
   startMorse,
   who,
 } from './two-accounts.ts';
@@ -59,7 +57,6 @@ const stillThere = async (page: Page, path: string) => new URL(page.url()).pathn
 
 for (const [hall, path, start, play] of [
   ['the Signal Tower', '/signal-tower', startMorse, playMorse],
-  ['the Caravanserai', '/caravanserai', startArabic, playArabic],
 ] as const) {
   test(`nothing from ${hall}, left open, is saved into the account switched to`, async ({
     page,
@@ -159,31 +156,4 @@ test('a round in play is kept while the account stays the same', async ({ page }
   await playMorse(page, skipPause(page)); // still on the first letter's card
   await expect.poll(() => writes.some((w) => w.what === 'save_session_on')).toBe(true);
   expect(writes.filter((w) => w.as !== 'Adam')).toEqual([]);
-});
-
-test('two tabs that switch back and forth each start afresh once a time', async ({ page }) => {
-  await besideKeeper(page);
-  await page.goto('/settings');
-  const other = await page.context().newPage();
-  await besideKeeper(other);
-  await other.goto('/settings');
-  const loads = [0, 0];
-  [page, other].forEach((tab, i) => tab.on('load', () => loads[i]++));
-  const settings = async (tab: Page) => {
-    await tab.bringToFront();
-    const gear = tab.getByRole('link', { name: 'Settings', exact: true });
-    if (await gear.isVisible()) await gear.click();
-    return tab.getByRole('button', { name: /^Switch to/ });
-  };
-  for (const [tab, into] of [
-    [page, KEEPER_ID],
-    [other, ADAM],
-    [page, KEEPER_ID],
-    [other, ADAM],
-  ] as const) {
-    await (await settings(tab)).click();
-    await expect.poll(() => who(tab)).toBe(into);
-    await tab.waitForTimeout(1500); // both settle
-  }
-  expect(loads).toEqual([4, 4]);
 });

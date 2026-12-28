@@ -76,57 +76,58 @@ const yardstick = (page: Page) =>
 // the page asks for until it goes quiet, text (HTML, script, styles, SVG) gzipped as a server
 // sends it and pictures and fonts as they are. Left out: the database and its service, the headers,
 // the tab icons (the browser asks for them itself) and anything asked for after the page is quiet.
-test('the first visit downloads no more in all than the budget', async ({
-  page,
-  baseURL,
-}, info) => {
-  const sizes = new Map<string, Promise<number>>();
-  page.on('requestfinished', (request) => {
-    const url = request.url();
-    if (!url.startsWith(`${baseURL}/`)) return;
-    sizes.set(
-      url.slice(baseURL?.length),
-      request.response().then(async (response) => {
-        if (!response) throw new Error(`no response for ${url}`);
-        const body = await response.body();
-        const type = response.headers()['content-type'] ?? '';
-        return /text|javascript|json|svg/.test(type) ? gzipSync(body).length : body.length;
-      }),
-    );
-  });
-  await signedIn(page);
-  await page.goto('/', { waitUntil: 'networkidle' });
-  await page.locator('.city__stage .place-picture--in').waitFor();
-  await page.evaluate(() => document.fonts.ready);
+test(
+  'the first visit downloads no more in all than the budget',
+  { tag: '@phone' },
+  async ({ page, baseURL }, info) => {
+    const sizes = new Map<string, Promise<number>>();
+    page.on('requestfinished', (request) => {
+      const url = request.url();
+      if (!url.startsWith(`${baseURL}/`)) return;
+      sizes.set(
+        url.slice(baseURL?.length),
+        request.response().then(async (response) => {
+          if (!response) throw new Error(`no response for ${url}`);
+          const body = await response.body();
+          const type = response.headers()['content-type'] ?? '';
+          return /text|javascript|json|svg/.test(type) ? gzipSync(body).length : body.length;
+        }),
+      );
+    });
+    await signedIn(page);
+    await page.goto('/', { waitUntil: 'networkidle' });
+    await page.locator('.city__stage .place-picture--in').waitFor();
+    await page.evaluate(() => document.fonts.ready);
 
-  const files = await Promise.all(
-    [...sizes].map(async ([file, size]) => [file, await size] as const),
-  );
-  // Nothing counted would pass any limit.
-  expect(files.some(([file]) => file.endsWith('.avif'))).toBe(true);
-  // An ordinary player never asks for the keeper's sample store (#1319), found by what it says.
-  const samples = readdirSync('dist/assets').filter(
-    (f) =>
-      f.endsWith('.js') &&
-      readFileSync(`dist/assets/${f}`, 'utf8').includes('what was tried on couldn’t be read'),
-  );
-  expect(samples).toHaveLength(1);
-  expect(files.map(([file]) => file)).not.toContain(`/assets/${samples[0]}`);
-  const kb = files.reduce((sum, [, size]) => sum + size, 0) / 1000;
-  console.log(
-    `first visit ${kb.toFixed(1)} kB: ${files
-      .map(([f, n]) => `${f} ${(n / 1000).toFixed(1)}`)
-      .sort()
-      .join(', ')}`,
-  );
-  expect(kb).toBeLessThanOrEqual(
-    FIRST_VISIT_KB[info.project.name === 'phone' ? 'phone' : 'desktop'],
-  );
-});
+    const files = await Promise.all(
+      [...sizes].map(async ([file, size]) => [file, await size] as const),
+    );
+    // Nothing counted would pass any limit.
+    expect(files.some(([file]) => file.endsWith('.avif'))).toBe(true);
+    // An ordinary player never asks for the keeper's sample store (#1319), found by what it says.
+    const samples = readdirSync('dist/assets').filter(
+      (f) =>
+        f.endsWith('.js') &&
+        readFileSync(`dist/assets/${f}`, 'utf8').includes('what was tried on couldn’t be read'),
+    );
+    expect(samples).toHaveLength(1);
+    expect(files.map(([file]) => file)).not.toContain(`/assets/${samples[0]}`);
+    const kb = files.reduce((sum, [, size]) => sum + size, 0) / 1000;
+    console.log(
+      `first visit ${kb.toFixed(1)} kB: ${files
+        .map(([f, n]) => `${f} ${(n / 1000).toFixed(1)}`)
+        .sort()
+        .join(', ')}`,
+    );
+    expect(kb).toBeLessThanOrEqual(
+      FIRST_VISIT_KB[info.project.name === 'phone' ? 'phone' : 'desktop'],
+    );
+  },
+);
 
 test(
   'the square is drawn, clickable and back from a hall within the budget',
-  { tag: '@timing' },
+  { tag: ['@timing', '@phone'] },
   async ({ page }, info) => {
     test.skip(info.project.name !== 'phone', 'the budget is for a phone; one viewport is enough');
     // Tests running beside it slow the page far more than the yardstick (17× against 9× alone,

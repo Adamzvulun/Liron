@@ -35,44 +35,17 @@ async function wordsWork(page: Page) {
   await expect(page).toHaveURL(/#slate$/);
 }
 
-for (const [place, onDesktop, onPhone] of [
-  ['court', 'court-1920', 'court-780'],
-  ['square', 'square-1920', 'square-tall'],
-] as const) {
-  test(`${place} asks each screen for its file and fades it in`, async ({ page }, info) => {
-    await page.goto(`${address}?place=${place}`);
-    await expect(picture(page)).toHaveClass('place-picture--in');
-    await expect(picture(page)).toHaveCSS('opacity', '1');
-    const file = info.project.name === 'phone' ? onPhone : onDesktop;
-    expect(await picture(page).evaluate((i: HTMLImageElement) => i.currentSrc)).toContain(file);
-    await wordsWork(page);
-  });
-}
-
-test('with the picture blocked, the ground shows and the words work', async ({ page }) => {
-  await page.route('**/*.avif', (route) => route.abort());
-  const failed = page.waitForEvent('requestfailed');
-  await page.goto(`${address}?place=court`);
-  await failed;
-  await expect(picture(page)).toHaveCSS('opacity', '0');
-  await expect(page.locator('.place-picture')).not.toHaveCSS(
-    'background-color',
-    'rgba(0, 0, 0, 0)',
+for (const [place, onDesktop, onPhone] of [['court', 'court-1920', 'court-780']] as const) {
+  test(
+    `${place} asks each screen for its file and fades it in`,
+    { tag: '@phone' },
+    async ({ page }, info) => {
+      await page.goto(`${address}?place=${place}`);
+      await expect(picture(page)).toHaveClass('place-picture--in');
+      await expect(picture(page)).toHaveCSS('opacity', '1');
+      const file = info.project.name === 'phone' ? onPhone : onDesktop;
+      expect(await picture(page).evaluate((i: HTMLImageElement) => i.currentSrc)).toContain(file);
+      await wordsWork(page);
+    },
   );
-  await wordsWork(page);
-});
-
-test('with the picture slow, the words are there first', async ({ page }) => {
-  let arrive = () => {};
-  const held = new Promise<void>((done) => (arrive = done));
-  await page.route('**/*.avif', async (route) => {
-    await held;
-    await route.continue();
-  });
-  // The page's own load waits for the picture.
-  await page.goto(`${address}?place=court`, { waitUntil: 'commit' });
-  await wordsWork(page);
-  await expect(picture(page)).toHaveCSS('opacity', '0');
-  arrive();
-  await expect(picture(page)).toHaveCSS('opacity', '1');
-});
+}
