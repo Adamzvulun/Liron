@@ -17,7 +17,10 @@
 #           says it `Rests until` a time (asks.sh's REST), its lead's quiet is explained: neither is said.
 #   watch   for the dispatcher, in the background: ends with the report when something is newly wrong
 #           with a chat on two sends in a row, when dev's checkpoint is red, or when it can't look
-#           (three times in a row). STUCK, SILENT, FORGOT, OVER and a red dev again each hour they last.
+#           (three times in a row). An ask or part worked on with no chat (NOCHAT): on two looks,
+#           unless it is parked or Adam's. STUCK, SILENT, FORGOT, OVER, NOCHAT and a red dev again
+#           each hour they last. A chat that stopped while its pieces wait is SILENT within about
+#           2 h 30: its report loop ends after two hours at most, and only a living lead restarts it.
 # Agents are read from Claude Code's own files, which may change shape: what can't be read is
 # unknown, never fine. Text from GitHub and from the pulse branch is printed or dropped, never run.
 #
@@ -363,6 +366,9 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
 
   . as $w | ($w.open | map({key: "\(.number)", value: .}) | from_entries) as $open
   | def isopen: $open["\(.)"] != null;
+  # Of one piece: by the label, or by the sentences of Next that name it.
+  def adams($u; $says): any($u.ids[]; $open["\(.)"].labels // [] | any(.name == $w.waiting))
+    or any($says[]; test("waits? for Adam"; "i"));
   [$w.owners[].name | split("#")[-1] | tonumber] as $never
   | [$w.owners[] | . as $o | $w.pulse["\($o.name)"] as $p
     | { name, session: (.session | if test("^session_[A-Za-z0-9]+$") then . else null end), at: ($p.at // 0),
@@ -373,7 +379,11 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           elif now - $p.at > 1500 then {state: "silent", why: "old report"}
           else ([trouble($p.at)][0].step) as $t | {why: $t, state: (if $t == null then "working"
             elif $t | startswith("silent") then "silent" else "stuck" end)} end] end) } +
-    if .session == "" or .session == "none" then {reason: "NOCHAT", facts: [], items: []}
+    # Nobody’s to open a chat for: parked, or every piece left is Adam’s (an ask in line is no owner).
+    # None left is told: someone must close it.
+    if .session == "" or .session == "none" then [$o.units[] | select(.pr or any(.ids[]; isopen))] as $left
+      | {reason: "NOCHAT", facts: [], items: (if (.state | IN("waiting", "parked")) or ($left != []
+          and all($left[]; adams(.; .ids as $ids | $o.body | says($ids)))) then [] else [item("NOCHAT"; "")] end)}
     elif $p == null then silent("no report"; "no report that can be read")
     elif now - $p.at > 1500 then silent("old report"; "its last report is \(now - $p.at | mins) min old")
     elif $p.agents == null then silent("no agents"; "its agents can’t be read")
@@ -412,8 +422,7 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           | (if .place then ["PAUSED", "\(.place.n | nth) in line, since \(.place.since | clock)"]
              elif $c.state == "unread" then ["UNKNOWN", "can’t be read, nobody on it"]
              elif $deps != [] then ["WAITING", "waits for \($deps | map("#\(.)") | join(", "))"]
-             elif any($u.ids[]; $open["\(.)"].labels // [] | any(.name == $w.waiting))
-               or any($says[]; test("waits? for Adam"; "i")) then ["WAITING", "waits for Adam"]
+             elif adams($u; $says) then ["WAITING", "waits for Adam"]
              elif $c.dirty then ["FORGOT", "conflicts with \($w.devBranch), nobody on it"]
              elif $need == "fix" then ["FORGOT", "sent back, no builder"]
              elif $c.state == "red" then ["FORGOT", "checks red, nobody on it"]
@@ -621,15 +630,15 @@ watch() {
       # What has gone is forgotten, and new if it comes back. A send-back happened: it isn't retold.
       told=$(jq -c --argjson now "$now" 'with_entries(select($now[.key] != null or (.key | test(": sent back "))))
         | reduce ($now | keys[]) as $k (.; .[$k] //= {since: (now | floor), n: 0})' <<<"$told")
-      # On two looks, the second from a newer report (dev and SILENT: any). Free places and waiting: after an hour.
-      # STUCK, SILENT, FORGOT, OVER and a red dev are told again each hour they last.
+      # On two looks, the second from a newer report (dev, SILENT and NOCHAT: any). Free places and waiting: after an hour.
+      # STUCK, SILENT, FORGOT, OVER, NOCHAT and a red dev are told again each hour they last.
       news=$(jq -nc --arg red "$dev_branch red" --argjson now "$now" --argjson before "$before" --argjson told "$told" '
         [$now | to_entries[] | .key as $k | .value as $at | $told[$k] as $t
           | select(($k | startswith($red)) or ($before[$k] != null
-              and (($k | test(" SILENT\\b")) or $at > $before[$k])))
+              and (($k | test(" (SILENT|NOCHAT)\\b")) or $at > $before[$k])))
           | if $t.n == 0 then
               select(($k | test(" (WORKING|WAITING)\\b") | not) or now - $t.since >= 3600) | {$k, word: "NEW", n: 1}
-            elif $t.n >= 1 and now - $t.at >= 3600 and (($k | test(" (STUCK|SILENT|FORGOT|OVER)\\b")) or ($k | startswith($red)))
+            elif $t.n >= 1 and now - $t.at >= 3600 and (($k | test(" (STUCK|SILENT|FORGOT|OVER|NOCHAT)\\b")) or ($k | startswith($red)))
               and ($k | test(": sent back ") | not) then {$k, word: "STILL", n: 2}
             else empty end]')
       next=$(jq -c --argjson news "$news" 'reduce $news[] as $x (.; .[$x.k] += {at: (now | floor), n: $x.n})' <<<"$told") &&
