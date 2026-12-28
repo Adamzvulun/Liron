@@ -615,9 +615,16 @@ async function rounds(seen: ReturnType<typeof verdicts> | null) {
     let n = heads.get(v.sha);
     if (n === undefined)
       n = (
-        await part(`the piece of commit ${v.sha.slice(0, 8)}`, () =>
-          api<{ number: number }[]>(`commits/${v.sha}/pulls`),
-        )
+        await part(`the piece of commit ${v.sha.slice(0, 8)}`, async () => {
+          try {
+            return await api<{ number: number }[]>(`commits/${v.sha}/pulls`);
+          } catch (error) {
+            // A commit GitHub never got has no piece: that is an answer, not a gap.
+            const gone = `gh: No commit found for SHA: ${v.sha} (HTTP 422)`;
+            if ((error as { stderr?: string }).stderr?.includes(gone)) return [];
+            throw error;
+          }
+        })
       )
         ?.map((x) => x.number)
         .sort((a, b) => a - b)[0];

@@ -311,8 +311,11 @@ describe('blind', () => {
   });
 
   it('lists the tests of a cause in an order of their own', () => {
-    const names = Array.from({ length: 4 }, (_, i) => `tests/t${i}.test.ts > part > title ${i}`);
-    const causes = Array.from({ length: 8 }, () => `        check: ${names.join('; ')}`);
+    // Names of each line’s own, or all would share one order, and by chance the sorted one.
+    const causes = Array.from({ length: 8 }, (_, line) => {
+      const names = Array.from({ length: 4 }, (_, i) => `tests/t${line}-${i}.test.ts > part > x`);
+      return `        check: ${names.join('; ')}`;
+    });
     const [text] = blind([
       made('2026-12-25', piece(1, [ran('10:00'), ...causes])),
       day('2026-12-26'),
@@ -326,6 +329,30 @@ describe('blind', () => {
     const runs = [8, 9, 80].map((job, i) => ran(`1${i}:00`, 'full', '12-25', `${job} job min`));
     const [text] = blind([made('2026-12-25', piece(1, runs)), day('2026-12-26')]).records;
     expect(text.match(/[\d.]+(?= of a full run$)/gm)).toEqual(['0.1', '0.1', '1.0']);
+  });
+
+  it('takes one very dear full run as no measure of the others', () => {
+    // Twelve runs: seven of docs only, four full ones and one that was done twice.
+    const jobs = [8, 8, 9, 9, 10, 10, 11, 80, 80, 80, 80, 200];
+    const runs = jobs.map((job, i) => ran(`${10 + i}:00`, 'full', '12-25', `${job} job min`));
+    const [text] = blind([made('2026-12-25', piece(1, runs)), day('2026-12-26')]).records;
+    expect(text.match(/[\d.]+(?= of a full run$)/gm)?.slice(-5)).toEqual([
+      '1.0',
+      '1.0',
+      '1.0',
+      '1.0',
+      '2.5',
+    ]);
+  });
+
+  it('tells no day by a verdict of no piece that only one record has', () => {
+    const loose =
+      'piece unknown: 12-25 16:11 play CHANGES NEEDED 12345678, 31 min, words, session_abc123';
+    const one = day('2026-12-25', true);
+    one.report = one.report.replace(`\n\n${HEADINGS[2]}`, `\n${loose}$&`);
+    const [text, other] = blind([one, day('2026-12-26', true)]).records;
+    expect(text).toMatch(/^piece unknown: play CHANGES NEEDED c-[a-z]{4}, 31 min, words$/m);
+    expect(other).not.toContain('piece unknown');
   });
 
   it('says a place is still waited for, not for how long: that was to midnight', () => {
