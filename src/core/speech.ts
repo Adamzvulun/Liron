@@ -6,8 +6,8 @@
 
 /** Why a check didn't give a transcript; the codes api/understood.ts answers with. */
 export type SpeechProblem =
-  | 'daily-limit'
   | 'site-limit'
+  | 'others-first'
   | 'busy'
   | 'too-big'
   | 'not-set-up'
@@ -26,19 +26,19 @@ export class SpeechError extends Error {
 export interface Heard {
   /** What the speech model wrote down. */
   text: string;
-  /** Checks left today. */
+  /** Checks the site has left. */
   left: number;
 }
 
 /** Where transcripts come from: our function in the app, a fake in tests. */
 export interface SpeechSource {
-  /** `use: 'song'` takes the check from the singing allowance instead of Say it's. */
+  /** `use: 'song'` claims as singing does: no licence needed, its own switch. */
   transcribe(audio: Blob, use?: 'song'): Promise<Heard>;
 }
 
 const KNOWN: readonly SpeechProblem[] = [
-  'daily-limit',
   'site-limit',
+  'others-first',
   'busy',
   'too-big',
   'not-set-up',

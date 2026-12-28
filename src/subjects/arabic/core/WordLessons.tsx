@@ -179,8 +179,17 @@ export function WordLessons({
   // The list of roots has no card of its own to say it.
   const rootSound = useSound(play, stage.kind);
   // As in the lessons: a card that takes its button with it hands the focus to the new title.
-  const view = 'index' in stage ? `${stage.kind} ${stage.index}` : stage.kind;
+  const view =
+    'index' in stage
+      ? `${stage.kind} ${stage.index}`
+      : 'open' in stage
+        ? `${stage.kind} ${stage.open?.id ?? ''}`
+        : 'from' in stage
+          ? `${stage.kind} ${stage.from}`
+          : stage.kind;
   useEffect(() => {
+    // A held key that changed the view presses nothing on the new one (#1412).
+    if (view !== 'start') guardPage(true);
     if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
   }, [view]);
 
@@ -625,9 +634,9 @@ export function WordLessons({
       )}
       {stage.kind === 'result' && !stage.trial && !stage.answers.length && (
         <div className="lesson__card wood-board lesson__start">
-          <p className="lesson__kicker">
+          <h2 className="lesson__kicker">
             {replay ? 'Session done' : 'The innkeeper’s table · done'}
-          </p>
+          </h2>
           <p>Nothing was graded: every question was skipped. Your progress is as it was.</p>
           <NextStep onHere={() => setStage({ kind: 'start' })} />
           {!replay && (
@@ -637,7 +646,7 @@ export function WordLessons({
       )}
       {stage.kind === 'result' && !replay && !stage.trial && stage.answers.length > 0 && (
         <div className="lesson__card wood-board lesson__start">
-          <p className="lesson__kicker">The innkeeper’s table · done</p>
+          <h2 className="lesson__kicker">The innkeeper’s table · done</h2>
           <p className="arabic__pct">
             {stage.answers.filter((a) => a.right).length} / {stage.answers.length}
           </p>

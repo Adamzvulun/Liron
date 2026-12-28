@@ -133,7 +133,9 @@ describe('POST /api/understood (ADR 0014)', () => {
     for (const [claim, status, error] of [
       [() => new Response('{}', { status: 401 }), 401, 'signed-out'],
       [() => new Response('{}', { status: 403 }), 403, 'not-allowed'],
-      [() => Response.json(-1), 429, 'daily-limit'],
+      // A database from before ADR 0078 answers -1 for a player's own cap.
+      [() => Response.json(-1), 429, 'site-limit'],
+      [() => Response.json(-4), 429, 'others-first'],
       [() => Response.json(-2), 429, 'site-limit'],
       // The keeper rests this check (#862).
       [() => Response.json(-3), 503, 'resting'],
@@ -161,6 +163,23 @@ describe('POST /api/understood (ADR 0014)', () => {
     ]) {
       const { fetchFn } = services({ groq });
       expect((await json(await handle(request(), ENV, fetchFn))).body).toEqual({ error: 'failed' });
+    }
+  });
+
+  it('says the day is used up, not busy, when Groq asks for a minute or more', async () => {
+    for (const [wait, status, error] of [
+      ['864', 429, 'site-limit'],
+      ['60', 429, 'site-limit'],
+      ['59', 503, 'busy'],
+      ['6', 503, 'busy'],
+      ['soon', 503, 'busy'],
+    ] as const) {
+      const groq = () => new Response('{}', { status: 429, headers: { 'retry-after': wait } });
+      const { fetchFn } = services({ groq });
+      expect(await json(await handle(request(), ENV, fetchFn))).toEqual({
+        status,
+        body: { error },
+      });
     }
   });
 

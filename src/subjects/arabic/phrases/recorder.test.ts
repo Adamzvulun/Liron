@@ -140,6 +140,56 @@ describe('RecorderCore (security review M4)', () => {
   });
 });
 
+describe('RecorderCore, Stop while the browser still asks (#1708)', () => {
+  it('lets the stream go as it arrives, and records nothing', async () => {
+    const t = setup();
+    const started = t.core.start();
+    t.core.stop();
+    await t.answer();
+    expect(await started).toBe(false);
+    expect(t.opened[0]?.track.stopped).toBe(true);
+    expect(t.made()).toBeUndefined();
+    expect(t.states).toEqual(['starting', 'idle']);
+  });
+
+  it('records once when asked again before the answer', async () => {
+    const t = setup();
+    void t.core.start();
+    t.core.stop();
+    const again = t.core.start();
+    await t.answer();
+    expect(await again).toBe(true);
+    expect(t.opened).toHaveLength(1);
+    expect(t.made()?.state).toBe('recording');
+    t.core.dispose();
+  });
+
+  it('records on the next press, after one that was stopped', async () => {
+    const t = setup();
+    void t.core.start();
+    t.core.stop();
+    await t.answer();
+    const next = t.core.start();
+    await t.answer();
+    expect(await next).toBe(true);
+    t.core.dispose();
+  });
+
+  it('hands over no take that is thrown away, and the next one as usual', async () => {
+    const t = setup();
+    void t.core.start();
+    await t.answer();
+    t.core.stop(true);
+    expect(t.opened[0]?.track.stopped).toBe(true);
+    expect(t.blobs).toHaveLength(0);
+    expect(t.states.at(-1)).toBe('idle');
+    void t.core.start();
+    await t.answer();
+    t.core.stop();
+    expect(t.blobs).toHaveLength(1);
+  });
+});
+
 describe('RecorderCore, a paused lesson (#1555)', () => {
   it('records nothing while paused, also when the microphone opens meanwhile', async () => {
     const t = setup();

@@ -10,6 +10,8 @@ import {
   type SubjectCall,
 } from './fake-supabase.ts';
 import { doublePress, heldEnter, lastTwoTaps, secondTap, watchTaps } from './second-tap.ts';
+import { LESSONS } from '../../src/subjects/arabic/letters.ts';
+import { marksOfLesson } from '../../src/subjects/arabic/marks.ts';
 import { PHRASE_SETS } from '../../src/subjects/arabic/phrases/sets.ts';
 
 // Everyday words made of lesson 1's letters (ا ب ت ن ي), shaped like the deck's rows.
@@ -93,6 +95,92 @@ test.describe('Arabic script lessons (#38–#41)', () => {
         .map((c) => (c.args as { p_skill: string }).p_skill),
     );
     expect([...skills].sort()).toEqual(['listen', 'read']);
+  });
+
+  // ---- By keyboard: the focus goes with the cards (#1412)
+
+  /** Enter on a button, once it is there and the double-press guard is over. */
+  async function enterOn(button: Locator) {
+    await expect(button).toBeEnabled();
+    await pastDoubleTap(button.page());
+    await button.press('Enter');
+  }
+  const named = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
+  /** The card with this line is in view, and the focus is on a heading or a control of it. */
+  async function keptOn(page: Page, line: string | RegExp) {
+    await expect(page.getByText(line)).toBeVisible();
+    await expect(page.locator('.lesson__card :is(h1, h2, h3, button, a, input):focus')).toHaveCount(
+      1,
+    );
+  }
+  /** The result card says so in a heading, which has the focus. */
+  const endedOnHeading = async (page: Page) => {
+    await expect(page.getByText('Session done')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Session done' })).toBeFocused();
+  };
+
+  test('by keyboard: the focus goes from each letter and mark to the next (#1412)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], null, WORDS.slice(0, 2));
+    await page.goto('/caravanserai?open=lesson');
+    await enterOn(named(page, 'Start from the beginning'));
+    for (let i = 1; i <= 8; i++) {
+      await keptOn(page, `Meet a ${i <= 5 ? 'letter' : 'vowel mark'} · ${i} of 8`);
+      await enterOn(named(page, i < 8 ? 'Next' : 'Start practice'));
+    }
+    await keptOn(page, /^Listen · 1 of /);
+  });
+
+  test('by keyboard: a practice keeps the focus, to its result and again (#1412)', async ({
+    page,
+  }) => {
+    const met = [...(LESSONS[0]?.letters ?? []), ...marksOfLesson(1)].map((c) => c.id);
+    // Two words, so a short round: each is heard once and read once.
+    await signedIn(page, [], [], { lesson: 1, met }, WORDS.slice(0, 2));
+    await page.goto('/caravanserai?open=lesson');
+    await enterOn(named(page, 'Practice'));
+    for (const line of ['Listen · 1', 'Listen · 2', 'Read · 3', 'Read · 4']) {
+      await keptOn(page, `${line} of 4`);
+      await enterOn(page.getByRole('group', { name: 'Choices' }).getByRole('button').first());
+      await enterOn(named(page, 'Next'));
+    }
+    await endedOnHeading(page);
+    await enterOn(named(page, 'Practice again'));
+    await keptOn(page, 'Listen · 1 of 4');
+  });
+
+  test('by keyboard: “Nothing was graded” at the fountain has the focus on its heading (#1412)', async ({
+    page,
+  }) => {
+    // One word, asked by ear, and no recording gets through: it can be skipped.
+    await signedIn(page, [], [], { lesson: 3 }, WORDS.slice(0, 1));
+    await page.route('**/*.mp3*', (route) => route.abort());
+    await page.goto('/caravanserai?open=listen');
+    await enterOn(named(page, 'Begin'));
+    await enterOn(named(page, 'Skip it'));
+    await expect(page.getByText(/^Nothing was graded/)).toBeVisible();
+    await endedOnHeading(page);
+  });
+
+  test('a held Enter moves one letter on, and doesn’t press “Next” after an answer (#1412)', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], null, WORDS.slice(0, 2));
+    await page.goto('/caravanserai?open=lesson');
+    await enterOn(named(page, 'Start from the beginning'));
+    await pastDoubleTap(page);
+    await heldEnter(page, named(page, 'Next'));
+    await expect(page.getByText('Meet a letter · 2 of 8')).toBeVisible();
+    for (let i = 2; i <= 8; i++) await enterOn(named(page, i < 8 ? 'Next' : 'Start practice'));
+    await pastDoubleTap(page);
+    const choice = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
+    await expect(choice).toBeEnabled();
+    await heldEnter(page, choice);
+    await expect(page.getByText('Listen · 1 of 4')).toBeVisible();
+    // A press of its own goes on.
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Listen · 2 of 4')).toBeVisible();
   });
 
   test('says so when the deck isn’t loaded', async ({ page }) => {
