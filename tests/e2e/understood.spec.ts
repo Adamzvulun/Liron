@@ -49,6 +49,17 @@ test('after a no nothing goes by itself; the button sends the one recording, and
   expect(sent[0]?.auth).toMatch(/^Bearer \S+/);
   expect(sent[0]?.type).toMatch(/^multipart\/form-data/);
 
+  // Comparing by ear still works: the player’s own take really plays.
+  await page.evaluate(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = async function (this: HTMLMediaElement) {
+      await play.call(this);
+      if (this.src.startsWith('blob:')) document.body.dataset.played = 'you';
+    };
+  });
+  await page.getByRole('button', { name: '▶ You' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-played', 'you');
+
   // A new take isn’t sent either, until it is asked for.
   answer = { status: 200, json: { text: target, left: 1 } };
   await record(page, '● Record again');
