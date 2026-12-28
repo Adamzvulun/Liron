@@ -59,7 +59,9 @@ export interface Seen {
  * read just after it is painted: before that, the square may not yet have its final place.
  */
 export async function watch(page: Page) {
-  await page.addInitScript(() => {
+  // On the context, as page.clock.install() is: on WebKit a page's own scripts run after all of the
+  // context's, so the frames bound below would be the fake ones.
+  await page.context().addInitScript(() => {
     const WAITS =
       /Opening the (gates|doors)…|Lighting the lamps…|Setting out the wares…|Knocking at the door…|Checking your invite…|Reading the notices…/;
     const seen: Seen = { drew: false, waits: [], back: false };
@@ -70,8 +72,10 @@ export async function watch(page: Page) {
       return { left, top, right, bottom };
     };
     const painted = new MessageChannel();
+    // The browser's own frames, also where page.clock.install() comes after and fakes them.
+    const nextFrame = window.requestAnimationFrame.bind(window);
     const frame = () => {
-      requestAnimationFrame(frame);
+      nextFrame(frame);
       painted.port2.postMessage(null);
     };
     const look = () => {
@@ -109,7 +113,7 @@ export async function watch(page: Page) {
         seen.atLast = { drawn: [...opening.querySelectorAll('.stage')].map(box), real: box(real) };
     };
     painted.port1.onmessage = look;
-    requestAnimationFrame(frame);
+    nextFrame(frame);
   });
 }
 
@@ -155,14 +159,18 @@ export async function openBehindIt(page: Page, path: string) {
   await app.arrive();
 }
 
-/** Puts the drawing's own clock at `ms`: the styles' 10 seconds aren't the page clock's. The way
- * out waits, paused, and stays so: jumped to its end, the drawing would be seen through. */
-export const skipTo = (page: Page, ms: number) =>
-  page.evaluate((ms) => {
-    for (const a of document.getAnimations())
-      if (a.playState !== 'paused' && (a.effect as KeyframeEffect).target?.closest('.opening'))
-        a.currentTime = ms;
-  }, ms);
+/** Puts the drawing's own clock at `ms`, or `on` by it from where each part is: the styles' 10
+ * seconds aren't the page clock's. The way out waits, paused, and stays so: jumped to its end, the
+ * drawing would be seen through. */
+export const skipTo = (page: Page, ms: number, on = false) =>
+  page.evaluate(
+    ({ ms, on }) => {
+      for (const a of document.getAnimations())
+        if (a.playState !== 'paused' && (a.effect as KeyframeEffect).target?.closest('.opening'))
+          a.currentTime = (on ? Number(a.currentTime) : 0) + ms;
+    },
+    { ms, on },
+  );
 
 /** Painted solid: its own opacity and that of everything around it, which toBeVisible ignores. */
 export async function opaque(...parts: Locator[]) {
