@@ -10,8 +10,7 @@ set -uo pipefail
 TOOL_TESTS=(
   asks backup-work before-push blind-records checkpoint-due ci-all-checks dashboard dashboard-refresh
   delete-branches draft-was-green guards-registered hourly lead-guard memory merge-gate parts places
-  planted-bugs project-settings pulse ready red-then-green script-modes second-tries tidy tool-size
-  tool-tests
+  planted-bugs project-settings pulse ready red-then-green script-modes second-tries tidy tool-tests
   why-lost why-record write-guard
 )
 changed=$(git diff --name-only --no-renames "${1:?usage: tool-tests.sh <base> [<head>]}" "${2:-HEAD}" --) || exit 0

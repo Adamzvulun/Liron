@@ -41,6 +41,7 @@ function tooBig(files: Sized[], limit: number) {
     'Take something out: something new replaces something. The number in tests/tool-size.test.ts goes',
     'up only with Adam’s yes; whoever cuts lowers it in the same change.',
     'A script that makes or judges the game’s content is named in GAME in this file.',
+    'A test in tests/ counts when its text names a tool’s path.',
   ].join('\n');
 }
 
@@ -98,10 +99,9 @@ function counted(named: string[]): Sized[] {
 
 describe('the size of the team’s own tools', () => {
   it('stays within the limit', () => {
-    const named = listed();
-    // This file is on the list, so a change to the game alone leaves it out.
-    expect(named).toContain('tests/tool-size.test.ts');
-    const files = counted(named);
+    const files = counted(listed());
+    // By its text: not on TOOL_TESTS, so that a change to any counted test runs it.
+    expect(files.map(([file]) => file)).toContain('tests/tool-size.test.ts');
     expect(tooBig(files, LIMIT)).toBe('');
   });
 
@@ -112,7 +112,7 @@ describe('the size of the team’s own tools', () => {
       'tests/e2e/a.spec.ts': 'scripts/places-lock.sh',
       'tests/rough-hands/judge.ts': '',
     };
-    const tools = ['scripts/places-lock.sh', 'plugins/another/register.tsx'];
+    const tools = ['scripts/places-lock.sh', '.claude/hooks/a.sh', 'plugins/another/register.tsx'];
     const others = ['scripts/endings.ts', 'scripts/content/a.ts', 'plugins/another/README.md'];
     const tracked = [...tools, ...others, 'scripts/deleted.sh', ...Object.keys(texts)];
     const there = (file: string) => file !== 'scripts/deleted.sh';
