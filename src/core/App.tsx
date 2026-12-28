@@ -1090,15 +1090,13 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     return (
       <>
         <ErrorBoundary key="guidebook" inApp>
-          <Suspense fallback={null}>
-            <Guidebook
-              subjects={subjects}
-              onTour={() => {
-                navigate('/');
-                setAsked('welcome');
-              }}
-            />
-          </Suspense>
+          <Guidebook
+            subjects={subjects}
+            onTour={() => {
+              navigate('/');
+              setAsked('welcome');
+            }}
+          />
         </ErrorBoundary>
         {celebrations}
       </>
@@ -1126,9 +1124,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     return (
       <>
         <ErrorBoundary key="settings" inApp>
-          <Suspense fallback={null}>
-            <SettingsPage state={state} subjects={subjects} {...settingsActions} />
-          </Suspense>
+          <SettingsPage state={state} subjects={subjects} {...settingsActions} />
         </ErrorBoundary>
         {celebrations}
       </>
@@ -1138,9 +1134,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     return (
       <>
         <ErrorBoundary key="whats-new" inApp>
-          <Suspense fallback={null}>
-            <WhatsNew player={player} />
-          </Suspense>
+          <WhatsNew player={player} />
         </ErrorBoundary>
         {celebrations}
       </>
@@ -1150,12 +1144,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (path === ADMIN_PATH && !listed) {
     return (
       <ErrorBoundary key="admin" inApp>
-        <Suspense fallback={null}>
-          {/* The room without its sheet: the same guard against a double tap. */}
-          <div style={{ display: 'contents' }} onClickCapture={guardButtons}>
-            <Admin client={supabase ?? null} lost={<Lost />} services={services} />
-          </div>
-        </Suspense>
+        {/* The room without its sheet: the same guard against a double tap. */}
+        <div style={{ display: 'contents' }} onClickCapture={guardButtons}>
+          <Admin client={supabase ?? null} lost={<Lost />} services={services} />
+        </div>
       </ErrorBoundary>
     );
   }

@@ -60,7 +60,7 @@
 .guide__text {
   grid-area: 2 / 1;
   margin: 2px 0 0;
-  font-size: 17px;
+  font-size: calc(17rem / 18); /* 17 px, and it grows with the browser’s text (WCAG 1.4.4) */
   line-height: 1.4;
 }
 
@@ -338,6 +338,17 @@
   bottom: 16px;
 }
 
+/* Her next lines on a computer and a sideways phone: no taller than the screen under the card’s
+   top, and they scroll (#1700). */
+.city:not(.city--pan) .guide:not(.guide--meet) {
+  align-items: safe center; /* never above where a scroll reaches */
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
+  /* 6 px of room for the focus ring, taken from the border: the frame is drawn 14 px still. */
+  border-width: 12px;
+  padding: 6px;
+}
+
 /* A phone keeps the card short, so the square shows above it. */
 .city--pan .guide__face {
   width: 44px;
@@ -353,8 +364,23 @@
   line-height: 1.35;
 }
 
-/* Large text with a warning in the bar leaves her less room than her words take: the card stops
-   at the top of the screen and scrolls (#1700). In em, so never at ordinary sizes. */
+/* Much larger text leaves her less room than her words take, warning or not: the card stops at
+   the top of the screen and scrolls (#1700). In em, the browser’s text size, so never at 16 px
+   from 320 px up. */
+@media (max-width: 19em), (max-height: 19em) {
+  .city--pan .guide {
+    align-items: flex-start; /* centered words would start above where a scroll reaches */
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  .city--pan .guide:not(.guide--meet) {
+    padding: 5px; /* room for the focus ring: a scrolling card clips at its edge */
+  }
+}
+
+/* With a warning in the bar she has less room still, so it does the same sooner: in a square
+   under 25em of its own text (450 px at the ordinary size). */
 @container (max-height: 25em) {
   .city--pan:has(.square-next__again) .guide {
     align-items: flex-start; /* centered words would start above where a scroll reaches */

@@ -1284,6 +1284,80 @@ test('at 320x568, 36px text, each step of Nour’s welcome starts at its top (#1
   }
 });
 
+// With no warning in the bar her card sits at the foot, and must end below the screen’s top.
+for (const [height, font] of [
+  [568, 36],
+  [454, 32],
+] as const)
+  test(`at 320x${height}, ${font}px text, Nour’s steps and an introduction stay on the screen (#1700, 9)`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'a small phone');
+    await page.setViewportSize({ width: 320, height });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: font } });
+    const card = page.locator('.guide');
+    const whole = async (step: string) => {
+      const top = () => card.evaluate((c) => Math.round(c.getBoundingClientRect().top));
+      await expect.soft.poll(top, `${step}, top`).toBeGreaterThanOrEqual(0);
+      await expect.soft
+        .poll(() => unreadable(page, '.guide', '.guide [role="status"]'), `${step}, lines`)
+        .toEqual([]);
+    };
+    await signedIn(page, [], [], played, [], {
+      guideSeen: GUIDE_SAID.filter((s) => s !== 'welcome'),
+    });
+    await page.goto('/');
+    await card.getByRole('button', { name: 'Show me around' }).click();
+    for (const step of [2, 3, 4]) {
+      // The card holds presses for a moment after each.
+      await page.waitForTimeout(600);
+      await page.evaluate(() => document.fonts.ready);
+      await whole(`step ${step}`);
+      await card.getByRole('button').last().click();
+    }
+    await signedIn(page, [], [], played, [], {
+      owned: ['home-chair'],
+      guideSeen: GUIDE_SAID.filter((s) => s !== 'intro:decorate'),
+    });
+    await page.reload();
+    await expect(card.getByRole('button', { name: 'Got it' })).toBeVisible();
+    await whole('intro:decorate');
+    await card.getByRole('button', { name: 'Got it' }).click();
+    await expect(card).toHaveCount(0);
+  });
+
+test('at 640x360, 200% text, Nour’s next steps grow and are read whole (#1700, 9)', async ({
+  page,
+}) => {
+  test.skip(!onPhone(), 'a phone held sideways');
+  await page.setViewportSize({ width: 640, height: 360 });
+  await doubledText(page);
+  await signedIn(page, [], [], played, [], {
+    guideSeen: GUIDE_SAID.filter((s) => s !== 'welcome'),
+  });
+  await page.goto('/');
+  const card = page.locator('.guide');
+  await card.getByRole('button', { name: 'Show me around' }).click();
+  for (const step of [2, 3, 4]) {
+    // The card holds presses for a moment after each.
+    await page.waitForTimeout(600);
+    await page.evaluate(() => document.fonts.ready);
+    // 17 px at the ordinary size.
+    await expect.soft
+      .poll(() => fontSize(card.getByRole('status')), `step ${step}, text`)
+      .toBeGreaterThan(32);
+    await expect.soft
+      .poll(() => unreadable(page, '.guide', '.guide [role="status"]'), `step ${step}, lines`)
+      .toEqual([]);
+    // The name, at the head of a card that scrolls, is not above where a scroll reaches.
+    await expect.soft
+      .poll(() => unreadable(page, '.guide', '.guide__name'), `step ${step}`)
+      .toEqual([]);
+    await card.getByRole('button').last().click();
+  }
+});
+
 test('a save with no answer in Decorate names the connection and what to do (#1700, 6)', async ({
   page,
   isMobile,
