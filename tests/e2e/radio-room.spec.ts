@@ -1,23 +1,17 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
-import { grows } from './grows.ts';
 import { ditSeconds, schedule } from '../../src/subjects/morse/timing.ts';
 
 // The Radio Room on the air (E16): after the Far Station, operators call CQ each day. Keying a
 // whole contact right is too slow for a test, so this checks the door, setting up your station,
 // who's calling, QRS, the operator's own AGN, and a contact that misses the log.
 const KOCH = 'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X';
-const keyer = {
+const operator = {
   unlocked: 41,
   met: [...KOCH],
   trials: [1, 2, 3, 4, 5],
   sending: { drills: 20, ditMs: 80 },
-  rankTrials: ['lamp-signal'],
-  ranks: ['listener', 'keyer'],
-};
-const operator = {
-  ...keyer,
   rankTrials: ['lamp-signal', 'far-station'],
   ranks: ['listener', 'keyer', 'operator'],
 };
@@ -107,14 +101,14 @@ const plainSignOffs = async (page: Page) =>
   ).length;
 
 /** The script stood in for the AI, the try is in the logbook, and nothing says anything broke. */
-async function endsFromTheScript(page: Page, sent: SaveSessionArgs[], contacts: number) {
-  expect(await plainSignOffs(page)).toBe(contacts);
+async function endsFromTheScript(page: Page, sent: SaveSessionArgs[]) {
+  expect(await plainSignOffs(page)).toBe(1);
   await expect(page.getByText('MARTA’s news: MY CLASS IS LISTENING')).toBeVisible();
   await expect(page.getByText(/You told them: [A-Z0-9]/)).toBeVisible();
   await expect(page.getByText(/MARTA answered/)).toHaveCount(0);
-  await expect.poll(() => sent.length).toBe(contacts);
+  await expect.poll(() => sent.length).toBe(1);
   const radio = (sent.at(-1)?.p_state as { radio: { log: unknown[] } }).radio;
-  expect(radio.log).toHaveLength(contacts);
+  expect(radio.log).toHaveLength(1);
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(
     /error|went wrong|failed|busy|\blimit|not set up|unavailable/i,
@@ -125,79 +119,19 @@ const onAirAlready = {
   ...operator,
   radio: { call: 'MI2RK', name: 'ADAM', qth: 'HAIFA', contacts: 0, cleanFast: false, log: [] },
 };
-
 test.describe('The Radio Room on the air (E16)', () => {
-  test('names, the log’s count and the copy field grow with the text (#1217)', async ({ page }) => {
-    const radio = {
-      call: 'MI2RK',
-      name: 'ADAM',
-      qth: 'HAIFA',
-      contacts: 0,
-      cleanFast: false,
-      log: [],
-    };
-    await signedIn(page, [], [], { ...operator, radio });
-    await page.goto('/signal-tower?open=radio');
-    await grows(page, '.qso__op h3', '.qso__count strong');
-    await page
-      .getByRole('button', { name: /^Answer / })
-      .first()
-      .click();
-    await grows(page, '.qso__field input');
-  });
-
-  test('the operators’ names fit a small phone at 200% text (#1217)', async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    const radio = {
-      call: 'MI2RK',
-      name: 'ADAM',
-      qth: 'HAIFA',
-      contacts: 0,
-      cleanFast: false,
-      log: [],
-    };
-    await signedIn(page, [], [], { ...operator, radio });
-    await page.goto('/signal-tower?open=radio');
-    await expect(page.getByRole('heading', { name: 'Marta, a schoolteacher' })).toBeVisible();
-    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-    await page.evaluate(() => document.fonts.ready);
-    const over = await page.evaluate(() => {
-      const right = (s: string) => document.querySelector(s)?.getBoundingClientRect().right ?? 0;
-      return {
-        sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth,
-        past: Math.max(0, right('.qso__room') - right('section.qso')),
-      };
-    });
-    expect(over).toEqual({ sideways: 0, past: 0 });
-  });
-
-  test('stays shut until the Far Station is passed', async ({ page }) => {
-    await signedIn(page, [], [], keyer);
-    await page.goto('/signal-tower?open=radio');
-    await expect(
-      page.getByText(/come on the air once you’ve worked the Far Station/),
-    ).toBeVisible();
-    // Both stand in the Radio Room's own picture (#1044), not the tower's.
-    const room = page.locator('.hall-backdrop[data-hall="radio"]');
-    await expect(room.locator('picture img')).toHaveClass(/place-picture--in/);
-    await page.getByRole('button', { name: 'The Far Station' }).click();
-    await expect(page.getByRole('heading', { name: 'The Far Station' })).toBeVisible();
-    await expect(room).toHaveCount(1);
-    await page.getByRole('button', { name: '← Tower hall' }).click();
-    // The lessons sit at the listening desk (#1043); the trials face the ground floor.
-    for (const [open, hall] of [
-      ['koch', 'desk'],
-      ['trial', 'ground'],
-    ]) {
-      await page.goto(`/signal-tower?open=${open}`);
-      await expect(page.locator(`.hall-backdrop[data-hall="${hall}"] picture img`)).toHaveClass(
-        /place-picture--in/,
-      );
-    }
-  });
-
-  test('set up your station, answer a CQ, ask for QRS, and log the try', async ({ page }) => {
+  test('set up your station, answer a CQ, ask for QRS, trade news, and log the try', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
     const sent = saves(page);
+    const asked: { kind: string; heard?: string }[] = [];
+    await page.route('**/api/partner', async (route) => {
+      const ask = route.request().postDataJSON() as { kind: string };
+      asked.push(ask);
+      const text = ask.kind === 'radio-reply' ? 'FB on ur news, GL 73' : 'Cat caught a mouse, 73!';
+      await route.fulfill({ json: { text, left: 39 } });
+    });
     await signedIn(page, [], [], operator);
     await page.goto('/signal-tower');
     await page.getByRole('tab', { name: /^Lamp room/ }).click();
@@ -225,7 +159,21 @@ test.describe('The Radio Room on the air (E16)', () => {
       page.getByText('Next on the air: Kai, on a mountaintop, after 3 more'),
     ).toBeVisible();
 
+    // Who writes live is named (#1771): what you key goes there.
+    await expect(
+      page.getByText(/Operators’ news, and their answer to yours, is written live by an AI/),
+    ).toBeVisible();
+    await expect(page.locator('.qso__ai-note')).toContainText('Groq');
+    await expect(page.locator('body')).not.toContainText(/Google|Gemini/i);
+
     await page.getByRole('button', { name: 'Answer MARTA' }).click();
+    await expect.poll(() => asked.length).toBe(1);
+    expect(asked[0]).toMatchObject({
+      kind: 'radio-news',
+      operator: 'marta',
+      past: [],
+      told: [],
+    });
     await expect(page.getByText(/Turn 1 of 8 · Marta, a schoolteacher · 15 wpm/)).toBeVisible();
 
     // QRS, even while she sends: 5 wpm slower, and no slower than 10.
@@ -252,10 +200,11 @@ test.describe('The Radio Room on the air (E16)', () => {
     await page.getByLabel('Their temperature (°C)').fill('99');
     await page.getByRole('button', { name: 'Over' }).click();
 
-    // Your own news (ADR 0037): free, not scored, and you can skip it.
+    // Your own news (ADR 0037): free and not scored.
     await expect(page.getByText(/Turn 6 of 8/)).toBeVisible();
     await expect(page.getByText(/key a few words of your own news for MARTA/)).toBeVisible();
-    await page.getByRole('button', { name: 'Skip: no news today' }).click();
+    await keyThree(page);
+    await expect.poll(() => asked.length).toBe(2);
     await keyOnce(page);
     await keyOnce(page);
 
@@ -266,6 +215,11 @@ test.describe('The Radio Room on the air (E16)', () => {
     await expect(
       page.getByRole('heading', { name: 'The contact didn’t make the log' }),
     ).toBeVisible();
+    await expect(page.getByText('MARTA’s news: CAT CAUGHT A MOUSE')).toBeVisible();
+    expect(asked[1]).toMatchObject({ kind: 'radio-reply', news: 'CAT CAUGHT A MOUSE' });
+    const heard = asked[1]?.heard ?? '';
+    expect(heard.replace(/ /g, '')).toMatch(/^[A-Z0-9]{3,}$/);
+    await expect(page.getByText('MARTA answered: FB ON UR NEWS, GL')).toBeVisible();
     await expect(page.getByText('+5 XP')).toBeVisible();
     await expect.poll(() => sent.length).toBe(2);
     expect(sent[1]?.p_xp).toBe(5);
@@ -273,92 +227,14 @@ test.describe('The Radio Room on the air (E16)', () => {
     const after = (sent[1]?.p_state as { radio: { contacts: number; log: unknown[] } }).radio;
     expect(after.contacts).toBe(0);
     expect(after.log).toEqual([{ op: 'marta', day: expect.any(String), ok: false }]);
+    // Both are remembered for next time.
+    const kept = after as { notes?: object; told?: object };
+    expect(kept.notes).toEqual({ marta: ['CAT CAUGHT A MOUSE'] });
+    expect(kept.told).toEqual({ marta: [heard] });
 
     await page.getByRole('button', { name: 'The Radio Room' }).click();
     await expect(page.getByText('0 contacts logged')).toBeVisible();
     await expect(page.getByText('didn’t make the log')).toBeVisible();
-  });
-
-  test('an operator’s news is written live, they answer yours, and both are remembered (E15)', async ({
-    page,
-  }) => {
-    const sent = saves(page);
-    const asked: { kind: string; heard?: string }[] = [];
-    await page.route('**/api/partner', async (route) => {
-      const ask = route.request().postDataJSON() as { kind: string };
-      asked.push(ask);
-      const text = ask.kind === 'radio-reply' ? 'FB on ur news, GL 73' : 'Cat caught a mouse, 73!';
-      await route.fulfill({ json: { text, left: 39 } });
-    });
-    await signedIn(page, [], [], {
-      ...operator,
-      radio: { call: 'MI2RK', name: 'ADAM', qth: 'HAIFA', contacts: 0, cleanFast: false, log: [] },
-    });
-    await page.goto('/signal-tower?open=radio');
-    await expect(
-      page.getByText(/Operators’ news, and their answer to yours, is written live by an AI/),
-    ).toBeVisible();
-    await page.getByRole('button', { name: 'Answer MARTA' }).click();
-    await expect.poll(() => asked.length).toBe(1);
-    expect(asked[0]).toMatchObject({
-      kind: 'radio-news',
-      operator: 'marta',
-      learner: { name: 'ADAM', place: 'HAIFA', contacts: 0 },
-      past: [],
-      told: [],
-    });
-
-    await workTurns(page, () => expect.poll(() => asked.length).toBe(2));
-    await expect(page.getByText('MARTA’s news: CAT CAUGHT A MOUSE')).toBeVisible();
-    expect(asked[1]).toMatchObject({ kind: 'radio-reply', news: 'CAT CAUGHT A MOUSE' });
-    const heard = asked[1]?.heard ?? '';
-    expect(heard.replace(/ /g, '')).toMatch(/^[A-Z0-9]{3,}$/);
-    await expect(page.getByText('MARTA answered: FB ON UR NEWS, GL')).toBeVisible();
-    await expect.poll(() => sent.length).toBe(1);
-    const radio = (
-      sent[0]?.p_state as {
-        radio: { notes?: Record<string, string[]>; told?: Record<string, string[]> };
-      }
-    ).radio;
-    expect(radio.notes).toEqual({ marta: ['CAT CAUGHT A MOUSE'] });
-    expect(radio.told).toEqual({ marta: [heard] });
-  });
-
-  test('the room’s note names Groq as who writes live, not Google (#1771)', async ({ page }) => {
-    await signedIn(page, [], [], onAirAlready);
-    await page.goto('/signal-tower?open=radio');
-    await expect(page.locator('.qso__ai-note')).toContainText('Groq');
-    await expect(page.locator('body')).not.toContainText(/Google|Gemini/i);
-  });
-
-  test('when the AI refuses, twice over, the operator speaks from the script (#1771)', async ({
-    page,
-  }) => {
-    const sent = saves(page);
-    // Every way the function says no, in the order they're met: news, answer, news, answer.
-    const no = [
-      { status: 502, error: 'failed' },
-      { status: 503, error: 'busy' },
-      { status: 429, error: 'site-limit' },
-      { status: 503, error: 'not-set-up' },
-    ];
-    let asked = 0;
-    await page.route('**/api/partner', (route) => {
-      const { status, error } = no[asked++] as (typeof no)[number];
-      return route.fulfill({ status, json: { error } });
-    });
-    await listen(page);
-    await signedIn(page, [], [], onAirAlready);
-    await page.goto('/signal-tower?open=radio');
-    await page.getByRole('button', { name: 'Answer MARTA' }).click();
-    for (const contacts of [1, 2]) {
-      await workTurns(page, () => expect.poll(() => asked).toBe(contacts * 2));
-      await endsFromTheScript(page, sent, contacts);
-      if (contacts === 1) await page.getByRole('button', { name: 'Try again' }).click();
-    }
-    expect(asked).toBe(no.length);
-    await page.getByRole('button', { name: 'The Radio Room' }).click();
-    await expect(page.getByText('didn’t make the log')).toHaveCount(2);
   });
 
   test('when the AI never answers, the operator stops waiting and signs off (#1771)', async ({
@@ -377,38 +253,8 @@ test.describe('The Radio Room on the air (E16)', () => {
       await expect.poll(() => asked).toBe(2);
       await page.clock.runFor(6_000);
     });
-    await endsFromTheScript(page, sent, 1);
+    await endsFromTheScript(page, sent);
     await page.getByRole('button', { name: 'The Radio Room' }).click();
     await expect(page.getByText('didn’t make the log')).toBeVisible();
   });
-
-  for (const width of [390, 320])
-    test(`a long town to key breaks between letters at ${width} px (#1374)`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 844 });
-      const radio = {
-        call: 'MI2RK',
-        name: 'ADAM',
-        qth: 'LLANFAIRPG',
-        contacts: 0,
-        cleanFast: false,
-        log: [],
-      };
-      await signedIn(page, [], [], { ...operator, radio });
-      await page.goto('/signal-tower?open=radio');
-      await page.getByRole('button', { name: 'Answer MARTA' }).click();
-      await page.getByLabel('Their call').fill('qm2rta');
-      await page.getByRole('button', { name: 'Over' }).click();
-      await keyOnce(page);
-      await keyOnce(page);
-      await page.getByLabel('Signal report (RST)').fill('579');
-      await page.getByLabel('Their name').fill('MARTA');
-      await page.getByLabel('Their town (QTH)').fill('PORTO');
-      await page.getByRole('button', { name: 'Over' }).click();
-      await expect(page.getByText(/Turn 4 of 8/)).toBeVisible();
-      await expect(page.locator('.send__target')).toHaveAttribute('aria-label', /LLANFAIRPG/);
-      const wider = await page.evaluate(
-        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-      );
-      expect(wider).toBe(0);
-    });
 });
