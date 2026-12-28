@@ -74,7 +74,7 @@ test('Try again on an invite link keeps its code', async ({ page }) => {
   await reloaded(page);
   await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
   await expect(page.getByLabel('Email')).toBeVisible();
-  await hasLeft(page);
+  await hasLeft(page, { reloaded: true });
   expect(page.url()).toContain(`/join#${CODE}`);
   expect(asked).toEqual([{ action: 'check', code: CODE }]);
 });
@@ -126,7 +126,7 @@ test('the app fails to start and draws its error page: the drawing gives way to 
   await openBehindIt(page, '/login');
   await expect.poll(() => loads, { message: 'the app never loaded itself again' }).toBe(2);
   await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
-  await hasLeft(page);
+  await hasLeft(page, { reloaded: true });
 });
 
 test.describe('with the browser’s storage blocked', () => {
