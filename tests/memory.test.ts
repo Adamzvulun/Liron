@@ -987,9 +987,9 @@ describe('the front desk clears itself', () => {
     expect(next).toContain('Don’t replace yourself');
     expect(next).toContain('go on from *In flight* in `now.md`');
     expect(next).toContain('read that file in full if it is cut here');
-    expect(next).toContain('first three clearings is tested before anything that can’t be undone');
+    expect(next).toContain('Each clearing is tested before anything that can’t be undone');
     expect(next).toContain('skill `run-asks`, *The front desk’s memory*');
-    expect(next).toContain('`Clearing <n> of 3 tested`');
+    expect(next).toContain('`Clearing <n> tested`');
     expect(next).toContain('----- now.md -----');
     // The mark is used once.
     expect(existsSync(mark(repo))).toBe(false);
