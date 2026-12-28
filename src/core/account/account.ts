@@ -54,6 +54,7 @@ export const NOT_INCLUDED: Record<string, string> = {
   saved_sessions: 'in the file as my_records',
   speech_checks: 'a daily counter',
   song_checks: 'a daily counter',
+  speech_asks: 'when you asked for a speech check in the last day: a counter',
   partner_replies: 'a daily counter',
   chat_lines: 'a daily counter; whole chats aren’t saved',
   voice_lines: 'a daily counter; the voices aren’t stored',

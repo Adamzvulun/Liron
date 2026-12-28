@@ -3,6 +3,7 @@
 - **Status:** Accepted (Claude, 2026-11-17, task 2.2, #323; Adam's standing instruction to decide as he would. He can change any number: each is one line in the database.)
 - **Date:** 2026-11-17
 - **Changed by [0077](0077-the-radio-on-groq-alone.md)** (2026-12-28): partner replies come from Groq alone, and the site’s ceiling for them is 80, not 500.
+- **Changed by [0078](0078-speech-checks-by-priority.md)** (2026-12-28): speech checks have no per-player cap and are shared by priority from 90 that come back as Groq’s do; the inn’s ceiling is 70, not 150.
 - **Builds on:** [ADR 0014](0014-groq-whisper-for-speech.md) (speech checks), [ADR 0036](0036-ai-partner-first-slice.md) (partner replies), [ADR 0038](0038-talking-with-the-regulars.md) (inn lines)
 
 ## Context

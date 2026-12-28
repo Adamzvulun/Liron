@@ -44,6 +44,7 @@ describe('functionSpeech (ADR 0014)', () => {
   it("names the function's errors, and anything unknown as failed", async () => {
     for (const [res, expected] of [
       [() => Response.json({ error: 'daily-limit' }, { status: 429 }), 'daily-limit'],
+      [() => Response.json({ error: 'others-first' }, { status: 429 }), 'others-first'],
       [() => Response.json({ error: 'busy' }, { status: 503 }), 'busy'],
       [() => Response.json({ error: 'too-big' }, { status: 413 }), 'too-big'],
       [() => Response.json({ error: 'not-set-up' }, { status: 503 }), 'not-set-up'],

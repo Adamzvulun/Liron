@@ -36,6 +36,7 @@ const PLAYER_TABLES: Record<string, string> = {
   player_achievements: 'user_id',
   speech_checks: 'user_id',
   song_checks: 'user_id',
+  speech_asks: 'user_id',
   partner_replies: 'user_id',
   chat_lines: 'user_id',
   voice_lines: 'user_id',
@@ -94,6 +95,7 @@ const SHARED_TABLES = [
   'round_kinds',
   'service_switches',
   'site_usage',
+  'speech_pool',
   'subject_event_kinds',
   'subjects',
   'testing_requests',
@@ -116,8 +118,9 @@ const CALLABLE: Record<string, string> = {
   'check_daily_goal()': 'the caller’s own day',
   'claim_chat_line()': 'the caller’s allowance (60 a day) and the site’s ceiling (ADR 0041)',
   'claim_partner_reply()': 'the caller’s allowance (40 a day) and the site’s ceiling',
-  'claim_speech_check()': 'the licensee’s allowance (100 a day) and the site’s ceiling',
-  'claim_song_check()': 'the caller’s allowance (30 a day) and the site’s ceiling (#785)',
+  'claim_speech_check()': 'the licensee only; the site’s count, shared by priority (ADR 0078)',
+  'claim_song_check()':
+    'no anonymous session; the site’s count, shared by priority (#785, ADR 0078)',
   'claim_voice_line()': 'the caller’s allowance (10 a day) and the site’s ceiling (ADR 0064)',
   'admin_errors(p_days integer)': 'admins only (aal2); error counts by message, no player ids',
   'admin_mark_error_fixed(p_message text, p_version text)':
@@ -318,6 +321,7 @@ async function seed(id: string) {
        values ($1, ${one('achievements', 'id')})`,
     `insert into speech_checks (user_id, day, checks) values ($1, '2026-11-02', 1)`,
     `insert into song_checks (user_id, day, checks) values ($1, '2026-11-02', 1)`,
+    `insert into speech_asks (user_id, asked_at, given) values ($1, now(), false)`,
     `insert into partner_replies (user_id, day, replies) values ($1, '2026-11-02', 1)`,
     `insert into chat_lines (user_id, day, lines) values ($1, '2026-11-02', 1)`,
     `insert into voice_lines (user_id, day, lines) values ($1, '2026-11-02', 1)`,
@@ -350,7 +354,11 @@ async function seed(id: string) {
     `insert into player_messages (id, player_id, kind, body, place, version, user_agent, screen)
        values (gen_random_uuid(), $1, 'bug', 'x', '', '', '', '')`,
   ];
-  for (const sql of statements) await db.query(sql, [id]);
+  // A table that isn't there is left to the test that lists the tables, which says so.
+  for (const sql of statements)
+    await db.query(sql, [id]).catch((e: Error & { code?: string }) => {
+      if (e.code !== '42P01') throw e;
+    });
 }
 
 beforeAll(async () => {
