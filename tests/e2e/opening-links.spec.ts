@@ -195,9 +195,10 @@ test.describe('every link shows the drawing, then the page', () => {
         if (words) await expect(page.locator('#root')).toContainText(words);
         await isUp(page);
         // It waits for as long as it takes, unlike for the square's picture (1.5 s).
-        // Two seconds on both clocks, the page's timers and the styles', without sitting them out.
+        // Two seconds more, without sitting them out: the page's timers run on by as much, and so
+        // does each of the drawing's style animations, from where it is.
         await page.clock.runFor(2_000);
-        await skipTo(page, 2_000);
+        await skipTo(page, 2_000, true);
         await isUp(page);
         await late.arrive();
         await nothingBetween(page, link.content(page));
