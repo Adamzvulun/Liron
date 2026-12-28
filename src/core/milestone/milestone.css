@@ -6,10 +6,11 @@
 }
 
 /* What a step brings into sight stops under the way back, which floats over the ledger (#1700). */
-/* A step or the end is at least a screen high, so its heading can be scrolled to the top before
-   what it waits for has loaded, and what loads shows below it (#1700). */
+/* A step, its waiting line or the end is at least a screen high, so its title can be scrolled to the
+   top before what it waits for has loaded, and what loads shows below it (#1700). */
 .milestone:has([tabindex]) {
   min-height: calc(100dvh - 4.5rem);
+  scroll-margin-top: 4.5rem;
 }
 
 .milestone [tabindex] {

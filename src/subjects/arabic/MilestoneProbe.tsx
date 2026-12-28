@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { probePercent } from '../../core/milestone/milestone.ts';
+import { guardTap } from '../../core/player/useDialogFocus.ts';
 import { Button } from '../../core/ui/Button.tsx';
 import { PlaceWait } from '../../core/ui/PlaceWait.tsx';
+import { moveFocus } from '../../core/ui/screenFocus.ts';
 import type { SubjectApi } from '../../core/subject.ts';
 import { coreWordsFrom, wordQuestions, type WordQuestion } from './core/coreWords.ts';
 import { probeWords } from './milestone.ts';
@@ -14,11 +16,13 @@ import { DECK } from './words.ts';
  */
 export function MilestoneProbe({
   api,
+  busy,
   onDone,
   onSkip,
   onFail,
 }: {
   api: SubjectApi;
+  busy: boolean;
   onDone: (percent: number | null) => void;
   onSkip: () => void;
   onFail: () => void;
@@ -55,6 +59,8 @@ export function MilestoneProbe({
       </PlaceWait>
     );
   const pick = (choice: string) => {
+    // The next word’s choices come under the finger: a double tap’s second answers nothing.
+    guardTap();
     const total = right + (choice === q.answer ? 1 : 0);
     setRight(total);
     if (at + 1 < questions.length) setAt(at + 1);
@@ -66,19 +72,20 @@ export function MilestoneProbe({
         Read · {at + 1} of {questions.length}
       </p>
       <p className="milestone__prompt">What does this word mean?</p>
-      <p className="milestone__word">
+      {/* A new word takes the focus: the keyboard keeps its place and a screen reader meets it. */}
+      <p className="milestone__word" key={at} ref={at > 0 ? moveFocus : undefined}>
         <bdi lang="ar" dir="rtl">
           {q.word.arabic}
         </bdi>
       </p>
       <div className="milestone__choices" role="group" aria-label="Choices">
         {q.choices.map((c) => (
-          <Button key={c} kind="plain" onClick={() => pick(c)}>
+          <Button key={c} kind="plain" busy={busy} onClick={() => pick(c)}>
             {c}
           </Button>
         ))}
       </div>
-      <Button kind="quiet" onClick={onSkip}>
+      <Button kind="quiet" busy={busy} onClick={onSkip}>
         Leave
       </Button>
     </div>

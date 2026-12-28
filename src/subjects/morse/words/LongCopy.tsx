@@ -28,6 +28,7 @@ export function LongCopy({
   onAgain,
   onLeave,
   onScore,
+  busy,
 }: {
   api: SubjectApi;
   progress: MorseProgress;
@@ -35,6 +36,8 @@ export function LongCopy({
   onLeave: () => void;
   /** The milestone check's probe: hands over the score and saves nothing, rates nothing. */
   onScore?: (score: number) => void;
+  /** The check's score is being saved. */
+  busy?: boolean;
 }) {
   const speed = speedOf(progress);
   const behind = copyBehind(speed.charWpm);
@@ -84,7 +87,7 @@ export function LongCopy({
     onLeave();
   };
   const leaveButton = (
-    <Button kind="plain" onClick={leave}>
+    <Button kind="plain" busy={busy} onClick={leave}>
       Leave
     </Button>
   );
@@ -142,7 +145,11 @@ export function LongCopy({
           />
         </label>
         <div className="lesson__actions">
-          <Button disabled={playing} onClick={() => finish(copyScore(line.text, typed))}>
+          <Button
+            disabled={playing}
+            busy={busy}
+            onClick={() => finish(copyScore(line.text, typed))}
+          >
             Done
           </Button>
           {leaveButton}
@@ -175,6 +182,7 @@ export function LongCopy({
         </Button>
       )}
       <Ask
+        busy={busy}
         message={line}
         choices={choices}
         onDone={(given) => {
