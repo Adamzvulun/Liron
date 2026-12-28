@@ -842,6 +842,48 @@ ${POLLED}  case "$*" in
       expect(merged()).toBe(false);
     }, 60_000);
 
+    it('links the newest red run, and names what was merged before the first red one', () => {
+      verdict(sha);
+      const merged = (title: string) => {
+        git('checkout', '-q', 'dev');
+        git('commit', '-qm', title, '--allow-empty');
+        const at = git('rev-parse', 'HEAD');
+        git('checkout', '-q', 'feature');
+        return at;
+      };
+      const greenAt = git('rev-parse', 'dev');
+      const firstRed = merged('One (#5)');
+      const newestRed = merged('Two (#6)');
+      // The merge gate's own run had today's dev.
+      answer('own', {
+        workflow_runs: [{ path: '.github/workflows/ci.yml', created_at: '2100-01-01T00:00:00Z' }],
+      });
+      answer('events', []);
+      // Newest first, ids 3, 2, 1.
+      const runs = (...list: [conclusion: string, head_sha: string][]) => {
+        const workflow_runs = list.map(([conclusion, head_sha], i) => ({
+          id: list.length - i,
+          head_sha,
+          status: 'completed',
+          conclusion,
+          run_attempt: 1,
+        }));
+        answer('runs', { workflow_runs });
+        for (const { id, conclusion } of workflow_runs)
+          answer(`jobs-${id}`, { jobs: [{ name: 'checkpoint', conclusion, run_attempt: 1 }] });
+        return merge();
+      };
+      const said = runs(['failure', newestRed], ['failure', firstRed], ['success', greenAt]);
+      expect(said).toContain('/actions/runs/3\n');
+      expect(said).toContain('Merged since the last green checkpoint: #5\n');
+      expect(runs(['failure', firstRed])).toContain(
+        'What was merged since the last green checkpoint: unknown.',
+      );
+      expect(runs(['failure', firstRed], ['success', firstRed])).toContain(
+        'Nothing was merged since the last green checkpoint',
+      );
+    });
+
     // The trial of #1824: dev takes the changes, checkpoint.yml is played by the real
     // checkpoint-due.sh, and a run of everything is red when both changes are on dev.
     it('a fault of two changes together is found by the next run due, and holds the merges until mended', () => {

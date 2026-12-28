@@ -169,9 +169,9 @@ jobs:
           # shellcheck disable=SC2086 # listed paths have no spaces
           scripts/planted-bugs.sh $picked
 
-  # Calls that overlap, on a real Postgres (#1091, docs/process/CI.md). Its steps run when the pull
-  # request touches the database or the race tests, at every checkpoint and on every premerge.yml
-  # run; no job-level `if`, so it never ends skipped.
+  # Calls that overlap, on a real Postgres (#1091, docs/process/CI.md). Its steps run when a pull
+  # request into dev touches the database or the race tests, on every one into main, at every
+  # checkpoint and on every premerge.yml run; no job-level `if`, so it never ends skipped.
   races:
     name: races
     runs-on: ubuntu-24.04-arm
@@ -193,7 +193,7 @@ jobs:
       - id: scope
         run: |
           run=true
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$GITHUB_BASE_REF" != main ]; then
             git rev-parse -q --verify 'HEAD^2' >/dev/null ||
               { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
             # On its own line: a failure here must fail the step, not read as "nothing changed".

@@ -11,7 +11,7 @@ What runs on GitHub and what you run yourself. The numbers and history behind th
 | `browser (timing)` | the `@timing` tests, alone on one worker | skipped |
 | `browser (changed specs …)` | the changed spec files, [five times each](#no-hidden-retries-1087): 2 jobs, 3 on a draft; [not again after a green draft](#a-draft-runs-less-1393) | skipped |
 | `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in the listed rule files [the change can move](#planted-bugs-the-tests-must-catch-1089-adr-0073) (every file into `main` and on `dev`); [not again after a green draft](#a-draft-runs-less-1393) | runs |
-| `races` | the [race tests](#races-two-calls-at-once-1091-adr-0075), when `supabase/`, `vitest.races.config.ts`, `ci.yml` or `package-lock.json` changed | the same |
+| `races` | the [race tests](#races-two-calls-at-once-1091-adr-0075), into `main` and on `dev` always; else when `supabase/`, `vitest.races.config.ts`, `ci.yml` or `package-lock.json` changed | the same |
 | `all checks` | last; fails unless every job above ended in `success` | runs |
 
 “Skipped” is a job’s steps: the job ends in `success`. A new job goes into `needs` of `all checks`, and into `full` and `whole` in `scripts/merge-when-green.sh` (`tests/ci-all-checks.test.ts`).
@@ -136,7 +136,7 @@ Nobody runs the same suite twice on one commit. (GitHub’s full run does repeat
 | [Draft](#a-draft-runs-less-1393) | GitHub | all but the browser tests; of those the changed specs |
 | Ready, into `dev` | GitHub | all but accessibility, the phone half of most specs and the planted bugs the change can’t move |
 | Merge, when `dev` has moved | GitHub | [`check` and `races` on the result](#when-dev-has-moved-since-the-green-run-1236) |
-| After a merge; a release | GitHub | everything |
+| On `dev`, [at most every three hours](#the-checkpoint-on-dev-1109); a release | GitHub | everything |
 
 The lead runs no suite again.
 

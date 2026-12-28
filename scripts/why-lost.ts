@@ -299,6 +299,9 @@ async function checkpoints() {
       'actions/workflows/checkpoint.yml/runs?branch=dev',
       runsOf,
       // Back to a green run well before the window: a red time can start before it.
+      // shortcut: a run that wasn't due counts as green here, so if the pages read hold no real
+      // result from before the window, a red time that began earlier is missed. Ask its jobs
+      // if that shows up.
       (p) => p.some((r) => r.conclusion === 'success' && Date.parse(r.created_at) < from - DAY),
     )
   ).filter((r) => Date.parse(r.created_at) < to);

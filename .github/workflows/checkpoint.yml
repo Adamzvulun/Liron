@@ -22,7 +22,8 @@ permissions:
   contents: read
 
 jobs:
-  # Asks whether this run is due. Anything but `false`, a failed job too, runs everything.
+  # Asks whether this run is due. Anything but `false` runs everything. A step that fails or hangs
+  # doesn't fail the job, so no job of ci.yml is skipped over a failed one and read as red.
   due:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
@@ -33,10 +34,15 @@ jobs:
       due: ${{ steps.due.outputs.due }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        timeout-minutes: 2
       - id: due
+        continue-on-error: true
+        timeout-minutes: 2
         env:
           GH_TOKEN: ${{ github.token }}
-        run: echo "due=$(bash scripts/checkpoint-due.sh)" >> "$GITHUB_OUTPUT"
+        # A script that fails writes nothing, whatever it had printed.
+        run: due=$(bash scripts/checkpoint-due.sh) && echo "due=$due" >> "$GITHUB_OUTPUT"
 
   full:
     needs: due
