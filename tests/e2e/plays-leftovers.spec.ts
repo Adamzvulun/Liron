@@ -1246,6 +1246,44 @@ test('at 320x568, 36px text, Nour’s welcome stays on the screen over the recor
   }
 });
 
+test('at 320x568, 36px text, each step of Nour’s welcome starts at its top (#1700, 9)', async ({
+  page,
+}) => {
+  test.skip(!onPhone(), 'a small phone');
+  await page.setViewportSize({ width: 320, height: 568 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 36 } });
+  await signedIn(page, [], [], played, [], {
+    guideSeen: GUIDE_SAID.filter((s) => s !== 'welcome'),
+  });
+  await page.route('**/rest/v1/subject_progress*', (r) =>
+    r.fulfill({ status: 500, json: { message: 'down' } }),
+  );
+  await page.goto('/');
+  await expect(
+    page.getByText('Your records couldn’t be read. Check your connection.'),
+  ).toBeVisible();
+  const card = page.locator('.guide');
+  const words = card.getByRole('status');
+  await page.evaluate(() => document.fonts.ready);
+  const scrolled = () => card.evaluate((c) => c.scrollTop);
+  for (const step of [2, 3, 4]) {
+    // The card holds presses for a moment after each.
+    await page.waitForTimeout(600);
+    const next = card.getByRole('button').last();
+    // Down to the button, as a swipe goes.
+    await next.scrollIntoViewIfNeeded();
+    // The last one by keyboard: the button that stays keeps the focus.
+    const keys = step === 4;
+    const before = await words.textContent();
+    if (keys) await next.press('Enter');
+    else await next.click();
+    await expect(words).not.toHaveText(before ?? '');
+    await expect.soft.poll(scrolled, `step ${step}`).toBe(0);
+    if (keys) await expect(card.getByRole('button').last()).toBeFocused();
+  }
+});
+
 test('a save with no answer in Decorate names the connection and what to do (#1700, 6)', async ({
   page,
   isMobile,
