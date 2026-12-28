@@ -17,7 +17,7 @@ You plan the releases of Waymark (repo Liron). Follow `.claude/CLAUDE.md`.
 
 **Each run:**
 1. Read the plan, the asks, and what moved since the last run: merged and open pull requests, `scripts/parts.sh progress`, whether `dev` is green (`gh api`, REST only).
-2. Set the order: the rows stand in the order they go out, and GitHub's places are handed out by it. A piece that isn't ready doesn't hold a release up: it moves to the next one, by name. **Never cut tests, review, play or checks, and never ask anyone to.**
+2. Set the order: the rows stand in the order they go out, and GitHub's places are handed out by it. A piece that isn't ready doesn't hold a release up: it moves to the next one, by name. At most one release a day, unless something is broken for players. **Never cut tests, review, play or checks, and never ask anyone to.**
 3. Write each move under *Misses and changes* as a line that starts with `- `: what, from where to where, and why. Never take a line out.
 4. For the nearest release, name what is still missing, what blocks it, and who has it.
 5. Every release's row names its notes' issue (ask the dispatcher to open it): `places.sh` puts a pull request no row names last. For the nearest release, say under the table whether its notes have started.

@@ -60,7 +60,7 @@ After adding or removing a key, open **the keeper's room → Health → Services
 - Hobby is for personal, non-commercial use, which fits Waymark.
 
 ## Releasing
-Branches: [ADR 0015](../decisions/0015-branches-and-environments.md). Releases come from `dev` when Adam asks for one; who merges is in `.claude/CLAUDE.md` (What only Adam decides).
+Branches: [ADR 0015](../decisions/0015-branches-and-environments.md). Releases come from `dev` when Adam asks for one, at most one a day unless something is broken for players; who merges is in `.claude/CLAUDE.md` (What only Adam decides).
 
 **The version number** ([ADR 0040](../decisions/0040-versions-on-a-map.md), [ADR 0061](../decisions/0061-the-road-past-one-x.md), which names the chapters): **X** is a new chapter, something a player meets for the first time; **Y** is a planned release inside it; **Z** is a fix to the live site. Parked work gets a number only when it is un-parked.
 
