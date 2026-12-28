@@ -136,6 +136,7 @@ describe('Your stories (#1487)', () => {
     expect(firstPageDue(false, [], fresh)).toBe(true);
     expect(firstPageDue(false, ['morse'], fresh)).toBe(false);
     expect(firstPageDue(false, undefined, fresh)).toBe(false);
+    expect(firstPageDue(false, [], [{ started: true }])).toBe(false);
   });
 
   it('offers the milestone check only with a road that is on to ask about', () => {

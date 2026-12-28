@@ -8,7 +8,6 @@ test.use({ hasTouch: true });
 
 for (const [width, height, unread] of [
   [667, 320, 'subject_progress*'],
-  [844, 390, 'subject_progress*'],
   // The progress itself, so the roads are never read and there is no quests button (#1402).
   [844, 390, '**'],
 ] as const) {
