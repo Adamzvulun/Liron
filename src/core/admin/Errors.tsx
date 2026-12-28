@@ -4,6 +4,7 @@ import type { Db } from '../auth/db.ts';
 import { Spark } from './charts.tsx';
 import { supabase } from '../auth/supabase.ts';
 import { isHappening, markFixed } from './errorFixed.ts';
+import { waiting, within } from './noAnswer.ts';
 
 export type ErrorGroup = {
   message: string;
@@ -88,6 +89,7 @@ export function ErrorList({
   now,
   fixing = null,
   failed = null,
+  maybe = null,
   onFix = () => {},
   onRetry,
 }: {
@@ -98,6 +100,8 @@ export function ErrorList({
   /** Key of the group being marked, and of one whose mark failed. */
   fixing?: string | null;
   failed?: string | null;
+  /** Key of one whose mark got no answer, and may have gone through. */
+  maybe?: string | null;
   onFix?: (g: ErrorGroup) => void;
 }) {
   if (state === 'loading')
@@ -148,12 +152,14 @@ export function ErrorList({
             type="button"
             className="admin__tab"
             aria-describedby={`error-message-${g.example_id}`}
-            disabled={fixing === keyOf(g)}
+            // Not `disabled`: that drops keyboard focus while it is on its way.
+            aria-disabled={fixing === keyOf(g) || undefined}
             onClick={() => onFix(g)}
           >
             Mark as fixed
           </button>
           {failed === keyOf(g) && <p role="alert">Couldn’t mark it fixed. Try again.</p>}
+          {maybe === keyOf(g) && <p role="alert">No answer. It may have been marked fixed.</p>}
         </li>
       ))}
     </ul>
@@ -166,6 +172,7 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
   const [now] = useState(Date.now);
   const [fixing, setFixing] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
+  const [maybe, setMaybe] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const doneRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -175,13 +182,30 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
     if (!client || fixing) return;
     setFixing(keyOf(g));
     setFailed(null);
+    setMaybe(null);
     setDone(null);
-    void markFixed(client, g).then((ok) => {
+    void markFixed(client, g, waiting()).then(async (said) => {
+      // With no answer the list tells: a group that left it was marked.
+      const ok = said === 'noAnswer' ? await left(client, g) : said;
       setFixing(null);
       if (ok) setDone(g.message);
       if (ok) setState((s) => (Array.isArray(s) ? s.filter((x) => keyOf(x) !== keyOf(g)) : s));
+      else if (said === 'noAnswer') setMaybe(keyOf(g));
       else setFailed(keyOf(g));
     });
+  };
+  /** True only when the list is read again and the group isn’t in it. */
+  const left = async (db: Client, g: ErrorGroup) => {
+    try {
+      const signal = waiting();
+      const call = db.rpc('admin_errors', { p_days: days }).abortSignal(signal);
+      const { data, error } = await within(call, signal);
+      if (error) throw new Error(error.message);
+      return !((data ?? []) as ErrorGroup[]).some((x) => keyOf(x) === keyOf(g));
+    } catch (e) {
+      console.warn('errors: reading them again', e);
+      return false;
+    }
   };
   const [tries, setTries] = useState(0);
   useEffect(() => {
@@ -223,6 +247,7 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
         now={now}
         fixing={fixing}
         failed={failed}
+        maybe={maybe}
         onFix={fix}
         onRetry={() => {
           setState('loading');

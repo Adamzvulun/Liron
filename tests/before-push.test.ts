@@ -36,6 +36,7 @@ function checkout() {
   git('config', 'user.email', 'test@example.invalid');
   mkdirSync(join(repo, 'scripts'));
   copyFileSync(join(root, 'scripts/before-push.sh'), join(repo, 'scripts/before-push.sh'));
+  copyFileSync(join(root, 'scripts/tool-tests.sh'), join(repo, 'scripts/tool-tests.sh'));
   // The real one names the files; a run of it is only written down.
   copyFileSync(join(root, 'scripts/planted-bugs.sh'), join(repo, 'scripts/real-planted.sh'));
   put(
@@ -164,7 +165,7 @@ describe('before-push.sh', () => {
   });
 
   // A new one goes into scripts/before-push.sh, or into this list because it can't run there
-  // (`npm ci`, the audit of the registry, the second zone and the counts for GitHub’s summary).
+  // (`npm ci`, the audit of the registry and the second zone).
   it('knows every command of ci.yml’s check job', () => {
     const ci = readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8');
     const check = ci.slice(ci.indexOf('\n  check:'), ci.indexOf('\n  planted:'));
@@ -179,8 +180,8 @@ describe('before-push.sh', () => {
       'npm test',
       'npx vite build',
       'scripts/first-load.ts',
-      'scripts/proof-summary.ts',
       'scripts/red-then-green.ts',
+      'scripts/tool-tests.sh',
     ]);
   });
 
@@ -216,6 +217,20 @@ describe('before-push.sh', () => {
     expect(out).toContain('All passed.');
     expect(out).not.toContain('WARNING');
     expect(code).toBe(0);
+  });
+
+  it('leaves the tools’ tests out when only the game changed, as GitHub does (#1816)', () => {
+    const { git, put, run } = checkout();
+    put('tests/pulse.test.ts', '');
+    git('add', '-A');
+    git('commit', '-qm', 'a tool test');
+    git('push', '-q', 'origin', 'dev');
+    put('src/new.test.ts', '');
+    const ran = () => run('', '--all').calls.find((c) => c.startsWith('npx vitest run')) ?? '';
+    expect(ran()).toContain('tests/guard.test.ts');
+    expect(ran()).not.toContain('tests/pulse.test.ts');
+    put('scripts/a.sh', '');
+    expect(ran()).toContain('tests/pulse.test.ts');
   });
 
   it('judges uncommitted work without touching the branch or the index', () => {

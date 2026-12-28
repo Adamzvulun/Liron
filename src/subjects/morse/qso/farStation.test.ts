@@ -81,6 +81,16 @@ describe('the Far Station (#178)', () => {
     expect(saveSession.mock.calls[1]?.[0]).toMatchObject({ xp: 10, events: [] });
   });
 
+  it('a first contact that fails leaves the trial unpassed', async () => {
+    const saveSession = vi.fn().mockResolvedValue(undefined);
+    const api = { saveSession } as unknown as SubjectApi;
+    const fail = qsoResult(q, {}, []);
+    const next = applyFar(NEW_PROGRESS, fail);
+    expect(next.rankTrials).toEqual(NEW_PROGRESS.rankTrials);
+    await reportFar(api, NEW_PROGRESS, next, fail, 60);
+    expect(saveSession.mock.calls[0]?.[0]).toMatchObject({ xp: 10, events: [] });
+  });
+
   it('knows the prosigns once all four are copied', () => {
     expect(knowsProsigns(NEW_PROGRESS)).toBe(false);
     expect(knowsProsigns({ ...NEW_PROGRESS, prosigns: PROSIGNS.map((p) => p.id) })).toBe(true);
