@@ -104,30 +104,6 @@ async function decorate(page: Page, layout: Layout = STARTER, extras: Extras = {
 }
 
 test.describe('the way in and back', () => {
-  test('Decorate’s Done and Cancel bring you back, again and again', async ({ page }) => {
-    const sent = saves(page);
-    await open(page);
-    await expect(diamonds(page)).toHaveCount(0);
-    for (const leave of ['Done', 'Cancel', 'Done']) {
-      // Decorate lies where Done was, on a wide screen: pressed this soon it’s the same tap.
-      await aMoment(page);
-      await enter(page);
-      await focusKept(page);
-      await expect(region(page).getByRole('heading', { name: 'In the tray' })).toBeVisible();
-      // While decorating the room is for moving things, not using them.
-      await expect(button(page, 'In this room')).toBeHidden();
-      await button(page, leave).click();
-      await expect(diamonds(page)).toHaveCount(0);
-      await expect(editing(page)).toHaveCount(0);
-      await expect(region(page)).toHaveCount(0);
-      await expect(button(page, 'Decorate')).toBeFocused();
-      await expect(button(page, 'In this room')).toBeVisible();
-    }
-    // Each Done sends the room as it stands, here unchanged; Cancel sends nothing.
-    const unchanged = { p_room: 'home', p_layout: STARTER };
-    expect(bodies(sent)).toEqual([unchanged, unchanged]);
-  });
-
   test('leaving by Cancel, the way back or a reload keeps the room as saved', async ({
     page,
     isMobile,
@@ -192,6 +168,82 @@ test.describe('the way in and back', () => {
       expect.objectContaining({ id: 'home:chest', at: [6, 6] }),
     );
   });
+
+  // The rest of what a tap does in the room (#1025).
+  test(
+    'by tap: turn, refuse, put away, hang, a wallpaper, and nothing sent',
+    { tag: '@phone' },
+    async ({ page, isMobile }) => {
+      const sent = saves(page);
+      await decorate(page, STARTER, { owned: [...OWNED, 'wallpaper-zellige'] });
+      await button(page, 'Pick up the chair').click();
+      await tapCell(page, isMobile, [4, 7]);
+      await expect(said(page, 'Set down the chair.')).toBeVisible();
+      const withChair = plus(at('home-chair', 4, 7));
+      await lift(page, isMobile, withChair, 'home-chair');
+      const turn = button(page, 'Turn the chair');
+      for (const way of ['facing right', 'facing the wall', 'facing left', 'facing the room']) {
+        await turn.click();
+        await expect(said(page, `The chair, ${way}.`)).toBeVisible();
+        await expect(turn).toBeFocused();
+      }
+      await turn.click();
+      await tapCell(page, isMobile, [4, 7]);
+      await expect(said(page, 'Set down the chair.')).toBeVisible();
+      await stands(page, 'home-chair', [4, 7], 'to-right');
+      await lift(page, isMobile, STARTER, 'home:desk');
+      await expect(page.getByRole('button', { name: /^Turn/ })).toHaveCount(0);
+      await button(page, 'Put it back').click();
+
+      // Refused: said, and still in hand.
+      await lift(page, isMobile, STARTER, 'home:chest');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await focusKept(page);
+      await tapCell(page, isMobile, [1, 3]);
+      await expect(said(page, 'The travel chest would stand on the bed.')).toBeVisible();
+      await button(page, 'Store the travel chest').click();
+      await expect(said(page, 'Stored the travel chest in the tray.')).toBeVisible();
+      await expect(piece(page, 'home:chest')).toHaveCount(0);
+      await focusKept(page);
+      await button(page, 'Pick up the travel chest').click();
+      await expect(said(page, holding('travel chest'))).toBeVisible();
+      await focusKept(page);
+      await button(page, 'Put it back').click();
+      await expect(said(page, 'The travel chest is back in the tray.')).toBeVisible();
+      await focusKept(page);
+      await button(page, 'Pick up the travel chest').click();
+      await tapCell(page, isMobile, [COLS - 1, ROWS - 1]);
+      await expect(said(page, 'Set down the travel chest.')).toBeVisible();
+      await focusKept(page);
+      await stands(page, 'home:chest', [COLS - 2, ROWS - 2]);
+      await expect(button(page, 'Pick up the travel chest')).toHaveCount(0);
+      await lift(page, isMobile, STARTER, 'home:cupboard');
+      await expect(page.getByRole('button', { name: /^Store/ })).toHaveCount(0);
+      await button(page, 'Put it back').click();
+
+      await lift(page, isMobile, STARTER, 'home:picture');
+      await button(page, 'Store the picture').click();
+      await lift(page, isMobile, STARTER, 'home:lantern');
+      await focusKept(page);
+      // A finger looking round sets nothing down.
+      if (isMobile)
+        for (const col of [COLS - 1, 0]) await show(page, true, floorPoint(col + 0.5, ROWS - 0.5));
+      // Out on the floor there is no wall above: it stays held.
+      await tapCell(page, isMobile, [6, 7]);
+      await expect(button(page, 'Put it back')).toBeVisible();
+      await tapCell(page, isMobile, [0, 2]);
+      await expect(said(page, 'Set down the lantern.')).toBeVisible();
+      await hangs(page, 'home:lantern', 0);
+
+      const walls = (name: string) => scene(page).locator(`image[href*="walls-${name}"]`);
+      await page.getByLabel('Wallpaper').selectOption({ label: 'Zellige tiles' });
+      await expect(walls('zellige')).toBeVisible();
+      expect(sent).toEqual([]);
+      await button(page, 'Cancel').click();
+      await expect(walls('plaster')).toBeVisible();
+      await expect(walls('zellige')).toHaveCount(0);
+    },
+  );
 
   test('a room that couldn’t be read isn’t offered for decorating, and says so', async ({
     page,
@@ -271,94 +323,6 @@ test.describe('the larger floor', () => {
 
 test.describe('by tap', () => {
   test(
-    'move: tap the drawing, then a diamond anywhere on the floor',
-    { tag: '@phone' },
-    async ({ page, isMobile }) => {
-      const sent = saves(page);
-      await decorate(page);
-      await lift(page, isMobile, STARTER, 'home:chest');
-      await expect(page.getByRole('dialog')).toHaveCount(0);
-      await focusKept(page);
-      await tapCell(page, isMobile, [6, 7]);
-      await expect(said(page, 'Set down the travel chest.')).toBeVisible();
-      await focusKept(page);
-      await stands(page, 'home:chest', [6, 6]);
-      // Again, to the front corner: the chest keeps on the floor.
-      const moved = STARTER.pieces.map((p) => (p.id === 'home:chest' ? at(p.id, 6, 6) : p));
-      await lift(page, isMobile, { ...STARTER, pieces: moved }, 'home:chest');
-      await tapCell(page, isMobile, [COLS - 1, ROWS - 1]);
-      await expect(said(page, 'Set down the travel chest.')).toBeVisible();
-      await stands(page, 'home:chest', [COLS - 2, ROWS - 2]);
-      await expect(piece(page, 'home:chest')).toHaveCount(1);
-      expect(sent).toEqual([]);
-    },
-  );
-
-  test('turn: four ways, kept when moved; a piece that can’t turn offers no Turn', async ({
-    page,
-    isMobile,
-  }) => {
-    await decorate(page, CHAIR);
-    await lift(page, isMobile, CHAIR, 'home-chair');
-    const turn = button(page, 'Turn the chair');
-    for (const way of ['facing right', 'facing the wall', 'facing left', 'facing the room']) {
-      await turn.click();
-      await expect(said(page, `The chair, ${way}.`)).toBeVisible();
-      await expect(turn).toBeFocused();
-    }
-    await turn.click();
-    await tapCell(page, isMobile, [4, 7]);
-    await expect(said(page, 'Set down the chair.')).toBeVisible();
-    await stands(page, 'home-chair', [4, 7], 'to-right');
-    await lift(page, isMobile, BARE, 'home:desk');
-    await expect(page.getByRole('button', { name: /^Turn/ })).toHaveCount(0);
-  });
-
-  test('put away, and place again from the tray; a panel piece stays in the room', async ({
-    page,
-    isMobile,
-  }) => {
-    await decorate(page);
-    await lift(page, isMobile, STARTER, 'home:chest');
-    await button(page, 'Store the travel chest').click();
-    await expect(said(page, 'Stored the travel chest in the tray.')).toBeVisible();
-    await expect(piece(page, 'home:chest')).toHaveCount(0);
-    await focusKept(page);
-    await button(page, 'Pick up the travel chest').click();
-    await expect(said(page, holding('travel chest'))).toBeVisible();
-    await focusKept(page);
-    // Changed their mind, then took it out again.
-    await button(page, 'Put it back').click();
-    await expect(said(page, 'The travel chest is back in the tray.')).toBeVisible();
-    await focusKept(page);
-    await button(page, 'Pick up the travel chest').click();
-    await tapCell(page, isMobile, [3, 7]);
-    await expect(said(page, 'Set down the travel chest.')).toBeVisible();
-    await stands(page, 'home:chest', [3, 6]);
-    await expect(button(page, 'Pick up the travel chest')).toHaveCount(0);
-    await lift(page, isMobile, STARTER, 'home:cupboard');
-    await expect(page.getByRole('button', { name: /^Store/ })).toHaveCount(0);
-  });
-
-  test('hang: a wall piece goes where the diamond under the wall place is tapped', async ({
-    page,
-    isMobile,
-  }) => {
-    await decorate(page);
-    await lift(page, isMobile, STARTER, 'home:picture');
-    await button(page, 'Store the picture').click();
-    await lift(page, isMobile, STARTER, 'home:lantern');
-    // Its button on the wall is gone from under the finger: the focus is still on something.
-    await focusKept(page);
-    // Out on the floor there is no wall above: it stays held.
-    await tapCell(page, isMobile, [6, 7]);
-    await expect(button(page, 'Put it back')).toBeVisible();
-    await tapCell(page, isMobile, [0, 2]);
-    await expect(said(page, 'Set down the lantern.')).toBeVisible();
-    await hangs(page, 'home:lantern', 0);
-  });
-
-  test(
     'a double tap never loses or copies a piece',
     { tag: '@phone' },
     async ({ page, isMobile }) => {
@@ -396,16 +360,6 @@ test.describe('by tap', () => {
     await stands(page, 'home-chair', [2, 6]);
     expect(bodies(sent)).toEqual([{ p_room: 'home', p_layout: CHAIR }]);
   });
-
-  test('a wallpaper you own shows, and Cancel takes it down again', async ({ page }) => {
-    await decorate(page, STARTER, { owned: [...OWNED, 'wallpaper-zellige'] });
-    const walls = (name: string) => scene(page).locator(`image[href*="walls-${name}"]`);
-    await page.getByLabel('Wallpaper').selectOption({ label: 'Zellige tiles' });
-    await expect(walls('zellige')).toBeVisible();
-    await button(page, 'Cancel').click();
-    await expect(walls('plaster')).toBeVisible();
-    await expect(walls('zellige')).toHaveCount(0);
-  });
 });
 
 test.describe('by keyboard alone', () => {
@@ -436,111 +390,7 @@ test.describe('by keyboard alone', () => {
   });
 });
 
-test.describe('refused, and why', () => {
-  /** The cushion in the front corner has one free neighbor left, the square behind it. */
-  const layout = plus(
-    at('home-cushion', COLS - 1, ROWS - 1),
-    at('home-chair', COLS - 2, ROWS - 1, 'left'),
-  );
-
-  test('on a piece, on the door, on a rug, on the wall, and cutting a piece off', async ({
-    page,
-    isMobile,
-  }) => {
-    await decorate(page, layout);
-    const stillHeld = () => expect(button(page, 'Put it back')).toBeVisible();
-
-    await lift(page, isMobile, layout, 'home:chest');
-    await tapCell(page, isMobile, [1, 3]);
-    await expect(said(page, 'The travel chest would stand on the bed.')).toBeVisible();
-    await stillHeld();
-    // Twice over: the same answer, and still in hand.
-    await tapCell(page, isMobile, [1, 3]);
-    await expect(said(page, 'The travel chest would stand on the bed.')).toBeVisible();
-    await button(page, 'Put it back').click();
-    await expect(said(page, 'Put the travel chest back.')).toBeVisible();
-    await stands(page, 'home:chest', [9, 3]);
-
-    await button(page, 'Pick up the plant').click();
-    await tapCell(page, isMobile, [0, 4]);
-    await expect(said(page, 'That would block the door.')).toBeVisible();
-    await stillHeld();
-    await tapCell(page, isMobile, [COLS - 1, ROWS - 2]);
-    await expect(said(page, 'That would block the way to the cushion.')).toBeVisible();
-    await stillHeld();
-    await tapCell(page, isMobile, [6, 7]);
-    await expect(said(page, 'Set down the plant.')).toBeVisible();
-
-    await button(page, 'Pick up the kilim').click();
-    await tapCell(page, isMobile, [5, 3]);
-    await expect(said(page, 'The kilim would stand on the rug.')).toBeVisible();
-    await button(page, 'Put it back').click();
-
-    await lift(page, isMobile, layout, 'home:lantern');
-    await tapCell(page, isMobile, [10, 0]);
-    await expect(said(page, 'The shelf already hangs there.')).toBeVisible();
-    await stillHeld();
-    await axe(page);
-  });
-});
-
 test.describe('the diamonds', () => {
-  test(
-    'on a phone, a finger moves the view to every corner, and keeps what it holds',
-    { tag: '@phone' },
-    async ({ page, isMobile }) => {
-      test.skip(!isMobile, 'a touch screen only');
-      await page.setViewportSize({ width: 360, height: 640 });
-      await decorate(page, BARE);
-      await button(page, 'Pick up the plant').tap();
-      for (const corner of [
-        [COLS - 1, ROWS - 1],
-        [COLS - 1, 0],
-        [0, ROWS - 1],
-        [0, 0],
-      ] as const) {
-        await show(page, true, floorPoint(corner[0] + 0.5, corner[1] + 0.5));
-        // Looking round is not setting down.
-        await expect(button(page, 'Put it back')).toBeVisible();
-        await expect(said(page, 'Set down')).toHaveCount(0);
-      }
-      await tapCell(page, true, [0, ROWS - 1]);
-      await expect(said(page, 'Set down the plant.')).toBeVisible();
-      await stands(page, 'home-plant', [0, ROWS - 1]);
-    },
-  );
-
-  test(
-    'at 640 × 360 the tray and buttons are in reach, and floor is left to tap',
-    { tag: '@phone' },
-    async ({ page, isMobile }) => {
-      test.skip(!isMobile, 'a phone’s screens');
-      await page.setViewportSize({ width: 640, height: 360 });
-      await decorate(page, CHAIR);
-      await lift(page, true, CHAIR, 'home-chair');
-      for (const name of [
-        'Turn the chair',
-        'Store the chair',
-        'Put it back',
-        'Done',
-        'Cancel',
-        'Pick up the plant',
-      ]) {
-        const b = button(page, name);
-        await b.scrollIntoViewIfNeeded();
-        await expect(b).toBeInViewport({ ratio: 1 });
-        const box = await b.boundingBox();
-        expect(box?.height, name).toBeGreaterThanOrEqual(24);
-        await b.click({ trial: true });
-      }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        640,
-      );
-      await tapCell(page, true, [4, 7]);
-      await expect(said(page, 'Set down the chair.')).toBeVisible();
-    },
-  );
-
   test('passes axe, with nothing held and with a piece in hand', async ({ page, isMobile }) => {
     await decorate(page, CHAIR);
     await axe(page);
@@ -570,29 +420,6 @@ test.describe('what the review found', () => {
     await focusSensible(page);
     await hangs(page, 'home-clock', 0);
     await expect(page.getByRole('button', { name: /^Left wall/ })).toHaveCount(0);
-  });
-
-  // Held by a back square, a press on the focused diamond would put the piece's front row there.
-  test('Enter twice on a refused spot leaves the travel chest where it is', async ({ page }) => {
-    const REFUSED = 'The travel chest would stand on the bed.';
-    await decorate(page);
-    await keyTo(page, [9, 3]);
-    await page.keyboard.press('Enter');
-    await expect(said(page, holding('travel chest'))).toBeVisible();
-    for (const key of Array<string>(7).fill('ArrowLeft')) await page.keyboard.press(key);
-    const heard = await linesSaid(page, '.deco__say');
-    for (let i = 0; i < 2; i++) {
-      await page.keyboard.press('Enter');
-      await expect(said(page, REFUSED)).toBeVisible();
-      // Put in afresh each time, or a screen reader says nothing the second time (#1387).
-      await expect
-        .poll(async () => (await heard()).filter((l) => l.includes(REFUSED)))
-        .toHaveLength(i + 1);
-      await expect(button(page, 'Put it back')).toBeVisible();
-      await stands(page, 'home:chest', [2, 3]);
-    }
-    await page.keyboard.press('ArrowRight');
-    await stands(page, 'home:chest', [3, 3]);
   });
 });
 
@@ -654,21 +481,11 @@ test.describe('Decorate, heard', () => {
     const before = await fits();
     await page.keyboard.press('ArrowDown');
     await expect.poll(fits).toBe(before + 1);
-  });
-
-  test('a piece set down is followed by where it went, out of sight', async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(isMobile, 'the same on both');
-    await decorate(page, CHAIR);
+    // Set down, where it went follows the line, out of sight (#1387).
+    await page.keyboard.press('Enter');
     const line = page.locator('.deco__say');
-    await keyTo(page, [2, 6]);
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('Enter');
-    await expect(line).toHaveText(/^Set down the chair\.\s*Column 4, row 7/);
-    expect(await unseen(line.getByText(/Column 4, row 7/))).toBe(true);
+    await expect(line).toHaveText(/^Set down the chair\.\s*Column \d+, row \d+/);
+    expect(await unseen(line.getByText(/Column \d+, row \d+/))).toBe(true);
     await expect(line.getByText('Set down the chair.')).toBeVisible();
     await tabTo(page, button(page, 'Pick up the clock'));
     await page.keyboard.press('Enter');

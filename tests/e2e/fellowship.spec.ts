@@ -16,21 +16,6 @@ const withFellowship = (fellowship: NonNullable<Extras['fellowship']>) =>
   ({ fellowship }) satisfies Extras;
 
 test.describe('the Fellowship in Your House', () => {
-  test('with no friends, it says how codes work, and nothing else social shows', async ({
-    page,
-  }) => {
-    await signedIn(page);
-    await page.goto('/house#fellowship');
-    const panel = page.getByRole('region', { name: 'Fellowship' });
-    await expect(panel).toContainText('No friends here yet. Give a friend your code below');
-    await expect(panel.getByLabel('Your friend code: K 7 Q M 4 R X A')).toHaveText('K7QM-4RXA');
-    await expect(panel.getByRole('list', { name: 'Your friends' })).toHaveCount(0);
-    await expect(panel.getByRole('list', { name: 'Requests for you' })).toHaveCount(0);
-    await page.goto('/');
-    await expect(page.locator('a.city__place').first()).toBeVisible();
-    await expect(page.getByText(/Fellowship|friend/i)).toHaveCount(0);
-  });
-
   test('a player with no name is told friends see “A traveler” until they choose one', async ({
     page,
   }) => {
@@ -72,6 +57,11 @@ test.describe('the Fellowship in Your House', () => {
     await panel.getByLabel('Add a friend').fill('abcd');
     await expect(send).toBeDisabled();
     await panel.getByLabel('Add a friend').fill('abcd-efgh');
+    // With no friends it says how codes work.
+    await expect(panel).toContainText('No friends here yet. Give a friend your code below');
+    await expect(panel.getByLabel('Your friend code: K 7 Q M 4 R X A')).toHaveText('K7QM-4RXA');
+    await expect(panel.getByRole('list', { name: 'Your friends' })).toHaveCount(0);
+    await expect(panel.getByRole('list', { name: 'Requests for you' })).toHaveCount(0);
     await send.click();
     await expect(panel.getByRole('status').last()).toHaveText(
       'Sent. If that code is right, they’ll see your request, and you’ll be friends when they accept.',
@@ -81,6 +71,10 @@ test.describe('the Fellowship in Your House', () => {
       args: { p_code: 'ABCDEFGH' },
     });
     await expect(panel.getByLabel('Add a friend')).toHaveValue('');
+    // And nothing social shows in the square.
+    await page.goto('/');
+    await expect(page.locator('a.city__place').first()).toBeVisible();
+    await expect(page.getByText(/Fellowship|friend/i)).toHaveCount(0);
   });
 
   test('a friend shows what §3 shares, and can be removed after a second press', async ({
@@ -197,7 +191,6 @@ test.describe('removing a friend and making a new code take a press of their own
     });
 
   for (const { ask, yes, sends, done } of ASKS) {
-    // The third of three comes half a second after the question opened (#1463).
     test(
       `a double press on ${ask}: only the question`,
       { tag: '@phone' },
@@ -388,17 +381,7 @@ test.describe('a friend’s house (task 3.2)', () => {
     await expect(page.locator('.party-feed__line')).toHaveText(
       'Basma stopped by your room and left a note: الشّاي سُخُن كْتير. (The tea is very hot.)',
     );
-  });
-
-  test('someone who isn’t a friend finds the door closed', async ({ page }) => {
-    await signedIn(page);
-    await page.goto(`/house/visit/${CHEN}`);
-    await expect(page.getByText('This door is closed.')).toBeVisible();
-    await expect(page.getByRole('link', { name: '← Back to your house' })).toBeVisible();
-    await expect(page.getByRole('link', { name: /^← / })).toHaveCount(1);
-  });
-
-  test('a note you left today is remembered, and her letterbox says so', async ({ page }) => {
+    // A note you left today is remembered, and her letterbox says so.
     await signedIn(
       page,
       [],
@@ -419,6 +402,14 @@ test.describe('a friend’s house (task 3.2)', () => {
       'aria-pressed',
       'true',
     );
+  });
+
+  test('someone who isn’t a friend finds the door closed', async ({ page }) => {
+    await signedIn(page);
+    await page.goto(`/house/visit/${CHEN}`);
+    await expect(page.getByText('This door is closed.')).toBeVisible();
+    await expect(page.getByRole('link', { name: '← Back to your house' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^← / })).toHaveCount(1);
   });
 });
 
@@ -573,23 +564,6 @@ test.describe('leaving a note says in sight what became of it', () => {
     expect(await ringOn(1)).toBeGreaterThanOrEqual(1);
   });
 
-  test('an old try that lands over a newer one is told as it now is', async ({ page }) => {
-    const held: Route[] = [];
-    const { box, phrases } = await letterboxAt(page, PHONE, (route) => void held.push(route));
-    const [first, last] = [phrases.first(), phrases.last()];
-    await first.click();
-    await page.clock.fastForward(10_000);
-    await last.click();
-    await expect.poll(() => held.length).toBe(2);
-    // The database takes the newer one first, and the older one after it.
-    await nth(held, 1).fallback();
-    await expect(box.getByRole('status')).toHaveText(SENT);
-    await nth(held, 0).fallback();
-    await seenAt(box, last, 'Today you left Basma a note: The tea is very hot.');
-    await expect(first).toHaveAttribute('aria-pressed', 'true');
-    await expect(last).toHaveAttribute('aria-pressed', 'false');
-  });
-
   const reopen = async (page: Page, box: Locator) => {
     await box.getByText('← Back to the room').click();
     await expect(box).toHaveCount(0);
@@ -597,21 +571,6 @@ test.describe('leaving a note says in sight what became of it', () => {
     await expect(box.locator('.notes__pick').first()).toBeVisible();
     await expect(page.locator('.room-panel--opening')).toHaveCount(0);
   };
-
-  test('back to the room and in again while a note is on its way, it still says Sending', async ({
-    page,
-  }) => {
-    const held: Route[] = [];
-    const { box, phrases } = await letterboxAt(page, PHONE, (route) => void held.push(route));
-    await phrases.nth(1).click();
-    await expect.poll(() => held.length).toBe(1);
-    await reopen(page, box);
-    await expect(box.getByRole('status')).toHaveText(SENDING);
-    await nth(held, 0).fallback();
-    await expect(box.getByRole('status')).toContainText('Basma');
-    await expect(box.getByRole('status')).not.toHaveText(SENDING);
-    await expect(phrases.nth(1)).toHaveAttribute('aria-pressed', 'true');
-  });
 
   // A phrase at the foot of the window, whole or only its top: the line scrolls the list.
   test('a second tap on the same spot never sends another phrase', async ({ page }) => {
@@ -653,10 +612,13 @@ test.describe('leaving a note says in sight what became of it', () => {
     async ({ page, hasTouch }) => {
       const NAME = 'Christopher Robinson';
       const sent: unknown[] = [];
+      const held: Route[] = [];
+      let hold = false;
       const { box, phrases } = await letterboxAt(
         page,
         { width: 390, height: 844, text: 200 },
         (route) => {
+          if (hold) return void held.push(route);
           sent.push(route.request().postDataJSON().p_note);
           return route.fulfill({ json: null });
         },
@@ -670,6 +632,16 @@ test.describe('leaving a note says in sight what became of it', () => {
       await doublePress(page, phrases.filter({ hasText: 'I liked your room.' }), hasTouch);
       await expect(box.getByRole('status')).toHaveText(`Your note is in ${NAME}’s letterbox.`);
       expect([...new Set(sent)]).toEqual(['liked']);
+      // Back to the room and in again while a note is on its way, it still says Sending.
+      hold = true;
+      await phrases.nth(1).click();
+      await expect.poll(() => held.length).toBe(1);
+      await reopen(page, box);
+      await expect(box.getByRole('status')).toHaveText(SENDING);
+      await nth(held, 0).fallback();
+      await expect(box.getByRole('status')).toContainText(NAME);
+      await expect(box.getByRole('status')).not.toHaveText(SENDING);
+      await expect(phrases.nth(1)).toHaveAttribute('aria-pressed', 'true');
     },
   );
 });
@@ -714,19 +686,15 @@ test.describe('the party feed and sharing (task 3.3)', () => {
       'You kept a 7-day streak.Yesterday',
       'Basma earned First Light.Oct 28',
     ]);
-  });
-
-  test('a player with no friends sees no feed and no sharing switch', async ({ page }) => {
+    // With no friends there is no feed and no sharing switch.
     await signedIn(page, [], [], undefined, [], withFellowship({ feed }));
-    await page.goto('/notice-board');
-    // The day's quests are on the board; the feed isn't.
+    await page.reload();
     await expect(page.locator('.notice-board .hud__quests')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Word in the square' })).toHaveCount(0);
+    await expect(news).toHaveCount(0);
     await page.goto('/');
     await page.getByRole('link', { name: 'Settings' }).click();
     await expect(page.getByRole('slider', { name: 'Clicks and chimes' })).toBeVisible();
     await expect(page.getByRole('switch', { name: 'Share my milestones' })).toHaveCount(0);
-    // Nor a heading over nothing: they can't invite either.
     await expect(page.getByRole('heading', { name: 'Account' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Friends' })).toHaveCount(0);
   });

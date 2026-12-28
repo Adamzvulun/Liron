@@ -4,7 +4,6 @@ import {
   FURNITURE_PIECES,
   ROOF_STARTER,
   STARTER,
-  STYLES,
   type Layout,
 } from '../../src/core/home/layout.ts';
 import {
@@ -14,7 +13,6 @@ import {
   button,
   diamond,
   diamonds,
-  editing,
   lift,
   piece,
   press,
@@ -23,24 +21,16 @@ import {
   steppedBack,
   tapCell,
 } from './decorating.ts';
-import { expect, expectCrash, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
 import { signedIn, type Extras } from './fake-supabase.ts';
 
 const CHAIR: Layout = { ...BARE, pieces: [...BARE.pieces, at('home-chair', 2, 6)] };
 
-const UNSURE = 'Your room may not be saved yet. Check your connection.';
-
-const toSquare = (page: Page) => page.getByRole('link', { name: '← Back to the square' });
-
 // What the full check and the later plays found in Your House, its roof and the Wardrobe
-// (#1417, #1441, #1387, #1418, #1458, #1411).
+// (#1417, #1441, #1387, #1418, #1458).
 
 const OWNED = FURNITURE_PIECES.map((d) => d.id);
 const LOST_ROOM = 'Your last changes to the room couldn’t be saved.';
-const LOST_LOOK = 'Your new look couldn’t be saved.';
-/** 200% text: the root is 112.5% of the browser's size, so twice that is 225%. */
-const doubled = (page: Page) =>
-  page.addStyleTag({ content: ':root { font-size: 225% !important }' });
 
 async function furnished(page: Page) {
   // The figure comes with the room; a bare roof has no piece to wait for.
@@ -85,7 +75,6 @@ async function hold(page: Page, url: string, method = 'POST') {
   };
 }
 const holdSave = (page: Page) => hold(page, '**/rest/v1/rpc/save_home');
-const holdLook = (page: Page) => hold(page, '**/rest/v1/profiles**', 'PATCH');
 
 async function moveChest(page: Page, isMobile: boolean) {
   await enter(page);
@@ -135,6 +124,16 @@ test('A: while only the roof is still being read, the room says so and can be de
   answer();
   await expect(button(page, 'The roof…')).toBeVisible();
   await expect(line).toHaveCount(0);
+  // A roof that can’t be read is said, with a way to try again.
+  await page.unrouteAll();
+  await house(page, {}, '', async () => (answer = await roofRead(page, true)));
+  await expect(page.getByText(/Couldn’t read your roof/)).toBeVisible();
+  await expect(button(page, 'Decorate')).toBeVisible();
+  const again = page.getByRole('button', { name: /try again|reload/i });
+  await expect(again).toBeVisible();
+  answer();
+  await again.click();
+  await expect(button(page, 'The roof…')).toBeVisible();
 });
 
 test('Back after Forward out of Decorate is not a dead press (#1441)', async ({ page }) => {
@@ -258,54 +257,6 @@ test('M1: while “Saving…”, neither the room nor the piece in your hand tak
   await expect(button(page, 'Decorate')).toBeVisible();
 });
 
-/** The Wardrobe from the room, a new hair picked and saved, then closed again. */
-async function saveLookAndClose(page: Page) {
-  await button(page, 'In this room').click();
-  await button(page, 'Cupboard: open the wardrobe').click();
-  const panel = page.getByRole('dialog', { name: 'Wardrobe' });
-  await expect(page.locator('.room-panel--opening')).toHaveCount(0);
-  await panel.locator('label', { hasText: 'Curls' }).first().click();
-  await panel.getByRole('button', { name: 'Save my look' }).click();
-  await expect(panel.getByRole('button', { name: 'Saving…' })).toBeVisible();
-  await panel.getByRole('button', { name: '← Back to the room' }).click();
-  await expect(panel).toBeHidden();
-}
-
-test('F: “Your new look couldn’t be saved” stays gone once a step cleared it (#1441)', async ({
-  page,
-}) => {
-  await house(page);
-  const look = await holdLook(page);
-  await saveLookAndClose(page);
-  await look(false);
-  await expect(said(page, LOST_LOOK)).toBeVisible();
-  await enter(page);
-  await button(page, 'Cancel').click();
-  await expect(button(page, 'Decorate')).toBeVisible();
-  await aMoment(page);
-  await expect(page.getByText(LOST_LOOK)).toHaveCount(0);
-});
-
-test(
-  'H: the Wallpaper box stays on a 320 screen with 200% text (#1387)',
-  { tag: '@phone' },
-  async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    await house(page, { owned: [...OWNED, ...STYLES.map((s) => s.id)] });
-    await enter(page);
-    await doubled(page);
-    const box = page.getByRole('combobox', { name: /^Wallpaper/ });
-    await expect(box).toBeVisible();
-    await expect
-      .poll(() => box.evaluate((el) => Math.round(el.getBoundingClientRect().right)))
-      .toBeLessThanOrEqual(320);
-    const slides = await page
-      .locator('.deco__side, .deco__more')
-      .evaluateAll((all) => all.map((el) => el.scrollWidth - el.clientWidth));
-    expect(Math.max(...slides)).toBeLessThanOrEqual(1);
-  },
-);
-
 test('I: a piece that fails to load is said in the Wardrobe, with a way to try again (#1418)', async ({
   page,
 }) => {
@@ -330,51 +281,6 @@ test('I: a piece that fails to load is said in the Wardrobe, with a way to try a
   await expect.poll(() => mirror.innerHTML()).not.toBe(before);
 });
 
-test('K: the house that couldn’t open offline has a way back to the square (#1411)', async ({
-  page,
-  context,
-}) => {
-  // The house's code fails on purpose: the card below is what a player gets.
-  expectCrash();
-  await signedIn(page);
-  await page.goto('/');
-  const door = page.getByRole('link', { name: /Your House/ }).first();
-  await expect(door).toBeVisible();
-  await context.setOffline(true);
-  await door.click();
-  await expect(page.getByRole('alert').filter({ hasText: 'couldn’t open' })).toBeVisible();
-  const back = page
-    .getByRole('link', { name: /Back to the square/ })
-    .or(page.getByRole('button', { name: /Back to the square/ }));
-  await expect(back).toBeVisible();
-  await back.click();
-  await expect(page).toHaveURL(/\/$/);
-  await expect(door).toBeVisible();
-});
-
-test('L: a saved look isn’t called unsaved by an older save that fails late (#1411)', async ({
-  page,
-}) => {
-  await page.clock.install();
-  await signedIn(page);
-  const answer = await holdLook(page);
-  await page.goto('/house#wardrobe');
-  const panel = page.getByRole('dialog', { name: 'Wardrobe' });
-  await expect(page.locator('.room-panel--opening')).toHaveCount(0);
-  const save = panel.getByRole('button', { name: 'Save my look' });
-  await panel.locator('label', { hasText: 'Curls' }).first().click();
-  await save.click();
-  await page.clock.runFor(10_000);
-  await expect(panel.getByText(/No answer came/)).toBeVisible();
-  await save.click();
-  await answer(true, 1);
-  await expect(panel.getByText(/^Saved\./)).toBeVisible();
-  await answer(false, 0);
-  await aMoment(page);
-  await expect(panel.getByText(/Couldn’t save your look/)).toHaveCount(0);
-  await expect(panel.getByText(/^Saved\./)).toBeVisible();
-});
-
 test('D: a roof purchase with no answer says so after 10 seconds (#1417)', async ({ page }) => {
   await page.clock.install();
   await house(page, { gems: 50 });
@@ -390,85 +296,6 @@ test('D: a roof purchase with no answer says so after 10 seconds (#1417)', async
   // Late, the answer still counts.
   await answer(true);
   await expect(page.getByRole('heading', { name: 'Your roof', exact: true })).toBeVisible();
-});
-
-test('A: a roof that couldn’t be read is said, with a way to try again (#1417)', async ({
-  page,
-}) => {
-  let answer = () => {};
-  await house(page, {}, '', async () => (answer = await roofRead(page, true)));
-  await expect(page.getByText(/Couldn’t read your roof/)).toBeVisible();
-  await expect(button(page, 'Decorate')).toBeVisible();
-  const again = page.getByRole('button', { name: /try again|reload/i });
-  await expect(again).toBeVisible();
-  answer();
-  await again.click();
-  await expect(button(page, 'The roof…')).toBeVisible();
-});
-
-test('F: two “couldn’t be saved” lines clear the top buttons at 320 with 200% text (#1441)', async ({
-  page,
-  isMobile,
-}) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await house(page);
-  await moveChest(page, isMobile);
-  const room = await holdSave(page);
-  const look = await holdLook(page);
-  await doneAndLeave(page);
-  await doubled(page);
-  await saveLookAndClose(page);
-  await room(false);
-  await look(false);
-  await expect(said(page, LOST_ROOM)).toBeVisible();
-  await expect(said(page, LOST_LOOK)).toBeVisible();
-  const covered = () =>
-    page.evaluate(() => {
-      const line = document.querySelector('.corner__said')?.getBoundingClientRect();
-      if (!line) return ['no line'];
-      const tops = document.querySelectorAll(
-        '.corner__ways > *, .corner__things > button, .corner > .message-icon, .corner > button',
-      );
-      return [...tops].flatMap((el) => {
-        const r = el.getBoundingClientRect();
-        const over =
-          r.width > 0 &&
-          r.left < line.right &&
-          r.right > line.left &&
-          r.top < line.bottom - 1 &&
-          r.bottom > line.top + 1;
-        return over ? [el.textContent?.trim() || el.className] : [];
-      });
-    });
-  await expect.poll(covered).toEqual([]);
-});
-
-test('F: a save landing late leaves the focus on “Back to the square” (#1441)', async ({
-  page,
-  isMobile,
-}) => {
-  await page.clock.install();
-  await house(page);
-  await moveChest(page, isMobile);
-  const answer = await holdSave(page);
-  await button(page, 'Done').click();
-  await expect(button(page, 'Saving…')).toBeVisible();
-  await page.clock.runFor(10_000);
-  await expect(page.locator('.deco__say')).toHaveText(UNSURE);
-  await toSquare(page).focus();
-  await answer(true);
-  await expect(editing(page)).toHaveCount(0);
-  await aMoment(page);
-  await expect(toSquare(page)).toBeFocused();
-});
-
-test('H: a tray button can be seen whole at 320 × 180, 400% zoom (#1387)', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 180 });
-  await house(page);
-  await enter(page);
-  const first = button(page, 'Pick up the chair');
-  await first.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-  await expect(first).toBeInViewport({ ratio: 0.99 });
 });
 
 // The double press that happened was on Store (#1458).

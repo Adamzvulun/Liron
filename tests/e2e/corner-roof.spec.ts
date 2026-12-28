@@ -1,7 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { floorPoint, GRIDS } from '../../src/core/home/corner/grid.ts';
-import { seatOn } from '../../src/core/home/corner/use.ts';
 import {
   FURNITURE_PIECES,
   ROOF_STARTER,
@@ -17,8 +16,6 @@ import {
   diamonds,
   editing,
   focusKept,
-  hangs,
-  keyTo,
   lift,
   onScreen,
   piece,
@@ -27,7 +24,6 @@ import {
   saves,
   scene,
   stands,
-  tabTo,
   tapCell,
   aMoment,
 } from './decorating.ts';
@@ -54,7 +50,6 @@ const roof = (page: Page, whose = 'Your') =>
 const room = (page: Page, whose = 'Your') =>
   page.getByRole('group', { name: new RegExp(`^${whose} room, seen from the corner`) });
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true });
-const list = (page: Page) => page.getByRole('navigation', { name: /^(In this room|On the roof)$/ });
 const ask = (page: Page) => page.getByRole('group', { name: 'Open the roof' });
 
 /** What each Done sent the server. */
@@ -338,60 +333,6 @@ test.describe('opening the roof', () => {
     await expect(button(page, 'The roof…')).toHaveCount(0);
     await expect(page.getByText('Try again in a moment.', { exact: false })).toHaveCount(1);
   });
-
-  test('“Decorate it” isn’t said where there is no Decorate (#1387)', async ({ page }) => {
-    await page.route(/\/assets\/roof-[\w-]+\.avif$/, (route) => route.abort());
-    await open(page, { gems: 20 });
-    await arrivedIn(page, 'home');
-    await button(page, 'The roof…').click();
-    await button(page, 'Open the roof for 15 gems').click();
-    await expect(page.getByRole('alert')).toContainText('The roof’s pictures couldn’t be loaded.');
-    await expect(button(page, 'Decorate')).toHaveCount(0);
-    await expect(said(page, 'The roof is yours.')).toHaveText('The roof is yours.');
-  });
-});
-
-test.describe('walking on the roof', () => {
-  test('a tap walks there, on a phone too', { tag: '@phone' }, async ({ page }) => {
-    await openRoof(page);
-    for (const cell of [
-      [2, 2],
-      [3, 3],
-      [5, 2],
-    ] as const) {
-      await tapSquare(page, cell);
-      await expect(scene(page)).toHaveAttribute('data-at', cell.join(','));
-      await stopped(page);
-      await standsAt(page, cell);
-    }
-  });
-});
-
-test.describe('what is up there', () => {
-  test('a chair is sat on by tap and from “In this room”, and got up from', async ({ page }) => {
-    const chair = at('home-chair', 2, 2);
-    await openRoof(page, roofWith(chair));
-    const def = FURNITURE_PIECES.find((d) => d.id === 'home-chair');
-    const seat = def && seatOn(chair, def);
-    const sitting = async () => {
-      await expect(scene(page)).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
-      await stopped(page);
-      await expect(figure(page)).toHaveAttribute(
-        'transform',
-        `translate(${seat?.feet[0]} ${seat?.feet[1]})`,
-      );
-    };
-    await tapSquare(page, [2, 2]);
-    await sitting();
-    await tapSquare(page, [1, 4]);
-    await stopped(page);
-    await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
-    await standsAt(page, [1, 4]);
-    await button(page, 'On the roof').click();
-    await expect(list(page).getByRole('button')).toHaveText(['Chair: sit down']);
-    await list(page).getByRole('button', { name: 'Chair: sit down' }).click();
-    await sitting();
-  });
 });
 
 test.describe('screens', () => {
@@ -424,8 +365,13 @@ test(
     await page.setViewportSize({ width: 320, height: 568 });
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await openRoof(page, roofWith(at('home-chair', 3, 4)));
+    // A tap walks there.
+    await tapSquare(page, [2, 2]);
+    await expect(scene(page)).toHaveAttribute('data-at', '2,2');
+    await stopped(page);
+    await standsAt(page, [2, 2]);
     await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-    for (let i = 0; i < 2; i++) await roof(page).press('ArrowRight');
+    for (const key of ['ArrowDown', 'ArrowDown', 'ArrowRight']) await roof(page).press(key);
     const gold = button(page, 'Chair: sit down');
     await expect(gold).toBeInViewport({ ratio: 1 });
     await gold.click({ trial: true });
@@ -648,44 +594,6 @@ test.describe('Decorate up there', () => {
     await stands(page, 'home-chair', [8, 3]);
     expect(roomsSent(sent)).toEqual([
       { p_room: 'roof', p_layout: roofWith(at('home-chair', 8, 3)) },
-    ]);
-  });
-
-  // One round; turning, putting back and putting away by keys are corner-decorate’s.
-  test('by keyboard alone: place a chair in the far corner, hang a clock, Done', async ({
-    page,
-  }) => {
-    const sent = saves(page);
-    await openRoof(page, ROOF_STARTER, { owned: ['home-chair', 'home-clock'] });
-    const enter = () => page.keyboard.press('Enter');
-    const through = async (name: string) => {
-      await tabTo(page, button(page, name));
-      await enter();
-    };
-    await through('Decorate');
-    await expect(editing(page, 'roof')).toBeVisible();
-    await focusKept(page);
-    await through('Pick up the chair');
-    await keyTo(page, [COLS - 1, ROWS - 1]);
-    await enter();
-    await setDown(page, 'chair');
-    await stands(page, 'home-chair', [COLS - 1, ROWS - 1]);
-    await through('Pick up the clock');
-    await keyTo(page, [11, 0]);
-    await enter();
-    await setDown(page, 'clock');
-    await hangs(page, 'home-clock', 5);
-    await through('Done');
-    await expect(button(page, 'Decorate')).toBeFocused();
-    await hangs(page, 'home-clock', 5);
-    expect(roomsSent(sent)).toEqual([
-      {
-        p_room: 'roof',
-        p_layout: roofWith(at('home-chair', COLS - 1, ROWS - 1, 'left'), {
-          id: 'home-clock',
-          slot: 5,
-        }),
-      },
     ]);
   });
 

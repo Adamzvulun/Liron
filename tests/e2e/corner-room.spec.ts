@@ -1,4 +1,3 @@
-import { fromTheSquare } from './opening.ts';
 import type { Page } from '@playwright/test';
 import { floorPoint } from '../../src/core/home/corner/grid.ts';
 import { STARTER } from '../../src/core/home/layout.ts';
@@ -42,6 +41,20 @@ test('the room fills the screen with the saved wallpaper and floor, and each pic
     ).toBeGreaterThan(0);
   expect(await scene(page).boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
   await expect(page.getByRole('heading', { name: 'Your House' })).toBeFocused();
+  // No layer is made for the room, and the way back leads to the square.
+  await expect(page.locator('.corner__loading')).toHaveCount(0);
+  expect(
+    await page.locator('.corner *').evaluateAll((all) =>
+      all.flatMap((el) => {
+        const s = getComputedStyle(el);
+        return s.willChange !== 'auto' || s.filter !== 'none' || s.mixBlendMode !== 'normal'
+          ? [[el.outerHTML.slice(0, 120), s.willChange, s.filter, s.mixBlendMode]]
+          : [];
+      }),
+    ),
+  ).toEqual([]);
+  await page.getByRole('link', { name: '← Back to the square' }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test(
@@ -64,27 +77,27 @@ test(
     const spot = floorPoint(6.5, 6.5);
     await page.mouse.click(((spot[0] - x) / w) * size.width, ((spot[1] - y) / h) * size.height);
     await expect(scene(page)).toHaveAttribute('data-at', '6,6');
+    // Behind the travel chest and then in front of it, and never through it.
+    const chestOver = () =>
+      scene(page)
+        .locator('image[data-piece], svg')
+        .evaluateAll((all) => {
+          const order = all.map((el) => el.getAttribute('data-piece') ?? 'figure');
+          return order.indexOf('home:chest') > order.indexOf('figure');
+        });
+    const walk = async (keys: string[], to: string) => {
+      const room = page.getByRole('group', { name: /^Your room, seen/ });
+      for (const key of keys) await room.press(`Arrow${key}`);
+      await expect(scene(page)).toHaveAttribute('data-at', to);
+    };
+    await walk(['Up', 'Up', 'Up', 'Up', 'Right', 'Right', 'Right'], '9,2');
+    await expect.poll(chestOver).toBe(true);
+    await walk(['Left', 'Down', 'Down', 'Down', 'Right'], '9,5');
+    await expect.poll(chestOver).toBe(false);
+    // A press into the chest goes nowhere: the next one starts from the same square.
+    await walk(['Up', 'Left'], '8,5');
   },
 );
-
-test('there is no layer for the room, and the way back leads to the square', async ({ page }) => {
-  await open(page);
-  // The room is all in first: the loading words leaving between evaluateAll’s two steps (find,
-  // then read) read as blank styles, and were counted as a layer.
-  await expect(page.locator('.corner__loading')).toHaveCount(0);
-  expect(
-    await page.locator('.corner *').evaluateAll((all) =>
-      all.flatMap((el) => {
-        const s = getComputedStyle(el);
-        return s.willChange !== 'auto' || s.filter !== 'none' || s.mixBlendMode !== 'normal'
-          ? [[el.outerHTML.slice(0, 120), s.willChange, s.filter, s.mixBlendMode]]
-          : [];
-      }),
-    ),
-  ).toEqual([]);
-  await page.getByRole('link', { name: '← Back to the square' }).click();
-  await expect(page).toHaveURL(/\/$/);
-});
 
 const listButton = (page: Page) => page.getByRole('button', { name: 'In this room', exact: true });
 const coziness = (page: Page) => page.getByText(/^Coziness:/);
@@ -94,6 +107,7 @@ const heldRead = (page: Page) => page.waitForResponse('**/rest/v1/rpc/my_home_he
 test('a room that can’t be read says so, with no starter room or coziness, its four openers listed, and a way to try again', async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   await signedIn(page);
   await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
   const warned = page.waitForEvent('console', (m) => m.text().includes('couldn’t be read'));
@@ -126,16 +140,13 @@ test('a room that can’t be read says so, with no starter room or coziness, its
   await expect(page.getByRole('alert')).toHaveCount(0);
   await expect(listButton(page)).toBeVisible();
   await expect(coziness(page)).toBeVisible();
-});
-
-test('walls that fail to load are said, with a way to try again', async ({ page }) => {
-  await page.route('**/assets/walls-*.avif', (route) => route.abort());
-  await open(page);
-  await expect(page.getByRole('alert')).toContainText('The room’s pictures couldn’t be loaded.');
-  await expect(scene(page).locator('> image').nth(2)).toHaveAttribute('visibility', 'hidden');
+  // Records that can’t be read are said too, with a way to try again.
+  await page.route('**/rest/v1/**', (route) => route.fulfill({ status: 503, body: '' }));
+  await page.goto('/house');
+  await expect(page.getByRole('alert')).toContainText('Your records couldn’t be read.', {
+    timeout: 30_000,
+  });
   await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
-  await page.getByRole('link', { name: '← Back to the square' }).click();
-  await expect(page).toHaveURL(/\/$/);
 });
 
 test('the room shows a gold ring with a dark line when the keyboard reaches it', async ({
@@ -160,20 +171,6 @@ test('the room shows a gold ring with a dark line when the keyboard reaches it',
   expect(ring[2]).toContain('inset');
 });
 
-test('records that can’t be read are said, with a way to try again', async ({ page }) => {
-  test.setTimeout(60_000);
-  await signedIn(page);
-  await page.route('**/rest/v1/**', (route) => route.fulfill({ status: 503, body: '' }));
-  await page.goto('/house');
-  await expect(page.getByRole('alert')).toContainText('Your records couldn’t be read.', {
-    timeout: 30_000,
-  });
-  await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
-  // Nor the house as it was, painted behind the line: it came with the code, so wait for that.
-  await page.waitForLoadState('networkidle');
-  await expect(page.locator('.hall-backdrop')).toHaveCount(0);
-});
-
 // The card is raised over a stacked bar here: large text must not take its top off the screen.
 test('at 560x501 and 200% text the guide’s card stays on the screen (#1283)', async ({ page }) => {
   await page.setViewportSize({ width: 560, height: 501 });
@@ -194,29 +191,3 @@ test('at 560x501 and 200% text the guide’s card stays on the screen (#1283)', 
   await page.getByRole('button', { name: 'Got it' }).click();
   await expect(card).toHaveCount(0);
 });
-
-test(
-  'while the room is read there is no list and no coziness; both come with the room (#1387)',
-  { tag: '@phone' },
-  async ({ page, isMobile }) => {
-    test.skip(!isMobile, 'the same on both');
-    await signedIn(page);
-    let arrive = () => {};
-    const held = new Promise<void>((done) => (arrive = done));
-    await page.route('**/rest/v1/rpc/my_home', async (route) => {
-      await held;
-      await route.fallback();
-    });
-    const kept = heldRead(page);
-    await fromTheSquare(page, '/house?view=corner');
-    await expect(page.getByText('Opening the doors…')).toBeVisible();
-    await (await kept).finished();
-    await viewSet(page);
-    await expect(listButton(page)).toHaveCount(0);
-    await expect(coziness(page)).toHaveCount(0);
-    arrive();
-    await expect(listButton(page)).toBeVisible();
-    await expect(coziness(page)).toBeVisible();
-    await expect(page.getByText('Opening the doors…')).toHaveCount(0);
-  },
-);

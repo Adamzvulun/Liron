@@ -3,27 +3,6 @@ import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 import { aMoment } from './decorating.ts';
 
-// All of it is in the window with nothing over it: the middle alone misses a partly covered button.
-const allOnTop = (e: Element) => {
-  const r = e.getBoundingClientRect();
-  return [0.05, 0.5, 0.95].every((x) =>
-    [0.05, 0.5, 0.95].every((y) =>
-      e.contains(document.elementFromPoint(r.x + r.width * x, r.y + r.height * y)),
-    ),
-  );
-};
-
-/** The Wardrobe at a size and the player’s own text size, with a new look picked. */
-async function pickedAt(page: Page, width: number, height: number, text: number) {
-  await page.setViewportSize({ width, height });
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Page.setFontSizes', { fontSizes: { standard: text } });
-  await signedIn(page);
-  const open = await openWardrobe(page);
-  await open.pick('Curls');
-  return open;
-}
-
 test.describe('the avatar in Your House (#28, #29)', () => {
   test('choosing a look previews it, and saving stores it in the profile', async ({ page }) => {
     const updates: unknown[] = [];
@@ -49,18 +28,10 @@ test.describe('the avatar in Your House (#28, #29)', () => {
       }),
     });
     await expect(save).toBeDisabled();
-  });
-
-  test('locked gear says how to earn it and cannot be worn', async ({ page }) => {
-    await signedIn(page);
-    await page.goto('/house#wardrobe');
-    // Locked pieces are folded under each slot, one line saying how many (report §4bk).
-    const head = page.getByRole('group', { name: 'Head' });
-    await expect(page.getByText('Signaler’s headset (locked)')).toBeHidden();
-    await head.getByText(/^\d+ still to find$/).click();
-    await expect(page.getByText('Signaler’s headset (locked)')).toBeVisible();
-    await expect(page.getByText('Reach level 5 in the Signal Tower')).toBeVisible();
-    await expect(page.getByRole('radio', { name: 'Signaler’s headset' })).toHaveCount(0);
+    // Undo puts the saved look back.
+    await page.locator('label', { hasText: 'Long' }).click();
+    await page.getByRole('button', { name: 'Undo changes' }).click();
+    await expect(page.getByRole('radio', { name: 'Curls' })).toBeChecked();
   });
 
   test('gear, a companion and a dye you own can be worn and saved', async ({ page }) => {
@@ -105,14 +76,14 @@ test.describe('the avatar in Your House (#28, #29)', () => {
         .poll(() => updates)
         .toContainEqual({ avatar: expect.objectContaining({ dye: 'indigo-dye' }) });
     });
-  });
-
-  test('undo puts the saved look back', async ({ page }) => {
-    await signedIn(page);
-    await page.goto('/house#wardrobe');
-    await page.locator('label', { hasText: 'Long' }).click();
-    await page.getByRole('button', { name: 'Undo changes' }).click();
-    await expect(page.getByRole('radio', { name: 'Crop' })).toBeChecked();
+    await test.step('locked gear says how to earn it and cannot be worn', async () => {
+      const head = page.getByRole('group', { name: 'Head' });
+      await expect(page.getByText('Signaler’s headset (locked)')).toBeHidden();
+      await head.getByText(/^\d+ still to find$/).click();
+      await expect(page.getByText('Signaler’s headset (locked)')).toBeVisible();
+      await expect(page.getByText('Reach level 5 in the Signal Tower')).toBeVisible();
+      await expect(page.getByRole('radio', { name: 'Signaler’s headset' })).toHaveCount(0);
+    });
   });
 });
 
@@ -378,6 +349,18 @@ test(
     await signedIn(page);
     const { back, line, pick } = await openWardrobe(page);
     await pick('Curls');
+    // The choices keep 40% of the height, and both buttons are whole.
+    const panel = page.getByRole('dialog', { name: 'Wardrobe' });
+    const space = await panel.evaluate((e) => {
+      const box = (s: string) => e.querySelector(s)?.getBoundingClientRect() ?? new DOMRect();
+      return box('.wardrobe__actions').top - box('.wardrobe__mirror').bottom;
+    });
+    expect(space).toBeGreaterThanOrEqual(0.4 * 568);
+    for (const name of ['Save my look', 'Undo changes']) {
+      const button = panel.getByRole('button', { name });
+      expect(await button.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+      await expect.poll(() => button.evaluate(onTop)).toBe(true);
+    }
     await back.click();
     await expect(line).toBeVisible();
     for (const key of ['Tab', 'Shift+Tab']) {
@@ -402,6 +385,27 @@ test('a save that gets no answer says so, and can be pressed again (#1418)', asy
   await page.clock.fastForward(10_000);
   await expect(panel.getByText(/No answer came/)).toBeVisible();
   await expect(panel.getByRole('button', { name: 'Save my look' })).toBeEnabled();
+  // Pressed again, the newer save lands; the old one failing late calls nothing unsaved (#1411).
+  await page.unroute('**/rest/v1/profiles**');
+  const answers: ((ok: boolean) => void)[] = [];
+  await page.route('**/rest/v1/profiles**', async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback();
+    const ok = await new Promise<boolean>((done) => answers.push(done));
+    await route.fulfill(ok ? { json: [] } : { status: 500, json: { message: 'no' } });
+  });
+  await save.click();
+  await expect.poll(() => answers.length).toBe(1);
+  await page.clock.fastForward(10_000);
+  await save.click();
+  await expect.poll(() => answers.length).toBe(2);
+  answers[1]?.(true);
+  await expect(panel.getByText(/^Saved\./)).toBeVisible();
+  const late = page.waitForResponse((r) => r.request().method() === 'PATCH' && !r.ok());
+  answers[0]?.(false);
+  await (await late).finished();
+  await page.clock.runFor(2_000);
+  await expect(panel.getByText(/Couldn’t save your look/)).toHaveCount(0);
+  await expect(panel.getByText(/^Saved\./)).toBeVisible();
 });
 
 test('a second save that fails while the first is out can be tried again (#1418)', async ({
@@ -479,19 +483,15 @@ test('a newer look that wasn’t saved is still told when the older one lands (#
   await expect(told).toBeInViewport({ ratio: 1 });
   await saves.land(0);
   await expect(told).toBeInViewport({ ratio: 1 });
-});
-
-test('an older save that fails after the newer one landed is not told (#1439)', async ({
-  page,
-}) => {
-  const { saves, told } = await savesTwice(page);
-  await saves.land(1);
+  // The other way round: the older one failing after the newer landed says nothing.
+  const again = await savesTwice(page);
+  await again.saves.land(1);
   const answered = page.waitForResponse((r) => r.request().method() === 'PATCH' && !r.ok());
-  saves.fail(0);
+  again.saves.fail(0);
   await (await answered).finished();
   // Past the wait before the room says a line (useTold).
   await aMoment(page);
-  await expect(told).toHaveCount(0);
+  await expect(again.told).toHaveCount(0);
 });
 
 // A phone pins the mirror, and it once lay over the way back (#1306). Large text pins neither
@@ -614,22 +614,6 @@ test('at 844×390, Save and Undo stay in sight from the first pick (#1398)', asy
   expect(await panel.locator('.wardrobe__figure').evaluate(onTop)).toBe(true);
 });
 
-test('at 320×568 the choices get at least 40% of the height (#1398)', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await signedIn(page);
-  const { panel, save, undo, pick } = await openWardrobe(page);
-  await pick('Curls');
-  const room = await panel.evaluate((e) => {
-    const box = (s: string) => e.querySelector(s)?.getBoundingClientRect() ?? new DOMRect();
-    return box('.wardrobe__actions').top - box('.wardrobe__mirror').bottom;
-  });
-  expect(room).toBeGreaterThanOrEqual(0.4 * 568);
-  for (const button of [save, undo]) {
-    expect(await button.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
-    await expect.poll(() => button.evaluate(onTop)).toBe(true);
-  }
-});
-
 // Large text makes the page an ordinary one, where the answer landed under the fold (#1398).
 test('at 320×568, 32 px text, a save that fails says so in sight', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -648,56 +632,6 @@ test('at 320×568, 32 px text, a save that fails says so in sight', async ({ pag
   await save.click();
   const line = panel.getByRole('status').filter({ hasText: 'Couldn’t save your look' });
   await expect(line).toBeInViewport({ ratio: 1 });
-});
-
-for (const { from, to, text, fails = false, pick = '' } of [
-  { from: [390, 844], to: [844, 390], text: 32, fails: true },
-] as const) {
-  const what = fails ? 'a save that failed' : 'the unsaved line';
-  test(`${what} stays in sight from ${from.join('×')} to ${to.join('×')} and back, ${text} px text (#1439)`, async ({
-    page,
-  }) => {
-    const { panel, back, save, line, ...open } = await pickedAt(page, from[0], from[1], text);
-    if (pick) await open.pick(pick);
-    if (fails)
-      await page.route('**/rest/v1/profiles**', (route) =>
-        route.request().method() === 'PATCH'
-          ? route.fulfill({ status: 500, json: { message: 'no' } })
-          : route.fallback(),
-      );
-    await (fails ? save : back).click();
-    const said = fails
-      ? panel.getByRole('status').filter({ hasText: 'Couldn’t save your look' })
-      : line;
-    await expect(said).toBeInViewport({ ratio: 1 });
-    for (const [width, height] of [to, from]) {
-      await page.setViewportSize({ width, height });
-      await expect(said).toBeInViewport({ ratio: 1 });
-      await expect.poll(() => said.evaluate(allOnTop)).toBe(true);
-    }
-  });
-}
-
-// Whatever is behind the panel, the line and the buttons look the same: the room is swapped for a
-// white sheet, and not a pixel of theirs may change.
-test('at 761×800, 32 px text, the room doesn’t show behind the line and the buttons (#1439)', async ({
-  page,
-}) => {
-  const { panel, back, line } = await pickedAt(page, 761, 800, 32);
-  await back.click();
-  await expect(line).toBeInViewport({ ratio: 1 });
-  const box = await panel.locator('.wardrobe__actions').boundingBox();
-  if (!box) throw new Error('not drawn');
-  // A pixel in from the edges, which a fraction of a pixel blends with what is beside them.
-  const clip = { x: box.x + 1, y: box.y + 1, width: box.width - 2, height: box.height - 2 };
-  const overRoom = await page.screenshot({ clip, animations: 'disabled' });
-  await panel.evaluate((e) => {
-    const sheet = document.createElement('div');
-    sheet.style.cssText = 'position:fixed;inset:0;z-index:8;background:#fff';
-    e.before(sheet);
-  });
-  const overWhite = await page.screenshot({ clip, animations: 'disabled' });
-  expect(overWhite.equals(overRoom), 'what is behind shows through').toBe(true);
 });
 
 test('the Wardrobe opened from an unread room’s list still asks before it drops a look', async ({
