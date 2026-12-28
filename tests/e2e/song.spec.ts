@@ -4,6 +4,7 @@ import { ground, ratio } from './contrast.ts';
 import { expect, test, fadesDone, pastDoubleTap } from './fixtures.ts';
 import { lessonWord, signedIn, type Extras, type SaveSessionArgs } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
+import { cantKeep } from './cant-keep.ts';
 import { expectFailedCard, tryAgain } from './failed-card.ts';
 import { playLesson } from './play-lesson.ts';
 import { movesNoButton, payContract } from './contract-paid.ts';
@@ -291,81 +292,83 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
   }
 });
 
-test('a fix and the nudge are saved, a failed save is said with the words kept, and nothing covers the player', async ({
-  page,
-}) => {
-  test.slow();
-  const { asked, song } = await setup(page);
-  await heard(page, asked);
-  const second = page.locator('.song__line').nth(1);
+test(
+  'a fix and the nudge are saved, a failed save is said with the words kept, and nothing covers the player',
+  { tag: '@phone' },
+  async ({ page }) => {
+    test.slow();
+    const { asked, song } = await setup(page);
+    await heard(page, asked);
+    const second = page.locator('.song__line').nth(1);
 
-  // A word tap: its meaning, and that it's new.
-  await second.getByRole('button', { name: 'قمر' }).click();
-  const panel = page.getByRole('group', { name: 'This word' });
-  await expect(panel).toContainText('moon');
-  await expect(panel).toContainText('new');
+    // A word tap: its meaning, and that it's new.
+    await second.getByRole('button', { name: 'قمر' }).click();
+    const panel = page.getByRole('group', { name: 'This word' });
+    await expect(panel).toContainText('moon');
+    await expect(panel).toContainText('new');
 
-  // A bad fix shows the server's words; a good one is kept and can be undone.
-  await panel.getByRole('button', { name: 'Fix this word' }).click();
-  await panel.getByLabel('The word as you hear it').fill('x');
-  await panel.getByRole('button', { name: 'Save fix' }).click();
-  await expect(panel.getByRole('alert')).toHaveText(
-    'A fix is one Arabic word of at most 30 letters.',
-  );
-  await expect(panel.getByLabel('The word as you hear it')).toHaveValue('x');
-  await panel.getByLabel('The word as you hear it').fill('لا');
-  await panel.getByRole('button', { name: 'Save fix' }).click();
-  await expect(panel.getByRole('alert')).toHaveText('That’s 20 fixes today. Come back tomorrow.');
-  await panel.getByLabel('The word as you hear it').fill('نجم');
-  await panel.getByRole('button', { name: 'Save fix' }).click();
-  await expect(second.getByRole('button', { name: 'نجم' })).toBeVisible();
-  await expect(panel).toContainText('Fixed by a player.');
-  await panel.getByRole('button', { name: 'Undo' }).click();
-  await expect(second.getByRole('button', { name: 'قمر' })).toBeVisible();
-  await expect(second.getByRole('button', { name: 'قمر' })).toBeFocused();
-  expect(song.song_fixes).toEqual([]);
+    // A bad fix shows the server's words; a good one is kept and can be undone.
+    await panel.getByRole('button', { name: 'Fix this word' }).click();
+    await panel.getByLabel('The word as you hear it').fill('x');
+    await panel.getByRole('button', { name: 'Save fix' }).click();
+    await expect(panel.getByRole('alert')).toHaveText(
+      'A fix is one Arabic word of at most 30 letters.',
+    );
+    await expect(panel.getByLabel('The word as you hear it')).toHaveValue('x');
+    await panel.getByLabel('The word as you hear it').fill('لا');
+    await panel.getByRole('button', { name: 'Save fix' }).click();
+    await expect(panel.getByRole('alert')).toHaveText('That’s 20 fixes today. Come back tomorrow.');
+    await panel.getByLabel('The word as you hear it').fill('نجم');
+    await panel.getByRole('button', { name: 'Save fix' }).click();
+    await expect(second.getByRole('button', { name: 'نجم' })).toBeVisible();
+    await expect(panel).toContainText('Fixed by a player.');
+    await panel.getByRole('button', { name: 'Undo' }).click();
+    await expect(second.getByRole('button', { name: 'قمر' })).toBeVisible();
+    await expect(second.getByRole('button', { name: 'قمر' })).toBeFocused();
+    expect(song.song_fixes).toEqual([]);
 
-  // Checked below as a player has it: a line lit and a word's panel open.
-  await page.evaluate(() => ((window as never as { __yt: { time: number } }).__yt.time = 5));
-  await expect(second).toHaveClass(/is-lit/);
-  await expect(page.getByRole('group', { name: 'This word' })).toContainText('moon');
+    // Checked below as a player has it: a line lit and a word's panel open.
+    await page.evaluate(() => ((window as never as { __yt: { time: number } }).__yt.time = 5));
+    await expect(second).toHaveClass(/is-lit/);
+    await expect(page.getByRole('group', { name: 'This word' })).toContainText('moon');
 
-  // The nudge is kept per song.
-  await page.getByRole('button', { name: 'Later by half a second' }).click();
-  await expect(page.getByLabel('Nudge in seconds')).toHaveText('+0.5 s');
-  await expect.poll(() => song.songbook[0]?.nudge).toBe(0.5);
-
-  // A burst of taps is one save, and a save that fails is said aloud.
-  const saves: number[] = [];
-  await page.route('**/rest/v1/rpc/set_song_nudge', (r) => {
-    saves.push(r.request().postDataJSON().p_nudge);
-    return r.fulfill({ status: 500, json: { message: 'down' } });
-  });
-  for (let i = 0; i < 3; i++)
+    // The nudge is kept per song.
     await page.getByRole('button', { name: 'Later by half a second' }).click();
-  await expect(page.getByText('The timing couldn’t be saved.')).toBeVisible();
-  expect(saves).toEqual([2]);
+    await expect(page.getByLabel('Nudge in seconds')).toHaveText('+0.5 s');
+    await expect.poll(() => song.songbook[0]?.nudge).toBe(0.5);
 
-  // Nothing is drawn over the player, which is at least 200 x 200.
-  const box = await page.locator('.song__video').boundingBox();
-  expect(box?.width).toBeGreaterThanOrEqual(200);
-  expect(box?.height).toBeGreaterThanOrEqual(200);
-  expect(await overlaps(page)).toEqual([]);
+    // A burst of taps is one save, and a save that fails is said aloud.
+    const saves: number[] = [];
+    await page.route('**/rest/v1/rpc/set_song_nudge', (r) => {
+      saves.push(r.request().postDataJSON().p_nudge);
+      return r.fulfill({ status: 500, json: { message: 'down' } });
+    });
+    for (let i = 0; i < 3; i++)
+      await page.getByRole('button', { name: 'Later by half a second' }).click();
+    await expect(page.getByText('The timing couldn’t be saved.')).toBeVisible();
+    expect(saves).toEqual([2]);
 
-  await fadesDone(page);
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`)).toEqual([]);
+    // Nothing is drawn over the player, which is at least 200 x 200.
+    const box = await page.locator('.song__video').boundingBox();
+    expect(box?.width).toBeGreaterThanOrEqual(200);
+    expect(box?.height).toBeGreaterThanOrEqual(200);
+    expect(await overlaps(page)).toEqual([]);
 
-  // Leaving at once still saves the last nudge: the clock stands still from here, so the save’s
-  // 600 ms wait never ends on its own.
-  await page.unroute('**/rest/v1/rpc/set_song_nudge');
-  await page.clock.pauseAt(Date.now() + 60_000);
-  await page.getByRole('button', { name: 'Later by half a second' }).click();
-  await page.getByRole('button', { name: '← Caravanserai' }).click();
-  await expect.poll(() => song.songbook[0]?.nudge).toBe(2.5);
-});
+    await fadesDone(page);
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`)).toEqual([]);
+
+    // Leaving at once still saves the last nudge: the clock stands still from here, so the save’s
+    // 600 ms wait never ends on its own.
+    await page.unroute('**/rest/v1/rpc/set_song_nudge');
+    await page.clock.pauseAt(Date.now() + 60_000);
+    await page.getByRole('button', { name: 'Later by half a second' }).click();
+    await page.getByRole('button', { name: '← Caravanserai' }).click();
+    await expect.poll(() => song.songbook[0]?.nudge).toBe(2.5);
+  },
+);
 
 test('pasted lyrics that can’t be saved say why and are kept, and those that match change their lines', async ({
   page,
@@ -628,6 +631,7 @@ test('after a review that can’t save, the Caravanserai’s “Try again” kee
   const words = [lessonWord(1, 'بيت', 'house', 8)];
   const { song } = await setup(page, false, 'heard', ROAD, words);
   keepLine(song);
+  await cantKeep(page); // only the page holds the round, so a way on that reloads loses it
   let noSaves = true;
   let offline = false;
   await page.route('**/rest/v1/**', (r) =>
@@ -678,10 +682,9 @@ test('a server error on a kept line doesn’t blame your connection, and one is 
 }) => {
   test.slow();
   const { song, asked } = await setup(page);
-  for (const rpc of ['keep_song_line', 'unkeep_song_line'])
-    await page.route(`**/rest/v1/rpc/${rpc}`, (r) =>
-      r.fulfill({ status: 500, json: { message: 'down' } }),
-    );
+  await page.route('**/rest/v1/rpc/keep_song_line', (r) =>
+    r.fulfill({ status: 500, json: { message: 'down' } }),
+  );
   await heard(page, asked);
   await page.getByRole('button', { name: 'Keep this line' }).first().click();
   await expect(page.getByRole('alert')).toHaveText(
@@ -698,6 +701,10 @@ test('a server error on a kept line doesn’t blame your connection, and one is 
   await remove.click();
   await page.keyboard.press('Escape');
   await expect(remove).toBeFocused();
+  expect(song.songbook_lines).toHaveLength(1); // neither “Keep it” nor Escape removes it
+  await page.route('**/rest/v1/rpc/unkeep_song_line', (r) =>
+    r.fulfill({ status: 500, json: { message: 'down' } }),
+  );
   await remove.click();
   await page.getByRole('button', { name: 'Yes, remove it' }).click();
   await expect(page.getByRole('alert')).toHaveText(
