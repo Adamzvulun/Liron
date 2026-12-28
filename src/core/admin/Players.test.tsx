@@ -84,3 +84,23 @@ describe('a player’s page', () => {
     expect(page('error')).toContain('role="alert"');
   });
 });
+
+it('says on the row what a call with no answer left unknown (#1415)', () => {
+  for (const [what, words] of [
+    ['access', 'Access unknown'],
+    ['delete', 'May be deleted'],
+  ] as const) {
+    const html = renderToStaticMarkup(
+      <PlayerList
+        state={[P]}
+        unknown={{ [P.id]: what }}
+        query=""
+        onQuery={() => {}}
+        onOpen={() => {}}
+      />,
+    );
+    // The card and the table row.
+    expect(html.split(words)).toHaveLength(3);
+    expect(html).not.toContain('Access on');
+  }
+});
