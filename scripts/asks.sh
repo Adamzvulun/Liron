@@ -2,7 +2,8 @@
 # Adam's asks are GitHub issues: open, labeled `ask`, opened by the repo's owner (the repo is
 # public, so other authors are ignored). State is a label (ask:working, ask:waiting, ask:parked,
 # none = in line); ask:first = Adam moved it up. The body holds his words and the lines
-# `- **Next:** …`, `- **Waits for:** …`, `- **Session:** session_…` (missing or `none` = nobody).
+# `- **Next:** …`, `- **Waits for:** …`, `- **Session:** session_…` (missing or `none` = nobody), and
+# `- **Rests until:** YYYY-MM-DD HH:MM UTC, for …` (REST below judges it, for keep-going.sh and pulse.sh).
 #
 # A further work chat has a `part` instead: an open issue labeled `part`, with the same Next and
 # Session lines; `claim` takes one too (scripts/parts.sh, which sources this file, reads them).
@@ -111,6 +112,7 @@ asks() {
                   elif $l | index("\($ask):working") then "working" else "open" end),
           first: ($l | index("\($ask):first") != null),
           body: (.body // ""), next: line("Next"), waits: line("Waits for"), pieces: line("Pieces"),
+          rests: line("Rests until"),
           session: (line("Session") | if . == "none" then "" else . end) }]
     | unique_by(.number)' <<<"$json"
 }
@@ -141,6 +143,27 @@ PLACES='def n: type == "number" and . == floor and . >= 0 and . < 1e12;
   def nth: "\(.)" + if . % 100 | IN(11, 12, 13) then "th" else {"1": "st", "2": "nd", "3": "rd"}["\(. % 10)"] // "th" end;
   def clock: strftime("%H:%M UTC");'
 
+# The `Rests until` line, judged for keep-going.sh and pulse.sh: "" without one, {until} while it
+# holds (at most 55 minutes ahead, and it names what for), else {unfit}: what is wrong with it. The
+# line is GitHub text: matched and compared, never run, and only the matched time comes out.
+REST='def rest($now): if . == "" or . == null then "" else
+  (capture("^(?<until>[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}) UTC(?<for>$|,.*)") // null) as $m
+  # A date that doesn’t exist fails here, or comes back as another one.
+  | (try ($m.until as $u | $u | strptime("%Y-%m-%d %H:%M") | mktime
+      | select(strftime("%Y-%m-%d %H:%M") == $u)) catch null // null) as $end
+  | if $end == null then {unfit: "can’t be read (write `YYYY-MM-DD HH:MM UTC, for <what>`)"}
+    elif $m.for | test("^, for .*[[:alnum:]]") | not then {unfit: "names nothing to wait for after `for`"}
+    elif $end <= $now then {unfit: "has passed"}
+    elif $end - $now > 3300 then {unfit: "is more than 55 minutes ahead"}
+    else {until: "\($m.until) UTC"} end end;'
+# A clock that can’t be read is 0: every line is then too far ahead, and holds nobody.
+clock() {
+  local now
+  now=$(date +%s)
+  [[ $now =~ ^[0-9]+$ ]] || now=0
+  echo "$now"
+}
+
 # Sourced (scripts/parts.sh): the functions above only.
 [ "${BASH_SOURCE[0]}" = "$0" ] || return 0
 
@@ -152,14 +175,15 @@ list)
   ;;
 front)
   all=$(asks) || die "can't read the issues"
-  jq -c "$front | select(. != null) | {number, title, state, next, session}" <<<"$all"
+  jq -c --argjson now "$(clock)" "$REST $front | select(. != null)
+    | {number, title, state, next, session, rests: (.rests | rest(\$now))}" <<<"$all"
   ;;
 part) # the part this session has, if any (keep-going.sh)
   [ -n "${CLAUDE_CODE_REMOTE_SESSION_ID:-}" ] || die "no CLAUDE_CODE_REMOTE_SESSION_ID: can't name this session"
   all=$(asks "$part_label") || die "can't read the parts"
-  jq -c --arg me "session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}" '
+  jq -c --arg me "session_${CLAUDE_CODE_REMOTE_SESSION_ID#cse_}" --argjson now "$(clock)" "$REST"'
     [.[] | select((.session | split(" ")[0] // "" | sub("^cse_"; "session_")) == $me)][0]
-    | select(. != null) | {number, title, next, session}' <<<"$all"
+    | select(. != null) | {number, title, next, session, rests: (.rests | rest($now))}' <<<"$all"
   ;;
 who) # the session the front desk’s or the dispatcher’s issue names; never an empty or a doubtful id
   case ${2:-} in
