@@ -64,26 +64,40 @@ function phoneOnly(source: string, lines: Set<number>) {
   return [...found];
 }
 
+/** What CI would run: `phoneAll` is '1' for a release and the checkpoint, '' into `dev`. */
+function listing(phoneAll: '1' | '') {
+  const out = execFileSync(
+    process.execPath,
+    ['node_modules/@playwright/test/cli.js', 'test', '--list', '--reporter=json'],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 1 << 28,
+      env: {
+        ...process.env,
+        CI: '1',
+        PHONE_ALL: phoneAll,
+        SAFARI: '',
+        PLAYWRIGHT_JSON_OUTPUT_FILE: '',
+      },
+    },
+  );
+  return runsIn(JSON.parse(out) as Suite);
+}
+
 describe('the browser tests of a pull request', () => {
   let runs: Run[] = [];
   beforeAll(() => {
-    const out = execFileSync(
-      process.execPath,
-      ['node_modules/@playwright/test/cli.js', 'test', '--list', '--reporter=json'],
-      {
-        cwd: root,
-        encoding: 'utf8',
-        maxBuffer: 1 << 28,
-        env: {
-          ...process.env,
-          CI: '1',
-          PHONE_ALL: '',
-          SAFARI: '',
-          PLAYWRIGHT_JSON_OUTPUT_FILE: '',
-        },
-      },
-    );
-    runs = runsIn(JSON.parse(out) as Suite);
+    runs = listing('');
+  }, 60_000);
+
+  const axe = (list: Run[]) => [
+    ...new Set(list.filter((r) => r.file === 'accessibility.spec.ts').map((r) => r.project)),
+  ];
+
+  it('leave the accessibility checks to a release and the checkpoint, on both devices', () => {
+    expect(axe(runs)).toEqual([]);
+    expect(axe(listing('1')).sort()).toEqual(['desktop', 'phone']);
   }, 60_000);
 
   const on = (project: string) => runs.filter((r) => r.project === project);
@@ -122,7 +136,7 @@ describe('the browser tests of a pull request', () => {
 });
 
 describe('the checks themselves', () => {
-  const listing = (count: number): Suite => ({
+  const fake = (count: number): Suite => ({
     suites: [
       {
         specs: Array.from({ length: count }, (_, line) => ({
@@ -136,8 +150,8 @@ describe('the checks themselves', () => {
   });
 
   it('pass 1,200 runs and fail 1,201, saying what to do', () => {
-    expect(tooMany(runsIn(listing(1200)).length)).toBe('');
-    expect(tooMany(runsIn(listing(1201)).length)).toMatch(
+    expect(tooMany(runsIn(fake(1200)).length)).toBe('');
+    expect(tooMany(runsIn(fake(1201)).length)).toMatch(
       /1201 .* limit of 1200\. Join .* unit test, or take one out\. Only Adam raises/,
     );
   });
