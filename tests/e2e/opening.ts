@@ -70,8 +70,10 @@ export async function watch(page: Page) {
       return { left, top, right, bottom };
     };
     const painted = new MessageChannel();
+    // The browser's own frames, also where page.clock.install() comes after and fakes them.
+    const nextFrame = window.requestAnimationFrame.bind(window);
     const frame = () => {
-      requestAnimationFrame(frame);
+      nextFrame(frame);
       painted.port2.postMessage(null);
     };
     const look = () => {
@@ -109,7 +111,7 @@ export async function watch(page: Page) {
         seen.atLast = { drawn: [...opening.querySelectorAll('.stage')].map(box), real: box(real) };
     };
     painted.port1.onmessage = look;
-    requestAnimationFrame(frame);
+    nextFrame(frame);
   });
 }
 
