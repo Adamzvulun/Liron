@@ -321,15 +321,28 @@ def merge_words(extra, words, at):
 
 # ---------------------------------------------------------------- the run
 
+def error_of(done):
+    """A failed step in one short line: its FAIL line, else its error’s message, else its last line."""
+    said = (done.stdout + done.stderr).strip().splitlines()
+    line = next((x for x in said if x.startswith('FAIL')), None)
+    if line is None:
+        # Node ends a crash with its own version: the message stands after the `^`, before the first frame.
+        err = done.stderr.splitlines()
+        frame = next((i for i, x in enumerate(err) if re.match(r'\s+at ', x)), 0)
+        caret = max((i + 1 for i, x in enumerate(err[:frame]) if x.strip() == '^'), default=0)
+        said = [x for x in said if x and not x.startswith(('Node.js v', '(Use `node '))]
+        line = ' '.join(err[caret:frame]).strip() or (said[-1] if said else '')
+    line = ''.join(c if c.isprintable() else ' ' for c in re.sub(r'\x1b\[[0-9;]*m', '', line))
+    return ' '.join(line.split())[:300] or f'exit {done.returncode}'
+
+
 def child(what, args, **how):
     try:
         done = subprocess.run(args, capture_output=True, text=True, timeout=420, **how)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Refused(f'{what}: {type(e).__name__}')
     if done.returncode:
-        said = (done.stdout + done.stderr).strip().splitlines()
-        first = next((x for x in said if x.startswith('FAIL')), said[-1] if said else f'exit {done.returncode}')
-        raise Refused(f'{what}: {first[:200]}')
+        raise Refused(f'{what}: {error_of(done)}')
     return done.stdout
 
 

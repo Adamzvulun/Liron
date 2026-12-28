@@ -199,7 +199,9 @@ fs.writeFileSync(out,fs.readFileSync(__dirname+'/template.html','utf8')
   put(
     'source/check.txt',
     `require('./fake.js');const d=require(require('path').resolve(process.argv[2]));
-if(d.failed||d.names.break){console.log('ok   one');console.log('FAIL the made check');process.exit(1)}`,
+if(d.failed||d.names.break){console.log('ok   one');console.log('FAIL the made check');process.exit(1)}
+if(d.names.crash){console.log('ok   one');throw new Error("no option in '#pick'\\nCall log:\\n\\x1b[2m  - waiting\\x07\\x1b[22m")}
+if(d.names.text)throw 'a plain '+'x'.repeat(400);`,
   );
   put('source/fake.txt', 'module.exports = 1;');
   put('source/sample.json', {});
@@ -316,16 +318,21 @@ describe('dashboard-refresh.sh which', () => {
 
   const DAY = 24 * HOUR;
   // Open when last read, and begun before the oldest chat the list reaches.
-  const elsewhere = (more: object = {}) => ({
-    ...row('elsewhere', then, { ended: false, running: false, readAt: then - 2 * DAY, ...more }),
-    created: iso(then - 3 * DAY),
-  });
+  const elsewhere = (more: object = {}) =>
+    row('elsewhere', then, {
+      created: iso(then - 3 * DAY),
+      ended: false,
+      running: false,
+      readAt: then - 2 * DAY,
+      ...more,
+    });
   it.each([
     ['not seen for a day', {}, true],
     ['seen today', { seenAt: then }, false],
     ['not seen for over a week: gone', { readAt: then - 8 * DAY }, false],
     ['ended', { ended: true }, false],
     ['never read as open', { ended: undefined, readAt: undefined }, false],
+    ['begun after the oldest listed one', { created: iso(then) }, false],
   ])('names an open chat left off the list, without a longer one, %s', (_, more, named) => {
     const t = setup(world(), { rows: [elsewhere(more)] });
     t.talk(listed([chat('a')], {}, undefined, true));
@@ -755,6 +762,20 @@ describe('dashboard-refresh.sh run', () => {
     expect(out.status, out.stdout).toBe(1);
     expect(out.stderr).toContain(why);
     expect(out.stderr.trim().split('\n')).toHaveLength(1);
+    expect(snapshot(t.page)).toEqual(before);
+  });
+
+  // Node ends a crash with its own version, which says nothing.
+  it.each([
+    ['an error', 'crash', "Error: no option in '#pick' Call log: - waiting"],
+    ['something that is no error, cut short', 'text', `a plain ${'x'.repeat(292)}`],
+  ])('says what the page’s check threw: %s', (_, how, said) => {
+    const t = setup();
+    t.talk(listed([chat('a')]), got(full('a')));
+    const before = snapshot(t.page);
+    const out = t.refresh('run', t.words({ names: { [how]: 'x' } }));
+    expect(out.stderr).toBe(`dashboard-refresh: the page’s check failed: ${said}\n`);
+    expect(out.status).toBe(1);
     expect(snapshot(t.page)).toEqual(before);
   });
 
