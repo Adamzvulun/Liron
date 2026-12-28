@@ -32,6 +32,8 @@ it('gives one second try to the eight browser parts and to nothing else', () => 
     p.part,
     p.args,
   ]);
+  // The job that only proved what the draft had run is gone (#1816).
+  expect(ci).not.toContain('\n  proof:\n');
   expect(parts).toEqual([
     ...EIGHT.map((n) => [`${n} of 8`, `--grep-invert @timing --shard ${n}/8 --retries 1`]),
     ['timing', '--grep @timing --workers 1'],

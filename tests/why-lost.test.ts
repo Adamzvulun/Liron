@@ -264,7 +264,7 @@ beforeAll(() => {
           job(131, 'browser (changed specs 1 of 3)', 'cancelled', '01:21', {
             steps: [{ name: 'Run npx playwright test', conclusion: 'cancelled' }],
           }),
-          job(132, 'draft checks (not into dev)', 'failure', '01:22'),
+          job(132, 'draft checks', 'failure', '01:22'),
         ],
       },
     ],
@@ -332,6 +332,20 @@ describe('why-lost.ts', () => {
     expect(out).toContain('eleven is red');
     expect(out).toContain('draft cancelled');
     expect(out).toContain('Runs a merged piece: 0.5 (3 runs, 6 pieces)');
+  });
+  it('reads the last job of a draft into another base under its longer name (#1816)', () => {
+    const r = also([
+      'actions/runs/101/jobs',
+      {
+        jobs: [
+          job(111, 'check', 'failure', '01:05'),
+          job(112, 'draft checks (not into dev)', 'failure', '01:06'),
+        ],
+      },
+    ]);
+    // A draft, and its last job is no cause of its own.
+    expect(r.out).toContain('#11 merged 12-20 01:30: 3 run(s), 2 draft, 1 full, 1 red');
+    expect(r.out).not.toContain('draft checks (not into dev)');
   });
   it('says how long merged pieces were open: the middle one, and the slowest tenth', () => {
     // Open from 00:30 to 01:30, 03:30, 03:40, 05:00, 07:00 and 08:50.
