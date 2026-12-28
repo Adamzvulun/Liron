@@ -333,6 +333,19 @@ describe('why-lost.ts', () => {
     expect(out).toContain('draft cancelled');
     expect(out).toContain('Runs a merged piece: 0.5 (3 runs, 6 pieces)');
   });
+  it('says how long merged pieces were open: the middle one, and the slowest tenth', () => {
+    // Open from 00:30 to 01:30, 03:30, 03:40, 05:00, 07:00 and 08:50.
+    expect(out).toContain('Open to merge: middle 3.8 h, slowest tenth from 8.3 h (6 pieces).');
+  });
+  it('takes the slowest tenth of 11 pieces from the second longest, not the longest', () => {
+    const hm = [...Array<string>(9).fill('01:30'), '10:30', '12:30'];
+    const r = also(['pulls?state=all', hm.map((at, i) => pull(101 + i, mergeOf[11] ?? null, at))]);
+    expect(r.out).toContain('Open to merge: middle 1.0 h, slowest tenth from 10.0 h (11 pieces).');
+  });
+  it('says there is no time open when nothing was merged, not 0', () => {
+    const r = also(['pulls?state=all', []]);
+    expect(r.out).toContain('Open to merge: no piece was merged.');
+  });
   it('says each run’s minutes and each piece’s size, and unknown for what isn’t said', () => {
     const timed = (id: number, from: string, to: string, more: object = {}) =>
       job(id, 'all checks', 'success', to, { started_at: time(from), ...more });

@@ -194,8 +194,10 @@ def wanted(rows, chats, listed, since):
     """Listed and not archived or changed since its row was last read; and any the page has as open or
     running that the list left out (a short list drops old chats). An ended chat already read: never.
     Nor an idle one that was read idle, hasn’t moved and is on the page as that. Also one last read as
-    open that began before the oldest listed chat, out of the list’s sight: after a day unseen, and no
-    longer after a week (it is gone), counted to when the page was built (`since`)."""
+    open that began before the oldest listed chat, out of the list’s sight: once it has been unseen as
+    long as it had stood still when last seen (a day at least), and for six days from then (after that
+    it is gone), counted to when the page was built (`since`). Each answer about a still chat so
+    doubles its wait; one that comes back to life is read when its turn comes, its total whole."""
     out = []
     for i, c in listed.items():
         r, k = rows.get(i), chats.get(i) or {}
@@ -211,9 +213,14 @@ def wanted(rows, chats, listed, since):
     out += [i for i, k in chats.items() if i not in listed and (k.get('running') or k.get('open'))
             and not rows.get(i, {}).get('ended')]
     oldest = min((ts(c['created']) for c in listed.values()), default=since)
+    def due(r):
+        seen = max(r.get('seenAt', 0), r.get('readAt', 0))
+        wait = max(DAY, seen - ts(r['updated'])) if r.get('updated') else DAY
+        return wait < since - seen < wait + 6 * DAY
+
     return out + [i for i, r in rows.items()
                   if r.get('ended') is False and i not in listed and i not in chats and ts(r['created']) < oldest
-                  and DAY < since - max(r.get('seenAt', 0), r.get('readAt', 0)) < 7 * DAY]
+                  and due(r)]
 
 
 def gather(rows, full, since):
@@ -294,10 +301,12 @@ def read_words(path):
         return {}
     w = load(path)
     maps = ('names', 'doing', 'waitingWords', 'issueTitles', 'issueKinds')
-    if not isinstance(w, dict) or set(w) - {'summary', 'waitingExtra', *maps}:
+    if not isinstance(w, dict) or set(w) - {'summary', 'waitingExtra', 'judges', *maps}:
         raise Refused('words: not an object with the known keys')
     if not all(text_map(w[k]) for k in maps if k in w):
         raise Refused('words: each of ' + ', '.join(maps) + ' maps to text')
+    if not isinstance(w.get('judges', ''), str):
+        raise Refused('words: judges is one line of text')
     s = w.get('summary', {})
     if not text_map(s) or set(s) - {'done', 'now', 'stuck', 'next', 'you'}:
         raise Refused('words: summary has done, now, stuck, next and you, each text')
@@ -312,6 +321,9 @@ def merge_words(extra, words, at):
     for k in ('names', 'doing', 'waitingWords', 'issueTitles', 'issueKinds'):
         extra[k] = {**extra.get(k, {}), **words.get(k, {})}
     extra['names'].setdefault('dispatcher', 'Dispatcher')  # else the page labels that stream “#dispatcher”
+    verdict = ' '.join(words.get('judges', '').split())
+    if verdict:  # the last one stays until a newer one is given
+        extra['judges'] = dict(text=verdict[:300], at=at)
     extra['waitingExtra'] = words.get('waitingExtra', extra.get('waitingExtra', []))
     items = [dict(k=k, text=words.get('summary', {})[k].strip()) for k in ('done', 'now', 'stuck', 'next', 'you')
              if words.get('summary', {}).get(k, '').strip()]
@@ -475,6 +487,16 @@ def run(a):
                     _, shown, why = line.split(' ', 2)
                     soft[shown] = why
 
+        # The scorecard says itself which number it lacks, so its failures put no banner on the page.
+        unscored = []
+        lacking = [*(['chats'] if 'chats' in soft else []), *([] if said['done']['ok'] else ['done'])]
+        try:
+            out = child('the scorecard', ['python3', '-I', os.path.join(HERE, 'scorecard.py'), at('data.json'),
+                                          at('extra.json'), at('rows.json'), *lacking])
+            unscored = [x.split(' ', 2)[2] for x in out.splitlines() if x.startswith('SOFT scorecard ')]
+        except Refused as e:
+            unscored = [str(e)]
+
         new = load(at('data.json'))
         for c in new['chats']:   # words about a chat that wasn’t read this time
             if c['id'] in words.get('doing', {}):
@@ -522,6 +544,8 @@ def run(a):
     print(f'built: {D.datetime.fromtimestamp(new["at"], ZoneInfo(new["zone"])):%Y-%m-%d %H:%M} {new["zone"]}')
     for shown, why in soft.items():
         print(f'not read, {shown}: {why[:160]}')
+    for why in unscored:
+        print(f'not read, scorecard: {why[:160]}')
     if unseen:
         print(f'no answer for chats off the list and the page, asked again next time: {len(unseen)}')
     if left:

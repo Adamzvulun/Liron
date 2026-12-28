@@ -66,7 +66,7 @@ Private: the newest `Team dashboard` that `list_artifacts` shows as `mine`. Its 
 
 1. Together: `list_sessions` (`limit` 20), `list_files` of the page, and `db_query` of its collection `ideas` where `status` is `received`. Then `read_file` with all its paths: they land in one folder, `<page>`.
 2. `scripts/dashboard-refresh.sh which <page>` names the chats to read. If its `note:` says so, list again once (`limit` 100).
-3. Together: `get_session` of each, and a file in the scratchpad: `{"summary": {"done": "…", "now": "…", "stuck": "…", "next": "…", "you": "…"}}`, a plain sentence or two each, for Adam, without issue numbers; omit empty lines.
+3. Together: `get_session` of each, and a file in the scratchpad: `{"summary": {"done": "…", "now": "…", "stuck": "…", "next": "…", "you": "…"}}`, a plain sentence or two each, for Adam, without issue numbers; omit empty lines. New verdict from the judges: add `"judges": "…"`, one line.
 4. `scripts/dashboard-refresh.sh run <page> --words <file>` (in the background) prints what to publish and what to remove. Name what it prints as `not read` in `Next`.
 5. A new version interrupts a writer: first `db_get` the page's `writing/now`: if its `at` is under 10 minutes old, leave this refresh out. Otherwise `publish_files` with exactly that, and the version from step 1 as `base_version`. Refused: start again at 1, once.
 

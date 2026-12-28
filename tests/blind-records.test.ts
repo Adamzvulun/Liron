@@ -32,6 +32,7 @@ function report(day: string, recorded = false) {
     `Why time was lost, ${day}T00:00:00Z to ${day}T23:59:59Z (UTC), newest first`,
     'Red dev: 1.0 h of 24.0 h, 1.0 h of it with a known cause; 1 red checkpoint(s).',
     'Runs a merged piece: 3.0 (3 runs, 1 pieces); 3 red run(s) on the pieces listed.',
+    'Open to merge: middle 1.5 h, slowest tenth from 5.5 h (1 pieces).',
     recorded
       ? 'Reviews and plays: 1 recorded, 0 sent back.'
       : 'Reviews and plays: unknown, none is recorded yet.',
@@ -80,6 +81,11 @@ describe('blind', () => {
     expect(shape(one)).toBe(shape(two));
     expect(shape(three)).toBe(shape(four));
     expect(shape(one)).toBe(shape(three));
+  });
+
+  it('keeps the line on how long pieces were open', () => {
+    for (const text of blind([day('2026-12-25'), day('2026-12-26')]).records)
+      expect(text).toContain('Open to merge: middle 1.5 h, slowest tenth from 5.5 h (1 pieces).');
   });
 
   it('masks everything that tells the day', () => {
