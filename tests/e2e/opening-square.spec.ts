@@ -169,6 +169,19 @@ test.describe('the drawing lies on the real square', () => {
     await opensOnItsPlace(page, { firstPage: true });
   });
 
+  // The dock and the bar take from the view as the layout is picked: the square must not wait for
+  // the observer's note to make room for them (a frame painted too low, #1780). Here none comes.
+  test('before any note of a new size', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
+    });
+    await opensOnItsPlace(page);
+  });
+
   test('for a player with every story off', async ({ page }) => {
     await opensOnItsPlace(page, { subjectsOff: ['morse', 'arabic'] });
   });
@@ -561,28 +574,33 @@ test('a browser without @property still sees the drawing leave', async ({ page }
 test('a browser without :has() gets the plain wood, never a drawing that can’t leave', async ({
   page,
 }) => {
-  await signedIn(page);
-  // Routed from the first load: WebKit hands a reload the sheet it already has.
-  let lacking = false;
+  // The page as one that doesn't have it reads it: no rule or question about it means anything.
+  // From the first load on, as WebKit hands a reload the sheet it already has.
   await page.route('**/*.css', async (route) => {
-    if (!lacking) return route.fallback();
     const response = await route.fetch();
     const css = (await response.text()).replaceAll(':has(', ':lacks-has(');
     await route.fulfill({ response, body: css });
   });
-  const app = await hold(page, APP_SCRIPT);
-  await page.goto('/', { waitUntil: 'commit' });
-  // This browser has `:has()`, and draws.
-  await isUp(page);
-  // The same page for one that doesn't: no rule or question about it means anything.
-  lacking = true;
   await page.addInitScript(() => {
     const supports = CSS.supports.bind(CSS) as (...args: string[]) => boolean;
     CSS.supports = (...args: string[]) => !args.join().includes(':has(') && supports(...args);
   });
-  await page.reload({ waitUntil: 'commit' });
+  await signedIn(page);
+  const app = await hold(page, APP_SCRIPT);
+  await page.goto('/', { waitUntil: 'commit' });
   await app.asked();
   await expect(page.locator('#root')).toBeAttached();
+  // The changed styles are the ones in the page.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.styleSheets]
+          .filter((s) => s.href?.includes('/opening'))
+          .flatMap((s) => [...s.cssRules].map((r) => r.cssText))
+          .join(' '),
+      ),
+    )
+    .toContain('lacks-has');
   await expect(drawing(page)).toBeHidden();
   await app.arrive();
   await expect(picture(page)).toHaveClass('place-picture--in');

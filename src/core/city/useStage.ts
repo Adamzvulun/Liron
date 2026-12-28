@@ -37,6 +37,7 @@ export function useStage(startX: number, frame?: Element, marked = false) {
     more: 0,
     bar: TOP_BAR,
   });
+  const measure = useRef(() => {});
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
@@ -75,12 +76,16 @@ export function useStage(startX: number, frame?: Element, marked = false) {
           : next,
       );
     };
+    measure.current = resize;
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(el);
     if (hud) observer.observe(hud);
     return () => observer.disconnect();
   }, [frame, marked]);
+  // An upright phone's layout brings the dock, which takes from the view: measured again before that
+  // is painted, or the first frame has the stage too low (the observer's note comes later, #1780).
+  useLayoutEffect(() => measure.current(), [view.pan]);
   // Keep the same spot in the middle when the scale changes (the bar loading below shrinks the
   // view); start at `startX`.
   const center = useRef(startX);

@@ -84,7 +84,6 @@ it('a page left behind starts afresh when Back brings it out of memory (#1146)',
   expect(reload).toHaveBeenCalledOnce();
 });
 
-// Taken in before this mounts, the link's fragment is already cleared (#1431).
 // auth-js has cleared the address by then when the service answered fast (#1780).
 it('a reset link still leads to “Set your password” once the address is clean', async () => {
   vi.stubGlobal('window', {
@@ -99,6 +98,7 @@ it('a reset link still leads to “Set your password” once the address is clea
   await vi.waitFor(() => expect(set).toHaveBeenCalledWith({ status: 'setPassword', session }));
 });
 
+// Taken in before this mounts, the link's fragment is already cleared (#1431).
 it('a link that waited still leads to “Set your password”', async () => {
   vi.stubGlobal('window', {
     location: { hash: '' },
