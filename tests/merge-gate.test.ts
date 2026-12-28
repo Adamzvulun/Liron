@@ -290,7 +290,6 @@ describe('merge gate', () => {
         'check',
         'planted bugs',
         'races',
-        'proof',
         ...[...split(8), 'timing', ...specs(2)].map((part) => `browser (${part})`),
       ].map((name) => [name, 'success']),
     );
@@ -300,7 +299,6 @@ describe('merge gate', () => {
       check: 'success',
       'planted bugs': 'success',
       races: 'success',
-      proof: 'success',
       ...Object.fromEntries(specs(3).map((p) => [`browser (${p})`, 'success'])),
       'draft checks': 'success',
     };
@@ -341,7 +339,7 @@ describe('merge gate', () => {
         run_attempt: more?.first ? 2 : 1,
       }));
       // Another workflow's run on the same push is no checkpoint.
-      const other = { id: 99, path: '.github/workflows/warm-cache.yml', status: 'completed' };
+      const other = { id: 99, path: '.github/workflows/backup.yml', status: 'completed' };
       answer('runs', {
         workflow_runs: [{ ...other, conclusion: 'failure', run_attempt: 1 }, ...workflow_runs],
       });
@@ -570,6 +568,25 @@ ${POLLED}  case "$*" in
         github([{ 'browser (2 of 8)': 'success' }, without('browser (2 of 8)')]);
         refused("NOT MERGED: the full checks didn't run: browser (2 of 8) (missing)");
       });
+
+      // A run from before #1816 has a `proof` job: nothing waits for it, and it doesn't stand in the way.
+      it('merges a commit whose run still has a `proof` job', () => {
+        github({ ...green, proof: 'success' });
+        expect(merge()).toContain('merged: true');
+      });
+
+      it.each(['planted bugs', 'browser (changed specs 1 of 2)'])(
+        'refuses a full run whose %s is missing, skipped or cancelled',
+        (name) => {
+          const unrun = `NOT MERGED: the full checks didn't run: ${name}`;
+          github(without(name));
+          refused(`${unrun} (missing)`);
+          github({ ...green, [name]: 'skipped' });
+          refused(`${unrun} (skipped)`);
+          github({ ...green, [name]: 'cancelled' });
+          refused(`NOT MERGED: red checks: ${name}`);
+        },
+      );
 
       it('merges two full green runs on one commit', () => {
         github([green, green]);

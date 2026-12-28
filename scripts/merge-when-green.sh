@@ -168,8 +168,8 @@ trap finish EXIT
 # (tests/ci-all-checks.test.ts keeps the two alike). Each must have run and ended in success, in the
 # same run as `all checks`: GitHub counts a skipped check as passed, and one commit can hold a
 # draft's run too (#1393).
-full='["check","planted bugs","races","proof","browser (timing)","browser (changed specs 1 of 2)","browser (changed specs 2 of 2)","browser (1 of 8)","browser (2 of 8)","browser (3 of 8)","browser (4 of 8)","browser (5 of 8)","browser (6 of 8)","browser (7 of 8)","browser (8 of 8)"]'
-whole='["check","planted bugs","races","proof","browser (timing)","browser (changed specs)","browser (1 of 8)","browser (2 of 8)","browser (3 of 8)","browser (4 of 8)","browser (5 of 8)","browser (6 of 8)","browser (7 of 8)","browser (8 of 8)"]'
+full='["check","planted bugs","races","browser (timing)","browser (changed specs 1 of 2)","browser (changed specs 2 of 2)","browser (1 of 8)","browser (2 of 8)","browser (3 of 8)","browser (4 of 8)","browser (5 of 8)","browser (6 of 8)","browser (7 of 8)","browser (8 of 8)"]'
+whole='["check","planted bugs","races","browser (timing)","browser (changed specs)","browser (1 of 8)","browser (2 of 8)","browser (3 of 8)","browser (4 of 8)","browser (5 of 8)","browser (6 of 8)","browser (7 of 8)","browser (8 of 8)"]'
 idle=0
 while :; do
   verdict=$(api 'if .total_count > (.check_runs | length) then "unseen: \(.total_count)"
