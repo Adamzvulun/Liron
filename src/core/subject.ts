@@ -328,7 +328,7 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
    */
   transcribe(audio: Blob, use?: 'song'): Promise<Heard>;
   /**
-   * The AI partner (E15, ADR 0036): one line a character says, written by Gemini (or Groq) through
+   * The AI partner (E15, ADR 0036): one line a character says, written by Groq through
    * our own function. Fails with a `PartnerError`, e.g. when today's replies are used up; every
    * caller keeps a scripted line to fall back on.
    */

@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 import { grows } from './grows.ts';
+import { ditSeconds, schedule } from '../../src/subjects/morse/timing.ts';
 
 // The Radio Room on the air (E16): after the Far Station, operators call CQ each day. Keying a
 // whole contact right is too slow for a test, so this checks the door, setting up your station,
@@ -57,6 +58,73 @@ async function keyThree(page: Page) {
   }
   await page.getByRole('button', { name: 'Done' }).click();
 }
+
+/** All eight turns with a ragchewer, as fast as possible: nothing here needs to be right. */
+async function workTurns(page: Page, afterNews: () => Promise<unknown>) {
+  for (let turn = 1; turn <= 8; turn++) {
+    await expect(page.getByText(new RegExp(`Turn ${turn} of 8`))).toBeVisible();
+    if (turn === 6) await keyThree(page);
+    else if (turn === 7 || (turn % 2 === 0 && turn < 6)) {
+      await keyOnce(page);
+      await keyOnce(page);
+    } else {
+      for (const box of await page.getByRole('textbox').all()) await box.fill('1');
+      await page.getByRole('button', { name: 'Over' }).click();
+    }
+    // Your own news was turn 6: they answer it before they sign.
+    if (turn === 6) await afterNews();
+  }
+}
+
+/** Keeps the dits and dahs of everything sent to the speakers, one string per sending. */
+const listen = (page: Page) =>
+  page.addInitScript((dit) => {
+    const sent = new Map<AudioParam, { from: number; marks: string }>();
+    (window as unknown as { onAir: () => string[] }).onAir = () =>
+      [...sent.values()].map((s) => s.marks);
+    const set = AudioParam.prototype.setValueAtTime;
+    AudioParam.prototype.setValueAtTime = function (value, at) {
+      const s = sent.get(this) ?? { from: 0, marks: '' };
+      sent.set(this, s);
+      // The player sets 0 where a tone starts, and its level again just before it ends.
+      if (value === 0) s.from = at;
+      else s.marks += at - s.from > 2 * dit ? '-' : '.';
+      return set.call(this, value, at);
+    };
+  }, ditSeconds(15)); // Marta's speed
+
+/** Marta's sign-off with the plain answer in front of it, as dits and dahs. */
+const PLAIN_SIGN_OFF = schedule('R R FB <BT> TNX FER QSO ADAM 73 <SK> MI2RK DE QM2RTA', {
+  charWpm: 15,
+})
+  .tones.map((t) => (t.dur > 2 * ditSeconds(15) ? '-' : '.'))
+  .join('');
+
+/** How often that sign-off was sent. Stopping it mid-tone can leave one mark more at the end. */
+const plainSignOffs = async (page: Page) =>
+  (await page.evaluate(() => (window as unknown as { onAir: () => string[] }).onAir())).filter(
+    (marks) => marks.startsWith(PLAIN_SIGN_OFF),
+  ).length;
+
+/** The script stood in for the AI, the try is in the logbook, and nothing says anything broke. */
+async function endsFromTheScript(page: Page, sent: SaveSessionArgs[], contacts: number) {
+  expect(await plainSignOffs(page)).toBe(contacts);
+  await expect(page.getByText('MARTA’s news: MY CLASS IS LISTENING')).toBeVisible();
+  await expect(page.getByText(/You told them: [A-Z0-9]/)).toBeVisible();
+  await expect(page.getByText(/MARTA answered/)).toHaveCount(0);
+  await expect.poll(() => sent.length).toBe(contacts);
+  const radio = (sent.at(-1)?.p_state as { radio: { log: unknown[] } }).radio;
+  expect(radio.log).toHaveLength(contacts);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('body')).not.toContainText(
+    /error|went wrong|failed|busy|\blimit|not set up|unavailable/i,
+  );
+}
+
+const onAirAlready = {
+  ...operator,
+  radio: { call: 'MI2RK', name: 'ADAM', qth: 'HAIFA', contacts: 0, cleanFast: false, log: [] },
+};
 
 test.describe('The Radio Room on the air (E16)', () => {
   test('names, the log’s count and the copy field grow with the text (#1217)', async ({ page }) => {
@@ -240,21 +308,7 @@ test.describe('The Radio Room on the air (E16)', () => {
       told: [],
     });
 
-    // Through the turns, as fast as possible: nothing here needs to be right.
-    for (let turn = 1; turn <= 8; turn++) {
-      await expect(page.getByText(new RegExp(`Turn ${turn} of 8`))).toBeVisible();
-      if (turn === 6) {
-        // Your own news: they answer it live before they sign.
-        await keyThree(page);
-        await expect.poll(() => asked.length).toBe(2);
-      } else if (turn === 7 || (turn % 2 === 0 && turn < 6)) {
-        await keyOnce(page);
-        await keyOnce(page);
-      } else {
-        for (const box of await page.getByRole('textbox').all()) await box.fill('1');
-        await page.getByRole('button', { name: 'Over' }).click();
-      }
-    }
+    await workTurns(page, () => expect.poll(() => asked.length).toBe(2));
     await expect(page.getByText('MARTA’s news: CAT CAUGHT A MOUSE')).toBeVisible();
     expect(asked[1]).toMatchObject({ kind: 'radio-reply', news: 'CAT CAUGHT A MOUSE' });
     const heard = asked[1]?.heard ?? '';
@@ -268,6 +322,64 @@ test.describe('The Radio Room on the air (E16)', () => {
     ).radio;
     expect(radio.notes).toEqual({ marta: ['CAT CAUGHT A MOUSE'] });
     expect(radio.told).toEqual({ marta: [heard] });
+  });
+
+  test('the room’s note names Groq as who writes live, not Google (#1771)', async ({ page }) => {
+    await signedIn(page, [], [], onAirAlready);
+    await page.goto('/signal-tower?open=radio');
+    await expect(page.locator('.qso__ai-note')).toContainText('Groq');
+    await expect(page.locator('body')).not.toContainText(/Google|Gemini/i);
+  });
+
+  test('when the AI refuses, twice over, the operator speaks from the script (#1771)', async ({
+    page,
+  }) => {
+    const sent = saves(page);
+    // Every way the function says no, in the order they're met: news, answer, news, answer.
+    const no = [
+      { status: 502, error: 'failed' },
+      { status: 503, error: 'busy' },
+      { status: 429, error: 'site-limit' },
+      { status: 503, error: 'not-set-up' },
+    ];
+    let asked = 0;
+    await page.route('**/api/partner', (route) => {
+      const { status, error } = no[asked++] as (typeof no)[number];
+      return route.fulfill({ status, json: { error } });
+    });
+    await listen(page);
+    await signedIn(page, [], [], onAirAlready);
+    await page.goto('/signal-tower?open=radio');
+    await page.getByRole('button', { name: 'Answer MARTA' }).click();
+    for (const contacts of [1, 2]) {
+      await workTurns(page, () => expect.poll(() => asked).toBe(contacts * 2));
+      await endsFromTheScript(page, sent, contacts);
+      if (contacts === 1) await page.getByRole('button', { name: 'Try again' }).click();
+    }
+    expect(asked).toBe(no.length);
+    await page.getByRole('button', { name: 'The Radio Room' }).click();
+    await expect(page.getByText('didn’t make the log')).toHaveCount(2);
+  });
+
+  test('when the AI never answers, the operator stops waiting and signs off (#1771)', async ({
+    page,
+  }) => {
+    const sent = saves(page);
+    let asked = 0;
+    await page.route('**/api/partner', () => void asked++);
+    await listen(page);
+    await page.clock.install();
+    await signedIn(page, [], [], onAirAlready);
+    await page.goto('/signal-tower?open=radio');
+    await page.getByRole('button', { name: 'Answer MARTA' }).click();
+    await workTurns(page, async () => {
+      await expect(page.getByText(/is keying an answer/)).toBeVisible();
+      await expect.poll(() => asked).toBe(2);
+      await page.clock.runFor(6_000);
+    });
+    await endsFromTheScript(page, sent, 1);
+    await page.getByRole('button', { name: 'The Radio Room' }).click();
+    await expect(page.getByText('didn’t make the log')).toBeVisible();
   });
 
   for (const width of [390, 320])
