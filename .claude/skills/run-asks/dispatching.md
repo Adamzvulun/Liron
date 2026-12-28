@@ -4,8 +4,6 @@ You run the work, never build ([Who hears what](SKILL.md#who-hears-what)). Handl
 
 **The release plan** is issue #1508, and `release-planner` owns it: nobody else changes it. Run it, with what is new in one message, after a plan lands, after a release, and when a piece must change release. Its question for Adam goes to him by way of the front desk. Tell a session when its piece changes release.
 
-**Beside a release’s notes** (#1750), pieces players don’t see do their full runs and merge together while the notes are written, reviewed and played: GitHub’s places are free then, and one checkpoint covers them all. Only with every verdict in, and none that changes `ci.yml`. The notes’ writer sends you the time their full run should start: pass it on to each session with such a piece. In the last 25 minutes before it none starts a full run or merges; the rest wait until the notes are merged. The repair of a red `dev` never waits.
-
 **Changes to our own workflow go in as one batch a week** (Adam, 2026-12-28; from the day the list of #1815 is in), each naming the number it should move; the next week's numbers decide if it stays. Only a red `dev`, a broken guard or a safety fault goes before. One that loosens a rule or a check waits for Adam.
 
 **At least four of five pieces merged in a week are for players** (Adam, 2026-12-28): count the week's merged pull requests into `dev` by whether a player sees the change or gets its repair, and send the front desk the number with the batch, for Adam. Under four of five, our own tools wait, but for the three exceptions above. It counts from the same day.

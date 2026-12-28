@@ -232,7 +232,6 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="1445.7" y="459" class="l">Nothing is released</text>
 <text x="1445.7" y="482" class="l">without the owner’s</text>
 <text x="1445.7" y="505" class="l">word.</text>
-<use href="#built" x="1432.7" y="525.7" class="built"/>
 <text x="1445.7" y="532" class="l">At most one a day.</text>
 <!-- Live -->
 <path d="M1676 240V340A90 10 0 0 0 1856 340V240A90 10 0 0 0 1676 240A90 10 0 0 0 1856 240" class="place"/>

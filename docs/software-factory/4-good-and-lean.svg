@@ -235,7 +235,6 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="1246" y="407" class="s">one batch a week</text>
 <text x="1480" y="407" class="b">only what is broken or unsafe goes first</text>
 <path d="M944 424H1856" class="hair"/>
-<use href="#built" x="931" y="447" class="built"/>
 <text x="944" y="453" class="b">Releases</text>
 <text x="1246" y="453" class="s">one a day</text>
 <text x="1480" y="453" class="b">only something broken for users goes first</text>

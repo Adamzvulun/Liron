@@ -20,7 +20,7 @@ You plan the releases of Waymark (repo Liron). Follow `.claude/CLAUDE.md`.
 2. Set the order: the rows stand in the order they go out, and GitHub's places are handed out by it. A piece that isn't ready doesn't hold a release up: it moves to the next one, by name. **Never cut tests, review, play or checks, and never ask anyone to.**
 3. Write each move under *Misses and changes* as a line that starts with `- `: what, from where to where, and why. Never take a line out.
 4. For the nearest release, name what is still missing, what blocks it, and who has it.
-5. Every release's row names its notes' issue (ask the dispatcher to open it): `places.sh` puts a pull request no row names last. For the nearest release, say under the table whether its notes have started; [what may merge beside them](../skills/run-asks/dispatching.md) goes by the time their writer sends the dispatcher.
+5. Every release's row names its notes' issue (ask the dispatcher to open it): `places.sh` puts a pull request no row names last. For the nearest release, say under the table whether its notes have started.
 6. Read the body again right before you write it (`gh api -X PATCH repos/{owner}/{repo}/issues/1508 -F body=@<file>`, the file in your memory folder), so nobody's change is lost, and read it back after.
 
 The repo is public: no secrets, personal data, costs or model names. Plain American English that Adam understands at a glance.

@@ -280,7 +280,6 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <path d="M202 880l-7 -12h14z" class="head"/>
 <text x="202" y="923" class="step">10  Release?</text>
 <text x="344" y="910.5" class="b"><tspan class="s persont">The owner</tspan> decides. Nothing is released without a yes.</text>
-<use href="#built" x="331" y="927.6" class="built"/>
 <text x="344" y="933.5" class="b">At most one a day, unless something is broken.</text>
 <text x="824" y="922" class="b">a yes, or “not right”</text>
 <text x="1100" y="901" class="b">it is a yes; <tspan class="ret">“not right” goes</tspan></text>
@@ -293,7 +292,6 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="202" y="1020" class="step">11  Live</text>
 <text x="344" y="994" class="b"><tspan class="s agentt">A lead</tspan> writes the release notes. A backup of users’ data</text>
 <text x="344" y="1015" class="b">is made before it goes live.</text>
-<use href="#built" x="331" y="1032.1" class="built"/>
 <text x="344" y="1038" class="b">In a copy of its own, so that other work goes on.</text>
 <text x="824" y="1016" class="b">released to users</text>
 <text x="1100" y="1016" class="b">done: it is live</text>
