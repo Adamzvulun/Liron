@@ -904,17 +904,32 @@ test.describe('Sit and talk at the inn (E17)', () => {
     wav.write('data', 36);
     wav.writeUInt32LE(16, 40);
 
-    /** Sits with Salim: a greeting, then a later line, with the voice switched `on`. */
+    /**
+     * Sits with Salim: a greeting, then a later line, with the voice switched `on`. With `real`,
+     * the browser plays for itself, and `window.plays` says how each try ended.
+     */
     async function sit(
       page: import('@playwright/test').Page,
       on: boolean,
       voice: object,
       later = 'منيح! وإنت شو بتشتغل؟',
+      real = false,
     ) {
       const voices: { regular: number; text: string }[] = [];
-      await page.addInitScript(() => {
-        HTMLMediaElement.prototype.play = () => Promise.resolve();
-      });
+      await page.addInitScript((real) => {
+        const play = HTMLMediaElement.prototype.play;
+        const plays: string[] = [];
+        Object.assign(window, { plays });
+        HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+          if (!real) return Promise.resolve();
+          const tried = play.call(this);
+          tried.then(
+            () => plays.push('played'),
+            (e: DOMException) => plays.push(e.name),
+          );
+          return tried;
+        };
+      }, real);
       await page.route('**/api/services', (route) =>
         route.fulfill({ json: { say: true, talk: true, radio: true, voice: on } }),
       );
@@ -993,6 +1008,76 @@ test.describe('Sit and talk at the inn (E17)', () => {
     test('no button when the site has no voice', async ({ page }) => {
       await sit(page, false, { body: wav, contentType: 'audio/wav' });
       await expect(hear(page)).toHaveCount(0);
+    });
+
+    test('an answer that isn’t sound, or an empty one, is said, and the next press plays (#1671)', async ({
+      page,
+    }) => {
+      const first = 'منيح! وإنت شو بتشتغل؟';
+      const second = 'أنا بشتغل بالسوق.';
+      // A web page where the sound should be, under a sound’s own label.
+      const answer = {
+        body: Buffer.from('<!doctype html><title>Oops</title>'),
+        contentType: 'audio/wav',
+      };
+      const voices = await sit(page, true, answer, first, true);
+      await page.route('**/api/partner', (route) =>
+        route.fulfill({ json: { text: second, left: 49 } }),
+      );
+      await page.getByLabel('Your line, in Arabic').fill('وإنت؟');
+      await page.getByRole('button', { name: 'Say it' }).click();
+      const line = (text: string) => page.getByRole('listitem').filter({ hasText: text });
+      const button = (text: string) =>
+        line(text).getByRole('button', { name: /^Hear it, said by Salim the carter/ });
+      const cant = (text: string) => line(text).getByText('Salim the carter can’t speak just now.');
+
+      await button(first).click();
+      await expect.soft(cant(first), 'not sound: it is said').toBeVisible();
+      await expect.soft(button(first), 'not sound: it can be pressed again').toHaveText('Hear it');
+      answer.body = Buffer.alloc(0);
+      await button(second).click();
+      await expect.soft(cant(second), 'empty: it is said').toBeVisible();
+      await expect.soft(button(second), 'empty: it can be pressed again').toHaveText('Hear it');
+      expect(voices).toHaveLength(2);
+
+      // The voice is well again: each line is asked for anew, plays, and the message goes.
+      answer.body = wav;
+      const played = () =>
+        page.evaluate(
+          () =>
+            (window as unknown as { plays: string[] }).plays.filter((p) => p === 'played').length,
+        );
+      for (const [i, text] of [first, second].entries()) {
+        await button(text).click();
+        await expect.poll(() => voices.length, 'the bad answer isn’t kept').toBe(3 + i);
+        await expect.poll(played).toBe(1 + i);
+        await expect(button(text)).toHaveText('Hear it');
+        await expect(cant(text)).toHaveCount(0);
+      }
+    });
+
+    // Green before the change: the browser refusing to start a good sound is not the voice failing.
+    test('a play the browser refuses says nothing, and the next press plays what was kept (#1671)', async ({
+      page,
+    }) => {
+      const voices = await sit(page, true, { body: wav, contentType: 'audio/wav' });
+      await page.evaluate(() => {
+        const tries = { n: 0 };
+        Object.assign(window, { tries });
+        HTMLMediaElement.prototype.play = () =>
+          tries.n++
+            ? Promise.resolve()
+            : Promise.reject(new DOMException('no gesture', 'NotAllowedError'));
+      });
+      const tries = () =>
+        page.evaluate(() => (window as unknown as { tries: { n: number } }).tries.n);
+      await hear(page).click();
+      await expect.poll(tries).toBe(1);
+      await page.waitForTimeout(500);
+      await expect(page.getByText(/can’t speak just now/)).toHaveCount(0);
+      await hear(page).click();
+      await expect.poll(tries).toBe(2);
+      expect(voices).toHaveLength(1);
     });
   });
 

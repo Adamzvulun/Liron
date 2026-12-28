@@ -840,6 +840,55 @@ test('start earlier goes down to the very beginning', async ({ page }) => {
   await standsAt(page, 0);
 });
 
+// #1672: a chapter has one number. The hall’s is the one to match; the card may also drop numbers.
+test('the last card and “Start earlier” number a chapter as the hall does (#1672)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await player(page);
+  await atTheDoor(page);
+  await takeLetters(page, ALL_LETTERS);
+  await takeWords(page, ALL_WORDS);
+  const card = await main(page).locator('.lesson__card').innerText();
+  await press(page, button(page, EARLIER));
+  // A way to start at the 11th word chapter, which the hall calls chapter 12. A place may go by
+  // its words’ title or its road chapter’s.
+  const titles = (n: number) => `${wordTitle(n)}|${chapterName(n + 1).replace(/^.*?: /, '')}`;
+  const choice = await earlier(page, new RegExp(titles(11))).innerText();
+  await press(page, button(page, 'Back to your result'));
+  await press(page, button(page, HERE));
+  await expect(rooms(page)).toBeVisible();
+  const bar = button(page, /^Chapter \d+: /);
+  await expect(bar).toHaveText(chapterName(82));
+
+  /** Each number written after “chapter” or “chapters”, both ends of a range. */
+  const numbered = (text: string) =>
+    [...text.matchAll(/chapters?\s+(\d+)(?:\s+(?:and|to)\s+(\d+))?/gi)].flatMap((m) =>
+      [m[1], m[2]].filter(Boolean).map(Number),
+    );
+  const title = card.split('\n').find((l) => l.startsWith('You start at')) ?? '';
+  expect(title, 'the card names the place').toMatch(new RegExp(titles(81)));
+  expect
+    .soft(
+      numbered(title).filter((n) => n !== 82),
+      `the card’s title: ${title}`,
+    )
+    .toEqual([]);
+  // The chapters they were put past are the hall’s 2 to 81.
+  expect
+    .soft(
+      numbered(card).filter((n) => n < 2 || n > 82),
+      `the whole card: ${card}`,
+    )
+    .toEqual([]);
+  expect
+    .soft(
+      numbered(choice).filter((n) => n !== 12),
+      `the choice: ${choice}`,
+    )
+    .toEqual([]);
+});
+
 // Back closes “Start earlier” as it closes a window, and leaving from it lands in the hall.
 test('Back on “Start earlier” shows the result again, and every way out reaches the hall', async ({
   page,
