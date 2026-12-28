@@ -65,44 +65,34 @@ const WAYS = [
     press: 'Sign out',
     doing: 'signing out',
     anyway: 'Sign out anyway',
-    keeper: true,
     after: [null, KEEPER_ID],
   },
   {
     press: 'Switch to Keeper',
     doing: 'switching',
     anyway: 'Switch anyway',
-    keeper: true,
     after: [KEEPER_ID, ADAM],
-  },
-  {
-    press: 'Sign in to another account',
-    doing: 'switching',
-    anyway: 'Go on anyway',
-    keeper: false,
-    after: [null, ADAM],
   },
 ];
 
-for (const way of WAYS.slice(0, 1)) {
+for (const way of WAYS) {
   test(`“${way.press}” asks about another tab’s unsaved round, and going back keeps it`, async ({
     page,
   }) => {
-    const settings = await twoTabs(page, way.keeper);
+    const settings = await twoTabs(page, true);
     const net = await playUnsaved(page);
     await toSettings(settings);
-    if (!way.keeper) await button(settings, 'Another account').click();
     await button(settings, way.press).click();
     await expect(settings.getByText(WARNING(way.doing))).toBeVisible();
     await expect(button(settings, way.anyway)).toBeVisible();
     await button(settings, way.press).dblclick();
     await expect(settings.getByText(WARNING(way.doing))).toHaveCount(1);
-    if (process.env.SHOT && way.keeper) {
+    if (process.env.SHOT) {
       await settings.setViewportSize({ width: 390, height: 844 });
       await button(settings, way.anyway).scrollIntoViewIfNeeded();
       await settings.screenshot({ path: `${process.env.SHOT}-${way.doing}.png` });
     }
-    expect(await held(settings)).toEqual([ADAM, way.keeper ? KEEPER_ID : null]);
+    expect(await held(settings)).toEqual([ADAM, KEEPER_ID]);
 
     // Back in the first tab, the connection returns: the next round sends the kept one too.
     net.up = true;

@@ -449,6 +449,7 @@ test.describe('Decorate saves (#442, #1029)', () => {
     const added = await wordsAsAdded(page, '.corner__said');
     const body = await done(page);
     expect(body.p_room).toBe('home');
+    expect([body.p_layout.wallpaper, body.p_layout.floor]).toEqual(['zellige', 'dark-oak']);
     expect(body.p_layout.pieces).not.toContainEqual(expect.objectContaining({ id: 'home:chest' }));
     await expect(button(page, 'Up to the roof')).toBeVisible();
     // What came during the round is said after it, beside what Done has to say.

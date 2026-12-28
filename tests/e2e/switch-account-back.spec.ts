@@ -63,6 +63,26 @@ test('Back after "Sign in to another account" doesn’t bring back the signed-in
   await expect(page.getByRole('button', { name: 'Switch to Adam' })).toBeVisible();
 });
 
+test('Back after signing out in another tab doesn’t bring back the signed-in page', async ({
+  page,
+}) => {
+  await signedIn(page);
+  const other = await page.context().newPage();
+  await signedIn(other);
+  await other.goto('/settings');
+  await expect(other.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await page.goto('/settings');
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  await page.goto('/welcome/');
+
+  await other.getByRole('button', { name: 'Sign out' }).click();
+  await expect(other).toHaveURL(/\/welcome\//);
+  await page.bringToFront();
+  await page.goBack({ waitUntil: 'commit' });
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+});
+
 test('Back to the account still signed in keeps the finished round', async ({ page }) => {
   await signedIn(page);
   await noteReturns(page);

@@ -17,7 +17,7 @@ import {
 import characters from '../../content/morse/characters.json' with { type: 'json' };
 import { WORD_CHAPTERS } from '../../src/subjects/arabic/core/wordChapters.ts';
 import { PHRASE_SETS } from '../../src/subjects/arabic/phrases/sets.ts';
-import { ARABIC_ROAD } from '../../src/subjects/arabic/road.ts';
+import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import { MORSE_ROAD, morseSeed } from '../../src/subjects/morse/road.ts';
 
 // ---- the numbers, worked out here from the road's own order (ranks counted) ----------------------
@@ -353,6 +353,40 @@ test('only the keeper gets the step: anyone else, or an unknown step, gets the o
     await expect(lampRoom(page)).toBeVisible();
     await expect(page.getByText(OPENED)).toBeVisible();
   });
+});
+
+test('a sound pair left after time spent keeps not even the minutes, on a finished road', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await signIn(page, { state: arabicSeed(ARABIC.length) as object });
+  await toTools(page);
+  await search(page, stepOf('the-echo-well').number);
+  await expect(openOf(page, 'the-echo-well')).toBeVisible();
+  const writes = writesOf(page);
+  await openOf(page, 'the-echo-well').click();
+  await expect(page.getByText(OPENED)).toBeVisible();
+  const card = page.locator('.lesson__card');
+  await pastDoubleTap(page);
+  await card.getByRole('button', { name: 'Listen', exact: true }).click();
+  for (let i = 1; i <= 10; i++) {
+    await expect(page.getByText(`Which sound? · ${i} of 10`)).toBeVisible();
+    await pastDoubleTap(page);
+    if (i === 2) await page.clock.fastForward('03:00');
+    // Answered, not skipped: a round with no answer saves nothing for any player.
+    const choice = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
+    await expect(choice).toBeEnabled();
+    await choice.press('Enter');
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: 'Next', exact: true }).press('Enter');
+  }
+  await expect(page.getByText('Session done')).toBeVisible();
+  await pastDoubleTap(page);
+  await wayBack(page).click();
+  // A finished road changes nothing about what Open shows or keeps.
+  await atList(page, 'the-echo-well', stepOf('the-echo-well').number);
+  await page.waitForTimeout(1000);
+  expect(writes).toEqual([]);
 });
 
 // ---- a phone, and the keyboard --------------------------------------------------------------------

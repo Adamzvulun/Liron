@@ -29,9 +29,16 @@ const pastFirstMoment = (page: Page) => page.waitForTimeout(450);
 
 test.describe('together this week, on the Notice Board', () => {
   test('when it’s done, a helper collects the gold once', async ({ page }) => {
-    const extras = withFriend({ quest: quest({ total: 10 }) });
+    const extras = withFriend({ quest: quest({ total: 12, mine: 0 }) });
     await signedIn(page, [], [], null, [], extras);
     await page.goto('/notice-board');
+    // Finished without your help: no gold to take.
+    await expect(
+      page.getByText('Your friends finished it. Lend a hand to share the 40 gold.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: /Collect/ })).toHaveCount(0);
+    (extras.fellowship as NonNullable<Extras['fellowship']>).quest = quest({ total: 10 });
+    await page.reload();
     await page.getByRole('button', { name: 'Collect 40 gold' }).click();
     await expect(page.getByText('Collected. A new quest is posted on Monday.')).toBeVisible();
     await expect(page.getByRole('button', { name: /Collect/ })).toHaveCount(0);

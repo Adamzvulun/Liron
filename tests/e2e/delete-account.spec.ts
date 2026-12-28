@@ -40,7 +40,17 @@ test('deleting needs the password and the word, says it is final, then says good
 }) => {
   // Keep my account: closed, nothing deleted, the keyboard back where it was.
   const open = page.getByRole('button', { name: 'Delete my account' });
+  // Room to scroll behind, whatever Settings holds (#1209).
+  await page.evaluate(() => (document.body.style.minHeight = '3000px'));
   await open.click();
+  const before = await page.evaluate(() => scrollY);
+  await page.mouse.move(5, 180);
+  await page.mouse.wheel(0, 600);
+  // Two frames, so a scroll that was going to happen has.
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  );
+  expect(await page.evaluate(() => scrollY), 'the page behind stays').toBe(before);
   await page.getByRole('button', { name: 'Keep my account' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(open).toBeFocused();

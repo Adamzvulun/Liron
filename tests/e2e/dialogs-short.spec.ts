@@ -31,9 +31,8 @@ async function inSight(dialog: Locator, things: Locator) {
 
 // The longest a chest can hold (open_chest; loot.ts): the most gold and gems, the widest item a
 // chest can give (never rank gear) new or already owned, and a shield paid in gold, at its price.
-const [item, itemGold] = ['wallpaper-rose-stripe', 180] as const;
 test(
-  `the longest loot is whole: ${item}, ${itemGold} gold`,
+  'the longest loot is whole: wallpaper-rose-stripe, 180 gold',
   { tag: '@phone' },
   async ({ page }) => {
     await signedIn(page, [], [], null, [], {
@@ -46,8 +45,8 @@ test(
           kind: 'jeweled',
           gold: 150,
           gems: 2,
-          item,
-          item_gold: itemGold,
+          item: 'wallpaper-rose-stripe',
+          item_gold: 180,
           shield: true,
           shield_gold: 120,
           already_open: false,
@@ -90,13 +89,11 @@ async function deleteWindow(page: Page, width: number, height: number, text: num
   return dialog;
 }
 
-const SIZES = [[360, 640, 200]] as const;
-
-for (const [width, height, text] of SIZES) {
-  const at = `${width} × ${height}, text ${text}%`;
-
-  test(`the delete window on a short screen: ${at}`, { tag: '@phone' }, async ({ page }) => {
-    const dialog = await deleteWindow(page, width, height, text);
+test(
+  'the delete window on a short screen: 360 × 640, text 200%',
+  { tag: '@phone' },
+  async ({ page }) => {
+    const dialog = await deleteWindow(page, 360, 640, 200);
     const title = dialog.getByRole('heading', { name: 'Delete your account?' });
     await expect(dialog).toBeFocused();
     await expect(title).toBeInViewport({ ratio: 1 });
@@ -159,5 +156,5 @@ for (const [width, height, text] of SIZES) {
     await dialog.getByLabel('Your password', { exact: true }).fill('not the one');
     await dialog.getByLabel('Type DELETE to confirm').fill('DELETE');
     await twice(go, dialog.getByText('That password isn’t right.'));
-  });
-}
+  },
+);

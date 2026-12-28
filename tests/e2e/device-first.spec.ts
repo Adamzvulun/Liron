@@ -277,7 +277,6 @@ test('signing out clears this device first though the server’s logout hangs, a
     LOGOUT,
     (route) => void told.push(route.request().headers()['authorization'] ?? ''),
   );
-  await holdRenewal(page);
   const token = await page.evaluate(
     (key) =>
       (JSON.parse(localStorage.getItem(key) ?? '{}') as { access_token: string }).access_token,
@@ -286,6 +285,7 @@ test('signing out clears this device first though the server’s logout hangs, a
   await button(page, 'Sign out').click();
   await device.gone();
   // The server is still asked to end this session, with this account's own token.
+  await expect(page).toHaveURL(/\/welcome\/$/);
   await expect.poll(() => told).toContain(`Bearer ${token}`);
   await close(page);
   expect(await device.who()).toBe(null);
@@ -397,7 +397,7 @@ const LEAVES = [
   },
 ];
 
-for (const way of LEAVES.slice(1)) {
+for (const way of LEAVES) {
   test(`“${way.name}” with a renewal in flight doesn't bring the left account back`, async ({
     page,
     context,

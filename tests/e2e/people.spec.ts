@@ -40,6 +40,8 @@ const you = (page: Page) => page.getByRole('img', { name: 'Your character' }).lo
 const portrait = (page: Page) => page.getByRole('img', { name: 'Your portrait' }).locator('svg');
 const mirror = (page: Page) => page.locator('.wardrobe__figure');
 /** The radios are hidden: their labels are what is tapped. */
+const radio = (page: Page, group: string, name: string) =>
+  page.getByRole('group', { name: group, exact: true }).getByRole('radio', { name, exact: true });
 const pick = (page: Page, group: string, name: string) =>
   page
     .getByRole('group', { name: group, exact: true })
@@ -109,6 +111,14 @@ test.describe('the new people everywhere (#1039)', () => {
     async ({ page }) => {
       await open(page);
       await page.goto('/house#wardrobe');
+      // It opens on the saved look: saving again would keep these, not the defaults.
+      for (const [group, name] of [
+        ['Build', 'Broad'],
+        ['Hair color', 'Auburn'],
+        ['Torso', 'Traveler’s tunic'],
+      ] as const)
+        await expect(radio(page, group, name)).toBeChecked();
+      await expect(page.getByRole('button', { name: 'Save my look' })).toBeDisabled();
       await expect(head(mirror(page))).toBeVisible();
       await pick(page, 'Hand', 'Walking staff');
       await expect(wears(mirror(page), 'staff')).toBeAttached();

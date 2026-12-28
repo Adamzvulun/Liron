@@ -9,7 +9,6 @@ import {
   type Extras,
   KEEPER_ID,
 } from './fake-supabase.ts';
-
 import { CURRENT, KEPT, keeperToken } from './two-accounts.ts';
 
 // A challenge's answer that doesn't get through (#1377): the result says so and sends it again.
@@ -153,39 +152,36 @@ const keptPlace = (page: Page) =>
     .toBe(true);
 
 test.describe('a challenge’s answer that didn’t get through (#1377)', () => {
-  const lost: { name: string; fault: Fault }[] = [
-    { name: 'the score arrives and its reply is lost', fault: 'reply lost' },
-  ];
-  for (const { name, fault } of lost) {
-    test(`${name}: “Send it again” answers once, with this round’s score`, async ({ page }) => {
-      const { db } = await player(page);
-      db.fail.record_round_score.push(fault);
-      await takeOn(page);
-      await rush(page);
-      await expect.poll(() => db.calls.map((c) => c.fault)).toEqual([fault]);
+  test('the score arrives and its reply is lost: “Send it again” answers once, with this round’s score', async ({
+    page,
+  }) => {
+    const { db } = await player(page);
+    db.fail.record_round_score.push('reply lost');
+    await takeOn(page);
+    await rush(page);
+    await expect.poll(() => db.calls.map((c) => c.fault)).toEqual(['reply lost']);
 
-      await expect(says(page, MISSED)).toBeVisible();
-      await expect(sendAgain(page)).toBeVisible();
-      // The app can't know the score is there, so it isn't offered to anyone yet.
-      await expect(offer(page)).toHaveCount(0);
+    await expect(says(page, MISSED)).toBeVisible();
+    await expect(sendAgain(page)).toBeVisible();
+    // The app can't know the score is there, so it isn't offered to anyone yet.
+    await expect(offer(page)).toHaveCount(0);
 
-      await sendAgain(page).click();
-      await expect(answered(page, 534, 66)).toBeVisible();
-      await expect(sendAgain(page)).toHaveCount(0);
-      await expect(page.getByText(MISSED)).toHaveCount(0);
-      await expect(offer(page)).toBeVisible();
-      // The same round both times, and one answer.
-      const session = db.calls[0]?.args.p_session ?? '';
-      expect(new Set(db.calls.map((c) => c.args.p_session))).toEqual(new Set([session]));
-      expect(db.answers).toEqual([{ session, score: 66 }]);
+    await sendAgain(page).click();
+    await expect(answered(page, 534, 66)).toBeVisible();
+    await expect(sendAgain(page)).toHaveCount(0);
+    await expect(page.getByText(MISSED)).toHaveCount(0);
+    await expect(offer(page)).toBeVisible();
+    // The same round both times, and one answer.
+    const session = db.calls[0]?.args.p_session ?? '';
+    expect(new Set(db.calls.map((c) => c.args.p_session))).toEqual(new Set([session]));
+    expect(db.answers).toEqual([{ session, score: 66 }]);
 
-      await page.getByRole('link', { name: 'See it in the Arena' }).click();
-      const done = page.getByRole('region', { name: 'Done' });
-      await expect(done).toContainText('534');
-      await expect(done).toContainText('66');
-      await expect(page.getByRole('region', { name: 'For you' })).toHaveCount(0);
-    });
-  }
+    await page.getByRole('link', { name: 'See it in the Arena' }).click();
+    const done = page.getByRole('region', { name: 'Done' });
+    await expect(done).toContainText('534');
+    await expect(done).toContainText('66');
+    await expect(page.getByRole('region', { name: 'For you' })).toHaveCount(0);
+  });
 
   test('a Codebook answer fails twice and gets through the third time', async ({ page }) => {
     const { db } = await player(page, 'words');

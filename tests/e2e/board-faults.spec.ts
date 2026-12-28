@@ -129,19 +129,18 @@ test.describe('the Notice Board’s own lines bring the chests into sight (finds
     await page.keyboard.press('Enter');
   };
 
-  const count = 3;
   test(
-    `${count} waiting: from the square to the board, then the line lands on the first Open`,
+    `3 waiting: from the square to the board, then the line lands on the first Open`,
     { tag: '@phone' },
     async ({ page }) => {
-      await signedIn(page, [], [], null, [], { chests: CHESTS.slice(0, count) });
+      await signedIn(page, [], [], null, [], { chests: CHESTS.slice(0, 3) });
       await page.goto('/');
       const { opens, waiting, goal } = board(page);
       await openQuests(page);
       // On a computer the square's own list has the line, and it leads here as it did.
       if (!onPhone()) await press(waiting);
       await expect(page).toHaveURL(/\/notice-board$/);
-      await expect(opens).toHaveCount(count);
+      await expect(opens).toHaveCount(3);
       await expect(opens.first()).not.toBeFocused();
       if (onPhone()) await expect(opens.first(), 'below the fold').not.toBeInViewport();
 
@@ -332,12 +331,9 @@ async function drawn(page: Page) {
 }
 
 test.describe('the keyboard’s ring on the Notice Board (find 39)', () => {
-  const [width, height] = [320, 568] as const;
-  test(`shows whole around every control, going down and back up, ${width}x${height}`, async ({
-    page,
-  }) => {
+  test('shows whole around every control, going down and back up, 320x568', async ({ page }) => {
     test.skip(onPhone(), 'sets its own size; a keyboard walk, once is enough');
-    await page.setViewportSize({ width, height });
+    await page.setViewportSize({ width: 320, height: 568 });
     await signedIn(page, [], [], null, [], fullBoard());
     await page.goto('/notice-board');
     await drawn(page);

@@ -71,18 +71,17 @@ test('a round that crosses a level shows the celebration, its new title and what
 
 // The dialog stays while the page behind it changes (the browser's Back), and that page's title
 // took the focus from it (#1184).
-const [path, name] = ['/house', 'Your House'] as const;
-test(`Back to ${name} under a level-up: focus stays in the dialog`, async ({ page }) => {
+test('Back to Your House under a level-up: focus stays in the dialog', async ({ page }) => {
   test.setTimeout(60_000);
   await page.clock.install();
   await signedIn(page);
   await page.goto('/');
-  await go(page, path);
-  await expect(page.getByRole('heading', { level: 1, name })).toBeFocused();
+  await go(page, '/house');
+  await expect(page.getByRole('heading', { level: 1, name: 'Your House' })).toBeFocused();
   await go(page, STATION);
   const dialog = await roundThatLevelsUp(page);
   await page.goBack();
-  const title = page.getByRole('heading', { level: 1, name });
+  const title = page.getByRole('heading', { level: 1, name: 'Your House' });
   await expect(title).toBeVisible();
   const button = dialog.getByRole('button', { name: 'Continue' });
   await expect(button).toBeFocused();

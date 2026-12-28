@@ -40,16 +40,15 @@ test.describe('places in the city (#25)', () => {
   );
 
   // 320 px takes the step on two lines, the tallest the line gets.
-  const [width, lines] = [320, 2] as const;
   test(
-    `the phone’s square holds still while a ${lines}-line step loads (#1127)`,
+    'the phone’s square holds still while a 2-line step loads (#1127)',
     { tag: '@phone' },
     async ({ page }) => {
       test.skip(
         test.info().project.name !== 'phone',
         'a computer’s bar lies over the square, so it can’t move it',
       );
-      await page.setViewportSize({ width, height: 839 });
+      await page.setViewportSize({ width: 320, height: 839 });
       await signedIn(page);
       let load = () => {};
       const held = new Promise<void>((done) => (load = done));
@@ -84,7 +83,7 @@ test.describe('places in the city (#25)', () => {
           below: box.bottom - line.getBoundingClientRect().bottom,
         };
       });
-      expect(text.rows).toBe(lines);
+      expect(text.rows).toBe(2);
       // Heading and step sit in the middle of the room kept for two lines of step.
       expect(Math.abs(text.above - text.below)).toBeLessThan(2);
       // A line that pushes the square down moves the signs from under a player’s thumb.
@@ -124,20 +123,14 @@ test('a hall asked for while the line was down opens when it is back, without a 
 });
 
 // Inside a place the place's boundary asks for the reload, on a page of its own the outer one.
-const [path, file, role, shown] = [
-  '/signal-tower',
-  'TowerHall',
-  'button',
-  'Chapter 1: Embers',
-] as const;
-test(`${path} opens after one reload when a release removed its script (#990)`, async ({
+test('/signal-tower opens after one reload when a release removed its script (#990)', async ({
   page,
 }) => {
   expectCrash();
   await signedIn(page);
-  const seen = await removedByRelease(page, `**/assets/${file}-*.js`);
-  await page.goto(path);
-  await expect(page.getByRole(role, { name: shown, exact: true })).toBeVisible();
+  const seen = await removedByRelease(page, '**/assets/TowerHall-*.js');
+  await page.goto('/signal-tower');
+  await expect(page.getByRole('button', { name: 'Chapter 1: Embers', exact: true })).toBeVisible();
   expect(seen.loads).toBe(2);
 });
 

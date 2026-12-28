@@ -5,7 +5,9 @@ import {
   ADAM,
   besideKeeperInHall as besideKeeper,
   CURRENT,
+  playArabic,
   playMorse,
+  startArabic,
   startMorse,
   who,
 } from './two-accounts.ts';
@@ -55,24 +57,25 @@ const skipPause = (page: Page) => () => page.clock.runFor(1200);
 /** Whether the round is still there to play on. */
 const stillThere = async (page: Page, path: string) => new URL(page.url()).pathname === path;
 
-const [hall, path, start, play] = [
-  'the Signal Tower',
-  '/signal-tower',
-  startMorse,
-  playMorse,
-] as const;
-test(`nothing from ${hall}, left open, is saved into the account switched to`, async ({ page }) => {
-  test.setTimeout(60_000);
-  await besideKeeper(page);
-  const writes = writesOf(page);
-  await start(page);
-  await switchesElsewhere(page);
-  if (await stillThere(page, path)) await play(page);
-  await page.waitForTimeout(500);
-  expect(writes.filter((w) => w.as !== 'Adam')).toEqual([]);
-  // The tab starts afresh, as the keeper.
-  await expect(page).toHaveURL(/:\d+\/$/);
-});
+for (const [hall, path, start, play] of [
+  ['the Signal Tower', '/signal-tower', startMorse, playMorse],
+  ['the Caravanserai', '/caravanserai', startArabic, playArabic],
+] as const) {
+  test(`nothing from ${hall}, left open, is saved into the account switched to`, async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    await besideKeeper(page);
+    const writes = writesOf(page);
+    await start(page);
+    await switchesElsewhere(page);
+    if (await stillThere(page, path)) await play(page);
+    await page.waitForTimeout(500);
+    expect(writes.filter((w) => w.as !== 'Adam')).toEqual([]);
+    // The tab starts afresh, as the keeper.
+    await expect(page).toHaveURL(/:\d+\/$/);
+  });
+}
 
 test('a save that failed and waits is not sent into the account switched to', async ({ page }) => {
   test.setTimeout(90_000);

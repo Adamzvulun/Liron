@@ -35,15 +35,14 @@ async function wordsWork(page: Page) {
   await expect(page).toHaveURL(/#slate$/);
 }
 
-const [place, onDesktop, onPhone] = ['court', 'court-1920', 'court-780'] as const;
 test(
-  `${place} asks each screen for its file and fades it in`,
+  'court asks each screen for its file and fades it in',
   { tag: '@phone' },
   async ({ page }, info) => {
-    await page.goto(`${address}?place=${place}`);
+    await page.goto(`${address}?place=court`);
     await expect(picture(page)).toHaveClass('place-picture--in');
     await expect(picture(page)).toHaveCSS('opacity', '1');
-    const file = info.project.name === 'phone' ? onPhone : onDesktop;
+    const file = info.project.name === 'phone' ? 'court-780' : 'court-1920';
     expect(await picture(page).evaluate((i: HTMLImageElement) => i.currentSrc)).toContain(file);
     await wordsWork(page);
   },
