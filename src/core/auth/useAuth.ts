@@ -1,9 +1,8 @@
 import type { Session } from '@supabase/auth-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { endKept, isBehind, isSwitching, readOther, switched } from './accounts.ts';
-import { needsNewPassword } from './config.ts';
 import { isPageAccount, leftBehind } from './pageAccount.ts';
-import { supabase, waitingLink } from './supabase.ts';
+import { linkDone, openedByLink, supabase, waitingLink } from './supabase.ts';
 
 export type AuthState =
   | { status: 'loading' }
@@ -18,9 +17,8 @@ const BETWEEN = 50;
 /** Tracks the login state. Links from invite or reset emails lead to the "Set your password" step. */
 export function useAuth(): [AuthState, () => void] {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
-  // Read once at start-up, before auth-js clears the token fragment from the URL.
   // A link that waited (#1431) may be taken in before this mounts: it was one of those.
-  const wantsPassword = useRef(waitingLink !== '' || needsNewPassword(window.location.hash));
+  const wantsPassword = useRef(waitingLink !== '' || openedByLink());
 
   useEffect(() => {
     if (!supabase) return;
@@ -104,6 +102,7 @@ export function useAuth(): [AuthState, () => void] {
 
   const passwordChosen = useCallback(() => {
     wantsPassword.current = false;
+    linkDone();
     setState((s) => (s.status === 'setPassword' ? { status: 'signedIn', session: s.session } : s));
   }, []);
 

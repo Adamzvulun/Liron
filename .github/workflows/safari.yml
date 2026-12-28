@@ -50,14 +50,21 @@ jobs:
       - run: >-
           timeout -k 10 300 npx playwright install --with-deps webkit ||
           timeout -k 10 300 npx playwright install --with-deps webkit
-      # A probe for #1780: the table is in the log, the pictures and notes in the artifact.
-      - run: npx playwright test tests/e2e/probe --global-timeout 1800000 --reporter=list --trace off || true
+      # Without the @timing tests: their limits are Chromium's speed, set through its DevTools.
+      # `|| true`: the next step judges whether the run found anything out. The global timeout
+      # ends a slow run before the job's, so there is still a report.
+      - run: npx playwright test tests/e2e/opening --grep-invert @timing --global-timeout 2400000 --reporter=dot,json || true
         env:
           CI: true
           SAFARI: '1'
+          # Or the accessibility checks skip themselves on CI.
+          PHONE_ALL: '1'
+          PLAYWRIGHT_JSON_OUTPUT_NAME: ${{ runner.temp }}/safari.json
+      - if: ${{ !cancelled() }}
+        run: node scripts/safari-summary.ts "$RUNNER_TEMP/safari.json"
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: safari-report-${{ matrix.shard }}
-          path: probe-out/
+          path: ${{ runner.temp }}/safari.json
           retention-days: 7
