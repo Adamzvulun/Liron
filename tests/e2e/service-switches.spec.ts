@@ -462,7 +462,9 @@ const record = async (page: Page, button = '● Record yourself') => {
 test('while Say it rests, a phrase is judged by ear, and the check works once it is back', async ({
   page,
 }) => {
-  await signedIn(page, [], [], null, GREETINGS);
+  await signedIn(page, [], [], null, GREETINGS, {
+    recordings: { send_recordings: false }, // the press, not the send by itself (#1791)
+  });
   let resting = true;
   let target = '';
   await page.route('**/api/understood', (r) =>

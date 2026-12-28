@@ -1,8 +1,10 @@
 /**
  * The browser side of "did it understand you?" (ADR 0014): sends one recording to our own
- * function (api/understood.ts), which asks Groq Whisper what it heard. Only ever called when
- * the learner presses the check button: nothing is sent otherwise.
+ * function (api/understood.ts), which asks Groq Whisper what it heard. Called when the learner
+ * presses a button that says so, or, on a Say it card, by itself once they said yes (#1791).
  */
+import type { Db } from './auth/db.ts';
+import { ownSession } from './auth/pageAccount.ts';
 
 /** Why a check didn't give a transcript; the codes api/understood.ts answers with. */
 export type SpeechProblem =
@@ -34,6 +36,48 @@ export interface Heard {
 export interface SpeechSource {
   /** `use: 'song'` claims as singing does: no licence needed, its own switch. */
   transcribe(audio: Blob, use?: 'song'): Promise<Heard>;
+}
+
+/** May recordings of words and phrases go to Groq (#1791)? Kept with the player’s profile. */
+export interface SendChoice {
+  /** Null until they answer. Rejects when it can’t be read: then nothing is sent. */
+  read(): Promise<boolean | null>;
+  /** Rejects when it can’t be saved. */
+  save(on: boolean): Promise<void>;
+}
+
+/** A dead connection may never answer: give up, so the screen can say so. */
+const CHOICE_WAIT_MS = 10_000;
+
+export function supabaseSendChoice(client: Db): SendChoice {
+  // The page’s own account, never one another tab signed in: its yes isn’t this player’s.
+  const own = async () => {
+    const id = (await ownSession(client))?.user.id;
+    if (!id) throw new SpeechError('signed-out');
+    return id;
+  };
+  return {
+    async read() {
+      const id = await own();
+      const { data, error } = await client
+        .from('profiles')
+        .select('send_recordings')
+        .eq('id', id)
+        .abortSignal(AbortSignal.timeout(CHOICE_WAIT_MS))
+        .single<{ send_recordings: boolean | null }>();
+      if (error) throw new Error(`Couldn’t read the recordings choice: ${error.message}`);
+      return data.send_recordings;
+    },
+    async save(on) {
+      const id = await own();
+      const { error } = await client
+        .from('profiles')
+        .update({ send_recordings: on })
+        .eq('id', id)
+        .abortSignal(AbortSignal.timeout(CHOICE_WAIT_MS));
+      if (error) throw new Error(`Couldn’t save the recordings choice: ${error.message}`);
+    },
+  };
 }
 
 const KNOWN: readonly SpeechProblem[] = [
