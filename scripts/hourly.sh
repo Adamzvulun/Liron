@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The dispatcher's hourly look in one go (#1721): asks.sh check and front, tidy.sh, pulse.sh report
+# The dispatcher's regular check in one go (#1721): asks.sh check and front, tidy.sh, pulse.sh report
 # and, with parts open, parts.sh check and overlap. It only reads GitHub, and prints only what changed:
 #   one line per work chat (reason, age of its last report), then the faults new since the last run,
 #   those told again, those gone, and one line counting the unchanged ones.

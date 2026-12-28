@@ -379,10 +379,11 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           elif now - $p.at > 1500 then {state: "silent", why: "old report"}
           else ([trouble($p.at)][0].step) as $t | {why: $t, state: (if $t == null then "working"
             elif $t | startswith("silent") then "silent" else "stuck" end)} end] end) } +
-    # Nobody’s to open a chat for: parked, or every piece is Adam’s (an ask in line is no owner).
-    if .session == "" or .session == "none" then {reason: "NOCHAT", facts: [],
-      items: (if (.state | IN("waiting", "parked")) or ($o.units != [] and all($o.units[];
-          adams(.; .ids as $ids | $o.body | says($ids)))) then [] else [item("NOCHAT"; "")] end)}
+    # Nobody’s to open a chat for: parked, or every piece left is Adam’s (an ask in line is no owner).
+    # None left is told: someone must close it.
+    if .session == "" or .session == "none" then [$o.units[] | select(.pr or any(.ids[]; isopen))] as $left
+      | {reason: "NOCHAT", facts: [], items: (if (.state | IN("waiting", "parked")) or ($left != []
+          and all($left[]; adams(.; .ids as $ids | $o.body | says($ids)))) then [] else [item("NOCHAT"; "")] end)}
     elif $p == null then silent("no report"; "no report that can be read")
     elif now - $p.at > 1500 then silent("old report"; "its last report is \(now - $p.at | mins) min old")
     elif $p.agents == null then silent("no agents"; "its agents can’t be read")

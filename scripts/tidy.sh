@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The GitHub bookkeeping that gets forgotten (#1667), for the dispatcher's hourly check. It only
+# The GitHub bookkeeping that gets forgotten (#1667), for the dispatcher's regular check. It only
 # reads. One line per find, with what to do:
 #   an open issue whose sub-issues are all closed (an epic, or an ask);
 #   an open issue that a merged pull request into dev, or a commit on dev, says it closes;

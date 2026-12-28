@@ -924,9 +924,21 @@ cat "${dir}/gh.$n" >"${dir}/gh"\n`,
     ['a parked ask', { labels: ['ask', 'ask:parked'] }],
     ['a parked part', { part: true, labels: ['part', 'ask:parked'] }],
     ['a part whose every piece waits for Adam', { part: true, next: '#7 waits for Adam.' }],
+    [
+      'a part with a merged piece and the rest Adam’s',
+      { part: true, pieces: '#6, #7', next: '#6 merged. #7 waits for Adam.' },
+    ],
   ])('tells nothing of %s with no chat', (_, world) => {
     const asked: World = { ...world, session: 'none', file: null };
     expect(watch(checkout(), [asked, asked, asked]).out).toBe('');
+  });
+
+  it.each<[string, World]>([
+    ['one open piece beside a merged one', { pieces: '#6, #7', next: '#6 merged.' }],
+    ['no piece left to do', { issues: [], next: '#7 merged.' }],
+  ])('says a part with %s has no chat', (_, world) => {
+    const asked: World = { ...world, part: true, session: 'none', file: null };
+    expect(watch(checkout(), [asked, asked]).out).toContain('NEW: part #1080 NOCHAT');
   });
 
   it('wants two looks in a row before it says an ask has no chat', () => {
