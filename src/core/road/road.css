@@ -235,6 +235,18 @@ button.road__next:focus-visible {
   margin-bottom: 12px;
 }
 
+/* A paid contract (ContractPaid.tsx) comes with the save's answer: under every button of its
+   card, a column or a row, so it moves none of them. */
+.lesson__card p.contract-paid[role='status'] {
+  order: 1;
+  margin: var(--space-3) 0 0;
+}
+
+.lesson__card .lesson__actions > p.contract-paid {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 /* What was missed on a replay's end card (ReplayEnd): full width in a centered one. */
 .lesson__missed {
   align-self: stretch;

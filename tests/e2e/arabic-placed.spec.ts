@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { expect, fadesDone, pastDoubleTap, test } from './fixtures.ts';
 import {
+  award,
   deckWord,
   lessonWord,
   listenForAudio,
@@ -1048,4 +1049,23 @@ test('a rank behind a skipped trial names it, and says where it is', async ({ pa
   await roadLine(page).click();
   await arrived(page);
   await expect(journey(page).locator('[aria-current="step"]')).toContainText(line);
+});
+
+test('a skipped trial’s result says the contract its save paid (#1414, 99)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await signedInPlaced(page, ONE_CHAPTER);
+  await page.route('**/rest/v1/rpc/save_session_on', (route) =>
+    route.fulfill({
+      json: {
+        duplicate: false,
+        award: award(0, 1),
+        contracts_paid: ['habit-sessions'],
+        state_kept: true,
+        save_id: route.request().postDataJSON().p_session,
+      },
+    }),
+  );
+  await page.goto('/caravanserai?open=skipped');
+  await enterTrial(page, 'Read the sign', answerLetters, false, 'Not this time');
+  await expect(page.getByText('Daily contract done: +10 gold.')).toBeVisible();
 });

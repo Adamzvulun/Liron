@@ -6,6 +6,7 @@ import { lessonWord, signedIn, type Extras, type SaveSessionArgs } from './fake-
 import { openStation } from './inn.ts';
 import { expectFailedCard, tryAgain } from './failed-card.ts';
 import { playLesson } from './play-lesson.ts';
+import { movesNoButton, payContract } from './contract-paid.ts';
 
 // The singer's corner (task 15.4). YouTube's script, /api/song and Supabase are all mocked, and
 // the lyrics are made up. The fake player's clock is window.__yt.time, driven by the test.
@@ -676,6 +677,22 @@ test('a kept line comes back as a card: the line plays from the video, one word 
     .toBe(true);
   const saved = sent.find((s) => s.p_events?.some((e) => e.kind === 'song-review'));
   expect(saved?.p_reviews).toMatchObject([{ item: `song:${ID}:1`, rating: 2 }]);
+});
+
+test('the end of Sing it back says the contract its save paid (#1414, 99)', async ({ page }) => {
+  const { song } = await setup(page);
+  keepLine(song);
+  await payContract(page);
+  await page.goto('/caravanserai?open=song');
+  await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  await page.getByRole('button', { name: 'Sing it' }).click();
+  await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
+  await page.locator('.arabic__choice').filter({ hasText: 'قمر' }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
+  await expect(page.getByText('Lines sung back right.')).toBeVisible();
+  const said = page.getByText('Daily contract done: +10 gold.');
+  await expect(said).toBeVisible();
+  await movesNoButton(said);
 });
 
 test('a review that can’t save says it is kept, and the next lesson’s save sends it first', async ({

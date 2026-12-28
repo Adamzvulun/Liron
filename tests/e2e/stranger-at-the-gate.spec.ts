@@ -5,6 +5,7 @@ import own from '../../content/arabic/own-sentences.json' with { type: 'json' };
 import questline from '../../content/arabic/questline.json' with { type: 'json' };
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 import { secondTap } from './second-tap.ts';
+import { movesNoButton, payContract } from './contract-paid.ts';
 
 // The Stranger at the Gate (tasks 4.2 and 4.3, #334, #335; ADR 0047): the Long Road In's finale.
 // The partner function is mocked: the innkeeper's lines and the judge's verdict here are ours.
@@ -235,6 +236,23 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     await expect(page.locator('.hall-backdrop[data-hall="inn"] picture img')).toHaveClass(
       /place-picture--in/,
     );
+  });
+
+  test('the finale says the contract its save paid (#1414, 99)', async ({ page }) => {
+    test.setTimeout(90_000);
+    await table(page, PASS);
+    await signedIn(page, [], [], storyteller);
+    await payContract(page);
+    await page.goto('/caravanserai?open=gate');
+    await page.getByRole('button', { name: 'Go to the gate' }).click();
+    await readBook(page);
+    await writeName(page, 'نور');
+    await page.getByRole('button', { name: 'Write it in the book' }).click();
+    await tell(page, 6);
+    await page.getByRole('button', { name: 'That’s my story' }).click();
+    const said = page.getByText('Daily contract done: +10 gold.');
+    await expect(said).toBeVisible();
+    await movesNoButton(said);
   });
 
   test('a story that never got going: not tonight, with the judge’s reasons, and no event', async ({
