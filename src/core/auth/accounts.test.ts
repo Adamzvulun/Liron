@@ -568,6 +568,37 @@ describe('switching accounts (#925)', () => {
     expect(m.reload).toHaveBeenCalledWith('/');
   });
 
+  it('doesn’t sign in an account forgotten while the switch waited for its answer', async () => {
+    const { m, signOut } = storing(() => forgetOther());
+    await m.s.switchTo();
+    expect(signOut).toHaveBeenCalled();
+    expect(readOther()).toBeNull();
+    expect(JSON.parse(localStorage.getItem(DEVICE) ?? 'null')).toEqual(session('A'));
+  });
+
+  it('doesn’t put my sign-in back over somebody who signed in during a refused switch', async () => {
+    onThisDevice(session('A'));
+    keptB();
+    const c = fake(session('A'), new Set(['r-B']));
+    const answer = c.setSession.getMockImplementation() as NonNullable<
+      ReturnType<typeof c.setSession.getMockImplementation>
+    >;
+    c.setSession.mockImplementationOnce((t) => {
+      localStorage.removeItem(DEVICE); // as auth-js does with a refused refresh
+      return answer(t);
+    });
+    c.setSession.mockImplementationOnce(async (t) => {
+      onThisDevice(session('C'));
+      deviceStorage()?.setItem(DEVICE, JSON.stringify(session('A')));
+      return answer(t);
+    });
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await make('A', c).s.switchTo();
+    expect(c.setSession).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(localStorage.getItem(DEVICE) ?? 'null')).toEqual(session('C'));
+    log.mockRestore();
+  });
+
   /** A password save whose answer doesn't come until `answer()`, stored as auth-js does it. */
   const slowSave = (c: ReturnType<typeof fake>) => {
     let answer = () => {};

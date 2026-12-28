@@ -12,6 +12,7 @@ vi.mock('react', () => ({
 const page = vi.hoisted(() => ({
   behind: false,
   waiting: '',
+  linked: false,
   switching: false,
   hear: (() => {}) as (event: string, session: unknown) => void,
   unmount: () => {},
@@ -29,6 +30,9 @@ vi.mock('./supabase.ts', () => ({
   get waitingLink() {
     return page.waiting;
   },
+  get openedByLink() {
+    return page.linked;
+  },
   supabase: {
     auth: {
       onAuthStateChange: (hear: typeof page.hear) => {
@@ -43,6 +47,7 @@ vi.mock('./supabase.ts', () => ({
 afterEach(() => {
   page.switching = false;
   page.waiting = '';
+  page.linked = false;
   set.mockClear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -80,6 +85,20 @@ it('a page left behind starts afresh when Back brings it out of memory (#1146)',
   expect(reload).toHaveBeenCalledOnce();
 });
 
+// auth-js has cleared the address by then when the service answered fast (#1780).
+it('a reset link still leads to “Set your password” once the address is clean', async () => {
+  vi.stubGlobal('window', {
+    location: { hash: '' },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  page.linked = true;
+  const session = { user: { id: 'A' } };
+  page.getSession = () => Promise.resolve({ data: { session } });
+  useAuth();
+  await vi.waitFor(() => expect(set).toHaveBeenCalledWith({ status: 'setPassword', session }));
+});
+
 // Taken in before this mounts, the link's fragment is already cleared (#1431).
 it('a link that waited still leads to “Set your password”', async () => {
   vi.stubGlobal('window', {
@@ -93,6 +112,30 @@ it('a link that waited still leads to “Set your password”', async () => {
   page.getSession = async () => ({ data: { session } });
   useAuth();
   await vi.waitFor(() => expect(set).toHaveBeenCalledWith({ status: 'setPassword', session }));
+});
+
+it('a tab left on “Set your password” ends the kept copy only as its link opens (#1111)', async () => {
+  vi.stubGlobal('window', {
+    location: { hash: '' },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  const device = new Map([[KEPT, entry('B')]]);
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => device.get(k) ?? null,
+    setItem: (k: string, v: string) => void device.set(k, v),
+    removeItem: (k: string) => void device.delete(k),
+  });
+  const session = { user: { id: 'B' } };
+  page.linked = true;
+  page.getSession = async () => ({ data: { session } });
+  useAuth();
+  await vi.waitFor(() => expect(set).toHaveBeenCalledWith({ status: 'setPassword', session }));
+  expect(device.size).toBe(0);
+  // Another tab keeps that account again; this one only hears of its session.
+  device.set(KEPT, entry('B', 'later'));
+  page.hear('TOKEN_REFRESHED', session);
+  expect(device.size).toBe(1);
 });
 
 // auth-js tells every tab of a reset link opened in one of them (#1440).

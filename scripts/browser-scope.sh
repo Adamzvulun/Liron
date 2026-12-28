@@ -12,10 +12,12 @@ full=false
 while IFS= read -r file; do
   case $file in
     # Looks harmless below, but isn't: served as it is, or run by the browser jobs themselves.
-    src/*.md | public/* | welcome/* | tests/e2e/* | \
-      scripts/browser-scope.sh | scripts/changed-specs.sh) full=true ;;
+    src/*.md | public/* | welcome/* | tests/e2e/* | docs/design/landing/copy.md | \
+      scripts/browser-scope.sh | scripts/changed-specs.sh | scripts/draft-was-green.sh) full=true ;;
     # Neither the build nor a spec reads these; unit and database tests run in `check` anyway.
     docs/* | .claude/* | supabase/* | *.md | scripts/*.sh | \
+      scripts/why-lost.ts | scripts/blind-records.ts | scripts/dashboard-refresh/* | \
+      .github/workflows/delete-branches.yml | \
       src/*.test.ts | src/*.test.tsx | tests/*.test.ts) ;;
     '') ;;
     *) full=true ;;
