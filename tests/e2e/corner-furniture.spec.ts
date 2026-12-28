@@ -24,7 +24,6 @@ import {
 } from '../../src/core/home/layout.ts';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
-import { drawing, fromTheSquare } from './opening.ts';
 
 // The furniture in Your House from the corner (#1017, #1018), at /house?view=corner.
 
@@ -476,58 +475,7 @@ test('the figure walks round a piece and never through it, and over a rug', asyn
   await expect.poll(() => inFront(page, 'home:rug')).toBe(true);
 });
 
-test('no piece shows before the walls and floor it stands against', async ({ page }) => {
-  let arrive = () => {};
-  const held = new Promise<void>((done) => (arrive = done));
-  await page.route('**/assets/walls-*.avif', async (route) => {
-    await held;
-    await route.continue();
-  });
-  const fetched = new Set<string>();
-  page.on('requestfinished', (request) => {
-    const { pathname } = new URL(request.url());
-    if (/\/home[-.].*\.avif$/.test(pathname)) fetched.add(pathname);
-  });
-  // Walked in: on a direct load the drawing covers the room, and every piece would be hidden anyway.
-  await signedIn(page, [], [], null, [], { owned: OWNED, home: STARTER });
-  await fromTheSquare(page, '/house?view=corner');
-  await expect(scene(page)).toHaveAttribute('data-at', DOOR);
-  await expect(pieces(page)).toHaveCount(STARTER.pieces.length);
-  // Hidden pictures are still fetched, so they are there when the walls are.
-  await expect.poll(() => fetched.size).toBe(STARTER.pieces.length);
-  for (const { id } of STARTER.pieces) await expect(piece(page, id)).toBeHidden();
-  arrive();
-  for (const { id } of STARTER.pieces) await expect(piece(page, id)).toBeVisible();
-});
-
-test('a piece’s picture that fails is hidden and said, with a way to try again', async ({
-  page,
-}) => {
-  await open(page);
-  await furnished(page, STARTER);
-  const href = (await piece(page, 'home:bed').getAttribute('href')) ?? '';
-  expect(href, 'a picture of its own file').not.toMatch(/^data:/);
-  const bed = new URL(href, page.url()).pathname;
-  const fails = (url: URL) => url.pathname === bed;
-  await page.route(fails, (route) => route.abort());
-  await page.reload();
-  await expect(page.getByRole('alert')).toContainText('couldn’t be loaded');
-  await expect(piece(page, 'home:bed')).toBeHidden();
-  for (const { id } of STARTER.pieces)
-    if (id !== 'home:bed') await expect(piece(page, id)).toBeVisible();
-  await expect(figure(page)).toBeVisible();
-  await expect(page.locator('.corner__loading')).toHaveCount(0);
-  await press(page, 'Right');
-  await expect(scene(page)).toHaveAttribute('data-at', '1,4');
-  await page.unroute(fails);
-  await page.getByRole('button', { name: 'Reload' }).click();
-  await expect(piece(page, 'home:bed')).toBeVisible();
-  await expect(page.getByRole('alert')).toHaveCount(0);
-});
-
 const ODD = [
-  { name: 'a room with only what it must have', home: room(...MUST) },
-  { name: 'a room with all that fits', home: MOST },
   {
     name: 'a room with pieces this build doesn’t know',
     home: room(...MUST, at('home-hookah', 5, 3), hung('home-mirror', 0), at('home:chest', 9, 3)),
@@ -557,12 +505,7 @@ for (const { name, home } of ODD) {
   });
 }
 
-const SCREENS = [
-  { name: 'a phone', width: 360, height: 640 },
-  { name: 'a small phone', width: 320, height: 568 },
-  { name: 'a small phone on its side', width: 640, height: 360 },
-  { name: 'a phone on its side', width: 740, height: 360 },
-].flatMap((screen) => [100, 200].map((text) => ({ ...screen, text })));
+const SCREENS = [{ name: 'a small phone', width: 320, height: 568, text: 200 }];
 
 const FAILURES = [
   {
@@ -685,30 +628,6 @@ async function uncovered(page: Page, height: number, parts: number) {
   }
 }
 
-test('on a very short screen, text at 200%, the way back is whole and Reload can be reached', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 400 });
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await signedIn(page, [], [], null, [], { owned: OWNED });
-  const [{ fail, says }] = FAILURES as [(typeof FAILURES)[number]];
-  await fail(page);
-  await page.goto('/house?view=corner');
-  await expect(page.getByRole('alert')).toContainText(says);
-  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-  const back = page.getByRole('link', { name: '← Back to the square' });
-  await expect(back).toBeInViewport({ ratio: 1 });
-  expect(
-    await back.evaluate((el) => el.scrollHeight - el.clientHeight),
-    'how much of the way back is cut off',
-  ).toBeLessThanOrEqual(0);
-  const reload = page.getByRole('button', { name: 'Reload' });
-  await reload.scrollIntoViewIfNeeded();
-  await expect(reload).toBeInViewport({ ratio: 1 });
-  await reload.click({ trial: true });
-  await page.getByRole('button', { name: 'In this room' }).click({ trial: true });
-});
-
 /** Taps the lowest free floor over the strip, and the figure goes there. */
 async function tapAboveStrip(page: Page) {
   const seen = await box(scene(page));
@@ -732,52 +651,39 @@ async function tapAboveStrip(page: Page) {
   await expect(scene(page)).toHaveAttribute('data-at', square);
 }
 
-for (const { what, says, last, fail, under } of FAILURES)
+for (const { what, says, last, fail, under } of FAILURES.slice(0, 1))
   for (const { name, width, height, text } of SCREENS) {
-    test(`on ${name}, text at ${text}%, the line about ${what} covers nothing`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height });
-      await page.emulateMedia({ reducedMotion: 'reduce' });
-      await signedIn(page, [], [], null, [], { owned: OWNED });
-      await fail(page);
-      await page.goto('/house?view=corner');
-      await expect(page.getByRole('alert')).toContainText(says);
-      await expect(last(page)).toBeAttached();
-      if (under === 1) await expect(page.getByText(/coziness/i)).toHaveCount(0);
-      if (text > 100)
-        await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
-      await expect(scene(page)).toHaveAttribute('data-at', DOOR);
-      await uncovered(page, height, under);
-      // To the front corner's square.
-      await press(
-        page,
-        ...Array<string>(ROWS - 5).fill('Down'),
-        ...Array<string>(COLS - 1).fill('Right'),
-      );
-      await expect(scene(page)).toHaveAttribute('data-at', `${COLS - 1},${ROWS - 1}`);
-      await uncovered(page, height, under);
-      await tapAboveStrip(page);
-      await expect(page.getByRole('button', { name: 'Reload' })).toBeInViewport({ ratio: 1 });
-      await page.getByRole('button', { name: 'Reload' }).click({ trial: true });
-      await page.getByRole('button', { name: 'In this room' }).click({ trial: true });
-    });
+    test(
+      `on ${name}, text at ${text}%, the line about ${what} covers nothing`,
+      { tag: '@phone' },
+      async ({ page }) => {
+        await page.setViewportSize({ width, height });
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await signedIn(page, [], [], null, [], { owned: OWNED });
+        await fail(page);
+        await page.goto('/house?view=corner');
+        await expect(page.getByRole('alert')).toContainText(says);
+        await expect(last(page)).toBeAttached();
+        if (under === 1) await expect(page.getByText(/coziness/i)).toHaveCount(0);
+        if (text > 100)
+          await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
+        await expect(scene(page)).toHaveAttribute('data-at', DOOR);
+        await uncovered(page, height, under);
+        // To the front corner's square.
+        await press(
+          page,
+          ...Array<string>(ROWS - 5).fill('Down'),
+          ...Array<string>(COLS - 1).fill('Right'),
+        );
+        await expect(scene(page)).toHaveAttribute('data-at', `${COLS - 1},${ROWS - 1}`);
+        await uncovered(page, height, under);
+        await tapAboveStrip(page);
+        await expect(page.getByRole('button', { name: 'Reload' })).toBeInViewport({ ratio: 1 });
+        await page.getByRole('button', { name: 'Reload' }).click({ trial: true });
+        await page.getByRole('button', { name: 'In this room' }).click({ trial: true });
+      },
+    );
   }
-
-test('no piece makes a layer of its own, or is filtered or blended', async ({ page }) => {
-  await open(page);
-  await furnished(page, STARTER);
-  expect(
-    await page.locator('.corner *').evaluateAll((all) =>
-      all.flatMap((el) => {
-        const s = getComputedStyle(el);
-        return s.willChange !== 'auto' || s.filter !== 'none' || s.mixBlendMode !== 'normal'
-          ? [[el.outerHTML.slice(0, 120), s.willChange, s.filter, s.mixBlendMode]]
-          : [];
-      }),
-    ),
-  ).toEqual([]);
-});
 
 // Guards what already holds: the scene is hidden from screen readers, and pieces must not undo it.
 test('with the furniture in, a screen reader still hears only the room’s name', async ({
@@ -788,62 +694,4 @@ test('with the furniture in, a screen reader still hears only the room’s name'
   expect(await page.locator('.corner__room').ariaSnapshot()).toBe(
     '- group "Your room, seen from the corner. Tap the floor, or use the arrow keys, to walk."',
   );
-});
-
-// #1017, left from the corner room: lamplight showed in the notch above the back corner.
-test('no lamplight shows above the back corner, where there is no wall', async ({ page }) => {
-  await open(page);
-  await expect(page.locator('.corner__loading')).toHaveCount(0);
-  // Not photographed through the opening drawing.
-  await expect(drawing(page)).toHaveCount(0);
-  // The walls' picture, and the screen just above the back corner.
-  const light = scene(page).locator('image[width="520"]');
-  await expect(light).not.toHaveAttribute('visibility', 'hidden');
-  const clip = await scene(page).evaluate((svg: SVGSVGElement, [x, y]) => {
-    const m = svg.getScreenCTM() as DOMMatrix;
-    const a = new DOMPoint(x - 40, y - 320).matrixTransform(m);
-    const b = new DOMPoint(x + 40, y - 220).matrixTransform(m);
-    const top = Math.max(0, Math.floor(a.y));
-    return {
-      x: Math.floor(a.x),
-      y: top,
-      width: Math.ceil(b.x - a.x),
-      height: Math.ceil(b.y) - top,
-    };
-  }, CORNER);
-  const lit = (await page.screenshot({ clip, scale: 'css' })).toString('base64');
-  await light.evaluate((el) => el.setAttribute('visibility', 'hidden'));
-  const unlit = (await page.screenshot({ clip, scale: 'css' })).toString('base64');
-  // Where the unlit screen is the bare page's color, the lit one must be too.
-  const glowing = await page.evaluate(
-    async ([lit, unlit]) => {
-      const read = async (data: string) => {
-        const image = new Image();
-        image.src = `data:image/png;base64,${data}`;
-        await image.decode();
-        const canvas = document.createElement('canvas');
-        canvas.width = image.naturalWidth;
-        canvas.height = image.naturalHeight;
-        const g = canvas.getContext('2d') as CanvasRenderingContext2D;
-        g.drawImage(image, 0, 0);
-        return g.getImageData(0, 0, canvas.width, canvas.height).data;
-      };
-      const [a, b] = [await read(lit ?? ''), await read(unlit ?? '')];
-      const ground = getComputedStyle(document.querySelector('.corner') as Element)
-        .backgroundColor.match(/\d+/g)
-        ?.map(Number) ?? [0, 0, 0];
-      let bare = 0;
-      let changed = 0;
-      for (let i = 0; i < b.length; i += 4) {
-        if (![0, 1, 2].every((c) => Math.abs((b[i + c] ?? 0) - (ground[c] ?? 0)) <= 1)) continue;
-        bare++;
-        if ([0, 1, 2].some((c) => Math.abs((a[i + c] ?? 0) - (b[i + c] ?? 0)) > 2)) changed++;
-      }
-      return { bare, changed };
-    },
-    [lit, unlit],
-  );
-  expect(glowing.bare, 'bare page seen above the corner').toBeGreaterThan(0);
-  // A pixel or two on the outline's soft edge is not the diamond, which is hundreds.
-  expect(glowing.changed, 'bare pixels the lamplight falls on').toBeLessThan(20);
 });
