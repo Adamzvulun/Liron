@@ -71,9 +71,17 @@ fi
     writeFileSync(
       fake,
       `#!/bin/sh
+every="src/plain.test.ts src/reached.test.ts src/reads.test.ts supabase/tests/db.test.ts tests/guard.test.ts tests/tool.test.ts"
 echo "${name} $*\${VITE_SUPABASE_URL:+ with $VITE_SUPABASE_URL $VITE_SUPABASE_PUBLISHABLE_KEY}" >>"${dir}/calls"
 case "$*" in
-  "vitest list"*) [ "$FAIL" = nothing ] || echo "$PWD/src/reached.test.ts" ;;
+  "vitest list --filesOnly --changed"*)
+    case "$FAIL" in
+      nothing) ;;
+      forced) printf "%s\\n" $every ;;
+      imports) printf "$PWD/%s\\n" src/reached.test.ts tests/guard.test.ts ;;
+      *) echo "$PWD/src/reached.test.ts" ;;
+    esac ;;
+  "vitest list"*) printf "%s\\n" $every ;;
   eslint*) echo "/made/up/file.ts: what eslint found" ;;
   scripts/first-load.ts*) echo "::error file=scripts/first-load.ts::first load: over the limit" ;;
 esac
@@ -292,6 +300,7 @@ describe('before-push.sh', () => {
       'npx eslint .',
       'npx prettier --check',
       'npx vitest list',
+      'npx vitest list',
       'npx vitest run',
       'npx vite build',
       'node scripts/first-load.ts',
@@ -319,6 +328,23 @@ describe('before-push.sh', () => {
     drop('tests/removed.test.ts');
     expect(run().calls).toContain(
       'npx vitest run src/new.test.ts src/reached.test.ts supabase/tests/committed.test.ts tests/gone.test.ts tests/tool.test.ts --maxWorkers=2',
+    );
+  });
+
+  it('leaves the untouched files of tests/ out when a trigger, not an import, named all', () => {
+    const { put, run } = checkout();
+    put('supabase/migrations/1.sql', 'x\n');
+    put('scripts/tool.sh', 'x\n');
+    put('tests/tool.test.ts', '');
+    expect(run('forced').calls).toContain(
+      'npx vitest run src/plain.test.ts src/reached.test.ts src/reads.test.ts supabase/tests/db.test.ts tests/tool.test.ts --maxWorkers=2',
+    );
+  });
+
+  it('runs a test in tests/ that an import reaches', () => {
+    const { run } = checkout();
+    expect(run('imports').calls).toContain(
+      'npx vitest run src/reached.test.ts tests/guard.test.ts --maxWorkers=2',
     );
   });
 

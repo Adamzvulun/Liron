@@ -79,12 +79,21 @@ touched() {
   done <<<"$changed"
 }
 
-# The test files the change can reach (`--changed` follows imports only), and with --all those
-# that guard files, or else those it touched.
+# The test files the change can reach (`--changed` follows imports), and with --all those that
+# guard files, or else those it touched.
 unit() {
-  local reached more files
+  local reached every more files
   reached=$(npx vitest list --filesOnly --changed origin/dev) || return 1
-  if [ -n "$all" ]; then more=$(guards); else more=$(touched); fi || return 1
+  if [ -n "$all" ]; then
+    more=$(guards) || return 1
+  else
+    more=$(touched) && every=$(npx vitest list --filesOnly) || return 1
+    # As many as there are: a forced trigger (a migration, a config file; vite.config.ts) named
+    # them, not the imports, and the slow guards in tests/ with them.
+    if [ "$(wc -l <<<"$reached")" = "$(wc -l <<<"$every")" ]; then
+      reached=$(sed "s|^$PWD/||" <<<"$reached" | grep -v '^tests/') || [ $? = 1 ] || return 1
+    fi
+  fi
   files=$(printf '%s\n' "$more" "$reached" | sed "s|^$PWD/||; /^$/d" | sort -u)
   # With no file named, vitest would run the whole suite.
   [ -n "$files" ] || return 0
