@@ -2,6 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, roundOver, test } from './fixtures.ts';
 import { GREETINGS, lessonWord, signedIn } from './fake-supabase.ts';
 import { fromTheSquare, hold } from './opening.ts';
+import { WORD_ROWS } from './screens.ts';
 import { ARABIC_RANKS } from '../../src/subjects/arabic/ranks.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 
@@ -506,14 +507,31 @@ test('the Koch lesson’s “Next run”: the focus is on the run’s heading', 
   await expect(page.getByRole('heading', { name: /^Listening/ })).toBeFocused();
 });
 
-test('the scribe’s table mid-lesson: the focus is named as its sign, its ring on the card', async ({
+test('the scribe’s table mid-lesson: the focus is on the card’s heading, with its ring', async ({
   page,
 }) => {
   // Begun: a new player gets the start card, which has a title of its own.
   await signedIn(page, [], [], { sessions: 1 }, LESSON_WORDS);
   await page.goto('/caravanserai');
   await press(page, sign(page, 'The scribe’s table'));
-  const station = page.getByRole('region', { name: 'The scribe’s table' });
+  const own = title(page, 'Meet a letter · 1 of 8');
+  // Not `focusedInSight`: this small line is under 20 px high.
+  await expect(own).toBeFocused();
+  await expect(own).toBeInViewport();
+  await expect(own).toHaveCSS('outline-style', 'solid');
+});
+
+test('a station whose card has no heading: the region has the focus, named as its sign, its ring on the card', async ({
+  page,
+}) => {
+  // A phone, where the hall’s own title is hidden and so doesn’t take the place.
+  await page.setViewportSize({ width: 390, height: 844 });
+  // A regular’s trial asked for before its chapter is passed: the card only says so.
+  await signedIn(page, [], [], { lesson: 8, done: true, guest: true }, WORD_ROWS);
+  await page.goto('/caravanserai?open=regular');
+  const station = page.getByRole('region', { name: 'The innkeeper’s table' });
+  await expect(station.getByText(/^Not yet: pass the chapter/)).toBeVisible();
+  await expect(station.getByRole('heading')).toHaveCount(0);
   await expect(station).toBeFocused();
   await expect(station).toHaveCSS('outline-style', 'none');
   await expect(station.locator('.lesson__card')).toHaveCSS('outline-style', 'solid');
