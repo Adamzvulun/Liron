@@ -67,7 +67,7 @@ if counted:
     if 'share' not in now and total>0: now['share']=round(100*desk/total)
     if 'index' not in now and total>0 and (base or not pieces):
         now['index']=round(100*total/pieces/base['per']) if pieces else None
-else: print('SOFT scorecard usage waits until every chat and merge is read')
+elif not {'index','share'}<=now.keys(): print('SOFT scorecard usage waits until every chat and merge is read')
 kept['day']=now
 first=dict(FIRST,**({'share':round(base['share'])} if base else {}))
 d['scorecard']=dict(day=day,now={k:v for k,v in now.items() if k!='day'},first=first,goal=GOAL,judges=extra.get('judges'))

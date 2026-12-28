@@ -910,13 +910,13 @@ describe('the scorecard', () => {
     first: Record<string, number>;
     judges: unknown;
   };
-  function made(over: { done?: object[]; rows?: object[]; extra?: object } = {}) {
+  function made(over: { done?: object[]; rows?: object[]; chats?: object[]; extra?: object } = {}) {
     const home = mkdtempSync(join(tmp, 'score-'));
     fakeNode(home);
     const data = {
       at: t('2027-01-02', 10),
       project: { repository: 'Made/Up' },
-      chats: [],
+      chats: over.chats ?? [],
       done: over.done ?? done,
     };
     const files = [data, over.extra ?? {}, over.rows ?? rows].map((value, i) => {
@@ -952,6 +952,34 @@ describe('the scorecard', () => {
     // 60 a piece at first; on the day (60 + 30 + 30 of the chat over midnight) / 4 = 30.
     expect(card.now).toEqual({ index: 50, share: 25, runs: 3, mid: 1.1, slow: 4, red: 1.5 });
     expect(card.first).toMatchObject({ index: 100, share: 17, runs: 3.9 });
+  });
+
+  it('shares a chat’s total over time by the page’s readings, its role and higher total', () => {
+    // A dispatcher that nothing on its row says is one, and whose row is behind the page: 10 up to
+    // 23:00, 60 more up to 02:00 (two thirds of it on the day), 30 more up to 04:00.
+    const g = row('g', t('2026-12-31', 20), t('2027-01-01', 8), 40);
+    const chat = {
+      id: 'g',
+      stream: 'dispatcher',
+      start: t('2026-12-31', 20),
+      end: t('2027-01-01', 4),
+      usd: 100,
+      readings: [
+        [t('2026-12-31', 23), 10],
+        [t('2027-01-01', 2), 70],
+      ],
+    };
+    const { card } = made({ rows: [...rows, g], chats: [chat] }).score();
+    // 120 without it, 30 of that coordination; 70 more of its own, over 4 pieces at 60 at first.
+    expect(card.now).toMatchObject({ index: 79, share: 53 });
+  });
+
+  it('says nothing about waiting when the day’s usage is kept already', () => {
+    const { score } = made();
+    score();
+    const { out, card } = score('chats');
+    expect(out).toBe('');
+    expect(card.now).toMatchObject({ index: 50, share: 25 });
   });
 
   it('reads a finished day once', () => {
@@ -1004,6 +1032,27 @@ describe('the scorecard', () => {
 });
 
 describe('dashboard-refresh.sh run, the scorecard', () => {
+  it('waits with the usage when a chat got no answer', () => {
+    const midnight = start - (start % (24 * HOUR));
+    const yesterday = {
+      id: 'session_gone',
+      created: iso(midnight - 12 * HOUR),
+      updated: iso(midnight - 11 * HOUR),
+      repo: ['Made/Up'],
+      ended: true,
+      read: true,
+      usage,
+    };
+    const t = setup(world(), { rows: [yesterday] });
+    t.talk(listed([chat('a')]));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout).toContain('not read, scorecard: usage waits');
+    const { now } = data(t.page).scorecard;
+    expect(now).not.toHaveProperty('index');
+    expect(now).not.toHaveProperty('share');
+  });
+
   it('keeps the judges’ last verdict until a newer one is given', () => {
     const t = setup();
     const again = () => t.talk(listed([chat('a')], {}, later()), got(full('a'), later()));
