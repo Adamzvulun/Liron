@@ -92,7 +92,17 @@ The job `proof` puts one table in the run’s summary (`scripts/proof-summary.ts
 ## Cost
 The limit of 25 minutes for each of the eight parts (`timing`: 20), and their number, are Adam’s to change (#1573, #1640). When the parts drift apart, set each of `PWTEST_SHARD_WEIGHTS` in `ci.yml` to the old weight × the parts’ average test-step time ÷ that part’s, over several full runs.
 
-On a pull request into `dev` the phone runs only `PHONE_SPECS` in `playwright.config.ts`: those with phone-only steps or that measure the screen. A release and the checkpoint run every spec on both (`PHONE_ALL=1`), and the accessibility checks ([ADR 0051](../decisions/0051-accessibility-checks-on-release.md)).
+On a pull request into `dev` the phone runs only the tests tagged `{ tag: '@phone' }`, and whole the files not judged yet (`WHOLE_ON_PHONE` in `playwright.config.ts`). A release and the checkpoint run every test on both (`PHONE_ALL=1`), and the accessibility checks ([ADR 0051](../decisions/0051-accessibility-checks-on-release.md)).
+
+### A browser test earns its place (#1804)
+A pull request runs **1,200 browser tests at most**, computer and phone together; `tests/phone-specs.test.ts` fails over that, and only Adam raises it. A feature brings one for its main way and one for each real loss or fault, on one device unless the screen decides; other questions are unit tests. The pull request says the seconds each adds. One stays or is added only as:
+1. the main way through a screen or a feature, once, its questions joined in one test;
+2. loss of players’ data, coins, points or a recording; sign-in, passwords and privacy;
+3. a fault that really reached the dev or live site, or that a player told us of: one test each;
+4. use by keyboard and screen reader, once for each kind of screen (WCAG 2.2 AA);
+5. the tightest screen a screen must fit: one size, one text size.
+
+To fit: join the question to a test there is, make it a unit test, or take one out. Unsure and in group 2, it stays; unsure otherwise, it goes.
 
 ## "A red check blocks merging"
 1. **The merge script,** the only way in: `scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>"`, in the background with the longest timeout, 7200000. It refuses a draft, a conflict, any red check, a missing or skipped job of the full run, a red [checkpoint](#the-checkpoint-on-dev-1109), and a failed [test of the merge](#when-dev-has-moved-since-the-green-run-1236).
@@ -129,7 +139,7 @@ Nobody runs the same suite twice on one commit. (GitHub’s full run does repeat
 | Review | reviewer, or the lead for it | only a test that settles a doubt |
 | Players see the change | tester | the journeys and the specs near the change |
 | [Draft](#a-draft-runs-less-1393) | GitHub | all but the browser tests; of those the changed specs |
-| Ready, into `dev` | GitHub | all but accessibility and the phone half of most specs |
+| Ready, into `dev` | GitHub | all but accessibility and the phone half of most tests |
 | Merge, when `dev` has moved | GitHub | [`check` and `races` on the result](#when-dev-has-moved-since-the-green-run-1236) |
 | After a merge; a release | GitHub | everything |
 
@@ -140,7 +150,7 @@ The lead runs no suite again.
 - **Browser tests of a code change:** `npx playwright test --only-changed=origin/dev --trace off`, and the area’s specs (`npx playwright test tests/e2e/<area>*.spec.ts --trace off`). The shell, routing or shared UI: also `--project=phone` whole, and `tests/e2e/accessibility.spec.ts --project=desktop`.
 - **Every browser run:** `CHROMIUM_HEADLESS_SHELL=playwright` in front, for GitHub’s own version; never `playwright install`. A test that counts colors hides the words first (#1700).
 - **A machine has three lanes:** `flock <lock> npx playwright test …` with `/tmp/waymark-e2e.lock`, `/tmp/waymark-e2e-2.lock` or `/tmp/waymark-e2e-3.lock`: the lane and `E2E_PORT` from the brief, two workers at most. `@timing` only while the other lanes are idle.
-- **A screen restyled:** look at it at 320 and 375 px and with larger text. Before rewriting a style sheet, list its media queries and `overflow-wrap` rules and keep them. Before changing a shared part’s `display`, look at each button with elements inside. Grep a new global class name in `welcome/`. A spec that sets a phone width goes on `PHONE_SPECS`. Pictures from a copied tree: compare it with the tree first.
+- **A screen restyled:** look at it at 320 and 375 px and with larger text. Before rewriting a style sheet, list its media queries and `overflow-wrap` rules and keep them. Before changing a shared part’s `display`, look at each button with elements inside. Grep a new global class name in `welcome/`. A test that skips off the phone is tagged `@phone`. Pictures from a copied tree: compare it with the tree first.
 - **A screen changed:** `bash scripts/rough-hands.sh <screen>…` tries double taps and held Enters (names in `tests/e2e/screens.ts`). It replaces no test, review or play.
 - **The full check’s sweep** (#979): `SWEEP=1 npx playwright test sweep.spec --project=desktop --workers=1 --trace off`, then `SWEEP=report` with the same `SWEEP_SCREENS` and `SWEEP_SIZES`, no `--shard`. Delete `reports/sweep/` first.
 - **A full vitest run** only to find a failure of GitHub’s that the test file alone doesn’t show: `flock /tmp/waymark-vitest.lock npx vitest run --maxWorkers=2`, in the background.

@@ -5,13 +5,14 @@ import { safari } from './tests/e2e/engine.ts';
 const PORT = Number(process.env.E2E_PORT ?? 4173);
 
 /**
- * The specs that check how things look or work on a phone: each has phone-only steps or
- * measures the screen. On a pull request into `dev`, CI runs only these on the phone, and every
- * spec on the desktop; a release PR into `main`, the checkpoint on `dev` (both PHONE_ALL=1) and
- * every local run run every spec on both (ADR 0005). `tests/phone-specs.test.ts` keeps this list
- * honest.
+ * On a pull request into `dev`, CI runs on the phone only the tests tagged `@phone`; a release PR
+ * into `main`, the checkpoint on `dev` (both PHONE_ALL=1) and every local run run every test on
+ * both devices (ADR 0005). `tests/phone-specs.test.ts` keeps this honest.
+ *
+ * These files aren't judged yet (#1804), so they still run whole on the phone.
+ * shortcut: a list of whole files, to empty as each is judged and its tests are tagged.
  */
-export const PHONE_SPECS = [
+export const WHOLE_ON_PHONE: string[] = [
   'keeper-open',
   'late-rounds',
   'silent-recording',
@@ -135,6 +136,10 @@ export const PHONE_SPECS = [
   'wire',
 ];
 const phoneAll = !process.env.CI || process.env.PHONE_ALL === '1';
+// Playwright matches `grep` against “project file describe title tags”.
+const phoneInPr = new RegExp(
+  ['@phone(?![\\w-])', ...WHOLE_ON_PHONE.map((name) => ` ${name}\\.spec\\.ts `)].join('|'),
+);
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -170,7 +175,7 @@ export default defineConfig({
         {
           name: 'phone',
           use: { ...devices['Pixel 7'] },
-          ...(!phoneAll && { testMatch: PHONE_SPECS.map((name) => `${name}.spec.ts`) }),
+          ...(!phoneAll && { grep: phoneInPr }),
         },
       ],
   // Tests run against the production build, like the deployed site.
