@@ -82,6 +82,13 @@ describe('Morse progress', () => {
     expect(toMeet({ ...second.next, met: ['K', 'M'] })).toEqual(['U']);
   });
 
+  it('a run under 90% in between restarts the count', () => {
+    const good = run('KMKMKMKMKM', 'KMKMKMKMKM');
+    const first = applyRun(NEW_PROGRESS, good, at);
+    const bad = applyRun(first.next, run('KMKMKMKMKM', ''), at);
+    expect(applyRun(bad.next, good, at).unlockedNow).toBe(false);
+  });
+
   it('holds the overall speed under a ceiling by the letters open (#1547)', () => {
     const table = [
       [2, 8],

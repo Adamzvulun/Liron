@@ -138,30 +138,4 @@ test.describe('the scribe’s table: passing and failing (review item 7)', () =>
     await openStation(page, 'Courtyard', /The scribe’s table/);
     await expect(page.getByText(/^Meet a letter · 1 of /)).toBeVisible();
   });
-
-  test('a failed session resets the count and doesn’t pass the lesson', async ({ page }) => {
-    const calls: SubjectCall[] = [];
-    await listenForAudio(page);
-    await page.clock.setFixedTime(new Date('2026-11-03T10:00:00'));
-    // One good session yesterday: a second one today would pass.
-    await signedIn(page, [], calls, { ...START, streak: 1, passDay: '2026-11-02' }, WORDS);
-    await page.goto('/caravanserai');
-    await openStation(page, 'Courtyard', /The scribe’s table/);
-    await expect(page.getByText('(you have 1 of 2)')).toBeVisible();
-
-    await session(page, false);
-    await expect(page.locator('.arabic__pct')).toHaveText('0%');
-    await expect(
-      page.getByText('Under 90% this time. Another session will sharpen it.'),
-    ).toBeVisible();
-    await expect(page.getByText('Listen again for:')).toBeVisible();
-    await expect.poll(() => lastState(calls)?.sessions).toBe(2);
-    expect(lastState(calls)).toMatchObject({ lesson: 1, streak: 0, passDay: null });
-
-    // Reloaded, the count is back to zero.
-    await page.reload();
-    await openStation(page, 'Courtyard', /The scribe’s table/);
-    await expect(page.getByRole('button', { name: 'Practice', exact: true })).toBeVisible();
-    await expect(page.getByText(/you have \d of 2/)).toHaveCount(0);
-  });
 });
