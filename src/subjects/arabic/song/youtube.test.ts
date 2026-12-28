@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pauseLessons } from '../../../core/pause.ts';
-import { holdVideo, type YtPlayer } from './youtube.ts';
+import { setVolume } from '../../../core/sound/sound.ts';
+import { holdVideo, setVoices, type YtPlayer } from './youtube.ts';
 
 /** A player whose video moves with the timers while it plays; it starts a moment after asked. */
 function fake() {
@@ -108,4 +109,14 @@ describe('a video under a paused lesson (#1555)', () => {
     pauseLessons()();
     expect(p.pauseVideo).not.toHaveBeenCalled();
   });
+});
+
+// YouTube keeps a volume of its own (#1531). In this order: a choice can't be taken back.
+it('sets the player only to a voices level the player chose', () => {
+  const player = { setVolume: vi.fn() } as unknown as YtPlayer;
+  setVoices(player);
+  expect(player.setVolume).not.toHaveBeenCalled();
+  setVolume('voices', 50);
+  setVoices(player);
+  expect(player.setVolume).toHaveBeenCalledWith(25);
 });

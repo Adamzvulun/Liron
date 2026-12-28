@@ -421,7 +421,7 @@ describe('blind', () => {
   });
 
   it('knows every heading why-lost.ts writes', () => {
-    expect(HEADINGS).toHaveLength(5);
+    expect(HEADINGS).toHaveLength(4);
     const bare = [
       report('2026-12-25').split('\n## ')[0],
       ...HEADINGS.flatMap((heading) => [heading, 'none']),
@@ -459,46 +459,6 @@ describe('blind', () => {
       expect(text).toContain(
         'brought by 1 piece(s) (named by 1 repair(s), the one merge since green)',
       );
-    }
-  });
-
-  it('keeps what stood still beside release notes, without which release and when', () => {
-    const line = (n: number, min: number, limit = 1) =>
-      `#${n} (2.${n}.0), merged 12-25 16:52: open ${min} min, 2 finished piece(s) stood still: 9 min of pieces for players, 0 min of pieces players don’t see; ${limit} of them an upper limit`;
-    const held = (d: string, lines: string[], recorded = true) => ({
-      day: d,
-      report: `${report(d, recorded)}\n\n${HEADINGS[4]}\n${lines.join('\n')}`,
-    });
-    const kept = blind([
-      held('2026-12-25', [line(1, 80), line(2, 40)]),
-      held('2026-12-26', [line(3, 7)]),
-    ]);
-    expect(kept.left).toEqual([]);
-    // Saved reports from before the part: nothing is added, nothing is said to be left out.
-    for (const text of blind([day('2026-12-25'), day('2026-12-26')]).records)
-      expect(text).not.toContain('## Release notes');
-    expect(kept.records[0]).toContain(
-      `${HEADINGS[4]}\nopen 40 min, 2 finished piece(s) stood still: 9 min of pieces for players, 0 min of pieces players don’t see; 1 of them an upper limit\nopen 80 min, `,
-    );
-    // Upper limits come from days before verdicts were kept.
-    const unrecorded = blind([
-      held('2026-12-25', [line(1, 80)], false),
-      held('2026-12-26', [line(3, 7, 0)]),
-    ]);
-    for (const text of unrecorded.records) {
-      expect(text).toContain('min of pieces players don’t see\n');
-      expect(text).not.toContain('upper limit');
-    }
-    for (const other of [
-      day('2026-12-26', true),
-      held('2026-12-26', ['no release’s notes were merged in this time']),
-      held('2026-12-26', [`${line(3, 7)}; unknown for #5`]),
-      held('2026-12-26', ['#3 (2.3.0), merged 12-26 16:52: unknown']),
-      held('2026-12-26', ['couldn’t be read']),
-    ]) {
-      const { records, left } = blind([held('2026-12-25', [line(1, 80)]), other]);
-      expect(left).toEqual(['finished pieces beside release notes']);
-      for (const text of records) expect(text).not.toMatch(/stood still|## Release notes/);
     }
   });
 
