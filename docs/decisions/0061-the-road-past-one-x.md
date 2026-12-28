@@ -45,4 +45,4 @@ Adam asked for a release 2.0: "My main vision for 2.0 is the new 3D design, ever
 - **Voices, More road and A third guild keep their numbers** until a chapter opens before them.
 
 ## Amendment (2026-12-25): no third guild
-Adam dropped the third guild ([#337](https://github.com/Adamzvulun/Liron/issues/337)), so the row 5.0.0 above no longer holds. What goes in which release, and by when, is now [the release plan](https://github.com/Adamzvulun/Liron/issues/1508).
+Adam dropped the third guild ([#337](https://github.com/Adamzvulun/Liron/issues/337)), so the row 5.0.0 above no longer holds. What goes in which release, and in what order, is now [the release plan](https://github.com/Adamzvulun/Liron/issues/1508).

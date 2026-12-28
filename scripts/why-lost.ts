@@ -227,7 +227,7 @@ async function failedJob(job: Job): Promise<Cause | null> {
       };
 }
 
-const AGGREGATE = /(^|\/ )(all checks|draft checks|checkpoint)$/;
+const AGGREGATE = /(^|\/ )(all checks|draft checks( \(not into dev\))?|checkpoint)$/;
 const NO_RESULT: Cause = { text: 'a job was cancelled before a result', known: false };
 /** Every job that failed on any try; those only cancelled when the time limit did it. */
 async function causes(jobs: Job[]): Promise<Cause[]> {
@@ -523,7 +523,7 @@ type Piece = { pull: Pull; lines: string[]; t: number };
 const kindOf = (jobs: Job[]) =>
   jobs.some((j) => /(all checks$|browser \(\d+ of \d+\))/.test(j.name))
     ? 'full'
-    : jobs.some((j) => /draft checks$|changed specs \d of 3/.test(j.name))
+    : jobs.some((j) => /draft checks|changed specs \d of 3/.test(j.name))
       ? 'draft'
       : 'kind unknown';
 const mergedAt = (p: Pull) => Date.parse(p.merged_at ?? '');
