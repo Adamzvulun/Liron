@@ -29,10 +29,11 @@ A piece still being changed is a **draft** (`gh api … -F draft=true`). Its bro
 
 1. The builder is done and [`before-push.sh`](#locally) passed: `scripts/places.sh push <pr>`, then `scripts/ready.sh <pr>`. Run both in the background with the longest timeout, 7200000, in the piece’s worktree, `E2E_PORT` and `E2E_LOCK` set to its [lane](#locally). Never mark it ready by hand.
 2. `ready.sh` waits for the draft’s checks and asks for the [verdicts](#a-red-check-blocks-merging). One missing: it ends with `NOT READY: draft checks green; no reviewer PASS covers <sha>`, and takes no place.
-3. **It is reviewed and played as a draft,** once `draft checks` is green, and mended there.
+3. **It is reviewed and played as a draft,** once `draft checks` is green, and mended there (but see the two below).
 4. With every PASS, `ready.sh` runs here each browser spec that was red on an earlier run, takes [a place](#a-place-among-githubs-20-jobs-1538), marks it ready and waits. Its last line is `FULL RUN GREEN` or `FULL RUN NOT GREEN`. Stopped after `READY`: run it again, it only waits.
 
 - **The repair of a red `dev`** (a line `Fixes dev:` in its text) is marked ready without a PASS; its review runs beside the full run.
+- **The short way (#1783)** waits for neither the draft’s checks nor a PASS: start its review right after `ready.sh`. Only the changed files decide (a renamed one counts under both names): `browser-scope.sh` skips them all, or each is in `.github/workflows/`, `tests/*.test.ts`, `docs/` or `.claude/`, or is Markdown (not in `src/`, `public/`, `welcome/`). Never with `browser-scope.sh`, `ready.sh`, `merge-when-green.sh`, `verdict-ok.sh`, `.claude/hooks/` or `supabase/` among them. `CHANGES NEEDED` still stops it, and the merge asks for the same as ever.
 - **Before any push to a ready one,** except a clean merge of its base: back to draft (`gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/convert_to_draft`). The new commit needs its verdicts again.
 - **“Red checks” after ready, draft, ready without a push:** the second run cancelled the first. Push a commit.
 
@@ -46,9 +47,10 @@ A piece waits in the shell for its place, with no agent open. `scripts/places.sh
 
 ## What skips the browser (#1109)
 On a pull request into `dev`, `scripts/browser-scope.sh` skips the browser steps only when every changed file is one of these:
-- `docs/`, `.claude/` and Markdown files (not Markdown in `src/`, `public/` or `welcome/`),
+- `docs/`, `.claude/` and Markdown files (not Markdown in `src/`, `public/` or `welcome/`, nor `docs/design/landing/copy.md`, which a spec reads),
 - unit and database tests (`src/**/*.test.ts(x)`, `tests/*.test.ts`) and everything in `supabase/`,
-- shell scripts in `scripts/` (not those the browser jobs run: `browser-scope.sh`, `changed-specs.sh`).
+- shell scripts in `scripts/` (not those the browser jobs run: `browser-scope.sh`, `changed-specs.sh`),
+- `scripts/why-lost.ts`, `scripts/blind-records.ts`, `scripts/dashboard-refresh/` and `.github/workflows/delete-branches.yml`.
 
 A release and the checkpoint skip nothing. A list that can’t be made fails the job. Before adding to it, check that neither the build, `playwright.config.ts` nor a spec reads the file.
 
