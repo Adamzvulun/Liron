@@ -754,7 +754,10 @@ describe('dashboard-refresh.sh run', () => {
   it('keeps the old section when a source fails, and says so', () => {
     const red = { ...run, conclusion: 'failure', updated_at: iso(then - 2 * HOUR) };
     const t = setup(
-      world({ 'issues/99': undefined, 'actions/runs?branch': { workflow_runs: [run, red] } }),
+      world({
+        'issues/99': undefined,
+        'workflows/checkpoint.yml/runs': { workflow_runs: [run, red] },
+      }),
       { data: { devStates: [[then - HOUR, then, 'red']] } },
     );
     t.talk(listed([chat('unread')]));
@@ -768,6 +771,27 @@ describe('dashboard-refresh.sh run', () => {
     );
     expect(out.stdout).toContain('not read, work: the release plan');
     expect(out.stdout).toContain('not read, chats: 1 chats not read');
+  });
+
+  it('takes a run that wasn’t due as no result, so it turns no red dev green (#1824)', () => {
+    const red = { ...run, id: 2, conclusion: 'failure', updated_at: iso(then + 600) };
+    const notDue = { ...run, id: 3, updated_at: iso(then + 1200) };
+    const jobs = (conclusion: string) => ({
+      jobs: [{ name: 'checkpoint', conclusion, run_attempt: 1 }],
+    });
+    const t = setup(
+      world({
+        'workflows/checkpoint.yml/runs': { workflow_runs: [notDue, red] },
+        'actions/runs/2/jobs': jobs('failure'),
+        'actions/runs/3/jobs': jobs('skipped'),
+      }),
+    );
+    t.talk(listed([chat('a')]));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    const d = data(t.page);
+    expect(d.dev).toMatchObject({ state: 'red' });
+    expect((d.devStates as unknown[][]).at(-1)?.[2]).toBe('red');
   });
 
   it.each([
