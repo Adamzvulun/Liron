@@ -46,7 +46,7 @@ export function FailedCard({
     <p className={className} role="alert" ref={card}>
       {children} Check your connection.
       <span className="failed-card__ways">
-        <Button onClick={again}>Try again</Button>
+        <Button onClick={() => { void again; window.location.reload(); }}>Try again</Button>
         {tries > 0 && <Reload warning={warning} />}
       </span>
     </p>
