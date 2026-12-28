@@ -13,6 +13,19 @@ import { MIC_FAILED, useRecorder } from './useRecorder.ts';
 /** What a Say it card asks of the platform for its check. */
 type CheckApi = Pick<SubjectApi, 'transcribe' | 'recordingsChoice' | 'setRecordingsChoice'>;
 
+/** An answer on its way, kept for the whole set: the next card's take reads the choice after it. */
+export type Saving = RefObject<Promise<unknown>>;
+
+/**
+ * The answers take no press this long after the question has come to rest, so a tap meant for what
+ * stood there before answers nothing: Firefox's own delay for this (security.dialog_enable_delay).
+ */
+const ANSWER_AFTER_MS = 1000;
+const ANSWERS = [
+  [true, 'Yes, send them'],
+  [false, 'No, keep them here'],
+] as const;
+
 /**
  * Record yourself and play it back beside the speaker. With `check` (the Say it cards only) a
  * take goes to Groq once the learner said yes to that (#1791), or when they press the check;
@@ -23,6 +36,7 @@ export function Compare({
   target,
   play,
   check,
+  savingRef,
 }: {
   /** The speaker's recording (a private media path). */
   audio: string;
@@ -30,11 +44,11 @@ export function Compare({
   target: string;
   play: (path: string) => unknown;
   check?: CheckApi;
+  /** With `check`. */
+  savingRef?: Saving;
 }) {
   const rec = useRecorder();
   const said = useRef<HTMLDivElement>(null);
-  /** An answer on its way: the next take reads the choice after it. */
-  const savingRef = useRef<Promise<unknown>>(Promise.resolve());
   /** A new take is being made: the one on the card is as good as gone. */
   const replacingRef = useRef(false);
   useLayoutEffect(() => {
@@ -69,7 +83,7 @@ export function Compare({
           </Button>
         </>
       )}
-      {check && (
+      {check && savingRef && (
         // Here before there is a take, so a screen reader is already listening.
         <div className="arabic__say" aria-live="polite" tabIndex={-1} ref={said}>
           {rec.url && rec.blob && (
@@ -134,7 +148,7 @@ function SayCheck({
   target: string;
   api: CheckApi;
   card: RefObject<HTMLDivElement | null>;
-  savingRef: RefObject<Promise<unknown>>;
+  savingRef: Saving;
   replacingRef: RefObject<boolean>;
 }) {
   const [step, setStep] = useState<'reading' | 'ask' | 'press' | 'send' | 'unread'>('reading');
@@ -142,6 +156,35 @@ function SayCheck({
   const [unsaved, setUnsaved] = useState(false);
   const here = useRef(true);
   const id = useId();
+  /** Reading has taken a while, so the card says so. */
+  const [slow, setSlow] = useState(false);
+  const [ready, setReady] = useState(false);
+  /** The button a press under way began on before the answers were ready. */
+  const early = useRef<Element | null>(null);
+  /** That press is over with no click to come, or its click has come. */
+  const over = (button: Element) => {
+    if (early.current === button) early.current = null;
+  };
+
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 1000);
+    return () => clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    if (step !== 'ask') return;
+    let timer: ReturnType<typeof setTimeout>;
+    // A page still moving, by `intoSight` or by the finger, starts the time again.
+    const wait = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setReady(true), ANSWER_AFTER_MS);
+    };
+    wait();
+    window.addEventListener('scroll', wait, true);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('scroll', wait, true);
+    };
+  }, [step]);
 
   const look = async () => {
     await savingRef.current;
@@ -192,7 +235,7 @@ function SayCheck({
     });
   };
 
-  if (step === 'reading') return null;
+  if (step === 'reading') return slow ? <p className="arabic__note">One moment…</p> : null;
   if (step === 'unread')
     return (
       <p className="arabic__note" role="alert">
@@ -219,12 +262,39 @@ function SayCheck({
         in Settings.
       </p>
       <div className="arabic__ask-answers">
-        <Button kind="plain" busy={busy} onClick={() => answer(true)}>
-          Yes, send them
-        </Button>
-        <Button kind="plain" busy={busy} onClick={() => answer(false)}>
-          No, keep them here
-        </Button>
+        {ANSWERS.map(([yes, words]) => (
+          <Button
+            key={words}
+            kind="plain"
+            busy={busy || !ready}
+            onPointerDown={({ currentTarget: button }) => {
+              early.current = ready ? null : button;
+              // Let go elsewhere, or taken by a scroll: no click follows.
+              const up = (e: PointerEvent) => {
+                const under = document.elementFromPoint(e.clientX, e.clientY);
+                if (e.type === 'pointercancel' || !button.contains(under)) over(button);
+              };
+              window.addEventListener('pointerup', up, { once: true });
+              window.addEventListener('pointercancel', up, { once: true });
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' && e.key !== ' ') return;
+              // A key still held never answers.
+              if (e.repeat) e.preventDefault();
+              else early.current = ready ? null : e.currentTarget;
+            }}
+            // A held Space that is let go elsewhere clicks nothing.
+            onBlur={(e) => over(e.currentTarget)}
+            // Capture: `busy` keeps `onClick` from a press that must still be seen to end.
+            onClickCapture={(e) => {
+              const refused = early.current === e.currentTarget;
+              over(e.currentTarget);
+              if (!refused && ready && !busy) answer(yes);
+            }}
+          >
+            {words}
+          </Button>
+        ))}
       </div>
       {unsaved && (
         <p className="lesson__warning" role="alert">

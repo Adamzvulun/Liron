@@ -171,7 +171,13 @@ test('a yes sends that take once, and each later one without a press', async ({ 
   const choice = chose();
   const check = await onSayIt(page, choice);
   await record(page);
-  await answerWith(page, yes);
+  // A tap too soon is refused, and leaves nothing behind: a screen reader’s click, which has no
+  // press of its own, then answers at the first go.
+  await expect(yes(page)).toBeVisible();
+  await yes(page).click({ force: true });
+  await expect(yes(page)).toBeEnabled();
+  expect(choice.send_recordings).toBeNull();
+  await yes(page).evaluate((b: HTMLElement) => b.click());
   await expect(understood(page)).toBeVisible();
   await expect(question(page)).toHaveCount(0);
   await expect(ask(page)).toHaveCount(0);
@@ -482,15 +488,13 @@ test('going on while the yes is being saved sends no take that is gone', async (
   await pastDoubleTap(page);
   await rate(page);
   await expect(card(page, 2)).toBeVisible();
-  const saved = page.waitForResponse((r) => r.request().method() === 'PATCH');
+  // The next card's take waits for the save too, and isn't asked again.
+  await record(page);
+  await pastDoubleTap(page);
+  await expect(question(page)).toHaveCount(0);
+  expect(check.count).toBe(0);
   saving.mode = 'pass';
   saving.release();
-  await saved;
-  await pastDoubleTap(page);
-  expect(check.count).toBe(0);
-  await expect(page.getByText('Groq heard')).toHaveCount(0);
-
-  await record(page);
   await expect(understood(page)).toBeVisible();
   expect(await sentTakes(page)).toEqual([2]);
 });
@@ -609,6 +613,7 @@ test('a double tap on “Stop” answers nothing; on “Yes” it sends once and
   await expect(question(page)).toBeVisible();
   expect(choice.send_recordings).toBeNull();
 
+  await expect(yes(page)).toBeEnabled();
   await doublePress(page, yes(page), isMobile);
   await expect(understood(page)).toBeVisible();
   await expect(card(page, 1)).toBeVisible();
@@ -622,7 +627,7 @@ test('Enter held on “Yes” answers once, and neither rates the card nor recor
   const check = await onSayIt(page);
   await record(page);
   await pastDoubleTap(page);
-  await expect(yes(page)).toBeVisible();
+  await expect(yes(page)).toBeEnabled();
   await heldEnter(page, yes(page));
   await expect(understood(page)).toBeVisible();
   await expect(card(page, 1)).toBeVisible();
@@ -672,6 +677,7 @@ for (const [answer, key] of [
       await page.keyboard.press('Tab');
     }
     await expect(button).toBeFocused();
+    await expect(button).toBeEnabled();
     // Every frame from here on: was the focus ever on the body?
     await page.evaluate(() => {
       const look = () => {
@@ -688,6 +694,42 @@ for (const [answer, key] of [
     await expect(page.locator('body')).not.toHaveAttribute('data-lost');
     await expect(card(page, 1)).toBeVisible();
   });
+
+test('a tap meant for “Close enough”, as the question comes, answers nothing', async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const choice = chose();
+  const check = await onSayIt(page, choice);
+  const reading = await onChoice(page, 'GET');
+  reading.mode = 'hold';
+  await record(page);
+  const close = page.getByRole('button', { name: 'Close enough' });
+  await close.evaluate((b) => b.scrollIntoView({ block: 'nearest' }));
+  const box = await close.boundingBox();
+  if (!box) throw new Error('no “Close enough” to aim for');
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  const press = () => (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  const under = () =>
+    page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.textContent, [x, y] as const);
+
+  reading.mode = 'pass';
+  reading.release();
+  await expect(question(page)).toBeVisible();
+  // An answer has come to where the rating was.
+  await expect.poll(under).toMatch(/send them|keep them here/);
+  await pastDoubleTap(page);
+  await press();
+  await pastDoubleTap(page);
+  expect(choice.send_recordings).toBeNull();
+  expect(check.count).toBe(0);
+  await expect(question(page)).toBeVisible();
+
+  await expect(yes(page)).toBeEnabled();
+  await press();
+  await expect.poll(() => choice.send_recordings).not.toBeNull();
+});
 
 // A small phone and a common one.
 for (const [width, height] of [
