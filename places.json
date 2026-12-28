@@ -1,1 +1,1 @@
-{"v":1,"line":[{"pr":1768,"kind":"full","jobs":14,"sid":"session_01U8n1nPthGmYXJKJaSCJtAS","fix":false,"rank":11,"joined":1798433266,"left":true,"beat":1798433519}],"held":[{"pr":1770,"kind":"merge","jobs":2,"sid":"session_01U8n1nQ6SDob3ZWFTTY5BKt","at":1798436233}]}
+{"v":1,"line":[],"held":[{"pr":1770,"kind":"merge","jobs":2,"sid":"session_01U8n1nQ6SDob3ZWFTTY5BKt","at":1798436233},{"pr":1768,"kind":"draft","jobs":6,"sid":"session_01U8n1nPthGmYXJKJaSCJtAS","at":1798436512}]}
