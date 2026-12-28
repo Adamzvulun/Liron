@@ -2,7 +2,7 @@
 # SessionStart hook: rebuilds the tools a fresh cloud container lacks (graphify, its git hooks,
 # the code graph) and prints one status line. Idempotent and fast when all is in place. A failed
 # step logs and the rest go on: this hook never fails the session.
-# Registered in .claude/settings.json. Remove both to uninstall (see docs/process/RUNNING.md).
+# Registered in .claude/settings.json. To remove graphify: docs/process/TOOLS.md.
 
 GRAPHIFY_SPEC='graphifyy[sql]==0.9.108' # pinned: two weeks old or more (ADR 0030)
 GRAPHIFY_VERSION='0.9.108'
