@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080" role="img" aria-labelledby="t d">
 <title id="t">The software factory: from an idea to live software</title>
-<desc id="d">Eleven numbered steps run left to right: idea, saved, plan, build, checks, review, play, merge gate, test site, release, live. Under each step: who does what, what comes out, and when it goes on. Below: who runs where, the nine agent roles with their models, the monitor, and the rules. The README beside this file tells the whole content.</desc>
+<desc id="d">Eleven numbered steps run left to right: idea, saved, plan, build, checks, review, play, merge gate, test site, release, live. Under each step: who does what, what comes out, and when it goes on. Below: who runs where, the eleven agent roles with their models, the monitor, and the rules. The README beside this file tells the whole content.</desc>
 <metadata>
 The embedded font is Inter, cut down to English letters and punctuation. Its license:
 
@@ -412,60 +412,67 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <text x="664" y="669" class="th">Role</text>
 <text x="786" y="669" class="th">What it does, and may not</text>
 <text x="1070" y="669" class="th">Model</text>
-<path d="M664 677H1150" class="hair"/>
-<rect x="664" y="679.3" width="108" height="23" rx="4" class="agent"/>
-<text x="718" y="695.3" class="sc">Front desk</text>
-<text x="786" y="695.3" class="b">Talks to the owner. <tspan class="s">Never builds.</tspan></text>
-<text x="1070" y="695.3" class="b">Opus 5.6</text>
-<path d="M664 704.5H1150" class="hair"/>
-<rect x="664" y="706.8" width="108" height="23" rx="4" class="agent"/>
-<text x="718" y="722.8" class="sc">Dispatcher</text>
-<text x="786" y="722.8" class="b">Runs the work chats. <tspan class="s">Never builds.</tspan></text>
-<text x="1070" y="722.8" class="b">Opus 5.6</text>
-<path d="M664 732H1150" class="hair"/>
-<rect x="664" y="736" width="108" height="23" rx="4" class="agent"/>
-<text x="718" y="752" class="sc">Lead</text>
-<text x="786" y="744.5" class="b">Plans, assigns, merges.</text>
-<text x="786" y="760" class="b">One per chat. <tspan class="s">Never writes app code.</tspan></text>
-<text x="1070" y="752" class="b">Opus 5.6</text>
-<path d="M664 763H1150" class="hair"/>
-<text x="664" y="781" class="s">At most four of these at once in a chat, of all kinds together:</text>
-<rect x="664" y="788.8" width="108" height="23" rx="4" class="agent"/>
-<text x="718" y="804.8" class="sc">Researcher</text>
-<text x="786" y="804.8" class="b">Facts, prices, licenses.</text>
-<text x="1070" y="804.8" class="b">Sonnet 5.6</text>
-<path d="M664 813.5H1150" class="hair"/>
-<rect x="664" y="815.2" width="108" height="23" rx="4" class="agent"/>
-<text x="718" y="831.2" class="sc">Designer</text>
-<text x="786" y="831.2" class="b">Pictures and layouts.</text>
-<text x="1070" y="831.2" class="b">Opus 5.6</text>
-<path d="M664 840H1150" class="hair"/>
-<rect x="664" y="845" width="108" height="23" rx="4" class="agent"/>
-<text x="718" y="861" class="sc">Builder</text>
-<text x="786" y="853.5" class="b">Code with its tests.</text>
-<text x="786" y="869" class="b">One per task. <tspan class="s">Never merges.</tspan></text>
-<text x="1070" y="861" class="b">Sonnet 5.6</text>
-<path d="M664 873H1150" class="hair"/>
-<rect x="664" y="874.8" width="108" height="23" rx="4" class="agent"/>
-<text x="718" y="890.8" class="sc">Tester</text>
-<text x="786" y="890.8" class="b">Test steps first, then plays the app.</text>
-<text x="1070" y="890.8" class="b">Sonnet 5.6</text>
-<path d="M664 899.5H1150" class="hair"/>
-<rect x="664" y="901.2" width="108" height="23" rx="4" class="agent"/>
-<text x="718" y="917.2" class="sc">Reviewer</text>
-<text x="786" y="917.2" class="b">Reads every change. <tspan class="s">Never fixes it.</tspan></text>
-<text x="1070" y="917.2" class="b">Sonnet 5.6</text>
-<path d="M664 926H1150" class="hair"/>
-<rect x="664" y="931" width="108" height="23" rx="4" class="agent"/>
-<text x="718" y="947" class="sc">Planner</text>
-<text x="786" y="939.5" class="b">What goes in which release, and when.</text>
-<text x="786" y="955" class="b">Strict. <tspan class="s">Never cuts tests or review.</tspan></text>
-<text x="1070" y="947" class="b">Sonnet 5.6</text>
-<path d="M664 959H1150" class="hair"/>
-<rect x="664" y="960.8" width="108" height="23" rx="4" class="agent"/>
-<text x="718" y="976.8" class="sc">Fact checker</text>
-<text x="786" y="976.8" class="b">Tests a new chat’s facts. <tspan class="s">Only reads.</tspan></text>
-<text x="1070" y="976.8" class="b">Sonnet 5.6</text>
+<path d="M664 675H1150" class="hair"/>
+<rect x="664" y="676.5" width="108" height="21" rx="4" class="agent"/>
+<text x="718" y="691.5" class="sc">Front desk</text>
+<text x="786" y="691.5" class="b">Talks to the owner. <tspan class="s">Never builds.</tspan></text>
+<text x="1070" y="691.5" class="b">Opus 5.6</text>
+<path d="M664 699H1150" class="hair"/>
+<rect x="664" y="700.5" width="108" height="21" rx="4" class="agent"/>
+<text x="718" y="715.5" class="sc">Dispatcher</text>
+<text x="786" y="715.5" class="b">Runs the work chats. <tspan class="s">Never builds.</tspan></text>
+<text x="1070" y="715.5" class="b">Opus 5.6</text>
+<path d="M664 723H1150" class="hair"/>
+<rect x="664" y="727.5" width="108" height="21" rx="4" class="agent"/>
+<text x="718" y="742.5" class="sc">Lead</text>
+<text x="786" y="734.5" class="b">Plans, assigns, merges.</text>
+<text x="786" y="749.5" class="b">One per chat. <tspan class="s">Never writes app code.</tspan></text>
+<text x="1070" y="742.5" class="b">Opus 5.6</text>
+<path d="M664 753H1150" class="hair"/>
+<text x="664" y="768.5" class="s">At most four of these at once in a chat, of all kinds together:</text>
+<rect x="664" y="775.5" width="108" height="21" rx="4" class="agent"/>
+<text x="718" y="790.5" class="sc">Researcher</text>
+<text x="786" y="790.5" class="b">Facts, prices, licenses.</text>
+<text x="1070" y="790.5" class="b">Sonnet 5.6</text>
+<path d="M664 798H1150" class="hair"/>
+<rect x="664" y="799.5" width="108" height="21" rx="4" class="agent"/>
+<text x="718" y="814.5" class="sc">Designer</text>
+<text x="786" y="814.5" class="b">Pictures and layouts.</text>
+<text x="1070" y="814.5" class="b">Opus 5.6</text>
+<path d="M664 822H1150" class="hair"/>
+<rect x="664" y="826.5" width="108" height="21" rx="4" class="agent"/>
+<text x="718" y="841.5" class="sc">Builder</text>
+<text x="786" y="833.5" class="b">Code with its tests.</text>
+<text x="786" y="848.5" class="b">One per task. <tspan class="s">Never merges.</tspan></text>
+<text x="1070" y="841.5" class="b">Sonnet 5.6</text>
+<path d="M664 852H1150" class="hair"/>
+<rect x="664" y="853.5" width="108" height="21" rx="4" class="agent"/>
+<text x="718" y="868.5" class="sc">Tester</text>
+<text x="786" y="868.5" class="b">Test steps first, then plays the app.</text>
+<text x="1070" y="868.5" class="b">Sonnet 5.6</text>
+<path d="M664 876H1150" class="hair"/>
+<rect x="664" y="877.5" width="108" height="21" rx="4" class="agent"/>
+<text x="718" y="892.5" class="sc">Reviewer</text>
+<text x="786" y="892.5" class="b">Reads every change. <tspan class="s">Never fixes it.</tspan></text>
+<text x="1070" y="892.5" class="b">Sonnet 5.6</text>
+<path d="M664 900H1150" class="hair"/>
+<rect x="664" y="904.5" width="108" height="21" rx="4" class="agent"/>
+<text x="718" y="919.5" class="sc">Planner</text>
+<text x="786" y="911.5" class="b">What goes in which release, and when.</text>
+<text x="786" y="926.5" class="b">Strict. <tspan class="s">Never cuts tests or review.</tspan></text>
+<text x="1070" y="919.5" class="b">Sonnet 5.6</text>
+<path d="M664 930H1150" class="hair"/>
+<rect x="664" y="931.5" width="108" height="21" rx="4" class="agent"/>
+<text x="718" y="946.5" class="sc">Fact checker</text>
+<text x="786" y="946.5" class="b">Tests a new chat’s facts. <tspan class="s">Only reads.</tspan></text>
+<text x="1070" y="946.5" class="b">Sonnet 5.6</text>
+<path d="M664 954H1150" class="hair"/>
+<rect x="664" y="958.5" width="108" height="21" rx="4" class="agent"/>
+<text x="718" y="973.5" class="sc">Judge</text>
+<text x="786" y="965.5" class="b">Compares two days’ work, blind.</text>
+<text x="786" y="980.5" class="b"><tspan class="s">Only reads and reports.</tspan></text>
+<text x="1070" y="965.5" class="b">As the</text>
+<text x="1070" y="980.5" class="b">reviewer</text>
 
 <!-- The monitor -->
 <rect x="1188" y="610" width="696" height="380" rx="6" class="zone"/>
@@ -494,14 +501,13 @@ text{font-family:Inter,Arial,sans-serif;font-size:15px;fill:#22272e}
 <text x="1579" y="796" class="b">wakes, corrects or replaces a chat;</text>
 <text x="1579" y="814" class="b">a full chat hands over to a fresh one</text>
 <path d="M1212 844H1860" class="hair"/>
-<text x="1212" y="865" class="s">Every two hours</text>
+<text x="1212" y="865" class="s">Twice a day</text>
 <rect x="1212" y="875" width="126" height="26" rx="4" class="agent"/>
 <text x="1275" y="893" class="sc">Dispatcher</text>
 <text x="1352" y="865" class="b">per chat, and per agent where</text>
 <text x="1352" y="883" class="b">the data shows it: work done,</text>
 <text x="1352" y="901" class="b">usage, progress, waiting</text>
-<text x="1579" y="865" class="b">stops waste at once; the planner</text>
-<text x="1579" y="883" class="b">brings the release plan up to date</text>
+<text x="1579" y="865" class="b">stops waste at once</text>
 <path d="M1212 913H1860" class="hair"/>
 <text x="1212" y="934" class="s">Once a day</text>
 <rect x="1212" y="944" width="126" height="26" rx="4" class="agent"/>

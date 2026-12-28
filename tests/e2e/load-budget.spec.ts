@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
 
-// The speed budget (#137, #315; the numbers and how to read them are in docs/process/CI.md).
+// The speed budget (#137, #315; the numbers and how to read them are in docs/process/SPEED.md).
 // Four things a player feels, each with a ceiling: how soon the square is drawn, how soon a
 // place can be clicked, how fast the square comes back from a hall and how much the first visit
 // downloads in all. (The first load's script has its own, in scripts/first-load.ts.) Times are taken on a phone-sized
@@ -13,7 +13,7 @@ import { friendCard, signedIn } from './fake-supabase.ts';
 // slow for a whole test.
 
 /**
- * The ceilings (CI.md has the table):
+ * The ceilings (SPEED.md has the table):
  * - The first visit in all (1 kB = 1000 bytes): 829.0 kB on a desktop and 843.5 on a phone, which takes the larger
  *   picture of the square (2026-12-23), plus 5%.
  * - Drawn and clickable, as multiples of the page's own yardstick (`yardstick()` below):

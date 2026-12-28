@@ -4,7 +4,7 @@
 # so nothing ever saved node_modules or Chromium at `dev`'s scope, and every new PR paid `npm ci`
 # (40 s) and the browser download (25 s) in each of its jobs. This job saves both on `dev`.
 # When both are already there it only looks them up (about 20 s); it does the work only when
-# package-lock.json changed. Numbers in docs/process/CI.md.
+# package-lock.json changed. Numbers in docs/archive/CI-2026-12-28.md.
 name: Warm cache
 
 on:
