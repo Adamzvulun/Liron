@@ -41,7 +41,7 @@ import { PartnerError, type PartnerSource } from '../partner.ts';
 import { NO_ROUNDS, type RoundsApi } from '../fellowship/challenges.ts';
 import type { WireApi } from '../fellowship/wire.ts';
 import { NO_WIRE } from '../fellowship/liveLinks.ts';
-import { SpeechError, type SpeechSource } from '../speech.ts';
+import { SpeechError, type SendChoice, type SpeechSource } from '../speech.ts';
 import { holdReloadWhile, holdRound } from '../staleTab.ts';
 import { MEDIA_PATH, MEDIA_PATH_MAX, PACK_SOURCE } from '../content/patterns.ts';
 
@@ -89,6 +89,7 @@ export function subjectApi<State extends object>(
   partner: PartnerSource | null = null,
   rounds: RoundsApi = NO_ROUNDS,
   wire: WireApi = NO_WIRE,
+  choice: SendChoice | null = null,
 ): SubjectApi<State> {
   const packs = new Map<string, Promise<{ items: Item[]; lessons: Lesson[] }>>();
   // The private media each loaded pack names: a subject may only link files its own content names
@@ -800,6 +801,14 @@ export function subjectApi<State extends object>(
     transcribe(audio, use) {
       if (!speech) return Promise.reject(new SpeechError('not-set-up'));
       return speech.transcribe(audio, use);
+    },
+    recordingsChoice() {
+      if (!choice) return Promise.reject(new SpeechError('not-set-up'));
+      return choice.read();
+    },
+    setRecordingsChoice(on) {
+      if (!choice) return Promise.reject(new SpeechError('not-set-up'));
+      return choice.save(on);
     },
     partner(ask) {
       if (!partner) return Promise.reject(new PartnerError('not-set-up'));

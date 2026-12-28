@@ -63,26 +63,6 @@ test('Back after "Sign in to another account" doesn’t bring back the signed-in
   await expect(page.getByRole('button', { name: 'Switch to Adam' })).toBeVisible();
 });
 
-test('Back to the account still signed in keeps the finished round', async ({ page }) => {
-  await signedIn(page);
-  await noteReturns(page);
-  await page.clock.install();
-  await page.goto('/signal-tower?run=short'); // a 10-second round
-  await page.getByRole('button', { name: /Instant Recognition/ }).click();
-  await page.getByRole('button', { name: 'Start round' }).click();
-  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
-  await roundOver(page);
-  const score = page.getByText('points', { exact: true });
-  await expect(score).toBeVisible({ timeout: 10_000 });
-
-  await page.goto('/welcome/');
-  await page.goBack({ waitUntil: 'commit' });
-  await expect.poll(() => fromMemory(page)).toBe('/signal-tower');
-  // A reload would have started the Signal Tower over: give one the time to happen.
-  await page.waitForTimeout(1000);
-  await expect(score).toBeVisible();
-});
-
 test('Back after signing out in another tab doesn’t bring back the signed-in page', async ({
   page,
 }) => {
@@ -101,4 +81,24 @@ test('Back after signing out in another tab doesn’t bring back the signed-in p
   await page.goBack({ waitUntil: 'commit' });
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
+});
+
+test('Back to the account still signed in keeps the finished round', async ({ page }) => {
+  await signedIn(page);
+  await noteReturns(page);
+  await page.clock.install();
+  await page.goto('/signal-tower?run=short'); // a 10-second round
+  await page.getByRole('button', { name: /Instant Recognition/ }).click();
+  await page.getByRole('button', { name: 'Start round' }).click();
+  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+  await roundOver(page);
+  const score = page.getByText('points', { exact: true });
+  await expect(score).toBeVisible({ timeout: 10_000 });
+
+  await page.goto('/welcome/');
+  await page.goBack({ waitUntil: 'commit' });
+  await expect.poll(() => fromMemory(page)).toBe('/signal-tower');
+  // A reload would have started the Signal Tower over: give one the time to happen.
+  await page.waitForTimeout(1000);
+  await expect(score).toBeVisible();
 });

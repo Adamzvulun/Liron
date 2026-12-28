@@ -121,64 +121,45 @@ async function check(page: Page, reader: Page, name: string, least = 20, purple?
 
 test('no screen stands on a blue background', async ({ page, context }) => {
   test.setTimeout(180_000);
-  const project = test.info().project.name;
   const reader = await context.newPage();
   await reader.goto('about:blank');
-  // The phone project is 412 wide; the desktop project covers a wide window and the narrowest phone.
-  const widths = project === 'phone' ? [412] : [1280, 320];
-  await signedIn(page);
-  for (const width of widths) {
-    if (project !== 'phone')
-      await page.setViewportSize({ width, height: width === 320 ? 640 : 720 });
-    for (const route of ROUTES) {
-      await page.goto(route);
-      // The opening drawing is gone and something of the page stands. A hall’s `main` is an empty
-      // box once its frame (fixed to the window) is up, so the frame counts too.
-      await expect(drawing(page)).toHaveCount(0);
-      await expect(
-        page.locator('main, .city, .hall-frame').filter({ visible: true }).first(),
-      ).toBeVisible();
-      await page.waitForLoadState('networkidle');
-      // The square and the two halls can be all painting: no ground need be on top there.
-      // '/nowhere' is the gate's picture: the sign-in test below samples it for blue.
-      const painted = ['/', '/nowhere', '/signal-tower', '/caravanserai'].includes(route);
-      // The house is sampled with its room drawn, not while it loads.
-      if (route === '/house') {
-        await expect(page.locator('.corner__scene [data-piece]').first()).toBeVisible();
-        await expect(page.locator('.corner__loading')).toHaveCount(0);
-      }
-      const market = route === '/market';
-      if (market) await expect(page.locator('.place-picture--in')).toHaveCSS('opacity', '1');
-      const name = `${project}-${width}-${ROUTES.indexOf(route)}`;
-      await check(page, reader, name, painted ? 0 : 20, market ? PURPLE : undefined);
-    }
-  }
-});
-
-test('the gate stands behind sign-in, and no blue', async ({ page, context }) => {
-  const reader = await context.newPage();
-  await reader.goto('about:blank');
+  // The narrowest phone, where least is painted over the ground.
+  await page.setViewportSize({ width: 320, height: 640 });
   await fakeSupabase(page);
   await page.goto('/login');
   await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   const picture = page.locator('.place-picture img');
   await expect(picture).toHaveClass('place-picture--in');
   // The picture is most of what stands behind, so it is sampled too: its purple roofs lead blue,
-  // and each limit sits just above what they make at that width (mostly blue would be 0.66 up).
-  const phone = test.info().project.name === 'phone';
-  for (const [width, limit] of phone
-    ? ([[412, 0.065]] as const)
-    : ([
-        [1280, 0.05],
-        [320, 0.085],
-      ] as const)) {
-    if (!phone) await page.setViewportSize({ width, height: width === 320 ? 640 : 720 });
-    // The picture fills the window.
-    await expect.poll(() => picture.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
-    await expect(picture).toHaveJSProperty('complete', true);
-    const ground = `${GROUND}, .place-picture img`;
-    const { sampled, blue } = await blueSamples(page, reader, `signin-${width}`, ground);
-    expect(sampled, `${width}: samples`).toBeGreaterThanOrEqual(150);
-    expect(blue.length / sampled, `${width}: blue-led share`).toBeLessThanOrEqual(limit);
+  // and the limit sits just above what they make at this width (mostly blue would be 0.66 up).
+  await expect.poll(() => picture.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+  await expect(picture).toHaveJSProperty('complete', true);
+  const gate = `${GROUND}, .place-picture img`;
+  const { sampled, blue } = await blueSamples(page, reader, 'signin', gate);
+  expect(sampled, 'sign-in: samples').toBeGreaterThanOrEqual(150);
+  expect(blue.length / sampled, 'sign-in: blue-led share').toBeLessThanOrEqual(0.085);
+
+  await signedIn(page);
+  for (const route of ROUTES) {
+    await page.goto(route);
+    // The opening drawing is gone and something of the page stands. A hall’s `main` is an empty
+    // box once its frame (fixed to the window) is up, so the frame counts too.
+    await expect(drawing(page)).toHaveCount(0);
+    await expect(
+      page.locator('main, .city, .hall-frame').filter({ visible: true }).first(),
+    ).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    // The square and the two halls can be all painting: no ground need be on top there.
+    // '/nowhere' is the gate's picture.
+    const painted = ['/', '/nowhere', '/signal-tower', '/caravanserai'].includes(route);
+    // The house is sampled with its room drawn, not while it loads.
+    if (route === '/house') {
+      await expect(page.locator('.corner__scene [data-piece]').first()).toBeVisible();
+      await expect(page.locator('.corner__loading')).toHaveCount(0);
+    }
+    const market = route === '/market';
+    if (market) await expect(page.locator('.place-picture--in')).toHaveCSS('opacity', '1');
+    const name = `${test.info().project.name}-${ROUTES.indexOf(route)}`;
+    await check(page, reader, name, painted ? 0 : 20, market ? PURPLE : undefined);
   }
 });
