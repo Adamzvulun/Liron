@@ -23,6 +23,9 @@ const arrive = (line: HTMLElement | null) => {
   line?.closest('.milestone')?.scrollIntoView({ block: 'start' });
 };
 
+/** A slow save shows: brought into sight if it isn't, and the focus stays. */
+const inSight = (line: HTMLElement | null) => line?.scrollIntoView({ block: 'nearest' });
+
 /**
  * The milestone check (docs/game/milestone-check.md), in Your House beside the ledger: for each
  * guild you've started, six can-do statements, then a short probe. Each guild's row is saved as
@@ -201,7 +204,11 @@ function Step({
         />
         {/* Always there, so a screen reader hears the words come. Below, so no button moves. */}
         <p className="ledger__note" role="status">
-          {saving && 'Saving…'}
+          {saving && (
+            <span className="milestone__saving" ref={inSight}>
+              Saving…
+            </span>
+          )}
         </p>
       </>
     );

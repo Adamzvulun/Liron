@@ -139,6 +139,7 @@ export function LongCopy({
             value={typed}
             onChange={(e) => setTyped(e.target.value.toUpperCase())}
             autoFocus
+            readOnly={busy}
             autoCapitalize="characters"
             autoComplete="off"
             spellCheck={false}

@@ -330,6 +330,78 @@ test.describe('the check, pressed in a hurry (#1700)', () => {
     await expect(saving).toHaveCount(0);
   });
 
+  /** To the Long Copy’s questions, or its field, with every save held. */
+  async function atTheLongCopy(page: Page, state: object = played) {
+    await lineEndsSoon(page, 1);
+    const check = await ledger(page, state);
+    await heldSaves(page);
+    await check.getByRole('button', { name: 'Take the check' }).click();
+    await statements(check, 'Signal Tower');
+    await expect(check.getByText(/The Long Copy/)).toBeVisible();
+    return check;
+  }
+
+  test('while its save is on the way, the Long Copy’s answers stay as sent, and “Saving…” is in sight (14)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const check = await atTheLongCopy(page);
+    await expect(check.getByText('What did it say?')).toBeVisible({ timeout: 40_000 });
+    const fieldsets = await check.locator('fieldset').all();
+    for (const fieldset of fieldsets)
+      await fieldset.getByRole('radio').first().check({ force: true });
+    const answer = check.getByRole('button', { name: 'Answer it' });
+    await aMoment(page);
+    await answer.press('Enter');
+    const saving = check.getByText('Saving…');
+    await expect(saving).toBeInViewport({ ratio: 0.99 });
+    await expect(answer).toBeFocused();
+    const other = check.locator('fieldset').first().getByRole('radio').nth(1);
+    await expect(other).toHaveAttribute('aria-disabled', 'true');
+    await other.click({ force: true });
+    await expect(other).not.toBeChecked();
+    await expect(check.locator('fieldset').first().getByRole('radio').first()).toBeChecked();
+  });
+
+  test('while its save is on the way, the typed copy can’t be edited (14)', async ({ page }) => {
+    // From 28 wpm the line is typed.
+    const check = await atTheLongCopy(page, {
+      ...morse,
+      charWpm: 28,
+      effWpm: 28,
+      rungs: [22, 25, 28],
+    });
+    const field = check.getByRole('textbox');
+    await field.fill('CQ');
+    const done = check.getByRole('button', { name: 'Done' });
+    await expect(done).toBeEnabled({ timeout: 40_000 });
+    await aMoment(page);
+    await done.click();
+    await expect(check.getByText('Saving…')).toBeVisible();
+    await expect(field).toHaveAttribute('readonly', '');
+    await expect(field).toHaveValue('CQ');
+  });
+
+  test('the ring on a new word goes round the word, with no notch (14)', async ({ page }) => {
+    const { check, choices, kicker } = await atTheWords(page);
+    await choices.first().press('Enter');
+    await expect(kicker).toHaveText('Read · 2 of 6');
+    const word = check.locator('.milestone__word');
+    await expect(word).toBeFocused();
+    const ring = await word.evaluate((p) => {
+      const box = p.getBoundingClientRect();
+      const ink = (p.firstElementChild as HTMLElement).getBoundingClientRect();
+      return {
+        style: getComputedStyle(p).outlineStyle,
+        // What reaches past the box is what the ring bends round.
+        past: Math.max(0, box.top - ink.top, ink.bottom - box.bottom),
+        share: box.width / (p.parentElement as HTMLElement).getBoundingClientRect().width,
+      };
+    });
+    expect(ring).toMatchObject({ style: 'solid', past: 0 });
+    expect(ring.share, 'the ring’s share of the check’s width').toBeLessThan(0.6);
+  });
+
   test('Enter on a choice answers one word, and the keyboard keeps its place (14)', async ({
     page,
   }) => {

@@ -42,10 +42,13 @@ export function Ask({
             <label key={c} className={answers[i] === c ? 'is-picked' : ''}>
               <input
                 type="radio"
+                // Not `disabled`, which would drop the keyboard's place.
+                aria-disabled={busy || undefined}
                 name={`q${i}`}
                 value={c}
                 checked={answers[i] === c}
                 onChange={() => {
+                  if (busy) return;
                   onPick?.();
                   setAnswers((a) => {
                     const next = [...a];

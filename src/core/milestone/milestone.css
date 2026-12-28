@@ -75,8 +75,27 @@
   color: var(--cream-soft);
 }
 
+/* The ring of a word that takes the focus goes round the word, as a title's does. */
+.milestone__word:focus-visible {
+  outline: 3px solid var(--cream-pale);
+  outline-offset: 4px;
+}
+
+/* Arabic's letters reach past a line's box, and a ring bends round what does. */
+.milestone__word bdi {
+  display: inline-block;
+}
+
+.milestone__saving {
+  display: block;
+  scroll-margin-block: var(--space-2);
+}
+
 .milestone__word {
-  margin: var(--space-1) 0 var(--space-3);
+  width: fit-content;
+  min-width: 4em;
+  margin-inline: auto;
+  margin-block: var(--space-1) var(--space-3);
   font-family: var(--font-arabic);
   font-size: 40px;
   line-height: 1.4;
