@@ -9,7 +9,7 @@ import {
   type Placed,
 } from '../layout.ts';
 import type { Cell } from '../path.ts';
-import { thingName } from '../uses.ts';
+import { STEPS, thingName } from '../uses.ts';
 import { floorPoint, GRIDS } from './grid.ts';
 import { besideIn, besideSeat, seatOn } from './use.ts';
 
@@ -127,4 +127,10 @@ it('walks a roof sitter to a square that is on the roof (#1027)', () => {
   const layout = room(floor('home-chair', 3, 12));
   // The 18 × 13 roof's last row (#1294).
   expect(besideSeat(layout, [3, 12], [3, 16], GRIDS.roof)).toEqual([3, 11]);
+});
+
+it('walks a square a press by WASD, as by the arrows (#1807)', () => {
+  expect([STEPS.w, STEPS.a, STEPS.s, STEPS.d]).toEqual(
+    ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].map((key) => STEPS[key]),
+  );
 });
