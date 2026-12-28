@@ -116,7 +116,7 @@ describe('scripts/planted-bugs.sh', { timeout: 30_000 }, () => {
     expect(asked()[1]).toContain('src/core/progress/economy.test.ts');
     // Only the given file is judged and counted: economy.ts, far under its floor, is not.
     expect(r.stdout).not.toContain('src/core/progress/economy.ts:');
-    expect(readFileSync(join(repo, 'output'), 'utf8')).toContain('"caught":100,"missed":0');
+    expect(r.stdout).toContain(`ok   ${market}: 100.00%`);
   });
 
   it('still fails a run of some files when the canary was not caught', () => {
@@ -177,13 +177,12 @@ describe('scripts/planted-bugs.sh', { timeout: 30_000 }, () => {
     expect(run().status).toBe(0);
   });
 
-  it('gives CI the counts and each file under its floor', () => {
+  it('names each file under its floor, and writes no output for another job', () => {
     fakeStryker(84);
-    expect(run().status).toBe(1);
-    expect(existsSync(join(repo, 'output'))).toBe(true);
-    expect(readFileSync(join(repo, 'output'), 'utf8')).toBe(
-      'result={"caught":2484,"missed":16,"low":["src/core/progress/economy.ts"],"canary":true}\n',
-    );
+    const r = run();
+    expect(r.status).toBe(1);
+    expect(r.stdout).toContain('LOW  src/core/progress/economy.ts: 84.00%');
+    expect(existsSync(join(repo, 'output'))).toBe(false);
   });
 
   it('fails a run whose planted constant was not caught, whatever the scores', () => {
@@ -244,6 +243,140 @@ describe('scripts/planted-bugs.sh', { timeout: 30_000 }, () => {
     expect(run().status).toBe(0);
     write('bin/npx', '#!/bin/sh\n', 0o755);
     expect(run().status).not.toBe(0);
+  });
+});
+
+describe('--moved, for the pull request’s run (#1816)', () => {
+  const moved = (...paths: string[]) =>
+    run('--moved', ...paths)
+      .stdout.split('\n')
+      .filter(Boolean);
+
+  it('names the file that changed, or whose test did, and none for another', () => {
+    const market = 'src/core/player/market.ts';
+    expect(moved(market)).toEqual([market]);
+    expect(moved('src/core/player/market.test.ts')).toEqual([market]);
+    expect(moved('src/core/player/other.ts', 'docs/a.md')).toEqual([]);
+  });
+
+  it.each([
+    'scripts/planted-bugs.sh',
+    'stryker.config.json',
+    'vitest.planted.config.ts',
+    'vite.config.ts',
+    'package-lock.json',
+    '.github/workflows/ci.yml',
+  ])('names every listed file when %s changed', (path) => {
+    expect(moved('docs/a.md', path)).toEqual(rules);
+  });
+});
+
+// The planted job’s own step, on a made-up merge commit.
+describe('ci.yml’s planted bugs step', () => {
+  const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
+  const job = ci.slice(ci.indexOf('\n  planted:\n'), ci.indexOf('\n  races:\n'));
+  const script = /id: planted\n {8}run: \|\n((?: {10}.*\n)+)/.exec(job)?.[1] ?? 'exit 99';
+
+  const git = (...args: string[]) =>
+    spawnSync(
+      'git',
+      [
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@example.invalid',
+        '-c',
+        'commit.gpgsign=false',
+      ].concat(args),
+      { cwd: repo },
+    );
+  const merged = (file: string) => {
+    git('init', '-qb', 'dev');
+    git('add', 'scripts');
+    git('commit', '-qm', 'base');
+    git('checkout', '-qb', 'piece');
+    write(file, 'x\n');
+    git('add', file);
+    git('commit', '-qm', 'piece');
+    git('checkout', '-q', 'dev');
+    git('merge', '-q', '--no-ff', 'piece', '-m', 'merge');
+  };
+  /** What the step asked the script to run, with a stand-in that only answers `--moved` itself. */
+  const step = (event = 'pull_request', base = 'dev', PATH = process.env.PATH) => {
+    copyFileSync('scripts/planted-bugs.sh', join(repo, 'scripts/real.sh'));
+    write(
+      'scripts/planted-bugs.sh',
+      '#!/bin/sh\n[ "$1" = --moved ] && exec bash scripts/real.sh "$@"\necho "run $*" >>ran\n',
+      0o755,
+    );
+    const r = spawnSync('bash', ['-e', '-c', script], {
+      cwd: repo,
+      env: { ...process.env, PATH, GITHUB_EVENT_NAME: event, GITHUB_BASE_REF: base },
+    });
+    const ran = existsSync(join(repo, 'ran')) ? readFileSync(join(repo, 'ran'), 'utf8') : '';
+    return [r.status, ran];
+  };
+
+  it.each([
+    ['src/core/player/market.ts', 'run src/core/player/market.ts\n'],
+    ['src/core/player/market.test.ts', 'run src/core/player/market.ts\n'],
+    ['docs/a.md', ''],
+  ])('on a pull request into dev that changes %s runs %j', (file, ran) => {
+    merged(file);
+    expect(step()).toEqual([0, ran]);
+  });
+
+  it.each([
+    ['pull_request', 'main'],
+    ['push', ''],
+  ])('runs every file on a %s %s', (event, base) => {
+    merged('docs/a.md');
+    expect(step(event, base)).toEqual([0, 'run \n']);
+  });
+
+  it('fails when the changes can’t be listed', () => {
+    expect(step()[0]).toBe(1);
+  });
+
+  it('picks a listed file whose test was renamed away', () => {
+    write('src/core/player/market.test.ts', 'a test\n'.repeat(9));
+    git('init', '-qb', 'dev');
+    git('add', 'scripts', 'src');
+    git('commit', '-qm', 'base');
+    git('checkout', '-qb', 'piece');
+    git('mv', 'src/core/player/market.test.ts', 'src/core/player/moved.test.ts');
+    git('commit', '-qm', 'piece');
+    git('checkout', '-q', 'dev');
+    git('merge', '-q', '--no-ff', 'piece', '-m', 'merge');
+    expect(step()).toEqual([0, 'run src/core/player/market.ts\n']);
+  });
+
+  it('fails, and plants nothing, when `--moved` fails', () => {
+    merged('src/core/player/market.ts');
+    write(
+      'scripts/planted-bugs.sh',
+      '#!/bin/sh\n[ "$1" = --moved ] && { echo src/core/player/market.ts; exit 1; }\necho "run $*" >>ran\n',
+      0o755,
+    );
+    const r = spawnSync('bash', ['-e', '-c', script], {
+      cwd: repo,
+      env: { ...process.env, GITHUB_EVENT_NAME: 'pull_request', GITHUB_BASE_REF: 'dev' },
+    });
+    expect([r.status, existsSync(join(repo, 'ran'))]).toEqual([1, false]);
+  });
+
+  it('fails, and plants nothing, when `git diff` fails', () => {
+    merged('src/core/player/market.ts');
+    const real = spawnSync('which', ['git'], { encoding: 'utf8' }).stdout.trim();
+    write('bin/git', `#!/bin/sh\n[ "$1" = diff ] && exit 1\nexec ${real} "$@"\n`, 0o755);
+    expect(step('pull_request', 'dev', `${join(repo, 'bin')}:${process.env.PATH}`)).toEqual([
+      1,
+      '',
+    ]);
+  });
+
+  it('has the merge commit and its parents to read', () => {
+    expect(job).toContain('fetch-depth: 2\n');
   });
 });
 

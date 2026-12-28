@@ -32,6 +32,8 @@ it('gives one second try to the eight browser parts and to nothing else', () => 
     p.part,
     p.args,
   ]);
+  // The job that only proved what the draft had run is gone (#1816).
+  expect(ci).not.toContain('\n  proof:\n');
   expect(parts).toEqual([
     ...EIGHT.map((n) => [`${n} of 8`, `--grep-invert @timing --shard ${n}/8 --retries 1`]),
     ['timing', '--grep @timing --workers 1'],
@@ -49,7 +51,7 @@ it('gives one second try to the eight browser parts and to nothing else', () => 
 });
 
 it('names what a second try passed, after the parts, and keeps the traces', () => {
-  const browser = ci.slice(ci.indexOf('\n  browser:\n'), ci.indexOf('\n  proof:\n'));
+  const browser = ci.slice(ci.indexOf('\n  browser:\n'), ci.indexOf('\n  all-checks:\n'));
   expect(browser).toContain('npx playwright test ${{ matrix.args }} --reporter=github,json\n');
   expect(browser).toContain('PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/browser.json\n');
   expect(browser).toContain(
@@ -60,10 +62,6 @@ it('names what a second try passed, after the parts, and keeps the traces', () =
     "if: ${{ failure() || (steps.tries.outputs.count && steps.tries.outputs.count != '0') }}\n" +
       '        uses: actions/upload-artifact@',
   );
-  for (const n of EIGHT)
-    expect(browser).toContain(
-      `second${n}: \${{ matrix.part == '${n} of 8' && steps.tries.outputs.count || '' }}`,
-    );
 });
 
 describe('the changed specs', () => {
