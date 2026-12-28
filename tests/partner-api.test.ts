@@ -143,6 +143,28 @@ describe('POST /api/partner (E15, ADR 0036)', () => {
     expect(calls).toHaveLength(2);
   });
 
+  it('says the day is used up when Groq asks for a minute or more, at every table', async () => {
+    const judge = { kind: 'inn-judge', turns: COACH.turns };
+    for (const body of [
+      ASK,
+      { ...ASK, kind: 'radio-reply', heard: 'NEW JOB' },
+      INN,
+      COACH,
+      judge,
+    ]) {
+      const groq = () => new Response('', { status: 429, headers: { 'retry-after': '864' } });
+      const { calls, fetchFn } = services({ groq });
+      expect(await json(await handle(request(body), ENV, fetchFn))).toEqual({
+        status: 429,
+        body: { error: 'site-limit' },
+      });
+      // One ask of Groq: a used-up day isn't asked twice.
+      expect(calls).toHaveLength(2);
+    }
+    const short = () => new Response('', { status: 429, headers: { 'retry-after': '7' } });
+    expect((await handle(request(INN), ENV, services({ groq: short }).fetchFn)).status).toBe(503);
+  });
+
   it('stops at the daily cap without asking anyone', async () => {
     const { calls, fetchFn } = services({ claim: () => Response.json(-1) });
     expect(await json(await handle(request(), ENV, fetchFn))).toEqual({

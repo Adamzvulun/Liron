@@ -45,11 +45,6 @@ const logged = async () =>
   (await db.query('select action, note from admin_actions order by id')).rows;
 const claim = async (fn: string) =>
   (await as<{ n: number }>(PLAYER, 'aal1', `select ${fn}() as n`))[0]?.n;
-const used = async (table: string) =>
-  (await db.query(`select coalesce(sum(checks), 0)::int as n from ${table}`)).rows[0];
-const siteUsed = async () =>
-  (await db.query(`select coalesce(sum(used), 0)::int as n from site_usage`)).rows[0];
-
 beforeAll(async () => {
   db = await preparedDatabase();
 });
@@ -107,19 +102,17 @@ describe('the service switches (#862)', () => {
     await expect(set('talk', true)).rejects.toThrow(/no such switch/);
   });
 
-  for (const [service, fn, table, other] of [
-    ['say', 'claim_speech_check', 'speech_checks', 'claim_song_check'],
-    ['sing', 'claim_song_check', 'song_checks', 'claim_speech_check'],
+  for (const [service, fn, other] of [
+    ['say', 'claim_speech_check', 'claim_song_check'],
+    ['sing', 'claim_song_check', 'claim_speech_check'],
   ] as const) {
     it(`${fn} answers -3 and counts nothing while ${service} rests, and works once woken`, async () => {
       await set(service, true);
       expect(await claim(fn)).toBe(-3);
-      expect(await used(table)).toEqual({ n: 0 });
-      expect(await siteUsed()).toEqual({ n: 0 });
-      expect(await claim(other)).toBeGreaterThanOrEqual(0);
+      // Nothing was taken of the site's 90: the other claim gets the first.
+      expect(await claim(other)).toBe(89);
       await set(service, false);
-      expect(await claim(fn)).toBeGreaterThanOrEqual(0);
-      expect(await used(table)).toEqual({ n: 1 });
+      expect(await claim(fn)).toBe(88);
     });
   }
 });

@@ -41,7 +41,7 @@ Set them in **Settings → Environment Variables**, never in git (`.env*` is git
 
 | Function | What it does | Keys it uses | What it spends |
 |---|---|---|---|
-| `api/understood.ts` | "Say it": writes down what it hears in a recording | `GROQ_API_KEY` | One of the player's 100 checks a day |
+| `api/understood.ts` | "Say it": writes down what it hears in a recording | `GROQ_API_KEY` | One of the site’s 90 speech checks, shared by priority ([ADR 0078](../decisions/0078-speech-checks-by-priority.md)) |
 | `api/partner.ts` | The Radio Room operators' lines, Sit and talk, the Coach | `GROQ_API_KEY` | One of the player's lines for the day |
 | `api/song.ts` | Songs: looks up the lyrics (LRCLIB), has Gemini listen to the link, explains and settles lines with Claude, saves word fixes and pasted lyrics (3 pastes a player in 2 days), all into the shared songbook | `GEMINI_SONGS_API_KEY`, `ANTHROPIC_API_KEY`, `SUPABASE_SECRET_KEY`, and `GROQ_API_KEY` as the last fallback | One of the player's 5 new songs a day (opening a ready song is free); the game stops at 7 hours of video a day |
 | `api/voice.ts` | Reads a regular's line aloud at the inn when the player presses Hear it ([ADR 0064](../decisions/0064-the-regulars-speak-aloud.md)): Gemini 3.8 Flash TTS, then Flash Lite | `GEMINI_API_KEY` | One of the player's 10 voiced lines a day; the site stops at 11 a day (Flash's measured free day) |

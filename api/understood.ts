@@ -4,10 +4,10 @@
  *
  * POST /api/understood, `Authorization: Bearer <the learner's Supabase access token>`, a
  * multipart body with the recording as `audio`. Answers `{ text, left }`: the transcript and how
- * many checks are left today. Errors answer `{ error }` with one of the codes in `SpeechFailure`.
+ * many checks the site has left (ADR 0078). Errors answer `{ error }` with one of the codes in `SpeechFailure`.
  *
  * Nothing is stored here: the recording goes to Groq and the answer comes back. The Supabase
- * call takes one of today's checks: claim_speech_check proves sign-in and licence; with the form
+ * call takes one of the site's checks: claim_speech_check proves sign-in and licence; with the form
  * field `for=song`, claim_song_check proves sign-in only, as the songs need (#785).
  *
  * Self-contained on purpose: Vercel compiles this file on its own, so it imports nothing from
@@ -29,16 +29,17 @@ export type SpeechFailure =
   | 'too-big'
   | 'no-audio'
   | 'bad-request'
-  | 'daily-limit'
   | 'site-limit'
+  // The last checks go to those who used fewer (ADR 0078).
+  | 'others-first'
   | 'busy'
   // The keeper has this check switched off (#862).
   | 'resting'
   | 'failed';
 
 /**
- * A phrase takes a few seconds. 500 KB is about 30 s at Chrome's default 128 kbit/s Opus, so 100
- * checks a day stay far inside Groq's free 28,800 audio-seconds a day (and Vercel's 4.5 MB body).
+ * A phrase takes a few seconds. 500 KB is about 30 s at Chrome's default 128 kbit/s Opus, so the
+ * site's 90 checks stay far inside Groq's free 28,800 audio-seconds a day (and Vercel's 4.5 MB body).
  */
 export const MAX_AUDIO_BYTES = 500_000;
 
@@ -60,9 +61,9 @@ const STATUS: Record<SpeechFailure, number> = {
   'too-big': 413,
   'no-audio': 400,
   'bad-request': 400,
-  'daily-limit': 429,
-  // Everyone's checks for today are used up (ADR 0041).
+  // Everyone's checks for today are used up (ADR 0041, 0078).
   'site-limit': 429,
+  'others-first': 429,
   busy: 503,
   resting: 503,
   failed: 502,
@@ -75,7 +76,7 @@ const answer = (body: object, status = 200) =>
   });
 const fail = (error: SpeechFailure) => answer({ error }, STATUS[error]);
 
-/** Takes one of today's checks as the learner: how many are left, or why not. */
+/** Takes one of the site's checks as the learner: how many are left, or why not. */
 async function claim(
   env: Required<Env>,
   token: string,
@@ -102,9 +103,10 @@ async function claim(
   if (!res.ok) return 'failed';
   const left = Number(await res.json().catch(() => NaN));
   if (!Number.isInteger(left)) return 'failed';
-  if (left === -2) return 'site-limit';
   if (left === -3) return 'resting';
-  return left < 0 ? 'daily-limit' : left;
+  if (left === -4) return 'others-first';
+  // -2: used up. A database from before ADR 0078 may still answer -1, a player's own cap.
+  return left < 0 ? 'site-limit' : left;
 }
 
 /** The recording's file name, by its type, in a format Groq reads. */
@@ -175,7 +177,10 @@ export async function handle(
   } catch {
     return fail('failed');
   }
-  if (res.status === 429) return fail('busy');
+  // A minute or more to wait is Groq's day used up, not a busy minute.
+  if (res.status === 429) {
+    return fail(Number(res.headers.get('retry-after')) >= 60 ? 'site-limit' : 'busy');
+  }
   if (!res.ok) return fail('failed');
   const body = (await res.json().catch(() => null)) as { text?: unknown } | null;
   if (typeof body?.text !== 'string') return fail('failed');
