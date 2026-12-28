@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (Claude, 2026-11-17, task 2.2, #323; Adam's standing instruction to decide as he would. He can change any number: each is one line in the database.)
 - **Date:** 2026-11-17
+- **Changed by [0077](0077-the-radio-on-groq-alone.md)** (2026-12-28): partner replies come from Groq alone, and the site’s ceiling for them is 80, not 500.
 - **Builds on:** [ADR 0014](0014-groq-whisper-for-speech.md) (speech checks), [ADR 0036](0036-ai-partner-first-slice.md) (partner replies), [ADR 0038](0038-talking-with-the-regulars.md) (inn lines)
 
 ## Context

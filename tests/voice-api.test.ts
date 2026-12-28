@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { measure, PEAK_CEILING, TARGET_LUFS } from '../api/_loudness.ts';
-import { innSheets, type Env } from '../api/partner.ts';
+import { innSheets } from '../api/partner.ts';
+import type { Env } from '../api/voice.ts';
 import {
   audioOf,
   FLASH_MODEL,

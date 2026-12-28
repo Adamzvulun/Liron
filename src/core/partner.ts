@@ -1,7 +1,7 @@
 /**
  * The browser side of the AI partner (E15, ADR 0004, 0007, 0036): asks our own function
- * (api/partner.ts) for one line a character says. The function holds the keys and the prompt,
- * and asks Gemini, or Groq when Gemini fails. Every caller has a scripted line to fall back on,
+ * (api/partner.ts) for one line a character says. The function holds the key and the prompt,
+ * and asks Groq (ADR 0077). Every caller has a scripted line to fall back on,
  * so a failure here is never shown to the learner as an error.
  */
 
