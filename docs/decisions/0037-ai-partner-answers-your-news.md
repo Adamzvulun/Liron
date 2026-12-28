@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-10, by Claude while Adam slept; he said to make the calls he'd make. Easy to undo: see "Undoing it".)
 - **Date:** 2026-11-10
+- **Changed by [0077](0077-the-radio-on-groq-alone.md)** (2026-12-28): the answer comes from Groq alone, never Gemini, with 2.5 s a try.
 - **Builds on:** [0036](0036-ai-partner-first-slice.md) (the first slice: operators' news), [0007](0007-partners-are-simulated-people.md) (partners are people).
 
 ## Context

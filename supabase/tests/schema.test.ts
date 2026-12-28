@@ -2482,7 +2482,7 @@ describe('the site’s ceilings on the free AI (task 2.2, ADR 0041)', () => {
         `select site_ceiling('speech') as speech, site_ceiling('partner') as partner,
                 site_ceiling('chat') as chat, site_ceiling('voice') as voice`,
       ),
-    ).toEqual([{ speech: 1500, partner: 500, chat: 150, voice: 11 }]);
+    ).toEqual([{ speech: 1500, partner: 80, chat: 150, voice: 11 }]);
   });
 
   it('counts every player’s claims into the site’s day', async () => {
@@ -2495,7 +2495,7 @@ describe('the site’s ceilings on the free AI (task 2.2, ADR 0041)', () => {
 
   for (const [fn, kind, cap, table, column] of [
     ['claim_speech_check', 'speech', 1500, 'speech_checks', 'checks'],
-    ['claim_partner_reply', 'partner', 500, 'partner_replies', 'replies'],
+    ['claim_partner_reply', 'partner', 80, 'partner_replies', 'replies'],
     ['claim_chat_line', 'chat', 150, 'chat_lines', 'lines'],
     ['claim_voice_line', 'voice', 11, 'voice_lines', 'lines'],
     ['claim_song_check', 'speech', 1500, 'song_checks', 'checks'],
