@@ -1,8 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Locator, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { expect, roundOver, test } from './fixtures.ts';
+import { movesNoButton, payContract } from './contract-paid.ts';
 import {
-  award,
   deckWord,
   fakeSession,
   fakeSupabase,
@@ -386,40 +386,6 @@ test('unsaved rounds in two other tabs: the warning speaks of tabs (#1414, 123)'
   await expect(warning).toContainText(/other tabs/);
 });
 
-/** Pays `habit-sessions` in every save from here on, as the database does inside one. */
-const payContract = (page: Page) =>
-  page.route('**/rest/v1/rpc/save_session_on', (route) =>
-    route.fulfill({
-      json: {
-        duplicate: false,
-        award: award(15, 1),
-        contracts_paid: ['habit-sessions'],
-        state_kept: true,
-        save_id: route.request().postDataJSON().p_session,
-      },
-    }),
-  );
-
-/** The line comes late: every button of its card is where it would be without it, and above it. */
-async function movesNoButton(said: Locator) {
-  const off = await said.evaluate((line: HTMLElement) => {
-    const buttons = () =>
-      [...(line.closest('.lesson__card') as Element).querySelectorAll('.btn')].map((b) => {
-        const r = b.getBoundingClientRect();
-        return { name: b.textContent, x: r.x, y: r.y, bottom: r.bottom };
-      });
-    const shown = buttons();
-    const under = Math.max(...shown.map((b) => b.bottom)) <= line.getBoundingClientRect().top;
-    line.style.display = 'none';
-    const without = buttons();
-    line.style.display = '';
-    return { under, shown, without };
-  });
-  expect(off.shown.length).toBeGreaterThan(0);
-  expect(off.shown).toEqual(off.without);
-  expect(off.under, 'the line is under every button').toBe(true);
-}
-
 test('the line moves no button in a row of them: the Key drill (#1414, 99)', async ({ page }) => {
   await signedIn(page, [], [], { unlocked: 8, met: [...'KMURESNA'], runs: 3 });
   await payContract(page);
@@ -456,7 +422,8 @@ test('a contract paid with no result up isn’t said on the next door’s (#1414
 }) => {
   const koch = 'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X';
   await signedIn(page, [], [], { unlocked: 41, met: [...koch], trials: [1, 2, 3, 4, 5] });
-  // Only the rank’s save pays: taken in the hall, where no result is up.
+  // A forged answer stands for any save with XP or minutes made while no result is up. The rank’s
+  // save, taken in the hall, is the handiest: in production it has neither, and tells nothing.
   await payContract(page);
   await page.clock.install();
   await page.goto('/signal-tower?run=short');
