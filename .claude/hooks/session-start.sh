@@ -15,8 +15,8 @@ cd "$ROOT" || exit 0
 # What `asks.sh claim` marked this chat as: work, front-desk, dispatcher or nothing yet.
 role=$(cat "$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/waymark-session/role" 2>/dev/null)
 
-# a0. Compactions of this session, counted for keep-going.sh: at 2 it is time for a fresh one, for
-# the front desk at 8.
+# a0. Compactions of this session, counted for keep-going.sh: at 2 it is time for a fresh one. Not
+# for the front desk, which clears itself (clear-itself.sh leaves a mark when it did).
 # The hook's input is on stdin; never wait for one that isn't there.
 # A helper's compaction has the chat's session_id and an agent_id: not the chat's own, so not counted.
 input=''
@@ -30,14 +30,17 @@ if [ "$source" = compact ]; then
     count=$(cat "$common/waymark-session/compactions-$id" 2>/dev/null)
     [[ $count =~ ^[0-9]+$ ]] || count=0
     echo $((count + 1)) >"$common/waymark-session/compactions-$id"
+    # The next filling is held for In flight again (keep-going.sh).
+    rm -f "${common:?}/waymark-session/flight-${id:?}"
     limit=2 move='move to a fresh session'
     replace='replace yourself (skill `run-asks`, *Replace the front desk or the dispatcher*)'
-    case $role in
-    dispatcher) move=$replace ;;
-    front-desk) limit=8 move=$replace ;;
-    esac
-    [ $((count + 1)) -lt "$limit" ] ||
+    [ "$role" != dispatcher ] || move=$replace
+    [ "$role" = front-desk ] || [ $((count + 1)) -lt "$limit" ] ||
       echo "Compacted $((count + 1)) times: once the step in hand is done, $move."
+    # Removed as it is read: it speaks for one compaction.
+    mark="$common/waymark-session/cleared-$id"
+    ! rm "${mark:?}" 2>/dev/null ||
+      echo 'This chat was cleared on purpose: go on from *In flight* in `now.md` (the memory, printed here; read that file in full if it is cut here) and from the summary’s second line. Each of the first three clearings is tested before anything that can’t be undone (skill `run-asks`, *The front desk’s memory*); `now.md` notes `Clearing <n> of 3 tested` for each one done. Don’t replace yourself.'
   fi
 fi
 
