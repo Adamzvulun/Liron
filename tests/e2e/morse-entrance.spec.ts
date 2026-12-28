@@ -21,7 +21,7 @@ const CHAPTER = [
 ];
 const DIT = 1.2 / 20; // seconds: letters at 20 wpm
 /** Silence between two letters at the overall speed the player chose, letters at 20 wpm (timing.ts). */
-const GAP = { 10: 0.66 } as const;
+const GAP = 0.66; // Medium, the one a player is offered: 10 wpm
 
 const BEGINNING = 'Start from the beginning';
 const OFFER = 'I already know some';
@@ -189,14 +189,14 @@ async function between(page: Page, next: number) {
 }
 
 /** From the card before the test to its end: each round as [chapter asked, letters copied]. */
-async function takeTest(page: Page, rounds: [number, number][], wpm: keyof typeof GAP = 10) {
+async function takeTest(page: Page, rounds: [number, number][]) {
   let go = button(page, TEST);
   await expect(go).toBeVisible();
   for (const [i, [chapter, right]] of rounds.entries()) {
     if (i) go = await between(page, i + 1);
     const played = await round(page, () => go.click(), right);
     asksAbout(played.letters, chapter);
-    expect(played.gap, 'the space the player chose').toBeCloseTo(GAP[wpm], 1);
+    expect(played.gap, 'the space the player chose').toBeCloseTo(GAP, 1);
   }
   await expect(button(page, HERE)).toBeVisible();
   await expect(running(page)).toHaveCount(0);

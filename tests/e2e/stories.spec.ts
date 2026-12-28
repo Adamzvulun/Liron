@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, pastDoubleTap, test } from './fixtures.ts';
-import { GUIDE_SAID, TODAY, WALLET, type Extras } from './fake-supabase.ts';
+import { GUIDE_SAID, TODAY, WALLET } from './fake-supabase.ts';
 import { box, player, type Seed } from './square.ts';
 import { openQuests } from './quests.ts';
 import { heldEnter } from './second-tap.ts';
@@ -9,7 +9,7 @@ import { arabicSeed } from '../../src/subjects/arabic/road.ts';
 /*
  * Choosing your stories (#1482, #1486, #1487).
  *
- * Assumed, and answered here by `play` until the fake server has it:
+ * Assumed, and answered here by `play`:
  * - the profile row has `subjects_off: string[]`;
  * - `rpc/set_subject` takes `{ p_subject, p_on }`, answers what is off now, and refuses (400,
  *   P0001, hint `last-story`) to switch the last story off;
@@ -33,9 +33,6 @@ interface Story {
   hall: string;
   /** The hall's building on the square. */
   building: 'tower' | 'caravanserai';
-  path: string;
-  /** Its way in on an upright phone's dock. */
-  dock: RegExp;
   /** Words that speak of it. */
   words: RegExp;
 }
@@ -43,27 +40,23 @@ const MORSE: Story = {
   id: 'morse',
   hall: 'Signal Tower',
   building: 'tower',
-  path: '/signal-tower',
-  dock: /^Tower, the Signal Tower/,
   words: /morse|\btower\b|beacon|brass key|\bkoch\b|\blamps?\b|callsign|codebook|K and M\b/i,
 };
 const ARABIC: Story = {
   id: 'arabic',
   hall: 'Caravanserai',
   building: 'caravanserai',
-  path: '/caravanserai',
-  dock: /^Khan, the Caravanserai/,
   words:
     /arabic|caravanserai|\bkhan\b|scribe|coffee|phrases|storyteller|innkeeper|fountain|\bslate\b|[\u0600-\u06FF]/i,
 };
 
-/** Both roads started; `first` practiced last, so it has the Next bar while it is on. */
-const both = (first: Story = MORSE): Seed => ({
+/** Both roads started; Morse practiced last, so it has the Next bar while it is on. */
+const BOTH: Seed = {
   morse: { unlocked: 6, runs: 3 },
   arabic: arabicSeed(2) as object,
-  practiced: first === MORSE ? ['morse', 'arabic'] : ['arabic', 'morse'],
-});
-/** The brass key, the step of `both`'s Morse road. */
+  practiced: ['morse', 'arabic'],
+};
+/** The brass key, the step of `BOTH`'s Morse road. */
 const KEY_STEP = 'Key your first letters on the brass key.';
 
 const card = (id: string, subject: string | null, text: string, gold: number) => ({
@@ -87,7 +80,7 @@ const deal = (off: readonly string[]) =>
       ? [HABIT, RUN, ROUNDS]
       : [HABIT, RUN, SLATE];
 
-/** What the server holds for one player: shared by every device that plays on it. */
+/** What the server holds for one player. */
 interface Account {
   off: string[];
   guide: string[];
@@ -95,22 +88,17 @@ interface Account {
   saves: { p_subject: string; p_on: boolean }[];
   save: 'works' | 'fails';
 }
-const account = (off: string[] = [], guide: string[] = GUIDE_SAID): Account => ({
+const account = (off: string[] = []): Account => ({
   off,
-  guide: [...guide],
+  guide: [...GUIDE_SAID],
   board: deal(off),
   saves: [],
   save: 'works',
 });
 
 /** `square.ts`'s player, on a server that keeps the choice of stories. */
-async function play(
-  page: Page,
-  server: Account,
-  seed: Seed = both(),
-  extras: Extras = {},
-): Promise<void> {
-  await player(page, seed, extras);
+async function play(page: Page, server: Account): Promise<void> {
+  await player(page, BOTH);
   await page.route('**/rest/v1/profiles*', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     const row = {

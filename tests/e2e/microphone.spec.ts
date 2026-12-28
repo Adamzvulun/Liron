@@ -289,12 +289,11 @@ test('Shadowing: leave for the hall while the browser asks, then allow: silence,
   expect(await played(page)).toHaveLength(1);
 });
 
-/** Recordings can't be loaded until `mend`; `hits` counts the tries. */
+/** Recordings can't be loaded while `broken`. */
 async function breakRecordings(page: Page) {
-  const state = { broken: true, hits: 0 };
+  const state = { broken: true };
   await page.route('**/storage/v1/object/sign/private-media/**', (route) => {
     if (!state.broken || route.request().method() !== 'GET') return route.fallback();
-    state.hits++;
     return route.abort('internetdisconnected');
   });
   return state;

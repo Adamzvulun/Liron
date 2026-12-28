@@ -123,10 +123,10 @@ const lastSound = async (page: Page) => (await sounds(page)).at(-1) ?? { seconds
 const savedState = (calls: SubjectCall[]) =>
   (
     calls.filter((c) => c.rpc === 'save_subject_state').at(-1)?.args as
-      { p_state: { unlocked: number; effWpm: number } } | undefined
+      { p_state: { effWpm: number } } | undefined
   )?.p_state;
 
-/** All of it on the screen, and nothing to scroll sideways: the phone run is the one that counts. */
+/** All of it on the screen, and nothing to scroll sideways. */
 async function fits(page: Page, words: import('@playwright/test').Locator) {
   await expect(words).toBeInViewport({ ratio: 1 });
   expect(

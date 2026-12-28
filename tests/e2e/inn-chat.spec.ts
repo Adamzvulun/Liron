@@ -463,8 +463,11 @@ test.describe('Sit and talk at the inn (E17)', () => {
     const held = new Promise<void>((done) => (answerFirst = done));
     await page.route('**/api/partner', async (route) => {
       if (down) return route.abort();
-      if (++n === 1) await held;
-      await route.fulfill({ json: { text: `أهلا ${n === 1 ? 'متأخر' : 'وسهلا'}`, left: 50 } });
+      const first = ++n === 1;
+      if (first) await held;
+      // The late one says one line is left: once the page shows that, it has taken the reply in.
+      const reply = first ? { text: 'أهلا متأخر', left: 1 } : { text: 'أهلا وسهلا', left: 50 };
+      await route.fulfill({ json: reply });
     });
     const calls: SubjectCall[] = [];
     await signedIn(page, [], calls, {
@@ -485,9 +488,8 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
     down = false;
     await context.setOffline(false);
-    const late = page.waitForResponse('**/api/partner');
     answerFirst();
-    await (await late).finished();
+    await expect(page.getByText('1 line of talk left today')).toBeVisible();
     await page.getByRole('button', { name: '← Caravanserai' }).click();
     await expect.poll(() => calls.filter((c) => c.rpc === 'save_subject_state').length).toBe(1);
   });
@@ -568,23 +570,19 @@ test.describe('Sit and talk at the inn (E17)', () => {
     wav.write('data', 36);
     wav.writeUInt32LE(16, 40);
 
-    /** Sits with Salim: a greeting, then a later line, with the voice switched `on`. */
-    async function sit(
-      page: import('@playwright/test').Page,
-      on: boolean,
-      voice: object,
-      later = 'منيح! وإنت شو بتشتغل؟',
-    ) {
+    /** Sits with Salim, the voice switched on: a greeting, then a later line. */
+    async function sit(page: Page) {
+      const later = 'منيح! وإنت شو بتشتغل؟';
       const voices: { regular: number; text: string }[] = [];
       await page.addInitScript(() => {
         HTMLMediaElement.prototype.play = () => Promise.resolve();
       });
       await page.route('**/api/services', (route) =>
-        route.fulfill({ json: { say: true, talk: true, radio: true, voice: on } }),
+        route.fulfill({ json: { say: true, talk: true, radio: true, voice: true } }),
       );
       await page.route('**/api/voice', (route) => {
         voices.push(route.request().postDataJSON() as { regular: number; text: string });
-        return route.fulfill(voice);
+        return route.fulfill({ body: wav, contentType: 'audio/wav' });
       });
       await page.route('**/api/partner', (route) => {
         const ask = route.request().postDataJSON() as InnAsk;
@@ -603,13 +601,13 @@ test.describe('Sit and talk at the inn (E17)', () => {
       await expect(page.getByText(later)).toBeVisible();
       return voices;
     }
-    const hear = (page: import('@playwright/test').Page) =>
+    const hear = (page: Page) =>
       page.getByRole('button', { name: /^Hear it, said by Salim the carter/ });
 
     test('a later line is sent to be said once; a line with your name is never sent', async ({
       page,
     }) => {
-      const voices = await sit(page, true, { body: wav, contentType: 'audio/wav' });
+      const voices = await sit(page);
       await expect(hear(page)).toHaveCount(1); // not on the greeting
       await hear(page).click();
       await expect.poll(() => voices.length).toBe(1);

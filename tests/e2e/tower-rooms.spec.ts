@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { expect, pastDoubleTap, test } from './fixtures.ts';
-import { signedIn, type Extras } from './fake-supabase.ts';
+import { signedIn } from './fake-supabase.ts';
 import { MORSE_ROAD, morseSeed } from '../../src/subjects/morse/road.ts';
 import places from '../../src/assets/places/places.json' with { type: 'json' };
 import { fromTheSquare } from './opening.ts';
@@ -32,8 +32,8 @@ async function inRoom(page: Page, name: Room) {
   await expect(page.getByRole('tabpanel', { name, exact: true })).toBeVisible();
 }
 
-async function arrive(page: Page, state: object | null = null, extras: Extras = {}) {
-  await signedIn(page, [], [], state, [], extras);
+async function arrive(page: Page, state: object | null = null) {
+  await signedIn(page, [], [], state);
   await page.goto('/signal-tower');
   await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
 }
@@ -252,10 +252,9 @@ test.describe('the panels (#1005)', () => {
   });
 });
 
-/** Text drawn smaller than 12 px (or its own floor in `floors`: selector, px); words only for
- * screen readers don't count. */
-const small = (page: Page, floors: (readonly [string, number])[] = []) =>
-  page.evaluate((floors) => {
+/** Text drawn smaller than 12 px; words only for screen readers don't count. */
+const small = (page: Page) =>
+  page.evaluate(() => {
     const found: string[] = [];
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -282,11 +281,10 @@ const small = (page: Page, floors: (readonly [string, number])[] = []) =>
       for (let up: Element | null = el; up; up = up.parentElement)
         if (getComputedStyle(up).clip !== 'auto') clipped = true;
       const size = parseFloat(getComputedStyle(el).fontSize) * scale;
-      const floor = floors.find(([selector]) => el.matches(selector))?.[1] ?? 12;
-      if (!clipped && size < floor - 0.01) found.push(`${words}: ${size}px`);
+      if (!clipped && size < 11.99) found.push(`${words}: ${size}px`);
     }
     return found;
-  }, floors);
+  });
 
 /** Signs that something else is drawn over, at any of a grid of points. */
 const covered = (signs: Locator) =>
@@ -302,7 +300,8 @@ const covered = (signs: Locator) =>
     }),
   );
 
-async function laidOut(page: Page, width: number, height: number) {
+/** The whole screen at 360×640. */
+async function laidOut(page: Page) {
   await page.evaluate(() => document.fonts.ready);
   expect(await small(page), 'text under 12 px').toEqual([]);
   const signs = room(page).getByRole('button');
@@ -321,8 +320,7 @@ async function laidOut(page: Page, width: number, height: number) {
       ).toBe(true);
   expect(await covered(signs), 'signs under a bar or each other').toEqual([]);
   // The bars stay inside what the frame says they cover (layout.ts's clearArea).
-  const clear =
-    width >= 600 ? { top: 76, bottom: 104 } : { top: 117, bottom: width < 360 ? 142 : 114 };
+  const clear = { top: 117, bottom: 114 };
   for (const [name, thing] of [
     ['the way back', toSquare(page)],
     ['the switch', page.getByRole('tablist', { name: 'Rooms' })],
@@ -333,7 +331,7 @@ async function laidOut(page: Page, width: number, height: number) {
   }
   // Go's parent is the bar.
   const bar = await go(page).locator('..').boundingBox();
-  expect(bar?.y ?? 0, 'the next step’s bar').toBeGreaterThanOrEqual(height - clear.bottom - 0.5);
+  expect(bar?.y ?? 0, 'the next step’s bar').toBeGreaterThanOrEqual(640 - clear.bottom - 0.5);
 
   const over = await page.evaluate(() => ({
     wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -349,7 +347,7 @@ test('at 360x640 the signs fit, no text under 12 px, nothing covered', async ({ 
   for (const at of ['Ground floor', 'Lamp room'] as const) {
     await tab(page, at).click();
     await inRoom(page, at);
-    await laidOut(page, 360, 640);
+    await laidOut(page);
   }
 });
 

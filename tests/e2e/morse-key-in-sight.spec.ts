@@ -82,10 +82,10 @@ async function settled(page: Page, check: () => Promise<string[]>) {
   return found;
 }
 
-async function openDrill(page: Page, state: object = beginner, sit = 'Sit at the key') {
-  await signedIn(page, [], [], state);
+async function openDrill(page: Page) {
+  await signedIn(page, [], [], beginner);
   await page.goto('/signal-tower?open=sending');
-  await button(page, sit).click();
+  await button(page, 'Sit at the key').click();
   await expect(letter(page)).toBeVisible();
 }
 

@@ -1,13 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, pastDoubleTap, test } from './fixtures.ts';
-import {
-  deckWord,
-  GREETINGS,
-  lessonWord,
-  signedIn,
-  type ContentRow,
-  type Extras,
-} from './fake-supabase.ts';
+import { deckWord, GREETINGS, lessonWord, signedIn, type ContentRow } from './fake-supabase.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 
@@ -58,13 +51,8 @@ async function inRoom(page: Page, room: Room) {
   await expect(page.getByRole('tabpanel', { name: room, exact: true })).toBeVisible();
 }
 
-async function hall(
-  page: Page,
-  state: object | null,
-  rows: ContentRow[] = LESSON_ROWS,
-  extras: Extras = {},
-) {
-  await signedIn(page, [], [], state, rows, extras);
+async function hall(page: Page, state: object | null, rows: ContentRow[] = LESSON_ROWS) {
+  await signedIn(page, [], [], state, rows);
   await page.goto('/caravanserai');
   await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
 }

@@ -55,23 +55,14 @@ interface Ears {
   peak: number;
   /** Tones and noises started. */
   starts: number;
-  /** Audio contexts made. */
-  made: number;
   plays: HTMLMediaElement[];
 }
 type Win = Window & { ears: Ears };
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
-    const ears: Ears = { peak: 0, starts: 0, made: 0, plays: [] };
+    const ears: Ears = { peak: 0, starts: 0, plays: [] };
     (window as unknown as Win).ears = ears;
-    const Real = window.AudioContext;
-    window.AudioContext = class extends Real {
-      constructor(o?: AudioContextOptions) {
-        super(o);
-        ears.made++;
-      }
-    };
     // Whatever is led to the speakers passes a meter on the way, wherever its gain is set.
     const connect = AudioNode.prototype.connect as (this: AudioNode, to: unknown) => void;
     const taps = new WeakMap<BaseAudioContext, GainNode>();
@@ -123,8 +114,8 @@ test.beforeEach(async ({ page }) => {
 
 const ears = (page: Page) =>
   page.evaluate(() => {
-    const { peak, starts, made } = (window as unknown as Win).ears;
-    return { peak, starts, made };
+    const { peak, starts } = (window as unknown as Win).ears;
+    return { peak, starts };
   });
 const forget = (page: Page) =>
   page.evaluate(() => {

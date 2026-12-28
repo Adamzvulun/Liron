@@ -8,7 +8,6 @@ import {
   played,
   signedIn,
   type ContentRow,
-  type Extras,
   type SubjectCall,
 } from './fake-supabase.ts';
 import { WORD_CHAPTERS } from '../../src/subjects/arabic/core/wordChapters.ts';
@@ -24,8 +23,8 @@ const HERE = 'Start here';
 const EARLIER = 'Start earlier';
 const STOP = 'Stop here';
 const IDK = /^I don[’']t know$/;
-/** 7 of 8 letters and 9 of 10 words pass: one fewer doesn't. */
-const L = { pass: 7, fail: 6 };
+/** 7 of 8 letters and 9 of 10 words pass; one word fewer doesn't. */
+const L = { pass: 7 };
 const W = { pass: 9, fail: 8 };
 
 // ---- The deck: made-up rows under the real ids
@@ -163,21 +162,19 @@ const SAVE = /\/rpc\/(save_session_on|save_state_on)$/;
 
 /** One save, of the place, and nothing paid, reviewed or counted with it. */
 async function savedOnce(page: Page, sent: Sent, known: number) {
-  // At the very beginning there is nothing to change, so a save may be left out.
-  if (known) await expect.poll(() => sent.length).toBeGreaterThan(0);
+  await expect.poll(() => sent.length).toBeGreaterThan(0);
   // The hall has read the save by now: whatever it would add is out.
   await page.waitForTimeout(1000);
-  if (!known && !sent.length) return;
   expect(sent.map((s) => s.path)).toEqual([expect.stringMatching(SAVE)]);
   const body = sent[0]?.body ?? {};
   expect(body['p_state']).toMatchObject({
-    lesson: Math.min(known + 1, 8),
-    done: known >= 8,
+    lesson: 8,
+    done: true,
     placed: known,
     sessions: 0,
     met: [],
     guest: false,
-    words: { chapter: Math.max(1, known - 7), trials: [], met: [], sessions: 0 },
+    words: { chapter: known - 7, trials: [], met: [], sessions: 0 },
   });
   expect(
     ['p_xp', 'p_minutes'].map((k) => body[k] ?? 0),
@@ -190,15 +187,10 @@ async function savedOnce(page: Page, sent: Sent, known: number) {
 }
 
 /** A signed-in player with the deck. Before the page is opened. */
-async function player(
-  page: Page,
-  state: object | null = null,
-  content: ContentRow[] = ROWS,
-  extras: Extras = {},
-) {
+async function player(page: Page, state: object | null = null) {
   const calls: SubjectCall[] = [];
   await listenForAudio(page);
-  await signedIn(page, [], calls, state, content, extras);
+  await signedIn(page, [], calls, state, ROWS);
   return writes(page);
 }
 
@@ -412,29 +404,16 @@ async function atTheDoor(page: Page) {
   await expect(button(page, TEST)).toBeVisible();
 }
 
-/** Where the hall and the road stand for a player placed with `known`. */
+/** Where the hall and the road stand for a player placed with `known`, past the letters. */
 async function standsAt(page: Page, known: number) {
   await expect(rooms(page)).toBeVisible();
   const chapter = button(page, /^Chapter \d+: /);
-  if (known < 8) {
-    await expect(chapter).toHaveText(chapterName(1));
-    await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
-    await expect(scribe(page)).toContainText(`Lesson ${known + 1}`);
-    await press(page, chapter);
-    await expect(
-      button(
-        page,
-        known ? new RegExp(`^Next: Pass lesson ${known + 1} `) : /^Next: Sit at the scribe’s table/,
-      ),
-    ).toBeVisible();
-  } else {
-    const words = known - 7;
-    await expect(chapter).toHaveText(chapterName(words + 1));
-    await press(page, page.getByRole('tab', { name: /^Common room/ }));
-    await expect(sign(page, /The innkeeper’s table/)).toContainText(wordTitle(words));
-    await press(page, chapter);
-    await expect(button(page, /^Next: .*innkeeper’s table/)).toBeVisible();
-  }
+  const words = known - 7;
+  await expect(chapter).toHaveText(chapterName(words + 1));
+  await press(page, page.getByRole('tab', { name: /^Common room/ }));
+  await expect(sign(page, /The innkeeper’s table/)).toContainText(wordTitle(words));
+  await press(page, chapter);
+  await expect(button(page, /^Next: .*innkeeper’s table/)).toBeVisible();
 }
 
 /** A way to start earlier: a lesson by its number, a word chapter by its title. */

@@ -124,65 +124,33 @@ const GUEST = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
 async function sayItHeard(page: Page, text: string) {
   await page.route('**/api/understood', (r) => r.fulfill({ json: { text, left: 29 } }));
 }
-// Stop takes the record button’s place: a player’s pause, or it is a double tap (#1412).
-const stopTake = async (page: Page) => {
-  await pastDoubleTap(page);
-  await page.getByRole('button', { name: '■ Stop' }).click();
-};
+// Two of the four screens with a microphone button: the recorder behind all four is one.
+async function openSayIt(page: Page) {
+  await signedIn(
+    page,
+    [],
+    [],
+    { ...GUEST, words: { chapter: 1, cards: ['grammar:no-is'], met: WORDS.map((w) => w.deck) } },
+    WORD_ROWS,
+  );
+  await page.goto('/caravanserai?open=words&run=short');
+  await page.getByRole('button', { name: 'Start a session' }).click();
+  await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
+  await page.getByRole('button', { name: 'Say it yourself' }).click();
+}
+const recordYourself = (page: Page) => page.getByRole('button', { name: '● Record yourself' });
 
-/** Two of the four screens with a microphone button: the recorder behind all four is one. */
-const SCREENS = [
-  {
-    name: 'Say it yourself',
-    async open(page: Page) {
-      await signedIn(
-        page,
-        [],
-        [],
-        {
-          ...GUEST,
-          words: { chapter: 1, cards: ['grammar:no-is'], met: WORDS.map((w) => w.deck) },
-        },
-        WORD_ROWS,
-      );
-      await page.goto('/caravanserai?open=words&run=short');
-      await page.getByRole('button', { name: 'Start a session' }).click();
-      await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
-      await page.getByRole('button', { name: 'Say it yourself' }).click();
-    },
-    mic: (page: Page) => page.getByRole('button', { name: '● Record yourself' }),
-    async records(page: Page) {
-      await stopTake(page);
-      await expect(page.getByRole('button', { name: '▶ You' })).toBeVisible();
-    },
-  },
-  {
-    name: 'the innkeeper’s table',
-    async open(page: Page) {
-      await page.route('**/api/partner', (r) =>
-        r.fulfill({ json: { text: 'أهلا وسهلا!', left: 50 } }),
-      );
-      await sayItHeard(page, 'منيح');
-      await signedIn(page, [], [], {
-        ...GUEST,
-        chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
-      });
-      await page.goto('/caravanserai?open=chat');
-      await page.getByRole('button', { name: /Salim the carter/ }).click();
-      await expect(page.getByText('أهلا وسهلا!')).toBeVisible();
-    },
-    mic: (page: Page) => page.getByRole('button', { name: '🎙 Say your line' }),
-    async records(page: Page) {
-      await stopTake(page);
-      await expect(page.getByLabel('Your line, in Arabic')).toHaveValue('منيح');
-    },
-  },
-];
-const screenCalled = (name: string) => {
-  const screen = SCREENS.find((s) => s.name === name);
-  if (!screen) throw new Error(`no screen ${name}`);
-  return screen;
-};
+async function openInn(page: Page) {
+  await page.route('**/api/partner', (r) => r.fulfill({ json: { text: 'أهلا وسهلا!', left: 50 } }));
+  await sayItHeard(page, 'منيح');
+  await signedIn(page, [], [], {
+    ...GUEST,
+    chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+  });
+  await page.goto('/caravanserai?open=chat');
+  await page.getByRole('button', { name: /Salim the carter/ }).click();
+  await expect(page.getByText('أهلا وسهلا!')).toBeVisible();
+}
 
 test('after Morse, the Caravanserai records in the same visit, and sound plays through the silent switch again', async ({
   page,
@@ -245,8 +213,8 @@ test('the innkeeper’s table: a microphone that fails says which way it did, an
   page,
 }) => {
   await fakeSafari(page);
-  const screen = screenCalled('the innkeeper’s table');
-  await screen.open(page);
+  await openInn(page);
+  const sayLine = page.getByRole('button', { name: '🎙 Say your line' });
   const said = [
     ['NotReadableError', DIDNT_START],
     ['NotAllowedError', 'The microphone is off for this site. Type your line instead.'],
@@ -254,14 +222,17 @@ test('the innkeeper’s table: a microphone that fails says which way it did, an
   ] as const;
   for (const [error, line] of said) {
     await failNext(page, error);
-    await screen.mic(page).click();
+    await sayLine.click();
     await expect(page.getByText(line, { exact: true })).toBeVisible();
     for (const [, other] of said)
       if (other !== line) await expect(page.getByText(other, { exact: true })).toHaveCount(0);
     await expect.poll(() => sessionType(page)).not.toBe('play-and-record');
   }
-  await screen.mic(page).click();
-  await screen.records(page);
+  await sayLine.click();
+  // Stop takes the record button’s place: a player’s pause, or it is a double tap (#1412).
+  await pastDoubleTap(page);
+  await stopButton(page).click();
+  await expect(page.getByLabel('Your line, in Arabic')).toHaveValue('منيح');
   await expect(page.getByText(said[2][1], { exact: true })).toHaveCount(0);
   expect((await takes(page)).map((e) => e.split(' ')[0])).toEqual([
     'refused',
@@ -296,11 +267,10 @@ test.describe('a double tap on a phone', () => {
     await fakeSafari(page);
     await longSpeaker(page);
     await watchTaps(page);
-    const screen = screenCalled('Say it yourself');
-    await screen.open(page);
+    await openSayIt(page);
     // The mic button may lie where the last press was.
     await pastDoubleTap(page);
-    await screen.mic(page).tap();
+    await recordYourself(page).tap();
     await expect.poll(() => recorded(page)).toEqual(['start']);
     await pastDoubleTap(page);
 
@@ -322,9 +292,8 @@ test.describe('a double tap on a phone', () => {
 test('a held Enter on “Stop” ends the take and starts no other', async ({ page }) => {
   await fakeSafari(page);
   await longSpeaker(page);
-  const screen = screenCalled('Say it yourself');
-  await screen.open(page);
-  await screen.mic(page).click();
+  await openSayIt(page);
+  await recordYourself(page).click();
   await expect.poll(() => recorded(page)).toEqual(['start']);
   await heldEnter(page, stopButton(page));
   expect(await recorded(page), 'the microphone stayed off').toEqual(['start', 'stop']);

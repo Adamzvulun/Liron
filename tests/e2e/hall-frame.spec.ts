@@ -106,24 +106,18 @@ test('nothing is covered on a small phone or on an iPhone with the browser’s b
     }
 });
 
-/** Tab's stops from the top, each with where it stands. */
+/** The names of Tab's stops from the top. */
 async function tabStops(page: Page) {
-  const stops: { name: string; top: number; left: number; height: number }[] = [];
+  const stops: string[] = [];
   for (;;) {
     await page.keyboard.press('Tab');
     const stop = await page.evaluate(() => {
       const e = document.activeElement as HTMLElement;
       if (e === document.body) return null;
-      const r = e.getBoundingClientRect();
-      return {
-        // A sign's name is its title; a button's, its words, or its label if it has none.
-        name: (e.textContent || e.getAttribute('aria-label') || '').split('.')[0] ?? '',
-        top: r.top + scrollY,
-        left: r.left,
-        height: r.height,
-      };
+      // A sign's name is its title; a button's, its words, or its label if it has none.
+      return (e.textContent || e.getAttribute('aria-label') || '').split('.')[0] ?? '';
     });
-    if (!stop || stops.some((s) => s.name === stop.name)) return stops;
+    if (stop === null || stops.includes(stop)) return stops;
     stops.push(stop);
   }
 }
@@ -132,7 +126,7 @@ test('by keyboard: Tab in the order the eye reads, the switch by arrows, each pa
   page,
 }) => {
   await open(page, 1280, 720);
-  const stops = (await tabStops(page)).map((s) => s.name);
+  const stops = await tabStops(page);
   expect(stops.slice(0, 5)).toEqual([
     '← Square',
     'Ground floor',
