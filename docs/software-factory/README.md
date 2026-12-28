@@ -19,18 +19,18 @@ A person says what to build and when it goes live. AI agents plan it, build it a
 |---|---|---|
 | Idea | The owner | Says what is wanted, in plain words, at any time. |
 | Plan | Front desk | Saves the exact words and writes a one-page plan: what users will see, and what will prove it. |
-| Build | Team of agents | Up to four at once: facts, looks, test steps, and the code with its tests. |
-| Checks | Three looks: tests, review, play | Tests run by themselves. A reviewer reads the change. A tester tries what users will see in the real app. |
-| All passed? | A script | Asks if exactly this version passed all three. Only then does it join the shared code. |
+| Build | Team of agents | Up to four at once: facts, designs, test steps, and the code with its tests. |
+| Checks | Three checks: tests, review, play | Tests run by themselves. A reviewer reads the change. A tester tries what users will see in the real app. |
+| All passed? | A script | Asks if this exact version passed every check it needs. Only then does it join the shared code. |
 | Test site | Automatic | Shows the shared code. The owner gets a report, and a link to try it. Every test runs again every three hours *(being built)*. |
 | Release? | The owner | Nothing is released without the owner’s word. At most one a day *(being built)*. |
-| Live | Live site | Users have it, after every test, a review and a play once more. |
+| Live | Live site | Every test, a review and a play pass once more. Then users have it. |
 
 What fails goes back to Build. “Not right” from the owner goes back too, and the correction becomes a new rule or check.
 
-**Who does it.** The owner talks to one chat, the front desk. The dispatcher opens the work chats and hands out the work. Each work chat has a machine of its own, a lead, and at most four agents at once. The chats meet on GitHub, where the requests and the code are.
+**Who does it.** The owner talks to one chat, the front desk. The dispatcher opens the work chats and hands out the work. Each work chat has a machine of its own, a lead, and at most four agents beside it. The chats meet on GitHub, where the requests and the code are.
 
-**What keeps it good.** A watcher script looks at every chat every five minutes and says when one is stuck. Outside auditors ask of everything why it is needed, and what has no answer is cut. Blind judges compare two days of work without knowing which is which. Limits hold the tests, the team’s own tools and the releases a day *(being built)*.
+**What keeps it good.** A watcher script looks at every work chat every five minutes and tells the dispatcher when one is stuck. Outside auditors ask of everything why it is needed, and what has no answer is cut. Blind judges compare two days of work without knowing which is which. Limits hold the tests, the team’s own tools and the releases a day *(being built)*.
 
 **Only the owner decides** what is built and what comes first, every release, money and sharing data, a new look, anything that can’t be undone, permissions and who is on the team, and any rule that gets looser.
 
@@ -47,14 +47,14 @@ What fails goes back to Build. “Not right” from the owner goes back too, and
 | 5 Checks | GitHub tests the draft by itself. | All tests pass, or what failed | All pass | On GitHub: code and database tests, the changed browser tests five times each, and small planted bugs, which the tests must catch. Those bugs, and the tests of the team’s own tools, only where the change can matter *(being built)*. |
 | 6 Review | The reviewer reads exactly this version with fresh eyes: is it right, safe and tested? It starts beside the checks, not after them *(being built)*. | A pass, or a list of findings | It is a pass | Only one that settles a doubt. |
 | 7 Play | The tester uses it in the real app, on a phone and a computer screen, if users will see the change. | A pass, or what broke and how to see it | It is a pass | None: GitHub runs them *(being built)*. |
-| 8 Merge gate | A script asks: did the review, the play and the full run of tests pass on exactly this version? | The change is in the shared code | Every answer is yes | On GitHub, the full run: code, database and browser tests; the code tests again if the shared code moved on. At most 1,200 browser tests, no repeats of the draft’s *(being built)*. |
+| 8 Merge gate | A script asks: did the review, the play, if users will see it, and the full run of tests pass on exactly this version? | The change is in the shared code | Every answer is yes | On GitHub, the full run: code, database and browser tests; the code tests again if the shared code moved on. At most 1,200 browser tests, no repeats of the draft’s *(being built)*. |
 | 9 Test site | The test site shows the shared code. If a test fails there, only a repair may go in, within 30 minutes. | The front desk’s report, with a link to try | All tests pass | On GitHub: every test, on phone and computer, every three hours if something changed, and before a release *(being built)*. |
 | 10 Release? | The owner decides. Nothing is released without a yes. At most one a day, unless something is broken for users *(being built)*. | A yes, or “not right” | It is a yes | |
 | 11 Live | A lead writes the release notes. A backup of users’ data is made before it goes live. The release is made in a copy of its own, so that other work goes on *(being built)*. | Released to users | Done: it is live | On GitHub: every test, on phone and computer. Then a review and a play once more. |
 
 What fails in steps 5 to 9 goes back to step 4. If the owner says “not right” in step 10, it goes back to step 4 too, and the correction becomes a new rule or check.
 
-A small change that users can’t notice, such as one to the documents, takes a shorter way: its review runs beside the tests. The gate asks the same of it.
+A change only to documents, tests or the team’s rules takes a shorter way: its review runs beside the tests. The gate asks the same of it.
 
 ## 3. The team
 
@@ -64,10 +64,10 @@ A small change that users can’t notice, such as one to the documents, takes a 
 
 - **The owner talks to one chat,** the front desk. It asks what only the owner can decide. A private dashboard shows how the work stands.
 - **The dispatcher opens the work chats** and gives each its own part, so that no two change the same files. Three are at work now; more only if the owner says so.
-- **A work chat has one lead and at most four agents at once,** of all kinds together. A place that is free is no reason to start something.
-- **The front desk keeps a memory** of what the owner said and what is in hand. It is private; the rest is on GitHub for all to read.
+- **A work chat has one lead and at most four agents beside it.** Finished work comes before new work; within the four, every place is used.
+- **The front desk keeps a memory** of what the owner said and what is in hand. It is private; the requests, the plans and the code are on GitHub for all to read.
 
-**The roles.** At most four at once in one work chat, from the researcher down.
+**The roles.** At most four at once in one work chat, beside the lead, from the researcher down.
 
 | Role | What it does | What it may not do | Model |
 |---|---|---|---|
@@ -79,7 +79,7 @@ A small change that users can’t notice, such as one to the documents, takes a 
 | Builder | Writes code with its tests, one task each. | Never merges, adds no outside code unasked. | Sonnet 5.6 |
 | Tester | Writes the test steps, then uses the real app. | Never changes the app. | Sonnet 5.6 |
 | Reviewer | Reads every change with fresh eyes. | Never fixes what it reviews. | Sonnet 5.6 |
-| Planner | Says what goes in which release, in the owner’s order, with no deadlines *(being built)*. | Never cuts tests or review to be ready sooner. | Sonnet 5.6 |
+| Planner | Says what goes in which release, in the owner’s order. With no deadlines *(being built)*. | Never cuts tests or review to be ready sooner. | Sonnet 5.6 |
 | Fact checker | Tests if a chat has its facts right, only when one is replaced or cleared *(being built)*. | Never edits the memory. Only reads and reports. | Sonnet 5.6 |
 | Judge | Compares two days of work, blind, in threes. | Never told which day is the newer. Only reads. | Sonnet 5.6 |
 
@@ -88,7 +88,7 @@ A small change that users can’t notice, such as one to the documents, takes a 
 - **From agent to agent.** The lead’s brief says what to do, what is known and what done looks like. What the reviewer or the tester finds goes back to the builder, not to the owner.
 - **A work chat that is full.** Its older text is summed up. After the second time it puts its work and its next step on GitHub and stops. A new chat goes on from there.
 - **The front desk and the dispatcher.** A new one takes over only with twenty questions on the work right. The front desk can also clear itself and go on from its memory; the first three times are tested.
-- **A chat that dies.** Unfinished work is copied to GitHub every five minutes. The watcher finds the dead chat, and a new one goes on from the copy.
+- **A work chat that dies.** Unfinished work is copied to GitHub every five minutes. The watcher finds the dead chat, and a new one goes on from the copy.
 
 ## 4. How it stays good and lean
 
@@ -99,7 +99,7 @@ A small change that users can’t notice, such as one to the documents, takes a 
 | How often | Who | What it does |
 |---|---|---|
 | Every change | Merge gate | Lets nothing in without passed tests, a review and, if users will see it, a play. |
-| Every change | Planted bugs | A script puts small bugs into the rules for rewards and dates. The tests must catch them. |
+| Every change | Planted bugs | Puts in small bugs, which the tests must catch. Only where the change can matter *(being built)*. |
 | Every five minutes | Watcher script | Sees who is stuck or silent, and if the shared code fails a test. Then it wakes the dispatcher. |
 | Every four hours *(being built)* | Dispatcher | Looks at what stands still and why. It wakes, corrects or replaces a chat. |
 | Every week | Backup | Keeps a locked copy of users’ data. One is made before every release, too. |
@@ -109,7 +109,7 @@ A small change that users can’t notice, such as one to the documents, takes a 
 
 | What | At most | And then |
 |---|---|---|
-| Agents at once in a work chat | Four | A new task waits for a free place |
+| Agents at once in a work chat | Four, beside the lead | A new task waits for a free place |
 | A chat that has filled up | Twice | It hands over to a new chat |
 | Failed tests on the shared code | 30 minutes | The change that broke it is taken out, if known; if not, the owner is asked |
 | Browser tests in one full run *(being built)* | 1,200 | A check fails; only the owner may raise it |
@@ -155,6 +155,8 @@ Machine minutes are the time of all of GitHub’s computers, added up. A browser
 | A release plan without deadlines | Each release has one |
 | The memory is tested only when a chat is replaced or cleared | Every day too |
 | The evaluation twice a day goes | Its timer is off, its rule still stands |
+| New auditors look again until nothing is left to cut | One round, with eight auditors, has been held |
+| Tools and tests nobody needs go | They are still there |
 
 ## Change it
 

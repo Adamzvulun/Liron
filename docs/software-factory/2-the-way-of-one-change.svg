@@ -251,8 +251,8 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <path d="M202 700L310 735L202 770L94 735Z" class="auto"/>
 <path d="M202 699l-7 -12h14z" class="head"/>
 <text x="202" y="742" class="step">8  Merge gate</text>
-<text x="344" y="730.5" class="b"><tspan class="s autot">A script</tspan> asks: did the review, the play and the full run of</text>
-<text x="344" y="751.5" class="b">tests pass on exactly this version?</text>
+<text x="344" y="730.5" class="b"><tspan class="s autot">A script</tspan> asks: did the review, the play, if users will see</text>
+<text x="344" y="751.5" class="b">it, and the full run of tests pass on exactly this version?</text>
 <text x="824" y="730.5" class="b">the change is in the shared</text>
 <text x="824" y="751.5" class="b">code</text>
 <text x="1100" y="730.5" class="b">every answer is yes; <tspan class="ret">if not,</tspan></text>

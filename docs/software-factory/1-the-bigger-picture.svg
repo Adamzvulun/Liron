@@ -183,7 +183,7 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <path d="M523.6 290l-12 -7v14z" class="head"/>
 <text x="524.6" y="434" class="who agentt">Team of agents</text>
 <text x="524.6" y="459" class="l">up to four at once:</text>
-<text x="524.6" y="482" class="l">facts, looks, test</text>
+<text x="524.6" y="482" class="l">facts, designs, test</text>
 <text x="524.6" y="505" class="l">steps, and the code</text>
 <text x="524.6" y="528" class="l">with its tests.</text>
 <!-- Checks -->
@@ -195,7 +195,7 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="844.9" y="297" class="step">Review</text>
 <text x="844.9" y="365" class="step">Play</text>
 <path d="M747.9 290l-12 -7v14z" class="head"/>
-<text x="754.9" y="434" class="who autot">Three looks</text>
+<text x="754.9" y="434" class="who autot">Three checks</text>
 <text x="754.9" y="459" class="l">Tests run by</text>
 <text x="754.9" y="482" class="l">themselves. A</text>
 <text x="754.9" y="505" class="l">reviewer reads the</text>
@@ -207,11 +207,11 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="1075.1" y="297" class="step">All passed?</text>
 <path d="M976.1 290l-12 -7v14z" class="head"/>
 <text x="985.1" y="434" class="who autot">A script</text>
-<text x="985.1" y="459" class="l">asks: did exactly this</text>
-<text x="985.1" y="482" class="l">version pass all</text>
-<text x="985.1" y="505" class="l">three? Only then does</text>
-<text x="985.1" y="528" class="l">it join the shared</text>
-<text x="985.1" y="551" class="l">code.</text>
+<text x="985.1" y="459" class="l">asks: did this exact</text>
+<text x="985.1" y="482" class="l">version pass every</text>
+<text x="985.1" y="505" class="l">check it needs? Only</text>
+<text x="985.1" y="528" class="l">then does it join the</text>
+<text x="985.1" y="551" class="l">shared code.</text>
 <!-- Test site -->
 <path d="M1215.4 240V340A90 10 0 0 0 1395.4 340V240A90 10 0 0 0 1215.4 240A90 10 0 0 0 1395.4 240" class="place"/>
 <text x="1305.4" y="297" class="step">Test site</text>
@@ -239,10 +239,10 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="1766" y="297" class="step">Live</text>
 <path d="M1675 290l-12 -7v14z" class="head"/>
 <text x="1676" y="434" class="who placet">Live site</text>
-<text x="1676" y="459" class="l">Users have it, after</text>
-<text x="1676" y="482" class="l">every test, a review</text>
-<text x="1676" y="505" class="l">and a play once</text>
-<text x="1676" y="528" class="l">more.</text>
+<text x="1676" y="459" class="l">Every test, a review</text>
+<text x="1676" y="482" class="l">and a play pass once</text>
+<text x="1676" y="505" class="l">more. Then users</text>
+<text x="1676" y="528" class="l">have it.</text>
 <text x="1190.3" y="274" class="sc">Yes</text>
 <text x="1650.9" y="274" class="sc">Yes</text>
 <!-- What goes back to Build -->
@@ -294,7 +294,7 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <rect x="696" y="839" width="20" height="34" rx="4" class="agent"/>
 <text x="64" y="924" class="l">The owner talks to <tspan class="s">one chat</tspan>, the front desk. The dispatcher opens the <tspan class="s">work</tspan></text>
 <text x="64" y="949" class="l"><tspan class="s">chats</tspan> and hands out the work. Each work chat has a machine of its own, a</text>
-<text x="64" y="974" class="l">lead, and at most four agents at once. The chats meet on GitHub, where the</text>
+<text x="64" y="974" class="l">lead, and at most four agents beside it. The chats meet on GitHub, where the</text>
 <text x="64" y="999" class="l">requests and the code are.</text>
 
 <!-- What keeps it good -->
@@ -303,8 +303,9 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="1340" y="653" class="th end">more in picture 4</text>
 <path d="M815 686H957L968 711L957 736H815L804 711Z" class="auto"/>
 <text x="886" y="717" class="sc">Watcher script</text>
-<text x="998" y="706" class="l">looks at every chat every five minutes</text>
-<text x="998" y="729" class="l">and says when one is stuck.</text>
+<text x="998" y="695" class="l">looks at every work chat every five</text>
+<text x="998" y="718" class="l">minutes and tells the dispatcher when</text>
+<text x="998" y="741" class="l">one is stuck.</text>
 <path d="M804 760H1340" class="hair"/>
 <rect x="804" y="776" width="164" height="50" rx="4" class="agent"/>
 <text x="886" y="807" class="sc">Outside auditors</text>

@@ -220,10 +220,10 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="64" y="568" class="b">decide. A private dashboard shows how the work stands.</text>
 <text x="64" y="598" class="b"><tspan class="s">The dispatcher opens the work chats</tspan> and gives each its own part, so that no</text>
 <text x="64" y="620" class="b">two change the same files.</text>
-<text x="64" y="650" class="b"><tspan class="s">A work chat has one lead and at most four agents at once,</tspan> of all kinds</text>
-<text x="64" y="672" class="b">together. A place that is free is no reason to start something.</text>
+<text x="64" y="650" class="b"><tspan class="s">A work chat has one lead and at most four agents beside it.</tspan> Finished work</text>
+<text x="64" y="672" class="b">comes before new work; within the four, every place is used.</text>
 <text x="64" y="702" class="b"><tspan class="s">The front desk keeps a memory</tspan> of what the owner said and what is in hand. It</text>
-<text x="64" y="724" class="b">is private; the rest is on GitHub for all to read.</text>
+<text x="64" y="724" class="b">is private; the requests, the plans and the code are on GitHub for all to read.</text>
 
 <!-- The roles -->
 <rect x="752" y="78" width="1132" height="668" rx="6" class="zone"/>
@@ -233,77 +233,78 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="1320" y="142" class="th">What it may not do</text>
 <text x="1766" y="142" class="th">Model</text>
 <path d="M780 152H1856" class="hair"/>
-<rect x="780" y="159" width="132" height="32" rx="4" class="agent"/>
-<text x="846" y="181" class="sc">Front desk</text>
-<text x="936" y="181" class="b">Talks to the owner: saves, plans, reports.</text>
-<text x="1320" y="181" class="b">Never builds.</text>
-<text x="1766" y="181" class="b">Opus 5.6</text>
-<path d="M780 198H1856" class="hair"/>
-<rect x="780" y="205" width="132" height="32" rx="4" class="agent"/>
-<text x="846" y="227" class="sc">Dispatcher</text>
-<text x="936" y="227" class="b">Opens, watches and replaces the work chats.</text>
-<text x="1320" y="227" class="b">Never builds.</text>
-<text x="1766" y="227" class="b">Opus 5.6</text>
-<path d="M780 244H1856" class="hair"/>
-<rect x="780" y="251" width="132" height="32" rx="4" class="agent lead"/>
-<text x="846" y="273" class="sc">Lead</text>
-<text x="936" y="273" class="b">Plans the tasks, briefs the agents, merges.</text>
-<text x="1320" y="273" class="b">Never writes app code, never merges past the gate.</text>
-<text x="1766" y="273" class="b">Opus 5.6</text>
-<path d="M780 290H1856" class="hair"/>
-<text x="780" y="315" class="s">At most four of these at once in one work chat:</text>
-<path d="M780 326H1856" class="hair"/>
-<rect x="780" y="333" width="132" height="32" rx="4" class="agent"/>
-<text x="846" y="355" class="sc">Researcher</text>
-<text x="936" y="355" class="b">Finds facts, prices and licenses.</text>
-<text x="1320" y="355" class="b">Never sends private details to outside services.</text>
-<text x="1766" y="355" class="b">Sonnet 5.6</text>
-<path d="M780 372H1856" class="hair"/>
-<rect x="780" y="379" width="132" height="32" rx="4" class="agent"/>
-<text x="846" y="401" class="sc">Designer</text>
-<text x="936" y="401" class="b">Draws screens in the approved look.</text>
-<text x="1320" y="401" class="b">Never picks a new look for the owner.</text>
-<text x="1766" y="401" class="b">Opus 5.6</text>
-<path d="M780 418H1856" class="hair"/>
-<rect x="780" y="425" width="132" height="32" rx="4" class="agent"/>
-<text x="846" y="447" class="sc">Builder</text>
-<text x="936" y="447" class="b">Writes code with its tests, one task each.</text>
-<text x="1320" y="447" class="b">Never merges, adds no outside code unasked.</text>
-<text x="1766" y="447" class="b">Sonnet 5.6</text>
-<path d="M780 464H1856" class="hair"/>
-<rect x="780" y="471" width="132" height="32" rx="4" class="agent"/>
-<text x="846" y="493" class="sc">Tester</text>
-<text x="936" y="493" class="b">Writes the test steps, then uses the real app.</text>
-<text x="1320" y="493" class="b">Never changes the app.</text>
-<text x="1766" y="493" class="b">Sonnet 5.6</text>
-<path d="M780 510H1856" class="hair"/>
-<rect x="780" y="517" width="132" height="32" rx="4" class="agent"/>
-<text x="846" y="539" class="sc">Reviewer</text>
-<text x="936" y="539" class="b">Reads every change with fresh eyes.</text>
-<text x="1320" y="539" class="b">Never fixes what it reviews.</text>
-<text x="1766" y="539" class="b">Sonnet 5.6</text>
-<path d="M780 556H1856" class="hair"/>
-<rect x="780" y="568.5" width="132" height="32" rx="4" class="agent"/>
-<text x="846" y="590.5" class="sc">Planner</text>
-<text x="936" y="579.5" class="b">Says what goes in which release.</text>
-<use href="#built" x="923" y="595.6" class="built"/>
-<text x="936" y="601.5" class="b">In the owner’s order, with no deadlines.</text>
-<text x="1320" y="590.5" class="b">Never cuts tests or review to be ready sooner.</text>
-<text x="1766" y="590.5" class="b">Sonnet 5.6</text>
-<path d="M780 613H1856" class="hair"/>
-<rect x="780" y="625.5" width="132" height="32" rx="4" class="agent"/>
-<text x="846" y="647.5" class="sc">Fact checker</text>
-<text x="936" y="636.5" class="b">Tests if a chat has its facts right.</text>
-<use href="#built" x="923" y="652.6" class="built"/>
-<text x="936" y="658.5" class="b">Only when one is replaced or cleared.</text>
-<text x="1320" y="647.5" class="b">Never edits the memory. Only reads and reports.</text>
-<text x="1766" y="647.5" class="b">Sonnet 5.6</text>
-<path d="M780 670H1856" class="hair"/>
-<rect x="780" y="677" width="132" height="32" rx="4" class="agent"/>
-<text x="846" y="699" class="sc">Judge</text>
-<text x="936" y="699" class="b">Compares two days of work, blind, in threes.</text>
-<text x="1320" y="699" class="b">Never told which day is the newer. Only reads.</text>
-<text x="1766" y="699" class="b">Sonnet 5.6</text>
+<rect x="780" y="158.5" width="132" height="32" rx="4" class="agent"/>
+<text x="846" y="180.5" class="sc">Front desk</text>
+<text x="936" y="180.5" class="b">Talks to the owner: saves, plans, reports.</text>
+<text x="1320" y="180.5" class="b">Never builds.</text>
+<text x="1766" y="180.5" class="b">Opus 5.6</text>
+<path d="M780 197H1856" class="hair"/>
+<rect x="780" y="203.5" width="132" height="32" rx="4" class="agent"/>
+<text x="846" y="225.5" class="sc">Dispatcher</text>
+<text x="936" y="225.5" class="b">Opens, watches and replaces the work chats.</text>
+<text x="1320" y="225.5" class="b">Never builds.</text>
+<text x="1766" y="225.5" class="b">Opus 5.6</text>
+<path d="M780 242H1856" class="hair"/>
+<rect x="780" y="248.5" width="132" height="32" rx="4" class="agent lead"/>
+<text x="846" y="270.5" class="sc">Lead</text>
+<text x="936" y="270.5" class="b">Plans the tasks, briefs the agents, merges.</text>
+<text x="1320" y="270.5" class="b">Never writes app code, never merges past the gate.</text>
+<text x="1766" y="270.5" class="b">Opus 5.6</text>
+<path d="M780 287H1856" class="hair"/>
+<text x="780" y="312" class="s">At most four of these at once in one work chat, beside the lead:</text>
+<path d="M780 323H1856" class="hair"/>
+<rect x="780" y="329.5" width="132" height="32" rx="4" class="agent"/>
+<text x="846" y="351.5" class="sc">Researcher</text>
+<text x="936" y="351.5" class="b">Finds facts, prices and licenses.</text>
+<text x="1320" y="351.5" class="b">Never sends private details to outside services.</text>
+<text x="1766" y="351.5" class="b">Sonnet 5.6</text>
+<path d="M780 368H1856" class="hair"/>
+<rect x="780" y="374.5" width="132" height="32" rx="4" class="agent"/>
+<text x="846" y="396.5" class="sc">Designer</text>
+<text x="936" y="396.5" class="b">Draws screens in the approved look.</text>
+<text x="1320" y="396.5" class="b">Never picks a new look for the owner.</text>
+<text x="1766" y="396.5" class="b">Opus 5.6</text>
+<path d="M780 413H1856" class="hair"/>
+<rect x="780" y="419.5" width="132" height="32" rx="4" class="agent"/>
+<text x="846" y="441.5" class="sc">Builder</text>
+<text x="936" y="441.5" class="b">Writes code with its tests, one task each.</text>
+<text x="1320" y="441.5" class="b">Never merges, adds no outside code unasked.</text>
+<text x="1766" y="441.5" class="b">Sonnet 5.6</text>
+<path d="M780 458H1856" class="hair"/>
+<rect x="780" y="464.5" width="132" height="32" rx="4" class="agent"/>
+<text x="846" y="486.5" class="sc">Tester</text>
+<text x="936" y="486.5" class="b">Writes the test steps, then uses the real app.</text>
+<text x="1320" y="486.5" class="b">Never changes the app.</text>
+<text x="1766" y="486.5" class="b">Sonnet 5.6</text>
+<path d="M780 503H1856" class="hair"/>
+<rect x="780" y="509.5" width="132" height="32" rx="4" class="agent"/>
+<text x="846" y="531.5" class="sc">Reviewer</text>
+<text x="936" y="531.5" class="b">Reads every change with fresh eyes.</text>
+<text x="1320" y="531.5" class="b">Never fixes what it reviews.</text>
+<text x="1766" y="531.5" class="b">Sonnet 5.6</text>
+<path d="M780 548H1856" class="hair"/>
+<rect x="780" y="571" width="132" height="32" rx="4" class="agent"/>
+<text x="846" y="593" class="sc">Planner</text>
+<text x="936" y="571" class="b">Says what goes in which release, in the</text>
+<text x="936" y="593" class="b">owner’s order.</text>
+<use href="#built" x="923" y="609.1" class="built"/>
+<text x="936" y="615" class="b">With no deadlines.</text>
+<text x="1320" y="593" class="b">Never cuts tests or review to be ready sooner.</text>
+<text x="1766" y="593" class="b">Sonnet 5.6</text>
+<path d="M780 626H1856" class="hair"/>
+<rect x="780" y="638" width="132" height="32" rx="4" class="agent"/>
+<text x="846" y="660" class="sc">Fact checker</text>
+<text x="936" y="649" class="b">Tests if a chat has its facts right.</text>
+<use href="#built" x="923" y="665.1" class="built"/>
+<text x="936" y="671" class="b">Only when one is replaced or cleared.</text>
+<text x="1320" y="660" class="b">Never edits the memory. Only reads and reports.</text>
+<text x="1766" y="660" class="b">Sonnet 5.6</text>
+<path d="M780 682H1856" class="hair"/>
+<rect x="780" y="688.5" width="132" height="32" rx="4" class="agent"/>
+<text x="846" y="710.5" class="sc">Judge</text>
+<text x="936" y="710.5" class="b">Compares two days of work, blind, in threes.</text>
+<text x="1320" y="710.5" class="b">Never told which day is the newer. Only reads.</text>
+<text x="1766" y="710.5" class="b">Sonnet 5.6</text>
 
 <!-- How they hand over -->
 <rect x="36" y="762" width="1848" height="282" rx="6" class="zone"/>
@@ -358,7 +359,7 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="976" y="972" class="b">itself and go on from its memory; the first three</text>
 <text x="976" y="995" class="b">times are tested.</text>
 <path d="M1406 818V1022" class="hair"/>
-<text x="1432" y="828" class="who">A chat that dies</text>
+<text x="1432" y="828" class="who">A work chat that dies</text>
 <rect x="1432" y="846" width="110" height="38" rx="4" class="machine more"/>
 <text x="1487" y="871" class="sc">Dead chat</text>
 <path d="M1542 865H1562" class="line"/>
