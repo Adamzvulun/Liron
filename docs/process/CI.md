@@ -15,7 +15,7 @@ What runs on GitHub and what you run yourself. The numbers and history behind th
 | `proof` | a [summary of what the others found](#the-proof-written-by-ci-1092) | runs |
 | `all checks` | last; fails unless every job above ended in `success` | runs |
 
-A skipped job still ends in `success`. A new job goes into `needs` of `all checks`, and into `full` and `whole` in `scripts/merge-when-green.sh` (`tests/ci-all-checks.test.ts`).
+“Skipped” is a job’s steps: the job ends in `success`. A new job goes into `needs` of `all checks`, and into `full` and `whole` in `scripts/merge-when-green.sh` (`tests/ci-all-checks.test.ts`).
 
 **Other workflows**
 - `db-migrate.yml`: on a push to `dev` or `main` that touches `supabase/migrations/`, `sources/`, `scripts/content/`, `src/core/content/` or the workflow itself, applies the migrations ([ADR 0018](../decisions/0018-automatic-db-migrations.md)), then uploads the private content (ADR 0023). `db push` refuses a migration dated before the last one applied: merge them in the order of their timestamps; one that would land after a newer one gets a newer timestamp, before any project has it.
@@ -25,7 +25,7 @@ A skipped job still ends in `success`. A new job goes into `needs` of `all check
 Only Adam can re-run a run or start one by hand (a session gets a 403); a session’s way is a pull request that changes the workflow.
 
 ## A draft runs less (#1393)
-A piece still being changed is a **draft** (`gh api … -F draft=true`). Its browser jobs run only the spec files the piece changes (6 at most), so a piece of app code alone gets no browser test yet: we keep no map from code to tests. Its last job is `draft checks`. Marking it ready runs everything.
+A piece still being changed is a **draft** (`gh api … -F draft=true`). Its browser jobs run only the spec files the piece changes (6 at most), so a piece of app code alone gets no browser test yet. Its last job is `draft checks`. Marking it ready runs everything.
 
 1. The builder is done and [`before-push.sh`](#locally) passed: `scripts/places.sh push <pr>`, then `scripts/ready.sh <pr>`. Run both in the background with the longest timeout, 7200000, in the piece’s worktree, `E2E_PORT` and `E2E_LOCK` set to its [lane](#locally). Never mark it ready by hand.
 2. `ready.sh` waits for the draft’s checks and asks for the [verdicts](#a-red-check-blocks-merging). One missing: it ends with `NOT READY: draft checks green; no reviewer PASS covers <sha>`, and takes no place.
@@ -37,7 +37,7 @@ A piece still being changed is a **draft** (`gh api … -F draft=true`). Its bro
 - **“Red checks” after ready, draft, ready without a push:** the second run cancelled the first. Push a commit.
 
 ## A place among GitHub's 20 jobs (#1538)
-GitHub runs 20 jobs at once. A piece waits in the shell for its place, with no agent open. `scripts/places.sh` is the line all chats share; `scripts/places.sh list` shows it, and `scripts/pulse.sh report` calls a waiting piece `PAUSED`.
+A piece waits in the shell for its place, with no agent open. `scripts/places.sh` is the line all chats share; `scripts/places.sh list` shows it, and `scripts/pulse.sh report` calls a waiting piece `PAUSED`.
 - **Who takes one:** `places.sh push <pr>` (6 jobs on a draft, 14 on a ready one), `ready.sh` (14), `merge-when-green.sh` before the [test of the merge](#when-dev-has-moved-since-the-green-run-1236) (2). A branch without a pull request starts no checks: `git push` it. The checkpoint starts by itself and is only counted.
 - **The order:** the repair of a red `dev`, then a merge, then the earliest row of the [release plan](https://github.com/Adamzvulun/Liron/issues/1508) that names the pull request or its issue, then who joined first. No smaller piece passes the first.
 - **A waiter** whose command ended (after two hours at most) runs it again: within an hour it keeps its time.
@@ -53,7 +53,7 @@ On a pull request into `dev`, `scripts/browser-scope.sh` skips the browser steps
 A release and the checkpoint skip nothing. A list that can’t be made fails the job. Before adding to it, check that neither the build, `playwright.config.ts` nor a spec reads the file.
 
 ## When `dev` has moved since the green run (#1236)
-Two pieces can each pass and break together. So when `dev` has moved, `scripts/merge-when-green.sh` makes the merge of today’s `dev` and the reviewed commit, pushes it to `claude/premerge-<pr>` and waits for `check` and `races` on it (`premerge.yml`).
+When `dev` has moved, `scripts/merge-when-green.sh` makes the merge of today’s `dev` and the reviewed commit, pushes it to `claude/premerge-<pr>` and waits for `check` and `races` on it (`premerge.yml`).
 - **Red:** no merge, also for a `Fixes dev:`. It names the failing tests.
 - **Moved again meanwhile:** it tests again, and gives up after 3 runs. When in doubt, `dev` counts as moved. An answer it can’t read refuses.
 
@@ -79,7 +79,7 @@ Each push to `dev` runs everything a release runs (`checkpoint.yml`): phone and 
 - **What the old code lacks is stood in for:** a new export returns `undefined`, a new shell script does nothing, a new JSON file is `{}`. So assert on the call, then on its value (`await expect(call()).resolves…`); a crash fix has `expect(() => f()).not.toThrow()`. Give a new function that returns a promise `async` or a written `Promise` type.
 - **Helpers** (`tests/`, `supabase/tests/`, snapshots, `*.fixture.ts(x)`) go to the old code as they are now.
 - **Code** is `.ts`, `.tsx`, `.js`, `.sql` and `.sh` in `src/`, `api/`, `scripts/`, `public/`, `welcome/`, `.claude/hooks/` and `supabase/migrations/`. **Changed and no unit test:** red, unless browser specs changed; those aren’t run on the old code.
-- **The way out,** in the newest commit’s message: `No behavior change: <why>` or `Removed: <why>` (a removal only) for all of it, `… in <test file>: <why>` for one file. The reviewer checks that it is true of the whole pull request. A newer commit needs the line again.
+- **The way out,** in the newest commit’s message: `No behavior change: <why>` or `Removed: <why>` (a removal only) for all of it, `… in <test file>: <why>` for one file. The reviewer checks that it is true of the whole pull request. A newer commit needs the line again; one true of that commit only is left out, as it switches the check off for the whole pull request.
 
 ## The proof, written by CI (#1092)
 The job `proof` puts one table in the run’s summary (`scripts/proof-summary.ts`): what each job found, tests that passed only on a second try, and every changed test, CI file, hook, script or check setting, deletions first. What gave nothing reads `no result`, never as a pass. It judges nothing: `all checks` does.
@@ -88,7 +88,7 @@ The job `proof` puts one table in the run’s summary (`scripts/proof-summary.ts
 `safari.yml` runs the browser tests on WebKit as an iPhone, for the full check (#978). A failed test leaves it green, so read the summaries; red means no report or no pass, and a merge of that commit waits for it. **To start it,** push a change to that file on a branch `claude/safari-<anything>`. “CDP session is only available in Chromium” and “Unknown permission” there aren’t faults of the app. It isn’t a real iPhone: it shows nothing of its memory, sound, microphone or keyboard.
 
 ## Cost
-Free: the repo is public ([ADR 0054](../decisions/0054-the-repo-goes-public.md)). The limit of 20 minutes for a browser part, and the number of parts, are Adam’s to change (#1640). When the parts drift apart, set each of `PWTEST_SHARD_WEIGHTS` in `ci.yml` to the old weight × the parts’ average test-step time ÷ that part’s, over several full runs.
+The limit of 20 minutes for a browser part, and the number of parts, are Adam’s to change (#1640). When the parts drift apart, set each of `PWTEST_SHARD_WEIGHTS` in `ci.yml` to the old weight × the parts’ average test-step time ÷ that part’s, over several full runs.
 
 On a pull request into `dev` the phone runs only `PHONE_SPECS` in `playwright.config.ts`: those with phone-only steps or that measure the screen. A release and the checkpoint run every spec on both (`PHONE_ALL=1`), and the accessibility checks ([ADR 0051](../decisions/0051-accessibility-checks-on-release.md)).
 
@@ -106,7 +106,7 @@ On a pull request into `dev` the phone runs only `PHONE_SPECS` in `playwright.co
 
 ## Planted bugs the tests must catch (#1089, [ADR 0073](../decisions/0073-planted-bugs.md))
 [StrykerJS](https://stryker-mutator.io/) puts one small bug at a time into the rules for rewards, XP, dates, saves and ranks, and runs their tests.
-- **Run it:** `scripts/planted-bugs.sh`, or with `<file>…`. `before-push.sh` runs the listed files whose code or tests changed; GitHub runs all, in 5 minutes at most: trim before adding more.
+- **Run it:** `scripts/planted-bugs.sh`, or with `<file>…`. `before-push.sh` runs the listed files whose code or tests changed; GitHub runs all; the limit is 5 minutes: trim before adding more.
 - **Which files:** the list at the top of the script, each with its floor. A new rule file joins it. Only the file’s own tests count.
 - **Read it:** each file ends `ok` or `LOW`; each `[Survived]` shows the line before (`-`) and with the bug (`+`).
 - **A survivor,** a bug no test noticed, is a missing test (write one for what a player would notice) or a change that makes no difference (leave it). Never lower a floor to get green. An error counts as missed, and an `Ignored` one fails the run.
@@ -137,12 +137,12 @@ The lead runs no suite again.
 - **Push once a round,** with `scripts/places.sh push <pr>`: all findings of a review or a play in one push, docs in before the review. Take `dev` in only for a conflict, or when another piece touched the same files or interfaces.
 - **Browser tests of a code change:** `npx playwright test --only-changed=origin/dev --trace off`, and the area’s specs (`npx playwright test tests/e2e/<area>*.spec.ts --trace off`). The shell, routing or shared UI: also `--project=phone` whole, and `tests/e2e/accessibility.spec.ts --project=desktop`.
 - **Every browser run:** `CHROMIUM_HEADLESS_SHELL=playwright` in front, for GitHub’s own version; never `playwright install`. A test that counts colors hides the words first (#1700).
-- **A machine has three lanes:** `flock <lock> npx playwright test …` with `/tmp/waymark-e2e.lock`, `-e2e-2.lock` or `-e2e-3.lock` and the `E2E_PORT` from the brief, two workers at most. `@timing` only while the other lanes are idle.
+- **A machine has three lanes:** `flock <lock> npx playwright test …` with `/tmp/waymark-e2e.lock`, `/tmp/waymark-e2e-2.lock` or `/tmp/waymark-e2e-3.lock`: the lane and `E2E_PORT` from the brief, two workers at most. `@timing` only while the other lanes are idle.
 - **A screen restyled:** look at it at 320 and 375 px and with larger text. Before rewriting a style sheet, list its media queries and `overflow-wrap` rules and keep them. Before changing a shared part’s `display`, look at each button with elements inside. Grep a new global class name in `welcome/`. A spec that sets a phone width goes on `PHONE_SPECS`. Pictures from a copied tree: compare it with the tree first.
 - **A screen changed:** `bash scripts/rough-hands.sh <screen>…` tries double taps and held Enters (names in `tests/e2e/screens.ts`). It replaces no test, review or play.
 - **The full check’s sweep** (#979): `SWEEP=1 npx playwright test sweep.spec --project=desktop --workers=1 --trace off`, then `SWEEP=report` with the same `SWEEP_SCREENS` and `SWEEP_SIZES`, no `--shard`. Delete `reports/sweep/` first.
 - **A full vitest run** only to find a failure of GitHub’s that the test file alone doesn’t show: `flock /tmp/waymark-vitest.lock npx vitest run --maxWorkers=2`, in the background.
-- **Never call a red result a flake.** Reproduce it, find the cause and fix that (`--trace on` for the failing test only). One that fails only under load is also run alone, both results go in the report, and its cause is still looked for. Two were seen once without a cause, the last chest’s Collect in `hud.spec.ts` (#646) and the load budget’s `@timing` test: back again, each is a task of its own.
+- **Never call a red result a flake.** Reproduce it, find the cause and fix that (`--trace on` for the failing test only). One that fails on a busy machine is also run alone, and both results go in the report; one that fails only under load still needs its cause found. Two were seen once without a cause, the last chest’s Collect in `hud.spec.ts` (#646) and the load budget’s `@timing` test: back again, each is a task of its own.
 - **A bug fix starts with a test that fails without it.** Tests are deterministic and test behavior.
 - **Database tests** start with `preparedDatabase()` (`supabase/tests/database.ts`), a copy of one prepared database; only `schema.test.ts` builds from nothing.
 - **Not in CI:** the drawing of places and people ([art/README](../../art/README.md); tests check that none is older than its scripts), and `npm run coverage`, a report, not a gate.
