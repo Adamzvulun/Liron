@@ -42,8 +42,10 @@ const tooMany = (count: number) =>
       'Only Adam raises the number.';
 
 // A `test.skip`, or an early `return`, for everything but the phone.
-const OFF_PHONE =
-  /test\.skip\([^;]*?(!\s*(isMobile|hasTouch|onPhone\(\)|phone\b)|project\.name\s*(!==\s*'phone'|===\s*'desktop'))|if\s*\(\s*!\s*(isMobile|hasTouch|onPhone\(\)|phone)\s*\)\s*return\b/;
+const NOT_PHONE = String.raw`(!\s*(isMobile|hasTouch|onPhone\(\)|phone\b)|project\.name\s*(!==\s*'phone'|===\s*'desktop'))`;
+const OFF_PHONE = new RegExp(
+  String.raw`test\.skip\([^;]*?${NOT_PHONE}|if\s*\([^;{]*?${NOT_PHONE}[^;{]*?\)\s*\{?\s*return\b`,
+);
 
 /**
  * The lines of the tests that skip off the phone: in the test, or in a `test.skip` or
@@ -176,6 +178,9 @@ describe('the checks themselves', () => {
   it.each([
     "test('a', async () => { test.skip(!hasTouch, 'a finger'); });",
     "test('a', async () => { if (!isMobile) return; });",
+    "test('a', async () => { if (!isMobile) { return; } });",
+    "test('a', async () => { if (info.project.name !== 'phone') return; });",
+    "test('a', async () => { if (info.project.name === 'desktop') return; });",
     "test('a', async () => { test.skip(!isMobile, 'a finger'); });",
     "test('a', async () => { test.skip(!onPhone(), 'a finger'); });",
     "test('a', async () => { test.skip(info.project.name !== 'phone', 'a finger'); });",
@@ -191,6 +196,7 @@ describe('the checks themselves', () => {
   it.each([
     "test('a', async () => { test.skip(isMobile, 'no keyboard on the phone'); });",
     "test('a', async () => { test.skip(onPhone(), 'a mouse'); });",
+    "test('a', async () => { if (info.project.name === 'phone') return; });",
     "test('a', async () => { test.skip(info.project.name !== 'desktop', 'sets its own size'); });",
     "test('a', async ({ page }) => { await page.setViewportSize({ width: 320, height: 640 }); });",
     "test('b', () => { test.skip(!isMobile); });\ntest('a', f);",
