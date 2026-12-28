@@ -477,6 +477,30 @@
   }
 }
 
+/* A window a few lines high (#1700): the line takes the coziness line's place, under the top
+   buttons, and scrolls past what still doesn't fit. Beside a warning it has the strip. */
+@container (max-height: 17em) {
+  .corner:not(:has(.corner__failed, :where(.corner__foot--upright) > .first-visit))
+    .corner__bar:has(.corner__said:not(:empty))
+    .room-cozy__line:not(.corner__sample) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .corner:not(:has(.corner__failed, :where(.corner__foot--upright) > .first-visit))
+    .corner__said:not(:empty) {
+    position: static;
+    margin: 0;
+    max-height: max(100cqh - 9.5em, 3.25em);
+    overflow-y: auto;
+    pointer-events: auto;
+  }
+}
+
 /* Smaller still, as a short phone held upright at twice the text: it gives way to the buttons
    too. Sideways it has its place in the row. */
 @media (max-aspect-ratio: 1/1) {

@@ -1,7 +1,10 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { reportError } from './errorReport.ts';
+import { notLoaded } from './lazyAgain.tsx';
+import { guardTap } from './player/useDialogFocus.ts';
 import { PlacePicture } from './places/PlacePicture.tsx';
 import { BackLink } from './ui/BackLink.tsx';
+import { Button } from './ui/Button.tsx';
 import { Reload } from './ui/Reload.tsx';
 import { reloadIfStale } from './staleTab.ts';
 
@@ -16,12 +19,13 @@ export class ErrorBoundary extends Component<
     /** The app is still running around it, so the player can go on inside it. */
     inApp?: boolean;
   },
-  { failed: boolean }
+  { failed: boolean; unfetched?: boolean }
 > {
-  state = { failed: false };
+  state: { failed: boolean; unfetched?: boolean } = { failed: false };
 
-  static getDerivedStateFromError() {
-    return { failed: true };
+  static getDerivedStateFromError(error: Error) {
+    // Online, a file that didn’t come is as any crash: a tab left open across a release, say.
+    return { failed: true, unfetched: notLoaded.has(error) && !navigator.onLine };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
@@ -32,6 +36,29 @@ export class ErrorBoundary extends Component<
 
   render() {
     if (!this.state.failed) return this.props.children;
+    // Offline, a page’s code can’t arrive: the app is whole, so it goes back and asks again (#1414).
+    if (this.state.unfetched && this.props.inApp)
+      return (
+        <main className="place-screen" data-ground="cobble" role="alert">
+          <BackLink href="/">← Back to the square</BackLink>
+          <PlacePicture place="gate" />
+          <h1 className="place-screen__title wood-board" tabIndex={-1} ref={(h) => h?.focus()}>
+            This page didn’t load
+          </h1>
+          <p className="place-screen__soon wood-board">
+            Check your connection, then try again.{' '}
+            <Button
+              kind="plain"
+              onClick={() => {
+                guardTap();
+                this.setState({ failed: false });
+              }}
+            >
+              Try again
+            </Button>
+          </p>
+        </main>
+      );
     return (
       <main className="place-screen behind-window" data-ground="cobble" role="alert">
         <PlacePicture place="gate" />

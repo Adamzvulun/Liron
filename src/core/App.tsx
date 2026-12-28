@@ -30,6 +30,8 @@ import { MessageForm } from './messages/MessageForm.tsx';
 import { MessageIcon } from './messages/MessageIcon.tsx';
 import { ErrorBoundary, PlaceBoundary, QuietBoundary } from './ErrorBoundary.tsx';
 import { Link } from './Link.tsx';
+import { lazyAgain } from './lazyAgain.tsx';
+import { loadAgain } from './loadAgain.ts';
 import { navigate, useHistoryState, usePath } from './router.ts';
 import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
@@ -107,22 +109,24 @@ if (nobodyIn) loadGateScreens().catch(() => {});
 
 const Welcome = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.Welcome })));
 const PlaceCard = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.PlaceCard })));
-const Guidebook = lazy(() =>
-  import('./guide/Guidebook.tsx').then((m) => ({ default: m.Guidebook })),
-);
+// The pages behind an ErrorBoundary: asked for again after a lost connection (#1414).
+const guidebookPart = loadAgain(() => import('./guide/Guidebook.tsx'), true);
+const Guidebook = lazyAgain(() => guidebookPart().then((m) => m.Guidebook));
 // With what its last rows call (#500): your data as a file, and deleting the account.
-const SettingsPage = lazy(() =>
-  Promise.all([import('./player/Settings.tsx'), import('./account/account.ts')]).then(([m, a]) => {
+const settingsPart = loadAgain(() => import('./player/Settings.tsx'), true);
+const accountPart = loadAgain(() => import('./account/account.ts'));
+const SettingsPage = lazyAgain(() =>
+  Promise.all([settingsPart(), accountPart()]).then(([m, a]) => {
     const account = supabase ? a.supabaseAccount(supabase) : undefined;
-    return {
-      default: (props: Parameters<typeof m.SettingsPage>[0]) => (
-        <m.SettingsPage account={account} {...props} />
-      ),
-    };
+    return (props: Parameters<typeof m.SettingsPage>[0]) => (
+      <m.SettingsPage account={account} {...props} />
+    );
   }),
 );
-const WhatsNew = lazy(() => import('./news/WhatsNew.tsx').then((m) => ({ default: m.WhatsNew })));
-const Admin = lazy(() => import('./admin/Admin.tsx').then((m) => ({ default: m.Admin })));
+const newsPart = loadAgain(() => import('./news/WhatsNew.tsx'), true);
+const WhatsNew = lazyAgain(() => newsPart().then((m) => m.WhatsNew));
+const adminPart = loadAgain(() => import('./admin/Admin.tsx'), true);
+const Admin = lazyAgain(() => adminPart().then((m) => m.Admin));
 const Introduce = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.Introduce })));
 const FirstPage = lazy(() =>
   import('./player/FirstPage.tsx').then((m) => ({ default: m.FirstPage })),

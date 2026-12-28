@@ -1,11 +1,12 @@
 import type { Locator, Page } from '@playwright/test';
 import { pixels } from './contrast.ts';
-import { button, diamonds, said } from './decorating.ts';
-import { expect, lineEndsSoon, test } from './fixtures.ts';
+import { button, diamonds, lift, said, stands, steppedBack, tapCell } from './decorating.ts';
+import { cantKeep } from './cant-keep.ts';
+import { expect, expectCrash, lineEndsSoon, test } from './fixtures.ts';
 import { deckWord, friendCard, GUIDE_SAID, signedIn } from './fake-supabase.ts';
 import corePack from '../../content/arabic/core-words.json' with { type: 'json' };
 import { arabicSeed } from '../../src/subjects/arabic/road.ts';
-import { STARTER } from '../../src/core/home/layout.ts';
+import { STARTER, type Layout } from '../../src/core/home/layout.ts';
 
 // What the plays and reviews of the square (#1651) and the house (#1632) left (#1700).
 // Written before the code.
@@ -775,3 +776,384 @@ for (const size of ['as it comes', '320x568'] as const) {
     });
   });
 }
+
+// ------------------------------------------------------------- 10: the house’s line at the foot
+
+/** The top buttons the line lies under, and whether it runs out of the window. */
+const lineCovered = (page: Page) =>
+  page.evaluate(() => {
+    const line = document.querySelector('.corner__said')?.getBoundingClientRect();
+    if (!line || line.height < 16) return ['no line'];
+    const tops = document.querySelectorAll(
+      '.corner__ways > *, .corner__things > button, .corner > .message-icon',
+    );
+    const under = [...tops].flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      const wide = Math.min(r.right, line.right) - Math.max(r.left, line.left);
+      const high = Math.min(r.bottom, line.bottom) - Math.max(r.top, line.top);
+      return r.width > 0 && wide > 1 && high > 1
+        ? [`${el.textContent?.trim() || 'messages'}: ${Math.round(high)}px`]
+        : [];
+    });
+    return line.top < -1 || line.bottom > innerHeight + 1 ? [...under, 'out of the window'] : under;
+  });
+
+/** Under no button, and every line of it can be read. */
+async function lineWhole(page: Page) {
+  await expect.poll(() => lineCovered(page), 'the line under').toEqual([]);
+  await page.addStyleTag({ content: '.corner__said, .corner__said * { pointer-events: auto }' });
+  await expect.poll(() => unreadable(page, '.corner__said', '.corner__said')).toEqual([]);
+}
+
+const figureIn = (page: Page) =>
+  expect(page.locator('.corner__scene [data-part="legL"]').first()).toBeVisible();
+
+test('at 320x568, 200% text, two failures at once are said under no button (#1700, 10)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'a small phone');
+  await signedIn(page, [], [], null, [], { home: STARTER });
+  await page.route('**/rest/v1/rpc/my_home', (r) =>
+    r.request().postData()?.includes('roof') ? r.fulfill({ status: 500, json: {} }) : r.fallback(),
+  );
+  let fail: (() => void) | undefined;
+  await page.route('**/rest/v1/rpc/save_home', async (r) => {
+    await new Promise<void>((done) => (fail = done));
+    await r.fulfill({ status: 500, json: { message: 'down' } });
+  });
+  await page.goto('/house');
+  await button(page, 'Decorate').click();
+  await lift(page, isMobile, STARTER, 'home:chest');
+  await tapCell(page, isMobile, [6, 7]);
+  await button(page, 'Done').click();
+  // Out of Decorate while the save is on its way.
+  await expect(button(page, 'Saving…')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator('.deco__say')).toContainText('is still being saved');
+  await steppedBack(page);
+  await page.goBack();
+  await expect(button(page, 'Decorate')).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await doubledText(page);
+  await expect.poll(() => fail !== undefined).toBe(true);
+  fail?.();
+  const line = page.locator('.corner__said');
+  await expect(line).toContainText('couldn’t be saved');
+  await expect(line).toContainText('Couldn’t read your roof');
+  await lineWhole(page);
+});
+
+for (const [width, height, what] of [
+  [320, 180, 'the roof just opened'],
+  [640, 180, 'the roof unread'],
+] as const)
+  test(`in a ${width}x${height} window, ${what} is said under no button (#1700, 10)`, async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(!isMobile, 'a phone’s window');
+    await page.setViewportSize({ width, height });
+    await signedIn(page, [], [], null, [], { home: STARTER, gems: 20 });
+    const opening = what === 'the roof just opened';
+    if (!opening)
+      await page.route('**/rest/v1/rpc/my_home', (r) =>
+        r.request().postData()?.includes('roof')
+          ? r.fulfill({ status: 500, json: {} })
+          : r.fallback(),
+      );
+    await page.goto('/house');
+    await figureIn(page);
+    if (opening) {
+      await button(page, 'The roof…').click();
+      await button(page, 'Open the roof for 15 gems').click();
+    }
+    await expect(page.locator('.corner__said')).toContainText(
+      opening ? 'The roof is yours.' : 'Couldn’t read your roof.',
+    );
+    await lineWhole(page);
+  });
+
+// ---------------------------------------------------------- 16: the Market’s first-visit card
+
+async function marketCard(page: Page, width: number, height: number) {
+  await page.setViewportSize({ width, height });
+  await doubledText(page);
+  await signedIn(page, [], [], played, [], {
+    guideSeen: GUIDE_SAID.filter((s) => s !== 'card:market'),
+  });
+  await page.goto('/market');
+  const card = page.locator('.first-visit');
+  await expect(card.getByRole('button', { name: 'Got it' })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  return card;
+}
+
+for (const [width, height] of [
+  [1280, 600],
+  [1366, 560],
+] as const)
+  test(`at ${width}x${height}, 200% text, the Market’s card has no scrollbar (#1700, 16)`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'a computer’s window');
+    const card = await marketCard(page, width, height);
+    /** How far the card can be scrolled, in px: a scrollbar shows for any. */
+    await expect
+      .poll(() =>
+        card.evaluate((c) =>
+          /auto|scroll/.test(getComputedStyle(c).overflowY) ? c.scrollHeight - c.clientHeight : 0,
+        ),
+      )
+      .toBe(0);
+    const got = card.getByRole('button', { name: 'Got it' });
+    await expect(got).toBeInViewport({ ratio: 0.99 });
+    await got.click();
+    await expect(card).toHaveCount(0);
+  });
+
+test('at 320x568, 200% text, no speck of a letter shows under “Got it” (#1700, 16)', async ({
+  page,
+}) => {
+  test.skip(!onPhone(), 'a small phone');
+  const card = await marketCard(page, 320, 568);
+  // A px at a time, over two rounds of the screen’s 8 px (2.625 to a px): a speck is one dot high.
+  for (let at = 0; at < 16; at++) {
+    const strip = await card.evaluate((c, at) => {
+      c.scrollTop = at;
+      const got = (c.querySelector('button') as HTMLElement).getBoundingClientRect();
+      const inner =
+        c.getBoundingClientRect().bottom - parseFloat(getComputedStyle(c).borderBottomWidth);
+      const words = (c.querySelector('.first-visit__text') as HTMLElement).getBoundingClientRect();
+      return { x: words.left, y: got.bottom + 1, width: words.width, height: inner - got.bottom };
+    }, at);
+    const { data } = await pixels(card, strip);
+    // Cream letters on the dark board.
+    expect(data.filter((v, i) => i % 4 === 1 && v > 90).length, `scrolled ${at}px`).toBe(0);
+  }
+});
+
+// ---------------------------------------------------- 6: a save that lands, its answer lost
+
+/** What a line says when the player can’t be told either way. */
+const MAY = /\bmay\b.*\b(saved|gone through)\b/i;
+
+/** A room with the chest moved, its save one press away; the first save lands, unanswered. */
+async function savingToSilence(page: Page, mobile: boolean) {
+  const account = { home: STARTER as Layout };
+  await signedIn(page, [], [], null, [], account);
+  let lost = false;
+  const room = { readAgain: false };
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route('**/rest/v1/rpc/save_home', async (route) => {
+    if (lost) return route.fallback();
+    lost = true;
+    account.home = (route.request().postDataJSON() as { p_layout: Layout }).p_layout;
+    await held;
+    await route.abort('connectionreset');
+    page.on('response', (r) => {
+      if (r.url().endsWith('/rpc/my_home')) room.readAgain = true;
+    });
+  });
+  await page.goto('/house');
+  await button(page, 'Decorate').click();
+  await lift(page, mobile, STARTER, 'home:chest');
+  await tapCell(page, mobile, [6, 7]);
+  await button(page, 'Done').click();
+  await expect(button(page, 'Saving…')).toBeVisible();
+  return { room, answer };
+}
+
+test('a room saved with its answer lost isn’t shown as the old one (#1700, 6)', async ({
+  page,
+  isMobile,
+}) => {
+  const { room, answer } = await savingToSilence(page, isMobile);
+  answer();
+  const line = page.locator('.deco__say, .corner__said').first();
+  // Either the room is read again, or the player is told it may have been saved.
+  await expect
+    .poll(async () => (room.readAgain ? 'read again' : await line.textContent()))
+    .toMatch(new RegExp(`read again|${MAY.source}`, 'i'));
+  await expect(page.getByText('Couldn’t save your room')).toHaveCount(0);
+  const done = button(page, 'Done');
+  if (room.readAgain) {
+    if (await done.isVisible()) await button(page, 'Cancel').click();
+  } else if (await done.isVisible()) await done.click();
+  await expect(button(page, 'Decorate')).toBeVisible();
+  await stands(page, 'home:chest', [6, 6]);
+  await page.reload();
+  await stands(page, 'home:chest', [6, 6]);
+});
+
+test('nor is one whose Decorate was left before the answer was lost (#1700, 6)', async ({
+  page,
+  isMobile,
+}) => {
+  const { room, answer } = await savingToSilence(page, isMobile);
+  await page.goBack();
+  await expect(page.locator('.deco__say')).toContainText('is still being saved');
+  await steppedBack(page);
+  await page.goBack();
+  await expect(button(page, 'Decorate')).toBeVisible();
+  answer();
+  await expect
+    .poll(async () =>
+      room.readAgain ? 'read again' : await page.locator('.corner__said').textContent(),
+    )
+    .toMatch(new RegExp(`read again|${MAY.source}`, 'i'));
+  await expect(page.getByText('couldn’t be saved')).toHaveCount(0);
+  if (room.readAgain) await stands(page, 'home:chest', [6, 6]);
+});
+
+// ------------------------------------------- #1700’s comment: words that grow, and stay clear
+
+const fontSize = (at: Locator) => at.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+
+test('the first page’s story and Nour’s welcome grow with the browser’s text (#1700)', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], null, [], { firstPage: true, guideSeen: [] });
+  const cdp = await page.context().newCDPSession(page);
+  const text = (standard: number) =>
+    cdp.send('Page.setFontSizes', { fontSizes: { standard } }).then(() => undefined);
+  await page.goto('/');
+  const first = page.getByRole('dialog', { name: 'Waymark' });
+  const story = first.locator('.firstpage__text').first();
+  await expect(story).toBeVisible();
+  const small = await fontSize(story);
+  await text(32);
+  // WCAG 1.4.4: words reach twice their size (a little under for rounding).
+  await expect.soft.poll(() => fontSize(story), 'the story at 200%').toBeGreaterThan(small * 1.9);
+  await text(16);
+  await first.getByRole('button').last().click();
+  const speech = page.locator('.guide [role="status"]');
+  await expect(speech).toBeVisible();
+  // On a computer her speech already grows.
+  if (!onPhone()) return;
+  const before = await fontSize(speech);
+  await text(32);
+  await expect.poll(() => fontSize(speech), 'Nour’s words at 200%').toBeGreaterThan(before * 1.9);
+  await expect.poll(() => unreadable(page, '.guide', '.guide [role="status"]')).toEqual([]);
+  await page.getByRole('button', { name: 'Show me around' }).click();
+});
+
+for (const [width, height, font] of [
+  [640, 360, 32],
+  [667, 375, 32],
+  [568, 320, 28],
+] as const)
+  test(`at ${width}x${height}, ${font}px text, Nour’s card leaves the records warning clear (#1700)`, async ({
+    page,
+  }) => {
+    test.skip(!onPhone(), 'a phone held sideways');
+    await page.setViewportSize({ width, height });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: font } });
+    await signedIn(page, [], [], played, [], {
+      guideSeen: GUIDE_SAID.filter((s) => s !== 'welcome'),
+    });
+    await page.route('**/rest/v1/subject_progress*', (r) =>
+      r.fulfill({ status: 500, json: { message: 'down' } }),
+    );
+    await page.goto('/');
+    const warning = page.getByRole('alert').filter({ hasText: 'Your records couldn’t be read' });
+    await expect(warning).toBeVisible();
+    const card = page.locator('.guide');
+    await expect(card.getByRole('button', { name: 'Show me around' })).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    // Its words and “Reload” lie under nothing.
+    const words = '.square-next .hall-next__line';
+    await expect.poll(() => unreadable(page, words, words)).toEqual([]);
+    await warning.getByRole('button', { name: 'Reload' }).click({ trial: true, timeout: 3000 });
+    // And Nour can still be read and answered.
+    await expect.poll(() => unreadable(page, '.guide', '.guide [role="status"]')).toEqual([]);
+    await card.getByRole('button', { name: 'Show me around' }).click();
+    await expect(warning).toBeVisible();
+  });
+
+// ------------------------------------------------------------- #1414: Settings while offline
+
+const settingsTitle = (page: Page) => page.getByRole('heading', { level: 1, name: 'Settings' });
+const gear = (page: Page) => page.getByRole('link', { name: 'Settings', exact: true });
+
+/** The square, then the gear with no connection: Settings, or words that name the connection. */
+async function settingsOffline(page: Page) {
+  await page.context().setOffline(true);
+  await gear(page).click();
+  await expect(page).toHaveURL(/\/settings/);
+  const why = page.getByText(/connection|offline/i);
+  await expect(settingsTitle(page).or(why).first()).toBeVisible();
+  await expect(page.getByText('Something went wrong')).toHaveCount(0);
+}
+
+/** Back online, by the button offered, if Settings hasn’t opened by itself. */
+async function onlineAgain(page: Page) {
+  await page.context().setOffline(false);
+  const again = page.getByRole('button', { name: /^(Try again|Reload)$/ });
+  await expect(settingsTitle(page).or(again).first()).toBeVisible();
+  if (await again.isVisible()) await again.click();
+  await expect(settingsTitle(page)).toBeVisible();
+  await expect(page.getByRole('button', { name: /sign out/i }).first()).toBeVisible();
+}
+
+async function onSquare(page: Page) {
+  await signedIn(page, [], [], played);
+  await page.goto('/');
+  await squareDrawn(page);
+  await expect(gear(page)).toBeVisible();
+}
+
+test('Settings offline says it is the connection, and opens once it is back (#1414)', async ({
+  page,
+}) => {
+  expectCrash();
+  await onSquare(page);
+  await settingsOffline(page);
+  await onlineAgain(page);
+});
+
+test('the way back from it stays in the app while offline, again and again (#1414)', async ({
+  page,
+}) => {
+  expectCrash();
+  await onSquare(page);
+  for (let i = 0; i < 2; i++) {
+    await settingsOffline(page);
+    const name = /back to the square/i;
+    await page.getByRole('link', { name }).or(page.getByRole('button', { name })).first().click();
+    await expect(gear(page)).toBeVisible();
+  }
+  await page.context().setOffline(false);
+  await gear(page).click();
+  await expect(settingsTitle(page)).toBeVisible();
+});
+
+test('with a round unsaved, Settings opens once online and the round is kept (#1414)', async ({
+  page,
+}) => {
+  expectCrash();
+  // Held by the page alone, as where the device can’t keep it (#1698): a reload would lose it.
+  await cantKeep(page);
+  await page.addInitScript(() => {
+    AudioContext.prototype.createOscillator = () => {
+      throw new Error('no sound in this test');
+    };
+  });
+  await signedIn(page, [], [], played);
+  await page.route('**/rest/v1/rpc/save_session_on', (r) => r.abort());
+  await page.goto('/signal-tower?open=koch&run=short');
+  const sent = page.waitForRequest('**/rpc/save_session_on', { timeout: 20_000 });
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await sent;
+  await page.evaluate(() => {
+    Object.assign(window, { stayed: true });
+    history.pushState(null, '', '/');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  await expect(gear(page)).toBeVisible();
+  await settingsOffline(page);
+  await onlineAgain(page);
+  expect(await page.evaluate(() => 'stayed' in window), 'the page wasn’t loaded afresh').toBe(true);
+});
