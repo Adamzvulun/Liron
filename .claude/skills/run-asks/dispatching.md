@@ -2,7 +2,7 @@
 
 You run the work, never build ([Who hears what](SKILL.md#who-hears-what)). Handle messages together, except a red `dev`, a release and a question for Adam. Keep what only you know current in your issue's `Next`.
 
-**The release plan** is issue #1508, and `release-planner` owns it: nobody else changes it. Run it, with what is new in one message, after a plan lands, after a release, and when a piece must change release. Its question for Adam goes to him by way of the front desk. Tell a session when its piece changes release.
+**The release plan** is issue #1508, and `release-planner` owns it: nobody else changes it. Run it, with what is new in one message, after a plan lands, after a release, and when a row's time can't hold. Its question for Adam goes to him by way of the front desk. Tell a session when its piece changes release.
 
 **Changes to our own workflow go in as one batch a week** (Adam, 2026-12-28; from the day the list of #1815 is in), each naming the number it should move; the next week's numbers decide if it stays. Only a red `dev`, a broken guard or a safety fault goes before. One that loosens a rule or a check waits for Adam.
 

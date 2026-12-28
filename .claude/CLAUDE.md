@@ -16,7 +16,7 @@ All follow this file. The steps, and who is told what, are in the skill `run-ask
 
 - **Save it first.** Anything Adam asks for that isn't answered on the spot becomes a GitHub issue labeled `ask`, in his own words, before anything else. Tell him its place in line and go back to the work in hand.
 - **Oldest first, always.** Only Adam moves one up. `scripts/asks.sh front` says which is next. One that waits for him is passed over and gets its place back when he answers. Start nothing he didn't ask for. What he parked, he raises.
-- **Planned before built** (Adam: "that's the whole point"). Soon after it is saved, whatever its place in line, an ask gets a one-page plan: what the player will see, 5 to 10 checks that prove it, what is left out, and its issues. Until then it has no release, and a hook refuses a builder.
+- **Planned before built** (Adam: "that's the whole point"). Soon after it is saved, whatever its place in line, an ask gets a one-page plan: what the player will see, 5 to 10 checks that prove it, what is left out, and its issues. Until then it has no release time, and a hook refuses a builder.
 - **He needn't be there.** Research and plan it, then in its turn build it and take it to `dev`. Decide as he would, take what can be undone, and list each choice in the ask under *Decided for you*. "Grill me" brings 3 to 7 questions first, each with a recommendation. "Plan only" stops after the plan.
 - **Nothing is dropped quietly.** Ordering is not cutting. Before a plan is final, tick off each thing in his words.
 - **Report in plain words,** short, with pictures or a link to try. Say what was skipped or not checked.
@@ -42,7 +42,7 @@ A step he must do himself is checked against today's code and pages first, then 
 | `builder` | code with its tests; one per issue that can start | sonnet |
 | `tester` | the player's journeys, written before the code, played in the real app | sonnet |
 | `reviewer` | the gate: every change, with fresh eyes | sonnet |
-| `release-planner` | what goes in which release, and in what order ([the plan](https://github.com/Adamzvulun/Liron/issues/1508)); the dispatcher runs it | sonnet |
+| `release-planner` | what goes in which release, and by when ([the plan](https://github.com/Adamzvulun/Liron/issues/1508)); the dispatcher runs it | sonnet |
 | `fact-checker` | tests whether a new chat has its facts right: twenty questions, then the score | sonnet |
 | `judge` | judges blind, in threes, whether the workflow and its economy get better ([the ask](https://github.com/Adamzvulun/Liron/issues/1719)) | sonnet |
 
