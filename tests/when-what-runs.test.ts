@@ -112,6 +112,7 @@ describe('which changes can reach the app', () => {
     'tests/support/helper.ts',
     'scripts/changed-specs.sh',
     'scripts/browser-scope.sh',
+    'scripts/draft-was-green.sh',
     'scripts/red-then-green.ts',
     '.github/workflows/ci.yml',
     'scripts/first-load.ts',

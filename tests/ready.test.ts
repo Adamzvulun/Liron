@@ -346,6 +346,12 @@ exec ${real} "$@"`,
     });
   });
 
+  // A draft into another base ends in another name (#1816): it is waited for and judged the same.
+  it('refuses a red draft run of a draft into another base, without waiting it out', () => {
+    checks(['draft checks (not into dev)', 'failure']);
+    expect(ready()).toEqual(refused('not green: failure'));
+  });
+
   it('takes no place for a draft it refuses', () => {
     checks(['draft checks', 'failure']);
     expect(ready()).toEqual(refused('not green'));
