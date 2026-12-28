@@ -86,6 +86,8 @@ Taking over a piece, look for `claude/backup-<name>` first. If the branch lacks 
 6. **The next ask:** compacted twice, do 3. Otherwise `scripts/asks.sh front`, `claim <n>`, and only then tell the dispatcher. Refused: another session has it, so stop.
 7. **Writing a release’s notes:** while they are open, `merge-when-green.sh` holds [pieces for players](../../../docs/process/CI.md#a-red-check-blocks-merging); list those the release still takes on a line `Lands before: #…` in the notes’ pull request. Open it first, as a draft with the new version: that starts the hold.
 
+**Waiting for another chat:** when every piece left does, write `- **Rests until:** YYYY-MM-DD HH:MM UTC, for <what>` in your ask or part, at most 55 minutes ahead, set your check-in for then (`send_later`, 55 minutes) and stop. Still waiting then, write a new time and set a new one; take the line out when you go on.
+
 **`dev` is red:** nobody merges. The session with the first merge in the red checkpoint repairs it within [the 30 minutes](../../../docs/process/CI.md#the-checkpoint-on-dev-1109) and at once tells the dispatcher, which tells the others.
 
 ## Replace the front desk or the dispatcher

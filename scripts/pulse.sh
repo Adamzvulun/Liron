@@ -13,7 +13,8 @@
 #           too: a lead that ended in an API error, or took no step for over 40 minutes with no agent
 #           at work and a piece FORGOT, or none PAUSED or waiting. Quiet so long while a piece waits:
 #           not STUCK, a line says to look at the chat. While anyone stands in line, a piece not
-#           started doesn't count here: a chat starts nothing then.
+#           started doesn't count here: a chat starts nothing then. While the chat's own ask or part
+#           says it `Rests until` a time (asks.sh's REST), its lead's quiet is explained: neither is said.
 #   watch   for the dispatcher, in the background: ends with the report when something is newly wrong
 #           with a chat on two sends in a row, when dev's checkpoint is red, or when it can't look
 #           (three times in a row). STUCK, SILENT, FORGOT, OVER and a red dev again each hour they last.
@@ -445,7 +446,9 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
       # A lead that waits to be woken is quiet: only with nobody and nothing to wake it has it stopped.
       | (if $p.lead.last == null then null else $at - $p.lead.last end) as $quiet
       # 40 minutes, not 60: watch can take 18 more to tell (two sends about 6 apart, then a look).
-      | ($quiet != null and $quiet > 2400 and $running == 0 and $left != []) as $asleep
+      # "" without a line has no `.until`: null, or the chat would drop out of the report.
+      | (($o.rests | rest(now) | .until?) // null) as $rest
+      | ($quiet != null and $quiet > 2400 and $running == 0 and $left != [] and ($rest == null)) as $asleep
       # While anyone stands in GitHub’s line a chat starts nothing new (run-asks): that is no sign it stopped.
       | [$idle[] | select($w.line == [] or .step != "not started")] as $due
       | ($busy + if $p.lead.error == true then [{kind: "STUCK", who: "lead", step: "ended in an API error",
@@ -470,6 +473,7 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           + ["  lead: " + (if $quiet == null then "last step unknown" else "last step \($quiet | mins) min before the report" end)
               + ({"true": ", ended in an API error", "false": ", no API error"}["\($p.lead.error)"] // ", API error unknown")]
           + [$stuck[].line]
+          + (if $rest then ["  resting until \($rest)"] else [] end)
           # Waiting explains a quiet lead or hides a stopped one: only a look can tell. No item: watch sleeps on.
           + (if $asleep and any($stuck[]; .who == "lead") == false and any($idle[]; .kind == "WAITING")
              then ["  lead quiet for \($quiet | mins) min while its pieces wait: look at the chat"] else [] end)
@@ -586,7 +590,7 @@ look() {
   # Through stdin: these grow past what an argument holds.
   printf '%s\n' "$o" "$open" "$pulse" "$checks" "$refs" "${line:-[]}" | jq -cs --arg login "$owner" --arg dev "$dev" --arg devBranch "$dev_branch" \
     --arg prefix "$branch_prefix" --arg waiting "$ask_label:waiting" \
-    "$PLACES {owners: .[0], open: .[1], pulse: .[2], checks: .[3], refs: .[4], line: .[5], \$login, \$dev, \$devBranch, \$prefix, \$waiting}
+    "$PLACES $REST {owners: .[0], open: .[1], pulse: .[2], checks: .[3], refs: .[4], line: .[5], \$login, \$dev, \$devBranch, \$prefix, \$waiting}
       | {dev: \$dev, chats: ($WHY)}" ||
     die "couldn't work out the reasons"
 }
