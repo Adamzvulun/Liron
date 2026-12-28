@@ -1,4 +1,7 @@
-import { lazy, Suspense, useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { ErrorBoundary } from '../ErrorBoundary.tsx';
+import { lazyAgain } from '../lazyAgain.tsx';
+import { adminPart } from './adminPart.ts';
 import type { MfaClient } from './mfa.ts';
 import type { ServicesSource } from '../services.ts';
 import { guardButtons, guardPage, useDoublePress } from '../player/useDialogFocus.ts';
@@ -7,7 +10,10 @@ import { ADMIN_PATH } from './path.ts';
 import { levelOf, RoomContext, type Room } from './room.ts';
 import './keeper.css';
 
-const Admin = lazy(() => import('./Admin.tsx').then((m) => ({ default: m.Admin })));
+const Admin = lazyAgain(
+  () => adminPart().then((m) => m.Admin),
+  <p className="place__loading">Knocking at the door…</p>,
+);
 
 const FOCUSABLE =
   'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex="0"]';
@@ -118,11 +124,11 @@ export function KeeperSheet({
         </button>
       </div>
       <div className="keeper__body">
-        <Suspense fallback={<p className="place__loading">Knocking at the door…</p>}>
+        <ErrorBoundary inApp within>
           <RoomContext.Provider value={{ atRef, goingRef, asksRef, leave, ask }}>
             <Admin client={client} lost={lost} services={services} />
           </RoomContext.Provider>
-        </Suspense>
+        </ErrorBoundary>
       </div>
     </div>
   );
