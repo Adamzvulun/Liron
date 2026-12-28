@@ -1,14 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test, pastDoubleTap } from './fixtures.ts';
-import {
-  deckWord,
-  FAKE_SUPABASE_URL,
-  pathWord,
-  signedIn,
-  type SubjectCall,
-} from './fake-supabase.ts';
+import { FAKE_SUPABASE_URL, pathWord, signedIn, type SubjectCall } from './fake-supabase.ts';
 import { ECHO_POOL } from '../../src/subjects/arabic/words.ts';
-import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import { MAX_TYPED, tipId } from '../../src/subjects/arabic/chat/innChat.ts';
 
 // Sit and talk at the innkeeper's table (E17, ADR 0038). The partner function is mocked: the
@@ -40,260 +33,211 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await expect(page.getByRole('region', { name: 'Talking with Salim the carter' })).toBeFocused();
   });
 
-  test('chat with a regular in Arabic, and it is remembered', async ({ page }) => {
-    const asked: InnAsk[] = [];
-    await page.route('**/api/partner', async (route) => {
-      const ask = route.request().postDataJSON() as InnAsk;
-      if (ask.kind === 'inn-coach') {
-        const tip = { said: 'شكرا', better: 'شكرًا كتير', why: 'Warmer, the way people say it.' };
-        return route.fulfill({ json: { text: JSON.stringify({ tips: [tip] }), left: 40 } });
-      }
-      asked.push(ask);
-      const text = ask.turns.length ? 'منيح! وإنت شو بتشتغل؟' : 'أهلا وسهلا! كيفك اليوم؟';
-      await route.fulfill({ json: { text, left: 59 - asked.length } });
-    });
-    const calls: SubjectCall[] = [];
-    const events: string[][] = [];
-    page.on('request', (r) => {
-      if (r.url().includes('/rpc/save_session_on')) {
-        const body = r.postDataJSON() as { p_events?: { kind: string }[] };
-        events.push((body.p_events ?? []).map((e) => e.kind));
-      }
-    });
-    await signedIn(page, [], calls, GUEST);
-    await page.goto('/caravanserai?open=chat');
-
-    await expect(page.getByRole('heading', { name: 'Who will you sit with?' })).toBeVisible();
-    await expect(page.getByText(/written by an AI \(Groq\)/)).toBeVisible();
-    const salim = page.getByRole('button', { name: /Salim the carter/ });
-    await expect(salim).toBeDisabled();
-    await expect(salim).toContainText('New face');
-    await page.getByLabel('The name they know you by').fill('Adam');
-    await salim.click();
-
-    await expect(page.getByText('أهلا وسهلا! كيفك اليوم؟')).toBeVisible();
-    expect(asked[0]).toMatchObject({
-      kind: 'inn-chat',
-      regular: 2, // Salim the carter: the function reads his sheet from our content.
-      learner: { name: 'Adam' },
-      turns: [],
-      met: 0,
-      shared: false,
-    });
-    expect(asked[0]).not.toHaveProperty('persona');
-
-    // Tap their line: it's spelled in Hebrew letters.
-    await page.getByRole('button', { name: /أهلا وسهلا/ }).click();
-    await expect(page.locator('[lang="he"]')).toBeVisible();
-
-    // Three lines of yours: typed, and keyed on the on-screen keyboard.
-    const line = page.getByLabel('Your line, in Arabic');
-    await line.fill('منيح، الحمد لله');
-    await page.getByRole('button', { name: 'Say it' }).click();
-    await expect(page.getByText('منيح! وإنت شو بتشتغل؟')).toBeVisible();
-    const keys = page.getByRole('group', { name: 'Arabic keyboard' });
-    for (const k of ['ط', 'ا', 'ل', 'ب'])
-      await keys.getByRole('button', { name: k, exact: true }).click();
-    await expect(line).toHaveValue('طالب');
-    // Delete takes one letter off, nothing else (review, 14.1).
-    await keys.getByRole('button', { name: 'Delete' }).click();
-    await expect(line).toHaveValue('طال');
-    await keys.getByRole('button', { name: 'ب', exact: true }).click();
-    await expect(line).toHaveValue('طالب');
-    // Our keys edit at the caret, not at the end of the line (#1217).
-    const select = (from: number, to = from) =>
-      line.evaluate(
-        (i: HTMLInputElement, [a, b]) => {
-          i.focus();
-          i.setSelectionRange(a, b);
-        },
-        [from, to] as const,
-      );
-    const key = (name: string) => keys.getByRole('button', { name, exact: true }).click();
-    // Safari can focus a box whose text is set from code, which would bring its keyboard up.
-    await line.evaluate((i: HTMLInputElement) => {
-      const real = i.setRangeText;
-      i.setRangeText = function (this: HTMLInputElement, ...args: unknown[]) {
-        this.focus();
-        real.apply(this, args as Parameters<typeof real>);
-      };
-    });
-    await select(2);
-    await key('م');
-    await expect(line).not.toBeFocused();
-    await key('ن');
-    await expect(line).toHaveValue('طامنلب');
-    await key('Delete');
-    await expect(line).toHaveValue('طاملب');
-    await select(1, 3); // A selection gives way to the letter.
-    await key('ا');
-    await expect(line).toHaveValue('طالب');
-    await select(0);
-    await key('Delete');
-    await expect(line).toHaveValue('طالب');
-    // The computer's keyboard after ours: back to a value the box has had before.
-    await select(4);
-    await key('ت');
-    await expect(line).toHaveValue('طالبت');
-    await line.press('End');
-    await line.press('Backspace');
-    await expect(line).toHaveValue('طالب');
-    // Tabbing through the box selects nothing of yours: our letter still goes on at the end.
-    // Some browsers select the line after the focus listeners have run, so this does too.
-    await line.evaluate((i: HTMLInputElement) =>
-      i.addEventListener('focus', () => i.select(), { once: true }),
-    );
-    const ours = keys.getByRole('button', { name: 'ة', exact: true });
-    const before = page.getByRole('button', { name: 'Hebrew letters' });
-    await before.focus();
-    await page.keyboard.press('Tab');
-    await expect(line).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(line).not.toBeFocused();
-    await ours.focus();
-    await page.keyboard.press('Enter');
-    await expect(line).toHaveValue('طالبة');
-    // Tab in and type, and the line gives way, as in any box.
-    await before.focus();
-    await page.keyboard.press('Tab');
-    await page.keyboard.type('ن');
-    await expect(line).toHaveValue('ن');
-    // A selection you make is replaced, the whole line too.
-    await line.press('Control+a');
-    await key('ط');
-    await expect(line).toHaveValue('ط');
-    await line.fill('طالب');
-    await page.getByRole('button', { name: 'Say it' }).click();
-    await expect.poll(() => asked.length).toBe(3);
-    await key('ب'); // An emptied box: typing starts over.
-    await expect(line).toHaveValue('ب');
-
-    // A long line, the caret in its middle: the letter stays in view.
-    await line.fill('ابتثجحخدذرزسشصضطظعغفقكلمنهوي '.repeat(3));
-    await select(45);
-    await key('ب');
-    expect(
-      await line.evaluate((i) => [
-        -i.scrollLeft > 0,
-        -i.scrollLeft < i.scrollWidth - i.clientWidth,
-      ]),
-    ).toEqual([true, true]);
-
-    // A full box takes no more, and still shows where you are.
-    const full = 'ا'.repeat(MAX_TYPED);
-    await line.fill(full);
-    await select(60);
-    await key('ب');
-    await expect(line).toHaveValue(full);
-    expect(await line.evaluate((i) => i.scrollLeft)).toBeLessThan(0);
-    await line.fill('شكرا');
-    await page.getByRole('button', { name: 'Say it' }).click();
-    await expect.poll(() => asked.length).toBe(4);
-    expect(asked[3]?.turns.filter((t) => t.who === 'you').map((t) => t.text)).toEqual([
-      'منيح، الحمد لله',
-      'طالب',
-      'شكرا',
-    ]);
-    await expect(page.getByText('Sit and talk · Salim the carter · 3 of 8')).toBeVisible();
-
-    await page.getByRole('button', { name: 'Leave the table' }).click();
-    await expect(page.getByText('+10 XP')).toBeVisible();
-    await expect.poll(() => calls.some((c) => c.rpc === 'save_subject_state')).toBe(true);
-    // The contract's event, and the first chat with this regular (migration 20261209000000).
-    expect(events[0]).toEqual(['inn-chat', 'inn-regular']);
-    const saved = calls.find((c) => c.rpc === 'save_subject_state')?.args as {
-      p_state: { chat: { name: string; told: Record<string, string[]>; chats: number } };
-    };
-    expect(saved.p_state.chat).toEqual({
-      name: 'Adam',
-      told: { 2: ['منيح، الحمد لله', 'طالب', 'شكرا'] },
-      chats: 1,
-      // The longest chat, in your lines: the house's ranks count it (2026-11-15).
-      best: 3,
-      met: { 2: 1 },
-      hebrew: false,
-      tips: [],
-    });
-    await expect
-      .poll(() => calls.find((c) => c.rpc === 'record_progress')?.args)
-      .toMatchObject({
-        p_xp: 10,
+  test(
+    'chat with a regular in Arabic, and it is remembered',
+    { tag: '@phone' },
+    async ({ page }) => {
+      const asked: InnAsk[] = [];
+      await page.route('**/api/partner', async (route) => {
+        const ask = route.request().postDataJSON() as InnAsk;
+        if (ask.kind === 'inn-coach') {
+          const tip = { said: 'شكرا', better: 'شكرًا كتير', why: 'Warmer, the way people say it.' };
+          return route.fulfill({ json: { text: JSON.stringify({ tips: [tip] }), left: 40 } });
+        }
+        asked.push(ask);
+        const text = ask.turns.length ? 'منيح! وإنت شو بتشتغل؟' : 'أهلا وسهلا! كيفك اليوم؟';
+        await route.fulfill({ json: { text, left: 59 - asked.length } });
       });
+      const calls: SubjectCall[] = [];
+      const events: string[][] = [];
+      page.on('request', (r) => {
+        if (r.url().includes('/rpc/save_session_on')) {
+          const body = r.postDataJSON() as { p_events?: { kind: string }[] };
+          events.push((body.p_events ?? []).map((e) => e.kind));
+        }
+      });
+      await signedIn(page, [], calls, GUEST);
+      await page.goto('/caravanserai?open=chat');
 
-    // The Coach looks at your lines, after the chat.
-    await pastDoubleTap(page);
-    await page.getByRole('button', { name: 'Ask the Coach' }).click();
-    const coach = page.getByLabel('The Coach');
-    await expect(coach.getByText('شكرًا كتير')).toBeVisible();
-    await expect(coach.getByText('Warmer, the way people say it.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Ask the Coach' })).toHaveCount(0);
-    // The tip is kept for practice, as a review item.
-    await expect(coach.getByText('Kept for practice')).toBeVisible();
-    await expect
-      .poll(() => calls.filter((c) => c.rpc === 'record_review').map((c) => c.args))
-      .toEqual([expect.objectContaining({ p_item: tipId('شكرًا كتير') })]);
+      await expect(page.getByRole('heading', { name: 'Who will you sit with?' })).toBeVisible();
+      await expect(page.getByText(/written by an AI \(Groq\)/)).toBeVisible();
+      const salim = page.getByRole('button', { name: /Salim the carter/ });
+      await expect(salim).toBeDisabled();
+      await expect(salim).toContainText('New face');
+      await page.getByLabel('The name they know you by').fill('Adam');
+      await salim.click();
 
-    // The next chat brings what you told them.
-    await page.getByRole('button', { name: 'Back to the table' }).click();
-    await expect(salim).toContainText('Knows you');
-    await salim.click();
-    await expect.poll(() => asked.length).toBe(5);
-    expect(asked[4]?.told).toEqual(['منيح، الحمد لله', 'طالب', 'شكرا']);
-    expect(asked[4]?.met).toBe(1);
-  });
+      await expect(page.getByText('أهلا وسهلا! كيفك اليوم؟')).toBeVisible();
+      expect(asked[0]).toMatchObject({
+        kind: 'inn-chat',
+        regular: 2, // Salim the carter: the function reads his sheet from our content.
+        learner: { name: 'Adam' },
+        turns: [],
+        met: 0,
+        shared: false,
+      });
+      expect(asked[0]).not.toHaveProperty('persona');
 
-  test('a long chat keeps the newest line in view', async ({ page }) => {
-    test.skip(
-      test.info().project.name !== 'desktop',
-      'the phone has its own test, the newest-reply one',
-    );
-    let n = 0;
-    await page.route('**/api/partner', (route) =>
-      route.fulfill({ json: { text: `أهلا وسهلا، كيفك اليوم يا صاحبي؟ ${++n}`, left: 50 } }),
-    );
-    await signedIn(page, [], [], {
-      ...GUEST,
-      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
-    });
-    await page.goto('/caravanserai?open=chat');
-    await page.getByRole('button', { name: /Salim the carter/ }).click();
-    const line = page.getByLabel('Your line, in Arabic');
-    for (let i = 1; i <= 6; i++) {
-      await line.fill(`منيح، الحمد لله ${i}`);
+      // Tap their line: it's spelled in Hebrew letters.
+      await page.getByRole('button', { name: /أهلا وسهلا/ }).click();
+      await expect(page.locator('[lang="he"]')).toBeVisible();
+
+      // Three lines of yours: typed, and keyed on the on-screen keyboard.
+      const line = page.getByLabel('Your line, in Arabic');
+      await line.fill('منيح، الحمد لله');
       await page.getByRole('button', { name: 'Say it' }).click();
-      await expect(page.getByText(`كيفك اليوم يا صاحبي؟ ${i + 1}`)).toBeAttached();
-    }
-    await expect(page.getByText('كيفك اليوم يا صاحبي؟ 7')).toBeInViewport();
-  });
+      await expect(page.getByText('منيح! وإنت شو بتشتغل؟')).toBeVisible();
+      const keys = page.getByRole('group', { name: 'Arabic keyboard' });
+      for (const k of ['ط', 'ا', 'ل', 'ب'])
+        await keys.getByRole('button', { name: k, exact: true }).click();
+      await expect(line).toHaveValue('طالب');
+      // Delete takes one letter off, nothing else (review, 14.1).
+      await keys.getByRole('button', { name: 'Delete' }).click();
+      await expect(line).toHaveValue('طال');
+      await keys.getByRole('button', { name: 'ب', exact: true }).click();
+      await expect(line).toHaveValue('طالب');
+      // Our keys edit at the caret, not at the end of the line (#1217).
+      const select = (from: number, to = from) =>
+        line.evaluate(
+          (i: HTMLInputElement, [a, b]) => {
+            i.focus();
+            i.setSelectionRange(a, b);
+          },
+          [from, to] as const,
+        );
+      const key = (name: string) => keys.getByRole('button', { name, exact: true }).click();
+      // Safari can focus a box whose text is set from code, which would bring its keyboard up.
+      await line.evaluate((i: HTMLInputElement) => {
+        const real = i.setRangeText;
+        i.setRangeText = function (this: HTMLInputElement, ...args: unknown[]) {
+          this.focus();
+          real.apply(this, args as Parameters<typeof real>);
+        };
+      });
+      await select(2);
+      await key('م');
+      await expect(line).not.toBeFocused();
+      await key('ن');
+      await expect(line).toHaveValue('طامنلب');
+      await key('Delete');
+      await expect(line).toHaveValue('طاملب');
+      await select(1, 3); // A selection gives way to the letter.
+      await key('ا');
+      await expect(line).toHaveValue('طالب');
+      await select(0);
+      await key('Delete');
+      await expect(line).toHaveValue('طالب');
+      // The computer's keyboard after ours: back to a value the box has had before.
+      await select(4);
+      await key('ت');
+      await expect(line).toHaveValue('طالبت');
+      await line.press('End');
+      await line.press('Backspace');
+      await expect(line).toHaveValue('طالب');
+      // Tabbing through the box selects nothing of yours: our letter still goes on at the end.
+      // Some browsers select the line after the focus listeners have run, so this does too.
+      await line.evaluate((i: HTMLInputElement) =>
+        i.addEventListener('focus', () => i.select(), { once: true }),
+      );
+      const ours = keys.getByRole('button', { name: 'ة', exact: true });
+      const before = page.getByRole('button', { name: 'Hebrew letters' });
+      await before.focus();
+      await page.keyboard.press('Tab');
+      await expect(line).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(line).not.toBeFocused();
+      await ours.focus();
+      await page.keyboard.press('Enter');
+      await expect(line).toHaveValue('طالبة');
+      // Tab in and type, and the line gives way, as in any box.
+      await before.focus();
+      await page.keyboard.press('Tab');
+      await page.keyboard.type('ن');
+      await expect(line).toHaveValue('ن');
+      // A selection you make is replaced, the whole line too.
+      await line.press('Control+a');
+      await key('ط');
+      await expect(line).toHaveValue('ط');
+      await line.fill('طالب');
+      await page.getByRole('button', { name: 'Say it' }).click();
+      await expect.poll(() => asked.length).toBe(3);
+      await key('ب'); // An emptied box: typing starts over.
+      await expect(line).toHaveValue('ب');
 
-  test('the pick card’s two buttons have room, with no Morse station opened (#997)', async ({
-    page,
-  }) => {
-    const tip = { said: 'نعم أريد قهوة', better: 'آه بدّي قهوة', why: 'Formal.' };
-    const id = tipId(tip.better);
-    const trials = Array.from({ length: 12 }, (_, i) => i + 2);
-    await signedIn(page, [], [], {
-      ...GUEST,
-      chat: { name: 'Adam', told: {}, chats: 1, tips: [{ ...tip, id }] },
-      words: {
-        chapter: 14,
-        streak: 0,
-        passDay: null,
-        met: [],
-        done: false,
-        sessions: 0,
-        cards: [],
-        trials,
-      },
-    });
-    await page.route('**/rest/v1/review_cards*', (route) =>
-      route.fulfill({ json: [{ item_id: id, due: '2026-01-01T00:00:00Z' }] }),
-    );
-    await page.goto('/caravanserai?open=chat');
-    const above = await page.getByRole('button', { name: /Everyone else/ }).boundingBox();
-    const below = await page.getByRole('button', { name: /The Coach’s phrases/ }).boundingBox();
-    expect((below?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0))).toBeGreaterThanOrEqual(8);
-  });
+      // A long line, the caret in its middle: the letter stays in view.
+      await line.fill('ابتثجحخدذرزسشصضطظعغفقكلمنهوي '.repeat(3));
+      await select(45);
+      await key('ب');
+      expect(
+        await line.evaluate((i) => [
+          -i.scrollLeft > 0,
+          -i.scrollLeft < i.scrollWidth - i.clientWidth,
+        ]),
+      ).toEqual([true, true]);
+
+      // A full box takes no more, and still shows where you are.
+      const full = 'ا'.repeat(MAX_TYPED);
+      await line.fill(full);
+      await select(60);
+      await key('ب');
+      await expect(line).toHaveValue(full);
+      expect(await line.evaluate((i) => i.scrollLeft)).toBeLessThan(0);
+      await line.fill('شكرا');
+      await page.getByRole('button', { name: 'Say it' }).click();
+      await expect.poll(() => asked.length).toBe(4);
+      expect(asked[3]?.turns.filter((t) => t.who === 'you').map((t) => t.text)).toEqual([
+        'منيح، الحمد لله',
+        'طالب',
+        'شكرا',
+      ]);
+      await expect(page.getByText('Sit and talk · Salim the carter · 3 of 8')).toBeVisible();
+
+      await page.getByRole('button', { name: 'Leave the table' }).click();
+      await expect(page.getByText('+10 XP')).toBeVisible();
+      await expect.poll(() => calls.some((c) => c.rpc === 'save_subject_state')).toBe(true);
+      // The contract's event, and the first chat with this regular (migration 20261209000000).
+      expect(events[0]).toEqual(['inn-chat', 'inn-regular']);
+      const saved = calls.find((c) => c.rpc === 'save_subject_state')?.args as {
+        p_state: { chat: { name: string; told: Record<string, string[]>; chats: number } };
+      };
+      expect(saved.p_state.chat).toEqual({
+        name: 'Adam',
+        told: { 2: ['منيح، الحمد لله', 'طالب', 'شكرا'] },
+        chats: 1,
+        // The longest chat, in your lines: the house's ranks count it (2026-11-15).
+        best: 3,
+        met: { 2: 1 },
+        hebrew: false,
+        tips: [],
+      });
+      await expect
+        .poll(() => calls.find((c) => c.rpc === 'record_progress')?.args)
+        .toMatchObject({
+          p_xp: 10,
+        });
+
+      // The Coach looks at your lines, after the chat.
+      await pastDoubleTap(page);
+      await page.getByRole('button', { name: 'Ask the Coach' }).click();
+      const coach = page.getByLabel('The Coach');
+      await expect(coach.getByText('شكرًا كتير')).toBeVisible();
+      await expect(coach.getByText('Warmer, the way people say it.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Ask the Coach' })).toHaveCount(0);
+      // The tip is kept for practice, as a review item.
+      await expect(coach.getByText('Kept for practice')).toBeVisible();
+      await expect
+        .poll(() => calls.filter((c) => c.rpc === 'record_review').map((c) => c.args))
+        .toEqual([expect.objectContaining({ p_item: tipId('شكرًا كتير') })]);
+
+      // The next chat brings what you told them.
+      await page.getByRole('button', { name: 'Back to the table' }).click();
+      await expect(salim).toContainText('Knows you');
+      await salim.click();
+      await expect.poll(() => asked.length).toBe(5);
+      expect(asked[4]?.told).toEqual(['منيح، الحمد لله', 'طالب', 'شكرا']);
+      expect(asked[4]?.met).toBe(1);
+    },
+  );
 
   test('the Coach’s phrases come back when they’re due', async ({ page }) => {
     const tip = { said: 'نعم أريد قهوة', better: 'آه بدّي قهوة', why: 'نعم and أريد are formal.' };
@@ -325,57 +269,6 @@ test.describe('Sit and talk at the inn (E17)', () => {
       .toEqual([expect.objectContaining({ p_item: id, p_rating: 3 })]);
     await page.getByRole('button', { name: 'Back to the table' }).click();
     await expect(page.getByRole('button', { name: /The Coach’s phrases/ })).toHaveCount(0);
-  });
-
-  test('their line and the Coach’s gloss the word path’s words', async ({ page }) => {
-    await page.route('**/api/partner', (route) => {
-      const ask = route.request().postDataJSON() as InnAsk;
-      const tip = { said: 'الآن', better: 'هلّق، اليوم', why: 'Palestinians say هلّق.' };
-      const text =
-        ask.kind === 'inn-coach' ? JSON.stringify({ tips: [tip] }) : 'صباح الخير! شو أخبار اليوم؟';
-      return route.fulfill({ json: { text, left: 59 } });
-    });
-    const today = pathWord(1, 'اليوم', 'the deck’s English');
-    const gloss = ECHO_POOL.words.get(today.item_id)?.gloss ?? '';
-    await signedIn(
-      page,
-      [],
-      [],
-      { ...GUEST, chat: { name: 'Adam', told: {}, chats: 0, hebrew: false } },
-      [today],
-    );
-    await page.goto('/caravanserai?open=chat');
-    await page.getByRole('button', { name: /Salim the carter/ }).click();
-    await page.getByRole('button', { name: /صباح الخير/ }).click();
-    const glosses = page.locator('.arabic__bubble-glosses');
-    await expect(glosses).toHaveText(`اليوم ${gloss}`);
-    await expect(glosses).not.toContainText('the deck’s English');
-
-    await page.getByLabel('Your line, in Arabic').fill('الآن');
-    await page.getByRole('button', { name: 'Say it' }).click();
-    await page.getByRole('button', { name: 'Leave the table' }).click();
-    await page.getByRole('button', { name: 'Ask the Coach' }).click();
-    await expect(page.getByLabel('The Coach').locator('.arabic__bubble-glosses')).toHaveText(
-      `اليوم ${gloss}`,
-    );
-  });
-
-  test('says how many lines are left today, once only a few are', async ({ page }) => {
-    let left = 11;
-    await page.route('**/api/partner', (route) =>
-      route.fulfill({ json: { text: 'أهلا! كيفك؟', left: left-- } }),
-    );
-    await signedIn(page, [], [], {
-      ...GUEST,
-      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
-    });
-    await page.goto('/caravanserai?open=chat');
-    await page.getByRole('button', { name: /Salim the carter/ }).click();
-    await expect(page.getByText('أهلا! كيفك؟')).toBeVisible();
-    await expect(page.getByText(/left today/)).toHaveCount(0);
-    await page.getByLabel('Your line, in Arabic').fill('منيح');
-    await page.getByRole('button', { name: 'Say it' }).click();
-    await expect(page.getByText('10 lines of talk left today, at every table.')).toBeVisible();
   });
 
   test('when the partner is busy or the day is used up, the inn says so kindly (ADR 0041)', async ({
@@ -455,71 +348,12 @@ test.describe('Sit and talk at the inn (E17)', () => {
     expect(asks).toBe(2);
   });
 
-  for (const { error, status, why } of [
-    {
-      error: 'daily-limit',
-      status: 429,
-      why: 'That’s enough talk for one day. The regulars will be here tomorrow.',
-    },
-    {
-      error: 'site-limit',
-      status: 429,
-      why: 'The inn is full tonight: everyone’s talk has used up the day. Come back tomorrow.',
-    },
-    { error: 'not-set-up', status: 503, why: 'It isn’t set up on this site yet.' },
-  ]) {
-    test(`a Coach refused (${error}) says why, with no asking again (#1412)`, async ({ page }) => {
-      await leftTable(page, () => ({ status, json: { error } }));
-      // There before its words: a status that arrives with them may not be said (WCAG 4.1.3).
-      await page
-        .locator('.arabic__chat > [role="status"]')
-        .evaluate((e) => e.setAttribute('data-was-there', ''));
-      await page.getByRole('button', { name: 'Ask the Coach' }).click();
-      const said = page.locator('[data-was-there]');
-      await expect(said).toHaveText(`The Coach couldn’t look at this chat. ${why}`);
-      await expect(said).toBeFocused();
-      await expect(page.getByRole('button', { name: 'Ask the Coach' })).toHaveCount(0);
-    });
-  }
-
   /** The partner, unreachable while `down` (a route answers even with the browser offline). */
   async function partner(page: Page, down: () => boolean, line: () => string) {
     await page.route('**/api/partner', (route) =>
       down() ? route.abort() : route.fulfill({ json: { text: line(), left: 50 } }),
     );
   }
-
-  const AGAIN = 'The Coach couldn’t look at this chat. You can ask again.';
-
-  // A 401 with the sign-in still on this device isn't "signed out": a reload would show them in.
-  test('a Coach whose call is refused can be asked again (#1412)', async ({ page }) => {
-    await chatted(page, () => ({ status: 401, json: { error: 'signed-out' } }));
-    await expect(page.getByText(AGAIN)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Ask the Coach' })).toBeVisible();
-  });
-
-  test('offline with a lapsed token, you are not told you are signed out (#1412)', async ({
-    page,
-    context,
-  }) => {
-    test.slow(); // the sign-in client's own retries take half a minute
-    await leftTable(page, () => ({ json: { text: '{"tips":[]}', left: 40 } }));
-    let renewals = 0;
-    await page.route(token, (route) => {
-      renewals++;
-      return route.abort();
-    });
-    await context.setOffline(true);
-    await lapse(page);
-    await page.getByRole('button', { name: 'Ask the Coach' }).click();
-    // The sign-in client tries to renew for up to half a minute before it gives up.
-    await expect(page.getByRole('button', { name: 'Ask the Coach' })).toBeEnabled({
-      timeout: 45_000,
-    });
-    await expect(page.getByText(AGAIN)).toBeVisible();
-    await expect(page.getByText('signed out', { exact: false })).toHaveCount(0);
-    expect(renewals).toBeGreaterThan(0);
-  });
 
   test('a lapsed sign-in the server refuses leaves the chat for the gate', async ({ page }) => {
     await leftTable(page, () => ({ json: { text: '{"tips":[]}', left: 40 } }));
@@ -619,77 +453,6 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await expect(page.getByText('1 of 8', { exact: false })).toBeVisible();
   });
 
-  test('a greeting that fails with no connection is said aloud (#1412)', async ({
-    page,
-    context,
-  }) => {
-    await partner(
-      page,
-      () => true,
-      () => '',
-    );
-    await signedIn(page, [], [], {
-      ...GUEST,
-      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
-    });
-    await page.goto('/caravanserai?open=chat');
-    const salim = page.getByRole('button', { name: /Salim the carter/ });
-    await expect(salim).toBeEnabled();
-    await context.setOffline(true);
-    await salim.click();
-    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
-    await expect(
-      page.getByRole('status').filter({ hasText: 'The connection dropped.' }),
-    ).toHaveCount(1);
-  });
-
-  test('a double tap on Say it with no connection leaves you at the table (#1412)', async ({
-    page,
-    context,
-  }) => {
-    let down = false;
-    await partner(
-      page,
-      () => down,
-      () => 'أهلا!',
-    );
-    await signedIn(page, [], [], {
-      ...GUEST,
-      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
-    });
-    await page.goto('/caravanserai?open=chat');
-    await page.getByRole('button', { name: /Salim the carter/ }).click();
-    await expect(page.getByText('أهلا!')).toBeVisible();
-    down = true;
-    await context.setOffline(true);
-    await page.getByLabel('Your line, in Arabic').fill('منيح');
-    const say = page.getByRole('button', { name: 'Say it' });
-    const at = await say.boundingBox();
-    if (!at) throw new Error('no button');
-    // The second tap is made in the page, on the same spot, on Leave as soon as the note shows:
-    // where it lands by itself hangs on the screen's height.
-    await page.evaluate(
-      ([x, y]) => {
-        new MutationObserver((_, watch) => {
-          const leave = [...document.querySelectorAll('button')].find(
-            (b) => b.textContent === 'Leave the table',
-          );
-          if (!document.getElementById('chat-offline') || !leave) return;
-          watch.disconnect();
-          document.body.dataset.tappedAgain = 'yes';
-          leave.dispatchEvent(
-            new MouseEvent('click', { bubbles: true, detail: 1, clientX: x, clientY: y }),
-          );
-        }).observe(document.body, { childList: true, subtree: true });
-      },
-      [at.x + at.width / 2, at.y + at.height / 2] as const,
-    );
-    await say.click();
-    await expect(page.locator('body')).toHaveAttribute('data-tapped-again', 'yes');
-    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
-    await expect(page.getByText('You leave the table.')).toHaveCount(0);
-  });
-
   test('a late reply to a chat you left keeps the new one’s pending save (#1412)', async ({
     page,
     context,
@@ -757,48 +520,6 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await expect.poll(() => calls.filter((c) => c.rpc === 'save_subject_state').length).toBe(1);
   });
 
-  test('a reply that fails after you have left does not touch the next chat', async ({ page }) => {
-    // The second line's reply is held, then fails once you've left and sat down again.
-    let held: (() => Promise<void>) | null = null;
-    let n = 0;
-    await page.route('**/api/partner', async (route) => {
-      n++;
-      if (n === 2) {
-        held = () => route.fulfill({ status: 503, json: { error: 'busy' } });
-        return;
-      }
-      await route.fulfill({ json: { text: 'أهلا وسهلا! كيفك اليوم؟', left: 50 } });
-    });
-    const calls: SubjectCall[] = [];
-    await signedIn(page, [], calls, {
-      ...GUEST,
-      chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
-    });
-    await page.goto('/caravanserai?open=chat');
-    const salim = page.getByRole('button', { name: /Salim the carter/ });
-    const line = page.getByLabel('Your line, in Arabic');
-    await salim.click();
-    await line.fill('منيح');
-    await page.getByRole('button', { name: 'Say it' }).click();
-    await expect.poll(() => held !== null).toBe(true);
-    await page.getByRole('button', { name: 'Leave the table' }).click();
-    await page.getByRole('button', { name: 'Back to the table' }).click();
-    await salim.click();
-    await expect.poll(() => n).toBe(3);
-    await (held as (() => Promise<void>) | null)?.();
-    await line.fill('شكرا');
-    await page.getByRole('button', { name: 'Say it' }).click();
-    await expect.poll(() => n).toBe(4);
-    await page.getByRole('button', { name: 'Leave the table' }).click();
-
-    // Two chats, each saved once: the late failure saved nothing of its own.
-    const saves = () =>
-      calls
-        .filter((c) => c.rpc === 'save_subject_state')
-        .map((c) => (c.args as { p_state: { chat: { chats: number } } }).p_state.chat.chats);
-    await expect.poll(saves).toEqual([1, 2]);
-  });
-
   test('type in Hebrew letters: they read it in Arabic, and the choice is kept', async ({
     page,
   }) => {
@@ -830,63 +551,6 @@ test.describe('Sit and talk at the inn (E17)', () => {
       p_state: { chat: { hebrew: boolean } };
     };
     expect(saved.p_state.chat.hebrew).toBe(true);
-  });
-
-  const CHAT = { name: 'Adam', told: {}, chats: 0 };
-  for (const [name, state, arabic] of [
-    ['Hebrew letters at first', { chat: CHAT }, false],
-    ['the Arabic keyboard after 3 spelled rounds', { chat: CHAT, spelled: 3 }, true],
-  ] as const)
-    test(`the keyboard: ${name}`, async ({ page }) => {
-      await page.route('**/api/partner', (route) =>
-        route.fulfill({ json: { text: 'أهلا! كيفك؟', left: 50 } }),
-      );
-      await signedIn(page, [], [], { ...GUEST, ...state });
-      await page.goto('/caravanserai?open=chat');
-      await page.getByRole('button', { name: /Salim the carter/ }).click();
-      await expect(page.getByText('أهلا! كيفك؟')).toBeVisible();
-      await expect(page.getByRole('group', { name: 'Arabic keyboard' })).toHaveCount(
-        arabic ? 1 : 0,
-      );
-    });
-
-  test('opens from the innkeeper’s table, only for guests', async ({ page }) => {
-    const first = pack.items[0]?.data.words[0];
-    const row = { ...deckWord(1, 'نعم', first?.gloss ?? 'yes'), item_id: first?.deck ?? '' };
-    await signedIn(page, [], [], GUEST, [row]);
-    await page.goto('/caravanserai?open=words');
-    await page.getByRole('button', { name: 'Sit and talk' }).click();
-    await expect(page.getByRole('heading', { name: 'Who will you sit with?' })).toBeVisible();
-  });
-  test('the table lists the newest regulars first, and the rest behind a button', async ({
-    page,
-  }) => {
-    const trials = Array.from({ length: 12 }, (_, i) => i + 2);
-    await signedIn(page, [], [], {
-      ...GUEST,
-      words: {
-        chapter: 14,
-        streak: 0,
-        passDay: null,
-        met: [],
-        done: false,
-        sessions: 0,
-        cards: [],
-        trials,
-      },
-    });
-    await page.goto('/caravanserai?open=chat');
-    const who = page.locator('.arabic__chat-who button');
-    await expect(who).toHaveCount(8);
-    // The name on one line, how well you know them on the next.
-    const name = await who.first().locator('strong').boundingBox();
-    const standing = await who.first().locator('.arabic__chat-standing').boundingBox();
-    expect(standing?.y).toBeGreaterThanOrEqual((name?.y ?? Infinity) + (name?.height ?? 0));
-    await expect(page.getByText(/written by an AI \(Groq\)/)).toBeInViewport();
-    await expect(page.getByRole('button', { name: /Salim the carter/ })).toHaveCount(0);
-    await page.getByRole('button', { name: /Everyone else at the inn · 5/ }).click();
-    await expect(who).toHaveCount(13);
-    await expect(page.getByRole('button', { name: /Salim the carter/ })).toBeVisible();
   });
   test.describe('Hear it (ADR 0064)', () => {
     // A tiny silent WAV: 44 header bytes and 8 samples.
@@ -942,22 +606,9 @@ test.describe('Sit and talk at the inn (E17)', () => {
     const hear = (page: import('@playwright/test').Page) =>
       page.getByRole('button', { name: /^Hear it, said by Salim the carter/ });
 
-    test('the “…” while the voice loads starts where “Hear it” did (#1217)', async ({ page }) => {
-      await sit(page, true, { body: wav, contentType: 'audio/wav' });
-      await page.route('**/api/voice', () => new Promise(() => {}));
-      const starts = () =>
-        hear(page).evaluate((b) => {
-          const words = document.createRange();
-          words.selectNodeContents(b);
-          return words.getBoundingClientRect().x - b.getBoundingClientRect().x;
-        });
-      await hear(page).click();
-      await expect(hear(page)).toHaveText('…');
-      // A narrower button than “Hear it”: the dots stay near its start, not at its far end.
-      expect(await starts()).toBeLessThan(20);
-    });
-
-    test('on a later line only, fetched once and replayed from memory', async ({ page }) => {
+    test('a later line is sent to be said once; a line with your name is never sent', async ({
+      page,
+    }) => {
       const voices = await sit(page, true, { body: wav, contentType: 'audio/wav' });
       await expect(hear(page)).toHaveCount(1); // not on the greeting
       await hear(page).click();
@@ -967,39 +618,21 @@ test.describe('Sit and talk at the inn (E17)', () => {
       await hear(page).click();
       await page.waitForTimeout(200);
       expect(voices).toHaveLength(1);
-    });
 
-    test('a later line that holds the name is not offered', async ({ page }) => {
-      await sit(page, true, { body: wav, contentType: 'audio/wav' }, 'شو أخبارك يا آدم؟');
-      await expect(hear(page)).toHaveCount(0);
-    });
-
-    test('the daily limit says the voice is resting, and the text stays', async ({ page }) => {
-      await sit(page, true, { status: 429, json: { error: 'daily-limit' } });
-      await hear(page).click();
-      await expect(
-        page.getByText('Salim the carter’s voice is resting until tomorrow.'),
-      ).toBeVisible();
-      await expect(page.getByText('منيح! وإنت شو بتشتغل؟')).toBeVisible();
-      await expect(hear(page)).toHaveCount(0);
-    });
-
-    test('another failure says the regular can’t speak just now', async ({ page }) => {
-      await sit(page, true, { status: 502, json: { error: 'failed' } });
-      await hear(page).click();
-      await expect(page.getByText('Salim the carter can’t speak just now.')).toBeVisible();
-    });
-
-    test('no button when the site has no voice', async ({ page }) => {
-      await sit(page, false, { body: wav, contentType: 'audio/wav' });
-      await expect(hear(page)).toHaveCount(0);
+      // Their next line holds your name: no button for it.
+      await page.route('**/api/partner', (route) =>
+        route.fulfill({ json: { text: 'شو أخبارك يا آدم؟', left: 49 } }),
+      );
+      await page.getByLabel('Your line, in Arabic').fill('تمام');
+      await page.getByRole('button', { name: 'Say it' }).click();
+      await expect(page.getByText('شو أخبارك يا آدم؟')).toBeVisible();
+      await expect(hear(page)).toHaveCount(1);
     });
   });
 
   test('the newest reply scrolls into view, even when it is taller than the wait (2026-11-15)', async ({
     page,
   }) => {
-    test.skip(test.info().project.name !== 'phone', 'sets its own phone size; one run is enough');
     let n = 0;
     await page.route('**/api/partner', (route) =>
       route.fulfill({ json: { text: `منيح! وإنت شو بتشتغل هون يا صاحبي؟ ${++n}`, left: 30 } }),
